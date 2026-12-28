@@ -8,7 +8,7 @@ import { useSaatDilimi } from "@/components/dil/dil-saglayici";
 import { KodluSatir } from "@/components/panel/kapali-metni";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import type { SayilanBolumler } from "@/lib/perakende/bolum-sayimi";
 import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
@@ -75,7 +75,8 @@ export function SayimBitir({
   const [veri, setVeri] = useState<(CihazVerisi & { okutulmayanBolumler?: string[]; onayda?: BitirNoktalari; bolumSayimi?: SayilanBolumler }) | null>(null);
   const [yanitlar, setYanitlar] = useState<ReadonlyMap<number, BosYaniti>>(() => new Map());
   const [yukHatasi, setYukHatasi] = useState<SayimEylemHatasi | null>(null);
-  const [hata, setHata] = useState<SayimEylemHatasi | null>(null);
+  /** `once`: bu hatadan önce yazılan adım, hatanın önüne yazılır */
+  const [hata, setHata] = useState<(SayimEylemHatasi & { once?: string }) | null>(null);
   const [bekliyor, basla] = useActionTransition();
 
   const ac = async () => {
@@ -113,9 +114,9 @@ export function SayimBitir({
   const yokYaz = (urunId: number, yok: boolean) => {
     setHata(null);
     basla(async () => {
-      const r = await bolumSayimiHicbirindeYok(belgeId, urunId, yok).catch(() => null);
-      if (!r?.ok) {
-        setHata(r ? sayimEylemHatasi(r.error) : { kod: "genel", metin: "" });
+      const r = await eylemSonucu(() => bolumSayimiHicbirindeYok(belgeId, urunId, yok), "kayit");
+      if (!r.ok) {
+        setHata(sayimEylemHatasi(r.error));
         return;
       }
       setVeri((v) => (v?.bolumSayimi ? { ...v, bolumSayimi: { ...v.bolumSayimi, yeniden: v.bolumSayimi.yeniden.map((x) => (x.urunId === urunId ? { ...x, yok, tamam: yok } : x)) } } : v));
@@ -125,30 +126,26 @@ export function SayimBitir({
   const bitir = () => {
     setHata(null);
     basla(async () => {
-      try {
-        const durumlar = bos.flatMap((b) => (yanitlar.get(b.id) !== b.yanit ? [{ id: b.id, durum: yanitlar.get(b.id)! }] : []));
-        if (durumlar.length) {
-          const y = await bolumSayimiBolumleri(belgeId, { durumlar });
-          if (!y.ok) {
-            setHata(sayimEylemHatasi(y.error));
-            return;
-          }
-        }
-        const r = await stokSayiminiBitir(belgeId, surum);
-        if (!r.ok) {
-          setHata(sayimEylemHatasi(r.error));
+      const durumlar = bos.flatMap((b) => (yanitlar.get(b.id) !== b.yanit ? [{ id: b.id, durum: yanitlar.get(b.id)! }] : []));
+      if (durumlar.length) {
+        const y = await eylemSonucu(() => bolumSayimiBolumleri(belgeId, { durumlar }), "kayit");
+        if (!y.ok) {
+          setHata(sayimEylemHatasi(y.error));
           return;
         }
-        setAcik(false);
-        onBitti?.();
-        router.refresh();
-      } catch {
-        setHata({ kod: "genel", metin: "" });
       }
+      const r = await eylemSonucu(() => stokSayiminiBitir(belgeId, surum), "kayit");
+      if (!r.ok) {
+        setHata({ ...sayimEylemHatasi(r.error), ...(durumlar.length ? { once: sm.yanitlarYazildi } : {}) });
+        return;
+      }
+      setAcik(false);
+      onBitti?.();
+      router.refresh();
     });
   };
 
-  const hataMetni = (h: SayimEylemHatasi) => (h.kod === "genel" && !h.metin ? genelMetin(dil) : om.hata(h));
+  const hataMetni = (h: SayimEylemHatasi & { once?: string }) => `${h.once ? `${h.once}. ` : ""}${h.kod === "genel" && !h.metin ? genelMetin(dil) : om.hata(h)}`;
 
   return (
     <>

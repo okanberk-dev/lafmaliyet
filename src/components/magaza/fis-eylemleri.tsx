@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { fieldControl } from "@/components/ui/form";
 import { fisEylemHatasi, type FisEylemHatasi, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
@@ -52,17 +52,13 @@ export function FisEylemleri({ tur, belgeId, surum, durum, dil, yer = "ekran" }:
       return;
     }
     basla(async () => {
-      try {
-        const r = e === "iptal" ? await stokBelgesiniIptalEt(belgeId, neden.trim(), surum) : await stokBelgesiniGeriCek(belgeId, neden.trim(), surum);
-        if (!r.ok) {
-          setHata(fisEylemHatasi(r.error));
-          return;
-        }
-        setAcik(null);
-        router.refresh();
-      } catch {
-        setHata({ kod: "genel", metin: "" });
+      const r = await eylemSonucu(() => (e === "iptal" ? stokBelgesiniIptalEt : stokBelgesiniGeriCek)(belgeId, neden.trim(), surum), "kayit");
+      if (!r.ok) {
+        setHata(fisEylemHatasi(r.error));
+        return;
       }
+      setAcik(null);
+      router.refresh();
     });
   };
 

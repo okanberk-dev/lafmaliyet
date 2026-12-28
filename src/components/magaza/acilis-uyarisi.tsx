@@ -6,7 +6,7 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayimEylemHatasi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -33,17 +33,13 @@ export function AcilisUyarisi({ belgeId, surum, dil, cevrilebilir, isaret = fals
   const cevir = () => {
     setHata(null);
     basla(async () => {
-      try {
-        const r = await (isaret ? stokSayiminiAcilisIsaretle : stokSayiminiAcilisaCevir)(belgeId, surum);
-        if (!r.ok) {
-          setHata(sayimEylemHatasi(r.error));
-          return;
-        }
-        setAcik(false);
-        router.refresh();
-      } catch {
-        setHata({ kod: "genel", metin: "" });
+      const r = await eylemSonucu(() => (isaret ? stokSayiminiAcilisIsaretle : stokSayiminiAcilisaCevir)(belgeId, surum), "kayit");
+      if (!r.ok) {
+        setHata(sayimEylemHatasi(r.error));
+        return;
       }
+      setAcik(false);
+      router.refresh();
     });
   };
 

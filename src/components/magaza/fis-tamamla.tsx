@@ -5,10 +5,11 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
 import { useSaatDilimi } from "@/components/dil/dil-saglayici";
+import { KodluSatir } from "@/components/panel/kapali-metni";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/form";
-import { useActionTransition } from "@/components/ui/action-error";
+import { actionErrorText, eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { depoBolumuMetinleri, depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import { fisEylemHatasi, gecKalanOnayiGerekir, type FisEylemHatasi, type FisTuru, type TamamlamaEngeli } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
@@ -17,6 +18,7 @@ import { geridekiCihazlar, kasaUyarisiDurumu } from "@/lib/perakende/sayim-onay"
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { KASA_STOK_METNI } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { cevrimdisi } from "@/lib/uyari/siniflandir";
 import { cn } from "@/lib/utils";
 import { magazaOkutmaBolumuDegistir } from "@/server/actions/magaza-depo-bolumu";
 import { stokBelgesiniTamamla, stokTamamlamaOnizlemesi } from "@/server/actions/stok-belgesi";
@@ -185,30 +187,26 @@ export function FisTamamla({
   const tamamla = () => {
     setHata(null);
     basla(async () => {
-      try {
-        const bilinmeyen = [...bolumYanitlari].filter(([, y]) => y.bolumId === null && !y.belirsiz).map(([urunId]) => urunId);
-        const r = await stokBelgesiniTamamla(belgeId, surum, veri?.dosyaOlayi, ...(bilinmeyen.length ? [bilinmeyen] : []));
-        if (!r.ok) {
-          const h = fisEylemHatasi(r.error);
-          setHata(h);
-          // Pencere açıkken yeni soru çıktı (başka telefon okuttu, depo değişti): sorular yeniden okunur, verilen yanıtlar durur
-          if (h.kod === "bolum_yanitsiz") await yukle();
-          return;
-        }
-        // Kasa stok belgesini desteklemiyorsa (ya da bilinmiyorsa) belge yine kaydedildi: pencere bunu söyleyip kapanır
-        const k = kasaUyarisiDurumu(r.data.kasaUyarisi, KASA_STOK_METNI);
-        if (k !== "destekliyor") {
-          setKasaUyarisi(`${om.kasaStok[k]}. ${fm.kasaUyarisi}`);
-          onBitti?.();
-          router.refresh();
-          return;
-        }
-        setAcik(false);
+      const bilinmeyen = [...bolumYanitlari].filter(([, y]) => y.bolumId === null && !y.belirsiz).map(([urunId]) => urunId);
+      const r = await eylemSonucu(() => stokBelgesiniTamamla(belgeId, surum, veri?.dosyaOlayi, ...(bilinmeyen.length ? [bilinmeyen] : [])), "kayit");
+      if (!r.ok) {
+        const h = fisEylemHatasi(r.error);
+        setHata(h);
+        // Pencere açıkken yeni soru çıktı (başka telefon okuttu, depo değişti): sorular yeniden okunur, verilen yanıtlar durur
+        if (h.kod === "bolum_yanitsiz") await yukle();
+        return;
+      }
+      // Kasa stok belgesini desteklemiyorsa (ya da bilinmiyorsa) belge yine kaydedildi: pencere bunu söyleyip kapanır
+      const k = kasaUyarisiDurumu(r.data.kasaUyarisi, KASA_STOK_METNI);
+      if (k !== "destekliyor") {
+        setKasaUyarisi(`${om.kasaStok[k]}. ${fm.kasaUyarisi}`);
         onBitti?.();
         router.refresh();
-      } catch {
-        setHata({ kod: "genel", metin: "" });
+        return;
       }
+      setAcik(false);
+      onBitti?.();
+      router.refresh();
     });
   };
 
@@ -391,6 +389,8 @@ function BolumSorulari({
   const sec = (urunId: number, bolumId: number | null) => {
     const onceki = yanitlar.get(urunId);
     if (onceki && !onceki.belirsiz && onceki.bolumId === bolumId) return;
+    /** "Yapılmış olabilir" satırı: bu dokunuş da sunucuya ulaşamazsa yerinde kalır */
+    const belirsizdi = onceki?.belirsiz && hata?.urunId === urunId ? hata.metin : null;
     setHata(null);
     // Hiç bölüm seçilmediyse okutmalar zaten bölümsüz: "Bilmiyorum" yalnız yanıttır
     if (bolumId === null && !onceki) {
@@ -402,21 +402,27 @@ function BolumSorulari({
       if (bolumId === null && ilkYanit) {
         const soruluyor = await onYenile(urunId);
         if (soruluyor) yaz(urunId, { bolumId: null, okutmaIds: [] });
-        else if (soruluyor === null) setHata({ urunId, metin: m.belge.genelHata });
+        else if (soruluyor === null) setHata({ urunId, metin: belirsizdi ?? m.belge.genelHata });
         return;
       }
-      const r = await magazaOkutmaBolumuDegistir(belgeId, onceki?.okutmaIds.length ? { okutmaIds: onceki.okutmaIds } : { kaynakBolumId: null, urunId }, bolumId).catch(() => null);
-      if (r && !r.ok) {
-        setHata({ urunId, metin: r.error ? depoBolumuHatasi(dil, r.error) : m.belge.genelHata });
+      const oncesinde = cevrimdisi();
+      const r = await magazaOkutmaBolumuDegistir(belgeId, onceki?.okutmaIds.length ? { okutmaIds: onceki.okutmaIds } : { kaynakBolumId: null, urunId }, bolumId).catch((e: unknown) => ({
+        yanitsiz: belirsizdi ?? depoBolumuHatasi(dil, actionErrorText(e, "kayit", oncesinde && cevrimdisi())),
+      }));
+      const yanit = "yanitsiz" in r ? null : r;
+      if (yanit && !yanit.ok) {
+        setHata({ urunId, metin: yanit.error ? depoBolumuHatasi(dil, yanit.error) : m.belge.genelHata });
         return;
       }
       // Düzeltmede ilk yanıtın okutmaları tutulur
-      const okutmaIds = ilkYanit ? (r?.data.okutmaIds ?? []) : onceki!.okutmaIds;
-      if (r && okutmaIds.length) yaz(urunId, { bolumId, okutmaIds });
+      const okutmaIds = ilkYanit ? (yanit?.data.okutmaIds ?? []) : onceki!.okutmaIds;
+      if (yanit && okutmaIds.length) yaz(urunId, { bolumId, okutmaIds });
       else {
         // Yanıt gelmedi ya da bölümsüz okutma kalmamış (önceki istek yazılmış, başka telefon değiştirmiş)
         yaz(urunId, { bolumId: null, okutmaIds, belirsiz: true });
-        if (!ilkYanit || (await onYenile(urunId)) !== false) setHata({ urunId, metin: m.belge.genelHata });
+        const soruluyor = ilkYanit ? await onYenile(urunId) : null;
+        // Hâlâ soruluyorsa yazılmadı; sorular okunamadıysa ve düzeltmede yazılmış olabilir
+        if (soruluyor !== false) setHata({ urunId, metin: soruluyor || !("yanitsiz" in r) ? m.belge.genelHata : r.yanitsiz });
       }
       onBolum?.();
     });
@@ -471,7 +477,7 @@ function BolumSorulari({
             </span>
             {hata?.urunId === x.urunId ? (
               <span role="alert" className="text-bad">
-                {hata.metin}
+                <KodluSatir metin={hata.metin} />
               </span>
             ) : null}
           </li>

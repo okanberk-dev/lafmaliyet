@@ -3,17 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { okutmaDeposu } from "@/lib/perakende/depo-bolumu";
-import { depoBolumuMetinleri, depoBolumuHataKodu, type DepoBolumuHataKodu } from "@/lib/perakende/depo-bolumu-metin";
+import { depoBolumuHatasi, depoBolumuMetinleri, depoBolumuHataKodu, type DepoBolumuHataKodu } from "@/lib/perakende/depo-bolumu-metin";
 import { depoHataKodu, icDepoMetinleri, type DepoHataKodu } from "@/lib/perakende/ic-depo-metin";
 import { fisAcmaHatasi, fisFormEksigi, nedenNotuZorunlu, type FisAcmaHatasi, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
 import { CIKIS_NEDENLERI, KAYNAK_TURLERI, type CikisNedeni, type KaynakTuru } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili, Ulke } from "@/lib/sube-tipi";
+import { uyariOku } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { stokAyniBelgeNo, stokBelgesiAc } from "@/server/actions/stok-belgesi";
 
@@ -47,6 +49,8 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const [tedarikci, setTedarikci] = useState("");
   const [not, setNot] = useState("");
   const [hata, setHata] = useState<Eksik | null>(null);
+  /** Eylemin kodlu uyarısı ("… (P-202)"): belge açılmış olabilir, neden kendi cümlesinde */
+  const [kodluHata, setKodluHata] = useState<string | null>(null);
   const [ayni, setAyni] = useState<{ no: string; belgeler: string } | null>(null);
   const [yer, setYer] = useState("");
   const [hedef, setHedef] = useState(ilkHedef !== undefined ? String(ilkHedef) : depolar[0] ? String(depolar[0].id) : "");
@@ -99,13 +103,14 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
           return;
         }
       }
-      const r = await stokBelgesiAc(sube, girdi());
+      const r = await eylemSonucu(() => stokBelgesiAc(sube, girdi()), "kayit");
       if (r.ok) router.push(belgeYolu(tur, r.data.id));
       else {
         const dk = depoHataKodu(r.error);
         const bk = depoBolumuHataKodu(r.error);
         if (dk) setDepoHata(dk);
         else if (bk) setBolumHata(bk);
+        else if (uyariOku(r.error)) setKodluHata(depoBolumuHatasi(dil, r.error));
         else setHata(fisAcmaHatasi(r.error));
       }
     } catch {
@@ -115,6 +120,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
 
   const gonder = (uyariGecildi = false) => {
     setHata(null);
+    setKodluHata(null);
     setDepoHata(null);
     setBolumHata(null);
     if (!uyariGecildi) setAyni(null);
@@ -151,7 +157,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const noHatasi = alanHatasi(["ithalat_no", "fatura_no"]);
   const tedarikciHatasi = alanHatasi(["tedarikci"]);
   const notHatasi = alanHatasi(["duzeltme_notu", "kayip_notu", "diger_notu"]);
-  const genelHata = depoHata ? dm.hata[depoHata] : bolumHata ? bm.hata[bolumHata] : hata && !noHatasi && !tedarikciHatasi && !notHatasi ? fm.formHatasi(hata) : null;
+  const genelHata = depoHata ? dm.hata[depoHata] : bolumHata ? bm.hata[bolumHata] : hata && !noHatasi && !tedarikciHatasi && !notHatasi ? fm.formHatasi(hata) : kodluHata;
 
   /** Yer seçimi (Mağaza ve etkin depolar) */
   const yerSecimi = (id: string, etiket: string, deger: string, sec: (v: string) => void) => (
@@ -310,7 +316,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
 
       {genelHata ? (
         <p role="alert" className="text-sm text-bad" data-form-hatasi="">
-          {genelHata}
+          <KodluSatir metin={genelHata} />
         </p>
       ) : null}
       {ayni ? null : (

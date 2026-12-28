@@ -37,34 +37,34 @@ bilinir biliniyor bilinmeyen bilinmez bilinmiyor bilinmiyorsa bilir biliyor bili
 bilmiyorum binlik bir biraz birazdan birbirinden birbirini birbirinin birden birebir birer biri birikimli birim
 birimde birimdeki birimi biriminde biriminden birimine birimini birimiyle birimle birimli birinden birine
 birini biriyle birlikte biten bitene bitenler biter bitime bitince bitip bitir bitirdi bitirdikten
-bitirebilirsiniz bitirildi bitirilebilir bitirilemez bitirilen bitiriliyor bitirilmedi bitirilmez bitirilsin
-bitirin bitirince bitirip bitirirseniz bitirmeden bitirmek bitirmesini bitirmeyin bitiyor bitki bitmedi bitmek
-bitmeli bitmesini bitsin bitti bittikten bittiyse borca borcu borcumuz borcun borcundan bordro bordrodaki
-bordrodan bordronun bordrosu bordrosuyla bordroya bordroyla bordroyu boy boyda boylar boylarda boyluda boyu
-boyunca boyunu boyut boyutu bozar bozuk bozulan bozuldu bozulsa bozulursa bu budur bul buldu bulgu bulgular
-bulgularda bulguyu bulma bulmak bulun bulunamayan bulunamayanlar bulunan bulundu bulunmayan bulunsun bulunulan
-bulunur bulup bulur bulut buluta bulutta buluttan buna bundan bunlar bunlara bunlardan bunlarla bunu bunun
-bununla burada buradaki buradakiler buradakinden buradan buraya buz cadde cift cihaz cihaza cihazda cihazdaki
-cihazdan cihazlar cihazlara cihazlarda cihazlardaki cins ciro ciroda cirodaki cirodan cironun cirosu cirosudur
-cirosuna cirosunda cirosundan cirosunu cirosunun cirosuyla ciroya ciroyla ciroyu cmt cum cuma cumartesi da daha
-dahil dahildir dahilse daire dairesi daki dakika dakikada dakikaya damga dan davet daveti davetlisiniz dayanak
-dayanan de dedi dediniz dedir defter defterde defterdeki defterdekinden deftere defteri defterin defterinde
-defterine defterini defterinin defterler deger dek deki dekontundaki dekorasyon demek demektir demeli demeniz
-demiyorsa demoda demosunun demoyu den dene deneme denemedeydi denemeleri denemelerle denemeniz denemesi
-denemeydi denemeyi denemeyse denemez denen denendi denene denenecek denenir deneniyor denenler denenmeyecek
-dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir denetleniyor
-denetlenmedi denetler denetleyin denetleyip deneyebilirsiniz deneyecek deneyin denince denk denmez departman
-depo depoda depodaki depodakinden depodan depodaysa depolar deponun deposu deposuna depoya depoyu der derbi
-derece derecesinde derin derleme derlenemedi derseniz dersiniz destek destekle desteklemiyor desteklenmiyor
-deterjan devam devir devirden devirle devirler devirleri devirlerin devirlerinde devralan devralma devredecek
-devreden devrederken devredildiyse devredilmez devret devretmeden devretmek devretti devri devrindeki devrinden
-devrine devriyle deyin deyince dezenfekte dikkat dikkatinizi dil dilde dili dilim dilimi dilimleri dilimlik
-dilinde dilini dinlemeyi dinliyor dir diske diski diye diyebilir diyebilirsiniz diyene dizilir dk dokunan
-dokunarak dokundu dokunmatik dokunmaz dokunulan dokunulmaz dokunun dokununca dokunup dokunur dokunuyor dolaba
-dolan dolanlar dolap dolar dolarsa doldu doldur doldurabilir doldurabilirsiniz dolduran doldurdu doldurma
-doldurulacak doldurulamaz doldurulan dolduruldu doldurulmaya doldurulur doldurun doldurur dolu doluluk
-doluluktan dolunca donar dondu dondurma dosya dosyada dosyadaki dosyadan dosyalar dosyaya dosyayla duraklat
-duran durdu durdur durdurabilecek durdurabilir durdurana durdurmak durdurulacak durdurulan durduruldu
+bitirebilirsiniz bitirildi bitirilebilir bitirilemez bitirilen bitirilirken bitiriliyor bitirilmedi bitirilmez
+bitirilsin bitirin bitirince bitirip bitirirseniz bitirmeden bitirmek bitirmesini bitirmeyin bitiyor bitki
+bitmedi bitmek bitmeli bitmesini bitsin bitti bittikten bittiyse borca borcu borcumuz borcun borcundan bordro
+bordrodaki bordrodan bordronun bordrosu bordrosuyla bordroya bordroyla bordroyu boy boyda boylar boylarda
+boyluda boyu boyunca boyunu boyut boyutu bozar bozuk bozulan bozuldu bozulsa bozulursa bu budur bul buldu bulgu
+bulgular bulgularda bulguyu bulma bulmak bulun bulunamayan bulunamayanlar bulunan bulundu bulunmayan bulunsun
+bulunulan bulunur bulup bulur bulut buluta bulutta buluttan buna bundan bunlar bunlara bunlardan bunlarla bunu
+bunun bununla burada buradaki buradakiler buradakinden buradan buraya buz cadde cift cihaz cihaza cihazda
+cihazdaki cihazdan cihazlar cihazlara cihazlarda cihazlardaki cins ciro ciroda cirodaki cirodan cironun cirosu
+cirosudur cirosuna cirosunda cirosundan cirosunu cirosunun cirosuyla ciroya ciroyla ciroyu cmt cum cuma
+cumartesi da daha dahil dahildir dahilse daire dairesi daki dakika dakikada dakikaya damga dan davet daveti
+davetlisiniz dayanak dayanan de dedi dediniz dedir defter defterde defterdeki defterdekinden deftere defteri
+defterin defterinde defterine defterini defterinin defterler deger dek deki dekontundaki dekorasyon demek
+demektir demeli demeniz demiyorsa demoda demosunun demoyu den dene deneme denemedeydi denemeleri denemelerle
+denemeniz denemesi denemeydi denemeyi denemeyse denemez denen denendi denene denenecek denenir deneniyor
+denenler denenmeyecek dener denetim denetimidir denetimini denetlenecek denetlenemedi denetlenemiyor denetlenir
+denetleniyor denetlenmedi denetler denetleyin denetleyip deneyebilirsiniz deneyecek deneyin denince denk denmez
+departman depo depoda depodaki depodakinden depodan depodaysa depolar deponun deposu deposuna depoya depoyu der
+derbi derece derecesinde derin derleme derlenemedi derseniz dersiniz destek destekle desteklemiyor
+desteklenmiyor deterjan devam devir devirden devirle devirler devirleri devirlerin devirlerinde devralan
+devralma devredecek devreden devrederken devredildiyse devredilmez devret devretmeden devretmek devretti devri
+devrindeki devrinden devrine devriyle deyin deyince dezenfekte dikkat dikkatinizi dil dilde dili dilim dilimi
+dilimleri dilimlik dilinde dilini dinlemeyi dinliyor dir diske diski diye diyebilir diyebilirsiniz diyene
+dizilir dk dokunan dokunarak dokundu dokunmatik dokunmaz dokunulan dokunulmaz dokunun dokununca dokunup dokunur
+dokunuyor dolaba dolan dolanlar dolap dolar dolarsa doldu doldur doldurabilir doldurabilirsiniz dolduran
+doldurdu doldurma doldurulacak doldurulamaz doldurulan dolduruldu doldurulmaya doldurulur doldurun doldurur
+dolu doluluk doluluktan dolunca donar dondu dondurma dosya dosyada dosyadaki dosyadan dosyalar dosyaya dosyayla
+duraklat duran durdu durdur durdurabilecek durdurabilir durdurana durdurmak durdurulacak durdurulan durduruldu
 durdurulsun durdurulup durdurulur durdurun durdurup durdurur durmadan durmaz durum duruma durumda durumdaysa
 durumu durumuna durumunda durumunu durumuyla durur dururken duruyor duruyorsa duvar duyurular duyurur ebat
 ebatlar edebilir edebilirsiniz edecek edelim eden edenler eder ederseniz edersiniz edildi edildiniz
@@ -72,11 +72,11 @@ edilebilecek edilebilir edilecek edilemedi edilemez edilen edileni edilenleri ed
 edilmedi edilmeli edilmesi edilmez edilsin edin edip ediyor ek eki ekibinize ekim ekin ekip ekipman ekle ekledi
 eklediyseniz ekleme eklemeden eklemediniz eklemek eklemeler eklemesini eklemeyin eklemezseniz eklendi
 eklendikten eklenebilir eklenecek eklenemedi eklenemeyen eklenemez eklenemiyor eklenen eklenene eklenenler
-eklenince eklenir ekleniyor eklenmeden eklenmedi eklenmez eklensin ekler ekleri eklerken eklerseniz eklersiniz
-ekleyebilirsiniz ekleyemezsiniz ekleyen ekleyin ekleyince ekleyip ekli ekran ekrana ekranda ekrandaki
-ekrandakinden ekrandan ekranlar ekranlara ekranlarda eksi eksiden eksik eksikle eksikler eksikleri eksikse
-eksiksiz eksikti eksisi eksiye ekstra ekstre ekstreler ekstresi ekte ekten el eldeki elden ele elektrik eline
-elinizde elinizdeki elle emin eminim emniyet engel engeli engelleme engellendi engellenirdi engelleri
+eklenince eklenir eklenirken ekleniyor eklenmeden eklenmedi eklenmez eklensin ekler ekleri eklerken eklerseniz
+eklersiniz ekleyebilirsiniz ekleyemezsiniz ekleyen ekleyin ekleyince ekleyip ekli ekran ekrana ekranda
+ekrandaki ekrandakinden ekrandan ekranlar ekranlara ekranlarda eksi eksiden eksik eksikle eksikler eksikleri
+eksikse eksiksiz eksikti eksisi eksiye ekstra ekstre ekstreler ekstresi ekte ekten el eldeki elden ele elektrik
+eline elinizde elinizdeki elle emin eminim emniyet engel engeli engelleme engellendi engellenirdi engelleri
 entegrasyonu envanter erdi erer erken ertele erteleme ertelemek ertelendi ertelenecek ertelenemez ertelenen
 erteleyin ertesi esas eski eskiler eskileri eskilerini eskisi eskisinden eskisine eskisini eskisinin eskiye et
 etiket etiketi etiketiyle etiketle etiketler etiketleri etkiledi etkilemez etkilenen etkilenmedi etkilenmez

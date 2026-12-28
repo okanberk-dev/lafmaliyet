@@ -614,7 +614,7 @@ async function main() {
     const oturdu = (kosul: () => Promise<boolean>) => bekle(kosul, 8_000, "yanıt").then(() => true, () => false);
     const cevapli = () => oturdu(async () => !(await varMi(mt.s, "[data-bolum-sorusu]")) && !(await varMi(mt.s, "[data-bolum-yanit-bekleyen]")));
     const secenek = (id: number) => `[data-bolum-yanit-secenegi='${id}']`;
-    const hataYazar = () => oturdu(async () => /Try again/.test(await metinOf(mt.s, "[data-bolum-sorusu]")));
+    const hataYazar = () => oturdu(async () => /it may have been saved\. .+\(P-202\)/.test(await metinOf(mt.s, "[data-bolum-sorusu]")));
     await zayifAc();
     let dusen = await yanitiKaybet(mt.s, /kaynakBolumId/, true);
     await mt.s.click(secenek(a2));
@@ -627,7 +627,7 @@ async function main() {
     await zayifAc();
     dusen = await yanitiKaybet(mt.s, /kaynakBolumId/, true, true);
     await mt.s.click(secenek(a2));
-    denetle((await hataYazar()) && (await varMi(mt.s, "[data-bolum-yanit-bekleyen]")), "sorular da okunamayınca soru ve hata kalır");
+    denetle((await hataYazar()) && (await varMi(mt.s, "[data-bolum-yanit-bekleyen]")), "sorular da okunamayınca soru kalır, yazılmış olabileceği yazar");
     await ekran(mt.s, "tamamla-yanit-belirsiz-320");
     await mt.s.unroute("**/panel/magaza/**");
     await mt.s.click(secenek(a2)).catch(() => {});

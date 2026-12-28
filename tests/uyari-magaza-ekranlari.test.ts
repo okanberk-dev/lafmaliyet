@@ -1,0 +1,494 @@
+// Mağaza sayımı ve belge ekranları gerçek bileşenleriyle (docs/UYARILAR.md): sunucu işi yaptı, yanıtı yolda kayboldu. Ekran
+// "Tamamlanamadı" ya da "Bölüm değiştirilemedi" demez, yapılmış olabileceğini ve kodu yazar; istek hiç gitmediyse "Kaydedilmedi".
+// İki adımlı işlerde ilk adımın yazıldığı söylenir. Sunucu eylemleri taklit. Son test bütün mağaza ekranlarının kaynağına bakar.
+// Çalıştırma: npx tsx --test tests/uyari-magaza-ekranlari.test.ts
+
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { after, afterEach, before, beforeEach, test } from "node:test";
+
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { createContext, type Context, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { toast } from "sonner";
+
+import type { SubeDili } from "../src/lib/sube-tipi";
+
+import { sahne, sahteOrtam, turAdi, yazi, type Sahne, type SahteOrtam } from "./helpers/kanca-sahnesi";
+import { yazmaHatalari } from "./helpers/magaza-yazma-tarama";
+
+const require = createRequire(import.meta.url);
+const src = (p: string) => join(__dirname, "..", "src", p);
+const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
+
+type Sonuc = Record<string, unknown> & { ok: boolean };
+/** Sunucuda yapılan işler sırasıyla; `cevap` yoksa eylem yazar ve başarı döner */
+const sunucu = { yazilan: [] as string[], cevap: {} as Record<string, () => Sonuc | Promise<Sonuc>> };
+const eylemler = (...adlar: string[]) => Object.fromEntries(adlar.map((ad) => [ad, async () => (sunucu.cevap[ad] ?? (() => (sunucu.yazilan.push(ad), { ok: true, data: {} })))()]));
+const kopuk = () => Promise.reject<Sonuc>(new TypeError("Failed to fetch"));
+/** Ret cümlesini `error` yerine kodla ve `metin`le döndüren eylemler */
+const METINLI = /^magaza(SayimiAc|SayimRafNotu|RafNotlariniTasi|SayimDosyasi|MalKabulDosyasi)/;
+/** İş sunucuda yapıldı, yanıt yolda kayboldu */
+const yanitsiz = (ad: string) => (sunucu.cevap[ad] = () => (sunucu.yazilan.push(ad), kopuk()));
+const P101 = "Kaydedilmedi: panel veritabanına ulaşamıyor (aylık kullanım hakkı doldu). Önceki kayıtlarınız duruyor. (P-101)";
+
+type M = {
+  bitir: typeof import("../src/components/magaza/sayim-bitir");
+  ekran: typeof import("../src/components/magaza/sayim-ekrani");
+  bolumOnay: typeof import("../src/components/magaza/bolum-onay-paneli");
+  onay: typeof import("../src/components/magaza/sayim-onay-paneli");
+  eylem: typeof import("../src/components/magaza/sayim-eylemleri");
+  rafNotu: typeof import("../src/components/magaza/sayim-raf-notu");
+  rafNotlari: typeof import("../src/components/magaza/raf-notu-listesi");
+  fisEylem: typeof import("../src/components/magaza/fis-eylemleri");
+  fisTamamla: typeof import("../src/components/magaza/fis-tamamla");
+  fisAc: typeof import("../src/components/magaza/fis-ac-formu");
+  sayimAc: typeof import("../src/components/magaza/sayim-ac-formu");
+  dosya: typeof import("../src/components/magaza/sayim-dosyasi");
+  acilis: typeof import("../src/components/magaza/acilis-uyarisi");
+};
+let m: M;
+let ortam: SahteOrtam;
+let navigator: { onLine: boolean; userAgent: string; maxTouchPoints: number };
+let acilan: { kaldir(): void }[] = [];
+let yenilendi = 0;
+const globaller = globalThis as unknown as Record<string, unknown>;
+const eskiler = { requestAnimationFrame: globaller.requestAnimationFrame, cancelAnimationFrame: globaller.cancelAnimationFrame };
+
+before(async () => {
+  Object.assign(globalThis, { requestAnimationFrame: (fn: () => void) => setTimeout(fn, 0), cancelAnimationFrame: clearTimeout });
+  sahte(require.resolve("server-only"), {});
+  sahte(src("server/actions/bolum-sayimi.ts"), eylemler("bolumSayimiBolumleri", "bolumSayimiHicbirindeYok", "bolumSayimindanCikar", "bolumSayimiBastanSay"));
+  sahte(
+    src("server/actions/stok-belgesi.ts"),
+    eylemler("stokSayimCihazlari", "stokSayiminiBitir", "stokSaymayaDevam", "stokSayiminiOnayla", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek", "stokIptalOzeti", "stokTamamlamaOnizlemesi", "stokBelgesiniTamamla", "stokSayiminiAcilisaCevir", "stokSayiminiAcilisIsaretle", "stokBelgesiAc", "stokAyniBelgeNo"),
+  );
+  sahte(src("server/actions/magaza-sayim.ts"), eylemler("magazaSayimiAc"));
+  sahte(src("server/actions/magaza-depo-bolumu.ts"), eylemler("magazaOkutmaBolumuDegistir", "magazaBolumuEkle", "magazaDepoBolumuKaydet"));
+  sahte(src("server/actions/magaza-urun.ts"), eylemler("magazaSayimRafNotlari", "magazaSayimRafNotunuDegistir", "magazaRafNotlari", "magazaRafNotlariniTasi"));
+  sahte(src("server/actions/magaza-sayim-dosya.ts"), eylemler("magazaSayimDosyalari", "magazaSayimDosyasiniGeriAl", "magazaSayimDosyasiOnizle", "magazaSayimDosyasiYukle"));
+  sahte(src("server/actions/magaza-mal-kabul-dosya.ts"), eylemler("magazaMalKabulDosyalari", "magazaMalKabulDosyasiniGeriAl", "magazaMalKabulDosyasiOnizle", "magazaMalKabulDosyasiYukle"));
+  sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
+  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: () => {} });
+  const depo = new Map<string, unknown>();
+  sahte(src("components/magaza/sayim-depo.ts"), {
+    cihazKimligi: () => "tel-0123456789abcdef0001",
+    depoAc: async () => ({ oku: async (k: string) => depo.get(k), yaz: async (k: string, v: unknown) => void depo.set(k, v), degistir: async (k: string, fn: (v: unknown) => unknown) => (depo.set(k, fn(depo.get(k))), depo.get(k)) }),
+  });
+  sahte(src("components/magaza/sayim-gonder.ts"), {
+    sayimIstegi: async () => ({ ok: true, status: 200, headers: new Headers(), json: async () => ({ belge: BELGE, ozet: { urun: 0, adet: 0 }, urunler: [], bilinmeyenler: [], kapsamUrun: null, son: [], ...BOLUMLUK }) }),
+  });
+  m = {
+    bitir: await import("../src/components/magaza/sayim-bitir"),
+    ekran: await import("../src/components/magaza/sayim-ekrani"),
+    bolumOnay: await import("../src/components/magaza/bolum-onay-paneli"),
+    onay: await import("../src/components/magaza/sayim-onay-paneli"),
+    eylem: await import("../src/components/magaza/sayim-eylemleri"),
+    rafNotu: await import("../src/components/magaza/sayim-raf-notu"),
+    rafNotlari: await import("../src/components/magaza/raf-notu-listesi"),
+    fisEylem: await import("../src/components/magaza/fis-eylemleri"),
+    fisTamamla: await import("../src/components/magaza/fis-tamamla"),
+    fisAc: await import("../src/components/magaza/fis-ac-formu"),
+    sayimAc: await import("../src/components/magaza/sayim-ac-formu"),
+    dosya: await import("../src/components/magaza/sayim-dosyasi"),
+    acilis: await import("../src/components/magaza/acilis-uyarisi"),
+  };
+});
+after(() => void Object.assign(globalThis, eskiler));
+const kur = (dil: SubeDili) => {
+  navigator = { onLine: true, userAgent: "", maxTouchPoints: 0 };
+  const depo = { getItem: () => null, setItem() {}, removeItem() {} };
+  ortam = sahteOrtam({
+    window: { location: { pathname: "/panel/magaza/sayim/31", reload() {} }, setTimeout, clearTimeout, setInterval, clearInterval, localStorage: depo, sessionStorage: depo, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) },
+    document: { documentElement: { lang: dil }, visibilityState: "visible", hidden: false },
+    navigator,
+  });
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: depo });
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, value: depo });
+};
+beforeEach(() => {
+  sunucu.yazilan = [];
+  sunucu.cevap = {};
+  yenilendi = 0;
+});
+const kapat = () => {
+  acilan.forEach((s) => s.kaldir());
+  acilan = [];
+  ortam.kaldir();
+};
+/** Eyleme gelindiğinde cihazda internet yok: ekran önceki okumaları yaptı, istek gitmeden düşer */
+const cevrimdisiYap = (eylem: string) => {
+  sunucu.cevap[eylem] = kopuk;
+  navigator.onLine = false;
+};
+afterEach(() => {
+  toast.dismiss();
+  kapat();
+});
+
+type Oge = ReactElement<Record<string, unknown>>;
+const otur = async () => {
+  for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 1));
+};
+const ac = <P extends object>(Bilesen: (p: P) => React.ReactNode, props: P): Sahne<P> => {
+  const s = sahne<P>(Bilesen, props, { baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { refresh: () => void yenilendi++, push() {} }]]) });
+  acilan.push(s);
+  return s;
+};
+const cagir = async (e: Oge | undefined, ad: string, olay = "onClick", ...arg: unknown[]) => {
+  assert.ok(e, `${ad} ekranda yok`);
+  assert.ok(!e.props.disabled, `${ad} kapalı`);
+  (e.props[olay] as (...a: unknown[]) => void)(...arg);
+  await otur();
+};
+const bas = <P extends object>(s: Sahne<P>, ad: string, deger?: unknown) => cagir(s.bul((e) => ad in e.props && (deger === undefined || e.props[ad] === deger))[0], ad);
+/** Öğenin ekrandaki yazısı; kodlu satırın altında Kopyala durur (metne girmez) */
+const kopyalanir = (u: Oge): string => {
+  const html = renderToStaticMarkup(u);
+  const metin = html
+    .replace(/<button[\s\S]*?<\/button>/g, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&#x27;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .trim();
+  if (/\(P-\d{3}\)$/.test(metin)) assert.match(html, /data-kopyala/, `Kopyala yok: ${metin}`);
+  return metin;
+};
+/** Ekrandaki kırmızı satır */
+const hatasi = <P extends object>(s: Sahne<P>): string => {
+  const l = s.bul((e) => (turAdi(e) === "Uyari" && e.props.alert === true) || (typeof e.type === "string" && e.props.role === "alert"));
+  // Onay panelinin iki penceresi (soru ve onay) aynı satırı taşır; ekranda yalnız biri açıktır
+  const metinler = [...new Set(l.map(kopyalanir))];
+  assert.equal(metinler.length, 1, `tek uyarı satırı: ${metinler.join(" | ")}`);
+  return metinler[0];
+};
+/** Ekranın içindeki bileşenin kendi sahnesi, ekranın o anki değerleriyle */
+const ic = <P extends object>(s: Sahne<P>, ...proplar: string[]) => {
+  const e = s.tek((x) => typeof x.type === "function" && proplar.every((p) => p in x.props));
+  return ac(e.type as (p: Record<string, unknown>) => React.ReactNode, e.props);
+};
+const yazilan = (value: string) => ({ target: { value } });
+
+const BELGE = { id: 31, durum: "sayiliyor", surum: 1, kapsam: "bolum", kategoriler: [], acilis: false, okutmayaAcik: true };
+const BOLUMLUK = { bolumler: [{ id: 1, ad: "Raf A", arsiv: false, urun: 2, adet: 5 }, { id: 2, ad: "Raf B", arsiv: false, urun: 0, adet: 0 }], bolumsuz: { urun: 0, adet: 0 }, varsayilanBolum: null };
+const cihazlar = (ek: object = {}) => () => ({ ok: true, data: { belge: { surum: 3, durum: "sayiliyor" }, cihazlar: [], kasa: "destekliyor", simdi: "2026-12-28T09:00:00.000Z", ...ek } });
+const bitirAc = async (dil: SubeDili, ek: object = {}) => {
+  sunucu.cevap.stokSayimCihazlari = cihazlar(ek);
+  const s = ac(m.bitir.SayimBitir, { belgeId: 31, surum: 3, sube: "s", kisiId: 1, dil });
+  await bas(s, "data-sayim-bitir");
+  return s;
+};
+/** Okutulmayan bir bölüm "Boş" diye yanıtlanıp bitirilir: önce yanıt, sonra bitirme yazılır */
+const bosBolumluBitir = async (dil: SubeDili) => {
+  const s = await bitirAc(dil, { bolumSayimi: { bolumler: [{ id: 1, ad: "Raf A", durum: "sayiliyor", okutuldu: false, yanit: null }], eklenebilir: [], yeniden: [] } });
+  await cagir(s.bul((e) => "onYanit" in e.props)[0], "boş bölüm sorusu", "onYanit", 1, "bos");
+  await bas(s, "data-bitir-onay");
+  return s;
+};
+/** Raf A'da 7 okutuldu (kayıtlı 5), Raf B'de 3 kayıtlı: toplam artıyor, Raf B de sayılsın mı diye sorulur */
+const ARTAN = { urunId: 7, ad: "Yastık", barkod: null, sku: null, nitelik: "", sayilan: 7, cikarildi: false, kasadaYok: false, hesap: { an: 1, beklenen: 8, adli: 8, adsiz: false, adsizBastan: false, belgeToplami: 0, bolumler: [{ id: 1, sayilan: 7, ilk: 1, kayitli: 5, mal: 7 }], oteki: [[2, 3]] } };
+const bolumOnayAc = (dil: SubeDili, satirlar: object[] = []) =>
+  ac(m.bolumOnay.BolumOnayPaneli, {
+    belgeId: 31, surum: 3, dil, yerel: "tr-TR", egitim: false, kasa: "destekliyor",
+    onay: { bolumler: [{ id: 1, ad: "Raf A", durum: "bitti" }], adlar: [[1, "Raf A"], [2, "Raf B"]], tamami: false, satirlar, degismeyen: 1, sigmayan: 0, eskiOkutma: 0, onceki: [], bilinmeyenler: [], hicbiriKasadaYok: false, telefonlar: [], telefonlaSayildi: false, yolda: { sayi: 0, belgeler: [] } },
+  } as unknown as Parameters<typeof m.bolumOnay.BolumOnayPaneli>[0]);
+/** Nedeni sorulan eylem (iptal, geri çek) ve saymaya devam */
+const eylemiYap = async <P extends object>(s: Sahne<P>, eylem: string) => {
+  await bas(s, "data-eylem", eylem);
+  if (eylem !== "devam") await cagir(s.bul((e) => "data-neden" in e.props)[0], "neden", "onChange", yazilan("Yanlış açıldı"));
+  await bas(s, "data-eylem-onay");
+  return hatasi(s);
+};
+const DOSYA = { cihaz: "dosya-1", dosyaAdi: "sayim.csv", yukleyen: null, an: "2026-12-28T09:00:00.000Z", satir: 3, geriAlinan: 0, durum: "yuklendi" };
+const SAYILAR = { toplam: 3, hata: 0, uyari: 0, gecerli: 3, yazilacak: 3, urun: 3, adet: 9, onceden: 0, bekleyen: 0, sifir: 0 };
+const dosyaAc = (dil: SubeDili, tur: "sayim" | "mal_kabul") => {
+  for (const ad of ["magazaSayimDosyasiOnizle", "magazaMalKabulDosyasiOnizle"]) sunucu.cevap[ad] = () => ({ ok: true, deger: { tur: "onizleme", dosyaAdi: "sayim.csv", ozet: "o", sayilar: SAYILAR, notlar: [], satirlar: [] } });
+  return ac(m.dosya.SayimDosyaEkrani, { tur, subeId: "s", belgeId: 31, dil, yerel: "tr-TR", saatDilimi: "Europe/Istanbul", acik: true, dosyalar: [DOSYA] } as unknown as Parameters<typeof m.dosya.SayimDosyaEkrani>[0]);
+};
+const dosyaGeriAl = async (dil: SubeDili, tur: "sayim" | "mal_kabul") => {
+  const s = dosyaAc(dil, tur);
+  await bas(s, "data-dosya-geri-al");
+  await bas(s, "data-dosya-geri-onay");
+  return hatasi(s);
+};
+const dosyaYukle = async (dil: SubeDili, tur: "sayim" | "mal_kabul") => {
+  const s = dosyaAc(dil, tur);
+  await cagir(s.bul((e) => "data-dosya-input" in e.props)[0], "dosya", "onChange", { target: { files: [new File(["a;b"], "sayim.csv", { type: "text/csv" })] } });
+  await bas(s, "data-dosya-yukle");
+  return hatasi(s);
+};
+const fisTamamlaAc = async (dil: SubeDili, bolumSorulari: object[] = []) => {
+  sunucu.cevap.stokTamamlamaOnizlemesi = () => ({ ok: true, data: { belge: { surum: 3, durum: "taslak" }, cihazlar: [], kasa: { durum: "destekliyor" }, simdi: new Date().toISOString(), ozet: { urun: 1, adet: 1 }, engeller: [], bolumSorulari } });
+  const s = ac(m.fisTamamla.FisTamamla, { tur: "cikis", belgeId: 31, surum: 3, sube: "s", kisiId: 1, dil });
+  await bas(s, "data-fis-tamamla");
+  return s;
+};
+
+/** Ekran, yanıtı kaybolan eylem ve ekranda görünen uyarı */
+const EKRANLAR: [ad: string, eylem: string, yap: (dil: SubeDili) => Promise<string>][] = [
+  ["sayımı bitir", "stokSayiminiBitir", async (dil) => {
+    const s = await bitirAc(dil);
+    await bas(s, "data-bitir-onay");
+    return hatasi(s);
+  }],
+  ["bitirmeden önce boş bölüm yanıtı", "bolumSayimiBolumleri", async (dil) => {
+    const s = await bosBolumluBitir(dil);
+    return hatasi(s);
+  }],
+  ["baştan sayılacak ürün hiçbirinde yok", "bolumSayimiHicbirindeYok", async (dil) => {
+    const s = await bitirAc(dil, { bolumSayimi: { bolumler: [], eklenebilir: [], yeniden: [{ urunId: 7, ad: "Yastık", nitelik: "", tamam: false, yok: false }] } });
+    await cagir(s.bul((e) => "onYok" in e.props)[0], "hiçbirinde yok", "onYok", 7, true);
+    return hatasi(s);
+  }],
+  ["okutmaların bölümünü değiştir", "magazaOkutmaBolumuDegistir", async (dil) => {
+    const s = ac(m.ekran.SayimEkrani, { sube: "s", kisiId: 1, belge: BELGE, dil, okuyucu: false, bolumler: BOLUMLUK } as unknown as Parameters<typeof m.ekran.SayimEkrani>[0]);
+    await otur();
+    await cagir(s.bul((e) => typeof e.props.onTasi === "function" && "satirlar" in e.props)[0], "başka bölüme", "onTasi", 1);
+    await cagir(s.bul((e) => "haric" in e.props && "onSec" in e.props)[0], "bölüm seçimi", "onSec", 2);
+    return hatasi(ic(s, "haric", "onSec"));
+  }],
+  ["bölüm sayımını onayla", "stokSayiminiOnayla", async (dil) => {
+    const s = bolumOnayAc(dil);
+    await bas(s, "data-onayla");
+    await bas(s, "data-onay-onay");
+    return hatasi(s);
+  }],
+  ["bölüm sayımını yeniden okutmaya aç", "stokSaymayaDevam", async (dil) => {
+    const s = bolumOnayAc(dil, [ARTAN]);
+    await bas(s, "data-baska-bolum", 2);
+    await bas(s, "data-soru-onay");
+    return hatasi(s);
+  }],
+  ["sayımı onayla", "stokSayiminiOnayla", async (dil) => {
+    const s = ac(m.onay.SayimOnayPaneli, { belgeId: 31, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0 }, egitim: false, kasa: "destekliyor" } as Parameters<typeof m.onay.SayimOnayPaneli>[0]);
+    await bas(s, "data-onayla");
+    await bas(s, "data-onay-onay");
+    return hatasi(s);
+  }],
+  ["saymaya devam", "stokSaymayaDevam", (dil) => eylemiYap(ac(m.eylem.SayimEylemleri, { belgeId: 31, surum: 3, durum: "incelemede", dil }), "devam")],
+  ["sayımı iptal et", "stokBelgesiniIptalEt", (dil) => eylemiYap(ac(m.eylem.SayimEylemleri, { belgeId: 31, surum: 3, durum: "incelemede", dil }), "iptal")],
+  ["sayımı geri çek", "stokBelgesiniGeriCek", (dil) => eylemiYap(ac(m.eylem.SayimEylemleri, { belgeId: 31, surum: 3, durum: "onaylandi", dil }), "geri_cek")],
+  ["açılış sayımına çevir", "stokSayiminiAcilisaCevir", async (dil) => {
+    const s = ac(m.acilis.AcilisUyarisi, { belgeId: 31, surum: 3, dil, cevrilebilir: true });
+    await bas(s, "data-acilisa-cevir");
+    await bas(s, "data-acilisa-cevir-onay");
+    return hatasi(s);
+  }],
+  ["açılış sayımı olarak işaretle", "stokSayiminiAcilisIsaretle", async (dil) => {
+    const s = ac(m.acilis.AcilisUyarisi, { belgeId: 31, surum: 3, dil, cevrilebilir: true, isaret: true });
+    await bas(s, "data-acilisa-cevir");
+    await bas(s, "data-acilisa-cevir-onay");
+    return hatasi(s);
+  }],
+  ["sayım aç", "magazaSayimiAc", async (dil) => {
+    const s = ac(m.sayimAc.SayimAcFormu, { sube: "s", dil, kategoriler: [], acilisSecilebilir: false, okuyucu: false });
+    await cagir(s.bul((e) => e.type === "form")[0], "form", "onSubmit", { preventDefault() {} });
+    return hatasi(s);
+  }],
+  ["sayımda yanlış raf notunu değiştir", "magazaSayimRafNotunuDegistir", async (dil) => {
+    sunucu.cevap.magazaSayimRafNotlari = () => ({ ok: true, raflar: ["R1"], urunler: [{ urunId: 7, ad: "Yastık", nitelik: "", raflar: ["R1"] }] });
+    const s = ac(m.rafNotu.SayimRafNotu, { belgeId: 31, dil, okuyucu: false });
+    await bas(s, "data-raf-notunu-degistir");
+    await cagir(s.bul((e) => "data-raf-notu-eski" in e.props)[0], "yanlış raf", "onChange", yazilan("R1"));
+    await cagir(s.bul((e) => "data-raf-notu-yeni" in e.props)[0], "doğru raf", "onChange", yazilan("R2"));
+    await bas(s, "data-raf-notu-onay");
+    return hatasi(s);
+  }],
+  ["transferin raf notlarını taşı", "magazaRafNotlariniTasi", async (dil) => {
+    sunucu.cevap.magazaRafNotlari = () => ({ ok: true, urunler: [{ urunId: 7, ad: "Yastık", nitelik: "", raflar: ["R1"] }] });
+    const s = ac(m.rafNotlari.RafNotlariniTasi, { belgeId: 31, n: 1, dil });
+    await bas(s, "data-raf-notlarini-tasi");
+    await bas(s, "data-raf-notu-onay");
+    return hatasi(s);
+  }],
+  ["belge aç", "stokBelgesiAc", async (dil) => {
+    const s = ac(m.fisAc.FisAcFormu, { tur: "transfer", sube: "s", dil, ulke: "KE", numune: false, depolar: [{ id: 4, ad: "Depo" }] });
+    await cagir(s.bul((e) => e.type === "form")[0], "form", "onSubmit", { preventDefault() {} });
+    return hatasi(s);
+  }],
+  ["belgeyi iptal et", "stokBelgesiniIptalEt", (dil) => eylemiYap(ac(m.fisEylem.FisEylemleri, { tur: "mal_kabul", belgeId: 31, surum: 3, durum: "taslak", dil }), "iptal")],
+  ["belgeyi geri çek", "stokBelgesiniGeriCek", (dil) => eylemiYap(ac(m.fisEylem.FisEylemleri, { tur: "mal_kabul", belgeId: 31, surum: 3, durum: "onaylandi", dil }), "geri_cek")],
+  ["belgeyi tamamla", "stokBelgesiniTamamla", async (dil) => {
+    const s = await fisTamamlaAc(dil);
+    await bas(s, "data-tamamla-onay");
+    return hatasi(s);
+  }],
+  ["belgede hangi bölümden alındı", "magazaOkutmaBolumuDegistir", async (dil) => {
+    // Yanıt kaybolunca sorular yeniden okunur; o da okunamıyor: yazıldığı bilinmiyor
+    const s = await fisTamamlaAc(dil, [{ urunId: 7, ad: "Yastık", adet: 1, bolumler: [{ id: 1, ad: "Raf A" }, { id: 2, ad: "Raf B" }] }]);
+    sunucu.cevap.stokTamamlamaOnizlemesi = kopuk;
+    const soru = ic(s, "sorular");
+    await bas(soru, "data-bolum-yanit-secenegi", 1);
+    return hatasi(soru);
+  }],
+  ...(["sayim", "mal_kabul"] as const).flatMap((tur): typeof EKRANLAR => {
+    const b = tur === "sayim" ? "magazaSayimDosyasi" : "magazaMalKabulDosyasi";
+    return [
+      [`${tur}: dosyayı yükle`, `${b}Yukle`, (dil) => dosyaYukle(dil, tur)],
+      [`${tur}: dosyayı geri al`, `${b}niGeriAl`, (dil) => dosyaGeriAl(dil, tur)],
+    ];
+  }),
+];
+
+for (const [ad, eylem, yap] of EKRANLAR)
+  test(`${ad}: yanıt kaybolunca 'yapılmış olabilir' ve kod, istek hiç gitmediyse 'Kaydedilmedi'`, async () => {
+    // Uyarı sayfanın dilinde kurulur; İngilizce mağazada sayfa Türkçe olsa da İngilizce gösterilir
+    for (const [sayfa, dil] of [["tr", "tr"], ["en", "en"], ["tr", "en"]] as const) {
+      kur(sayfa);
+      sunucu.yazilan = [];
+      sunucu.cevap = {};
+      yanitsiz(eylem);
+      assert.match(await yap(dil), dil === "tr" ? /^Panelden yanıt gelmedi; kayıt yapılmış olabilir\. .+\(P-202\)$/ : /^No answer from the panel; it may have been saved\. .+\(P-202\)$/, `sayfa ${sayfa}, mağaza ${dil}`);
+      assert.deepEqual(sunucu.yazilan.filter((x) => x === eylem), [eylem]);
+      kapat();
+    }
+    kur("tr");
+    sunucu.cevap = {};
+    cevrimdisiYap(eylem);
+    assert.match(await yap("tr"), /^Kaydedilmedi: .*\(P-201\)$/, "istek gitmedi");
+    kapat();
+    // Sunucunun söylediği neden ve kod da ekranda kalır
+    kur("en");
+    sunucu.cevap = {};
+    sunucu.cevap[eylem] = () => (METINLI.test(eylem) ? { ok: false, kod: "genel", metin: P101 } : { ok: false, error: P101 });
+    assert.match(await yap("en"), /^Not saved: .*\(P-101\)$/, "sunucunun ret cümlesi");
+  });
+
+// ---------------------------------------------------------------- İki adımlı işler
+
+type Bildirim = { type?: string; title?: unknown; description?: unknown };
+const sonBildirimler = (gecmis: number) => (toast.getHistory() as Bildirim[]).slice(gecmis);
+
+test("sayımı bitir: bölüm yanıtları yazıldı, bitirme düştü → önce yazılan, sonra neden; ilk adım düşerse yalnız neden", async () => {
+  for (const [dil, once] of [["tr", "Bölüm yanıtları kaydedildi, sayım bitirilirken sorun çıktı. "], ["en", "The section answers were saved; something failed while finishing the count. "]] as const) {
+    kur(dil);
+    sunucu.yazilan = [];
+    sunucu.cevap.stokSayiminiBitir = () => ({ ok: false, error: P101 });
+    let metin = hatasi(await bosBolumluBitir(dil));
+    assert.ok(metin.startsWith(once) && metin.endsWith("(P-101)"), metin);
+    assert.deepEqual(sunucu.yazilan, ["bolumSayimiBolumleri"]);
+    yanitsiz("stokSayiminiBitir");
+    metin = hatasi(await bosBolumluBitir(dil));
+    assert.ok(metin.startsWith(once) && metin.endsWith("(P-202)"), metin);
+    // Bölüm yanıtı yoksa ya da ilk adım düştüyse önce yazılan bir şey yoktur
+    const s = await bitirAc(dil);
+    await bas(s, "data-bitir-onay");
+    assert.doesNotMatch(hatasi(s), /Bölüm yanıtları|section answers/);
+    sunucu.yazilan = [];
+    sunucu.cevap.bolumSayimiBolumleri = () => ({ ok: false, error: P101 });
+    assert.doesNotMatch(hatasi(await bosBolumluBitir(dil)), /Bölüm yanıtları|section answers/);
+    assert.deepEqual(sunucu.yazilan, [], "bitirme hiç istenmedi");
+    delete sunucu.cevap.bolumSayimiBolumleri;
+    kapat();
+  }
+  kur("tr");
+});
+
+test("okutmaya dön ve bölüm ekle: sayım açıldı, bölüm eklenemedi → pencere kapanır, bildirim sayımın açıldığını söyler", async () => {
+  for (const [dil, once] of [["tr", "Sayım yeniden okutmaya açıldı, bölüm eklenirken sorun çıktı"], ["en", "The count is open for scanning again; something failed while adding the section"]] as const)
+    for (const kod of ["P-101", "P-202"] as const) {
+      kur(dil);
+      sunucu.yazilan = [];
+      sunucu.cevap = {};
+      if (kod === "P-202") yanitsiz("bolumSayimiBolumleri");
+      else sunucu.cevap.bolumSayimiBolumleri = () => ({ ok: false, error: P101 });
+      yenilendi = 0;
+      const gecmis = toast.getHistory().length;
+      const s = bolumOnayAc(dil, [ARTAN]);
+      await bas(s, "data-baska-bolum", 2);
+      await bas(s, "data-soru-onay");
+      const l = sonBildirimler(gecmis);
+      assert.deepEqual(l.map((b) => [b.type, b.title]), [["error", once]]);
+      assert.match(String(l[0].description), dil === "tr" ? /^(Kaydedilmedi|Panelden yanıt gelmedi)/ : /^(Not saved|No answer from the panel)/);
+      assert.ok(String(l[0].description).endsWith(`(${kod})`), String(l[0].description));
+      assert.equal(sunucu.yazilan[0], "stokSaymayaDevam");
+      // Sayım açıldı: sayfa yenilenir, bu panel kalkar; pencerede hata kalmaz
+      assert.equal(yenilendi, 1);
+      assert.equal(s.bul((e) => turAdi(e) === "Uyari" && e.props.alert === true).length, 0);
+      assert.ok(s.bul((e) => turAdi(e) === "Dialog").every((e) => e.props.open === false));
+      kapat();
+    }
+  kur("tr");
+});
+
+test("bölüm sayımının onayı: hiçbir şey yazılmadıysa düğme yerinde kalır, yazılmış olabilirse önce sayfa yenilenir", async () => {
+  for (const [kod, cevap, yeniden] of [
+    ["P-101", () => ({ ok: false, error: P101 }), true],
+    ["P-202", kopuk, false],
+    ["belge değişti", () => ({ ok: false, error: "Belge başka ekranda değişti" }), false],
+  ] as [string, () => Sonuc | Promise<Sonuc>, boolean][]) {
+    kur("tr");
+    sunucu.cevap.stokSayiminiOnayla = cevap;
+    const s = bolumOnayAc("tr");
+    await bas(s, "data-onayla");
+    await bas(s, "data-onay-onay");
+    assert.equal(s.bul((e) => "data-onay-onay" in e.props).length === 1, yeniden, kod);
+    kapat();
+  }
+  kur("tr");
+});
+
+test("belgede bölüm düzeltmesinin yanıtı kayboldu: 'yapılmış olabilir' satırı, sonraki dokunuş da ulaşamazsa yerinde kalır", async () => {
+  kur("tr");
+  const s = await fisTamamlaAc("tr", [{ urunId: 7, ad: "Yastık", adet: 1, bolumler: [{ id: 1, ad: "Raf A" }, { id: 2, ad: "Raf B" }] }]);
+  const soru = ic(s, "sorular");
+  const bolum = async (id: number) => {
+    await bas(soru, "data-bolum-yanit-secenegi", id);
+    soru.ciz(s.tek((e) => "sorular" in e.props).props);
+  };
+  sunucu.cevap.magazaOkutmaBolumuDegistir = () => ({ ok: true, data: { okutma: 1, okutmaIds: ["o1"] } });
+  await bolum(1);
+  assert.equal(soru.bul((e) => e.props.role === "alert").length, 0);
+  yanitsiz("magazaOkutmaBolumuDegistir");
+  await bolum(2);
+  assert.match(hatasi(soru), /kayıt yapılmış olabilir\. .+\(P-202\)$/);
+  cevrimdisiYap("magazaOkutmaBolumuDegistir");
+  await bolum(2);
+  assert.match(hatasi(soru), /kayıt yapılmış olabilir\. .+\(P-202\)$/, "ilk istek yazılmış olabilir: 'Kaydedilmedi' denmez");
+});
+
+// ---------------------------------------------------------------- Bütün mağaza ekranlarının kaynağı
+
+/**
+ * Hatası okunmadan düşürülen eylemler ve nedenleri. Yeni bir yazma buraya düşerse test kırılır: `eylemSonucu` ile çağrılır,
+ * dönen cümle gösterilir. "kalan": ürün ve bölüm tanımı ekranları, sayım ve belge ekranı değil; hâlâ genel cümle yazıyorlar
+ */
+const DUSEN: Record<string, "okuma" | "kendisi yeniden dener" | "kalan"> = {
+  "bolum-gecmisi.tsx magazaBolumTasimalari": "okuma",
+  "bolum-gecmisi.tsx magazaBolumTasimasininUrunleri": "okuma",
+  "bolum-notlari.tsx magazaDepoBolumuKaydet": "kalan",
+  "bolum-toplu-ekle.tsx magazaDepoBolumleriniEkle": "kalan",
+  "bolumler-arasi.tsx magazaTasimadaAra": "okuma",
+  "bolumler-arasi.tsx magazaBolumdekiler": "okuma",
+  // Aynı işlem numarasıyla bekler ve yeniden gider, iki kez yazılmaz
+  "bolumler-arasi.tsx magazaBolumTasi": "kendisi yeniden dener",
+  "bolumler-arasi.tsx magazaUrunBul": "okuma",
+  "depo-bolumleri.tsx is": "kalan",
+  "depo-bolumleri.tsx magazaDepoBolumuKaydet": "kalan",
+  "etiket-penceresi.tsx magazaEtiketOzeti": "okuma",
+  "etiket-penceresi.tsx magazaIciKodlariVer": "kalan",
+  "fis-ac-formu.tsx stokAyniBelgeNo": "okuma",
+  "raf-notu-listesi.tsx magazaRafNotlari": "okuma",
+  "sayim-bitir.tsx stokSayimCihazlari": "okuma",
+  "sayim-dosyasi.tsx magazaMalKabulDosyalari": "okuma",
+  "sayim-dosyasi.tsx magazaSayimDosyalari": "okuma",
+  // "Sonra gider" yazar, bağlantı gelince aynı ad yeniden gider
+  "sayim-ekrani.tsx magazaBolumuEkle": "kendisi yeniden dener",
+  "sayim-eylemleri.tsx stokIptalOzeti": "okuma",
+  "sayim-raf-notu.tsx magazaSayimRafNotlari": "okuma",
+  "stok-ozeti-indir.tsx magazaStokOzetiDosyasi": "okuma",
+  "toplu-islem.tsx magazaTopluOnizle": "okuma",
+  "toplu-islem.tsx magazaTopluUygula": "kalan",
+  "urun-arama.tsx magazaUrununuAc": "okuma",
+  "urun-arsiv.tsx magazaUrunuArsivle": "kalan",
+  "urun-bul-ekrani.tsx f": "okuma",
+  "urun-bul-ekrani.tsx magazaUrunAdlaBul": "okuma",
+  "urun-formu.tsx magazaUrunuKaydet": "kalan",
+};
+
+test("mağaza ekranlarında yazan eylemin hatası okunmadan düşürülmez", () => {
+  const l = yazmaHatalari();
+  assert.deepEqual([...new Set(l.map((x) => `${x.dosya} ${x.eylem}`))].sort(), Object.keys(DUSEN).sort(), l.map((x) => `${x.dosya}:${x.satir} ${x.eylem}`).join("\n"));
+});

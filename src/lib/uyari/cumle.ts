@@ -171,4 +171,6 @@ function cevir(metin: string, dil: Dil): string | null {
 /** Kodlu cümle ekranın dilinde; zaten o dildeyse ya da tanınmıyorsa olduğu gibi */
 export const uyariCevir = (metin: string, dil: Dil): string => cevir(metin, dil) ?? metin;
 
-hataKalibiKaydet({ en: (metin) => cevir(metin, "en"), ingilizceMi: (metin) => cevir(metin, "tr") !== null });
+const ingilizceMi = (metin: string): boolean => cevir(metin, "tr") !== null;
+// Tarayıcıda kurulan cümle sayfanın dilindedir: İngilizce sayfada mağaza ekranına zaten İngilizce gelir, olduğu gibi kalır
+hataKalibiKaydet({ en: (metin) => cevir(metin, "en") ?? (ingilizceMi(metin) ? metin : null), ingilizceMi });

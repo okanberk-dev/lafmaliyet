@@ -186,7 +186,8 @@ test("hatasını kendi satırında gösteren ekran: atılan eylem de sonuç olur
   assert.doesNotMatch(ciz("Sayılacak bölüm seçin"), /data-kopyala/);
 });
 
-test("mağaza sayımı: yanıtı gelmeyen yazma 'toplanamadı' ya da 'değiştirilemedi' demez", () => {
+// Öbür mağaza ekranları gerçek bileşenleriyle, hatası düşürülen eylemlerin listesiyle birlikte: tests/uyari-magaza-ekranlari.test.ts
+test("mağaza sayımı: toplama, toplama onayı, yeni bölüm ve bölüm adı eylemSonucu ile yazılır", () => {
   for (const [f, eylemler] of [
     ["sayim-topla.tsx", ["sayimToplamasiOnizle", "sayimlariTopla"]],
     ["toplama-belgesi.tsx", ["stokSayiminiOnayla"]],

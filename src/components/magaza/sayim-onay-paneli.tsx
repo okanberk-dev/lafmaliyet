@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Checkbox } from "@/components/ui/form";
 import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uyarisi";
 import { gerekenIsaretler, isaretlerTamam, noktaIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
@@ -123,17 +123,13 @@ export function SayimOnayPaneli({
     }
     setHata(null);
     basla(async () => {
-      try {
-        const r = await stokSayiminiOnayla(belgeId, { sayilmayanlar: gidecek, surum, ...(noktalar ? { bakilan: isaretli } : {}) });
-        if (!r.ok) {
-          setHata(sayimEylemHatasi(r.error));
-          return;
-        }
-        setAcik(false);
-        router.refresh();
-      } catch {
-        setHata({ kod: "genel", metin: "" });
+      const r = await eylemSonucu(() => stokSayiminiOnayla(belgeId, { sayilmayanlar: gidecek, surum, ...(noktalar ? { bakilan: isaretli } : {}) }), "kayit");
+      if (!r.ok) {
+        setHata(sayimEylemHatasi(r.error));
+        return;
       }
+      setAcik(false);
+      router.refresh();
     });
   };
 

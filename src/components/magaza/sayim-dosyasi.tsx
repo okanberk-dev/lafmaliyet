@@ -5,6 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { actionErrorText } from "@/components/ui/action-error";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -24,6 +25,7 @@ import {
 import { sayimDosyaMetinleri, sayimDosyaSorunMetni, sayimDosyaYereli } from "@/lib/perakende/sayim-dosya-metin";
 import { anMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { cevrimdisi } from "@/lib/uyari/siniflandir";
 import { cn } from "@/lib/utils";
 import { magazaMalKabulDosyalari, magazaMalKabulDosyasiniGeriAl, magazaMalKabulDosyasiOnizle, magazaMalKabulDosyasiYukle } from "@/server/actions/magaza-mal-kabul-dosya";
 import { magazaSayimDosyalari, magazaSayimDosyasiniGeriAl, magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle } from "@/server/actions/magaza-sayim-dosya";
@@ -133,10 +135,13 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
     setHata({ kod: r.kod, metin: r.kod === "genel" ? hataMetni(r.metin, dil) : m.hata[r.kod] });
   };
 
-  /** Eylemin atılan hatası (ağ kesildi, panel güncellendi): Next'in kendi hataları geri atılır; cümle işin fiiliyle */
-  const atilan = (e: unknown, is: Exclude<Bekliyor, null>) => {
+  /**
+   * Eylemin atılan hatası (ağ kesildi, panel güncellendi): Next'in kendi hataları geri atılır. Yazan işin (yükleme, geri alma)
+   * yanıtı gelmediyse iş yapılmış olabilir, cümle onu söyler; okuyan iş (önizleme) yalnız nedeni
+   */
+  const atilan = (e: unknown, is: Exclude<Bekliyor, null>, gitmedi: boolean) => {
     unstable_rethrow(e);
-    setHata({ kod: "genel", metin: is === "geri" ? m.geriAlinamadi : m.hata.genel });
+    setHata({ kod: "genel", metin: hataMetni(actionErrorText(e, is === "yukle" || is === "geri" ? "kayit" : "oku", gitmedi), dil) });
   };
 
   /** Tek iş: ikinci tıklama ve başka iş sürerken gelen çağrı yok sayılır */
@@ -144,10 +149,11 @@ export function SayimDosyaEkrani({ tur = "sayim", subeId, belgeId, dil, yerel, s
     if (mesgul.current) return;
     mesgul.current = true;
     setBekliyor(is);
+    const oncesinde = cevrimdisi();
     try {
       await f();
     } catch (e) {
-      atilan(e, is);
+      atilan(e, is, oncesinde && cevrimdisi());
     } finally {
       mesgul.current = false;
       setBekliyor(null);

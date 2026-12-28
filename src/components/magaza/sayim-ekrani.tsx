@@ -917,9 +917,9 @@ export function SayimEkrani({
         setTasimaHatasi(dbm.belge.bekleyen);
         return;
       }
-      const r = await magazaOkutmaBolumuDegistir(ilkBelge.id, tasinan.okutmaId ? { okutmaId: tasinan.okutmaId } : { kaynakBolumId: tasinan.kaynak }, hedef).catch(() => null);
-      if (!r?.ok) {
-        setTasimaHatasi(r?.error ? depoBolumuHatasi(dil, r.error) : dbm.belge.genelHata);
+      const r = await eylemSonucu(() => magazaOkutmaBolumuDegistir(ilkBelge.id, tasinan.okutmaId ? { okutmaId: tasinan.okutmaId } : { kaynakBolumId: tasinan.kaynak }, hedef), "kayit");
+      if (!r.ok) {
+        setTasimaHatasi(depoBolumuHatasi(dil, r.error));
         return;
       }
       setTasinan(null);

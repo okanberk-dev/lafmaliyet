@@ -359,7 +359,11 @@ export function yazi(n: ReactNode): string {
   if (typeof n === "string" || typeof n === "number") return String(n);
   if (Array.isArray(n)) return n.map(yazi).join("");
   if ((n as { $$typeof?: symbol }).$$typeof === PORTAL) return yazi((n as unknown as { children: ReactNode }).children);
-  if (isValidElement(n)) return yazi((n.props as { children?: ReactNode }).children);
+  if (isValidElement(n)) {
+    // Kodlu uyarı satırı (kapali-metni.tsx) metnini prop'ta taşır
+    if (turAdi(n) === "KodluSatir") return String((n.props as { metin?: unknown }).metin ?? "");
+    return yazi((n.props as { children?: ReactNode }).children);
+  }
   return "";
 }
 

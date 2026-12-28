@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
-import { useActionTransition } from "@/components/ui/action-error";
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { fieldControl, Select } from "@/components/ui/form";
@@ -78,15 +79,11 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
   const degistir = () => {
     setHata(null);
     basla(async () => {
-      try {
-        const r = await magazaSayimRafNotunuDegistir(belgeId, { eski, yeni, urunIds: [...secili] });
-        if (!r.ok) return setHata(hataMetni(r.metin, dil));
-        setBilgi(m.degisti(r.urun));
-        setAcik(false);
-        router.refresh();
-      } catch {
-        setHata(genelMetin(dil));
-      }
+      const r = await eylemSonucu(() => magazaSayimRafNotunuDegistir(belgeId, { eski, yeni, urunIds: [...secili] }), "kayit");
+      if (!r.ok) return setHata(hataMetni("metin" in r ? r.metin : r.error, dil));
+      setBilgi(m.degisti(r.urun));
+      setAcik(false);
+      router.refresh();
     });
   };
 
@@ -123,7 +120,9 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
           <div className="flex flex-col gap-4 pb-2" lang={dil}>
             {hata ? (
               <Uyari ton="bad" alert>
-                <span data-raf-notu-hatasi="">{hata}</span>
+                <span data-raf-notu-hatasi="">
+                  <KodluSatir metin={hata} />
+                </span>
               </Uyari>
             ) : null}
             {veri && !veri.raflar.length ? <p className="text-sm text-ink-mute">{m.yok}</p> : null}

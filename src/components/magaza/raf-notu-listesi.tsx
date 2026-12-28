@@ -4,7 +4,8 @@ import { Loader2, MapPin } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
@@ -104,16 +105,12 @@ export function RafNotlariniTasi({ belgeId, n, dil }: { belgeId: number; n: numb
   const tasi = () => {
     setHata(null);
     basla(async () => {
-      try {
-        const r = await magazaRafNotlariniTasi(belgeId, [...secili]);
-        if (!r.ok) return setHata(hataMetni(r.metin, dil));
-        // Yanıtı gelmemiş ilk denemede ya da başkasınca taşındıysa sunucu yeniden yazmaz: sonuç yine taşınmış nottur
-        setBilgi(m.tasindi(r.urun || secili.size));
-        setAcik(false);
-        router.refresh();
-      } catch {
-        setHata(genelMetin(dil));
-      }
+      const r = await eylemSonucu(() => magazaRafNotlariniTasi(belgeId, [...secili]), "kayit");
+      if (!r.ok) return setHata(hataMetni("metin" in r ? r.metin : r.error, dil));
+      // Yanıtı gelmemiş ilk denemede ya da başkasınca taşındıysa sunucu yeniden yazmaz: sonuç yine taşınmış nottur
+      setBilgi(m.tasindi(r.urun || secili.size));
+      setAcik(false);
+      router.refresh();
     });
   };
 
@@ -152,7 +149,9 @@ export function RafNotlariniTasi({ belgeId, n, dil }: { belgeId: number; n: numb
           <div className="flex flex-col gap-3 pb-2" lang={dil}>
             {hata ? (
               <Uyari ton="bad" alert>
-                <span data-raf-notu-hatasi="">{hata}</span>
+                <span data-raf-notu-hatasi="">
+                  <KodluSatir metin={hata} />
+                </span>
               </Uyari>
             ) : null}
             {liste ? (

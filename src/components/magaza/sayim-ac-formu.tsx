@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { KodluSatir } from "@/components/panel/kapali-metni";
 import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
@@ -19,6 +20,7 @@ import { sayilacakSira, yerAnahtari, type SayilacakBolum, type SonTamSayim } fro
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import type { KategoriDugumu } from "@/lib/perakende/sayim-sozluk";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { uyariOku } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { magazaBolumuEkle } from "@/server/actions/magaza-depo-bolumu";
 import { magazaSayimiAc } from "@/server/actions/magaza-sayim";
@@ -166,24 +168,24 @@ export function SayimAcFormu({
         bolumIds = [...new Set([...sayilacaklar, ...yarimdan.current])];
         if (!bolumIds.length) return setHata(bm.ac.secin);
       }
-      try {
-        // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
-        const depo = depolar.length && yerId !== null ? { depo: yerId } : {};
-        const r = await magazaSayimiAc(
-          sube,
-          kapsam === "bolum" ? { kapsam: "bolum", bolumler: bolumIds, ...depo } : kapsam === "kategori" ? { kapsam: "bolum", kategoriler: [...secili], ...depo } : { kapsam, acilis: acilisSecilebilir && acilis, ...depo },
-        );
-        if (r.ok) {
-          if (kapsam === "bolum") for (const id of [...bolumIds].reverse()) sonBolumuYaz(sube, id);
-          router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
-        } else if (r.kod === "acik_sayim_var" && r.acikId) router.push(acikSayimYolu(r.acikId));
-        else if (r.depo) setHata(icDepoMetinleri(dil).hata[r.depo]);
-        else if (kapsam === "bolum" && r.kod === "genel") setHata(depoBolumuHatasi(dil, r.metin));
-        else setHata(m.acmaHatasi[r.kod] ?? m.acmaHatasi.genel);
-      } catch {
-        // Bağlantı yok ya da sunucu yanıt vermedi: metin şubenin dilinde (genel bildirim Türkçe olurdu)
-        setHata(m.acmaHatasi.genel);
-      }
+      // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
+      const depo = depolar.length && yerId !== null ? { depo: yerId } : {};
+      const r = await eylemSonucu(
+        () =>
+          magazaSayimiAc(
+            sube,
+            kapsam === "bolum" ? { kapsam: "bolum", bolumler: bolumIds, ...depo } : kapsam === "kategori" ? { kapsam: "bolum", kategoriler: [...secili], ...depo } : { kapsam, acilis: acilisSecilebilir && acilis, ...depo },
+          ),
+        "kayit",
+      );
+      if (r.ok) {
+        if (kapsam === "bolum") for (const id of [...bolumIds].reverse()) sonBolumuYaz(sube, id);
+        router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
+      } else if ("error" in r) setHata(depoBolumuHatasi(dil, r.error));
+      else if (r.kod === "acik_sayim_var" && r.acikId) router.push(acikSayimYolu(r.acikId));
+      else if (r.depo) setHata(icDepoMetinleri(dil).hata[r.depo]);
+      else if (r.kod === "genel" && (kapsam === "bolum" || uyariOku(r.metin))) setHata(depoBolumuHatasi(dil, r.metin));
+      else setHata(m.acmaHatasi[r.kod] ?? m.acmaHatasi.genel);
     });
   };
 
@@ -388,7 +390,7 @@ export function SayimAcFormu({
       ) : null}
       {hata ? (
         <p role="alert" className="text-sm text-bad">
-          {hata}
+          <KodluSatir metin={hata} />
         </p>
       ) : null}
       <div>
