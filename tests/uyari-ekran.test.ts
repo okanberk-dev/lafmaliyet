@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 
-import { createElement as h, isValidElement, type ReactElement } from "react";
+import { createElement as h, isValidElement, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { toast, useSonner, type ToastT } from "sonner";
 
@@ -13,6 +13,7 @@ import { AuthError } from "../src/app/giris/auth-ui";
 import { ErrorView } from "../src/components/panel/error-view";
 import { actionErrorText, catchingFormAction, toastUnreachable, tryAction } from "../src/components/ui/action-error";
 import { UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
+import { Field } from "../src/components/ui/form";
 import { KodluMetin } from "../src/components/ui/kodlu-metin";
 import { KopyaKutusu, KopyalaDugmesi, KOPYALANDI_MS } from "../src/components/ui/uyari-kopyala";
 
@@ -269,6 +270,11 @@ test("kod satır sonunda bölünmez, metin değişmez; kutuda uzun satır kesilm
   assert.equal(ciz("P-900 · kayıt 1, 2"), '<span class="whitespace-nowrap">P-900</span> · kayıt 1, 2');
   assert.equal(ciz("Sonunda yazar: (P-900, kayıt 483920). Yapıştırın."), 'Sonunda yazar: <span class="whitespace-nowrap">(P-900, kayıt 483920)</span>. Yapıştırın.');
   assert.equal(ciz("Tutar girin (en az 1)"), "Tutar girin (en az 1)");
+  // Formun alan hatası da (kitin Field'i); kodsuz hata ve düğüm olduğu gibi
+  const alan = (error: ReactNode) => renderToStaticMarkup(h(Field, { label: "Ad", error, children: null }));
+  assert.match(alan("Hiçbir şey yazılmadı. (P-304, kayıt 191620)"), /yazılmadı\. <span class="whitespace-nowrap">\(P-304, kayıt 191620\)<\/span><\/p>/);
+  assert.match(alan("Zorunlu alan"), /<p class="text-xs text-bad">Zorunlu alan<\/p>/);
+  assert.match(alan(h("b", null, "Dolu")), /<p class="text-xs text-bad"><b>Dolu<\/b><\/p>/);
   const kutu = renderToStaticMarkup(h(KopyaKutusu, { metin: "P-101 · Uzun başlık\nEkran: /panel" }));
   assert.match(kutu, /class="[^"]*whitespace-pre-wrap/);
   assert.match(kutu, /class="[^"]*field-sizing-content/);

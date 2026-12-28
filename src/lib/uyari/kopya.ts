@@ -4,6 +4,7 @@
  * olabilir. Alanların her biri kendi kalıbından geçer; geçmeyen yazılmaz. Metin tarayıcıda kurulur, istek gitmez.
  */
 
+import { ESKI_INDIR_YOLU } from "../asilpos/eski-adlar";
 import type { Role } from "../constants";
 import { anGunu, anSaati } from "../dil/an";
 import { surumMetin } from "../surum-metin";
@@ -37,7 +38,7 @@ export const KIMLIKLI_YOLLAR: readonly string[] = [
   "/api/hammaddeler/*",
   "/api/personel/belge/*",
   "/asilpos/indir/*",
-  "/lafpos/indir/*",
+  `${ESKI_INDIR_YOLU}/*`,
   "/panel/kontrol/*",
   "/panel/kontrol/duzenle/*",
   "/panel/magaza/depo-transferi/*",

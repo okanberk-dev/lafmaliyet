@@ -77,14 +77,13 @@ const CEVAP_EN: Readonly<Record<string, (menuDili: Dil) => Cevap>> = {
     q: "An alert ends with a code such as “(P-900, record 483920)”, or you got an email about an error",
     a: (
       <>
-        The alert says what happened, why and what to do; the code at the end stands for the reason, and the record number for that one event
-        {d === "tr" ? <> (<span lang="tr">{uyariMetin.tr.kopya.kayit("483920")}</span> on a Turkish screen)</> : null}. An alert with a code stays on the screen until you close it. If it says “Not saved”, nothing was
-        written; if it says it may have been saved, reload the page and look for the record before you enter it again. If you can’t solve it, tap{" "}
-        {ad(uyariMetin, (m) => m.kopya.kopyala, d)} on the alert and send the text to the developer: it has no names, amounts or passwords in it. Admins can type the code or the number into the
-        search box in {yol("/panel/ayarlar", d)} › {ad(ayarBolumuMetin, (m) => m.hatalar, d)} to see what it means and the details. Errors stay there for 30 days: the same error is one line that
-        says how many times it happened and when it was last seen (with the numbers of the last five times). If the screen says {ad(kitMetin, (m) => m.hata.kapali.baslik, d)}, your data is safe:
-        the reason is on the screen, and the page comes back by itself once the database is open. When there is an error on the server, admins get at most one email a day. When a line is fixed,
-        press {ad(hatalarMetin, (m) => m.cozuldu, d)}; if the error happens again, the line comes back. The top of the card also says whether the security policy (CSP) can be enforced.
+        The alert says what happened, why and what to do; the code stands for the reason and the record number for that one event
+        {d === "tr" ? <> (<span lang="tr">{uyariMetin.tr.kopya.kayit("483920")}</span> on a Turkish screen)</> : null}. If it says “Not saved”, nothing was written; if it says it may have been saved, don’t
+        enter it again before you reload the page and look for the record. If you can’t solve it, tap {ad(uyariMetin, (m) => m.kopya.kopyala, d)} and send the text to the developer: it has no names,
+        amounts or passwords in it. Admins can look up the code or the number in {yol("/panel/ayarlar", d)} › {ad(ayarBolumuMetin, (m) => m.hatalar, d)}; errors stay there for 30 days, the same error
+        on one line. When a line is fixed, press {ad(hatalarMetin, (m) => m.cozuldu, d)}; if the error happens again, the line comes back. When there is an error on the server, admins get at most one
+        email a day. If the screen says {ad(kitMetin, (m) => m.hata.kapali.baslik, d)}, your data is safe: the page comes back by itself once the database is open. The top of the card also says whether
+        the security policy (CSP) can be enforced.
       </>
     ),
   }),

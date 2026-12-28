@@ -1,3 +1,4 @@
+import { yonetimYolu } from "@/lib/asilpos/kasa-yollari";
 import { bir, cogul } from "@/lib/dil/cogul";
 import { katalog } from "@/lib/dil/katalog";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
@@ -36,7 +37,7 @@ export const hatalarMetin = katalog("Hata kaydı kartı", {
       anlasilmadi: "Kod ya da kayıt numarası okunamadı",
       ornek: "Uyarının sonunda ayraç içinde yazar: (P-900, kayıt 483920). Kopyala'nın metnini de yapıştırabilirsiniz.",
       kasanin: (kod: string) => `${kod} panelin değil, kasanın kodu`,
-      kasada: "Kasada Yönetim › Hata kaydı'na bakın.",
+      kasada: `Kasada ${yonetimYolu("hataKaydi")}'na bakın.`,
       taninmiyor: (kod: string) => `${kod} bu sürümde tanınmıyor`,
       yok: "Bu aramayla hata kaydında satır yok",
       yokNeden: (gun: number) => `Satırlar ${gun} gün durur. Veritabanına ulaşılamazken, sonraki bir dakikada ve kişinin düzeltebileceği uyarılarda kayıt yazılmaz.`,
