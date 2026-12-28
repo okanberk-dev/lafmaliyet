@@ -1088,6 +1088,8 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const [dolgu] = await urunAc(1, { createdAt: dk(-100) });
     const ilk = await say([[dolgu, 1], [K1, 4], [K2, 6]], 10);
     // Barkodun ürünü yokken açılan mal kabulde aynı mal: ürün eklenince satırı kendiliğinden bağlanır
+    const { id: bos } = await b.belgeAc(kisi.mudur, SUBE, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-76", tedarikciAdi: "Örnek Tekstil" }, db);
+    await okut(bos, [[dolgu, 2]], 50);
     const { id: fis } = await b.belgeAc(kisi.mudur, SUBE, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-77", tedarikciAdi: "Örnek Tekstil" }, db);
     await erkenAc(fis);
     await okut(fis, [[K1, 4], [dolgu, 2]], 50);
@@ -1096,12 +1098,17 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     await db.transaction(async (tx) => b.tanitilanBarkodlariBagla(tx, kisi.mudur, SUBE, [await belgeOku(fis)], [K1, K2]));
     const l = [[ilk, "Ön"]] as const;
     const o = await onizle(l);
-    assert.deepEqual([o.acikMal, o.sorular.fisler, o.yanitsiz], [[{ belge: fis, transfer: false, urun: 1, adet: 4 }], [], 0], "sayılıp stoğa girmiş ürün söylenmez");
+    assert.deepEqual([o.acikMal, o.sorular.fisler, o.yanitsiz], [[{ belge: fis, transfer: false, urun: 2, adet: 6 }], [], 0], "ürünlerinin hepsi stoğa girmiş belge söylenmez");
     await b.belgeyiTamamla(kisi.mudur, fis, db, null, null, [vazo, dolgu]);
     assert.equal(await kasa.uygula(fis), "uygulandi");
     await kasa.ozet();
     const sonra = await onizle(l);
-    assert.deepEqual([sonra.acikMal, sonra.sorular.fisler.map((x) => [x.belge, x.urun, x.adet, x.tur])], [[], [[fis, 1, 4, "mal_kabul"]]]);
+    assert.deepEqual([sonra.acikMal, sonra.sorular.fisler.map((x) => [x.belge, x.urun, x.adet, x.tur])], [[], [[fis, 2, 6, "mal_kabul"]]], "tamamlanınca aynı ürünler ve adet sorulur");
+    // Yanıt belgenin tamamı içindir: kasanın zaten yazdığı ürün de sayılana iner
+    const yerine = await onizle(l, { fisler: [[fis, "yerine"]] });
+    assert.deepEqual([ozetle(yerine, vazo), ozetle(yerine, dolgu)], [[0, 0, 4, null], [-2, -2, 1, null]]);
+    const gelen = await onizle(l, { fisler: [[fis, "gelen"]] });
+    assert.deepEqual([ozetle(gelen, vazo), ozetle(gelen, dolgu)], [[4, 4, 8, null], [0, 0, 3, null]]);
   });
 
   test("bölümü arşivlendikten sonra eklenen barkod: malı başka bölümde sayıldıysa ikinci kez eklenmez, geri alınan bölümde kesin denmez", async () => {

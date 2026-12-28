@@ -594,17 +594,18 @@ async function bekleyenMal(db: Exec, subeId: string, yer: Yer, p: Plan): Promise
   return r ? { id: r.id, urunId: r.u } : null;
 }
 
-/** Yere mal getiren, henüz tamamlanmamış belgeler; toplamada sayılıp stoğa hiç girmemiş ürünlerinin okutulan adediyle */
+/** Yere mal getiren, henüz tamamlanmamış belgeler: içinde sayılıp stoğa hiç girmemiş ürün varsa, toplanan ürünlerinin okutulan adediyle (`sorulanBelgeler`'in kapsamı) */
 async function acikMallar(db: Exec, subeId: string, yer: Yer, p: Plan): Promise<ToplamaOnizlemesi["acikMal"]> {
-  const urunler = p.urunler.flatMap((x) => (p.girmemis.has(x.urunId) ? [x.urunId] : []));
-  if (!urunler.length) return [];
+  const urunler = p.urunler.map((x) => x.urunId);
+  const girmemis = urunler.filter((x) => p.girmemis.has(x));
+  if (!girmemis.length) return [];
   const rows = (await db.execute(sql`
     select belge, transfer, count(*)::int urun, sum(adet)::int adet from (
       select x.id belge, x.tur = 'transfer' transfer, o.urun_id, sum(o.adet) adet from magaza_stok_belgeleri x join magaza_stok_okutmalari o on o.belge_id = x.id and ${canli}
       where x.branch_id = ${subeId} and x.durum = 'taslak' and ((x.tur = 'mal_kabul' and ${yerde(sql`x.depo_id`, yer)}) or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, yer)}))
         and o.urun_id = any(${dizi(urunler)}::int[])
       group by 1, 2, 3 having sum(o.adet) > 0
-    ) m group by 1, 2 order by 1`)) as unknown as ToplamaOnizlemesi["acikMal"];
+    ) m group by 1, 2 having bool_or(urun_id = any(${dizi(girmemis)}::int[])) order by 1`)) as unknown as ToplamaOnizlemesi["acikMal"];
   return [...rows];
 }
 
