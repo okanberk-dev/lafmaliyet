@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.189.0 (28 Aralık 2026)
+
+- Panelin veritabanı artık kendi sunucunuza taşınabilir. Taşınırken panel birkaç dakika yalnız okunur: ekranlar açılır, kaydetmeye çalışınca panelin taşındığı ve birkaç dakika sonra yeniden denemeniz yazılır. Kasalar satışa devam eder, bekleyenler sonra kendiliğinden gider.
+- Yeni veritabanına, bütün kayıtların eksiksiz kopyalandığı kanıtlanmadan geçilmez.
+- Ayarlar › Günlük işler'de yazan nedenlerde sunucu adresi, e-posta ve anahtar görünmez.
+
 ## 0.188.2 (28 Aralık 2026)
 
 - Veritabanı bağlantısı işin ortasında koparsa panel artık yanıtsız beklemez; birkaç saniye içinde nedenini söyler, bağlantı gelince kendiliğinden sürer.
