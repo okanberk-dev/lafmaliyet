@@ -17,6 +17,7 @@
 
 import { addDays, longDateTR } from "@/lib/reminders";
 import { NAV_FOOTER, NAV_GROUPS, navAdi, type NavItem } from "@/components/panel/nav";
+import type { EpostaMarkasi } from "@/lib/eposta-marka";
 import type { Dil } from "@/lib/dil";
 
 /**

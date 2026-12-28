@@ -60,6 +60,7 @@ Aynı tarayıcıyı sırayla kullananların dili birbirine geçmez. Kişinin dil
 | --- | --- | --- |
 | `DIL_CEREZI` | Bu cihazın giriş sayfasının dili; yalnız TR \| EN düğmesi yazar | yalnız girişten önceki sayfalar |
 | `OTURUM_DILI_CEREZI` | Oturumdaki kişinin dilinin aynası, yalnız İngilizceyken vardır; çıkışta ve oturum bitince silinir | boyamadan önce `<html lang>`'ı ve yükleme iskeletinin adını düzelten betik; içeriği okunamayan bildirimde `public/sw.js` |
+| `MARKA_CEREZI` (`src/lib/marka-cerez.ts`) | Mağazaya bağlı hesabın işareti, dilin aynası gibi yazılır ve silinir (Panelin adı) | "Sayfa bulunamadı" ekranı |
 | `DIL_ONERI_CEREZI` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
 
 Ayna girişte yazılır: kişinin seçimi, yoksa şubesinin dili (`girisDilKisisi`, `src/server/auth/dal.ts`); Türkçe görende çerez oluşmaz.
@@ -234,10 +235,18 @@ e-postadaki gibi panelin adını görür.
 | Ana sayfa bağlantısı, menüde olmayan adresin başlığı, kök hata sayfasının sekme adı | şubenin ya da panelin adı |
 | Davet ve parola yenileme sayfası, iki adımlı kurulum | panelin adı; kafenin sitesine bağlantı yok |
 | Kurtarma kodları dosyası, doğrulama uygulamasındaki ad | panelin adı |
+| "Sayfa bulunamadı" ekranı | panelin işareti, kafenin menüsüne düğme yok; misafirde bugünkü sayfa |
+| Asistanın, fatura, fiş ve ürün eşleştirme okumasının yapay zekâ istemi (seçili ya da kaydın şubesi) | kafenin adı ve şehri yok |
+| Kasa açılışı ve kasayı serbest bırakma e-postası (kasanın şubesi) | panelin adı |
+| Şubenin muhasebe paketi | panelin adı; işletme genelinin paketi aynı |
+| Tedarikçi sayfasından kopyalanan ekstre, sayfa yalnız mağazanın kayıtlarını gösterirken | mağazanın fişteki adı |
 | Vardiya planının ve kontrol listelerinin PDF'i | kafenin adı ve logosu yok |
 | Yabancı para birimli şubenin dışa aktarma dosyası (sınırlı yönetici indirince) | panelin adı |
 
-Metinleri `src/lib/marka-metin.ts`'te. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı, panelin dışındaki adresin "Sayfa bulunamadı" ekranı) hesabı izleyemez;
+Metinleri `src/lib/marka-metin.ts`'te. "Sayfa bulunamadı" ekranı önceden çizilidir ve hesabı sunucuya sormaz: kabuk
+mağaza hesabında bir işaret çerezi tutar (`src/lib/marka-cerez.ts`), çıkışta ve oturum bitince silinir; boyamadan önceki betik işareti ona göre
+seçer, misafirin sayfası önbellekten gelmeye devam eder. Claude bağlantısının metinleri işletmenin adıyla kalır: bağlanabilen yalnız işletmenin
+bütününü gören yöneticidir. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı) hesabı izleyemez;
 sekmenin ve telefona kurulan uygulamanın adı ve açıklaması herkeste panelin adıdır. İçeriği okunamayan bildirim de panelin adıyla gelir, oturumdaki kişinin dilinde; dil
 okunamazsa başlık "AsilPOS"tur, metin yazılmaz. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
 

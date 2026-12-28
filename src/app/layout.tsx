@@ -3,6 +3,7 @@ import { Geist, Geist_Mono, Space_Grotesk } from "next/font/google";
 
 import { TopLayerToaster } from "@/components/ui/toaster";
 import { DIL_SCRIPT } from "@/lib/dil/cerez";
+import { MARKA_SCRIPT } from "@/lib/marka-cerez";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 import "./globals.css";
@@ -76,6 +77,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         {/* İngilizce gören kişide <html lang> da ilk boyamadan önce (docs/DIL.md): src/lib/dil/cerez.ts */}
         <script dangerouslySetInnerHTML={{ __html: DIL_SCRIPT }} />
+        {/* Mağazanın hesabında "Sayfa bulunamadı" ekranı kafenin işaretini göstermesin: src/lib/marka-cerez.ts */}
+        <script dangerouslySetInnerHTML={{ __html: MARKA_SCRIPT }} />
       </head>
       <body className="min-h-full bg-background font-sans text-foreground">
         {children}
