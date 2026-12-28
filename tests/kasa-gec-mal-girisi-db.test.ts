@@ -97,6 +97,7 @@ describe("kasadan geç gelen mal girişi", { skip: !SERVER_URL && "STOK_DEFTERI_
   };
   const YAZILDI = [200, { ok: true, kayit: 1, tekrar: false }];
   const GUN = [400, { error: "invalid", field: "gun" }];
+  const DONEM = [400, { error: "invalid", field: "donem" }];
   const gunler = async () => (await db.select({ date: s.stockEntries.date }).from(s.stockEntries).orderBy(s.stockEntries.date)).map((r) => r.date);
   const gecmis = async () => (await db.select({ detail: s.activityLog.detail }).from(s.activityLog).orderBy(s.activityLog.id)).map((r) => r.detail);
   const eldeki = async (id: number) => {
@@ -141,7 +142,10 @@ describe("kasadan geç gelen mal girişi", { skip: !SERVER_URL && "STOK_DEFTERI_
 
   test("sayılmış gün: açık dönemin başından önceki gün yazılmaz (mal o sayımda sayıldı), stok değişmez; panel de aynısını yapar", async () => {
     const once = await eldeki(kahve);
-    assert.deepEqual(await kasa("2026-12-31", "gec-sayim-0001"), GUN);
+    // `gun` değil: kasa `gun`a "panelden girin" der, panel de o güne yazmaz; bugünün tarihiyle girilen mal iki kez sayılırdı
+    assert.deepEqual(await kasa("2026-12-31", "gec-sayim-0001"), DONEM);
+    assert.deepEqual(await kasa("2026-12-20", "gec-sayim-0002"), DONEM, "14 günden eski sayılmış gün de");
+    assert.deepEqual(await kasa("2027-01-06", "gec-sayim-0003"), GUN, "ileri gün");
     const elle = await panel.addStockEntries({ kind: "giris", date: "2026-12-31", supplier: null, note: null, branchId: "marina", clientKey: "elle-sayim-0001", lines: [{ ingredientId: kahve, qty: 2, unit: "KG", factor: 1000, amount: null }] });
     assert.equal(elle.ok, false);
     assert.deepEqual(await gunler(), []);
@@ -173,10 +177,53 @@ describe("kasadan geç gelen mal girişi", { skip: !SERVER_URL && "STOK_DEFTERI_
       { ...satir, date: "2027-01-02", source: "panel", voidedAt: new Date(), voidedBy: "Yönetici", voidReason: "Yanlış girildi" },
       { ...satir, date: "2027-01-01", source: "panel" },
       { ...satir, date: "2027-01-02", source: "kasa" },
-      { ...satir, date: "2027-01-02", source: "panel", kind: "duzeltme" },
+      { ...satir, date: "2027-01-02", source: "panel", kind: "duzeltme", qty: -2000, enteredQty: -2 },
     ]);
     assert.deepEqual(await kasa("2027-01-02", "gec-tek-00001"), YAZILDI);
     assert.deepEqual(await gecmis(), ["2027-01-02: Espresso çekirdeği 2 KG · kasadan 3 gün geç geldi"]);
+  });
+
+  /** Yazılan satırların anı sunucunun saatinden gelir; testin saatine çekilir (geç mi geldi oradan anlaşılır) */
+  const saatle = () => db.update(s.stockEntries).set({ createdAt: new Date() });
+  const uyari = (gun: string, gec: number, kalem = "") => `${gun}: Espresso çekirdeği 2 KG · kasadan ${gec} gün geç geldi${kalem ? ` · aynı miktar panelden de girilmiş, iki kez sayılmış olabilir: ${kalem}` : ""}`;
+
+  test("panelin bir kaydı bir kez eşleşir: 2 KG'lik tek panel girişi üç ayrı geç girişten yalnız ilkini işaretler", async () => {
+    const satir = { branchId: "marina", kind: "giris" as const, ingredientId: kahve, qty: 2000, enteredQty: 2, enteredUnit: "KG", factor: 1000, createdByName: "Mehmet" };
+    // Zamanında gelmiş kasa girişi panelin kaydını kapmaz
+    await db.insert(s.stockEntries).values({ ...satir, date: "2027-01-05", source: "kasa" });
+    await db.insert(s.stockEntries).values({ ...satir, date: "2027-01-05", source: "panel" });
+    await saatle();
+    for (const [i, gun] of (["2027-01-01", "2027-01-02", "2027-01-03"] as const).entries()) {
+      mock.timers.setTime(NOW.getTime() + (i + 1) * 60_000);
+      assert.deepEqual(await kasa(gun, `gec-birkez-000${i}`), YAZILDI);
+      await db.update(s.stockEntries).set({ createdAt: new Date() }).where(eq(s.stockEntries.date, gun));
+    }
+    assert.deepEqual(await gecmis(), [uyari("2027-01-01", 4, "Espresso çekirdeği 2 KG"), uyari("2027-01-02", 3), uyari("2027-01-03", 2)]);
+    // Yönetici fazlalığı (kasanınkini) iptal etti: panelin kaydı o malındır, yeni geç giriş yine işaretlenmez
+    await db.update(s.stockEntries).set({ voidedAt: new Date(), voidedBy: "Yönetici", voidReason: "İki kez" }).where(eq(s.stockEntries.date, "2027-01-01"));
+    mock.timers.setTime(NOW.getTime() + 5 * 60_000);
+    assert.deepEqual(await kasa("2027-01-03", "gec-birkez-0009"), YAZILDI);
+    assert.equal((await gecmis()).at(-1), uyari("2027-01-03", 2));
+  });
+
+  test("aynı girişin iki kalemi panelin iki ayrı kaydıyla eşleşir; kaydı kalmayan kalem işaretlenmez", async () => {
+    const satir = { branchId: "marina", kind: "giris" as const, ingredientId: kahve, qty: 2000, enteredQty: 2, enteredUnit: "KG", factor: 1000, createdByName: "Mehmet", source: "panel" as const };
+    await db.insert(s.stockEntries).values([{ ...satir, date: "2027-01-04" }, { ...satir, date: "2027-01-05" }]);
+    await saatle();
+    assert.deepEqual(await kasa("2027-01-02", "gec-uckalem-001", { kalemler: Array.from({ length: 3 }, () => [kahve, 2, "KG", 1000] as [number, number, string, number]) }), [200, { ok: true, kayit: 3, tekrar: false }]);
+    assert.match((await gecmis())[0] ?? "", / · aynı miktar panelden de girilmiş, iki kez sayılmış olabilir: Espresso çekirdeği 2 KG, Espresso çekirdeği 2 KG$/);
+  });
+
+  test("açık artı düzeltmeyle kapatıldıysa da işaretlenir; eksi düzeltme sayılmaz", async () => {
+    const duzelt = (qty: number, clientKey: string) =>
+      panel.addStockEntries({ kind: "duzeltme", date: "2027-01-05", supplier: null, note: "kasa girişi gelmedi", branchId: "marina", clientKey, lines: [{ ingredientId: kahve, qty, unit: "KG", factor: 1000, amount: null }] });
+    assert.equal((await duzelt(-2, "eksi-duzelt-001")).ok, true);
+    await db.delete(s.activityLog);
+    assert.deepEqual(await kasa("2027-01-02", "gec-duzelt-0001"), YAZILDI);
+    assert.equal((await duzelt(2, "arti-duzelt-001")).ok, true);
+    await db.delete(s.activityLog).where(eq(s.activityLog.action, "Stok düzeltmesi"));
+    assert.deepEqual(await kasa("2027-01-03", "gec-duzelt-0002"), YAZILDI);
+    assert.deepEqual((await gecmis()).filter((d) => d?.includes("geç geldi")), [uyari("2027-01-02", 3), uyari("2027-01-03", 2, "Espresso çekirdeği 2 KG")]);
   });
 
   test("bugünün ve dünün girişi: işlem geçmişi satırı bugünkü gibi, panelde aynı mal yazılı olsa da", async () => {

@@ -1222,8 +1222,12 @@ düşmüş dünkü gün de) raporu eskiden yeniye bir kez daha hesaplanır (devi
 içinde kasadan gelirse de (28 Aralık 2026) **ondan sonraki ilk raporun** açılışı ve notu yeni devirle kendiliğinden düzelir
 (`sonrakiDevriDuzelt`): günler sırasız gelince, aradaki gün yokken yazılan rapor daha eski bir günün devriyle karşılaştırılıp
 "açılış tutmuyor" diye not almış oluyordu. Yalnız hiç kimsenin dokunmadığı kendiliğinden rapor değişir (elle kaydedilen,
-onaylanan ya da düzeltilen rapora dokunulmaz), yeniden e-posta gitmez. Aynı şubenin günleri aynı anda gelse de sırayla
-işlenir (danışma kilidi). Yöneticinin
+onaylanan ya da düzeltilen rapora dokunulmaz), yeniden e-posta gitmez. Sabah işi de kişinin dokunduğu raporu, günün içeriği
+aynıysa yeniden yazmaz: yalnız notu yenilenir (kişi notu değiştirmediyse); gönderen, sürüm ve rakamlar kalır, işlem geçmişine
+bir satır düşer. O güne yeni içerik geldiyse aşağıdaki **Düzeltme** kuralı geçer.
+Aynı şubenin günleri aynı anda gelse de sırayla işlenir: süreç içinde sıra bağlantı almadan beklenir (`kasaSirasinda`), öbür
+sunucu örneklerine karşı danışma kilidi vardır. Kilidi tutan işlem ikinci bir veritabanı bağlantısı istemez (okumalar işlemin
+kendi bağlantısından); yoksa bekleyen günler havuzu doldurur ve hepsi birbirini beklerdi (`tests/gun-sonu-havuz-db.test.ts`). Yöneticinin
 sildiği otomatik raporun günü sonradan düzeltme gelince de işlenmiş sayılır (rapor yeniden yazılmaz, gün her sabah öne
 geçmez).
 
@@ -1260,7 +1264,8 @@ geçmez).
   sayımla yeniden gönderince yazılır.
 - **Düzeltme:** AsilPOS aynı günü yeniden gönderirse yalnız elle değişmemiş alanlar güncellenir (kayıtlı değer son
   otomatik değere eşitse); personelin ya da yöneticinin düzelttiği alan ve Banka POS korunur. Önceki sürüm geçmişe
-  yazılır, işlem geçmişine "Kasa raporu güncellendi (AsilPOS otomatik)" düşer.
+  yazılır, işlem geçmişine "Kasa raporu güncellendi (AsilPOS otomatik)" düşer. Kişinin kaydettiği rapora yeni içerik gelirse de
+  böyledir: yeni sürümün göndereni "AsilPOS (otomatik)" olur, kişinin sürümü ve adı geçmişte kalır.
 - Rapor elle girildiyse (yönetici gün sonundan önce, sayımsız günde ya da AsilPOS göndermezken yedek yolla girdi; eski
   kayıtta personel) Z'sine, kasasına ve notuna dokunulmaz (AsilPOS'tan farklı yazılanları mevcut uzlaşma gösterir); **yalnız
   boş cihaz alanları dolar** (denetim 25 Kasım 2026, bulgu 6; `humanDeviceFill`): Banka POS boşsa Pavo'nun gün sonundan,
@@ -3625,9 +3630,9 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
 ```
 
 - `gun` girişin ait olduğu iş günü: bugünden en çok **14 gün** geriye; ileri tarih ve daha eskisi 400 `field: "gun"`
-  (`posDayAccepted`; aşağıda **Geç gelen giriş**). Şubenin sürekli stoğu
-  açıksa açık dönemin başından önceki gün de 400. Gün şubenin mühürlenmiş stok dönemindeyse (yönetici dönemi bugün mühürlediyse
-  dünkü gün) 400 `field: "donem"`: o döneme kayıt yazılmaz; o dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı,
+  (`posDayAccepted`; aşağıda **Geç gelen giriş**). Gün sayılmışsa, yani
+  şubenin mühürlenmiş stok dönemindeyse (yönetici dönemi bugün mühürlediyse dünkü gün) ya da açık dönemin başından önceyse,
+  14 günden eski olsa da 400 `field: "donem"`: o döneme kayıt yazılmaz; o dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı,
   çıkan mal sayımda yoktu), yeniden girilmez; hareket sayımdan sonra olduysa panelde bugünün tarihiyle girilir. Kasa her 400'ü
   kalıcı ret sayar (yeniden denemez) ve bu alana kendi metnini gösterir (sayılan mal yeniden girilmez, sonradan gelen panelden
   bugünün tarihiyle girilir).
@@ -3643,8 +3648,8 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
   Kasada değişiklik gerekmez. Geç giriş yöneticinin panelden aynı güne yazdığı giriş gibidir: aynı dönem denetimi (sayılmış,
   mühürlü döneme yazılmaz), aynı değerleme (o günden önceki son alış fiyatı); defter, eldeki stok ve maliyet her okumada
   yeniden hesaplandığı için kendiliğinden düzelir, kasa raporuna ve giden e-postalara girmez. İki günden geç gelen girişin işlem
-  geçmişi satırı kaç gün geciktiğini yazar; aynı malzeme aynı miktarla o günden bugüne **panelden de** girilmişse "iki kez
-  sayılmış olabilir" der. Giriş yine yazılır (iki ayrı teslim olabilir), fazlasını yönetici iptal eder.
+  geçmişi satırı kaç gün geciktiğini yazar; aynı malzeme aynı miktarla o günden bugüne **panelden de** girilmişse (mal girişi ya
+  da artı düzeltme) "iki kez sayılmış olabilir" der. Panelin bir kaydı yalnız bir geç girişle eşleşir (`paneldeAyni`). Giriş yine yazılır (iki ayrı teslim olabilir), fazlasını yönetici iptal eder.
 - Kabul edilen giriş `stock_entries`'e `source: "kasa"`, yazan "Kasa · <kişi>" ile düşer; işlem geçmişinde "Mal girişi" satırı
   şubesiyle. Panelde yönetici iptal edebilir. Gelir-gider ve sayım değişmez.
 

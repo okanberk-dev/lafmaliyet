@@ -101,7 +101,7 @@ describe("kasadan mal girişi: imzalı uçlar", { skip: !SERVER_URL && "STOK_DEF
     // Dünkü gün kabul (gece yarısını geçen açık gün); ileri gün ve 14 günden eskisi değil (geç gelen giriş: tests/kasa-gec-mal-girisi-db.test.ts)
     assert.equal((await post(entry({ gun: "2026-12-07", anahtar: "kasa-kayit-0002" }))).status, 200);
     assert.deepEqual((await post(entry({ gun: "2026-12-09", anahtar: "kasa-kayit-0003" }))).body, { error: "invalid", field: "gun" });
-    assert.deepEqual((await post(entry({ gun: "2026-11-23", anahtar: "kasa-kayit-0009" }))).body, { error: "invalid", field: "gun" });
+    assert.deepEqual((await post(entry({ gun: "2026-11-23", anahtar: "kasa-kayit-0009" }))).body, { error: "invalid", field: "donem" }, "açık dönemin başından önce: sayılmış gün");
     assert.deepEqual((await post(entry({ anahtar: "kasa-kayit-0004", kalemler: [{ malzeme: coffee, miktar: 2, birim: "KG", carpan: 1 }] }))).body, { error: "invalid", field: "birim" });
     assert.equal((await post({ ...entry({ anahtar: "kasa-kayit-0005" }), tutar: 500 })).status, 400, "tutar alanı yok (strict)");
     assert.equal((await post(entry({ sube: "tuzla", anahtar: "kasa-kayit-0006" }))).status, 409);

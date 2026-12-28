@@ -326,7 +326,9 @@ function kasaSirasinda<T>(branchId: string, is: () => Promise<T>): Promise<T> {
  * Rapor yoksa ve AsilPOS'ta sayım varsa yeni rapor (gönderen "AsilPOS (otomatik)", ASILPOS_AUTO_BY); rapor bu otomasyonunsa elle
  * değişmemiş alanlar düzeltmeyle güncellenir (önceki sürüm geçmişe); başka biri girdiyse ("human") Z'ye, kasaya ve nota
  * dokunulmaz, yalnız boş cihaz alanları (Banka POS, yazarkasa) dolar (fillHumanDevice). `yalnizDevir`: önceki gün sonradan
- * geldi, yalnız devir karşılaştırması yenilenecek (sonrakiDevriDuzelt); kişinin dokunduğu rapora hiç dokunulmaz.
+ * geldi, yalnız devir karşılaştırması yenilenecek (sonrakiDevriDuzelt); kişinin dokunduğu rapora hiç dokunulmaz. Sabah
+ * işinde kişinin dokunduğu raporun günü aynı içerikteyse yalnız notu yenilenir, gönderen kalır; yeni içerik geldiyse kişinin
+ * düzeltmediği alanlar güncellenir ve gönderen AsilPOS olur (kişinin sürümü geçmişte).
  */
 export async function writeAutoReport(db: DB, date: string, branchId: string, now = new Date(), opts: { yalnizDevir?: boolean } = {}): Promise<AutoReportResult> {
   if (!(await isCountedAsilposDay(db, date, branchId))) return "skipped";
@@ -438,11 +440,19 @@ function raporuYaz(db: DB, date: string, branchId: string, now: Date, opts: { ya
     const current: AutoValues = "mobileMoney" in next ? { ...autoValuesOfReport(prev), mobileMoney: mobileMoneyOf(prev) } : autoValuesOfReport(prev);
     const merged = mergeAuto(current, state.autoValues as AutoValues, next);
     const attached = (await dayPhotoIds(tx, prev.id)).length;
-    if (!merged.changed.length) {
+    // Kişinin kaydettiği ya da düzelttiği rapor aynı içerikle yeniden yazılmaz (sabah işi): önceki günün raporu değiştiyse
+    // yalnız not yenilenir. Sürüm açılmaz, gönderen ve gönderim anı kalır: kişinin yapmadığı düzeltme onun adına görünmez
+    const yalnizNot = state.dayHash === day.hash && merged.changed.length === 1 && merged.changed[0] === "note" && (await kisiDokundu(tx, prev));
+    if (!merged.changed.length || yalnizNot) {
+      let row = prev;
+      if (yalnizNot) {
+        [row] = await tx.update(s.cashReports).set({ note: toColumns(merged.values).note }).where(eq(s.cashReports.id, prev.id)).returning();
+        await tx.insert(s.activityLog).values({ userName: ASILPOS_AUTO_BY, userId: null, action: "Kasa raporu güncellendi (AsilPOS otomatik)", detail: `${longDateTR(date)}: raporun notu yenilendi (rakamlar ve gönderen aynı)`, branchId: prev.branchId });
+      }
       // Pavo sonucu geldi ama rakam aynı (ya da elle düzeltildi): karşılaştırma yine yenilenir (Pavo'nun batch'leri)
-      const check = await photoCheckOf(tx, prev, { ...device, z: day.z }, now);
+      const check = await photoCheckOf(tx, row, { ...device, z: day.z }, now);
       await setState({ autoValues: merged.auto, photoCheck: check, missing: missingFor(attached, check) });
-      await applyPhotoZNo(tx, prev, check, now);
+      await applyPhotoZNo(tx, row, check, now);
       return "unchanged";
     }
     await tx.insert(s.cashReportRevisions).values({

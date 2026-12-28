@@ -856,7 +856,7 @@ describe("Marina gün sonu otomasyonu: veritabanında", { skip: !SERVER_URL && "
     assert.deepEqual({ ...rep, note: duzeltilmis.note }, duzeltilmis, "gönderen, sürüm, gönderim anı ve rakamlar Ali'nin bıraktığı gibi");
     assert.equal((await surumler()).length, 1, "Değişiklikler'e Ali'nin yapmadığı bir sürüm düşmez");
     const izler = () => db.select().from(s.activityLog).where(sql`${s.activityLog.detail} like '%raporun notu yenilendi%'`);
-    assert.deepEqual((await izler()).map((l) => [l.userName, l.detail]), [[ASILPOS_AUTO_BY, "22 Kasım 2026: önceki günün raporu değişti, raporun notu yenilendi"]]);
+    assert.deepEqual((await izler()).map((l) => [l.userName, l.detail]), [[ASILPOS_AUTO_BY, "22 Kasım Pazar: raporun notu yenilendi (rakamlar ve gönderen aynı)"]]);
     // Ertesi sabah: hiçbir şey yazılmaz
     await gun.catchUpAsilposDayEnds(db, sabah);
     assert.deepEqual(await marinaReport(), rep);

@@ -15,7 +15,7 @@ import { createRequire } from "node:module";
 import net from "node:net";
 import { after, afterEach, before, beforeEach, describe, test } from "node:test";
 
-import { and, asc, eq, sql } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
