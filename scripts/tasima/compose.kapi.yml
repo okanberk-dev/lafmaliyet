@@ -102,7 +102,7 @@ services:
           # bakılır; "kalan her şey" (req.payload(33,0)) istenseydi HAProxy fazlası gelir mi diye her bağlantıyı 10 saniye bekletirdi
           acl ikinci_ad req.payload_lv(0,4,0),hex -m reg ^(..){33}(..)*00(75736572|6461746162617365)00
           tcp-request content accept if sorgu_iptali
-          tcp-request content reject if tam_paket ikinci_ad
+          tcp-request content reject if tam_paket panel ikinci_ad
           tcp-request content use-service lua.kapali if tam_paket panel { nbsrv(veritabani) eq 0 }
           tcp-request content accept if tam_paket panel
           # Yanlış yazılmış adres nedenini öğrenir; yalnız kapatılsaydı panelin kitaplığı yeniden denemeyi sürdürürdü
