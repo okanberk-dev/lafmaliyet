@@ -54,7 +54,7 @@ import {
   type SayimCihazi,
   type SayimEylemHatasi,
 } from "../src/lib/perakende/sayim-onay";
-import { degerYaz, farkDegerMetinleri, kuyrukMetni, ONAY_METINLERI, onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
+import { degerYaz, farkDegeriniYaz, kuyrukMetni, ONAY_METINLERI, onayMetinleri } from "../src/lib/perakende/sayim-onay-metin";
 import { stokOzetiHesapla } from "../src/lib/perakende/stok-ozeti";
 import type { FarkListesi as FarkListesiVerisi } from "../src/server/perakende/stok-belgesi";
 import { KOR_SAYIM_YASAK_ANAHTARLAR, sayimZarfiSemasi } from "../src/lib/perakende/sayim-ucu";
@@ -315,7 +315,7 @@ test("farkın değeri: kesirli adet ve yuvarlama satırda (Stok özeti'yle aynı
   assert.ok(sifir.tur === "tutar" && Object.is(sifir.tutar, 0), "−0 değil");
   const sifirMaliyet = farkDegeri([dsatir(-3, 0)]);
   assert.deepEqual([sifirMaliyet.eksik, sifirMaliyet.net, sifirMaliyet.maliyetsiz], [0, 0, 0]);
-  assert.deepEqual(farkDegerMetinleri(sifirMaliyet, { currency: "KES", yerel: "en-KE" }, onayMetinleri("en").deger).eksik, { metin: `0${NBSP}KES`, bilinmez: false }, "0 girilmiş maliyettir: değer 0 yazılır");
+  assert.deepEqual(farkDegeriniYaz(sifirMaliyet, { currency: "KES", yerel: "en-KE" }, onayMetinleri("en").deger).eksik, { metin: `0${NBSP}KES`, bilinmez: false }, "0 girilmiş maliyettir: değer 0 yazılır");
   assert.equal(stokOzetiHesapla([[1, 3]], [{ id: 1, ad: "A", sku: null, barkod: null, nitelikler: [], satisBirimi: "adet", arsiv: false, alisMaliyeti: 0 }], { deger: true }).deger?.maliyetsiz, 0);
   assert.equal(stokOzetiHesapla([[1, 3]], [{ id: 1, ad: "A", sku: null, barkod: null, nitelikler: [], satisBirimi: "adet", arsiv: false, alisMaliyeti: null }], { deger: true }).deger?.maliyetsiz, 1);
   // Sıfırlanacak da satırda yuvarlanır: 2,5 kg × 3 = 7,5 → 8

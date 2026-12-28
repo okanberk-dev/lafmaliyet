@@ -672,7 +672,7 @@ export interface DegerMetni {
 }
 
 /** Farkın bütün değerleri (fark özeti ve onay penceresi aynı kuralla). Bir bölümünün maliyeti varsa bilinen tutar yazılır */
-export function farkDegerMetinleri(d: FarkDegeri, para: DegerParasi, m: Pick<OnayMetinleri["deger"], "hesaplanamadi">): Record<"eksik" | "fazla" | "net" | "sifirlanacak" | "sifirlamaDahilNet", DegerMetni> {
+export function farkDegeriniYaz(d: FarkDegeri, para: DegerParasi, m: Pick<OnayMetinleri["deger"], "hesaplanamadi">): Record<"eksik" | "fazla" | "net" | "sifirlanacak" | "sifirlamaDahilNet", DegerMetni> {
   const y = d.yonler;
   const yaz = (altBirim: number, yon: DegerYonu, isaretli = false): DegerMetni => {
     const bilinmez = degerBilinmez(yon);

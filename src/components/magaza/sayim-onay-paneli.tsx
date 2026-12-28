@@ -16,7 +16,7 @@ import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penc
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
-import { farkDegerMetinleri, onayMetinleri, type DegerMetni, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
+import { farkDegeriniYaz, onayMetinleri, type DegerMetni, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -115,7 +115,7 @@ export function SayimOnayPaneli({
   const { degisecek, sifirlanacak } = kararlaDegisen(ozet, gidecek);
   const deger = ozet.deger && para ? ozet.deger : null;
   const maliyetsiz = deger ? penceredeMaliyetsiz(deger, gidecek) : 0;
-  const degerMetni = deger && para ? farkDegerMetinleri(deger, para, om.deger) : null;
+  const degerMetni = deger && para ? farkDegeriniYaz(deger, para, om.deger) : null;
   /** Tutar, hesaplanamadıysa null (cümleyi metin kurar) */
   const tutarYa = (x: DegerMetni) => (x.bilinmez ? null : x.metin);
 

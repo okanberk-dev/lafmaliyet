@@ -7,7 +7,7 @@ import { fieldControl } from "@/components/ui/form";
 import { skuGosterimi } from "@/lib/perakende/katalog";
 import { satirdakiFark, type SatirNotu } from "@/lib/perakende/sayilmayan-satir";
 import { FARK_SUZGECLERI, penceredeMaliyetsizAdet, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
-import { degerYaz, farkDegerMetinleri, onayMetinleri, sayiYaz, type DegerMetni, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { degerYaz, farkDegeriniYaz, onayMetinleri, sayiYaz, type DegerMetni, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { farkYaz as isaretliYaz, sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,7 @@ import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
 
 export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, yerel = dil === "en" ? "en-GB" : "tr-TR" }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean; /** Sayılmayan satırların açıklamaları */ notlar?: ReadonlyMap<number, SatirNotu>; /** Tarihlerin biçimi */ yerel?: string }) {
   const om = onayMetinleri(dil);
-  const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para, metin: farkDegerMetinleri(liste.ozet.deger, para, om.deger) } : null;
+  const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para, metin: farkDegeriniYaz(liste.ozet.deger, para, om.deger) } : null;
   const tm = sayimToplaMetinleri(dil).belge;
   /** Farktan önceki sütunlar */
   const sutunlar: readonly { ad: string; deger: (x: FarkSatiri) => string }[] = liste.toplama
