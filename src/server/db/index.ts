@@ -21,6 +21,14 @@ export function connectionString(): string {
   return url;
 }
 
+/**
+ * Açılamayan sunucuda (ECONNREFUSED, CONNECT_TIMEOUT) bir sonraki bağlantıdan önce beklenen süre, saniye: postgres.js'in
+ * kendi formülü, üst sınırı 20 yerine 5. Kapalı sunucuda sıradaki iş her denemede daha çok bekliyordu: 30 iş 67 sn sürüyordu,
+ * şimdi 17 sn; sunucu dönünce de en çok bu kadar beklenir. 3 saniyeye kadar kesintide geçen iş sayısı aynı (daha küçük
+ * sınırda azalıyor). Açık sunucuda (hata yok, n = 0) bekleyiş değişmez
+ */
+const yenidenBekleme = (n: number) => (0.5 + Math.random() / 2) * Math.min(3 ** n / 100, 5);
+
 /** Bu bilgisayardaki veritabanı (TLS yok) */
 const isLocal = (url: string) => /localhost|127\.0\.0\.1|\/tmp|host=\//.test(url);
 
@@ -52,6 +60,7 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
       idle_timeout: 5,
       max_lifetime: 5 * 60,
       connect_timeout: 10,
+      backoff: yenidenBekleme,
       ssl: sslOption(url),
       onnotice: () => {},
     }),

@@ -7,10 +7,14 @@
 // neyi neden değiştirdiğini söyler; belge: docs/DEPLOY.md § 3 › "İşin ortasında kapanan veritabanı", testler:
 // tests/surucu-yamasi.test.ts, tests/surucu-kopma.test.ts, tests/veritabani-baglanti-db.test.ts.
 //
-// Sürücünün iki kopyası da düzeltilir: src (üretim derlemesi ve paketlenmeyen drizzle-orm) ve cjs/src (betikler ve testler).
+// Sürücünün iki biçimi de düzeltilir: src (üretim derlemesi ve paketlenmeyen drizzle-orm) ve cjs/src (betikler ve testler).
 // Asıl dosya yanına `.asil` adıyla saklanır ve düzeltme hep ondan üretilir: bu dosya değişince eski düzeltmeli bir kurulum
 // (Vercel'in sakladığı node_modules dahil) yeniden indirmeden yenilenir. Dosya yerinde değiştirilmez, yenisi aynı klasöre
-// yazılıp üzerine taşınır: sabit bağla paylaşılan başka bir node_modules bozulmaz.
+// yazılıp üzerine taşınır: sabit bağla paylaşılan başka bir node_modules bozulmaz, klasörler arası taşıma da gerekmez.
+//
+// Kurulum betikleri kapalıysa (--ignore-scripts) düzeltme uygulanmaz: canlı derleme (scripts/predeploy.ts) ve testler bunu
+// söyleyip durur. `--derleme`: `next build`in çıktısındaki sürücünün düzeltilmiş olduğuna bakar (package.json › build);
+// derlemenin saklanan önbelleği eski sürücüyle doldurulmuş olabilir.
 
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -196,3 +200,151 @@ export const PARCALAR = {
     ],
   ],
 };
+
+const BICIMLER = ["src", "cjs/src"];
+const BELGE = "docs/DEPLOY.md § 3 › Sürücü düzeltmesi";
+const KOK = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * Metne parçaları sırayla uygular; asıl metinlerden biri tam bir kez geçmiyorsa null
+ * @param {string} metin @param {readonly (readonly string[])[]} parcalar @returns {string | null}
+ */
+export function yamala(metin, parcalar) {
+  let yeni = metin;
+  for (const [eski, yerine] of parcalar) {
+    if (yeni.split(eski).length !== 2) return null;
+    yeni = yeni.replace(eski, () => yerine);
+  }
+  return yeni;
+}
+
+/** Ağaçtaki her postgres paketi: köktekinin yanında başka bir paketin altına kurulmuş olanlar da @param {string} kok @returns {string[]} */
+export function surucuKlasorleri(kok) {
+  /** @type {string[]} */
+  const bulunan = [];
+  /** @param {string} nm */
+  const gez = (nm) => {
+    if (!existsSync(nm)) return;
+    for (const e of readdirSync(nm, { withFileTypes: true })) {
+      const yol = join(nm, e.name);
+      if (e.name === "postgres" && existsSync(join(yol, "package.json"))) bulunan.push(yol);
+      // Bağlantı izlenmez: başka bir klasörü (belki bu klasörün kendisini) gösterir
+      if (!e.isDirectory() || e.name.startsWith(".")) continue;
+      if (e.name.startsWith("@")) gez(yol);
+      else gez(join(yol, "node_modules"));
+    }
+  };
+  gez(join(kok, "node_modules"));
+  return bulunan;
+}
+
+/**
+ * Kurulu sürücünün durumu. `sorun`: düzeltilemez (sürüm ya da metin başka, paket yok), tek satır; `eksik`: düzeltilmesi
+ * gereken dosyalar ve yeni metinleri (boşsa sürücü düzeltilmiş)
+ * @param {string} kok
+ */
+export function surucuDurumu(kok = KOK) {
+  /** @type {{ yol: string; asil: string; yeni: string }[]} */
+  const eksik = [];
+  /** @param {string} sorun */
+  const olmaz = (sorun) => ({ sorun: `${sorun} (${BELGE})`, eksik, dosya: 0 });
+  const klasorler = surucuKlasorleri(kok);
+  if (!existsSync(join(kok, "node_modules", "postgres", "package.json"))) return olmaz("Veritabanı sürücüsü (postgres) kurulu değil: npm ci çalıştırın");
+  let dosya = 0;
+  for (const klasor of klasorler) {
+    const { version } = /** @type {{ version: string }} */ (JSON.parse(readFileSync(join(klasor, "package.json"), "utf8")));
+    const yeri = relative(kok, klasor).replaceAll("\\", "/");
+    if (version !== SURUM) return olmaz(`Veritabanı sürücüsünün düzeltmesi postgres ${SURUM} için yazıldı, kurulu olan ${version} (${yeri}): package.json'da sürümü "${SURUM}" yapın ya da düzeltmeyi yeni sürüme göre gözden geçirin`);
+    for (const bicim of BICIMLER) {
+      for (const [ad, parcalar] of Object.entries(PARCALAR)) {
+        const yol = join(klasor, bicim, ad);
+        const simdi = existsSync(yol) ? readFileSync(yol, "utf8") : "";
+        const asil = [simdi, existsSync(`${yol}.asil`) ? readFileSync(`${yol}.asil`, "utf8") : ""].find((metin) => yamala(metin, parcalar) !== null);
+        if (asil === undefined) return olmaz(`Veritabanı sürücüsü postgres ${SURUM} ama metni beklenenden başka (${yeri}/${bicim}/${ad}): ${yeri} klasörünü silip npm install çalıştırın; sürerse düzeltmeyi gözden geçirin`);
+        const yeni = /** @type {string} */ (yamala(asil, parcalar));
+        dosya++;
+        if (simdi !== yeni) eksik.push({ yol, asil, yeni });
+      }
+    }
+  }
+  return { sorun: null, eksik, dosya };
+}
+
+/** Aynı klasöre yeni dosya yazıp üzerine taşır: dosyanın sabit bağlı kopyaları eski hâliyle kalır @param {string} yol @param {string} metin */
+function yerineYaz(yol, metin) {
+  const gecici = `${yol}.${process.pid}.yeni`;
+  try {
+    writeFileSync(gecici, metin);
+    renameSync(gecici, yol);
+  } finally {
+    rmSync(gecici, { force: true });
+  }
+}
+
+/** Düzeltmeyi uygular; bir sorun varsa hiçbir dosyaya dokunmadan sorunu döner @param {string} kok */
+export function surucuyuYamala(kok = KOK) {
+  const d = surucuDurumu(kok);
+  if (d.sorun === null) {
+    for (const { yol, asil, yeni } of d.eksik) {
+      yerineYaz(`${yol}.asil`, asil);
+      yerineYaz(yol, yeni);
+    }
+  }
+  return { sorun: d.sorun, yazilan: d.sorun === null ? d.eksik.length : 0, dosya: d.dosya };
+}
+
+/** Canlı derlemenin ve testlerin denetimi: sürücü düzeltilmişse null, değilse tek satır @param {string} kok @returns {string | null} */
+export function surucuHatasi(kok = KOK) {
+  const { sorun, eksik } = surucuDurumu(kok);
+  if (sorun !== null) return sorun;
+  if (eksik.length === 0) return null;
+  return `Veritabanı sürücüsü düzeltilmemiş (${relative(kok, eksik[0].yol).replaceAll("\\", "/")}): kurulum betikleri çalışmamış olabilir (--ignore-scripts); node scripts/surucu-yamasi.mjs çalıştırın (${BELGE})`;
+}
+
+/**
+ * Derlenmiş sunucu dosyalarındaki sürücü: her kopyası düzeltilmiş mi. Küçültme değişken adlarını kısaltır, alan adları kalır:
+ * `shared.retries` sürücünün her kopyasında, `shared.sessiz` ve `reserved.koptu` yalnız düzeltilmişinde vardır
+ * @param {string} dist
+ */
+export function derlemedekiSurucu(dist) {
+  /** @type {string[]} */
+  const duzgun = [];
+  /** @type {string[]} */
+  const bozuk = [];
+  /** @param {string} klasor */
+  const gez = (klasor) => {
+    if (!existsSync(klasor)) return;
+    for (const e of readdirSync(klasor, { withFileTypes: true })) {
+      const yol = join(klasor, e.name);
+      if (e.isDirectory()) gez(yol);
+      else if (e.name.endsWith(".js")) {
+        const metin = readFileSync(yol, "utf8");
+        if (!metin.includes("shared.retries")) continue;
+        (metin.includes("shared.sessiz") && metin.includes("reserved.koptu") ? duzgun : bozuk).push(relative(dist, yol).replaceAll("\\", "/"));
+      }
+    }
+  };
+  gez(join(dist, "server"));
+  return { duzgun, bozuk };
+}
+
+/** @param {string} dist @returns {string | null} */
+export function derlemeHatasi(dist = join(KOK, ".next")) {
+  const { duzgun, bozuk } = derlemedekiSurucu(dist);
+  if (bozuk.length) return `Derlemede düzeltilmemiş veritabanı sürücüsü var (${bozuk[0]}${bozuk.length > 1 ? `, +${bozuk.length - 1}` : ""}): derleme önbelleğini silip yeniden derleyin (${BELGE})`;
+  return duzgun.length ? null : `Derlemede veritabanı sürücüsü bulunamadı: denetimin aradığı ad değişmiş olabilir (${BELGE})`;
+}
+
+if (process.argv[1]?.endsWith("surucu-yamasi.mjs")) {
+  // Yalnız kilit dosyasını yazan ya da deneme olan kurulumda paketler diske inmez
+  const kurulumYok = process.env.npm_config_package_lock_only === "true" || process.env.npm_config_dry_run === "true";
+  const derleme = process.argv.includes("--derleme");
+  if (derleme || !kurulumYok) {
+    const sonuc = derleme ? { sorun: derlemeHatasi(), yazilan: 0, dosya: 0 } : surucuyuYamala();
+    if (sonuc.sorun !== null) {
+      console.error(`✗ ${sonuc.sorun}`);
+      process.exit(1);
+    }
+    console.log(`✓ ${derleme ? "Derlemedeki veritabanı sürücüsü düzeltilmiş" : `Veritabanı sürücüsü ${sonuc.yazilan ? "düzeltildi" : "zaten düzeltilmiş"} (postgres ${SURUM}, ${sonuc.dosya} dosya)`}`);
+  }
+}
