@@ -5,6 +5,7 @@
  * Saf: DOM'a, sunucuya ve veritabanına bağlı değil.
  */
 
+import { barkodDenkleri } from "../gs1";
 import { noktasizStokKodu } from "./katalog";
 
 export interface KodUrunu {
@@ -25,7 +26,10 @@ export interface KodDuzeltmesi {
   yeni: string;
 }
 
-/** ayni_kod: başka ürünün stok kodu da sondaki nokta sayılmadan aynı; barkod: noktasız kod başka ürünün barkodu */
+/**
+ * ayni_kod: başka ürünün stok kodu da sondaki nokta sayılmadan aynı; barkod: noktasız kod başka ürünün barkodu ya da ona denk
+ * biçim (12 ve 13 hane; `barkodDenkleri`): temizlenirse o barkodun okutması bu ürünü bulurdu
+ */
 export type KodCakismaNedeni = "ayni_kod" | "barkod";
 
 export interface KodCakismasi extends KodDuzeltmesi {
@@ -70,9 +74,9 @@ export function kodDuzeltmePlani(urunler: readonly KodUrunu[]): KodDuzeltmePlani
     const satir: KodDuzeltmesi = { id: u.id, rev: u.rev, ad: u.ad, barkod: u.barkod, eski: u.sku, yeni };
     const kisa = (x: KodUrunu) => ({ id: x.id, ad: x.ad, sku: x.sku, barkod: x.barkod, arsivde: x.arsivde });
     const ayni = kodla.get(yeni)!.filter((x) => x.id !== u.id);
-    const barkodlu = barkodla.get(yeni);
+    const barkodlu = barkodDenkleri(yeni).flatMap((b) => barkodla.get(b) ?? []).filter((x) => x.id !== u.id);
     if (ayni.length) plan.cakisan.push({ ...satir, neden: "ayni_kod", digerleri: ayni.map(kisa) });
-    else if (barkodlu && barkodlu.id !== u.id) plan.cakisan.push({ ...satir, neden: "barkod", digerleri: [kisa(barkodlu)] });
+    else if (barkodlu.length) plan.cakisan.push({ ...satir, neden: "barkod", digerleri: barkodlu.map(kisa) });
     else plan.duzeltilecek.push(satir);
   }
   return plan;

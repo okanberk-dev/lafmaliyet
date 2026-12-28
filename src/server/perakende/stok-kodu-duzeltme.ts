@@ -10,7 +10,7 @@ import { schema as s, type DB } from "@/server/db";
 import { touchBranchMenu } from "@/server/menu/sale-items";
 import { UserError } from "@/server/user-error";
 
-import { aktarmaKilidi } from "./ice-aktarma";
+import { aktarmaKilidi, kilitDoldu } from "./ice-aktarma";
 import { PARTI, subeKilitle, tekilIhlali, urunEtiketi, URUN_KILIDI } from "./katalog";
 import { perakendeKasaMenusu } from "./kasa-menu";
 
@@ -30,6 +30,7 @@ export const DUZELTEN = "Komut satırı";
 export const DUZELTME_KAYDI = "Stok kodlarının sonundaki nokta temizlendi (komut satırı)";
 export const DUZELTME_GERI_KAYDI = "Stok kodlarının sonundaki nokta geri kondu (komut satırı)";
 export const DUZELTME_DEGISTI = "Katalog kuru çalışmadan sonra değişti. Hiçbir şey yazılmadı: yeniden kuru çalıştırıp yeni özetle uygulayın.";
+export const DUZELTME_MESGUL = "Katalog şu anda başka bir işlemde kilitli. Hiçbir şey yazılmadı: biraz sonra aynı komutla yeniden deneyin.";
 export const DUZELTME_YOK = "Temizlenecek stok kodu yok. Hiçbir şey yazılmadı.";
 
 const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
@@ -88,12 +89,16 @@ export async function stokKoduDuzeltmeUygula(subeId: string, ozet: string, db: D
   }));
 }
 
-/** Aynı anda formdan eklenen ürün kodu kaptıysa (tekil dizin) işlem geri sarılır: ham veritabanı hatası yerine cümle */
+/**
+ * Aynı anda formdan eklenen ürün kodu kaptıysa (tekil dizin) ya da ürünün kilidi süresinde açılmadıysa işlem geri sarılır:
+ * ham veritabanı hatası yerine cümle. `UserError` hiçbir şeyin yazılmadığı anlamına gelir (betik liste dosyasını buna göre siler)
+ */
 async function yarisaKapali<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
     if (tekilIhlali(e) !== null) throw new UserError(DUZELTME_DEGISTI);
+    if (kilitDoldu(e)) throw new UserError(DUZELTME_MESGUL);
     throw e;
   }
 }

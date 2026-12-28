@@ -6,13 +6,14 @@
 //   DATABASE_URL=postgres://… npx tsx scripts/stok-kodu-noktasi.ts --sube <şube kimliği>
 //     -> kuru çalışma; sonunda planın özeti (64 hane)
 //   … --sube <şube kimliği> --uygula <özet> --liste <dosya.json>
-//     -> özet aynıysa tek işlemde yazar. Geri alma listesi yazımdan ÖNCE dosyaya konur (dosya varsa durur)
+//     -> özet aynıysa tek işlemde yazar. Geri alma listesi yazımdan ÖNCE dosyaya konur (dosya varsa durur, üstüne yazmaz).
+//        Yazılmadığı kesinse dosya geri silinir, aynı komut yeniden çalışır; sonuç belli değilse dosya durur
 //   … --geri-al <dosya.json>             -> geri almanın kuru çalışması (kaç satır)
 //   … --geri-al <dosya.json> --uygula    -> listedeki kodların noktasını geri koyar; sonradan değişen ürünü atlar
 //
 // Ekrana veritabanı parolası yazılmaz.
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
 import { databaseTarget } from "../src/lib/backup/format";
@@ -20,6 +21,7 @@ import { geriListesiOku } from "../src/lib/perakende/stok-kodu-duzeltme";
 import { createDb } from "../src/server/db";
 import { islemAdresi } from "../src/server/db/adres";
 import type { KodDuzeltmeOnizlemesi } from "../src/server/perakende/stok-kodu-duzeltme";
+import { UserError } from "../src/server/user-error";
 
 const USAGE = "Kullanım: --sube <kimlik> [--uygula <özet> --liste <dosya.json>] ya da --geri-al <dosya.json> [--uygula]";
 
@@ -64,6 +66,19 @@ async function veriKatmani(): Promise<typeof import("../src/server/perakende/sto
   return import("../src/server/perakende/stok-kodu-duzeltme");
 }
 
+/** Geri alma listesini yeni dosyaya yazar; var olan dosya başka bir çalışmanın listesi olabilir, üstüne yazılmaz */
+function listeyiYaz(dosya: string, icerik: unknown): void {
+  try {
+    writeFileSync(dosya, `${JSON.stringify(icerik, null, 2)}\n`, { flag: "wx" });
+  } catch (e) {
+    if ((e as { code?: unknown }).code === "EEXIST") throw new UserError(`${dosya} zaten var, başka bir çalışmanın geri alma listesi olabilir: üstüne yazılmaz. Hiçbir şey yazılmadı, --liste için başka bir ad verin.`);
+    throw e;
+  }
+}
+
+/** Sürücünün hatası sorgunun tamamını taşır: veritabanının kendi iletisi yazılır */
+const asilIleti = (e: unknown) => ((e as { cause?: { message?: string } })?.cause?.message ?? (e as Error).message);
+
 /** Kuru çalışmanın satırları */
 export function onizlemeSatirlari({ sube, plan, ozet, kasada }: KodDuzeltmeOnizlemesi): string[] {
   const cikti = [
@@ -107,17 +122,23 @@ if (process.argv[1]?.endsWith("stok-kodu-noktasi.ts")) {
       const on = await stokKoduDuzeltmeOnizle(a.sube, db);
       if (a.tur === "onizle") return console.log(onizlemeSatirlari(on).join("\n"));
       if (on.ozet !== a.ozet) throw new Error(DUZELTME_DEGISTI);
-      // Liste yazımdan önce diske: bağlantı yazımdan hemen sonra koparsa da geri alınabilir. Yazım olmazsa liste zararsızdır
-      const satirlar = on.plan.duzeltilecek.map(({ id, eski, yeni }) => ({ id, eski, yeni }));
-      writeFileSync(a.liste, `${JSON.stringify({ sube: a.sube, satirlar }, null, 2)}\n`, { flag: "wx" });
-      const yazilan = await stokKoduDuzeltmeUygula(a.sube, a.ozet, db);
+      // Liste yazımdan önce diske: bağlantı yazımdan hemen sonra koparsa da geri alınabilir
+      listeyiYaz(a.liste, { sube: a.sube, satirlar: on.plan.duzeltilecek.map(({ id, eski, yeni }) => ({ id, eski, yeni })) });
+      const yazilan = await stokKoduDuzeltmeUygula(a.sube, a.ozet, db).catch((e: unknown) => {
+        // Yazılmadığı kesin: bu çalışmanın açtığı liste kalırsa aynı komut "dosya var" diye dururdu
+        if (e instanceof UserError) {
+          rmSync(a.liste);
+          throw e;
+        }
+        throw new Error(`${asilIleti(e)}\nYazılıp yazılmadığı belli değil: yeniden kuru çalıştırın. Temizlenecek kod sayısı aynıysa hiçbir şey yazılmamıştır. Yazıldıysa geri alma listesi: ${a.liste}`);
+      });
       console.log(`✓ Temizlendi: ${yazilan.length} stok kodu. Geri alma listesi: ${a.liste}`);
     } finally {
       await db.$client.end();
     }
   };
   main().catch((e) => {
-    console.error(`✗ ${(e as Error).message}`);
+    console.error(`✗ ${asilIleti(e)}`);
     process.exit(1);
   });
 }

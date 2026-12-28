@@ -43,6 +43,17 @@ test("plan: çakışan kodların ikisine de dokunulmaz; iki noktalı yazım, ar�
   assert.equal(p.arsivdeNoktali, 1);
 });
 
+test("plan: noktasız kod başka ürünün barkoduna denk biçimle de çakışır (12, 13 ve 14 hane)", () => {
+  // 12 haneli kod, 13 haneli barkodun baştaki sıfırsız yazımıdır: okutma ikisini aynı ürün sayar
+  for (const [kod, barkod] of [["400000000015.", "0400000000015"], ["0400000000015.", "400000000015"], ["400000000015.", "00400000000015"]]) {
+    const p = kodDuzeltmePlani([u(1, kod), u(2, "9XTST0002", { barkod })]);
+    assert.deepEqual([p.duzeltilecek.length, p.cakisan.map((x) => [x.id, x.neden, x.digerleri.map((d) => d.id)])], [0, [[1, "barkod", [2]]]], `${kod} ile ${barkod}`);
+  }
+  // Kendi barkodunun denki çakışma değildir; uzunluğu GTIN olmayan sayı yalnız birebir karşılaştırılır
+  const p = kodDuzeltmePlani([u(1, "400000000015.", { barkod: "0400000000015" }), u(2, "12345."), u(3, null, { barkod: "0012345" })]);
+  assert.deepEqual(p.duzeltilecek.map((x) => x.id), [1, 2]);
+});
+
 test("özet: ürün, sürüm, kod ya da çakışma değişince değişir; ürünlerin sırasından etkilenmez", () => {
   const liste = [u(1, "9XTST0001."), u(2, "9XTST0002.")];
   const ozet = kodDuzeltmeOzu(kodDuzeltmePlani(liste));

@@ -108,9 +108,9 @@ describe("sondaki nokta, veritabanında", { skip: !SERVER_URL && "STOK_KODU_TEST
     });
 
   /** Temizliğin değiştirebileceği üç alan dışında satırın tamamı */
-const kodsuz = (x: object) => Object.fromEntries(Object.entries(x).filter(([alan]) => !["sku", "rev", "updatedAt"].includes(alan)));
+  const kodsuz = (x: object) => Object.fromEntries(Object.entries(x).filter(([alan]) => !["sku", "rev", "updatedAt"].includes(alan)));
 
-test("1. içe aktarma: noktasız kodlu dosya noktalı kayıtlı ürünü günceller; ürün sayısı, kod ve kasadaki kimlik aynı", async () => {
+  test("1. içe aktarma: noktasız kodlu dosya noktalı kayıtlı ürünü günceller; ürün sayısı, kod ve kasadaki kimlik aynı", async () => {
     const once = await katalog();
     const menuOnce = await menu.loadPosMenuContent(db, "kisumu", new Date());
     const bayt = await dosya([
@@ -188,7 +188,55 @@ test("1. içe aktarma: noktasız kodlu dosya noktalı kayıtlı ürünü güncel
     ozet = /Planın özeti: ([0-9a-f]{64})/.exec((await betik("--sube", "kisumu")).cikti)![1];
   });
 
-  test("5. betik, uygulama: yalnız kod, sürüm ve geçmiş yazılır; kasada ürün, kimlik ve fiyat aynı; liste geri alır", async () => {
+  test("5. betik: ürün kilitliyken yazmadığını söyler ve kendi açtığı liste dosyasını bırakmaz; var olan listenin üstüne yazmaz", async () => {
+    const once = await kodlar();
+    const liste = join(dizin, "geri.json");
+    let birak = () => {};
+    const kilit = new Promise<void>((ok) => (birak = ok));
+    let kilitlendi = () => {};
+    const hazir = new Promise<void>((ok) => (kilitlendi = ok));
+    const islem = db.transaction(async (tx) => {
+      await tx.select({ id: U.id }).from(U).where(and(eq(U.branchId, "kisumu"), eq(U.ad, "Tabak"))).for("update");
+      kilitlendi();
+      await kilit;
+    });
+    await hazir;
+    const r = await betik("--sube", "kisumu", "--uygula", ozet, "--liste", liste).finally(birak);
+    await islem;
+    assert.equal(r.kod, 1);
+    assert.match(r.cikti, /Hiçbir şey yazılmadı.*yeniden deneyin/);
+    assert.doesNotMatch(r.cikti, /Failed query|select /, "ham sorgu yazılmaz");
+    assert.ok(!existsSync(liste), "liste kalmaz: aynı komut yeniden çalışır");
+    assert.deepEqual(await kodlar(), once);
+
+    const baska = join(dizin, "baska.json");
+    writeFileSync(baska, "başka çalışmanın listesi");
+    const v = await betik("--sube", "kisumu", "--uygula", ozet, "--liste", baska);
+    assert.equal(v.kod, 1);
+    assert.match(v.cikti, /baska\.json zaten var.*Hiçbir şey yazılmadı/);
+    assert.doesNotMatch(v.cikti, /EEXIST/);
+    assert.equal(readFileSync(baska, "utf8"), "başka çalışmanın listesi");
+    assert.deepEqual(await kodlar(), once);
+  });
+
+  test("6. betik: sebebi bilinmeyen hatada liste durur, sonucun nasıl anlaşılacağı yazılır", async () => {
+    const once = await kodlar();
+    await db.execute(sql`create function deneme_hata() returns trigger language plpgsql as $$ begin raise exception 'deneme arizasi'; end $$`);
+    await db.execute(sql`create trigger deneme_hata before insert on activity_log for each row when (new.user_name = 'Komut satırı') execute function deneme_hata()`);
+    const liste = join(dizin, "belirsiz.json");
+    const r = await betik("--sube", "kisumu", "--uygula", ozet, "--liste", liste).finally(async () => {
+      await db.execute(sql`drop trigger deneme_hata on activity_log`);
+      await db.execute(sql`drop function deneme_hata()`);
+    });
+    assert.equal(r.kod, 1);
+    assert.match(r.cikti, /deneme arizasi/);
+    assert.match(r.cikti, /kuru çalıştırın/);
+    assert.doesNotMatch(r.cikti, /insert into|params:/, "ham sorgu yazılmaz");
+    assert.equal((JSON.parse(readFileSync(liste, "utf8")) as { satirlar: unknown[] }).satirlar.length, 3, "liste durur");
+    assert.deepEqual(await kodlar(), once);
+  });
+
+  test("7. betik, uygulama: yalnız kod, sürüm ve geçmiş yazılır; kasada ürün, kimlik ve fiyat aynı; liste geri alır", async () => {
     const once = await katalog();
     const menuOnce = await menu.loadPosMenuContent(db, "kisumu", new Date());
     const [n, nakuruN, tuzlaN] = [await isaret("kisumu"), await isaret("nakuru"), await isaret("tuzla")];
