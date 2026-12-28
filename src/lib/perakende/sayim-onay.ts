@@ -8,7 +8,7 @@
  */
 
 import { magazaHata, turkceHata } from "./hata-metin";
-import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
+import { bosYon, maliyetGirilmis, maliyetTutari, yoneEkle, type DegerYonu } from "./maliyet-tutari";
 import type { KasaStokDurumu } from "./stok-kasa";
 import { gecis, type BelgeDurumu, type SayilmayanlarKarari } from "./stok-belgesi";
 
@@ -358,6 +358,8 @@ export interface FarkDegeri {
   sifirlanacak: number;
   /** Sıfırlanacaklarda (beklenen > 0) alış maliyeti girilmemiş ürün */
   sifirlanacakMaliyetsiz: number;
+  /** Değerlerin arkasındaki ürün ve adet: hiçbirinin maliyeti yoksa değer 0 değil, hesaplanamaz (degerBilinmez) */
+  yonler: { eksik: DegerYonu; fazla: DegerYonu; sifirlanacak: DegerYonu };
 }
 
 /**
@@ -376,26 +378,25 @@ export function farkSatirDegeri(x: OnaySatiri, maliyet: number | null | undefine
 export function farkDegeri(satirlar: readonly (OnaySatiri & { maliyet?: number | null })[]): FarkDegeri {
   let eksik = 0;
   let fazla = 0;
-  let maliyetsiz = 0;
   let sifirlanacak = 0;
-  let sifirlanacakMaliyetsiz = 0;
+  const yonler: FarkDegeri["yonler"] = { eksik: bosYon(), fazla: bosYon(), sifirlanacak: bosYon() };
   for (const x of satirlar) {
     if (x.sayilmadi) {
       if (!sifirlamayaGirer(x)) continue;
       const q = Math.max(0, x.beklenen ?? 0);
       if (!(q > 0)) continue;
       if (maliyetGirilmis(x.maliyet)) sifirlanacak += maliyetTutari(q, x.maliyet);
-      else sifirlanacakMaliyetsiz++;
+      yoneEkle(yonler.sifirlanacak, q, maliyetGirilmis(x.maliyet));
       continue;
     }
     const d = farkSatirDegeri(x, x.maliyet);
-    if (d.tur === "maliyetsiz") maliyetsiz++;
-    else if (d.tur === "tutar") {
-      if (d.tutar < 0) eksik -= d.tutar;
-      else fazla += d.tutar;
-    }
+    if (d.tur === "yok" || !x.fark) continue;
+    yoneEkle(x.fark < 0 ? yonler.eksik : yonler.fazla, x.fark, d.tur === "tutar");
+    if (d.tur === "maliyetsiz") continue;
+    if (d.tutar < 0) eksik -= d.tutar;
+    else fazla += d.tutar;
   }
-  return { eksik, fazla, net: fazla - eksik, maliyetsiz, sifirlanacak, sifirlanacakMaliyetsiz };
+  return { eksik, fazla, net: fazla - eksik, maliyetsiz: yonler.eksik.maliyetsizUrun + yonler.fazla.maliyetsizUrun, sifirlanacak, sifirlanacakMaliyetsiz: yonler.sifirlanacak.maliyetsizUrun, yonler };
 }
 
 /**
@@ -410,6 +411,12 @@ export function sifirlamaDahilNet(d: Pick<FarkDegeri, "net" | "sifirlanacak">): 
 /** Onay penceresinde maliyetsiz ürün: fark tarafındakiler ve (Sıfırla seçildiyse) sıfırlanacaklardakiler */
 export function penceredeMaliyetsiz(d: Pick<FarkDegeri, "maliyetsiz" | "sifirlanacakMaliyetsiz">, karar: SayilmayanlarKarari | null | undefined): number {
   return d.maliyetsiz + (karar === "sifirla" ? d.sifirlanacakMaliyetsiz : 0);
+}
+
+/** Aynı ürünlerin adedi */
+export function penceredeMaliyetsizAdet(d: Pick<FarkDegeri, "yonler">, karar: SayilmayanlarKarari | null | undefined): number {
+  const y = d.yonler;
+  return y.eksik.maliyetsizAdet + y.fazla.maliyetsizAdet + (karar === "sifirla" ? y.sifirlanacak.maliyetsizAdet : 0);
 }
 
 /**

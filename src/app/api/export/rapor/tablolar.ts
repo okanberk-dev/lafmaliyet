@@ -217,7 +217,7 @@ export function magazaKacakDosyasi(r: MagazaKacakRaporu, subeAdi: string, dil: D
                 l.sayilan,
                 l.fark,
                 l.maliyet === null ? m.maliyetYok : tutar(l.maliyet),
-                l.deger === null ? null : tutar(l.deger),
+                l.deger === null ? m.degerHesaplanamadi : tutar(l.deger),
                 l.oran,
                 l.sifirlandi ? m.sifirlandi : null,
               ],

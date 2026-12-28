@@ -6,7 +6,8 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
-import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
+import { degerBilinmez, yonTopla, type DegerYonu } from "./maliyet-tutari";
+import { sifirlamaDahilNet, type FarkDegeri, type FarkSuzgeci, type GeridekiNeden, type SayimEylemHatasi } from "./sayim-onay";
 import type { BelgeTuru } from "./stok-belgesi";
 import type { KasaStokDurumu } from "./stok-kasa";
 import type { YazilmayanYolMetni } from "./yazilmayan-okutma";
@@ -148,12 +149,15 @@ export interface OnayMetinleri {
     net: string;
     sutun: string;
     satirMaliyetsiz: string;
-    maliyetsiz: Sayi;
-    pencereEksikFazla: (eksik: string, fazla: string) => string;
-    pencereNet: (net: string) => string;
-    pencereSifirlanacak: (tutar: string) => string;
+    maliyetsiz: (urun: number, adet: number) => string;
+    /** Tutarın yerine: yöndeki hiçbir ürünün alış maliyeti yok */
+    hesaplanamadi: string;
+    /** Penceredeki tutarlar; null: hesaplanamadı */
+    pencereEksikFazla: (eksik: string | null, fazla: string | null) => string;
+    pencereNet: (net: string | null) => string;
+    pencereSifirlanacak: (tutar: string | null) => string;
     /** Sıfırla seçiliyken: fazla − eksik − sıfırlanacakların değeri (işlem geçmişinin "net"iyle aynı anlam) */
-    pencereSifirlamaDahilNet: (net: string) => string;
+    pencereSifirlamaDahilNet: (net: string | null) => string;
   };
   // Hatalar
   hata: (h: SayimEylemHatasi) => string;
@@ -335,11 +339,12 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
       net: "net değer",
       sutun: "Değer",
       satirMaliyetsiz: "Maliyet yok",
-      maliyetsiz: (n) => `${tr(n)} ürünün alış maliyeti yok, değere katılmadı.`,
-      pencereEksikFazla: (e, f) => `Değeri: ${e} eksik, ${f} fazla`,
-      pencereNet: (n) => `Net değer: ${n} (bugünkü alış maliyetiyle)`,
-      pencereSifirlanacak: (t) => `Sıfırlanacakların değeri: ${t} düşer`,
-      pencereSifirlamaDahilNet: (n) => `Sıfırlama dahil net değer: ${n}`,
+      maliyetsiz: (n, adet) => `${tr(n)} ürünün (${tr(adet)} adet) alış maliyeti yok, değere katılmadı.`,
+      hesaplanamadi: "hesaplanamadı",
+      pencereEksikFazla: (e, f) => `Değeri: ${e === null ? "eksik hesaplanamadı" : `${e} eksik`}, ${f === null ? "fazla hesaplanamadı" : `${f} fazla`}`,
+      pencereNet: (n) => (n === null ? "Net değer hesaplanamadı" : `Net değer: ${n} (bugünkü alış maliyetiyle)`),
+      pencereSifirlanacak: (t) => (t === null ? "Sıfırlanacakların değeri hesaplanamadı" : `Sıfırlanacakların değeri: ${t} düşer`),
+      pencereSifirlamaDahilNet: (n) => (n === null ? "Sıfırlama dahil net değer hesaplanamadı" : `Sıfırlama dahil net değer: ${n}`),
     },
     hata: (h) => {
       switch (h.kod) {
@@ -563,11 +568,12 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
       net: "net value",
       sutun: "Value",
       satirMaliyetsiz: "No cost",
-      maliyetsiz: (n) => `${cogul(n, "product has", "products have")} no purchase cost and ${n === 1 ? "isn't" : "aren't"} in the value.`,
-      pencereEksikFazla: (e, f) => `Value: ${e} short, ${f} over`,
-      pencereNet: (n) => `Net value: ${n} (at today's purchase cost)`,
-      pencereSifirlanacak: (t) => `Value of products set to zero: ${t} removed`,
-      pencereSifirlamaDahilNet: (n) => `Net value including products set to zero: ${n}`,
+      maliyetsiz: (n, adet) => `${cogul(n, "product", "products")} (${cogul(adet, "unit", "units")}) ${n === 1 ? "has no purchase cost and isn't" : "have no purchase cost and aren't"} in the value.`,
+      hesaplanamadi: "can't be worked out",
+      pencereEksikFazla: (e, f) => `Value: ${e === null ? "shortage can't be worked out" : `${e} short`}, ${f === null ? "surplus can't be worked out" : `${f} over`}`,
+      pencereNet: (n) => (n === null ? "Net value can't be worked out" : `Net value: ${n} (at today's purchase cost)`),
+      pencereSifirlanacak: (t) => (t === null ? "Value of products set to zero can't be worked out" : `Value of products set to zero: ${t} removed`),
+      pencereSifirlamaDahilNet: (n) => (n === null ? "Net value including products set to zero can't be worked out" : `Net value including products set to zero: ${n}`),
     },
     hata: (h) => {
       switch (h.kod) {
@@ -657,4 +663,27 @@ export function degerYaz(altBirim: number, para: DegerParasi, isaretli = false):
   const metin = fiyatMetni(Math.abs(altBirim), para.currency, para.yerel);
   if (!isaretli || altBirim === 0 || metin === "–") return metin;
   return `${altBirim < 0 ? "\u2212" : "+"}${metin}`;
+}
+
+/** Değerin yazılışı; `bilinmez`: hiçbir ürünün alış maliyeti yok, tutar yerine "hesaplanamadı" (0 yazılmaz) */
+export interface DegerMetni {
+  metin: string;
+  bilinmez: boolean;
+}
+
+/** Farkın bütün değerleri (fark özeti ve onay penceresi aynı kuralla). Bir bölümünün maliyeti varsa bilinen tutar yazılır */
+export function farkDegerMetinleri(d: FarkDegeri, para: DegerParasi, m: Pick<OnayMetinleri["deger"], "hesaplanamadi">): Record<"eksik" | "fazla" | "net" | "sifirlanacak" | "sifirlamaDahilNet", DegerMetni> {
+  const y = d.yonler;
+  const yaz = (altBirim: number, yon: DegerYonu, isaretli = false): DegerMetni => {
+    const bilinmez = degerBilinmez(yon);
+    return { metin: bilinmez ? m.hesaplanamadi : degerYaz(altBirim, para, isaretli), bilinmez };
+  };
+  const fark = yonTopla(y.eksik, y.fazla);
+  return {
+    eksik: yaz(d.eksik, y.eksik),
+    fazla: yaz(d.fazla, y.fazla),
+    net: yaz(d.net, fark, true),
+    sifirlanacak: yaz(d.sifirlanacak, y.sifirlanacak),
+    sifirlamaDahilNet: yaz(sifirlamaDahilNet(d), yonTopla(fark, y.sifirlanacak), true),
+  };
 }
