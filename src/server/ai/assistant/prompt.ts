@@ -210,6 +210,15 @@ export const MANAGER_PROMPT = [
   ...screenLines(NAV_GROUPS, NAV_FOOTER, "manager"),
 ].join("\n");
 
+/**
+ * Panelin kendi markasındaki hesapta (mağazaya ya da yurt dışı şubesine bağlı; src/lib/eposta-marka.ts › hesapMarkasiOf)
+ * istemin kafeyi anan sözleri ve karşılıkları: işletmenin adı ve panelin adresi (kafenin alan adı), konu dışı kuralı
+ */
+const KAFENIN_SOZLERI: readonly (readonly [string, string])[] = [
+  ["Sen L'Affogato kafesinin Asil yönetim panelindeki (ladmin.laffogato.net) yardımcı asistansın.", "Sen Asil yönetim panelindeki yardımcı asistansın."],
+  ["- Panel ve kafe işletmesi dışındaki konularda", "- Panel ve işletme dışındaki konularda"],
+];
+
 /** İngilizce okuyana ekranların kendi gördüğü adları (yol: ad); ekran listesi ve sözlük Türkçe kalır */
 function ekranAdlari(role: "admin" | "manager"): string[] {
   const items = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((i) => i.roles.includes(role));
@@ -218,11 +227,12 @@ function ekranAdlari(role: "admin" | "manager"): string[] {
 
 /**
  * Kişinin sistem istemi: rolünün istemi, yanıtın dili kişinin dili (docs/DIL.md; ekranın kanalı). Türkçe istem bayt bayt
- * SYSTEM_PROMPT / MANAGER_PROMPT; İngilizcede yazım satırları değişir, sona ekranların İngilizce adları eklenir. Dil başına
- * sabittir: önbellek kişiye göre bölünmez
+ * SYSTEM_PROMPT / MANAGER_PROMPT; İngilizcede yazım satırları değişir, sona ekranların İngilizce adları eklenir. `marka` hesabın
+ * markası: mağazanın müdüründe kafenin adı ve adresi yok. Dil ve marka başına sabittir: önbellek kişiye göre bölünmez
  */
-export function sistemIstemi(role: "admin" | "manager", dil: Dil): string {
-  const istem = role === "manager" ? MANAGER_PROMPT : SYSTEM_PROMPT;
+export function sistemIstemi(role: "admin" | "manager", dil: Dil, marka: EpostaMarkasi = "laffogato"): string {
+  const kafenin = role === "manager" ? MANAGER_PROMPT : SYSTEM_PROMPT;
+  const istem = marka === "asil" ? KAFENIN_SOZLERI.reduce((s, [kafe, karsiligi]) => s.replace(kafe, () => karsiligi), kafenin) : kafenin;
   if (dil === "tr") return istem;
   return [istem.replace(YAZIM[role].tr.join("\n"), () => YAZIM[role].en.join("\n")), ...ekranAdlari(role)].join("\n");
 }
