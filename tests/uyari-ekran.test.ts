@@ -13,6 +13,7 @@ import { AuthError } from "../src/app/giris/auth-ui";
 import { ErrorView } from "../src/components/panel/error-view";
 import { actionErrorText, catchingFormAction, toastUnreachable, tryAction } from "../src/components/ui/action-error";
 import { UyariEslikcisi } from "../src/components/ui/uyari-eslikcisi";
+import { KodluMetin } from "../src/components/ui/kodlu-metin";
 import { KopyaKutusu, KopyalaDugmesi, KOPYALANDI_MS } from "../src/components/ui/uyari-kopyala";
 
 import { zamanla } from "./helpers/canli-sahnesi";
@@ -50,11 +51,14 @@ function sayfa(lang: "tr" | "en", { cevrimici = true, yol = "/panel/kasa", pano 
   return navigator;
 }
 
+/** Kodlu cümlenin kendisi: eşlikçi onu kodu bölünmeyen satırla çizer (kodlu-metin.tsx) */
+const yazisi = <T,>(x: T) => (isValidElement(x) && x.type === KodluMetin ? (x.props as { metin: string }).metin : x);
+
 /** Açık bildirimler (yeni önce) ve eşlikçi: sonner'ın kendi deposuyla */
 function bildirimler() {
   const kutu: { liste: ToastT[]; guncelleme: number } = { liste: [], guncelleme: 0 };
   const al = (liste: ToastT[]) => {
-    kutu.liste = liste;
+    kutu.liste = liste.map((t) => ({ ...t, title: yazisi(t.title), description: yazisi(t.description) }));
     kutu.guncelleme += 1;
   };
   const Izle = () => {
@@ -237,6 +241,37 @@ test("bildirimde panoya alınamayan metin kartın içinde kutuda çıkar", async
   assert.ok(isValidElement(kutu) && kutu.type === KopyaKutusu);
   assert.equal(kutu.props.metin, "satır 1\nsatır 2");
   assert.deepEqual([k.liste[0].title, k.liste[0].duration], [P101, Infinity]);
+  toast.dismiss();
+  await bekle();
+
+  // Kod açıklamadaysa ya da başlığın kendi açıklaması varsa o cümle kutunun üstünde kalır; uyarı süresiz, Kopyala yerinde
+  for (const [baslik, aciklama] of [["Fiyat yazılmadı", P101], [P101, "Latte, 3 şube"]]) {
+    toast.error(baslik, { description: aciklama });
+    await bekle();
+    dugmesi(k.liste[0].action)!.kutu!("satır 1");
+    await bekle();
+    const t = k.liste[0];
+    assert.equal(t.title, baslik);
+    assert.ok(isValidElement(t.description) && t.description.type === KopyaKutusu, baslik);
+    assert.match(renderToStaticMarkup(t.description).replace(/<[^>]*>/g, " ").replace(/ +/g, " "), new RegExp(`^ *${aciklama.replace(/[()]/g, "\\$&")} .*satır 1`));
+    assert.deepEqual([t.duration, dugmesi(t.action)?.kod], [Infinity, "P-101"]);
+    toast.dismiss();
+    await bekle();
+  }
+});
+
+test("kod satır sonunda bölünmez, metin değişmez; kutuda uzun satır kesilmez", () => {
+  sayfa("tr");
+  const ciz = (metin: string) => renderToStaticMarkup(h(KodluMetin, { metin }));
+  assert.equal(ciz(P900("114207")), P900("114207").replace(/ (\(P-900, kayıt 114207\))$/, ' <span class="whitespace-nowrap">$1</span>'));
+  assert.equal(ciz(P900("114207")).replace(/<[^>]*>/g, ""), P900("114207"));
+  // Hata kaydının satırı ve arama ipucu: kod cümlenin başında ya da ortasında
+  assert.equal(ciz("P-900 · kayıt 1, 2"), '<span class="whitespace-nowrap">P-900</span> · kayıt 1, 2');
+  assert.equal(ciz("Sonunda yazar: (P-900, kayıt 483920). Yapıştırın."), 'Sonunda yazar: <span class="whitespace-nowrap">(P-900, kayıt 483920)</span>. Yapıştırın.');
+  assert.equal(ciz("Tutar girin (en az 1)"), "Tutar girin (en az 1)");
+  const kutu = renderToStaticMarkup(h(KopyaKutusu, { metin: "P-101 · Uzun başlık\nEkran: /panel" }));
+  assert.match(kutu, /class="[^"]*whitespace-pre-wrap/);
+  assert.match(kutu, /class="[^"]*field-sizing-content/);
 });
 
 // ---------------------------------------------------------------- Tarayıcı hatasının numarası

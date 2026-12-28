@@ -71,8 +71,8 @@ export function ErrorView({ error, retry, auto = false, musteri = false }: { err
       <p className="mt-2 text-sm text-pretty text-ink-mute">
         {metin.metin}
         {waiting ? <span className="mt-1 block">{m.hata.otomatik}</span> : kapali ? <span className="mt-1 block">{m.hata.kapali.kendiliginden}</span> : null}
-        {kapali === "kota" && !musteri ? <span className="mt-3 block text-xs text-ink-quiet">{m.hata.kapali.sahip}</span> : null}
-        {musteri ? null : <span className="mt-1 block font-mono text-xs text-ink-quiet">{kodSatiri(kod, kayit, dil)}</span>}
+        {kapali === "kota" && !musteri ? <span className="mt-3 block text-xs text-ink-mute">{m.hata.kapali.sahip}</span> : null}
+        {musteri ? null : <span className="mt-1 block font-mono text-xs text-ink-mute">{kodSatiri(kod, kayit, dil)}</span>}
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <Button

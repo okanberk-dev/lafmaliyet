@@ -6,8 +6,8 @@
 // (modpos_import_days, modpos_imports), kasaya giden uç (bayt eşitliği: tests/mk4c-modpos-gunler-bayt-db.test.ts), Kasa
 // ekranının eski gün görünümü. Bu dosya kaynağı tarar: kalkan bileşen ve eylem adları src'de yok; yazan yol yok; okuma
 // kolları yerinde. Kaldırılan eylemlere eski sekmeden gelen istek Next'in eylem bulunamadı yanıtıyla (500 değil, 404 ve
-// işaret başlığı) düşer, istemci bunu `UnrecognizedActionError` olarak alır ve "Panel güncellendi; sayfayı yenileyip yeniden
-// deneyin." der (src/components/ui/action-error.ts); eski ekranların istemcileri tryAction / useActionTransition kullanıyordu.
+// işaret başlığı) düşer, istemci bunu `UnrecognizedActionError` olarak alır ve "Kaydedilmedi: panel güncellendi, bu sekme eski.
+// … (P-204)" der (src/components/ui/action-error.ts); eski ekranların istemcileri tryAction / useActionTransition kullanıyordu.
 // Çalıştırma: npx tsx --test tests/mk4c-yukleme-kalkti.test.ts
 
 import assert from "node:assert/strict";

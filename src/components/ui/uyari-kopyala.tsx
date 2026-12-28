@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { buttonClass } from "@/components/ui/button";
@@ -14,8 +14,11 @@ import { cn } from "@/lib/utils";
 /** Kopyalandı yazısının süresi */
 export const KOPYALANDI_MS = 2000;
 
-/** Panoya alınamayan metin: seçili, salt okunur kutu (kişi kendisi kopyalar ya da fotoğrafını çeker) */
-export function KopyaKutusu({ metin, dil }: { metin: string; dil?: Dil }) {
+/**
+ * Panoya alınamayan metin: seçili, salt okunur kutu (kişi kendisi kopyalar ya da fotoğrafını çeker). `ustunde`: bildirimin kendi
+ * açıklaması; kutu onun yerine geçmez, altına girer
+ */
+export function KopyaKutusu({ metin, dil, ustunde }: { metin: string; dil?: Dil; ustunde?: ReactNode }) {
   const sayfa = useSayfaDili();
   const m = uyariMetin(dil ?? sayfa).kopya;
   const sec = useCallback((el: HTMLTextAreaElement | null) => {
@@ -24,15 +27,16 @@ export function KopyaKutusu({ metin, dil }: { metin: string; dil?: Dil }) {
   }, []);
   return (
     <span className="mt-2 block text-left">
+      {ustunde ? <span className="mb-2 block">{ustunde}</span> : null}
       <span className="block text-xs leading-5">{m.kutu}</span>
       <textarea
         ref={sec}
         readOnly
         value={metin}
-        rows={metin.split("\n").length}
+        rows={metin.split("\n").length + 2}
         aria-label={m.kutuAdi}
         onFocus={(e) => e.currentTarget.select()}
-        className="mt-1 block w-full resize-none overflow-x-auto rounded-xl border border-line-strong bg-surface p-2 font-mono text-base leading-6 whitespace-pre text-ink sm:text-xs sm:leading-5"
+        className="mt-1 block field-sizing-content w-full resize-none rounded-xl border border-line-strong bg-surface p-2 font-mono text-base leading-6 break-words whitespace-pre-wrap text-ink sm:text-xs sm:leading-5"
       />
     </span>
   );

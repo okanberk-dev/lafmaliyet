@@ -337,7 +337,7 @@ describe("hata kaydı: veritabanında", { skip: !SERVER_URL && "HATA_TEST_DATABA
       // Ekrandaki cümle nedeni, kodu ve numarayı söyler; numara satırda da durur, aramayla bulunur
       assert.ok(!res.ok);
       assert.equal(res.kod, "P-111");
-      assert.match(res.error, new RegExp(`^Kaydedilmedi: [^()]*\\(P-111, kayıt ${res.kayit}\\)$`));
+      assert.match(res.error, new RegExp(`^Panel yeni sürüme geçti, veritabanı henüz geçmedi\\.[^()]*\\(P-111, kayıt ${res.kayit}\\)$`));
       no = res.kayit!;
     } finally {
       console.error = orig;
@@ -351,7 +351,7 @@ describe("hata kaydı: veritabanında", { skip: !SERVER_URL && "HATA_TEST_DATABA
     for (const leak of ["Moda", "4421", "ornek.com", "Kapıda"]) assert.ok(!JSON.stringify(r).includes(leak), `kayıtta yok: ${leak}`);
     assert.equal(r.path, "/panel/kasa");
     assert.equal(r.detail, "Sunucu eylemi");
-    assert.deepEqual(r.digests, [`P-111.${no}`]);
+    assert.equal(r.digest, `P-111.${no}`);
     assert.deepEqual((await store.searchErrorLog({ kod: "P-111", kayit: no }, db)).satirlar.map((x) => x.id), [r.id]);
   });
 

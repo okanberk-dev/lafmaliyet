@@ -7,6 +7,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { CardContent } from "@/components/ui/card";
 import { fieldControl } from "@/components/ui/form";
 import { InfoTip } from "@/components/ui/info-tip";
+import { KodluMetin } from "@/components/ui/kodlu-metin";
 import { Notice } from "@/components/ui/notice";
 import { KopyalaDugmesi } from "@/components/ui/uyari-kopyala";
 import { cspEnforced } from "@/lib/csp";
@@ -56,7 +57,10 @@ function ErrorItem({ r, now, dil }: { r: ErrorRow; now: Date; dil: Dil }) {
             {kod ? (
               <>
                 {" · "}
-                {m.hataKodu} <span className="font-mono text-[12px] text-ink-soft">{kod}</span>
+                {m.hataKodu}{" "}
+                <span className="font-mono text-[12px] text-ink-soft">
+                  <KodluMetin metin={kod} />
+                </span>
               </>
             ) : null}
           </p>
@@ -191,7 +195,7 @@ export async function ErrorLogCard({ dil = "tr", arama }: { dil?: Dil; arama?: P
           aramasi ? (
             <AramaSonucu arama={aramasi} now={now} dil={dil} />
           ) : (
-            <Notice tone="warn" size="sm" title={m.arama.anlasilmadi} text={m.arama.ornek} />
+            <Notice tone="warn" size="sm" title={m.arama.anlasilmadi} text={<KodluMetin metin={m.arama.ornek} />} />
           )
         ) : !view ? (
           <Notice tone="bad" size="sm" title={m.okunamadi} />

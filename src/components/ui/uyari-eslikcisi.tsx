@@ -7,13 +7,20 @@ import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import type { Dil } from "@/lib/dil";
 import { kodsuzCumle, uyariCevir, uyariOku } from "@/lib/uyari/cumle";
 
+import { KodluMetin } from "./kodlu-metin";
 import { KopyaKutusu, KopyalaDugmesi } from "./uyari-kopyala";
 
 /** İşlenen bildirimler: id → gösterilen kodlu metin (ekranın dilinde) */
 type Islenen = Map<ToastT["id"], string>;
 
 const bizim = (x: ReactNode | ToastT["action"]): boolean => isValidElement(x) && x.type === KopyalaDugmesi;
-const metni = (x: ToastT["title"]): string | null => (typeof x === "string" ? x : null);
+const kutusu = (x: unknown) => (isValidElement(x) && x.type === KopyaKutusu ? (x.props as Parameters<typeof KopyaKutusu>[0]) : null);
+/** Yazı; eşlikçinin çizdiği cümle ve panoya alınamayan metnin kutusunun üstünde duran yazı da */
+const metni = (x: ToastT["title"]): string | null => {
+  const yazi = kutusu(x)?.ustunde ?? x;
+  if (isValidElement(yazi) && yazi.type === KodluMetin) return (yazi.props as Parameters<typeof KodluMetin>[0]).metin;
+  return typeof yazi === "string" ? yazi : null;
+};
 
 /** Bildirimin kodu taşıyan metni: başlığı ya da (başlık "Kaydedilemedi" gibi bir özetse) açıklaması */
 function kodluYer(t: ToastT): { yer: "title" | "description"; metin: string } | null {
@@ -58,12 +65,11 @@ function esle(toasts: readonly ToastT[], islenen: Islenen, dil: Dil): void {
     if (!k) {
       // Aynı id artık kodsuz bir metin taşıyor: süresizlik, Kopyala ve kutusu ona kalmasın
       if (islenen.delete(t.id) && t.type !== "loading") {
-        const kutu = isValidElement(t.description) && t.description.type === KopyaKutusu;
         guncelle(t, t.title, {
           duration: t.duration === Infinity ? undefined : t.duration,
           ...(bizim(t.action) ? { action: undefined } : {}),
           ...(bizim(t.cancel) ? { cancel: undefined } : {}),
-          ...(kutu ? { description: undefined } : {}),
+          ...(kutusu(t.description) ? { description: undefined } : {}),
         });
       }
       continue;
@@ -79,7 +85,9 @@ function esle(toasts: readonly ToastT[], islenen: Islenen, dil: Dil): void {
     if (islenen.get(t.id) === metin && k.metin === metin) continue;
     islenen.set(t.id, metin);
     const { kod, kayit } = uyariOku(metin)!;
-    const baslik = k.yer === "title" ? metin : t.title;
+    const kodluMetin = <KodluMetin metin={metin} />;
+    const baslik = k.yer === "title" ? kodluMetin : t.title;
+    const aciklama = k.yer === "description" ? kodluMetin : typeof t.description === "function" ? t.description() : t.description;
     const dugme = (
       <KopyalaDugmesi
         key={metin}
@@ -87,10 +95,10 @@ function esle(toasts: readonly ToastT[], islenen: Islenen, dil: Dil): void {
         kayit={kayit}
         an={new Date()}
         gorunum="bildirim"
-        kutu={(yazi) => guncelle(t, baslik, { description: <KopyaKutusu metin={yazi} /> })}
+        kutu={(yazi) => guncelle(t, baslik, { description: <KopyaKutusu metin={yazi} ustunde={aciklama} /> })}
       />
     );
     const yuva = t.action && !bizim(t.action) ? { cancel: dugme } : { action: dugme, ...(bizim(t.cancel) ? { cancel: undefined } : {}) };
-    guncelle(t, baslik, { duration: Infinity, ...(k.yer === "description" ? { description: metin } : {}), ...yuva });
+    guncelle(t, baslik, { duration: Infinity, ...(k.yer === "description" ? { description: kodluMetin } : {}), ...yuva });
   }
 }

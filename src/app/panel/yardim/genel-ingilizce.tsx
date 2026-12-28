@@ -78,7 +78,7 @@ const CEVAP_EN: Readonly<Record<string, (menuDili: Dil) => Cevap>> = {
     a: (
       <>
         The alert says what happened, why and what to do; the code at the end stands for the reason, and the record number for that one event
-        {d === "tr" ? <> ({uyariMetin.tr.kopya.kayit("483920")} on a Turkish screen)</> : null}. An alert with a code stays on the screen until you close it. If it says “Not saved”, nothing was
+        {d === "tr" ? <> (<span lang="tr">{uyariMetin.tr.kopya.kayit("483920")}</span> on a Turkish screen)</> : null}. An alert with a code stays on the screen until you close it. If it says “Not saved”, nothing was
         written; if it says it may have been saved, reload the page and look for the record before you enter it again. If you can’t solve it, tap{" "}
         {ad(uyariMetin, (m) => m.kopya.kopyala, d)} on the alert and send the text to the developer: it has no names, amounts or passwords in it. Admins can type the code or the number into the
         search box in {yol("/panel/ayarlar", d)} › {ad(ayarBolumuMetin, (m) => m.hatalar, d)} to see what it means and the details. Errors stay there for 30 days: the same error is one line that

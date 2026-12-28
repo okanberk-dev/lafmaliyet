@@ -205,7 +205,7 @@ describe("Ayarlar'ın iş, hata, yedek ve geçmiş eylemleri okuyanın dilinde",
       assert.equal(kenya("claude").soru, "Asking Claude about the panel");
       // Aranan sözcükler düğmelerin adlarını da bulur
       assert.match(en("yedek").arama, /Settings[\s\S]*Backup[\s\S]*Download backup[\s\S]*Export \(\.xlsx\)/);
-      assert.match(en("hata-kaydi").arama, /a code such as[\s\S]*Copy[\s\S]*Error log[\s\S]*Resolve/);
+      assert.match(en("hata-kaydi").arama, /Not saved[\s\S]*Copy[\s\S]*Error log[\s\S]*Resolve/);
       assert.match(en("sube-ekleme").arama, /Branches and tills[\s\S]*Branch page[\s\S]*Admins[\s\S]*This is done in the Management console/);
       assert.match(en("claude").arama, /My account[\s\S]*Connected apps/);
     });

@@ -2,6 +2,7 @@
 
 import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { kitMetin } from "@/components/ui/kit-metin";
+import { KodluMetin } from "@/components/ui/kodlu-metin";
 import { KopyalaDugmesi } from "@/components/ui/uyari-kopyala";
 import { kodSatiri, uyariOku } from "@/lib/uyari/cumle";
 import { digestOku } from "@/lib/uyari/siniflandir";
@@ -38,7 +39,7 @@ export function KodluSatir({ metin }: { metin: string }) {
   const uyari = uyariOku(metin);
   return (
     <span className="min-w-0">
-      {metin}
+      <KodluMetin metin={metin} />
       {uyari ? (
         <span className="mt-2 block">
           <KopyalaDugmesi key={metin} {...uyari} gorunum="satir" />
