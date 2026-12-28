@@ -238,3 +238,11 @@ All five review findings and the CodeQL item are fixed in (work folder) uyari2, 
 - Older gap, unchanged: if two people give two products the same name at once, one save is refused although its new price is already on the site.
 
 **Release note:** "'Kaydedilmedi' yalnız gerçekten hiçbir şey yazılmadıysa çıkıyor" now also holds for site prices. Suggested extra line: "Birkaç adımlı bir iş yarıda kalırsa uyarı, o ana kadar neyin yapıldığını da söylüyor."
+
+## Till builder: failing GitHub checks (open)
+
+GitHub checks of the till branch at interim commit 9547be9d (all must be green before the branch may merge; the shared type error may be gone in later commits):
+
+- **`GET /api/cash/open-orders` answers 500 (K-900)** on every device, so the day-end window (`/kasa?gunsonu=1`: harcama-ekle, hepsini-kapat, pencere) is broken. Live main has no such error: it comes from this branch.
+- `GET /api/okc/para-uyarilari` answers 403 in shop mode for till, manager and second till ("perakende · beklet"): the screen asks without the permission, or the permission is too narrow.
+- Type error in `src/components/ParaUyarisi.tsx:42` (`tutar: null` against `ParaUyarisiDTO`).
