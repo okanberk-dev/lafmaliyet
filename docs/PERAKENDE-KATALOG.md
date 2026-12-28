@@ -756,9 +756,15 @@ Satırların grup grup gösterimi §10.16'da.
 - Eklenen ürün **silinmez, arşivlenir** (§3; ürün geçmişi ürüne bağlıdır, KP-22'de arşiv kasaya iner). Arşivden alınan ürün
   yeniden arşivlenir.
 - **Atlananlar** (sayısı ve nedeni sonuçta): içe aktarmadan sonra elle ya da başka bir yazımla değişmiş ürün; eski barkodu ya
-  da SKU'su (sondaki nokta sayılmadan) bu arada başka bir ürüne geçmiş ürün; eklenmiş ya da arşivden alınmış ve bir stok belgesine ya da
+  da SKU'su bu arada başka bir ürüne geçmiş ürün (çakışma, aşağıda); eklenmiş ya da arşivden alınmış ve bir stok belgesine ya da
   sayım okutmasına girmiş ürün (arşivlenmez). Ayrık: girdiği okutmaların hepsi ürüne sonradan bağlanmış ve belgeleri hâlâ
   okutmaya açıksa ürün arşivlenir, okutmalar yeniden ürününü bekler ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Bekleyen barkod).
+- **Çakışma:** eski kod **aynen** başka bir üründeyse, o ürün arşivde olsa da (kod şubede tekildir). Kodun **öbür yazımı** (stok
+  kodunda "X" ile "X.", barkodda 12, 13 ve 14 hane gibi denk biçimler) başka üründeyse yalnız geri almadan sonra ikisi birden
+  satışta kalacaksa. Ayrık: ikizlik içe aktarmadan önce de vardıysa çakışma değildir, ürün o günkü hâline döner. "Önce de vardı"
+  ikizin ürün geçmişinden okunur: içe aktarmadan beri eklenmemiş, arşivden alınmamış ve o kodu değişmemiş olmalı. Sınır: kodunun
+  yalnız sondaki noktası sonradan silinen ikiz (§10.17) kodu değişmiş sayılır, ürün atlanır. Barkodunu bu içe aktarmada
+  kopyadan devralan ürün çakışma değildir (§10.15).
 - **Geri gelme:** geri almanın arşivlediği ürün, o günden beri hiç değişmediyse (sürümü geri almanın yazdığı sürümse) sonraki
   içe aktarmada dosyadaki satırıyla **arşivden alınır**; elle değiştirilmiş ya da elle arşivlenmişse satır "ürün arşivde"
   hatası alır. Aynı stok kodu (sondaki nokta sayılmadan) satıştaki bir üründeyse arşivden alınmaz: ikisi birden satışa çıkardı.

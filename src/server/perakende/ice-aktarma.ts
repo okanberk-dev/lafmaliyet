@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, asc, desc, eq, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { subeDili, type Dil } from "@/lib/dil";
 import { magazaHata } from "@/lib/perakende/hata-metin";
@@ -53,12 +53,14 @@ import {
   urunBilgisiEkle,
   geriAlmaOzu,
   geriAlmaPlani,
+  oburYazimSahipleri,
   planla,
   planOzu,
   type AktarmaKaydi,
   type GeriAlmaPlani,
   type Islem,
   type KatalogSatiri,
+  type KodlariAyniKalan,
   type Plan,
   type UrunAlanlari,
 } from "@/lib/perakende/ice-aktarma-plan";
@@ -765,6 +767,31 @@ async function geriUygunlugu(db: Exec, kisi: KatalogKisisi, subeId: string, t: A
 }
 
 /**
+ * Verilen ürünlerden stok kodu ya da barkodu aktarmadan önce de bugünkü gibi olanlar ve o zaman da satışta olanlar. Ürünün kendi
+ * geçmişinden: aktarmanın yazdığı ilk satırdan (o dahil) sonra eklenmemiş, arşivden alınmamış ve o alanı değişmemiş ürün.
+ * Aktarmanın geçmişi yoksa bilinmez: hiçbiri sayılmaz
+ */
+async function kodlariAyniKalan(db: Exec, aktarmaId: number, ids: readonly number[]): Promise<KodlariAyniKalan | undefined> {
+  if (!ids.length) return undefined;
+  const G = s.perakendeUrunGecmisi;
+  const [ilk] = await db
+    .select({ id: sql<number | null>`min(${G.id})` })
+    .from(G)
+    .where(and(inArray(G.urunId, db.select({ id: K.urunId }).from(K).where(eq(K.aktarmaId, aktarmaId))), sql`(${G.degisim}->>'aktarim')::int = ${aktarmaId}`));
+  if (ilk?.id == null) return undefined;
+  const out = { barkod: new Set(ids), sku: new Set(ids) };
+  for (let i = 0; i < ids.length; i += PARTI) {
+    const rows = await db
+      .select({ urunId: G.urunId, tur: G.tur, degisim: G.degisim })
+      .from(G)
+      .where(and(inArray(G.urunId, ids.slice(i, i + PARTI)), gte(G.id, ilk.id)));
+    for (const r of rows)
+      for (const alan of ["barkod", "sku"] as const) if (r.tur === "eklendi" || r.tur === "arsivden_alindi" || r.degisim.alanlar?.includes(alan)) out[alan].delete(r.urunId);
+  }
+  return out;
+}
+
+/**
  * Geri almanın planı: aktarmanın günlüğü, şubenin güncel kataloğu (anahtar sahipleri dahil) ve stok kullanımı. KRA alanları
  * yalnız şubenin bugünkü ülkesinde varsa geri yazılır (vergi.ts `kraAlanlariVar`)
  */
@@ -784,7 +811,7 @@ async function geriPlanHesapla(db: Exec, sube: { id: string; country: string | n
     db,
     kayitlar.filter((k) => k.islem !== "guncellendi").map((k) => k.urunId),
   );
-  const plan = geriAlmaPlani(kayitlar, katalog, katalog, stok, kraAlanlariVar(sube.country));
+  const plan = geriAlmaPlani(kayitlar, katalog, katalog, stok, kraAlanlariVar(sube.country), await kodlariAyniKalan(db, aktarmaId, oburYazimSahipleri(kayitlar, katalog)));
   return { plan, katalog, ozet: sha256(geriAlmaOzu(plan)) };
 }
 

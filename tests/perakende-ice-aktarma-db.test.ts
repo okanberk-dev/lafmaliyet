@@ -1172,6 +1172,36 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     assert.deepEqual(baska.hatalar.map((h) => h.kod), ["bilimsel_gosterim"]);
   });
 
+  test("25. geri alma: ikizi aktarmadan önce de satışta olan ya da arşivde duran ürün eski koduna döner; ikiz aktarmadan sonra çıktıysa atlanır", async () => {
+    await db.insert(s.branches).values({ id: "embu", name: "Embu", sortOrder: 15, ...MAGAZA });
+    const b = (n: number) => ean(`40000000092${n}`);
+    const upc = "036000291452";
+    const kur = (ad: string, o: { sku?: string; barkod?: string; arsiv?: boolean }) =>
+      db.insert(U).values({ branchId: "embu", ad, sku: o.sku ?? null, barkod: o.barkod ?? null, fiyat: 1_000_00, olusturanId: kisi.ana.id, arsivlendiAt: o.arsiv ? new Date() : null }).returning({ id: U.id }).then((r) => r[0].id);
+    const P = [await kur("Eski ikizli", { sku: "9XTST001.", barkod: b(1) }), await kur("Arşiv ikizli", { sku: "9XTST002.", barkod: b(2) }), await kur("Yeni ikizli", { sku: "9XTST003.", barkod: b(3) }), await kur("Sonradan açılan", { sku: "9XTST004.", barkod: b(4) }), await kur("Kodu sonradan değişen", { sku: "9XTST005.", barkod: b(5) }), await kur("Barkodlu", { sku: "9XTST006", barkod: upc })];
+    await kur("Eski ikiz", { sku: "9XTST001" });
+    await kur("Arşivdeki ikiz", { sku: "9XTST002", arsiv: true });
+    const acilan = await kur("Arşivden açılan ikiz", { sku: "9XTST004", arsiv: true });
+    const degisen = await kur("Kodu değişen ikiz", { sku: "9XTST0050" });
+
+    const satirlar = P.slice(0, 5).map((_, i) => [`9XTST10${i}`, b(i + 1)]);
+    const on = await onizle(kisi.ana, "embu", await kitap(["SKU", "Barcode"], [...satirlar, ["9XTST006", b(6)]]));
+    assert.deepEqual([on.sayilar.guncel, on.sayilar.hatali], [6, 0]);
+    const u = await uygula(kisi.ana, "embu", on);
+    // Aktarmadan sonra: üç ikiz çıkar, bir barkodun 13 haneli yazımı başka ürüne girer
+    await k.urunOlustur(kisi.ana, "embu", { ad: "Yeni ikiz", sku: "9XTST003", fiyat: 100_00 }, db);
+    await k.urunArsivle(kisi.ana, "embu", acilan, false, db);
+    await k.urunGuncelle(kisi.ana, "embu", degisen, { sku: "9XTST005" }, db);
+    await k.urunOlustur(kisi.ana, "embu", { ad: "Barkodun ikizi", barkod: `0${upc}`, fiyat: 100_00 }, db);
+
+    const g = await geriAl(kisi.ana, "embu", u.aktarmaId);
+    assert.deepEqual(g.onizleme.atlananlar.map((x) => [x.ad, x.neden]), [["Yeni ikizli", "cakisma"], ["Sonradan açılan", "cakisma"], ["Kodu sonradan değişen", "cakisma"], ["Barkodlu", "cakisma"]]);
+    assert.deepEqual([g.onizleme.geriDonen, g.onizleme.atlanan], [2, { degisti: 0, cakisma: 4, stok: 0 }]);
+    const sonra = await Promise.all(P.map(urun));
+    assert.deepEqual(sonra.map((x) => x.sku), ["9XTST001.", "9XTST002.", "9XTST102", "9XTST103", "9XTST104", "9XTST006"]);
+    assert.equal(sonra[5].barkod, b(6));
+  });
+
   test("18. kafe: Tuzla ve Marina'nın ürün, fiyat ve işlem geçmişi sayıları ile kasaya giden menüleri aynı", async () => {
     const o = kafeOnce as Awaited<ReturnType<typeof kafe>>;
     assert.ok(o.tuzlaMenu.items.length > 0, "Tuzla'nın menüsünde kalem var (karşılaştırma boş değil)");

@@ -219,12 +219,44 @@ test("geri alma: ikisinden biri sonradan değiştiyse ikisi de olduğu gibi kal�
   assert.notEqual(geriAlmaOzu(geri(sonrasi())), geriAlmaOzu(geri(sonrasi({ kopya: { rev: 9 } }))));
 });
 
-test("geri alma: eski stok kodunun öbür yazımı başka ürüne verildiyse çakışmadır, iki yazım iki üründe kalmaz", () => {
-  const k: AktarmaKaydi[] = [{ urunId: 1, satirNo: 2, islem: "guncellendi", once: { sku: "9XTSTF." }, sonra: { sku: "9XTSTG" }, revSonra: 2 }];
-  const guncel = [asil({ rev: 2, sku: "9XTSTG" }), urun({ id: 5, sku: "9XTSTF" })];
-  const g = geriAlmaPlani(k, guncel, guncel, new Set());
-  assert.deepEqual([g.adimlar[0].karar, g.geriDonen, g.atlanan.cakisma], ["atlandi_cakisma", 0, 1]);
+/** 1 numaralı ürünün `alan`ı içe aktarmada değişti (eski → yeni); `obur` aynı katalogdaki öbür ürün. Kararı ve sayıları döner */
+function geriKarari(alan: "sku" | "barkod", eski: string, yeni: string, obur: Partial<KatalogSatiri>, o: { islem?: AktarmaKaydi["islem"]; onceden?: boolean } = {}) {
+  const k: AktarmaKaydi[] = [{ urunId: 1, satirNo: 2, islem: o.islem ?? "guncellendi", once: { [alan]: eski }, sonra: { [alan]: yeni }, revSonra: 2 }];
+  const guncel = [asil({ rev: 2, [alan]: yeni }), urun({ id: 5, ...obur })];
+  const onceden = { sku: new Set<number>(), barkod: new Set<number>(), ...(o.onceden ? { [alan]: new Set([5]) } : {}) };
+  const g = geriAlmaPlani(k, guncel, guncel, new Set(), true, onceden);
+  return g.adimlar[0].karar;
+}
+
+test("geri alma: eski stok kodunun öbür yazımı satıştaki başka ürüne verildiyse çakışmadır, iki yazım satışta iki üründe kalmaz", () => {
+  assert.equal(geriKarari("sku", "9XTSTF.", "9XTSTG", { sku: "9XTSTF" }), "atlandi_cakisma");
+  assert.equal(geriKarari("sku", "9XTSTF", "9XTSTG", { sku: "9XTSTF." }), "atlandi_cakisma");
   // Kod yalnız kendisindeyse döner
-  const bos = [asil({ rev: 2, sku: "9XTSTG" })];
-  assert.equal(geriAlmaPlani(k, bos, bos, new Set()).adimlar[0].karar, "geri_alindi");
+  assert.equal(geriKarari("sku", "9XTSTF.", "9XTSTG", { sku: "9XTSTBASKA" }), "geri_alindi");
+});
+
+test("geri alma: öbür yazım arşivdeki üründeyse ya da ikiz aktarmadan önce de satıştaysa çakışma değildir; aynen eşit kod her zaman çakışmadır", () => {
+  assert.equal(geriKarari("sku", "9XTSTF.", "9XTSTG", { sku: "9XTSTF", arsivlendiAt: ARSIV }), "geri_alindi");
+  assert.equal(geriKarari("sku", "9XTSTF.", "9XTSTG", { sku: "9XTSTF" }, { onceden: true }), "geri_alindi", "iki yazım zaten iki üründeydi");
+  // Stok kodu şubede tekildir (arşiv dahil): aynen eşit kod yazılamaz
+  for (const o of [{}, { onceden: true }]) assert.equal(geriKarari("sku", "9XTSTF.", "9XTSTG", { sku: "9XTSTF.", arsivlendiAt: ARSIV }, o), "atlandi_cakisma");
+  // Arşivden alınan ürün geri almada arşive döner: satışta yine tek ürün kalır
+  assert.equal(geriKarari("sku", "9XTSTF.", "9XTSTG", { sku: "9XTSTF" }, { islem: "arsivden_alindi" }), "arsivlendi");
+  assert.equal(geriKarari("sku", "9XTSTF.", "9XTSTG", { sku: "9XTSTF." }, { islem: "arsivden_alindi" }), "atlandi_cakisma");
+});
+
+test("geri alma: eski barkodun denk yazımı (12, 13 ve 14 hane) satıştaki başka üründeyse çakışmadır, arşivdekinde değildir", () => {
+  const upc = "036000291452";
+  for (const denk of [`0${upc}`, `00${upc}`]) {
+    assert.equal(geriKarari("barkod", upc, BASKA, { barkod: denk }), "atlandi_cakisma", denk);
+    assert.equal(geriKarari("barkod", denk, BASKA, { barkod: upc }), "atlandi_cakisma", denk);
+    assert.equal(geriKarari("barkod", upc, BASKA, { barkod: denk, arsivlendiAt: ARSIV }), "geri_alindi", denk);
+    assert.equal(geriKarari("barkod", upc, BASKA, { barkod: denk }, { onceden: true }), "geri_alindi", denk);
+  }
+  assert.equal(geriKarari("barkod", upc, BASKA, { barkod: upc, arsivlendiAt: ARSIV }), "atlandi_cakisma", "aynen eşit barkod arşivde de olsa tekildir");
+  assert.equal(geriKarari("barkod", upc, BASKA, { barkod: ean("400000000905") }), "geri_alindi");
+});
+
+test("geri alma: barkodu devralan ürün çakışma sayılmaz, kopya barkodunu geri alır", () => {
+  assert.deepEqual(geri(sonrasi()).adimlar.map((a) => a.karar), ["geri_alindi", "geri_alindi"]);
 });

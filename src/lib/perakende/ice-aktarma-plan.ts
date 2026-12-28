@@ -25,6 +25,7 @@ import {
   urunOlusturmaSemasi,
   type UrunNiteligi,
 } from "./katalog";
+import { barkodDenkleri } from "../gs1";
 import { ICE_SATIR_SORUN_EN_COK } from "./ice-aktarma-dosya";
 import { KRA_ALANLARI } from "./vergi";
 import {
@@ -853,9 +854,52 @@ export interface GeriAlmaPlani {
   atlanan: { degisti: number; cakisma: number; stok: number };
 }
 
+/** Geri almanın baktığı kod sahibi; `arsivlendiAt` yoksa satışta sayılır */
+type KodSahibi = Pick<KatalogSatiri, "id" | "barkod" | "sku"> & { arsivlendiAt?: KatalogSatiri["arsivlendiAt"] };
+
+/** Alan başına ürün kimlikleri */
+export type KodlariAyniKalan = Readonly<Record<(typeof ANAHTARLAR)[number], ReadonlySet<number>>>;
+
+/** Kodun sahipleri: aynen aynı kodunki (arşiv dahil tekil) ve öbür yazımlarınkiler (stok kodunda sondaki nokta, barkodda denk hane sayıları) */
+function kodSahipleri(urunler: readonly KodSahibi[]) {
+  const tam = { barkod: new Map<string, KodSahibi>(), sku: new Map<string, KodSahibi>() };
+  const noktasiz = new Map<string, KodSahibi[]>();
+  for (const u of urunler) {
+    if (u.barkod) tam.barkod.set(u.barkod, u);
+    if (!u.sku) continue;
+    tam.sku.set(u.sku, u);
+    const v = noktasizStokKodu(u.sku);
+    const liste = noktasiz.get(v);
+    if (liste) liste.push(u);
+    else noktasiz.set(v, [u]);
+  }
+  const obur = (alan: (typeof ANAHTARLAR)[number], kod: string): KodSahibi[] =>
+    alan === "sku"
+      ? (noktasiz.get(noktasizStokKodu(kod)) ?? []).filter((u) => u.sku !== kod)
+      : barkodDenkleri(kod).flatMap((x) => (x === kod ? [] : (tam.barkod.get(x) ?? [])));
+  return { tam: (alan: (typeof ANAHTARLAR)[number], kod: string) => tam[alan].get(kod), obur };
+}
+
+/**
+ * Geri alınacak kodun öbür yazımını bugün satışta taşıyan ürünler: sunucu bunların kodu aktarmadan önce de böyle miydi diye ürün
+ * geçmişine bakar (`geriAlmaPlani`'nın `oncedenDe`'si). Çoğu geri almada boş
+ */
+export function oburYazimSahipleri(kayitlar: readonly AktarmaKaydi[], katalog: readonly KatalogSatiri[]): number[] {
+  const { obur } = kodSahipleri(katalog);
+  const out = new Set<number>();
+  for (const k of kayitlar)
+    for (const alan of ANAHTARLAR) {
+      const eski = k.once?.[alan];
+      if (typeof eski === "string") for (const u of obur(alan, eski)) if (u.id !== k.urunId && u.arsivlendiAt == null) out.add(u.id);
+    }
+  return [...out].sort((x, y) => x - y);
+}
+
 /**
  * Geri almanın ürün başına kararı. Sonradan değişmiş ürün (rev farklı, ya da aktarmanın yazdığı az kalan eşiği artık başka) atlanır; eski barkodu ya da SKU'su şimdi başka bir
- * üründe olan ürün atlanır (çakışma); stok belgesine ya da okutmaya girmiş eklenen ya da arşivden alınan ürün atlanır. Güncellenen ürünün yalnız
+ * üründe olan ürün atlanır (çakışma): aynen aynı kod arşivdeki üründe de olsa (şubede tekil), öbür yazımı ("X" ve "X.", 12 ve 13
+ * hane) yalnız geri almadan sonra ikisi de satışta kalacaksa ve öbür ürün bu kodu aktarmadan önce taşımıyorsa (`oncedenDe`:
+ * satıştaki ikizlik aktarmadan eskiyse geri alma onu olduğu gibi bırakır; bilinmiyorsa çakışma sayılır); stok belgesine ya da okutmaya girmiş eklenen ya da arşivden alınan ürün atlanır. Güncellenen ürünün yalnız
  * aktarımın değiştirdiği alanları eski değerine döner; eklenen ürün arşivlenir (silinmez); arşivden alınan ürün eski
  * alanlarıyla yeniden arşivlenir. `kraVar` şubenin bugünkü ülkesinde KRA alanları var mı (vergi.ts `kraAlanlariVar`): yoksa
  * (Türkiye) günlükteki KRA alanları geri yazılmaz (ülkesi sonradan değişen mağaza, kural öncesi günlük); öbür alanlar aynı.
@@ -866,9 +910,10 @@ export interface GeriAlmaPlani {
 export function geriAlmaPlani(
   kayitlar: readonly AktarmaKaydi[],
   guncel: readonly KatalogSatiri[],
-  anahtarSahipleri: readonly { id: number; barkod: string | null; sku: string | null }[],
+  anahtarSahipleri: readonly KodSahibi[],
   stoktaKullanilan: ReadonlySet<number>,
   kraVar = true,
+  oncedenDe?: KodlariAyniKalan,
 ): GeriAlmaPlani {
   const geriYazilan = (once: Partial<UrunAlanlari> | null): Partial<UrunAlanlari> => {
     const out: Partial<UrunAlanlari> = { ...(once ?? {}) };
@@ -876,12 +921,7 @@ export function geriAlmaPlani(
     return out;
   };
   const byId = new Map(guncel.map((u) => [u.id, u]));
-  const sahip = { barkod: new Map<string, number>(), sku: new Map<string, number[]>() };
-  for (const u of anahtarSahipleri) {
-    if (u.barkod) sahip.barkod.set(u.barkod, u.id);
-    // Stok kodunun sondaki noktası sayılmaz: öbür yazımı başka ürüne verilmiş kod geri yazılırsa iki yazım iki üründe kalırdı
-    if (u.sku) sahip.sku.set(noktasizStokKodu(u.sku), [...(sahip.sku.get(noktasizStokKodu(u.sku)) ?? []), u.id]);
-  }
+  const sahipler = kodSahipleri(anahtarSahipleri);
   // İçe aktarma barkodu yalnız devirde boşaltır (hücreden silinemez): kopyanın kaydı bundan, alanı barkodundan tanınır
   const alanlar = new Map<string, number>();
   for (const k of kayitlar) if (k.islem === "guncellendi" && k.once?.barkod === null && typeof k.sonra.barkod === "string") alanlar.set(k.sonra.barkod, k.urunId);
@@ -891,12 +931,16 @@ export function geriAlmaPlani(
     const a = k.islem === "guncellendi" && k.sonra.barkod === null && typeof k.once?.barkod === "string" ? alanlar.get(k.once.barkod) : undefined;
     if (a !== undefined) alici.set(k.urunId, a);
   }
-  const cakisir = (k: AktarmaKaydi) => {
-    const { barkod, sku } = k.once ?? {};
-    const b = typeof barkod === "string" ? sahip.barkod.get(barkod) : undefined;
-    if (b !== undefined && b !== k.urunId && b !== alici.get(k.urunId)) return true;
-    return typeof sku === "string" && (sahip.sku.get(noktasizStokKodu(sku)) ?? []).some((id) => id !== k.urunId);
-  };
+  const cakisir = (k: AktarmaKaydi) =>
+    ANAHTARLAR.some((alan) => {
+      const eski = k.once?.[alan];
+      if (typeof eski !== "string") return false;
+      const tam = sahipler.tam(alan, eski);
+      if (tam && tam.id !== k.urunId && !(alan === "barkod" && tam.id === alici.get(k.urunId))) return true;
+      // Geri almadan sonra arşivde kalan ya da arşive dönen ürünün öbür yazımı satışta tek üründe kalır
+      if (k.islem === "arsivden_alindi" || byId.get(k.urunId)?.arsivlendiAt != null) return false;
+      return sahipler.obur(alan, eski).some((u) => u.id !== k.urunId && u.arsivlendiAt == null && !oncedenDe?.[alan].has(u.id));
+    });
   const plan: GeriAlmaPlani = { adimlar: [], geriDonen: 0, arsivlenen: 0, atlanan: { degisti: 0, cakisma: 0, stok: 0 } };
   for (const k of [...kayitlar].sort((x, y) => x.urunId - y.urunId)) {
     const u = byId.get(k.urunId);
