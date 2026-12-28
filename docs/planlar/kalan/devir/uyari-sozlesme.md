@@ -217,5 +217,5 @@ Ayrıca: Hata kaydı Kopyala başlığı (§2), Son uyarılar, `docs/UYARILAR.md
 
 ## 8. Yalnız sahibin yanıtlayabileceği
 
-1. Panel kapanınca haberin gideceği e-posta (panelin dışında, sunucu ayarında durur). Öneri: sahibin kendi adresi; yanıt gelene kadar P2'nin bu maddesi ayar boşken hiçbir şey göndermez.
+1. Panel kapanınca haberin gideceği e-posta (panelin dışında, sunucu ayarında durur). Öneri: sahibin kendi adresi; yanıt gelene kadar P2'nin bu maddesi ayar boşken hiçbir şey göndermez. **Yanıtlandı (28 Aralık):** adres Vercel'de `KESINTI_EPOSTA` değişkeninde; herkese açık depoya yazılmaz.
 2. Personel de Kopyala'yı görsün mü. Öneri: evet; metinde kişisel ve gizli bir şey yok, uyarıyı çoğu zaman ilk onlar görür. Yanıt beklenmez, böyle yapılır.
