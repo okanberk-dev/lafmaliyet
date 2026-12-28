@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, SearchX } from "lucide-react";
+import { SearchX } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -72,6 +72,9 @@ function FaqList({
  * "Nasıl yapılır?" listesinde arama: soru ve cevabın içinde Türkçe harf duyarsız arar ("kdv", "zam", "sifre").
  * Arama adreste durur (?ara=zam). Aranınca ilk eşleşen cevap kendiliğinden açılır. Çapalı bağlantıda
  * (/panel/yardim#claude) o soru açılır ve ekrana gelir.
+ *
+ * Kendi Suspense'i yok, sayfanın iskeletini bekler: liste yedekte de çizilince sayfada iki kez gelir ve React'in akış betiği
+ * bazı açılışlarda hata atardı (tests/yukleme-yedegi.test.ts).
  */
 export function HelpFaq({ groups, metin = VARSAYILAN_METIN }: { groups: FaqGroup[]; metin?: FaqAramaMetni }) {
   const [q, setQ] = useQueryText("ara");
@@ -132,22 +135,6 @@ export function HelpFaq({ groups, metin = VARSAYILAN_METIN }: { groups: FaqGroup
           }
         />
       )}
-    </div>
-  );
-}
-
-/** Adres okunana kadar (ilk boyama) aynı liste, aramasız; yer kaymasın diye arama kutusunun yeri tutulur */
-export function HelpFaqFallback({ groups, metin = VARSAYILAN_METIN }: { groups: FaqGroup[]; metin?: FaqAramaMetni }) {
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative w-full sm:w-80">
-          <Search size={16} className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-quiet" aria-hidden="true" />
-          <div className="h-10 w-full rounded-full bg-surface ring-1 ring-line-strong ring-inset pointer-coarse:h-11" aria-hidden="true" />
-        </div>
-        <p className="ml-auto text-[13px] whitespace-nowrap text-ink-mute tabular">{total(groups)}{` ${metin.birim}`}</p>
-      </div>
-      <FaqList groups={groups} />
     </div>
   );
 }

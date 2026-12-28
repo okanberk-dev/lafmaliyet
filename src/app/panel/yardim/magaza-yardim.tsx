@@ -42,7 +42,7 @@ import {
   Warehouse,
   WifiOff,
 } from "lucide-react";
-import { Fragment, type ReactNode, Suspense } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { kapsamAgaci, NAV_FOOTER, navAdi, navDilde, navTreeFor, type NavNode, paraAgaci, screenFeatureOn } from "@/components/panel/nav";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -65,7 +65,7 @@ import { isTuruOf, type SubeDili, type SubeTipi, ulkeOf } from "@/lib/sube-tipi"
 import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
 import { buildFaq, type FaqItem } from "./faq-build";
-import { type FaqGroup, HelpFaq, HelpFaqFallback } from "./faq-search";
+import { type FaqGroup, HelpFaq } from "./faq-search";
 import { RoutineSteps } from "./routine-steps";
 
 /**
@@ -302,9 +302,7 @@ export async function MagazaYardim({ ekGruplar = [], oburSubeNotu = false, child
       <Card>
         <CardHeader icon={<CircleHelp />} title={t.soruBaslik} description={t.soruAciklama} />
         <CardContent>
-          <Suspense fallback={<HelpFaqFallback groups={faq} metin={t.arama} />}>
-            <HelpFaq groups={faq} metin={t.arama} />
-          </Suspense>
+          <HelpFaq groups={faq} metin={t.arama} />
         </CardContent>
       </Card>
       {children}
