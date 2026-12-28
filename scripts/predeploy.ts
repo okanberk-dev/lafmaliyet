@@ -24,6 +24,8 @@
 // (npm run db:restore) gelir. Bilerek yüklemek için o derlemeye SEED_ON_EMPTY=1. Yerelde (bu bilgisayardaki Postgres)
 // boş veritabanı bugünkü gibi dolar.
 //
+// Veritabanı sürücüsü düzeltilmemişse (scripts/surucu-yamasi.mjs; kurulum betikleri çalışmamış) derleme en başta durur.
+//
 // Veritabanına ulaşılamıyorsa (kota doldu, parola değişti, adres yanlış) derleme durur, yayındaki sürüm değişmez; son
 // satır nedeni ve yapılacağı söyler (baglanti-hatasi.ts).
 
@@ -39,6 +41,7 @@ import { baglantiHatasiSatiri } from "./baglanti-hatasi";
 import { runMigrations } from "./migrate";
 import { emptySeedOverride, emptySeedSkipReason, predeploySkipReason, productionBranchOverride, productionBranchRefusal } from "./predeploy-guard";
 import { runSeed } from "./seed";
+import { surucuHatasi } from "./surucu-yamasi.mjs";
 
 /**
  * Günlük işlerin izlenmesi canlıya ilk çıkışta başlar (src/server/jobs/watch.ts): işler bu andan sonra hiç çalışmazsa
@@ -80,6 +83,12 @@ async function checkRuntimeConnection(migrated: string | undefined) {
 }
 
 async function main() {
+  // Her şeyden önce derlenecek sürücü: düzeltilmemişse kopan bağlantıda istek asılı kalırdı (önizleme de derlenmez)
+  const surucu = surucuHatasi();
+  if (surucu) {
+    console.error(`✗ ${surucu}`);
+    process.exit(1);
+  }
   // Hedef db:migrate'teki gibi: kabukta verilen adres .env.local'dakinden önce, boş değer verilmemiş sayılır (denetim
   // AL-02, AL-03; src/lib/backup/format.ts › databaseUrl). Vercel'de .env.local yok, sonuç değişmez
   const shell = { ...process.env };

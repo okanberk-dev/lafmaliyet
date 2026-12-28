@@ -24,7 +24,8 @@
 //   sonra gövdenin sorgusu ve savepoint'i postgres.js'e gitmez, aynı hatayla reddedilir; gövde bağlantı ölmüşken biterse
 //   (hatayla ya da başarıyla) sonucu postgres.js'e hiç dönmez, ROLLBACK da COMMIT de yazılmaz (sunucu kopan bağlantının
 //   işlemini zaten geri aldı). İşlem yeniden denenmez: hata çağırana gider, gövde dışarıya yazmış olabilir (Paraşüt
-//   belirtecinin yenilenmesi işlemin içindedir, refresh_token tek kullanımlık).
+//   belirtecinin yenilenmesi işlemin içindedir, refresh_token tek kullanımlık). 28 Aralık 2026'dan beri sürücünün kendisi de
+//   düzeltilir (scripts/surucu-yamasi.mjs): ölü bağlantıya yazmaz, yuvası bozulmaz. Koruma ikinci kat olarak kalır.
 // - Her gönderilen sorgunun (yeniden denemesi dahil) ve her işlemin sözü gönderildiği anda `izle`'ye verilir: createDb
 //   onu isteğin ömrüne ekler (canli-tut.ts), işlev boştaki bağlantılar kapanmadan askıya alınmaz. Yeniden deneme artık
 //   yedektir; denemenin süresi (DenemeSuresi) onRetry'ye gider, günlük askıdan mı Neon'un uyanışından mı düştüğünü ayırır.

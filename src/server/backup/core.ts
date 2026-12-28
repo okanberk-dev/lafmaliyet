@@ -23,6 +23,7 @@ import {
   type BackupMigration,
   type TableRule,
 } from "@/lib/backup/format";
+import { connectionErrorCode } from "@/server/db/retry";
 
 export interface BackupOptions {
   /** Panelden yüklenmiş fatura belgeleri de yazılsın */
@@ -119,6 +120,21 @@ async function* tableRows(q: Query, table: string, cols: ColumnInfo[], rule: Tab
   }
 }
 
+/** Yarıda kalan yedeğin ROLLBACK'i en çok bu kadar beklenir */
+export const GERI_ALMA_SINIRI_MS = 5_000;
+
+/**
+ * Yarıda kalan yedeğin işlemini kapatır, bağlantıyı havuza verir. Sunucu yanıt vermiyorsa sınırlı beklenir: yedeğin kendi
+ * hatası (ya da indirmenin iptali) ona takılmaz. Bağlantı ancak ROLLBACK sonuçlanınca döner: yanıtsız bağlantı başka bir
+ * işe verilmez, kapanınca yuvasını sürücü geri alır
+ */
+async function geriAl(conn: postgres.ReservedSql): Promise<void> {
+  let zaman: ReturnType<typeof setTimeout> | undefined;
+  const bitti = conn.unsafe("ROLLBACK").then(() => conn.release(), () => conn.release());
+  await Promise.race([bitti, new Promise<void>((r) => (zaman = setTimeout(r, GERI_ALMA_SINIRI_MS)))]);
+  clearTimeout(zaman);
+}
+
 /**
  * Yedeğin satırları (her biri "\n" ile biter), son satırdan sonra özet döner. Bütün tablolar tek bir REPEATABLE READ
  * READ ONLY işlemden okunur: indirme sürerken yapılan değişiklikler dosyayı yarım bırakmaz. Bağlantı ayrılır, okuma
@@ -129,8 +145,12 @@ export async function* backupLines(sql: postgres.Sql, opts: BackupOptions): Asyn
   const conn = await sql.reserve();
   let open = false;
   const hash = createHash("sha256");
+  let koptu = false;
+  /** Satır okuyanda: şimdi gelen hata okuyanındır (dosyanın gittiği yer koptu, generator.throw), veritabanı bağlantısının değil */
+  let okuyanda = false;
   const out = (line: string) => {
     hash.update(line, "utf8");
+    okuyanda = true;
     return line;
   };
   const counts: Record<string, number> = {};
@@ -150,15 +170,18 @@ export async function* backupLines(sql: postgres.Sql, opts: BackupOptions): Asyn
       excluded: excludedFor(tables, opts.documents),
     };
     yield out(encodeLine(header));
+    okuyanda = false;
     const skipped = new Set(header.excluded.tables);
     for (const table of tables) {
       if (skipped.has(table)) continue;
       const rule = TABLE_RULES[table];
       const cols = (await columnsOf(conn, table)).filter((c) => !rule?.dropColumns?.includes(c.name));
       yield out(encodeLine({ table, columns: cols.map((c) => c.name) }));
+      okuyanda = false;
       let n = 0;
       for await (const j of tableRows(conn, table, cols, rule)) {
         yield out(rowLine(j));
+        okuyanda = false;
         n++;
       }
       counts[table] = n;
@@ -166,9 +189,14 @@ export async function* backupLines(sql: postgres.Sql, opts: BackupOptions): Asyn
     }
     await conn.unsafe("COMMIT");
     open = false;
+  } catch (e) {
+    koptu = !okuyanda && connectionErrorCode(e) !== null;
+    throw e;
   } finally {
-    if (open) await conn.unsafe("ROLLBACK").catch(() => {});
-    conn.release();
+    // Kopan bağlantıya ROLLBACK gönderilmez (sunucu yalnız okuyan işlemi zaten bıraktı) ve bağlantı havuza verilmez: kapanışı
+    // bir tur sonra gelebilir (RST), o arada başka bir iş ona yazardı; yuvasını kapanınca sürücü geri alır
+    if (open && !koptu) await geriAl(conn);
+    else if (!koptu) conn.release();
   }
   const sha256 = hash.digest("hex");
   yield encodeLine({ end: { tables: counts, rows, sha256 } });

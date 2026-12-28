@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.188.2 (28 Aralık 2026)
+
+- Veritabanı bağlantısı işin ortasında koparsa panel artık yanıtsız beklemez; birkaç saniye içinde nedenini söyler, bağlantı gelince kendiliğinden sürer.
+- Birkaç saniyelik kesintilerde sayfalar ve kayıtlar çoğunlukla hata vermeden tamamlanır.
+- Gece yedeği alınırken bağlantı koparsa yedek takılı kalmaz, hata olarak bildirilir.
+
 ## 0.188.1 (28 Aralık 2026)
 
 - İptal ettiğiniz ileri tarihli Marina fiyatı, ürünün tek planı olsa da artık hemen silinir; önceden panel siteyi baştan okuyana kadar saati gelince kasada satılabiliyordu.

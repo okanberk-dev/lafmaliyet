@@ -195,14 +195,14 @@ test("DEPLOY.md ve README: bekçi yalnız onu içeren commit'te çalışır; esk
   const doc = readFileSync(join(process.cwd(), "docs/DEPLOY.md"), "utf8").replace(/\s*\n\s*/g, " ");
   const s7 = doc.slice(doc.indexOf("## 7. Güncelleme ve yedek"), doc.indexOf("## 8."));
   assert.match(s7, /\*\*Bekçi yalnız onu içeren commit'te çalışır\.\*\*/);
-  assert.ok(s7.includes("`tsx scripts/predeploy.ts && next build`"));
+  assert.ok(s7.includes("`tsx scripts/predeploy.ts && next build && …`"));
   assert.match(s7, /`593c536`[^*]*\*\*durmaz\*\*/);
   assert.match(s7, /`verifyMigrations`/);
   assert.match(s7, /eski dal dağıtımları \*\*hiçbir zaman\*\* yeniden derlenmez/);
   assert.match(s7, /dal main'le birleştirilir; böylece hem bekçiyi hem `vercel\.json` › `git\.deploymentEnabled`'ı/);
   // Derleme komutu belgedekiyle aynı (bekçi commit'in kendi betiğinden çalışır)
   const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { scripts: Record<string, string> };
-  assert.equal(pkg.scripts.build, "tsx scripts/predeploy.ts && next build");
+  assert.match(pkg.scripts.build, /^tsx scripts\/predeploy\.ts && next build && /);
   // Hiçbir yerde koşulsuz "durur" kalmasın: README satırı da nitelikli
   const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
   assert.match(readme, /bekçiyi içeren commit'lerde `main` dışındaki bir dalın Production derlemesi veritabanına dokunmadan durur; ondan önce açılmış eski dallar durmaz/);
