@@ -8,7 +8,7 @@ import { takeLoginEmail } from "@/app/davet/keys";
 import { girisMetin } from "@/app/giris/giris-metin";
 import { useMetin } from "@/components/dil/dil-saglayici";
 import { DilAlanlari } from "@/components/dil/dil-secimi";
-import { catchingFormAction } from "@/components/ui/action-error";
+import { catchingFormAction, type KapaliDurum } from "@/components/ui/action-error";
 import { YONETIM_PAROLA } from "@/lib/yonetim-host";
 import { cancelLoginCodeAction, loginAction, verifyLoginCodeAction, type LoginState, type TotpState } from "@/server/actions/auth";
 import { requestPasswordReset, type ForgotState } from "@/server/actions/invites";
@@ -54,7 +54,7 @@ export function CodeStep({
   verifyAction?: (prev: TotpState, formData: FormData) => Promise<TotpState>;
 }) {
   const metin = useMetin(girisMetin);
-  const [state, action, pending] = useActionState<TotpState, FormData>(verifyAction, {});
+  const [state, action, pending] = useActionState<TotpState & KapaliDurum, FormData>(verifyAction, {});
   const [mode, setMode] = useState<"app" | "recovery">("app");
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -105,7 +105,7 @@ export function CodeStep({
           />
         )}
       </label>
-      {state.error && !state.expired ? <AuthError>{state.error}</AuthError> : null}
+      {state.error && !state.expired ? <AuthError kapali={state.kapali}>{state.error}</AuthError> : null}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         <button type="button" onClick={onBack} className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 self-start text-[15px] font-semibold text-black/70 hover:text-black">
           <ArrowLeft className="size-4" aria-hidden /> {metin.geri}
@@ -138,7 +138,7 @@ function ForgotStep({
   asilKurtarma: string;
 }) {
   const m = useMetin(girisMetin);
-  const [state, action, pending] = useActionState<ForgotState, FormData>(forgotPassword, {});
+  const [state, action, pending] = useActionState<ForgotState & KapaliDurum, FormData>(forgotPassword, {});
   const backButton = (
     <button type="button" onClick={onBack} className={`inline-flex min-h-11 items-center gap-1.5 self-start text-[15px] ${authLink}`}>
       <ArrowLeft className="size-4" aria-hidden /> {m.unuttum.giriseDon}
@@ -201,7 +201,7 @@ function ForgotStep({
         required
         defaultValue={defaultEmail}
       />
-      {state.error ? <AuthError>{state.error}</AuthError> : null}
+      {state.error ? <AuthError kapali={state.kapali}>{state.error}</AuthError> : null}
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
         {backButton}
         <SubmitButton pending={pending} idle={m.unuttum.gonder} busy={m.unuttum.gonderiliyor} className="max-sm:w-full" />
@@ -231,7 +231,7 @@ export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROL
       passwordRef.current?.focus();
     }
   }, []);
-  const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
+  const [state, action, pending] = useActionState<LoginState & KapaliDurum, FormData>(login, {});
   // Parola yazarken Caps Lock açıksa uyar (en sık "parola yanlış" sebebi)
   const [caps, setCaps] = useState(false);
   // Kod adımından "Geri" denince aynı sonuç yeniden kod adımı açmasın
@@ -308,7 +308,7 @@ export function LoginForm({ emailConfigured = true, asilKurtarma = YONETIM_PAROL
               ) : null}
             </div>
 
-            {error ? <AuthError>{error}</AuthError> : null}
+            {error ? <AuthError kapali={left === state ? undefined : state.kapali}>{error}</AuthError> : null}
 
             <div className="mt-1 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between">
               <button

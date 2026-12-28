@@ -79,7 +79,8 @@ const CEVAP_EN: Readonly<Record<string, (menuDili: Dil) => Cevap>> = {
         {d === "tr" ? <>On a Turkish screen it says {ad(kitMetin, (m) => m.hata.baslik, d)}. </> : null}
         Errors in the panel stay in {yol("/panel/ayarlar", d)} › {ad(ayarBolumuMetin, (m) => m.hatalar, d)} for 30 days: the same error is one line that says how many times it happened and when it was
         last seen. The {ad(kitMetin, (m) => m.hata.kod.replace(/:$/, ""), d)} on the error screen is on that line too (for the last five times). If it keeps happening, send the developer the code and
-        the name of the screen. When there is an error on the server, admins get at most one email a day. When a line is fixed, press {ad(hatalarMetin, (m) => m.cozuldu, d)}; if the error happens
+        the name of the screen. If the screen says {ad(kitMetin, (m) => m.hata.kapali.baslik, d)}, your data is safe: the reason is on the screen, and the page comes back by itself once the
+        database is open. When there is an error on the server, admins get at most one email a day. When a line is fixed, press {ad(hatalarMetin, (m) => m.cozuldu, d)}; if the error happens
         again, the line comes back. The top of the card also says whether the security policy (CSP) can be enforced.
       </>
     ),

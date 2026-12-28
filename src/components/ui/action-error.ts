@@ -5,6 +5,7 @@ import { useCallback, useTransition } from "react";
 import { toast } from "sonner";
 
 import { sayfaDili } from "@/components/dil/dil-saglayici";
+import { kapaliSinifi } from "@/lib/veritabani-kapali";
 
 import { kitMetin } from "./kit-metin";
 
@@ -78,6 +79,11 @@ export async function tryAction<T>(fn: () => Promise<T>, options?: string | numb
   }
 }
 
+/** Panel veritabanına ulaşamadığı için düşen form eyleminin hata kodu (src/lib/veritabani-kapali.ts) */
+export interface KapaliDurum {
+  kapali?: string;
+}
+
 /**
  * useActionState'in eylemi atarsa (ağ kesildi, panel güncellendi) React hatayı en yakın hata sınırına atar ve sayfa
  * hata ekranına düşer. Bu sarmalayıcıyla form önceki durumunda kalır, hata formun kendi `error` satırında görünür
@@ -85,16 +91,27 @@ export async function tryAction<T>(fn: () => Promise<T>, options?: string | numb
  *
  * React eylemden sonra denetimsiz formu boşaltır; alanları `defaultValue={state.x}` ile dolan form için `recover`
  * gönderilen değerleri duruma geri koyar (giriş formu: yazılan e-posta). Yoksa atılan eylemde yazılanlar silinir.
+ *
+ * Eylem veritabanına ulaşamadıysa satır nedeni söyler, hatanın kodu `kapali`da durur (giriş formlarının kutusu bununla
+ * çizilir: src/app/giris/auth-ui.tsx › AuthError); kod eyleme geri gönderilmez, sonraki sonuçta kalmaz.
  */
 export function catchingFormAction<S extends { error?: string }, P>(
   action: (state: S, payload: P) => Promise<S>,
   recover?: (payload: P) => Partial<S>,
-): (state: S, payload: P) => Promise<S> {
+): (state: S & KapaliDurum, payload: P) => Promise<S & KapaliDurum> {
   return async (state, payload) => {
+    const onceki = { ...state };
+    delete onceki.kapali;
     try {
-      return await action(state, payload);
+      return await action(onceki, payload);
     } catch (e) {
-      return { ...state, ...recover?.(payload), error: actionErrorText(e) };
+      const kod = (e as { digest?: unknown } | null)?.digest;
+      const sinif = kapaliSinifi(kod);
+      if (sinif) {
+        const m = kitMetin(sayfaDili()).hata.kapali;
+        return { ...onceki, ...recover?.(payload), error: `${m.baslik}. ${m.neden[sinif]} ${m.veri}`, kapali: String(kod) };
+      }
+      return { ...onceki, ...recover?.(payload), error: actionErrorText(e) };
     }
   };
 }

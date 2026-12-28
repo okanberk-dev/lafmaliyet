@@ -156,7 +156,8 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   düşer (400 AsilPOS'ta kalıcıdır; saklanan jsonb aynı şemayla yeniden okunduğu için zorunlu alan eski günleri sessizce
   düşürürdü). Ortak örnekler: altın gövde `tests/fixtures/asilpos-gun.golden.json` ve kabul günü
   `tests/fixtures/kabul-gunu-2026-11-22.json` (ikisi de AsilPOS'taki aynı adlı / karşılığı dosyanın bayt bayt kopyası).
-- **Denetim sırası:** anahtar yoksa `503 {"error":"not_configured"}`; gövde 256 KB'tan büyükse
+- **Denetim sırası:** anahtar yoksa `503 {"error":"not_configured"}` (veritabanı kapalı, anahtarlar okunamıyorsa
+  `500 {"error":"server_error"}`: kasa günü saklar, yeniden gönderir); gövde 256 KB'tan büyükse
   `413 {"error":"too_large"}`; imza yok, yanlış ya da 5 dakikadan eski / ileriyse `401 {"error":"unauthorized"}`
   (ayrıntı verilmez); gövde sözleşmeye uymazsa `400 {"error":"invalid","field":"lines.3.qty"}` (ilk sorunlu alanın
   yolu; gövde okunamazsa `body`); kasa başka şubeye ayarlıysa `409 wrong_branch` (aşağıda "Şubeler"); para birimi
@@ -1646,8 +1647,11 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   yalnız ön süzgeçtir. İmza önbellekteki bir anahtarla tutarsa anahtarlar kabulden önce veritabanından yeniden okunur;
   başka bir örnekte döndürüldüyse eski anahtarla imzalı istek 401 alır. İmzasız ya da yanlış imzalı istek veritabanını
   okutmaz, yalnız önbellek `POS_KEYS_RELOAD_MS`'tan (10 sn) eskiyse bir kez yeniden okunur. Anahtarı kaydeden örnekte
-  önbellek hemen düşer; veritabanı okunamazsa uç 503 döner. Deneme: `tests/sube-ayarlari-2-db.test.ts` (iki örnek, aynı
-  anahtarın reddi), `tests/asilpos-sube-db.test.ts` (her anahtar kendi şubesi).
+  önbellek hemen düşer; anahtarlar okunamazsa (veritabanı kapalı) uç `500 server_error` döner, `503 not_configured` yalnız
+  gerçekten anahtar yokken: kasa ikisinde de isteği saklayıp yeniden dener, ama 503'ü "bağlantı panelde kapalı / anahtar
+  tanımlı değil" diye gösterir. Deneme: `tests/veritabani-kapali-sunucu.test.ts` (bütün imzalı uçlar),
+  `tests/sube-ayarlari-2-db.test.ts` (iki örnek, aynı anahtarın reddi), `tests/asilpos-sube-db.test.ts` (her anahtar
+  kendi şubesi).
 - **Hiçbir veri yazılmaz ya da silinmez:** ayar yalnız okuyanları değiştirir; geri almak günü değiştirmek ya da
   boşaltmaktır. Tercihen ayın 1'i (eski kasanın o ayki ürün listesi bölünmez).
 - **AsilPOS kendi tarihini tutmaz:** bütün gerçek günleri gönderir; neyin sayıldığına panel karar verir ve yanıtta söyler
