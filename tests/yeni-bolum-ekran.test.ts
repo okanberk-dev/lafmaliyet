@@ -1,8 +1,7 @@
-// Bölüm adı alanı ve bölüm listesi (src/components/magaza/yeni-bolum.tsx, bolum-secici.tsx; docs/MAGAZA-STOK.md › Bölüm adları), kanca
-// sahnesinde (tests/helpers/kanca-sahnesi.ts): tarayıcı yok. Kararın kendisi tests/bolum-adi.test.ts, sayım ekranındaki akış
-// tests/bolum-sayimi-okutma-ekrani.test.ts.
-// - aynı ad seçilir, arşivdeki geri önerilir, benzeyen sorulur, okutulan barkod ad olmaz ve kutuda kalmaz;
-// - alan "data-barkod-yok" öğesinin içinde durmaz; açık olduğu sürece ekrana haber verir;
+// Bölüm listesi (src/components/magaza/bolum-secici.tsx) ve Mağaza'nın bölümler sayfası (depo-bolumleri.tsx; docs/MAGAZA-STOK.md ›
+// Bölüm adları), kanca sahnesinde (tests/helpers/kanca-sahnesi.ts): tarayıcı yok. Sıradaki numara tests/bolum-numarasi.test.ts,
+// sayım ekranındaki akış tests/bolum-sayimi-okutma-ekrani.test.ts.
+// - listede ad yazılmaz ve düzeltilmez: bölümü olmayan yerde hazır bölümler, varsa sıradaki numarayla tek düğme;
 // - Mağaza'nın bölümler sayfası: taşıma ve Bölümsüz yok, arşivden önce sorulur, bilinmeyen çıkış ve sayılmayan ayrı satırdır.
 // Çalıştırma: npx tsx --test tests/yeni-bolum-ekran.test.ts
 
@@ -20,9 +19,7 @@ import { sahne, yazi, type Sahne } from "./helpers/kanca-sahnesi";
 
 const require = createRequire(import.meta.url);
 type Oge = ReactElement<Record<string, unknown>>;
-type BolumAdlari = import("../src/components/magaza/yeni-bolum").BolumAdlari;
 type DepoBolumleri = typeof import("../src/components/magaza/depo-bolumleri").DepoBolumleri;
-let yb: typeof import("../src/components/magaza/yeni-bolum");
 let secici: typeof import("../src/components/magaza/bolum-secici");
 let Bolumler: DepoBolumleri;
 const giden: unknown[] = [];
@@ -39,7 +36,6 @@ before(async () => {
     magazaDepoBolumleriniEkle: eylem("ekle"),
   });
   sahte(join(__dirname, "../src/components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: typeof okuyucu) => void (okuyucu = o) });
-  yb = await import("../src/components/magaza/yeni-bolum");
   secici = await import("../src/components/magaza/bolum-secici");
   ({ DepoBolumleri: Bolumler } = await import("../src/components/magaza/depo-bolumleri"));
 });
@@ -48,174 +44,76 @@ beforeEach(() => void (giden.length = 0));
 const HEPSI = [
   { id: 1, ad: "Aisle 1" },
   { id: 2, ad: "Kasa arkası" },
-  { id: 3, ad: "Window", arsiv: true },
 ];
-const ac = (ek: Partial<BolumAdlari> = {}, props: Partial<ComponentProps<typeof yb.YeniBolum>> = {}) => {
-  const olay: string[] = [];
-  const adlar: BolumAdlari = { hepsi: HEPSI, oneriler: [], onYeni: (ad) => (olay.push(`yeni ${ad}`), null), onVar: (b) => void olay.push(`var ${b.id}`), onAcik: (a) => void olay.push(a ? "açık" : "kapalı"), ...ek };
-  const s = sahne(yb.YeniBolum, { dil: "tr", adlar, onKapat: () => void olay.push("kapat"), ...props });
-  const kutu = () => s.tek((e) => "onEnter" in e.props).props as { ad: string; bekliyor: boolean; onAd: (v: string) => void; onEnter: () => void };
-  const yaz = (ad: string) => {
-    kutu().onAd(ad);
-    kutu().onEnter();
-  };
-  return { s, olay, kutu, yaz };
-};
 const bas = (s: Sahne<never> | Sahne<Record<string, unknown>>, ad: string, deger?: unknown) => {
   const e = (s as Sahne<Record<string, unknown>>).bul((x) => ad in x.props && (deger === undefined || x.props[ad] === deger))[0];
   assert.ok(e, `${ad} yok`);
   assert.ok(!e.props.disabled, `${ad} kapalı`);
   (e.props.onClick as () => void)();
 };
-const metin = (s: unknown, ad: string) => (s as Sahne<Record<string, unknown>>).bul((e) => ad in e.props).map((e) => yazi(e)).join("|");
 type Genel = Sahne<Record<string, unknown>>;
 
-test("yazılan ad: yeni ad eklenir, aynı ad (harf ve boşluk farkıyla) seçilir ve alan kapanır", () => {
-  const { s, olay, yaz } = ac();
-  yaz("  Koridor   5 ");
-  assert.deepEqual(olay, ["açık", "yeni Koridor 5", "kapat"]);
-  s.kaldir();
-  assert.equal(olay.at(-1), "kapalı", "alan kapanınca okutma yine yazılır");
-  const iki = ac();
-  iki.yaz("KASA  ARKASI");
-  assert.deepEqual(iki.olay, ["açık", "var 2", "kapat"]);
-});
+type ListeProps = ComponentProps<typeof secici.BolumListesi>;
+const listeHtml = (p: Partial<ListeProps>) => renderToStaticMarkup(createElement(secici.BolumListesi, { dil: "tr", bolumler: HEPSI, onSec: () => {}, ...p }));
+const liste = (p: Partial<ListeProps>) => sahne(secici.BolumListesi, { dil: "tr", bolumler: HEPSI, onSec: () => {}, ...p } as ListeProps) as unknown as Genel;
+const secenekler = (s: Genel) => s.bul((e) => "data-bolum-secenegi" in e.props || "data-yeni-bolum" in e.props).map((e) => yazi(e));
 
-test("arşivdeki ad geri önerilir, benzeyen ad sorulur; kendiliğinden hiçbiri birleşmez", () => {
-  const a = ac();
-  a.yaz("window");
-  assert.deepEqual(a.olay, ["açık"]);
-  assert.match(metin(a.s, "data-bolum-adi-sorusu"), /“Window” arşivde\. Geri alıp seçelim mi\?/);
-  bas(a.s as never, "data-ad-hayir");
-  assert.equal(metin(a.s, "data-bolum-adi-sorusu"), "", "vazgeçilince ad yazılmaya devam eder");
-  a.yaz("window");
-  bas(a.s as never, "data-ad-evet");
-  assert.deepEqual(a.olay.slice(1), ["yeni Window", "kapat"]);
-
-  const b = ac();
-  b.yaz("Aisle1");
-  assert.match(metin(b.s, "data-bolum-adi-sorusu"), /Bunu mu demek istediniz: “Aisle 1”\?/);
-  bas(b.s as never, "data-ad-evet");
-  assert.deepEqual(b.olay.slice(1), ["var 1", "kapat"]);
-  const c = ac();
-  c.yaz("Aisle1");
-  bas(c.s as never, "data-ad-hayir");
-  assert.deepEqual(c.olay.slice(1), ["yeni Aisle1", "kapat"]);
-});
-
-test("okutulan barkod ad olmaz: kutudan yalnız kod çıkar, yazılan kalır; katalogdaki kod da, ad düzeltirken de", () => {
-  const { s, olay, yaz, kutu } = ac({ taniyor: (k) => k === "HVL-01" });
-  for (const [kod, kalan] of [["8690000000017", ""], ["HVL-01", ""], ["Koridor 8690000000017", "Koridor"], ["Vitrin HVL-01", "Vitrin"]]) {
-    yaz(kod);
-    assert.match((s as unknown as Genel).bul((e) => "metin" in e.props).map((e) => e.props.metin).join(), /barkoda benziyor/);
-    assert.equal(kutu().ad, kalan);
+test("bölümü olan yerde liste: kayıtlılar, sonda sıradaki numarayla tek düğme; ad kutusu ve kalem yok", () => {
+  const secilen: string[] = [];
+  const s = liste({ bolumsuzYok: true, eklenebilir: [{ id: 8, ad: "Depo önü" }], yeni: { adlar: ["4. bölüm"], onSec: (ad) => void secilen.push(ad) } });
+  assert.deepEqual(secenekler(s), ["Aisle 1", "Kasa arkası", "Depo önü", "Yeni bölüm ekle: 4. bölüm"]);
+  bas(s, "data-yeni-bolum", "4. bölüm");
+  assert.deepEqual(secilen, ["4. bölüm"]);
+  for (const koyu of [false, true]) {
+    const html = listeHtml({ koyu, yeni: { adlar: ["4. bölüm"], onSec: () => {} } });
+    assert.doesNotMatch(html, /<input|<textarea|data-bolum-kalemi/);
+    assert.match(html, /data-barkod-yok/, "listede yazı yazılmaz: el terminalinin okutması listeye düşmez");
   }
-  assert.deepEqual(olay, ["açık"]);
-  const kaydedilen: string[] = [];
-  const d = sahne(yb.BolumAdiDuzelt, { dil: "tr", bolum: HEPSI[0], onKaydet: async (_id, ad) => (kaydedilen.push(ad), null), onKapat: () => {} });
-  const alan = () => d.tek((e) => "onEnter" in e.props).props as { ad: string; onAd: (v: string) => void; onEnter: () => void };
-  alan().onAd("Koridor 1 8690000000017");
-  alan().onEnter();
-  assert.deepEqual([alan().ad, kaydedilen], ["Koridor 1", []]);
+  assert.match(listeHtml({ dil: "en", yeni: { adlar: ["Section 4"], onSec: () => {} } }), /Add new section: Section 4/);
+  assert.doesNotMatch(listeHtml({}), /data-yeni-bolum/, "yeni bölüm açılmayan yerde (taşıma) düğme yok");
 });
 
-test("sayım açılırken yarım kalan ad düğmesine basılmış gibi biter: seçilir, ya da sorusu alanda kalır", async () => {
-  const bitir: { current: (() => Promise<string | null>) | null } = { current: null };
-  const { olay, kutu, s } = ac({}, { bitirRef: bitir });
-  assert.equal(await bitir.current!(), null, "boş alan: yarım ad yok");
-  kutu().onAd("Aisle1");
-  assert.equal(await bitir.current!(), "Aisle1", "sorusu yanıtlanmadı");
-  assert.match(metin(s, "data-bolum-adi-sorusu"), /“Aisle 1”/);
-  kutu().onAd("8690000000017");
-  assert.equal(await bitir.current!(), "8690000000017");
-  assert.deepEqual(olay, ["açık"]);
-  kutu().onAd("Vitrin");
-  assert.equal(await bitir.current!(), null);
-  assert.deepEqual(olay, ["açık", "yeni Vitrin", "kapat"]);
+test("bölümü olmayan yerde ilk üç bölüm öbürleri gibi düğmedir, nedeni üstünde; Bölümsüz seçilebiliyorsa o da durur", () => {
+  const secilen: string[] = [];
+  const yeni = { adlar: ["1. bölüm", "2. bölüm", "3. bölüm"], onSec: (ad: string) => void secilen.push(ad) };
+  const s = liste({ bolumler: [], bolumsuzYok: true, yeni });
+  assert.deepEqual(secenekler(s), yeni.adlar);
+  assert.match(yazi(s.agac), /Burada henüz bölüm yok/);
+  bas(s, "data-yeni-bolum", "2. bölüm");
+  assert.deepEqual(secilen, ["2. bölüm"]);
+  assert.deepEqual(secenekler(liste({ bolumler: [], yeni })), [...yeni.adlar, "Bölümsüz"]);
+});
+
+test("arama yeni bölüm düğmesini gizlemez", () => {
+  const s = liste({ bolumler: Array.from({ length: 14 }, (_, i) => ({ id: i + 1, ad: `Raf ${i + 1}` })), yeni: { adlar: ["15. bölüm"], onSec: () => {} } });
+  (s.tek((e) => e.props.type === "search").props.onChange as (e: unknown) => void)({ target: { value: "raf 14" } });
+  assert.deepEqual(secenekler(s), ["Raf 14", "Yeni bölüm ekle: 15. bölüm"]);
+});
+
+test("seçici listenin açık olduğunu ekrana bildirir, ekranın uyarısını listenin üstünde yazar; sayfadan kalkınca açık sayılmaz", () => {
+  const acik: boolean[] = [];
+  const ilk = { dil: "tr", bolumler: HEPSI, sonlar: [], secili: 1, ad: "Aisle 1", uyari: null, onAcik: (a: boolean) => void acik.push(a), onSec: () => {} };
+  const s = sahne(secici.BolumSecici, ilk as ComponentProps<typeof secici.BolumSecici>) as unknown as Genel;
+  assert.equal(acik.includes(true), false);
+  bas(s, "data-bolum-secici");
+  assert.equal(acik.at(-1), true);
+  const uyari = () => s.tek((e) => "uyari" in e.props && "onSec" in e.props).props.uyari;
+  assert.equal(uyari(), null);
+  s.ciz({ uyari: "Yazılmadı" });
+  assert.equal(uyari(), "Yazılmadı");
+  (s.tek((e) => "closeLabel" in e.props).props.onClose as () => void)();
+  assert.equal(acik.at(-1), false);
+  bas(s, "data-bolum-secici");
   s.kaldir();
-  assert.equal(bitir.current, null);
-  // Sunucu reddederse ad alanda durur
-  const red = ac({ onYeni: async () => "Bu mağazada bu adla bölüm var" }, { bitirRef: bitir });
-  red.kutu().onAd("Vitrin");
-  assert.equal(await bitir.current!(), "Vitrin");
-  assert.deepEqual([red.kutu().ad, red.olay], ["Vitrin", ["açık"]]);
+  assert.equal(acik.at(-1), false);
 });
 
-test("alan açıkken okutulan yazılmadıysa nedeni alanda: yeni adda da ad düzeltmede de; adın kendi hatası önce gelir", () => {
-  const neden = "Yazılmadı: önce bölümün adını kaydedin, sonra yeniden okutun";
-  const { s, yaz } = ac({ okutma: neden });
-  assert.equal(metin(s, "metin") || (s.bul((e) => e.props.metin === neden).length ? neden : ""), neden);
-  yaz("");
-  assert.equal(s.bul((e) => e.props.metin === neden).length, 0);
-  assert.equal(s.bul((e) => typeof e.props.metin === "string").length, 1);
-  const d = sahne(yb.BolumAdiDuzelt, { dil: "tr", bolum: HEPSI[0], okutma: neden, onKaydet: async () => null, onKapat: () => {} });
-  assert.equal(d.bul((e) => e.props.metin === neden).length, 1);
-});
-
-test("kamera penceresinin siyah zemininde ana düğme öne çıkar, vazgeç geride kalır", () => {
-  const sinif = (html: string, nitelik: string) => new RegExp(`<button[^>]*class="([^"]*)"[^>]*${nitelik}=`).exec(html)?.[1] ?? "";
-  const adlar: BolumAdlari = { hepsi: HEPSI, oneriler: [], onYeni: () => null, onVar: () => {} };
-  const ciz = (koyu: boolean) => renderToStaticMarkup(createElement(yb.YeniBolum, { dil: "tr", adlar, koyu, onKapat: () => {} }));
-  assert.match(sinif(ciz(true), "data-ekle-ve-sec"), /bg-\[#c0f21e\]/);
-  assert.doesNotMatch(sinif(ciz(true), "data-ekle-ve-sec"), /bg-primary/);
-  assert.doesNotMatch(sinif(ciz(true), "data-yeni-bolum-vazgec"), /bg-surface|bg-white(?!\/)/);
-  assert.match(sinif(ciz(false), "data-ekle-ve-sec"), /bg-primary/);
-  const duzelt = renderToStaticMarkup(createElement(yb.BolumAdiDuzelt, { dil: "tr", bolum: HEPSI[0], koyu: true, onKaydet: async () => null, onKapat: () => {} }));
-  assert.match(sinif(duzelt, "data-ad-kaydet"), /bg-\[#c0f21e\]/);
-});
-
-test("yanıt beklenirken ikinci basış gitmez, hata alanda kalır; raf notu önerisi basınca eklenir", async () => {
-  let ver: (x: string | null) => void = () => {};
-  const { s, olay, yaz, kutu } = ac({ oneriler: ["Üst raf"], onYeni: (ad) => (olay.push(`yeni ${ad}`), new Promise((r) => (ver = r))) });
-  olay.length = 0;
-  yaz("Koridor 5");
-  yaz("Koridor 5");
-  assert.deepEqual(olay, ["yeni Koridor 5"]);
-  assert.equal(kutu().bekliyor, true);
-  ver("Bu mağazada bu adla bölüm var");
-  await s.bekle();
-  assert.equal(kutu().bekliyor, false);
-  assert.equal(kutu().ad, "Koridor 5");
-  const oneri = (s as unknown as Genel).bul((e) => e.type === "button" && yazi(e) === "Üst raf")[0];
-  (oneri.props.onClick as () => void)();
-  ver(null);
-  await s.bekle();
-  assert.deepEqual(olay, ["yeni Koridor 5", "yeni Üst raf", "kapat"]);
-});
-
-test("Enter dıştaki formu göndermez; alan okuyucunun yok saydığı öğenin içinde değil, liste içinde", () => {
-  const html = renderToStaticMarkup(createElement(yb.YeniBolum, { dil: "en", adlar: { hepsi: [], oneriler: [], onYeni: () => null, onVar: () => {} }, onKapat: () => {} }));
-  assert.doesNotMatch(html, /<form|data-barkod-yok/);
-  assert.match(html, /data-bolumun-adi/);
-  const adlar: BolumAdlari = { hepsi: HEPSI, oneriler: [], bos: "Bölüm yok", onYeni: () => null, onVar: () => {} };
-  const liste = (p: Partial<ComponentProps<typeof secici.BolumListesi>>) => renderToStaticMarkup(createElement(secici.BolumListesi, { dil: "tr", bolumler: HEPSI.slice(0, 2), onSec: () => {}, ...p }));
-  assert.match(liste({}), /data-barkod-yok/);
-  assert.doesNotMatch(liste({}), /data-yeni-bolum-ac|data-bolum-kalemi/, "ad yazılmayan yerde (mal kabul, taşıma) liste bugünkü gibi");
-  assert.match(liste({ adlar }), /data-yeni-bolum-ac/);
-  assert.doesNotMatch(liste({ adlar }), /data-bolum-kalemi/, "ad düzeltme yalnız yetkilide");
-  const yetkili = liste({ adlar: { ...adlar, onDuzelt: async () => null }, bolumler: [...HEPSI.slice(0, 2), { id: -1, ad: "Koridor 9" }], eklenebilir: [{ id: 8, ad: "Depo önü" }] });
-  assert.deepEqual([...yetkili.matchAll(/data-bolum-kalemi="(-?\d+)"/g)].map((x) => x[1]), ["1", "2", "8"], "numarası gelmemiş adın kalemi yok");
-  assert.match(yetkili, /Bu sayımda olmayan bölümler[\s\S]*data-bolum-secenegi="8"/);
-  // Yerin hiç bölümü yoksa alan hemen açık
-  const bos = liste({ adlar, bolumler: [], bolumsuzYok: true });
-  assert.match(bos, /data-yeni-bolum-formu/);
-  assert.match(bos, /Bölüm yok/);
-  assert.doesNotMatch(bos, /data-barkod-yok|data-yeni-bolum-vazgec/);
-});
-
-test("listede ad düzeltme: kalem alanı açar, aynı bölümün adı gider; hata alanda, başarıda liste geri gelir", async () => {
-  const giden_: unknown[] = [];
-  let sonuc: string | null = "Bu mağazada bu adla bölüm var";
-  const s = sahne(secici.BolumListesi, { dil: "tr", bolumler: HEPSI.slice(0, 2), onSec: () => {}, adlar: { hepsi: HEPSI, oneriler: [], onYeni: () => null, onVar: () => {}, onDuzelt: async (id: number, ad: string) => (giden_.push([id, ad]), sonuc) } } as ComponentProps<typeof secici.BolumListesi>);
-  bas(s as never, "data-bolum-kalemi", 2);
-  const alan = s.tek((e) => "onKaydet" in e.props).props as { bolum: { id: number }; onKaydet: (id: number, ad: string) => Promise<string | null>; onKapat: () => void };
-  assert.equal(alan.bolum.id, 2);
-  assert.match((await alan.onKaydet(2, "Vitrin"))!, /bu adla bölüm var/);
-  sonuc = null;
-  assert.equal(await alan.onKaydet(2, "Vitrin"), null);
-  assert.deepEqual(giden_, [[2, "Vitrin"], [2, "Vitrin"]]);
-  alan.onKapat();
-  assert.equal(s.bul((e) => "data-bolum-secenegi" in e.props).length, 3);
+test("pencerede tek başına duran liste (Bölüm ekle, kamera) görünürken açıktır, uyarıyı kendi üstünde yazar", () => {
+  const acik: boolean[] = [];
+  const s = liste({ bolumler: HEPSI, uyari: "Yazılmadı", onAcik: (a: boolean) => void acik.push(a) } as never);
+  assert.deepEqual([acik.at(-1), s.bul((e) => "data-liste-uyarisi" in e.props).map((e) => [e.props.role, yazi(e)])], [true, [["alert", "Yazılmadı"]]]);
+  s.kaldir();
+  assert.equal(acik.at(-1), false);
 });
 
 // ---------------------------------------------------------------- Mağaza'nın bölümler sayfası

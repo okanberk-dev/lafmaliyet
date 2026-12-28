@@ -11,7 +11,7 @@ import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { getDb } from "@/server/db";
 import { sayimBolumleriniYaz, urunleriBastanSay, urunleriSayimdanCikar, yenidenYokYaz } from "@/server/perakende/bolum-sayimi";
 
-import { attempt } from "./util";
+import { attempt, kesinSonuc } from "./util";
 
 /**
  * Bölüm sayımının ekran eylemleri (docs/MAGAZA-STOK.md › Bölüm sayımı): ince sarmalayıcı. Bölüm ekleme, "bitti", "boş",
@@ -35,7 +35,7 @@ const zBolumler = z
 export async function bolumSayimiBolumleri(belgeId: number, girdi: z.input<typeof zBolumler>) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(async () => {
+    return kesinSonuc(async () => {
       await sayimBolumleriniYaz(me, zBelgeId.parse(belgeId), zBolumler.parse(girdi), getDb());
     });
   });

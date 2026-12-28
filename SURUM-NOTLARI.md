@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.191.0 (28 Aralık 2026)
+## 0.193.0 (28 Aralık 2026)
 
 - Sayımda okutulduktan sonra tamamlanan transfer ya da mal kabul onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Yanıtınıza göre mal iki kez düşmez ya da iki kez eklenmez; her yanıtta kaç adet kalacağı yazar.
 - "Sayımları topla", ürünü sayımdan sonra eklenen barkodları da toplar. Sayılmış mal sonradan mal kabulle de girildiyse sorar ve ikinci kez eklemez; tamamlanmamış mal kabul varsa önceden söyler. Adetlerin hangi yere yazılacağı önizlemenin başında yazar.
@@ -15,6 +15,14 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Geçiş günü seçilirken Mağaza'nın stoğu 0'sa, kasa stok bildirmediyse ya da onay bekleyen sayım varsa pencere uyarır ve onay ister.
 - Mağaza'da eksiye düşen ürünler Bugün'de ve Stok özeti'nde uyarı olarak görünür; iç depoda olanlar için depo transferi önerilir. Satış durmaz.
 - Stok özetinde stoktaki hiçbir ürünün alış maliyeti yoksa stoğun değeri 0 yerine "Hesaplanamadı" yazar.
+
+## 0.192.0 (28 Aralık 2026)
+
+- Sayımda ve depoya mal kabulde bölüm artık yazılmaz, listeden seçilir. Hiç bölümü olmayan yerde "1. bölüm", "2. bölüm" ve "3. bölüm" hazır gelir; bölümü olan yerde sıradaki numara tek düğmeyle eklenir.
+- Farklı bölümler toplanır (5 ve 4, toplam 9); aynı bölüm yeniden sayılınca yalnız onun adedi değişir. Sayım "Bölüm sayımı" seçili açılır, tam sayım yine seçilebilir.
+- Bölümün adı yalnız Bölümler sayfasından değişir; sayılanlar aynı bölümde kalır.
+- Bölüm seçilmeden ya da bölüm listesi açıkken okutulan ürün yazılmaz: hata sesi çalar ve ne yapılacağı yazar.
+- Sayım listesi, onay ve Stok özeti hangi bölümde kaç adet sayıldığını ve toplamı gösterir (adetleri yalnız yetkili görür). Açık sayım varken yenisinin neden açılamadığı yazar.
 
 ## 0.190.0 (28 Aralık 2026)
 

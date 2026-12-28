@@ -1,7 +1,7 @@
 # Kenya mağazasının yedi bulgusu (28 Aralık 2026)
 
-Dal: panel `magaza-sayim-ve-katalog-duzeltmeleri` (sürüm 0.191.0, göç yok). İçinde üç yerel dal birleşiktir (sayım, geçiş günü ve kaçak raporu, ürün içe
-aktarma). **Ana dala girmedi.** Sahibin bu iş için sözü: canlıda veri düzeltmesi, göç ya da yayın gerekiyorsa önce plan gösterilir, **onayı beklenir**
+Dal: panel `magaza-sayim-ve-katalog-duzeltmeleri` (PR 677, sürüm 0.193.0, göç yok). İçinde üç yerel dal birleşiktir (sayım, geçiş günü ve kaçak raporu, ürün içe
+aktarma). Sahip yayını 28 Aralık'ta onayladı. Sahibin bu iş için sözü: canlıda veri düzeltmesi, göç ya da yayın gerekiyorsa önce plan gösterilir, **onayı beklenir**
 (biten iş sorulmadan gider kuralı burada geçmez). Canlı sayımlara, mal kabule ve stoğa ajan dokunmaz.
 
 ## Maddeler
@@ -23,7 +23,7 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 1. ~~Bağımsız inceleme~~ bitti: kodun bütün parçaları yazmayan biri tarafından okundu; yanlış stok yazan bulguların hepsi önce düşen testle düzeltildi. Son
    düzeltmeyi ("seçilmeyen sayımda verilen yanıt…") inceleyici kendi kopyasında denedi. Kalan küçük sınırlar aşağıda.
 2. PR 677'nin bütün denetimleri; tarayıcı denemeleri `scripts/magaza-sayim-topla-e2e.ts` ve `scripts/magaza-urun-e2e.ts` (son hâliyle).
-3. Sahibin yayın onayı. Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür.
+3. ~~Sahibin yayın onayı~~ (28 Aralık). Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür.
 
 ## Sahibe sorulacaklar
 
@@ -52,4 +52,4 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 ## Başka oturumda: seçmeli bölüm
 
 Sayımda bölümün ("1. bölüm", "2. bölüm") listeden seçilmesi **ayrı bir oturuma verildi** (sahip, 28 Aralık). O oturumun ekranları: sayım açma formu, bölüm seçici, yeni
-bölüm alanı, mal kabuldeki bölüm seçimi. "Sayımları topla" ve depo bölümü hesabı bu daldadır. Hangisi sonra birleşirse ana dalı alır ve sürümü yeniden artırır.
+bölüm alanı, mal kabuldeki bölüm seçimi. "Sayımları topla" ve depo bölümü hesabı bu daldadır. O iş 0.192.0 ile yayına girdi; bu dal ana dalı aldı ve 0.193.0 oldu.

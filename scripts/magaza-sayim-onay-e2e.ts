@@ -363,6 +363,7 @@ async function main() {
     await p.sayfa.goto(`${BASE}${SAYIM_YOLU}`, { waitUntil: "networkidle" });
     await p.sayfa.getByRole("link", { name: "Start a count" }).first().click();
     await p.sayfa.waitForURL(/\/panel\/magaza\/sayim\/yeni$/);
+    await p.sayfa.click("[data-kapsam-secenegi='tam'] input");
     await p.sayfa.getByRole("button", { name: "Start count" }).click();
     await p.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge = Number(/(\d+)$/.exec(p.sayfa.url())![1]);
@@ -667,6 +668,7 @@ async function main() {
     // 6. Geri çekme: yeni sayım, Bitir (müdür), kasa sonucu, onay (sayılmayan yok: seçim sorulmaz), Geri çek (hazır neden)
     console.log("6. Geri çekme ve iptal");
     await mt.sayfa.goto(`${BASE}${SAYIM_YOLU}/yeni`, { waitUntil: "networkidle" });
+    await mt.sayfa.click("[data-kapsam-secenegi='tam'] input");
     await mt.sayfa.getByRole("button", { name: "Start count" }).click();
     await mt.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge2 = Number(/(\d+)$/.exec(mt.sayfa.url())![1]);
@@ -705,6 +707,7 @@ async function main() {
 
     // İptal: Sayımlar listesinden (satırın eylemi), sayılırken
     await mt.sayfa.goto(`${BASE}${SAYIM_YOLU}/yeni`, { waitUntil: "networkidle" });
+    await mt.sayfa.click("[data-kapsam-secenegi='tam'] input");
     await mt.sayfa.getByRole("button", { name: "Start count" }).click();
     await mt.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge3 = Number(/(\d+)$/.exec(mt.sayfa.url())![1]);

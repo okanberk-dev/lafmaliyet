@@ -35,6 +35,10 @@ export const BOLUM_YOK = h.yok;
 export const BOLUM_ARSIVDE = h.arsivde;
 export const BOLUM_AD_VAR = h.adVar;
 export const BOLUM_AD_VAR_MAGAZA = h.adVarMagaza;
+/** Numara bir kez verilir: bölümün adı değişse de onundur (./bolum-numarasi.ts) */
+export const BOLUM_NUMARA_VAR = h.numaraVar;
+/** Sayım açarken seçilen yeni bölüm form açıkken eklendi */
+export const BOLUM_BU_ARADA = h.buArada;
 export const BOLUM_AD_BARKOD = h.barkod;
 export const BOLUM_AD_AYRILMIS = h.adAyrilmis;
 export const BOLUM_AD_BOS = h.adBos;
@@ -174,6 +178,11 @@ export function sayimYeri(b: { tur: string; depoId: number | null }): { yer: num
 export function okutmaYeri(b: { tur: string; depoId: number | null; hedefDepoId: number | null }): { yer: number | null } | null {
   const depo = okutmaDeposu(b);
   return sayimYeri(b) ?? (depo === null ? null : { yer: depo });
+}
+
+/** Okuturken yeni bölüm açılabilen belge: sayım (Mağaza da) ve iç depoya mal kabul */
+export function yeniBolumAlirMi(b: { tur: string; depoId: number | null }): boolean {
+  return b.tur === "sayim" || (b.tur === "mal_kabul" && b.depoId !== null);
 }
 
 /** Tamamla'da "Hangi bölümden aldınız?" sorulan belge: depodan stok çıkışı ve depodan Mağaza'ya transfer */

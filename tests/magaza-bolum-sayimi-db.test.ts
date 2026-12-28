@@ -689,7 +689,7 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     assert.deepEqual([k1, k2, k3, k4].map((x) => l.get(x)!.an), [dk(2432).getTime(), null, null, dk(2432).getTime()]);
     await arsivle(k4, 2440);
     assert.equal((await oku()).get(k4)!.arsiv, true, "arşivdeki ad da gider: yazılınca geri önerilir");
-    const yanit = JSON.stringify([await yb.sayilacakBolumler(kisi.personel, SUBE, [], GUN, db), await yb.sayimBolumAdlari(kisi.personel, SUBE, null, "tr", db)]);
+    const yanit = JSON.stringify([await yb.sayilacakBolumler(kisi.personel, SUBE, [], GUN, db), await yb.bolumNumaralari(kisi.personel, SUBE, [], db)]);
     assert.doesNotMatch(yanit, /adet|miktar|urun|sayilan|beklenen/i, "kör sayım");
 
     // Yakında tam sayılmış yer: yalnız en yeni tam sayım, denemeninki ve iki haftadan eskisi değil
@@ -755,17 +755,6 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     const { id: tam } = await b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "tam" }, db);
     const uc = await ekle(`Kasa ${++sira}`, tam);
     assert.equal((await belgeOku(tam)).sayimBolumleri, null, "tam sayım bölüm sayımına dönmez");
-    // Raf notu yazılan yer sonraki sayımda öneridir; adı bölüm olan önerilmez
-    await erkenAc(tam);
-    const [u] = await urunAc();
-    await okut(tam, [[u, 2]], 2600, { ad: "Üst raf 7" });
-    await okut(tam, [[u, 2]], 2601, { ad: uc.ad });
-    await bitir(tam, 2610);
-    await kasa.sonuc(tam);
-    await b.sayimiOnayla(kisi.mudur, tam, await bakilmisOnay(b, kisi.mudur, tam, "degistirme", db), db);
-    assert.equal(await kasa.uygula(tam), "uygulandi");
-    assert.deepEqual((await yb.sayimBolumAdlari(kisi.personel, SUBE, null, "tr", db)).oneriler.filter((x) => x === "Üst raf 7" || x === uc.ad), ["Üst raf 7"]);
-    assert.ok((await yb.bolumOnerileri(kisi.personel, SUBE, [], db)).magaza.includes("Üst raf 7"));
     // Aynı anda iki telefon: tek bölüm
     const l = await Promise.all([ekle("Merdiven altı"), ekle("MERDİVEN ALTI"), ekle(" merdiven  altı")]);
     assert.equal(new Set(l.map((x) => x.id)).size, 1);

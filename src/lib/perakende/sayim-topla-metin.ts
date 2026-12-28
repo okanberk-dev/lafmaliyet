@@ -5,6 +5,7 @@
  * Saf: DOM'a ve Next'e bağlı değil
  */
 
+import { bolumAdiMetinleri } from "./bolum-adi-metin";
 import type { ToplamaOnayi } from "./bolum-sayimi";
 import { katalog } from "../dil/katalog";
 import { onayMetinleri } from "./sayim-onay-metin";
@@ -163,7 +164,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
     dugme: "Sayımları topla",
     baslik: "Önceki sayımları topla",
     aciklama: "Aynı yerin eski sayımları bölüm olur, stok bölümlerin toplamına getirilir",
-    bolumAdi: (n) => `${n}. bölüm`,
+    bolumAdi: bolumAdiMetinleri.tr.numarali,
     yer: "Toplanan yer",
     azSayim: "Bu yerde toplanabilecek sayım yok: kasanın uyguladığı en az iki sayım gerekir",
     gec: (id) => `#${id} numaralı toplama geri çekilmişti ama kasa onu önceden uygulamış. Stok iki kez düzeltilmiş olabilir: sayımları yeniden toplayın, düzelir`,
@@ -330,7 +331,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
     dugme: "Add up counts",
     baslik: "Add up earlier counts",
     aciklama: "Earlier counts of the same place become sections, and stock is set to the total of the sections",
-    bolumAdi: (n) => `Section ${n}`,
+    bolumAdi: bolumAdiMetinleri.en.numarali,
     yer: "Place to add up",
     azSayim: "No counts to add up here: at least two counts applied by the till are needed",
     gec: (id) => `Total #${id} was withdrawn, but the till had already applied it. Stock may have been corrected twice: add up the counts again to put it right`,

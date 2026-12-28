@@ -365,7 +365,7 @@ async function main() {
     denetle(await m.s.isChecked("[data-kapsam-secenegi='bolum'] input"), "bölüm sayımı seçili gelir");
     denetle((await m.s.isChecked(`[data-sayilacak-bolum='${rafA}']`)) && !(await m.s.isChecked(`[data-sayilacak-bolum='${rafB}']`)), "yalnız o bölüm işaretli");
     await m.s.click("[data-kapsam-secenegi='tam'] input");
-    denetle((await ozellikOf(m.s, "#sayim-yer option:checked", "value")) === "", "tam sayıma dönünce yer Mağaza kalır");
+    denetle((await ozellikOf(m.s, "#sayim-yer option:checked", "value")) === String(v.depo.id), "tam sayıma geçince seçilen yer değişmez");
     await m.s.click("[data-kapsam-secenegi='bolum'] input");
     await m.s.click("[data-hepsini-sec]");
     denetle((await m.s.$$("[data-sayilacak-bolum]:checked")).length === 4, "hepsini seç");
@@ -578,12 +578,14 @@ async function main() {
     denetle(await varMi(m.s, "[data-fark-listesi]"), "uygulanınca fark listesi görünür");
     await ekran(m.s, "4-uygulandi-1280");
     await m.s.goto(`${BASE}${SAYIM}`, { waitUntil: "networkidle" });
-    denetle(/Shelf A, Shelf B/.test(await metinOf(m.s, "main")), "sayımlar listesinde bölümler");
+    denetle(/Shelf A: \d+ pieces? · Shelf B: \d+ pieces? · Total: \d+ pieces/.test(await metinOf(m.s, "main")), "sayımlar listesinde bölüm bölüm adet ve toplam");
 
     console.log("5. Türkçe mağaza (320 px)");
     const d = await oturumlu(v.tr, telefon(320));
     await d.s.goto(`${BASE}${SAYIM}/yeni`, { waitUntil: "networkidle" });
+    denetle(await d.s.isChecked("[data-kapsam-secenegi='tam'] input"), "açılış sayımı bekleyen mağazada tam sayım seçili gelir");
     await d.s.click("[data-kapsam-secenegi='bolum'] input");
+    await d.s.selectOption("#sayim-yer", String(v.depoTr.id));
     await d.s.click(`[data-sayilacak-bolum='${v.depoTr.bolum[0]}']`);
     await duzen(d.s, "Sayım aç 320 px", "main form", true);
     await ekran(d.s, "5-ac-tr-320");

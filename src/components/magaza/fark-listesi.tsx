@@ -263,14 +263,15 @@ function satirDegeriYaz(x: FarkSatiri, para: DegerParasi, om: OnayMetinleri): st
 
 function UrunHucresi({ x, om, dil, not, yerel }: { x: FarkSatiri; om: OnayMetinleri; dil: SubeDili; not?: SatirNotu; yerel: string }) {
   const yazilmadi = !!x.toplama && x.karar === "ret";
+  const bolumler = x.toplama?.bolumler ?? x.bolumler ?? [];
   const alt = [x.nitelik, x.barkod ?? (x.sku ? skuGosterimi(x.sku) : null)].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="font-medium break-words text-ink">{x.ad}</span>
       {alt ? <span className="text-xs break-all text-ink-mute">{alt}</span> : null}
-      {x.toplama ? (
+      {bolumler.length ? (
         <span className="text-xs text-ink [overflow-wrap:anywhere]" data-satirin-bolumleri="">
-          {x.toplama.bolumler.map(([ad, n]) => `${ad}: ${sayiYaz(n, dil)}`).join(" · ")}
+          {bolumler.map(([ad, n]) => `${ad}: ${sayiYaz(n, dil)}`).join(" · ")}
         </span>
       ) : null}
       {yazilmadi || x.sayilmadi || x.ikiKez || x.kasadaYok || x.hareketGordu || x.kapsamDisi || x.uygulanmadi ? (

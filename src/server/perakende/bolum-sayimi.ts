@@ -16,6 +16,7 @@ import {
   KALAN_CEVAPLARI,
   SAYIM_BOLUM_DURUMLARI,
   sayimAni,
+  type BolumAdedi,
   type BolumHesabi,
   type SayilanBolumler,
   type SayimBolumDurumu,
@@ -38,7 +39,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
 import { denemeUyarisiOku } from "./deneme-uyarisi";
-import { bolumStoklari, depolarinBolumleri, depoMiktarlari } from "./depo-bolumu";
+import { bolumStoklari, depolarinBolumleri, depoMiktarlari, secilenleriAl } from "./depo-bolumu";
 import { onayBaglamiOku, onayNoktalariOku } from "./onay-noktalari";
 import { rafKilidi, raflariYaz, type RafSatiri } from "./raf-kaydi";
 import { rafSozleri } from "./raf-yeri";
@@ -784,8 +785,8 @@ export interface BolumOnaySatiri extends OnaylanacakSatir {
 
 /** Onaylayanın ekranı; sonuçları her yanıt için istemci `onayiHesapla` ile hesaplar */
 export interface BolumOnayi {
-  /** Sayımın bölümleri, ada göre */
-  bolumler: { id: number; ad: string; durum: SayimBolumDurumu }[];
+  /** Sayımın bölümleri, ada göre; `adet` orada sayılan */
+  bolumler: (BolumAdedi & { id: number; durum: SayimBolumDurumu })[];
   /** Deponun bütün bölümlerinin adları (arşivdekiler dahil) */
   adlar: [id: number, ad: string][];
   /** Bölümsüz'de kalan sorulabilir (`kalanSorulur`) */
@@ -834,15 +835,17 @@ export async function bolumOnayiOku(kisi: StokKisisi, belgeId: unknown, subeId: 
   ]);
   const gorunen = sakli.filter(gosterilir);
   const ids = gorunen.map((x) => x.urunId);
-  const [urunler, bilinmeyenler, baglam] = await Promise.all([
+  const [urunler, bilinmeyenler, baglam, adetler] = await Promise.all([
     db.select({ id: u.id, ad: u.ad, barkod: u.barkod, sku: u.sku, nitelikler: u.nitelikler }).from(u).where(sql`${u.id} = any(${dizi(ids)}::int[])`),
     bilinmeyenBarkodlar(db, b.id),
     onayBaglamiOku(db, b, ids),
+    sayimBolumAdetleri(db, [b]),
   ]);
   const byId = new Map(urunler.map((x) => [x.id, x]));
   const durumlar = new Map(b.sayimBolumleri.bolumler.map((x) => [x.id, x.durum]));
+  const adetOf = new Map((adetler.get(b.id) ?? []).map((x) => [x.id, x.adet]));
   return {
-    bolumler: bolumler.flatMap((x) => (durumlar.has(x.id) ? [{ id: x.id, ad: x.ad, durum: durumlar.get(x.id)! }] : [])),
+    bolumler: bolumler.flatMap((x) => (durumlar.has(x.id) ? [{ id: x.id, ad: x.ad, durum: durumlar.get(x.id)!, adet: adetOf.get(x.id) ?? null }] : [])),
     adlar: bolumler.map((x) => [x.id, x.ad]),
     tamami: kalanSorulur(b, bolumler),
     ...(b.depoId === null ? { magaza: true as const } : {}),
@@ -928,7 +931,19 @@ export async function sayimBolumleriniYaz(kisi: StokKisisi, belgeId: number, gir
   });
 }
 
-/** Okutmasıyla gelen bölümü sayıma katar (çevrimdışı yazılmış ad); belge ve yer kilitli olmalı */
+/**
+ * Okutmasıyla gelen bölümleri sayıma katar (çevrimdışı eklenmiş ya da listeden seçilmiş). Okutmalar yazıldıktan sonra çağrılır: yalnız
+ * okutması duran bölüm katılır, geri alınan ya da reddedilen okutma bitmiş sayıma boş bölüm sokmaz. Belge ve yer kilitli olmalı
+ */
+export async function okutulanlariSayimaKat(tx: Tx, belge: Belge, kim: { id: number | null; name: string }, ids: readonly number[]): Promise<void> {
+  const b = bolumlu(belge);
+  const disarida = ids.filter((id) => !b.sayimBolumleri.bolumler.some((y) => y.id === id));
+  if (toplamaMi(b) || !disarida.length) return;
+  const okutulan = await okutulanBolumler(tx, b.id);
+  await sayimaBolumKat(tx, b, kim, await secilenleriAl(tx, kim, b.branchId, b.depoId, disarida.filter((id) => okutulan.has(id))));
+}
+
+/** Bölümü sayıma katar; belge ve yer kilitli olmalı */
 export async function sayimaBolumKat(tx: Tx, belge: Belge, kim: { id: number | null; name: string }, l: readonly { id: number; ad: string }[]): Promise<void> {
   const b = bolumlu(belge);
   if (toplamaMi(b)) return;
@@ -1123,12 +1138,42 @@ export async function sayilanBolumleriOku(db: Exec, belge: Belge): Promise<Sayil
   };
 }
 
-/** Belge listelerinin ve başlığının bölüm adları: belge → sayılan bölümler. Bölüm sayımı yoksa sorgu yok */
-export async function sayimBolumAdlari(db: Exec, belgeler: readonly Belge[]): Promise<Map<number, string[]>> {
-  const l = belgeler.filter(bolumSayimiMi);
-  const ids = [...new Set(l.flatMap((b) => b.sayimBolumleri!.bolumler.map((x) => x.id)))];
+type BolumleriOlan = Pick<Belge, "id" | "sayimBolumleri">;
+
+/** Belge → sayılan bölümler, ada göre. Bölüm sayımı yoksa sorgu yok */
+async function sayimBolumleriOf(db: Exec, belgeler: readonly BolumleriOlan[]): Promise<Map<number, { id: number; ad: string; durum: SayimBolumDurumu }[]>> {
+  const l = belgeler.flatMap((b) => (b.sayimBolumleri ? [{ id: b.id, bolumler: b.sayimBolumleri.bolumler }] : []));
+  const ids = [...new Set(l.flatMap((b) => b.bolumler.map((x) => x.id)))];
   if (!ids.length) return new Map();
   const t = s.magazaDepoBolumleri;
   const adlar = new Map((await db.select({ id: t.id, ad: t.ad }).from(t).where(inArray(t.id, ids))).map((r) => [r.id, r.ad]));
-  return new Map(l.map((b) => [b.id, b.sayimBolumleri!.bolumler.flatMap((x) => adlar.get(x.id) ?? []).sort((x, y) => x.localeCompare(y, "tr", { numeric: true }))]));
+  return new Map(l.map((b) => [b.id, b.bolumler.flatMap((x) => (adlar.has(x.id) ? [{ id: x.id, ad: adlar.get(x.id)!, durum: x.durum }] : [])).sort((x, y) => x.ad.localeCompare(y.ad, "tr", { numeric: true }))]));
+}
+
+/** Belge listelerinin ve başlığının bölüm adları: belge → sayılan bölümler. Bölüm sayımı yoksa sorgu yok */
+export async function sayimBolumAdlari(db: Exec, belgeler: readonly BolumleriOlan[]): Promise<Map<number, string[]>> {
+  return new Map([...(await sayimBolumleriOf(db, belgeler))].map(([id, l]) => [id, l.map((x) => x.ad)]));
+}
+
+/**
+ * Bölümlerde sayılan adet, belge başına. Yalnız yetkilinin yanıtına konur, kapısı çağırandadır (kör sayım). Adet okutmaların
+ * netidir; önceki sayımların toplamasında okutma yoktur, satırların hesabından gelir. Katalogda olmayan barkod ve sayımdan çıkarılan
+ * ürün girmez: stoğa yazılmazlar
+ */
+export async function sayimBolumAdetleri(db: Exec, belgeler: readonly BolumleriOlan[]): Promise<Map<number, (BolumAdedi & { id: number })[]>> {
+  const bolumler = await sayimBolumleriOf(db, belgeler);
+  if (!bolumler.size) return new Map();
+  const toplama = new Set(belgeler.flatMap((b) => (b.sayimBolumleri?.toplanan ? [b.id] : [])));
+  const rows = (await db.execute(sql`
+    select belge, bolum, sum(n)::bigint adet from (
+      select o.belge_id belge, o.bolum_id bolum, sum(o.adet) n from magaza_stok_okutmalari o join magaza_stok_belgeleri b on b.id = o.belge_id
+      where o.belge_id = any(${dizi([...bolumler.keys()].filter((id) => !toplama.has(id)))}::int[]) and o.bolum_id is not null and o.urun_id is not null
+        and not coalesce(b.sayim_bolumleri->'cikarilan' @> to_jsonb(o.urun_id), false)
+      group by o.belge_id, o.bolum_id, o.urun_id
+      union all
+      select r.belge_id, (x->>'id')::int, (x->>'sayilan')::numeric from magaza_stok_belge_satirlari r, jsonb_array_elements(r.bolum_hesabi->'bolumler') x
+      where r.belge_id = any(${dizi([...toplama])}::int[]) and r.karar is distinct from 'ret'
+    ) t where n > 0 group by 1, 2`)) as unknown as { belge: number; bolum: number; adet: string | number }[];
+  const adetler = new Map(rows.map((r) => [`${r.belge}:${r.bolum}`, Number(r.adet)]));
+  return new Map([...bolumler].map(([belge, l]) => [belge, l.map(({ id, ad, durum }) => ({ id, ad, adet: durum === "sayilmadi" ? null : (adetler.get(`${belge}:${id}`) ?? 0) }))]));
 }

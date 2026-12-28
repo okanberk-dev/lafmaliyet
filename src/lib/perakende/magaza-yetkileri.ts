@@ -243,7 +243,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   { id: "bolum-tasi", tur: "eylem", ad: "Stoğu deponun bölümleri arasında taşımak", yetenek: ["stok.say"], eylemler: ["magazaBolumTasi"], not: { personel: "açık sayımın kapsamındaki ürünü taşıyamaz" } },
   { id: "bolum-sayimi", tur: "eylem", ad: "Bölüm sayımına bölüm eklemek, bölümün bittiğini, boş olduğunu ya da sayılmadığını yazmak", yetenek: ["stok.say"], eylemler: ["bolumSayimiBolumleri", "bolumSayimiHicbirindeYok"], not: { personel: "kayıtlı adedi görmez" } },
   { id: "bolum-sayimi-onay", tur: "eylem", ad: "Bölüm sayımında ürünü baştan saydırmak, sayımdan çıkarmak", yetenek: ["stok.onay"], eylemler: ["bolumSayimiBastanSay", "bolumSayimindanCikar"] },
-  { id: "bolum-adi-ekle", tur: "eylem", ad: "Sayım açarken ve sayarken yeni bölüm adı eklemek", yetenek: ["stok.say"], eylemler: ["magazaBolumuEkle"], not: { personel: "adını değiştiremez, arşivleyemez" } },
+  { id: "bolum-adi-ekle", tur: "eylem", ad: "Sayımda ve depoya mal kabulde listeden yeni bölüm eklemek (adı sistem verir)", yetenek: ["stok.say"], eylemler: ["magazaBolumuEkle"], not: { personel: "adını değiştiremez, arşivleyemez" } },
   { id: "bolum-yonet", tur: "eylem", ad: "Mağaza ya da depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumuKaydet", "magazaDepoBolumleriniEkle", "magazaDepoBolumuArsivle", "magazaDepoBolumuGeriAl"] },
   {
     id: "urun-yaz",

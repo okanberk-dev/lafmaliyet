@@ -31,7 +31,7 @@ import { magazaDili } from "@/server/dil";
 import { UserError } from "@/server/user-error";
 
 import { azVarsayilaniOku } from "./az-kalan";
-import { toplamaDegil } from "./bolum-sayimi";
+import { sayimBolumAdetleri, toplamaDegil } from "./bolum-sayimi";
 import { ozetYeri } from "./ic-depo";
 import { kapi, maliyetGorur, type KatalogKisisi } from "./katalog";
 import { eksiVeBekleyenler } from "./magaza-eksi";
@@ -107,7 +107,7 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
     azVarsayilaniOku(db, sube.id),
     sayimlar
       ? db
-          .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam, bolumlu: sql<boolean>`${b.sayimBolumleri} is not null` })
+          .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam, sayimBolumleri: b.sayimBolumleri })
           .from(b)
           // Önceki sayımların toplaması o gün sayılmış değildir
           .where(and(sayimSonu, toplamaDegil))
@@ -145,6 +145,7 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
   const { sube, deger, ozetler, gosterilen, azVarsayilani, yer, hesap, suzulmus, son, acilisYapildi } = await stokOzetiOku(kisi, subeId, secenek, db, true);
   const sayfa = stokSayfasi(suzulmus, secenek.sayfa ?? 1);
   const sonAn = son ? (son.bitti ?? son.onay) : null;
+  const sonBolumler = son ? (await sayimBolumAdetleri(db, [son])).get(son.id)?.map(({ ad, adet }) => ({ ad, adet })) : undefined;
   const out: StokOzetiEkranVerisi = {
     sube: { id: sube.id, name: sube.name, country: sube.country, currency: sube.currency },
     ozet: gosterilen ? { deneme: gosterilen.egitim, an: gosterilen.an.toISOString(), neden: gosterilen.neden, gun: gosterilen.gun, disarida: gosterilen.disarida } : null,
@@ -164,7 +165,7 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
           return bolumler.length ? { ...x, bolumler } : magaza ? { ...x, magaza } : x;
         })
       : sayfa.satirlar,
-    sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" && !son.bolumlu, ...(son.bolumlu ? { depoBolumu: true as const } : {}) } : null,
+    sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" && !son.sayimBolumleri, ...(sonBolumler ? { bolumler: sonBolumler } : {}) } : null,
     acilisYapildi,
     yer: yer.yer,
     yerler: yer.yerler,

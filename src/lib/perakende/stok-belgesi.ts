@@ -519,6 +519,8 @@ export const okutmaSemasi = z
      * null ile gelen `bolum` telefonda yeni yazılmış bölüm adıdır, numarası henüz yok: sunucu adıyla bulur ya da ekler
      */
     bolumId: z.custom<number>(bolumKimligiMi, { message: BOLUM_YOK }).nullable().optional(),
+    /** Telefonda listeden seçilip sayıma daha katılmamış kayıtlı bölüm: okutma bölümünü (`bolumId`) sayıma da katar. Kasa göndermez */
+    sayimaKat: z.literal(true).optional(),
     not: istegeBagliMetin("not", 200),
     zaman: isoAn("okutma"),
   }, { message: magazaHata.tr.belge.okutma.liste })

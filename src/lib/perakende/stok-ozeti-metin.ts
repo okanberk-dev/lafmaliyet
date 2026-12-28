@@ -35,7 +35,8 @@ export interface StokOzetiMetinleri {
   neden: Record<string, string>;
   disarida: (n: number) => string;
   ozetteOlmayan: (n: number) => string;
-  sonSayim: (an: string, bolum: boolean, depoBolumu?: boolean) => string;
+  /** `kategori`: yalnız kategori sayıldı, `bolum`: yalnız bölümler sayıldı */
+  sonSayim: (an: string, kategori: boolean, bolum?: boolean) => string;
   sonSayimYok: string;
   sonSayimiAc: string;
   acilisYapildi: string;
@@ -138,7 +139,7 @@ const TR: StokOzetiMetinleri = {
   neden: NEDEN_TR,
   disarida: (n) => `Kasada ${sayi(n, "tr-TR")} stoklu ürün bu mağazanın ürünleriyle eşleşmedi: özete girmedi.`,
   ozetteOlmayan: (n) => `${sayi(n, "tr-TR")} ürün kasanın son özetinde yok (özetten sonra eklenmiş olabilir).`,
-  sonSayim: (an, bolum, depoBolumu) => `Son sayım: ${an}${depoBolumu ? " (bölüm sayımı)" : bolum ? " (kategori sayımı)" : ""}`,
+  sonSayim: (an, kategori, bolum) => `Son sayım: ${an}${bolum ? " (bölüm sayımı)" : kategori ? " (kategori sayımı)" : ""}`,
   sonSayimYok: "Henüz onaylanmış sayım yok",
   sonSayimiAc: "Sayımı aç",
   acilisYapildi: "Açılış sayımı yapıldı",
@@ -251,7 +252,7 @@ const EN: StokOzetiMetinleri = {
   neden: NEDEN_EN,
   disarida: (n) => `${cogul(n, "stocked item on the till did not", "stocked items on the till did not")} match this store's products and ${n === 1 ? "is" : "are"} not in the summary.`,
   ozetteOlmayan: (n) => `${cogul(n, "product is", "products are")} not in the till's latest summary (${n === 1 ? "it" : "they"} may have been added after it).`,
-  sonSayim: (an, bolum, depoBolumu) => `Last count: ${an}${depoBolumu ? " (section count)" : bolum ? " (category count)" : ""}`,
+  sonSayim: (an, kategori, bolum) => `Last count: ${an}${bolum ? " (section count)" : kategori ? " (category count)" : ""}`,
   sonSayimYok: "No approved count yet",
   sonSayimiAc: "Open the count",
   acilisYapildi: "Opening count done",

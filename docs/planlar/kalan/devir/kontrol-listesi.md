@@ -26,5 +26,5 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
    çekilmedi mi, cihazın kendi raporundan bakılır.
 6. **İşletme logosu (kasa 0.133.0):** Yönetim › Müşteri ekranı'ndan yüklenince gerçek müşteri ekranında açık ve gece temasında düzgün mü.
 7. **Windows kısayolu (kasa 0.135.1):** güncellemeden sonra masaüstü ve başlangıç kısayolu yerinde mi, yersiz "Kurulumu yenileyin" çıkmıyor mu.
-8. **İki telefonla sayım:** iki bölüm aynı anda, gerçek okuyucuyla; sayarken yeni bölüm adı yazıp o sırada okutma; sayım sürerken kasadan satış.
+8. **İki telefonla sayım:** iki bölüm aynı anda, gerçek okuyucuyla; sayarken listeden yeni bölüm ekleyip hemen okutma; sayım sürerken kasadan satış.
 9. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
