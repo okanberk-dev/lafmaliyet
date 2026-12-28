@@ -507,6 +507,13 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağazanın Bugün kartı (KP-56): stok belgesinin veri katmanından yalnız süren sayım ve taslak belge sayıları (magazaGunu;
     // ürün, fiyat ve katalog okunmaz); kafede, "Tümü"de ve şubesiz kişide veri katmanına inmez (tests/magaza-yetkileri-db.test.ts)
     "src/app/panel/bugun/today-magaza.tsx",
+    // Geçiş günü penceresinin stok uyarısı (docs/ASILPOS.md › Geçiş günü ve mağazanın stoğu): kasanın son özeti, onay bekleyen sayımın
+    // kimliği ve denemenin sürüp sürmediği; ürün ve katalog okumaz. Kafede kapı tabloya inmez (tests/gecis-stok-db.test.ts sorgu günlüğüyle)
+    "src/server/perakende/gecis-stok.ts",
+    // Mağaza'da eksiye düşen ürünün uyarısı (Bugün'ün mağaza kartı ve Stok özeti), kasayı bekleyen belgeleriyle: ürünün kimliği ve adedi,
+    // adı ve fiyatı yok; çağıranlar stoğu açık mağazada okur (tests/gecis-stok-db.test.ts)
+    "src/server/perakende/magaza-eksi.ts",
+    "src/server/sube-islemleri.ts",
     // Zilin mağaza satırları: yalnız "belgede geri alınmamış okutma var" koşulu (okutmasiVar; Bugün'ün kartıyla aynı); ürün
     // okumaz, kapsamda mağaza yoksa mağaza tablosuna sorgu gitmez (tests/magaza-bildirim-db.test.ts)
     "src/server/bell/magaza.ts",

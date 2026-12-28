@@ -13,11 +13,11 @@ import { gerekenIsaretler, isaretlerTamam, kasaBekleniyor, noktaIsareti, type On
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { yanitBekleyen } from "@/lib/perakende/sayim-belgeleri";
-import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, penceredeMaliyetsizAdet, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
-import { degerYaz, onayMetinleri, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
+import { farkDegeriniYaz, onayMetinleri, type DegerMetni, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -122,6 +122,9 @@ export function SayimOnayPaneli({
   const { degisecek, sifirlanacak } = kararlaDegisen(ozet, gidecek);
   const deger = ozet.deger && para ? ozet.deger : null;
   const maliyetsiz = deger ? penceredeMaliyetsiz(deger, gidecek) : 0;
+  const degerMetni = deger && para ? farkDegeriniYaz(deger, para, om.deger) : null;
+  /** Tutar, hesaplanamadıysa null (cümleyi metin kurar) */
+  const tutarYa = (x: DegerMetni) => (x.bilinmez ? null : x.metin);
 
   const onayla = () => {
     if (!gidecek) {
@@ -273,23 +276,23 @@ export function SayimOnayPaneli({
             {sor ? <li data-sifirlanacak={sifirlanacak}>{gidecek === "sifirla" ? om.sifirlanacak(sifirlanacak) : om.sayilmayanDegismez(ozet.sayilmayan)}</li> : null}
             <li className="text-ink-mute">{om.eksikFazla(ozet.eksik, ozet.fazla)}</li>
           </ul>
-          {deger && para ? (
+          {deger && degerMetni ? (
             <ul className="flex flex-col gap-1.5 rounded-card bg-sunken px-3 py-2.5 text-sm text-ink [overflow-wrap:anywhere]" data-onay-degeri={deger.net}>
-              <li>{om.deger.pencereEksikFazla(degerYaz(deger.eksik, para), degerYaz(deger.fazla, para))}</li>
+              <li>{om.deger.pencereEksikFazla(tutarYa(degerMetni.eksik), tutarYa(degerMetni.fazla))}</li>
               <li className="font-medium" data-net-deger={deger.net}>
-                {om.deger.pencereNet(degerYaz(deger.net, para, true))}
+                {om.deger.pencereNet(tutarYa(degerMetni.net))}
               </li>
               {gidecek === "sifirla" ? (
                 <>
-                  <li data-sifirlanacak-deger={deger.sifirlanacak}>{om.deger.pencereSifirlanacak(degerYaz(deger.sifirlanacak, para))}</li>
+                  <li data-sifirlanacak-deger={deger.sifirlanacak}>{om.deger.pencereSifirlanacak(tutarYa(degerMetni.sifirlanacak))}</li>
                   <li className="font-medium" data-sifirlama-dahil-net={sifirlamaDahilNet(deger)}>
-                    {om.deger.pencereSifirlamaDahilNet(degerYaz(sifirlamaDahilNet(deger), para, true))}
+                    {om.deger.pencereSifirlamaDahilNet(tutarYa(degerMetni.sifirlamaDahilNet))}
                   </li>
                 </>
               ) : null}
               {maliyetsiz > 0 ? (
                 <li className="text-ink-soft" data-pencere-maliyetsiz={maliyetsiz}>
-                  {om.deger.maliyetsiz(maliyetsiz)}
+                  {om.deger.maliyetsiz(maliyetsiz, penceredeMaliyetsizAdet(deger, gidecek))}
                 </li>
               ) : null}
             </ul>

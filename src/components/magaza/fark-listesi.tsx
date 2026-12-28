@@ -6,8 +6,8 @@ import { buttonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { skuGosterimi } from "@/lib/perakende/katalog";
 import { satirdakiFark, type SatirNotu } from "@/lib/perakende/sayilmayan-satir";
-import { FARK_SUZGECLERI, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
-import { degerYaz, onayMetinleri, sayiYaz, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { FARK_SUZGECLERI, penceredeMaliyetsizAdet, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
+import { degerYaz, farkDegeriniYaz, onayMetinleri, sayiYaz, type DegerMetni, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { farkYaz as isaretliYaz, sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,7 @@ import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
 
 export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, yerel = dil === "en" ? "en-GB" : "tr-TR" }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean; /** Sayılmayan satırların açıklamaları */ notlar?: ReadonlyMap<number, SatirNotu>; /** Tarihlerin biçimi */ yerel?: string }) {
   const om = onayMetinleri(dil);
-  const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para } : null;
+  const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para, metin: farkDegeriniYaz(liste.ozet.deger, para, om.deger) } : null;
   const tm = sayimToplaMetinleri(dil).belge;
   /** Farktan önceki sütunlar */
   const sutunlar: readonly { ad: string; deger: (x: FarkSatiri) => string }[] = liste.toplama
@@ -74,14 +74,14 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
       {deger ? (
         <section className="flex flex-col gap-2" aria-label={om.deger.baslik} data-fark-degeri={deger.net}>
           <dl className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
-            <Kutu deger={degerYaz(deger.eksik, deger.para)} ad={om.deger.eksik} veri="eksik-deger" ton={deger.eksik > 0 ? "eksik" : "yok"} />
-            <Kutu deger={degerYaz(deger.fazla, deger.para)} ad={om.deger.fazla} veri="fazla-deger" ton={deger.fazla > 0 ? "fazla" : "yok"} />
-            <Kutu deger={degerYaz(deger.net, deger.para, true)} ad={om.deger.net} veri="net-deger" ton="yok" />
+            <Kutu deger={deger.metin.eksik} ad={om.deger.eksik} veri="eksik-deger" ton={deger.eksik > 0 ? "eksik" : "yok"} />
+            <Kutu deger={deger.metin.fazla} ad={om.deger.fazla} veri="fazla-deger" ton={deger.fazla > 0 ? "fazla" : "yok"} />
+            <Kutu deger={deger.metin.net} ad={om.deger.net} veri="net-deger" ton="yok" />
           </dl>
           <p className="text-sm text-ink-mute">{om.deger.not}</p>
           {deger.maliyetsiz > 0 ? (
             <p className="text-sm text-ink-soft" data-fark-maliyetsiz={deger.maliyetsiz}>
-              {om.deger.maliyetsiz(deger.maliyetsiz)}
+              {om.deger.maliyetsiz(deger.maliyetsiz, penceredeMaliyetsizAdet(deger, null))}
             </p>
           ) : null}
         </section>
@@ -299,12 +299,13 @@ function Sayi({ ad, deger, ton = "yok" }: { ad: string; deger: string; ton?: Ton
   );
 }
 
-function Kutu({ deger, ad, veri, ton }: { deger: string; ad: string; veri: string; ton?: Ton }) {
+function Kutu({ deger: d, ad, veri, ton }: { deger: string | DegerMetni; ad: string; veri: string; ton?: Ton }) {
+  const { metin: deger, bilinmez } = typeof d === "string" ? { metin: d, bilinmez: false } : d;
   return (
     <div className="flex min-w-0 flex-col-reverse rounded-card bg-surface px-3 py-2.5 ring-1 ring-line" data-ozet={veri}>
       <dt className="text-xs break-words text-ink-mute">{ad}</dt>
-      {/* Ton yalnız değer kutularında (yönetici); adet kutuları bugünkü sınıfla */}
-      <dd className={ton ? cn("text-xl font-semibold tabular-nums [overflow-wrap:anywhere]", ton === "yok" ? "text-ink" : tonSinifi(ton)) : "text-xl font-semibold text-ink tabular-nums"}>{deger}</dd>
+      {/* Ton yalnız değer kutularında (yönetici); adet kutuları bugünkü sınıfla. "hesaplanamadı" rakam değildir: küçük yazılır */}
+      <dd className={bilinmez ? "text-sm font-medium text-ink-soft" : ton ? cn("text-xl font-semibold tabular-nums [overflow-wrap:anywhere]", ton === "yok" ? "text-ink" : tonSinifi(ton)) : "text-xl font-semibold text-ink tabular-nums"}>{deger}</dd>
     </div>
   );
 }

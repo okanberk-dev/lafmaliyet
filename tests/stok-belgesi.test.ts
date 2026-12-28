@@ -416,6 +416,12 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Azalan ürün haberi: yalnız kasanın gerçek özeti (stoğu açık mağaza, stok.onay; personelde ve kafede sorgu yok:
     // tests/az-kalan-haberi-db.test.ts); belgeye bakmaz
     "src/server/perakende/az-kalan-haberi.ts",
+    // Mağaza'da eksiye düşen ürünün uyarısı (Bugün'ün mağaza kartı): yalnız kasanın gerçek özeti (stoğu açık mağaza, stok.onay; personelde
+    // yok). Geçiş günü penceresinin stok uyarısı: özetin anı ve onay bekleyen sayımın kimliği (yalnız okur; kafede sorgu yok). İkisi ve Stok
+    // özeti uyarı çıkacakken kasayı bekleyen belgeleri de okur: türü, numarası ve Mağaza'ya ekleyeceği adet. Hepsi tests/gecis-stok-db.test.ts
+    "src/server/perakende/magaza-eksi.ts",
+    "src/server/perakende/gecis-stok.ts",
+    "src/server/perakende/bekleyen-belge.ts",
     // Silinen şubenin durum kayıtları: tabloyu okumaz; `kapsam` sütununun şube kimliği olmadığını adıyla yazar (kapsam kilidi)
     "src/server/sube-durumu.ts",
     // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç

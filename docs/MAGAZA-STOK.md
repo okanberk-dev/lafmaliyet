@@ -718,7 +718,8 @@ Kategori sayımının onayında yazılmaz (sayılmayanlar kategorinin dışında
 Σ fark × alış maliyeti ve net değer (fazla − eksik); satırlar `farkOzeti`'ninkiler (onaya giren, farkı sıfır olmayan:
 sayılmayan, kasada olmayan ve reddedilen satır girmez). Tabloda "Değer" sütunu, telefonda kartta bir satır (işaretli tutar,
 maliyeti girilmemiş üründe "Maliyet yok", değere girmeyen satırda "—"). Alış maliyeti girilmemiş ürün değere katılmaz ve
-sayılır: "N ürünün alış maliyeti yok, değere katılmadı". Kural ve yuvarlama Stok özeti'yle ortak
+sayılır: "N ürünün (M adet) alış maliyeti yok, değere katılmadı"; eksiğin, fazlanın ya da netin hiçbir ürününün alış maliyeti
+yoksa orada 0 yerine "hesaplanamadı" yazar (kutularda ve onay penceresinde; `farkDegeriniYaz`). Kural ve yuvarlama Stok özeti'yle ortak
 (`src/lib/perakende/maliyet-tutari.ts`): alt birimde, satırda `Math.round`, eksikte de artı miktarla; maliyeti 0 olan ürün
 girilmiş sayılır (tutarı 0). Kesirli adetin satırda yuvarlanması ortak kuraldandır ve Stok özeti içindir: sayım belgesine
 yalnız adetli birim girer (MAGAZA-STOK-SOZLESME.md › Birim; okutmada "adetle sayılmıyor"), fark tam sayıdır. Kasa uyguladıktan
@@ -1321,7 +1322,7 @@ Yöneticide asistan açıkken Asistan sekmesi eklenir, hücre sayısı aynı kal
 Perakende şubede Bugün'de "Bugün kafede" kartı ve Bar ekranı düğmesi yok; sağ sütunun başında **Bugün mağazada** kartı
 (şubenin dilinde) ve Sayım düğmesi: süren sayım (personelin işi), taslak mal kabul sayısı; yalnız `stok.onay` sahibine onay
 bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı sayısı (yalnız geri alınmamış en az bir okutması olan taslak; boş açılıp
-bırakılan çıkış sayılmaz: `okutmasiVar`, zille aynı koşul) ve az kalan ürün sayısı, kasanın son özetinin anıyla (§15 › Az kalan haberi). Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
+bırakılan çıkış sayılmaz: `okutmasiVar`, zille aynı koşul) ve az kalan (§15 › Az kalan haberi) ve Mağaza'da eksiye düşen (§15) ürün sayısı, kasanın son özetinin anıyla. Tek belge varsa satır doğrudan belgeye, birden çoksa listeye
 götürür; iş yoksa "Süren sayım ya da taslak belge yok". Sonda bugünün vardiyası. Para, beklenen ve fark yok. Veri katmanının
 `magazaGunu`'su yalnız sayı ve kimlik döner (okutmanın yalnız varlığına bakar; fiyat yok); sayanın yanıtında yetkilinin alanları ve sorgusu
 yok. Şubesiz kişide, "Tümü"de, kafede ve stoğu kapalı mağazada kart yok ve mağaza tablosuna sorgu gitmez. Yabancı para birimli
@@ -1420,7 +1421,8 @@ kapısı (müdür yalnız kendi mağazası), şubede `stok` özelliği. Ekran ya
   seviye 4'teyken denemede uygulanan açılış sayımı da yapılmış sayılır, çünkü deneme bitince kalır).
 - **Stoğun değeri (yalnız yönetici):** Σ miktar × alış maliyeti, şubenin para birimiyle (`paraBicimi`; ekran sınıfı
   `hazir`, `src/lib/ekran-para.ts`). Tükenen ürün 0, eksi bakiye değere katılmaz (ayrıca sayılır), alış maliyeti girilmemiş ürün
-  değere katılmaz (ayrıca sayılır). Satırda da yalnız yöneticide tutar. Müdürün sorgusu `alis_maliyeti`'ni okumaz, yanıtında
+  değere katılmaz (ayrıca sayılır). Stokta ürün varken hiçbirinin alış maliyeti girilmemişse 0 yerine "Hesaplanamadı", altında
+  ürün sayısı ve adedi (metre ya da kg'lı ürün varsa yalnız ürün sayısı); 0 girilmiş maliyet bilinen değerdir. Satırda da yalnız yöneticide tutar. Müdürün sorgusu `alis_maliyeti`'ni okumaz, yanıtında
   değer anahtarı yoktur (`maliyetGorur`).
 - **Deneme özeti:** kasa eğitim kipindeyken gönderdiği özet ayrı sekmede (`?ozet=deneme`), gerçeğe karışmaz; sekme yalnız
   deneme özeti varken görünür, sarı uyarıyla. Gerçek özet gelince kasa deneme bakiyelerini siler; deneme sekmesinde kalan
@@ -1545,6 +1547,27 @@ Mağaza başına **bir** satır ("3 ürün az kaldı · Nairobi"), ürün başı
   ([STOK-DEFTERI.md](STOK-DEFTERI.md) › Azalan stok).
 - **Testler:** `tests/az-kalan-haberi.test.ts` (numara, sözler, kutu), `tests/az-kalan-haberi-db.test.ts`
   (`AZ_KALAN_TEST_DATABASE_URL`: kasanın özeti gerçek yolundan; Bugün, zil, e-posta, asistan, kafe, sorgu günlüğü).
+
+### Mağaza'da eksiye düşen ürün
+
+Satış hep Mağaza'dan düşer: kasa satış hareketine yer yazmaz. Stoğu yalnız iç depoda olan ürün satılınca Mağaza eksiye iner, kasa
+satışı durdurmaz. Toplam artı kaldığı için "Tümü" görünümünün "Eksiye düşen" sayacı ve az kalan haberi bunu göstermez. Söyleyen yerler:
+
+- **Bugün'ün mağaza kartı**, yalnız `stok.onay` sahibine: kaç ürün, kaçı iç depoda (`src/server/perakende/magaza-eksi.ts`), kasanın son
+  **gerçek** özetinin anıyla; Stok özeti'nin Mağaza ve "Eksiye düşen" listesini açar. Deneme özeti haber olmaz (deneme satışları silinir).
+- **Stok özeti**, hangi yer seçili olursa olsun sarı uyarı: aynı liste ve iç depoda adedi olan ürün varsa Depo transferi bağlantısı. Deneme
+  sekmesinde kendi özetinin sayısı.
+
+**Kasayı bekleyen belge.** Kasanın özeti, tamamlanmış ama kasanın henüz uygulamadığı belgeyi içermez. Uyarı bu yüzden Mağaza'ya mal getirecek
+`onaylandi` belgeleri de okur (iç depodan transfer, mal kabul, onaylı sayımın farkı) ve "Transfer #12 tamamlandı, kasanın uygulaması bekleniyor" der,
+belgeyi açar. Belgenin tam karşıladığı üründe yeniden transfer istenmez; adedi yetmeyen ya da belgede olmayan ürün için çare yine yazılır. Ürün sayısı değişmez:
+liste kasanın özetidir. Bugün'ün satırı, eksiye düşenlerin hepsi düzelecekse listeyi değil belgeyi açar. Geçiş günü penceresi aynı belgeleri, ayrıca kasanın
+farkını hesapladığı (`kasada`) sayımı da söyler ([ASILPOS.md › Geçiş günü ve mağazanın stoğu](ASILPOS.md#geçiş-günü-ve-mağazanın-stoğu)). Kural ve cümle
+`src/lib/perakende/bekleyen-belge.ts`, okuyan `src/server/perakende/bekleyen-belge.ts` (yalnız uyarı çıkacakken okunur). Transferi tamamlama penceresinin
+kaynak uyarısı bekleyen transferi düşmez.
+
+Kural tek yerde: `src/lib/perakende/magaza-eksi.ts` (Mağaza = toplam − iç depolar). İç depolar kapalıysa ya da dağılım bilinmiyorsa toplamla,
+listenin gösterdiği gibi. Kasadan yeni istek yok; zil satırı yok. Testler: `tests/magaza-eksi.test.ts`, `tests/gecis-stok-db.test.ts`.
 
 ### Listeyi indir
 

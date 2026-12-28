@@ -1,6 +1,6 @@
 import "server-only";
 
-import { CircleCheck, ClipboardCheck, PackageMinus, PackagePlus, PackageSearch, ScanBarcode, Store, UsersRound } from "lucide-react";
+import { CircleCheck, ClipboardCheck, PackageMinus, PackagePlus, PackageSearch, ScanBarcode, Store, TrendingDown, UsersRound } from "lucide-react";
 
 import { ActivityItem, ActivityList } from "@/components/ui/activity";
 import { ButtonLink } from "@/components/ui/button";
@@ -18,6 +18,7 @@ import { VARDIYA_PATH } from "@/lib/vardiya";
 import type { CurrentUser } from "@/server/auth/dal";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { safe } from "@/server/data/today-safe";
+import { magazaEksiOku } from "@/server/perakende/magaza-eksi";
 import { magazaGunu } from "@/server/perakende/stok-belgesi";
 
 /** Bugün'ün mağaza kartının verisi ve dili (kişinin seçimi, yoksa şubenin dili; mağaza ekranlarının kuralı) */
@@ -38,8 +39,11 @@ export async function loadMagazaKarti(user: CurrentUser): Promise<MagazaKarti | 
   if (!can(user.role, "stok.say") || magazadaSubesiz(user)) return null;
   const sube = await selectedBranchRow();
   if (!sube || !magazaEkraniAcik(branchFeatures(sube), sube)) return null;
-  const gun = await safe(magazaGunu({ id: user.id, name: user.name, role: user.role, branchId: user.branchId ?? null }, sube.id));
-  return gun ? { gun, dil: magazaDiliCoz(user, sube.locale), ulke: sube.country } : null;
+  const [gun, eksi] = await Promise.all([
+    safe(magazaGunu({ id: user.id, name: user.name, role: user.role, branchId: user.branchId ?? null }, sube.id)),
+    can(user.role, "stok.onay") ? safe(magazaEksiOku(sube.id, branchFeatures(sube))) : null,
+  ]);
+  return gun ? { gun: eksi ? { ...gun, eksi } : gun, dil: magazaDiliCoz(user, sube.locale), ulke: sube.country } : null;
 }
 
 /** Satırın ikonu ve karo rengi (ActivityItem: 0 yeşil, 1 turuncu, 2 mavi, 3 kırmızı, 4 mor) */
@@ -53,6 +57,8 @@ function look(s: MagazaGunuSatiri): { icon: React.ReactNode; tone: PastelTone } 
       return { icon: <PackagePlus />, tone: 4 };
     case "cikis":
       return { icon: <PackageMinus />, tone: 1 };
+    case "eksi":
+      return { icon: <TrendingDown />, tone: 3 };
     case "az-kalan":
       return { icon: <PackageSearch />, tone: 1 };
     case "bos":
@@ -62,7 +68,7 @@ function look(s: MagazaGunuSatiri): { icon: React.ReactNode; tone: PastelTone } 
 
 /**
  * Bugün · mağaza kartı ("Bugün mağazada"): perakende şubede "Bugün kafede"nin yerinde. Süren sayım ve taslak mal kabul;
- * yetkiliye onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı ve az kalan ürünler; sonda bugünün vardiyası. Yalnız sayı ve bağlantı: para,
+ * yetkiliye onay bekleyen sayım ve tamamlanmayı bekleyen stok çıkışı, Mağaza'da eksiye düşen ve az kalan ürünler; sonda bugünün vardiyası. Yalnız sayı ve bağlantı: para,
  * beklenen ve fark yok; yabancı para birimli mağazada da çizilir. Kart şubenin dilinde (`lang`; noktanın ekran okuyucu
  * etiketi de); başlıktaki düğme Sayımlar'a
  */
