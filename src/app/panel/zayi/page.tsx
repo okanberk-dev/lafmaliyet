@@ -35,7 +35,7 @@ import { myWasteRequests, pendingWasteSummary, wasteDayMarks } from "@/server/da
 import { getDb } from "@/server/db";
 import { kisininKapsamParasi, kisininKapsamTipi } from "@/server/ekran-tipi";
 import { wasteLock } from "@/server/waste/core";
-import type { SubeTipi } from "@/lib/sube-tipi";
+import { ekranTipteAcik, type SubeTipi } from "@/lib/sube-tipi";
 import { subeYeri, yabanciKayitNotu, yabanciParada } from "@/lib/yabanci-rapor";
 import { zayiMetin } from "@/lib/zayi-ekran-metin";
 import { ikramMetin, zayiIstekMetin } from "@/lib/zayi-metin";
@@ -198,9 +198,9 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
     admin ? pendingWasteSummary({ day: date, scope }) : Promise.resolve(null),
     // AsilPOS gününde (geçiş gününden itibaren) ürün ikramı AsilPOS'tan; geçiş günü boşken null, ekran bugünkü gibi. Şube
     // şube (şube kapsamı C P2-7): seçili kasanınki; "Tümü"de AsilPOS günü olan her kasanınki, adıyla. "Tümü" Türk lirası
-    // gösterir (P4): yabancı para birimli kasanın menü değeri şilin olduğu için aranmaz
+    // gösterir (P4): yabancı para birimli kasanın menü değeri şilin olduğu için aranmaz; mağazada Zayi kapalı (KP-49)
     Promise.all(
-      (chosen ? [chosen] : tills.filter(anaParaSubesi)).map((t) =>
+      (chosen ? [chosen] : tills.filter((t) => anaParaSubesi(t) && ekranTipteAcik("/panel/zayi", t))).map((t) =>
         loadDayAsilposIkram(date, undefined, t.id).then((d) => (d ? { ...d, branchId: t.id, branchName: chosen ? null : t.name } : null)),
       ),
     ).then((all) => all.filter((d) => d !== null)),

@@ -655,6 +655,40 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
     }
   });
 
+  test("reçete kartı: kart yazılamazsa yalnız sitenin aldığı yazılır (Menüde aktif de geri kalır); geçmiş ikisini de söyler; beklenmeyen hatada da kaydedilen söylenir", async () => {
+    const yeniAd = `Kek ${tag}`;
+    const adiKap = () => db.update(s.products).set({ name: yeniAd }).where(eq(s.products.id, prod.lemonade));
+    const adiBirak = () => db.update(s.products).set({ name: `Limonata ${tag}` }).where(eq(s.products.id, prod.lemonade));
+    const ayrinti = async () => (await db.select({ detail: s.activityLog.detail }).from(s.activityLog).where(eq(s.activityLog.userId, users.ali.id)).orderBy(s.activityLog.id)).map((l) => (l.detail ?? "").replace(/\u00a0/g, " "));
+    try {
+      // Fiyat ve Tükendi birlikte gitti: geçmişte ikisi de var
+      yazinca = adiKap;
+      const iki = await actions.saveRecipe(card("tira", { name: yeniAd, price: 200, showOnMenu: false, ...seen(180) }));
+      assert.equal(!iki.ok && iki.error, "Yeni fiyat ve menü durumu kaydedildi, öbür değişiklikler kaydedilmedi: Aynı isim ve boyda başka bir ürün var");
+      assert.match((await ayrinti()).at(-1)!, /: 180 ₺ → 200 ₺, Tükendi \(sitede de\) · kartın öbür değişiklikleri kaydedilmedi$/);
+      await adiBirak();
+      // Sitede Tükendi iken "Menüde aktif" kapatıldı: siteye yalnız fiyat gider; kart yazılamazsa ürün aktif kalır
+      assert.deepEqual([(await productRow(prod.tira)).active, (await productRow(prod.tira)).showOnMenu], [true, false]);
+      yazinca = adiKap;
+      posts = [];
+      const r = await actions.saveRecipe(card("tira", { name: yeniAd, price: 210, active: false, showOnMenu: false, seenPrice: 200, seenActive: true, seenShowOnMenu: false }));
+      assert.equal(!r.ok && r.error, "Yeni fiyat kaydedildi, öbür değişiklikler kaydedilmedi: Aynı isim ve boyda başka bir ürün var");
+      assert.equal(posts.length, 1);
+      const row = await productRow(prod.tira);
+      assert.deepEqual([row.price, row.active, row.showOnMenu], [210, true, false], "kaydedilmedi denen düğme yazılmaz");
+      await adiBirak();
+      // Beklenmeyen hata (seçilen kategori arada silindi): fiyatın kaydedildiği yine söylenir
+      const [kat] = await db.insert(s.categories).values({ name: `Geçici ${tag}`, sortOrder: 99 }).returning();
+      yazinca = () => db.delete(s.categories).where(eq(s.categories.id, kat.id));
+      const b = await actions.saveRecipe(card("tira", { price: 215, showOnMenu: false, categoryId: kat.id, seenPrice: 210, seenActive: true, seenShowOnMenu: false }));
+      assert.equal(!b.ok && b.error, "Yeni fiyat kaydedildi, öbür değişiklikler kaydedilmedi; sayfayı yenileyip yeniden deneyin");
+      assert.equal((await productRow(prod.tira)).price, 215);
+    } finally {
+      yazinca = null;
+      await adiBirak();
+    }
+  });
+
   test("reçete kartı: dokunulan fiyat ve veritabanı da değişti: hiçbir şey yazılmaz, siteye gidilmez, güncel fiyat söylenir", async () => {
     await ownerPriceSynced(ids.tira, 19_000);
     posts = [];
