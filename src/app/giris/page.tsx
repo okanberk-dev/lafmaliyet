@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { girisMetin } from "@/app/giris/giris-metin";
 import { GirisKoku } from "@/components/dil/giris-koku";
 import { Yukleniyor } from "@/components/dil/yukleniyor";
+import { KabukSil } from "@/components/magaza/kabuk-sil";
 import { panelden, YONETIM_PAROLA } from "@/lib/yonetim-host";
 import { ekliBaslik, girisDili } from "@/server/dil";
 import { isEmailConfigured } from "@/server/notify/resend";
@@ -19,6 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default function LoginPage() {
   return (
     <AuthShell dilDugmesi>
+      <KabukSil />
       {/* Adres (?next, ?oturum) okunana kadar kartın yeri tutulur; sayfa boş görünmesin */}
       <Suspense fallback={<Yukleniyor className="h-[388px] w-full animate-pulse rounded-3xl bg-white/15" />}>
         {/* E-posta kapalıyken "Parolamı unuttum" asıl yöneticiyi konsolun parola kurtarma sayfasına yönlendirir */}

@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.197.0 (29 Aralık 2026)
+
+- Telefonla okutma sayfası internet yokken de açılır ve yenilenir: sayım, mal kabul, stok çıkışı ve depo transferi. Belgeyi o telefonda bir kez internet varken açmış olmanız yeter; kamera da çalışır.
+- İnternet yokken okuttuklarınız telefonda bekler, internet gelince kendiliğinden gider. Belgenin toplamı ve Bitir, Tamamla düğmeleri internet gelince "Sayfanın tamamını aç" ile görünür. Çıkış yapınca bu sayfa telefondan silinir, bekleyen okutmalar kalır.
+
 ## 0.196.0 (29 Aralık 2026)
 
 - Yanlış okutulan ürün de belgede düzeltilir: mal kabul, stok çıkışı, depo transferi ve sayımda ürünün yanındaki "Ürünü düzelt"e basıp doğru ürünü okutun ya da adıyla seçin. Hepsi ya da yazdığınız kadarı (ör. 10'un 4'ü) doğru ürüne geçer; onaydan önce iki ürünün de kaç adet olacağı yazar.

@@ -43,6 +43,8 @@ const IZIN_LISTESI: readonly string[] = [
   "src/components/magaza/ad-okutmasi.ts",
   // Sayımları toplama: okutulan kod yutulur, sonundaki Enter odaktaki düğmeye basmaz
   "src/components/magaza/sayim-topla.tsx",
+  // Bağlantı yokken açılan okutma sayfası: hangi okuyucunun saklanacağını seçer; yalnız okutma ekranından tembel yüklenir
+  "src/components/magaza/okutma-kabugu-deposu.ts",
 ];
 
 function dosyalar(dir: string): string[] {
