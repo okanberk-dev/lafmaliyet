@@ -184,7 +184,7 @@ test("fatura kalemleri: yalnız kasanın yazabildiği iki gün, yeniden eskiye; 
   ]);
   for (const g of r) {
     assert.deepEqual(Object.keys(g), ["gun", "malzemeler"]);
-    assert.equal(posDayAccepted(g.gun, BUGUN, "2026-12-26"), true, g.gun);
+    assert.equal(posDayAccepted(g.gun, BUGUN), true, g.gun);
   }
   assert.deepEqual(posFaturaKalemleri([], BUGUN, liste), [
     { gun: "2026-12-27", malzemeler: [] },

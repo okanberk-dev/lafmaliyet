@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, isNull, like, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, like, lt, lte, or, sql } from "drizzle-orm";
 
 import { businessDate, changesText, computeCash, mobileMoneyOf, revisionChanges, revisionDataOf } from "@/lib/cash-report";
 import { cashDaySubject } from "@/lib/cash-requests";
@@ -52,6 +52,7 @@ import { onNextReport, onReportSaved } from "@/server/closed-days";
 import { loadCashSettings } from "@/server/data/cash-reports";
 import { schema as s, type DB } from "@/server/db";
 import { loadPosTills, switchDayOf } from "@/server/pos/tills";
+import { capped } from "@/server/jobs/capped";
 import { APP_URL } from "@/server/notify/digest-template";
 import { DIL_ONEKI, dileGoreGonder, dilleriIsaretle, isaretliler } from "@/server/notify/dile-gore";
 import { activeDigestRecipients, sendableRecipients } from "@/server/notify/recipients";
@@ -302,20 +303,64 @@ async function ensureState(tx: CashTx, date: string, branchId: string) {
   return row;
 }
 
+/** Bu sunucu sürecinde kasa (şube) başına sıranın sonu */
+const kasaSirasi = new Map<string, Promise<unknown>>();
+
+/**
+ * Kasanın sırasında en uzun bekleme ve raporun tek sorgusunun en uzun süresi. Olağan gün bir saniyenin altında yazılır; sınırsız
+ * sırada takılan tek gün (kilidi bırakmayan işlem, yanıt vermeyen bağlantı) o kasanın sonraki bütün günlerini de durdururdu.
+ * Sınırda düşen günü sabah işi tamamlar
+ */
+const KASA_SIRASI_SINIRI_MS = 20_000;
+
+/**
+ * Kasanın günlerini bu süreçte birer birer yazar: sırası gelmeyen gün işlem açmaz, yani havuzdan bağlantı almaz. Yoksa art
+ * arda gelen günler `kasa-zinciri` kilidini bağlantılarını tutarak beklerdi; 5 bağlantılı havuz dolar, o sunucudaki her istek
+ * dururdu. Başka sunucuların günleriyle sırayı veritabanındaki kilit tutar (süreç başına en çok bir bağlantı bekler). Düşen
+ * gün sonrakini durdurmaz
+ */
+function kasaSirasinda<T>(branchId: string, sinirMs: number, is: () => Promise<T>): Promise<T> {
+  const onceki = (kasaSirasi.get(branchId) ?? Promise.resolve()).then(
+    () => {},
+    () => {},
+  );
+  // Sınır günün sırası gelene kadarki bütün beklemenindir: öndeki takılırsa sıra veritabanındaki kilitte sürer
+  const benim = capped(onceki, sinirMs, undefined).then(is);
+  kasaSirasi.set(branchId, benim);
+  const bitti = () => {
+    if (kasaSirasi.get(branchId) === benim) kasaSirasi.delete(branchId);
+  };
+  benim.then(bitti, bitti);
+  return benim;
+}
+
 /**
  * Kasa raporunu AsilPOS'un gün sonundan yazar ya da günceller (tek işlem; geç raporun ve raporun kilidi altında).
  * Rapor yoksa ve AsilPOS'ta sayım varsa yeni rapor (gönderen "AsilPOS (otomatik)", ASILPOS_AUTO_BY); rapor bu otomasyonunsa elle
  * değişmemiş alanlar düzeltmeyle güncellenir (önceki sürüm geçmişe); başka biri girdiyse ("human") Z'ye, kasaya ve nota
- * dokunulmaz, yalnız boş cihaz alanları (Banka POS, yazarkasa) dolar (fillHumanDevice).
+ * dokunulmaz, yalnız boş cihaz alanları (Banka POS, yazarkasa) dolar (fillHumanDevice). `yalnizDevir`: önceki gün sonradan
+ * geldi, yalnız devir karşılaştırması yenilenecek (sonrakiDevriDuzelt); kişinin dokunduğu rapora hiç dokunulmaz. Sabah
+ * işinde kişinin dokunduğu raporun günü aynı içerikteyse yalnız notu yenilenir, gönderen kalır; yeni içerik geldiyse kişinin
+ * düzeltmediği alanlar güncellenir ve gönderen AsilPOS olur (kişinin sürümü geçmişte).
  */
-export async function writeAutoReport(db: DB, date: string, branchId: string, now = new Date()): Promise<AutoReportResult> {
+export async function writeAutoReport(db: DB, date: string, branchId: string, now = new Date(), opts: { yalnizDevir?: boolean; sinirMs?: number } = {}): Promise<AutoReportResult> {
   if (!(await isCountedAsilposDay(db, date, branchId))) return "skipped";
+  return kasaSirasinda(branchId, opts.sinirMs ?? KASA_SIRASI_SINIRI_MS, () => raporuYaz(db, date, branchId, now, opts));
+}
+
+/** writeAutoReport'un işlemi. İçindeki her okuma `tx` ile: kilidi tutan işlem havuzdan ikinci bağlantı istemez (tests/gun-sonu-havuz-db.test.ts) */
+function raporuYaz(db: DB, date: string, branchId: string, now: Date, opts: { yalnizDevir?: boolean; sinirMs?: number }): Promise<AutoReportResult> {
   return db.transaction(async (tx) => {
+    await tx.execute(sql.raw(`set local statement_timeout = '${Math.trunc(opts.sinirMs ?? KASA_SIRASI_SINIRI_MS)}ms'`));
+    // Kasanın zinciri: aynı kasanın iki günü sırayla yazılır. Panel açılınca kasa bekleyen günleri art arda gönderir; aynı anda
+    // yazılan iki gün birbirini görmez, sonrakinin notu yanlış güne bakardı
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kasa-zinciri:${branchId}`}))`);
     await lockLateDay(tx, date, branchId);
     const day = await loadStoredDay(tx, date, branchId);
     if (!day) return "skipped";
     const state = await ensureState(tx, date, branchId);
     const prev = await lockCashReport(tx, date, branchId);
+    if (opts.yalnizDevir && (!prev || state.reportId !== prev.id || !state.autoValues || (await kisiDokundu(tx, prev)))) return "human";
     const device = { bankPos: day.bankPos, okc: day.okc, offDevice: day.offDevice, turkiyeCihazi: day.turkiyeCihazi };
     const outs = await tx
       .select({ kind: s.cashOuts.kind, amount: s.cashOuts.amount, store: s.cashOuts.store, description: s.cashOuts.description })
@@ -409,11 +454,19 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
     const current: AutoValues = "mobileMoney" in next ? { ...autoValuesOfReport(prev), mobileMoney: mobileMoneyOf(prev) } : autoValuesOfReport(prev);
     const merged = mergeAuto(current, state.autoValues as AutoValues, next);
     const attached = (await dayPhotoIds(tx, prev.id)).length;
-    if (!merged.changed.length) {
+    // Kişinin kaydettiği ya da düzelttiği rapor aynı içerikle yeniden yazılmaz (sabah işi): önceki günün raporu değiştiyse
+    // yalnız not yenilenir. Sürüm açılmaz, gönderen ve gönderim anı kalır: kişinin yapmadığı düzeltme onun adına görünmez
+    const yalnizNot = state.dayHash === day.hash && merged.changed.length === 1 && merged.changed[0] === "note" && (await kisiDokundu(tx, prev));
+    if (!merged.changed.length || yalnizNot) {
+      let row = prev;
+      if (yalnizNot) {
+        [row] = await tx.update(s.cashReports).set({ note: toColumns(merged.values).note }).where(eq(s.cashReports.id, prev.id)).returning();
+        await tx.insert(s.activityLog).values({ userName: ASILPOS_AUTO_BY, userId: null, action: "Kasa raporu güncellendi (AsilPOS otomatik)", detail: `${longDateTR(date)}: raporun notu yenilendi (rakamlar ve gönderen aynı)`, branchId: prev.branchId });
+      }
       // Pavo sonucu geldi ama rakam aynı (ya da elle düzeltildi): karşılaştırma yine yenilenir (Pavo'nun batch'leri)
-      const check = await photoCheckOf(tx, prev, { ...device, z: day.z }, now);
+      const check = await photoCheckOf(tx, row, { ...device, z: day.z }, now);
       await setState({ autoValues: merged.auto, photoCheck: check, missing: missingFor(attached, check) });
-      await applyPhotoZNo(tx, prev, check, now);
+      await applyPhotoZNo(tx, row, check, now);
       return "unchanged";
     }
     await tx.insert(s.cashReportRevisions).values({
@@ -448,6 +501,34 @@ export async function writeAutoReport(db: DB, date: string, branchId: string, no
     await applyPhotoZNo(tx, row, check, now);
     return "updated";
   });
+}
+
+/** Rapora bir kişi dokundu mu: göndereni ya da önceki sürümlerinden birinin göndereni AsilPOS'un kendisi değil */
+async function kisiDokundu(tx: CashTx, rep: typeof s.cashReports.$inferSelect): Promise<boolean> {
+  const kisi = (r: { by: number | null; name: string }) => r.by !== null || !sistemYazari(r.name);
+  if (kisi({ by: rep.submittedBy, name: rep.submittedByName })) return true;
+  const onceki = await tx
+    .select({ by: s.cashReportRevisions.submittedBy, name: s.cashReportRevisions.submittedByName })
+    .from(s.cashReportRevisions)
+    .where(eq(s.cashReportRevisions.reportId, rep.id));
+  return onceki.some(kisi);
+}
+
+/**
+ * Eksik gün sonradan gelince (panel kapalıydı, kasa günleri sırası karışık gönderdi) kasanın hemen sonraki raporu yeniden
+ * hesaplanır: açılışı yanlış önceki günle karşılaştırılmıştı, notu öyle diyordu. Yalnız otomatik ve kişinin dokunmadığı rapor
+ * (kisiDokundu); e-posta gitmez (giden e-posta gittiği gibi kalır). Zincir yalnız önceki raporun sayım ve teslimine baktığı için
+ * daha sonraki raporlar etkilenmez. Bugünün gününden sonra rapor olamaz: her günkü gün sonunda hiçbir şey okunmaz
+ */
+async function sonrakiDevriDuzelt(db: DB, date: string, branchId: string, now: Date): Promise<void> {
+  if (date >= businessDate(now)) return;
+  const [sonraki] = await db
+    .select({ date: s.cashReports.date })
+    .from(s.cashReports)
+    .where(and(gt(s.cashReports.date, date), eq(s.cashReports.branchId, branchId)))
+    .orderBy(asc(s.cashReports.date))
+    .limit(1);
+  if (sonraki) await writeAutoReport(db, sonraki.date, branchId, now, { yalnizDevir: true });
 }
 
 /**
@@ -1157,6 +1238,14 @@ export async function runAsilposDayEnd(
     console.error("[asilpos] gün sonu raporu yazılamadı:", branchId, date, e);
     report = "error";
     error = e instanceof Error ? e.message : String(e);
+  }
+  // Sırası karışan günler: bu gün eksikti, sonraki günün raporu açılışını daha eski bir güne bakarak yazdı (düşerse sabah işi)
+  if (report === "written" || report === "updated" || report === "human") {
+    try {
+      await sonrakiDevriDuzelt(db, date, branchId, now);
+    } catch (e) {
+      console.error("[asilpos] sonraki günün devri yeniden hesaplanamadı:", branchId, date, e);
+    }
   }
   // AsilPOS'un yeni rakamları ucuz okunuşu "fark"a çevirdiyse e-postalardan ve zilden önce bir kez güçlü model bakar
   // (strongRecheckDayPhotos); düşerse kayıtlı karşılaştırma kalır

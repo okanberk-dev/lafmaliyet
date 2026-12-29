@@ -14,6 +14,11 @@ export interface Ret {
   onem?: "FATAL" | "ERROR";
   /** Postgres'in kendi hatasında kaynak işlevi (R); vekilin ve havuzun cevabında yok */
   islev?: string;
+  /** Ayrıntı (D) ve yer (W): Postgres satırın değerlerini bunlarda yazar */
+  ayrinti?: string;
+  yer?: string;
+  /** Kısıtın adı (n) */
+  kisit?: string;
 }
 
 /** Postgres iletisi: tür harfi, uzunluk (4 bayt, kendisi dahil), gövde */
@@ -27,7 +32,7 @@ function ileti(tur: string, govde: Buffer): Buffer {
 /** ErrorResponse ('E') */
 function hataYaniti(r: Ret): Buffer {
   const onem = r.onem ?? "FATAL";
-  const alanlar = [["S", onem], ["V", onem], ["C", r.kod], ["M", r.ileti], ...(r.islev ? [["R", r.islev]] : [])];
+  const alanlar = [["S", onem], ["V", onem], ["C", r.kod], ["M", r.ileti], ...(r.islev ? [["R", r.islev]] : []), ...(r.ayrinti ? [["D", r.ayrinti]] : []), ...(r.yer ? [["W", r.yer]] : []), ...(r.kisit ? [["n", r.kisit]] : [])];
   return ileti("E", Buffer.concat([...alanlar.map(([k, v]) => Buffer.from(`${k}${v}\0`, "utf8")), Buffer.from([0])]));
 }
 

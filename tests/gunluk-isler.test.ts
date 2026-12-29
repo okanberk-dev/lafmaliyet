@@ -395,12 +395,14 @@ test("izleme başlangıcı canlı derlemede yalnız işler bir günden uzun sür
 test("rotalar çalışmayı kaydeder; sabah işi e-postaya eşitleme bilgisini verir", () => {
   const parasut = readFileSync(join(process.cwd(), "src/app/api/cron/parasut/route.ts"), "utf8");
   assert.match(parasut, /const denied = await rejectUnlessCron\(request\);\s*if \(denied\) return denied;[\s\S]*startJobRun\("parasut"\)/);
-  assert.match(parasut, /finally \{\s*await finishJobRun\(runId, outcome\);/);
-  assert.match(parasut, /deadlineMs: Math\.max\(20_000, 45_000 - \(Date\.now\(\) - started\)\)/);
+  // Kayıt başta açılamadıysa (veritabanı kapalıydı) sonuç sonda tek satırda yazılır
+  assert.match(parasut, /finally \{[^{}]*if \(runId === null\) await recordJobRun\("parasut", new Date\(started\), outcome\);\s*else await finishJobRun\(runId, outcome\);/);
+  assert.match(parasut, /deadlineMs: Math\.min\(Math\.max\(20_000, 45_000 - \(Date\.now\(\) - started\)\), SYNC_END_MS - \(Date\.now\(\) - started\)\)/);
   const gunluk = readFileSync(join(process.cwd(), "src/app/api/cron/gunluk/route.ts"), "utf8");
-  assert.match(gunluk, /const denied = await rejectUnlessCron\(request\);\s*if \(denied\) return denied;\s*const runId = await startJobRun\("gunluk"\)/);
+  assert.match(gunluk, /const denied = await rejectUnlessCron\(request\);\s*if \(denied\) return denied;\s*const kesintiBasi = kesintiSayisi\(\);[\s\S]*?const runId = await startJobRun\("gunluk"\)/);
+  assert.ok(gunluk.indexOf('startJobRun("gunluk")') < gunluk.indexOf("runAutoBackup(new Date"), "kayıt her adımdan önce açılır");
   assert.match(gunluk, /runReminderDigest\("cron", \{ syncedToday: alreadySynced \|\| Boolean\(sync\?\.ok\), sendDeadlineAt: jobStart \+ JOB_SEND_DEADLINE_MS \}\)/);
-  assert.match(gunluk, /finally \{\s*await finishJobRun\(runId, outcome\);/);
+  assert.match(gunluk, /if \(runId === null\) await recordJobRun\("gunluk", new Date\(jobStart\), outcome\);\s*else await finishJobRun\(runId, outcome\);/);
   assert.match(gunluk, /reminders: reminderStep\(reminders\)/);
   assert.match(gunluk, /digest: digestStep\(result\)/);
   const runsSrc = readFileSync(join(process.cwd(), "src/server/jobs/runs.ts"), "utf8");

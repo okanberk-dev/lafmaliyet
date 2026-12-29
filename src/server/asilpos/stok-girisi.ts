@@ -1,21 +1,22 @@
 import "server-only";
 
-import { asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNotNull, lte, sql } from "drizzle-orm";
 
 import { ASILPOS_VERSION } from "@/lib/asilpos/day";
 import { checkAsilposRequest, kasaCevapSeviyesi, wrongBranchBody } from "@/lib/asilpos/request";
-import { parsePosStokGiris, posDayAccepted, posFaturaKalemleri, POS_STOK_GIRIS_MAX_BYTES, POS_STOK_GIRIS_RATE, POS_STOK_GIRIS_RETRY_AFTER_S } from "@/lib/asilpos/stok-girisi";
+import { gecGirisSozu, parsePosStokGiris, posDayAccepted, posFaturaKalemleri, posGecGun, POS_STOK_GIRIS_GERI_GUN, POS_STOK_GIRIS_MAX_BYTES, POS_STOK_GIRIS_RATE, POS_STOK_GIRIS_RETRY_AFTER_S, type PosStokGiris } from "@/lib/asilpos/stok-girisi";
 import { businessDate } from "@/lib/cash-report";
 import { describeError, redactText } from "@/lib/error-log";
-import { addDays } from "@/lib/reminders";
+import { addDays, isCalendarDate } from "@/lib/reminders";
 import { isTuruOf } from "@/lib/sube-tipi";
-import { entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
+import { baseQtyOf, entryUnits, STOCK_ENTRY_LABEL } from "@/lib/stok-defteri/mal-girisi";
 import { logActivity } from "@/server/actions/log";
 import { createLimiter } from "@/server/auth/rate-limit";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { capped } from "@/server/jobs/capped";
 import { entryInvoiceLineDays, entryInvoiceWarning, entryLogText, stockEntryRepeated, writeStockEntries } from "@/server/stok-girisi";
+import { periodsIssue } from "@/server/stok-girisi-denetim";
 
 import type { EndpointResult } from "./ingest";
 
@@ -119,16 +120,51 @@ export interface StokGirisResult extends EndpointResult {
 }
 
 /**
+ * Geç gelen girişin panelden de yazılmış görünen kalemleri (sıra numaraları): girişin gününden bugüne aynı şubede, aynı
+ * malzemenin iptal edilmemiş, kasadan gelmemiş mal girişi ya da artı düzeltmesi (açık böyle de kapatılır) ve malzemenin kendi
+ * biriminde aynı miktar. Bugüne dek bakılır: personel kaçan girişi panele yalnız bugünün tarihiyle yazabilir.
+ *
+ * Panelin bir kaydı bir kez eşleşir: önceki geç girişler (sonradan iptal edilenler de) geliş sırasıyla kendi eşlerini alır,
+ * bu girişe kalanlar bakılır. Yoksa tek panel kaydı aynı miktarlı her geç girişi "iki kez" gösterirdi
+ */
+async function paneldeAyni(db: DB, branchId: string, d: Pick<PosStokGiris, "gun" | "kalemler">, today: string): Promise<Set<number>> {
+  const e = s.stockEntries;
+  const rows = await db
+    .select({ id: e.id, date: e.date, kind: e.kind, source: e.source, ingredientId: e.ingredientId, qty: e.qty, voided: isNotNull(e.voidedAt), createdAt: e.createdAt })
+    .from(e)
+    .where(and(eq(e.branchId, branchId), gte(e.date, addDays(d.gun, -POS_STOK_GIRIS_GERI_GUN)), lte(e.date, today), inArray(e.kind, ["giris", "duzeltme"]), gt(e.qty, 0), inArray(e.ingredientId, d.kalemler.map((k) => k.malzeme))))
+    .orderBy(asc(e.date), asc(e.id));
+  const panel = rows.filter((r) => r.source !== "kasa" && !r.voided);
+  /** Girişin panelde kalan ilk eşi alınır; `once` verilirse yalnız o andan önce yazılmış kayıt */
+  const esiniAl = (malzeme: number, qty: number, gun: string, son: string, once?: Date): boolean => {
+    const i = panel.findIndex((p) => p.ingredientId === malzeme && Math.abs(p.qty - qty) < 1e-6 && p.date >= gun && p.date <= son && (!once || p.createdAt < once));
+    if (i >= 0) panel.splice(i, 1);
+    return i >= 0;
+  };
+  const oncekiler = rows.filter((r) => r.source === "kasa" && r.kind === "giris").sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id - b.id);
+  for (const r of oncekiler) {
+    const geldi = businessDate(r.createdAt);
+    if (posGecGun(r.date, geldi)) esiniAl(r.ingredientId, r.qty, r.date, geldi, r.createdAt);
+  }
+  return new Set(d.kalemler.flatMap((k, i) => (esiniAl(k.malzeme, baseQtyOf({ qty: k.miktar, factor: k.carpan }), d.gun, today) ? [i] : [])));
+}
+
+/**
  * POST /api/panel/pos/stok/giris: denetim sırası anahtar yok 503, gövde 16 KB'tan büyük 413, imza 401, sorgudaki şube
  * anahtarınki değilse 409, mağaza (perakende) şubesinde 409 `perakende_sube`, şube başına dakikada 12'den çok 429 + Retry-After, gövde sözleşmeye uymazsa 400 `{ error:
- * "invalid", field }`, gövdedeki şube anahtarınki değilse 409, gün iş günü ya da dünkü değilse 400 `field: "gun"`, açık
- * dönemden önce / bilinmeyen malzeme / birim tutmuyorsa 400 (alanıyla). Kabul: 200 `{ ok: true, kayit, tekrar }`; aynı
+ * "invalid", field }`, gövdedeki şube anahtarınki değilse 409, gün ileri günse ya da 14 günden eskiyse 400 `field: "gun"`, gün
+ * sayılmışsa 400 `field: "donem"` (aşağıda), bilinmeyen malzeme / birim tutmuyorsa 400 (alanıyla). Kabul: 200 `{ ok: true, kayit, tekrar }`; aynı
  * `anahtar`ın tekrarı `tekrar: true` ve ikinci kayıt yok. İşlem geçmişine "Mal girişi" satırı (kasa · kişi)
  *
- * Mühürlü dönem (ST1-6 dilim 2a): gün şubenin mühürlenmiş stok dönemindeyse (dünkü gün, yönetici dönemi bugün mühürlediyse)
- * yeni kayıt 400 `{ error: "invalid", field: "donem" }` alır. `gun` değil: kasa `gun`'a "giriş günü geçti, panelden girin" der,
- * mühürlü dönemde ise mal o dönemin sayımında sayıldıysa yeniden girilmemelidir (sayım onu zaten içerir; plan §8.3). Kasa
- * deposunun server/sync/stok-girisi.ts stokYaniti'si her 400'ü kalıcı ret sayar, kendiliğinden yeniden denemez; bu alana
+ * Geç gelen giriş (28 Aralık 2026): panel kapalıyken kasada bekleyen giriş ait olduğu güne yazılır, en çok 14 gün geriye
+ * (posDayAccepted). Stoğa etkisi yöneticinin panelden aynı günle yazdığı girişinki gibidir: aynı yazım çekirdeği, aynı dönem
+ * denetimi; sayılmış güne yazılmaz. Aynı mal bu arada panelden de yazılmış görünüyorsa giriş yine yazılır (iki ayrı teslim
+ * olabilir, mal kaybolmasın), işlem geçmişinin satırı söyler (paneldeAyni); yönetici fazlasını iptal eder.
+ *
+ * Sayılmış gün (ST1-6 dilim 2a; açık dönemin başından öncesi 28 Aralık 2026): gün şubenin mühürlenmiş stok dönemindeyse
+ * (dünkü gün, yönetici dönemi bugün mühürlediyse) ya da açık dönemin başından önceyse, 14 günden eski olsa da, yeni kayıt 400
+ * `{ error: "invalid", field: "donem" }` alır. `gun` değil: kasa `gun`'a "giriş günü geçti, panelden girin" der, sayılmış
+ * günün malı ise yeniden girilmemelidir (sayım onu zaten içerir; plan §8.3). Kasa deposunun server/sync/stok-girisi.ts stokYaniti'si her 400'ü kalıcı ret sayar, kendiliğinden yeniden denemez; bu alana
  * kendi metnini gösterir (shared/stok-girisi.ts STOK_METIN.donem). Mühürden ÖNCE kabul edilmiş kaydın yeniden gönderimi
  * tekrar denetimiyle her şeyden önce yanıtlanır: 200 `tekrar: true` (hata değil)
  */
@@ -158,7 +194,14 @@ export async function receivePosStockEntry(
   // Tekrar her denetimden önce: dünkü isteğin bugünkü yeniden denemesi de "tekrar" alır, gün kuralına takılmaz
   if (await stockEntryRepeated(db, clientKey)) return { status: 200, body: { ok: true, kayit: d.kalemler.length, tekrar: true }, headers: {}, branchId };
   const today = businessDate(now);
-  if (!posDayAccepted(d.gun, today, addDays(today, -1))) return fail(400, { error: "invalid", field: "gun" }, branchId);
+  if (!posDayAccepted(d.gun, today)) {
+    // Çok eski gün sayılmışsa da `donem`: kasa `gun`da malı panelden girdirir, sayılmış mal iki kez sayılırdı
+    const sayilmis = isCalendarDate(d.gun) && d.gun < today && (await periodsIssue(db, d.gun, [{ id: branchId }]));
+    return fail(400, { error: "invalid", field: sayilmis ? "donem" : "gun" }, branchId);
+  }
+  // Yalnız geç gelen girişte ve yazımdan önce okunur: okuma düşerse kasa yeniden dener, yarım iş kalmaz
+  const gecGun = posGecGun(d.gun, today);
+  const ayni = gecGun ? await paneldeAyni(db, branchId, d, today) : new Set<number>();
   const who = d.kisi ? `Kasa · ${d.kisi}` : "Kasa";
   const out = await writeStockEntries({
     branchId,
@@ -174,6 +217,6 @@ export async function receivePosStockEntry(
     db,
   });
   if (!out.ok) return fail(400, { error: "invalid", field: out.field }, branchId);
-  if (!out.repeated) await logActivity({ name: who }, STOCK_ENTRY_LABEL.giris, entryLogText(d.gun, out.names, d.not ?? null), { branchId });
+  if (!out.repeated) await logActivity({ name: who }, STOCK_ENTRY_LABEL.giris, entryLogText(d.gun, out.names, null) + gecGirisSozu(gecGun, out.names.filter((_, i) => ayni.has(i))) + (d.not ? ` · ${d.not}` : ""), { branchId }); // not sonda: uzun satır kesilince uyarı değil not kısalır
   return { status: 200, body: { ok: true, kayit: out.count, tekrar: out.repeated }, headers: {}, branchId };
 }

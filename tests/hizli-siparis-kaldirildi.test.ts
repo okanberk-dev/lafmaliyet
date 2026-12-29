@@ -171,7 +171,7 @@ test("veritabanı: üç tablo şemada geçmiş için kalır, migration yok; json
 test("günlük iş: hızlı sayım bildirimi yerine ay sonu sayım bildirimi; adımın anahtarı ve sözcükleri", () => {
   const cron = read("src/app/api/cron/gunluk/route.ts");
   assert.match(cron, /import \{ pushMonthEndCount \} from "@\/server\/notify\/count-push";/);
-  assert.match(cron, /pushMonthEndCount\(\)\.catch\(\(e: Error\) => \(\{ error: e\.message \}\)\)/);
+  assert.match(cron, /dene\(\(\) => pushMonthEndCount\(\)\)\.catch\(\(e: Error\) => \(\{ error: e\.message \}\)\)/);
   assert.match(cron, /const countResult = countStep\(count\);/);
   const push = read("src/server/notify/count-push.ts");
   assert.match(push, /export async function pushMonthEndCount\(now = new Date\(\)\)/);

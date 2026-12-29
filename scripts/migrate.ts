@@ -33,6 +33,7 @@ import postgres from "postgres";
 import { databaseTarget } from "../src/lib/backup/format";
 import { sslOption, type DB } from "../src/server/db";
 import { AdresHatasi, islemAdresi, islemYeri } from "../src/server/db/adres";
+import { degersizHatalar } from "../src/server/db/degersiz-hata";
 import { istemciKur } from "../src/server/db/kapali";
 import * as schema from "../src/server/db/schema";
 
@@ -126,7 +127,8 @@ function migrationDb(url: string): DB {
       onnotice: () => {},
     }),
   );
-  return drizzle(client, { schema });
+  // Veriye takılan migration'ın hatası derleme günlüğüne satırın değerlerini yazmasın
+  return degersizHatalar(drizzle(client, { schema }));
 }
 
 /**
@@ -168,7 +170,7 @@ async function lockHolder(db: DB): Promise<string> {
       from pg_locks l join pg_stat_activity a on a.pid = l.pid
       where l.locktype = 'advisory' and l.granted and l.objsubid = 1
         and l.database = (select oid from pg_database where datname = current_database())
-        and l.classid::bigint * 4294967296 + l.objid::bigint = ${sql.raw(String(MIGRATION_LOCK))}`);
+        and l.classid::bigint::numeric * 4294967296 + l.objid::bigint = ${sql.raw(String(MIGRATION_LOCK))}`);
     const h = rows[0];
     return h ? `pid ${h.pid} · ${h.app} · ${duration(Number(h.ms))} önce bağlandı` : "tutan oturum görünmüyor";
   } catch {
