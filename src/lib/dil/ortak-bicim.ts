@@ -24,7 +24,7 @@ export const sayiYa = (v: OkunanSayi): number | null => (belirsizMi(v) ? null : 
  * kaybolmaz, sayı da sayılmaz; kutu sorar
  */
 export const SORU_ISARETI = "?";
-export const soruluYazim = (raw: string | number | null | undefined): boolean => typeof raw === "string" && /\d.*\?\s*$/.test(raw);
+export const soruluYazim = (raw: string | number | null | undefined): boolean => typeof raw === "string" && /^[^.]*\d\.\d{3}[^.\d]*\?\s*$/.test(raw);
 
 export interface OrtakBicim {
   num: (v: number | null | undefined, digits?: number, minDigits?: number) => string;

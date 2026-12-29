@@ -112,7 +112,7 @@ test("miktar kutusu ayraçlı yazımı nasıl okuduğunu söyler; Türkçede ve 
 
 test("İngilizcede iki türlü okunan yazım Türkçeye geçince kaybolmaz, 1250 de sayılmaz: soru işaretiyle durur, kutu sorar", () => {
   const tr = ortakBicim("tr");
-  for (const [yazi, birim] of [["1.250", undefined], ["1.250", "ADET"], ["1.234,5", undefined]] as const) {
+  for (const [yazi, birim] of [["1.250", undefined], ["1.250", "ADET"]] as const) {
     const kutu = taslakSayisi(yazi, "en", "tr", birim);
     assert.equal(kutu, `${yazi}?`);
     assert.ok(belirsizMi(tr.tutarOku(kutu)) && belirsizMi(tr.adetOku(kutu, "ADET")) && belirsizMi(tr.miktarOku(kutu, "KG")), kutu);
@@ -122,7 +122,11 @@ test("İngilizcede iki türlü okunan yazım Türkçeye geçince kaybolmaz, 1250
   }
   assert.equal(taslakMiktari("28.500", "en", "tr", "ADET"), "28.500?");
   assert.equal(belirsizSozu("28.500?", "tr"), "Bu sayı iki türlü okunuyor; 28500 ya da 28,5 diye yazın");
-  assert.equal(belirsizSozu("1.234,5?", "tr"), sayiMetin("tr").belirsiz);
+  // Türkçede tek türlü okunan yazım sorulmaz
+  for (const [yazi, sayi] of [["1.234,5", 1234.5], ["1.234.567", 1234567]] as const) {
+    assert.equal(taslakSayisi(yazi, "en", "tr"), yazi);
+    assert.equal(tr.tutarOku(yazi), sayi);
+  }
   // Kişi soruyu yazarak yanıtlar
   assert.deepEqual([tr.tutarOku("1250"), tr.tutarOku("1,25"), tr.tutarOku("1.250")], [1250, 1.25, 1250]);
   // Türkçede tek türlü okunan ve hiç okunamayan yazım olduğu gibi

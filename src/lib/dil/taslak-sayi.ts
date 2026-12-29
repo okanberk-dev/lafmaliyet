@@ -29,8 +29,9 @@ export const taslakMiktari = (raw: string, yazildigi: Dil, dil: Dil, birim: stri
 export function sayisizYazim(raw: string, okunan: OkunanSayi, dil: Dil): string {
   if (!belirsizMi(okunan)) return raw;
   if (dil === "en") return soruluYazim(raw) ? raw.trimEnd().slice(0, -SORU_ISARETI.length) : raw;
-  // Virgülle yazılmış ondalığın ("1,5") Türkçesi tek türlüdür: sorulmaz
-  return raw.includes(".") && !soruluYazim(raw) ? `${raw.trimEnd()}${SORU_ISARETI}` : raw;
+  // Türkçesi tek türlü okunan yazım ("1,5", "1.234,5") sorulmaz
+  const sorulu = `${raw.trimEnd()}${SORU_ISARETI}`;
+  return soruluYazim(sorulu) ? sorulu : raw;
 }
 
 function cevir(raw: string, yazildigi: Dil, dil: Dil, birim: string, oku: () => OkunanSayi): string {
