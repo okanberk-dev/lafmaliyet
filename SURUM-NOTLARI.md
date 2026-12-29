@@ -10,7 +10,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - İki kişi aynı anda iki ürüne aynı adı verirse geri çevrilen kartın yeni fiyatı artık panelde de sitedekiyle aynı kalır; uyarı neyin kaydedildiğini, neyin kaydedilmediğini söyler.
 - Veritabanı doluluk uyarısı eski ücretsiz planın küçük sınırına göre verilmez; ölçü artık 10 GB.
 
-## 0.201.0 (29 Aralık 2026)
+## 0.201.0 (30 Aralık 2026)
 
 - Mağazada okutulan barkod bulunamazsa ya da katalogda yoksa el terminali artık kalın hata sesi çalar. Tiz bip yalnız kabul edilen okutmada çalar.
 - Mağazada toplu fiyat değişikliğinden sonra etiketin nereden basılacağı yazar. Yanındaki "A4 etiket PDF'i" düğmesi yalnız fiyatı değişen ürünlerin etiketini hazırlar.
