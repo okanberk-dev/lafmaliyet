@@ -646,6 +646,38 @@ orada stok koduyla aranır. Barkodlu ve arşivdeki ürünlerin bu listedeki bir 
 barkodsuz ürünün (arşivdeki) adı belgenin yanıtında gelir (`adlar`), o da yoksa "Ürün #…".
 Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
 
+### Bağlantı yokken açılış
+
+Okutmaya açık bir belge telefonda bir kez açıldıysa okutma sayfası (sayım, mal kabul, stok çıkışı, depo transferi) bağlantı yokken
+de açılır ve yenilenir. Yeni okutmalar aynı kuyruğa yazılır, önceden bekleyenler durur, bağlantı gelince hepsi gider.
+
+- **Ne açılır:** aynı okutma ekranı, belgenin adresinde. Üstte "Bağlantı yok, okutmaya devam edebilirsiniz" yazar. Belgede daha önce
+  okutulanlar bilinmediği için ürün ve adet toplamları, "Okutulan ürünler", bölümlerin sayım durumu, Bitir ve Tamamla görünmez; son
+  okutmaların yanında "Bu telefonda 3" yazar. Bağlantı gelince okutmalar gider, toplamlar gelir ve "Sayfanın tamamını aç" çıkar; sayfa
+  kendiliğinden yenilenmez (okuturken ekran elden gitmesin). Oturum bu arada kapandıysa aynı düğme girişe götürür.
+- **Telefonda ne durur** (tarayıcı deposu `laf-okutma-kabugu`): kabuğun kişisiz ve verisiz HTML'i (`/okutma-kabugu`, önceden çizilir),
+  onun derlenmiş dosyaları, gerekiyorsa kameranın WebAssembly okuyucusu ve açılan belgenin açılış bilgisi (`KabukKaydi`: belgenin
+  numarası, türü, durumu, kişinin numarası, mağaza, dil, bölüm adları, mal kabulde dosyadan eklenmiş satır olduğu: "yeniden
+  okutmayın" uyarısı burada da çıkar). Panelin sayfası, uçların ve sunucu eylemlerinin yanıtı, adet,
+  stok, fiyat, ürün ve kategori saklanmaz. Kabuk ve dosyalar çerezsiz istenir.
+- **Ne zaman yazılır:** okutmaya açık belge açıldıktan 3 saniye sonra ve bağlantı gelince arka planda. Dosya adları içeriğe göre olduğu
+  için var olan yeniden inmez; yarıda kalan hazırlık sayfaya dönülünce yeniden denenir. Belge okutmaya kapanınca açılış bilgisi silinir; telefonda başka kişininki kalmaz.
+- **Çıkış:** depoyu giriş sayfası siler; çıkış, süresi dolan ve başka yerden kapatılan oturum hep oraya düşer. Bağlantı yokken basılan
+  Çıkış çıkamaz ve hiçbir şey silmez. Kuyruktaki okutmalar bu depoda değildir, silinmez.
+- **Yeni sürüm:** bağlantı varken sayfa her zaman sunucudan gelir. Kabuk değiştiyse yeni dosyalar iner, hepsi tamamlanınca kabuk
+  değişir, eskiler silinir; yarıda kesilirse eski kabuk bütün dosyalarıyla kalır. Eski kabuğun gönderimi `v: 1` sözleşmesindedir.
+- **İşçi:** `public/okutma-sw.js`, kapsamı `/panel/magaza/`; yalnız bu dört belge adresini ve depodaki dosyaları karşılar, hiçbir yanıtı
+  saklamaz. Sunucunun verdiği hata ve giriş yönlendirmesi olduğu gibi görünür; kabuk yalnız sunucuya ulaşılamazsa ya da 10 saniye
+  yanıt başlamazsa açılır (yanıt yarıda kesilirse sayfa yenilenmeli). Bildirimler `/sw.js`'te kalır; dokunulan bildirim açık mağaza
+  sayfasını iletiyle götürür (`laf:git`), kabuk öndeyken gelen bildirimi kendisi gösterir.
+- **Sınırlar:** panelin kendisi, listeler ve belge açma yine bağlantı ister; ana ekrandaki simgeden açılış da öyle (`/panel`). Belge o
+  telefonda hiç açılmadıysa sayfa bunu yazar. Bağlantı yokken ürün eklenmez, barkod düzeltilmez.
+
+Kod: `src/lib/perakende/okutma-kabugu.ts` (saf), `src/components/magaza/okutma-kabugu-deposu.ts` (depo), `use-okutma-kabugu.ts`,
+`kabuk-ekrani.tsx`, `kabuk-sil.tsx`, `src/app/okutma-kabugu/page.tsx`. Testler: `tests/okutma-kabugu.test.ts`,
+`tests/okutma-kabugu-ekrani.test.ts`; tarayıcı denemesi
+`scripts/magaza-okutma-kabugu-e2e.ts`.
+
 ### Ölçüm
 
 `scripts/magaza-sayim-e2e.ts` panelin derlenmiş halini kendi portunda ve kendi veritabanında açar, 3.500 ürünlük mağazada

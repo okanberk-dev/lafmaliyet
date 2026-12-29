@@ -66,6 +66,9 @@ export { KAMERA_ARAMA_EN_UZUN_MS, KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI
 
 export type KameraAlgilayici = "yerel" | "dolgu";
 
+/** Çoklu doldurucunun WebAssembly dosyası (public/barkod/; adı kurulu paketin sürümünden). Bağlantı yokken açılan okutma sayfası saklar */
+export const KAMERA_WASM = "/barkod/zxing_reader-3.1.9.wasm";
+
 /**
  * Kameranın bulduğu kodun pencereye dönen kesin sonucu: işleyicinin sonucu (okundu, okunamadı, susturuldu) ya da ekranın
  * yanıtı (yanit.ts). `okundu`: ekran kabul etti (sonuç satırında ürünün adı). `uyari`: yazıldı ama dikkat ister (ör.

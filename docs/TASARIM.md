@@ -359,7 +359,8 @@ Panel telefonun ya da bilgisayarın ana ekranına eklenince kendi penceresinde a
 - **Bildirim** (`src/app/manifest.ts`): `display: standalone`, AsilPOS ikonları, günün ekranlarına kısayollar;
   `launch_handler: navigate-existing` (ikinci açılışta açık pencere öne gelir), `prefer_related_applications: false`.
   Hizmet çalışanı (`public/sw.js`) yalnız bildirim içindir (kapsamı `/panel/`); çevrimdışı önbellek yok, panel her
-  açılışta güncel veriyi sunucudan alır.
+  açılışta güncel veriyi sunucudan alır. Tek istisna mağazanın okutma sayfasıdır: bağlantı yokken verisiz kabuğuyla açılır
+  (`public/okutma-sw.js`; [MAGAZA-STOK.md](MAGAZA-STOK.md) §10 › Bağlantı yokken açılış).
 - **Açılış ekranı** (iPhone / iPad): iOS manifestten açılış ekranı çizmez, her ekran boyuna hazır görüntü ister.
   `src/lib/app-splash.ts` 18 ekranı (iPhone SE'den 17 Pro Max'e, iPad mini'den 12.9" iPad Pro'ya) ve görüntüleri
   (`public/splash/`, sis zemini ortasında AsilPOS karosu, paletli PNG, tanesi ~8 KB) panelin düzeninde

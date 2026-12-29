@@ -389,7 +389,7 @@ yanıtları kendi başlığını taşır: fotoğrafın `default-src 'none'; sand
   gider ve tarayıcılar form hedefini yönlendirmede de denetler. Bu üçü hiçbir kaynak yüklemesine dokunmaz.
 - **Tam politika** (kaynaklar): her şey kendi kökeninden; `script-src 'self' 'unsafe-inline'`, `style-src 'self'
   'unsafe-inline'`, `img-src 'self' blob: data:`, `connect-src 'self'`, `frame-src 'self' blob:` (fatura belgesinin
-  PDF önizlemesi), `worker-src 'self' blob:` (servis çalışanı `/sw.js`), `object-src 'none'`. `CSP_ENFORCE=1`
+  PDF önizlemesi), `worker-src 'self' blob:` (servis çalışanları `/sw.js` ve `/okutma-sw.js`), `object-src 'none'`. `CSP_ENFORCE=1`
   değilken **Report-Only** gider: tarayıcı hiçbir şeyi engellemez, engelleyeceği her kaynağı `/api/csp-rapor`'a
   bildirir (oturumsuz, hep 204, örnek başına dakikada en çok 30, IP başına 20 satır; adresler köken + yola indirilir). Vercel › Logs'ta `[csp]`
   ile aranır: `[csp] report img-src https://… · /panel/kasa`. Chrome raporu Reporting API ile (`report-to`,
@@ -399,11 +399,11 @@ yanıtları kendi başlığını taşır: fotoğrafın `default-src 'none'; sand
 - **Tek sayfa eki: kamerayla barkod okutma** (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): tarayıcının kendi
   barkod algılayıcısı olmayan telefon ve bilgisayarda (iPhone Safari, masaüstü Linux ve Windows Chrome) okuyucu
   WebAssembly'dir; panelin kendi kökeninden iner (`public/barkod/`, CDN yok) ve derlenmesi `script-src`'de
-  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen dokuz mağaza sayfasının başlığındadır (sayım, mal kabul,
-  stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul, Ürünler, yeni ürün ve ürün sayfası; içe aktarma sayfası değil; `src/lib/csp.ts` ›
+  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen on mağaza sayfasının başlığındadır (sayım, mal kabul,
+  stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul, Ürünler, yeni ürün ve ürün sayfası, bağlantı yokken açılan okutma sayfası `/okutma-kabugu`; içe aktarma sayfası değil; `src/lib/csp.ts` ›
   `WASM_YOLLARI`); başka hiçbir yönerge değişmez (`'unsafe-eval'`, `blob:`, başka köken yok). Öbür bütün adreslerin
   başlığı önceki gibidir; iki kipte de `tests/csp.test.ts` bütün sayfa
-  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu dokuz adres
+  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu on adres
   kafe (Tuzla, Marina) ya da "Tümü" seçiliyken de izinli başlığı alır, orada yalnız kapıyı gösterir ve kod yüklemez.
   İzin **belgeye** de bağlıdır (başlık belgeyle gelir, Next'in yumuşak geçişi belgeyi değiştirmez): mağaza sayfasında
   açılan belgede, oradan yumuşak geçişle gidilen öbür ekranlarda da (kafelerinkiler dahil) sekme yenilenene dek sürer;
