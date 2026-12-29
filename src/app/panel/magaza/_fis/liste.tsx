@@ -160,7 +160,7 @@ function SatirEylemleri({ b, tur, me, sube, dil }: { b: BelgeOzeti; tur: FisTuru
   if (!tamamla && !obur && !uygulandi) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pb-3" data-satir-eylemleri="">
-      {tamamla ? <FisTamamla tur={tur} belgeId={b.id} surum={b.surum} sube={sube} kisiId={me.id} dil={dil} yer="liste" /> : null}
+      {tamamla ? <FisTamamla tur={tur} belgeId={b.id} surum={b.surum} sube={sube} kisiId={me.id} dil={dil} yetkili={beklenenGorur(me.role)} yer="liste" /> : null}
       {obur ? <FisEylemleri tur={tur} belgeId={b.id} surum={b.surum} durum={b.durum} dil={dil} yer="liste" /> : null}
       {uygulandi ? <span className="text-xs text-ink-mute">{om.geriCekilemez}</span> : null}
     </div>

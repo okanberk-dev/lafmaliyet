@@ -136,11 +136,34 @@ describe("ürünü kasaya inmemiş belge, veritabanında", { skip: !SERVER_URL &
     const id = await taslak("mal_kabul", ["kase", "fiyatsiz"]);
     const adlar = async () => (await b.tamamlamaOnizlemesi(mudur, id, "nairobi", db)).kasadaYok?.urunler;
     await noteMenuRaporu(db, "nairobi", { uygulanan: "x", kip: "panel" } as never, new Date(Date.now() - 86_400_000));
-    assert.deepEqual((await adlar())?.map((x) => [x.ad, x.neden]), [["Bowl", undefined], ["Candle", "fiyat_sifir"]]);
+    assert.deepEqual((await adlar())?.map((x) => [x.ad, x.neden]), [["Candle", "fiyat_sifir"], ["Bowl", undefined]]);
     await noteMenuRaporu(db, "nairobi", { uygulanan: "x", kip: "panel" } as never, new Date(Date.now() + 60_000));
     assert.deepEqual((await adlar())?.map((x) => [x.ad, x.neden]), [["Candle", "fiyat_sifir"]]);
     await beklet(id, 1);
     assert.deepEqual((await b.fisBasligi(mudur, id, "nairobi", "mal_kabul", db)).kasadaYok?.urunler, [{ urunId: urun.fiyatsiz, ad: "Candle", neden: "fiyat_sifir" }]);
+  });
+
+  test("ürünlerin bir kısmı inince kasanın yeni sayısı yazılır: kart yalnız kalanı söyler, geçmişe satır eklenmez", async () => {
+    await stokBildirimi([urun.tepsi]);
+    await noteMenuRaporu(db, "nairobi", { uygulanan: "x", kip: "panel" } as never, new Date(Date.now() - 86_400_000));
+    const id = await taslak("mal_kabul", ["kase", "vazo", "fiyatsiz"]);
+    const surum = await beklet(id, 3);
+    const kart = async () => {
+      const k = (await b.fisBasligi(mudur, id, "nairobi", "mal_kabul", db)).kasadaYok!;
+      return [k.sayi, k.kesin, k.urunler.map((x) => x.ad)];
+    };
+    assert.deepEqual(await kart(), [3, true, ["Candle", "Bowl", "Vase"]]);
+    await noteMenuRaporu(db, "nairobi", { uygulanan: "y", kip: "panel" } as never, new Date(Date.now() + 60_000));
+    const gecmis = async () => (await db.select({ id: s.activityLog.id }).from(s.activityLog)).length;
+    const once = await gecmis();
+    const bildir = (sayi: number, anahtar: string) => b.kasaDurumuYaz("nairobi", { belge: id, surum, kasa: KASA, neden: "urun_yok", sayi, anahtar }, db);
+    assert.deepEqual(await bildir(1, "kalan-bir-1"), { tekrar: false });
+    assert.deepEqual(await kart(), [1, true, ["Candle"]]);
+    assert.deepEqual(await bildir(1, "kalan-bir-1"), { tekrar: true });
+    assert.deepEqual(await bildir(1, "kalan-bir-2"), { tekrar: true });
+    assert.equal(await gecmis(), once);
+    await b.kasaUygulandiYaz("nairobi", { belge: id, surum, kasa: KASA, egitim: false, an: new Date(), uygulanan: [], uygulanmayan: [] }, db);
+    assert.deepEqual(await bildir(2, "gec-kalan-1"), { tekrar: true }, "uygulanmış belgeye geç gelen sayı yazılmaz");
   });
 
   test("sırada bekleyen sayım, onu bekleten belgeleri yalnız yetkiliye gösterir", async () => {

@@ -103,7 +103,7 @@ const otur = async () => {
 /** Pencere ve içindeki soru bileşeni: soru bileşeni pencerenin verdiği prop'larla kendi sahnesinde çizilir */
 async function pencere() {
   const baglam = new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { refresh() {} }]]);
-  const s = sahne<Props>(FisTamamla, { tur: "cikis", belgeId: 5, surum: 1, sube: "nairobi", kisiId: 1, dil: "en" }, { baglam });
+  const s = sahne<Props>(FisTamamla, { tur: "cikis", belgeId: 5, surum: 1, sube: "nairobi", kisiId: 1, dil: "en", yetkili: false }, { baglam });
   let soru: Sahne<Record<string, unknown>> | null = null;
   const esle = () => {
     const el = s.bul((e) => "sorular" in e.props)[0];
@@ -248,22 +248,30 @@ test("kasada olmayan ürün önceden söylenir ama Tamamla açık kalır; ürün
 });
 
 test("kart: adlar, nedeni ve adımlar; uzun liste katlı, beklemekle çözülmeyende yenileme yönergesi yok", () => {
-  const ciz = (veri: KasadaYok, yer: "belge" | "tamamla", dil: "tr" | "en" = "en") => renderToStaticMarkup(createElement(KasadaYokKarti, { veri, dil, yer, an: "28 Dec 21:00" }));
+  const ciz = (veri: KasadaYok, yer: "belge" | "tamamla", dil: "tr" | "en" = "en", yetkili = true) => renderToStaticMarkup(createElement(KasadaYokKarti, { veri, dil, yer, yetkili, an: "28 Dec 21:00" }));
   const urunler = (n: number, neden?: "fiyat_sifir") => Array.from({ length: n }, (_, i) => ({ urunId: i + 1, ad: `Item ${i + 1}`, ...(neden ? { neden } : {}) }));
   const belge = ciz({ sayi: 4, kesin: true, an: "x", urunler: urunler(3) }, "belge");
   assert.match(belge, /data-kasa-bekliyor/);
   assert.match(belge, /4 products are not on the till.*Item 1.*Item 3.*and 1 more product the till didn&#x27;t name.*28 Dec 21:00/);
-  assert.match(belge, /What happens next.*arrive|reach the till by themselves.*Refresh products.*applied by itself/);
+  assert.match(belge, /What happens next.*The products reach the till by themselves.*Refresh products.*applied by itself/);
   assert.doesNotMatch(belge, /<details|What to do/);
   assert.match(ciz({ sayi: 34, kesin: true, an: "x", urunler: urunler(34) }, "belge", "tr"), /<details>.*34 ürünü göster.*Item 34/);
   const nedenli = ciz({ sayi: 1, kesin: true, an: "x", urunler: urunler(1, "fiyat_sifir") }, "belge");
-  assert.match(nedenli, /What to do.*no price|no price.*What to do/);
+  assert.match(nedenli, /no price.*What to do.*correct it on the Products screen/);
+  assert.match(ciz({ sayi: 1, kesin: true, an: "x", urunler: urunler(1, "fiyat_sifir") }, "belge", "en", false), /tell the manager/);
+  // Uzun listede düzeltilecek ürün katlanmaz; öbürleri kendiliğinden gelir
+  const karisik = ciz({ sayi: 34, kesin: true, an: "x", urunler: [{ urunId: 99, ad: "Candle", neden: "fiyat_sifir" as const }, ...urunler(33)] }, "belge");
+  assert.match(karisik, /Candle.*no price.*<details>.*Show 33 more products.*Item 33.*<\/details>.*The other products reach the till by themselves/);
+  // Hiç stok bildirimi yok: adlar "kasaya gönderilmeyen"
+  const bildirimsiz = ciz({ sayi: 1, kesin: false, an: null, urunler: urunler(1, "fiyat_sifir") }, "belge");
+  assert.match(bildirimsiz, /Not sent to the till.*Item 1.*The other products reach/);
+  assert.doesNotMatch(bildirimsiz, /Not in the till/);
   assert.doesNotMatch(nedenli, /by themselves|Refresh products/);
   // Kasa sayıyı bildirdi, ad bilinmiyor: yine ne olacağı yazar
   const adsiz = ciz({ sayi: 1, kesin: false, an: null, urunler: [] }, "belge");
   assert.match(adsiz, /1 product is not on the till.*What happens next/);
   assert.doesNotMatch(adsiz, /stock report/);
   const pencerede = ciz({ sayi: 2, kesin: false, an: "x", urunler: urunler(2) }, "tamamla");
-  assert.match(pencerede, /You can still complete/);
+  assert.match(pencerede, /You can still complete.*Not seen on the till/);
   assert.doesNotMatch(pencerede, /data-kasa-bekliyor/);
 });

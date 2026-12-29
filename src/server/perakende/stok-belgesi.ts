@@ -3156,7 +3156,7 @@ export async function tamamlamaOnizlemesi(kisi: StokKisisi, belgeId: unknown, su
     if (sorular.length) onizleme.bolumSorulari = sorular;
   }
   if (b.durum === "taslak") {
-    const [sayildi, kasadaYok] = await Promise.all([sayilanYerler(db, b, kalemler), tamamlarkenKasadaYoklar(db, b.branchId, kalemler.filter((x) => x.adet > 0).map((x) => x.urunId))]);
+    const [sayildi, kasadaYok] = await Promise.all([sayilanYerler(db, b, kalemler), kasadaYokBilgisi(db, b.branchId, kalemler)]);
     if (sayildi.length) onizleme.sayildi = sayildi;
     if (kasadaYok) onizleme.kasadaYok = kasadaYok;
   }
@@ -3677,6 +3677,16 @@ async function kasaBelgesi(tx: Tx, subeId: string, belgeId: number, kasa: string
   return b;
 }
 
+/** Tamamla penceresinin kasada olmayan ürünleri: yalnız bilgidir, okunamaması tamamlamayı durdurmaz */
+async function kasadaYokBilgisi(db: DB, subeId: string, kalemler: readonly { urunId: number; adet: number }[]): Promise<KasadaYok | null> {
+  try {
+    return await tamamlarkenKasadaYoklar(db, subeId, kalemler.filter((x) => x.adet > 0).map((x) => x.urunId));
+  } catch (e) {
+    console.error("[stok belgesi] kasada olmayan ürünler okunamadı:", gunlukHatasi(e));
+    return null;
+  }
+}
+
 /** `durum`'un saklanan tekrar anahtarları (son gelenler); sonuç ve uygulandı türüne tek anahtar yeter */
 const DURUM_ANAHTAR_EN_COK = 32;
 
@@ -3798,8 +3808,8 @@ export async function sayimiKasayaDondur(tx: Tx, b: Belge, hedef: BelgeDurumu, k
  * Kasanın "bekliyor" bildirimi (sözleşme › `durum`): `yeniden_hesap` ve `egitim_degisti` onaylı sayımı yeni sürümle `kasada`'ya
  * döndürür (kasanın farkı ve onay silinir, yetkili yeniden onaylar); öbür nedenler belgenin durumunu ve sürümünü değiştirmez,
  * son bildirim olarak yazılır. Yalnız kasaya giden belgeye (`kasada`, `onaylandi`) yazılır; öbür durumda `belge_degisti`.
- * Tekrar ölçüsü belge, sürüm ve neden: aynı sürüme aynı nedenle gelen ikincisi (sayısı başka olsa da) `tekrar`, ilk yazılan
- * geçer; başka neden öncekinin yerine geçer. Sürüm değişince bildirim silinir (`yeniSurumle`). Belgeyi kasaya bağlamaz: kasa
+ * Tekrar ölçüsü belge, sürüm, neden ve sayı: başka neden öncekinin yerine geçer, aynı nedenin yeni sayısı (ürünlerin bir kısmı
+ * indi) sayıyı ve anını yeniler, işlem geçmişine yazılmaz; `yeniden_hesap` ve `egitim_degisti`'de sayıya bakılmaz. Sürüm değişince bildirim silinir (`yeniSurumle`). Belgeyi kasaya bağlamaz: kasa
  * kimliğini liste yazar (KP-46b)
  */
 export async function kasaDurumuYaz(
@@ -3812,10 +3822,13 @@ export async function kasaDurumuYaz(
     const b = await kasaBelgesi(tx, subeId, g.belge, g.kasa, "durum", g.anahtar);
     if (tekrarMi(b)) return b;
     const onceki = b.kasaBildirimleri?.durum;
-    if (onceki && onceki.surum === g.surum && onceki.neden === g.neden) return { tekrar: true };
+    const yeniden = (YENIDEN_HESAP_NEDENLERI as readonly string[]).includes(g.neden);
+    const sayi = tamSayi(g.sayi) ? g.sayi : null;
+    const yeniSayi = !yeniden && b.kasaDurumNeden === g.neden && b.kasaDurumSayi !== sayi && b.surum === g.surum && kasayaGider(b.durum as BelgeDurumu);
+    if (onceki && onceki.surum === g.surum && onceki.neden === g.neden && !yeniSayi) return { tekrar: true };
     if (b.surum !== g.surum || !kasayaGider(b.durum as BelgeDurumu)) throw new KasaBelgeHatasi("belge_degisti", { durum: b.durum, surum: b.surum });
     const an = new Date();
-    if ((YENIDEN_HESAP_NEDENLERI as readonly string[]).includes(g.neden) && b.tur === "sayim") {
+    if (yeniden && b.tur === "sayim") {
       const gc = gecis("kasa_yeniden", b.tur as BelgeTuru, b.durum as BelgeDurumu);
       if (!gc.ok) throw new KasaBelgeHatasi("belge_degisti", { durum: b.durum, surum: b.surum });
       if (bolumSayimiMi(b) && g.neden === "yeniden_hesap" && b.durum === "onaylandi") await reddiKaydet(tx, b);
@@ -3823,12 +3836,12 @@ export async function kasaDurumuYaz(
       await gecmiseYaz(tx, KASA, subeId, "Kasa onaylı sayımı yeniden hesaplatıyor", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.neden}${g.sayi != null ? ` (${g.sayi})` : ""}; yetkili yeniden onaylayacak`);
       return { tekrar: false };
     }
-    if (b.kasaDurumNeden === g.neden) return { tekrar: true };
+    if (b.kasaDurumNeden === g.neden && !yeniSayi) return { tekrar: true };
     await tx
       .update(s.magazaStokBelgeleri)
-      .set({ kasaDurumNeden: g.neden, kasaDurumSayi: tamSayi(g.sayi) ? g.sayi : null, kasaDurumAt: an, kasaBildirimleri: bildirimKaydi(b, "durum", g), updatedAt: an })
+      .set({ kasaDurumNeden: g.neden, kasaDurumSayi: sayi, kasaDurumAt: an, kasaBildirimleri: bildirimKaydi(b, "durum", g), updatedAt: an })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
-    await gecmiseYaz(tx, KASA, subeId, "Kasa stok belgesini bekletiyor", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.neden}${g.sayi != null ? ` (${g.sayi})` : ""}`);
+    if (!yeniSayi) await gecmiseYaz(tx, KASA, subeId, "Kasa stok belgesini bekletiyor", `${belgeEtiketi(b)}, sürüm ${b.surum}: ${g.neden}${g.sayi != null ? ` (${g.sayi})` : ""}`);
     return { tekrar: false };
   });
 }

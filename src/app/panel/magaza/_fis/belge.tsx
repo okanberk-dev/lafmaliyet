@@ -188,6 +188,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
           d={d}
           dil={k.dil}
           yerel={k.yerel}
+          yetkili={yetkili}
           kasa={kasa?.durum ?? "destekliyor"}
           numuneKasaEski={!!kasa && kasa.durum === "destekliyor" && belge.neden === "numune" && !numuneSeviyede(kasa.seviye)}
           denemeUyari={denemeUyari}
@@ -212,7 +213,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
  * `numuneKasaEski`: tamamlanmış numune çıkışı ve kasa numuneyi bilmiyor (S-14): liste ona vermez, kasa güncellenince alır.
  * `denemeUyari`: belge denemede uygulandı ve kasa hâlâ denemede ya da belgeyi devrediyor; yeniden girilmeyeceğini söyler
  */
-function DurumKarti({ b, tur, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }: { b: BelgeBasligi; tur: FisTuru; d: FisDurumu; dil: SubeDili; yerel: string; kasa: string; numuneKasaEski: boolean; denemeUyari: DenemeNotu | null }) {
+function DurumKarti({ b, tur, d, dil, yerel, yetkili, kasa, numuneKasaEski, denemeUyari }: { b: BelgeBasligi; tur: FisTuru; d: FisDurumu; dil: SubeDili; yerel: string; yetkili: boolean; kasa: string; numuneKasaEski: boolean; denemeUyari: DenemeNotu | null }) {
   const fm = fisMetinleri(dil);
   const om = onayMetinleri(dil);
   const uygulandi = fisUygulandi(d);
@@ -234,7 +235,7 @@ function DurumKarti({ b, tur, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }
       </p>
       {neden ? <p className="text-sm break-words text-ink">{om.nedenSatiri(neden)}</p> : null}
       {b.kasadaYok ? (
-        <KasadaYokKarti veri={b.kasadaYok} dil={dil} yer="belge" an={b.kasadaYok.an ? <Zaman iso={b.kasadaYok.an} yerel={yerel} /> : null} />
+        <KasadaYokKarti veri={b.kasadaYok} dil={dil} yer="belge" yetkili={yetkili} an={b.kasadaYok.an ? <Zaman iso={b.kasadaYok.an} yerel={yerel} /> : null} />
       ) : bekleme ? (
         <Uyari ton="warn">
           <span data-kasa-bekliyor="">{bekleme}</span>

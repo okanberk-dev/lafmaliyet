@@ -86,6 +86,7 @@ export function FisTamamla({
   sube,
   kisiId,
   dil,
+  yetkili,
   yer = "ekran",
   onAcilis,
   onBitti,
@@ -97,6 +98,8 @@ export function FisTamamla({
   sube: string;
   kisiId: number;
   dil: SubeDili;
+  /** Ürünü panelde düzeltebilen (yönetici, müdür): kasaya gitmeyen ürünün yönergesi */
+  yetkili: boolean;
   yer?: "ekran" | "liste";
   /** Pencere açılmadan önce (okutma ekranı: bu telefonun kuyruğunu göndermeyi dener) */
   onAcilis?: () => Promise<unknown>;
@@ -327,7 +330,7 @@ export function FisTamamla({
                   </details>
                 </div>
               ) : null}
-              {veri.kasadaYok ? <KasadaYokKarti veri={veri.kasadaYok} dil={dil} yer="tamamla" an={veri.kasadaYok.an ? anMetni(veri.kasadaYok.an, dil, saatDilimi) : null} /> : null}
+              {veri.kasadaYok ? <KasadaYokKarti veri={veri.kasadaYok} dil={dil} yer="tamamla" yetkili={yetkili} an={veri.kasadaYok.an ? anMetni(veri.kasadaYok.an, dil, saatDilimi) : null} /> : null}
               {veri.kaynagaBak ? (
                 <Uyari ton="warn">
                   <span data-kaynaga-bak="">{fm.kaynagaBak}</span>

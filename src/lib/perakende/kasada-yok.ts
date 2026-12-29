@@ -33,11 +33,14 @@ export interface KasadaYokUrunu {
 export interface KasadaYok {
   /** Kasada olmayan ürün sayısı: bekleyen belgede kasanın bildirdiği (eski kasa bildirmeyebilir), Tamamla'da bulunan */
   sayi: number | null;
-  /** Adların hepsi gerçekten kasada yok. Değilse son bildirimde görünmeyenlerdir; bir kısmı sonradan inmiş olabilir */
+  /**
+   * Adların hepsi gerçekten kasada yok. Değilse son bildirimde görünmeyenlerdir (bir kısmı sonradan inmiş olabilir); hiç bildirim
+   * yoksa (`an` null) kasaya gönderilmeyenlerdir (önce inmiş, sonra satıştan kalkmış olabilir)
+   */
   kesin: boolean;
   /** Adların dayandığı stok bildiriminin anı */
   an: string | null;
-  /** Bilinen adlar, ada göre; kasanın sayısından az olabilir */
+  /** Bilinen adlar: önce panelde düzeltilecekler, sonra ada göre; kasanın sayısından az olabilir */
   urunler: KasadaYokUrunu[];
 }
 
@@ -45,7 +48,7 @@ export interface KasadaYok {
 const menuyleIndi = (u: KasadaYokAdayi, menuAt: Date | null): boolean => !u.neden && menuAt !== null && u.guncellendi <= menuAt;
 
 const satirlar = (l: readonly KasadaYokAdayi[]): KasadaYokUrunu[] =>
-  [...l].sort((a, b) => a.ad.localeCompare(b.ad, "tr") || a.urunId - b.urunId).map((u) => ({ urunId: u.urunId, ad: u.ad, ...(u.neden ? { neden: u.neden } : {}) }));
+  [...l].sort((a, b) => Number(!a.neden) - Number(!b.neden) || a.ad.localeCompare(b.ad, "tr") || a.urunId - b.urunId).map((u) => ({ urunId: u.urunId, ad: u.ad, ...(u.neden ? { neden: u.neden } : {}) }));
 
 /** Bildirimde olmayanlar; bildirim hiç gelmediyse yalnız kasaya hiç gönderilmeyenler bilinir */
 const gorunmeyen = (urunler: readonly KasadaYokAdayi[], ozet: KasaninBildikleri["ozet"]) => urunler.filter((u) => (ozet ? !ozet.urunler.has(u.urunId) : u.neden !== null));
@@ -57,8 +60,11 @@ export function bekleyenKasadaYok(urunler: readonly KasadaYokAdayi[], k: Kasanin
     const inmeyen = l.filter((u) => !menuyleIndi(u, k.menuAt));
     if (inmeyen.length >= k.sayi) l = inmeyen;
   }
-  return { sayi: k.sayi, kesin: k.sayi !== null && l.length > 0 && l.length <= k.sayi, an: k.ozet?.an.toISOString() ?? null, urunler: satirlar(l) };
+  return { sayi: k.sayi, kesin: k.ozet !== null && k.sayi !== null && l.length > 0 && l.length <= k.sayi, an: k.ozet?.an.toISOString() ?? null, urunler: satirlar(l) };
 }
+
+/** Kasaya kendiliğinden gelecek ürün var mı (yalnız panelde düzeltilecekler kaldıysa yok); bilinmiyorsa var sayılır */
+export const kendiligindenGelecek = (v: KasadaYok): boolean => v.an === null || !v.urunler.length || v.urunler.some((u) => !u.neden) || (v.sayi ?? 0) > v.urunler.length;
 
 /** Tamamlanmak üzere olan belge: kasada görünmeyen ürün yoksa ya da kasa hiç stok bildirmediyse null */
 export function tamamlarkenKasadaYok(urunler: readonly KasadaYokAdayi[], k: KasaninBildikleri): KasadaYok | null {
