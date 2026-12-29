@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, test } from "node:test";
 
 import { useBarkodOkuyucu } from "../src/components/barkod/use-barkod-okuyucu";
+import type { IslemSonucu } from "../src/lib/barkod/okutma";
+import { ARALIK_UST_MS, EN_AZ_UZUNLUK, GEC_SONEK_MS } from "../src/lib/barkod/algilayici";
 import { depoAc } from "../src/components/magaza/sayim-depo";
 import { ERKEN_OKUTMA_SCRIPT } from "../src/lib/perakende/erken-okutma";
 import { okutmaSayfasi } from "../src/lib/perakende/okutma-kabugu";
@@ -31,8 +33,8 @@ class Oge extends EventTarget {
   matches(secici: string) {
     return secici.endsWith(" [data-barkod-kutusu]") && okuyucuAcik && this.tagName === "INPUT" && !(this as unknown as Kutu).baska;
   }
-  closest() {
-    return null;
+  closest(secici: string) {
+    return this.matches(` ${secici}`) ? this : null;
   }
   getAttribute() {
     return null;
@@ -60,9 +62,10 @@ class Kutu extends Oge {
     this.value = this.#deger.slice(0, a) + x + this.#deger.slice(b);
   }
   focus() {
-    (document as unknown as { activeElement: unknown }).activeElement = this;
+    odakla(this);
   }
 }
+const odakla = (o: Oge) => void ((ortam.document as unknown as { activeElement: Oge }).activeElement = o);
 class Girdi extends Event {
   data: string | null;
   inputType: string;
@@ -73,6 +76,14 @@ class Girdi extends Event {
   }
 }
 
+class Tus extends Event {
+  key: string;
+  constructor(tur: string, o: EventInit & { key: string }) {
+    super(tur, o);
+    this.key = o.key;
+  }
+}
+
 let ortam: SahteOrtam;
 let govde: Oge;
 let kutu: Kutu;
@@ -80,6 +91,7 @@ let kutu: Kutu;
 let ekranVar = true;
 let okuyucuAcik = true;
 let gozcu: (() => void) | null = null;
+let konum = { pathname: "" };
 const eski: Record<string, unknown> = {};
 
 beforeEach(() => {
@@ -89,9 +101,9 @@ beforeEach(() => {
   Object.assign(ortam.document, {
     body: govde,
     activeElement: govde,
-    querySelector: (s: string) => (!ekranVar ? null : s.includes("data-barkod-kutusu") ? kutu : govde),
+    querySelector: (s: string) => (!ekranVar ? null : !s.includes("data-barkod-kutusu") ? govde : okuyucuAcik ? kutu : null),
   });
-  const sahte = { Element: Oge, HTMLElement: Oge, HTMLInputElement: Kutu, HTMLTextAreaElement: class {}, HTMLSelectElement: class {}, InputEvent: Girdi };
+  const sahte = { Element: Oge, HTMLElement: Oge, HTMLInputElement: Kutu, HTMLTextAreaElement: class {}, HTMLSelectElement: class {}, InputEvent: Girdi, KeyboardEvent: Tus };
   for (const [ad, d] of Object.entries(sahte)) [eski[ad], g[ad]] = [g[ad], d];
 });
 afterEach(() => {
@@ -104,7 +116,7 @@ const betik = (pathname = "/panel/magaza/sayim/7") =>
   new Function("window", "document", "location", "MutationObserver", ERKEN_OKUTMA_SCRIPT)(
     ortam.window,
     ortam.document,
-    { pathname },
+    (konum = { pathname }),
     class {
       constructor(f: () => void) {
         gozcu = f;
@@ -126,36 +138,35 @@ const alan = (e: Event, zaman: number) => {
   Object.defineProperty(e, "timeStamp", { value: zaman });
   return e;
 };
-/** Tuşa basılır; yutulmazsa karakter odaktaki kutuya düşer */
+/** Tuşa basılır; yutulmazsa karakter odaktaki kutuya düşer. Durduruldu mu (Tab odağı taşımaz, Enter düğmeye basmaz) */
 const tusla = (key: string, zaman: number) => {
   const e = alan(Object.assign(new Event("keydown", { cancelable: true }), { key, keyCode: 0, shiftKey: false, ctrlKey: false, altKey: false, metaKey: false, isComposing: false, repeat: false }), zaman);
   const hedef = odaktaki();
   ortam.window.dispatchEvent(e);
   if (!e.defaultPrevented && key.length === 1 && hedef instanceof Kutu) hedef.setRangeText(key, hedef.selectionStart, hedef.selectionEnd);
+  if (!e.defaultPrevented && key === "Backspace" && hedef instanceof Kutu) hedef.value = hedef.value.slice(0, -1);
+  return e.defaultPrevented;
 };
-const okut = (kod: string, zaman: number, sonek = true) => {
+const okut = (kod: string, zaman: number, sonek: string | null = "Enter") => {
   [...kod].forEach((c, i) => tusla(c, zaman + i * 5));
-  if (sonek) tusla("Enter", zaman + kod.length * 5);
+  return sonek !== null && tusla(sonek, zaman + kod.length * 5);
 };
-/** DataWedge'in dize biçimi: metin odaktaki kutuya tek seferde girer */
-const dizeyle = (kod: string, zaman: number, cancelable = true) => {
-  const hedef = odaktaki();
+/** DataWedge'in dize biçimi: metin odaktaki kutuya, odak düğmedeyse imlecin kaldığı okutma kutusuna tek seferde girer */
+const dizeyle = (kod: string, zaman: number, cancelable = true, sonek = "Enter") => {
+  const hedef = odaktaki() instanceof Kutu ? odaktaki() : kutu;
   const e = alan(new Girdi("beforeinput", { data: kod, inputType: "insertText", cancelable }), zaman);
   ortam.window.dispatchEvent(e);
   if (!e.defaultPrevented && hedef instanceof Kutu) hedef.setRangeText(kod, hedef.selectionStart, hedef.selectionEnd);
-  tusla("Enter", zaman + 2);
+  return tusla(sonek, zaman + 2);
 };
-/** Ekran dinlemeye başlar */
-const ekran = (hazir = true) => {
+/** Ekran dinlemeye başlar. `bekletilen`: ekran hazır olana kadar okutmaların biriktiği sıra */
+const ekran = (bekletilen?: { current: IslemSonucu[] | null }) => {
   const alinan: string[] = [];
-  const s = sahne(
-    (p: { hazir: boolean }) => {
-      useBarkodOkuyucu({ etkin: true, hazir: p.hazir, onOkut: (o) => void alinan.push(o.kod), onHata: (h) => void alinan.push(`hata:${h.kod}`), tekrarSustur: false, ses: false, titresim: false });
-      return null;
-    },
-    { hazir },
-  );
-  return { alinan, hazirla: () => s.ciz({ hazir: true }), kaldir: () => s.kaldir() };
+  const s = sahne(() => {
+    useBarkodOkuyucu({ etkin: true, bekletilen, onOkut: (o) => void alinan.push(o.kod), onHata: (h) => void alinan.push(`hata:${h.kod}`), tekrarSustur: false, ses: false, titresim: false });
+    return null;
+  }, {});
+  return { alinan, kaldir: () => s.kaldir() };
 };
 const sessizlik = () => new Promise((r) => setTimeout(r, 200));
 
@@ -195,19 +206,20 @@ test("sayfa tam okutmanın ortasında hazır olursa kod bölünmez", () => {
   }
 });
 
-test("ekran saklanan bölümü geri getirene kadar okutmalar bekler, sonra sırayla gelir; arada kutuda barkod kalmaz", () => {
+test("ekran saklanan bölümü geri getirene kadar okutmalar sırayla bekler; arada kutuda barkod kalmaz", () => {
   betik();
   gorun();
   okut(HAVLU, 1000);
   [...TEPSI].slice(0, 6).forEach((c, i) => tusla(c, 1300 + i * 5));
-  const e = ekran(false);
+  const bekletilen: { current: IslemSonucu[] | null } = { current: [] };
+  const e = ekran(bekletilen);
   [...TEPSI].slice(6).forEach((c, i) => tusla(c, 1330 + i * 5));
   tusla("Enter", 1365);
   assert.deepEqual([e.alinan, kutu.value], [[], ""]);
-  e.hazirla();
-  assert.deepEqual(e.alinan, [HAVLU, TEPSI]);
+  assert.deepEqual(bekletilen.current?.map((x) => x.tur === "okundu" && x.okutma.kod), [HAVLU, TEPSI]);
+  bekletilen.current = null;
   okut(HAVLU, 1700);
-  assert.deepEqual(e.alinan, [HAVLU, TEPSI, HAVLU]);
+  assert.deepEqual(e.alinan, [HAVLU]);
   e.kaldir();
 });
 
@@ -215,7 +227,7 @@ test("son eksiz okuyucunun kodu da gelir; elle yazılan kutuda kalır", async ()
   betik();
   gorun();
   [..."12"].forEach((c, i) => tusla(c, 1000 + i * 150));
-  okut(HAVLU, 1500, false);
+  okut(HAVLU, 1500, null);
   const e = ekran();
   await sessizlik();
   assert.deepEqual([e.alinan, kutu.value], [[HAVLU], "12"]);
@@ -239,10 +251,13 @@ test("başka kutuya yazılan karışmaz; okutma ekranı olmayan sayfada tuş sak
   kutu.focus();
   okut(HAVLU, 1500);
   assert.equal(kutu.value, HAVLU);
+  kutu.value = "";
+  odakla(new Oge("BUTTON"));
+  assert.deepEqual([dizeyle(HAVLU, 1700), okut(TEPSI, 1800), kutu.value], [false, false, HAVLU]);
   okuyucuAcik = true;
 
   // Kapanmış belge: sonradan yeniden açılırsa eski tuşlar okutma olmasın
-  (ortam.document as unknown as { activeElement: Oge }).activeElement = govde;
+  odakla(govde);
   ekranVar = false;
   betik();
   okut(HAVLU, 2000);
@@ -286,13 +301,76 @@ test("React etkileri bir tuşun ortasında çalıştırırsa o okutma iki kez sa
   assert.deepEqual([e.alinan, kutu.value], [[HAVLU, TEPSI], ""]);
   e.kaldir();
 
-  // Kutu daha görünmeden: tuş gövdeye gider, etki onun ortasında çalışınca da bir kez sayılır
+  // Kutu daha görünmeden: karakter gövdeye gider, etki onun ortasında çalışınca da bir kez sayılır
   betik();
-  (ortam.document as unknown as { activeElement: Oge }).activeElement = govde;
-  [...HAVLU].forEach((c, i) => tusla(c, 2000 + i * 5));
+  odakla(govde);
   let f: ReturnType<typeof ekran> | undefined;
-  ortam.window.addEventListener("keydown", () => (f ??= ekran()), { capture: true, once: true });
+  [...HAVLU].forEach((c, i) => {
+    if (i === 12) ortam.window.addEventListener("keydown", () => (f ??= ekran()), { capture: true, once: true });
+    tusla(c, 2000 + i * 5);
+  });
   tusla("Enter", 2065);
   assert.deepEqual(f?.alinan, [HAVLU]);
   f?.kaldir();
+});
+
+test("odak düğmedeyken dize biçiminde gelen okutma da sayılır: barkod kutuya, son eki düğmeye gitmez", () => {
+  betik();
+  gorun();
+  odakla(new Oge("BUTTON"));
+  assert.equal(dizeyle(HAVLU, 1000), true, "Enter düğmeye basmaz");
+  dizeyle(TEPSI, 1300, true, "Tab");
+  assert.equal(kutu.value, "");
+  // Kancanın saymadığı metin tutulmaz
+  assert.equal(dizeyle("1234567890", 1600), false);
+  assert.equal(kutu.value, "1234567890");
+  kutu.value = "";
+  const e = ekran();
+  assert.deepEqual([e.alinan, kutu.value], [[HAVLU, TEPSI], ""]);
+  e.kaldir();
+});
+
+test("Tab son ekli okutmanın Tab'ı odağı taşımaz; klavyeyle gezinenin Tab'ı taşır", () => {
+  betik();
+  gorun();
+  assert.equal(tusla("Tab", 500), false, "okutma yok");
+  assert.deepEqual([okut(HAVLU, 1000, "Tab"), okut(TEPSI, 1300, "Tab"), dizeyle(HAVLU, 1600, true, "Tab")], [true, true, true]);
+  assert.equal(tusla("Tab", 2600), false, "okutmadan sonra gezinen");
+  [..."1234567"].forEach((c, i) => tusla(c, 3000 + i * 150));
+  assert.equal(tusla("Tab", 3950), false, "elle yazdıktan sonra gezinen");
+  assert.deepEqual([EN_AZ_UZUNLUK, GEC_SONEK_MS, ARALIK_UST_MS * (EN_AZ_UZUNLUK - 1)], [6, 300, 175], "betikteki eşikler");
+  const e = ekran();
+  assert.deepEqual([e.alinan, kutu.value], [[HAVLU, TEPSI, HAVLU], "1234567"]);
+  e.kaldir();
+});
+
+test("başka belgeye geçilince öncekinde okutulan ona yazılmaz, geri dönülünce de", () => {
+  betik("/panel/magaza/sayim/7");
+  gorun();
+  okut(HAVLU, 1000);
+  konum.pathname = "/panel/magaza/sayim/8";
+  const sekiz = ekran();
+  assert.deepEqual(sekiz.alinan, []);
+  sekiz.kaldir();
+  konum.pathname = "/panel/magaza/sayim/7";
+  const yedi = ekran();
+  assert.deepEqual(yedi.alinan, []);
+  yedi.kaldir();
+});
+
+test("hazır olmadan elle yazılan sırasıyla işlenir: silinen karakter ve Enter yerinde", () => {
+  betik();
+  gorun();
+  const gonderilen: string[] = [];
+  kutu.addEventListener("keydown", (e) => {
+    if ((e as Tus).key !== "Enter") return;
+    gonderilen.push(kutu.value);
+    kutu.value = "";
+  });
+  const yaz = (tuslar: string[], zaman: number) => tuslar.forEach((k, i) => tusla(k, zaman + i * 150));
+  yaz([..."12", "Backspace", "3", "Enter"], 1000);
+  yaz([..."45"], 3000);
+  const e = ekran();
+  assert.deepEqual([e.alinan, gonderilen, kutu.value], [[], ["13"], "45"]);
+  e.kaldir();
 });

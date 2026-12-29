@@ -16,6 +16,9 @@ import { before, beforeEach, test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { createContext, isValidElement, useEffect, type ComponentProps, type Context, type ReactElement, type ReactNode } from "react";
 
+import { sonucuBildir } from "../src/components/barkod/geri-bildirim";
+import { okunamadiMetni } from "../src/lib/barkod/metin";
+import type { IslemSonucu } from "../src/lib/barkod/okutma";
 import type { SayimBolumDurumu, SayilanBolumler } from "../src/lib/perakende/bolum-sayimi";
 
 import { sahne, sahteOrtam, yazi, type Sahne } from "./helpers/kanca-sahnesi";
@@ -44,9 +47,11 @@ let adSonucu: "ok" | "yok" | { ok: false; error: string; kesin: true } = "ok";
 let adiDegisen: number | null = null;
 const depo = new Map<string, unknown>();
 const yerel = new Map<string, string>();
-let okuyucu: { onOkut: (x: { kod: string }) => unknown; etkin: boolean; hazir?: boolean };
-/** Okuyucu okutmayı vermeye başlayınca (sayfa hazır olmadan okutulanlar o an gelir) */
+let okuyucu: { onOkut: (x: { kod: string }) => unknown; etkin: boolean; bekletilen?: unknown };
+/** Kutu ve okuyucu dinlemeye başlayınca (sayfa hazır olmadan okutulanlar o an gelir) */
 let dinleyince: () => void = () => {};
+/** Sözlüğün sunucudan yanıtı bu söz tutulunca gelir */
+let sozlukSozu: Promise<unknown> = Promise.resolve();
 const AD: Record<number, string> = { 1: "Shelf A", 2: "Shelf B", 3: "Shelf C" };
 
 const sayimVerisi = (): SayilanBolumler => ({
@@ -96,8 +101,8 @@ before(async () => {
     useBarkodOkuyucu: (o: typeof okuyucu) => {
       okuyucu = o;
       useEffect(() => {
-        if (o.etkin && o.hazir !== false) dinleyince();
-      }, [o.etkin, o.hazir]);
+        if (o.etkin) dinleyince();
+      }, [o.etkin]);
     },
   });
   sahte(src("components/magaza/sayim-depo.ts"), {
@@ -106,6 +111,7 @@ before(async () => {
   });
   sahte(src("components/magaza/sayim-gonder.ts"), {
     sayimIstegi: async (adres: string) => {
+      if (!adres.includes("belge=")) await sozlukSozu;
       if (agYok || !adres.includes("belge=")) return { ok: false, status: 503, headers: new Headers(), json: async () => ({}) };
       return { ok: true, status: 200, headers: new Headers(), json: async () => ({ belge: belge(), ozet: { urun: 0, adet: 0 }, urunler: [], bilinmeyenler: [], kapsamUrun: null, son: [], ...bolumluk() }) };
     },
@@ -123,6 +129,7 @@ beforeEach(() => {
   yerel.clear();
   depo.clear();
   dinleyince = () => {};
+  sozlukSozu = Promise.resolve();
 });
 
 const otur = async () => {
@@ -618,13 +625,97 @@ test("yeni bölüm yalnız yeri verilen belgede: çıkışta ve transferde liste
   kapat();
 });
 
-test("sayfa hazır olmadan okutulan, telefonda saklanan bölüme yazılır: okuyucu bölüm geri gelmeden okutma vermez", async () => {
+// ---------------------------------------------------------------- Sayfa hazır olmadan okutulanlar
+
+const HAVLU = "8680000000013";
+const TEPSI = "8680000000044";
+/** Sağlaması tutmayan kod */
+const BOZUK = "8680000000091";
+/** İşleyiciden çıkan sonuçlar, okuyucunun ve okutma kutusunun ortak yolundan ekrana gelir */
+const gelir = (...kodlar: string[]) => {
+  for (const kod of kodlar) {
+    const o = { kod, kaynak: "metin" as const, zaman: 0, bicim: "ean_13" as const };
+    const x: IslemSonucu = kod === BOZUK ? { tur: "okunamadi", hata: { ...o, neden: "saglama" } } : { tur: "okundu", okutma: o };
+    sonucuBildir(x, okuyucu as Parameters<typeof sonucuBildir>[1]);
+  }
+};
+const bekleyenler = () => [...depo.values()].flatMap((x) => ((x as { bekleyen?: { olay?: { barkod: string; bolumId?: number } }[] }).bekleyen ?? []).map((o) => o.olay?.barkod));
+const RET = okunamadiMetni("saglama", "en");
+
+test("sayfa hazır olmadan okutulan, telefonda saklanan bölüme yazılır: çok bölümlü sayımda ret, mal kabulde varsayılan bölüm değil", async () => {
+  const mal: Partial<Props> = { tur: "mal_kabul", belge: { ...belge(), durum: "taslak", kapsam: "tam", bolumSayimi: undefined } as Props["belge"], bolumler: { ...bolumluk(), varsayilanBolum: 1 } };
+  for (const ek of [{}, mal]) {
+    agYok = true;
+    depo.clear();
+    yerel.set(KIMLIK, "2");
+    yerel.set(AN, String(Date.now()));
+    dinleyince = () => gelir(HAVLU);
+    const { s, kapat } = await ac(ek);
+    assert.equal(secili(s), 2);
+    assert.deepEqual(bekleyenBolumler(), [2]);
+    kapat();
+  }
+});
+
+test("okutma kutusunun kendi yolu (dize biçimi) da ekranın bekletme sırasından geçer", async () => {
+  const { s, kapat } = await ac();
+  const { value } = s.tek((e) => !!(e.props.value as { taniyor?: unknown } | undefined)?.taniyor).props as { value: { bekletilen: unknown } };
+  assert.ok(value.bekletilen);
+  assert.equal(value.bekletilen, okuyucu.bekletilen);
+  kapat();
+
+  const ortam = sahteOrtam();
+  const [alinan, bekletilen] = [[] as string[], { current: [] as IslemSonucu[] | null }];
+  type K = ComponentProps<typeof kutuModulu.OkutmaKutusu>;
+  const k = sahne<K>(
+    kutuModulu.OkutmaKutusu,
+    { dil: "en", onOkut: (o) => void alinan.push(o.kod) },
+    { baglam: new Map<Context<unknown>, unknown>([[kutuModulu.OkunamayanKod as Context<unknown>, { taniyor: () => false, onHata: () => {}, bekletilen }]]) },
+  );
+  const el = Object.assign(new EventTarget(), { value: "", closest: () => null });
+  (k.tek((e) => "data-barkod-kutusu" in e.props).props.ref as { current: unknown }).current = el;
+  k.ciz({ kamera: true });
+  const dize = (data: string) => el.dispatchEvent(Object.assign(new Event("beforeinput", { cancelable: true }), { data, inputType: "insertText" }));
+  dize(HAVLU);
+  dize(BOZUK);
+  assert.deepEqual([alinan, bekletilen.current?.map((x) => x.tur)], [[], ["okundu", "okunamadi"]]);
+  bekletilen.current = null;
+  dize(TEPSI);
+  assert.deepEqual(alinan, [TEPSI]);
+  k.kaldir();
+  ortam.kaldir();
+});
+
+test("sayfa hazır olmadan okutulan, sağlaması tutmayan ama katalogda olan barkod sözlük okununca sırasında yazılır", async () => {
   agYok = true;
   yerel.set(KIMLIK, "2");
   yerel.set(AN, String(Date.now()));
-  dinleyince = () => void okuyucu.onOkut({ kod: "8680000000013" });
+  depo.set("asilpos.sayim.sozluk:nairobi", { etag: "x", urunler: [[7, BOZUK, "Tray", "adet", "", 0]] });
+  dinleyince = () => gelir(HAVLU, BOZUK, TEPSI);
   const { s, kapat } = await ac();
-  assert.equal(secili(s), 2);
-  assert.deepEqual(bekleyenBolumler(), [2]);
+  assert.deepEqual(bekleyenler(), [HAVLU, BOZUK, TEPSI]);
+  assert.ok(!yazi(s.agac).includes(RET));
+  kapat();
+});
+
+test("sözlük hiç gelmezse bekletilen okutmalar takılmaz; okunamayanın nedeni ardından gelen okutmayla silinmez", async (t) => {
+  const kur = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", ((f: () => void, ms = 0) => kur(f, Math.min(ms, 60))) as typeof setTimeout);
+  agYok = true;
+  yerel.set(KIMLIK, "2");
+  yerel.set(AN, String(Date.now()));
+  sozlukSozu = new Promise(() => {});
+  dinleyince = () => gelir(HAVLU, BOZUK, TEPSI);
+  const { s, kapat } = await ac();
+  assert.deepEqual(bekleyenler(), [HAVLU], "okunan kod sözlüğü beklemez");
+  gelir(HAVLU);
+  await new Promise((r) => kur(r, 80));
+  await otur();
+  assert.deepEqual(bekleyenler(), [HAVLU, TEPSI, HAVLU]);
+  assert.ok(yazi(s.agac).includes(RET));
+  gelir(TEPSI);
+  await otur();
+  assert.deepEqual(bekleyenler(), [HAVLU, TEPSI, HAVLU, TEPSI], "sonraki okutma beklemez");
+  assert.ok(!yazi(s.agac).includes(RET));
   kapat();
 });

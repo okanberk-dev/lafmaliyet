@@ -3,9 +3,9 @@
 import { useEffect, useRef } from "react";
 
 import { kutudaMetinOkutmasi, metinSonekiMi, OkutmaAlgilayici, tekSeferdeMetinMi, type AlgilayiciKarari, type OlayAni } from "@/lib/barkod/algilayici";
-import { OkutmaIsleyici, type IslemSonucu, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
+import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
 
-import { sonucuBildir } from "./geri-bildirim";
+import { sonucuBildir, type Bekletilen } from "./geri-bildirim";
 import { anligaDon, anlikOf, kutuyaYaz, odaktakiAnlik, type KutuAnligi } from "./kutu-deger";
 
 /*
@@ -44,8 +44,8 @@ declare global {
 export interface BarkodOkuyucuSecenekleri {
   /** Dinleyici kurulsun mu (okuyucuEtkin(şube)); false iken hiçbir şey dinlenmez */
   etkin: boolean;
-  /** Ekran okutmayı yazmaya hazır mı (varsayılan true); değilken okunanlar bekler, hazır olunca sırayla verilir */
-  hazir?: boolean;
+  /** Ekran hazır olana kadar okunanların biriktiği sıra (geri-bildirim.ts › sonucuBildir) */
+  bekletilen?: Bekletilen;
   onOkut: (okutma: Okutma) => void;
   /** Okunamadı (EAN/UPC sağlama hanesi tutmadı ya da metin barkod olamaz) */
   onHata?: (hata: OkutmaHatasi) => void;
@@ -66,18 +66,10 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
   useEffect(() => {
     ref.current = secenekler;
   });
-  const { etkin, hazir = true } = secenekler;
-  const bekleyenler = useRef<IslemSonucu[]>([]);
-  useEffect(() => {
-    if (hazir) for (const x of bekleyenler.current.splice(0)) sonucuBildir(x, ref.current);
-  }, [hazir]);
+  const { etkin } = secenekler;
 
   useEffect(() => {
     if (!etkin) return;
-    const bildir = (x: IslemSonucu) => {
-      if (ref.current.hazir ?? true) sonucuBildir(x, ref.current);
-      else bekleyenler.current.push(x);
-    };
     const algilayici = new OkutmaAlgilayici();
     const isleyici = new OkutmaIsleyici({ tekrarSustur: ref.current.tekrarSustur ?? true });
     /** Dizideki her karakterden hemen önce odaktaki kutunun hâli (sıra numarasıyla) */
@@ -89,7 +81,7 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
         const a = anliklar.get(k.okutma.ilkSira);
         if (a) anligaDon(a);
         isleyici.tekrarSustur = ref.current.tekrarSustur ?? true;
-        bildir(isleyici.isle(k.okutma.kod, "okuyucu", zaman));
+        sonucuBildir(isleyici.isle(k.okutma.kod, "okuyucu", zaman), ref.current);
       }
       // Yutulanlar, geldiklerinde odakta olan kutuya geri yazılır (arada odak başka kutuya geçmiş olabilir)
       if (k.geriYaz) kutuyaYaz(k.geriYazSira !== undefined ? (anliklar.get(k.geriYazSira)?.el ?? null) : document.activeElement, k.geriYaz);
@@ -147,7 +139,7 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
     };
     const okut = (kod: string, zaman: number) => {
       isleyici.tekrarSustur = ref.current.tekrarSustur ?? true;
-      bildir(isleyici.isle(kod, "metin", zaman));
+      sonucuBildir(isleyici.isle(kod, "metin", zaman), ref.current);
     };
 
     /** Tuş yutuldu mu */
@@ -187,12 +179,21 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
       return k.yut;
     };
 
-    // Betikler inmeden gelenler: kutuya düşmesi durdurulan karakter okutma çıkmazsa kutuya yazılır
+    // Betikler inmeden gelenler: okutma çıkmazsa kutuda durdurulan karakter yazılır, silme siler, Enter elle yazılanı gönderir
     for (const e of window.__erkenOkutma?.() ?? []) {
       const kutu = e.target instanceof Element ? e.target : null;
       const durduruldu = e.defaultPrevented;
       if (!(e instanceof InputEvent)) {
-        if (!tusa(e) && durduruldu && e.key.length === 1) kutuyaYaz(kutu, e.key);
+        if (tusa(e) || !durduruldu) continue;
+        const a = anlikOf(kutu);
+        if (e.key.length === 1) kutuyaYaz(kutu, e.key);
+        else if (e.key === "Backspace" && a?.tur === "yazi") anligaDon({ ...a, deger: a.deger.slice(0, -1), bas: null, son: null });
+        else if (e.key === "Enter") kutu?.dispatchEvent(new KeyboardEvent("keydown", e));
+        continue;
+      }
+      if (!kutu?.closest("[data-barkod-kutusu]")) {
+        metinOnce(e);
+        metinSonra(e);
         continue;
       }
       const data = e.data ?? "";

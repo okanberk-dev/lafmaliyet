@@ -3,8 +3,9 @@
 import { AlertTriangle, CloudOff, FileSpreadsheet, Loader2, RotateCcw, ScanBarcode, Send, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, startTransition, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 
+import { sonucuBildir } from "@/components/barkod/geri-bildirim";
 import type { KameraGorunumu, KameraSatiri } from "@/components/barkod/kamera-okutma";
 import { OkunamayanKod, OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
@@ -14,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { KAMERA_YENILE_ANAHTARI, kameraYeriOku } from "@/lib/barkod/kamera-anahtar";
 import { barkodMetinleri, okunamadiMetni } from "@/lib/barkod/metin";
-import type { Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
+import type { IslemSonucu, Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
 import { adetPlani, okutmaTurlari, satiraYerlestir } from "@/lib/barkod/okutma-listesi";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { barkodDuzeltmeMetinleri } from "@/lib/perakende/barkod-duzeltme-metin";
@@ -182,6 +183,8 @@ const bolumKimligiAnahtari = (belge: number) => `asilpos.sayim.bolum-id:${belge}
 const yeniAdAnahtari = (belge: number) => `asilpos.sayim.yeni-bolum:${belge}`;
 /** Yeni ad kaydedilemediyse bu arayla yeniden denenir (okutmalar adı zaten taşır) */
 const YENI_AD_ARASI_MS = 15_000;
+/** Sayfa hazır olmadan okutulan, okunamayan kod sözlüğü en çok bu kadar bekler */
+const SOZLUK_BEKLEME_MS = 3_000;
 /** Raf notlu sayımda bu telefonun son okutmasının anı ve mağazada en son kullandığı raflar (raf-notu.ts) */
 const sonOkutmaAnahtari = (belge: number) => `asilpos.sayim.son-okutma:${belge}`;
 const sonRaflarAnahtari = (sube: string) => `asilpos.sayim.son-raflar:${sube}`;
@@ -313,8 +316,9 @@ export function SayimEkrani({
   const [baglar, setBaglar] = useState<ReadonlyMap<string, string>>(() => new Map());
 
   const depoRef = useRef<Depo | null>(null);
-  /** Saklanan bölüm ve raf geri geldi: sayfa hazır olmadan okutulan ondan sonra yazılır, yanlış yere gitmesin */
+  /** Saklanan bölüm ve raf geri geldi: sayfa hazır olmadan okutulan (`bekletilen`) ondan sonra yazılır, yanlış yere gitmesin */
   const [acildi, setAcildi] = useState(false);
+  const bekletilen = useRef<IslemSonucu[] | null>([]);
   const cihaz = useRef<string>("");
   const anahtar = kuyrukAnahtari(kisiId, ilkBelge.id);
   const [tek] = useState(tekGonderim);
@@ -924,11 +928,37 @@ export function SayimEkrani({
   // Okunamayan kod belgeye yazılmaz: kataloğun tanıdığı kod (sağlaması tutmayan barkod, stok kodu) okutma sayılır, öbüründe hata sesi
   // çalar ve nedeni yazılır
   const taniyor = useCallback((kod: string) => sozlukRef.current?.bul(kod) != null, []);
-  const okunamadi = useCallback((h: OkutmaHatasi) => setUyari(h.kod.trim() ? okunamadiMetni(h.neden, dil) : null), [dil]);
-  const okunamayan = useMemo(() => ({ taniyor, onHata: okunamadi, almaz }), [taniyor, okunamadi, almaz]);
+  const okunamadi = useCallback(
+    (h: OkutmaHatasi) => {
+      const metin = h.kod.trim() ? okunamadiMetni(h.neden, dil) : null;
+      setUyari(metin);
+      return metin;
+    },
+    [dil],
+  );
+  const okunamayan = useMemo(() => ({ taniyor, onHata: okunamadi, almaz, bekletilen }), [taniyor, okunamadi, almaz]);
   // "Barkodu düzelt" açıkken okuyucuyu pencere dinler
   const duzeltmeAcik = duzeltmeKonusu !== null && acik;
-  useBarkodOkuyucu({ etkin: okuyucu && acik && !duzeltmeAcik, hazir: acildi, onOkut: okut, onHata: okunamadi, taniyor, almaz, tekrarSustur: false });
+  useBarkodOkuyucu({ etkin: okuyucu && acik && !duzeltmeAcik, bekletilen, onOkut: okut, onHata: okunamadi, taniyor, almaz, tekrarSustur: false });
+
+  // Bekletilenler geldikleri sırayla verilir. Okunamayan kod katalogda olabilir: sözlüğü bekler, arkasındakiler de sırasını. Ret
+  // nedeni arkasından yazılan okutmayla silinmez
+  const bekletileniVer = useEffectEvent((hepsi: boolean) => {
+    const sira = bekletilen.current ?? [];
+    bekletilen.current = null;
+    let ret = null as string | null;
+    const bak = (y: OkutmaYaniti | string | null) => void (ret = typeof y === "string" ? y : ret);
+    while (sira.length && (hepsi || sira[0].tur !== "okunamadi")) sonucuBildir(sira.shift()!, { onOkut: (o) => bak(okut(o)), onHata: (h) => bak(okunamadi(h)), taniyor, almaz });
+    if (ret) setUyari(ret);
+    if (sira.length) bekletilen.current = sira;
+  });
+  const sozlukBelli = sozlukDurumu !== "yukleniyor";
+  useEffect(() => {
+    if (!acildi) return;
+    queueMicrotask(() => bekletileniVer(sozlukBelli));
+    const t = setTimeout(() => bekletileniVer(true), SOZLUK_BEKLEME_MS);
+    return () => clearTimeout(t);
+  }, [acildi, sozlukBelli]);
 
   // Uzun aradan sonra ekrana dönüldü: bölüm okutmadan önce sorulur
   useEffect(() => {

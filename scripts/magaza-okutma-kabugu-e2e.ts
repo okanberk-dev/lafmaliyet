@@ -12,7 +12,8 @@
  *    yeniden girilince yazılır. Mal kabulde dosyadan eklenmiş satır var: "yeniden okutmayın" uyarısı kabukta da durur. Bağlantı yokken
  *    basılan Çıkış çıkamaz ve sayfa açılmayı sürdürür; profil menüsündeki gerçek çıkış depoyu siler, sonra bağlantısız açılmaz.
  * 5. Sayfa göründü ama betikleri daha inmedi ya da çalışmadı (ilk açılış, yenileme, kabuk): o arada okutulan kaybolmaz, bir kez
- *    yazılır; okuyucunun iki biçimiyle (tuş olayları ve dize).
+ *    yazılır; okuyucunun iki biçimiyle (tuş olayları ve dize), Enter ve Tab son ekiyle, bir düğmeye dokunulmuşken ve sağlaması tutmayan
+ *    ama katalogda olan kodla da.
  *
  *   createdb lm_kabuk_e2e
  *   DATABASE_URL=postgres://localhost/lm_kabuk_e2e npx tsx scripts/predeploy.ts
@@ -132,6 +133,8 @@ const depo = (s: Sayfa) =>
       boyut += metin.size;
       if (yol.startsWith("/__okutma/")) kayitlar += await metin.text();
     }
+    // Sorunun kendisi, tam o sırada silinen depoyu boş olarak yeniden açar
+    if (!yollar.length) return null;
     return { yollar, boyut, kayitlar };
   }, KABUK_DEPOSU);
 
@@ -418,8 +421,12 @@ async function main() {
     if (kosulur(5)) {
       console.log("5. Sayfa hazır olmadan okutma (390 px)");
       const kutuDegeri = (s: Sayfa) => s.evaluate(() => document.querySelector<HTMLInputElement>("[data-barkod-kutusu]")?.value);
-      for (const [ad, okut] of [["tuşla", tuslaOkut], ["dizeyle", metinleOkut]] as const) {
-        const belge = await malKabul(m, `INV-5-${ad}`);
+      // Sağlaması tutmayan stok kodu: sözlük okununca tanınır
+      const BOZUK = "8680000000091";
+      await k.urunOlustur(yonetici, m.id, { ad: "Bath Mat", sku: BOZUK, fiyat: 1_000_00, nitelikler: [] });
+      for (const [ad, okuyan, sonek] of [["tuşla", tuslaOkut, "Enter"], ["tuşla", tuslaOkut, "Tab"], ["dizeyle", metinleOkut, "Enter"], ["dizeyle", metinleOkut, "Tab"]] as const) {
+        const okut = (s: Sayfa, kod: string) => okuyan(s, kod, sonek);
+        const belge = await malKabul(m, `INV-5-${ad}-${sonek}`);
         const { s, baglam } = await oturumlu(m.personel, 390, "en");
         const yol = `/panel/magaza/mal-kabul/${belge}`;
         let birak = () => {};
@@ -432,14 +439,16 @@ async function main() {
         await s.waitForSelector("[data-barkod-kutusu]", { state: "visible", timeout: 30_000 });
         await okut(s, HAVLU);
         await okut(s, HAVLU);
+        await s.click("[data-sayim-ekrani] button:not([disabled])");
         await okut(s, TEPSI);
+        await okut(s, BOZUK);
         birak();
         await s.waitForSelector(HAZIR, { timeout: 30_000 });
-        await bekle(async () => (await satir(belge)).n >= 3, "betikler inmeden okutulan yazılmadı").catch(() => {});
+        await bekle(async () => (await satir(belge)).n >= 4, "betikler inmeden okutulan yazılmadı").catch(() => {});
         await okut(s, TEPSI);
-        await bekle(async () => (await satir(belge)).n >= 4, "betikler inince okutulan yazılmadı").catch(() => {});
+        await bekle(async () => (await satir(belge)).n >= 5, "betikler inince okutulan yazılmadı").catch(() => {});
         const yazilan = (await sql<{ barkod: string }[]>`SELECT barkod FROM magaza_stok_okutmalari WHERE belge_id = ${belge} ORDER BY barkod`).map((x) => x.barkod);
-        denetle(yazilan.join() === [HAVLU, HAVLU, TEPSI, TEPSI].join(), `ilk açılışta betikler inmeden ${ad} okutulan üç okutma da bir kez yazıldı (${yazilan.join(", ")})`);
+        denetle(yazilan.join() === [HAVLU, HAVLU, TEPSI, TEPSI, BOZUK].join(), `ilk açılışta betikler inmeden ${ad} (${sonek}) okutulan dört okutma da bir kez yazıldı (${yazilan.join(", ")})`);
         denetle((await kutuDegeri(s)) === "", "kutuda barkod kalmadı");
         await baglam.close();
       }
