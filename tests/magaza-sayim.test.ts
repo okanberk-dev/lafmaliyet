@@ -111,6 +111,12 @@ test("kuyruk: önden en çok 200 okutma; düzeltme tek başına ve önceki okutm
   const sonra2 = yanitiIsle(sonra, { sonuclar: [{ id: idOf(d), durum: "yazildi" }] }, 3);
   assert.deepEqual(partiKimlikleri(siradakiParti(sonra2)!), [idOf(o3)]);
   assert.equal(siradakiParti(bosKuyruk(7, 42)), null);
+  // Kamera listesinde değişen adedin geri alması ve eklemesi (aynı an) ayrı gönderime düşmez
+  const once = Array.from({ length: 199 }, () => okutma());
+  const an = { zaman: "2026-12-11T09:05:00.000Z" };
+  const [geri, yeni] = [okutma("8680000000013", -10, { ...an, geriAlinan: idOf(o1) }), okutma("8680000000013", 9, an)];
+  assert.deepEqual(partiKimlikleri(siradakiParti(kuyruk(...once, geri, yeni))!), once.map(idOf));
+  assert.deepEqual(partiKimlikleri(siradakiParti(kuyruk(...once.slice(1), geri, yeni))!), [...once.slice(1), geri, yeni].map(idOf));
   // Sıfıra düzeltmede yeni olay yok: yalnız geri alma
   const sifir = duzeltme(idOf(o1), 0);
   assert.deepEqual(partiKimlikleri(siradakiParti(kuyruk(sifir))!), [idOf(sifir)]);

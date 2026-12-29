@@ -482,6 +482,11 @@ export function BolumOnayPaneli({
             {barkodDuzeltmeMetinleri(dil).sayimKapali(om.saymayaDevam)}
           </p>
         ) : null}
+        {suzgec !== "bilinmeyen" && suzulen.length ? (
+          <p className="text-sm text-ink-mute" data-barkod-duzelt-notu="urun">
+            {barkodDuzeltmeMetinleri(dil).urun.sayimKapali(om.saymayaDevam)}
+          </p>
+        ) : null}
         {suzgec === "bilinmeyen" ? (
           <ul className="flex flex-col divide-y divide-line" data-bilinmeyenler="">
             {onay.bilinmeyenler.map((x) => (

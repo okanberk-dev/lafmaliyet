@@ -989,8 +989,8 @@ arası taşımanın magazaBolumdekiler ve magazaBolumTasi'sı; hızlı ayırman�
 magazaTasimadaAra, magazaBolumTasimalari ve magazaBolumTasimasininUrunleri'si. Bölüm sayımının (27 Aralık 2026)
 bolumSayimiBolumleri, bolumSayimiHicbirindeYok, bolumSayimiBastanSay ve bolumSayimindanCikar'ı; sayım açarken ve sayarken
 yeni bölüm adının magazaBolumuEkle'si (Mağaza'da ve depoda); önceki sayımları toplamanın sayimToplamasiOnizle ve sayimlariTopla'sı.
-Yanlış okutulan barkodu düzeltmenin (29 Aralık 2026) magazaDuzeltmeUrunleri, magazaBarkodDuzeltmesiniOnizle, magazaBarkoduDuzelt
-ve magazaBarkodDuzeltmesiniGeriAl'ı.
+Yanlış okutulan barkodu ve ürünü düzeltmenin (29 Aralık 2026) magazaDuzeltmeUrunleri, magazaDuzeltmeKaynagi,
+magazaBarkodDuzeltmesiniOnizle, magazaBarkoduDuzelt ve magazaBarkodDuzeltmesiniGeriAl'ı.
 Asistan bunları da kullanmaz.
 
 **Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri

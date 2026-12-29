@@ -596,5 +596,6 @@ export const OKUTMA_RED_NEDENLERI = {
   geri_alma_geri_alinmaz: magazaHata.tr.belge.red.geriAlmaGeri,
   barkod_uzun: magazaHata.tr.belge.red.barkodUzun(BARKOD_EN_COK),
   toplam_cok: magazaHata.tr.belge.red.toplamCok(SATIR_TOPLAM_EN_COK),
+  okutma_bolundu: magazaHata.tr.belge.red.bolundu,
 } as const;
 export type OkutmaRedNedeni = keyof typeof OKUTMA_RED_NEDENLERI;
