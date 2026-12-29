@@ -32,6 +32,7 @@ import {
   toplamaSemasi,
   urunuTopla,
   varsayilanAdlar,
+  yeniSorulanlar,
   type AdaySayim,
   type AdHatasi,
   type AyniYer,
@@ -568,14 +569,19 @@ async function planKur(
   // Yalnız sorulanın yanıtı geçer
   const ayri = ayni.flatMap((x) => (yanit.ayni.some(([e, y, c]) => e === x.eski && y === x.yeni && c === "ayri") ? [[x.eski, x.yeni] as [number, number]] : []));
   const birlesen = ayni.filter((x) => yanit.ayni.some(([e, y, c]) => e === x.eski && y === x.yeni && c === "ayni")).length;
-  const fisYaniti = (c: "yerine" | "gelen") => fisler.flatMap((x) => (yanit.fisler.some(([id, y]) => id === x.belge && y === c) ? [x.belge] : []));
+  // Yanıtlandıktan sonra listesine ürün giren belge yeniden sorulur; yazılmış belgenin planı kendi yanıtıyla kurulur
+  const verilen = new Map(fisler.flatMap((x) => {
+    const y = yanit.fisler.find(([id]) => id === x.belge);
+    return y && (onayda || !yeniSorulanlar(y, x.urunler).length) ? [[x.belge, y] as const] : [];
+  }));
+  const fisYaniti = (c: "yerine" | "gelen") => fisler.flatMap((x) => (verilen.get(x.belge)?.[1] === c ? [x.belge] : []));
   const sayimYaniti = (c: "gecerli" | "yoksay") => secilmeyen.flatMap((x) => (yanit.secilmeyen.some(([id, y]) => id === x.belge && y === c) ? [x.belge] : []));
   const [yerine, gelen, gecerli, yoksay] = [fisYaniti("yerine"), fisYaniti("gelen"), sayimYaniti("gecerli"), sayimYaniti("yoksay")];
-  const istisna = fisler.flatMap((x) => {
-    const ayrilan = new Set(yanit.fisler.find(([id]) => id === x.belge)?.[2]);
-    return x.urunler.flatMap((u): [number, number][] => (ayrilan.has(u.urunId) ? [[x.belge, u.urunId]] : [])).sort((a, b) => a[1] - b[1]);
-  });
-  const cevaplar: ToplamaCevaplari = { ...(ayri.length ? { ayri } : {}), ...(yerine.length ? { yerine } : {}), ...(gelen.length ? { gelen } : {}), ...(istisna.length ? { istisna } : {}), ...(gecerli.length ? { gecerli } : {}), ...(yoksay.length ? { yoksay } : {}) };
+  // Şu an sorulmayan ürünün işareti de saklanır: sayımı listeye geri alınınca belgenin yanıtına dönmesin. Rakamı yalnız sorulanınki değiştirir
+  const sirali = (l: readonly number[]) => [...new Set(l)].sort((x, y) => x - y);
+  const istisna = [...verilen].flatMap(([belge, y]) => sirali(y[2] ?? []).map((urunId): [number, number] => [belge, urunId]));
+  const cevaplanan = fisler.flatMap((x): [number, ...number[]][] => (verilen.has(x.belge) ? [[x.belge, ...sirali([...(verilen.get(x.belge)![3] ?? []), ...x.urunler.map((u) => u.urunId)])]] : []));
+  const cevaplar: ToplamaCevaplari = { ...(ayri.length ? { ayri } : {}), ...(yerine.length ? { yerine } : {}), ...(gelen.length ? { gelen } : {}), ...(istisna.length ? { istisna } : {}), ...(cevaplanan.length ? { sorulan: cevaplanan } : {}), ...(gecerli.length ? { gecerli } : {}), ...(yoksay.length ? { yoksay } : {}) };
   const yanitsiz = onayda ? 0 : ayni.length - ayri.length - birlesen + (fisler.length - new Set([...yerine, ...gelen]).size) + (secilmeyen.length - new Set([...gecerli, ...yoksay]).size);
 
   const dagitik = yer === null ? new Set<number>() : await dagitilmisUrunler(db, yerin.map((x) => x.id), kayitli, new Date(ilkAn), an);
@@ -665,8 +671,16 @@ async function planKur(
   const aradi = (x: SayimKaydi, urunId: number) => arayan(x, urunId) || (x.bolumSayimi && !x.toplama && !!satirOf.get(urunId)?.has(x.id));
   const [yoksaySet, sorulan] = [new Set(yoksay), new Set([...yerine, ...gelen])];
   const tersi = new Set(istisna.map(([belge, urunId]) => anahtar(belge, urunId)));
-  const yerineOf = (urunId: number): ReadonlySet<number> =>
-    new Set([...(yokIcinde.get(urunId) ?? []), ...(mallar.get(urunId) ?? []).flatMap((m) => ((tersi.has(anahtar(m.belge, urunId)) ? gelen : yerine).includes(m.belge) && soruda(urunId, m) ? [m.belge] : []))]);
+  // Burada sorulup yanıtlanan ürünün yanıtı, sayımın onayında verilenin yerine geçer
+  const yerineOf = (urunId: number): ReadonlySet<number> => {
+    const icinde = new Set(yokIcinde.get(urunId));
+    for (const m of mallar.get(urunId) ?? []) {
+      if (!sorulan.has(m.belge) || !soruda(urunId, m)) continue;
+      if ((tersi.has(anahtar(m.belge, urunId)) ? gelen : yerine).includes(m.belge)) icinde.add(m.belge);
+      else icinde.delete(m.belge);
+    }
+    return icinde;
+  };
   const out: Pick<Plan, "urunler" | "toplanmayan"> = { urunler: [], toplanmayan: [] };
   for (const urunId of urunler) {
     const k = katalog.get(urunId);

@@ -15,7 +15,7 @@ import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayiYaz } from "@/lib/perakende/sayim-onay-metin";
-import { ayniYer, birakilanNumara, bolumleriTazele, bolumSec, bolumSecenekleri, ekranGirdisi, ilkSecim, yanitla, type AyniYerdekiler, type EkranSecimi, type EkranYaniti, type SecilenBolum, type SupheGrubu, type ToplanmamaNedeni } from "@/lib/perakende/sayim-topla";
+import { ayniYer, birakilanNumara, bolumleriTazele, bolumSec, bolumSecenekleri, ekranGirdisi, ilkSecim, yanitla, yeniSorulanlar, type AyniYerdekiler, type EkranSecimi, type EkranYaniti, type SecilenBolum, type SupheGrubu, type ToplanmamaNedeni } from "@/lib/perakende/sayim-topla";
 import { farkYaz, sayimToplaMetinleri, type SayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -38,6 +38,7 @@ import { Zaman } from "./zaman";
 
 const ILK_SATIR = 10;
 const SATIR_BOYU = 50;
+const ISARET_BEKLEMESI = 350;
 const yok = () => {};
 
 type Hesap = { anahtar: string; veri: ToplamaOnizlemesi };
@@ -54,6 +55,8 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
   const [hata, setHata] = useState<{ anahtar: string; metin: string | null; listeEski?: true } | null>(null);
   const [onayHatasi, setOnayHatasi] = useState<string | null>(null);
   const [toplaniyor, basla] = useActionTransition();
+  /** Ürünler art arda işaretlenir: önizleme sonuncusundan sonra bir kez istenir */
+  const [bekleme, setBekleme] = useState(0);
   // Burada okutma yoktur: kod yutulur (sonundaki Enter odaktaki düğmeye basmasın), hata sesi verir
   useBarkodOkuyucu({ etkin: okuyucu, onOkut: yok, almaz: () => true, tekrarSustur: false });
 
@@ -72,20 +75,21 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
       setHata({ anahtar, metin: null, listeEski: true });
       // Yenilenen listede seçim değişir, önizleme yeniden istenir
       router.refresh();
-    }, 0);
+    }, bekleme);
     return () => {
       birak = true;
       clearTimeout(z);
     };
-  }, [bekliyor, anahtar, sube, yer, router]);
+  }, [bekliyor, anahtar, sube, yer, router, bekleme]);
 
-  const degistir: Degistir = (yeni) => {
+  const degistir = (yeni: Parameters<Degistir>[0], ms = 0) => {
+    setBekleme(ms);
     setOnayHatasi(null);
     setHata(null);
     // Ekranda görünenin üstüne: sonradan gelen sayımın gösterilen bölümü de seçimde dursun
     setSecilen((s) => yeni(bolumleriTazele(s, ekran, dil)));
   };
-  const yanit = (y: EkranYaniti) => degistir((s) => yanitla(s, y));
+  const yanit = (y: EkranYaniti) => degistir((s) => yanitla(s, y), y.soru === "fisUrunu" ? ISARET_BEKLEMESI : 0);
   const topla = () => {
     if (!hesap || !guncel || toplaniyor) return;
     setOnayHatasi(null);
@@ -274,22 +278,27 @@ function Sorular({ v, secim, m, dil, yerel, yanit }: { v: ToplamaOnizlemesi; sec
           onSec={(c) => yanit({ soru: "ayni", eski: x.eski, yeni: x.yeni, yanit: c })}
         />
       ))}
-      {fisler.map((x) => (
-        <Soru
-          key={`f${x.belge}`}
-          kim={`fis-${x.belge}`}
-          soru={
-            <>
-              <Zaman iso={x.an} yerel={yerel} /> · {m.soru.fis(x.tur, x.belge, x.urun, x.adet)}
-            </>
-          }
-          secili={secim.fisler.find((y) => y[0] === x.belge)?.[1]}
-          secenekler={[["yerine", m.soru.fisEvet(x.tur === "duzeltme")], ["gelen", m.soru.fisHayir(x.tur === "duzeltme")]]}
-          onSec={(c) => yanit({ soru: "fis", belge: x.belge, yanit: c })}
-        >
-          <UrunUrun x={x} secim={secim} m={m} dil={dil} onIsaret={(urun) => yanit({ soru: "fisUrunu", belge: x.belge, urun })} />
-        </Soru>
-      ))}
+      {fisler.map((x) => {
+        const verilen = secim.fisler.find((y) => y[0] === x.belge);
+        const yeniler = yeniSorulanlar(verilen, x.urunler);
+        return (
+          <Soru
+            key={`f${x.belge}`}
+            kim={`fis-${x.belge}`}
+            soru={
+              <>
+                <Zaman iso={x.an} yerel={yerel} /> · {m.soru.fis(x.tur, x.belge, x.urun, x.adet)}
+                {yeniler.length ? <span className="mt-1 block font-medium" data-yeni-urun={yeniler.length}>{m.soru.yeniUrun(yeniler.slice(0, 3).map(urunAdi), yeniler.length)}</span> : null}
+              </>
+            }
+            secili={yeniler.length ? undefined : verilen?.[1]}
+            secenekler={[["yerine", m.soru.fisEvet(x.tur === "duzeltme")], ["gelen", m.soru.fisHayir(x.tur === "duzeltme")]]}
+            onSec={(c) => yanit({ soru: "fis", belge: x.belge, yanit: c, urunler: x.urunler.map((u) => u.urunId) })}
+          >
+            {verilen && !yeniler.length ? <UrunUrun x={x} verilen={verilen} m={m} dil={dil} onIsaret={(urun) => yanit({ soru: "fisUrunu", belge: x.belge, urun })} /> : null}
+          </Soru>
+        );
+      })}
       {secilmeyen.map((x) => (
         <Soru
           key={`s${x.belge}`}
@@ -305,21 +314,21 @@ function Sorular({ v, secim, m, dil, yerel, yanit }: { v: ToplamaOnizlemesi; sec
 }
 
 /** Yanıtlanmış belgede yanıtı ayrılan ürünler: teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konmuş olabilir */
-function UrunUrun({ x, secim, m, dil, onIsaret }: { x: ToplamaOnizlemesi["sorular"]["fisler"][number]; secim: EkranSecimi; m: SayimToplaMetinleri; dil: SubeDili; onIsaret: (urun: number) => void }) {
+function UrunUrun({ x, verilen, m, dil, onIsaret }: { x: ToplamaOnizlemesi["sorular"]["fisler"][number]; verilen: EkranSecimi["fisler"][number]; m: SayimToplaMetinleri; dil: SubeDili; onIsaret: (urun: number) => void }) {
   const [boy, setBoy] = useState(SATIR_BOYU);
   const [ara, setAra] = useState("");
   const aciklama = useId();
-  const yanit = secim.fisler.find((y) => y[0] === x.belge);
-  if (!yanit || x.urunler.length < 2) return null;
-  const ayrilan = new Set(yanit[2]);
+  const ayrilan = new Set(verilen[2]);
   const q = ara.trim().toLocaleLowerCase(dil);
   const uyan = x.urunler.filter((u) => !q || `${urunAdi(u)} ${u.barkod ?? ""}`.toLocaleLowerCase(dil).includes(q));
   const n = x.urunler.filter((u) => ayrilan.has(u.urunId)).length;
+  // Tek ürün kaldıysa belgenin yanıtı yeter; işaretliyse görünür, yoksa yanıtın tersi hesaplanır ve kişi bilmez
+  if (x.urunler.length < 2 && !n) return null;
   return (
     <Katlanir baslik={m.soru.urunUrun(n)} veri={{ "data-urun-urun": x.belge, "data-ayrilan": n }}>
       <div className="flex flex-col gap-2">
         <p id={aciklama} className="text-sm text-ink-mute">
-          {m.soru.isaretle(yanit[1] === "yerine", x.tur === "duzeltme")}
+          {m.soru.isaretle(verilen[1] === "yerine", x.tur === "duzeltme")}
         </p>
         {x.urunler.length > ILK_SATIR ? <UrunArama deger={ara} m={m} onAra={setAra} veri={{ "data-fis-urunu-ara": x.belge }} /> : null}
         {uyan.length ? (

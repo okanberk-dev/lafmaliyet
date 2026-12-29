@@ -21,7 +21,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { magazaHata } from "../src/lib/perakende/hata-metin";
-import { bolumleriTazele, ekranGirdisi, ilkSecim, type ToplamaGirdisi } from "../src/lib/perakende/sayim-topla";
+import { bolumleriTazele, ekranGirdisi, ilkSecim, yanitla as ekranYaniti, yeniSorulanlar, type EkranSecimi, type ToplamaGirdisi } from "../src/lib/perakende/sayim-topla";
 import { okutmaGonderimiSemasi } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
 import { bakilmisOnay, bolumBelgeleriniYanitla } from "./helpers/bakilmis-onay";
@@ -193,6 +193,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
   };
 
   const girdiOf = (l: readonly (readonly [belge: number, ad: string])[], c: Cevap = {}) => ({ secilen: l.map(([belge, ad]) => ({ belge, ad })), ...c });
+  const ekranOku = () => st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
   const onizle = (l: readonly (readonly [number, string])[], c: Cevap = {}, yer: number | null = null, kim = kisi.mudur) => st.toplamaOnizle(kim, SUBE, yer, girdiOf(l, c), db);
   const yaz = async (l: readonly (readonly [number, string])[], c: Cevap = {}, yer: number | null = null, kim = kisi.mudur) => {
     const o = await onizle(l, c, yer, kim);
@@ -1132,10 +1133,10 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const c: Cevap = { fisler: [[fis, "yerine", [tabak]]] };
     const id = await topla(l, c);
     assert.deepEqual([kasa.stok(null, vazo), kasa.stok(null, tabak), kasa.stok(null, kase)], [4, 11, 2]);
-    assert.deepEqual((await belgeOku(id)).sayimBolumleri!.cevaplar, { yerine: [fis], istisna: [[fis, tabak]] });
+    assert.deepEqual((await belgeOku(id)).sayimBolumleri!.cevaplar, { yerine: [fis], istisna: [[fis, tabak]], sorulan: [[fis, ...[vazo, tabak, kase].sort((x, z) => x - z)]] });
     // Sonraki toplama aynı yanıtla başlar ve bir şey eklemez
     const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
-    assert.deepEqual(e.baslangic.fisler, [[fis, "yerine", [tabak]]]);
+    assert.deepEqual(e.baslangic.fisler, [[fis, "yerine", [tabak], [vazo, tabak, kase].sort((x, z) => x - z)]]);
     const tekrar = await onizle(l, { fisler: e.baslangic.fisler });
     assert.deepEqual([tekrar.yanitsiz, tekrar.yazilacak], [0, 0]);
   });
@@ -1158,10 +1159,85 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual([hicbiri[0]! - ikisi[0]!, hicbiri[1]! - ikisi[1]!], [3, 3]);
     assert.deepEqual(await farklar({ fisler: [[elle, "yerine", [vazo]]] }), [ikisi[0], hicbiri[1], 0]);
     assert.deepEqual(await farklar({ fisler: [[elle, "gelen", [havlu]]] }), [ikisi[0], hicbiri[1], 0]);
-    // Sorulmayan ürünün ve başka belgenin işareti ne rakamı ne özeti değiştirir
+    // Sorulmayan ürünün ve başka belgenin işareti rakam değiştirmez
     const [yalin, fazla] = [await onizle(l, { fisler: [[elle, "yerine"]] }), await onizle(l, { fisler: [[elle, "yerine", [mum]], [elle + 1000, "gelen", [havlu]]] })];
-    assert.equal(fazla.oz, yalin.oz);
+    assert.deepEqual([fazla.satirlar, fazla.yanitsiz], [yalin.satirlar, 0]);
     assert.notEqual((await onizle(l, { fisler: [[elle, "yerine", [vazo]]] })).oz, yalin.oz);
+  });
+
+  test("sayım listeden çıkarılıp geri alınınca ürünün işareti durur: doğru stok bozulmaz", async () => {
+    const [K1, K2] = ["8690000004437", "8690000004444"];
+    const [dolgu] = await urunAc(1, { createdAt: dk(-100) });
+    const [on, arka] = [await say([[dolgu, 1], [K1, 4]], 10), await say([[dolgu, 1], [K2, 2]], 100, { son: "iptal" })];
+    const [vazo, tabak] = [(await urunAc(1, { barkod: K1 }))[0], (await urunAc(1, { barkod: K2 }))[0]];
+    // Vazonun dördü sayılırken öndeydi; tabağın beşi sonra geldi: raf 4 ve 7
+    const fis = await mal([[vazo, 4], [tabak, 5]], 150);
+    await kasa.ozet();
+    const ikisi = [[on, "Ön"], [arka, "Arka"]] as const;
+    await topla(ikisi, { fisler: [[fis, "yerine", [tabak]]] });
+    assert.deepEqual([kasa.stok(null, vazo), kasa.stok(null, tabak)], [4, 7]);
+    await kasa.ozet();
+    // Arka işaretsiz toplanır, hemen iptal edilir; ekran yeniden açılınca Arka işaretlenir
+    const eksik = await yaz([[on, "Ön"]], { fisler: (await ekranOku()).baslangic.fisler });
+    await b.belgeyiIptalEt(kisi.mudur, eksik, "Arka unutuldu", db);
+    const { fisler } = (await ekranOku()).baslangic;
+    assert.deepEqual(fisler, [[fis, "yerine", [tabak], [vazo, tabak].sort((x, z) => x - z)]]);
+    const o = await onizle(ikisi, { fisler });
+    assert.deepEqual([o.yanitsiz, satirOf(o, vazo)!.toplam, satirOf(o, tabak)!.toplam, o.yazilacak], [0, 4, 7, 0]);
+  });
+
+  test("önceki toplamada sorulmayan ürün belgenin eski yanıtını almaz: belge yeniden sorulur", async () => {
+    const K = "8690000004451";
+    const [dolgu, tabak, kase] = await urunAc(3, { createdAt: dk(-100) });
+    kasa.oyna(null, tabak, dk(1).getTime(), 6);
+    const on = await say([[dolgu, 1], [K, 4], [tabak, 6]], 10);
+    const [vazo] = await urunAc(1, { barkod: K });
+    // Vazonun dördü öndeydi; tabağın üçü ile kâsenin beşi sonra öne kondu
+    const fis = await mal([[vazo, 4], [tabak, 3], [kase, 5]], 50);
+    await kasa.ozet();
+    const ilki = await topla([[on, "Ön"]], { fisler: [[fis, "yerine", [tabak]]] });
+    assert.deepEqual([vazo, tabak, kase].map((x) => kasa.stok(null, x)), [4, 9, 5]);
+    // Arka sonra sayılır, orada kaydı olmayan iki kâse bulunur: raf 7
+    const arka = await say([[dolgu, 2], [kase, 2]], 3100);
+    await kasa.ozet();
+    const l = [[on, "Ön"], [arka, "Arka"]] as const;
+    const { fisler } = (await ekranOku()).baslangic;
+    const o = await onizle(l, { fisler });
+    assert.deepEqual([o.yanitsiz, yeniSorulanlar(fisler[0], o.sorular.fisler[0].urunler).map((x) => x.urunId)], [1, [kase]]);
+    await assert.rejects(st.toplamayiYaz(kisi.mudur, SUBE, null, girdiOf(l, { fisler }), o.oz, db));
+    // Yanıt yeniden verilir, kâse işaretlenir
+    const secim: EkranSecimi = { secilen: [on, arka], bolumler: {}, ayni: [], fisler, secilmeyen: [] };
+    const yeniden = ekranYaniti(secim, { soru: "fis", belge: fis, yanit: "yerine", urunler: o.sorular.fisler[0].urunler.map((x) => x.urunId) });
+    const son = await onizle(l, { fisler: ekranYaniti(yeniden, { soru: "fisUrunu", belge: fis, urun: kase }).fisler });
+    assert.deepEqual([son.yanitsiz, satirOf(son, vazo)!.toplam, satirOf(son, tabak)!.toplam, satirOf(son, kase)!.enCok], [0, 4, 9, 7]);
+    // Hangi ürünlere verildiği yazılmamış eski yanıt da yeniden sorulur
+    const { cevaplar, ...kalan } = (await belgeOku(ilki)).sayimBolumleri!;
+    await db.update(s.magazaStokBelgeleri).set({ sayimBolumleri: { ...kalan, cevaplar: { yerine: cevaplar!.yerine } } }).where(eq(s.magazaStokBelgeleri.id, ilki));
+    const eski = (await ekranOku()).baslangic.fisler;
+    assert.deepEqual([eski, (await onizle(l, { fisler: eski })).yanitsiz], [[[fis, "yerine", [], []]], 1]);
+  });
+
+  test("toplamada yeniden sorulan düzeltme girişinde son yanıt geçer, sayımın onayındaki değil", async () => {
+    const [dolgu, tabak, kase] = await urunAc(3, { createdAt: dk(-100) });
+    kasa.oyna(null, tabak, dk(1).getTime(), 8);
+    const on = await say([[dolgu, 1], [tabak, 5]], 10);
+    kasa.bilinmeyen.add(kase);
+    const arka = await saySirali([[kase, 3, 100], [tabak, 2, 100.2]], 101);
+    kasa.bilinmeyen.delete(kase);
+    const fis = await mal([[tabak, 1], [kase, 2]], 120, { kaynak: "duzeltme" });
+    await yanitla(arka, fis, true);
+    await onayla(arka);
+    const yan = await say([[kase, 1], [dolgu, 1]], 200);
+    await kasa.ozet();
+    const l = [[on, "Ön"], [arka, "Arka"], [yan, "Yan"]] as const;
+    const kasenin = async (fisler: Cevap["fisler"]) => {
+      const { toplam, enCok } = satirOf(await onizle(l, { fisler }), kase)!;
+      return [toplam, enCok];
+    };
+    // Eksik kalan ikinin yerine girildiyse 3 + 1. Yeni geldiyse Yan'da bulunan biri o ikiden olabilir: en az 3 + 2, en çok 3 + 2 + 1
+    const [icinde, geldi] = [await kasenin([[fis, "yerine"]]), await kasenin([[fis, "gelen"]])];
+    assert.deepEqual([icinde[0], geldi], [4, [5, 6]]);
+    assert.deepEqual([await kasenin([[fis, "yerine", [kase]]]), await kasenin([[fis, "gelen", [kase]]])], [geldi, icinde]);
   });
 
   test("ürünü sonradan eklenen barkodun mal kabulü: sayımın onayındaki yanıt onun için de geçer, kasayı bekleyen durdurur, sonradan görünen ürünü dışarıda bırakır", async () => {

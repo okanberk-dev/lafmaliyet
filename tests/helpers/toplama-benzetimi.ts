@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 
 import { bolumOnayBulgulari, onayiHesapla, type BolumOnayCevaplari } from "../../src/lib/perakende/bolum-onayi";
 import type { BulunamayanCevabi } from "../../src/lib/perakende/bolum-sayimi";
-import type { ToplamaGirdisi } from "../../src/lib/perakende/sayim-topla";
+import { yanitla, yeniSorulanlar, type EkranSecimi, type ToplamaGirdisi } from "../../src/lib/perakende/sayim-topla";
 import { kasaninYaniti, kasayiBekleyen } from "../../src/lib/perakende/sayim-belgeleri";
 import type { DB } from "../../src/server/db";
 import * as s from "../../src/server/db/schema";
@@ -50,6 +50,8 @@ export interface BenzetimAyari {
   hazir?: true;
   /** Bir belgenin kimi ürünü sayılırken raftaydı ya da eksik kalmıştı, kimi sonradan geldi: soru ürün ürün yanıtlanır (Mağaza) */
   karisik?: true;
+  /** İlk toplama sayımların bir kısmıyla yapılır; sonrakiler, ekrandaki gibi, öncekinin yanıtlarıyla başlar */
+  parcali?: true;
   /** Toplamadan sonraki adım sayısı */
   adim: number;
 }
@@ -466,19 +468,54 @@ export class Benzetim {
   // ---------------------------------------------------------------- Toplama
 
   private girdi(ayni: [number, number, "ayni" | "ayri"][], secilmeyen: [number, "gecerli" | "yoksay"][], fisler: ToplamaGirdisi["fisler"]) {
-    return { secilen: this.sayimlar.filter((x) => !x.yanlis).map((x) => ({ belge: x.id, ad: x.ad })), ayni, fisler, secilmeyen };
+    return { secilen: this.secilir().map((x) => ({ belge: x.id, ad: x.ad })), ayni, fisler, secilmeyen };
   }
-  /** Belgenin doğru yanıtı: ürünleri ayrılıyorsa belgeninki rastgele biri, ona uymayan ürünler işaretli */
-  private fisYaniti(x: { belge: number; urunler: readonly { urunId: number }[] }): ToplamaGirdisi["fisler"][number] {
-    const icinde = x.urunler.map((u) => u.urunId).filter((u) => this.fisler.get(x.belge)?.has(u));
-    if (!icinde.length) return [x.belge, "gelen"];
-    if (icinde.length === x.urunler.length) return [x.belge, "yerine"];
-    this.art("ürün ürün yanıt");
-    return this.olur(0.5) ? [x.belge, "gelen", icinde] : [x.belge, "yerine", x.urunler.map((u) => u.urunId).filter((u) => !icinde.includes(u))];
+  /** Toplamaya seçilenler; null: hepsi */
+  private yalniz: ReadonlySet<number> | null = null;
+  private secilir = () => this.sayimlar.filter((x) => !x.yanlis && (this.yalniz?.has(x.id) ?? true));
+  /**
+   * Belgenin doğru yanıtı, ekrandaki gibi: önceki toplamadan hazır gelen durur, yanıt yalnız istenirse verilir. Ürünleri ayrılıyorsa
+   * belgeninki rastgele biri, ona uymayan ürünler işaretlenir
+   */
+  private fisYaniti(x: { belge: number; urunler: readonly { urunId: number }[] }, tasinan: ToplamaGirdisi["fisler"]): ToplamaGirdisi["fisler"][number] {
+    const urunler = x.urunler.map((u) => u.urunId);
+    const icinde = (u: number) => !!this.fisler.get(x.belge)?.has(u);
+    const uymayan = (f: ToplamaGirdisi["fisler"][number]) => urunler.filter((u) => ((f[1] === "yerine") !== !!f[2]?.includes(u)) !== icinde(u));
+    const eski = tasinan.find((f) => f[0] === x.belge);
+    if (eski && !yeniSorulanlar(eski, x.urunler).length) {
+      this.art("hazır gelen yanıt");
+      for (const u of uymayan(eski)) this.hata(`#${x.belge} yanıtı kendiliğinden döndü: ${JSON.stringify(eski)}`, u);
+      return eski;
+    }
+    if (eski) this.art("yeniden sorulan belge");
+    const [var_, yok] = [urunler.some(icinde), !urunler.every(icinde)];
+    if (var_ && yok) this.art("ürün ürün yanıt");
+    const yanit = var_ && (!yok || this.olur(0.5)) ? "yerine" : "gelen";
+    const bos: EkranSecimi = { secilen: [], bolumler: {}, ayni: [], fisler: eski ? [eski] : [], secilmeyen: [] };
+    const s = yanitla(bos, { soru: "fis", belge: x.belge, yanit, urunler });
+    return uymayan(s.fisler[0]).reduce((s, urun) => yanitla(s, { soru: "fisUrunu", belge: x.belge, urun }), s).fisler[0];
+  }
+  /** Sayımların bir kısmı toplanır: kalanı unutulmuş ya da henüz sayılmamış gibidir */
+  private async parcaliTopla() {
+    const l = this.sayimlar.filter((x) => !x.yanlis);
+    this.yalniz = new Set(l.filter(() => this.olur(0.6)).map((x) => x.id));
+    if (this.yalniz.size && this.yalniz.size < l.length) {
+      await this.kasaTuru();
+      const { o, g } = await this.onizle();
+      if (o.yazilacak) {
+        const { id } = await this.o.st.toplamayiYaz(this.o.kisi, this.o.sube, this.a.yer, g, o.oz, this.o.db);
+        this.yazdi(`parçalı toplama #${id}: ${[...this.yalniz].join(" ")} ${JSON.stringify(g.fisler)}`);
+        this.art("parçalı toplama");
+        if (this.olur(0.3)) await this.o.b.belgeyiIptalEt(this.o.kisi, id, "Eksik seçildi", this.o.db);
+        for (let i = 0; i < 8 && !["uygulandi", "iptal"].includes((await this.belge(id)).durum); i++) await this.o.kasa.tur();
+      }
+    }
+    this.yalniz = null;
   }
   /** Bütün soruların doğru yanıtıyla önizleme */
   private async onizle() {
     const alanOf = new Map(this.sayimlar.map((x) => [x.id, x.alan]));
+    const tasinan = (await this.o.st.toplamaEkrani(this.o.kisi, this.o.sube, this.a.yer, { ad: (n) => `${n}. bölüm`, dil: "tr" }, this.o.db)).baslangic.fisler;
     let g = this.girdi([], [], []);
     for (let i = 0; i < 6; i++) {
       const o = await this.o.st.toplamaOnizle(this.o.kisi, this.o.sube, this.a.yer, g, this.o.db);
@@ -489,9 +526,9 @@ export class Benzetim {
       }
       // Aynı alanın başka adla yazılmış sayımı sorulmadıysa kişi adını düzeltir
       let duzeldi = false;
-      for (const x of this.sayimlar) {
-        const son = this.sayimlar.findLast((q) => q.alan === x.alan && !q.yanlis)!;
-        if (x.yanlis || x.ad === son.ad || o.sorular.ayni.some((q) => q.eski === x.id && alanOf.get(q.yeni) === x.alan)) continue;
+      for (const x of this.secilir()) {
+        const son = this.secilir().findLast((q) => q.alan === x.alan)!;
+        if (x.ad === son.ad || o.sorular.ayni.some((q) => q.eski === x.id && alanOf.get(q.yeni) === x.alan)) continue;
         x.ad = son.ad;
         duzeldi = true;
       }
@@ -503,7 +540,7 @@ export class Benzetim {
       g = this.girdi(
         o.sorular.ayni.map((x) => [x.eski, x.yeni, alanOf.get(x.eski) === alanOf.get(x.yeni) ? "ayni" : "ayri"]),
         o.sorular.secilmeyen.map((x) => [x.belge, this.sayimlar.some((q) => q.id === x.belge && q.yanlis) ? "yoksay" : "gecerli"]),
-        o.sorular.fisler.map((x) => this.fisYaniti(x)),
+        o.sorular.fisler.map((x) => this.fisYaniti(x, tasinan)),
       );
     }
     throw new Error("sorular bitmedi");
@@ -654,6 +691,7 @@ export class Benzetim {
       }
     }
     await this.olaylar(3);
+    if (this.a.parcali) await this.parcaliTopla();
     await this.topla(this.olur(0.15) ? "iptal" : this.olur(0.15) ? "geri" : "duz");
     // Aynı alanın adı artık tek: sonraki toplamalar onunla
     for (const x of this.sayimlar) if (!x.yanlis) x.ad = this.ad(x.alan);

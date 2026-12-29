@@ -376,10 +376,29 @@ test("teslimatın ürünleri yanıttan sonra tek tek işaretlenir: liste yanıts
   assert.match(metin(isaretli), /1 ürün ayrı yanıtlandı Sayılan adetlerin içinde olan ürünleri işaretleyin/);
   assert.match(isaretli, /<input[^>]*data-fis-urunu="2"[^>]*checked=""|<input[^>]*checked=""[^>]*data-fis-urunu="2"/);
 
-  const { s, gecsin } = ac({ ekran: { ...EKRAN, baslangic: { ayni: [], fisler: [[91, "yerine"]], secilmeyen: [] } }, ilk: onizleme({ sorular }) });
-  (s.tek((e) => "yanit" in e.props).props.yanit as (y: unknown) => void)({ soru: "fisUrunu", belge: 91, urun: 2 });
-  await gecsin();
-  assert.deepEqual((giden[0][3] as { fisler: unknown }).fisler, [[91, "yerine", [2]]]);
+  // Belgeden sorulan tek ürün kalsa da işareti görünür: yoksa ekran yanıtın tersini hesaplardı
+  assert.match(ciz([[92, "yerine", [3]]]), /data-urun-urun="92"/);
+
+  const { s, gecsin } = ac({ ekran: { ...EKRAN, baslangic: { ayni: [], fisler: [[91, "yerine", [], [1, 2]]], secilmeyen: [] } }, ilk: onizleme({ sorular }) });
+  // Art arda işaretlerin önizlemesi bir kez istenir
+  for (const urun of [1, 2, 1]) {
+    (s.tek((e) => "yanit" in e.props).props.yanit as (y: unknown) => void)({ soru: "fisUrunu", belge: 91, urun });
+    await gecsin(100);
+  }
+  assert.equal(giden.length, 0);
+  await gecsin(350);
+  assert.deepEqual(giden.map((x) => (x[3] as { fisler: unknown }).fisler), [[[91, "yerine", [2], [1, 2]]]]);
+});
+
+test("belgenin yanıtından sonra listesine giren ürün adıyla söylenir, yanıt yeniden istenir", () => {
+  const sorular = { ayni: [], fisler: [{ belge: 91, an: "2026-11-06T09:00:00.000Z", urun: 2, adet: 9, tur: "mal_kabul" as const, urunler: [fisUrunu(1, 5, 4), fisUrunu(2, 4, 6)] }], secilmeyen: [] };
+  const ciz = (sorulan: number[]) => html({ ekran: { ...EKRAN, baslangic: { ayni: [], fisler: [[91, "yerine", [1], sorulan]], secilmeyen: [] } }, ilk: onizleme({ sorular, yanitsiz: sorulan.length < 2 ? 1 : 0 }) });
+  const h = ciz([1]);
+  assert.match(metin(h), /Önceki yanıtınız 1 ürünü kapsamıyor: Ürün 2\. Yeniden yanıtlayın; ayrı yanıtladığınız ürünler işaretli kalır/);
+  assert.doesNotMatch(h, /type="radio"[^>]*checked|data-urun-urun/);
+  assert.ok(!acik(h));
+  assert.doesNotMatch(metin(ciz([1, 2])), /Önceki yanıtınız/);
+  assert.match(ciz([1, 2]), /type="radio"[^>]*checked=""/);
 });
 
 test("soru yanıtlanmadan toplanmaz; aynı yer denince eskinin adı yenininkidir, soru yanıtıyla durur", () => {
