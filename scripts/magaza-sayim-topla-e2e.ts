@@ -706,16 +706,17 @@ async function main() {
       await duzen(s, `Sonradan eklenenle önizleme ${ad}`, "main");
       await ekran(s, `6-onizleme-${ad}-en`);
     }
-    // Sayılan vazonun 5'i, ürünü eklendikten sonra açılan mal kabulde de okutuldu; aynı teslimatın 4 havlusu sayılmayan bir rafa kondu
+    // Sayılan vazonun 5'i, ürünü eklendikten sonra açılan mal kabulde de okutuldu; aynı teslimatın 2 mumu da
+    // sayılanların içindeydi, 4 havlusu ise sayılmayan bir rafa kondu
     const { id: fis } = await b.belgeAc(v.son, SUBE_SON, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "GRN-7", tedarikciAdi: "Lamu Textiles" }, db);
-    await b.okutmalariYaz(v.son, fis, { cihaz: "telefon-e2e-topla", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: new Date().toISOString(), adet: 5, urunId: vazo }, { id: randomUUID(), zaman: new Date().toISOString(), adet: 4, urunId: havluSon }] }, db);
+    await b.okutmalariYaz(v.son, fis, { cihaz: "telefon-e2e-topla", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: new Date().toISOString(), adet: 5, urunId: vazo }, { id: randomUUID(), zaman: new Date().toISOString(), adet: 4, urunId: havluSon }, { id: randomUUID(), zaman: new Date().toISOString(), adet: 2, urunId: mumSon }] }, db);
     for (const [s, ad] of [[n.s, "1280-acik"], [nt.s, "320-koyu"]] as const) {
       await ac(s, TOPLA);
-      denetle(new RegExp(`Goods receipt #${fis} isn't complete yet, and 2 products added up here \\(9 pieces\\) are scanned there too`).test(await metinOf(s, "[data-acik-mal]")), `tamamlanmamış mal kabul yazar (${ad})`);
+      denetle(new RegExp(`Goods receipt #${fis} isn't complete yet, and 3 products added up here \\(11 pieces\\) are scanned there too`).test(await metinOf(s, "[data-acik-mal]")), `tamamlanmamış mal kabul yazar (${ad})`);
       await duzen(s, `Açık mal kabul notu ${ad}`, "main");
       await ekran(s, `6-acik-mal-kabul-${ad}-en`);
     }
-    await b.belgeyiTamamla(v.son, fis, db, null, null, [vazo, havluSon]);
+    await b.belgeyiTamamla(v.son, fis, db, null, null, [vazo, havluSon, mumSon]);
     denetle((await kasaSon.uygula(fis)) === "uygulandi" && kasaSon.stok(null, vazo) === 5, "kasa mal kabulü uyguladı, vazo 5");
     await kasaSon.ozet();
     for (const [s, ad] of [[nt.s, "320-koyu"], [n.s, "1280-acik"]] as const) {
@@ -731,13 +732,31 @@ async function main() {
       denetle(/Not the same for every product\? Mark them one by one/.test(await metinOf(s, "[data-urun-urun] summary")), `yanıtlanınca ürün ürün işaretleme açılabilir (${ad})`);
       await s.click("[data-urun-urun] summary");
       const l = await metinOf(s, "[data-urun-urun]");
-      denetle(/Vase Blue\s*5 received, 9 counted/.test(l) && /Bath Towel Grey\s*4 received, 48 counted/.test(l) && /went to a shelf that wasn't counted/.test(l), `iki ürün de geleni ve sayılanıyla yazar (${l})`);
+      denetle(/Vase Blue\s*5 received, 9 counted/.test(l) && /Bath Towel Grey\s*4 received, 48 counted/.test(l) && /went to a shelf that wasn't counted/.test(l), `ürünler geleni ve sayılanıyla yazar (${l})`);
       await s.click(`[data-fis-urunu='${havluSon}']`);
       await guncel(s);
       denetle((await s.isChecked(`[data-fis-urunu='${havluSon}']`)) && /1 product answered separately/.test(await metinOf(s, "[data-urun-urun] summary")), `havlu ayrı yanıtlandı, liste açık kaldı (${ad})`);
       await duzen(s, `Ürün ürün yanıt ${ad}`, "main");
       await ekran(s, `6-urun-urun-${ad}-en`);
     }
+    // Mum yalnız ikinci sayımda bulundu: o çıkarılıp yanıt verilirse, geri alınınca yanıt muma sessizce geçmez; havlunun işareti durur
+    await ac(nt.s, TOPLA);
+    await nt.s.click(`[data-toplanacak-isareti='${n2}']`);
+    await guncel(nt.s);
+    await nt.s.click(`[data-soru='fis-${fis}'] [data-yanit-secenegi='yerine']`);
+    await guncel(nt.s);
+    await nt.s.click("[data-urun-urun] summary");
+    denetle(!/Candle/.test(await metinOf(nt.s, "[data-urun-urun]")), "ikinci sayım yokken mum sorulmaz");
+    await nt.s.click(`[data-fis-urunu='${havluSon}']`);
+    await nt.s.click(`[data-toplanacak-isareti='${n2}']`);
+    await guncel(nt.s);
+    denetle(/Your earlier answer doesn't cover 1 product: [^.]*Candle/.test(await metinOf(nt.s, "[data-yeni-urun]")) && (await kapali(nt.s, "[data-stogu-topla]")) && !(await nt.s.isChecked(`[data-soru='fis-${fis}'] [data-yanit-secenegi='yerine']`)), `geri alınınca mum adıyla yeniden sorulur (${await metinOf(nt.s, `[data-soru='fis-${fis}']`)})`);
+    await duzen(nt.s, "Yeniden sorulan belge 320-koyu", "main");
+    await ekran(nt.s, "6-yeniden-soru-320-koyu-en");
+    await nt.s.click(`[data-soru='fis-${fis}'] [data-yanit-secenegi='yerine']`);
+    await guncel(nt.s);
+    denetle(/1 product answered separately/.test(await metinOf(nt.s, "[data-urun-urun] summary")) && !(await kapali(nt.s, "[data-stogu-topla]")), "aynı yanıt verilince havlunun işareti durur, toplanabilir");
+    await nt.s.click("[data-urun-urun] summary");
     await nt.s.setViewportSize({ width: 390, height: 844 });
     await duzen(nt.s, "Ürün ürün yanıt 390-koyu", "main");
     await ekran(nt.s, "6-urun-urun-390-koyu-en");

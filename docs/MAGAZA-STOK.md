@@ -2496,8 +2496,14 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   toplanmaz. Aynı belgenin toplanan, sayılmış başka ürünü varsa belge onun için sorulur ve yalnız o sayılır (yeni ürünlü teslimat).
   **Ürün ürün yanıt (0.202.0):** yanıt bütün belgenindir, ama teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konmuş olabilir. Belge
   yanıtlanınca altında ürünlerinin listesi açılır (kaç geldi, kaç sayıldı; geleninden az sayılan önce) ve yanıtı ayrılan ürünler işaretlenir:
-  "Evet" denmiş belgede sayımdan sonra gelenler, "Hayır" denmişte sayılanın içinde olanlar. Belgenin yanıtı değişince işaretler silinir. Yalnız sorulan
-  ürünün işareti geçer; işaretler belgede (`cevaplar.istisna`) durur, sonraki toplama onlarla başlar. Düzeltme girişinde de vardır.
+  "Evet" denmiş belgede sayımdan sonra gelenler, "Hayır" denmişte sayılanın içinde olanlar. Belgenin yanıtı değişince işaretler silinir. Rakamı yalnız
+  sorulan ürünün işareti değiştirir. İşaretler belgede (`cevaplar.istisna`) durur, o an sorulmayan ürününki de: sayım listeden çıkarılıp geri
+  alınınca ürün belgenin yanıtına dönmez. Düzeltme girişinde de vardır; toplamada verilen yanıt, sayımın onayında verilenin yerine geçer.
+  **Yanıt, verildiği ürünlerindir:** yanıtla birlikte o an sorulan ürünler de saklanır (`cevaplar.sorulan`). Listeye sonradan ürün girerse (yeni bir
+  sayım seçildi ya da yapıldı) belge ürünün adıyla yeniden sorulur, yanıtlanmadan toplanmaz; aynı yanıt verilince işaretler durur. 0.202.0'dan önce
+  verilmiş yanıtın ürünleri bilinmediğinden belge bir kez yeniden sorulur.
+  **Artışı belirsiz bölüm (0.202.0):** aynı bölüm yeniden sayıldı ve adedi arttıysa, artış "Evet" denen maldan da aradaki başka belgeli girişten de
+  gelmiş olabilir. Azı yazılır, ürün "kesin değil" diye en azı ve en çoğuyla listelenir.
   **Sınır:** tek ürünün kendi adedi iki rafa bölündüyse (10'un 4'ü sayılan, 6'sı sayılmayan rafta) iki yanıt da tutmaz; o rafı yeniden sayın.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
 
