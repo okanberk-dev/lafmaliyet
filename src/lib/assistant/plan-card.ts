@@ -164,13 +164,16 @@ export function stepKeys(name: OpName, args: unknown): string[] {
 }
 
 /** Planın adımı: işlem, çözülmüş bağımsız değişkenler ve önizlemenin verdiği paylaşılan kayıtlar (types.ts › Plan) */
-export type PlanStepKeys = { name: OpName; args: unknown; keys?: readonly string[]; reads?: readonly string[] };
+export type PlanStepKeys = { name: OpName; args: unknown; keys?: readonly string[]; touches?: readonly string[]; reads?: readonly string[] };
 
 /** Adımın değiştirdiği bütün kayıtlar: args'tan çıkanlar ve önizlemenin verdikleri (tedarikçinin hesabı) */
 const writesOf = (s: PlanStepKeys) => [...new Set([...stepKeys(s.name, s.args), ...(s.keys ?? [])])];
 
-/** Aynı kayda dokunan ilk iki adım (sıra numarası 0'dan) ve kayıt; yoksa null */
-export function planClash(steps: readonly PlanStepKeys[]): { at: [number, number]; key: string } | null {
+/**
+ * Aynı kayda dokunan ilk iki adım (sıra numarası 0'dan) ve kayıt; yoksa null. Tedarikçinin bütün açık kalemlerinden sayan adım
+ * (`keys`: "acik:<kart>"), onlardan birini değiştiren adımla (`touches`) da çakışır: kartının tahmini öteki adım yazılınca tutmaz, onaydan sonra bütün plan geri alınırdı
+ */
+export function planClash(steps: readonly PlanStepKeys[]): { at: [number, number]; key: string; hesap?: true } | null {
   const seen = new Map<string, number>();
   for (const [i, s] of steps.entries()) {
     for (const k of writesOf(s)) {
@@ -179,12 +182,19 @@ export function planClash(steps: readonly PlanStepKeys[]): { at: [number, number
       seen.set(k, i);
     }
   }
+  for (const [i, s] of steps.entries())
+    for (const k of s.touches ?? []) {
+      const j = seen.get(k);
+      if (j !== undefined && j !== i) return { at: [Math.min(i, j), Math.max(i, j)], key: k, hesap: true };
+    }
   return null;
 }
 
 /** Çakışmanın modele dönen metni (plan açılmaz). dil-sabit-blok: model okur */
-export function clashMessage(c: { at: [number, number]; key: string }): string {
+export function clashMessage(c: { at: [number, number]; key: string; hesap?: true }): string {
   const [a, b] = c.at.map((i) => i + 1);
+  if (c.hesap)
+    return `${a}. ve ${b}. adım aynı tedarikçinin hesabını değiştiriyor; ödemenin kartı öteki adım yazılınca neyin kapanacağını bilemez. Plan kartı açılmadı: önce birini tek kartla hazırla, onaylanınca ötekini.`;
   if (c.key.startsWith("cari:"))
     return `${a}. ve ${b}. adım aynı tedarikçinin hesabındaki sayılmamış ödemeden sayılacak; ${b}. adımın kartı ${a}. adımın harcayacağı parayı yeniden sayardı. Plan kartı açılmadı: önce birini tek kartla hazırla, onaylanınca ötekini; ya da kullanıcı biri ayrıca ödendi dediyse onu ayricaOdendi ile iste.`;
   return `${a}. ve ${b}. adım aynı kaydı değiştiriyor; ikisini tek adımda birleştir (aynı haftanın vardiyası tek vardiya_hafta_yaz). Plan kartı açılmadı.`;

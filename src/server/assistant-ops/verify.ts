@@ -22,12 +22,13 @@ import { valueAt, versionValueText, type VersionKey } from "@/lib/month-settings
 import { payAt, sameTimeline, type PayTimeline } from "@/lib/staff-pay";
 import { dayLong, formatShiftCell, parseShiftCell, weekDays } from "@/lib/vardiya";
 import { listBranches } from "@/server/branches";
+import { ayniDagitim, type BeklenenDagitim } from "@/server/cari/entries";
 import { getDb, schema as s } from "@/server/db";
 import { readInvoiceCategories } from "@/server/invoice-categories";
 import { settingVersionState } from "@/server/setting-versions";
 import { readSiteSnapshot } from "@/server/site-menu/sync";
 
-import { ayniDagitim, type BeklenenDagitim, cariAlimOku, kasaSatiriAyri, yazilanDagitim } from "./cari-okuma";
+import { cariAlimOku, kasaSatiriAyri, yazilanDagitim } from "./cari-okuma";
 import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
