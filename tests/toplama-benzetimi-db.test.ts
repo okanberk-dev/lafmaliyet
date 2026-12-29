@@ -144,4 +144,9 @@ describe("toplama ve bölüm sayımı, rastgele yerlerde", { skip: !SERVER_URL &
     const say = Object.fromEntries(Object.keys({ ...magaza, ...depo }).map((k) => [k, Math.min(magaza[k] ?? 0, depo[k] ?? 0)]));
     for (const k of ["hazırlanıp sonra tamamlanan çıkış", "kesin", "kesin değil", "toplama"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
   });
+  // Aynı teslimatın kimi ürünü sayılırken raftaydı, kimi sonra geldi: belgeye tek yanıt ikisinden birini bozardı
+  test("mağaza: bir kısmı sayılmış teslimat ürün ürün yanıtlanınca doğru stok bozulmaz", async () => {
+    const say = await hepsi([1, 2, 3, 4], { alan: 3, karisik: true });
+    for (const k of ["ürün ürün yanıt", "kesin", "toplama"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
 });

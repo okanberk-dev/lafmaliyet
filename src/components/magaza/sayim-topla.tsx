@@ -108,7 +108,7 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
       {ekran.gec ? <GecToplama id={ekran.gec} dil={dil} /> : null}
       <Sayimlar ekran={ekran} secim={secim} onceki={secilen} m={m} dil={dil} yerel={yerel} hatalar={guncel ? hesap.veri.hatalar : []} degistir={degistir} />
       {guncel && hesap.veri.geriAlinan.length ? <p className="text-sm text-ink-mute" data-geri-alinan="">{m.secim.geriAlinan(hesap.veri.geriAlinan.join(", "))}</p> : null}
-      {v ? <Sorular v={v} secim={secim} m={m} yerel={yerel} yanit={yanit} /> : null}
+      {v ? <Sorular v={v} secim={secim} m={m} dil={dil} yerel={yerel} yanit={yanit} /> : null}
       {!secili ? (
         <p className="rounded-card bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{m.secim.bos}</p>
       ) : (
@@ -258,7 +258,7 @@ function BolumAlani({ belge, ayni, secenekler, birakilan, hata, m, dil, onSec }:
 
 // ---------------------------------------------------------------- Sorular
 
-function Sorular({ v, secim, m, yerel, yanit }: { v: ToplamaOnizlemesi; secim: EkranSecimi; m: SayimToplaMetinleri; yerel: string; yanit: (y: EkranYaniti) => void }) {
+function Sorular({ v, secim, m, dil, yerel, yanit }: { v: ToplamaOnizlemesi; secim: EkranSecimi; m: SayimToplaMetinleri; dil: SubeDili; yerel: string; yanit: (y: EkranYaniti) => void }) {
   const { ayni, fisler, secilmeyen } = v.sorular;
   if (!ayni.length && !fisler.length && !secilmeyen.length) return null;
   return (
@@ -286,7 +286,9 @@ function Sorular({ v, secim, m, yerel, yanit }: { v: ToplamaOnizlemesi; secim: E
           secili={secim.fisler.find((y) => y[0] === x.belge)?.[1]}
           secenekler={[["yerine", m.soru.fisEvet(x.tur === "duzeltme")], ["gelen", m.soru.fisHayir(x.tur === "duzeltme")]]}
           onSec={(c) => yanit({ soru: "fis", belge: x.belge, yanit: c })}
-        />
+        >
+          <UrunUrun x={x} secim={secim} m={m} dil={dil} onIsaret={(urun) => yanit({ soru: "fisUrunu", belge: x.belge, urun })} />
+        </Soru>
       ))}
       {secilmeyen.map((x) => (
         <Soru
@@ -302,14 +304,60 @@ function Sorular({ v, secim, m, yerel, yanit }: { v: ToplamaOnizlemesi; secim: E
   );
 }
 
-function Soru<T extends string>({ kim, soru, secili, secenekler, onSec }: { kim: string; soru: ReactNode; secili: T | undefined; secenekler: readonly (readonly [T, string])[]; onSec: (x: T) => void }) {
+/** Yanıtlanmış belgede yanıtı ayrılan ürünler: teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konmuş olabilir */
+function UrunUrun({ x, secim, m, dil, onIsaret }: { x: ToplamaOnizlemesi["sorular"]["fisler"][number]; secim: EkranSecimi; m: SayimToplaMetinleri; dil: SubeDili; onIsaret: (urun: number) => void }) {
+  const [boy, setBoy] = useState(SATIR_BOYU);
+  const [ara, setAra] = useState("");
+  const aciklama = useId();
+  const yanit = secim.fisler.find((y) => y[0] === x.belge);
+  if (!yanit || x.urunler.length < 2) return null;
+  const ayrilan = new Set(yanit[2]);
+  const q = ara.trim().toLocaleLowerCase(dil);
+  const uyan = x.urunler.filter((u) => !q || `${urunAdi(u)} ${u.barkod ?? ""}`.toLocaleLowerCase(dil).includes(q));
+  const n = x.urunler.filter((u) => ayrilan.has(u.urunId)).length;
+  return (
+    <Katlanir baslik={m.soru.urunUrun(n)} veri={{ "data-urun-urun": x.belge, "data-ayrilan": n }}>
+      <div className="flex flex-col gap-2">
+        <p id={aciklama} className="text-sm text-ink-mute">
+          {m.soru.isaretle(yanit[1] === "yerine", x.tur === "duzeltme")}
+        </p>
+        {x.urunler.length > ILK_SATIR ? <UrunArama deger={ara} m={m} onAra={setAra} veri={{ "data-fis-urunu-ara": x.belge }} /> : null}
+        {uyan.length ? (
+          <ul className="flex flex-col divide-y divide-line" aria-describedby={aciklama}>
+            {uyan.slice(0, boy).map((u) => (
+              <li key={u.urunId}>
+                <Checkbox
+                  label={
+                    <span className="min-w-0 text-sm">
+                      <span className="block font-medium text-ink [overflow-wrap:anywhere]">{urunAdi(u)}</span>
+                      <span className="block text-ink-mute tabular-nums">{m.soru.geldiSayildi(u.adet, u.sayilan)}</span>
+                    </span>
+                  }
+                  checked={ayrilan.has(u.urunId)}
+                  onChange={() => onIsaret(u.urunId)}
+                  className="min-h-11 items-start gap-3 py-2 [&>input]:mt-0.5 [&>input]:size-5"
+                  data-fis-urunu={u.urunId}
+                />
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-ink-mute">{m.onizleme.bosArama}</p>
+        )}
+        {uyan.length > boy ? <DahaFazla m={m} onDaha={() => setBoy(boy + SATIR_BOYU)} /> : null}
+      </div>
+    </Katlanir>
+  );
+}
+
+function Soru<T extends string>({ kim, soru, secili, secenekler, onSec, children }: { kim: string; soru: ReactNode; secili: T | undefined; secenekler: readonly (readonly [T, string])[]; onSec: (x: T) => void; children?: ReactNode }) {
   const id = useId();
   return (
-    <div role="radiogroup" aria-labelledby={id} className={cn("flex flex-col gap-2 rounded-card px-4 py-3", secili ? "bg-surface ring-1 ring-line" : "bg-warn-soft")} data-soru={kim} data-yanit={secili}>
+    <div className={cn("flex flex-col gap-2 rounded-card px-4 py-3", secili ? "bg-surface ring-1 ring-line" : "bg-warn-soft")} data-soru={kim} data-yanit={secili}>
       <p id={id} className="text-sm text-ink [overflow-wrap:anywhere]">
         {soru}
       </p>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div role="radiogroup" aria-labelledby={id} className="grid gap-2 sm:grid-cols-2">
         {secenekler.map(([deger, metin]) => (
           <label key={deger} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-card bg-surface px-4 py-2 text-sm font-medium text-ink ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
             <input type="radio" name={`${id}-${kim}`} value={deger} checked={secili === deger} onChange={() => onSec(deger)} className="size-5 shrink-0 accent-[var(--color-accent)]" data-yanit-secenegi={deger} />
@@ -317,6 +365,7 @@ function Soru<T extends string>({ kim, soru, secili, secenekler, onSec }: { kim:
           </label>
         ))}
       </div>
+      {children}
     </div>
   );
 }
@@ -362,22 +411,22 @@ function Onizleme({ v, yerAdi, m, dil, yerel }: { v: ToplamaOnizlemesi; yerAdi: 
         </div>
       ) : null}
       {suphe.sayarken ? (
-        <Katlanir baslik={o.sayarken(suphe.sayarken)} veri="sayarken">
+        <Katlanir baslik={o.sayarken(suphe.sayarken)} veri={{ "data-suphe": "sayarken" }}>
           <SupheListesi l={grup("sayarken")} m={m} dil={dil} />
         </Katlanir>
       ) : null}
       {suphe.ayni_yer ? (
-        <Katlanir baslik={o.ayniYer(suphe.ayni_yer)} veri="ayni_yer">
+        <Katlanir baslik={o.ayniYer(suphe.ayni_yer)} veri={{ "data-suphe": "ayni_yer" }}>
           <SupheListesi l={grup("ayni_yer")} m={m} dil={dil} />
         </Katlanir>
       ) : null}
       {suphe.tek ? (
-        <Katlanir baslik={o.tek(suphe.tek, v.tekFazla)} veri="tek">
+        <Katlanir baslik={o.tek(suphe.tek, v.tekFazla)} veri={{ "data-suphe": "tek" }}>
           <SupheListesi l={grup("tek")} m={m} dil={dil} />
         </Katlanir>
       ) : null}
       {v.toplanmayanSayisi ? (
-        <Katlanir baslik={o.toplanmayan(v.toplanmayanSayisi)} veri="toplanmayan">
+        <Katlanir baslik={o.toplanmayan(v.toplanmayanSayisi)} veri={{ "data-suphe": "toplanmayan" }}>
           <Toplanmayanlar l={v.toplanmayan} sayisi={v.toplanmayanSayisi} m={m} dil={dil} />
         </Katlanir>
       ) : null}
@@ -390,9 +439,9 @@ function Onizleme({ v, yerAdi, m, dil, yerel }: { v: ToplamaOnizlemesi; yerAdi: 
   );
 }
 
-function Katlanir({ baslik, veri, children }: { baslik: string; veri: string; children: ReactNode }) {
+function Katlanir({ baslik, veri, children }: { baslik: string; veri: Record<`data-${string}`, string | number>; children: ReactNode }) {
   return (
-    <details className="group rounded-card bg-surface ring-1 ring-line" data-suphe={veri}>
+    <details className="group rounded-card bg-surface ring-1 ring-line" {...veri}>
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-card px-4 py-3 text-sm font-medium text-ink focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none [&::-webkit-details-marker]:hidden">
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{baslik}</span>
         <ChevronDown size={18} className="shrink-0 text-ink-mute transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -459,6 +508,15 @@ function Toplanmayanlar({ l, sayisi, m, dil }: { l: readonly Toplanmayan[]; sayi
   );
 }
 
+function UrunArama({ deger, m, onAra, veri }: { deger: string; m: SayimToplaMetinleri; onAra: (x: string) => void; veri: Record<`data-${string}`, string | number> }) {
+  return (
+    <div className="relative min-w-0 flex-1 basis-56">
+      <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-mute" aria-hidden="true" />
+      <input type="search" value={deger} onChange={(e) => onAra(e.target.value)} aria-label={m.onizleme.ara} placeholder={m.onizleme.ara} autoComplete="off" className={cn(fieldControl, "h-11 pl-10")} {...veri} />
+    </div>
+  );
+}
+
 function Urunler({ v, m, dil, yerel }: { v: ToplamaOnizlemesi; m: SayimToplaMetinleri; dil: SubeDili; yerel: string }) {
   const o = m.onizleme;
   const degisen = v.satirlar.filter((x) => x.fark !== 0);
@@ -485,10 +543,7 @@ function Urunler({ v, m, dil, yerel }: { v: ToplamaOnizlemesi; m: SayimToplaMeti
             { value: "hepsi", label: o.hepsi, count: v.satirlar.length },
           ]}
         />
-        <div className="relative min-w-0 flex-1 basis-56">
-          <Search size={16} className="pointer-events-none absolute top-1/2 left-4 -translate-y-1/2 text-ink-mute" aria-hidden="true" />
-          <input type="search" value={ara} onChange={(e) => setAra(e.target.value)} aria-label={o.ara} placeholder={o.ara} autoComplete="off" className={cn(fieldControl, "h-11 pl-10")} data-urun-ara="" />
-        </div>
+        <UrunArama deger={ara} m={m} onAra={setAra} veri={{ "data-urun-ara": "" }} />
       </div>
       <p className="text-sm text-ink-mute">
         {v.ozetAn ? (

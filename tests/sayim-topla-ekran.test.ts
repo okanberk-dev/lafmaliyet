@@ -362,8 +362,28 @@ test("önizleme gelmezse neden yazar, Yeniden dene bir daha sorar", async () => 
 
 // ---------------------------------------------------------------- Sorular
 
+const fisUrunu = (urunId: number, adet: number, sayilan: number) => ({ urunId, ad: `Ürün ${urunId}`, nitelik: "", barkod: `869000000000${urunId}`, adet, sayilan });
+
+test("teslimatın ürünleri yanıttan sonra tek tek işaretlenir: liste yanıtsız belgede ve tek üründe çıkmaz, işaret sunucuya gider", async () => {
+  const an = "2026-11-06T09:00:00.000Z";
+  const sorular = { ayni: [], fisler: [{ belge: 91, an, urun: 2, adet: 9, tur: "mal_kabul" as const, urunler: [fisUrunu(1, 5, 4), fisUrunu(2, 4, 6)] }, { belge: 92, an, urun: 1, adet: 3, tur: "transfer" as const, urunler: [fisUrunu(3, 3, 4)] }], secilmeyen: [] };
+  const ciz = (fisler: EkranSecimi["fisler"]) => html({ ekran: { ...EKRAN, baslangic: { ayni: [], fisler, secilmeyen: [] } }, ilk: onizleme({ sorular }) });
+  assert.doesNotMatch(ciz([[92, "yerine"]]), /data-urun-urun/);
+  const evet = ciz([[91, "yerine"]]);
+  assert.equal((evet.match(/data-urun-urun="91"/g) ?? []).length, 1);
+  for (const x of ["Bütün ürünler için aynı değil mi? Ürün ürün işaretleyin", "Sayımdan sonra gelen ya da sayılmayan bir rafa konan ürünleri işaretleyin", "Ürün 1 5 geldi, 4 sayıldı", "Ürün 2 4 geldi, 6 sayıldı"]) assert.ok(metin(evet).includes(x), `${x}\n${metin(evet)}`);
+  const isaretli = ciz([[91, "gelen", [2]]]);
+  assert.match(metin(isaretli), /1 ürün ayrı yanıtlandı Sayılan adetlerin içinde olan ürünleri işaretleyin/);
+  assert.match(isaretli, /<input[^>]*data-fis-urunu="2"[^>]*checked=""|<input[^>]*checked=""[^>]*data-fis-urunu="2"/);
+
+  const { s, gecsin } = ac({ ekran: { ...EKRAN, baslangic: { ayni: [], fisler: [[91, "yerine"]], secilmeyen: [] } }, ilk: onizleme({ sorular }) });
+  (s.tek((e) => "yanit" in e.props).props.yanit as (y: unknown) => void)({ soru: "fisUrunu", belge: 91, urun: 2 });
+  await gecsin();
+  assert.deepEqual((giden[0][3] as { fisler: unknown }).fisler, [[91, "yerine", [2]]]);
+});
+
 test("soru yanıtlanmadan toplanmaz; aynı yer denince eskinin adı yenininkidir, soru yanıtıyla durur", () => {
-  const sorular = { ayni: [{ eski: 4, yeni: 5, ortak: 14 }], fisler: [{ belge: 90, an: "2026-11-06T09:00:00.000Z", urun: 1, adet: 2, tur: "duzeltme" as const }], secilmeyen: [{ belge: 6, urun: 3 }] };
+  const sorular = { ayni: [{ eski: 4, yeni: 5, ortak: 14 }], fisler: [{ belge: 90, an: "2026-11-06T09:00:00.000Z", urun: 1, adet: 2, tur: "duzeltme" as const, urunler: [fisUrunu(1, 2, 0)] }], secilmeyen: [{ belge: 6, urun: 3 }] };
   const h = html({ ilk: onizleme({ sorular, yanitsiz: 3 }) });
   assert.ok(!acik(h));
   const t = metin(h);
@@ -382,7 +402,7 @@ test("soru yanıtlanmadan toplanmaz; aynı yer denince eskinin adı yenininkidir
 test("sayımdan sonra girilen malın sorusu türünü söyler; tamamlanmamış giriş toplamadan önce söylenir, düğmeyi kapatmaz", () => {
   const an = "2026-11-06T09:00:00.000Z";
   const v = onizleme({
-    sorular: { ayni: [], fisler: [{ belge: 91, an, urun: 2, adet: 9, tur: "mal_kabul" }, { belge: 92, an, urun: 1, adet: 3, tur: "transfer" }], secilmeyen: [] },
+    sorular: { ayni: [], fisler: [{ belge: 91, an, urun: 2, adet: 9, tur: "mal_kabul", urunler: [fisUrunu(1, 5, 4), fisUrunu(2, 4, 6)] }, { belge: 92, an, urun: 1, adet: 3, tur: "transfer", urunler: [fisUrunu(1, 3, 4)] }], secilmeyen: [] },
     acikMal: [{ belge: 93, transfer: false, urun: 12, adet: 340 }],
   });
   const h = html({ ekran: { ...EKRAN, baslangic: { ayni: [], fisler: [[91, "yerine"], [92, "gelen"]], secilmeyen: [] } }, ilk: v });

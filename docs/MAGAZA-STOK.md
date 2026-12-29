@@ -2494,8 +2494,11 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   sayısına girmez. Sayımın onayında o belgeye verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: belgeye "sayılanın içinde değil" denmiş sayımda
   bulunmak ürünü sorunun kapsamına sokmaz. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
   toplanmaz. Aynı belgenin toplanan, sayılmış başka ürünü varsa belge onun için sorulur ve yalnız o sayılır (yeni ürünlü teslimat).
-  **Sınır:** belge başına tek soru sorulur. Aynı belgenin
-  malının bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa iki yanıt da bazı ürünlerde tutmaz; o rafları yeniden sayın.
+  **Ürün ürün yanıt (0.202.0):** yanıt bütün belgenindir, ama teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konmuş olabilir. Belge
+  yanıtlanınca altında ürünlerinin listesi açılır (kaç geldi, kaç sayıldı; geleninden az sayılan önce) ve yanıtı ayrılan ürünler işaretlenir:
+  "Evet" denmiş belgede sayımdan sonra gelenler, "Hayır" denmişte sayılanın içinde olanlar. Belgenin yanıtı değişince işaretler silinir. Yalnız sorulan
+  ürünün işareti geçer; işaretler belgede (`cevaplar.istisna`) durur, sonraki toplama onlarla başlar. Düzeltme girişinde de vardır.
+  **Sınır:** tek ürünün kendi adedi iki rafa bölündüyse (10'un 4'ü sayılan, 6'sı sayılmayan rafta) iki yanıt da tutmaz; o rafı yeniden sayın.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
 
 **Sonradan eklenen barkod.** Sayımda ürünsüz okutulmuş barkodun ürünü sayımdan sonra kataloğa eklendiyse adedi, okutulduğu sayımın bölümüne katılır

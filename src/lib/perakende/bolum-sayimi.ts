@@ -71,6 +71,8 @@ export interface ToplamaCevaplari {
   /** Sayımdan sonraki düzeltme fişleri: sayımda eksik kalanın yerine girilenler ve gelen mal */
   yerine?: number[];
   gelen?: number[];
+  /** Yanıtı belgesininkinin tersi olan ürünler: teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa kondu */
+  istisna?: [belge: number, urunId: number][];
   /** Seçilmeyen sayımlar: ürünleri toplanmayan ve yok sayılan */
   gecerli?: number[];
   yoksay?: number[];

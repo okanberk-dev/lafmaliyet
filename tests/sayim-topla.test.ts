@@ -308,6 +308,7 @@ describe("önizleme", () => {
       yer: { yer: 3 },
       ad: { yeni: [{ id: -1, ad: "Vitrin 2" }] },
       yanit: { cevaplar: { yoksay: [6] } },
+      istisna: { cevaplar: { ...p.cevaplar, istisna: [[90, 1]] as [number, number][] } },
       surum: { surumler: [[4, 41], [5, 50]] as [number, number][] },
       fark: { urunler: [u({ fark: 6 }), u({ urunId: 2 })] },
       bolum: { urunler: [u({ durum: { kitap: 4, bolumler: [[1, 5, 100]], acik: [] } }), u({ urunId: 2 })] },
@@ -316,7 +317,7 @@ describe("önizleme", () => {
   });
   test("girdinin şeması: fazla alan ve bilinmeyen yanıt geçmez", () => {
     assert.ok(toplamaSemasi.safeParse({ secilen: [{ belge: 4, ad: "1. bölüm" }, { belge: 5, bolum: 3 }] }).success);
-    for (const x of [{ secilen: [{ belge: 0, ad: "a" }] }, { secilen: [], fisler: [[90, "belki"]] }, { secilen: [], fazla: 1 }, { secilen: [{ belge: 4, ad: "a", bolum: 3 }] }, { secilen: [{ belge: 4 }] }, { secilen: [{ belge: 4, bolum: -1 }] }]) assert.equal(toplamaSemasi.safeParse(x).success, false, JSON.stringify(x));
+    for (const x of [{ secilen: [{ belge: 0, ad: "a" }] }, { secilen: [], fisler: [[90, "belki"]] }, { secilen: [], fisler: [[90, "yerine", [0]]] }, { secilen: [], fisler: [[90, "yerine", []]] }, { secilen: [], fazla: 1 }, { secilen: [{ belge: 4, ad: "a", bolum: 3 }] }, { secilen: [{ belge: 4 }] }, { secilen: [{ belge: 4, bolum: -1 }] }]) assert.equal(toplamaSemasi.safeParse(x).success, false, JSON.stringify(x));
   });
 });
 
@@ -344,6 +345,17 @@ describe("ekranın seçimi", () => {
     s = yanitla(yanitla(s, { soru: "secilmeyen", belge: 6, yanit: "gecerli" }), { soru: "secilmeyen", belge: 6, yanit: "yoksay" });
     assert.deepEqual([s.fisler, s.secilmeyen], [[[90, "gelen"]], [[6, "yoksay"]]]);
     assert.ok(toplamaSemasi.safeParse(ekranGirdisi(s)).success);
+  });
+  test("belgenin yanıtından ayrılan ürünler işaretlenir, geri alınır; belgenin yanıtı değişince silinir", () => {
+    const isaretle = (s: EkranSecimi, urun: number) => yanitla(s, { soru: "fisUrunu", belge: 90, urun });
+    assert.deepEqual(isaretle(ilk, 7).fisler, [], "yanıtsız belgede işaret olmaz");
+    let s = yanitla(yanitla(ilk, { soru: "fis", belge: 91, yanit: "gelen" }), { soru: "fis", belge: 90, yanit: "yerine" });
+    s = isaretle(isaretle(s, 8), 7);
+    assert.deepEqual(s.fisler, [[91, "gelen"], [90, "yerine", [7, 8]]]);
+    assert.ok(toplamaSemasi.safeParse(ekranGirdisi(s)).success);
+    assert.deepEqual(isaretle(isaretle(s, 7), 8).fisler, [[91, "gelen"], [90, "yerine"]]);
+    assert.deepEqual(yanitla(s, { soru: "fis", belge: 90, yanit: "yerine" }).fisler, s.fisler, "aynı yanıt işaretleri silmez");
+    assert.deepEqual(yanitla(s, { soru: "fis", belge: 90, yanit: "gelen" }).fisler, [[91, "gelen"], [90, "gelen"]]);
   });
   test("aynı yer denen eski sayımın adı en yenisininkidir; yenisinin işareti kalkınca kendi adı geri gelir", () => {
     let s = yanitla({ ...ilk, secilen: [4, 5, 6] }, { soru: "ayni", eski: 4, yeni: 5, yanit: "ayni" });

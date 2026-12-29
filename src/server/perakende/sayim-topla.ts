@@ -19,6 +19,7 @@ import {
   azOlani,
   bastaIsaretli,
   belgeSatiri,
+  cevaplarinGirdisi,
   malPenceresi,
   onizlemeRakamlari,
   onizlemeSayilari,
@@ -250,6 +251,18 @@ export interface FisSorusu {
   adet: number;
   /** Düzeltme fişi sayımda eksik kalanın yerine girilmiş olabilir; öbürü, sayılıp stoğa hiç girmemiş malın kendisi */
   tur: "duzeltme" | "mal_kabul" | "transfer";
+  /** Sorulan ürünler; geleninden az sayılan önce: malının bir kısmı sayılmayan rafa konmuş olabilir */
+  urunler: FisUrunu[];
+}
+export interface FisUrunu {
+  urunId: number;
+  ad: string;
+  nitelik: string;
+  barkod: string | null;
+  /** Belgeyle gelen */
+  adet: number;
+  /** Sorunun baktığı sayımlarda bulunan, aynı yerin yalnız yenisi */
+  sayilan: number;
 }
 
 /** `asil`: belgenin tamamlandığı an; `an`, sayımın onayında "önce" dendiyse o sayımınkidir. `okundu`: çıkan malın belgeye ilk okutulduğu an */
@@ -523,10 +536,11 @@ async function planKur(
   const sorulur = (urunId: number, m: YerMali) => m.an > ilkAn && (m.duzeltme || soranlar(urunId, m).length > 0);
   // Belge → soruyu doğuran sayımlar. Mal o sayımda buradaysa sonraki sayımlarda da buradaydı; yalnız daha önceki sayımda bulunan ürünün
   // malı o sayımdan sonra gelmiş olabilir, yanıt ona geçmez. Sayımlar belge sırasıyla yapılır (yerde tek açık sayım)
-  const kapsamda = (soran: Iterable<number>, urunId: number, m: Gelen) => {
+  const kapsami = (soran: Iterable<number>, urunId: number, m: Gelen) => {
     const bas = Math.min(...soran);
-    return [...bulunan].some(([b, l]) => b >= bas && l.has(urunId) && yanitlar.get(b)?.get(m.belge)?.(urunId) !== false);
+    return [...bulunan].filter(([b, l]) => b >= bas && l.has(urunId) && yanitlar.get(b)?.get(m.belge)?.(urunId) !== false);
   };
+  const kapsamda = (...x: Parameters<typeof kapsami>) => kapsami(...x).length > 0;
   const sorulacak = (urunId: number, m: Gelen, belgede: readonly number[]) => {
     const soran = belgede.flatMap((u) => soranlar(u, m));
     return soran.length > 0 && !taninmayan.has(urunId) && kapsamda(soran, urunId, m);
@@ -538,13 +552,18 @@ async function planKur(
   for (const id of bulunanlar) {
     for (const m of mallar.get(id) ?? []) {
       if (!soruda(id, m)) continue;
-      const f = fisOf.get(m.belge) ?? { belge: m.belge, an: new Date(m.asil).toISOString(), urun: 0, adet: 0, tur: m.tur };
+      const f = fisOf.get(m.belge) ?? { belge: m.belge, an: new Date(m.asil).toISOString(), urun: 0, adet: 0, tur: m.tur, urunler: [] };
+      const sayimlari = m.duzeltme ? [...bulunan].filter(([, l]) => l.has(id)) : kapsami(sorulanBelgeler.get(m.belge)!, id, m);
+      const yerler = new Map(sayimlari.map(([b, l]) => [secilen.get(b)!, l.get(id)!]));
+      const k = katalog.get(id);
       f.urun++;
       f.adet += m.n;
+      f.urunler.push({ urunId: id, ad: k?.ad ?? "", nitelik: niteliklerOzeti(Array.isArray(k?.nitelikler) ? k.nitelikler : []), barkod: k?.barkod ?? null, adet: m.n, sayilan: [...yerler.values()].reduce((x, y) => x + y, 0) });
       fisOf.set(m.belge, f);
     }
   }
   const fisler = [...fisOf.values()].sort((x, y) => x.belge - y.belge);
+  for (const f of fisler) f.urunler.sort((x, y) => Number(x.sayilan >= x.adet) - Number(y.sayilan >= y.adet) || x.ad.localeCompare(y.ad, "tr") || x.urunId - y.urunId);
 
   // Yalnız sorulanın yanıtı geçer
   const ayri = ayni.flatMap((x) => (yanit.ayni.some(([e, y, c]) => e === x.eski && y === x.yeni && c === "ayri") ? [[x.eski, x.yeni] as [number, number]] : []));
@@ -552,7 +571,11 @@ async function planKur(
   const fisYaniti = (c: "yerine" | "gelen") => fisler.flatMap((x) => (yanit.fisler.some(([id, y]) => id === x.belge && y === c) ? [x.belge] : []));
   const sayimYaniti = (c: "gecerli" | "yoksay") => secilmeyen.flatMap((x) => (yanit.secilmeyen.some(([id, y]) => id === x.belge && y === c) ? [x.belge] : []));
   const [yerine, gelen, gecerli, yoksay] = [fisYaniti("yerine"), fisYaniti("gelen"), sayimYaniti("gecerli"), sayimYaniti("yoksay")];
-  const cevaplar: ToplamaCevaplari = { ...(ayri.length ? { ayri } : {}), ...(yerine.length ? { yerine } : {}), ...(gelen.length ? { gelen } : {}), ...(gecerli.length ? { gecerli } : {}), ...(yoksay.length ? { yoksay } : {}) };
+  const istisna = fisler.flatMap((x) => {
+    const ayrilan = new Set(yanit.fisler.find(([id]) => id === x.belge)?.[2]);
+    return x.urunler.flatMap((u): [number, number][] => (ayrilan.has(u.urunId) ? [[x.belge, u.urunId]] : [])).sort((a, b) => a[1] - b[1]);
+  });
+  const cevaplar: ToplamaCevaplari = { ...(ayri.length ? { ayri } : {}), ...(yerine.length ? { yerine } : {}), ...(gelen.length ? { gelen } : {}), ...(istisna.length ? { istisna } : {}), ...(gecerli.length ? { gecerli } : {}), ...(yoksay.length ? { yoksay } : {}) };
   const yanitsiz = onayda ? 0 : ayni.length - ayri.length - birlesen + (fisler.length - new Set([...yerine, ...gelen]).size) + (secilmeyen.length - new Set([...gecerli, ...yoksay]).size);
 
   const dagitik = yer === null ? new Set<number>() : await dagitilmisUrunler(db, yerin.map((x) => x.id), kayitli, new Date(ilkAn), an);
@@ -641,7 +664,9 @@ async function planKur(
   /** Seçilen ya da bölüm sayımı ürünü aradı: rakamını o belirler */
   const aradi = (x: SayimKaydi, urunId: number) => arayan(x, urunId) || (x.bolumSayimi && !x.toplama && !!satirOf.get(urunId)?.has(x.id));
   const [yoksaySet, sorulan] = [new Set(yoksay), new Set([...yerine, ...gelen])];
-  const yerineOf = (urunId: number): ReadonlySet<number> => new Set([...(yokIcinde.get(urunId) ?? []), ...(mallar.get(urunId) ?? []).flatMap((m) => (yerine.includes(m.belge) && soruda(urunId, m) ? [m.belge] : []))]);
+  const tersi = new Set(istisna.map(([belge, urunId]) => anahtar(belge, urunId)));
+  const yerineOf = (urunId: number): ReadonlySet<number> =>
+    new Set([...(yokIcinde.get(urunId) ?? []), ...(mallar.get(urunId) ?? []).flatMap((m) => ((tersi.has(anahtar(m.belge, urunId)) ? gelen : yerine).includes(m.belge) && soruda(urunId, m) ? [m.belge] : []))]);
   const out: Pick<Plan, "urunler" | "toplanmayan"> = { urunler: [], toplanmayan: [] };
   for (const urunId of urunler) {
     const k = katalog.get(urunId);
@@ -797,7 +822,6 @@ export async function toplamaEkrani(kisi: StokKisisi, subeId: string, yer: Yer, 
   const [hepsi, bolumler, acik, deneme, gecler] = await Promise.all([sayimlariOku(db, sube.id, yer), depolarinBolumleri(db, sube.id, [yer], o.dil), acikSayimOku(db, sube.id, yer), denemeUyarisiOku(sube, db), gecUygulananToplamalar(db, sube.id)]);
   const { onceki, secimler, adlar, isaretli } = baslangicOf(hepsi, bolumler, o.ad);
   const gec = gecler.find((x) => x.yer === yer)?.id;
-  const c = onceki?.sb?.cevaplar;
   const kodlar = await bekleyenKodlar(db, sube.id, hepsi.filter((x) => secimler.get(x.id)!.secilir).map((x) => x.id));
   const ortak = kodlar.some((x) => x.urunId !== null) ? await subeninOrtakKodlulari(db, sube.id) : new Set<number>();
   const kodlariOf = (c: SayimKaydi) => {
@@ -829,11 +853,7 @@ export async function toplamaEkrani(kisi: StokKisisi, subeId: string, yer: Yer, 
     onceki: onceki?.id ?? null,
     ...(onceki && !gercek(onceki) && onceki.id !== acik?.id ? { oncekiYazilmadi: true as const } : {}),
     ...(gec === undefined ? {} : { gec }),
-    baslangic: {
-      ayni: (c?.ayri ?? []).map(([x, y]) => [x, y, "ayri"]),
-      fisler: [...(c?.yerine ?? []).map((x): [number, "yerine"] => [x, "yerine"]), ...(c?.gelen ?? []).map((x): [number, "gelen"] => [x, "gelen"])],
-      secilmeyen: [...(c?.gecerli ?? []).map((x): [number, "gecerli"] => [x, "gecerli"]), ...(c?.yoksay ?? []).map((x): [number, "yoksay"] => [x, "yoksay"])],
-    },
+    baslangic: cevaplarinGirdisi(onceki?.sb?.cevaplar),
     acik,
     deneme: deneme !== null,
   };
@@ -1119,7 +1139,7 @@ const rakamlar = (d: ToplananUrun["durum"]) => JSON.stringify([d.kitap, yerTopla
  */
 async function satirlariKesinlestir(tx: Tx, b: Belge): Promise<{ engel: Engel } | { bos: Bos } | { gecmis: string }> {
   if (!toplamaMi(b) || !b.bittiAt) return { engel: "degisti" };
-  const { toplanan, cevaplar: c = {} } = b.sayimBolumleri;
+  const { toplanan, cevaplar } = b.sayimBolumleri;
   if (b.egitim !== false) return { engel: "deneme" };
   const an = b.bittiAt.getTime();
   await yeriKilitle(tx, b.branchId, b.depoId);
@@ -1128,11 +1148,7 @@ async function satirlariKesinlestir(tx: Tx, b: Belge): Promise<{ engel: Engel } 
     b.branchId,
     b.depoId,
     new Map(toplanan.map((x) => [x.belge, x.bolum])),
-    {
-      ayni: (c.ayri ?? []).map(([x, y]) => [x, y, "ayri"]),
-      fisler: [...(c.yerine ?? []).map((x): [number, "yerine"] => [x, "yerine"]), ...(c.gelen ?? []).map((x): [number, "gelen"] => [x, "gelen"])],
-      secilmeyen: [...(c.gecerli ?? []).map((x): [number, "gecerli"] => [x, "gecerli"]), ...(c.yoksay ?? []).map((x): [number, "yoksay"] => [x, "yoksay"])],
-    },
+    cevaplarinGirdisi(cevaplar),
     { an, haric: b.id },
   );
   const satirlar = await tx.select({ urunId: sr.urunId, kasadaYok: sr.kasadaYok, hesap: sr.bolumHesabi }).from(sr).where(eq(sr.belgeId, b.id));

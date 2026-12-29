@@ -32,8 +32,8 @@ export const toplamaSemasi = z
     secilen: z.array(z.union([z.object({ belge: kimlik, ad: z.string().max(200) }).strict(), z.object({ belge: kimlik, bolum: kimlik }).strict()])).max(LISTE_EN_COK),
     /** "Aynı yer iki kez mi sayıldı?" */
     ayni: z.array(z.tuple([kimlik, kimlik, z.enum(["ayni", "ayri"])])).max(CIFT_EN_COK).default([]),
-    /** Sayımdan sonraki düzeltme fişleri: sayımda eksik kalanın yerine girilmiş ya da gelen mal */
-    fisler: z.array(z.tuple([kimlik, z.enum(["yerine", "gelen"])])).max(1000).default([]),
+    /** Sayımdan sonraki mal: sayımda eksik kalanın yerine girilmiş ya da gelen mal; sonda, yanıtı belgesininkinin tersi olan ürünler */
+    fisler: z.array(z.tuple([kimlik, z.enum(["yerine", "gelen"]), z.array(kimlik).min(1).max(BELGE_SATIR_EN_COK).optional()])).max(1000).default([]),
     /** Seçilmeyen, sonraki sayımlar */
     secilmeyen: z.array(z.tuple([kimlik, z.enum(["gecerli", "yoksay"])])).max(LISTE_EN_COK).default([]),
   })
@@ -569,10 +569,23 @@ export function toplamaOzu(p: {
   return JSON.stringify([
     p.yer,
     [...p.secilen].sort((a, b) => a[0] - b[0]).map(([b, x]) => [b, bolum(x)]),
-    [sayi(p.cevaplar.yerine), sayi(p.cevaplar.gelen), sayi(p.cevaplar.gecerli), sayi(p.cevaplar.yoksay)],
+    [sayi(p.cevaplar.yerine), sayi(p.cevaplar.gelen), sayi(p.cevaplar.gecerli), sayi(p.cevaplar.yoksay), [...(p.cevaplar.istisna ?? [])].sort((a, b) => a[0] - b[0] || a[1] - b[1])],
     [...p.surumler].sort((a, b) => a[0] - b[0]),
     [...p.urunler].sort((a, b) => a.urunId - b.urunId).map((x) => [x.urunId, x.fark, x.enCok, x.durum.bolumler.map(([id, n]) => [bolum(id), n]), x.durum.acik.map((y) => y[1])]),
   ]);
+}
+
+/** Belgede kayıtlı yanıtlar, girdi olarak: sonraki toplama onlarla başlar, onay planı onlarla yeniden kurar */
+export function cevaplarinGirdisi(c: ToplamaCevaplari = {}): Pick<ToplamaGirdisi, "ayni" | "fisler" | "secilmeyen"> {
+  const fis = (yanit: "yerine" | "gelen") => (belge: number): ToplamaGirdisi["fisler"][number] => {
+    const ayrilan = (c.istisna ?? []).flatMap(([b, urunId]) => (b === belge ? [urunId] : []));
+    return ayrilan.length ? [belge, yanit, ayrilan] : [belge, yanit];
+  };
+  return {
+    ayni: (c.ayri ?? []).map(([x, y]) => [x, y, "ayri"]),
+    fisler: [...(c.yerine ?? []).map(fis("yerine")), ...(c.gelen ?? []).map(fis("gelen"))],
+    secilmeyen: [...(c.gecerli ?? []).map((x): [number, "gecerli"] => [x, "gecerli"]), ...(c.yoksay ?? []).map((x): [number, "yoksay"] => [x, "yoksay"])],
+  };
 }
 
 // ---------------------------------------------------------------- Ekranın seçimi
@@ -690,11 +703,27 @@ export const ekranGirdisi = (s: EkranSecimi): ToplamaGirdisi => ({
   secilmeyen: s.secilmeyen,
 });
 
-export type EkranYaniti = { soru: "ayni"; eski: number; yeni: number; yanit: "ayni" | "ayri" } | { soru: "fis"; belge: number; yanit: "yerine" | "gelen" } | { soru: "secilmeyen"; belge: number; yanit: "gecerli" | "yoksay" };
+export type EkranYaniti =
+  | { soru: "ayni"; eski: number; yeni: number; yanit: "ayni" | "ayri" }
+  | { soru: "fis"; belge: number; yanit: "yerine" | "gelen" }
+  /** Yanıtlanmış belgede ürünün yanıtı belgeninkinden ayrılır ya da ona döner */
+  | { soru: "fisUrunu"; belge: number; urun: number }
+  | { soru: "secilmeyen"; belge: number; yanit: "gecerli" | "yoksay" };
 
 export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
   if (y.soru === "ayni") return { ...s, ayni: [...s.ayni.filter((x) => x[0] !== y.eski || x[1] !== y.yeni), [y.eski, y.yeni, y.yanit]] };
-  if (y.soru === "fis") return { ...s, fisler: [...s.fisler.filter((x) => x[0] !== y.belge), [y.belge, y.yanit]] };
+  if (y.soru === "fis") return s.fisler.some((x) => x[0] === y.belge && x[1] === y.yanit) ? s : { ...s, fisler: [...s.fisler.filter((x) => x[0] !== y.belge), [y.belge, y.yanit]] };
+  if (y.soru === "fisUrunu") {
+    return {
+      ...s,
+      fisler: s.fisler.map((x) => {
+        if (x[0] !== y.belge) return x;
+        const eski = x[2] ?? [];
+        const yeni = eski.includes(y.urun) ? eski.filter((u) => u !== y.urun) : [...eski, y.urun].sort((a, b) => a - b);
+        return yeni.length ? [x[0], x[1], yeni] : [x[0], x[1]];
+      }),
+    };
+  }
   return { ...s, secilmeyen: [...s.secilmeyen.filter((x) => x[0] !== y.belge), [y.belge, y.yanit]] };
 }
 

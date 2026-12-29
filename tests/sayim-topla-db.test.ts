@@ -1110,6 +1110,60 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual((await onizle(l, { fisler: [[fis, "yerine"]] })).yanitsiz, 0);
   });
 
+  test("teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa ürün ürün yanıtlanır: her ürün raftaki adedini alır", async () => {
+    const [K1, K2, K3] = ["8690000001306", "8690000001313", "8690000001320"];
+    const [dolgu] = await urunAc(1, { createdAt: dk(-100) });
+    const ilk = await say([[dolgu, 1], [K1, 4], [K2, 6], [K3, 2]], 10);
+    const [vazo, tabak, kase] = [(await urunAc(1, { barkod: K1 }))[0], (await urunAc(1, { barkod: K2 }))[0], (await urunAc(1, { barkod: K3 }))[0]];
+    const l = [[ilk, "Ön"]] as const;
+    // Vazonun ve kâsenin dördü sayılırken raftaydı; tabağın beşi sayılmamış rafa kondu: gerçek 4, 11 ve 2
+    const fis = await mal([[vazo, 4], [tabak, 5], [kase, 2]], 50);
+    await kasa.ozet();
+    const toplamlar = async (fisler: Cevap["fisler"]) => {
+      const o = await onizle(l, { fisler });
+      return [vazo, tabak, kase].map((x) => satirOf(o, x)!.toplam);
+    };
+    const [soru] = (await onizle(l)).sorular.fisler;
+    assert.deepEqual([soru.urun, soru.adet, soru.urunler.map((x) => [x.urunId, x.adet, x.sayilan]).sort((x, z) => x[0] - z[0])], [3, 11, [[vazo, 4, 4], [tabak, 5, 6], [kase, 2, 2]]]);
+    assert.ok(soru.urunler.every((x) => x.ad));
+    // Tek yanıt ikisinde de tutmuyor
+    assert.deepEqual([await toplamlar([[fis, "yerine"]]), await toplamlar([[fis, "gelen"]])], [[4, 6, 2], [8, 11, 4]]);
+    assert.deepEqual([await toplamlar([[fis, "yerine", [tabak]]]), await toplamlar([[fis, "gelen", [vazo, kase]]])], [[4, 11, 2], [4, 11, 2]]);
+    const c: Cevap = { fisler: [[fis, "yerine", [tabak]]] };
+    const id = await topla(l, c);
+    assert.deepEqual([kasa.stok(null, vazo), kasa.stok(null, tabak), kasa.stok(null, kase)], [4, 11, 2]);
+    assert.deepEqual((await belgeOku(id)).sayimBolumleri!.cevaplar, { yerine: [fis], istisna: [[fis, tabak]] });
+    // Sonraki toplama aynı yanıtla başlar ve bir şey eklemez
+    const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
+    assert.deepEqual(e.baslangic.fisler, [[fis, "yerine", [tabak]]]);
+    const tekrar = await onizle(l, { fisler: e.baslangic.fisler });
+    assert.deepEqual([tekrar.yanitsiz, tekrar.yazilacak], [0, 0]);
+  });
+
+  test("ürün ürün yanıt yalnız sorulan ürüne geçer; belge yanıtlanmadan sayılmaz; düzeltme girişinde de verilir", async () => {
+    const [havlu, vazo, mum] = await urunAc(3, { createdAt: dk(-100) });
+    for (const x of [havlu, vazo, mum]) kasa.oyna(null, x, dk(1).getTime(), 10);
+    const ilk = await say([[havlu, 5], [vazo, 5]], 10);
+    const l = [[ilk, "Ön"]] as const;
+    // Havlunun üçü sayımda eksik kalmıştı, vazonun üçü yeni geldi; mum bu sayımda yok
+    const elle = await mal([[havlu, 3], [vazo, 3], [mum, 3]], 60, { kaynak: "duzeltme" });
+    await kasa.ozet();
+    const farklar = async (c: Cevap) => {
+      const o = await onizle(l, c);
+      return [satirOf(o, havlu)!.fark, satirOf(o, vazo)!.fark, o.yanitsiz];
+    };
+    const [soru] = (await onizle(l)).sorular.fisler;
+    assert.deepEqual([soru.tur, soru.urunler.map((x) => x.urunId).sort((x, z) => x - z)], ["duzeltme", [havlu, vazo]]);
+    const [ikisi, hicbiri] = [await farklar({ fisler: [[elle, "yerine"]] }), await farklar({ fisler: [[elle, "gelen"]] })];
+    assert.deepEqual([hicbiri[0]! - ikisi[0]!, hicbiri[1]! - ikisi[1]!], [3, 3]);
+    assert.deepEqual(await farklar({ fisler: [[elle, "yerine", [vazo]]] }), [ikisi[0], hicbiri[1], 0]);
+    assert.deepEqual(await farklar({ fisler: [[elle, "gelen", [havlu]]] }), [ikisi[0], hicbiri[1], 0]);
+    // Sorulmayan ürünün ve başka belgenin işareti ne rakamı ne özeti değiştirir
+    const [yalin, fazla] = [await onizle(l, { fisler: [[elle, "yerine"]] }), await onizle(l, { fisler: [[elle, "yerine", [mum]], [elle + 1000, "gelen", [havlu]]] })];
+    assert.equal(fazla.oz, yalin.oz);
+    assert.notEqual((await onizle(l, { fisler: [[elle, "yerine", [vazo]]] })).oz, yalin.oz);
+  });
+
   test("ürünü sonradan eklenen barkodun mal kabulü: sayımın onayındaki yanıt onun için de geçer, kasayı bekleyen durdurur, sonradan görünen ürünü dışarıda bırakır", async () => {
     const K1 = "8690000000903";
     const [dolgu] = await urunAc(1, { createdAt: dk(-100) });
