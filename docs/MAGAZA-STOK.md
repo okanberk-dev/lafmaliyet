@@ -2197,6 +2197,7 @@ sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği
   olsa da) eksi o girişin olabilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi: ürün baştan sayılır (`gecGelen`), yeniden
   okutulunca onaylanır. Böyle bir giriş yoksa eksi eskisi gibi kapanır.
 - Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
+  Bölümü yazılarak çıkan mal Bölümsüz'de kayıtlıysa Bölümsüz'den düşer, başka bölümün eksiğini açıklamaz.
 - Sayılandan ve sonradan gelenden çoğu, adıyla ya da bölümü yazılmadan, sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
 - Kasanın henüz uygulamadığı belge, uygulanınca hesabın anını kaydıracaksa onay onu bekler.
 - Belge geri çekilir, adedi değişir ya da kasa ürünün satırını yazmazsa yanıt düşer, sayım onaya geri döner ve yeniden sorulur. Yeni okutma,

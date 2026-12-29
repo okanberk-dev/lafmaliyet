@@ -534,6 +534,7 @@ describe("bağımsız benzetim (tests/helpers/bolum-belgeleri-benzetimi.ts)", ()
     ["sonradan gelen malın çıkışı girişinden önce işlendi", true, { kayit: { 1: 0, 2: 1 }, sayim: [[1, 10], [2, 20]], mal: [[22, 85, 1, 5, true], [45, 45.1, 1, -5, true]] }],
     ["Mağaza'da sayılmayan bölüme konan mal belgesinden önce satıldı, kasa eksi", true, { magaza: true, kayit: { 1: 0, 2: 2 }, sayim: [[2, 10]], satis: [[5, 1], [6, 1], [7, 1]], mal: [[3, 85, 1, 5]] }],
     ["gelip bir kısmı çıkan malın çıkışı önce işlendi, defter sayılmayan bölümden düştü", false, { kayit: { 1: 4, 2: 0 }, sayim: [[2, 10]], mal: [[3, 81, 2, 6, true], [8, 80, 2, -5, true]] }],
+    ["Bölümsüz'de kayıtlı mal adıyla çıktı: öbür sayılan bölümün gerçek kaybını örtmez", false, { kayit: { 1: 4, 2: 0, 3: 4 }, ek: { 2: 2 }, kayip: { 1: 2 }, sayim: [[1, 10], [2, 20]], mal: [[5, 80, 2, -2, true]] }],
     ["sayılandan çoğu sonradan gelenle birlikte çıktı: kalan eksik yine sorulur", false, { kayit: { 1: 4 }, kayip: { 1: 2 }, sayim: [[1, 10]], mal: [[8, 8.1, 1, 2], [45, 82, 1, 2, true], [70, 86, 1, -5, true]] }],
   ];
   for (const [ad, bastan, g] of senaryolar)

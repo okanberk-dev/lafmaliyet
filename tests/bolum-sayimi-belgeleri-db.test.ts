@@ -607,6 +607,21 @@ describe("bölüm sayımında okutulduktan sonra tamamlanan belge, veritabanınd
     }
   });
 
+  test("depo: Bölümsüz'de kayıtlı malın adıyla çıkışı, öbür sayılan bölümün gerçek kaybını örtmez", async () => {
+    const depo = await depoAc();
+    const [k1, k2, k3] = [await bolumAc(depo), await bolumAc(depo), await bolumAc(depo)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    // Bölümü yazılmamış 2'si K2'deydi, 5. dakikada çıktı; K1'deki 4'ün 2'si kayıp
+    await uygulanan(malKabul(depo), [[urun, 2], [urun, 4, k1], [urun, 4, k3], [duran, 1, k2]], 1);
+    const id = await sayimAc(depo, [k1, k2]);
+    await okut(id, [[urun, 2, 10, k1], [duran, 1, 11, k2]]);
+    await bitir(id, 12);
+    const cikis = await uygulanan(transfer(depo, null), [[urun, 2, k2]], 20);
+    await yanitla(id, cikis, false);
+    await uygulat(id, { bulunamayan: "sifirla" });
+    assert.equal(kasa.stok(depo, urun), 6);
+  });
+
   test("depo: gelip bir kısmı çıkan malın çıkışı önce tamamlandı: sayılmayan bölümün sağlam malı düşmez", async () => {
     const depo = await depoAc();
     const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
