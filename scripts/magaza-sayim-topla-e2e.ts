@@ -731,17 +731,17 @@ async function main() {
       denetle(/Not the same for every product\? Mark them one by one/.test(await metinOf(s, "[data-urun-urun] summary")), `yanıtlanınca ürün ürün işaretleme açılabilir (${ad})`);
       await s.click("[data-urun-urun] summary");
       const l = await metinOf(s, "[data-urun-urun]");
-      denetle(/Vase Blue\s+5 received, 9 counted/.test(l) && /Bath Towel Grey\s+4 received, \d+ counted/.test(l) && /went to a shelf that wasn't counted/.test(l), `iki ürün de geleni ve sayılanıyla yazar (${l})`);
+      denetle(/Vase Blue\s*5 received, 9 counted/.test(l) && /Bath Towel Grey\s*4 received, 48 counted/.test(l) && /went to a shelf that wasn't counted/.test(l), `iki ürün de geleni ve sayılanıyla yazar (${l})`);
       await s.click(`[data-fis-urunu='${havluSon}']`);
       await guncel(s);
       denetle((await s.isChecked(`[data-fis-urunu='${havluSon}']`)) && /1 product answered separately/.test(await metinOf(s, "[data-urun-urun] summary")), `havlu ayrı yanıtlandı, liste açık kaldı (${ad})`);
       await duzen(s, `Ürün ürün yanıt ${ad}`, "main");
       await ekran(s, `6-urun-urun-${ad}-en`);
     }
-    await n.s.setViewportSize({ width: 390, height: 844 });
-    await duzen(n.s, "Ürün ürün yanıt 390", "main");
-    await ekran(n.s, "6-urun-urun-390-acik-en");
-    await n.s.setViewportSize({ width: 1280, height: 900 });
+    await nt.s.setViewportSize({ width: 390, height: 844 });
+    await duzen(nt.s, "Ürün ürün yanıt 390-koyu", "main");
+    await ekran(nt.s, "6-urun-urun-390-koyu-en");
+    await nt.s.setViewportSize({ width: 320, height: 760 });
     const vazoSatiri = (await satirRakamlari(n.s, "Vase Blue"))?.rakam;
     denetle(JSON.stringify(vazoSatiri) === JSON.stringify(["0", "9", "5", "+4"]), `sayılan 9'un 5'i girilmişti: +4 (${JSON.stringify(vazoSatiri)})`);
     await bekle(async () => !(await kapali(n.s, "[data-stogu-topla]")), 20_000, "yanıttan sonra toplama düğmesi açılmadı");
