@@ -43,10 +43,12 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       satir: (ad: string, x: SonrakiOrnek, giris: boolean, bolumde?: boolean) => {
         const disarida = bolumde ? "bu ürünü baştan saymanız gerekir" : "bu ürün sayımın dışında kalır, sayım stoğunu değiştirmez";
         const adet = (n: number) => `${bolumde ? "toplam " : ""}${tr(n)}`;
-        const kalir = (yanit: string, n: number | null) => `${yanit} derseniz ${n === null ? disarida : `${adet(n)} kalır`}`;
+        // Öbür belge yanıtsızken rakamı çıkmayan yanıt yanlış değildir: "baştan sayın" demek kişiyi öbür yanıta iterdi
+        const yok = x.degisebilir ? "sonuç bu ürünün öbür belgesine bağlıdır" : disarida;
+        const kalir = (yanit: string, n: number | null) => `${yanit} derseniz ${n === null ? yok : `${adet(n)} kalır`}`;
         const [evet, hayir] = bolumde && !giris ? [x.disindaysa, x.icindeyse] : [x.icindeyse, x.disindaysa];
         const sonuc = evet !== null && hayir !== null ? `Evet derseniz ${adet(evet)}, ${kalir("Hayır", hayir)}` : `${kalir("Evet", evet)}. ${kalir("Hayır", hayir)}`;
-        return `${ad}: sayılan ${tr(x.sayilan)}, ${giris ? "gelen" : "çıkan"} ${tr(x.adet)}. ${sonuc}.${x.degisebilir ? " Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir." : ""}${x.sorulmayan ? ` Okutulduktan sonra başka belgeyle ${x.sorulmayan > 0 ? "gelen" : "çıkan"} ${tr(Math.abs(x.sorulmayan))} adet de bu hesabın içinde.` : ""}`;
+        return `${ad}: sayılan ${tr(x.sayilan)}, ${giris ? "gelen" : "çıkan"} ${tr(x.adet)}. ${sonuc}.${x.degisebilir && (evet !== null || hayir !== null) ? " Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir." : ""}${x.sorulmayan ? ` Okutulduktan sonra başka belgeyle ${x.sorulmayan > 0 ? "gelen" : "çıkan"} ${tr(Math.abs(x.sorulmayan))} adet de bu hesabın içinde.` : ""}`;
       },
       /** Seçeneğin altında: bu yanıtla sayımın dışında kalacak `n` ürün, belgedeki `hepsi` üründen */
       disarida: (n: number, hepsi: number) => (n < hepsi ? `${tr(n)} ürün sayımın dışında kalır, sayım stoğunu değiştirmez.` : `${n === 1 ? "Bu ürün" : "Bu ürünler"} sayımın dışında kalır, sayım stoğunu değiştirmez.`),
@@ -162,10 +164,10 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       },
       satir: (ad, x, giris, bolumde) => {
         const disarida = (yanit: string) => (bolumde ? `${yanit} means you need to count this product again` : `${yanit} leaves this product out of the count: the count doesn't change its stock`);
-        const kalir = (yanit: string, n: number | null) => (n === null ? disarida(yanit) : `${yanit} leaves ${sayiYaz(n, "en")}${bolumde ? " in total" : ""}`);
+        const kalir = (yanit: string, n: number | null) => (n === null ? (x.degisebilir ? `If ${yanit}, the result depends on this product's other document` : disarida(yanit)) : `${yanit} leaves ${sayiYaz(n, "en")}${bolumde ? " in total" : ""}`);
         const [evet, hayir] = bolumde && !giris ? [x.disindaysa, x.icindeyse] : [x.icindeyse, x.disindaysa];
         const ayrac = evet === null ? ". " : ", ";
-        return `${ad}: counted ${sayiYaz(x.sayilan, "en")}, ${giris ? "arrived" : "left"} ${sayiYaz(x.adet, "en")}. ${kalir("Yes", evet)}${ayrac}${kalir("No", hayir)}.${x.degisebilir ? " Answering this product's other document can change this figure." : ""}${x.sorulmayan ? ` This includes ${sayiYaz(Math.abs(x.sorulmayan), "en")} that ${x.sorulmayan > 0 ? "arrived" : "left"} with another document after scanning.` : ""}`;
+        return `${ad}: counted ${sayiYaz(x.sayilan, "en")}, ${giris ? "arrived" : "left"} ${sayiYaz(x.adet, "en")}. ${kalir("Yes", evet)}${ayrac}${kalir("No", hayir)}.${x.degisebilir && (evet !== null || hayir !== null) ? " Answering this product's other document can change this figure." : ""}${x.sorulmayan ? ` This includes ${sayiYaz(Math.abs(x.sorulmayan), "en")} that ${x.sorulmayan > 0 ? "arrived" : "left"} with another document after scanning.` : ""}`;
       },
       disarida: (n, hepsi) =>
         n < hepsi ? `${urun(n)} will be left out of the count: the count doesn't change ${n === 1 ? "its" : "their"} stock.` : `${n === 1 ? "This product is" : "These products are"} left out of the count: the count doesn't change ${n === 1 ? "its" : "their"} stock.`,

@@ -2191,7 +2191,8 @@ sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği
   geldiyse sorulmaz, sonra çıkmıştır.
 - Sorulmadan yazılan yanıt onaylayanın değildir (`yanitlar`'da dördüncü alan `1`): belge sonradan sorulur olursa yanıtsız sorulur.
 - Aynı ürünün hem gelen hem çıkan belgesi soruluyorsa gelenin "Evet"i, malın gelip sayılmadan yine çıkmış olabileceğini de yazar: iki belge
-  de sayımdan öncedir, ikisine de Evet denir. Tam sayımda da böyledir.
+  de sayımdan öncedir, ikisine de Evet denir. Tam sayımda da böyledir. Öbür belge yanıtlanmadan rakamı çıkmayan yanıtın yanında "baştan
+  sayın" değil "sonuç bu ürünün öbür belgesine bağlıdır" yazar: doğru yanıt o olabilir.
 - Malın çıkışı işlenmiş, girişi sayımdan sonra tamamlanmışsa kasa ürünü eksi bilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi:
   ürün baştan sayılır (`gecGelen`). Girişi gelmemiş eksi eskisi gibi kapanır.
 - Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
