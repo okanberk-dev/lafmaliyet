@@ -26,6 +26,7 @@ import postgres from "postgres";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
+import type { GecisGovdesi } from "../src/lib/perakende/stok-kasa";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 import { bakilmisOnay } from "./helpers/bakilmis-onay";
