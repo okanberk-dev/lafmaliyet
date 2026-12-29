@@ -5,16 +5,19 @@
 // Buradaki sınamalar gerçek postgres.js ve drizzle ile, sahte sunucuya karşıdır (tests/helpers/sahte-postgres.ts); gerçek
 // Postgres'in iletileri tests/sorgu-hatasi-degersiz-db.test.ts'te.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import path from "node:path";
 import { after, before, test } from "node:test";
+import { pathToFileURL } from "node:url";
 import { inspect } from "node:util";
 
 import { DrizzleQueryError, eq, sql } from "drizzle-orm";
+import { build } from "esbuild";
 
 import { actionErrorEntry, jobErrorEntry, requestErrorEntry, sanitizeEntry } from "../src/lib/error-log";
 import { kapaliSinifi } from "../src/lib/veritabani-kapali";
 import { createDb, type DB } from "../src/server/db";
-import { sorguHatasiniTemizle } from "../src/server/db/degersiz-hata";
+import { sorguHatasiMi, sorguHatasiniTemizle } from "../src/server/db/degersiz-hata";
 import { baglantiSinifi } from "../src/server/db/kapali";
 import * as s from "../src/server/db/schema";
 
@@ -164,6 +167,45 @@ test("başka hatalara dokunulmaz; donmuş nesne düşürmez; ikinci kez temizlem
   const bir = gunluk(e);
   sorguHatasiniTemizle(e);
   assert.equal(gunluk(e), bir);
+});
+
+test("canlı derleme sınıf adlarını kısaltır: küçültülmüş istemcinin hatasında da değer yok", async () => {
+  // next build kodu küçültür: PostgresError'ın adı "l" gibi bir harfe döner. Aynı şey burada esbuild ile (tsx küçültmez)
+  const klasor = mkdtempSync(path.join("node_modules", ".degersiz-"));
+  try {
+    const dosya = path.join(klasor, "db.mjs");
+    await build({ entryPoints: ["src/server/db/index.ts"], outfile: dosya, bundle: true, minify: true, platform: "node", format: "esm", logLevel: "error", external: ["next", "next/*"], banner: { js: 'import { createRequire as __cr } from "node:module"; const require = __cr(import.meta.url);' } });
+    const kucuk = (await import(pathToFileURL(path.resolve(dosya)).href)) as { createDb: typeof createDb };
+    sunucu.sorguHatasi(AYNI_KAYIT);
+    const kdb = kucuk.createDb(sunucu.url, 1);
+    try {
+      const ayni = await hatasi(() => kdb.insert(s.users).values(KULLANICI));
+      assert.notEqual(ayni.cause!.name, "PostgresError", "ad gerçekten kısaldı, sınama bir şey gösteriyor");
+      sizmaz(ayni, "küçültülmüş, aynı kayıt");
+      assert.deepEqual([ayni.cause!.code, ayni.cause!.constraint_name, ayni.cause!.detail], ["23505", "users_email_uq", "Key (lower(email))=([gizli]) already exists."]);
+    } finally {
+      await kdb.$client.end({ timeout: 1 });
+    }
+    sunucu.sorguHatasi({ kod: "22P02", ileti: `invalid input syntax for type numeric: "${DEGERLER[1]}"`, onem: "ERROR", islev: "set_var_from_str" });
+    const ikinci = kucuk.createDb(sunucu.url, 1);
+    try {
+      const sayi = await hatasi(() => ikinci.transaction((tx) => tx.execute(sql`select ${DEGERLER[1]}::numeric`)));
+      sizmaz(sayi, "küçültülmüş, işlem içinde sayı");
+      sizmaz(sanitizeEntry(requestErrorEntry(sayi, { path: "/panel" }, {})!), "küçültülmüş, hata kaydı");
+    } finally {
+      await ikinci.$client.end({ timeout: 1 });
+    }
+  } finally {
+    rmSync(klasor, { recursive: true, force: true });
+  }
+});
+
+test("sorgu hatası sınıfının adından değil alanlarından tanınır", () => {
+  const pg = (name: string, ek: object) => Object.assign(new Error("x"), { name, ...ek });
+  assert.equal(sorguHatasiMi(pg("l", { severity_local: "ERROR", code: "23505" })), true, "canlıda adı kısalmış");
+  assert.equal(sorguHatasiMi(new Error("sarmalayan", { cause: pg("l", { severity_local: "ERROR", code: "23503" }) })), true, "sebep zincirinde");
+  assert.equal(sorguHatasiMi(new DrizzleQueryError("select 1", [], new Error("neden"))), true);
+  for (const e of [new Error("Paraşüt yanıt vermedi"), pg("PostgresError", {}), Object.assign(new Error("x"), { code: "ECONNRESET" }), null, "yazı"]) assert.equal(sorguHatasiMi(e), false);
 });
 
 test("panelin ve migration'ın istemcisi değersiz hata atar (kaynak)", () => {

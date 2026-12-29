@@ -26,6 +26,20 @@ function iletiyiYaz(e: Error, yeni: string): void {
   Object.defineProperty(e, "stack", { value: yer < 0 ? `${e.name}: ${yeni}` : yigin.slice(0, yer) + yeni + yigin.slice(yer + eski.length), configurable: true, writable: true, enumerable: false });
 }
 
+/**
+ * Postgres'in kendi hatası mı: sunucunun her hatasında olan önem alanından (S) anlaşılır. Sınıfın adına bakılmaz: canlı
+ * derleme kodu küçültür, orada adı "PostgresError" değil "l" gibi bir harftir
+ */
+const postgrestenMi = (e: object): boolean => typeof (e as { severity_local?: unknown }).severity_local === "string";
+
+/** Veritabanının ya da drizzle'ın sorgu hatası mı (sebep zinciriyle) */
+export function sorguHatasiMi(e: unknown): boolean {
+  for (let cur: unknown = e, derinlik = 0; cur && typeof cur === "object" && derinlik < 5; cur = (cur as { cause?: unknown }).cause, derinlik++) {
+    if (typeof (cur as { query?: unknown }).query === "string" || postgrestenMi(cur)) return true;
+  }
+  return false;
+}
+
 /** Postgres'in hatası (postgres.js): satırın dökümü, bağlamı ve veri hatasının iletisindeki değer */
 function postgresHatasi(e: Error & { code?: unknown; detail?: unknown; where?: unknown }): void {
   if (typeof e.detail === "string") {
@@ -47,7 +61,7 @@ export function sorguHatasiniTemizle(e: unknown): void {
           cur.params = [];
           iletiyiYaz(cur, `Failed query: ${cur.query}\nparams: ${GIZLI}`);
         }
-      } else if (cur.name === "PostgresError") postgresHatasi(cur);
+      } else if (postgrestenMi(cur)) postgresHatasi(cur);
     }
   } catch {
     // Donmuş nesne: hatanın kendisi yine atılır
