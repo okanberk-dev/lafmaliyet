@@ -3,9 +3,11 @@ import "server-only";
 import { and, eq } from "drizzle-orm";
 
 import type { OpName } from "@/lib/assistant/op-specs";
+import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
+import { EPS, round2 } from "@/lib/cari/balance";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
 import { paraDilde } from "@/lib/dil/ortak-bicim";
@@ -25,6 +27,7 @@ import { readInvoiceCategories } from "@/server/invoice-categories";
 import { settingVersionState } from "@/server/setting-versions";
 import { readSiteSnapshot } from "@/server/site-menu/sync";
 
+import { ayniDagitim, type BeklenenDagitim, cariAlimOku, kasaSatiriAyri, yazilanDagitim } from "./cari-okuma";
 import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
@@ -160,7 +163,7 @@ const invoicePaid: OpVerifier<{ invoiceId: number; status: "paid" | "requested";
 
 // ---------------------------------------------------------------- Tedarikçiye ödeme
 
-const supplierPayment: OpVerifier<{ cardId: number; amount: number; date: string; method: string; note: string | null }, unknown> = async (args, _before, ctx) => {
+const supplierPayment: OpVerifier<{ cardId: number; amount: number; date: string; method: string; note: string | null }, { beklenen?: BeklenenDagitim }> = async (args, before, ctx) => {
   const { m, e, tl, diff, text, day, same, missing } = yazi(ctx.dil);
   const [r] = ctx.made ? await db().select().from(s.supplierEntries).where(eq(s.supplierEntries.id, ctx.made)).limit(1) : [];
   if (!r || r.kind !== "odeme") return missing(m.odemeKaydi);
@@ -170,6 +173,8 @@ const supplierPayment: OpVerifier<{ cardId: number; amount: number; date: string
     ...day(e.odemeGunu, r.date, args.date),
     ...same(e.odemeSekli, r.method === args.method),
     ...text(e.not, r.note, args.note),
+    // Kartın "kapanacak" dediği kalemler: eski kartta yazılmamıştır, karşılaştırılmaz
+    ...(before.beklenen ? same(cariKartMetin(ctx.dil ?? "tr").fark.kapanan, ayniDagitim(await yazilanDagitim(r.id, r.amount), before.beklenen)) : []),
   ];
 };
 
@@ -556,6 +561,66 @@ const cashOutDismiss: OpVerifier<{ cashOutId: number }, unknown> = async (args, 
   return isaret === "yok" ? missing(m.kasaSatiri) : [];
 };
 
+// ---------------------------------------------------------------- Tedarikçinin hesabı (T24 2. bölüm)
+
+const supplierDebt: OpVerifier<{ cardId: number; amount: number; date: string; costMode: string; categoryId: number | null; branchId: string | null; dueDate: string | null }, unknown> = async (args, _before, ctx) => {
+  const { e, tl, diff, day, same, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = cariKartMetin(ctx.dil ?? "tr");
+  const [r] = ctx.made ? await db().select().from(s.supplierEntries).where(eq(s.supplierEntries.id, ctx.made)).limit(1) : [];
+  if (!r || r.kind !== "borc") return missing(fark.alimKaydi);
+  const giderler = await db().select().from(s.expenseEntries).where(eq(s.expenseEntries.supplierEntryId, r.id));
+  const kayit = [
+    ...same(e.tedarikci, r.supplierId === args.cardId),
+    ...diff(e.tutar, tl(r.amount, 2), tl(args.amount, 2), near(r.amount, args.amount, 0.0051)),
+    ...day(et.alimGunu, r.date, args.date),
+    ...day(et.vade, r.dueDate, args.dueDate),
+    ...same(et.gider, r.costMode === args.costMode),
+  ];
+  if (args.costMode !== "gider") return [...kayit, ...(giderler.length ? [fark.fazlaGider] : [])];
+  const [g] = giderler;
+  if (!g) return [...kayit, ...missing(fark.gider)];
+  return [...kayit, ...diff(fark.gider, tl(g.amount, 2), tl(args.amount, 2), near(g.amount, args.amount, 0.0051)), ...day(fark.gider, g.date, args.date), ...same(e.kategori, g.categoryId === args.categoryId), ...same(e.sube, g.branchId === args.branchId)];
+};
+
+const debtPaid: OpVerifier<{ debtId: number; cardId: number }, { kalan: number; hesaptan: number; sekil: string }> = async (args, before, ctx) => {
+  const { tl, diff, same, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = cariKartMetin(ctx.dil ?? "tr");
+  const now = await cariAlimOku(args.debtId);
+  if (!now) return missing(fark.alimKaydi);
+  const kalan = diff(et.kalan, tl(now.kalan, 2), tl(0, 2), near(now.kalan, 0));
+  const kayit = round2(before.kalan - before.hesaptan);
+  const [p] = ctx.made ? await db().select().from(s.supplierEntries).where(eq(s.supplierEntries.id, ctx.made)).limit(1) : [];
+  if (kayit <= EPS) return [...kalan, ...same(fark.odemeKaydi, !p)];
+  if (!p || p.kind !== "odeme") return [...kalan, ...missing(fark.odemeKaydi)];
+  return [...kalan, ...diff(et.kayit, tl(p.amount, 2), tl(kayit, 2), near(p.amount, kayit, 0.0051)), ...same(yazi(ctx.dil).e.odemeSekli, p.method === before.sekil), ...same(yazi(ctx.dil).e.tedarikci, p.supplierId === args.cardId)];
+};
+
+const debtDue: OpVerifier<{ debtId: number; dueDate: string }, { dueDate: string | null }> = async (args, before, ctx) => {
+  const { day, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = cariKartMetin(ctx.dil ?? "tr");
+  const now = await cariAlimOku(args.debtId);
+  return now ? { diffs: day(et.vade, now.dueDate, args.dueDate), undo: before.dueDate === null ? ctx.undo : { after: now.dueDate } } : missing(fark.alimKaydi);
+};
+
+const debtSnooze: OpVerifier<{ debtId: number; until: string }, unknown> = async (args, _before, ctx) => {
+  const { day, missing } = yazi(ctx.dil);
+  const { fark } = cariKartMetin(ctx.dil ?? "tr");
+  const now = await cariAlimOku(args.debtId);
+  return now ? day(fark.yeniden, now.remindAfter, args.until) : missing(fark.alimKaydi);
+};
+
+const candidateDismiss: OpVerifier<{ debtId: number; invoiceId: number }, unknown> = async (args, _before, ctx) => {
+  const { fark } = cariKartMetin(ctx.dil ?? "tr");
+  const now = await cariAlimOku(args.debtId);
+  if (!now) return yazi(ctx.dil).missing(fark.alimKaydi);
+  return now.ayrilan.includes(args.invoiceId) ? [] : [fark.adayDuruyor];
+};
+
+const cashOutApart: OpVerifier<{ cashOutId: number }, unknown> = async (args, _before, ctx) => {
+  const { fark } = cariKartMetin(ctx.dil ?? "tr");
+  return (await kasaSatiriAyri(args.cashOutId)) ? [] : [fark.islenmedi];
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -590,4 +655,11 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   fatura_kontrol_edildi: invoiceCheck,
   kasadan_alim_gidere_yaz: cashOutExpense,
   kasadan_alim_listeden_cikar: cashOutDismiss,
+  tedarikci_borcu_ekle: supplierDebt,
+  faturasiz_alim_odendi: debtPaid,
+  faturasiz_alim_ertele: debtDue,
+  faturasiz_alim_vadesi: debtDue,
+  faturasiz_alim_bekle: debtSnooze,
+  aday_fatura_ayri_alim: candidateDismiss,
+  kasa_satiri_ayri_tut: cashOutApart,
 };

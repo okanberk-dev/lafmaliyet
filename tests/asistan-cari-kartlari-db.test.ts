@@ -111,7 +111,7 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
   const durum = async <T,>(key: string): Promise<T | null> => ((await db.select().from(s.integrationState).where(eq(s.integrationState.key, key)))[0]?.value as T | undefined) ?? null;
   const durumYaz = (key: string, value: unknown) => db.insert(s.integrationState).values({ key, value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
   /** Kartların dokunabildiği bütün tablolar, bütün sütunlarıyla (`updatedAt` dışında) */
-  const saatsiz = <T extends object>(rows: T[]) => rows.map((r) => ({ ...r, updatedAt: null }));
+  const saatsiz = <T extends { updatedAt: Date }>(rows: T[]) => rows.map((r): Omit<T, "updatedAt"> => ({ ...r, updatedAt: null }));
   const tablolar = async () => ({
     cari: saatsiz(await db.select().from(s.supplierEntries).orderBy(s.supplierEntries.id)),
     dagitim: await db.select().from(s.supplierAllocations).orderBy(s.supplierAllocations.id),
@@ -170,12 +170,13 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
     }
     return assert.fail(`${arac}: kart açıldı`);
   }
+  const uyarilari = async (arac: OpAracAdi, girdi: unknown) => (await ac(arac, girdi)).warnings.map(duz);
   /** Tutarın bölünmez boşluğu düz boşluk olarak karşılaştırılır */
   const duz = (t: string) => t.replace(/\u00a0/g, " ");
 
   // ------------------------------------------------ kayıtlar
 
-  const kart = async (x: Partial<typeof s.suppliers.$inferInsert> = {}) => (await db.insert(s.suppliers).values({ name: "Kuzey Süt", paymentTermDays: 30, paymentMethod: "havale", ...x }).returning())[0];
+  const kart = async (x: Partial<typeof s.suppliers.$inferInsert> = {}) => (await db.insert(s.suppliers).values({ key: "kuzey-sut", name: "Kuzey Süt", paymentTermDays: 30, paymentMethod: "havale", ...x }).returning())[0];
   const alim = async (x: Partial<typeof s.supplierEntries.$inferInsert> = {}) =>
     (await db.insert(s.supplierEntries).values({ supplierId: 1, kind: "borc", date: "2026-12-01", amount: 1_250, description: "süt alımı", costMode: "fatura", dueDate: "2026-12-20", createdByName: "Ali", ...x }).returning())[0];
   const odeme = (amount: number, x: Partial<typeof s.supplierEntries.$inferInsert> = {}) => alim({ kind: "odeme", amount, description: null, costMode: null, dueDate: null, method: "havale", ...x });
@@ -349,7 +350,7 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
 
     test(`${ad}: müdür, personel, şubeyle sınırlı yönetici ve yabancı para birimli şube reddedilir`, async () => {
       await v.kur();
-      for (const kim of [mert, ayse, { ...ali, subeKapsami: ["tuzla"] }]) await assert.rejects(ac(v.arac, v.girdi, { kim }), undefined, kim.role);
+      for (const kim of [mert, ayse, { ...ali, subeKapsami: ["tuzla"] }]) await assert.rejects(ac(v.arac, v.girdi, { kim }), () => true, kim.role);
       await acilmaz(v.arac, v.girdi, { kapsam: "nairobi" });
     });
 
@@ -581,8 +582,10 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
   test("plan: aynı alıma ya da aynı hesaba iki adım tek kartta olmaz", async () => {
     await kart();
     await alim();
-    const { PLAN_TOOL } = await import("../src/lib/assistant/op-specs");
     const adim = (islem: string, girdi: unknown) => ({ islem, girdi: JSON.stringify(girdi) });
-    await assert.rejects(ac(PLAN_TOOL as never, { adimlar: [adim("tedarikci_odemesi_ekle", { ...ODE, tutar: 100 }), adim("faturasiz_alim_odendi", BUL)] }), (e: unknown) => e instanceof ToolInputError);
+    const ret = (adimlar: { islem: string; girdi: string }[], metin: RegExp) => assert.rejects(plan.planSteps(ali as never, { adimlar }, { scope: "tuzla" }), (e: unknown) => e instanceof ToolInputError && metin.test(e.message));
+    await ret([adim("faturasiz_alim_islemi", { is: "vade", ...BUL, vade: "2027-01-15" }), adim("faturasiz_alim_odendi", BUL)], /aynı kaydı değiştiriyor/);
+    await ret([adim("tedarikci_odemesi_ekle", { ...ODE, tutar: 100 }), adim("faturasiz_alim_odendi", BUL)], /./);
+    assert.equal(await planSayisi(), 0);
   });
 });

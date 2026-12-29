@@ -4,10 +4,12 @@ import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
 import { EXPENSE_SHARED } from "@/lib/branches";
+import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
 import { shiftMonth } from "@/lib/calc/engine";
+import { type CariMethod, EPS } from "@/lib/cari/balance";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
 import { miktarBirimi } from "@/lib/dil/birim";
@@ -15,7 +17,7 @@ import { cozHata } from "@/lib/dil/hata";
 import { valueAt, VERSION_KEY_INFO, versionValueText, type VersionKey } from "@/lib/month-settings";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
-import { saveSupplierPayment } from "@/server/actions/cari";
+import { dismissCashOut, dismissLinkCandidate, payDebt, postponeSupplierDebt, saveSupplierDebt, saveSupplierPayment, setSupplierDebtDueDate, snoozeDebt } from "@/server/actions/cari";
 import { dismissCashOutInvoices, writeCashOutInvoiceExpense } from "@/server/actions/cash-out-invoices";
 import { saveCashOut } from "@/server/actions/cash-outs";
 import { endStaff, hireStaff, restoreStaffPay, setStaffPay } from "@/server/actions/costs";
@@ -43,9 +45,11 @@ import type { ActionResult } from "@/server/actions/util";
 import { addStockEntries } from "@/server/actions/stok-girisi";
 import { saveShiftWeekAction } from "@/server/actions/vardiya";
 import { addWasteEntry } from "@/server/actions/waste";
+import { loadCariIndex } from "@/server/data/cari";
 import { acceptedStockOnly } from "@/server/data/stock-only-invoices";
 import { getDb, schema as s } from "@/server/db";
 
+import { ayniKasaSatiri, bekleyenKasaSatirlari, type CariAlimHali, cariAlimOku, kasaSatiriAyri, kasaSatiriBagli, type KasaSatiriHali, kasaSatiriOku } from "./cari-okuma";
 import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali, faturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHali, hatirlaticiOku, kasaSatiri, kategoriReddi } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, ingredientPrice, invoicePaymentState, kapaliAyaGider, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
@@ -967,6 +971,149 @@ const cashOutDismiss: OpApplier<{ cashOutId: number }, AlimBefore> = {
   },
 };
 
+// ---------------------------------------------------------------- Tedarikçinin hesabı (T24 2. bölüm)
+
+type BorcArgs = { cardId: number; amount: number; date: string; description: string; costMode: "fatura" | "gider"; categoryId: number | null; branchId: string | null; dueDate: string | null; note: string | null };
+
+const supplierDebt: OpApplier<BorcArgs, unknown> = {
+  async apply(args, _before, ctx) {
+    const { tl, tarih } = yazi(ctx.dil);
+    const { borc, sonuc } = cariKartMetin(ctx.dil ?? "tr");
+    const r = await saveSupplierDebt({
+      target: { cardId: args.cardId },
+      id: null,
+      date: args.date,
+      amount: args.amount,
+      description: args.description,
+      costMode: args.costMode,
+      categoryId: args.categoryId,
+      adoptExpenseId: null,
+      dueDate: args.dueDate,
+      note: args.note,
+      photoId: null,
+      applyCredit: false,
+      paid: null,
+      confirmPast: [],
+      // Giderin şubesi hep açıkça yazılır: gönderim anında seçili olan şube değil, kartın gösterdiği
+      expenseBranch: args.costMode === "gider" ? (args.branchId ?? EXPENSE_SHARED) : null,
+      kasaChoice: null,
+    });
+    if (notOk(r)) return r;
+    // ok: true her zaman kayıt değildir: eylem sorarsa (kasadaki satır, geçmiş ay) hiçbir şey yazılmamıştır
+    if (r.data.needs === "kasa") return fail(borc.kasada(r.data.lines.slice(0, 6).map((l) => `${tarih(l.date)}, ${tl(l.amount, 2)}`).join("; ")));
+    if (r.data.needs === "past") return fail(borc.gecmisAy);
+    if (r.data.needs !== null || !r.data.created) return fail(sonuc.borcOlmadi);
+    return { ok: true, message: sonuc.borcYazildi(tl(args.amount, 2)), undo: null, made: { id: r.data.id } };
+  },
+};
+
+type OdenenAlimBefore = { kalan: number; hesaptan: number; sekil: CariMethod };
+
+const debtPaid: OpApplier<{ debtId: number }, OdenenAlimBefore> = {
+  async apply(args, before, ctx) {
+    const { tl } = yazi(ctx.dil);
+    const m = cariKartMetin(ctx.dil ?? "tr").sonuc;
+    const r = await payDebt(args.debtId, { kalan: before.kalan, hesaptan: before.hesaptan, sekil: before.sekil });
+    if (notOk(r)) return r;
+    const { credited, paymentId, amount } = r.data;
+    const kayit = tl(amount - credited, 2);
+    const message = paymentId === null ? m.odendiHesaptan(tl(credited, 2)) : credited > EPS ? m.odendiKarisik(tl(credited, 2), kayit) : m.odendi(kayit);
+    return { ok: true, message, undo: null, ...(paymentId === null ? {} : { made: { id: paymentId } }) };
+  },
+};
+
+type AlimVadeBefore = Pick<CariAlimHali, "date" | "amount" | "description" | "invoiceId" | "dueDate" | "kalan">;
+/** `after`: yazımdan sonra okunan vade (doğrulama yeniler) */
+const alimVadeGeri = z.object({ after: z.string().nullable().optional() });
+
+/** Yazılı vadesi olmayan alımda geri al görüntüsü saklanmaz: düğme çıkmaz (vadeyi boşaltmak olurdu) */
+const alimVadeGoruntu = (before: AlimVadeBefore, dueDate: string) => (before.dueDate === null ? null : { after: dueDate });
+
+/** Alım hâlâ açık ve kartın gördüğü gibiyse, vadesi de bizim yazdığımızsa eski vade */
+async function alimVadeGeriAl(args: { debtId: number; dueDate: string }, before: AlimVadeBefore, data: unknown, dil: Dil | undefined): Promise<UndoResult> {
+  const { tarih } = yazi(dil);
+  const { sonuc: m, vade } = cariKartMetin(dil ?? "tr");
+  if (before.dueDate === null) return fail(vade.geriElle);
+  const { after } = alimVadeGeri.parse(data);
+  const now = await cariAlimOku(args.debtId);
+  const ayni = now && (["date", "amount", "description", "invoiceId", "kalan"] as const).every((k) => now[k] === before[k]);
+  if (!ayni || now.dueDate !== (after === undefined ? args.dueDate : after)) return fail(m.alimDegismis);
+  const r = await setSupplierDebtDueDate(args.debtId, before.dueDate);
+  return notOk(r) ? r : { ok: true, message: m.vadeGeri(tarih(before.dueDate)) };
+}
+
+const debtPostpone: OpApplier<{ debtId: number; by: "week" | "month"; dueDate: string }, AlimVadeBefore> = {
+  async apply(args, before, ctx) {
+    const { tarih } = yazi(ctx.dil);
+    const r = await postponeSupplierDebt(args.debtId, args.by);
+    if (notOk(r)) return r;
+    return { ok: true, message: cariKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(r.data.dueDate)), undo: alimVadeGoruntu(before, r.data.dueDate) };
+  },
+  async undo(args, before, data, ctx) {
+    return alimVadeGeriAl(args, before, data, ctx.dil);
+  },
+};
+
+const debtDue: OpApplier<{ debtId: number; dueDate: string }, AlimVadeBefore> = {
+  async apply(args, before, ctx) {
+    const { tarih } = yazi(ctx.dil);
+    const r = await setSupplierDebtDueDate(args.debtId, args.dueDate);
+    if (notOk(r)) return r;
+    return { ok: true, message: cariKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(args.dueDate)), undo: alimVadeGoruntu(before, args.dueDate) };
+  },
+  async undo(args, before, data, ctx) {
+    return alimVadeGeriAl(args, before, data, ctx.dil);
+  },
+};
+
+const debtSnooze: OpApplier<{ debtId: number }, unknown> = {
+  async apply(args, _before, ctx) {
+    const { tarih } = yazi(ctx.dil);
+    const r = await snoozeDebt({ debtId: args.debtId });
+    return notOk(r) ? r : { ok: true, message: cariKartMetin(ctx.dil ?? "tr").sonuc.beklemede(tarih(r.data.until)), undo: null };
+  },
+};
+
+const candidateDismiss: OpApplier<{ debtId: number; invoiceId: number }, { fatura: { invoiceNo: string | null; date: string } }> = {
+  async apply(args, _before, ctx) {
+    const r = await dismissLinkCandidate({ debtIds: [args.debtId], invoiceId: args.invoiceId });
+    return notOk(r) ? r : { ok: true, message: cariKartMetin(ctx.dil ?? "tr").sonuc.ayrildi, undo: {} };
+  },
+  async undo(args, before, _data, ctx) {
+    const m = cariKartMetin(ctx.dil ?? "tr").sonuc;
+    const now = await cariAlimOku(args.debtId);
+    // Faturasına bağlanmış alıma ya da işareti zaten kalkmış adaya dokunulmaz
+    if (!now || now.invoiceId !== null || !now.ayrilan.includes(args.invoiceId)) return fail(m.alimDegismis);
+    const r = await dismissLinkCandidate({ debtIds: [args.debtId], invoiceId: args.invoiceId, undo: true });
+    if (notOk(r)) return r;
+    // Eylemin geri alma dalı işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
+    const { tarih } = bicim("tr");
+    await logActivity(ctx.me, "Asistan: fatura yeniden alımın adayı", [`${tarih(now.date)} günkü alım`, before.fatura.invoiceNo?.trim() || `${tarih(before.fatura.date)} günkü fatura`].join(" · "));
+    return { ok: true, message: m.ayrildiGeri };
+  },
+};
+
+const cashOutApart: OpApplier<{ cashOutId: number }, KasaSatiriHali> = {
+  async apply(args, _before, ctx) {
+    const m = cariKartMetin(ctx.dil ?? "tr");
+    // Eylem satırın hâlâ beklediğine bakmaz (ödemeye bağlanmış satırı da listeye yazardı): kart bakar
+    if (!bekleyenKasaSatirlari(await loadCariIndex()).some((l) => l.id === args.cashOutId)) return fail(m.kasa.kalmadi);
+    const r = await dismissCashOut({ cashOutId: args.cashOutId });
+    return notOk(r) ? r : { ok: true, message: m.sonuc.kasaAyri, undo: {} };
+  },
+  async undo(args, before, _data, ctx) {
+    const m = cariKartMetin(ctx.dil ?? "tr").sonuc;
+    const [ayri, bagli, satir] = await Promise.all([kasaSatiriAyri(args.cashOutId), kasaSatiriBagli(args.cashOutId), kasaSatiriOku(args.cashOutId)]);
+    if (!ayri || bagli || !satir || !ayniKasaSatiri(satir, before)) return fail(m.kasaDegismis);
+    const r = await dismissCashOut({ cashOutId: args.cashOutId, undo: true });
+    if (notOk(r)) return r;
+    // Eylemin geri alma dalı işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
+    const { tarih, tl } = bicim("tr");
+    await logActivity(ctx.me, "Asistan: kasa satırı yeniden tedarikçi hesabına işlenmeyi bekliyor", [tarih(before.date), before.store, tl(before.amount, 2)].filter(Boolean).join(" · "));
+    return { ok: true, message: m.kasaGeri };
+  },
+};
+
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   urun_tukendi_yap: soldOut as OpApplier<never, never>,
   urun_satisa_ac: soldOut as OpApplier<never, never>,
@@ -1001,6 +1148,13 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   fatura_kontrol_edildi: invoiceCheck as OpApplier<never, never>,
   kasadan_alim_gidere_yaz: cashOutExpense as OpApplier<never, never>,
   kasadan_alim_listeden_cikar: cashOutDismiss as OpApplier<never, never>,
+  tedarikci_borcu_ekle: supplierDebt as OpApplier<never, never>,
+  faturasiz_alim_odendi: debtPaid as OpApplier<never, never>,
+  faturasiz_alim_ertele: debtPostpone as OpApplier<never, never>,
+  faturasiz_alim_vadesi: debtDue as OpApplier<never, never>,
+  faturasiz_alim_bekle: debtSnooze as OpApplier<never, never>,
+  aday_fatura_ayri_alim: candidateDismiss as OpApplier<never, never>,
+  kasa_satiri_ayri_tut: cashOutApart as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

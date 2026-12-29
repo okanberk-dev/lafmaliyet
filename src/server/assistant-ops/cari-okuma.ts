@@ -13,7 +13,7 @@ import { DILLER } from "@/lib/dil";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { autoAllocation, creditShare, readAccountItems } from "@/server/cari/entries";
 import { paymentCredits } from "@/server/cari/settle";
-import { type CardDebt, type CariIndex, loadCardEntries } from "@/server/data/cari";
+import { type CardDebt, type CariIndex, KASA_AYRI_KEY, loadCardEntries } from "@/server/data/cari";
 import { getDb, schema as s } from "@/server/db";
 import { loadNotifySettings } from "@/server/notify/settings";
 
@@ -238,6 +238,12 @@ export async function kasaSatiriOku(id: number): Promise<KasaSatiriHali | null> 
 }
 
 export const ayniKasaSatiri = (a: KasaSatiriHali, b: KasaSatiriHali) => (Object.keys(kasaSatiriHali.shape) as (keyof KasaSatiriHali)[]).every((k) => a[k] === b[k]);
+
+/** "Ayrı tut" denmiş mi (tedarikçiye bağlanmış satır bu listede değildir) */
+export async function kasaSatiriAyri(id: number): Promise<boolean> {
+  const [r] = await db().select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, KASA_AYRI_KEY)).limit(1);
+  return Array.isArray(r?.value) && (r.value as unknown[]).includes(id);
+}
 
 /** Satırı kendine bağlamış ödeme ya da borç var mı */
 export async function kasaSatiriBagli(id: number): Promise<boolean> {
