@@ -181,7 +181,7 @@ test("AsilPOS'tan doldur: mobil para alanı çizilmeyen formda (özelliği kapal
 });
 
 test("fiş okumasının denetim metinleri şubenin parasıyla; Türk lirasında bugünkü metin", async () => {
-  const { normalizeReceipt } = await import("../src/lib/photo-read/receipt");
+  const { LARGE_RECEIPT, normalizeReceipt } = await import("../src/lib/photo-read/receipt");
   const { ReceiptRaw } = await import("../src/lib/photo-read/schemas");
   const fis = ReceiptRaw.parse(JSON.parse(kaynak("tests/fixtures/foto/fis-soluk.json")).json);
   const ctx = { day: "2026-10-21", categories: [], recent: [{ date: "2026-10-21", amount: fis.total.value!, store: "Migros", receiptNo: null }], staff: false };
@@ -193,7 +193,11 @@ test("fiş okumasının denetim metinleri şubenin parasıyla; Türk lirasında 
   assert.ok(bugun.some((t) => t.replace(/ /g, " ") === "Tutar alışılmadık büyük (25.000 ₺); fişle karşılaştırın."));
   for (const birim of YABANCI) {
     const para = paraBicimi(birim);
-    const yabanci = [...metinler(normalizeReceipt(fis, ctx, para)), ...metinler(normalizeReceipt(buyuk, ctx, para))];
+    // Sınır fişin parasında: liranın sınırını aşan tutar burada olağan, kendi sınırını aşan söylenir
+    assert.ok(!metinler(normalizeReceipt(buyuk, ctx, para)).some((t) => t.startsWith("Tutar alışılmadık büyük")), birim);
+    const asan = LARGE_RECEIPT[birim] + 5_000;
+    const yabanciBuyuk = { ...buyuk, total: { ...buyuk.total, text: String(asan), value: asan } };
+    const yabanci = [...metinler(normalizeReceipt(fis, ctx, para)), ...metinler(normalizeReceipt(yabanciBuyuk, ctx, para))];
     assert.equal(yabanci.length, bugun.length, birim);
     assert.ok(yabanci.every((t) => !TL_IZI.test(t)), `${birim}: ${yabanci.join(" | ")}`);
     assert.ok(yabanci.some((t) => t.includes(para.simge)), birim);

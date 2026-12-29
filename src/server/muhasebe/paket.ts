@@ -126,7 +126,8 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
     month,
     scope: kapsamAdi(scope, branches),
     ...(tumuMu(scope) ? {} : { branchFile: true }),
-    marka: kapsamMarkasi(scope, branches),
+    // Yalnız mağazada yazılır: kafelerin verisi ve dosyası bayt bayt aynı kalır (para altını)
+    ...(kapsamMarkasi(scope, branches) === "asil" ? { marka: "asil" as const } : {}),
     createdAt: now,
     closed: closed ? { at: closed.at, by: closed.by } : null,
     // Ayın yuvarlama kuralı (EX1 PR 11c): tek kuruş ayında toplamlar tamsayı kuruşta, sürüm 1 ayında bugünkü gibi
