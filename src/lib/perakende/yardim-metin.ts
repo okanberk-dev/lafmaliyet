@@ -100,6 +100,7 @@ export type SoruKimligi =
   | "okutma"
   | "kamera"
   | "bilinmeyen-barkod"
+  | "urun-duzelt"
   | "internet"
   | "urun-bul"
   | "urun-yeri"
@@ -165,6 +166,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "okutma", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
       { id: "kamera", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
       { id: "bilinmeyen-barkod", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "urun-duzelt", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
       { id: "internet", kime: "herkes", ekran: MAGAZA_SAYIM_YOLU },
       { id: "urun-bul", kime: "herkes", ekran: MAGAZA_URUN_BUL_YOLU, bag: [MAGAZA_URUN_BUL_YOLU] },
       { id: "urun-yeri", kime: "herkes", ekran: MAGAZA_URUN_BUL_YOLU },
@@ -414,9 +416,13 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "“Bilinmeyen barkod” çıktı",
         c: "Barkod mağazanın ürünlerinde yok. Koli ya da kargo etiketini okuttuysanız **Barkodu düzelt**'e basıp doğru ürünü okutun ya da adıyla seçin: o kodla okutulanların hepsi o ürüne geçer, ürünün kendi barkodu değişmez. Yanlış ürünü seçtiyseniz **Düzeltmeyi geri al**'a basın. Ürün gerçekten yoksa bir kenara ayırıp yöneticiye ya da müdüre gösterin; yeniden okutmanız gerekmez. Ürün eklenince ya da barkodu ürüne yazılınca okutma kendiliğinden eşleşir. Sayımda okutma yine sayılır; mal kabulde, stok çıkışında ve transferde bilinmeyen barkod **Tamamla**'yı durdurur.",
       },
+      "urun-duzelt": {
+        s: "Yanlış ürünü okuttum",
+        c: "Son okuttuğunuz yanlışsa **Son okutmayı geri al**. Eskiyse belgede o ürünün yanındaki **Ürünü düzelt**'e basıp doğru ürünü okutun ya da adıyla seçin: hepsi ya da yazdığınız kadarı (10'un 4'ü gibi) doğru ürüne geçer, belgenin toplam adedi değişmez. Ürün birden çok bölümde okutulduysa hangisinden geçeceği sorulur. Yanlış düzelttiyseniz **Düzeltmeyi geri al**. Belge açıkken yapılır: bitmiş sayımda önce yönetici ya da müdür **Saymaya devam**'a basar.",
+      },
       internet: {
         s: "Okuturken internet kesildi",
-        c: "Okutmaya devam edin: okutmalar telefonda bekler, bağlantı gelince gönderilir. Tarayıcının verisini silmeyin, başka hesapla girmeyin. Bitirmeden önce ekranda **Bütün okutmalar gönderildi** yazdığını görün ya da **Şimdi gönder**'e basın: sayım onaylandıktan, mal kabul, stok çıkışı ya da transfer tamamlandıktan sonra gelen okutma yazılmaz.",
+        c: "Okutmaya devam edin: okutmalar telefonda bekler, bağlantı gelince gönderilir. Belgeyi o telefonda bir kez internet varken açtıysanız okutma sayfası internet yokken de açılır ve yenilenir. İnternet gelince toplam ve bitirme düğmesi için **Sayfanın tamamını aç**'a basın. Tarayıcının verisini silmeyin, başka hesapla girmeyin. Bitirmeden önce ekranda **Bütün okutmalar gönderildi** yazdığını görün ya da **Şimdi gönder**'e basın: sayım onaylandıktan, mal kabul, stok çıkışı ya da transfer tamamlandıktan sonra gelen okutma yazılmaz.",
       },
       "urun-bul": {
         s: "Raftaki ürünün fiyatı ve stoğu",
@@ -464,7 +470,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "sayim-onay": {
         s: "Sayımı onaylamak",
-        c: "Fark hazır olunca {yol:/panel/magaza/sayim} ekranında **İncele ve onayla**. Önce **Fark olan** ve **İki kez sayılmış olabilir** süzgeçlerine bakın, gerekirse **Saymaya devam** ile yeniden okutturun. Sayılmayan ürünler için seçim zorunludur: **Değiştirme** stoklarını korur, **Sıfırla** sıfıra indirir. **Onayla** stoğu kasada değiştirir; kasa uygulayana dek **Geri çek** açıktır. Farkın para değerini yalnız yönetici görür.",
+        c: "Fark hazır olunca {yol:/panel/magaza/sayim} ekranında **İncele ve onayla**. Önce **Fark olan** ve **İki kez sayılmış olabilir** süzgeçlerine bakın, gerekirse **Saymaya devam** ile yeniden okutturun. Okutulduktan sonra tamamlanan transfer ya da mal kabul varsa “Bu mal sayılan adetlerin içinde mi?” diye sorulur; her yanıtın yanında kaç adet kalacağı yazar. Sayılmayan ürünler için seçim zorunludur: **Değiştirme** stoklarını korur, **Sıfırla** sıfıra indirir. **Onayla** stoğu kasada değiştirir; kasa uygulayana dek **Geri çek** açıktır. Farkın para değerini yalnız yönetici görür.",
       },
       "magaza-bolum-adlari": {
         s: "Mağazanın bölümleri: adlar ve onay",
@@ -472,7 +478,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "sayim-topla": {
         s: "Ayrı ayrı yapılmış tam sayımları toplamak",
-        c: "Mağazayı iki tam sayımla parça parça saydıysanız kasa yalnız sonuncusunu bilir. {yol:/panel/magaza/sayim} ekranında **Sayımları topla**'ya basın: aynı yerin sayımları işaretli gelir, her biri bir bölüm olur. Bölüm listeden seçilir. Bir yeri iki kez saydıysanız iki sayıma aynı bölümü seçin ya da **Aynı yer: yenisi geçerli** deyin. Önizlemede toplam ve fark yazar; **Stoğu topla** deyince kasa uygular. Arada satılan düşülmüştür, kesin olmayanlar ayrıca listelenir. Eski sayımlar durur, yeniden toplamak stoğu artırmaz. Kasa uygulayana dek **İptal et** ya da **Geri çek** açıktır, seçimleriniz yeniden toplarken geri gelir; sonra yanlış sayımı çıkarıp yeniden toplayın ya da o bölümü sayın. Belgede **Yazılmadı** varsa ya da toplama kendiliğinden kapandıysa nedenini okuyup yeniden toplayın.",
+        c: "İki tam sayımın kasa yalnız sonuncusunu bilir. {yol:/panel/magaza/sayim} ekranında **Sayımları topla**'ya basın: aynı yerin sayımları işaretli gelir, her biri bir bölüm olur. Bölüm listeden seçilir. Bir yeri iki kez saydıysanız iki sayıma aynı bölümü seçin ya da **Aynı yer: yenisi geçerli** deyin. Önizlemede toplam ve fark yazar; **Stoğu topla** deyince kasa uygular. Arada satılan düşülmüştür, sonradan gelen ya da çıkan mal sorulur, kesin olmayanlar listelenir. Eski sayımlar durur, yeniden toplamak stoğu artırmaz. Kasa uygulayana dek **İptal et** ya da **Geri çek** açıktır, seçimleriniz yeniden toplarken geri gelir; sonra yanlış sayımı çıkarıp yeniden toplayın ya da o bölümü sayın. Belgede **Yazılmadı** varsa ya da toplama kendiliğinden kapandıysa nedenini okuyup yeniden toplayın.",
       },
       "raf-notlari": {
         s: "Raf notlarını toplu düzeltmek ya da transferden sonra taşımak",
@@ -484,7 +490,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "belge-durumu": {
         s: "Belge kasada bekliyor",
-        c: "Tamamlanan belge **Kasaya gidiyor** durumundadır, kasa uygulayınca **Uygulandı** olur. Uzun sürerse kasa bilgisayarının açık ve internete bağlı olduğuna bakın; satırda bekleme nedeni yazar (ör. bir ürün kasada yok). Kasa uygulamadan önce **Geri çek** ile vazgeçilir, uygulandıktan sonra düzeltme yeni belgeyle yapılır. Kasa deneme kipindeyken uygulanan belgenin sayfası, deneme bitince ne olacağını yazar.",
+        c: "Tamamlanan belge **Kasaya gidiyor** durumundadır, kasa uygulayınca **Uygulandı** olur. Uzun sürerse kasa bilgisayarının açık ve internete bağlı olduğuna bakın; satırda bekleme nedeni yazar. Bir ürün kasada yoksa belge hangileri olduğunu gösterir: ürünler gün kapalıyken de kendiliğinden gelir, belge kendiliğinden işlenir. Acele varsa kasada **Yönetim**, **Ürünler**, **Menüyü yenile**. Fiyatı olmayan ya da satışta olmayan ürün kasaya gitmez, önce Ürünler ekranında düzeltin. Kasa uygulamadan önce **Geri çek** ile vazgeçilir, uygulandıktan sonra düzeltme yeni belgeyle yapılır. Kasa deneme kipindeyken uygulanan belgenin sayfası, deneme bitince ne olacağını yazar.",
       },
       "cikis-tamamla": {
         s: "Stok çıkışını tamamlamak",
@@ -512,7 +518,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bolum-sayimi-onay": {
         s: "Bölüm sayımını onaylamak",
-        c: "Bölümü yazılmamış mal önce sayıldığı bölüme yerleşir; toplam yalnız **Fazla çıkan** ve **Eksik çıkan** kadar değişir. Bulunamayan ürün için **Burada yok, Bölümsüz'e al** önerilir: başka bölümde çıkabilir. Başka bölümde de kayıtlı ürün artıyorsa o bölümü sayıma ekleyin ya da baktığınızı işaretleyin. Bölümü yazılmadan mal girip çıktıysa ürünü **Baştan say** ya da **Bu sayımdan çıkar**. Bütün bölümler sayıldıysa Bölümsüz'de kalanı **Eksik say** ya da **Bölümsüz'de bırak**. Sayılmayan bölümler değişmez.",
+        c: "Bölümü yazılmamış mal önce sayıldığı bölüme yerleşir; toplam yalnız **Fazla çıkan** ve **Eksik çıkan** kadar değişir. Bulunamayan ürün için **Burada yok, Bölümsüz'e al** önerilir: başka bölümde çıkabilir. Başka bölümde de kayıtlı ürün artıyorsa o bölümü sayıma ekleyin ya da baktığınızı işaretleyin. Okutulduktan sonra mal geldiyse ya da çıktıysa sayımdan önce mi olduğu sorulur; yanıtın yanında kaç adet kalacağı yazar. Yanıt yetmezse ürünü **Baştan say** ya da **Bu sayımdan çıkar**. Bütün bölümler sayıldıysa Bölümsüz'de kalanı **Eksik say** ya da **Bölümsüz'de bırak**. Sayılmayan bölümler değişmez.",
       },
       "depo-bolumleri": {
         s: "Depoyu raflara, bölümlere ayırmak",
@@ -729,9 +735,13 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "It says “Unknown barcode”",
         c: "The barcode isn't in the store's products. If you scanned a box or courier label, press **Correct barcode** and scan the right product or pick it by name: every scan of that code moves to that product, and the product's own barcode doesn't change. If you picked the wrong product, press **Undo correction**. If the product really is missing, put the item aside and show it to an admin or manager; you don't need to scan it again. Once the product is added, or the barcode is written on its product, the scan is matched by itself. In a count the scan still counts; in a goods receipt, stock removal or stock transfer an unknown barcode blocks **Complete**.",
       },
+      "urun-duzelt": {
+        s: "I scanned the wrong product",
+        c: "If it was your last scan, press **Undo last scan**. If it was earlier, press **Correct product** next to that product in the document and scan the right one or pick it by name: all of them, or as many as you enter (4 out of 10, for example), move to the right product and the document's total doesn't change. If the product was scanned in several sections you are asked which one to move from. Made a mistake? Press **Undo correction**. The document must be open: for a finished count an admin or manager presses **Reopen count** first.",
+      },
       internet: {
         s: "The internet dropped while I was scanning",
-        c: "Keep scanning: scans wait on the phone and are sent when the connection is back. Don't clear the browser's data and don't sign in with another account. Before you finish, make sure the screen says **All scans sent**, or press **Send now**: scans that arrive after a count is approved, or after a goods receipt, stock removal or transfer is completed, are refused.",
+        c: "Keep scanning: scans wait on the phone and are sent when the connection is back. If you opened the document on that phone once while online, the scanning page also opens and reloads without internet. When the connection is back press **Open full page** for the total and the finish button. Don't clear the browser's data and don't sign in with another account. Before you finish, make sure the screen says **All scans sent**, or press **Send now**: scans that arrive after a count is approved, or after a goods receipt, stock removal or transfer is completed, are refused.",
       },
       "urun-bul": {
         s: "Checking the price and stock of an item",
@@ -779,7 +789,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "sayim-onay": {
         s: "Approving a count",
-        c: "When the difference is ready open **Stock count** and press **Review and approve**. Look at **With a difference** and **May be counted twice** first; if something looks wrong, **Reopen count** and have it scanned again. You must choose what happens to products that weren't counted: **Keep** leaves their stock, **Set to zero** clears it. **Approve** changes stock at the till; **Withdraw** works until the till applies it. Only administrators see the value of the difference.",
+        c: "When the difference is ready open **Stock count** and press **Review and approve**. Look at **With a difference** and **May be counted twice** first; if something looks wrong, **Reopen count** and have it scanned again. If a transfer or goods receipt was completed after the scanning you are asked “Are these goods included in the counted figures?”; each answer shows how many will be left. You must choose what happens to products that weren't counted: **Keep** leaves their stock, **Set to zero** clears it. **Approve** changes stock at the till; **Withdraw** works until the till applies it. Only administrators see the value of the difference.",
       },
       "magaza-bolum-adlari": {
         s: "Shop sections: names and approval",
@@ -787,7 +797,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "sayim-topla": {
         s: "Adding up full counts that were made separately",
-        c: "If you counted the shop in parts with two full counts, the till only knows the last one. In **Stock count** press **Add up counts**: the counts of the same place are ticked and each becomes a section. Pick sections from the list. If you counted a place twice, pick the same section for both or choose **Same place: use the later one**. The preview shows the difference; press **Add up stock** and the till applies it. Sales in between are taken off; uncertain figures are listed. Earlier counts stay, and doing it again doesn't raise stock. **Cancel count** or **Withdraw** works until the till applies it, and your choices come back; later, leave out the wrong count and add up again, or count that section. If a product says **Not written** or the total closed by itself, read why and add up again.",
+        c: "If you counted in parts with two full counts, the till only knows the last one. In **Stock count** press **Add up counts**: the counts of the same place are ticked and each becomes a section. Pick sections from the list. If you counted a place twice, pick the same section for both or choose **Same place: use the later one**. The preview shows the difference; press **Add up stock** and the till applies it. Sales in between are taken off, goods that came or went later are asked about, uncertain figures are listed. Earlier counts stay, and doing it again doesn't raise stock. **Cancel count** or **Withdraw** works until the till applies it, and your choices come back; later, leave out the wrong count and add up again, or count that section. If a product says **Not written** or the total closed by itself, read why and add up again.",
       },
       "raf-notlari": {
         s: "Correct shelf notes in bulk, or move them after a transfer",
@@ -799,7 +809,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "belge-durumu": {
         s: "A document is waiting for the till",
-        c: "A completed document says **Going to the till** and changes to **Applied** when the till has taken it in. If it takes long, check that the till computer is on and online; the line says why it is waiting (e.g. a product is not on the till). Until it is applied you can **Withdraw** it; after that, correct it with a new document. If the till applied a document in training mode, its page says what happens to it when the trial ends.",
+        c: "A completed document says **Going to the till** and changes to **Applied** when the till has taken it in. If it takes long, check that the till computer is on and online; the line says why it is waiting. If a product is not on the till, the document shows which ones: they arrive by themselves, even while the day is closed, and the document is then applied by itself. In a hurry? On the till press **Admin**, **Products**, **Refresh products**. A product without a price or not on sale is not sent to the till: correct it in Products first. Until it is applied you can **Withdraw** it; after that, correct it with a new document. If the till applied a document in training mode, its page says what happens to it when the trial ends.",
       },
       "cikis-tamamla": {
         s: "Completing a stock removal",
@@ -827,7 +837,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bolum-sayimi-onay": {
         s: "Approving a section count",
-        c: "Stock without a section is placed where it was counted first; the total only changes by **Extra** and **Missing**. For products not found, **Not here, move to No section** is recommended: they may turn up in another section. If a product that is also on record elsewhere goes up, add that section to the count or tick that you checked. If goods moved without a section during the count, choose **Count again** or **Leave out of this count**. If all sections were counted, choose **Count as missing** or **Leave in No section** for what is left. Sections that weren't counted don't change.",
+        c: "Stock without a section is placed where it was counted first; the total only changes by **Extra** and **Missing**. For products not found, **Not here, move to No section** is recommended: they may turn up in another section. If a product that is also on record elsewhere goes up, add that section to the count or tick that you checked. If goods came in or went out after the scanning, you are asked whether that was before the count; each answer shows how many will be left. If an answer is not enough, choose **Count again** or **Leave out of this count**. If all sections were counted, choose **Count as missing** or **Leave in No section** for what is left. Sections that weren't counted don't change.",
       },
       "depo-bolumleri": {
         s: "Splitting the stockroom into shelves and sections",
