@@ -160,6 +160,13 @@ export const CIKTI_PARA_SINIFI = {
   "islem:fatura_kontrol_edildi": para("fatura kontrol kartı", "islem", "Fatura Türk lirasıdır", true),
   "islem:kasadan_alim_gidere_yaz": para("kasadan alımı gidere yazma kartı", "islem", "Faturası beklenen alım yalnız Türk lirası şubesinde izlenir; satırın şubesiyle kapı (yazım da reddeder)"),
   "islem:kasadan_alim_listeden_cikar": para("kasadan alımı listeden çıkarma kartı", "islem", "Faturası beklenen alım yalnız Türk lirası şubesinde izlenir; satırın şubesiyle kapı"),
+  "islem:tedarikci_borcu_ekle": para("tedarikçi borcu kartı", "islem", undefined, true),
+  "islem:faturasiz_alim_odendi": para("faturasız alım ödendi kartı", "islem", undefined, true),
+  "islem:faturasiz_alim_ertele": para("faturasız alım vadesi kartı", "islem", undefined, true),
+  "islem:faturasiz_alim_vadesi": para("faturasız alım vadesi kartı", "islem", undefined, true),
+  "islem:faturasiz_alim_bekle": para("gelmeyen fatura uyarısı kartı", "islem", undefined, true),
+  "islem:aday_fatura_ayri_alim": para("aday fatura kartı", "islem", undefined, true),
+  "islem:kasa_satiri_ayri_tut": para("kasa satırını ayrı tutma kartı", "islem", "Tedarikçi hesabı yalnız Türk lirası; satırın şubesiyle kapı"),
   "islem:aylik_ayar_degistir": para("ay bazlı ayar kartı", "islem", "Ayın net kârı (Türk lirası, Tümü); ayarlar işletme geneli", true),
 
   // ---- Belge döndüren uçlar (src/app/api)

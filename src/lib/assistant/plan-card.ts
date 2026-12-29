@@ -19,6 +19,7 @@ import type { Dil } from "@/lib/dil";
 
 import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
+import { cariKartMetin } from "./cari-kart-metin";
 import { odemeKartMetin } from "./odeme-kart-metin";
 import { onizlemeMetin } from "./onizleme-metin";
 import { isOpName, type OpName } from "./op-specs";
@@ -126,7 +127,15 @@ export function stepKeys(name: OpName, args: unknown): string[] {
       return [`fatura:${String(a.invoiceId)}`];
     case "kasadan_alim_gidere_yaz":
     case "kasadan_alim_listeden_cikar":
+    case "kasa_satiri_ayri_tut":
       return [`kasa-satiri:${String(a.cashOutId)}`];
+    // Tedarikçinin faturasız alımı; hesaptaki parayı harcayan kartın `keys`i ayrıca "cari:<kart>" (preview.ts)
+    case "faturasiz_alim_odendi":
+    case "faturasiz_alim_ertele":
+    case "faturasiz_alim_vadesi":
+    case "faturasiz_alim_bekle":
+    case "aday_fatura_ayri_alim":
+      return [`borc:${String(a.debtId)}`];
     case "hammadde_fiyati_degistir":
       return [`hammadde:${String(a.ingredientId)}`];
     case "urun_fiyati_degistir":
@@ -212,7 +221,7 @@ export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, applie
 }
 
 /** Kartla geri alınmayan işlemlerin ekrandaki yolu (önizlemenin `undoable: false` kartında yazdığı; preview.ts) */
-const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr) => string>> = {
+const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr, c: typeof cariKartMetin.tr) => string>> = {
   parasut_urun_bagla: (m) => m.bagla.geriElle,
   tedarikci_odemesi_ekle: (m) => m.tedarikci.geri,
   kasadan_cikan_ekle: (m) => m.kasa.geri,
@@ -225,10 +234,15 @@ const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof o
   fatura_vadesi_ertele: (_m, o) => o.vade.geriElle,
   fatura_vadesi_ayarla: (_m, o) => o.vade.geriElle,
   kasadan_alim_gidere_yaz: (_m, o) => o.kasa.geriYaz,
+  tedarikci_borcu_ekle: (_m, _o, c) => c.borc.geri,
+  faturasiz_alim_odendi: (_m, _o, c) => c.odendi.geriGenel,
+  faturasiz_alim_ertele: (_m, _o, c) => c.vade.geriElle,
+  faturasiz_alim_vadesi: (_m, _o, c) => c.vade.geriElle,
+  faturasiz_alim_bekle: (_m, _o, c) => c.bekle.geri,
 };
 
 /** İşlemin elle geri alma yolu istenen dilde; bilinmiyorsa boş */
-export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil)) ?? "") : "");
+export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil), cariKartMetin(dil)) ?? "") : "");
 
 /**
  * Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer. `dil`: basanın dili, `kartin`:
