@@ -20,7 +20,7 @@ import {
   type CostMode,
   type OpenItem,
 } from "@/lib/cari/account";
-import { EPS, round2, trackingBase, type CariMethod } from "@/lib/cari/balance";
+import { EPS, round2, takibiBaslamis, type CariMethod } from "@/lib/cari/balance";
 import { candidateOf, linkCandidates } from "@/lib/cari/match";
 import { missingPastConfirm, pastMonthEffects, type MonthEffect } from "@/lib/cari/months";
 import { businessDate } from "@/lib/cash-report";
@@ -174,7 +174,7 @@ export async function readAccountItems(db: DB | Tx, cardId: number, termDays: nu
       .where(and(eq(s.supplierEntries.supplierId, cardId), eq(s.supplierEntries.kind, "borc")))
       .orderBy(asc(s.supplierEntries.id)),
   ]);
-  return accountItems(db, cardId, odeme ? invoices.map((i) => ({ ...i, ledgerBase: i.ledgerBase ?? trackingBase(i) })) : invoices, debts, termDays);
+  return accountItems(db, cardId, odeme ? invoices.map(takibiBaslamis) : invoices, debts, termDays);
 }
 
 /** "En eski borçtan" dağıtımı: güçlü fatura adayı atlanır */
