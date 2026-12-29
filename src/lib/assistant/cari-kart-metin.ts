@@ -67,6 +67,7 @@ export const cariKartMetin = katalog("asistan tedarikçi hesabı kartları", {
     vade: {
       baslik: (ad: string) => `${ad} · faturasız alımın vadesi`,
       yalniz: "Yalnız vade değişir: ödeme yapılmaz.",
+      gecmis: "Yeni vade geçmişte: alım gecikmiş görünür.",
       geri: "Sonuç kartındaki Geri al eski vadeyi geri yazar.",
       geriElle: "Kartla geri alınmaz: alımın yazılı vadesi yoktu. Değiştirmek için Tedarikçiler › tedarikçi › alım › Düzenle.",
       gunDegisti: "Kart açıldıktan sonra gün ya da vade ayarı değişti, yeni vade artık aynı değil; kartı yeniden isteyin.",
@@ -76,6 +77,7 @@ export const cariKartMetin = katalog("asistan tedarikçi hesabı kartları", {
       uyari: "Yalnız uyarı ertelenir: borç ve vadesi değişmez. Fatura hiç gelmezse alımın gideri yazılmaz.",
       geri: "Erken geri almanın yolu yok; borç ve vadesi değişmez.",
       kalmadi: "Bu alım için gelmeyen fatura uyarısı artık yok.",
+      gunDegisti: "Kart açıldıktan sonra gün değişti; kartı yeniden isteyin.",
     },
     aday: {
       baslik: (ad: string, no: string) => `${ad} · ${no} bu alımın faturası sayılmayacak`,
@@ -190,6 +192,7 @@ export const cariKartMetin = katalog("asistan tedarikçi hesabı kartları", {
     vade: {
       baslik: (ad) => `${ad} · due date of the purchase without an invoice`,
       yalniz: "Only the due date changes: no payment is made.",
+      gecmis: "The new due date is in the past: the purchase will show as overdue.",
       geri: "Undo on the result card writes the old due date back.",
       geriElle: "It can’t be undone from the card: the purchase had no written due date. To change it, use Suppliers › supplier › purchase › Edit.",
       gunDegisti: "The day or the due-date setting changed after the card was opened, so the new due date is no longer the same; ask for the card again.",
@@ -199,6 +202,7 @@ export const cariKartMetin = katalog("asistan tedarikçi hesabı kartları", {
       uyari: "Only the alert is put off: the debt and its due date don’t change. If the invoice never arrives, the purchase’s expense isn’t written.",
       geri: "There is no way to bring it back early; the debt and its due date don’t change.",
       kalmadi: "There is no missing invoice alert for this purchase any more.",
+      gunDegisti: "The day changed after the card was opened; ask for the card again.",
     },
     aday: {
       baslik: (ad, no) => `${ad} · ${no} will not count as the invoice of this purchase`,

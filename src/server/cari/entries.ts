@@ -38,7 +38,7 @@ import { toDebt } from "@/server/data/cari";
 import { currentBranchScope, currentExpenseBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
-import { schema as s } from "@/server/db";
+import { type DB, schema as s } from "@/server/db";
 import { readInvoiceCategories } from "@/server/invoice-categories";
 import { paraKaydiKilidi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
@@ -140,6 +140,12 @@ export async function lockAccount(tx: Tx, cardId: number, termDays: number): Pro
     .where(and(eq(s.supplierEntries.supplierId, cardId), eq(s.supplierEntries.kind, "borc")))
     .orderBy(asc(s.supplierEntries.id))
     .for("update");
+  return { invoiceIds, invoices, debts, items: await accountItems(tx, cardId, invoices, debts, termDays) };
+}
+
+/** Okunmuş faturalar ve borçlardan kartın açık kalemleri (lockAccount'un kuralı; kilitsiz okuma da aynısını kullanır) */
+async function accountItems(tx: DB | Tx, cardId: number, invoices: LockedAccount["invoices"], debts: EntryRow[], termDays: number): Promise<OpenItem[]> {
+  const invoiceIds = invoices.map((i) => i.id);
   const allocations = debts.length ? (await tx.select().from(s.supplierAllocations).where(inArray(s.supplierAllocations.debtId, debts.map((d) => d.id)))).map(toAllocation) : [];
   // Başka kartın bu faturalara bağlı borçları da "bağlı fatura" sayılır (aday olmaz)
   const others = invoiceIds.length ? await tx.select().from(s.supplierEntries).where(and(inArray(s.supplierEntries.invoiceId, invoiceIds), ne(s.supplierEntries.supplierId, cardId))) : [];
@@ -150,9 +156,32 @@ export async function lockAccount(tx: Tx, cardId: number, termDays: number): Pro
     invoices.map(candidateOf),
   );
   const quiet = new Set(strong.map((c) => c.invoiceId));
-  const items = openItems({ invoices, debts: cariDebts, allocations }, termDays).map((it) => (it.kind === "invoice" && quiet.has(it.id) ? { ...it, quiet: "link" as const } : it));
-  return { invoiceIds, invoices, debts, items };
+  return openItems({ invoices, debts: cariDebts, allocations }, termDays).map((it) => (it.kind === "invoice" && quiet.has(it.id) ? { ...it, quiet: "link" as const } : it));
 }
+
+/** Kartın açık kalemleri kilitsiz (asistanın onay kartı): yazımın kilit altında bulacağıyla aynı kural, hiçbir şey yazılmaz */
+export async function readAccountItems(db: DB | Tx, cardId: number, termDays: number): Promise<OpenItem[]> {
+  const invoiceIds = await cardInvoiceIds(db, cardId);
+  const [invoices, debts] = await Promise.all([
+    // para-kapsamı: cari işletme genelidir, Türk lirası (P3); kartın kendi faturaları kimliğiyle
+    invoiceIds.length ? db.select().from(s.invoices).where(inArray(s.invoices.id, invoiceIds)).orderBy(asc(s.invoices.id)) : [],
+    db
+      .select()
+      .from(s.supplierEntries)
+      .where(and(eq(s.supplierEntries.supplierId, cardId), eq(s.supplierEntries.kind, "borc")))
+      .orderBy(asc(s.supplierEntries.id)),
+  ]);
+  return accountItems(db, cardId, invoices, debts, termDays);
+}
+
+/** "En eski borçtan" dağıtımı: güçlü fatura adayı atlanır */
+export const autoAllocation = (items: readonly OpenItem[], amount: number) => allocateFifo(items.filter((i) => i.quiet !== "link"), amount);
+
+/** Hesaptaki paradan borca düşen pay: para önce daha erken vadeli kalemlere sayılır (Ödemeler'deki satırın gösterdiği mahsup) */
+export const creditShare = (items: readonly OpenItem[], credit: number, debtId: number, room: number): number => {
+  const net = netCredit(items, credit);
+  return round2(Math.min(room, [...net.items, ...net.covered].find((i) => i.kind === "debt" && i.id === debtId)?.credited ?? 0));
+};
 
 /** Borca sayılan toplam */
 async function debtAllocated(tx: Tx, debtId: number): Promise<number> {
@@ -314,7 +343,7 @@ export async function writePayment(tx: Tx, me: Actor, card: Card, input: Payment
   let items: OpenItem[] = [];
   if (!cur && input.allocation.mode !== "none") {
     items = (await lockAccount(tx, card.id, termDays)).items;
-    if (input.allocation.mode === "auto") lines = allocateFifo(items.filter((i) => i.quiet !== "link"), amount).lines;
+    if (input.allocation.mode === "auto") lines = autoAllocation(items, amount).lines;
     else {
       const secilen = input.allocation.lines;
       const acik = items;
@@ -899,9 +928,17 @@ export async function applyCredit(tx: Tx, me: Actor, card: Card, termDays: numbe
   return { allocationIds: r.allocationIds, total: r.total, lines: [...r.used].map(([k, amount]) => ({ label: byKey.get(k)?.label ?? "", amount })) };
 }
 
+/** Onay kartının gösterdiği ödeme: alımın kalanı, hesaptan sayılacak pay ve kartın ödeme şekli */
+export interface BeklenenOdeme {
+  kalan: number;
+  hesaptan: number;
+  sekil: CariMethod;
+}
+
 /**
  * Ödemeler'deki "Ödendi" (cari kalem): hesaptaki para önce borca sayılır, kalan için ödeme kaydı açılır (bugün, kartın
- * ödeme şekli; "Nakit" kasa dışı elden) ve borca sayılır. Kart çağıranda kilitli.
+ * ödeme şekli; "Nakit" kasa dışı elden) ve borca sayılır. Kart çağıranda kilitli. `beklenen` (asistanın onay kartı):
+ * kartın gösterdiği kalan, hesaptan sayılacak pay ve ödeme şekli kilit altında tutmazsa hiçbir şey yazılmaz.
  */
 export async function payDebtTx(
   tx: Tx,
@@ -910,6 +947,7 @@ export async function payDebtTx(
   debtId: number,
   method: CariMethod,
   termDays: number,
+  beklenen?: BeklenenOdeme,
 ): Promise<{ credited: number; creditAllocationIds: number[]; payment: PaymentResult | null; label: string; amount: number }> {
   // Kilit sırası (K24): kartın faturaları ve borçları, sonra bu borç
   const { items } = await lockAccount(tx, card.id, termDays);
@@ -918,11 +956,11 @@ export async function payDebtTx(
   if (d.invoiceId !== null) throw new UserError(dilli(kararHata, (m) => m.alimBirFaturada));
   const room = round2(d.amount - (await debtAllocated(tx, d.id)));
   if (room <= EPS) throw new UserError(dilli(kararHata, (m) => m.alimOdenmis));
-  // Hesaptaki paradan yalnız bu kaleme düşen pay (Ödemeler'deki satırın gösterdiği mahsup: para önce daha erken
-  // vadeli kalemlere düşer); ödeme kaydı satırda görünen kalan kadar açılır
+  // Hesaptaki paradan yalnız bu kaleme düşen pay (creditShare); ödeme kaydı satırda görünen kalan kadar açılır
   const credit = round2((await paymentCredits(tx, card.id)).reduce((a, p) => a + p.credit, 0));
-  const net = netCredit(items, credit);
-  const share = round2(Math.min(room, [...net.items, ...net.covered].find((i) => i.kind === "debt" && i.id === d.id)?.credited ?? 0));
+  const share = creditShare(items, credit, d.id, room);
+  if (beklenen && (Math.abs(beklenen.kalan - room) > EPS || Math.abs(beklenen.hesaptan - (share > EPS ? share : 0)) > EPS || beklenen.sekil !== method))
+    throw new UserError(dilli(kararHata, (m) => m.alimHesabiDegisti));
   const spent = share > EPS ? await spendCredit(tx, card.id, [{ kind: "debt", id: d.id, room: share }], me.name) : { total: 0, allocationIds: [] as number[] };
   const credited = spent.total;
   const rest = round2(room - credited);

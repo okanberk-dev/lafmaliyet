@@ -598,20 +598,24 @@ export async function snoozeDebt(input: { debtId: number }) {
 
 // ---------------------------------------------------------------- Ödemeler'deki cari kalem
 
+const beklenenSchema = z.object({ kalan: z.number(), hesaptan: z.number(), sekil: methodSchema });
+
 /**
  * Ödemeler'de faturasız alımın "Ödendi"si: hesaptaki para önce sayılır, kalan için bugünkü tarihle kartın ödeme
  * şekliyle ödeme kaydı açılır ("Nakit" kasa dışı elden). Geri almak için ödeme ve sayılan dağıtımlar döner.
+ * `beklenen` yalnız asistanın onay kartından gelir: kartın gösterdiği hesap kilit altında tutmazsa yazılmaz.
  */
-export async function payDebt(debtId: number) {
+export async function payDebt(debtId: number, beklenen?: z.input<typeof beklenenSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const id = zId.parse(debtId);
+    const bek = beklenenSchema.optional().parse(beklenen);
     const { card, r } = await getDb().transaction(async (tx) => {
       const [peek] = await tx.select({ supplierId: s.supplierEntries.supplierId }).from(s.supplierEntries).where(eq(s.supplierEntries.id, id)).limit(1);
       if (!peek) throw new UserError(dilli(kararHata, (m) => m.alimSilinmis));
       const card = await lockCard(tx, peek.supplierId);
       const method = methodFromCard(card.paymentMethod);
-      return { card, r: await payDebtTx(tx, me, card, id, method, await termDaysOf(card)) };
+      return { card, r: await payDebtTx(tx, me, card, id, method, await termDaysOf(card), bek) };
     });
     const method = r.payment ? methodText(methodFromCard(card.paymentMethod), card) : null;
     await logActivity(me, "Faturasız alım ödendi", [card.name, r.label, tl(r.amount, 2), r.credited > EPS ? `hesaptaki ${tl(r.credited, 2)} sayıldı` : "", method ?? ""].filter(Boolean).join(" · "));
