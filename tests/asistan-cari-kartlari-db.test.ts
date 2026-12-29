@@ -111,7 +111,7 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
   const durum = async <T,>(key: string): Promise<T | null> => ((await db.select().from(s.integrationState).where(eq(s.integrationState.key, key)))[0]?.value as T | undefined) ?? null;
   const durumYaz = (key: string, value: unknown) => db.insert(s.integrationState).values({ key, value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
   /** Kartların dokunabildiği bütün tablolar, bütün sütunlarıyla (`updatedAt` dışında) */
-  const saatsiz = <T extends { updatedAt: Date }>(rows: T[]) => rows.map((r): Omit<T, "updatedAt"> => ({ ...r, updatedAt: null }));
+  const saatsiz = <T extends object>(rows: T[]) => rows.map((r): Omit<T, "updatedAt"> => ({ ...r, updatedAt: null }));
   const tablolar = async () => ({
     cari: saatsiz(await db.select().from(s.supplierEntries).orderBy(s.supplierEntries.id)),
     dagitim: await db.select().from(s.supplierAllocations).orderBy(s.supplierAllocations.id),
@@ -128,7 +128,7 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
   };
 
   const ac = (arac: OpAracAdi, girdi: unknown, x: { kim?: Kisi; kapsam?: string; dil?: Dil; turns?: AssistantTurn[] } = {}): Promise<OpCard> => plan.planOp((x.kim ?? ali) as never, arac, girdi, { scope: x.kapsam ?? "tuzla", dil: x.dil, turns: x.turns });
-  const onayla = (kart: OpCard, x: { dil?: Dil; now?: Date } = {}): Promise<OpOutcome> => confirm.confirmOp(me as never, kart.id, x.now, [], x.dil);
+  const onayla = (kart: OpCard, x: { dil?: Dil; now?: Date } = {}): Promise<OpOutcome> => confirm.confirmOp(me as never, kart.id, x.now, (kart.confirmAmounts ?? []).map((a) => String(a.amount).replace(".", ",")), x.dil);
   const geriAl = (kart: OpCard, x: { dil?: Dil; now?: Date } = {}): Promise<OpOutcome> => confirm.undoOp(me as never, kart.id, x.now, true, x.dil);
   /** Onayın bayatlık denetiminden sonra, yazımdan önce `olay` olur (başka sekme, başka kişi) */
   async function aradaBuOlurken(ad: OpName, olay: () => Promise<unknown>, kart: OpCard): Promise<OpOutcome> {
@@ -185,7 +185,7 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
   const teslim = async (x: Partial<typeof s.cashOuts.$inferInsert> = {}) =>
     (await db.insert(s.cashOuts).values({ branchId: "tuzla", date: "2026-12-10", kind: "teslim", amount: 480, store: "Kuzey Süt", description: "ödeme", createdByName: "Ayşe", ...x }).returning())[0];
   const alimYaz = (set: Partial<typeof s.supplierEntries.$inferInsert>) => () => db.update(s.supplierEntries).set(set).where(eq(s.supplierEntries.id, 1));
-  const satirlari = (k: OpCard) => k.lines.map((l) => duz(lineText(l)));
+  const satirlari = (k: OpCard) => k.lines.map((l) => duz(`${l.label}: ${lineText(l)}`));
   const BUL = { tedarikci: "kuzey süt" };
   const BORC = { ...BUL, tutar: 900, alimGunu: "2026-12-16", neAlindi: "peynir", gider: "faturasi_gelecek" };
 
@@ -350,7 +350,15 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
 
     test(`${ad}: müdür, personel, şubeyle sınırlı yönetici ve yabancı para birimli şube reddedilir`, async () => {
       await v.kur();
-      for (const kim of [mert, ayse, { ...ali, subeKapsami: ["tuzla"] }]) await assert.rejects(ac(v.arac, v.girdi, { kim }), () => true, kim.role);
+      for (const kim of [mert, ayse]) await assert.rejects(ac(v.arac, v.girdi, { kim }), () => true, kim.role);
+      const k = await ac(v.arac, v.girdi);
+      const once = await tablolar();
+      for (const kim of [mert, ayse, { ...ali, subeKapsami: ["tuzla"], anaIsletme: false }]) {
+        me = kim;
+        assert.notEqual((await onayla(k)).status, "done", kim.role);
+        assert.deepEqual(await tablolar(), once, kim.role);
+      }
+      me = ali;
       await acilmaz(v.arac, v.girdi, { kapsam: "nairobi" });
     });
 
@@ -552,7 +560,7 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
       await kart();
       await kur();
       const { kart: k } = await yap("tedarikci_odemesi_ekle", { ...ODE, tutar });
-      const beklenen = ((await planSatiri(k.id)).before as { beklenen: { satirlar: { tur: string; id: number; tutar: number }[]; hesapta: number } }).beklenen;
+      const beklenen = (((await planSatiri(k.id)).preview as { before: unknown }).before as { beklenen: { satirlar: { tur: string; id: number; tutar: number }[]; hesapta: number } }).beklenen;
       const t = await tablolar();
       assert.deepEqual(t.dagitim.map((d) => ({ tur: d.debtId ? "debt" : "invoice", id: d.debtId ?? d.invoiceId, tutar: d.amount })), beklenen.satirlar, ne);
       assert.equal(Math.round((tutar - t.dagitim.reduce((a, d) => a + d.amount, 0)) * 100) / 100, beklenen.hesapta, ne);
@@ -571,7 +579,7 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
     assert.match(out.message, /açık kalemleri bu arada değişti; kartı yeniden isteyin/);
     assert.deepEqual(await tablolar(), once);
     const eski = await ac("tedarikci_odemesi_ekle", { ...ODE, tutar: 1_000 });
-    await db.update(s.assistantOps).set({ before: {} }).where(eq(s.assistantOps.id, eski.id));
+    await db.update(s.assistantOps).set({ preview: { ...((await planSatiri(eski.id)).preview as object), before: {} } }).where(eq(s.assistantOps.id, eski.id));
     await alimYaz({ amount: 1_300 })();
     assert.equal((await onayla(eski)).status, "done");
     const bekleyen = await ac("tedarikci_odemesi_ekle", { ...ODE, tutar: 50, dagitim: "hesapta_beklesin" });
