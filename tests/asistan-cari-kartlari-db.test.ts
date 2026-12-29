@@ -203,6 +203,8 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
     bayat: [ad: string, olay: () => Promise<unknown>][];
     /** Geri al'ı reddettiren sonraki değişiklikler; geri alınamayan kartta null */
     sonradan: [ad: string, olay: () => Promise<unknown>][] | null;
+    /** İşaret ekrandan kalkmış: kayıt zaten eski hâlinde, Geri al yazmadan "geri alındı" der */
+    zatenEski?: () => Promise<unknown>;
     gecmis: RegExp;
     en: RegExp;
   }
@@ -291,7 +293,8 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
       baslik: "Kuzey Süt · KS-104 bu alımın faturası sayılmayacak",
       satirlar: ["Alım: süt alımı · 01.12.2026", "Tutar: 1.250,00 ₺", "Aday fatura: KS-104 · 05.12.2026 · 1.250,00 ₺", "Öneri: Gösteriliyor → Gösterilmez"],
       bayat: [...ALIM_BAYAT, ["fatura silindi", () => db.delete(s.invoices)], ["fatura tutarı", () => db.update(s.invoices).set({ payable: 1_255 })], ["bağlandı", alimYaz({ invoiceId: 1 })], ["zaten ayrı", alimYaz({ dismissedInvoiceIds: [1] })]],
-      sonradan: [["yeniden aday", alimYaz({ dismissedInvoiceIds: [] })], ["bağlandı", alimYaz({ invoiceId: 1 })]],
+      zatenEski: alimYaz({ dismissedInvoiceIds: [] }),
+      sonradan: [["bağlandı", alimYaz({ invoiceId: 1 })]],
       gecmis: /Ayrı alım işaretlendi/,
       en: /^Kuzey Süt · KS-104 will not count as the invoice of this purchase$/,
     },
@@ -308,7 +311,8 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
         ["ayrıldı", () => durumYaz(AYRI, [1])],
         ["ödemeye bağlandı", () => odeme(480, { method: "kasa", cashOutId: 1 })],
       ],
-      sonradan: [["yeniden listede", () => durumYaz(AYRI, [])], ["ödemeye bağlandı", () => odeme(480, { method: "kasa", cashOutId: 1 })], ["tutar", () => db.update(s.cashOuts).set({ amount: 481 })]],
+      zatenEski: () => durumYaz(AYRI, []),
+      sonradan: [["ödemeye bağlandı", () => odeme(480, { method: "kasa", cashOutId: 1 })], ["tutar", () => db.update(s.cashOuts).set({ amount: 481 })]],
       gecmis: /Kasa satırı ayrı tutuldu/,
       en: /^The till line won.t be added to the supplier.s account$/,
     },
@@ -389,6 +393,16 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
         const simdi = await tablolar();
         assert.notEqual((await geriAl(k2)).status, "undone", ne);
         assert.deepEqual(await tablolar(), simdi, ne);
+      }
+      if (v.zatenEski) {
+        await temizle();
+        mock.timers.setTime(Date.parse(NOW));
+        await v.kur();
+        const { kart: k3 } = await yap(v.arac, v.girdi);
+        await v.zatenEski();
+        const simdi = await tablolar();
+        assert.equal((await geriAl(k3)).status, "undone");
+        assert.deepEqual(await tablolar(), simdi, "zaten eski hâlinde: yazılmaz");
       }
     });
   }

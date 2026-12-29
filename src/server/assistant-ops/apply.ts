@@ -1082,8 +1082,9 @@ const candidateDismiss: OpApplier<{ debtId: number; invoiceId: number }, { fatur
   async undo(args, before, _data, ctx) {
     const m = cariKartMetin(ctx.dil ?? "tr").sonuc;
     const now = await cariAlimOku(args.debtId);
-    // Faturasına bağlanmış alıma ya da işareti zaten kalkmış adaya dokunulmaz
-    if (!now || now.invoiceId !== null || !now.ayrilan.includes(args.invoiceId)) return fail(m.alimDegismis);
+    // Faturasına bağlanmış alıma dokunulmaz; işareti ekrandan kalkmış aday zaten eski hâlindedir
+    if (!now || now.invoiceId !== null) return fail(m.alimDegismis);
+    if (!now.ayrilan.includes(args.invoiceId)) return { ok: true, message: m.ayrildiGeri };
     const r = await dismissLinkCandidate({ debtIds: [args.debtId], invoiceId: args.invoiceId, undo: true });
     if (notOk(r)) return r;
     // Eylemin geri alma dalı işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
@@ -1104,7 +1105,9 @@ const cashOutApart: OpApplier<{ cashOutId: number }, KasaSatiriHali> = {
   async undo(args, before, _data, ctx) {
     const m = cariKartMetin(ctx.dil ?? "tr").sonuc;
     const [ayri, bagli, satir] = await Promise.all([kasaSatiriAyri(args.cashOutId), kasaSatiriBagli(args.cashOutId), kasaSatiriOku(args.cashOutId)]);
-    if (!ayri || bagli || !satir || !ayniKasaSatiri(satir, before)) return fail(m.kasaDegismis);
+    if (bagli || !satir || !ayniKasaSatiri(satir, before)) return fail(m.kasaDegismis);
+    // İşareti ekrandan kalkmış satır zaten eski hâlindedir
+    if (!ayri) return { ok: true, message: m.kasaGeri };
     const r = await dismissCashOut({ cashOutId: args.cashOutId, undo: true });
     if (notOk(r)) return r;
     // Eylemin geri alma dalı işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
