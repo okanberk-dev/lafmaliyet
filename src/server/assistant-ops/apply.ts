@@ -49,6 +49,7 @@ import { loadCariIndex } from "@/server/data/cari";
 import { acceptedStockOnly } from "@/server/data/stock-only-invoices";
 import { getDb, schema as s } from "@/server/db";
 
+import type { BeklenenDagitim } from "@/server/cari/entries";
 import { ayniKasaSatiri, bekleyenKasaSatirlari, type CariAlimHali, cariAlimOku, kasaSatiriAyri, kasaSatiriBagli, type KasaSatiriHali, kasaSatiriOku } from "./cari-okuma";
 import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali, faturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHali, hatirlaticiOku, kasaSatiri, kategoriReddi } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, ingredientPrice, invoicePaymentState, kapaliAyaGider, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
@@ -248,8 +249,8 @@ const invoicePaid: OpApplier<InvoiceArgs, InvoiceBefore> = {
 
 type SupplierPayArgs = { cardId: number; amount: number; date: string; method: "havale" | "elden" | "kart" | "cek" | "diger"; mode: "auto" | "none"; note: string | null };
 
-const supplierPayment: OpApplier<SupplierPayArgs, Record<string, never>> = {
-  async apply(args, _before, ctx) {
+const supplierPayment: OpApplier<SupplierPayArgs, { beklenen?: BeklenenDagitim }> = {
+  async apply(args, before, ctx) {
     const { m: { tedarikci: m }, tl } = yazi(ctx.dil);
     const r = await saveSupplierPayment({
       target: { cardId: args.cardId },
@@ -261,7 +262,7 @@ const supplierPayment: OpApplier<SupplierPayArgs, Record<string, never>> = {
       allocation: { mode: args.mode, lines: [] },
       note: args.note,
       photoId: null,
-    });
+    }, before.beklenen);
     if (notOk(r)) return r;
     if (!r.data.created) return fail(m.yeniDegil);
     const counted = r.data.lines.length ? (r.data.partial ? m.kapandiKismen(r.data.closed, r.data.partial) : m.kapandi(r.data.closed)) : m.sayilmadi;
@@ -975,8 +976,8 @@ const cashOutDismiss: OpApplier<{ cashOutId: number }, AlimBefore> = {
 
 type BorcArgs = { cardId: number; amount: number; date: string; description: string; costMode: "fatura" | "gider"; categoryId: number | null; branchId: string | null; dueDate: string | null; note: string | null };
 
-const supplierDebt: OpApplier<BorcArgs, unknown> = {
-  async apply(args, _before, ctx) {
+const supplierDebt: OpApplier<BorcArgs, { ayni: number }> = {
+  async apply(args, before, ctx) {
     const { tl, tarih } = yazi(ctx.dil);
     const { borc, sonuc } = cariKartMetin(ctx.dil ?? "tr");
     const r = await saveSupplierDebt({
@@ -997,6 +998,7 @@ const supplierDebt: OpApplier<BorcArgs, unknown> = {
       // Giderin şubesi hep açıkça yazılır: gönderim anında seçili olan şube değil, kartın gösterdiği
       expenseBranch: args.costMode === "gider" ? (args.branchId ?? EXPENSE_SHARED) : null,
       kasaChoice: null,
+      ayniAlim: before.ayni,
     });
     if (notOk(r)) return r;
     // ok: true her zaman kayıt değildir: eylem sorarsa (kasadaki satır, geçmiş ay) hiçbir şey yazılmamıştır

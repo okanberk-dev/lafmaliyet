@@ -11,7 +11,7 @@ import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
 import { DILLER } from "@/lib/dil";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
-import { autoAllocation, creditShare, readAccountItems } from "@/server/cari/entries";
+import { autoAllocation, type BeklenenDagitim, creditShare, readAccountItems } from "@/server/cari/entries";
 import { paymentCredits } from "@/server/cari/settle";
 import { type CardDebt, type CariIndex, KASA_AYRI_KEY, loadCardEntries } from "@/server/data/cari";
 import { getDb, schema as s } from "@/server/db";
@@ -154,12 +154,11 @@ export const beklenenDagitim = z.object({
   satirlar: z.array(z.object({ tur: z.enum(["invoice", "debt"]), id: z.number().int(), tutar: z.number() })).max(2_000),
   hesapta: z.number(),
 });
-export type BeklenenDagitim = z.output<typeof beklenenDagitim>;
 
 /** Ödemenin "en eski borçtan" kapatacağı kalemler: yazımın kendi hesabı, kilitsiz. `atlanan`: hesaptaki bir alımın faturası olabilecekler */
 export async function odemeDagitimi(cardId: number, tutar: number, dil: Dil) {
   const card = await kartOku(cardId);
-  const items = card ? await readAccountItems(db(), cardId, await kartVadeGunu(card)) : [];
+  const items = card ? await readAccountItems(db(), cardId, await kartVadeGunu(card), true) : [];
   const { lines, left } = autoAllocation(items, tutar);
   const byKey = new Map(items.map((i) => [`${i.kind}:${i.id}`, i]));
   const adlar = await kalemAdlari(items.map((i) => ({ tur: i.kind, id: i.id })), dil);
@@ -172,9 +171,6 @@ export async function odemeDagitimi(cardId: number, tutar: number, dil: Dil) {
     atlanan: items.filter((i) => i.quiet === "link").map((i) => adlar.get(`${i.kind}:${i.id}`) ?? ""),
   };
 }
-
-export const ayniDagitim = (a: BeklenenDagitim, b: BeklenenDagitim) =>
-  Math.abs(a.hesapta - b.hesapta) < 0.005 && a.satirlar.length === b.satirlar.length && a.satirlar.every((x, i) => x.tur === b.satirlar[i].tur && x.id === b.satirlar[i].id && Math.abs(x.tutar - b.satirlar[i].tutar) < 0.005);
 
 /** Ödemenin gerçekten saydığı kalemler, yazıldığı sırayla */
 export async function yazilanDagitim(paymentId: number, tutar: number): Promise<BeklenenDagitim> {
@@ -202,16 +198,20 @@ export interface FaturaKimligi {
   invoiceNo: string | null;
   date: string;
   payable: number;
+  unpaid: boolean;
 }
 
 export async function faturaKimlikleri(ids: readonly number[]): Promise<FaturaKimligi[]> {
   if (!ids.length) return [];
   // para-kapsamı: kimliğiyle fatura, toplama değil; cari işletme genelidir, Türk lirası (P3)
-  return db().select({ id: s.invoices.id, invoiceNo: s.invoices.invoiceNo, date: s.invoices.date, payable: s.invoices.payable }).from(s.invoices).where(inArray(s.invoices.id, [...ids]));
+  return db().select({ id: s.invoices.id, invoiceNo: s.invoices.invoiceNo, date: s.invoices.date, payable: s.invoices.payable, unpaid: s.invoices.unpaid }).from(s.invoices).where(inArray(s.invoices.id, [...ids]));
 }
 
 /** Tedarikçinin alımlarına önerilen faturalar; `guclu` olan Ödemeler'de sessizdir (bağlanana ya da ayrılana kadar ödenecek görünmez) */
 export const adaylar = (idx: CariIndex, cardId: number) => [...idx.strong.map((c) => ({ ...c, guclu: true })), ...idx.weak.map((c) => ({ ...c, guclu: false }))].filter((c) => c.cardId === cardId);
+
+/** Alımın faturası gelmiş görünüyorsa o fatura (güçlü aday); yoksa null */
+export const gucluAday = (idx: CariIndex, cardId: number, debtId: number): number | null => adaylar(idx, cardId).find((c) => c.guclu && c.debtIds.includes(debtId))?.invoiceId ?? null;
 
 // ---------------------------------------------------------------- Kasa satırı
 

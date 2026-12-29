@@ -603,6 +603,80 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
     assert.equal((await onayla(bekleyen)).status, "done");
   });
 
+  test("tedarikçi ödemesi ve borç: aynı kartı iki kişi aynı anda onaylarsa kilit altındaki karşılaştırma ikincisini durdurur", async () => {
+    await kart();
+    await alim();
+    const k = await ac("tedarikci_odemesi_ekle", { ...ODE, tutar: 1_250 });
+    const out = await aradaBuOlurken("tedarikci_odemesi_ekle", () => odeme(1_250).then((o) => db.insert(s.supplierAllocations).values({ paymentId: o.id, debtId: 1, amount: 1_250, createdByName: "Ali" })), k);
+    assert.notEqual(out.status, "done");
+    assert.match(out.message, /Tedarikçinin hesabı bu arada değişti; kartı yeniden isteyin/);
+    assert.equal((await tablolar()).cari.filter((c) => c.kind === "odeme").length, 1);
+    await temizle();
+    await kart();
+    const b = await ac("tedarikci_borcu_ekle", BORC);
+    const ikinci = await aradaBuOlurken("tedarikci_borcu_ekle", () => alim({ date: "2026-12-16", amount: 900, description: "peynir" }), b);
+    assert.notEqual(ikinci.status, "done");
+    assert.equal((await tablolar()).cari.length, 1);
+  });
+
+  test("tedarikçi ödemesi: takibi başlamamış faturanın kalanı yazımın sayacağı kadardır", async () => {
+    await kart();
+    await fatura({ amount: 1_000, payable: 1_000, outstanding: 1_250 });
+    const { kart: k } = await yap("tedarikci_odemesi_ekle", { ...ODE, tutar: 1_250 });
+    assert.deepEqual(satirlari(k).filter((l) => /beklenen/.test(l)), ["Kapanacak (beklenen): KS-104 1.000,00 ₺", "Hesapta kalacak (beklenen): 250,00 ₺"]);
+  });
+
+  test("ödendi: gün döndüyse ya da kart açıkken faturası geldiyse yazılmaz", async () => {
+    await kart();
+    await alim();
+    mock.timers.setTime(Date.parse("2026-12-31T23:56:00+03:00"));
+    const gece = await ac("faturasiz_alim_odendi", BUL);
+    mock.timers.setTime(Date.parse("2027-01-01T00:03:00+03:00"));
+    assert.match((await onayla(gece)).message, /Gün döndü; ödeme bugünün tarihiyle yazılır/);
+    mock.timers.setTime(Date.parse(NOW));
+    const k = await ac("faturasiz_alim_odendi", BUL);
+    await fatura();
+    assert.match((await onayla(k)).message, /kartı yeniden isteyin/);
+    assert.equal((await tablolar()).cari.length, 1);
+    assert.equal((await onayla(await ac("faturasiz_alim_odendi", BUL))).status, "done");
+  });
+
+  test("ayrı alım: fatura ödenmişse ya da başka bir alımın da adayıysa 'yeniden ödenecek görünür' denmez", async () => {
+    const girdi = { is: "ayri_alim", ...BUL, faturaNo: "KS-104" };
+    const uyarir = async (x: object = {}) => (await uyarilari("faturasiz_alim_islemi", { ...girdi, ...x })).some((u) => /yeniden ödenecek görünür/.test(u));
+    await kart();
+    await alim();
+    await fatura({ unpaid: false, paidAt: "2026-12-10" });
+    assert.equal(await uyarir(), false);
+    await temizle();
+    await kart();
+    await alim();
+    await alim({ date: "2026-12-03", description: "krema" });
+    await fatura();
+    assert.equal(await uyarir({ alim: "krema" }), false);
+  });
+
+  test("plan: tedarikçinin hesabını değiştiren adım, o hesaptan sayan adımla tek kartta olmaz; iki fatura adımı olur", async () => {
+    await kart();
+    await alim();
+    await alim({ date: "2026-12-08", amount: 640, description: "krema" });
+    await fatura({ invoiceNo: "KS-1", amount: 100, payable: 100 });
+    await fatura({ invoiceNo: "KS-2", amount: 700, payable: 700 });
+    const adim = (islem: string, girdi: unknown) => ({ islem, girdi: JSON.stringify(girdi) });
+    const dene = (...adimlar: { islem: string; girdi: string }[]) => plan.planSteps(ali as never, { adimlar }, { scope: "tuzla" });
+    const ode = adim("tedarikci_odemesi_ekle", { ...ODE, tutar: 500 });
+    const odendi = (faturaNo: string) => adim("fatura_odendi", { ...BUL, faturaNo, durum: "odendi" });
+    const ret = (e: unknown) => (assert.match((e as Error).message, /aynı tedarikçinin hesab/), true);
+    for (const baska of [odendi("KS-1"), adim("fatura_islemi", { is: "vade_ertele", ...BUL, faturaNo: "KS-1", sure: "hafta" }), adim("faturasiz_alim_islemi", { is: "ertele", ...BUL, alim: "krema", sure: "hafta" })]) {
+      await assert.rejects(dene(baska, ode), ret, baska.girdi);
+      await assert.rejects(dene(ode, baska), ToolInputError, baska.girdi);
+    }
+    await assert.rejects(dene(adim("faturasiz_alim_islemi", { is: "ertele", ...BUL, alim: "krema", sure: "hafta" }), adim("faturasiz_alim_odendi", { ...BUL, alim: "süt" })), ret);
+    assert.equal(await planSayisi(), 0);
+    await dene(odendi("KS-1"), odendi("KS-2"));
+    assert.equal(await planSayisi(), 3, "plan ve iki adımı");
+  });
+
   test("plan: aynı alıma ya da aynı hesaba iki adım tek kartta olmaz", async () => {
     await kart();
     await alim();
