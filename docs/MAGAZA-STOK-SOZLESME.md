@@ -387,8 +387,8 @@ biçimindedir (seviye 3 alanları dahil); farkları:
 - **Belge listesi:** kendi zamanlayıcısı yok. Bağlantı yanıtındaki `stok.isaret` kasanın son işlediğinden farklıysa işaret
   başına bir kez; yanıtta `devam` varsa aynı turda sonraki sayfa (sayfa başına bir) ve işaret ancak son sayfa işlenince
   "işlendi" sayılır. Ayrıca kasanın derlemesi ya da konuşulan seviye değişince bir kez; `urun_yok` ya da `depo_yok` ile bekleyen belge
-  varken panel menüsü uygulanınca ve gün açılınca birer kez. Başarısızlıkta aynı işaret için 2 dk, 10 dk, sonra
-  bağlantı sorusu başına bir (10 dk); 401, gövdesiz 404, 409 ve 503 saatte bir; 429 `Retry-After` kadar. Elle: Yönetim ›
+  varken panel menüsü uygulanınca ve gün açılınca birer kez (o sırada süren tur varsa bitince). Başarısızlıkta (bu yeniden
+  denemede de) aynı işaret için 2 dk, 10 dk, sonra bağlantı sorusu başına bir (10 dk); 401, gövdesiz 404, 409 ve 503 saatte bir; 429 `Retry-After` kadar. Elle: Yönetim ›
   Stok açılınca (en sık 60 sn; saatlik beklemeye ve `Retry-After`'a uyar) ve "Panelden belgeleri al" ile (en sık 30 sn;
   saatlik beklemeyi aşar, çünkü anahtar ya da şube düzeltilmiş olabilir; `Retry-After`'ı aşmaz). Gün kapalıyken de (gece
   sayımı).

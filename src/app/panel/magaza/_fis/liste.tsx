@@ -16,6 +16,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { fisDurumu, fisEylemleriOf, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import { kasadaYokMetinleri } from "@/lib/perakende/kasada-yok-metin";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { belgeYolu, fisYolu, MAGAZA_BOLUMLER_ARASI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -104,7 +105,7 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
   const om = onayMetinleri(dil);
   const yetkili = beklenenGorur(me.role);
   const d = fisDurumu(tur, b.durum, { yetkili, urun: b.netUrun, egitim: b.egitim });
-  const bekleme = b.durum === "onaylandi" && b.kasaDurumu ? (om.kasaBekliyor[b.kasaDurumu.neden] ?? null) : null;
+  const bekleme = b.kasadaYok ? kasadaYokMetinleri(dil).listede(b.kasadaYok) : b.durum === "onaylandi" && b.kasaDurumu ? (om.kasaBekliyor[b.kasaDurumu.neden] ?? null) : null;
   return (
     <li data-fis-satiri={b.id} data-durum={b.durum} data-fis-durumu={d}>
       <Link
@@ -137,7 +138,7 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
             </p>
           ) : null}
           {bekleme ? (
-            <p className="mt-0.5 text-xs text-warn" data-kasa-bekliyor="">
+            <p className="mt-0.5 text-xs text-warn [overflow-wrap:anywhere]" data-kasa-bekliyor="">
               {bekleme}
             </p>
           ) : null}

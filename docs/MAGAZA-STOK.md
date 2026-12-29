@@ -1201,6 +1201,27 @@ numarası ve tedarikçi adı (şemanın sınırı 60 ve 120 karakter, boşluksuz
 
 Belge ekranı en çok 300 ürün satırı gösterir ("ve N ürün daha"); tamamı kasaya gider.
 
+### Ürünü kasaya inmemiş belge (29 Aralık 2026)
+
+Mal kabul, stok çıkışı ya da transferin bir ürünü kasada yoksa kasa belgeyi bekletir (sözleşme › `urun_yok`) ve o belge beklerken
+sayımlar da uygulanmaz (`onceki_belge`). Kasa 0.139.2'den beri böyle bir belge beklerken yeni ürünleri gün kapalıyken de kendisi
+çeker, belge kendiliğinden işlenir; ekran da bunu söyler, mağazadan iş istemez. Kasa 0.139.3'ten beri biten sayımda da sonuçtan önce
+ürünleri alır; yine olmayan ürün sonuca `kasadaYok` ile girer, sayım yeniden bitirilince kasa bir daha bakar.
+
+- **Belgede ve listesinde:** kaç ürünün kasada olmadığı, bilinen adları ve sırayla ne olacağı; acelesi olan için kasanın düğmesi
+  (Yönetim › Ürünler › Menüyü yenile, İngilizcesi Refresh products). Bekleyen sayımın durum kartında beklenen belgeye bağlantı.
+- **Adlar tahmin değildir:** kasa yalnız sayı bildirir. Ad, kasanın son stok bildiriminden bulunur (`stok/ozet`; stoğu tutulan her
+  ürün sıfırıyla oradadır, olmayan ürün o an kasada yoktur). Bildirim eskiyse adaylar kasanın sayısından çok olabilir: ürün listesini
+  son aldığından beri değişmemiş olanlar elenir, yine çoksa "son stok bildiriminde olmayan ürünler" diye yazar. Bildirimin anı yazılır.
+- **Kasaya hiç gitmeyecek ürün** (fiyatı yok, satışta değil, arşivde, KDV'si eksik ya da geçersiz) nedeniyle yazılır: onu beklemek
+  çözmez, önce Ürünler ekranında düzeltilir.
+- **Tamamla penceresi** aynı kartı önceden gösterir, engellemez. Kasa hiç stok bildirmediyse bir şey söylemez.
+- Adet yazılmaz (kör sayım). Bekleyen belge yokken listede ek sorgu yoktur.
+
+Kural `src/lib/perakende/kasada-yok.ts`, metinler `kasada-yok-metin.ts`, okuma `src/server/perakende/kasada-yok.ts`, kart
+`src/components/magaza/kasada-yok.tsx`. Testler: `tests/kasada-yok.test.ts`, `tests/kasada-yok-db.test.ts`,
+`tests/fis-tamamla-ekran.test.ts`, `scripts/magaza-mal-kabul-e2e.ts`.
+
 ### Menü
 
 Mağazanın Stok grubu: Sayım, Mal kabul, Stok çıkışı (`NAV_TREE`; komut paleti `MAGAZA_PALETI`, `screenFeatureOn` ile şubenin

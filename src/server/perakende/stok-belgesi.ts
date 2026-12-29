@@ -56,6 +56,7 @@ import {
   type OkutmaRedNedeni,
   type SayilmayanlarKarari,
 } from "@/lib/perakende/stok-belgesi";
+import type { KasadaYok } from "@/lib/perakende/kasada-yok";
 import { ayniBelgeNolar, FIS_TURLERI, tamamlamaEngelleri, tamamlamaEngeliMetni, tamamlamaOzeti, type FisTuru, type TamamlamaEngeli, type TamamlamaSatiri } from "@/lib/perakende/mal-kabul";
 import { bakiyeEski, kiyasAni, ozetAnlariOku, ozetinAni, type OzetAnlari } from "@/lib/perakende/stok-ani";
 import { okutmaParcalari } from "@/lib/perakende/bolunen-okutma";
@@ -133,6 +134,7 @@ import type { BolumAdedi, BolumHesabi, SayilanBolumler } from "@/lib/perakende/b
 import { belgeBolumOkutmalari, belgeBolumOzeti, bolumBakiyeleri, bolumBulYaDaEkle, bolumlereAyir, bolumStoklari, depolarinBolumleri, geriGelenleriArsivle, okutmaBolumleri, sayilanAni, secilenBolum, type BelgeBolumleri } from "./depo-bolumu";
 import { geriArsivlenenOku } from "./geri-arsivlenen";
 import { belgeDepolariniKilitle, depoAdlari } from "./ic-depo";
+import { bekleyenlerinKasadaYoklari, tamamlarkenKasadaYoklar } from "./kasada-yok";
 import { maliyetGorur } from "./katalog";
 import { magazayiGorur, type MagazaKisisi } from "./kisi";
 import { bitirNoktalari, onayNoktalariOku } from "./onay-noktalari";
@@ -1999,6 +2001,8 @@ export interface BelgeBasligi {
    */
   depo: { id: number; ad: string } | null;
   hedefDepo: { id: number; ad: string } | null;
+  /** Yalnız kasanın, ürünü kasada olmadığı için beklettiği mal kabul, çıkış ve transferde (miktar içermez) */
+  kasadaYok?: KasadaYok;
   /** Yalnız bölüm sayımında: sayılan bölümlerin adları (`kapsam` "bolum"dur, kategorisi yoktur) */
   sayilanBolumler?: string[];
   /** Yalnız önceki sayımların toplamasında: toplanan sayımlar */
@@ -2114,6 +2118,11 @@ function bolumAdetleriOf(adetler: ReadonlyMap<number, BolumAdedi[]>, id: number)
   return l ? { bolumAdetleri: l.map(({ ad, adet }) => ({ ad, adet })) } : {};
 }
 
+const kasadaYokOf = (yoklar: ReadonlyMap<number, KasadaYok>, id: number): { kasadaYok?: KasadaYok } => {
+  const kasadaYok = yoklar.get(id);
+  return kasadaYok ? { kasadaYok } : {};
+};
+
 export interface ListeSecenekleri {
   tur?: BelgeTuru;
   /** Yalnız açık olanlar (sayılıyor, taslak, kasada, incelemede, onaylandı) */
@@ -2164,7 +2173,13 @@ export async function belgeleriListele(kisi: StokKisisi, subeId: string, secenek
   }
   const byNet = new Map(netler.map((x) => [Number(x.belgeId), x]));
   const gorur = beklenenGorur(kisi.role);
-  const [adlar, depolar, bolumler, bolumAdetleri] = await Promise.all([kisiAdlari(db, rows.map((r) => r.acanId)), belgeDepoAdlari(db, sube.id, rows), sayimBolumAdlari(db, rows), gorur ? sayimBolumAdetleri(db, rows) : new Map<number, never>()]);
+  const [adlar, depolar, bolumler, bolumAdetleri, kasadaYok] = await Promise.all([
+    kisiAdlari(db, rows.map((r) => r.acanId)),
+    belgeDepoAdlari(db, sube.id, rows),
+    sayimBolumAdlari(db, rows),
+    gorur ? sayimBolumAdetleri(db, rows) : new Map<number, never>(),
+    bekleyenlerinKasadaYoklari(db, sube.id, rows),
+  ]);
   return {
     belgeler: rows.map((r) => ({
       ...baslik(r, adlar, depolar, bolumler),
@@ -2174,6 +2189,7 @@ export async function belgeleriListele(kisi: StokKisisi, subeId: string, secenek
       bilinmeyenAdet: Number(byNet.get(r.id)?.bilinmeyenAdet ?? 0),
       ...(gorur ? { yazilmayanVar: yazilmayanVar(r.kasaBildirimleri?.yazilmayan?.cihazlar) } : {}),
       ...bolumAdetleriOf(bolumAdetleri, r.id),
+      ...kasadaYokOf(kasadaYok, r.id),
     })),
     toplam: Number(n),
   };
@@ -2815,9 +2831,21 @@ export interface SayimSonrasi {
   /**
    * Yalnız `stok.onay` sahibinin yanıtında (kör sayım: sayanın yanıtında bu anahtar hiç yok): kasanın son "bekliyor" bildirimi,
    * eğitim kipi, denemede girildiyse gerçek stok olduğu an, kasanın stok desteği, uygulanmayan satır; önceki sayımların
-   * toplamasında toplanan sayımlar ve varsa onayın beklediği neden; bölüm sayımında bölüm bölüm sayılan adet
+   * toplamasında toplanan sayımlar ve varsa onayın beklediği neden; bölüm sayımında bölüm bölüm sayılan adet; kasa önce başka
+   * belgeyi bekliyorsa (`onceki_belge`) o belgeler
    */
-  yetkili?: { kasaBekliyor: { neden: string; sayi: number | null; an: string | null } | null; egitim: boolean | null; gercekOldu: string | null; kasa: KasaStokDurumu; uygulanmayan: number; toplama?: ToplamaBilgisi; bolumAdetleri?: BolumAdedi[] };
+  yetkili?: { kasaBekliyor: { neden: string; sayi: number | null; an: string | null } | null; oncekiler?: { id: number; tur: FisTuru }[]; egitim: boolean | null; gercekOldu: string | null; kasa: KasaStokDurumu; uygulanmayan: number; toplama?: ToplamaBilgisi; bolumAdetleri?: BolumAdedi[] };
+}
+
+/** Kasanın uygulayamadığı için sayımları da beklettiği mal kabul, çıkış ve transferler (sözleşme › `onceki_belge`) */
+async function bekletenBelgeler(db: Exec, subeId: string): Promise<{ id: number; tur: FisTuru }[]> {
+  const t = s.magazaStokBelgeleri;
+  const rows = await db
+    .select({ id: t.id, tur: t.tur })
+    .from(t)
+    .where(and(eq(t.branchId, subeId), inArray(t.tur, [...FIS_TURLERI]), eq(t.durum, "onaylandi"), inArray(t.kasaDurumNeden, ["urun_yok", "depo_yok"])))
+    .orderBy(asc(t.id));
+  return rows.map((r) => ({ id: r.id, tur: r.tur as FisTuru }));
 }
 
 /**
@@ -2839,17 +2867,19 @@ export async function sayimSonrasi(kisi: StokKisisi, belgeId: unknown, subeId: s
   };
   if (!beklenenGorur(kisi.role)) return sonuc;
   const sr = s.magazaStokBelgeSatirlari;
-  const [[{ n }], kasa, toplama, bolumAdetleri] = await Promise.all([
+  const [[{ n }], kasa, toplama, bolumAdetleri, oncekiler] = await Promise.all([
     db.select({ n: count() }).from(sr).where(and(eq(sr.belgeId, b.id), sql`${sr.uygulanmadi} is not null`)),
     kasaStokDestegi(b.branchId, db),
     toplamaBilgisi(db, b),
     sayimBolumAdetleri(db, [b]),
+    b.kasaDurumNeden === "onceki_belge" ? bekletenBelgeler(db, b.branchId) : [],
   ]);
   sonuc.yetkili = {
     kasaBekliyor: b.kasaDurumNeden ? { neden: b.kasaDurumNeden, sayi: b.kasaDurumSayi, an: iso(b.kasaDurumAt) } : null,
     egitim: b.egitim,
     gercekOldu: iso(b.gercekOlduAt),
     kasa: kasa.durum,
+    ...(oncekiler.length ? { oncekiler } : {}),
     uygulanmayan: Number(n),
     ...(toplama ? { toplama } : {}),
     ...bolumAdetleriOf(bolumAdetleri, b.id),
@@ -2893,14 +2923,15 @@ export async function fisBasligi(kisi: StokKisisi, belgeId: unknown, subeId: str
   const b = await sayimKapisi(db, kisi, belgeId, subeId, [tur]);
   const o = s.magazaStokOkutmalari;
   // Toplamı sıfırın üstünde kalan ürün sayısı (taslak çıkışın "onay bekliyor" durumu bununla: fisDurumu)
-  const [adlar, depolar, bolumler, dosyaVar, net] = await Promise.all([
+  const [adlar, depolar, bolumler, dosyaVar, net, kasadaYok] = await Promise.all([
     kisiAdlari(db, [b.acanId]),
     belgeDepoAdlari(db, b.branchId, [b]),
     sayimBolumAdlari(db, [b]),
     tur === "mal_kabul" && b.durum === "taslak" ? dosyaSatiriVar(db, b.id) : false,
     db.execute(sql`select count(*)::int as n from (select ${o.urunId} from ${o} where ${o.belgeId} = ${b.id} and ${o.urunId} is not null group by 1 having sum(${o.adet}) > 0) x`) as unknown as Promise<{ n: number }[]>,
+    bekleyenlerinKasadaYoklari(db, b.branchId, [b]),
   ]);
-  return { ...baslik(b, adlar, depolar, bolumler), okutmayaAcik: okutmaKabulu(b.durum as BelgeDurumu).kabul === "normal", netUrun: Number(net[0]?.n ?? 0), ...(dosyaVar ? { dosyaVar } : {}) };
+  return { ...baslik(b, adlar, depolar, bolumler), ...kasadaYokOf(kasadaYok, b.id), okutmayaAcik: okutmaKabulu(b.durum as BelgeDurumu).kabul === "normal", netUrun: Number(net[0]?.n ?? 0), ...(dosyaVar ? { dosyaVar } : {}) };
 }
 
 export interface TamamlamaOnizlemesi extends SayimCihazlari {
@@ -2929,6 +2960,8 @@ export interface TamamlamaOnizlemesi extends SayimCihazlari {
   bolumSorulari?: BolumSorusu[];
   /** Belge açıldıktan sonra aynı yerde sayılıp onaylanan ürünler, malın çıktığı ve girdiği yer ayrı. Engellemez; yoksa anahtar yok */
   sayildi?: SayilanYer[];
+  /** Kasanın son bildirdiğine göre kasada olmayan ürünler: belge, onlar kasaya inene kadar bekler. Engellemez; yoksa anahtar yok */
+  kasadaYok?: KasadaYok;
 }
 
 /** Sayım malı içerdiyse belge onu ikinci kez işler: onaylanmış sayım belgeyi bilmiyordu (docs/MAGAZA-STOK.md › Sayımdan sonra tamamlanan belge) */
@@ -3123,8 +3156,9 @@ export async function tamamlamaOnizlemesi(kisi: StokKisisi, belgeId: unknown, su
     if (sorular.length) onizleme.bolumSorulari = sorular;
   }
   if (b.durum === "taslak") {
-    const sayildi = await sayilanYerler(db, b, kalemler);
+    const [sayildi, kasadaYok] = await Promise.all([sayilanYerler(db, b, kalemler), tamamlarkenKasadaYoklar(db, b.branchId, kalemler.filter((x) => x.adet > 0).map((x) => x.urunId))]);
     if (sayildi.length) onizleme.sayildi = sayildi;
+    if (kasadaYok) onizleme.kasadaYok = kasadaYok;
   }
   if (tur === "transfer" && beklenenGorur(kisi.role)) onizleme.kaynakUyarisi = b.durum === "taslak" ? await kaynakUyarisiOf(db, b, kalemler) : null;
   else if (tur === "transfer" && b.durum === "taslak" && (await kaynagaBakilsinMi(db, b, kalemler))) onizleme.kaynagaBak = true;

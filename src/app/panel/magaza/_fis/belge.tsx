@@ -11,6 +11,7 @@ import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { KasaSuresi } from "@/components/magaza/kasa-suresi";
 import { RafNotlariniTasi } from "@/components/magaza/raf-notu-listesi";
+import { KasadaYokKarti } from "@/components/magaza/kasada-yok";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -232,7 +233,9 @@ function DurumKarti({ b, tur, d, dil, yerel, kasa, numuneKasaEski, denemeUyari }
         {d !== "iptal" && d !== "geri_cekildi" && b.onaylayan ? ` · ${fm.tamamlayan(b.onaylayan)}` : null}
       </p>
       {neden ? <p className="text-sm break-words text-ink">{om.nedenSatiri(neden)}</p> : null}
-      {bekleme ? (
+      {b.kasadaYok ? (
+        <KasadaYokKarti veri={b.kasadaYok} dil={dil} yer="belge" an={b.kasadaYok.an ? <Zaman iso={b.kasadaYok.an} yerel={yerel} /> : null} />
+      ) : bekleme ? (
         <Uyari ton="warn">
           <span data-kasa-bekliyor="">{bekleme}</span>
         </Uyari>
