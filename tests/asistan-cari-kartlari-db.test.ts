@@ -63,8 +63,10 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
     stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {} });
     const oturum = async () => ({ ...me, branchId: me.branchId ?? null });
     stub(require.resolve("../src/server/auth/dal"), {
-      requireAdmin: async () => {
+      // Gerçek kapının iki koşulu: rol ve işletme geneli yüzey (tedarikçi hesabı bir şubenin değildir)
+      requireAdmin: async (sinif?: string) => {
         if (me.role !== "admin") throw new Error("NEXT_REDIRECT yönetici değil");
+        if (sinif === "isletme" && me.subeKapsami && !me.anaIsletme) throw new Error("NEXT_REDIRECT işletme geneli değil");
         return oturum();
       },
       requireUser: oturum,

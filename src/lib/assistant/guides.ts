@@ -159,7 +159,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
       "Dağıtım için “Borçlara say” / “Neye sayıldı”, fatura bağı için “Faturası geldi” / “Bağı kaldır” düğmeleri.",
       "Pencerede kalemleri kontrol edip Kaydet'e basın.",
     ],
-    instead: "Kasadan olmayan tek bir ödeme kaydını asistan onay kartıyla hazırlayabilir (tedarikci_odemesi_ekle).",
+    instead: "Kasadan olmayan tek bir ödemeyi (tedarikci_odemesi_ekle), bu ayın faturasız tek alımını (tedarikci_borcu_ekle) ve hesaptaki alımın ödendisini (faturasiz_alim_odendi) asistan onay kartıyla hazırlayabilir.",
     actions: ["saveSupplierPayment(kasa)", "applySupplierCredit", "setPaymentAllocation", "removeAllocations", "fixAllocatedDrift", "linkDebtsToInvoice", "unlinkDebts", "convertCashOutToPayment"],
   },
   {

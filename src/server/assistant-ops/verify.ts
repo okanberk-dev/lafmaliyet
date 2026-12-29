@@ -583,7 +583,7 @@ const supplierDebt: OpVerifier<{ cardId: number; amount: number; date: string; c
 };
 
 const debtPaid: OpVerifier<{ debtId: number; cardId: number }, { kalan: number; hesaptan: number; sekil: string }> = async (args, before, ctx) => {
-  const { tl, diff, same, missing } = yazi(ctx.dil);
+  const { e, tl, diff, same, missing } = yazi(ctx.dil);
   const { fark, etiket: et } = cariKartMetin(ctx.dil ?? "tr");
   const now = await cariAlimOku(args.debtId);
   if (!now) return missing(fark.alimKaydi);
@@ -592,7 +592,7 @@ const debtPaid: OpVerifier<{ debtId: number; cardId: number }, { kalan: number; 
   const [p] = ctx.made ? await db().select().from(s.supplierEntries).where(eq(s.supplierEntries.id, ctx.made)).limit(1) : [];
   if (kayit <= EPS) return [...kalan, ...same(fark.odemeKaydi, !p)];
   if (!p || p.kind !== "odeme") return [...kalan, ...missing(fark.odemeKaydi)];
-  return [...kalan, ...diff(et.kayit, tl(p.amount, 2), tl(kayit, 2), near(p.amount, kayit, 0.0051)), ...same(yazi(ctx.dil).e.odemeSekli, p.method === before.sekil), ...same(yazi(ctx.dil).e.tedarikci, p.supplierId === args.cardId)];
+  return [...kalan, ...diff(et.kayit, tl(p.amount, 2), tl(kayit, 2), near(p.amount, kayit, 0.0051)), ...same(e.odemeSekli, p.method === before.sekil), ...same(e.tedarikci, p.supplierId === args.cardId)];
 };
 
 const debtDue: OpVerifier<{ debtId: number; dueDate: string }, { dueDate: string | null }> = async (args, before, ctx) => {
@@ -617,8 +617,8 @@ const candidateDismiss: OpVerifier<{ debtId: number; invoiceId: number }, unknow
 };
 
 const cashOutApart: OpVerifier<{ cashOutId: number }, unknown> = async (args, _before, ctx) => {
-  const { fark } = cariKartMetin(ctx.dil ?? "tr");
-  return (await kasaSatiriAyri(args.cashOutId)) ? [] : [fark.islenmedi];
+  const { same } = yazi(ctx.dil);
+  return same(cariKartMetin(ctx.dil ?? "tr").etiket.hesap, await kasaSatiriAyri(args.cashOutId));
 };
 
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {

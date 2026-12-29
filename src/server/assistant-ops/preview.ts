@@ -3238,7 +3238,10 @@ const supplierDebt: OpPreview<"tedarikci_borcu_ekle", z.output<typeof borcArgs>,
     if (input.vade && input.vade > enUzakVade(ctx)) throw new ToolInputError("Vade en çok iki yıl sonrası olabilir. Kart açılmadı.");
     const gidere = input.gider === "gidere_yaz";
     if (!gidere && (input.kategori || input.sube)) throw new ToolInputError("kategori ve sube yalnız gidere_yaz ile verilir: faturası gelecek alımın gideri faturayla yazılır.");
-    if (gidere && !input.kategori) throw new ToolInputError("Gidere yazılacak alımda kategori gerekir. Kullanıcıya hangi kategori olduğunu sor.");
+    if (gidere && !input.kategori) {
+      const adlar = (await activeCategories()).map((c) => cleanName(kayitliKategori(c.name, dil), 60));
+      throw new QuestionError("Gidere yazılacak alımda gider kategorisi gerekir. Kullanıcıya hangi kategori olduğunu sor.", question("kategori", m.soru.kategori, adlar.map((x) => option(x))));
+    }
     const neAlindi = plainText(input.neAlindi);
     if (!neAlindi) throw new ToolInputError("Ne alındığı boş olamaz.");
     const card = await tedarikciKarti(input.tedarikci, dil, "İlk borç kartı açar; bunu Tedarikçiler › tedarikçi › Borç ekle'den kullanıcı yapar");
@@ -3347,7 +3350,8 @@ const debtPaid: OpPreview<"faturasiz_alim_odendi", z.output<typeof odenenAlimArg
           { label: et.kayit, to: kayit > EPS ? odendi.bugun(tl(kayit, 2), m.tedarikci.sekil[sekil === "kasa" ? "elden" : sekil]) : odendi.kayitYok },
         ],
         effects: ["eposta", "nakit"],
-        ...(kayit > EPS ? { money: [{ label: m.tedarikci.bakiye(cleanName(card.name, 40)), delta: -kayit, month: monthOf(bugun) }] } : {}),
+        // Hesaptan karşılanan kısım nakit çıkışı değildir: o para ödenirken yazılmıştı
+        money: kayit > EPS ? [{ label: m.tedarikci.bakiye(cleanName(card.name, 40)), delta: -kayit, month: monthOf(bugun) }] : [],
         undo: kayit <= EPS ? odendi.geriHesaptan : hesaptan > EPS ? odendi.geriSayili(tl(hesaptan, 2)) : odendi.geri,
         undoable: false,
         warnings: [
