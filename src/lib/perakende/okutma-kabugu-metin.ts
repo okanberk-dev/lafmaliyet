@@ -17,6 +17,8 @@ interface OkutmaKabuguMetinleri {
   /** Sayfanın kendi adresi yazılarak açıldı */
   dogrudan: string;
   panel: string;
+  /** Bildirimin düğmesi */
+  gor: string;
 }
 
 export const okutmaKabuguMetin = katalog<OkutmaKabuguMetinleri>("bağlantı yokken okutma sayfası", {
@@ -31,6 +33,7 @@ export const okutmaKabuguMetin = katalog<OkutmaKabuguMetinleri>("bağlantı yokk
     buTelefonda: (n) => `Bu telefonda ${n.toLocaleString("tr-TR")}`,
     dogrudan: "Bu sayfa, okutma sırasında bağlantı kesilirse kendiliğinden açılır",
     panel: "Panele git",
+    gor: "Gör",
   },
   en: {
     cevrimdisi: "You are offline and can keep scanning: scans are saved on this phone and sent once you are back online",
@@ -43,5 +46,6 @@ export const okutmaKabuguMetin = katalog<OkutmaKabuguMetinleri>("bağlantı yokk
     buTelefonda: (n) => `${n.toLocaleString("en-GB")} on this phone`,
     dogrudan: "This page opens by itself if the connection drops while scanning",
     panel: "Go to the panel",
+    gor: "View",
   },
 });

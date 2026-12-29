@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { toast } from "sonner";
 
 import { DilSaglayici, useSayfaDili } from "@/components/dil/dil-saglayici";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -12,6 +13,18 @@ import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 
 import { kabukKaydiBul } from "./okutma-kabugu-deposu";
 import { SayimEkrani } from "./sayim-ekrani";
+
+/**
+ * Bildirim işçisinin iletisi (public/sw.js): bağlantı gelince kabukta da bildirim düşer, panelin uyarı merkezi burada yok. Öndeki
+ * sayfaya sistem bildirimi çıkmaz, kabuk kendisi gösterir; dokunulan bildirim ilgili ekrana götürür
+ */
+export function kabukBildirimi(veri: unknown, { gorunur, git, goster }: { gorunur: boolean; git: (url: string) => void; goster: (b: { baslik: string; metin?: string; url?: string }) => void }): void {
+  if (typeof veri !== "object" || veri === null) return;
+  const { type, title, body, url: ham } = veri as Record<string, unknown>;
+  const url = typeof ham === "string" && ham.startsWith("/panel") ? ham : undefined;
+  if (type === "laf:git" && url) git(url);
+  else if (type === "laf:push" && gorunur && typeof title === "string") goster({ baslik: title, ...(typeof body === "string" ? { metin: body } : {}), ...(url ? { url } : {}) });
+}
 
 /**
  * Bağlantı yokken okutma belgesinin yerine açılan sayfa (src/app/okutma-kabugu). Adres belgeninki kalır (işçi yalnız içeriği
@@ -33,6 +46,19 @@ export function KabukEkrani() {
   const kayit = acilis?.kayit;
   const dil = kayit?.dil ?? sayfaDili;
   const km = okutmaKabuguMetin(dil);
+  useEffect(() => {
+    const isci = navigator.serviceWorker;
+    if (!isci) return;
+    const git = (url: string) => location.assign(url);
+    const ileti = (e: MessageEvent) =>
+      kabukBildirimi(e.data, {
+        gorunur: document.visibilityState === "visible",
+        git,
+        goster: ({ baslik, metin, url }) => void toast.info(baslik, { id: `kabuk-${url ?? baslik}`, description: metin, duration: 10_000, ...(url ? { action: { label: km.gor, onClick: () => git(url) } } : {}) }),
+      });
+    isci.addEventListener("message", ileti);
+    return () => isci.removeEventListener("message", ileti);
+  }, [km]);
   return (
     // Panelin yapışkan üst çubuğu burada yok
     <main className="mx-auto min-h-dvh w-full max-w-[1400px] bg-background px-4 py-6 text-foreground sm:px-6" style={{ "--mobile-top-h": "0px" } as CSSProperties} data-okutma-kabugu="">

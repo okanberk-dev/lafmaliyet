@@ -7,9 +7,12 @@ import { beforeEach, test } from "node:test";
 import nextConfig from "../next.config";
 import { kabuguHazirla, kabukKaydiBul, kabukKaydiSil, kabukKaydiYaz } from "../src/components/magaza/okutma-kabugu-deposu";
 import { kabuguSil } from "../src/components/magaza/kabuk-sil";
+import { useOkutmaKabugu } from "../src/components/magaza/use-okutma-kabugu";
 import { KAMERA_WASM } from "../src/lib/barkod/kamera";
 import { KABUK_DEPOSU, KABUK_ISCISI, KABUK_KAPSAMI, KABUK_YOLU, kabukDosyalari, kabukKaydiOf, kabukKaydiOku, kayittanEkran, okutmaSayfasi, type KabukKaydi } from "../src/lib/perakende/okutma-kabugu";
 import { okutmaKabuguMetin } from "../src/lib/perakende/okutma-kabugu-metin";
+
+import { sahne, sahteOrtam } from "./helpers/kanca-sahnesi";
 
 const root = process.cwd();
 const oku = (f: string) => readFileSync(join(root, f), "utf8");
@@ -57,7 +60,7 @@ class SahteDepolar {
 
 let depolar: SahteDepolar;
 let sunucu: Map<string, string>;
-let istekler: { yol: string; credentials?: string }[];
+let istekler: { yol: string; credentials?: string; zamanAsimi: boolean }[];
 /** Sunucu bu yolda bağlantıyı keser */
 let kesik: string | null;
 
@@ -80,9 +83,9 @@ beforeEach(() => {
   yayinla("a");
   Object.assign(globalThis, {
     caches: depolar,
-    fetch: async (u: string, o?: { credentials?: string }) => {
+    fetch: async (u: string, o?: RequestInit) => {
       const yol = new URL(u, "https://panel.test").pathname;
-      istekler.push({ yol, credentials: o?.credentials });
+      istekler.push({ yol, credentials: o?.credentials, zamanAsimi: o?.signal instanceof AbortSignal });
       if (kesik === yol) throw new TypeError("Failed to fetch");
       const g = sunucu.get(yol);
       return g === undefined ? new Response("yok", { status: 404 }) : new Response(g, { status: 200 });
@@ -145,7 +148,7 @@ test("yeni sürüm kabuğu değiştirir: eski dosyalar silinir, belgelerin açı
   yayinla("b");
   await kabuguHazirla({ wasm: true });
   assert.match(await (await depolar.match(KABUK_YOLU, { cacheName: KABUK_DEPOSU }))!.text(), /ana-b\.js/);
-  assert.deepEqual(depolar.icerik().filter((x) => !x.startsWith("/panel/")), [...kabukDosyasi("b"), KAMERA_WASM].sort());
+  assert.deepEqual(depolar.icerik().filter((x) => !x.startsWith("/__okutma/")), [...kabukDosyasi("b"), KAMERA_WASM].sort());
   assert.deepEqual(await kabukKaydiBul("/panel/magaza/sayim/7"), KAYIT);
 });
 
@@ -188,9 +191,16 @@ test("kabuk inerken çıkılırsa çıkıştan sonra geri gelmez", async () => {
   assert.equal(await depolar.has(KABUK_DEPOSU), false);
 });
 
-test("çıkış iki yerde siler: profil menüsündeki Çıkış ve oturumsuz açılan giriş sayfası (süresi dolan, başka yerden kapatılan oturum)", () => {
-  assert.match(oku("src/components/panel/profile-menu.tsx"), /kabuguSil\(\)/);
+test("giriş sayfası siler: çıkış, süresi dolan ve başka yerden kapatılan oturum oraya düşer; bağlantı yokken basılan, çıkamayan Çıkış silmez", () => {
   assert.match(oku("src/app/giris/page.tsx"), /<KabukSil \/>/);
+  assert.match(oku("src/server/actions/auth.ts").match(/export async function logoutAction[\s\S]*?\n}/)![0], /redirect\("\/giris"\)/);
+  assert.doesNotMatch(oku("src/components/panel/profile-menu.tsx"), /kabuguSil/);
+});
+
+test("giriş sayfası herkesindir (kafeler dahil): silme, okutma kabuğunun kodunu ve metinlerini getirmez", () => {
+  const alinan = (f: string) => [...oku(f).matchAll(/from "(@\/[^"]+|\.[^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(alinan("src/components/magaza/kabuk-sil.tsx"), ["@/lib/perakende/okutma-kabugu-adi"]);
+  assert.deepEqual(alinan("src/lib/perakende/okutma-kabugu-adi.ts"), []);
 });
 
 test("telefonda başka kişinin açılış bilgisi kalmaz", async () => {
@@ -211,6 +221,41 @@ test("biten belgenin açılış bilgisi silinir, öbür belgeninki kalır", asyn
   await kabukKaydiSil(7);
   assert.equal(await kabukKaydiBul("/panel/magaza/sayim/7"), null);
   assert.equal((await kabukKaydiBul("/panel/magaza/mal-kabul/8"))?.tur, "mal_kabul");
+});
+
+// ---------------------------------------------------------------- Ne zaman hazırlanır
+
+test("hazırlık yarıda kalırsa sayfaya dönülünce yeniden denenir", async () => {
+  const eskiOrtam = process.env.NODE_ENV;
+  Object.assign(process.env, { NODE_ENV: "production" });
+  const ortam = sahteOrtam({ navigator: { serviceWorker: { register: async () => {} } } });
+  const s = sahne(() => (useOkutmaKabugu(KAYIT, { acik: true, kabuk: false }), null), {});
+  const otur = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  };
+  try {
+    kesik = "/_next/static/chunks/kamera-a.js";
+    window.dispatchEvent(new Event("online"));
+    await otur();
+    assert.equal(await depolar.match(KABUK_YOLU, { cacheName: KABUK_DEPOSU }), undefined);
+    kesik = null;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await otur();
+    assert.ok(await depolar.match(KABUK_YOLU, { cacheName: KABUK_DEPOSU }), "kabuk hazır");
+    istekler.length = 0;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await otur();
+    assert.equal(istekler.length, 0, "hazırken her dönüşte sorulmaz");
+  } finally {
+    s.kaldir();
+    ortam.kaldir();
+    Object.assign(process.env, { NODE_ENV: eskiOrtam });
+  }
+});
+
+test("yanıtı gelmeyen dosya hazırlığı sonsuza dek tutmaz", async () => {
+  await kabuguHazirla({ wasm: false });
+  assert.ok(istekler.every((x) => x.zamanAsimi), "her istekte süre sınırı");
 });
 
 // ---------------------------------------------------------------- Açılış bilgisi
@@ -244,6 +289,13 @@ test("açılış bilgisinden ekran: adetler sıfırdan, sürüm yok (Bitir ve Ta
   assert.equal(e.kisiId, 5);
   assert.equal(e.kabuk, true);
   assert.ok(!("bolumler" in kayittanEkran({ ...KAYIT, bolumler: undefined })), "bölümü olmayan yerde seçici çıkmaz");
+});
+
+test("dosyadan satır eklenmiş mal kabulün işareti kayda ve ekrana geçer (adedi değil); yoksa anahtar yok", () => {
+  const k = kabukKaydiOf({ ...KAYIT, tur: "mal_kabul", belge: { id: 7, durum: "taslak", kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: true }, bolumler: null, dosyaVar: true });
+  assert.equal(k.dosyaVar, true);
+  assert.equal(kayittanEkran(k).dosyaVar, true);
+  assert.ok(!("dosyaVar" in KAYIT) && !("dosyaVar" in kayittanEkran(KAYIT)));
 });
 
 test("bozuk, başka sürümün ya da başka belgenin kaydı okunmaz", () => {
@@ -386,5 +438,5 @@ test("kabuğun sayfası kişiye ve veriye bakmaz: oturum, veritabanı ve sunucu 
 test("kabuğun sözleri iki dilde", () => {
   assert.equal(okutmaKabuguMetin.tr.buTelefonda(3), "Bu telefonda 3");
   assert.equal(okutmaKabuguMetin.en.buTelefonda(3), "3 on this phone");
-  for (const m of [okutmaKabuguMetin.tr, okutmaKabuguMetin.en]) assert.ok(m.cevrimdisi.length > 20 && m.geldi && m.ac && m.yok && m.yeniden);
+  for (const m of [okutmaKabuguMetin.tr, okutmaKabuguMetin.en]) assert.ok(m.cevrimdisi.length > 20 && m.geldi && m.ac && m.yok && m.yeniden && m.gor);
 });

@@ -9,7 +9,8 @@
  *    ürün adı yoktur. O telefonda açılmamış belge nedenini yazar; liste sayfası açılmaz.
  * 3. Yeni sürüm: depodaki eski kabuk ve dosyası bağlantı varken açılınca değişir. İptal edilen belgenin bilgisi silinir.
  * 4. Bağlantı yokken oturum kapatılmış: bağlantı gelince düğme girişe götürür, depo silinir, bekleyen okutma telefonda kalır ve
- *    yeniden girilince yazılır. Profil menüsündeki çıkış depoyu siler; sonra bağlantısız açılmaz.
+ *    yeniden girilince yazılır. Mal kabulde dosyadan eklenmiş satır var: "yeniden okutmayın" uyarısı kabukta da durur. Bağlantı yokken
+ *    basılan Çıkış çıkamaz ve sayfa açılmayı sürdürür; profil menüsündeki gerçek çıkış depoyu siler, sonra bağlantısız açılmaz.
  *
  *   createdb lm_kabuk_e2e
  *   DATABASE_URL=postgres://localhost/lm_kabuk_e2e npx tsx scripts/predeploy.ts
@@ -30,6 +31,7 @@ import postgres from "postgres";
 
 import { KABUK_DEPOSU, KABUK_YOLU } from "../src/lib/perakende/okutma-kabugu";
 import { okutmaKabuguMetin } from "../src/lib/perakende/okutma-kabugu-metin";
+import { DOSYA_CIHAZ_ONEKI } from "../src/lib/perakende/sayim-onay";
 import { yalnizBuAdres } from "../src/server/db/adres";
 import { sahteKamera } from "./sahte-kamera";
 import { isLocalDbUrl } from "./test-db";
@@ -124,7 +126,7 @@ const depo = (s: Sayfa) =>
       yollar.push(yol);
       const metin = await (await c.match(r))!.clone().blob();
       boyut += metin.size;
-      if (yol.startsWith("/panel/")) kayitlar += await metin.text();
+      if (yol.startsWith("/__okutma/")) kayitlar += await metin.text();
     }
     return { yollar, boyut, kayitlar };
   }, KABUK_DEPOSU);
@@ -300,7 +302,7 @@ async function main() {
       const yol = `/panel/magaza/sayim/${belge}`;
       await ac(s, yol);
       const d = (await depo(s))!;
-      const izinli = /^(\/okutma-kabugu|\/_next\/static\/.+|\/barkod\/zxing_reader-[\d.]+\.wasm|\/panel\/__okutma\/\d+)$/;
+      const izinli = /^(\/okutma-kabugu|\/_next\/static\/.+|\/barkod\/zxing_reader-[\d.]+\.wasm|\/__okutma\/\d+)$/;
       denetle(d.yollar.every((x) => izinli.test(x)), `depoda yalnız kabuk, dosyaları ve belge bilgisi: ${d.yollar.filter((x) => !izinli.test(x)).join(", ") || "başka adres yok"}`);
       denetle(d.yollar.some((x) => x.endsWith(".wasm")), "tarayıcının kendi algılayıcısı yok: kameranın okuyucusu saklandı");
       denetle(!d.kayitlar.includes(m.ad) && !d.kayitlar.includes(m.personel.name) && !d.kayitlar.includes(HAVLU), `belge bilgisinde ürün, barkod ve kişi adı yok: ${d.kayitlar}`);
@@ -361,7 +363,7 @@ async function main() {
       await baglam.setOffline(false);
       await b.belgeyiIptalEt(m.mudur, belge, "Deneme bitti");
       await s.goto(`${BASE}${yol}`);
-      await bekle(async () => !(await depo(s))!.yollar.includes(`/panel/__okutma/${belge}`), "kapanan belgenin bilgisi silinmedi");
+      await bekle(async () => !(await depo(s))!.yollar.includes(`/__okutma/${belge}`), "kapanan belgenin bilgisi silinmedi");
       denetle(true, "okutmaya kapanan belgenin bilgisi telefondan silindi");
       await baglam.close();
     }
@@ -369,12 +371,16 @@ async function main() {
     if (kosulur(4)) {
       console.log("4. Kapanan oturum ve çıkış (1280 px)");
       const belge = await malKabul(m, "INV-4");
+      await okut(m.oteki, belge, TEPSI, 2);
+      await sql`UPDATE magaza_stok_okutmalari SET cihaz = ${`${DOSYA_CIHAZ_ONEKI}${randomBytes(8).toString("hex")}`} WHERE belge_id = ${belge}`;
       const { s, baglam } = await oturumlu(m.personel, 1280, "en");
       const yol = `/panel/magaza/mal-kabul/${belge}`;
       await ac(s, yol);
       await baglam.setOffline(true);
       await s.goto(`${BASE}${yol}`);
       await kabukta(s);
+      denetle(await varMi(s, "[data-mal-kabul-dosya-uyarisi]"), "dosyadan eklenen satırların uyarısı bağlantı yokken de duruyor");
+      await ekran(s, "dosya-uyarisi-1280");
       await okuyucu(s, HAVLU);
       await bekle(async () => (await bekleyen(s)) === "1", "okutma kuyruğa girmedi");
       await baglam.clearCookies();
@@ -383,13 +389,24 @@ async function main() {
       await s.click("[data-kabuk-notu='geldi'] button");
       await s.waitForURL((u) => u.pathname === "/giris", { timeout: 30_000 });
       await bekle(async () => (await depo(s)) === null, "giriş sayfası depoyu silmedi");
-      denetle((await satir(belge)).n === 0, "oturum kapanmışken düğme girişe götürdü, depo silindi, okutma yazılmadı");
+      denetle((await satir(belge)).n === 2, "oturum kapanmışken düğme girişe götürdü, depo silindi, okutma yazılmadı");
       await girisYap(baglam, m.personel);
       await ac(s, yol);
-      await bekle(async () => (await satir(belge)).n === 1, "yeniden girilince okutma yazılmadı");
+      await bekle(async () => (await satir(belge)).n === 3, "yeniden girilince okutma yazılmadı");
       denetle(true, "aynı kişi yeniden girince telefonda bekleyen okutma yazıldı");
-      await s.click("button[aria-haspopup='menu']:has-text('Otieno')");
-      await s.click("[role='menuitem']:has-text('Sign out')");
+      const cik = async () => {
+        await s.click("button[aria-haspopup='menu']:has-text('Otieno')");
+        await s.click("[role='menuitem']:has-text('Sign out')");
+      };
+      await baglam.setOffline(true);
+      await cik();
+      await s.waitForSelector("[data-sonner-toast]", { timeout: 30_000 });
+      await s.goto(`${BASE}${yol}`);
+      denetle((await kabukta(s)) === yol, "bağlantı yokken basılan Çıkış çıkamadı, okutma sayfası açılmayı sürdürüyor");
+      await baglam.setOffline(false);
+      await s.goto(`${BASE}${yol}`);
+      await s.waitForSelector(HAZIR, { timeout: 30_000 });
+      await cik();
       await s.waitForURL((u) => u.pathname === "/giris", { timeout: 30_000 });
       await bekle(async () => (await depo(s)) === null, "çıkış depoyu silmedi");
       await baglam.setOffline(true);

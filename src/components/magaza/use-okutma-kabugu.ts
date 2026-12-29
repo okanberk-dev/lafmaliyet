@@ -13,7 +13,8 @@ const depoVar = () => typeof caches !== "undefined" && "serviceWorker" in naviga
 
 /**
  * Okutma sayfasını bağlantı yokken açılmaya hazırlar (docs/MAGAZA-STOK.md › Bağlantı yokken açılış): belgenin açılış bilgisi
- * değiştikçe yazılır, belge okutmaya kapanınca silinir; tam sayfa açılınca ve bağlantı gelince kabuk ve dosyaları yenilenir.
+ * değiştikçe yazılır, belge okutmaya kapanınca silinir; tam sayfa açılınca ve bağlantı gelince kabuk ve dosyaları yenilenir,
+ * yarıda kaldıysa sayfaya dönülünce yeniden denenir.
  * `kabuk`: açık olan zaten kabuğun kendisi
  */
 export function useOkutmaKabugu(kayit: KabukKaydi, { acik, kabuk }: { acik: boolean; kabuk: boolean }): void {
@@ -29,12 +30,18 @@ export function useOkutmaKabugu(kayit: KabukKaydi, { acik, kabuk }: { acik: bool
   useEffect(() => {
     // Geliştirmede dosya adları içeriğe göre değildir: saklanan eskisi yenisinin yerine geçerdi
     if (kabuk || !acik || !depoVar() || process.env.NODE_ENV !== "production") return;
-    const hazirla = () => void depo().then((d) => d.kabuguKur(kayit.okuyucu)).catch(() => undefined);
+    let hazir = false;
+    const hazirla = () => void depo().then((d) => d.kabuguKur(kayit.okuyucu)).then((x) => (hazir = x)).catch(() => undefined);
+    const donus = () => {
+      if (!hazir && document.visibilityState === "visible") hazirla();
+    };
     const t = setTimeout(hazirla, HAZIRLIK_MS);
     window.addEventListener("online", hazirla);
+    document.addEventListener("visibilitychange", donus);
     return () => {
       clearTimeout(t);
       window.removeEventListener("online", hazirla);
+      document.removeEventListener("visibilitychange", donus);
     };
   }, [kabuk, acik, kayit.okuyucu]);
 }

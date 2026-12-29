@@ -227,6 +227,7 @@ export function SayimEkrani({
   bolumler: ilkBolumler,
   raflar: rafOnerileri = RAF_ONERISI_YOK,
   yer,
+  dosyaVar: ilkDosyaVar = false,
   kabuk = false,
 }: {
   sube: string;
@@ -254,6 +255,8 @@ export function SayimEkrani({
   raflar?: readonly string[];
   /** Yeni bölüm açılabilen belgenin (sayım, iç depoya mal kabul) yeri (`depoId` null: Mağaza) ve onun verilmiş, ayrılmış bölüm numaraları */
   yer?: { depoId: number | null; numaralar: BolumNumaralari };
+  /** Mal kabulde dosyadan eklenmiş satır var (belge okununca tazelenir) */
+  dosyaVar?: boolean;
   /** Bağlantı yokken telefondaki bilgiden açıldı */
   kabuk?: boolean;
 }) {
@@ -273,7 +276,7 @@ export function SayimEkrani({
   const [kapsamUrun, setKapsamUrun] = useState<number | null>(ilkKapsam ?? null);
   const [son, setSon] = useState<Satir[]>([]);
   /** Mal kabulde dosyadan eklenmiş satır var: aynı ürünler yeniden okutulmasın */
-  const [dosyaVar, setDosyaVar] = useState(false);
+  const [dosyaVar, setDosyaVar] = useState(ilkDosyaVar);
   const [kuyruk, setKuyruk] = useState<KuyrukKaydi>(() => kuyrukOku(null, kisiId, ilkBelge.id));
   const [gonderim, setGonderim] = useState<{ calisiyor: boolean; hata: string | null; deneme: number; sonraki: number }>({ calisiyor: false, hata: null, deneme: 0, sonraki: 0 });
   const [cevrimici, setCevrimici] = useState(true);
@@ -845,6 +848,12 @@ export function SayimEkrani({
       window.removeEventListener("online", dene);
     };
   }, [kismi, bosalt, yenile]);
+  // Gönderim geçti, sunucu yanıt veriyor: belgenin tamamı hemen okunur
+  useEffect(() => {
+    if (!kismi || !ozet) return;
+    const t = setTimeout(() => void yenile(), 0);
+    return () => clearTimeout(t);
+  }, [kismi, ozet, yenile]);
 
   // ---------------------------------------------------------------- Okutma
 
@@ -857,7 +866,7 @@ export function SayimEkrani({
     if (kabuk) location.reload();
     else router.refresh();
   }, [belge.durum, ilkBelge.durum, router, kabuk]);
-  useOkutmaKabugu(kabukKaydiOf({ kisi: kisiId, sube, dil, tur, okuyucu, belge, bolumler: kayitliBolumler, yer }), { acik, kabuk });
+  useOkutmaKabugu(kabukKaydiOf({ kisi: kisiId, sube, dil, tur, okuyucu, belge, bolumler: kayitliBolumler, yer, dosyaVar }), { acik, kabuk });
 
   // Yanıt döner (src/lib/barkod/yanit.ts): kamera penceresi onu gösterir (ekranın uyarısı pencerenin arkasında kalır; KP-47b).
   // Ret cümlesi: yazılmadı. Katalogda olmayan barkod ve fişte arşivdeki ürün bugünkü gibi yazılır, pencerede uyarı sesiyle
@@ -1242,7 +1251,8 @@ export function SayimEkrani({
   );
 
   const km = useMemo(() => okutmaKabuguMetin(dil), [dil]);
-  const toplamYazisi = useMemo(() => (kismi ? km.buTelefonda : m.toplam), [kismi, km, m]);
+  /** Gönderimin yanıtı belgenin bütününü söyler, bu telefonunki artık bilinmez: belge okunana kadar satırlarda toplam yazmaz */
+  const toplamYazisi = useMemo(() => (!kismi ? m.toplam : ozet ? () => "" : km.buTelefonda), [kismi, ozet, km, m]);
   const kameraSatirlari = useMemo((): KameraSatiri[] => {
     const satirlar = new Map(son.map((x) => [x.id, x]));
     return turlar.flatMap((t) => {
@@ -1313,7 +1323,7 @@ export function SayimEkrani({
     [acik, turlar, son, urunuOf, bm, kuyrukDegistir, bosalt, bolumAlani],
   );
 
-  const durumSatiri = kismi ? km.buTelefonda(ilerleme.adet) : m.durumSatiri(ilerleme.urun, ilerleme.adet);
+  const durumSatiri = kismi && !ozet ? km.buTelefonda(ilerleme.adet) : m.durumSatiri(ilerleme.urun, ilerleme.adet);
   const uyariSatiri = [bekleyenSayi ? m.bekleyen(bekleyenSayi) : null, !cevrimici ? m.cevrimdisi : gonderim.hata === "oturum_yok" ? m.oturumKapandi : null].filter(Boolean).join(" · ");
   /** Kamera penceresinin listesi hafızalı görünümde: işlevin son hâlini çağırır */
   const listedenRef = useRef(listedenSec);

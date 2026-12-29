@@ -2886,18 +2886,19 @@ export async function yazilmayanOkutmalar(kisi: StokKisisi, belgeId: unknown, su
  * Mal kabulün, stok çıkışının ya da depo transferinin başlığı (fiş ekranının kapısı; KP-49): belge verilen şubenin ve türün
  * değilse "Belge bulunamadı". Beklenen, fark ve kasanın sonucu yok (başlıkta zaten yok)
  */
-export async function fisBasligi(kisi: StokKisisi, belgeId: unknown, subeId: string, tur: FisTuru, db: DB = getDb()): Promise<BelgeBasligi & { okutmayaAcik: boolean; netUrun: number }> {
+export async function fisBasligi(kisi: StokKisisi, belgeId: unknown, subeId: string, tur: FisTuru, db: DB = getDb()): Promise<BelgeBasligi & { okutmayaAcik: boolean; netUrun: number; dosyaVar?: true }> {
   kisiKapisi(kisi, "stok.say");
   const b = await sayimKapisi(db, kisi, belgeId, subeId, [tur]);
   const o = s.magazaStokOkutmalari;
   // Toplamı sıfırın üstünde kalan ürün sayısı (taslak çıkışın "onay bekliyor" durumu bununla: fisDurumu)
-  const [adlar, depolar, bolumler, net] = await Promise.all([
+  const [adlar, depolar, bolumler, dosyaVar, net] = await Promise.all([
     kisiAdlari(db, [b.acanId]),
     belgeDepoAdlari(db, b.branchId, [b]),
     sayimBolumAdlari(db, [b]),
+    tur === "mal_kabul" && b.durum === "taslak" ? dosyaSatiriVar(db, b.id) : false,
     db.execute(sql`select count(*)::int as n from (select ${o.urunId} from ${o} where ${o.belgeId} = ${b.id} and ${o.urunId} is not null group by 1 having sum(${o.adet}) > 0) x`) as unknown as Promise<{ n: number }[]>,
   ]);
-  return { ...baslik(b, adlar, depolar, bolumler), okutmayaAcik: okutmaKabulu(b.durum as BelgeDurumu).kabul === "normal", netUrun: Number(net[0]?.n ?? 0) };
+  return { ...baslik(b, adlar, depolar, bolumler), okutmayaAcik: okutmaKabulu(b.durum as BelgeDurumu).kabul === "normal", netUrun: Number(net[0]?.n ?? 0), ...(dosyaVar ? { dosyaVar } : {}) };
 }
 
 export interface TamamlamaOnizlemesi extends SayimCihazlari {

@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 
 import { ProfileDropdown, type ProfileDropdownItem } from "@/components/akmanos/profile-dropdown";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
-import { kabuguSil } from "@/components/magaza/kabuk-sil";
 import { kabukMetin } from "@/components/panel/kabuk-metin";
 import { toastUnreachable } from "@/components/ui/action-error";
 import { forgetAssistantData } from "@/lib/assistant/history";
@@ -84,8 +83,6 @@ export function PanelProfileMenu({
         if (!onay) return;
         // Asistanın cihazdaki sohbet geçmişi bu kullanıcıyla gider (docs/ASISTAN.md › Sohbet geçmişi)
         forgetAssistantData(user.id, [safeStore("localStorage"), safeStore("sessionStorage")]);
-        // Bağlantı yokken açılan okutma sayfası da; bekleyen okutmalar telefonda kalır
-        void kabuguSil();
         void forgetDeviceOnSignOut().finally(() => logoutAction().catch(toastUnreachable));
       }}
       className={className}

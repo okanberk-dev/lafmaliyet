@@ -9,12 +9,14 @@ import { KABUK_DEPOSU, KABUK_ISCISI, KABUK_KAPSAMI, KABUK_YOLU, kabukDosyalari, 
  * depoya giden yazım kimseye görünmez.
  */
 
-const KAYIT_ONEKI = "/panel/__okutma/";
+const KAYIT_ONEKI = "/__okutma/";
+/** Takılan istek hazırlığı (ve öbür sekmenin beklediği kilidi) tutmasın */
+const INDIRME_SURESI_MS = 60_000;
 const kayitYolu = (belge: number) => `${KAYIT_ONEKI}${belge}`;
 const yolOf = (r: Request) => new URL(r.url).pathname;
 
 async function indir(yol: string, cache: RequestCache): Promise<Response> {
-  const r = await fetch(yol, { credentials: "omit", cache });
+  const r = await fetch(yol, { credentials: "omit", cache, signal: AbortSignal.timeout(INDIRME_SURESI_MS) });
   // dil-sabit: teknik; ekrana çıkmaz
   if (!r.ok || r.redirected) throw new Error(`${yol}: ${r.status}`);
   return r;
@@ -22,21 +24,21 @@ async function indir(yol: string, cache: RequestCache): Promise<Response> {
 
 /**
  * Kabuğu ve dosyalarını saklar. Dosyaların adı içeriğine göredir, var olan yeniden inmez. Kabuğun HTML'i en son, hepsi inince
- * değişir: yarıda kalan yeni sürümde eskisi bütün dosyalarıyla açılmayı sürdürür. `wasm`: kamera WebAssembly okuyucusuyla çalışacak
+ * değişir: yarıda kalan yeni sürümde eskisi bütün dosyalarıyla açılmayı sürdürür. `wasm`: kamera WebAssembly okuyucusuyla çalışacak.
+ * Yarıda kaldıysa false
  */
-export async function kabuguHazirla({ wasm }: { wasm: boolean }): Promise<void> {
-  const is = () => hazirla(wasm).catch(() => undefined);
+export async function kabuguHazirla({ wasm }: { wasm: boolean }): Promise<boolean> {
+  const is = () => hazirla(wasm).then(() => true, () => false);
   // Yan yana iki sekme birbirinin dosyasını silmesin
-  if (typeof navigator !== "undefined" && navigator.locks) await navigator.locks.request(KABUK_DEPOSU, is);
-  else await is();
+  return typeof navigator !== "undefined" && navigator.locks ? navigator.locks.request(KABUK_DEPOSU, is) : is();
 }
 
-/** Tam sayfada: işçiyi kaydeder, kabuğu saklar. `okuyucu`: ekranda kamera var */
-export async function kabuguKur(okuyucu: boolean): Promise<void> {
+/** Tam sayfada: işçiyi kaydeder, kabuğu saklar. `okuyucu`: ekranda kamera var. Yarıda kaldıysa false */
+export async function kabuguKur(okuyucu: boolean): Promise<boolean> {
   await navigator.serviceWorker.register(KABUK_ISCISI, { scope: KABUK_KAPSAMI });
   const yerel = (globalThis as { BarcodeDetector?: { getSupportedFormats?(): Promise<readonly string[]> } }).BarcodeDetector;
   const bicimler = okuyucu ? await yerel?.getSupportedFormats?.().catch(() => null) : null;
-  await kabuguHazirla({ wasm: okuyucu && algilayiciSec(bicimler) === "dolgu" });
+  return kabuguHazirla({ wasm: okuyucu && algilayiciSec(bicimler) === "dolgu" });
 }
 
 async function hazirla(wasm: boolean): Promise<void> {

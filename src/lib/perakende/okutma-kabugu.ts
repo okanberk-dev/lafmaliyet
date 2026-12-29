@@ -14,7 +14,7 @@ import type { FisTuru } from "./mal-kabul";
 import { MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_MAL_KABUL_YOLU, MAGAZA_SAYIM_YOLU, MAGAZA_STOK_CIKISI_YOLU, MAGAZA_YOLU } from "./magaza-ekranlari";
 import type { BelgeDurumu } from "./stok-belgesi";
 
-export const KABUK_DEPOSU = "laf-okutma-kabugu";
+export { KABUK_DEPOSU } from "./okutma-kabugu-adi";
 export const KABUK_YOLU = "/okutma-kabugu";
 export const KABUK_ISCISI = "/okutma-sw.js";
 /** Kafelerin ekranları bildirim işçisinde (public/sw.js) kalır */
@@ -62,6 +62,8 @@ export interface KabukKaydi {
   };
   bolumler?: { bolumler: { id: number; ad: string; arsiv: boolean }[]; varsayilanBolum: number | null };
   yer?: { depoId: number | null; numaralar: BolumNumaralari };
+  /** Mal kabulde dosyadan eklenmiş satır var: ekran "yeniden okutmayın" der */
+  dosyaVar?: true;
 }
 
 /** Okutma ekranının belgesi (sayim-ekrani.tsx) */
@@ -95,6 +97,7 @@ export function kabukKaydiOf(x: {
   belge: SayimEkraniBelgesi;
   bolumler?: EkranBolumleri | null;
   yer?: KabukKaydi["yer"];
+  dosyaVar?: boolean;
 }): KabukKaydi {
   const s = x.belge.bolumSayimi;
   const adli = ({ id, ad }: { id: number; ad: string }) => ({ id, ad });
@@ -112,6 +115,7 @@ export function kabukKaydiOf(x: {
     },
     ...(x.bolumler ? { bolumler: { bolumler: x.bolumler.bolumler.map((b) => ({ ...adli(b), arsiv: b.arsiv })), varsayilanBolum: x.bolumler.varsayilanBolum } } : {}),
     ...(x.yer ? { yer: { depoId: x.yer.depoId, numaralar: { dolu: [...x.yer.numaralar.dolu], ayrilan: [...x.yer.numaralar.ayrilan] } } } : {}),
+    ...(x.dosyaVar ? { dosyaVar: true as const } : {}),
   };
 }
 
@@ -137,5 +141,5 @@ export function kayittanEkran(k: KabukKaydi) {
     ...(s ? { bolumSayimi: { bolumler: s.bolumler.map((b) => ({ ...b, okutuldu: false })), eklenebilir: s.eklenebilir, yeniden: [] } } : {}),
   };
   const bolumler: EkranBolumleri | undefined = k.bolumler && { bolumler: k.bolumler.bolumler.map((b) => ({ ...b, urun: 0, adet: 0 })), bolumsuz: { urun: 0, adet: 0 }, varsayilanBolum: k.bolumler.varsayilanBolum };
-  return { sube: k.sube, kisiId: k.kisi, dil: k.dil, tur: k.tur, okuyucu: k.okuyucu, belge, ...(bolumler ? { bolumler } : {}), ...(k.yer ? { yer: k.yer } : {}), kabuk: true as const };
+  return { sube: k.sube, kisiId: k.kisi, dil: k.dil, tur: k.tur, okuyucu: k.okuyucu, belge, ...(bolumler ? { bolumler } : {}), ...(k.yer ? { yer: k.yer } : {}), ...(k.dosyaVar ? { dosyaVar: true } : {}), kabuk: true as const };
 }
