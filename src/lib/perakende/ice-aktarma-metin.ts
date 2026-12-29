@@ -50,7 +50,10 @@ export interface IceAktarmaMetinleri {
   /** Sorun kodunun cümlesi; `{ad}` gibi yerler sorunun değişkenleriyle dolar */
   sorun: Record<IceSorunKodu, string>;
   /** İki ürünlü cümlede arşivdeki ürünün yanına yazılan sözcük (`ARSIVDE_IZI`) */
-  /** Barkod numarası olmayan kodun satırda ne olacağı: `sorun` cümlesindeki {sonuc} */
+  /**
+   * Barkod numarası olmayan kodun satırda ne olacağı: `sorun` cümlesindeki {sonuc}. Harfli kodun "degistirir" cümlesi yalnız eski
+   * raporlarındır: 0.195.1'den beri geçerli barkodun yerine geçmez (`barkod_korundu`)
+   */
   barkodSonucu: Record<BarkodSonucu, Record<BarkodSorunu, string>>;
   arsivdeSozu: string;
   // Sayfa ve ilk adım
@@ -197,6 +200,8 @@ const TR: IceAktarmaMetinleri = {
     fiyat_sifir: "Fiyat 0",
     fiyat_sicrama: "Fiyat yarıdan fazla değişiyor: {eski} → {yeni}",
     barkod_degisti: "Barkod değişiyor: {eski} → {yeni}",
+    barkod_korundu:
+      "Barkod hücresinde barkod numarası değil bir kod var: harf ya da işaret içeriyor, tedarikçinin iç kodu olabilir. Kod yazılmaz, ürünün kayıtlı geçerli barkodu {saklanan} yerinde kalır; satırın öbür hücreleri uygulanır. Barkod gerçekten bu kodsa ürün sayfasından değiştirin",
     barkod_devralindi: "Barkod {barkod} bu ürüne geçiyor: geri alınan içe aktarmadan kalan arşivdeki kopyadaydı. Kopya barkodsuz arşivde kalır",
     arsivden_ikiz: "Aynı stok kodlu başka bir ürün de bu dosyayla satışa dönüyor: {urun}. İki kod yalnız sondaki noktayla ayrılıyor; biri fazlaysa aktarmadan sonra onu ürün sayfasından arşivleyin",
     dokum_eski_fatura: "Fiyat faturadan faturaya farklı: en yeni faturanın ({yeniTarih}) fiyatı {yeniFiyat}, liste fiyatı {yeniListe} alındı; {eskiSatir}. satırdaki {eskiTarih} faturasında {eskiFiyat}, liste fiyatı {eskiListe}",
@@ -372,6 +377,8 @@ const EN: IceAktarmaMetinleri = {
     fiyat_sifir: "Price is 0",
     fiyat_sicrama: "Price changes by more than half: {eski} → {yeni}",
     barkod_degisti: "Barcode changes: {eski} → {yeni}",
+    barkod_korundu:
+      "The barcode cell has a code, not a barcode number: it has letters or symbols and may be the supplier's own item code. The code is not saved, and the product keeps its valid saved barcode {saklanan}; the other cells of the row still apply. If this code really is the barcode, change it on the product page",
     barkod_devralindi: "Barcode {barkod} moves to this product: it was on an archived copy left by an import that was undone. The copy stays archived without it",
     arsivden_ikiz: "Another product with the same SKU also goes back on sale with this file: {urun}. The two SKUs differ only by a dot at the end; if one of them is extra, archive it on its page after the import",
     dokum_eski_fatura: "The price differs between invoices: the newest invoice ({yeniTarih}) was used, price {yeniFiyat}, list price {yeniListe}; the {eskiTarih} invoice on row {eskiSatir} had {eskiFiyat}, list price {eskiListe}",

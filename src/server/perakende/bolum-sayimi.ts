@@ -361,7 +361,7 @@ export interface KurulanSatir {
   mallar: readonly SayimMali[];
   /** Onaylayana sorulan belgeler; hesap dışı üründe boş */
   sorulan: readonly SayimMali[];
-  /** Sayımdan önce sayılan ama kasanın henüz uygulamadığı belge */
+  /** Kasanın henüz uygulamadığı, sayımdan önce sayılan ya da uygulanınca hesabın anını kaydıracak belge */
   bekleyen?: number;
   /** Satırın başka belge yanıtlarıyla hesabı: ekranın "Evet" ve "Hayır" rakamları */
   yanitla: (yanitlar: readonly BelgeYaniti[]) => BolumHesabi;
@@ -479,9 +479,10 @@ async function hesaplariKur(tx: Exec, b: BolumluBelge, sabit?: readonly number[]
       // Baştan sayılan ürün bütün bölümlerde yeniden arandı
       .map((x) => ({ id: x, ilk: Math.max(gezildi.get(x) ?? bitti, yenidenAn.get(id) ?? 0), kayitli: kayitli.get(id)?.get(x) ?? 0 }));
   const mallar = await sonrakiMallar(tx, b, hepsi, b.depoId === null ? [] : bolumIds, sayimBasi);
-  const satir = (id: number, kur: HesapKurucu, son?: (h: BolumHesabi) => number): KurulanSatir => {
+  const satir = (id: number, kur: HesapKurucu, son?: (h: BolumHesabi) => number, kaydiran?: number): KurulanSatir => {
     const disarida = !adetleSayilir(birim.get(id)!) ? "adetsiz" : ortak.has(id) ? "kasada_ortak" : null;
     const { hesap, etki } = kur(yazili?.get(id) ?? []);
+    const bekleyen = etki.bekleyen ?? kaydiran;
     return {
       urunId: id,
       sayilan: (sayilan.get(id) ?? []).reduce((a, y) => a + y.adet, 0),
@@ -490,7 +491,7 @@ async function hesaplariKur(tx: Exec, b: BolumluBelge, sabit?: readonly number[]
       mallar: mallar.get(id) ?? [],
       // Kodu ortak üründe kasanın rakamı iki ürünündür: hesaba girmez, belgesi de sorulmaz
       sorulan: disarida ? [] : etki.sorulan,
-      ...(etki.bekleyen === undefined ? {} : { bekleyen: etki.bekleyen }),
+      ...(bekleyen === undefined ? {} : { bekleyen }),
       yanitla: (l) => kur(l).hesap,
     };
   };
@@ -504,7 +505,10 @@ async function hesaplariKur(tx: Exec, b: BolumluBelge, sabit?: readonly number[]
     hepsi.map((id) => {
       const l = sayilan.get(id) ?? [];
       const okutulmayan = okutulmayanlar(id);
-      return [id, { sayilan: l, okutulmayan, an: sayimAni({ bitti, sayilan: l, okutulmayan, hareketler: hareketler.get(id) ?? [] }) }] as const;
+      const anOf = (ek: readonly UrunHareketi[]) => sayimAni({ bitti, sayilan: l, okutulmayan, hareketler: [...(hareketler.get(id) ?? []), ...ek] });
+      const an = anOf([]);
+      const kaydiran = mallar.get(id)?.find((m) => m.bekliyor && anOf([{ belge: m.belge, an: m.an, toplam: m.adet, bolumler: m.bolumler, defter: m.defter }]) !== an);
+      return [id, { sayilan: l, okutulmayan, an, kaydiran: kaydiran?.belge }] as const;
     }),
   );
   const oAn = new Map<number, Map<number, number>>();
@@ -516,6 +520,8 @@ async function hesaplariKur(tx: Exec, b: BolumluBelge, sabit?: readonly number[]
     const x = g.get(id)!;
     return satir(id, (yanitlar) =>
       belgeliHesap({ an: x.an, sayimBasi, bitti, sayilan: x.sayilan, okutulmayan: x.okutulmayan, kayitli: oAn.get(id) ?? new Map(), hareketler: hareketler.get(id) ?? [], belgeToplami: toplamlar.get(id) ?? 0 }, mallar.get(id) ?? [], yanitlar),
+      undefined,
+      x.kaydiran,
     );
   });
 }
@@ -605,9 +611,12 @@ async function sakliSatirlar(tx: Exec, belgeId: number): Promise<SakliSatir[]> {
 
 /** Kasanın bildiği girdiler: bunlardan biri değiştiyse kasanın yanıtı bu satır için eskidir */
 const kasaGirdisi = (x: { sayilan: number; hesap: BolumHesabi; son?: number }, toplamla: boolean) => JSON.stringify([x.sayilan, x.hesap.an, x.hesap.disarida ?? null, toplamla ? x.hesap.belgeToplami : null, x.hesap.disarida ? null : (x.son ?? null)]);
-/** Panelin bölüm kaydından gelen girdiler. Alanlar tek tek: `jsonb`den dönen nesnenin alan sırası yazılanınki değildir */
+/**
+ * Panelin bölüm kaydından gelen girdiler. Alanlar tek tek: `jsonb`den dönen nesnenin alan sırası yazılanınki değildir. Malı bölümden
+ * çıkmış sayılan belgeyi kasa uygulayınca kaydı defter düşer (`cikan` boşalır): sonuç değişmez, rakam eskimiş sayılmaz
+ */
 const bolumGirdisi = ({ adli, adsiz, adsizBastan, bolumler, oteki, yer: y, yanitlar = [], once = 0, icinde = 0, icindeKayitli = 0 }: BolumHesabi) =>
-  JSON.stringify([yanitlar, once, icinde, icindeKayitli, adli, adsiz, adsizBastan, bolumler.map((x) => [x.id, x.sayilan, x.ilk, x.kayitli, x.mal]), oteki, ...(y ? [y.durum.kitap, y.durum.bolumler, y.durum.acik, y.giris, y.cikis, y.gezildi ?? null, y.eski ?? null] : [])]);
+  JSON.stringify([yanitlar, once, icinde, icindeKayitli, adli, adsiz, adsizBastan, bolumler.flatMap((x) => (x.sayilan === null && !x.kayitli && !x.mal ? [] : [[x.id, x.sayilan, x.ilk, x.kayitli, x.mal]])), oteki, ...(y ? [y.durum.kitap, y.durum.bolumler, y.durum.acik, y.giris, y.cikis, y.gezildi ?? null, y.eski ?? null] : [])]);
 /** Yeniden kurulan hesap, kasanın önceki yanıtıyla: beklediği adet ve (Mağaza'da) sayarken gördüğü hareket */
 const yanitli = (h: BolumHesabi, beklenen: number | null, hareket: boolean): BolumHesabi => ({ ...h, beklenen, ...(h.yer && hareket ? { yer: { ...h.yer, hareket: true as const } } : {}) });
 
@@ -821,7 +830,8 @@ function okutulanHicKasadaYok(satirlar: readonly SakliSatir[]): boolean {
 
 /**
  * Hesabın anında tamamlanmış ama kasanın henüz uygulamadığı belge: kasa uygulayınca beklenen değişir. Uygulanmadan onaylanan
- * sayımı kasa geri çevirirdi. Sorulmadan sayımdan önce sayılan belge (`bekleyen`) de beklenir: kasa onu uygulamazsa mal eksik kalırdı
+ * sayımı kasa geri çevirirdi. Sorulmadan sayımdan önce sayılan ya da hesabın anını kaydıracak belge (`bekleyen`) de beklenir: ilkini
+ * kasa uygulamazsa mal eksik kalırdı, ikincisinin malı bir kez eksik, bir kez belgesiyle düşerdi
  */
 async function bekleyenBelgeDenetle(tx: Exec, b: BolumluBelge, satirlar: readonly (SakliSatir & { bekleyen?: number })[]): Promise<void> {
   if (!satirlar.length) return;
@@ -884,7 +894,7 @@ export interface BolumOnayi {
 function gosterilir(x: SakliSatir): boolean {
   if (x.karar === "ret" || x.kasadaYok || x.hesap.disarida) return true;
   const r = bolumSonucu(x.hesap);
-  return r.durum !== "tamam" || r.fark !== 0 || r.yerlesen !== 0 || r.bolumsuzSonra !== 0 || x.hesap.bolumler.some((y) => y.mal !== y.kayitli);
+  return r.durum !== "tamam" || r.fark !== 0 || r.yerlesen !== 0 || r.bolumsuzSonra !== 0 || x.hesap.bolumler.some((y) => y.mal !== y.kayitli || y.cikan);
 }
 
 export async function bolumOnayiOku(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<BolumOnayi | null> {

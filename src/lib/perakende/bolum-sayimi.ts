@@ -128,6 +128,8 @@ export interface HesapBolumu {
   ilk: number;
   /** Hesabın anında kayıtlı */
   kayitli: number;
+  /** Kaydından, sayılmadan önce bölümü yazılmadan çıktığı için `kayitli`dan düşülen: bölümün defteri bunu bilmez (./bolum-belgeleri.ts) */
+  cikan?: number;
   /** Hesabın anında orada olan: okutulan, sonraki hareketlerle; okutulmadıysa yalnız gezildikten sonra gelen */
   mal: number;
 }
@@ -145,7 +147,7 @@ export interface BolumHesabi {
   adli: number;
   /** Ürün sayılan bölümlerde aranmaya başlandıktan sonra, T'ye kadar bölümü yazılmadan mal girdi ya da çıktı */
   adsiz: boolean;
-  /** Aynısı sayımın başından bitişine kadar: Bölümsüz'de kalan mal henüz rafa konmamış ya da bu arada çıkmış olabilir */
+  /** Aynısı sayımın başından bitişine kadar, bir de sonradan, sayılandan çoğu bölümü yazılmadan çıktıysa: Bölümsüz'de kalan mal henüz rafa konmamış ya da bu arada çıkmış olabilir */
   adsizBastan: boolean;
   /** Panelin bildiği uygulanmış belgelerin T'ye kadarki toplamı: değiştiyse kasanın beklediği eskimiştir */
   belgeToplami: number;
@@ -353,7 +355,7 @@ export function bolumSonucu(h: BolumHesabi, cevap: HesapCevabi = {}): BolumSonuc
     bolumsuzSonra = 0;
   }
   const sonra = giren.map((x): [number, number] => [x.id, x.mal]);
-  const gonderilir = fark !== 0 || giren.some((x) => x.sayilan !== null || x.mal !== x.kayitli);
+  const gonderilir = fark !== 0 || giren.some((x) => x.sayilan !== null || x.mal !== x.kayitli || x.cikan);
   // Gelenden azı sayıldıysa kasaya giden adet eksi olurdu: belge artık uygulandı, baştan sayılınca kasa onu bilir
   if (gonderilir && Math.min(h.beklenen, E) + fark < 0) return bosSonuc("yeniden", bulunamayan);
   return {

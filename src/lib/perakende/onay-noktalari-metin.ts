@@ -37,12 +37,13 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
         hayir: "Hayır, sayımdan sonra geldi",
         hayirAciklama: "Gelen adet sayılanın üstüne eklenir.",
       },
-      /** `bolumde`: rakam yerin toplamıdır, sayılmayan bölümler dahil */
+      /** `bolumde`: rakam yerin toplamıdır, sayılmayan bölümler dahil; çıkan malın sorusu orada başkadır (`bolum.cikis`) */
       satir: (ad: string, x: SonrakiOrnek, giris: boolean, bolumde?: boolean) => {
         const disarida = bolumde ? "bu ürünü baştan saymanız gerekir" : "bu ürün sayımın dışında kalır, sayım stoğunu değiştirmez";
         const adet = (n: number) => `${bolumde ? "toplam " : ""}${tr(n)}`;
         const kalir = (yanit: string, n: number | null) => `${yanit} derseniz ${n === null ? disarida : `${adet(n)} kalır`}`;
-        const sonuc = x.icindeyse !== null && x.disindaysa !== null ? `Evet derseniz ${adet(x.icindeyse)}, ${kalir("Hayır", x.disindaysa)}` : `${kalir("Evet", x.icindeyse)}. ${kalir("Hayır", x.disindaysa)}`;
+        const [evet, hayir] = bolumde && !giris ? [x.disindaysa, x.icindeyse] : [x.icindeyse, x.disindaysa];
+        const sonuc = evet !== null && hayir !== null ? `Evet derseniz ${adet(evet)}, ${kalir("Hayır", hayir)}` : `${kalir("Evet", evet)}. ${kalir("Hayır", hayir)}`;
         return `${ad}: sayılan ${tr(x.sayilan)}, ${giris ? "gelen" : "çıkan"} ${tr(x.adet)}. ${sonuc}.${x.degisebilir ? " Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir." : ""}${x.sorulmayan ? ` Okutulduktan sonra başka belgeyle ${x.sorulmayan > 0 ? "gelen" : "çıkan"} ${tr(Math.abs(x.sorulmayan))} adet de bu hesabın içinde.` : ""}`;
       },
       /** Seçeneğin altında: bu yanıtla sayımın dışında kalacak `n` ürün, belgedeki `hepsi` üründen */
@@ -51,6 +52,16 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       bolum: {
         baslik: (n: number, yanitsiz: boolean) => (!yanitsiz ? `Ürünler okutulduktan sonra tamamlanan ${n === 1 ? "belge" : "belgeler"}` : n === 1 ? "Önce bu belgeyi yanıtlayın" : `Önce bu ${tr(n)} belgeyi yanıtlayın`),
         aciklama: "Yanıtınız aşağıdaki adetleri değiştirir.",
+        /** Mal sayılmayan bir bölümden de çıkmış olabilir: sayılanların içinde değildir ama sayılan bölümün eksiğini de açıklamaz */
+        cikis: {
+          soru: "Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı?",
+          evet: "Evet, sayılırken çıkmıştı",
+          evetAciklama: "Sayılan adet olduğu gibi kalır.",
+          hayir: "Hayır, sonra çıktı ya da sayılmayan bir yerdeydi",
+          hayirAciklama: "Çıkan adet toplamdan düşülür.",
+        },
+        gelisHayir: "Hayır, sonra geldi ya da sayılmayan bir yere kondu",
+        gelisHayirAciklama: "Gelen adet toplama eklenir.",
         /** Seçeneğin altında: bu yanıtla baştan sayılacak `n` ürün, belgedeki `hepsi` üründen */
         bastan: (n: number, hepsi: number) => (n < hepsi ? `${tr(n)} ürünü baştan saymanız gerekir.` : `${n === 1 ? "Bu ürünü" : "Bu ürünleri"} baştan saymanız gerekir.`),
       },
@@ -149,14 +160,24 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
       satir: (ad, x, giris, bolumde) => {
         const disarida = (yanit: string) => (bolumde ? `${yanit} means you need to count this product again` : `${yanit} leaves this product out of the count: the count doesn't change its stock`);
         const kalir = (yanit: string, n: number | null) => (n === null ? disarida(yanit) : `${yanit} leaves ${sayiYaz(n, "en")}${bolumde ? " in total" : ""}`);
-        const ayrac = x.icindeyse === null ? ". " : ", ";
-        return `${ad}: counted ${sayiYaz(x.sayilan, "en")}, ${giris ? "arrived" : "left"} ${sayiYaz(x.adet, "en")}. ${kalir("Yes", x.icindeyse)}${ayrac}${kalir("No", x.disindaysa)}.${x.degisebilir ? " Answering this product's other document can change this figure." : ""}${x.sorulmayan ? ` This includes ${sayiYaz(Math.abs(x.sorulmayan), "en")} that ${x.sorulmayan > 0 ? "arrived" : "left"} with another document after scanning.` : ""}`;
+        const [evet, hayir] = bolumde && !giris ? [x.disindaysa, x.icindeyse] : [x.icindeyse, x.disindaysa];
+        const ayrac = evet === null ? ". " : ", ";
+        return `${ad}: counted ${sayiYaz(x.sayilan, "en")}, ${giris ? "arrived" : "left"} ${sayiYaz(x.adet, "en")}. ${kalir("Yes", evet)}${ayrac}${kalir("No", hayir)}.${x.degisebilir ? " Answering this product's other document can change this figure." : ""}${x.sorulmayan ? ` This includes ${sayiYaz(Math.abs(x.sorulmayan), "en")} that ${x.sorulmayan > 0 ? "arrived" : "left"} with another document after scanning.` : ""}`;
       },
       disarida: (n, hepsi) =>
         n < hepsi ? `${urun(n)} will be left out of the count: the count doesn't change ${n === 1 ? "its" : "their"} stock.` : `${n === 1 ? "This product is" : "These products are"} left out of the count: the count doesn't change ${n === 1 ? "its" : "their"} stock.`,
       bolum: {
         baslik: (n, yanitsiz) => (!yanitsiz ? `${n === 1 ? "Document" : "Documents"} completed after scanning` : n === 1 ? "Answer this document first" : `Answer these ${sayiYaz(n, "en")} documents first`),
         aciklama: "Your answer changes the figures below.",
+        cikis: {
+          soru: "Did these goods leave the counted sections before we counted?",
+          evet: "Yes, they were already gone when we counted",
+          evetAciklama: "The counted figure stays as it is.",
+          hayir: "No, they left afterwards or were somewhere we didn't count",
+          hayirAciklama: "What left is taken off the total.",
+        },
+        gelisHayir: "No, they arrived afterwards or went somewhere we didn't count",
+        gelisHayirAciklama: "What arrived is added to the total.",
         bastan: (n, hepsi) => (n < hepsi ? `You need to count ${urun(n)} again.` : `You need to count ${n === 1 ? "this product" : "these products"} again.`),
       },
       fazla: (n) => `and ${sayiYaz(n, "en")} more ${n === 1 ? "product" : "products"}`,

@@ -1202,6 +1202,22 @@ describe("perakende içe aktarma, veritabanında", { skip: !SERVER_URL && "PERAK
     assert.equal(sonra[5].barkod, b(6));
   });
 
+  test("25b. geri alma: eski denk barkodlu çiftin arşivden dönen ürünü yeniden arşive kalkıyorsa satıştaki ürün çakışma sayılmaz", async () => {
+    await db.insert(s.branches).values({ id: "kitui", name: "Kitui", sortOrder: 17, ...MAGAZA });
+    const upc = "036000291452";
+    const [once, yeni] = [ean("400000000931"), ean("400000000932")];
+    const ilk = await uygula(kisi.ana, "kitui", await onizle(kisi.ana, "kitui", await kitap(["SKU", "Barcode", "Name", "Price (KES)"], [["9XTST202", once, "Arşivdeki eş", 300]])));
+    await geriAl(kisi.ana, "kitui", ilk.aktarmaId);
+    // Denk biçimler tekil sayılmadan önce kaydedilmiş çift
+    const [es] = await db.update(U).set({ barkod: `0${upc}` }).where(and(eq(U.branchId, "kitui"), eq(U.sku, "9XTST202"))).returning({ id: U.id });
+    const [asil] = await db.insert(U).values({ branchId: "kitui", ad: "Satıştaki", sku: "9XTST201", barkod: upc, fiyat: 1_000_00, olusturanId: kisi.ana.id }).returning({ id: U.id });
+    const u = await uygula(kisi.ana, "kitui", await onizle(kisi.ana, "kitui", await kitap(["SKU", "Barcode"], [["9XTST201", yeni], ["9XTST202", null]])));
+    assert.deepEqual([u.sayilar.guncel, u.sayilar.arsivden, u.sayilar.hatali], [1, 1, 0]);
+    const g = await geriAl(kisi.ana, "kitui", u.aktarmaId);
+    assert.deepEqual([g.onizleme.geriDonen, g.onizleme.arsivlenen, g.onizleme.atlanan, g.onizleme.atlananlar], [1, 1, { degisti: 0, cakisma: 0, stok: 0 }, []]);
+    assert.deepEqual([(await urun(asil.id)).barkod, (await urun(es.id)).arsivlendiAt !== null], [upc, true]);
+  });
+
   test("26. mağazanın kendi indirdiği katalog: kodların çoğu nokta ile biter, her satırda Panel no var; olduğu gibi de noktaları silinmiş de yüklenince 0 yeni, 0 değişen", async () => {
     await db.insert(s.branches).values({ id: "meru", name: "Meru", sortOrder: 16, ...MAGAZA });
     // 100 ürünün 97'sinin kodu noktalı; barkodların arasında tedarikçinin harfli kodu, kısa numara ve boş olan var

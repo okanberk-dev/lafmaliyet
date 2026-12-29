@@ -375,6 +375,7 @@ export async function loadAsilposCard(db: DB = getDb(), branchId: string, now: D
     secretEnvName: secret.envName,
     // Ortamdaki anahtar yalnız eski kurulumun şubesinin (Marina); öbür kasanın metni şubenin anahtarını söyler
     secretLegacy: branchId === LEGACY_POS_BRANCH_ID,
+    isTuru: subeler.find((b) => b.id === branchId)?.businessType,
     switchDay,
     today,
     state,

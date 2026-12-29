@@ -336,6 +336,15 @@ async function main() {
     const bolumler = depo.bolum.map((id) => l.find((x) => x.bolum_id === id)?.n ?? 0);
     return [...bolumler, kasa.stok(depo.id, urun) - bolumler.reduce((a, n) => a + n, 0)].join(",");
   };
+  /** Belgenin sorusu yanıtlanır, sayfa yeni rakamlarla gelir. Çıkan malın "evet"i: sayılırken çıkmıştı */
+  const belgeyiYanitla = async (s: Sayfa, belge: number, yanit: "evet" | "hayir") => {
+    const surum = async () => (await sql<{ surum: number }[]>`SELECT surum FROM magaza_stok_belgeleri WHERE id = ${belgeNo(s)}`)[0].surum;
+    const once = await surum();
+    await s.check(`[data-belge-yaniti='${belge}:${yanit}']`);
+    await bekle(async () => (await surum()) > once, 15_000, "yanıt yazılmadı");
+    await bekle(() => s.isChecked(`[data-belge-yaniti='${belge}:${yanit}']`), 15_000, "yanıt seçili görünmedi");
+    await new Promise((ok) => setTimeout(ok, 800));
+  };
   const onayAcik = (s: Sayfa) => s.waitForSelector("[data-bolum-onay-paneli]", { timeout: 20_000 });
 
   try {
@@ -510,6 +519,9 @@ async function main() {
     await kasa.sonuc(id);
     await m.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
     await onayAcik(m.s);
+    denetle((await ozellikOf(m.s, "[data-onay-engeli]", "data-onay-engeli")) === "yanitlayin" && (await m.s.isDisabled("[data-onayla]")), "sayım sürerken bölümsüz gelen mal önce sorulur");
+    denetle(/Yes leaves 5 in total, No means you need to count this product again/.test(await metinOf(m.s, "[data-onay-kutusu='sonraki']")), "yanıtların sonucu yazar");
+    await belgeyiYanitla(m.s, mal, "hayir");
     denetle((await ozellikOf(m.s, "[data-onay-engeli]", "data-onay-engeli")) === "yeniden" && (await m.s.isDisabled("[data-onayla]")), "baştan sayılacak ürün varken onay kapalı");
     denetle(!(await varMi(m.s, "[data-fark-listesi]")), "onaydan önce fark listesi yok");
     await ekran(m.s, "4-onay-ilk-1280");
@@ -957,15 +969,6 @@ async function main() {
       return x;
     };
     const konum = (s: Sayfa, q: string) => s.evaluate((x) => document.querySelector(x)!.getBoundingClientRect().top + scrollY, q);
-    /** Yanıtlar seçilir, sayfa yeni rakamlarla gelir */
-    const yanitla8 = async (s: Sayfa, belge: number, yanit: "evet" | "hayir") => {
-      const surum = async () => (await sql<{ surum: number }[]>`SELECT surum FROM magaza_stok_belgeleri WHERE id = ${belgeNo(s)}`)[0].surum;
-      const once = await surum();
-      await s.check(`[data-belge-yaniti='${belge}:${yanit}']`);
-      await bekle(async () => (await surum()) > once, 15_000, "yanıt yazılmadı");
-      await bekle(() => s.isChecked(`[data-belge-yaniti='${belge}:${yanit}']`), 15_000, "yanıt seçili görünmedi");
-      await new Promise((ok) => setTimeout(ok, 800));
-    };
     const onayla8 = async (s: Sayfa, sayim: number, k: ZamanliKasa) => {
       for (const y of ["sifirla", "eksik"]) if (await varMi(s, `[data-yanit='${y}']`)) await s.click(`[data-yanit='${y}']`);
       for (const ad of ["baska", "bilinmeyen", "disarida", "azalan", "artan"]) if (await varMi(s, `[data-onay-isareti='${ad}']`)) await s.check(`[data-onay-isareti='${ad}']`);
@@ -996,12 +999,12 @@ async function main() {
     const o8 = await ac8(v.mudur, BILGISAYAR, sayim8);
     denetle((await konum(o8.s, "[data-onay-kutusu='sonraki']")) < (await konum(o8.s, "[data-bolum-toplamlari]")), "sorular toplamlardan önce");
     denetle((await o8.s.$$("[data-belge-yaniti]")).length === 4 && !(await varMi(o8.s, "[data-belge-yaniti]:checked")), "iki belge, seçili gelen yanıt yok");
-    denetle(/counted 30, left 18\. Yes leaves 12 in total, No leaves 30 in total/.test(await metinOf(o8.s, "[data-onay-kutusu='sonraki']")), "yanıtların bırakacağı adet seçmeden yazar");
+    denetle(/counted 30, left 18\. Yes leaves 30 in total, No leaves 12 in total/.test(await metinOf(o8.s, "[data-onay-kutusu='sonraki']")), "yanıtların bırakacağı adet seçmeden yazar");
     denetle((await o8.s.isDisabled("[data-onayla]")) && (await ozellikOf(o8.s, "[data-onay-engeli]", "data-onay-engeli")) === "yanitlayin", "yanıtsızken Onayla kapalı, nedeni yazar");
     await duzen(o8.s, "Belge soruları 1280 px", "[data-bolum-onay-paneli]");
     await ekran(o8.s, "8-soru-1280");
-    await yanitla8(o8.s, giden, "hayir");
-    await yanitla8(o8.s, gelen8, "hayir");
+    await belgeyiYanitla(o8.s, giden, "evet");
+    await belgeyiYanitla(o8.s, gelen8, "hayir");
     await ekran(o8.s, "8-yanitli-1280");
     await onayla8(o8.s, sayim8, kasa);
     denetle(kasa.stok(null, havlu) === 30 && kasa.stok(null, kupa) === 10, `doğru stok kaldı (${kasa.stok(null, havlu)} · ${kasa.stok(null, kupa)})`);
@@ -1032,7 +1035,7 @@ async function main() {
     await n8.baglam.close();
     const t8 = await ac8(v.tr, telefon(390), sayimTr);
     denetle(/sayılan 5, gelen 5\. Evet derseniz toplam 5, Hayır derseniz toplam 10 kalır/.test(await metinOf(t8.s, "[data-onay-kutusu='sonraki']")), "Türkçe soru ve adetler");
-    await yanitla8(t8.s, gelenTr, "evet");
+    await belgeyiYanitla(t8.s, gelenTr, "evet");
     await duzen(t8.s, "Yanıtlanmış soru (Türkçe) 390 px", "[data-bolum-onay-paneli]", true);
     await ekran(t8.s, "8-yanitli-tr-390");
     await onayla8(t8.s, sayimTr, kasaTr);

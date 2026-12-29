@@ -6,8 +6,19 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.196.0 (29 Aralık 2026)
 
-- Bölüm sayımında da, ürünler okutulduktan sonra tamamlanan transfer, mal kabul ya da stok çıkışı onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Her yanıtta kaç adet kalacağı seçmeden önce yazar; yanıtlamadan onaylanmaz. Böylece mal iki kez düşmez ya da iki kez eklenmez.
+- Bölüm sayımında da, ürünler okutulduktan sonra tamamlanan transfer, mal kabul ya da stok çıkışı onay ekranında sorulur: mal çıktıysa "Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı?", geldiyse "Bu mal sayılan adetlerin içinde mi?" Her yanıtta kaç adet kalacağı seçmeden önce yazar; yanıtlamadan onaylanmaz. Böylece mal iki kez düşmez ya da iki kez eklenmez.
 - Mal kabul, stok çıkışı ve depo transferini tamamlarken, belge açıldıktan sonra aynı yerde sayılmış ürün varsa pencere bunu yazar: mal sayılırken oradaydıysa stoğa ikinci kez girer. Tamamlamayı engellemez.
+
+## 0.195.1 (29 Aralık 2026)
+
+- Mal kabul, stok çıkışı, depo transferi ya da sayım açarken bağlantı koparsa yeniden bastığınızda ikinci belge açılmaz, ilk açılan belgeye girersiniz.
+- Elle yazdığınız stok kodunun ürünü sonradan barkodsuz eklenirse, bitmiş ama henüz onaylanmamış sayımdaki okutmalar da o ürüne geçer. Kodun sonundaki nokta fark etmez.
+- Ürün dosyasında barkod yerine harfli bir kod varsa ürünün kayıtlı geçerli barkodu artık silinmez. Önizleme kodun yazılmadığını ve hangi barkodun kaldığını söyler; satırın öbür bilgileri uygulanır.
+- İçe aktarmayı geri alma, geri alınınca zaten arşive kalkacak bir ürün yüzünden "çakışma" deyip öbür ürünü atlamaz.
+- Mağaza'da eksiye düşen ürünlerin bir kısmı depoda yoksa uyarı onlar için de ne yapılacağını yazar: mal kabulü tamamlayın ya da sayın.
+- Depo transferini tamamlarken çıkan "bilinen adetten fazlası" uyarısı, tamamlanmış ama kasanın henüz uygulamadığı belgeleri de hesaba katar. Aynı mal iki transferle götürülürse ikincisi uyarır.
+- Yeni açılan mağazanın AsilPOS kartı eski kasadan söz etmez.
+- Siparişler ve Hatırlatıcılar sayfalarının ilk açılışı hızlandı.
 
 ## 0.195.0 (29 Aralık 2026)
 

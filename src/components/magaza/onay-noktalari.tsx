@@ -198,13 +198,15 @@ function SoruSatirlari({ sonraki, sorular, dil, yerel }: { sonraki: readonly Son
 /** Ürünler okutulduktan sonra tamamlanan belge: malın sayılan adetlerde olup olmadığını yalnız onaylayan bilir, seçili gelmez */
 function BelgeSorusu({ x, dil, yerel, yanit, kapali, hata, yanitla }: { x: SonrakiBelge; dil: SubeDili; yerel: string; yanit: boolean | null; kapali: boolean; hata: ReactNode; yanitla: (icinde: boolean) => void }) {
   const m = onayNoktalariMetni[dil].sonraki;
-  const sm = m[x.giris ? "giris" : "cikis"];
+  // Bölüm sayımında çıkan malın "Evet"i öbür yanıttır: sayılmadan önce, sayılan bölümlerden çıktı
+  const ters = !!x.bolumde && !x.giris;
+  const sm = !x.bolumde ? { soru: m.soru, ...m[x.giris ? "giris" : "cikis"] } : x.giris ? { soru: m.soru, ...m.giris, hayir: m.bolum.gelisHayir, hayirAciklama: m.bolum.gelisHayirAciklama } : m.bolum.cikis;
   const fazla = x.urun - x.ornekler.length;
   const kasada = !!kasayiBekleyen([{ ...x, icinde: yanit }]);
   const aciklama = (genel: string, disarida = 0) => (disarida ? [...(disarida < x.urun ? [genel] : []), (x.bolumde ? m.bolum.bastan : m.disarida)(disarida, x.urun)].join(" ") : genel);
   const secenek = (icinde: boolean, ad: string, aciklama: string) => (
     <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
-      <input type="radio" name={`sonraki-belge-${x.id}`} checked={yanit === icinde} aria-disabled={kapali || undefined} onChange={() => (kapali ? undefined : yanitla(icinde))} className="mt-1 size-5 accent-[var(--color-accent)]" data-belge-yaniti={`${x.id}:${icinde ? "evet" : "hayir"}`} />
+      <input type="radio" name={`sonraki-belge-${x.id}`} checked={yanit === icinde} aria-disabled={kapali || undefined} onChange={() => (kapali ? undefined : yanitla(icinde))} className="mt-1 size-5 accent-[var(--color-accent)]" data-belge-yaniti={`${x.id}:${icinde !== ters ? "evet" : "hayir"}`} />
       <span className="min-w-0">
         <span className="block font-medium">{ad}</span>
         <span className="block text-ink-soft">{aciklama}</span>
@@ -226,9 +228,9 @@ function BelgeSorusu({ x, dil, yerel, yanit, kapali, hata, yanitla }: { x: Sonra
         {stokBelgesiAdi(x.tur, x.id, dil)}
       </Link>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 font-medium">{m.soru}</legend>
-        {secenek(true, sm.evet, aciklama(sm.evetAciklama, x.disarida?.evet))}
-        {secenek(false, sm.hayir, aciklama(sm.hayirAciklama, x.disarida?.hayir))}
+        <legend className="mb-1 font-medium">{sm.soru}</legend>
+        {secenek(!ters, sm.evet, aciklama(sm.evetAciklama, x.disarida?.[ters ? "hayir" : "evet"]))}
+        {secenek(ters, sm.hayir, aciklama(sm.hayirAciklama, x.disarida?.[ters ? "evet" : "hayir"]))}
       </fieldset>
       {hata}
       {kasada ? (

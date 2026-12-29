@@ -462,7 +462,7 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     await db.transaction(async (tx) => {
       const belgeler = await b.acikBelgeleriKilitle(tx, SUBE);
       await tx.update(s.perakendeUrunler).set({ barkod: "7770000000017" }).where(eq(s.perakendeUrunler.id, urun));
-      await b.tanitilanBarkodlariBagla(tx, kisi.mudur, SUBE, belgeler, ["7770000000017"]);
+      await b.tanitilanBarkodlariBagla(tx, kisi.mudur, SUBE, belgeler, [{ barkod: "7770000000017" }]);
     });
     assert.equal((await belgeOku(id)).durum, "kasada");
     assert.equal((await satirlarOku(id))[0].sayilan, 5 + 2 + 3);

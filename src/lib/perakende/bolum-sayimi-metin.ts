@@ -153,6 +153,7 @@ export interface BolumSayimiMetinleri {
       simdi: (n: number) => string;
       bulunamadi: (kayitli: number) => string;
       birakildi: (kayitli: number) => string;
+      cikmis: (n: number) => string;
       bolumsuzden: (n: number) => string;
       bolumsuzEksi: (n: number) => string;
       degismez: string;
@@ -308,6 +309,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         simdi: (n) => `sonraki giriş ve çıkışla ${tr(n)}`,
         bulunamadi: (k) => `kayıtlı ${tr(k)}, bulunamadı`,
         birakildi: (k) => `kayıtlı ${tr(k)}, olduğu gibi kalır`,
+        cikmis: (n) => `${tr(n)} adet sayılmadan önce çıkmış`,
         bolumsuzden: (n) => `Bölümsüz'den ${tr(n)} adet yerleşir`,
         bolumsuzEksi: (n) => `Bölümsüz'deki eksiden ${tr(n)} adet kapanır`,
         degismez: "depo toplamı değişmez",
@@ -466,6 +468,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         simdi: (n) => `${en(n)} after later movements`,
         bulunamadi: (k) => `on record ${en(k)}, not found`,
         birakildi: (k) => `on record ${en(k)}, stays as it is`,
+        cikmis: (n) => `${en(n)} left before the count`,
         bolumsuzden: (n) => `${adetler(n)} placed from No section`,
         bolumsuzEksi: (n) => `${adetler(n)} of the minus in No section closed`,
         degismez: "stockroom total doesn't change",

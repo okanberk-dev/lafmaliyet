@@ -697,7 +697,7 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
   Sıfır onarılmaz.
 - SKU'nun **sondaki noktası** eşlemede sayılmaz: "X" ile "X." aynı koddur, dosyanın içinde de (§10.15).
 - Barkod ya da SKU değiştirilebilir; yeni değer başka bir üründeyse satır hatalıdır (**takas yok**). Barkodun değişmesi
-  uyarıdır.
+  uyarıdır. Tek ayrık: barkod hücresindeki harfli ya da işaretli kod ("K…") kayıtlı **geçerli** barkodun yerine geçmez (§10.16).
 - Dosyada iki satır aynı ürünü ya da aynı anahtarı gösterirse ikisi de hatalıdır.
 - Arşivdeki ürün içe aktarmayla değişmez ("ürün arşivde"); tek ayrık geri almanın arşivlediği ve o günden beri
   dokunulmamış üründür: arşivden alınır (§10.7) ya da satıştaki eşinin kopyasıysa barkodunu ona bırakır (§10.15). İki ürünlü
@@ -726,7 +726,7 @@ uygulanırken KRA sütunu boş sayılır, plan değiştiği için "yeniden öniz
 - **Hatasız satırlar yazılır, hatalılar nedenleriyle listelenir.** Tek hatalı satır öbür 3.499 satırı bekletmez. "Hatalı
   satırları indir" dosyası (Error, Row ve özgün sütunlar) düzeltilip olduğu gibi yeniden yüklenir: yalnız düzeltilen satırlar
   işlenir.
-- **Uyarılar** satırı durdurmaz: barkod numarası değil, hane sayısı ya da son hanesi tutmuyor (§10.16), fiyat 0, fiyat yarıdan
+- **Uyarılar** satırı durdurmaz: barkod numarası değil, hane sayısı ya da son hanesi tutmuyor, kayıtlı barkod yerinde kaldı (§10.16), fiyat 0, fiyat yarıdan
   çok değişiyor, barkod değişti, barkod arşivdeki kopyadan geçiyor (§10.15), sıfır farkı, en yeni fatura seçildi (§10.14). Onay
   penceresi fiyatı 0 olanların, yarıdan çok değişen fiyatların, kayıtlı barkodu değişen ürünlerin, (varsa) ilk kez barkod alan
   kayıtlı ürünlerin ve (varsa) geçersiz görünen barkodların sayısını yazar; öbürleri uyarı listesindedir.
@@ -766,7 +766,9 @@ Satırların grup grup gösterimi §10.16'da.
   satışta kalacaksa. Ayrık: ikizlik içe aktarmadan önce de vardıysa çakışma değildir, ürün o günkü hâline döner. "Önce de vardı"
   ikizin ürün geçmişinden okunur: içe aktarmadan beri eklenmemiş, arşivden alınmamış ve o kodu değişmemiş olmalı. Sınır: kodunun
   yalnız sondaki noktası sonradan silinen ikiz (§10.17) kodu değişmiş sayılır, ürün atlanır. Barkodunu bu içe aktarmada
-  kopyadan devralan ürün çakışma değildir (§10.15).
+  kopyadan devralan ürün çakışma değildir (§10.15). Öbür yazımı taşıyan ürünü **bu geri alma arşive kaldırıyorsa** da çakışma değildir: ikisi birden
+  satışta kalmaz (denk barkodlu iki ürünün kaydedilebildiği dönemden kalan çift; içe aktarma birini arşivden almış, öbürünün barkodunu
+  değiştirmişti). O ürün stokta kullanıldığı ya da sonradan değiştiği için satışta kalıyorsa çakışma sürer.
 - **Geri gelme:** geri almanın arşivlediği ürün, o günden beri hiç değişmediyse (sürümü geri almanın yazdığı sürümse) sonraki
   içe aktarmada dosyadaki satırıyla **arşivden alınır**; elle değiştirilmiş ya da elle arşivlenmişse satır "ürün arşivde"
   hatası alır. Aynı stok kodu (sondaki nokta sayılmadan) satıştaki bir üründeyse arşivden alınmaz: ikisi birden satışa çıkardı.
@@ -1034,13 +1036,16 @@ cümlesindedir. Birleşme uyarı sayılmaz.
 **Barkod yerine gelen kod.** Üç uyarı da satırı durdurmaz; cümle ne bulunduğunu, satıra ne olacağını ve ne yapılacağını söyler. Ürünün
 kayıtlı barkodu zaten oysa cümle bunu yazar, satır başka nedenle uygulanmıyorsa "yazılır" demez:
 
-- Harf ya da işaret var ("K0012345678" gibi, tedarikçinin iç kodu olabilir): barkod numarası değil. Kod barkod olarak yazılır, ürün
-  ancak etiketinde bu kod basılıysa okutulunca bulunur; etikette rakamlı barkod varsa hücreye o yazılmalı.
+- Harf ya da işaret var ("K0012345678" gibi, tedarikçinin iç kodu olabilir): barkod numarası değil. Ürünün **kayıtlı geçerli barkodu varsa kod
+  yazılmaz**, barkod yerinde kalır, satırın öbür hücreleri uygulanır (sahip, 29 Aralık 2026). Önizleme bunu ayrı uyarıyla söyler (`barkod_korundu`; satır
+  "Geçersiz barkod" grubundadır, "Barkod değişiyor" yazmaz). Kod gerçekten barkodsa ürün sayfasından yazılır. Yeni üründe, barkodsuz üründe ya da kayıtlı
+  barkodu da geçersiz olan üründe kod barkod olarak yazılır, ürün ancak etiketinde bu kod basılıysa okutulunca bulunur; etikette rakamlı barkod
+  varsa hücreye o yazılmalı. Kod başka bir üründeyse satır yine hatalıdır.
 - Yalnız rakam ama 8, 12, 13 ya da 14 hane değil: rakam eksik ya da fazla olabilir.
 - Son hanesi (sağlama) tutmuyor: bir rakam yanlış olabilir. 14 haneli koli kodunda da bakılır.
-- Üçünde de kod, ürünün **kayıtlı geçerli barkodunun yerine geçiyorsa** cümle bunu açıkça söyler (eski barkod okutulunca ürün artık
-  bulunmaz; kalsın isteniyorsa hücre boşaltılır) ve grupta "Barkod değişiyor: eski → yeni" de yazar. Davranış aynıdır: dolu hücre
-  yazılır (§10.4). Bu yüzden ürününü yitirip yeniden bekleyen okutmaların sayısı içe aktarmanın sonucunda yazar
+- Yalnız rakamdan oluşan sorunlu numara, ürünün **kayıtlı geçerli barkodunun yerine geçiyorsa** cümle bunu açıkça söyler (eski barkod okutulunca ürün artık
+  bulunmaz; kalsın isteniyorsa hücre boşaltılır) ve grupta "Barkod değişiyor: eski → yeni" de yazar. Dolu hücre
+  yazılır (§10.4): etiketin kendisi hatalı basılmış olabilir. Bu yüzden ürününü yitirip yeniden bekleyen okutmaların sayısı içe aktarmanın sonucunda yazar
   ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Bekleyen barkod).
 
 Reddedilmez, çünkü okuyucular, kamera ve kasa Code 128 etiketi okur ve mağazanın kendi bastığı kod harfli ya da kısa olabilir
