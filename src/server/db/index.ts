@@ -3,6 +3,7 @@ import postgres from "postgres";
 
 import { AdresHatasi, panelAdresi } from "./adres";
 import { canliTut } from "./canli-tut";
+import { degersizHatalar } from "./degersiz-hata";
 import { istemciKur, kapaliIsaretli } from "./kapali";
 import { withConnectionRetry } from "./retry";
 import * as schema from "./schema";
@@ -69,8 +70,8 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
     }),
   );
   // Drizzle'ın sorguları uyuyan bağlantıda bir kez yeniden denenir; yine de kurulamayan bağlantının hatası nedenini hata
-  // kodunda taşır (kapaliIsaretli). Komut satırının doğrudan kullandığı istemci ($client: yedek, geri yükleme, kapatma)
-  // sarılmaz
+  // kodunda taşır (kapaliIsaretli), hiçbir hata sorgunun değerlerini taşımaz (degersizHatalar). Komut satırının doğrudan
+  // kullandığı istemci ($client: yedek, geri yükleme, kapatma) sarılmaz
   const db = drizzle(
     withConnectionRetry(client, {
       onRetry: (code, query, sure) => {
@@ -82,7 +83,7 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
     }),
     { schema },
   ) as unknown as DB;
-  return Object.assign(kapaliIsaretli(db), { $client: client });
+  return Object.assign(kapaliIsaretli(degersizHatalar(db)), { $client: client });
 }
 
 /** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır). */

@@ -127,6 +127,9 @@ test("eşitleme: okunamayıp atlanan rezervasyon 'sitede silinmiş' sayılmaz (d
   assert.deepEqual(gone([site(), "satır değil"]), []);
   // Eksik yanıtta hiç silinmez
   assert.deepEqual(gone([site()], { complete: false }), []);
+  // Site istenenden dar bir aralık yanıtladıysa aralığın dışındaki satır "silinmiş" değildir
+  const gunlu = [{ id: 5, externalId: "krk-0005", date: "2026-10-19" }, { id: 6, externalId: "krk-0006", date: "2026-10-20" }, { id: 7, externalId: "krk-0007", date: "2027-01-18" }, { id: 8, externalId: "krk-0008", date: "2027-01-19" }];
+  assert.deepEqual(goneSiteRows(parseSiteResponse({ ...base, reservations: [] }), gunlu).map((r) => r.id), [6, 7]);
   // Eşitleme silinecekleri yalnız bu kuraldan alır
   const sync = readFileSync(join(process.cwd(), "src/server/karaoke/sync.ts"), "utf8");
   assert.match(sync, /const gone = goneSiteRows\(snapshot, existing\)\.map\(\(r\) => r\.id\);/);

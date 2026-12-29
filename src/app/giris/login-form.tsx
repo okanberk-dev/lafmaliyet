@@ -17,9 +17,10 @@ import { AuthError, AuthHeading, authButton, authCard, authInput, authLink, Floa
 
 /**
  * Ağ kesilirse ya da panel güncellendiyse form hata ekranına düşmez; nedeni formun hata satırında (E-51). Yazılan
- * e-posta duruma geri konur: React formu boşaltır, alan `state.email`'den dolar (hatalı parolada olduğu gibi)
+ * e-posta duruma geri konur: React formu boşaltır, alan `state.email`'den dolar (hatalı parolada olduğu gibi). Önceki
+ * denemenin kod adımı kalmaz: "Geri"den sonra düşen deneme kod adımını iletisiz geri getiriyordu
  */
-const login = catchingFormAction(loginAction, (fd: FormData) => ({ email: String(fd.get("email") ?? "") }));
+const login = catchingFormAction(loginAction, (fd: FormData) => ({ email: String(fd.get("email") ?? ""), step: undefined }));
 const verifyCode = catchingFormAction(verifyLoginCodeAction);
 const forgotPassword = catchingFormAction(requestPasswordReset);
 

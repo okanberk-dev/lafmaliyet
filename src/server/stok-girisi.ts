@@ -57,7 +57,7 @@ class PartialRepeat extends Error {}
 
 export type WriteEntriesResult =
   | { ok: true; count: number; repeated: boolean; names: string[] }
-  | { ok: false; field: "gun" | "donem" | "malzeme" | "birim" | "fatura" | "sube"; message: string };
+  | { ok: false; field: "donem" | "malzeme" | "birim" | "fatura" | "sube"; message: string };
 
 type Ing = { id: number; name: string; unit: string; countUnit: string | null; active: boolean };
 
@@ -135,7 +135,7 @@ export async function writeStockEntries(a: {
   }
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
   const out = await db
-    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: { field: "gun" | "donem"; message: string } }> => {
+    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: { field: "donem"; message: string } }> => {
     // Şubenin defter kilidi: mühürle aynı anda yazılmaz (mühür aynı kilidi alır)
     await lockLedgerBranches(tx, [a.branchId]);
     // Tutarlı mal girişi şubenin para kaydıdır: şube satırı kilitli (K-05). Tutarı yalnız panelin Mal girişi yazar (yalnız
@@ -223,7 +223,7 @@ export async function writeStockTransfer(a: {
   const { byId } = checked;
   const keyOf = (i: number) => (a.clientKey ? `${a.clientKey}:${i}` : null);
   const out = await db
-    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: { field: "gun" | "donem"; message: string } }> => {
+    .transaction(async (tx): Promise<{ repeated: boolean } | { issue: { field: "donem"; message: string } }> => {
       // İki şubenin defter kilidi, kimlik sırasıyla (ters yöndeki transferle ve karşı şubeleri de aynı sırayla kilitleyen mühürle
       // kilitlenmez)
       await lockLedgerBranches(tx, [a.fromBranchId, a.toBranchId]);

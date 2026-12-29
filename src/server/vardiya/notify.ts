@@ -12,6 +12,7 @@ import { missingPlans, planReminderText, planReminderWeek, shiftChangeNotice, ty
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { iletiDilleriOf } from "@/server/dil";
+import { gundeBirGonder } from "@/server/notify/gunde-bir";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { renderShiftChange } from "@/server/notify/vardiya-template";
@@ -124,7 +125,7 @@ export async function missingNextWeekPlans(
 
 /**
  * Günlük işin adımı (Cuma–Pazar sabahı; Perşembe akşamından sonra): gelecek haftanın planı yazılmamış her şube için
- * etkin yöneticilere push. Şube, hafta ve gün başına bir kez (notification_log anahtarı; iş iki kez çalışsa da). Hata
+ * etkin yöneticilere push. Şube, hafta ve gün başına bir kez (gunde-bir.ts; iş iki kez çalışsa da, gidemeyen yeniden denenir). Hata
  * çağırana fırlar (günlük iş yakalar ve adıma yazar).
  */
 export async function pushPlanReminders(db: DB = getDb(), now: Date = new Date()): Promise<{ status: "skip" | "sent"; tried: number; sent: number; failed: number }> {
@@ -141,20 +142,23 @@ export async function pushPlanReminders(db: DB = getDb(), now: Date = new Date()
     const userIds = alicilar.get(b.id)!;
     if (!userIds.length) continue;
     const text = planReminderText(b, monday, { manyBranches });
-    const [claimed] = await db
-      .insert(s.notificationLog)
-      .values({ key: `vardiya-plan:${b.id}:${monday}:${today}`, channel: "push", subject: text.title, recipients: "(yöneticiler)", ok: true, branchId: b.id })
-      .onConflictDoNothing()
-      .returning({ key: s.notificationLog.key });
-    if (!claimed) continue;
-    tried++;
     const metin = (dil: Dil): PushMessage => {
       const t = planReminderText(b, monday, { manyBranches }, dil);
       return { kind: "shifts", title: t.title, body: t.body, url: t.href, tag: t.id };
     };
-    const r = await sendPush("shifts", metin, { userIds, ttl: 12 * 3600, urgency: "normal" });
+    const r = await gundeBirGonder("vardiya", today, b.id, () => sendPush("shifts", metin, { userIds, ttl: 12 * 3600, urgency: "normal" }), db);
+    if (!r) continue;
+    tried++;
     sent += r.sent;
     failed += r.failed;
+    // Son gönderimler'in satırı; bildirim gitti, satır yazılamazsa öteki şubelerin bildirimi durmaz
+    if (r.sent || !r.failed || r.uncertain) {
+      await db
+        .insert(s.notificationLog)
+        .values({ key: `vardiya-plan:${b.id}:${monday}:${today}`, channel: "push", subject: text.title, recipients: "(yöneticiler)", ok: true, branchId: b.id })
+        .onConflictDoNothing()
+        .catch((e: Error) => console.error("[vardiya] hatırlatmanın kaydı yazılamadı:", e.message));
+    }
   }
   return { status: "sent", tried, sent, failed };
 }

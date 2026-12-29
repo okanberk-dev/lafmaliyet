@@ -11,6 +11,9 @@ import { cancelledAtFor, sessionChannel, siteTime } from "./site";
  * src/server/karaoke/history.ts; ayrıntı docs/KARAOKE.md › Doluluk haritası.
  */
 
+/** Almanın durumunun kaydı (integration_state) */
+export const HISTORY_STATE_KEY = "karaoke_history";
+
 /** İlk alınan ay (sitenin online satış kartıyla aynı başlangıç, docs/SITE-SATIS.md) */
 export const HISTORY_START = "2026-01";
 
@@ -121,6 +124,16 @@ export function historyPlan(state: HistoryState, today: string): { through: stri
  */
 export function recordHistoryMonth(state: HistoryState, through: string, month: string, entry: HistoryMonth): HistoryState {
   return { ...state, through, months: { ...state.months, [month]: entry } };
+}
+
+/**
+ * Uzun kesintiden sonra (karaokeEksikGunler): eksik günlerin ayları "okundu" sayılmaz. Kesintiden önce okunmuş olabilirler;
+ * durdukça yarıda kalıp sürdürülen alma onları atlar, eksik günler hiç sorulmadan tamam görünürdü. Almanın son günü de bugüne
+ * göre yenilenir: "Devam et" eksik günleri kapsasın
+ */
+export function eksikGunlerinAylariniAc(state: HistoryState, eksik: { from: string; to: string }, today: string): HistoryState {
+  const [ilk, son] = [eksik.from.slice(0, 7), eksik.to.slice(0, 7)];
+  return { ...state, through: historyEnd(today), months: Object.fromEntries(Object.entries(state.months).filter(([m]) => m < ilk || m > son)) };
 }
 
 /**
