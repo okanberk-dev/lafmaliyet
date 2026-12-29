@@ -26,7 +26,6 @@ import postgres from "postgres";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
-import type { GecisGovdesi } from "../src/lib/perakende/stok-kasa";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
 import { bakilmisOnay } from "./helpers/bakilmis-onay";
@@ -307,7 +306,7 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
     assert.deepEqual([u.durum, u.govde.tekrar], [200, false], JSON.stringify(u.govde));
     // Şubede aynı anda tek açık sayım olur: ikincisi ilki uygulanınca
     const ulasmayan = await belge({ tur: "sayim", durum: "onaylandi", egitim: true }, satir);
-    kabul(await gecis(mesaj({ belgeler: [[ulasan, AN(12), []], [ulasmayan, AN(13), uygulanmayan]] as GecisGovdesi["belgeler"] })));
+    kabul(await gecis(mesaj({ belgeler: [[ulasan, AN(12), []], [ulasmayan, AN(13), uygulanmayan]] })));
     for (const id of [ulasan, ulasmayan]) {
       const sr = await db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id)).orderBy(asc(s.magazaStokBelgeSatirlari.urunId));
       assert.deepEqual(sr.map((x) => x.uygulanmadi), ["ortak_kod", "ortak_kod"]);
