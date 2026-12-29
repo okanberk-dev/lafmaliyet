@@ -4,10 +4,15 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.197.0 (29 Aralık 2026)
+## 0.198.0 (29 Aralık 2026)
 
 - Bölüm sayımında da, ürünler okutulduktan sonra tamamlanan transfer, mal kabul ya da stok çıkışı onay ekranında sorulur: mal çıktıysa "Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı?", geldiyse "Bu mal sayılan adetlerin içinde mi?" Her yanıtta kaç adet kalacağı seçmeden önce yazar; yanıtlamadan onaylanmaz. Böylece mal iki kez düşmez ya da iki kez eklenmez.
 - Mal kabul, stok çıkışı ve depo transferini tamamlarken, belge açıldıktan sonra aynı yerde sayılmış ürün varsa pencere bunu yazar: mal sayılırken oradaydıysa stoğa ikinci kez girer. Tamamlamayı engellemez.
+
+## 0.197.0 (29 Aralık 2026)
+
+- Telefonla okutma sayfası internet yokken de açılır ve yenilenir: sayım, mal kabul, stok çıkışı ve depo transferi. Belgeyi o telefonda bir kez internet varken açmış olmanız yeter; kamera da çalışır.
+- İnternet yokken okuttuklarınız telefonda bekler, internet gelince kendiliğinden gider. Belgenin toplamı ve Bitir, Tamamla düğmeleri internet gelince "Sayfanın tamamını aç" ile görünür. Çıkış yapınca bu sayfa telefondan silinir, bekleyen okutmalar kalır.
 
 ## 0.196.0 (29 Aralık 2026)
 

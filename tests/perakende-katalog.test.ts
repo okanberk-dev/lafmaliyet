@@ -542,6 +542,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
     "scripts/magaza-barkod-duzeltme-e2e.ts",
+    "scripts/magaza-okutma-kabugu-e2e.ts",
     "scripts/magaza-bolum-ayirma-e2e.ts",
     "scripts/magaza-bolum-sayimi-e2e.ts",
     "scripts/magaza-bolumleri-e2e.ts",

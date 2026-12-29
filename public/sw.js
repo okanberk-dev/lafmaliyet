@@ -117,7 +117,8 @@ self.addEventListener("notificationclick", (event) => {
       const panel = windows.find((c) => new URL(c.url).pathname.startsWith("/panel"));
       if (panel) {
         await panel.focus();
-        if (new URL(panel.url).pathname !== url && "navigate" in panel) await panel.navigate(url).catch(() => {});
+        // Mağazanın sayfaları okutma işçisinindir (public/okutma-sw.js): onları bu işçi götüremez, sayfa kendisi gider
+        if (new URL(panel.url).pathname !== url && "navigate" in panel) await panel.navigate(url).catch(() => panel.postMessage({ type: "laf:git", url }));
         return;
       }
       await self.clients.openWindow(url);
