@@ -30,8 +30,8 @@ import { SoldOutCard } from "./sold-out-card";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => siparisMetin(dil).siparisler);
 // Siparişin aşama düğmesi, masa çağrısının "Gördüm"ü ve Tükenenler'in düğmeleri bu sayfanın sunucu eylemleriyle siteye
-// gider (en çok 8 saniye), ardından listeyi siteden yeniden çeker (en çok 8 saniye daha)
-export const maxDuration = 30;
+// gider (en çok 8 saniye), ardından listeyi siteden yeniden çeker (en çok 8 saniye daha): varsayılan 300 sn yeter. `maxDuration`
+// bilerek yok (panel/vardiya/page.tsx): kendi süresi olan sayfa seyrek açılınca hep soğuk başlar
 
 /** Sitenin kendi sipariş paneli (iade, iptal ve geçmiş orada) */
 const siteOrdersUrl = () => `${siteUrl()}/admin/siparisler`;

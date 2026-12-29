@@ -1163,6 +1163,13 @@
       "when": 1798529656920,
       "tag": "0165_barkod_duzeltmeleri",
       "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798543115694,
+      "tag": "0166_belge_acma_islemi",
+      "breakpoints": true
     }
   ]
 }

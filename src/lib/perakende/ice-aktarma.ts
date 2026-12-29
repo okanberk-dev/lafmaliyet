@@ -118,6 +118,7 @@ export const ICE_SORUNLARI = {
   fiyat_sifir: { seviye: "uyari", dosya: false },
   fiyat_sicrama: { seviye: "uyari", dosya: false },
   barkod_degisti: { seviye: "uyari", dosya: false },
+  barkod_korundu: { seviye: "uyari", dosya: false },
   barkod_devralindi: { seviye: "uyari", dosya: false },
   arsivden_ikiz: { seviye: "uyari", dosya: false },
   dokum_eski_fatura: { seviye: "uyari", dosya: false },

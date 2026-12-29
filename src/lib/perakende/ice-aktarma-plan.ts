@@ -530,6 +530,11 @@ export function planla(g: PlanGirdisi): PlanVeIsaretler {
         hataEkle(d, "anahtar_baska_urunde", { sutun: k, param: { alan: k, urun: etiketArsivli(x) }, deger: v });
         continue;
       }
+      // Barkod yerine kod (harf ya da işaret) kayıtlı geçerli barkodun üstüne yazılmaz: eski etiket okutulunca ürün yine bulunur
+      if (k === "barkod" && eski && dosyaBarkoduSorunu(v)?.kod === "barkod_rakam_degil" && gecerliBarkodu(P)) {
+        uyariEkle(d, "barkod_korundu", { sutun: k, param: { saklanan: eski }, deger: v });
+        continue;
+      }
       s[k] = v;
       if (k === "barkod" && eski) uyariEkle(d, "barkod_degisti", { sutun: k, param: { eski, yeni: v }, deger: v });
     }
@@ -620,7 +625,7 @@ export function planla(g: PlanGirdisi): PlanVeIsaretler {
 
   function barkodUyarisi(d: Durum, b: string) {
     const x = dosyaBarkoduSorunu(b);
-    if (x) uyariEkle(d, x.kod, { sutun: "barkod", param: gecerliBarkoduDegistirir(d) ? { ...x.param, sonuc: "degistirir" satisfies BarkodSonucu } : x.param, deger: b });
+    if (x) uyariEkle(d, x.kod, { sutun: "barkod", param: gecerliBarkodu(d.hedef) ? { ...x.param, sonuc: "degistirir" satisfies BarkodSonucu } : x.param, deger: b });
   }
 
   function fiyatUyarisi(d: Durum, eski: number, yeni: number) {
@@ -750,10 +755,12 @@ function isaretliSatir(d: Durum): IsaretliSatir | null {
   if (okunmayan.length || b) {
     isaretler.push("barkod");
     nedenler.push(...okunmayan);
+    const korunan = durum === "uygulanmayan" ? undefined : d.uyarilar.find((x) => x.kod === "barkod_korundu");
     // Kod yazılmıyorsa cümle "yazılır" demez: satır uygulanmıyor ya da ürünün kayıtlı barkodu zaten bu
     const yazilir = durum !== "uygulanmayan" && !!d.islem && "barkod" in d.islem.sonra;
-    const sonuc: BarkodSonucu = durum === "uygulanmayan" ? "uygulanmaz" : !yazilir ? "kayitli" : gecerliBarkoduDegistirir(d) ? "degistirir" : "yazilir";
-    if (b) nedenler.push(iceSorun(b.kod, { satir: d.s.satir, sutun: "barkod", param: { ...b.param, sonuc }, deger: a.barkod! }));
+    const sonuc: BarkodSonucu = durum === "uygulanmayan" ? "uygulanmaz" : !yazilir ? "kayitli" : gecerliBarkodu(P) ? "degistirir" : "yazilir";
+    if (korunan) nedenler.push(korunan);
+    else if (b) nedenler.push(iceSorun(b.kod, { satir: d.s.satir, sutun: "barkod", param: { ...b.param, sonuc }, deger: a.barkod! }));
     // Kayıtlı barkod gidiyor: eskisi ve yenisi bu grupta da görünür
     if (yazilir) nedenler.push(...d.uyarilar.filter((x) => x.kod === "barkod_degisti"));
   }
@@ -780,8 +787,8 @@ function isaretliSatir(d: Durum): IsaretliSatir | null {
   };
 }
 
-/** Satırın ürününün kayıtlı barkodu geçerli bir barkod numarası mı: dosyadaki sorunlu kod yazılınca o yitirilir */
-const gecerliBarkoduDegistirir = (d: Durum): boolean => !!d.hedef?.barkod && dosyaBarkoduSorunu(d.hedef.barkod) === null;
+/** Satırın ürününün kayıtlı barkodu geçerli bir barkod numarası mı: harfli kod onun üstüne yazılmaz, sorunlu numara yazılınca yitirilir */
+const gecerliBarkodu = (P: KatalogSatiri | null): boolean => !!P?.barkod && dosyaBarkoduSorunu(P.barkod) === null;
 
 function satirDurumu(d: Durum): SatirDurumu {
   if (d.hatalar.length) return "uygulanmayan";
@@ -933,7 +940,8 @@ export function oburYazimSahipleri(kayitlar: readonly AktarmaKaydi[], katalog: r
  * Geri almanın ürün başına kararı. Sonradan değişmiş ürün (rev farklı, ya da aktarmanın yazdığı az kalan eşiği artık başka) atlanır; eski barkodu ya da SKU'su şimdi başka bir
  * üründe olan ürün atlanır (çakışma): aynen aynı kod arşivdeki üründe de olsa (şubede tekil), öbür yazımı ("X" ve "X.", 12 ve 13
  * hane) yalnız geri almadan sonra ikisi de satışta kalacaksa ve öbür ürün bu kodu aktarmadan önce taşımıyorsa (`oncedenDe`:
- * satıştaki ikizlik aktarmadan eskiyse geri alma onu olduğu gibi bırakır; bilinmiyorsa çakışma sayılır); stok belgesine ya da okutmaya girmiş eklenen ya da arşivden alınan ürün atlanır. Güncellenen ürünün yalnız
+ * satıştaki ikizlik aktarmadan eskiyse geri alma onu olduğu gibi bırakır; bilinmiyorsa çakışma sayılır); öbür ürünü bu geri alma
+ * arşive kaldırıyorsa da ikisi satışta kalmaz; stok belgesine ya da okutmaya girmiş eklenen ya da arşivden alınan ürün atlanır. Güncellenen ürünün yalnız
  * aktarımın değiştirdiği alanları eski değerine döner; eklenen ürün arşivlenir (silinmez); arşivden alınan ürün eski
  * alanlarıyla yeniden arşivlenir. `kraVar` şubenin bugünkü ülkesinde KRA alanları var mı (vergi.ts `kraAlanlariVar`): yoksa
  * (Türkiye) günlükteki KRA alanları geri yazılmaz (ülkesi sonradan değişen mağaza, kural öncesi günlük); öbür alanlar aynı.
@@ -965,6 +973,8 @@ export function geriAlmaPlani(
     const a = k.islem === "guncellendi" && k.sonra.barkod === null && typeof k.once?.barkod === "string" ? alanlar.get(k.once.barkod) : undefined;
     if (a !== undefined) alici.set(k.urunId, a);
   }
+  /** Bu geri almanın arşive kaldırdığı ürünler: satışta kalmazlar, öbür yazımları kimseyi durdurmaz */
+  const arsiveKalkan = new Set<number>();
   const cakisir = (k: AktarmaKaydi) =>
     ANAHTARLAR.some((alan) => {
       const eski = k.once?.[alan];
@@ -973,10 +983,12 @@ export function geriAlmaPlani(
       if (tam && tam.id !== k.urunId && !(alan === "barkod" && tam.id === alici.get(k.urunId))) return true;
       // Geri almadan sonra arşivde kalan ya da arşive dönen ürünün öbür yazımı satışta tek üründe kalır
       if (k.islem === "arsivden_alindi" || byId.get(k.urunId)?.arsivlendiAt != null) return false;
-      return sahipler.obur(alan, eski).some((u) => u.id !== k.urunId && u.arsivlendiAt == null && !oncedenDe?.[alan].has(u.id));
+      return sahipler.obur(alan, eski).some((u) => u.id !== k.urunId && u.arsivlendiAt == null && !arsiveKalkan.has(u.id) && !oncedenDe?.[alan].has(u.id));
     });
   const plan: GeriAlmaPlani = { adimlar: [], geriDonen: 0, arsivlenen: 0, atlanan: { degisti: 0, cakisma: 0, stok: 0 } };
-  for (const k of [...kayitlar].sort((x, y) => x.urunId - y.urunId)) {
+  // Arşive kalkacaklar önce: güncellenen ürünün çakışması onların kararına bakar, tersi yok
+  const guncellenen = (k: AktarmaKaydi) => Number(k.islem === "guncellendi");
+  for (const k of [...kayitlar].sort((x, y) => guncellenen(x) - guncellenen(y))) {
     const u = byId.get(k.urunId);
     const adim = (karar: GeriAlmaKarari, once: Partial<UrunAlanlari> | null, arsivle: boolean): GeriAlmaAdimi => ({
       urunId: k.urunId,
@@ -996,8 +1008,10 @@ export function geriAlmaPlani(
     else if (k.islem === "guncellendi") a = adim("geri_alindi", geriYazilan(k.once), false);
     else a = adim("arsivlendi", geriYazilan(k.once), true);
     if (alici.has(k.urunId)) a.veren = true;
+    if (a.arsivle) arsiveKalkan.add(k.urunId);
     plan.adimlar.push(a);
   }
+  plan.adimlar.sort((x, y) => x.urunId - y.urunId);
   const adimOf = new Map(plan.adimlar.map((a) => [a.urunId, a]));
   for (const [kopya, urun] of alici) {
     const [v, a] = [adimOf.get(kopya)!, adimOf.get(urun)!];

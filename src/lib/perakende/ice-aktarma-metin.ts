@@ -51,7 +51,8 @@ export interface IceAktarmaMetinleri {
   sorun: Record<IceSorunKodu, string>;
   /** İki ürünlü cümlede arşivdeki ürünün yanına yazılan sözcük (`ARSIVDE_IZI`) */
   /** Barkod numarası olmayan kodun satırda ne olacağı: `sorun` cümlesindeki {sonuc} */
-  barkodSonucu: Record<BarkodSonucu, Record<BarkodSorunu, string>>;
+  /** Harfli kod geçerli barkodun yerine geçmez (`barkod_korundu`): "degistirir"de cümlesi yok */
+  barkodSonucu: Record<Exclude<BarkodSonucu, "degistirir">, Record<BarkodSorunu, string>> & { degistirir: Record<Exclude<BarkodSorunu, "barkod_rakam_degil">, string> };
   arsivdeSozu: string;
   // Sayfa ve ilk adım
   baslik: string;
@@ -197,6 +198,8 @@ const TR: IceAktarmaMetinleri = {
     fiyat_sifir: "Fiyat 0",
     fiyat_sicrama: "Fiyat yarıdan fazla değişiyor: {eski} → {yeni}",
     barkod_degisti: "Barkod değişiyor: {eski} → {yeni}",
+    barkod_korundu:
+      "Barkod hücresinde barkod numarası değil bir kod var: harf ya da işaret içeriyor, tedarikçinin iç kodu olabilir. Kod yazılmaz, ürünün kayıtlı geçerli barkodu {saklanan} yerinde kalır; satırın öbür hücreleri uygulanır. Barkod gerçekten bu kodsa ürün sayfasından değiştirin",
     barkod_devralindi: "Barkod {barkod} bu ürüne geçiyor: geri alınan içe aktarmadan kalan arşivdeki kopyadaydı. Kopya barkodsuz arşivde kalır",
     arsivden_ikiz: "Aynı stok kodlu başka bir ürün de bu dosyayla satışa dönüyor: {urun}. İki kod yalnız sondaki noktayla ayrılıyor; biri fazlaysa aktarmadan sonra onu ürün sayfasından arşivleyin",
     dokum_eski_fatura: "Fiyat faturadan faturaya farklı: en yeni faturanın ({yeniTarih}) fiyatı {yeniFiyat}, liste fiyatı {yeniListe} alındı; {eskiSatir}. satırdaki {eskiTarih} faturasında {eskiFiyat}, liste fiyatı {eskiListe}",
@@ -212,8 +215,6 @@ const TR: IceAktarmaMetinleri = {
     degistirir: {
       barkod_saglama:
         "Satır bu yüzden atlanmaz, kod ürünün kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz. Etiketle karşılaştırın. Kayıtlı barkod kalsın istiyorsanız hücreyi boşaltın",
-      barkod_rakam_degil:
-        "Satır bu yüzden atlanmaz, kod ürünün kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz, bu kod da ancak etikette basılıysa bulunur. Kayıtlı barkod kalsın istiyorsanız hücreyi boşaltın",
       barkod_hane:
         "Satır bu yüzden atlanmaz, kod ürünün kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz. Etiketle karşılaştırın. Kayıtlı barkod kalsın istiyorsanız hücreyi boşaltın",
     },
@@ -372,6 +373,8 @@ const EN: IceAktarmaMetinleri = {
     fiyat_sifir: "Price is 0",
     fiyat_sicrama: "Price changes by more than half: {eski} → {yeni}",
     barkod_degisti: "Barcode changes: {eski} → {yeni}",
+    barkod_korundu:
+      "The barcode cell has a code, not a barcode number: it has letters or symbols and may be the supplier's own item code. The code is not saved, and the product keeps its valid saved barcode {saklanan}; the other cells of the row still apply. If this code really is the barcode, change it on the product page",
     barkod_devralindi: "Barcode {barkod} moves to this product: it was on an archived copy left by an import that was undone. The copy stays archived without it",
     arsivden_ikiz: "Another product with the same SKU also goes back on sale with this file: {urun}. The two SKUs differ only by a dot at the end; if one of them is extra, archive it on its page after the import",
     dokum_eski_fatura: "The price differs between invoices: the newest invoice ({yeniTarih}) was used, price {yeniFiyat}, list price {yeniListe}; the {eskiTarih} invoice on row {eskiSatir} had {eskiFiyat}, list price {eskiListe}",
@@ -387,8 +390,6 @@ const EN: IceAktarmaMetinleri = {
     degistirir: {
       barkod_saglama:
         "The row is not skipped for this and the code replaces the valid barcode saved on the product: scanning the old barcode no longer finds it. Compare with the label. To keep the saved barcode, empty the cell",
-      barkod_rakam_degil:
-        "The row is not skipped for this and the code replaces the valid barcode saved on the product: scanning the old barcode no longer finds it, and this code works only if it is printed on the label. To keep the saved barcode, empty the cell",
       barkod_hane:
         "The row is not skipped for this and the code replaces the valid barcode saved on the product: scanning the old barcode no longer finds it. Compare with the label. To keep the saved barcode, empty the cell",
     },
@@ -511,7 +512,10 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
   return iceAktarmaMetinleri(dil).sorun[s.kod].replace(/\{(\w+)(?:\|([^|}]*)\|([^|}]*))?\}/g, (_, k: string, tek?: string, cok?: string) => {
     const v = p[k];
     if (k === "deger" && v === undefined) return s.deger ?? "";
-    if (k === "sonuc" && barkodKodu(s.kod)) return iceAktarmaMetinleri(dil).barkodSonucu[(v as BarkodSonucu | undefined) ?? "yazilir"][s.kod];
+    if (k === "sonuc" && barkodKodu(s.kod)) {
+      const cumleler: Partial<Record<BarkodSorunu, string>> = iceAktarmaMetinleri(dil).barkodSonucu[(v as BarkodSonucu | undefined) ?? "yazilir"];
+      return cumleler[s.kod] ?? "";
+    }
     if (s.kod === "dokum_tanindi" && k === "okunan") return dokumAciklamasi(p, dil);
     if (s.kod === "dokum_eski_fatura") {
       if (DOKUM_TUTARLARI.has(k)) return typeof v === "number" ? fiyatMetni(v, para, yerel) : iceAktarmaMetinleri(dil).bos;

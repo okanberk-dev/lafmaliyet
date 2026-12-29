@@ -118,6 +118,10 @@ const sayi = (n: number, yerel: string) => n.toLocaleString(yerel);
 /** İngilizcede sayı ve sözün tekili ya da çoğulu ("1 product", "2 products"; mal kabulün metinleriyle aynı kural) */
 const cogul = (n: number, tek: string, cok: string) => `${sayi(n, "en-GB")} ${n === 1 ? tek : cok}`;
 
+/** Eksiye düşen ürünlerin bir kısmı iç depodayken (ya da oraya girecekken) malı hiçbir yerde görünmeyen `n` ürüne ne yapılacağı */
+const caresizTr = (n: number) => (n > 0 ? ` Kalan ${sayi(n, "tr-TR")} ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.` : "");
+const caresizEn = (n: number) => (n > 0 ? ` For the other ${n === 1 ? "product" : cogul(n, "product", "products")}, complete the goods receipt for what arrived, or count ${n === 1 ? "it" : "them"}.` : "");
+
 const TR: StokOzetiMetinleri = {
   baslik: "Stok özeti",
   aciklama: (sube) => `${sube} mağazasında kasanın son bildirdiği stok: kalan, tükenen ve eksiye düşen ürünler.`,
@@ -146,7 +150,7 @@ const TR: StokOzetiMetinleri = {
   acilisYok: "Açılış sayımı henüz yapılmadı",
   eksiUyarisi: (n, depoda) =>
     depoda
-      ? `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü; ${depoda < n ? `${sayi(depoda, "tr-TR")} ürün ` : n > 1 ? "hepsi " : ""}iç depoda var. Satış hep Mağaza'nın stoğundan düşer ve durmaz: iç depodaki ürünleri depo transferiyle Mağaza'ya taşıyın.`
+      ? `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü; ${depoda < n ? `${sayi(depoda, "tr-TR")} ürün ` : n > 1 ? "hepsi " : ""}iç depoda var. Satış hep Mağaza'nın stoğundan düşer ve durmaz: iç depodaki ürünleri depo transferiyle Mağaza'ya taşıyın.${caresizTr(n - depoda)}`
       : `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü. Satış durmaz: gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.`,
   eksiBekleyen: (n, cumle, kalan, depoda, depoyaGelen = 0) => {
     const bas = `Mağaza'da ${sayi(n, "tr-TR")} ürün eksiye düştü. ${cumle}.`;
@@ -156,9 +160,8 @@ const TR: StokOzetiMetinleri = {
         bas,
         `Kasa uygulayınca ${depoyaGelen === n ? "" : `iç depoya girecek ${sayi(depoyaGelen, "tr-TR")} ürünü `}depo transferiyle Mağaza'ya taşıyın.`,
         ...(depoda ? [`Şimdiden iç depoda olan ${sayi(depoda, "tr-TR")} ürünü de depo transferiyle taşıyın.`] : []),
-        ...(caresiz ? [`Kalan ${sayi(caresiz, "tr-TR")} ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.`] : []),
-      ].join(" ");
-    if (depoda) return `${bas} Ondan sonra da eksi kalan ${sayi(depoda, "tr-TR")} ürün iç depoda var: depo transferiyle Mağaza'ya taşıyın.`;
+      ].join(" ") + caresizTr(caresiz);
+    if (depoda) return `${bas} Ondan sonra da eksi kalan ${sayi(depoda, "tr-TR")} ürün iç depoda var: depo transferiyle Mağaza'ya taşıyın.${caresizTr(caresiz)}`;
     return kalan ? `${bas} Ondan sonra da eksi kalan ${sayi(kalan, "tr-TR")} ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.` : bas;
   },
   eksiListesi: "Eksiye düşenleri göster",
@@ -260,7 +263,7 @@ const EN: StokOzetiMetinleri = {
   eksiUyarisi: (n, depoda) => {
     const bas = cogul(n, "product is", "products are") + " below zero on the Shop floor";
     if (!depoda) return `${bas}. Sales don't stop: complete the goods receipt for what arrived, or count ${n === 1 ? "it" : "them"}.`;
-    return `${bas}; ${depoda === n ? (n === 1 ? "it is" : "all of them are") : `${sayi(depoda, "en-GB")} of them ${depoda === 1 ? "is" : "are"}`} in the stockroom. Sales always come out of the Shop floor stock and don't stop: move the stockroom items to the Shop floor with a stock transfer.`;
+    return `${bas}; ${depoda === n ? (n === 1 ? "it is" : "all of them are") : `${sayi(depoda, "en-GB")} of them ${depoda === 1 ? "is" : "are"}`} in the stockroom. Sales always come out of the Shop floor stock and don't stop: move the stockroom items to the Shop floor with a stock transfer.${caresizEn(n - depoda)}`;
   },
   eksiBekleyen: (n, cumle, kalan, depoda, depoyaGelen = 0) => {
     const bas = `${cogul(n, "product is", "products are")} below zero on the Shop floor. ${cumle}.`;
@@ -271,9 +274,8 @@ const EN: StokOzetiMetinleri = {
         bas,
         `After that, ${depoyaGelen === n ? "" : `${cogul(depoyaGelen, "product", "products")} will be in the stockroom: `}move ${onu(depoyaGelen)} to the Shop floor with a stock transfer.`,
         ...(depoda ? [`${cogul(depoda, "product is", "products are")} already in the stockroom: move ${onu(depoda)} with a stock transfer too.`] : []),
-        ...(caresiz ? [`For the other ${caresiz === 1 ? "product" : cogul(caresiz, "product", "products")}, complete the goods receipt for what arrived, or count ${onu(caresiz)}.`] : []),
-      ].join(" ");
-    if (depoda) return `${bas} After that, ${cogul(depoda, "product is", "products are")} still below zero and in the stockroom: move ${depoda === 1 ? "it" : "them"} to the Shop floor with a stock transfer.`;
+      ].join(" ") + caresizEn(caresiz);
+    if (depoda) return `${bas} After that, ${cogul(depoda, "product is", "products are")} still below zero and in the stockroom: move ${depoda === 1 ? "it" : "them"} to the Shop floor with a stock transfer.${caresizEn(caresiz)}`;
     return kalan ? `${bas} After that, ${cogul(kalan, "product is", "products are")} still below zero: complete the goods receipt for what arrived, or count ${kalan === 1 ? "it" : "them"}.` : bas;
   },
   eksiListesi: "Show products below zero",

@@ -4,7 +4,8 @@
 // - bölüm sayımı her yerde seçili gelir; açılış sayımı bekleyen mağazada tam sayım önde kalır;
 // - bölüm yalnız seçilir: bölümü olmayan yerde ilk üç bölüm hazır, varsa sıradaki numarayla tek düğme; seçilmeyen kaydedilmez;
 // - başka yerin bölümü gönderilmez; adet hiçbir yerde yazılmaz;
-// - yakında tam sayılmış yerin yeni tam sayımında toplanmayacağı söylenir, engellenmez.
+// - yakında tam sayılmış yerin yeni tam sayımında toplanmayacağı söylenir, engellenmez;
+// - yanıtı kaybolan açma aynı seçimle yinelenince aynı işlem numarasıyla gider, seçim değişince yeni numara alır.
 // Akışın tamamı gerçek tarayıcıda: scripts/magaza-bolum-sayimi-e2e.ts ve scripts/magaza-bolumleri-e2e.ts. Çalıştırma: npx tsx --test tests/sayim-ac-formu.test.ts
 
 import assert from "node:assert/strict";
@@ -29,6 +30,8 @@ let SayimAcFormu: Form;
 
 const acilan: unknown[] = [];
 const gidilen: string[] = [];
+const islemler: (string | undefined)[] = [];
+let yanitKaybolur = false;
 let yenilenen = 0;
 let acmaSonucu: { ok: false; kod: string; metin: string } | null = null;
 const cihaz = new Map<string, string>();
@@ -41,8 +44,10 @@ before(async () => {
   const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
   sahte(require.resolve("server-only"), {});
   sahte(src("server/actions/magaza-sayim.ts"), {
-    magazaSayimiAc: async (_s: string, g: { bolumler?: number[]; yeni?: number[] }) => {
+    magazaSayimiAc: async (_s: string, g: { bolumler?: number[]; yeni?: number[] }, no?: string) => {
       acilan.push(g);
+      islemler.push(no);
+      if (yanitKaybolur) throw new TypeError("Failed to fetch");
       return acmaSonucu ?? { ok: true, id: 77, ...(g.yeni ? { bolumler: [...(g.bolumler ?? []), ...g.yeni.map((n) => 90 + n)] } : {}) };
     },
   });
@@ -50,8 +55,8 @@ before(async () => {
   ({ SayimAcFormu } = await import("../src/components/magaza/sayim-ac-formu"));
 });
 beforeEach(() => {
-  [acilan, gidilen].forEach((l) => (l.length = 0));
-  [acmaSonucu, yenilenen] = [null, 0];
+  [acilan, gidilen, islemler].forEach((l) => (l.length = 0));
+  [acmaSonucu, yenilenen, yanitKaybolur] = [null, 0, false];
   cihaz.clear();
 });
 
@@ -264,4 +269,21 @@ test("çok bölümde arama; bölümleri düzenle bağlantısı yalnız yetkilide
   assert.equal(isaretli(s, "data-bolumleri-duzenle")[0].props.href, "/panel/magaza/bolumler");
   assert.equal(var_(ac({ bolumler: { magaza: cok } }), "data-bolumleri-duzenle"), false);
   assert.equal(var_(ac({ bolumler: { magaza: MAGAZA } }), "data-bolum-arama"), false);
+});
+
+test("yanıtı kaybolan açma aynı seçimle aynı numarayla yinelenir; seçim değişince ve sayım açıldıktan sonra yeni numara", async () => {
+  const s = ac();
+  numaraSec(s, 1);
+  yanitKaybolur = true;
+  await gonder(s);
+  assert.deepEqual([gidilen, hataYazisi(s)], [[], "Couldn't start the count. Try again."]);
+  await gonder(s);
+  assert.match(islemler[0]!, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.equal(islemler[1], islemler[0]);
+  numaraSec(s, 2);
+  yanitKaybolur = false;
+  await gonder(s);
+  assert.deepEqual(gidilen, ["/panel/magaza/sayim/77"]);
+  await gonder(s);
+  assert.equal(new Set(islemler.slice(1)).size, 3);
 });

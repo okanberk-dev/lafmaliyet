@@ -449,6 +449,9 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
   { message: magazaHata.tr.belge.turSec },
 );
 export type BelgeAcmaGirdisi = z.input<typeof belgeAcmaSemasi>;
+
+/** Açma isteğinin işlem numarası (src/lib/perakende/acma-islemi.ts) */
+export const acmaIslemiSemasi = z.uuid({ message: magazaHata.tr.belge.bilgiGecersiz }).transform((v) => v.toLowerCase());
 export type BelgeAcma = z.output<typeof belgeAcmaSemasi>;
 
 /** Not zorunlu çıkış nedenleri (KP-49): diğer ve kayıp */
