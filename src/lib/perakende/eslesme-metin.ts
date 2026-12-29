@@ -28,8 +28,8 @@ export function eslesmeMetinleri(e: EslesmeSonucu | null | undefined, dil: SubeD
   if (e.bekleyen)
     out.push(
       en
-        ? `${cogul(e.bekleyen, "scan")} matched earlier lost ${e.bekleyen === 1 ? "its" : "their"} product and went back to waiting. If the old barcode is still in use, put it back on the product.`
-        : `Daha önce eşleşmiş ${s(e.bekleyen)} okutma ürününü yitirdi ve yeniden beklemeye döndü. Ürünün eski barkodu hâlâ kullanılıyorsa geri yazın.`,
+        ? `${cogul(e.bekleyen, "scan")} matched earlier lost ${e.bekleyen === 1 ? "its" : "their"} product and went back to waiting. If the old barcode or stock code is still in use, put it back on the product.`
+        : `Daha önce eşleşmiş ${s(e.bekleyen)} okutma ürününü yitirdi ve yeniden beklemeye döndü. Ürünün eski barkodu ya da stok kodu hâlâ kullanılıyorsa geri yazın.`,
     );
   for (const x of e.kapali)
     out.push(

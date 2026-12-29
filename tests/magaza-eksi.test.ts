@@ -128,16 +128,18 @@ const bekleyen = (duzelen: number, ...idler: number[]) => ({ belgeler: idler.map
 test("Bugün'ün satırı: kaç ürün, kaçı iç depoda, çaresi; az kalandan önce, önemli", () => {
   assert.deepEqual(satir(3, 2, "tr"), {
     key: "eksi",
-    metin: "Mağaza'da 3 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); 2 ürün iç depoda var: depo transferiyle taşıyın",
+    metin: "Mağaza'da 3 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); 2 ürün iç depoda var: depo transferiyle taşıyın; kalan 1 ürün için mal kabulü tamamlayın ya da sayın",
     href: MAGAZA_EKSI_YOLU,
     ton: "onay",
   });
   assert.equal(satir(3, 3, "tr").metin, "Mağaza'da 3 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); hepsi iç depoda var: depo transferiyle taşıyın");
   assert.equal(satir(1, 1, "tr").metin, "Mağaza'da 1 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); iç depoda var: depo transferiyle taşıyın");
-  assert.equal(satir(3, 0, "tr").metin, "Mağaza'da 3 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre)");
+  assert.equal(satir(3, 0, "tr").metin, "Mağaza'da 3 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); mal kabulü tamamlayın ya da sayın", "hiçbiri iç depoda değil");
   assert.match(satir(1, 1, "en").metin, /^1 item is below zero on the Shop floor .*; it is in the stockroom: move it with a stock transfer$/);
-  assert.match(satir(3, 2, "en").metin, /^3 items are below zero .*; 2 of them are in the stockroom: move them with a stock transfer$/);
-  assert.match(satir(3, 1, "en").metin, /; 1 of them is in the stockroom: move it with a stock transfer$/);
+  assert.match(satir(3, 2, "en").metin, /^3 items are below zero .*; 2 of them are in the stockroom: move them with a stock transfer; for the other one, complete the goods receipt or count it$/);
+  assert.match(satir(3, 1, "en").metin, /; 1 of them is in the stockroom: move it with a stock transfer; for the other 2, complete the goods receipt or count them$/);
+  assert.match(satir(1, 0, "en").metin, /24 Ara 21:05\); complete the goods receipt or count it$/);
+  assert.match(satir(3, 0, "en").metin, /24 Ara 21:05\); complete the goods receipt or count them$/);
   const hepsi = magazaGunuSatirlari({ ...bos, onay: { id: 1 }, eksi: { urun: 1, depoda: 0, an: "x" }, azKalan: { sayi: 2, an: "x" } }, "tr");
   assert.deepEqual(hepsi.map((x) => x.key), ["onay", "eksi", "az-kalan"]);
   assert.equal(magazaGunuSatirlari(bos, "tr").some((x) => x.key === "eksi"), false);
@@ -154,13 +156,17 @@ test("Bugün'ün satırı: bekleyen transfer karşılıyorsa transfer istenmez, 
   const kalan = satirOf({ urun: 3, depoda: 1, bekleyen: bekleyen(1, 12) }, "tr");
   assert.equal(
     kalan.metin,
-    "Mağaza'da 3 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); transfer #12 tamamlandı, kasanın uygulaması bekleniyor; ondan sonra da eksi kalan 1 ürün iç depoda var: depo transferiyle taşıyın",
+    "Mağaza'da 3 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); transfer #12 tamamlandı, kasanın uygulaması bekleniyor; ondan sonra da eksi kalan 1 ürün iç depoda var: depo transferiyle taşıyın; kalan 1 ürün için mal kabulü tamamlayın ya da sayın",
   );
   assert.equal(kalan.href, MAGAZA_EKSI_YOLU, "kalan ürün varken liste");
-  assert.equal(satirOf({ urun: 3, depoda: 0, bekleyen: bekleyen(1, 12) }, "tr").href, MAGAZA_EKSI_YOLU);
+  const depodaYok = satirOf({ urun: 3, depoda: 0, bekleyen: bekleyen(1, 12) }, "tr");
+  assert.equal(depodaYok.href, MAGAZA_EKSI_YOLU);
+  assert.match(depodaYok.metin, /bekleniyor; ondan sonra da eksi kalan 2 ürün için mal kabulü tamamlayın ya da sayın$/);
+  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: bekleyen(1, 12) }, "en").metin, /apply it; 2 items stay below zero after that: complete the goods receipt or count them$/);
+  assert.match(satirOf({ urun: 2, depoda: 0, bekleyen: bekleyen(1, 12) }, "en").metin, /apply it; 1 item stays below zero after that: complete the goods receipt or count it$/);
   assert.match(satirOf({ urun: 1, depoda: 0, bekleyen: bekleyen(1, 12) }, "en").metin, /^1 item is below zero .*; stock transfer #12 is complete, waiting for the till to apply it$/);
   assert.match(satirOf({ urun: 3, depoda: 2, bekleyen: bekleyen(1, 12) }, "en").metin, /apply it; 2 items stay below zero after that and are in the stockroom: move them with a stock transfer$/);
-  assert.match(satirOf({ urun: 3, depoda: 1, bekleyen: bekleyen(1, 12) }, "en").metin, /apply it; 1 item stays below zero after that and is in the stockroom: move it with a stock transfer$/);
+  assert.match(satirOf({ urun: 3, depoda: 1, bekleyen: bekleyen(1, 12) }, "en").metin, /apply it; 1 item stays below zero after that and is in the stockroom: move it with a stock transfer; for the other one, complete the goods receipt or count it$/);
 });
 
 const depoya = (depoyaGelen: number, duzelen = 0, ...once: BekleyenBelge[]) => ({ belgeler: [...once, { id: 13, tur: "mal_kabul" as const, depo: "Back room" }], duzelen, depoyaGelen });
@@ -172,10 +178,10 @@ test("Bugün'ün satırı: iç depoya giren belge bekliyorsa transfer kasadan so
     "Mağaza'da 1 ürün eksiye düştü (kasanın 24 Ara 21:05 özetine göre); mal kabul #13 (Back room) tamamlandı, kasanın uygulaması bekleniyor; kasa uygulayınca depo transferiyle taşıyın",
   );
   assert.equal(hepsi.href, MAGAZA_EKSI_YOLU, "belge uygulanınca da eksi kalır");
-  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(1) }, "tr").metin, /bekleniyor; kasa uygulayınca iç depoya girecek 1 ürünü depo transferiyle taşıyın$/);
+  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(1) }, "tr").metin, /bekleniyor; kasa uygulayınca iç depoya girecek 1 ürünü depo transferiyle taşıyın; kalan 2 ürün için mal kabulü tamamlayın ya da sayın$/);
   assert.match(satirOf({ urun: 1, depoda: 0, bekleyen: depoya(1) }, "en").metin, /; goods receipt #13 \(Back room\) is complete, waiting for the till to apply it; after that, move it with a stock transfer$/);
-  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(2) }, "en").metin, /; after that, 2 items will be in the stockroom: move them with a stock transfer$/);
-  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(1) }, "en").metin, /; after that, 1 item will be in the stockroom: move it with a stock transfer$/);
+  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(2) }, "en").metin, /; after that, 2 items will be in the stockroom: move them with a stock transfer; for the other one, complete the goods receipt or count it$/);
+  assert.match(satirOf({ urun: 3, depoda: 0, bekleyen: depoya(1) }, "en").metin, /; after that, 1 item will be in the stockroom: move it with a stock transfer; for the other 2, complete the goods receipt or count them$/);
 });
 
 const veri = (x: Partial<StokOzetiEkranVerisi> = {}): StokOzetiEkranVerisi => ({
@@ -207,7 +213,11 @@ test("Stok özeti: uyarı ‘Tümü’ görünümünde de çıkar; listeye ve de
   const metin = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   assert.equal(ciz(veri()), "", "eksi yoksa uyarı yok");
   const tr = ciz(veri({ eksi: { urun: 3, depoda: 2 } }));
-  assert.match(metin(tr), /Mağaza'da 3 ürün eksiye düştü; 2 ürün iç depoda var/);
+  assert.match(metin(tr), /Mağaza'da 3 ürün eksiye düştü; 2 ürün iç depoda var.*depo transferiyle Mağaza'ya taşıyın\. Kalan 1 ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın\./);
+  assert.match(metin(ciz(veri({ eksi: { urun: 3, depoda: 2 } }), "en")), /with a stock transfer\. For the other product, complete the goods receipt for what arrived, or count the product\./);
+  assert.match(metin(ciz(veri({ eksi: { urun: 1, depoda: 0 } }), "en")), /complete the goods receipt for what arrived, or count the product\./);
+  assert.match(metin(ciz(veri({ eksi: { urun: 3, depoda: 1 } }), "en")), /with a stock transfer\. For the other 2 products, complete the goods receipt for what arrived, or count them\./);
+  assert.doesNotMatch(metin(ciz(veri({ eksi: { urun: 3, depoda: 3 } }))), /mal kabul/, "hepsi iç depodaysa mal kabul istenmez");
   assert.match(tr, /href="\/panel\/magaza\/stok\?durum=eksi&yer=magaza"/);
   assert.match(tr, /href="\/panel\/magaza\/depo-transferi"/);
   const depoda = ciz(veri({ eksi: { urun: 1, depoda: 0 }, yerler: [] }));
@@ -224,8 +234,12 @@ test("Stok özeti: uyarı ‘Tümü’ görünümünde de çıkar; listeye ve de
   assert.doesNotMatch(yolda, /href="\/panel\/magaza\/depo-transferi"/);
   assert.doesNotMatch(metin(yolda), /taşıyın|mal kabul/);
   // Karşılamadığı ürünler: iç depodakine transfer, orada olmayana mal kabul
+  const ikiCare = { urun: 4, depoda: 2, bekleyen: bekleyen(1, 12) };
+  assert.match(metin(ciz(veri({ eksi: ikiCare }))), /2 ürün iç depoda var: depo transferiyle Mağaza'ya taşıyın\. Kalan 1 ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın\./);
+  assert.match(metin(ciz(veri({ eksi: ikiCare }), "en")), /move them to the Shop floor with a stock transfer\. For the other product, complete the goods receipt for what arrived, or count the product\./);
   const kalan = ciz(veri({ eksi: { urun: 3, depoda: 2, bekleyen: bekleyen(1, 12) } }));
   assert.match(metin(kalan), /bekleniyor\. Ondan sonra da eksi kalan 2 ürün iç depoda var: depo transferiyle Mağaza'ya taşıyın\./);
+  assert.doesNotMatch(metin(kalan), /mal kabul/);
   assert.match(kalan, /href="\/panel\/magaza\/depo-transferi\/12"[\s\S]*href="\/panel\/magaza\/depo-transferi"/);
   assert.match(metin(ciz(veri({ eksi: { urun: 3, depoda: 0, bekleyen: bekleyen(1, 12) } }))), /Ondan sonra da eksi kalan 2 ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın\./);
 
@@ -243,6 +257,7 @@ test("Stok özeti: uyarı ‘Tümü’ görünümünde de çıkar; listeye ve de
     { urun: 3, depoda: 0, bekleyen: depoya(1) },
     { urun: 4, depoda: 0, bekleyen: depoya(2, 1, { id: 12, tur: "transfer" }) },
     { urun: 3, depoda: 1, bekleyen: depoya(2) },
+    ikiCare,
     { urun: 1, depoda: 1 },
     { urun: 3, depoda: 2 },
     { urun: 3, depoda: 3 },

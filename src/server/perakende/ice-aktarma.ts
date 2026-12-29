@@ -78,8 +78,8 @@ import { xlsxOku } from "@/server/tablo/xlsx-oku";
 import { UserError } from "@/server/user-error";
 
 import { geriArsivlenenOku } from "./geri-arsivlenen";
-import { acikBelgeleriKilitle, baglananOkutmalariBeklet, stoktaKullanilanUrunler, tanitilanBarkodlariBagla } from "./stok-belgesi";
-import { alanAdiMetni, kapi, kdvVarsayilaniOku, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, tekilIhlali, tutarMetni, URUN_KILIDI, urunEtiketi, yalnizAzEsigi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
+import { acikBelgeleriKilitle, baglananOkutmalariBeklet, stoktaKullanilanUrunler, tanitilanBarkodlariBagla, type TanitilanKodlar } from "./stok-belgesi";
+import { alanAdiMetni, kapi, kdvVarsayilaniOku, kimlikGecerli, maliyetGorur, PARTI, subeKilitle, TANITAN_ALANLAR, tekilIhlali, tutarMetni, URUN_KILIDI, urunEtiketi, yalnizAzEsigi, type KatalogKisisi, type KatalogSubesi, type Satir } from "./katalog";
 
 /**
  * Perakende kataloğunun toplu içe aktarması (KP-21; docs/PERAKENDE-KATALOG.md §10): önizleme, yeniden önizleme, uygulama,
@@ -603,9 +603,9 @@ export async function iceAktarmaUygula(kisi: KatalogKisisi, subeId: string, akta
       if (t.olusturanId !== kisi.id) throw new UserError(ICE_BASKASININ);
       if (t.bayat) throw new UserError(ICE_SURE_DOLDU);
       if (t.planOzeti !== planOzeti) throw new UserError(ICE_DEGISTI);
-      // Bekleyen barkod: barkodu ya da birimi yazan planda açık stok belgeleri üründen önce kilitlenir. Sayılar önizlenen
+      // Bekleyen barkod: barkodu, stok kodunu ya da birimi yazan planda açık stok belgeleri üründen önce kilitlenir. Sayılar önizlenen
       // planındır; plan aşağıda aynı çıkmazsa hiçbir şey yazılmaz
-      const belgeler = barkodYazar(t.sayilar) ? await acikBelgeleriKilitle(tx, guncel.id) : [];
+      const belgeler = urunTanitir(t.sayilar) ? await acikBelgeleriKilitle(tx, guncel.id) : [];
       await urunleriKilitle(tx, guncel.id, Array.isArray(t.hedef) ? t.hedef.filter(kimlikGecerli) : []);
       const p = await planHesapla(tx, guncel, maliyet, t.girdi);
       if (p.ozet !== t.planOzeti) throw new UserError(ICE_DEGISTI);
@@ -614,7 +614,7 @@ export async function iceAktarmaUygula(kisi: KatalogKisisi, subeId: string, akta
       await planiYaz(tx, kisi, guncel, t.id, t.dosyaAdi, p, at);
       // Kasaya giden kalemler değişti (KP-22): şubenin menü işareti aynı işlemde. Az kalan eşiği de kalemdedir
       await touchBranchMenu(tx, [guncel.id], at);
-      const eslesme = barkodYazar(p.plan.sayilar) ? await tanitilanBarkodlariBagla(tx, kisi, guncel.id, belgeler, tanitilanBarkodlar(p)) : null;
+      const eslesme = urunTanitir(p.plan.sayilar) ? await tanitilanBarkodlariBagla(tx, kisi, guncel.id, belgeler, tanitilanKodlar(p)) : null;
       const sayilar: IceSayilar = eslesme ? { ...p.plan.sayilar, eslesme } : p.plan.sayilar;
       const [r] = await tx
         .update(A)
@@ -632,16 +632,19 @@ export async function iceAktarmaUygula(kisi: KatalogKisisi, subeId: string, akta
 /** İşlem yalnız ürünün az kalan eşiğini mi yazıyor (ekleme ve arşivden alma değil) */
 const yalnizEsikIslemi = (i: Islem): boolean => i.tur === "guncelle" && yalnizAzEsigi(Object.keys(i.sonra));
 
-/** Plan ürün ekliyor, arşivden alıyor ya da bir ürünün barkodunu, satış birimini değiştiriyor mu (yalnız fiyat yazan plan değil) */
-const barkodYazar = (v: IceSayilar) => v.yeni > 0 || v.arsivden > 0 || !!v.alanlar.barkod || !!v.alanlar.satisBirimi;
+/** Yazılan alanlar arasında ürünün okutmayla bulunmasını değiştiren var mı (`TANITAN_ALANLAR`) */
+const tanitir = (alanlar: object) => TANITAN_ALANLAR.some((x) => Object.hasOwn(alanlar, x));
 
-/** Planın tanıttığı barkodlar: eklenen ve arşivden alınan ürünün barkodu; barkodu ya da birimi değişenin eskisi ve yenisi */
-function tanitilanBarkodlar(p: PlanSonucu): (string | null)[] {
-  const byId = new Map(p.katalog.map((u) => [u.id, u.barkod]));
+/** Plan ürün ekliyor, arşivden alıyor ya da bir ürünün barkodunu, stok kodunu, satış birimini değiştiriyor mu (yalnız fiyat yazan plan değil) */
+const urunTanitir = (v: IceSayilar) => v.yeni > 0 || v.arsivden > 0 || tanitir(v.alanlar);
+
+/** Planın tanıttığı kodlar: eklenen ve arşivden alınan ürününkiler; barkodu, stok kodu ya da birimi değişenin eskisi ve yenisi */
+function tanitilanKodlar(p: PlanSonucu): TanitilanKodlar[] {
+  const byId = new Map(p.katalog.map((u) => [u.id, u]));
   return p.plan.islemler.flatMap((i) => {
-    if (i.tur === "ekle") return [i.sonra.barkod];
-    if (i.tur === "guncelle" && !Object.hasOwn(i.sonra, "barkod") && !Object.hasOwn(i.sonra, "satisBirimi")) return [];
-    return [byId.get(i.id) ?? null, i.sonra.barkod ?? null];
+    if (i.tur === "ekle") return [i.sonra];
+    if (i.tur === "guncelle" && !tanitir(i.sonra)) return [];
+    return [byId.get(i.id) ?? {}, i.sonra];
   });
 }
 
@@ -852,9 +855,9 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
       if (!t) throw new UserError(ICE_TASLAK_YOK);
       await geriUygunlugu(tx, kisi, guncel.id, t);
       const gunlukSatirlari = await tx.select({ id: K.urunId, islem: K.islem, once: K.once }).from(K).where(eq(K.aktarmaId, t.id));
-      const barkodDoner = (once: unknown) => !!once && typeof once === "object" && (Object.hasOwn(once, "barkod") || Object.hasOwn(once, "satisBirimi"));
+      const koduDoner = (once: unknown) => !!once && typeof once === "object" && tanitir(once);
       // Açık stok belgeleri üründen önce (uygulamadaki sıra); yalnız fiyat yazmış aktarmada kilit yok
-      const belgeler = gunlukSatirlari.some((x) => x.islem !== "guncellendi" || barkodDoner(x.once)) ? await acikBelgeleriKilitle(tx, guncel.id) : [];
+      const belgeler = gunlukSatirlari.some((x) => x.islem !== "guncellendi" || koduDoner(x.once)) ? await acikBelgeleriKilitle(tx, guncel.id) : [];
       await urunleriKilitle(tx, guncel.id, gunlukSatirlari.map((x) => x.id));
       const { plan, katalog, ozet } = await geriPlanHesapla(tx, guncel, t.id);
       if (ozet !== planOzeti) throw new UserError(ICE_DEGISTI);
@@ -885,14 +888,14 @@ export async function iceAktarmaGeriAl(kisi: KatalogKisisi, subeId: string, akta
            where k.aktarma_id = ${t.id} and k.urun_id = v.urun_id`),
       );
       // Arşivlenen ürüne (eklenmiş ya da arşivden dönmüş) sonradan bağlanmış okutma yeniden bekler: ürün barkodunu tutar ama
-      // artık tanınmaz (`geriArsivlenenOku`); barkodu ya da birimi eski haline dönen ürünün kodları güncel kataloğa göre eşlenir
+      // artık tanınmaz (`geriArsivlenenOku`); barkodu, stok kodu ya da birimi eski haline dönen ürünün kodları güncel kataloğa göre eşlenir
       await baglananOkutmalariBeklet(tx, kisi, belgeler, yazilan.filter((a) => a.arsivle).map((a) => a.urunId));
       await tanitilanBarkodlariBagla(
         tx,
         kisi,
         guncel.id,
         belgeler,
-        yazilan.filter((a) => barkodDoner(a.once)).flatMap((a) => [byId.get(a.urunId)!.barkod, a.once?.barkod ?? null]),
+        yazilan.filter((a) => koduDoner(a.once)).flatMap((a) => [byId.get(a.urunId)!, a.once ?? {}]),
       );
 
       const gunluk: GunlukSatiri[] = [];

@@ -302,6 +302,9 @@ test("depo transferi: yol, alt satırda yerler (Mağaza şubenin dilinde), kayna
   const en = fisMetinleri("en");
   assert.equal(tr.kaynakUyarisi(2, "21 Ara 10:00"), "Kaynakta bilinen adetten fazlası aktarılıyor (2 ürün). Kasanın 21 Ara 10:00 tarihli bildirimine göre; transfer yine de tamamlanabilir");
   assert.equal(en.kaynakUyarisi(2, "21 Dec 10:00"), "More than the last known quantity at the source is being moved (2 products). Based on the till's report from 21 Dec 10:00; you can still complete the transfer");
+  // Bilinen adede kasayı bekleyen belge girdiyse cümle söyler: Stok özeti'ndeki sayıdan farkının nedeni budur
+  assert.equal(tr.kaynakUyarisi(2, "21 Ara 10:00", true), "Kaynakta bilinen adetten fazlası aktarılıyor (2 ürün). Kasanın 21 Ara 10:00 tarihli bildirimine ve henüz uygulamadığı belgelere göre; transfer yine de tamamlanabilir");
+  assert.equal(en.kaynakUyarisi(2, "21 Dec 10:00", true), "More than the last known quantity at the source is being moved (2 products). Based on the till's report from 21 Dec 10:00 and the documents it hasn't applied yet; you can still complete the transfer");
   // Geri çekilen ya da uygulanmış transferin düzeltmesi ters yönde transferdir; sayım ve stok çıkışı önerilmez. Öbür fişler eskisi gibi
   const uygulanmis = magazaHata.tr.belge.gecis.uygulandiGeriCekilmez;
   assert.deepEqual(fisEylemHatasi(uygulanmis.transfer), { kod: "uygulandi" });

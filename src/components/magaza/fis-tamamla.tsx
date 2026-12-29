@@ -45,7 +45,7 @@ interface Veri extends CihazVerisi {
   ozet: { urun: number; adet: number };
   engeller: TamamlamaEngeli[];
   dosyaOlayi: number | null;
-  kaynakUyarisi: { satirlar: { ad: string; aktarilan: number; bilinen: number }[]; toplam: number; an: string } | null;
+  kaynakUyarisi: { satirlar: { ad: string; aktarilan: number; bilinen: number }[]; toplam: number; an: string; bekleyen?: true } | null;
   kaynagaBak: boolean;
   bolumSorulari: { urunId: number; ad: string; adet: number; bolumler: { id: number; ad: string }[] }[];
 }
@@ -305,7 +305,7 @@ export function FisTamamla({
               {veri.kaynakUyarisi ? (
                 <div className="rounded-card bg-warn-soft px-4 pt-3 pb-1 text-sm text-ink" role="status" data-kaynak-uyarisi="">
                   <p className="font-medium" data-kaynak-uyarisi-cumlesi="">
-                    {fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil, saatDilimi))}
+                    {fm.kaynakUyarisi(veri.kaynakUyarisi.toplam, anMetni(veri.kaynakUyarisi.an, dil, saatDilimi), veri.kaynakUyarisi.bekleyen)}
                   </p>
                   <details data-kaynak-urunleri="">
                     <summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-2">{fm.kaynakUrunleri(veri.kaynakUyarisi.toplam)}</summary>

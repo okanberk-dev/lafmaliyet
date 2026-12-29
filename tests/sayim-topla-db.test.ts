@@ -1151,7 +1151,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     await okut(fis, [[K1, 4], [dolgu, 2]], 50);
     const [vazo] = await urunAc(1, { barkod: K1 });
     await urunAc(1, { barkod: K2 });
-    await db.transaction(async (tx) => b.tanitilanBarkodlariBagla(tx, kisi.mudur, SUBE, [await belgeOku(fis)], [K1, K2]));
+    await db.transaction(async (tx) => b.tanitilanBarkodlariBagla(tx, kisi.mudur, SUBE, [await belgeOku(fis)], [{ barkod: K1 }, { barkod: K2 }]));
     const l = [[ilk, "Ön"]] as const;
     const o = await onizle(l);
     assert.deepEqual([o.acikMal, o.sorular.fisler, o.yanitsiz], [[{ belge: fis, transfer: false, urun: 2, adet: 6 }], [], 0], "ürünlerinin hepsi stoğa girmiş belge söylenmez");
