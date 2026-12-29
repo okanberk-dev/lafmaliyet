@@ -577,6 +577,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // stok çıkışı adetleri (yalnız okur; yalnız yönetici; çağıran sayfa yalnız seçili perakende şubede iner, kafede, "Tümü"de ve
     // online kanalda raporun kafe yolu bugünkü gibi: tests/kacak-magaza-db.test.ts)
     "src/server/perakende/kacak.ts",
+    // Belgenin kasada olmayan ürünleri: belgenin satırlarındaki ürünler ve kasanın son stok bildirimindeki kimlikler (yalnız okur;
+    // miktar dönmez). Yalnız stok belgesinin veri katmanı kapıdan sonra çağırır (tests/kasada-yok-db.test.ts)
+    "src/server/perakende/kasada-yok.ts",
     // Ürünün son bilinen yeri: uygulanmış sayımların okutmalarındaki raf notu ve bölüm (yalnız okur; belgeye yazmaz, miktar
     // okumaz). Ürün bul'un kartı ve kasanın menü kalemi, stoğu açık mağaza dışında okutmalara inmez (tests/raf-yeri-db.test.ts)
     "src/server/perakende/raf-yeri.ts",
