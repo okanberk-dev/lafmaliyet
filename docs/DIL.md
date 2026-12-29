@@ -166,7 +166,9 @@ kutusu Türkçe yazımı okur. `sayiOku` iki türlü okunan yazıda sayı değil
 ile sarılır, tutarları da Türkçe yazılır. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
 (`src/lib/dil/taslak-sayi.ts`). Dil form açıkken değişirse kutudaki yazım yazıldığı dilde okunur, yeni dilde yazılır
 (`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez. Ayarlar'da iki türlü okunan noktalı tutar ("1.250") boşalır
-ve yeniden sorulur, boşu da kaydedilen kutuda kayıtlı değere döner; yüzde ve virgüllü ondalık ("0,35") olduğu gibi kalır (`fields.ts` ›
+ve yeniden sorulur. Öbür kutularda yazılan kaybolmaz: İngilizcede iki türlü okunan yazım Türkçeye geçince soru işaretiyle kalır
+("1.250?"), kutu hangisi olduğunu sorar, geri dönünce işaret kalkar (`sayisizYazim`). Ayarlar'da boşu da kaydedilen kutu
+kayıtlı değere döner; yüzde ve virgüllü ondalık ("0,35") olduğu gibi kalır (`fields.ts` ›
 `yazimiCevir`). Tutar, miktar ya da ölçüm kutusu olan her form bunu
 çağırır; `tests/dil-form-acikken.test.ts` listede olmayan yeni kullanımı yakalar.
 

@@ -31,10 +31,10 @@ test("Türkçe biçim bugünkü işlevlerin kendisi; tanınmayan dil Türkçe", 
   assert.equal(tr.sayiOku, parseNumberTR);
   assert.equal(tr.yuzdeOku, parsePercentInput);
   assert.equal(tr.yuzdeGirdisi, formatPercentInput);
-  assert.equal(tr.adetOku, parseCount);
+  assert.equal(tr.adetOku, ORTAK_TR.adetOku);
   assert.equal(tr.adetGirdisi, countText);
   // Sayım kutusunun Türkçe okuyucusu ve yazarı bu ikisidir (sayim/logic.ts dilin biçiminden alır)
-  assert.equal(ORTAK_TR.adetOku, parseCount);
+  for (const unit of ["KG", "ADET"]) for (const s of ["1.500", "1,5", "1.500,25", "12", "0", "x", ""]) assert.equal(ORTAK_TR.adetOku(s, unit), parseCount(s, unit), `${s} ${unit}`);
   assert.equal(ORTAK_TR.adetGirdisi, countText);
   for (const unit of ["KG", "LT", "ADET", "DİLİM"])
     for (const s of ["1.500", "1,5", "1.500,25", "12", "0", "x"]) assert.equal(formQty({ id: 1, archived: false, qty: null, unitNow: unit, countUnit: unit }, s), parseCount(s, unit), `${s} ${unit}`);

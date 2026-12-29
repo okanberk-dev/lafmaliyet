@@ -4,6 +4,16 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.200.0 (29 Aralık 2026)
+
+- Mağazada okutulan barkod bulunamazsa ya da katalogda yoksa el terminali artık kalın hata sesi çalar. Tiz bip yalnız kabul edilen okutmada çalar.
+- Mağazada toplu fiyat değişikliğinden sonra etiketin nereden basılacağı yazar. Yanındaki "A4 etiket PDF'i" düğmesi yalnız fiyatı değişen ürünlerin etiketini hazırlar.
+- Kenya mağazasının haftalık özeti gidemezse Ayarlar › Günlük işler bunu ve nedenini söyler.
+- Fişteki "Tutar alışılmadık büyük" uyarısının sınırı artık şubenin parasına göredir: Kenya'da 60.000 KES.
+- Form açıkken dil değişince iki türlü okunabilen sayı ("1.250") artık sorulmadan bin iki yüz elli sayılmaz; kutu hangisi olduğunu sorar.
+- Kenya mağazasının hesap e-postalarında ve bulunamayan sayfada artık kafenin adı ve işareti değil, kendi adı ve işareti var.
+- Kaldırılan "Tahmin" sayfasının eski bağlantısı artık hata vermez, ana sayfaya gider.
+
 ## 0.199.0 (29 Aralık 2026)
 
 - Panel ya da internet kapalıyken kasada bekleyen mal girişleri artık 14 güne kadar kendi gününe yazılır. Aynı mal panelden de girilmişse işlem geçmişi "iki kez sayılmış olabilir" der.

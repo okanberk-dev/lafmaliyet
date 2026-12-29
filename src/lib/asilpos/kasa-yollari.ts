@@ -20,6 +20,8 @@ export const KASA_YONETIM = {
   ayarlarVeYedek: "Ayarlar ve yedek",
   musteriEkrani: "Müşteri ekranı",
   personel: "Personel",
+  /** Etiket yazıcısının ekranı, yalnız mağaza kasasında */
+  etiket: "Etiket",
 } as const;
 
 /** `Yönetim › <bölüm>`. dil-sabit-blok: kasanın Türkçe ekran adları */

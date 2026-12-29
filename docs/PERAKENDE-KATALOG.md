@@ -473,6 +473,10 @@ adıyla bildirilir; değişen üründe rev + 1, değişmeyende aynı. İşlem ge
 "Toplu vergi kodu: 12 ürün, B", Türkiye'de "Toplu KDV oranı: 12 ürün, %20" (boşsa "mağazanın oranı"); ürün başına satır da
 Türkiye'de "KDV oranı (toplu)" der.
 
+Fiyat işleminin sonucunda, şubede etiket açıksa, etiketin iki yolu yazar: "Etiket yazıcısı için: kasada Yönetim › Etiket ›
+Fiyatı değişenler" ve yanında "A4 etiket PDF'i" düğmesi. Düğme etiket penceresini (§9.10) yalnız fiyatı değişen ürünlerle açar
+(`TopluUygulama.kimlikler`); atlananlar ve değişmeyenler basılmaz. Kasanın etiket yazıcısını anlatan satır etiket penceresinde de var.
+
 Fiyatı bugün olduğu gibi yönetici ve müdür (yalnız kendi şubesinin) yazar; işlem geçmişine adıyla düşer. Rol tablosu (KP-56)
 bunu varsayımla korur; sahibin yanıtı bekleniyor (S13, §4).
 

@@ -165,12 +165,13 @@ const cut = (v: string) => (v.length > 300 ? `${v.slice(0, 299)}…` : v);
  */
 export async function runWeeklyStep(now: Date, o: { deadlineAt: number }): Promise<WeeklyRunResult> {
   const r = await runFirmWeekly(now, o);
-  // Yabancı para birimli kasaların ayrı özetleri işletme geneli özetten SONRA, kalan süreyle (PN09); sonuçları adımı
-  // değiştirmez (Son gönderimler'de ve sunucu günlüğünde). Kendi süre sınırıyla beklenir: veritabanı yavaşlasa da
-  // işletme geneli özetin sonucu adımın sınırından önce döner (yarıda kalan şube özeti arka planda biter ya da düşer)
-  const yabanci = runForeignWeeklies(now, o).catch((e) => console.error("[haftalik] yabancı şube özetleri", e));
+  // Yabancı para birimli kasaların ayrı özetleri işletme geneli özetten SONRA, kalan süreyle (PN09); gidemeyeni adım şubenin
+  // adıyla söyler (weeklyStep). Kendi süre sınırıyla beklenir: veritabanı yavaşlasa da işletme geneli özetin sonucu adımın
+  // sınırından önce döner (yarıda kalan şube özeti arka planda biter ya da düşer; o ana kadar bitenler sonuçta kalır)
+  const subeler: NonNullable<WeeklyRunResult["subeler"]> = [];
+  const yabanci = runForeignWeeklies(now, o, subeler).catch((e) => console.error("[haftalik] yabancı şube özetleri", e));
   await capped(yabanci, o.deadlineAt - Date.now(), undefined);
-  return r;
+  return subeler.length ? { ...r, subeler: [...subeler] } : r;
 }
 
 /** İşletme geneli haftalık özet (Türk lirası; bugünkü gönderim) */
@@ -250,36 +251,42 @@ export const WEEKLY_BRANCH_LOG_PREFIX = "haftalik-sube:";
  * ayrı e-posta, işletme geneli özetin alıcılarına (etkin yöneticiler), şubenin parasıyla ve yalnız ekranı o para biriminde
  * açık kaynaklarla (buildForeignWeekly). İşletme geneli özetle aynı kurallar: canlıda, pazartesi–çarşamba, ayar açık,
  * Resend kurulu; haftada bir kez (kayıt "haftalik-sube:<hafta>:<şube>", şubenin kaydı); açıkça reddedilen ertesi gün
- * yeniden denenir, belirsiz asla. Süre yetmezse kalan kasa yarına kalır. Yabancı kasa yokken (bugün) hiçbir şey okunmaz
+ * yeniden denenir, belirsiz asla. Süre yetmezse kalan kasa yarına kalır. Yabancı kasa yokken hiçbir şey okunmaz. Her kasanın
+ * sonucu bittikçe `subeler`e eklenir; birinin hatası ötekini durdurmaz
  */
-async function runForeignWeeklies(now: Date, o: { deadlineAt: number }): Promise<void> {
+async function runForeignWeeklies(now: Date, o: { deadlineAt: number }, subeler: NonNullable<WeeklyRunResult["subeler"]>): Promise<void> {
   const week = weekInfo(businessDate(now));
   if (!isProductionRuntime() || week.weekday > WEEKLY_LAST_WEEKDAY || !isEmailConfigured()) return;
   const foreign = yabanciKasalar(await listBranches());
   if (!foreign.length || !(await loadWeeklySettings()).enabled) return;
   for (const sube of foreign) {
-    if (o.deadlineAt - Date.now() < WEEKLY_COLLECT_MS + WEEKLY_SEND_MS + 1_500) return;
-    await sendForeignWeekly(now, week, sube, o.deadlineAt);
+    const sonuc = await sendForeignWeekly(now, week, sube, o.deadlineAt).catch((e): WeeklyRunResult => {
+      console.error("[haftalik]", sube.id, e);
+      return { status: "error", weekday: week.weekday, error: `özet hazırlanamadı; ${weeklyRetryText(week.weekday)}` };
+    });
+    subeler.push({ ad: sube.name, sonuc });
   }
 }
 
-async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, sube: BranchRow, deadlineAt: number): Promise<void> {
+async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, sube: BranchRow, deadlineAt: number): Promise<WeeklyRunResult> {
+  const { weekday } = week;
   const historyKey = haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id);
-  if ((await loadWeeklyHistory(historyKey)).weeks[week.id]) return;
+  if ((await loadWeeklyHistory(historyKey)).weeks[week.id]) return { status: "skip", weekday };
   const key = haftalikKayitAnahtari(WEEKLY_BRANCH_LOG_PREFIX, week.id, sube.id);
   const row = await weekRow(week.id, key);
   const state = claimStateOf(asClaim(row), Date.now());
-  if (state === "sent" || state === "busy" || state === "unknown") return;
+  if (state === "sent" || state === "busy" || state === "unknown") return { status: "skip", weekday };
+  if (deadlineAt - Date.now() < WEEKLY_COLLECT_MS + WEEKLY_SEND_MS + 1_500) return { status: "late", weekday };
   const { summary, allFailed, ozetDilde } = await buildForeignWeekly(now, sube, { budgetMs: okumaSuresi(deadlineAt) });
-  if (allFailed) return void console.error("[haftalik]", sube.id, "hiçbir bilgi okunamadı");
+  if (allFailed) return { status: "error", weekday, error: `hiçbir bilgi okunamadı; ${weeklyRetryText(weekday)}` };
   const [recipients, notify] = await Promise.all([weeklyRecipients(sube.id), loadNotifySettings()]);
-  if (!recipients.length) return;
+  if (!recipients.length) return { status: "norecipient", weekday };
   // Yalnız bu şubeyi anlatır: şubenin markasıyla (işletme geneli özet kafelerin markasıyla kalır)
   const marka = epostaMarkasi(sube);
   const to = recipients.map((r) => r.email);
   const { tr, ileti } = await dillerde(to, async (dil) => renderWeekly(await ozetDilde(dil, okumaSuresi(deadlineAt)), { today: week.day, sube: sube.name, marka, dil }));
   const { subject } = tr;
-  if (deadlineAt - Date.now() < 1_500) return;
+  if (deadlineAt - Date.now() < 1_500) return { status: "late", weekday };
   const db = getDb();
   let id: number | undefined;
   const { res } = await dileGoreGonder(
@@ -287,7 +294,7 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
     { from: markaliGonderen(resolveFrom(notify.from), marka), to, hesapsiz: "tr", ileti, idempotencyKey: `haftalik-${week.id}-${sube.id}-${week.weekday}`, isaretAnahtari: `haftalik-${week.id}-${sube.id}`, belirsizGitmisSayilir: true, branchId: sube.id, sahiplen: async () => (id = await haftayiSahiplen(state, key, { subject, to, branchId: sube.id })) !== undefined },
     { timeoutMs: Math.max(1, Math.min(WEEKLY_SEND_MS, deadlineAt - Date.now() - 300)), attempts: 1, deadlineAt: deadlineAt - 300 },
   );
-  if (id === undefined) return;
+  if (id === undefined) return { status: "skip", weekday };
   if (!res.ok) {
     const msg = sendFailureText(res);
     if (res.uncertain) console.error("[haftalik]", sube.id, "gönderim belirsiz:", res.error);
@@ -296,7 +303,7 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
       .set({ error: cut(`${res.uncertain ? CLAIM_UNCERTAIN : CLAIM_RETRY} ${msg}`), sentAt: new Date() })
       .where(eq(s.notificationLog.id, id))
       .catch((e) => console.error("[haftalik] kayıt", e));
-    return;
+    return { status: res.uncertain ? "uncertain" : "retry", weekday, error: msg };
   }
   try {
     await db.update(s.notificationLog).set({ ok: true, error: null, sentAt: new Date() }).where(eq(s.notificationLog.id, id));
@@ -311,6 +318,7 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
     console.error("[haftalik]", sube.id, "gönderildi, kayıt yazılamadı", e);
   }
   await logActivity(null, "Haftalık özet (otomatik)", `${subject} → ${to.length} adres`);
+  return { status: "sent", weekday, items: summary.items.length };
 }
 
 /**

@@ -256,8 +256,8 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
     // Türkiye'de aynı fiş bugünkü metinle (kuruşuyla)
     const tr = await blok("tuzla", foto.keKesirBuyuk);
     assert.ok(tr.ok);
-    assert.match(duz(tr.text), /- Kalemlerin toplamı 20\.000 ₺, fiş toplamı 25\.000,50 ₺; toplamı fişle karşılaştırın\./);
-    assert.match(duz(tr.text), /- Tutar alışılmadık büyük \(25\.000,50 ₺\); fişle karşılaştırın\./);
+    assert.match(duz(tr.text), /- Kalemlerin toplamı 20\.000 ₺, fiş toplamı 65\.000,50 ₺; toplamı fişle karşılaştırın\./);
+    assert.match(duz(tr.text), /- Tutar alışılmadık büyük \(65\.000,50 ₺\); fişle karşılaştırın\./);
   });
 
   test("(b) sohbet ucu ekranın şubesinin parasıyla: çerez ya da sayfanın şubesi; Tümü'de ana para birimi", async () => {
