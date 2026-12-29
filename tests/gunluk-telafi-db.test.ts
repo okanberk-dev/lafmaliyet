@@ -39,8 +39,12 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
   /** Giden e-postaların metni; Resend gibi aynı tekil anahtar ikinci kez gitmez */
   let metinler: string[] = [];
   const anahtarlar = new Set<string>();
-  /** E-posta servisinin yanıtı: "red" iletiyi geri çevirir, "kopuk" yanıt vermez ama ileti gitmiştir */
-  let postaDurumu: "ok" | "red" | "kopuk" = "ok";
+  /** Alıcısıyla: aynı ödeme kimin iletisinde kaç kez */
+  let giden: { to: string[]; text: string }[] = [];
+  /** E-posta servisinin yanıtı: "red" iletiyi geri çevirir, "kopuk" yanıt vermez ama ileti gitmiştir, "kayip" gitmemiştir */
+  let postaDurumu: "ok" | "red" | "kopuk" | "kayip" = "ok";
+  /** Yalnız bu adresin iletisi geri çevrilir */
+  let redAlici = "";
   const gercekFetch = globalThis.fetch;
 
   before(async () => {
@@ -73,10 +77,12 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       const hedef = new URL(String(input));
       if (hedef.hostname === "127.0.0.1") return gercekFetch(input, init);
       if (hedef.hostname === "api.resend.com") {
-        if (postaDurumu === "red") return Response.json({ message: "Invalid `to` field." }, { status: 422 });
+        if (postaDurumu === "kayip") throw new TypeError("fetch failed");
+        if (postaDurumu === "red" || (redAlici && String(init?.body).includes(redAlici))) return Response.json({ message: "Invalid `to` field." }, { status: 422 });
         const anahtar = (init?.headers as Record<string, string>)["Idempotency-Key"];
         if (!anahtarlar.has(anahtar)) {
-          const ileti = JSON.parse(String(init?.body)) as { subject: string; text: string };
+          const ileti = JSON.parse(String(init?.body)) as { subject: string; text: string; to: string[] };
+          giden.push(ileti);
           epostalar.push(ileti.subject);
           metinler.push(ileti.text);
         }
@@ -111,8 +117,10 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     pushlar = [];
     epostalar = [];
     metinler = [];
+    giden = [];
     anahtarlar.clear();
     postaDurumu = "ok";
+    redAlici = "";
     durum = 200;
     pushDurumu = 201;
     telafi.telafiyiSifirla();
@@ -316,9 +324,9 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
 
   // ---------------------------------------------------------------- Kesintiye denk gelen gönderim
 
-  const odeme = async (ad: string) => {
+  const odeme = async (ad: string, ek: Partial<typeof s.reminders.$inferInsert> = {}) => {
     const { todayTR } = await import("../src/lib/reminders");
-    await db.insert(s.reminders).values({ title: ad, kind: "kira", amount: 1000, dueDate: todayTR(), anchorDate: todayTR(), repeat: "none", remindDaysBefore: 0 });
+    await db.insert(s.reminders).values({ title: ad, kind: "kira", amount: 1000, dueDate: todayTR(), anchorDate: todayTR(), repeat: "none", remindDaysBefore: 0, ...ek });
   };
   /** Sabah e-postasının baştan başlayan günü: yalnız "Kira" ödemesi, tek alıcı */
   const sabah = async () => {
@@ -388,6 +396,103 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     assert.equal((await calistir()).status, "sent");
     assert.deepEqual([iceren("Kira"), iceren("Elektrik")], [2, 1]);
     assert.equal((await db.select().from(s.notificationLog).where(sql`key like 'dil:%'`)).length, 0, "eski günün işareti silindi");
+  });
+
+  const fatura = async (ad: string) => {
+    // Fatura bölümü anıyla ayrılır: iki kayıt aynı milisaniyeye düşmesin
+    await new Promise((r) => setTimeout(r, 20));
+    await db.insert(s.invoices).values({ date: "2026-12-28", supplier: ad, category: "Komisyon", amount: 60, payable: 72, origin: "parasut" });
+  };
+  /** Bir gün geçti: kayıtlar ve faturalar bir gün geride, Resend'in anahtarları eskidi */
+  const birGunGecer = async () => {
+    const { addDays, todayTR } = await import("../src/lib/reminders");
+    await db.execute(sql`UPDATE notification_log SET key = replace(key, ${todayTR()}, ${addDays(todayTR(), -1)}), sent_at = sent_at - interval '24 hours'`);
+    await db.execute(sql`UPDATE invoices SET created_at = created_at - interval '24 hours'`);
+    anahtarlar.clear();
+  };
+  /** Faturalar bölümünün başlangıcı: dün sabah gitmiş */
+  const faturaSabahi = async () => {
+    const calistir = await sabah();
+    await db.delete(s.reminders);
+    await db.insert(s.notificationLog).values({ key: "invoices:dun", subject: "Dün", ok: true, sentAt: new Date(Date.now() - 20 * 3_600_000) });
+    return calistir;
+  };
+
+  test("faturalar: gidip gitmediği bilinmeyen e-postanın faturası, o gün yeni fatura gittiyse de ertesi sabah söylenir", async () => {
+    const calistir = await faturaSabahi();
+    await fatura("BİRİNCİ");
+    postaDurumu = "kayip";
+    assert.equal((await calistir()).status, "error");
+    postaDurumu = "ok";
+    await fatura("İKİNCİ");
+    assert.equal((await calistir()).status, "sent");
+    assert.deepEqual([iceren("BİRİNCİ"), iceren("İKİNCİ")], [0, 1], "aynı gün yalnız yenisi");
+    await birGunGecer();
+    await fatura("ÜÇÜNCÜ");
+    assert.equal((await calistir()).status, "sent");
+    assert.deepEqual([iceren("BİRİNCİ") > 0, iceren("ÜÇÜNCÜ")], [true, 1], "gitmemiş olabilen fatura kaybolmaz");
+    await birGunGecer();
+    assert.equal((await calistir()).status, "skipped", "günlüğe geçince bir daha söylenmez");
+  });
+
+  test("faturalar: aynı günün üçüncü çalışması ikincide gideni yinelemez", async () => {
+    const calistir = await faturaSabahi();
+    await fatura("BİRİNCİ");
+    postaDurumu = "kopuk";
+    await calistir();
+    postaDurumu = "ok";
+    await fatura("İKİNCİ");
+    assert.equal((await calistir()).status, "sent");
+    await fatura("ÜÇÜNCÜ");
+    assert.equal((await calistir()).status, "sent");
+    assert.deepEqual(["BİRİNCİ", "İKİNCİ", "ÜÇÜNCÜ"].map(iceren), [1, 1, 1]);
+  });
+
+  test("iki alıcı grubunun ortak ödemesi: birinin iletisi geri çevrildiyse o gün yeniden çalışınca ötekine ikinci kez gitmez", async () => {
+    const calistir = await sabah();
+    await db.delete(s.reminders);
+    await db.insert(s.branches).values({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 2 }).onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
+    await db.insert(s.notificationRecipients).values({ email: "marina@example.test", name: "Marina", branchIds: ["marina"] });
+    await odeme("Kira", { branchId: "marina" });
+    redAlici = "marina@example.test";
+    await calistir();
+    redAlici = "";
+    await odeme("Elektrik");
+    await calistir();
+    const kac = (kime: string, ne: string) => giden.filter((m) => m.to.includes(kime) && m.text.includes(ne)).length;
+    assert.deepEqual([kac("muhasebe@example.test", "Kira"), kac("muhasebe@example.test", "Elektrik"), kac("marina@example.test", "Kira")], [1, 1, 1]);
+    await db.update(s.branches).set({ active: false }).where(sql`id = 'marina'`);
+  });
+
+  test("iki ayrı e-posta alan adres (lira ve yabancı şube): günlüğü yazılamayan iletiler aynı içerikle sorulur, günlük tamamlanır", async () => {
+    const calistir = await sabah();
+    const { addDays, todayTR } = await import("../src/lib/reminders");
+    await db.insert(s.branches).values({ id: "ornek-ke", name: "Örnek KE", kind: "fiziksel", active: true, currency: "KES", country: "KE", sortOrder: 9, posSource: "asilpos" } as never).onConflictDoNothing();
+    await db.insert(s.branches).values({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 2 }).onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
+    const [kisi] = await db.insert(s.staff).values({ branchId: "ornek-ke", name: "Deneme Kişi", kind: "part_time" as const, dailyWage: 1500, personRef: "n:deneme", startMonth: "2026-01" }).returning({ id: s.staff.id });
+    await db.insert(s.staffDocuments).values({ staffId: kisi.id, kind: "hijyen", validUntil: addDays(todayTR(), 10) } as never);
+    await db.delete(s.notificationRecipients);
+    await db.insert(s.notificationRecipients).values([
+      { email: "iki@example.test", name: "İki", branchIds: ["marina", "ornek-ke"] },
+      { email: "tek@example.test", name: "Tek", branchIds: ["marina"] },
+    ]);
+    await db.execute(sql`CREATE FUNCTION gunluk_dusur() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.key LIKE 'dil:%' THEN RETURN NEW; END IF; RAISE EXCEPTION 'kapaniyor' USING ERRCODE = '57P01'; END $$`);
+    await db.execute(sql`CREATE TRIGGER gunluk_dusur BEFORE INSERT ON notification_log FOR EACH ROW EXECUTE FUNCTION gunluk_dusur()`);
+    try {
+      await assert.rejects(calistir());
+    } finally {
+      await db.execute(sql`DROP TRIGGER gunluk_dusur ON notification_log`);
+      await db.execute(sql`DROP FUNCTION gunluk_dusur`);
+    }
+    const ilk = giden.length;
+    assert.ok(ilk >= 2, "iki ayrı e-posta");
+    assert.equal((await calistir()).status, "sent");
+    assert.equal(giden.length, ilk, "Resend ikinci kez göndermez");
+    const kalan = (await db.select({ key: s.notificationLog.key }).from(s.notificationLog)).map((r) => r.key);
+    assert.deepEqual([kalan.some((k) => !k.startsWith("dil:")), kalan.filter((k) => k.startsWith("dil:"))], [true, []], "günlük tamamlandı");
+    await db.delete(s.staffDocuments);
+    await db.delete(s.staff);
+    await db.update(s.branches).set({ active: false }).where(sql`id in ('ornek-ke', 'marina')`);
   });
 
   test("sabah e-postası geri çevrildi: hiçbir kalem gitmiş sayılmaz, sonraki çalışma hepsini gönderir", async () => {
