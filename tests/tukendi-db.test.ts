@@ -72,6 +72,8 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
    * site, katı şema). `post`: sıradaki POST'un sonu: yazıp yanıtı kaybeder (zaman aşımı) ya da uç yokmuş gibi HTML 404.
    */
   const mode = { announce: false, honor: false, rejectExpect: false, post: "ok" as "ok" | "timeout" | "html404" };
+  /** Site sıradaki POST'u yazdıktan sonra, yanıtından önce olan (yarış testleri) */
+  let yazinca: (() => Promise<unknown>) | null = null;
   /** Sitenin bugünkü yazma şeması (`panelMenuChangeSchema`, `.strict()`): `expect`'i tanımaz */
   const OLD_SITE_CHANGE = z
     .object({ id: z.string(), priceMinor: z.number().int().optional(), priceMinorL: z.number().int().optional(), isActive: z.boolean().optional(), actor: z.string().min(1) })
@@ -131,6 +133,9 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
     if (mode.honor && req.expect && fields.some((f) => req.expect![f] !== undefined && req.expect![f] !== cur[f])) return json(409, { error: "stale", item: cur });
     const item = { ...next, updatedAt: stamp() };
     site.set(req.id, item);
+    const araya = yazinca;
+    yazinca = null;
+    await araya?.();
     if (mode.post === "timeout") {
       // Site yazdı, yanıt yolda kaldı
       mode.post = "ok";
@@ -618,6 +623,36 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
     assert.equal(site.get(ids.tira)!.priceMinor, 20_000);
     assert.equal((await productRow(prod.tira)).price, 200);
     assert.deepEqual(await priceRows(prod.tira), [["manual", 180, 200]]);
+  });
+
+  test("reçete kartı: site fiyatı aldıktan sonra kart yazılamazsa fiyat panele de yazılır, söylenir; kartın kalanı yazılmaz", async () => {
+    const yeniAd = `Kek ${tag}`;
+    const kart = () => card("tira", { name: yeniAd, price: 200, note: "yazılmamalı", ...seen(180) });
+    // Aynı anda başka biri Limonata'ya aynı adı verdi
+    yazinca = () => db.update(s.products).set({ name: yeniAd }).where(eq(s.products.id, prod.lemonade));
+    try {
+      const r = await actions.saveRecipe(kart());
+      assert.equal(!r.ok && r.error, "Yeni fiyat kaydedildi, öbür değişiklikler kaydedilmedi: Aynı isim ve boyda başka bir ürün var");
+      const row = await productRow(prod.tira);
+      assert.deepEqual([row.name, row.note, row.price, site.get(ids.tira)!.priceMinor], [`Tiramisu ${tag}`, null, 200, 20_000]);
+      assert.deepEqual(await priceRows(prod.tira), [["manual", 180, 200]]);
+      const log = await db.select({ action: s.activityLog.action, detail: s.activityLog.detail }).from(s.activityLog).where(eq(s.activityLog.userId, users.ali.id));
+      assert.deepEqual(log.map((l) => l.action), ["Satış fiyatı"]);
+      // Ad değiştirilip yeniden kaydedilince geçer; site aynı fiyatla yeniden yazılmaz
+      posts = [];
+      const yine = await actions.saveRecipe({ ...kart(), name: `Tiramisu ${tag}`, note: null });
+      assert.ok(yine.ok, JSON.stringify(yine));
+      assert.equal(posts.length, 0);
+      // Yalnız menü durumu gittiyse fiyatın sözü geçmez
+      yazinca = () => db.update(s.products).set({ name: `Pasta ${tag}` }).where(eq(s.products.id, prod.lemonade));
+      const menu = await actions.saveRecipe(card("tira", { name: `Pasta ${tag}`, price: 200, active: false, seenPrice: 200, seenActive: true, seenShowOnMenu: true }));
+      assert.equal(!menu.ok && menu.error, "Menü durumu kaydedildi, öbür değişiklikler kaydedilmedi: Aynı isim ve boyda başka bir ürün var");
+      assert.equal((await productRow(prod.tira)).active, false);
+      assert.equal(site.get(ids.tira)!.isActive, false);
+    } finally {
+      yazinca = null;
+      await db.update(s.products).set({ name: `Limonata ${tag}` }).where(eq(s.products.id, prod.lemonade));
+    }
   });
 
   test("reçete kartı: dokunulan fiyat ve veritabanı da değişti: hiçbir şey yazılmaz, siteye gidilmez, güncel fiyat söylenir", async () => {

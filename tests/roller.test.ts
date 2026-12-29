@@ -329,7 +329,7 @@ describe("müdür: şubesinin günlük işletmesi", () => {
     assert.match(zayi, /settingsHref: yabanci \? null : openableHref\(user\.role, "\/panel\/ayarlar#asilpos"\)/);
     const board = read("src/app/panel/zayi/waste-board.tsx");
     assert.doesNotMatch(board, /href="\/panel\/ayarlar/);
-    assert.match(board, /\{l\.unmatched && asilpos\.settingsHref \? \(/);
+    assert.match(board, /\{l\.unmatched && a\.settingsHref \? \(/);
     assert.ok(!sectionTabsFor("stok", "manager").some((t) => t.href === "/panel/tutarlilik"));
     assert.ok(sectionTabsFor("stok", "admin").some((t) => t.href === "/panel/tutarlilik"));
   });

@@ -74,8 +74,6 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
 - Aynı günün içinde kasadan tutarsız, panelden tutarlı mal girişi varsa değer geliş sırasına göre değişir (miktar aynı); eski davranış.
 - Kişinin başlattığı kasa raporu ve gider yazımları şube listesini işlem sürerken okuyabilir (`kayitParasi`'na `tx` verilmeyen yerler); sabah işi ve kasadan
   gelen gün sonları 0.199.0 ile düzeldi, burada takılma görülmedi, denenmedi de.
-- Panelde iki kişi aynı anda iki ürüne aynı adı verirse biri reddedilir ama onun yeni fiyatı sitede kalmış olur.
-- Zayi sayfasında "Tümü" ve tek gün seçilince yalnız ilk kasa görünür. `DB_QUOTA_MB` varsayılanı (512) hâlâ ücretli plana geçmeyi önerir.
 - Kasada Windows'un kısayol günlüğünde Türkçe harfler bozuk yazılıyor.
 
 ## Bulut makinesinde işe yarayanlar

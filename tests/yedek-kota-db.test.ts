@@ -244,12 +244,12 @@ describe("Otomatik yedek ve veritabanı kotası (veritabanında)", { skip: !SERV
 
   // ------------------------------------------------------------------ Veritabanı kotası
 
-  test("boyut pg_database_size'dan; kota DB_QUOTA_MB'den (varsayılan 512, kendi sunucumuzda 10 GB)", async () => {
+  test("boyut pg_database_size'dan; kota DB_QUOTA_MB'den (varsayılan 10 GB, veritabanı nerede olursa olsun)", async () => {
     const bytes = await quotaState.readDbSizeBytes(db);
     assert.ok(bytes > MB, `veritabanı boyutu ölçüldü (${bytes})`);
     const usage = await quotaState.loadDbUsage(db);
-    assert.equal(usage.quotaMb, 512);
-    assert.ok(Math.abs(usage.pct - (usage.bytes / (512 * MB)) * 100) < 1e-9, "yüzde");
+    assert.equal(usage.quotaMb, 10_240);
+    assert.ok(Math.abs(usage.pct - (usage.bytes / (10_240 * MB)) * 100) < 1e-9, "yüzde");
     process.env.PANEL_DATABASE_URL = "postgres://panel:uydurma@veri.deneme.test/panel";
     try {
       assert.equal((await quotaState.loadDbUsage(db)).quotaMb, 10_240);
@@ -269,6 +269,7 @@ describe("Otomatik yedek ve veritabanı kotası (veritabanında)", { skip: !SERV
       mails.push(items);
       return fail ? ("error" as const) : ("sent" as const);
     };
+    process.env.DB_QUOTA_MB = "512";
     const day = async (d: string, pct: number) => check.runQuotaCheck(tr(`${d} 08:05`), { db, bytes: (pct / 100) * 512 * MB, send });
 
     assert.deepEqual(await day("2026-11-20", 50), { status: "ok", pct: 50, level: 0, notified: null, mail: "none" });
@@ -308,6 +309,7 @@ describe("Otomatik yedek ve veritabanı kotası (veritabanında)", { skip: !SERV
   test("canlıda: zil uyarısı durumdan; e-posta sabah e-postasının alıcılarına, personel adresi düşer", async () => {
     process.env.VERCEL_ENV = "production";
     await db.insert(s.notificationRecipients).values([{ email: ali.email }, { email: ayse.email }]);
+    process.env.DB_QUOTA_MB = "512";
     const r = await check.runQuotaCheck(tr("2026-11-26 08:05"), { db, bytes: 0.93 * 512 * MB });
     assert.deepEqual(r, { status: "ok", pct: 93, level: 90, notified: 90, mail: "sent" });
     assert.equal(sent.length, 1);

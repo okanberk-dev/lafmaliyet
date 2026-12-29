@@ -189,7 +189,7 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
       </div>
     );
   }
-  const [choices, entries, marks, mine, waiting, laf] = await Promise.all([
+  const [choices, entries, marks, mine, waiting, kasalar] = await Promise.all([
     wasteChoices(),
     wasteEntriesBetween(date, date),
     wasteDayMarks(date),
@@ -197,43 +197,43 @@ async function WasteContent({ searchParams }: { searchParams: PageProps<"/panel/
     // Tek şube seçiliyken o şubenin istekleri (şube kapsamı C P1-1)
     admin ? pendingWasteSummary({ day: date, scope }) : Promise.resolve(null),
     // AsilPOS gününde (geçiş gününden itibaren) ürün ikramı AsilPOS'tan; geçiş günü boşken null, ekran bugünkü gibi. Şube
-    // şube (şube kapsamı C P2-7): seçili kasanınki; "Tümü"de AsilPOS günü olan ilk kasanınki, adıyla (önceden "Tümü"de
-    // Tuzla'nınki okunuyordu: AsilPOS Marina'daysa liste hiç görünmüyordu). "Tümü" Türk lirası gösterir (P4): yabancı para
-    // birimli kasanın menü değeri şilin olduğu için aranmaz
-    chosen
-      ? loadDayAsilposIkram(date, undefined, chosen.id).then((d) => (d ? { ...d, branchId: chosen.id, branchName: null } : null))
-      : Promise.all(tills.filter(anaParaSubesi).map((t) => loadDayAsilposIkram(date, undefined, t.id).then((d) => (d ? { ...d, branchId: t.id, branchName: t.name } : null)))).then(
-          (all) => all.find((d) => d !== null) ?? null,
-        ),
+    // şube (şube kapsamı C P2-7): seçili kasanınki; "Tümü"de AsilPOS günü olan her kasanınki, adıyla. "Tümü" Türk lirası
+    // gösterir (P4): yabancı para birimli kasanın menü değeri şilin olduğu için aranmaz
+    Promise.all(
+      (chosen ? [chosen] : tills.filter(anaParaSubesi)).map((t) =>
+        loadDayAsilposIkram(date, undefined, t.id).then((d) => (d ? { ...d, branchId: t.id, branchName: chosen ? null : t.name } : null)),
+      ),
+    ).then((all) => all.filter((d) => d !== null)),
   ]);
   // AsilPOS'un ikram ve zayi satırları salt okunur: personele ad ve adet, yöneticiye nedeni, menü değeri ve ürüne bağlı
   // olmayanlar da. Ürün ikramı gün sonu geldiyse ya da gün bugünse panelden kapalı (gün sonu gelmeyen geçmiş günde açık)
-  const asilposZayi = new Set(laf?.lines.filter((l) => l.kind === "zayi" && l.productId !== null).map((l) => l.productId) ?? []);
-  const asilpos: AsilposDayView | null = laf
-    ? {
-        note: productIkramNote(laf.switchDay, dil),
-        received: laf.received,
-        closed: productIkramClosed(date, laf.switchDay, { received: laf.received, today }),
-        past: date < today,
-        lines: laf.lines.map((l) => ({
-          kind: l.kind,
-          name: l.name,
-          qty: l.qty,
-          // Yöneticiye nedeni: iptalde iptal nedeni, ödenmezde kişinin türü (asilposReasonText)
-          reason: admin ? asilposReasonText(l, dil) : null,
-          menuValue: admin ? l.menuValue : null,
-          unmatched: admin && l.productId === null && !l.isService,
-          service: admin && l.isService,
-        })),
-        notCounted: laf.received ? entries.filter((e) => e.branchId === laf.branchId && !panelWasteCounts(e, new Set([tillDayKey(laf.branchId, date)]))).map((e) => e.id) : [],
-        // Paneldeki ürün zayisi, aynı gün aynı ürün AsilPOS'ta da zayi yazıldıysa: ikisi de sayılır, aynıysa biri silinir
-        maybeTwice: entries.filter((e) => e.branchId === laf.branchId && e.kind === "zayi" && e.productId !== null && asilposZayi.has(e.productId)).map((e) => e.id),
-        branchName: laf.branchName,
-        // Ayarlar yöneticinin: müdür zayiyi "admin" düzeyinde görse de bağlanmamış satırın Ayarlar bağlantısı ona çizilmez
-        // Ayarlar Türk lirasıyla (para birimine bağlı ekran): yabancı para birimli şubede bağlantı çizilmez
-        settingsHref: yabanci ? null : openableHref(user.role, "/panel/ayarlar#asilpos"),
-      }
-    : null;
+  const asilpos = kasalar.map((laf): AsilposDayView => {
+    const asilposZayi = new Set(laf.lines.filter((l) => l.kind === "zayi" && l.productId !== null).map((l) => l.productId));
+    return {
+      branchId: laf.branchId,
+      note: productIkramNote(laf.switchDay, dil),
+      received: laf.received,
+      closed: productIkramClosed(date, laf.switchDay, { received: laf.received, today }),
+      past: date < today,
+      lines: laf.lines.map((l) => ({
+        kind: l.kind,
+        name: l.name,
+        qty: l.qty,
+        // Yöneticiye nedeni: iptalde iptal nedeni, ödenmezde kişinin türü (asilposReasonText)
+        reason: admin ? asilposReasonText(l, dil) : null,
+        menuValue: admin ? l.menuValue : null,
+        unmatched: admin && l.productId === null && !l.isService,
+        service: admin && l.isService,
+      })),
+      notCounted: laf.received ? entries.filter((e) => e.branchId === laf.branchId && !panelWasteCounts(e, new Set([tillDayKey(laf.branchId, date)]))).map((e) => e.id) : [],
+      // Paneldeki ürün zayisi, aynı gün aynı ürün AsilPOS'ta da zayi yazıldıysa: ikisi de sayılır, aynıysa biri silinir
+      maybeTwice: entries.filter((e) => e.branchId === laf.branchId && e.kind === "zayi" && e.productId !== null && asilposZayi.has(e.productId)).map((e) => e.id),
+      branchName: laf.branchName,
+      // Ayarlar yöneticinin: müdür zayiyi "admin" düzeyinde görse de bağlanmamış satırın Ayarlar bağlantısı ona çizilmez
+      // Ayarlar Türk lirasıyla (para birimine bağlı ekran): yabancı para birimli şubede bağlantı çizilmez
+      settingsHref: yabanci ? null : openableHref(user.role, "/panel/ayarlar#asilpos"),
+    };
+  });
   // Satırın silme kipi kaydın kendi şubesinin kilidiyle (removeWaste gibi): "Tümü"deki şubesiz personel öteki şubenin
   // kaydını da görür
   const locks = new Map<string, WasteLock>();

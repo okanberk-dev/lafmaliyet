@@ -49,6 +49,7 @@ export interface PendingLate {
  * ve adet; yöneticiye nedeni, menü değeri ve ürüne bağlı olmayan satır da (sunucu personelinkini boş gönderir)
  */
 export interface AsilposDayView {
+  branchId: string;
   /** "Ürün ikramı 10 Kasım'dan beri AsilPOS'ta işaretlenir. Burada hammadde ikramı ve zayi girilir." */
   note: string;
   /** O günün gün sonu geldi */
@@ -62,7 +63,7 @@ export interface AsilposDayView {
   notCounted: number[];
   /** Paneldeki ürün zayisi, aynı gün aynı ürün AsilPOS'ta da zayi yazıldı (ikisi de sayılır) */
   maybeTwice: number[];
-  /** "Tümü"de birden çok kasa açıkken AsilPOS'un şubesi (listenin başlığında; şube kapsamı C P2-7); yoksa null */
+  /** "Tümü"de birden çok kasa açıkken kasanın şubesi (listenin başlığında; şube kapsamı C P2-7); yoksa null */
   branchName?: string | null;
   /**
    * Ürüne bağlı olmayan satırın "Ayarlar › AsilPOS'ta bağlayın" bağlantısı; Ayarlar'ı açamayan rolde null (müdür satırın
@@ -89,7 +90,7 @@ export function WasteBoard({
   deleteAsks,
   lateBadges,
   pendingLate,
-  asilpos = null,
+  asilpos = [],
   branches,
 }: {
   date: string;
@@ -104,7 +105,8 @@ export function WasteBoard({
   lateBadges: Record<number, string>;
   pendingLate: PendingLate[];
   /** AsilPOS günü (geçiş gününden itibaren); değilse null: bugünkü gibi */
-  asilpos?: AsilposDayView | null;
+  /** AsilPOS günü olan kasalar: tek şube seçiliyken en çok bir, "Tümü"de her kasa */
+  asilpos?: readonly AsilposDayView[];
   /**
    * Kaydın ineceği şube (docs/SUBE.md › Yazarken hangi şube): tekse o; "Tümü"de birden çoksa form sorar, varsayılan yok.
    * Sunucu doğrular (formBranch "waste"); gönderim anındaki seçim değil bu yazılır
@@ -145,10 +147,19 @@ export function WasteBoard({
   const late = mode === "request";
   // AsilPOS gününde ürün ikramı AsilPOS'ta işaretlenir: İkram'da yalnız hammadde seçilir (sunucu da reddeder); gün sonu
   // gelmeyen geçmiş günde ürün de seçilir
-  const noProducts = asilpos !== null && asilpos.closed && kind === "ikram";
+  // "Tümü"de her kasa kendi gününe bakar: seçilen şubenin kasası, şube seçilmeden ancak hepsi kapalıysa
+  const kasaGunu = (sube: string | null) =>
+    sube ? asilpos.find((a) => a.branchId === sube) : asilpos.length && branches.every((b) => asilpos.some((a) => a.branchId === b.id && a.closed)) ? asilpos[0] : undefined;
+  const formKasasi = kasaGunu(branchId);
+  const noProducts = !!formKasasi?.closed && kind === "ikram";
+  // Seçilen kasada ürün ikramı kapalıysa önceden seçilmiş ürün düşer (türü İkram'a çevirmek gibi)
+  const subeSec = (sube: string | null) => {
+    setBranchPick(sube);
+    if (kasaGunu(sube)?.closed && kind === "ikram" && picked?.type === "product") setPicked(null);
+  };
   const pickable = noProducts ? choices.filter((c) => c.type !== "product") : choices;
-  const notCounted = new Set(asilpos?.notCounted ?? []);
-  const maybeTwice = new Set(asilpos?.maybeTwice ?? []);
+  const notCounted = new Set(asilpos.flatMap((a) => a.notCounted));
+  const maybeTwice = new Set(asilpos.flatMap((a) => a.maybeTwice));
   const itemLabel = noProducts ? m.hammadde : m.urunYaDaHammadde;
 
   const results = query.trim() ? pickable.filter((c) => matchesChoice(c, query)).slice(0, MAX_RESULTS) : [];
@@ -257,7 +268,7 @@ export function WasteBoard({
           {branches.length > 1 ? (
             // "Tümü" seçili ve birden çok kasa açık: kayıt hangi şubenin, varsayılan yok (sessizce Tuzla'ya inmez)
             <Field label={m.sube} htmlFor="zi-sube">
-              <Select id="zi-sube" value={branchId ?? ""} onChange={(e) => setBranchPick(e.target.value || null)} aria-invalid={(branchTried && !branchId) || undefined}>
+              <Select id="zi-sube" value={branchId ?? ""} onChange={(e) => subeSec(e.target.value || null)} aria-invalid={(branchTried && !branchId) || undefined}>
                 {branchId ? null : <option value="">{m.subeSecin}</option>}
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -273,16 +284,16 @@ export function WasteBoard({
             onChange={(k) => {
               setKind(k);
               setReason(null);
-              if (asilpos?.closed && k === "ikram" && picked?.type === "product") setPicked(null);
+              if (formKasasi?.closed && k === "ikram" && picked?.type === "product") setPicked(null);
             }}
             options={[
               { value: "zayi", label: m.zayiAtildiBozuldu },
               { value: "ikram", label: m.ikramOdenmedi },
             ]}
           />
-          {noProducts ? (
-            <Notice tone="neutral" size="sm" title={asilpos.note} />
-          ) : asilpos && kind === "zayi" ? (
+          {noProducts && formKasasi ? (
+            <Notice tone="neutral" size="sm" title={formKasasi.note} />
+          ) : (formKasasi ?? asilpos[0]) && kind === "zayi" ? (
             <Notice tone="neutral" size="sm" title={zayiNotu} />
           ) : kind === "ikram" ? (
             <p className="text-xs leading-5 text-ink-mute">
@@ -484,23 +495,23 @@ export function WasteBoard({
           </ul>
         ) : (
           <p className="border-t border-line px-5 py-6 text-sm text-ink-mute">
-            {asilpos?.closed
+            {asilpos.some((a) => a.closed)
               ? m.atilanBirSeyYa
               : m.atilanYaDaIkram}
           </p>
         )}
-        {asilpos ? (
+        {asilpos.map((a) => (
           // AsilPOS'un ikram ve zayi satırları salt okunur: kasada işaretlendi, tüketime oradan girer
-          <section aria-label={ikramMetin(dil).listTitle} className="border-t border-line px-5 py-4">
+          <section key={a.branchId} aria-label={ikramMetin(dil).listTitle} className="border-t border-line px-5 py-4">
             <h3 className="text-sm font-semibold text-ink">
               {ikramMetin(dil).listTitle}
-              {asilpos.branchName ? ` · ${asilpos.branchName}` : ""}
+              {a.branchName ? ` · ${a.branchName}` : ""}
             </h3>
-            {!asilpos.received ? (
-              <p className="mt-1 text-sm text-ink-mute">{asilpos.past ? ikramMetin(dil).waitingPast : ikramMetin(dil).waiting}</p>
-            ) : asilpos.lines.length ? (
+            {!a.received ? (
+              <p className="mt-1 text-sm text-ink-mute">{a.past ? ikramMetin(dil).waitingPast : ikramMetin(dil).waiting}</p>
+            ) : a.lines.length ? (
               <ul className="mt-2 space-y-2">
-                {asilpos.lines.map((l, i) => (
+                {a.lines.map((l, i) => (
                   <li key={i} className="flex flex-wrap items-start gap-x-3 gap-y-0.5 text-sm">
                     <Badge tone={l.kind === "zayi" ? "red" : "blue"}>{wasteKindLabel(l.kind, dil)}</Badge>
                     <div className="min-w-0 flex-1">
@@ -511,10 +522,10 @@ export function WasteBoard({
                         <p className="text-xs break-words text-ink-mute">
                           {/* dil-sabit: neden sunucuda kişinin dilinde yazıldı (asilposReasonText) */}
                           {[l.reason, l.unmatched ? ikramMetin(dil).unmatched : null, l.service ? ikramMetin(dil).service : null].filter(Boolean).join(" · ")}
-                          {l.unmatched && asilpos.settingsHref ? (
+                          {l.unmatched && a.settingsHref ? (
                             <>
                               {" · "}
-                              <Link href={asilpos.settingsHref} className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
+                              <Link href={a.settingsHref} className="font-medium text-ink-soft underline underline-offset-2 hover:text-ink">
                                 {m.ayarlarAsilposTaBaglayin}
                               </Link>
                             </>
@@ -530,7 +541,7 @@ export function WasteBoard({
               <p className="mt-1 text-sm text-ink-mute">{ikramMetin(dil).none}</p>
             )}
           </section>
-        ) : null}
+        ))}
       </Card>
       <ConfirmDialog
         open={removing !== null}

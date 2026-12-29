@@ -79,7 +79,7 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 
 Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T18 (kasa #474), T19 (#652), T20 (0.188.0), T21 (#653), T22, T23, T26, T27, T28 (#473), T29 (#471), T30 (kasa #476), T31 (0.200.0), T32 (0.197.0), T44 (0.194.0), T45 (0.196.0) ve İngilizcenin P1–P5 dilimleri.
 
-Küçük açıklar: Zayi sayfasında "Tümü" ile tek gün seçilince yalnız ilk kasa görünür; zildeki "okunamadı" satırı kafe kaynağının
+Küçük açıklar: zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski.
 
 Ara sıra takılan test (T36): `tests/yedek-geri-yukleme.test.ts` › "belgesiz yedek" 26 Aralık'ta #646'nın CI'ında 90 saniyede süre

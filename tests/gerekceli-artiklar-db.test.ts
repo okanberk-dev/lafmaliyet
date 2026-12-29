@@ -79,6 +79,29 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
     }
   });
 
+  test("Zayi, Tümü ve tek gün: AsilPOS günü olan bütün kasaların listesi, adıyla; tek şubede yalnız o kasanınki", async () => {
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const { forgetPosTills } = await import("../src/server/pos/tills");
+    const listeler = async (secim: string) => {
+      await girisYap(o, o.users.admin, secim);
+      return [...(await ciz(kok(sayfa.zayi).props.children)).matchAll(/<h3[^>]*>AsilPOS(?:&#x27;|')ta işaretlenen ikram ve zayi(?:<!-- -->)?((?: · \w+)?)<\/h3>/g)].map((x) => x[1]);
+    };
+    assert.deepEqual(await listeler(ALL_BRANCHES), [" · Marina"], "Tuzla'nın kasası henüz ModPOS");
+    const [tuzla] = await o.db.select().from(s.branches).where(eq(s.branches.id, "tuzla"));
+    await o.db.update(s.branches).set({ posSource: "asilpos" }).where(eq(s.branches.id, "tuzla"));
+    await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, "tuzla", { switchDay: "2026-11-01" }, "deneme"));
+    forgetPosTills();
+    try {
+      assert.deepEqual(await listeler(ALL_BRANCHES), [" · Tuzla", " · Marina"]);
+      assert.deepEqual(await listeler("marina"), [""]);
+      assert.deepEqual(await listeler("tuzla"), [""]);
+    } finally {
+      await o.db.update(s.branches).set({ posSource: tuzla.posSource }).where(eq(s.branches.id, "tuzla"));
+      forgetPosTills();
+    }
+  });
+
   test("KP-49: Zayi'nin kapalı kartı Nairobi'de İngilizce, İzmir'de bugünkü Türkçe; Tuzla, Marina ve Tümü'de kapı açık", async () => {
     const { tipKapisi } = await import("../src/components/panel/tip-kapisi");
     await girisYap(o, o.users.admin, KENYA.id);
