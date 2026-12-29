@@ -5,6 +5,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { KASA_MENUYU_YENILE } from "../asilpos/kasa-yollari";
 import { katalog } from "../dil/katalog";
 import type { SonrakiOrnek } from "./sayim-belgeleri";
 import { sayiYaz } from "./sayim-onay-metin";
@@ -92,7 +93,7 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     },
     kasadaYok: {
       cumle: (n: number) => `${tr(n)} ürün henüz kasada yok: sayım dışında kalacak.`,
-      oneri: "Kasada günü açın, ürünler gelsin diye birkaç dakika bekleyin. Sonra Saymaya devam'a dokunup sayımı yeniden bitirin.",
+      oneri: `Saymaya devam'a dokunup sayımı yeniden bitirin: kasa eksik ürünleri önce kendisi alır, gün kapalıyken de. Acele varsa önce kasada ${KASA_MENUYU_YENILE}'ye basın (İngilizce kasada Admin › Products › Refresh products). Yine gelmezse Ürünler ekranında fiyatına ve satışta olduğuna bakın.`,
       gor: "Bu ürünleri gör",
       isaret: (n: number) => `${n === 1 ? "Bu ürün" : `Bu ${tr(n)} ürün`} olmadan onayla`,
     },
@@ -207,7 +208,7 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     },
     kasadaYok: {
       cumle: (n) => `${urun(n)} ${n === 1 ? "is" : "are"} not at the till yet: ${n === 1 ? "it" : "they"} will be left out.`,
-      oneri: "Open the day on the till and wait a few minutes until it has them. Then tap Reopen count and finish the count again.",
+      oneri: "Tap Reopen count and finish the count again: the till gets the missing products by itself first, even while the day is closed. If you are in a hurry, tap Admin › Products › Refresh products on the till first. If they still don't arrive, check on the Products screen that they have a price and are on sale.",
       gor: "See these products",
       isaret: (n) => `Approve without ${n === 1 ? "this product" : `these ${urun(n)}`}`,
     },

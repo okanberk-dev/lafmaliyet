@@ -601,6 +601,9 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // şubede çizilen görünüm; Satışlar'ın sayfası kataloğa dokunmaz)
     "src/server/perakende/satis-urunleri.ts",
     "src/app/panel/satislar/magaza-satislari.tsx",
+    // Belgenin kasada olmayan ürünleri: belgedeki ürünün adı ve kasaya neden gitmediği (satış durumu, fiyatı ve vergisi yazılı mı);
+    // yalnız okur, tutar ve miktar dönmez. Yalnız stok belgesinin veri katmanı kapıdan sonra çağırır (tests/kasada-yok-db.test.ts)
+    "src/server/perakende/kasada-yok.ts",
     // Azalan ürün haberi: kasanın son özetinde az kalan ürünlerin sayısı ve adları (fiyat ve maliyet yok); zil, sabah e-postası ve
     // asistanın stok yanıtı yalnız bu veri katmanını çağırır. Stoğu açık mağaza dışında sorgu yok (tests/az-kalan-haberi-db.test.ts)
     "src/server/perakende/az-kalan-haberi.ts",

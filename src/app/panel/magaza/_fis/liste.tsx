@@ -16,6 +16,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { fisDurumu, fisEylemleriOf, type FisTuru } from "@/lib/perakende/mal-kabul";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import { kasadaYokMetinleri } from "@/lib/perakende/kasada-yok-metin";
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { belgeYolu, fisYolu, MAGAZA_BOLUMLER_ARASI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
@@ -104,7 +105,7 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
   const om = onayMetinleri(dil);
   const yetkili = beklenenGorur(me.role);
   const d = fisDurumu(tur, b.durum, { yetkili, urun: b.netUrun, egitim: b.egitim });
-  const bekleme = b.durum === "onaylandi" && b.kasaDurumu ? (om.kasaBekliyor[b.kasaDurumu.neden] ?? null) : null;
+  const bekleme = b.kasadaYok ? kasadaYokMetinleri(dil).listede(b.kasadaYok) : b.durum === "onaylandi" && b.kasaDurumu ? (om.kasaBekliyor[b.kasaDurumu.neden] ?? null) : null;
   return (
     <li data-fis-satiri={b.id} data-durum={b.durum} data-fis-durumu={d}>
       <Link
@@ -137,7 +138,7 @@ function Satir({ b, tur, me, sube, dil, yerel }: { b: BelgeOzeti; tur: FisTuru; 
             </p>
           ) : null}
           {bekleme ? (
-            <p className="mt-0.5 text-xs text-warn" data-kasa-bekliyor="">
+            <p className="mt-0.5 text-xs text-warn [overflow-wrap:anywhere]" data-kasa-bekliyor="">
               {bekleme}
             </p>
           ) : null}
@@ -159,7 +160,7 @@ function SatirEylemleri({ b, tur, me, sube, dil }: { b: BelgeOzeti; tur: FisTuru
   if (!tamamla && !obur && !uygulandi) return null;
   return (
     <div className="flex flex-wrap items-center gap-2 px-4 pb-3" data-satir-eylemleri="">
-      {tamamla ? <FisTamamla tur={tur} belgeId={b.id} surum={b.surum} sube={sube} kisiId={me.id} dil={dil} yer="liste" /> : null}
+      {tamamla ? <FisTamamla tur={tur} belgeId={b.id} surum={b.surum} sube={sube} kisiId={me.id} dil={dil} yetkili={beklenenGorur(me.role)} yer="liste" /> : null}
       {obur ? <FisEylemleri tur={tur} belgeId={b.id} surum={b.surum} durum={b.durum} dil={dil} yer="liste" /> : null}
       {uygulandi ? <span className="text-xs text-ink-mute">{om.geriCekilemez}</span> : null}
     </div>
