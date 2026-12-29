@@ -108,6 +108,7 @@ export function stepKeys(name: OpName, args: unknown): string[] {
   switch (name) {
     case "urun_tukendi_yap":
     case "urun_satisa_ac":
+    case "urun_kapali_tut":
       return [`menu:${String(a.siteMenuId)}`];
     case "parasut_urun_bagla":
       return [`parasut:${String(a.productKey)}`, ...(a.updatePrice === true ? [`hammadde:${String(a.ingredientId)}`] : [])];
@@ -136,9 +137,25 @@ export function stepKeys(name: OpName, args: unknown): string[] {
     case "faturasiz_alim_bekle":
     case "aday_fatura_ayri_alim":
       return [`borc:${String(a.debtId)}`];
+    // Öneriyi karara bağlayan kart hammaddenin fiyatını da yazar (`ingredientId`)
     case "hammadde_fiyati_degistir":
+    case "hammadde_tahmini":
+    case "hammadde_aktiflik":
+    case "hammadde_bilgisi_duzenle":
+    case "fiyat_onerisini_onayla":
+    case "fiyat_onerisini_reddet":
+    case "fiyat_kararini_geri_al":
+    case "fatura_okut":
       return [`hammadde:${String(a.ingredientId)}`];
+    case "parasut_hammadde_degil":
+      return [`parasut:${String(a.productKey)}`];
+    // Aynı ad ve boy ikinci kez açılmaz: iki adım birbirini göremezdi
+    case "urun_ac":
+      return [`yeni-urun:${plainName(a.name)}:${String(a.size)}`];
+    case "hammadde_ac":
+      return [`yeni-hammadde:${plainName(a.name)}`];
     case "urun_fiyati_degistir":
+    case "zam_uyarisini_kapat":
       return [`urun:${String(a.productId)}`];
     case "vardiya_hucre_yaz":
     case "vardiya_hafta_yaz":

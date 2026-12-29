@@ -113,6 +113,19 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   faturasiz_alim_bekle: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "cari.ts:snoozeDebt", undo: "ekran", money: false },
   aday_fatura_ayri_alim: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "cari.ts:dismissLinkCandidate", undo: "kart", money: false },
   kasa_satiri_ayri_tut: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "cari.ts:dismissCashOut", undo: "kart", money: false },
+  // T25: ürün, hammadde, fiyat önerisi. Hiçbiri para hareketi yazmaz; yeni ürün ve hammaddenin geri alması silmek olurdu
+  urun_kapali_tut: { risk: "orta", scope: "menu", roles: ADMIN, action: "menu-status.ts:holdSoldOut", undo: "kart", money: false },
+  zam_uyarisini_kapat: { risk: "dusuk", scope: "menu", roles: ADMIN, action: "products.ts:acknowledgePriceAlert", undo: "kart", money: false },
+  urun_ac: { risk: "orta", scope: "menu", roles: ADMIN, action: "products.ts:createProduct", undo: "ekran", money: false },
+  hammadde_tahmini: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "ingredients.ts:setIngredientEstimate", undo: "kart", money: false },
+  hammadde_aktiflik: { risk: "orta", scope: "isletme", roles: ADMIN, action: "ingredients.ts:setIngredientActive", undo: "kart", money: false },
+  hammadde_bilgisi_duzenle: { risk: "orta", scope: "isletme", roles: ADMIN, action: "ingredients.ts:saveIngredient", undo: "kart", money: false },
+  hammadde_ac: { risk: "orta", scope: "isletme", roles: ADMIN, action: "ingredients.ts:saveIngredient", undo: "ekran", money: false },
+  fiyat_onerisini_onayla: { risk: "orta", scope: "isletme", roles: ADMIN, action: "price-holds.ts:approvePriceHold", undo: "kart", money: false },
+  fiyat_onerisini_reddet: { risk: "orta", scope: "isletme", roles: ADMIN, action: "price-holds.ts:rejectPriceHold", undo: "kart", money: false },
+  fiyat_kararini_geri_al: { risk: "orta", scope: "isletme", roles: ADMIN, action: "price-holds.ts:undoPriceHold", undo: "ekran", money: false },
+  fatura_okut: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "invoice-readings.ts:readHoldInvoice", undo: "ekran", money: false },
+  parasut_hammadde_degil: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "parasut.ts:ignoreProduct", undo: "kart", money: false },
 };
 
 /** Rol bu işlemin kartını açıp onaylayabilir mi (sözleşmenin `roles`'u; personel ve tanınmayan rol hiçbirinde) */
