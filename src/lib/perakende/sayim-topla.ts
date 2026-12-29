@@ -11,11 +11,12 @@
 
 import { z } from "zod";
 
-import { bolumAdiKarari } from "./bolum-adi";
+import { bolumAdiKarari, type BolumAdiKarari } from "./bolum-adi";
 import { numaraliBolum, numarasiylaBul, siradakiNumaralar, taninanNumaralar, type NumaraliBolum } from "./bolum-numarasi";
 import { bolumSonucu, type BolumHesabi, type HesapBolumu, type ToplamaCevaplari } from "./bolum-sayimi";
 import { bolumleriSirala } from "./depo-bolumu";
 import { adAnahtari, depoAdlariAyni } from "./ic-depo";
+import { metinYaz } from "./katalog";
 import { BELGE_SATIR_EN_COK } from "./stok-belgesi";
 import { satirinBulunani, toplamaHesabi, type ArsivOlayi, type Bulunan, type SayimOlayi, type YerDurumu } from "./yer-toplami";
 
@@ -104,8 +105,15 @@ export interface CozulenAdlar {
   hatalar: Map<number, AdHatasi>;
 }
 
-/** Adın bölümü: numara, adı sonradan değişse de o bölümündür. Benzer ad sorulmaz: ekranda yazan ad geçerlidir */
-const adinBolumu = (ad: string, bolumler: readonly NumaraliBolum[]) => numarasiylaBul(ad, bolumler) ?? bolumAdiKarari(ad, bolumler, { ayri: true });
+/**
+ * Adın bölümü: numara, adı sonradan değişse de o bölümündür. Benzer ad sorulmaz: ekranda yazan ad geçerlidir. Eskiden ayrı açılmış iki ad
+ * ("Alti", "Altı") bugün aynı sayılıyorsa tam yazılanı, arşivde de olsa: önceki toplamanın bölümü adıyla gelir, öbürüne geçmez
+ */
+function adinBolumu(ad: string, bolumler: readonly NumaraliBolum[]): BolumAdiKarari<NumaraliBolum> {
+  const tam = bolumler.find((x) => metinYaz(x.ad) === metinYaz(ad));
+  if (tam) return { durum: tam.arsiv ? "arsiv" : "var", bolum: tam };
+  return numarasiylaBul(ad, bolumler) ?? bolumAdiKarari(ad, bolumler, { ayri: true });
+}
 
 /** Aynı ad aynı bölümdür; arşivdeki geri alınır. Kimliğiyle gelen (`bolum`) olduğu gibi geçer: bu yerin bölümü olduğuna sunucu bakar */
 export function adlariCoz(secilen: ToplamaGirdisi["secilen"], kayitli: readonly NumaraliBolum[]): CozulenAdlar {
@@ -231,6 +239,8 @@ export interface ToplamaSatiri {
   hesap?: BolumHesabi | null;
   /** Onaylayanın bu sayımdan önce saydığı, sayımdan sonra tamamlanmış belgeler: kasanın beklediğine katılmışlardır */
   once?: readonly number[];
+  /** Kasanın tanımadığı ürünün bu sayımdan önce çıktığı varsayılan malı (eksi): kasanın defterinde o kadar eksiktir */
+  cikmisti?: number;
   /** Bölümlü okutmaları */
   adli?: readonly (readonly [bolumId: number, adet: number])[];
 }
@@ -343,7 +353,7 @@ export function urunuTopla(
         if (sayimda || gec) nedenler.add("sayimda_mal");
         olaylar.push({
           an,
-          beklenen: r.kasadaYok ? 0 : r.beklenen!,
+          beklenen: r.kasadaYok ? (r.cikmisti ?? 0) : r.beklenen!,
           fark: x.uygulandi !== null && yazildi(r) ? r.fark! : 0,
           bulunan: { sayilan: [[bolum, r.sayilan]] },
           secili: true,
@@ -405,7 +415,7 @@ export function urunuTopla(
     if (!o.kasadaYok) continue;
     const sonra = tam[i + 1];
     // Ürün sonradan kasaya geldiyse o günkü stoğu 0'dı; arada başka hareketi varsa ya da hiç gelmediyse bilinmez
-    if (!sonra || (!olaylar[i + 1].kasadaYok && sonra.beklenen - sonra.duzeltme - sonra.giris + sonra.cikis !== 0)) return { neden: "kasada_yok" };
+    if (!sonra || (!olaylar[i + 1].kasadaYok && sonra.beklenen - sonra.duzeltme - sonra.giris + sonra.cikis !== o.beklenen)) return { neden: "kasada_yok" };
   }
   const son = olaylar.at(-1)!.an;
   const h = toplamaHesabi(tam, malPenceresi(g.mallar, son, Infinity, g.yerine).duzeltme, arsivler);
@@ -423,8 +433,11 @@ export function urunuTopla(
       if (kasa > 0 || o.giris > 0) nedenler.add("mal");
     }
   }
-  return { urunId, durum: h.durum, fark: h.fark, enCok: h.enCok, emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
+  return { urunId, durum: h.durum, fark: h.fark, enCok: enCogu(h.fark, h.enCok, nedenler), emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
 }
+
+/** Sayım sürerken giren ya da çıkan malın sayılıp sayılmadığı bilinmez: üst sınır hesaplanamaz, aralık yazılmaz */
+const enCogu = (fark: number, enCok: number, nedenler: ReadonlySet<SupheNedeni>) => (nedenler.has("sayimda_mal") ? fark : enCok);
 
 /**
  * Aynı sayım iki türlü hesaplandıysa (hangisinin doğru olduğu bilinmez) azı yazılır, çoğu en çoktur; ürün kesin değildir.
@@ -433,7 +446,9 @@ export function urunuTopla(
 export function azOlani(x: ToplananUrun, y: ToplananUrun, neden: SupheNedeni): { r: ToplananUrun; ikinci: boolean } {
   if (x.fark === y.fark && x.enCok === y.enCok) return { r: x, ikinci: false };
   const ikinci = y.fark < x.fark;
-  return { r: { ...(ikinci ? y : x), enCok: Math.max(x.enCok, y.enCok), emin: false, nedenler: [...new Set([...x.nedenler, ...y.nedenler, neden])] }, ikinci };
+  const az = ikinci ? y : x;
+  const nedenler = new Set([...x.nedenler, ...y.nedenler, neden]);
+  return { r: { ...az, enCok: enCogu(az.fark, Math.max(x.enCok, y.enCok), nedenler), emin: false, nedenler: [...nedenler] }, ikinci };
 }
 
 // ---------------------------------------------------------------- Yazılacak satırlar
@@ -520,7 +535,7 @@ export function onizlemeSayilari(l: readonly Pick<ToplananUrun, "fark">[]): Oniz
 export type SupheGrubu = "cok" | "tek" | "sayarken" | "ayni_yer";
 /**
  * Emin olunmayan ürünün önizlemedeki grubu: birden çok bölümde bulunan açık durur, tek bölümdeki büyük olasılıkla doğrudur. Aralığı
- * hesaplanamayan (sayılırken satılan ya da taşınan) ürünün en azı ve en çoğu yoktur
+ * hesaplanamayan (sayılırken satılan, taşınan, malı gelen) ürünün en azı ve en çoğu yoktur
  */
 export function supheGrubu(x: Pick<ToplananUrun, "emin" | "durum" | "ayniYer" | "fark" | "enCok">): SupheGrubu | null {
   if (x.emin) return null;

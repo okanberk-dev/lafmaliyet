@@ -137,4 +137,11 @@ describe("toplama ve bölüm sayımı, rastgele yerlerde", { skip: !SERVER_URL &
     const say = await hepsi([1, 2, 3, 4], { alan: 3, depo: true, gec: true });
     for (const k of ["geç tamamlanan belge", "sorulan belge", "kesin", "toplama", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
   });
+  // Mal sayımdan önce raftan alınıp belgeye okutulur, belge sayımdan sonra tamamlanır: sayılanlardan mı çıktı, bilinmez. 7: ilk toplama
+  // azını yazdıktan sonra ikincisi "kesin" diyordu
+  test("sayımdan önce hazırlanıp sonra tamamlanan çıkış: kesin denen yine tutar", async () => {
+    const [magaza, depo] = [await hepsi([2, 4, 7], { alan: 3, hazir: true }), await hepsi([1, 2], { alan: 3, hazir: true, depo: true })];
+    const say = Object.fromEntries(Object.keys({ ...magaza, ...depo }).map((k) => [k, Math.min(magaza[k] ?? 0, depo[k] ?? 0)]));
+    for (const k of ["hazırlanıp sonra tamamlanan çıkış", "kesin", "kesin değil", "toplama"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
 });

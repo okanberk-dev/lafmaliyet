@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, lte, ne, or, sql, type SQL } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
 import { bolumAdiKarari, kodsuzAd } from "@/lib/perakende/bolum-adi";
@@ -60,7 +60,7 @@ import { DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK, depoAdlariAyni, depoBakiyeleriOku,
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import { ACIK_SAYIM_DURUMLARI, belgeSemaHatasi, type SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
-import { hesabaGiren } from "@/lib/perakende/bolum-sayimi";
+import { hesabaGiren, type SayimBolumleri } from "@/lib/perakende/bolum-sayimi";
 import { bitisteKalan, sayimdanOnce, type BelgeYaniti } from "@/lib/perakende/sayim-belgeleri";
 import { raflariSinirla, sayimdaTasimaSozu } from "@/lib/perakende/raf-yeri";
 import { gunlukHatasi } from "@/lib/perakende/stok-kasa";
@@ -538,21 +538,7 @@ export async function bolumArsivle(kisi: StokKisisi, subeId: string, yer: unknow
     const h = s.magazaStokBolumHareketleri;
     const dolu = await tx.select({ urunId: h.urunId, n: sql<number>`sum(${h.miktar})::int` }).from(h).where(eq(h.bolumId, r.id)).groupBy(h.urunId).having(sql`sum(${h.miktar}) <> 0`);
     if (dolu.length && depo.id !== null) throw new UserError(BOLUM_DOLU);
-    const b = s.magazaStokBelgeleri;
-    const o = s.magazaStokOkutmalari;
-    const [acik] = await tx
-      .select({ id: b.id })
-      .from(b)
-      .where(
-        and(
-          eq(b.branchId, sube.id),
-          inArray(b.durum, [...ACIK_BELGE_DURUMLARI]),
-          sql`(${b.bolumId} = ${r.id} or ${b.sayimBolumleri}->'bolumler' @> ${JSON.stringify([{ id: r.id }])}::jsonb or exists (select 1 from ${o} where ${o.belgeId} = ${b.id} and ${o.bolumId} = ${r.id} and ${o.geriAlinan} is null
-            and not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)))`,
-        ),
-      )
-      .limit(1);
-    if (acik) throw new UserError(BOLUM_ACIK_BELGE);
+    if (await kullananBelgeVar(tx, sube.id, r.id, inArray(s.magazaStokBelgeleri.durum, [...ACIK_BELGE_DURUMLARI]))) throw new UserError(BOLUM_ACIK_BELGE);
     const an = new Date();
     const islemId = randomUUID();
     const satirlar = dolu.map((x) => ({ branchId: sube.id, bolumId: r.id, urunId: x.urunId, miktar: -x.n, islemId, an }));
@@ -564,6 +550,49 @@ export async function bolumArsivle(kisi: StokKisisi, subeId: string, yer: unknow
   });
   if (degisti) rafIsaretiniOynat(db, sube.id);
   return bolum;
+}
+
+/** Koşula uyan bir belge bölümü varsayılan bölüm olarak, sayılacak bölüm olarak ya da canlı bir okutmada kullanıyor mu */
+async function kullananBelgeVar(tx: Tx, subeId: string, bolumId: number, kosul: SQL): Promise<boolean> {
+  const b = s.magazaStokBelgeleri;
+  const o = s.magazaStokOkutmalari;
+  const [r] = await tx
+    .select({ id: b.id })
+    .from(b)
+    .where(
+      and(
+        eq(b.branchId, subeId),
+        kosul,
+        sql`(${b.bolumId} = ${bolumId} or ${b.sayimBolumleri}->'bolumler' @> ${JSON.stringify([{ id: bolumId }])}::jsonb or exists (select 1 from ${o} where ${o.belgeId} = ${b.id} and ${o.bolumId} = ${bolumId} and ${o.geriAlinan} is null
+          and not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)))`,
+      ),
+    )
+    .limit(1);
+  return !!r;
+}
+
+/**
+ * Yazılmayan toplamanın (iptal edildi ya da kapandı) arşivden geri getirdiği bölümler arşive döner; anı ilk arşivlendiği andır, çünkü
+ * malı bölümden o gün çıkmıştı. O arada mal konan, başka belgenin kullandığı ya da süren belgenin telefonda seçmiş olabileceği
+ * bölüm kalır. Geri çekilen toplamada çağrılmaz: kasa
+ * onu önceden uygulamış olabilir, mal o bölümlere yazılır. Kapı çağıranın; şube ve belge kilitli olmalı
+ */
+export async function geriGelenleriArsivle(tx: Tx, kim: { id: number | null; name: string }, b: { id: number; branchId: string; depoId: number | null; sayimBolumleri: SayimBolumleri | null }): Promise<void> {
+  const gelen = new Map((b.sayimBolumleri?.geriGelen ?? []).map((x) => [x.id, new Date(x.arsiv)]));
+  if (!gelen.size) return;
+  await yeriKilitle(tx, b.branchId, b.depoId);
+  const t = s.magazaDepoBolumleri;
+  const h = s.magazaStokBolumHareketleri;
+  const belge = s.magazaStokBelgeleri;
+  const l = await tx.select({ id: t.id, ad: t.ad }).from(t).where(and(eq(t.branchId, b.branchId), yerde(t.depoId, b.depoId), inArray(t.id, [...gelen.keys()]), isNull(t.arsivlendiAt))).orderBy(t.id).for("update");
+  const [acik] = await tx.select({ id: belge.id }).from(belge).where(and(eq(belge.branchId, b.branchId), ne(belge.id, b.id), eq(belge.durum, "taslak"), or(yerde(belge.depoId, b.depoId), and(eq(belge.tur, "transfer"), yerde(belge.hedefDepoId, b.depoId))))).limit(1);
+  if (acik) return;
+  for (const x of l) {
+    const [dolu] = await tx.select({ urunId: h.urunId }).from(h).where(eq(h.bolumId, x.id)).groupBy(h.urunId).having(sql`sum(${h.miktar}) <> 0`).limit(1);
+    if (dolu || (await kullananBelgeVar(tx, b.branchId, x.id, sql`${belge.id} <> ${b.id} and (${belge.id} > ${b.id} or ${inArray(belge.durum, [...ACIK_BELGE_DURUMLARI])})`))) continue;
+    await tx.update(t).set({ arsivlendiAt: gelen.get(x.id)!, guncelleyenId: kim.id, updatedAt: new Date() }).where(eq(t.id, x.id));
+    await gecmiseYaz(tx, kim, b.branchId, bolumIsi(b.depoId, "Depo bölümü arşivlendi", "Bölüm arşivlendi"), `${await yerAdiOku(tx, b.depoId)} › ${x.ad} (Sayım #${b.id} yazılmadı, bölüm yeniden arşivde)`);
+  }
 }
 
 /** Bölümü arşivden çıkar. Arşivde olmayan bölümde bir şey yapmaz */

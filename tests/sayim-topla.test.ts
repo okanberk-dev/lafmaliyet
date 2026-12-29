@@ -86,6 +86,12 @@ describe("adlar", () => {
     assert.deepEqual(r.yeni, [{ id: -1, ad: "Vitrin" }]);
     assert.deepEqual([...r.hatalar], [[5, "bos"], [6, "barkod"], [7, "ayrilmis"]]);
   });
+  test("eskiden ayrı açılmış \"Alti\" ve \"Altı\": tam yazılan ad o bölümdür, arşivde de olsa; ikisi de değilse etkin olan", () => {
+    const kayitli = [{ id: 10, ad: "Alti", arsiv: true }, { id: 11, ad: "Altı" }];
+    assert.deepEqual([...adlariCoz([{ belge: 1, ad: "Alti" }, { belge: 2, ad: "Altı" }, { belge: 3, ad: "ALTI" }], kayitli).bolumler], [[1, 10], [2, 11], [3, 11]]);
+    const e = { sayimlar: [{ id: 1, ad: "Alti", isaretli: true }, { id: 2, ad: "Altı", isaretli: true }], adlar: kayitli, baslangic: { ayni: [], fisler: [], secilmeyen: [] } };
+    assert.deepEqual(ilkSecim(e, "tr").bolumler, { 1: 10, 2: 11 });
+  });
   test("numara, adı değişse de o bölümdür: iki dilde, arşivdeyken de; listeden seçilen kimliğiyle gelir", () => {
     const L = [{ id: 10, ad: "Kasa yanı", eskiNumaralar: [1] }, { id: 11, ad: "Eski raf", arsiv: true, eskiNumaralar: [2, 4] }, { id: 12, ad: "Section 3" }];
     const r = adlariCoz([{ belge: 1, ad: "1. bölüm" }, { belge: 2, ad: "section 1" }, { belge: 3, ad: "4. bölüm" }, { belge: 4, ad: "3. bölüm" }, { belge: 5, bolum: 11 }, { belge: 6, ad: "5. bölüm" }, { belge: 7, ad: "Section 5" }], L);
@@ -201,7 +207,8 @@ describe("bir ürünün eski sayımlardan toplamı", () => {
     ["kasada hizmet ürünü", topla([[ILK, okutulan(100, 0, 5, { uygulanmadi: "hizmet" })]]), "toplanmaz: kasada_yok"],
     ["sayılırken kasada satıldı", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4, { hareket: true })]]), "+5 (en çok +5: sayarken); 1:5 2:4"],
     ["sayım sürerken mal belgesi", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(203, 6)] }), "+5 (en çok +5: sayimda_mal); 1:5 2:4"],
-    ["sayımdan önce tamamlanan mal belgesi kasada sayımdan sonra uygulandı", topla([[ILK, okutulan(100, 0, 5)], [{ ...IKINCI, uygulandi: null }, okutulan(200, 5, 4)]], { mallar: [fis(190, 6, { uygulandi: 240 })] }), "0 (en çok +10: sayimda_mal, satis, mal); 1:5 2:4"],
+    ["sayımdan önce tamamlanan mal belgesi kasada sayımdan sonra uygulandı", topla([[ILK, okutulan(100, 0, 5)], [{ ...IKINCI, uygulandi: null }, okutulan(200, 5, 4)]], { mallar: [fis(190, 6, { uygulandi: 240 })] }), "0 (en çok 0: sayimda_mal, satis, mal); 1:5 2:4"],
+    ["ilk sayım sürerken mal geldi, sonra satıldı: olabilecek en çoğu bilinmez, aralık yazılmaz", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 6, 4)]], { mallar: [fis(103, 3)] }), "+3 (en çok +3: sayimda_mal, satis, mal); 1:5 2:4"],
     ["arada mal kabul", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 8, 4)]], { mallar: [fis(150, 3)] }), "+5 (en çok +8: mal); 1:5 2:4"],
     ["arada başka yere transfer", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 3, 4)]], { mallar: [fis(150, -2)] }), "+3 (en çok +5: cikis); 1:5 2:4"],
     ["sonradan elle girilen 5, sayımın yerine", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(300, 5, { duzeltme: true })], yerine: [90] }), "0; 1:5 2:4"],

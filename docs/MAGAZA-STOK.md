@@ -2453,7 +2453,8 @@ satışlar ne kaybolur ne iki kez düşülür. Seçilen sayımın okutulmayan ü
 **Kesin olmayan rakam gizlenmez.** Birden çok bölümde sayılan ürün arada satıldıysa satışın hangi bölümden olduğu bilinmez. **Varsayılan az olandır:** aradaki
 her satış bir kez düşülür, arada gelen mal sonraki sayımda sayılmış kabul edilir. Böyle ürünler nedeniyle, en az ve en çok rakamıyla listelenir: birden çok
 bölümde bulunanlar açık, tek bölümde bulunanlar kapalı durur. Sayılırken satılan, satılmış olabilecek ya da taşınan ürünün aralığı hesaplanamaz: kendi grubunda, yazılacak
-rakamla ve "birkaç adet şaşabilir" uyarısıyla durur. O bölümü yeniden saymak rakamı düzeltir. Belgesi olmayan hareketi (kaybolan, bölümden bölüme
+rakamla ve "birkaç adet şaşabilir" uyarısıyla durur. Sayım sürerken malı gelen ya da çıkan ürün de öyledir: malın sayılıp sayılmadığı bilinmediği
+için "en çok" yazılmaz. O bölümü yeniden saymak rakamı düzeltir. Belgesi olmayan hareketi (kaybolan, bölümden bölüme
 taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün hem satılıp hem iade edildiğini hesap göremez; ekran bunu yazar.
 
 **Sorular** yanıtlanmadan toplanmaz, hiçbirinin yanıtı hazır gelmez:
@@ -2469,7 +2470,9 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   olabilir. "Evet, sayılan adetlerin içinde" denirse ikinci kez eklenmez, "Hayır, sayımdan sonra geldi" denirse sayılanın üstünedir. Yanıt, belgenin soruyu
   doğuran sayımda ve sonraki sayımlarda bulunan ürünlerine geçer; yalnız daha önceki sayımda bulunan ürünün malı sonra gelmiş olabilir, ona dokunulmaz ve sorunun
   sayısına girmez. Sayımın onayında o belgeye verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: belgeye "sayılanın içinde değil" denmiş sayımda
-  bulunmak ürünü sorunun kapsamına sokmaz. **Sınır:** belge başına tek soru sorulur. Aynı belgenin
+  bulunmak ürünü sorunun kapsamına sokmaz. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
+  toplanmaz. Aynı belgenin toplanan, sayılmış başka ürünü varsa belge onun için sorulur ve yalnız o sayılır (yeni ürünlü teslimat).
+  **Sınır:** belge başına tek soru sorulur. Aynı belgenin
   malının bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa iki yanıt da bazı ürünlerde tutmaz; o rafları yeniden sayın.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
 
@@ -2487,6 +2490,12 @@ transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan s
 
 **Tamamlanmamış mal kabul ya da transfer.** Bu yere mal getiren açık belgede, sayılıp kasaya hiç yazılmamış ürün de okutulduysa önizleme bunu yazar:
 önce o belgeyi tamamlayın. Tamamlanınca yukarıdaki soru çıkar; önce toplanırsa aynı mal ikinci kez girebilir. Uyarır, engellemez.
+
+**Geç tamamlanan çıkış.** Stok çıkışının ya da transferin malı belgeye okutulduğu an ile tamamlandığı an ("çoktan çıkmıştı" denen sayımda o sayımın
+anı) arasında ürünü arayan seçili bir sayım ya da bölüm sayımı varsa mal o sayımda çoktan çıkmış olabilir. Tam sayımda "sayılanın içinde" dendiyse o sayımdan önceye
+gidilmez; bölüm sayımının "Hayır"ı malın sayılmayan yerde olduğunu da söyler, sınır değildir. Ürün yeniden hesaplanır (mal tamamlandığı an, okutulduğu an ya da
+aradaki bir sayımın hemen ardında çıktı); rakamlar ayrıysa azı yazılır, çoğu gösterilir, ürün kesin denmeyenler arasındadır. Belge sayımdan sonra hazırlandıysa ya da bölümler sonradan yeniden sayılıp rakam
+belli olduysa kesindir.
 
 **Hangisi olduğu bilinemeyen çıkış.** Bir ürünün iki sayımı arasında hem gelen hem çıkan mal "sayılanların dışında" denmişse çıkanın hangisinden
 olduğu bilinmez: rakam kesin denmez, en azı yazılır. Kasanın o sayımda yazdığı düzeltme değişmez.
@@ -2512,6 +2521,11 @@ kasa denemeye geçtiyse, kasa iki kez geri çevirdiyse. Saymaya devam, baştan s
   söyler, listede "Yazılmadı" durur. Bölümüne giren mal toplamayı durdurmaz, o bölümün adedine eklenir.
 - **Yazılacak ürün kalmadıysa** belge kendiliğinden kapanır ve nedenini yazar: stok değişmez, yer yeni sayıma açıktır.
 - **İptal edilen ya da geri çekilen toplama:** ekran yeniden açılınca ondaki seçimler, bölümler ve yanıtlar geri gelir, ikinci bir bölüm takımı açılmaz.
+- **Arşivden geri gelen bölüm:** toplama iptal edilir ya da kendiliğinden kapanırsa, onun için arşivden çıkan bölüm ilk arşivlendiği anla arşive döner
+  (`geriGelen`). O arada malı olan ya da başka belgenin kullandığı bölüm açık kalır; o yerde tamamlanmamış bir belge varsa hepsi açık kalır
+  (telefonda bölüm seçilmiş olabilir). Geri çekilen toplamada bölüm açık kalır: kasa onu önceden
+  uygulamış olabilir, mal o bölüme yazılır.
+- **Aynı sayılan iki eski ad** ("Altı" ile "Alti" eskiden ayrı açılabiliyordu): her sayım kendi bölümünde kalır, tam yazılan ad geçerlidir.
 - **Geri çekilen toplamayı kasa önceden uyguladıysa** haberi sonradan gelir. Arada yenisi yapıldıysa stok iki kez düzeltilmiş olabilir: Sayımları topla ekranı ve o belge
   bunu yazar, sayımlar yeniden toplanınca düzelir (`onay.gec`).
 - **Aynı anda iki kişi, ikinci basış, eskimiş önizleme:** basınca hesap kilitlerin altında yeniden yapılır, görülenden başkaysa hiçbir şey yazılmaz.
@@ -2528,7 +2542,7 @@ Kod: `src/lib/perakende/sayim-topla.ts`, `sayim-topla-metin.ts`, veri katmanı `
 ekranlar `src/components/magaza/sayim-topla.tsx` ve `toplama-belgesi.tsx`. Testler: `tests/sayim-topla.test.ts`, `tests/sayim-topla-db.test.ts` (kasanın gerçek kuralıyla;
 eski belgelerin bayt bayt aynı kaldığı, rastgele mağaza), `tests/sayim-topla-ekran.test.ts`; tarayıcıda `scripts/magaza-sayim-topla-e2e.ts`.
 `tests/toplama-benzetimi-db.test.ts` rastgele mağaza ve depoların günlerini birkaç sabit tohumla yürütür (satış, mal, yanlış ve yinelenen sayım, iptal, geri çekme, arşiv, ikinci
-toplama, bölümsüz tam sayım) ve üç sözü denetler: kesin denen rakam gerçeği tutar, doğru stok sorulmadan bozulmaz, toplama asılı kalmaz. Aynı benzetim
+toplama, bölümsüz tam sayım, sayımdan önce hazırlanıp sonra tamamlanan çıkış) ve üç sözü denetler: kesin denen rakam gerçeği tutar, doğru stok sorulmadan bozulmaz, toplama asılı kalmaz. Aynı benzetim
 (`tests/helpers/toplama-benzetimi.ts`) kasanın gerçek koduyla yüzlerce tohumda elle koşuldu.
 
 ### Raf notları (26 Aralık 2026)

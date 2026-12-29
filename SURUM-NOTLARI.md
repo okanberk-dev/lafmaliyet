@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.198.1 (29 Aralık 2026)
+
+- Sayımları topla: hazırlanması ile tamamlanması arasında sayım yapılmış stok çıkışı ya da transferdeki ürün, o sırada çıkıp çıkmadığı bilinmiyorsa artık kesin gösterilmez. Az olan rakam yazılır, olabilecek en çoğu yanında durur.
+- Sayım sürerken malı gelen ya da çıkan ürünün yanında artık yanlış bir "en çok" rakamı yazmaz.
+- Kasanın tanımadığı, zaten toplanmayacak bir ürünün sonradan gelen malı için soru sorulmaz. Aynı belgede toplanacak ürün varsa yalnız o sorulur.
+- İptal ettiğiniz toplamanın arşivden geri getirdiği bölüm, o arada kullanılmadıysa yeniden arşive döner.
+- Eskiden ayrı açılmış "Altı" ve "Alti" gibi iki bölüm varsa her sayım kendi bölümünde kalır.
+
 ## 0.198.0 (29 Aralık 2026)
 
 - Bölüm sayımında da, ürünler okutulduktan sonra tamamlanan transfer, mal kabul ya da stok çıkışı onay ekranında sorulur: mal çıktıysa "Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı?", geldiyse "Bu mal sayılan adetlerin içinde mi?" Her yanıtta kaç adet kalacağı seçmeden önce yazar; yanıtlamadan onaylanmaz. Böylece mal iki kez düşmez ya da iki kez eklenmez.
