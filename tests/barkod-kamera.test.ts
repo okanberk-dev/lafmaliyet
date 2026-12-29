@@ -895,6 +895,28 @@ test("okunamayan kod: ekranın katalogdan tanıdığı kod okutma sayılır (boz
   assert.match(ekran, /okunamadiMetni\(h\.neden, dil\)/);
 });
 
+test("el terminali ve okuyucu: yanıtsız kalan arama süre dolunca pes ton çalar; geç gelen yanıtın sesi çalmaz", async (t) => {
+  const titresim = titresimDinle(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+  let coz: (d: null) => void = () => {};
+  const oku = (z: number) => sonucuBildir(isleyici.isle(EAN13, "okuyucu", z), { onOkut: () => new Promise((c) => (coz = c)), ses: false });
+  oku(0);
+  t.mock.timers.tick(KAMERA_ARAMA_EN_UZUN_MS - 1);
+  assert.deepEqual(titresim, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(titresim, [TITRESIM.hata]);
+  coz(null);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(titresim, [TITRESIM.hata]);
+  // Zamanında gelen yanıttan sonra süre ses çalmaz
+  oku(1);
+  coz(null);
+  await new Promise((r) => setImmediate(r));
+  t.mock.timers.tick(KAMERA_ARAMA_EN_UZUN_MS);
+  assert.deepEqual(titresim, [TITRESIM.hata, TITRESIM.basari]);
+});
+
 test("el terminali ve okuyucu: ses ekranın yanıtından sonra; bilinmeyen barkod pes ton, sunucuda aranan ürün yanıt gelince", async () => {
   const titresim: unknown[] = [];
   const eski = Object.getOwnPropertyDescriptor(globalThis, "navigator");

@@ -73,7 +73,7 @@ const yanitinSesi = (y: OkutmaYaniti): GeriBildirimTuru => (y.tur === "kabul" ? 
 /**
  * Elle, okuyucuyla ve dize biçiminde gelen okutmanın sonucunu bildirir: önce ekran okutmayı alır, sonra yanıtının sesi çalar
  * (yanit.ts). Yanıt vermeyen ekranda okunan kod bip, okunamayan pes ton; ekran söz döndürürse (ürünü sunucuda arayan) ses söz
- * sonuçlanınca çalar, reddedilen söz hatadır. Susturulan okutmada hiçbir şey. `almaz`: ekran şu an okutma yazmıyor (sayılan
+ * sonuçlanınca çalar, reddedilen söz hatadır; KAMERA_ARAMA_EN_UZUN_MS'yi aşan aramada pes ton çalar, geç gelen yanıt ses çıkarmaz. Susturulan okutmada hiçbir şey. `almaz`: ekran şu an okutma yazmıyor (sayılan
  * bölüm seçilmedi); pes ton beklemeden çalar, onOkut nedenini ekrana yazar
  */
 export function sonucuBildir(
@@ -93,9 +93,17 @@ export function sonucuBildir(
   }
   // Ses, okutmanın tuşu sürerken açılır: yanıt gelince artık kullanıcı hareketi sayılmaz
   if (s.ses !== false) sesiHazirla();
+  let caldi = false;
+  const cal = (tur: GeriBildirimTuru) => {
+    if (caldi) return;
+    caldi = true;
+    clearTimeout(sure);
+    okutmaGeriBildirimi(tur, s);
+  };
+  const sure = setTimeout(() => cal("hata"), KAMERA_ARAMA_EN_UZUN_MS);
   d.then(
-    (y) => okutmaGeriBildirimi(y || okundu ? yanitinSesi(yanitCoz(y)) : "hata", s),
-    () => okutmaGeriBildirimi("hata", s),
+    (y) => cal(y || okundu ? yanitinSesi(yanitCoz(y)) : "hata"),
+    () => cal("hata"),
   );
 }
 
