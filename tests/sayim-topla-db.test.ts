@@ -1111,7 +1111,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
   });
 
   test("teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa ürün ürün yanıtlanır: her ürün raftaki adedini alır", async () => {
-    const [K1, K2, K3] = ["8690000001306", "8690000001313", "8690000001320"];
+    const [K1, K2, K3] = ["8690000004406", "8690000004413", "8690000004420"];
     const [dolgu] = await urunAc(1, { createdAt: dk(-100) });
     const ilk = await say([[dolgu, 1], [K1, 4], [K2, 6], [K3, 2]], 10);
     const [vazo, tabak, kase] = [(await urunAc(1, { barkod: K1 }))[0], (await urunAc(1, { barkod: K2 }))[0], (await urunAc(1, { barkod: K3 }))[0]];
