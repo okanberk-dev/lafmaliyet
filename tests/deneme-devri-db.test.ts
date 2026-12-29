@@ -311,6 +311,9 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
       const sr = await db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id)).orderBy(asc(s.magazaStokBelgeSatirlari.urunId));
       assert.deepEqual(sr.map((x) => x.uygulanmadi), ["ortak_kod", "ortak_kod"]);
     }
+    const arsivde = (await arsiv({ belge: [ulasan, ulasmayan].join(",") })).govde.belgeler as { id: number }[];
+    assert.deepEqual(arsivde.map((x) => x.id), [ulasan, ulasmayan]);
+    for (const x of arsivde) assert.equal(JSON.stringify(x).split('"ortak_kod"').length - 1, 2, JSON.stringify(x));
   });
 
   test("deneme bitince uygulanmamış deneme sayımı yeni sürümle kasaya döner; gerçek sonuç, başka kasa, gün silme ve geri getirme dokunmaz", async () => {

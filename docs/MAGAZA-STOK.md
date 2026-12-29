@@ -472,7 +472,7 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   hata devri geri almaz. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`), `tests/devir-bolumleri-db.test.ts`
   (`DEVIR_BOLUMLERI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
 - **Ortak kod** (sözleşme seviyesi 5, `ORTAK_KOD_SEVIYESI`; bağlantı yanıtı 5 der, `STOK_SOZLESME_SEVIYESI`): kodu iki panel ürününde
-  olan kasa ürününün farkı yazılamazsa satırları "Uygulanmadı: kodu başka bir üründe de var" der (göç 0167 denetimi genişletir).
+  olan kasa ürününün farkı yazılamazsa satırları "Uygulanmadı: kasada başka bir ürünle aynı" der (göç 0167 denetimi genişletir).
   Eski kasa `urun_yok` göndermeyi sürdürür, saklanmış satırlar değişmez. Duyuru 4'e indirilebilir; uçlar 5'i kabul etmeyi sürdürür.
 - **Seviye duyurusunu geri almak:** `STOK_SOZLESME_SEVIYESI` 3 yazılıp yayımlanır, başka değişiklik gerekmez: testler duyurulan seviyeyi
   bu sabitten alır, sözleşme metni uçların kabul ettiği en yüksek seviyeyi (5) söylemeyi sürdürür. Yeni yazılan test de seviyeyi elle

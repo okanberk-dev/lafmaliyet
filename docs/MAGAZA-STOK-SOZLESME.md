@@ -66,7 +66,7 @@ KP-20 birleşince ana dala girer).
 | Yön | Alan | Tür | Ne zaman gider | Yokken |
 | --- | --- | --- | --- | --- |
 | sorgu (kasa → panel) | `stok` | `0` ya da sözleşme seviyesi (`1`; `numune`'u bilen kasada `2`; depoları bilen kasada `3`; denemeyi devreden kasada `4`; `ortak_kod`'u bilen kasada `5`) | yalnız profili `perakende` olan kasada: defter açıksa seviye; sürüm belgeyi biliyor ama defter kapalıysa `0` | eski kasa ya da kafe kasası: panel perakende şubede "Kasanın sürümü stok belgesini desteklemiyor" der; kafe şubesinde hiçbir şey olmaz |
-| yanıt (panel → kasa) | `stok: { isaret, v }` | `isaret`: metin, 1–32 karakter, `[0-9A-Za-z_-]`; `v`: panelin bildiği en yüksek sözleşme seviyesi (`1`; `numune`'u bilen panelde `2`; depoları bilen panelde `3`; denemeyi devralan panelde `4`) | yalnız şube `perakende` ve `stok` açıkken; belge hiç yokken `isaret: "0"` | `stok` yoksa (kafe şubesi, eski panel ya da okunamadı): kasa belge çekmez, yeni özet göndermez; bekleyen bildirimler kendi kurallarıyla gider. `stok` var ama `v` yoksa ya da tam sayı değilse kasa `1` sayar |
+| yanıt (panel → kasa) | `stok: { isaret, v }` | `isaret`: metin, 1–32 karakter, `[0-9A-Za-z_-]`; `v`: panelin bildiği en yüksek sözleşme seviyesi (`1`; `numune`'u bilen panelde `2`; depoları bilen panelde `3`; denemeyi devralan panelde `4`; `ortak_kod`'u bilen panelde `5`) | yalnız şube `perakende` ve `stok` açıkken; belge hiç yokken `isaret: "0"` | `stok` yoksa (kafe şubesi, eski panel ya da okunamadı): kasa belge çekmez, yeni özet göndermez; bekleyen bildirimler kendi kurallarıyla gider. `stok` var ama `v` yoksa ya da tam sayı değilse kasa `1` sayar |
 
 - `isaret` şubenin belgelerindeki en büyük `surum`dur; kasa yalnız eşitliğe bakar. Belge kasanın işini gerektiren duruma
   geçince (`kasada`, `onaylandi`), kasanın işi kalkınca (iptal, geri çekme, saymaya devam, geç gelen okutma) ve sayım, mal
@@ -193,10 +193,18 @@ Ortak alanlara ek olarak sonuç, durum ve uygulandı `belge` (belgenin `id`'si),
   barkodu bir panel ürününün, stok kodu ötekinin olan tek ürün) fark ürün başına bir kez hesaplanır: t* satırların en
   erken ilk okutması, ürünün farkı `Σ sayilan − beklenen(t*)`. Sonuçta perakende kimliği en küçük satır
   `beklenen(t*) − öbürlerinin sayılanı` ve ürünün farkını, öbürleri `beklenen = sayilan`, `fark = 0` taşır; her satırda
-  `fark = sayilan − beklenen`. Panel satırları ayrı onaylar ya da reddeder: kasa onaylı belgeyi sonuçtaki bölüşümle (grubun
-  bütün satırlarıyla) yeniden hesaplar, yalnız onaylanan satırların farkını karşılaştırır ve ürüne tek hareketle yazar;
-  reddedilen satırın farkı yazılmaz ve belge bu yüzden `yeniden_hesap`'a düşmez. `uygulandi`'da `uygulanan` satır başına,
-  `bakiyeler` ürünün bakiyesiyle.
+  `fark = sayilan − beklenen`. Kasa onaylı belgeyi sonuçtaki bölüşümle yeniden hesaplar ve ürüne tek hareketle yazar.
+  `uygulandi`'da `uygulanan` satır başına, `bakiyeler` ürünün bakiyesiyle.
+  **Böyle ürünün farkı yazılamıyorsa** (kasa 0.139.1) yalnız onun satırları uygulanmaz (`uygulanmayan`; konuşulan seviye 5'te `ortak_kod`, altında `urun_yok`), sayımın
+  kalanı uygulanır; ürünün adedine dokunulmaz, "Sıfırla" da onu sıfırlamaz. Bölüştürülen beklenenin satır satır anlamı
+  yoktur, yalnız toplamı doğrudur; panel ise satırları tek tek değiştirir. Dört hâl: bölüm sayımı (`kapsam`
+  `bolum`, `kapsamUrunler` boş; "Sayımları topla" da böyle gider: panel deponun toplamını o beklenenden kurar), onaylanan
+  farkı sonuçtakinden ayrılan satır (ör. "sayılan adetlerin içinde" yanıtı), onaylı belgede olmayan satır (reddedildi ya da adedi eksiye düştüğü için
+  panel çıkardı: kasa ikisini ayıramaz; 0.139.1'den önce yalnız kalan satırın farkı yazılıyordu) ve satırların ilk okutmaları
+  arasında ürünün hareket görmesi. Önce bu sayımların çoğu her onayda `yeniden_hesap` ile dönüyordu: yeni sonuç aynı bölüşümü
+  verir, panel aynı rakamı yine değiştirir. Satır belgede duruyor ama kodu sonuçtan sonra değiştirildiği için artık bu ürüne
+  eşlenmiyorsa sayım bir kez `yeniden_hesap` olur ve yeni eşlemeyle hesaplanır. Defter sonuçtan beri gerçekten değiştiyse (`sayilan − fark` kasanın bugünkü beklenenini tutmuyor)
+  `yeniden_hesap` eskisi gibidir. Yapılacak: ürünün panelde ya da kasada yanlış yazılmış kodu düzeltilir, ürün yeniden sayılır.
 
 | Bildirim | Panel ne yapar |
 | --- | --- |
