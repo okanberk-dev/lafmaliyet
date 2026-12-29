@@ -288,8 +288,10 @@ eylemler `src/server/actions/magaza-barkod-duzeltme.ts`, pencere `src/components
 - **Başka telefonda bekleyen geri alma:** bölünen okutmanın geri alması duran bütün parçalarını, her birini kendi ürününden geri alır; telefon tek
   yanıt ve iki ürünün toplamını alır. Bekleyen yeni adet 0 ise aynıdır; başka bir sayıysa hangi parçanın olduğu bilinemez, "bölündü" nedeniyle
   reddedilir ve telefonda görünür. Kameranın listesinde değişen adet geri alma ve ekleme olarak, ikisi aynı anla gider: aynı kural onda da
-  işler, ikisi birlikte reddedilir (geri alıp sonra yeniden okutmak adet değişikliği sayılmaz). Belge kapandıysa ikisi de "yazılmayan
-  okutmalar"a geçer; yeni adedin farkı duran parçaların toplamına göredir. Bölümü değiştirme parçalara uygulanır.
+  işler, ikisi birlikte reddedilir (geri alıp sonra yeniden okutmak adet değişikliği sayılmaz); telefon ikisini ayrı gönderimlere bölmez.
+  Reddedilen yeni adedin üstüne yapılan değişiklik sonraki gönderimle gelse de reddedilir, yoksa belgenin toplamı şişerdi. Belge kapandıysa
+  ikisi de "yazılmayan okutmalar"a geçer; yeni adedin farkı duran parçaların toplamına göredir (kameradan gelende fark iki ürüne ayrı
+  yazılır, toplamı aynıdır). Bölümü değiştirme parçalara uygulanır.
 - **Dosyadan eklenen satır:** bölünse de dosyanın bir satırı sayılır. Dosya yeniden yüklenince yazılmaz; dosya geri alınınca parçaları da gider
   ve dosya yeniden yüklenebilir. Bir parçasını telefon geri aldıysa satır elle değişmiş sayılır.
 - **İçe aktarmayı geri alma** (KP-21): okutmaları doğru ürüne geçmiş yanlış ürün, düzeltme durdukça belgede kullanılmış sayılır ve arşivlenmez;

@@ -370,6 +370,36 @@ describe("yanlış okutulan ürünü düzeltme, veritabanında", { skip: !SERVER
     assert.deepEqual(await adetler(belge), { [m.yanlis]: 2, [m.dogru]: 3, [m.ucuncu]: 1, toplam: 6 });
   });
 
+  test("reddedilen yeni adedin üstüne yapılan değişiklik sonraki gönderimle gelirse de reddedilir: belgenin toplamı şişmez", async () => {
+    const { m, belge, asil } = await senaryo();
+    await gecir(m.personel, belge, m.yanlis, m.dogru, { adet: 4 });
+    const an = (sn: number) => new Date(Date.now() + sn).toISOString();
+    const [dokuz, sekiz] = [olay(YANLIS, 9, { zaman: an(-300) }), olay(YANLIS, 8, { zaman: an(-100) })];
+    await okut(m.mudur, belge, "telefon-2", olay(YANLIS, -10, { geriAlinan: asil, zaman: dokuz.zaman }), dokuz);
+    // İkinci basış ilk gönderim yoldayken kuyruğa girdi; aynı gönderim yinelenir
+    const ikinci = [olay(YANLIS, -9, { geriAlinan: dokuz.id, zaman: sekiz.zaman }), sekiz];
+    for (let i = 0; i < 2; i++) assert.deepEqual((await okut(m.mudur, belge, "telefon-2", ...ikinci)).reddedilen.map((x) => x.neden), Array(2).fill("okutma_bolundu"));
+    assert.deepEqual(await adetler(belge), { [m.yanlis]: 6, [m.dogru]: 7, toplam: 13 });
+  });
+
+  test("bölünen okutması olan belgede, belge kapalıyken kayda geçmiş okutmanın yeni adedi belge açılınca yazılır", async () => {
+    const m = await magaza();
+    const belge = (await b.belgeAc(m.mudur, m.id, { tur: "sayim", kapsam: "tam", depo: m.depo }, db)).id;
+    await okut(m.personel, belge, "telefon-1", olay(YANLIS, 10));
+    await gecir(m.personel, belge, m.yanlis, m.dogru, { adet: 4 });
+    // Onaylanmış sayım kasanın isteğiyle yeniden açılır; burada yalnız durumu değişir
+    const durumYap = (durum: "onaylandi" | "sayiliyor") => db.update(s.magazaStokBelgeleri).set({ durum }).where(eq(s.magazaStokBelgeleri.id, belge));
+    await durumYap("onaylandi");
+    const gec = olay(UCUNCU, 5);
+    await red(okut(m.mudur, belge, "telefon-2", gec), BELGE_KAPALI);
+    await durumYap("sayiliyor");
+    const zaman = new Date().toISOString();
+    const r = await okut(m.mudur, belge, "telefon-2", olay(UCUNCU, -5, { geriAlinan: gec.id, zaman }), olay(UCUNCU, 3, { zaman }));
+    assert.deepEqual(r.reddedilen.map((x) => x.neden), ["geri_alinan_yok"]);
+    assert.deepEqual(await adetler(belge), { [m.yanlis]: 6, [m.dogru]: 4, [m.ucuncu]: 3, toplam: 13 });
+    assert.deepEqual(await b.yazilmayanOkutmalar(m.mudur, belge, m.id, db), [], "yetkilinin kartında kalmaz");
+  });
+
   test("belge tamamlandıktan sonra gelen geri alma: yazılmayan okutmalar kaydında iki ürün de kendi adediyle", async () => {
     const { m, belge, asil } = await senaryo();
     await gecir(m.personel, belge, m.yanlis, m.dogru, { adet: 4 });

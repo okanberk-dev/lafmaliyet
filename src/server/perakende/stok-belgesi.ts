@@ -1216,13 +1216,16 @@ export async function olaylariYazIslemde(
   // Bölünmüş okutmanın geri almasının ikinci ve sonraki satırları: gönderimde olayları yok
   const ekSatirlar = new Set<string>();
   // Telefonun kamera listesinde değişen adet, geri alma ve ekleme olarak aynı anla gelir (sayim-ekrani.tsx › adetAyarla). Okutma bu
-  // arada bölündüyse yeni adet hangi parçanın, bilinemez: ikisi de, üstüne yapılan değişiklikler de reddedilir
+  // arada bölündüyse yeni adet hangi parçanın, bilinemez: ikisi de, üstüne yapılan değişiklikler de reddedilir. Üstüne yapılan
+  // sonraki gönderimle gelirse asılı hiçbir yerde yoktur (kapalı belgenin kaydında duran okutmanınki bu değildir)
   const bolundu = new Set<string>();
-  if (!butun && !secenek.dosya && !kisiler) {
+  if (!butun && !secenek.dosya && !kisiler && b.barkodDuzeltmeleri?.some((x) => x.bolunen)) {
+    const gelen = new Set(yeni.map((o) => o.id));
     const durur = (id: string) => parcalariOf(id).length > 1 && parcalariOf(id).some((x) => !geriAlinmis.has(x));
+    const yok = (id: string) => eskiler.get(id)?.belgeId !== b.id && !gelen.has(id) && !yazilmayanBul(b.kasaBildirimleri?.yazilmayan?.cihazlar, okutmaIzi(id));
     for (const grup of Map.groupBy(yeni, (o) => o.zaman.getTime()).values()) {
       const ekler = grup.some((o) => !o.geriAlinan);
-      if (grup.some((o) => o.geriAlinan && (bolundu.has(o.geriAlinan) || (ekler && durur(o.geriAlinan))))) for (const o of grup) bolundu.add(o.id);
+      if (grup.some((o) => o.geriAlinan && (bolundu.has(o.geriAlinan) || (ekler && (durur(o.geriAlinan) || yok(o.geriAlinan)))))) for (const o of grup) bolundu.add(o.id);
     }
   }
   // Anı belgenin açılışına çekilen olaylar (cihazın saati kuyruktayken düzelmiş): işlem geçmişine düşer

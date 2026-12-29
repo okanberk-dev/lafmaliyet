@@ -198,14 +198,22 @@ export function kuyrugaEkle(k: KuyrukKaydi, oge: KuyrukOgesi): KuyrukKaydi {
 
 export type Parti = { tur: "okutma"; olaylar: SayimOlayi[] } | { tur: "duzeltme"; duzeltme: SayimDuzeltmesi };
 
-/** Sıradaki gönderim: baştaki düzeltme tek başına, yoksa baştan ilk düzeltmeye kadar en çok 200 okutma */
+/**
+ * Sıradaki gönderim: baştaki düzeltme tek başına, yoksa baştan ilk düzeltmeye kadar en çok 200 okutma. Kamera listesinde değişen
+ * adedin aynı anlı geri alması ve eklemesi sınıra denk gelirse birlikte sonraki gönderime kalır: sunucu onları birlikte değerlendirir
+ */
 export function siradakiParti(k: KuyrukKaydi, enCok = SAYIM_TOPLU_EN_COK): Parti | null {
   const ilk = k.bekleyen[0];
   if (!ilk) return null;
   if (ilk.tur === "duzeltme") return { tur: "duzeltme", duzeltme: ilk.duzeltme };
   const olaylar: SayimOlayi[] = [];
   for (const o of k.bekleyen) {
-    if (o.tur !== "okutma" || olaylar.length >= enCok) break;
+    if (o.tur !== "okutma") break;
+    if (olaylar.length >= enCok) {
+      const bas = olaylar.findIndex((x) => x.zaman === o.olay.zaman);
+      if (bas > 0) olaylar.length = bas;
+      break;
+    }
     olaylar.push(o.olay);
   }
   return { tur: "okutma", olaylar };
