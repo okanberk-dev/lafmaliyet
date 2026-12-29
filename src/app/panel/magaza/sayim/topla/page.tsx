@@ -59,7 +59,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const yer = istenen !== undefined ? istenen : (yerler[0] ?? null);
   const ekran = await toplamaEkrani(kisi, k.sube.id, yer, { ad: m.bolumAdi, dil: k.dil });
   const yeter = ekran.sayimlar.filter((x) => x.secim.secilir).length > 1;
-  const ilk = yeter ? ekranGirdisi(ilkSecim(ekran)) : null;
+  const ilk = yeter ? ekranGirdisi(ilkSecim(ekran, k.dil)) : null;
   // Açılışta hazır gelsin; gelmezse ekran yeniden ister ve nedenini yazar
   const onizleme = ilk?.secilen.length
     ? await toplamaOnizle(kisi, k.sube.id, yer, ilk).catch((e: unknown) => {

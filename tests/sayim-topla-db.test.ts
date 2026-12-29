@@ -21,7 +21,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { magazaHata } from "../src/lib/perakende/hata-metin";
-import { ekranGirdisi, ilkSecim, type ToplamaGirdisi } from "../src/lib/perakende/sayim-topla";
+import { bolumleriTazele, ekranGirdisi, ilkSecim, type ToplamaGirdisi } from "../src/lib/perakende/sayim-topla";
 import { okutmaGonderimiSemasi } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
 import { bakilmisOnay } from "./helpers/bakilmis-onay";
@@ -206,6 +206,13 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.equal(await kasa.uygula(id), "uygulandi");
     return id;
   };
+  /** Ekranın gönderdiği girdiyle toplanır, kasa uygular */
+  const girdiyleTopla = async (g: unknown) => {
+    const { oz } = await st.toplamaOnizle(kisi.mudur, SUBE, null, g, db);
+    const { id } = await st.toplamayiYaz(kisi.mudur, SUBE, null, g, oz, db);
+    await kasa.sonuc(id);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+  };
   /** Ürünün kayıtlı bölümleri ve kasadaki toplamı: "1. bölüm 5, 2. bölüm 4 = 9" */
   const hal = async (urun: number, yer: number | null = null) => {
     const adlar = new Map((await y.depolarinBolumleri(db, SUBE, [yer], "tr")).map((x) => [x.id, x.ad]));
@@ -288,6 +295,55 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual(e.sayimlar.map((x) => [x.id, x.isaretli, x.ad]), [[ilk, true, "Koridor 1"], [iki, true, "2. bölüm"], [ID, false, ""]]);
     await red(yaz([[ilk, "Koridor 1"], [iki, "2. bölüm"]]), T.degismez);
     assert.equal(await hal(havlu), "2. bölüm 4, Koridor 1 5 = 9");
+  });
+
+  /** İki eski sayım; "1. bölüm" kayıtlıydı, ekran açıkken adı "Kasa yanı" oldu */
+  const adiDegisen = async () => {
+    const [havlu] = await urunAc();
+    const ilk = await say([[havlu, 5]], 10);
+    const iki = await say([[havlu, 4]], 100);
+    const { id } = await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "1. bölüm" }, db);
+    await y.bolumKaydet(kisi.mudur, SUBE, null, { id, ad: "Kasa yanı" }, db);
+    return { havlu, ilk, iki, id };
+  };
+  const bolumAdlari = async () => (await y.depolarinBolumleri(db, SUBE, [null], "tr")).map((x) => x.ad);
+
+  test("adı değişmiş bölümün numarası ikinci bir bölüm açmaz: o bölümdür", async () => {
+    const { havlu, ilk, iki, id } = await adiDegisen();
+    const l = [[ilk, "1. bölüm"], [iki, "2. bölüm"]] as const;
+    const o = await onizle(l);
+    assert.deepEqual(o.adlar, [[id, "Kasa yanı"], [-1, "2. bölüm"]]);
+    await topla(l);
+    assert.deepEqual(await bolumAdlari(), ["2. bölüm", "Kasa yanı"]);
+    assert.equal(await hal(havlu), "2. bölüm 4, Kasa yanı 5 = 9");
+  });
+
+  test("adı değişmiş bölümün numarası iki sayıma seçilirse aynı yer iki kez sayılmıştır, İngilizcesiyle de", async () => {
+    const { havlu, ilk, iki } = await adiDegisen();
+    await topla([[ilk, "1. bölüm"], [iki, "Section 1"]]);
+    assert.deepEqual(await bolumAdlari(), ["Kasa yanı"]);
+    assert.equal(await hal(havlu), "Kasa yanı 4 = 4", "yenisi geçerli");
+  });
+
+  test("listeden seçilen bölüm kimliğiyle gelir: önizlemeden sonra adı değişse de odur; başka yerin bölümü geçmez", async () => {
+    const { havlu, ilk, iki, id } = await adiDegisen();
+    const g = { secilen: [{ belge: ilk, bolum: id }, { belge: iki, ad: "2. bölüm" }] };
+    const { oz } = await st.toplamaOnizle(kisi.mudur, SUBE, null, g, db);
+    await y.bolumKaydet(kisi.mudur, SUBE, null, { id, ad: "Giriş" }, db);
+    const t = await st.toplamayiYaz(kisi.mudur, SUBE, null, g, oz, db);
+    await kasa.sonuc(t.id);
+    assert.equal(await kasa.uygula(t.id), "uygulandi");
+    assert.equal(await hal(havlu), "2. bölüm 4, Giriş 5 = 9");
+    assert.deepEqual(await bolumAdlari(), ["2. bölüm", "Giriş"]);
+    const { id: depo } = await (await import("../src/server/perakende/ic-depo")).depoKaydet(kisi.mudur, SUBE, { ad: "Ön depo" }, db);
+    const { id: deponun } = await y.bolumKaydet(kisi.mudur, SUBE, depo, { ad: "Üst raf" }, db);
+    await red(st.toplamaOnizle(kisi.mudur, SUBE, null, { secilen: [{ belge: ilk, bolum: deponun }, { belge: iki, ad: "2. bölüm" }] }, db), magazaHata.tr.belge.bilgiGecersiz);
+  });
+
+  test("ekran bölümleri eski numaralarıyla verir: liste verilmiş numarayı ikinci kez önermez", async () => {
+    const { id } = await adiDegisen();
+    const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
+    assert.deepEqual(e.adlar.find((x) => x.id === id), { id, ad: "Kasa yanı", eskiNumaralar: [1] });
   });
 
   // ---------------------------------------------------------------- Satış ve mal
@@ -1453,6 +1509,37 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     return id;
   };
 
+  test("eski sayıma sonradan sayılmış bölüm seçilirse o sayım geçerlidir; ekran bölümün son sayımını bilir", async () => {
+    const [havlu, vazo] = await urunAc(2);
+    const ilk = await say([[havlu, 5]], 10);
+    const iki = await say([[havlu, 4], [vazo, 2]], 100);
+    const { id: uc } = await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "3. bölüm" }, db);
+    const { id: bos } = await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "Vitrin" }, db);
+    const sayim = await bolumSay([[uc, [havlu, 7]]]);
+    const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
+    assert.deepEqual(e.adlar, [{ id: uc, ad: "3. bölüm", sonSayim: sayim }, { id: bos, ad: "Vitrin" }]);
+    await girdiyleTopla({ secilen: [{ belge: ilk, ad: "1. bölüm" }, { belge: iki, bolum: uc }] });
+    assert.equal(await hal(havlu), "1. bölüm 5, 3. bölüm 7 = 12");
+    const son = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
+    assert.equal(son.adlar.find((x) => x.id === uc)!.sonSayim, sayim, "toplama bölümü saymaz");
+  });
+
+  test("ekran açıkken başka yer için açılan numara: önizleme listenin eskidiğini söyler", async () => {
+    const [havlu] = await urunAc();
+    const ilk = await say([[havlu, 5]], 10);
+    const iki = await say([[havlu, 4]], 100);
+    const g = { secilen: [{ belge: ilk, ad: "1. bölüm" }, { belge: iki, ad: "3. bölüm" }] };
+    assert.equal((await st.toplamaOnizle(kisi.mudur, SUBE, null, g, db)).listeEski, undefined);
+    const { id: uc } = await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "3. bölüm" }, db);
+    await bolumSay([[uc, [havlu, 7]]]);
+    assert.equal((await st.toplamaOnizle(kisi.mudur, SUBE, null, g, db)).listeEski, true);
+    const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
+    const s = bolumleriTazele({ ...ilkSecim(e, "tr"), bolumler: { [ilk]: "1. bölüm", [iki]: "3. bölüm" } }, e, "tr");
+    assert.equal((await st.toplamaOnizle(kisi.mudur, SUBE, null, ekranGirdisi(s), db)).listeEski, undefined);
+    await girdiyleTopla(ekranGirdisi(s));
+    assert.equal(await hal(havlu), "1. bölüm 5, 3. bölüm 7, 4. bölüm 4 = 16", "sayılan hiçbir adet düşmez");
+  });
+
   test("üç benzer sayımda \"aynı yer\" yanıtı toplamayı durdurmaz: onayda sorulmamış soru çıkmaz", async () => {
     const u = await urunAc(30);
     const iki = (l: readonly number[]) => l.map((x) => [x, 2] as const);
@@ -1628,8 +1715,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual([e.onceki, e.oncekiYazilmadi], [id, true]);
     assert.deepEqual(e.sayimlar.filter((x) => x.secim.secilir).map((x) => [x.id, x.isaretli, x.ad]), [[ilk, true, "Giriş"], [iki, true, "2. bölüm"], [uc, false, "3. bölüm"]]);
     assert.deepEqual(e.baslangic, { ayni: [[ilk, iki, "ayri"]], fisler: [], secilmeyen: [[uc, "yoksay"]] });
-    const g = ekranGirdisi(ilkSecim(e));
-    await topla(g.secilen.map((x) => [x.belge, x.ad] as const), { ayni: g.ayni, secilmeyen: g.secilmeyen });
+    await girdiyleTopla(ekranGirdisi(ilkSecim(e, "tr")));
     assert.equal(await hal(havlu), "2. bölüm 4, Giriş 5 = 9");
     assert.deepEqual((await y.depolarinBolumleri(db, SUBE, [null], "tr")).map((x) => x.ad).sort(), ["2. bölüm", "Giriş"]);
     const son = await ekran();

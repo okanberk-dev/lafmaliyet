@@ -506,7 +506,7 @@ NOT CHECKED
 **Sahibin yapacakları**
 1. #6 hâlâ açıksa önce bitirin: Panel › Mağaza › Sayım'da sayımı bitirip onaylayın, sayılmayanlar için **Değiştirme**'yi seçin. Kasanın uygulamasını bekleyin.
 2. Sayım listesinde **Sayımları topla**'ya basın.
-3. Toplanacak sayımları işaretleyin, adlarını yazın ("1. bölüm", "2. bölüm"). İki kez sayılan yere aynı adı verin.
+3. Toplanacak sayımları işaretleyin. Bölümleri ("1. bölüm", "2. bölüm") hazır gelir, listeden değiştirebilirsiniz. İki kez sayılan yere aynı bölümü seçin.
 4. Çıkan soruları yanıtlayın, önizlemede toplam ve farkı kontrol edin.
 5. **Stoğu topla**'ya basın. Kasa açıksa en geç 20 dakikada biter. Hemen olsun isterseniz kasanın Stok ekranında **Panelden belgeleri al**'a yarım dakika arayla iki kez basın.
 6. Kasa uygulayana kadar iptal edebilirsiniz. Sonradan yanlış görürseniz o sayımı çıkarıp yeniden toplayın ya da o bölümü yeniden sayın. Adlar her zaman değişir.

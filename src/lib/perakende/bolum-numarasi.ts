@@ -6,8 +6,9 @@
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır
  */
 
+import type { AdliBolum, BolumAdiKarari } from "./bolum-adi";
 import { bolumAdiMetinleri } from "./bolum-adi-metin";
-import { adAnahtari } from "./ic-depo";
+import { adAnahtari, adiylaBul } from "./ic-depo";
 
 /** Hiç bölümü olmayan yerde hazır duran bölüm */
 export const HAZIR_BOLUM = 3;
@@ -18,6 +19,11 @@ export interface BolumNumaralari {
   ayrilan: number[];
 }
 export const NUMARA_YOK: BolumNumaralari = { dolu: [], ayrilan: [] };
+
+export interface NumaraliBolum extends AdliBolum {
+  /** Adı değişmeden önce taşıdığı numaralar */
+  eskiNumaralar?: readonly number[] | null;
+}
 
 export const numaraliBolum = (dil: string | null | undefined, n: number): string => bolumAdiMetinleri(dil).numarali(n);
 
@@ -39,4 +45,12 @@ export function siradakiNumaralar(kac: number, dolu: readonly number[], ayrilan:
   const out: number[] = [];
   for (let n = 1; out.length < kac; n++) if (!kapali.has(n)) out.push(n);
   return out;
+}
+
+/** Bu adla bölüm yoksa numarasını taşıyan: bugünkü adıyla, yoksa eski numarasıyla; yoksa null */
+export function numarasiylaBul<T extends NumaraliBolum>(yazilan: string, bolumler: readonly T[]): Extract<BolumAdiKarari<T>, { durum: "var" | "arsiv" }> | null {
+  const n = bolumNumarasi(yazilan);
+  if (n === null || adiylaBul(bolumler, yazilan)) return null;
+  const bolum = bolumler.find((x) => bolumNumarasi(x.ad) === n) ?? bolumler.find((x) => x.eskiNumaralar?.includes(n));
+  return bolum ? { durum: bolum.arsiv ? "arsiv" : "var", bolum } : null;
 }

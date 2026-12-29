@@ -23,6 +23,8 @@ import { cn } from "@/lib/utils";
 export interface SecilecekBolum {
   id: number;
   ad: string;
+  /** Adın altında: bölümü seçmiş öbür belge */
+  not?: string;
 }
 
 /** Sistemin adlandırdığı, daha kaydedilmemiş bölümler (bolum-numarasi.ts) */
@@ -95,7 +97,7 @@ export function BolumListesi({
     return gorunen.length > 3 ? sonBolumlerUste(gorunen, sonlar) : { sonlar: [], oteki: [...gorunen] };
   }, [gorunen, sonlar, q]);
 
-  const kart = (ad: string, basili: boolean, bas: () => void, isaret: Record<`data-${string}`, string | number>) => (
+  const kart = (ad: string, basili: boolean, bas: () => void, isaret: Record<`data-${string}`, string | number>, not?: string) => (
     <button
       type="button"
       disabled={disabled}
@@ -109,12 +111,15 @@ export function BolumListesi({
           : cn("ring-1 ring-inset focus-visible:ring-accent", basili ? "bg-accent-soft text-ink ring-accent" : "bg-surface text-ink ring-line hover:bg-sunken"),
       )}
     >
-      <span className="min-w-0">{ad}</span>
+      <span className="min-w-0">
+        {ad}
+        {not ? <span className={cn("block text-[13px] font-normal", koyu ? (basili ? "text-black/70" : "text-white/70") : "text-ink-mute")}>{not}</span> : null}
+      </span>
       {basili ? <Check size={18} className="shrink-0" aria-hidden="true" /> : null}
     </button>
   );
-  const dugme = (id: number | null, ad: string) => kart(ad, secili === id, () => onSec(id), { "data-bolum-secenegi": id ?? "yok" });
-  const satir = (b: SecilecekBolum) => <li key={b.id}>{dugme(b.id, b.ad)}</li>;
+  const dugme = (id: number | null, ad: string, not?: string) => kart(ad, secili === id, () => onSec(id), { "data-bolum-secenegi": id ?? "yok" }, not);
+  const satir = (b: SecilecekBolum) => <li key={b.id}>{dugme(b.id, b.ad, b.not)}</li>;
   const baslik = (metin: string) => <h3 className={cn("text-[13px] font-medium", koyu ? "text-white/70" : "text-ink-soft")}>{metin}</h3>;
   const soluk = cn("text-sm", koyu ? "text-white/70" : "text-ink-mute");
   const izgara = "grid grid-cols-1 gap-2 min-[420px]:grid-cols-2";
@@ -198,13 +203,19 @@ export const kapatan = (yeni: YeniBolumler | undefined, kapat: () => void): Yeni
     },
   };
 
-/** Okutma ekranında şimdiki bölüm: her zaman görünen büyük düğme; basınca liste penceresi. `kucuk`: yerin bölümü yokken yan düğme */
+/**
+ * Okutma ekranında şimdiki bölüm: her zaman görünen büyük düğme; basınca liste penceresi. `kucuk`: yerin bölümü yokken yan düğme.
+ * Sayımları topla ekranında her sayımın kendi düğmesi vardır: `etiket` hangisi olduğunu söyler
+ */
 export function BolumSecici({
   dil,
   bolumler,
   sonlar,
   secili,
   ad,
+  etiket,
+  aciklama,
+  altYazi,
   disabled,
   bolumsuzYok,
   yeni,
@@ -220,6 +231,12 @@ export function BolumSecici({
   secili: number | null;
   /** Seçili bölümün görünen adı (Bölümsüz dahil) */
   ad: string;
+  /** Neyin bölümü ("Sayım #5"): düğmenin okunan adında ve pencerenin başlığında */
+  etiket?: string;
+  /** Pencerenin başında, listenin üstünde */
+  aciklama?: string;
+  /** Düğmenin altında duran yazıların `id`leri: düğmeyle okunur */
+  altYazi?: string;
   disabled?: boolean;
   bolumsuzYok?: boolean;
   yeni?: YeniBolumler;
@@ -237,7 +254,7 @@ export function BolumSecici({
   const pencere = (dugme: ReactNode) => (
     <>
       {dugme}
-      <Dialog open={acik} onClose={() => setAcik(false)} title={m.secici.sec} closeLabel={m.secici.kapat}>
+      <Dialog open={acik} onClose={() => setAcik(false)} title={etiket ? `${etiket}: ${m.secici.sec}` : m.secici.sec} description={aciklama} closeLabel={m.secici.kapat}>
         <div lang={dil}>
           <BolumListesi
             dil={dil}
@@ -270,6 +287,8 @@ export function BolumSecici({
       disabled={disabled}
       onClick={() => setAcik(true)}
       aria-haspopup="dialog"
+      aria-label={etiket ? `${etiket}, ${m.bolum}: ${ad}` : undefined}
+      aria-describedby={altYazi}
       data-bolum-secici={secili ?? "yok"}
       className="flex min-h-14 w-full cursor-pointer touch-manipulation items-center gap-3 rounded-card bg-sunken px-4 py-2 text-left ring-1 ring-line ring-inset hover:bg-line/40 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
     >

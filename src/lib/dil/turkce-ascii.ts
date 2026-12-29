@@ -182,8 +182,8 @@ muayene muayenesi muhasebe muhasebeci muhasebecinin muhasebeciniz muhasebecinize
 muhtasardan muhtasarla mutabakat mutfak na nakde nakdi nakdine nakdini nakit nakiti nakitse nakitten nda ndaki
 ndakiler ndan nde nden ne neden nedene nedeni nedeninde nedenini nedeniyle nedenle nedenler negatif neler
 nerede nereden neredeyse nereye nevresim neye neyi neyin ni nin nis nisan nitelik nitelikler nitelikte nokta
-noktayla normalde nosuyla nota notlar notlardan notlu notsuz notu notunu notunuz numune numuneyi nun oca oda
-odada odadaki odaya okan oku okuma okumak okumayla okunamayan okunamazsa okunan okunanlar okundu okunmaz
+noktayla normalde nosuyla nota notlar notlardan notlu notsuz notu notunu notunuz numara numune numuneyi nun oca
+oda odada odadaki odaya okan oku okuma okumak okumayla okunamayan okunamazsa okunan okunanlar okundu okunmaz
 okunmuyorsa okununca okunur okunurdur okunurken okunuyor okur okut okutabilir okutan okutanlara okutarak okutma
 okutmada okutmadaki okutmak okutmalar okutmaya okuttu okutulacak okutulamayan okutulan okutulanlar
 okutulanlarla okutuldu okutulduktan okutulduysa okutulmayan okutulmaz okutulunca okutulurken okutuluyor okutun
