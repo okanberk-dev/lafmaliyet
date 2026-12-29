@@ -146,6 +146,10 @@ function hesapla(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi) {
 /** Uygulanan satırın bölümlerde bulduğu, onaylayanın yanıtlarıyla; toplama bir şey saymadığı için null */
 export const satirinBulunani = (h: BolumHesabi & { yer: YerGirdisi }): Bulunan | null => hesapla(h, h.cevap ?? {}).bulunan;
 
+/** Sayım kasanın eksisini (depoda Bölümsüz'ünkini de) kapatıyor, oysa malın girişi de geldi */
+export const eksiIkiKezKapanir = (h: Pick<BolumHesabi, "gecGelen" | "beklenen" | "once" | "adli" | "yer">, fark = 1): boolean =>
+  !!h.gecGelen && fark > 0 && h.beklenen !== null && h.beklenen + (h.once ?? 0) < (h.yer ? 0 : Math.max(0, h.adli));
+
 /** `bolumSonucu`'nun `yer`'li satırı */
 export function yerSonucu(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi, bos: (durum: BolumSonucu["durum"], bulunamayan?: number) => BolumSonucu): BolumSonucu {
   const { soru, giren, kalan, r } = hesapla(h, cevap);
@@ -156,7 +160,7 @@ export function yerSonucu(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCeva
   const fark = toplam - E;
   const gonderilir = fark !== 0 || giren.some((x) => x.sayilan !== null || x.mal !== x.kayitli);
   // Kasaya giden adet: sayımdan önce sayılan belgeyi kasa sayımın üstüne işler
-  if (gonderilir && Math.min(toplam, h.beklenen! + fark) < 0) return bos("yeniden", soru);
+  if ((gonderilir && Math.min(toplam, h.beklenen! + fark) < 0) || eksiIkiKezKapanir(h, fark)) return bos("yeniden", soru);
   const birakilan = h.bolumler.filter((x) => !giren.includes(x));
   return {
     durum: "tamam",

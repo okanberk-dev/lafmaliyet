@@ -12,7 +12,7 @@
  */
 
 import type { BelgeYaniti } from "./sayim-belgeleri";
-import { eksikMal, yerSonucu, type YerGirdisi } from "./yer-toplami";
+import { eksiIkiKezKapanir, eksikMal, yerSonucu, type YerGirdisi } from "./yer-toplami";
 
 // ---------------------------------------------------------------- Belgenin bölümleri
 
@@ -170,6 +170,11 @@ export interface BolumHesabi {
   icinde?: number;
   /** Bunun, okutulmadığı bir bölüme yazılmış olanı */
   icindeKayitli?: number;
+  /**
+   * Hesaptan sonra, sorulmayan bir mal girişi tamamlandı. Kasa eksideyse o malın çıkışı girişinden önce işlenmiştir: sayım eksiyi
+   * kapatırsa mal iki kez girerdi, ürün baştan sayılır
+   */
+  gecGelen?: true;
 }
 
 /** Sayılan ama ürünün okutulmadığı bölüm; `ilk`: gezilmeye başlandığı an, `kayitli`: bitişteki kaydı */
@@ -355,7 +360,7 @@ export function bolumSonucu(h: BolumHesabi, cevap: HesapCevabi = {}): BolumSonuc
   const sonra = giren.map((x): [number, number] => [x.id, x.mal]);
   const gonderilir = fark !== 0 || giren.some((x) => x.sayilan !== null || x.mal !== x.kayitli || x.cikan);
   // Gelenden azı sayıldıysa kasaya giden adet eksi olurdu: belge artık uygulandı, baştan sayılınca kasa onu bilir
-  if (gonderilir && Math.min(h.beklenen, E) + fark < 0) return bosSonuc("yeniden", bulunamayan);
+  if ((gonderilir && Math.min(h.beklenen, E) + fark < 0) || eksiIkiKezKapanir(h, fark)) return bosSonuc("yeniden", bulunamayan);
   return {
     durum: "tamam",
     fark,

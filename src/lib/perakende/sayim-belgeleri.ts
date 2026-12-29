@@ -7,8 +7,11 @@
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil. Okuyan ve yazan src/server/perakende/sayim-belgeleri.ts.
  */
 
-/** Satırın yanıtlanmış belgesi: işaretli adet (gelen artı, çıkan eksi) ve malın sayılan adetlerin içinde olup olmadığı */
-export type BelgeYaniti = readonly [belge: number, adet: number, icinde: 0 | 1];
+/**
+ * Satırın yanıtlanmış belgesi: işaretli adet (gelen artı, çıkan eksi) ve malın sayılan adetlerin içinde olup olmadığı. `kendi`:
+ * onaylayana sorulmadı, bölüm sayımı kendisi yazdı (./bolum-belgeleri.ts)
+ */
+export type BelgeYaniti = readonly [belge: number, adet: number, icinde: 0 | 1, kendi?: 1];
 
 /** Düz sayımın satırındaki `bolum_hesabi`: kasanın bildirdiği beklenen ve belgelerin yanıtları. Satırın `beklenen` ve `fark`ı yanıtlıdır */
 export interface BelgeHesabi {
@@ -77,6 +80,8 @@ export interface SonrakiBelge {
   disarida?: { evet: number; hayir: number };
   /** Bölüm sayımının sorusu: rakamlar yerin toplamıdır, sayılmayan bölümler dahil */
   bolumde?: true;
+  /** Gelen ürünün çıkan malı da soruluyor: mal gelmiş, sayılmadan yine çıkmış olabilir. O da sayımdan önce gelmiştir ("Evet") */
+  gelipGecen?: true;
 }
 export interface SonrakiOrnek {
   ad: string;
@@ -150,6 +155,7 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
         ornekler: ornekler.slice(0, SONRAKI_ORNEK_EN_COK),
         ...(evet || hayir ? { disarida: { evet, hayir } } : {}),
         ...(l[0].bolumde ? { bolumde: true as const } : {}),
+        ...(giris && l.some((x) => urunler.get(x.urunId)!.some((y) => y.adet < 0)) ? { gelipGecen: true as const } : {}),
       };
     });
 }

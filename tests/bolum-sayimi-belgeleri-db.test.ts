@@ -469,6 +469,124 @@ describe("bölüm sayımında okutulduktan sonra tamamlanan belge, veritabanınd
     }
   });
 
+  const SIFIRLA = { bulunamayan: "sifirla", kalan: "eksik" } as const;
+  const sorulanlar = async (id: number) => ((await bs.bolumOnayiOku(kisi.mudur, id, SUBE, db))?.sonraki ?? []).map((x) => [x.id, x.icinde]);
+
+  test("depo: bölüm gezildikten sonra gelen malın çıkışı sorulur: kayıp gizlenmez", async () => {
+    for (const adli of [true, false]) {
+      const depo = await depoAc();
+      const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+      const [urun, duran] = [await urunAc(), await urunAc()];
+      // K1'deki 3 kayıp; sayımdan sonra 5 geldi, 3'ü çıktı
+      await uygulanan(malKabul(depo), [[urun, 3, k1], [duran, 1, k1], [duran, 1, k2]], 1);
+      const id = await sayimAc(depo, [k1, k2]);
+      await okut(id, [[duran, 1, 10, k1], [duran, 1, 12, k2]]);
+      await bitir(id, 14);
+      await uygulanan(malKabul(depo), [adli ? [urun, 5, k1] : [urun, 5]], 20);
+      const cikis = await uygulanan(transfer(depo, null), [adli ? [urun, 3, k1] : [urun, 3]], 21);
+      assert.deepEqual(await sorulanlar(id), [[cikis, null]], `adıyla ${adli}`);
+      await yanitla(id, cikis, true);
+      await uygulat(id, SIFIRLA);
+      assert.equal(kasa.stok(depo, urun), 2, `adıyla ${adli}`);
+    }
+  });
+
+  test("depo: boş bölüme sayımdan sonra gelip çıkan mal sorulmaz, sayımdan önce de sayılmaz", async () => {
+    const depo = await depoAc();
+    const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(depo), [[urun, 5, k2], [duran, 1, k1]], 1);
+    const id = await sayimAc(depo, [k1, k2]);
+    await okut(id, [[duran, 1, 10, k1], [urun, 5, 11, k2]]);
+    await bitir(id, 12);
+    await uygulanan(malKabul(depo), [[urun, 5, k1]], 20);
+    await uygulanan(transfer(depo, null), [[urun, 3, k1]], 21);
+    assert.deepEqual(await sorulanlar(id), []);
+    await uygulat(id, SIFIRLA);
+    assert.equal(kasa.stok(depo, urun), 7);
+  });
+
+  test("Mağaza: sayımdan sonra gelen malın bir kısmı geri gitti: kayıp gizlenmez", async () => {
+    await magazayiKapat();
+    const depo = await depoAc();
+    const [r1, r2] = [await bolumAc(null), await bolumAc(null)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(depo), [[urun, 20]], 0.5);
+    const ilk = await sayimAc(null, [r1, r2]);
+    await okut(ilk, [[urun, 3, 1, r1], [duran, 1, 1, r1], [duran, 1, 2, r2]]);
+    await bitir(ilk, 3);
+    await uygulat(ilk, SIFIRLA);
+    const id = await sayimAc(null, [r1]);
+    await okut(id, [[duran, 1, 10, r1]]);
+    await bitir(id, 12);
+    await uygulanan(transfer(depo, null), [[urun, 5]], 20);
+    const geri = await uygulanan(transfer(null, depo), [[urun, 3]], 21);
+    assert.deepEqual(await sorulanlar(id), [[geri, null]]);
+    await yanitla(id, geri, true);
+    await uygulat(id, SIFIRLA);
+    assert.equal(kasa.stok(null, urun), 2);
+  });
+
+  test("boş denen bölümün malı ilk okutmadan ya da bitişten önce çıktıysa soru ekranda da var: onay kilitlenmez", async () => {
+    for (const okutmali of [true, false]) {
+      const depo = await depoAc();
+      const [k1, k2, k3] = [await bolumAc(depo), await bolumAc(depo), await bolumAc(depo)];
+      const [urun, duran] = [await urunAc(), await urunAc()];
+      await uygulanan(malKabul(depo), [[urun, 3, k1], [urun, 5, k3], [duran, 1, k2]], 1);
+      const id = await sayimAc(depo, okutmali ? [k1, k2] : [k1]);
+      await saatinde(10, () => bs.sayimBolumleriniYaz(kisi.personel, id, { durumlar: [{ id: k1, durum: "bos" }] }, db));
+      const cikis = await uygulanan(transfer(depo, null), [[urun, 3]], 12);
+      if (okutmali) await okut(id, [[duran, 1, 14, k2]]);
+      await bitir(id, 16);
+      assert.deepEqual(await sorulanlar(id), [[cikis, null]], `okutmalı ${okutmali}`);
+      await yanitla(id, cikis, false);
+      await uygulat(id, { bulunamayan: "sifirla" });
+      assert.equal(kasa.stok(depo, urun), 5, `okutmalı ${okutmali}`);
+    }
+  });
+
+  test("sorulmadan önce sayılan çıkış, kasa eski mal kabulü uygulayınca sorulur: yanıtlanmış görünmez", async () => {
+    const depo = await depoAc();
+    const [k1, k2, k3] = [await bolumAc(depo), await bolumAc(depo), await bolumAc(depo)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(depo), [[urun, 3, k1], [duran, 1, k1], [duran, 1, k2]], 1);
+    // 5'i K3'e konmuş, kasa henüz uygulamadı; K1'deki 3 kayıp, çıkan 3 K3'ten
+    const gelen = await belgesi(malKabul(depo), [[urun, 5, k3]], 2);
+    const id = await sayimAc(depo, [k1, k2]);
+    await okut(id, [[duran, 1, 10, k1]]);
+    const cikis = await belgesi(transfer(depo, null), [[urun, 3]], 11);
+    await okut(id, [[duran, 1, 12, k2]]);
+    await saatinde(14, () => b.sayimiBitir(kisi.personel, id, db));
+    for (const x of [gelen, cikis]) assert.equal(await kasa.uygula(x), "uygulandi");
+    await kasa.sonuc(id);
+    if ((await belgeOku(id)).durum === "kasada") await kasa.sonuc(id);
+    assert.deepEqual(await sorulanlar(id), [[cikis, null]]);
+    // Sayım sürerken, bölümü yazılmadan sonra çıktıysa ürün baştan sayılır
+    await yanitla(id, cikis, true);
+    assert.equal((await ekran(id, SIFIRLA)).satirlar.find((x) => x.urunId === urun)?.sonuc?.durum, "yeniden");
+    await yanitla(id, cikis, false);
+    await uygulat(id, { bulunamayan: "sifirla" });
+    assert.equal(kasa.stok(depo, urun), 5);
+  });
+
+  test("depo: malın çıkışı işlenmiş, girişi sayımdan sonra tamamlanmış: sayım eksiyi kapatmaz, ürün baştan sayılır", async () => {
+    const depo = await depoAc();
+    const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(depo), [[urun, 2, k1], [urun, 2, k2], [duran, 1, k1]], 1);
+    // 4 daha gelmiş, belgesi açık; onlar ve K1'deki 2 birlikte çıktı
+    await uygulanan(transfer(depo, null), [[urun, 6]], 5);
+    const id = await sayimAc(depo, [k1]);
+    await okut(id, [[duran, 1, 10, k1]]);
+    await bitir(id, 12);
+    const sonuc = async () => (await ekran(id, { bulunamayan: "sifirla" })).satirlar.find((x) => x.urunId === urun)?.sonuc;
+    assert.deepEqual([(await sonuc())?.durum, (await sonuc())?.fark], ["tamam", 2], "girişi yoksa eksi kapanır");
+    await uygulanan(malKabul(depo), [[urun, 4]], 20);
+    await assert.rejects(onayla(id, { bulunamayan: "sifirla" }), /rakamlar yenilendi/);
+    assert.equal((await sonuc())?.durum, "yeniden");
+    assert.equal(kasa.stok(depo, urun), 2, "sayım yazılmadı, stok zaten doğru");
+  });
+
   test("bölümü yazılmadan önce çıkan mal, boş bulunan bölümün kaydını da boşaltır", async () => {
     const depo = await depoAc();
     const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];

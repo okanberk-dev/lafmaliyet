@@ -871,7 +871,7 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   bölüm bölüm çıkar (`bolumdeKalanlar`): 3. bölüme gelen, 2. bölümden çıkanın yerini tutmaz. Bir belgenin adedi bölümlere tam yazılmamışsa,
   yazılan bölüm okutulan değil tahminse ya da ürün bitişten sonra taşınmış veya sayılmışsa bütün depo birlikte hesaplanır; bekleyen belge
   varsa Sıfırla onu bekler. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
-- **Bölüm sayımında da sorulur** (0.196.0): kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da değiştirir. Çıkan malın sorusu
+- **Bölüm sayımında da sorulur** (0.197.0): kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da değiştirir. Çıkan malın sorusu
   orada başkadır, çünkü mal sayılmayan bir bölümden de çıkmış olabilir. Ayrıntısı §16 › Bölüm sayımı › Okutulduktan sonra tamamlanan belge.
 - **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
   - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
@@ -2117,10 +2117,17 @@ sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği
   `once`, `yanitlar`, `icinde`). Bölümü yazılmamış mal çıkanda sayılan bölümlerin eksiği, girende okutulan bölümün malıdır. Kasaya giden sayı
   kasanın beklediği + farktır; bölüm defterine o belge ikinci kez yazılmaz.
 - Sorulmayan iki durum: sayılmayan bölümden çıkan ya da ürünün bulunmadığı bölüme gelen mal sayımdan sonra olmuştur (kasanın yaptığı doğru);
-  ürünün bulunmadığı, gezilmiş bölümden çıkan mal sayımdan önce olmuştur. Bölümü yazılmamış çıkış, sayılmayan bölümlerde o kadar mal varken
-  sorulur: oradan da çıkmış olabilir, sorulmazsa sayılan bölümdeki kayıp görünmezdi.
+  ürünün bulunmadığı, gezilmiş bölümden çıkan mal sayımdan önce olmuştur. İkincisi ancak başka açıklama yoksa sorulmaz (`bulunmayanCikisi`):
+  bölüm gezildikten sonra o kadar mal geldiyse, sayılmayan bölümlerde o kadar mal varsa ya da çıkanın bölümünde o kadar mal kayıtlı değilse
+  çıkan başka mal olabilir, sorulur. Sorulmazsa sayılan bölümdeki kayıp görünmezdi. Kaybolabilecek mal hiç kayıtlı değilse ve sonradan
+  geldiyse sorulmaz, sonra çıkmıştır.
+- Sorulmadan yazılan yanıt onaylayanın değildir (`yanitlar`'da dördüncü alan `1`): belge sonradan sorulur olursa yanıtsız sorulur.
+- Aynı ürünün hem gelen hem çıkan belgesi soruluyorsa gelenin "Evet"i, malın gelip sayılmadan yine çıkmış olabileceğini de yazar: iki belge
+  de sayımdan öncedir, ikisine de Evet denir. Tam sayımda da böyledir.
+- Malın çıkışı işlenmiş, girişi sayımdan sonra tamamlanmışsa kasa ürünü eksi bilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi:
+  ürün baştan sayılır (`gecGelen`). Girişi gelmemiş eksi eskisi gibi kapanır.
 - Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
-- Sayılandan çoğu bölümü yazılmadan sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
+- Sayılandan çoğu, adıyla ya da bölümü yazılmadan, sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
 - Kasanın henüz uygulamadığı belge, uygulanınca hesabın anını kaydıracaksa onay onu bekler.
 - Belge geri çekilir, adedi değişir ya da kasa ürünün satırını yazmazsa yanıt düşer, sayım onaya geri döner ve yeniden sorulur. Yeni okutma,
   ürünü baştan sayma ve sayımın kasaya dönmesi de rakamları yeniler.
@@ -2147,6 +2154,10 @@ yalnız bölümlerin adını; sayarken okutma ekranında bölümün adedi yetkil
   ürün baştan sayılır. Fark yoksa olduğu gibi onaylanır.
 - Gelen mal belgede sayılmayan bir bölüme yazıldıysa ve sayılanlarda net fazla yoksa sorulmaz: mal aslında sayılan bölüme konduysa ve orada
   aynı kadar kayıp varsa kayıp görünmez. O bölüm sayılınca düzelir. Her mal kabulde sormamak için bilerek böyledir.
+- Malın girişi sayımdan sonra, çıkışı zamanında tamamlandıysa ve ürünün o yerde başka malı varsa kasanın eksiği görünmez: çıkış öbür malın
+  üstüne yazılmıştır, kayıp o kadar az görünebilir. Mal gelip sayılmadan yine çıktıysa, iki belge de geç kaldıysa ve aynı bölümün kayıtlı
+  malı da kaybolduysa kayıp yine görünmez. Mal kabulü mal gelir gelmez tamamlayın.
+- Bir kısmı bölümüyle, bir kısmı bölümsüz yazılmış tek belgenin malı kısmen sayımdan önce, kısmen sonra çıktıysa tek yanıt ikisine uymaz.
 - Bu sayım yalnız sayılan bölümleri düzeltir: sayılmayan bir bölümün eski yanlışı o bölüm sayılana dek durur.
 - Kasada eksik kalmış eski bir belge ("Eksik stok belgelerini geri getir") bölüm sayımından **önce** geri getirilir. Sonra getirilirse adedi
   sayılmayan bölümlerden düşebilir.
