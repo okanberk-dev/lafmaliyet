@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
-import { acmaIslemi, type AcmaIslemi } from "@/lib/perakende/acma-islemi";
+import { acmaIslemi, bekleyenAcma, type AcmaIslemi } from "@/lib/perakende/acma-islemi";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { HAZIR_BOLUM, numaraliBolum, siradakiNumaralar, type BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
 import { okutmaDeposu, yeniBolumAlirMi } from "@/lib/perakende/depo-bolumu";
@@ -39,7 +39,8 @@ import { Uyari } from "./sayim-bitir";
  * Depoya mal kabulde yeni bölüm de seçilir (`numaralar`: sunucunun bolumNumaralari'sı): deponun bölümü yokken ilk üçü, varken sıradaki numara;
  * adı sistem verir, seçilen belge açılırken kaydedilir. Depo cümleleri (arşivde, kasa eski, iç depolar kapalı) şubenin dilinde
  *
- * Yanıtı gelmeyen açma aynı bilgilerle yinelenince aynı numarayla gider (acma-islemi.ts): ikinci belge açılmaz
+ * Yanıtı gelmeyen açma aynı bilgilerle yinelenince aynı numarayla gider (acma-islemi.ts), formdan çıkılmış ya da sayfa yenilenmiş
+ * olsa da: ikinci belge açılmaz. İlk belge bu arada kullanılmışsa (`kullanildi`) istek yeni numarayla baştan başlar
  */
 type Eksik = FisAcmaHatasi | "kaynak_sec" | "neden_sec";
 
@@ -48,7 +49,7 @@ const YENI = "yeni-";
 /** Yer seçiminin değeri: "" Mağaza, öbürü depo kimliği */
 const yerOf = (v: string): number | null => (v === "" ? null : Number(v));
 
-export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumler = {}, numaralar = {}, ilkHedef, ilkBolum }: { tur: FisTuru; sube: string; dil: SubeDili; ulke: Ulke; numune: boolean; depolar?: readonly { id: number; ad: string }[]; bolumler?: Readonly<Record<number, readonly { id: number; ad: string }[]>>; numaralar?: Readonly<Record<string, BolumNumaralari>>; ilkHedef?: number; ilkBolum?: number }) {
+export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [], bolumler = {}, numaralar = {}, ilkHedef, ilkBolum }: { tur: FisTuru; sube: string; kisiId: number; dil: SubeDili; ulke: Ulke; numune: boolean; depolar?: readonly { id: number; ad: string }[]; bolumler?: Readonly<Record<number, readonly { id: number; ad: string }[]>>; numaralar?: Readonly<Record<string, BolumNumaralari>>; ilkHedef?: number; ilkBolum?: number }) {
   const fm = fisMetinleri(dil);
   const tm = fm.tur[tur];
   const router = useRouter();
@@ -65,9 +66,10 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const [bolum, setBolum] = useState(ilkBolum === undefined ? "" : String(ilkBolum));
   const [bolumHata, setBolumHata] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
-  /** Yanıtı gelmemiş açma isteği. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği yenidir, eski belgeyi getirmez */
+  /** Açık formda yinelenen istek. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği telefonda saklanandan gelir (`saklanan`) */
   const islem = useRef<AcmaIslemi | null>(null);
   useLayoutEffect(() => () => void (islem.current = null), []);
+  const saklanan = bekleyenAcma(`acma:${sube}:${kisiId}:${tur}`);
   const dm = icDepoMetinleri(dil);
   const am = bolumAdiMetinleri(dil);
   const bm = depoBolumuMetinleri(dil);
@@ -100,7 +102,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
     }
   };
 
-  const ac = async (uyariGecildi: boolean) => {
+  const ac = async (uyariGecildi: boolean): Promise<void> => {
     const eksik =
       tur === "mal_kabul" ? fisFormEksigi({ tur, kaynakTur: kaynak, kaynakNo: no, tedarikciAdi: tedarikci, not }) : tur === "cikis" ? fisFormEksigi({ tur, neden, not }) : null;
     if (eksik) {
@@ -111,12 +113,12 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
       setDepoHata("ayni_yer");
       return;
     }
-    const istek = acmaIslemi(islem.current, [girdi(null), bolumAdi]);
+    const istek = acmaIslemi(islem.current ?? saklanan.oku(), [girdi(null), bolumAdi]);
     try {
-      // Aynı belge numarası: uyarı, engel değil (bir faturanın kolileri ayrı günlerde gelebilir). Yinelenen istekte sorulmaz:
-      // bulunan belge yanıtı kaybolan isteğin açtığı olabilir
+      // Aynı belge numarası: uyarı, engel değil (bir faturanın kolileri ayrı günlerde gelebilir). Açık formda yinelenen
+      // istekte bir daha sorulmaz; isteğin kendi açtığı belge hiç sayılmaz
       if (tur === "mal_kabul" && kaynak !== "duzeltme" && !uyariGecildi && istek !== islem.current) {
-        const r = await stokAyniBelgeNo(sube, no.trim());
+        const r = await stokAyniBelgeNo(sube, no.trim(), null, istek.no);
         if (r.ok && r.data.length) {
           setAyni({ no: no.trim(), belgeler: r.data.map((b) => `#${b.id}`).join(", ") });
           return;
@@ -132,8 +134,11 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
         bolumId = b.data.id;
       }
       islem.current = istek;
-      const r = await stokBelgesiAc(sube, girdi(bolumId), islem.current.no);
+      saklanan.yaz(istek);
+      const r = await stokBelgesiAc(sube, girdi(bolumId), istek.no);
+      saklanan.sil(istek.no);
       if (r.ok) islem.current = null;
+      if (r.ok && r.data.kullanildi) return ac(false);
       if (r.ok) router.push(belgeYolu(tur, r.data.id));
       else {
         const dk = depoHataKodu(r.error);

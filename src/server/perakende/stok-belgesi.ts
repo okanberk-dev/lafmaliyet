@@ -885,6 +885,8 @@ export interface AcilanBelge {
   tur: BelgeTuru;
   durum: BelgeDurumu;
   surum: number;
+  /** Aynı numaralı ilk isteğin mal belgesi döndü ve bu arada okutulmuş, bitirilmiş ya da iptal edilmiş */
+  kullanildi?: true;
 }
 
 const acilanBelge = (b: Belge): AcilanBelge => ({ id: b.id, subeId: b.branchId, tur: b.tur as BelgeTuru, durum: b.durum as BelgeDurumu, surum: b.surum });
@@ -907,6 +909,14 @@ export async function acilmisBelge(tx: Tx, kisi: StokKisisi, subeId: string, tur
   if (!b) return null;
   if (b.tur !== tur || b.acanId !== kisi.id) throw new UserError(magazaHata.tr.belge.bilgiGecersiz);
   return b;
+}
+
+/** Mal belgesi açıldığı gibi durmuyor. Açık sayım tektir, ona hep dönülür */
+async function belgeKullanildi(tx: Tx, b: Belge): Promise<boolean> {
+  const tur = b.tur as BelgeTuru;
+  if (tur === "sayim") return false;
+  const o = s.magazaStokOkutmalari;
+  return b.durum !== ilkDurum(tur) || (await tx.select({ id: o.id }).from(o).where(eq(o.belgeId, b.id)).limit(1)).length > 0;
 }
 
 /**
@@ -936,7 +946,7 @@ export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcma
   try {
     return await db.transaction(async (tx) => {
       const acilmis = await acilmisBelge(tx, kisi, sube.id, d.tur, acmaIslemi);
-      if (acilmis) return acilanBelge(acilmis);
+      if (acilmis) return { ...acilanBelge(acilmis), ...((await belgeKullanildi(tx, acilmis)) ? { kullanildi: true as const } : {}) };
       const kilitli = await subeKilitle(tx, sube.id);
       if (depolu && !hasFeature(kilitli, "icdepo")) throw new UserError(DEPO_KAPALI);
       const depoAd = await belgeDepolariniKilitle(tx, sube.id, [d.depo, hedefDepo]);
@@ -3180,17 +3190,18 @@ export interface AyniBelgeNolu {
  * karşılaştırılır ("INV-0042" ile "inv 0042" aynı); iptal ve geri çekilmiş belge sayılmaz (saf kural: `ayniBelgeNolar`).
  * `haric`: açık belgenin kendisi. En çok 20, eskiden yeniye
  */
-export async function ayniBelgeNoluMalKabuller(kisi: StokKisisi, subeId: string, no: unknown, db: DB = getDb(), haric?: number): Promise<AyniBelgeNolu[]> {
+export async function ayniBelgeNoluMalKabuller(kisi: StokKisisi, subeId: string, no: unknown, db: DB = getDb(), haric?: number, islem?: string | null): Promise<AyniBelgeNolu[]> {
   kisiKapisi(kisi, "stok.say");
   const sube = await subeKapisi(db, kisi, subeId, false);
   const anahtar = typeof no === "string" && no.length <= 200 ? belgeNoAnahtari(no) : null;
+  const benim = acmaIslemiOku(islem);
   if (!anahtar) return [];
   const t = s.magazaStokBelgeleri;
   // Veritabanı adayları daraltır (küçük harf, harf ve rakam dışı silinmiş); son söz saf kuralın (NFKC ve durum)
   const rows = await db
     .select()
     .from(t)
-    .where(and(eq(t.branchId, sube.id), eq(t.tur, "mal_kabul"), sql`regexp_replace(lower(${t.kaynakNo}), '[^a-z0-9]', '', 'g') = ${anahtar}`))
+    .where(and(eq(t.branchId, sube.id), eq(t.tur, "mal_kabul"), sql`regexp_replace(lower(${t.kaynakNo}), '[^a-z0-9]', '', 'g') = ${anahtar}`, benim ? sql`not (${t.acmaIslemi} is not distinct from ${benim}::uuid and ${t.acanId} is not distinct from ${kisi.id})` : undefined))
     .orderBy(asc(t.id))
     .limit(50);
   const ayni = ayniBelgeNolar(

@@ -1088,10 +1088,13 @@ tek açık sayım kuralı ikinciyi zaten durduruyor ama kişiyi kendi açtığı
 - Sunucu o numarayla açılmış belge varsa yenisini açmaz, onu döndürür (`acilmisBelge`); işlem geçmişine ikinci "açıldı" satırı düşmez. Aynı anda gelen iki
   istek numaranın kilidinde sıraya girer, veritabanında da şube ve numara tekildir. Yeni bölümle açılan sayımda ("Bölüm 3") bölüm de ikinci kez açılmaz.
 - Numara kişiye ve belgenin türüne bağlıdır: başkasının ya da başka türün numarası "bilgi geçersiz" ile reddedilir. Numarasız istek (eski sekme) eskisi gibi açar.
-- Yinelenen istekte "Bu numarayla belge var" uyarısı sorulmaz: bulunan belge ilk isteğin açtığı olabilir.
+- Yanıtı gelmeyen istek telefonda bir gün saklanır (şube, kişi ve tür başına en son bir tanesi): formdan çıkılıp dönülse, sayfa yenilense ya da
+  uygulama kapansa da aynı bilgilerle yineleyen kişi ilk belgesini bulur. Yanıt gelince (belge ya da hata) silinir. Telefon kayda izin vermiyorsa
+  numara yalnız açık formda durur.
+- Dönen mal belgesi bu arada okutulmuş, bitirilmiş ya da iptal edilmişse sunucu bunu söyler (`kullanildi`): kişi onu bulmuştur, form yeni
+  numarayla baştan başlar ve yeni belge açılır. Sayımda böyle değildir: açık sayım tektir, ona dönülür.
+- "Bu numarayla belge var" uyarısı isteğin kendi açtığı belgeyi saymaz, başkasınınkini sayar. Açık formda yinelenen istekte bir daha sorulmaz.
 - Yeni seçilen bölüm adıyla karşılaştırılır: kaybolan istek "1. bölüm"ü kaydettiyse yenilenen listeden seçilince de istek aynıdır.
-- Sınır: numara açık formda durur. Formdan çıkılınca (geri dönülse ve kutular dolu gelse de) ya da sayfa yenilenince istek yenidir: o arada listeden bitirilen
-  ya da iptal edilen ilk belge geri gelmez. Açılmış belge listede görünür; mal kabulde "Bu numarayla belge var" yine sorulur.
 
 Testler: `tests/acma-islemi.test.ts`, `tests/belge-acma-islemi-db.test.ts`, formlar `tests/mal-kabul-bolum-secimi.test.ts` ve `tests/sayim-ac-formu.test.ts`.
 
@@ -2217,7 +2220,8 @@ sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği
   sayın" değil "sonuç bu ürünün öbür belgesine bağlıdır" yazar: doğru yanıt o olabilir.
 - Kasa ürünü eksi bilirken, sayılanların içinde olmayan bir giriş bölüm gezildikten sonra işlendiyse (sayım sürerken de, "Hayır" denmiş
   olsa da) eksi o girişin olabilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi: ürün baştan sayılır (`gecGelen`), yeniden
-  okutulunca onaylanır. Böyle bir giriş yoksa eksi eskisi gibi kapanır.
+  okutulunca onaylanır. Böyle bir giriş yoksa eksi eskisi gibi kapanır. O belge geri çekilirse rakamlar hemen yenilenir
+  (`geriCekileniSayimdanCikar`), ürün baştan sayılmadan onaylanabilir.
 - Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
   Bölümü yazılarak çıkan mal Bölümsüz'de kayıtlıysa Bölümsüz'den düşer, başka bölümün eksiğini açıklamaz.
 - Sayılandan ve sonradan gelenden çoğu, adıyla ya da bölümü yazılmadan, sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.

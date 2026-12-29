@@ -229,9 +229,9 @@ export async function stokTamamlamaOnizlemesi(belgeId: number, subeId: string) {
 }
 
 /** Aynı belge numarasıyla açılmış öbür mal kabuller (uyarı; engellemez). `haric`: açık belgenin kendisi */
-export async function stokAyniBelgeNo(subeId: string, no: string, haric?: number | null) {
+export async function stokAyniBelgeNo(subeId: string, no: string, haric?: number | null, islem?: string) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string({ message: magazaHata.tr.belge.alan.belgeNo.metin }).max(200, { message: magazaHata.tr.belge.alan.belgeNo.uzun(200) }).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
+    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string({ message: magazaHata.tr.belge.alan.belgeNo.metin }).max(200, { message: magazaHata.tr.belge.alan.belgeNo.uzun(200) }).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric), islem));
   });
 }

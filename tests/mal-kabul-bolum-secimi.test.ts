@@ -3,7 +3,8 @@
 // - iç deponun hiç bölümü yokken de ilk üç bölüm listededir; varsa kayıtlılar ve sıradaki numara; yazı kutusu yoktur;
 // - seçilen yeni bölüm belge açılırken kaydedilir, seçilmeyen kaydedilmez; bölüm kaydedilemezse belge açılmaz;
 // - Mağaza'ya mal kabul, stok çıkışı ve transfer eskisi gibi: yeni bölüm önermez;
-// - yanıtı kaybolan açma aynı bilgilerle yinelenince aynı işlem numarasıyla gider, kendi açtığı belge "aynı numara" diye sorulmaz.
+// - yanıtı kaybolan açma aynı bilgilerle yinelenince (formdan çıkılmış ya da sayfa yenilenmiş olsa da) aynı işlem numarasıyla gider,
+//   kendi açtığı belge "aynı numara" diye sorulmaz; o belge kullanılmışsa yenisi açılır.
 // Kuralın kendisi gerçek Postgres'te: tests/bolum-secimi-db.test.ts. Çalıştırma: npx tsx --test tests/mal-kabul-bolum-secimi.test.ts
 
 import assert from "node:assert/strict";
@@ -32,19 +33,23 @@ const islemler: (string | undefined)[] = [];
 let ekleHatasi: string | null = null;
 let ayniSoru = 0;
 let yanitKaybolur = false;
-let ayniBelgeler: { id: number }[] = [];
+let ayniBelgeler: { id: number; islem?: string }[] = [];
+/** Belgesi okutulmuş, bitirilmiş ya da iptal edilmiş isteğin numarası */
+let kullanilan = "";
+const telefon = new Map<string, string>();
 
 before(async () => {
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => telefon.get(k) ?? null, setItem: (k: string, v: string) => void telefon.set(k, v), removeItem: (k: string) => void telefon.delete(k) } });
   const src = (p: string) => join(__dirname, "..", "src", p);
   const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
   sahte(require.resolve("server-only"), {});
   sahte(src("server/actions/stok-belgesi.ts"), {
-    stokAyniBelgeNo: async () => (ayniSoru++, { ok: true, data: ayniBelgeler }),
+    stokAyniBelgeNo: async (_s: string, _no: string, _haric?: number | null, no?: string) => (ayniSoru++, { ok: true, data: ayniBelgeler.filter((b) => !b.islem || b.islem !== no) }),
     stokBelgesiAc: async (_s: string, g: Record<string, unknown>, no?: string) => {
       acilan.push(g);
       islemler.push(no);
       if (yanitKaybolur) throw new TypeError("Failed to fetch");
-      return { ok: true, data: { id: 77 } };
+      return { ok: true, data: { id: 77, ...(no === kullanilan ? { kullanildi: true } : {}) } };
     },
   });
   sahte(src("server/actions/magaza-depo-bolumu.ts"), {
@@ -54,13 +59,14 @@ before(async () => {
 });
 beforeEach(() => {
   [acilan, eklenen, gidilen, islemler].forEach((l) => (l.length = 0));
-  [ekleHatasi, ayniSoru, yanitKaybolur, ayniBelgeler] = [null, 0, false, []];
+  [ekleHatasi, ayniSoru, yanitKaybolur, ayniBelgeler, kullanilan] = [null, 0, false, [], ""];
+  telefon.clear();
 });
 
 const DEPOLAR = [{ id: 3, ad: "Main stok" }, { id: 4, ad: "Üst kat" }];
 const NUMARALAR = { magaza: { dolu: [], ayrilan: [] }, "3": { dolu: [], ayrilan: [] }, "4": { dolu: [1, 2], ayrilan: [] } };
 const ac = (p: Partial<Props> = {}): S =>
-  sahne<Props>(FisAcFormu, { tur: "mal_kabul", sube: "nairobi", dil: "tr", ulke: "KE", numune: false, depolar: DEPOLAR, bolumler: { 4: [{ id: 41, ad: "1. bölüm" }, { id: 42, ad: "Vitrin" }] }, numaralar: NUMARALAR, ...p } as Props, {
+  sahne<Props>(FisAcFormu, { tur: "mal_kabul", sube: "nairobi", kisiId: 5, dil: "tr", ulke: "KE", numune: false, depolar: DEPOLAR, bolumler: { 4: [{ id: 41, ad: "1. bölüm" }, { id: 42, ad: "Vitrin" }] }, numaralar: NUMARALAR, ...p } as Props, {
     baglam: new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { push: (y: string) => gidilen.push(y) }]]),
   });
 const degistir = (s: S, id: string, value: string) => (s.tek((e) => e.props.id === id && "onChange" in e.props).props.onChange as (e: unknown) => void)({ target: { value } });
@@ -190,26 +196,62 @@ test("bölümlü mal kabul, stok çıkışı ve transfer: yinelenen istek aynı 
   }
 });
 
-test("formdan çıkıp dönen kişi yeni belge açar: eski numara taşınmaz, aynı belge no yeniden sorulur", async () => {
-  // Next sayfadan çıkan formu saklar, dönünce kutular dolu gelir; o arada belge listeden bitirilmiş ya da iptal edilmiş olabilir
-  const s = ac();
-  fatura(s, "F-1");
-  yanitKaybolur = true;
-  await gonder(s);
-  s.geriDon();
-  [yanitKaybolur, ayniBelgeler] = [false, [{ id: 77 }]];
-  await gonder(s);
-  assert.deepEqual([acilan.length, ayniSoru, gidilen.length], [1, 2, 0], "önce açılmış belgeyi söyler");
-  ayniBelgeler = [];
-  await gonder(s);
-  assert.notEqual(islemler[1], islemler[0]);
-  yanitKaybolur = true;
+test("formdan çıkıp dönen ya da sayfayı yenileyen kişi aynı bilgilerle ilk belgesini bulur; kendi belgesi 'aynı numara' diye sorulmaz", async () => {
+  for (const donus of ["geri", "yenile", "baska_kisi"] as const) {
+    [acilan, islemler, gidilen].forEach((l) => (l.length = 0));
+    [ayniSoru, ayniBelgeler, yanitKaybolur] = [0, [], true];
+    telefon.clear();
+    let s = ac();
+    fatura(s, "F-1");
+    await gonder(s);
+    yanitKaybolur = false;
+    // İlk istek sunucuda belge açmıştı
+    ayniBelgeler = [{ id: 77, islem: islemler[0] }];
+    if (donus === "geri") s.geriDon();
+    else fatura((s = ac(donus === "yenile" ? {} : { kisiId: 6 })), "F-1");
+    await gonder(s);
+    assert.equal(ayniSoru, 2, "başkasının aynı numaralı belgesi varsa yine sorulur");
+    if (donus === "baska_kisi") {
+      assert.equal(gidilen.length, 0, "aynı telefonda başka kişi: soru çıkar");
+      continue;
+    }
+    assert.deepEqual([islemler[1], gidilen.length], [islemler[0], 1], donus);
+    // Yanıt geldi: aynı bilgilerle sonraki belge yenidir (ikinci koli)
+    ayniBelgeler = [];
+    fatura((s = ac()), "F-1");
+    await gonder(s);
+    assert.notEqual(islemler[2], islemler[0]);
+  }
+  telefon.clear();
   islemler.length = 0;
-  const t = ac({ tur: "transfer", ilkHedef: 4 });
-  await gonder(t);
-  t.geriDon();
-  await gonder(t);
-  assert.equal(new Set(islemler).size, 2);
+  yanitKaybolur = true;
+  await gonder(ac({ tur: "transfer", ilkHedef: 4 }));
+  await gonder(ac({ tur: "transfer", ilkHedef: 4 }));
+  assert.equal(new Set(islemler).size, 1);
+});
+
+test("ilk belge okutulmuş, bitirilmiş ya da iptal edilmişse yinelenen istek yeni belge açar; mal kabulde önce aynı numara sorulur", async () => {
+  yanitKaybolur = true;
+  const c = ac({ tur: "transfer", ilkHedef: 4 });
+  await gonder(c);
+  yanitKaybolur = false;
+  kullanilan = islemler[0]!;
+  const donen = ac({ tur: "transfer", ilkHedef: 4 });
+  await gonder(donen);
+  assert.deepEqual([islemler.length, islemler[1] === islemler[0], islemler[2] === islemler[0], gidilen.length], [3, true, false, 1]);
+
+  [acilan, islemler, gidilen].forEach((l) => (l.length = 0));
+  yanitKaybolur = true;
+  let s = ac();
+  fatura(s, "F-1");
+  await gonder(s);
+  yanitKaybolur = false;
+  kullanilan = islemler[0]!;
+  ayniBelgeler = [{ id: 77, islem: islemler[0] }];
+  fatura((s = ac()), "F-1");
+  await gonder(s);
+  assert.deepEqual([islemler.length, gidilen.length], [2, 0], "kullanılmış belge listededir: yenisi sorulmadan açılmaz");
+  assert.match(s.bul((e) => "data-ayni-belge-no" in e.props).map((e) => yazi(e)).join(), /#77/);
 });
 
 test("yanıtı kaybolan istekte kaydedilen bölüm yenilenen listeden seçilince de aynı numara gider", async () => {
