@@ -120,6 +120,7 @@ import {
   bolumSayimininYerleri,
   bolumSonucunuYaz,
   eskiOkutmalariGeriAl,
+  geriCekileniSayimdanCikar,
   reddiKaydet,
   sayilanBolumleriOku,
   sayimBolumAdetleri,
@@ -1958,6 +1959,7 @@ export async function belgeyiGeriCek(kisi: StokKisisi, belgeId: number, neden: u
     const surum = ys.surum;
     const an = await siradakiAn(tx, b.branchId);
     await tx.update(s.magazaStokBelgeleri).set({ durum: g.hedef, ...ys, geriCekenId: kisi.id, geriCekildiAt: an, geriCekmeNedeni: n, updatedAt: an }).where(eq(s.magazaStokBelgeleri.id, b.id));
+    if (b.tur !== "sayim") await geriCekileniSayimdanCikar(tx, kisi, b);
     await gecmiseYaz(tx, kisi, b.branchId, "Stok belgesi geri çekildi", `${belgeEtiketi(b)}: ${n}; kasada uygulanmadı, stoğa etkisi yok${b.tur === "transfer" ? "; kasa önceden uyguladıysa düzeltmesi ters yönde transferdir" : ""}`);
     return { id: b.id, durum: g.hedef, surum };
   });

@@ -587,6 +587,32 @@ describe("bölüm sayımında okutulduktan sonra tamamlanan belge, veritabanınd
     assert.equal(kasa.stok(depo, urun), 2, "sayım yazılmadı, stok zaten doğru");
   });
 
+  test("eksi stoklu ürünü baştan saydıran mal kabul geri çekilince ürün yeniden onaylanabilir; başka belge sayıma dokunmaz", async () => {
+    const depo = await depoAc();
+    const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(depo), [[urun, 2, k1], [urun, 2, k2], [duran, 1, k1]], 1);
+    await uygulanan(transfer(depo, null), [[urun, 6]], 5);
+    const id = await sayimAc(depo, [k1]);
+    await okut(id, [[duran, 1, 10, k1]]);
+    await bitir(id, 12);
+    const sonuc = async () => (await ekran(id, { bulunamayan: "sifirla" })).satirlar.find((x) => x.urunId === urun)?.sonuc;
+    const gelen = await belgesi(malKabul(depo), [[urun, 4]], 20);
+    await assert.rejects(onayla(id, { bulunamayan: "sifirla" }), /rakamlar yenilendi/);
+    assert.equal((await sonuc())?.durum, "yeniden");
+    // İlgisiz belgenin geri çekilmesi rakamlara dokunmaz
+    const once = (await belgeOku(id)).surum;
+    const baska = await belgesi(malKabul(depo), [[duran, 1]], 21);
+    await b.belgeyiGeriCek(kisi.mudur, baska, "Yanlış fiş", db);
+    assert.deepEqual([(await belgeOku(id)).surum, (await sonuc())?.durum], [once, "yeniden"]);
+    // Mal hiç gelmemiş: baştan saymak gerekmez, ilk onay geçer
+    await b.belgeyiGeriCek(kisi.mudur, gelen, "Yanlış fiş", db);
+    assert.deepEqual([(await sonuc())?.durum, (await sonuc())?.fark], ["tamam", 2]);
+    assert.ok((await belgeOku(id)).surum > once, "açık kalan onay ekranı eski rakamla onaylamaz");
+    await uygulat(id, { bulunamayan: "sifirla" });
+    assert.equal(kasa.stok(depo, urun), 0);
+  });
+
   test("depo: Bölümsüz'de kayıtlı mal sayımdan önce adıyla çıktı, sonra aynı bölüme mal geldi: çıkış sorulur, iki kez düşmez", async () => {
     for (const ikiBolum of [false, true]) {
       const depo = await depoAc();

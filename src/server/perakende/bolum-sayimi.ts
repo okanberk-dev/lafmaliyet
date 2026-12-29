@@ -751,6 +751,47 @@ export type BolumOnayGirdisi = z.input<typeof bolumOnaySemasi>;
 /** `hata`: belge yazıldı (kasaya döndü ya da rakamlar yenilendi), cümle işlemin dışında fırlatılır */
 export type BolumOnaySonucu = { hata: string } | { gecmis: string };
 
+/** Yalnız panelin bildikleri değişti: satırların hesabı yenilenir, belgenin sürümü artar. Belge yanıtı düştüyse true */
+async function rakamlariYenile(tx: Tx, kisi: StokKisisi, b: BolumluBelge, sakli: readonly SakliSatir[], satirlar: ReadonlyMap<number, KurulanSatir>): Promise<boolean> {
+  const dusen = sakli.some((x) => JSON.stringify(x.hesap.yanitlar ?? []) !== JSON.stringify(satirlar.get(x.urunId)!.hesap.yanitlar ?? []));
+  await hesaplariYaz(tx, b.id, sakli.map((x) => ({ urunId: x.urunId, hesap: yanitli(satirlar.get(x.urunId)!.hesap, x.hesap.beklenen, !!x.hesap.yer?.hareket) })));
+  await tx
+    .update(s.magazaStokBelgeleri)
+    .set({ ...(await yeniSurumle(tx, b.branchId)), updatedAt: new Date() })
+    .where(eq(s.magazaStokBelgeleri.id, b.id));
+  if (dusen) await gecmiseYaz(tx, kisi, b.branchId, "Bölüm sayımının rakamları yenilendi", `${belgeEtiketi(b)}: sayımdan sonra tamamlanan bir belge değişti, geri çekildi ya da kasada uygulanmadı; onay bekliyor`);
+  return dusen;
+}
+
+/**
+ * Mal belgesi geri çekildi (`belgeyiGeriCek` çağırır; şube kilitli): onaydaki bölüm sayımının bir ürünü onun yüzünden "baştan
+ * sayılmalı" ise (`gecGelen`) rakamlar yenilenir. Onay bunu kendi yenileyemezdi: ekran o ürün baştan sayılmadan onaylatmaz.
+ * Kasanın yanıtı da eskidiyse dokunulmaz, onay sayımı kasaya döndürür
+ */
+export async function geriCekileniSayimdanCikar(tx: Tx, kisi: StokKisisi, belge: Belge): Promise<void> {
+  const t = s.magazaStokBelgeleri;
+  const sr = s.magazaStokBelgeSatirlari;
+  const [aday] = await tx
+    .select({ id: t.id })
+    .from(t)
+    .where(
+      and(
+        eq(t.branchId, belge.branchId),
+        eq(t.tur, "sayim"),
+        eq(t.durum, "incelemede"),
+        sql`exists (select 1 from ${sr} x join ${sr} y on y.urun_id = x.urun_id and y.belge_id = ${belge.id} where x.belge_id = ${t.id} and x.bolum_hesabi ->> 'gecGelen' = 'true')`,
+      ),
+    )
+    .limit(1);
+  if (!aday) return;
+  const b = await belgeKilitle(tx, aday.id, belge.branchId);
+  if (!bolumSayimiMi(b) || toplamaMi(b)) return;
+  if (b.depoId === null) await magazaKilidi(tx, b.branchId, "share");
+  const sakli = await sakliSatirlar(tx, b.id);
+  const { degisen, satirlar } = await satirlarDegisti(tx, b, sakli, true);
+  if (degisen === "bolum") await rakamlariYenile(tx, kisi, b, sakli, satirlar);
+}
+
 /**
  * Bölüm sayımının onayından önceki denetim ve satırların son hali (`sayimiOnayla` çağırır; şube, belge ve depo kilitli). Girdiler
  * kilit altında yeniden hesaplanır: kasanın yanıtı eskidiyse sayım kasaya döner, yalnız bölümlerin kaydı değiştiyse rakamlar
@@ -782,14 +823,7 @@ export async function bolumOnayiniHazirla(
     return { hata: b.depoId === null ? M.kasayaDonduMagaza : M.kasayaDondu };
   }
   if (degisen === "bolum") {
-    const dusen = sakli.some((x) => JSON.stringify(x.hesap.yanitlar ?? []) !== JSON.stringify(satirlar.get(x.urunId)!.hesap.yanitlar ?? []));
-    await hesaplariYaz(tx, b.id, sakli.map((x) => ({ urunId: x.urunId, hesap: yanitli(satirlar.get(x.urunId)!.hesap, x.hesap.beklenen, !!x.hesap.yer?.hareket) })));
-    await tx
-      .update(s.magazaStokBelgeleri)
-      .set({ ...(await yeniSurumle(tx, b.branchId)), updatedAt: new Date() })
-      .where(eq(s.magazaStokBelgeleri.id, b.id));
-    if (dusen) await gecmiseYaz(tx, kisi, b.branchId, "Bölüm sayımının rakamları yenilendi", `${belgeEtiketi(b)}: sayımdan sonra tamamlanan bir belge değişti, geri çekildi ya da kasada uygulanmadı; onay bekliyor`);
-    return { hata: dusen ? BELGE_DEGISTI : M.degisti };
+    return { hata: (await rakamlariYenile(tx, kisi, b, sakli, satirlar)) ? BELGE_DEGISTI : M.degisti };
   }
 
   const bolumler = await depolarinBolumleri(tx, b.branchId, [b.depoId], "tr");
