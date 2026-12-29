@@ -33,6 +33,7 @@ self set setcard shift shot site size sku slip spanish tablet tailscale tan ten 
 webhook xls xlsx
 add create domain domains franchise key keys verified espresso gr photos spam form ml model resend deployments environment redeploy sensitive variables
 blob haiku cost delivered double food ideal kr limited only orders ping pot report solo top change configuration storage
+admin products refresh
 `
   .split(/\s+/)
   .filter(Boolean);

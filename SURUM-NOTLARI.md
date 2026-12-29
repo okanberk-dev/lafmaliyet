@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.199.0 (29 Aralık 2026)
+
+- Mal kabul, stok çıkışı ya da transfer "Kasa bekliyor" diye kalınca belge ve liste hangi ürünlerin kasada olmadığını adıyla yazar ve ne olacağını söyler: ürünler kasaya gün kapalıyken de kendiliğinden gelir, belge kendiliğinden işlenir. Acele varsa kasadaki düğmenin yeri de yazar.
+- Fiyatı olmayan ya da satışta olmayan ürün kasaya hiç gitmez: belge onu nedeniyle gösterir, önce Ürünler ekranında düzeltirsiniz.
+- Tamamla penceresi kasada olmayan ürünleri önceden söyler, tamamlamanızı engellemez.
+- Bir belgeyi bekleyen sayım, hangi belgeyi beklediğini bağlantısıyla gösterir.
+- "Kasada günü açın" diyen yazılar düzeldi: ürünler kasaya kendiliğinden gelir. Sayımda kasada olmayan ürün kaldıysa sayımı yeniden bitirmek yeter, kasa ürünü önce kendisi alır.
+
 ## 0.198.1 (29 Aralık 2026)
 
 - Sayımları topla: hazırlanması ile tamamlanması arasında sayım yapılmış stok çıkışı ya da transferdeki ürün, o sırada çıkıp çıkmadığı bilinmiyorsa artık kesin gösterilmez. Az olan rakam yazılır, olabilecek en çoğu yanında durur.
