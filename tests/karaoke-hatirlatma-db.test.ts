@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq, inArray, like, or } from "drizzle-orm";
+import { eq, inArray, like, or, sql } from "drizzle-orm";
 
 import { REMINDER_LOG_RECIPIENT, REMINDER_SKIP, reminderLogKey } from "../src/lib/karaoke/reminder";
 import { staffMorningKey } from "../src/lib/karaoke/staff-mail";
@@ -279,6 +279,23 @@ describe("Karaoke e-postaları: misafir hatırlatması ve personel e-postaları 
     assert.ok(last.every((m) => m.subject === "Karaoke 20:00 (2 saat 30 dk sonra) · ödendi"));
     // Her kişiye ayrı ileti, ayrı anahtar (adresler birbirine görünmez)
     assert.equal(new Set(last.map((m) => m.idem)).size, 2);
+  });
+
+  test("personel: alıcılar okunamazsa hiçbir e-posta sahiplenilmez, sonraki çalışma gönderir", async () => {
+    const day = "2031-03-12";
+    await addSession("p4", tr(day, 14));
+    // Bağlantı alıcılar okunurken koptu (vardiya tablosu o an okunamıyor)
+    await db.execute(sql`ALTER TABLE shifts RENAME TO shifts_yok`);
+    try {
+      await assert.rejects(staffMail.runStaffKaraokeMails(new Date(tr(day, 9)), soon()));
+    } finally {
+      await db.execute(sql`ALTER TABLE shifts_yok RENAME TO shifts`);
+    }
+    assert.equal(mine().length, 0);
+    assert.deepEqual((await staffMail.runStaffKaraokeMails(new Date(tr(day, 9, 5)), soon())).mails, [staffMorningKey(day)]);
+    // Aynı anda iki çalışma: biri gönderir
+    const iki = await Promise.all([11, 11].map((h) => staffMail.runStaffKaraokeMails(new Date(tr(day, h, 30)), soon())));
+    assert.equal(iki.flatMap((r) => r.mails).length, 1);
   });
 
   test("personel: sabah listesinde bildirilen rezervasyonun '3 saat kala'sı aynı anda ayrıca gitmez; e-posta kapalıysa hiç", async () => {

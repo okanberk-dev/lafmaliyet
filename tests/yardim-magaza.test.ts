@@ -15,6 +15,8 @@ import { textOf } from "../src/app/panel/yardim/faq-build";
 import type { BranchRow } from "../src/lib/branches";
 import { can, homeFor } from "../src/lib/roles";
 import type { Role } from "../src/lib/constants";
+import { bolumAdiMetinleri } from "../src/lib/perakende/bolum-adi-metin";
+import { numaraliBolum } from "../src/lib/perakende/bolum-numarasi";
 import { MAGAZA_YARDIM_METINLERI, magazaYardimMetinleri, YARDIM_ADIMLARI, YARDIM_EKRANLARI, YARDIM_GRUPLARI } from "../src/lib/perakende/yardim-metin";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
@@ -111,6 +113,8 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
       }
   // Mal kabulün dosya ekranı sayımınkinin farkları: ikinci değişkenle gelir
   for (const dil of DILLER) gez(sayimDosyaMetinleri(dil, "mal_kabul"), dil);
+  // Bölümün adını sistem verir: hazır üç bölüm ve listenin altındaki düğme, ekrandaki işlevlerden
+  for (const dil of DILLER) for (const ad of [1, 2, 3].map((n) => numaraliBolum(dil, n)).concat(bolumAdiMetinleri(dil).yeniEkle(numaraliBolum(dil, 4)))) adlar[dil].add(ad);
   // Düğme olmayan metinler: arama sürerken görünen yazı düğme adı diye yazılmaz
   for (const dil of DILLER) adlar[dil].delete(urunMetinleri(dil).bul);
   const turkce = TURKCE_EKRANLAR.map((d) => readFileSync(join(KOK, d), "utf8")).join("\n");

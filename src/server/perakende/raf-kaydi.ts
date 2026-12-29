@@ -107,12 +107,12 @@ export async function raflariYaz(tx: Tx, kim: { id: number | null; name: string 
 }
 
 /**
- * Deponun bölümünün adı değişince o deponun kayıtlarındaki adı da değişir (sayımın okutması bölümü kimliğiyle tutar, notun metni
- * değişmez). Elle yazılmış aynı raf da (R1 = "r 1", `rafAnahtari`), o depoda aynı sayılan başka bölüm (`oburleri`) yoksa. Bölümün yazımıyla aynı işlemde, deponun satırı `for update` kilitliyken; menü işaretini çağıran oynatır
+ * Yerin bölümünün adı değişince o yerin kayıtlarındaki adı da değişir (sayımın okutması bölümü kimliğiyle tutar, notun metni
+ * değişmez). Elle yazılmış aynı raf da (R1 = "r 1", `rafAnahtari`), o yerde aynı sayılan başka bölüm (`oburleri`) yoksa. Bölümün yazımıyla aynı işlemde, yer (./yer.ts) kilitliyken; menü işaretini çağıran oynatır
  */
-export async function bolumAdiniTasi(tx: Tx, subeId: string, depoId: number, eski: string, yeni: string, oburleri: readonly string[]): Promise<void> {
+export async function bolumAdiniTasi(tx: Tx, subeId: string, depoId: number | null, eski: string, yeni: string, oburleri: readonly string[]): Promise<void> {
   const t = s.magazaStokRafKayitlari;
-  const deponun = and(eq(t.branchId, subeId), eq(t.depoId, depoId));
+  const deponun = and(eq(t.branchId, subeId), depoId === null ? isNull(t.depoId) : eq(t.depoId, depoId));
   const anahtar = rafAnahtari(eski);
   const yazilanlar = (await tx.selectDistinct({ ad: sql<string>`unnest(${t.raflar})` }).from(t).where(deponun)).map((x) => x.ad);
   const ayniSayilanVar = oburleri.some((ad) => rafAnahtari(ad) === anahtar);

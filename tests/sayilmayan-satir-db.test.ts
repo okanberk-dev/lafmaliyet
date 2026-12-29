@@ -149,7 +149,7 @@ describe("sayılmayan ürünün satırı, veritabanında", { skip: !SERVER_URL &
       const l = await b.farkListesi(kim.mudur, id, N, {}, o.db);
       assert.deepEqual(l.satirlar.filter((x) => x.sayilmadi && x.beklenen === -1).map((x) => [x.ad, x.sayilan, x.fark]).sort(), [["Cup", 0, 1], ["Plate", 0, 1], ["Tea Towel", 0, 1]]);
       const sayilmayan = id === B ? 3 : 4;
-      assert.deepEqual(l.ozet, { farkOlan: 1, eksik: 0, fazla: id === B ? 3 : 5, sayilmayan, sayilmayanBeklenen: id === B ? 0 : 3, kasadaYok: 0, degisecek: 1, sifirlanacak: 0, ikiKez: 0, bilinmeyen: 0, uygulanmadi: 0, satir: sayilmayan + 1 });
+      assert.deepEqual(l.ozet, { farkOlan: 1, eksik: 0, fazla: id === B ? 3 : 5, sayilmayan, sayilmayanBeklenen: id === B ? 0 : 3, sifirlaDegisen: sayilmayan, kasadaYok: 0, degisecek: 1, sifirlanacak: 0, ikiKez: 0, bilinmeyen: 0, uygulanmadi: 0, satir: sayilmayan + 1 });
       assert.deepEqual(l.sayilar, { hepsi: sayilmayan + 1, fark: 1, sayilmayan, iki_kez: 0, bilinmeyen: 0, kasada_yok: 0, uygulanmadi: 0 });
       for (const dil of DILLER) {
         const { html } = await ekran(id, dil);

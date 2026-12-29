@@ -501,7 +501,7 @@ export async function onNextReport(tx: Tx, report: { date: string; branchId: str
     }
     return;
   }
-  const opening = openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: report.date, opening: report.openingCash }, await kayitParasi(report.branchId));
+  const opening = openingText({ date: prev.date, carry: kurus(prev.counted - prev.handed) }, { date: report.date, opening: report.openingCash }, await kayitParasi(report.branchId, tx));
   if (opening && !opening.ok) await logIn(tx, null, "Kapalı gün: açılış devirle tutmuyor", kapaliOlayMetin.tr.acilis(longDateTR(day), opening.text), report.branchId);
 }
 

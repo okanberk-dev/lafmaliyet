@@ -114,6 +114,8 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
     "/panel/magaza/urunler",
     "/panel/magaza/urun-bul",
     "/panel/magaza/sayim",
+    "/panel/magaza/sayim/yeni",
+    "/panel/magaza/bolumler",
     "/panel/magaza/mal-kabul",
     "/panel/magaza/stok-cikisi",
     "/panel/magaza/depolar",

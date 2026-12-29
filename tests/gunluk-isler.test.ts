@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { jobMessage } from "../src/lib/error-log";
 import {
   CUT_OFF_MESSAGE,
   dailyOutcome,
@@ -394,16 +395,29 @@ test("izleme başlangıcı canlı derlemede yalnız işler bir günden uzun sür
 test("rotalar çalışmayı kaydeder; sabah işi e-postaya eşitleme bilgisini verir", () => {
   const parasut = readFileSync(join(process.cwd(), "src/app/api/cron/parasut/route.ts"), "utf8");
   assert.match(parasut, /const denied = await rejectUnlessCron\(request\);\s*if \(denied\) return denied;[\s\S]*startJobRun\("parasut"\)/);
-  assert.match(parasut, /finally \{\s*await finishJobRun\(runId, outcome\);/);
-  assert.match(parasut, /deadlineMs: Math\.max\(20_000, 45_000 - \(Date\.now\(\) - started\)\)/);
+  // Kayıt başta açılamadıysa (veritabanı kapalıydı) sonuç sonda tek satırda yazılır
+  assert.match(parasut, /finally \{[^{}]*if \(runId === null\) await recordJobRun\("parasut", new Date\(started\), outcome\);\s*else await finishJobRun\(runId, outcome\);/);
+  assert.match(parasut, /deadlineMs: Math\.min\(Math\.max\(20_000, 45_000 - \(Date\.now\(\) - started\)\), SYNC_END_MS - \(Date\.now\(\) - started\)\)/);
   const gunluk = readFileSync(join(process.cwd(), "src/app/api/cron/gunluk/route.ts"), "utf8");
-  assert.match(gunluk, /const denied = await rejectUnlessCron\(request\);\s*if \(denied\) return denied;\s*const runId = await startJobRun\("gunluk"\)/);
+  assert.match(gunluk, /const denied = await rejectUnlessCron\(request\);\s*if \(denied\) return denied;\s*const kesintiBasi = kesintiSayisi\(\);\s*const runId = await startJobRun\("gunluk"\)/);
   assert.match(gunluk, /runReminderDigest\("cron", \{ syncedToday: alreadySynced \|\| Boolean\(sync\?\.ok\), sendDeadlineAt: jobStart \+ JOB_SEND_DEADLINE_MS \}\)/);
-  assert.match(gunluk, /finally \{\s*await finishJobRun\(runId, outcome\);/);
+  assert.match(gunluk, /if \(runId === null\) await recordJobRun\("gunluk", new Date\(jobStart\), outcome\);\s*else await finishJobRun\(runId, outcome\);/);
   assert.match(gunluk, /reminders: reminderStep\(reminders\)/);
   assert.match(gunluk, /digest: digestStep\(result\)/);
   const runsSrc = readFileSync(join(process.cwd(), "src/server/jobs/runs.ts"), "utf8");
   assert.match(runsSrc, /\.set\(\{ status: "error", finishedAt: new Date\(now\), message: CUT_OFF_MESSAGE \}\)/);
+});
+
+test("kaydedilen ileti veritabanının adresini, e-postayı ve anahtarı taşımaz; olağan ileti aynen kalır", () => {
+  assert.equal(jobMessage("connect ECONNREFUSED 10.20.30.40:5432"), "connect ECONNREFUSED [sunucu]");
+  assert.equal(jobMessage("karaoke: kisi@uydurma.test gönderilemedi"), "karaoke: [e-posta] gönderilemedi");
+  const olagan = "Paraşüt: 3 fatura alındı, 1 fatura okunamadı (Marina: zaman aşımı); 12.10'da yeniden denenecek";
+  assert.equal(jobMessage(olagan), olagan);
+  assert.equal(jobMessage("x".repeat(900))?.length, 500);
+  assert.equal(jobMessage(undefined), null);
+  assert.equal(jobMessage(null), null, "iletisiz biten iş");
+  const runs = readFileSync(join(process.cwd(), "src/server/jobs/runs.ts"), "utf8");
+  assert.equal(runs.split("message: jobMessage(outcome.message)").length, 3, "iki yazma yeri de süzer");
 });
 
 test("okuyan ekranlar yazmaz: izleme başlangıcını yalnız derleme ve iş başlangıcı yazar", () => {
@@ -413,7 +427,8 @@ test("okuyan ekranlar yazmaz: izleme başlangıcını yalnız derleme ve iş ba�
   const alerts = readFileSync(join(process.cwd(), "src/server/jobs/alerts.ts"), "utf8");
   assert.doesNotMatch(alerts, /markWatchSince|insert\(s\.integrationState\)/);
   const predeploy = readFileSync(join(process.cwd(), "scripts/predeploy.ts"), "utf8");
-  assert.match(predeploy, /if \(process\.env\.VERCEL_ENV === "production"\) await markJobsWatched\(url\);/);
+  // Yeni veritabanına geçen derleme yazmaz: hemen dönülebilsin (tests/predeploy-tasima-db.test.ts)
+  assert.match(predeploy, /if \(process\.env\.VERCEL_ENV === "production" && gecis !== "basladi"\) await markJobsWatched\(url\);/);
   assert.match(predeploy, /await restartWatchOnDeploy\(db\)/);
 });
 

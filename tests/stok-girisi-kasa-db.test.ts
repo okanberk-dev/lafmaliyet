@@ -98,9 +98,10 @@ describe("kasadan mal girişi: imzalı uçlar", { skip: !SERVER_URL && "STOK_DEF
     const rows = await db.select().from(s.stockEntries);
     assert.equal(rows.length, 1);
     assert.deepEqual([rows[0].source, rows[0].amount, rows[0].qty, rows[0].date, rows[0].createdByName, rows[0].branchId], ["kasa", null, 2000, "2026-12-08", "Kasa · Ayşe", "marina"]);
-    // Dünkü gün kabul (gece yarısını geçen açık gün), daha eskisi değil
+    // Dünkü gün kabul (gece yarısını geçen açık gün); ileri gün ve 14 günden eskisi değil (geç gelen giriş: tests/kasa-gec-mal-girisi-db.test.ts)
     assert.equal((await post(entry({ gun: "2026-12-07", anahtar: "kasa-kayit-0002" }))).status, 200);
-    assert.deepEqual((await post(entry({ gun: "2026-12-06", anahtar: "kasa-kayit-0003" }))).body, { error: "invalid", field: "gun" });
+    assert.deepEqual((await post(entry({ gun: "2026-12-09", anahtar: "kasa-kayit-0003" }))).body, { error: "invalid", field: "gun" });
+    assert.deepEqual((await post(entry({ gun: "2026-11-23", anahtar: "kasa-kayit-0009" }))).body, { error: "invalid", field: "donem" }, "açık dönemin başından önce: sayılmış gün");
     assert.deepEqual((await post(entry({ anahtar: "kasa-kayit-0004", kalemler: [{ malzeme: coffee, miktar: 2, birim: "KG", carpan: 1 }] }))).body, { error: "invalid", field: "birim" });
     assert.equal((await post({ ...entry({ anahtar: "kasa-kayit-0005" }), tutar: 500 })).status, 400, "tutar alanı yok (strict)");
     assert.equal((await post(entry({ sube: "tuzla", anahtar: "kasa-kayit-0006" }))).status, 409);
@@ -117,7 +118,7 @@ describe("kasadan mal girişi: imzalı uçlar", { skip: !SERVER_URL && "STOK_DEF
 
   test("tekrar her denetimden önce: dünkü kabulün sonraki gün yeniden denemesi 200 tekrar; pasif malzeme ve boş metin", async () => {
     // kasa-kayit-0001 8 Aralık'ta yazıldı; aynı anahtar artık kabul edilmeyen bir günle gelse de "tekrar" (400 değil)
-    const retry = await post(entry({ gun: "2026-12-06", kalemler: [{ malzeme: coffee, miktar: 2, birim: "gr", carpan: 1 }, { malzeme: syrup, miktar: 1, birim: "ml", carpan: 1 }] }));
+    const retry = await post(entry({ gun: "2026-11-20", kalemler: [{ malzeme: coffee, miktar: 2, birim: "gr", carpan: 1 }, { malzeme: syrup, miktar: 1, birim: "ml", carpan: 1 }] }));
     assert.deepEqual([retry.status, retry.body], [200, { ok: true, kayit: 2, tekrar: true }]);
     assert.deepEqual((await post(entry({ anahtar: "kasa-kayit-0010", kalemler: [{ malzeme: syrup, miktar: 1, birim: "ml", carpan: 1 }] }))).body, { error: "invalid", field: "malzeme" }, "pasif malzeme");
     assert.equal((await post(entry({ anahtar: "kasa-kayit-0011", tedarikci: "  ", not: "", kisi: "" }))).status, 200);

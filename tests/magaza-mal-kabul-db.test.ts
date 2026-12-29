@@ -637,6 +637,11 @@ describe("mağazada mal kabul ve stok çıkışı, veritabanında", { skip: !SER
     assert.deepEqual(await netOf(mk.id), { [urun.bej]: 8, [mug]: 3, [vazo]: 6 }, "geri alınan dosya yeniden yüklenir");
     assert.equal(dosyaKodu(await dosyaEylem.magazaMalKabulDosyasiniGeriAl("nairobi", diger.id, cihazOf(dosya))), "dosya_yok");
 
+    // Okutma sayfası "yeniden okutmayın" uyarısını açılırken bilir (bağlantı hemen kesilse de telefondaki bilgi eksik kalmaz)
+    const baslikta = async (id: number) => (await b.fisBasligi(kisi.personel, id, "nairobi", "mal_kabul", db)).dosyaVar;
+    assert.equal(await baslikta(mk.id), true);
+    assert.equal(await baslikta(diger.id), undefined, "dosyası olmayan ya da geri alınan mal kabulde anahtar yok");
+
     // Tamamlanır; kapanmış belgeye eklenmez ve geri alınmaz, dosyaları okunur; işlem geçmişinde satırı var
     const tamam = await eylem.stokBelgesiniTamamla(mk.id, (await belgeOku(mk.id)).surum);
     assert.ok(tamam.ok, !tamam.ok ? tamam.error : "");

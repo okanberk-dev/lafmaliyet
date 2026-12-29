@@ -9,19 +9,21 @@ import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Checkbox } from "@/components/ui/form";
 import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uyarisi";
-import { gerekenIsaretler, isaretlerTamam, noktaIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
+import { gerekenIsaretler, isaretlerTamam, kasaBekleniyor, noktaIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
-import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
+import { yanitBekleyen } from "@/lib/perakende/sayim-belgeleri";
+import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, penceredeMaliyetsizAdet, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
-import { degerYaz, onayMetinleri, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
+import { farkDegeriniYaz, onayMetinleri, type DegerMetni, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 
+import { useBelgeSorulari } from "./belge-yaniti";
 import { DenemeUyarisi } from "./deneme-uyarisi";
 import { OnayNoktalariBlogu } from "./onay-noktalari";
 import { SayimEylemleri } from "./sayim-eylemleri";
@@ -38,7 +40,8 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * olmayan sayımda (`acilisDegil`) pencere "Bu açılış sayımı değil…" der; çevirme sayfadaki uyarıda (acilis-uyarisi.tsx).
  * Bölümlü depo sayımında onayın sıfırlayacağı bölümler (`bosalacakBolumler`) ürün ve adediyle sayılır; "Bu bölümler gerçekten
  * boş" işaretlenmeden Onayla kapalı. Onaylamadan önce bakılacaklar (`noktalar`, onay-noktalari.tsx) işaretlenmeden de kapalı;
- * işaret belgenin sürümüne aittir, sürüm değişince silinir. Nokta yoksa ekran da onay da onlarsız haliyle aynı
+ * işaret belgenin sürümüne aittir, sürüm değişince silinir. Sayımdan sonra tamamlanan belgenin sorusu (`noktalar.sonraki`)
+ * seçilince hemen yazılır: fark listesi ve özet yeni rakamla gelir; yanıtsız soru varken ve yanıtın belgesi kasayı beklerken Onayla kapalı. Nokta yoksa ekran da onay da onlarsız haliyle aynı
  */
 
 export interface OnayOzeti {
@@ -47,6 +50,7 @@ export interface OnayOzeti {
   fazla: number;
   sayilmayan: number;
   sayilmayanBeklenen: number;
+  sifirlaDegisen: number;
   /** Sayılanların hiçbiri kasada yok: onay kapalı, sayım yeniden açılır */
   hicbiriKasadaYok?: boolean;
   /** Yalnız yöneticinin özetinde */
@@ -98,7 +102,9 @@ export function SayimOnayPaneli({
   const [bekliyor, basla] = useActionTransition();
   // Kasada hiçbir karşılığı olmayan sayımda sorulacak karar da yok: yol sayımı yeniden açmak
   const sor = !ozet.hicbiriKasadaYok && kararGerekli(ozet.sayilmayan);
-  const [bolumlerBos, setBolumlerBos] = useState(false);
+  /** Belgenin sorusu yanıtlanınca bölümlerin listesi değişir: işaret, noktalarınki gibi görülen sürüme aittir */
+  const [bosSurum, setBosSurum] = useState<number | null>(null);
+  const bolumlerBos = bosSurum === surum;
   const bolumOnayi = bosalacakBolumler.length === 0 || bolumlerBos;
   const bm = depoBolumuMetinleri(dil);
   const [isaretler, setIsaretler] = useState<{ surum: number; liste: string[] }>({ surum, liste: [] });
@@ -109,12 +115,17 @@ export function SayimOnayPaneli({
     setKarar(k);
     setIsaretler({ surum, liste: isaretli.filter((x) => x !== noktaIsareti(noktalar, "sifirla")) });
   };
-  const bakildi = isaretlerTamam(gerekenIsaretler(noktalar, karar), isaretli);
+  const yanitsiz = yanitBekleyen(noktalar?.sonraki);
+  const kasada = kasaBekleniyor(noktalar, karar);
+  const bakildi = !yanitsiz && !kasada && isaretlerTamam(gerekenIsaretler(noktalar, karar), isaretli);
   const etkin = bolumOnayi && bakildi && onayDugmesiEtkin({ durum: "incelemede", sayilmayan: ozet.sayilmayan, karar, bekliyor, hicbiriKasadaYok: ozet.hicbiriKasadaYok });
   const gidecek = gonderilecekKarar(ozet.sayilmayan, karar);
   const { degisecek, sifirlanacak } = kararlaDegisen(ozet, gidecek);
   const deger = ozet.deger && para ? ozet.deger : null;
   const maliyetsiz = deger ? penceredeMaliyetsiz(deger, gidecek) : 0;
+  const degerMetni = deger && para ? farkDegeriniYaz(deger, para, om.deger) : null;
+  /** Tutar, hesaplanamadıysa null (cümleyi metin kurar) */
+  const tutarYa = (x: DegerMetni) => (x.bilinmez ? null : x.metin);
 
   const onayla = () => {
     if (!gidecek) {
@@ -137,6 +148,14 @@ export function SayimOnayPaneli({
     });
   };
 
+  const sorular = useBelgeSorulari({ belgeId, surum, dil, bekliyor, basla });
+  const hataMetni = (h: SayimEylemHatasi) => (h.kod === "genel" && !h.metin ? genelMetin(dil) : om.hata(h));
+
+  const yenidenYukle = (
+    <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
+      {om.yenidenYukle}
+    </Button>
+  );
   const secenek = (deger: SayilmayanlarKarari, ad: string, aciklama: string) => (
     <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
       <input type="radio" name={`sayilmayanlar-${belgeId}`} value={deger} checked={karar === deger} onChange={() => kararVer(deger)} className="mt-1 size-5 accent-[var(--color-accent)]" data-karar={deger} />
@@ -179,10 +198,10 @@ export function SayimOnayPaneli({
               </li>
             ))}
           </ul>
-          <Checkbox label={bm.sayim.onayKutusu} checked={bolumlerBos} onChange={(e) => setBolumlerBos(e.target.checked)} className="min-h-11" data-bolumler-bos="" />
+          <Checkbox label={bm.sayim.onayKutusu} checked={bolumlerBos} onChange={(e) => setBosSurum(e.target.checked ? surum : null)} className="min-h-11" data-bolumler-bos="" />
         </div>
       ) : null}
-      {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yerel={yerel} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} /> : null}
+      {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yerel={yerel} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} sorular={sorular} /> : null}
       {telefonlaSayildi ? (
         <p className="text-sm text-ink-mute" data-telefon-notu="">
           {onayNoktalariMetni[dil].cevrimdisiNotu}
@@ -193,7 +212,7 @@ export function SayimOnayPaneli({
           <CheckCircle2 size={18} aria-hidden="true" />
           {om.onayla}
         </Button>
-        {sor && !karar ? <p className="text-sm text-ink-mute">{om.kararSecin}</p> : bakildi ? null : <p className="text-sm text-ink-mute">{onayNoktalariMetni[dil].isaretleyin}</p>}
+        {sor && !karar ? <p className="text-sm text-ink-mute">{om.kararSecin}</p> : bakildi ? null : <p className="text-sm text-ink-mute">{onayNoktalariMetni[dil][yanitsiz ? "yanitlayin" : kasada ? "kasayiBekleyin" : "isaretleyin"]}</p>}
       </div>
       <Dialog
         open={acik}
@@ -207,10 +226,8 @@ export function SayimOnayPaneli({
             <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor}>
               {om.vazgec}
             </Button>
-            {hata && ["belge_degisti", "acilis_duze_dondu", "bakilmadi", "hareket_degisti"].includes(hata.kod) ? (
-              <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
-                {om.yenidenYukle}
-              </Button>
+            {hata && ["belge_degisti", "acilis_duze_dondu", "bakilmadi", "belge_yaniti", "belge_kasada", "hareket_degisti"].includes(hata.kod) ? (
+              yenidenYukle
             ) : (
               <Button variant="primary" size="lg" onClick={onayla} disabled={!etkin} data-onay-onay="">
                 {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
@@ -227,23 +244,23 @@ export function SayimOnayPaneli({
             {sor ? <li data-sifirlanacak={sifirlanacak}>{gidecek === "sifirla" ? om.sifirlanacak(sifirlanacak) : om.sayilmayanDegismez(ozet.sayilmayan)}</li> : null}
             <li className="text-ink-mute">{om.eksikFazla(ozet.eksik, ozet.fazla)}</li>
           </ul>
-          {deger && para ? (
+          {deger && degerMetni ? (
             <ul className="flex flex-col gap-1.5 rounded-card bg-sunken px-3 py-2.5 text-sm text-ink [overflow-wrap:anywhere]" data-onay-degeri={deger.net}>
-              <li>{om.deger.pencereEksikFazla(degerYaz(deger.eksik, para), degerYaz(deger.fazla, para))}</li>
+              <li>{om.deger.pencereEksikFazla(tutarYa(degerMetni.eksik), tutarYa(degerMetni.fazla))}</li>
               <li className="font-medium" data-net-deger={deger.net}>
-                {om.deger.pencereNet(degerYaz(deger.net, para, true))}
+                {om.deger.pencereNet(tutarYa(degerMetni.net))}
               </li>
               {gidecek === "sifirla" ? (
                 <>
-                  <li data-sifirlanacak-deger={deger.sifirlanacak}>{om.deger.pencereSifirlanacak(degerYaz(deger.sifirlanacak, para))}</li>
+                  <li data-sifirlanacak-deger={deger.sifirlanacak}>{om.deger.pencereSifirlanacak(tutarYa(degerMetni.sifirlanacak))}</li>
                   <li className="font-medium" data-sifirlama-dahil-net={sifirlamaDahilNet(deger)}>
-                    {om.deger.pencereSifirlamaDahilNet(degerYaz(sifirlamaDahilNet(deger), para, true))}
+                    {om.deger.pencereSifirlamaDahilNet(tutarYa(degerMetni.sifirlamaDahilNet))}
                   </li>
                 </>
               ) : null}
               {maliyetsiz > 0 ? (
                 <li className="text-ink-soft" data-pencere-maliyetsiz={maliyetsiz}>
-                  {om.deger.maliyetsiz(maliyetsiz)}
+                  {om.deger.maliyetsiz(maliyetsiz, penceredeMaliyetsizAdet(deger, gidecek))}
                 </li>
               ) : null}
             </ul>
@@ -252,7 +269,7 @@ export function SayimOnayPaneli({
           {denemeUyari ? <DenemeUyarisi tur={denemeUyari} dil={dil} /> : null}
           {hata ? (
             <Uyari ton="bad" alert>
-              {hata.kod === "genel" && !hata.metin ? genelMetin(dil) : om.hata(hata)}
+              {hataMetni(hata)}
             </Uyari>
           ) : null}
         </div>

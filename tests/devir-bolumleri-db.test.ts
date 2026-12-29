@@ -36,17 +36,17 @@ const URUNLER = ["bej", "gri", "havlu"] as const;
 type Urun = (typeof URUNLER)[number];
 type Depo = "arka" | "ust";
 /** Yer: `null` Mağaza. Bölüm: `null` bölümsüz okutma */
-type Bolum = "A1" | "A2" | "U1" | null;
+type Bolum = "A1" | "A2" | "U1" | "M1" | "M2" | null;
 type Okutma = [Urun, number, Bolum];
 type Adim =
-  | { tur: "mal_kabul" | "cikis"; yer: Depo; okut: Okutma[]; uygulanmayan?: Urun[] }
+  | { tur: "mal_kabul" | "cikis"; yer: Depo | null; okut: Okutma[]; uygulanmayan?: Urun[] }
   | { tur: "transfer"; yer: Depo | null; hedef: Depo | null; okut: Okutma[] }
-  | { tur: "sayim"; yer: Depo; okut: Okutma[]; ret?: Urun[]; karar?: "sifirla" | "degistirme"; kategori?: boolean; arada?: Adim[] };
+  | { tur: "sayim"; yer: Depo | null; okut: Okutma[]; ret?: Urun[]; karar?: "sifirla" | "degistirme"; kategori?: boolean; arada?: Adim[] };
 
-const mk = (yer: Depo, ...okut: Okutma[]): Adim => ({ tur: "mal_kabul", yer, okut });
-const cik = (yer: Depo, ...okut: Okutma[]): Adim => ({ tur: "cikis", yer, okut });
+const mk = (yer: Depo | null, ...okut: Okutma[]): Adim => ({ tur: "mal_kabul", yer, okut });
+const cik = (yer: Depo | null, ...okut: Okutma[]): Adim => ({ tur: "cikis", yer, okut });
 const tr = (yer: Depo | null, hedef: Depo | null, ...okut: Okutma[]): Adim => ({ tur: "transfer", yer, hedef, okut });
-const say = (yer: Depo, okut: Okutma[], ek: Partial<Extract<Adim, { tur: "sayim" }>> = {}): Adim => ({ tur: "sayim", yer, okut, ...ek });
+const say = (yer: Depo | null, okut: Okutma[], ek: Partial<Extract<Adim, { tur: "sayim" }>> = {}): Adim => ({ tur: "sayim", yer, okut, ...ek });
 
 describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_URL && "DEVIR_BOLUMLERI_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
@@ -90,8 +90,8 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
       const yeni = async (ad: string, barkod: string, kategoriYolu: string) => (await k.urunOlustur(ana, sube, { ad, barkod, kategoriYolu, fiyat: 1_990_00 })).urun.id;
       urun[sube] = { bej: await yeni("Duvet Cover Beige", "8680000000013", "Bedroom"), gri: await yeni("Duvet Cover Grey", "8680000000020", "Bedroom"), havlu: await yeni("Towel White", "8680000000037", "Bath") };
       depo[sube] = { arka: (await d.depoKaydet(ana, sube, { ad: "Arka depo" }, db)).id, ust: (await d.depoKaydet(ana, sube, { ad: "Üst kat" }, db)).id };
-      const raf = async (yer: Depo, ad: string) => (await y.bolumKaydet(ana, sube, depo[sube][yer], { ad }, db)).id;
-      bolum[sube] = { A1: await raf("arka", "A1"), A2: await raf("arka", "A2"), U1: await raf("ust", "U1") };
+      const raf = async (yer: Depo | null, ad: string) => (await y.bolumKaydet(ana, sube, yer && depo[sube][yer], { ad }, db)).id;
+      bolum[sube] = { A1: await raf("arka", "A1"), A2: await raf("arka", "A2"), U1: await raf("ust", "U1"), M1: await raf(null, "M1"), M2: await raf(null, "M2") };
     }
   });
 
@@ -312,6 +312,33 @@ describe("denemenin devrinde depo bölümleri, veritabanında", { skip: !SERVER_
     assert.equal((await gecis(g)).tekrar, true);
     await gecis(mesaj(await anli(ids)));
     assert.deepEqual(await defter("deneme", [...ids, ...sonra]), once);
+  });
+
+  test("Mağaza'nın bölümle okutulmuş sayımı devirde bölümlerine yazılır, malı yazılmaz; sonradan gerçek sayım yapılmışsa dokunulmaz", async () => {
+    const adimlar: Adim[] = [
+      mk(null, ["bej", 6, null], ["gri", 3, null]),
+      say(null, [["bej", 4, "M1"], ["bej", 2, "M2"], ["gri", 3, "M1"]]),
+      mk("arka", ["bej", 8, "A1"]),
+      tr("arka", null, ["bej", 5, "A1"]),
+      cik(null, ["gri", 1, null]),
+      say(null, [["bej", 7, "M1"], ["havlu", 2, "M2"]], { arada: [tr(null, "arka", ["bej", 1, "A2"])] }),
+    ];
+    const n = 7;
+    const hepsi = Array.from({ length: n }, (_, i) => i);
+    const { deneme, beklenen } = await karsilastir(adimlar, [hepsi.map((i) => [i]), hepsi.map((i) => [n - 1 - i])], "mağaza");
+    assert.equal(deneme.length, n);
+    assert.ok(beklenen.some((x) => / M1 bej /.test(x)) && beklenen.some((x) => / A1 bej /.test(x)), beklenen.join());
+    assert.ok(beklenen.filter((x) => / M\d /.test(x)).every((x) => [1, 6].includes(Number(x.split(" ")[0]))), "Mağaza'nın bölümüne yalnız sayımlar yazar");
+
+    await temizle();
+    const ids = await girHepsi("deneme", [say(null, [["bej", 4, "M1"]]), mk("arka", ["bej", 8, "A1"])], true);
+    const gercek = await girHepsi("deneme", [say(null, [["bej", 9, "M2"]])], false);
+    const ilk = await sonGecmis();
+    await gecis(mesaj(await anli(ids)));
+    assert.deepEqual(await defter("deneme", [...ids, ...gercek]), ["1 A1 bej 8", "2 M2 bej 9"], "yeni sayımın üstüne eski deneme sayımı yazılmaz");
+    const [satir] = await ayrilmayanlar(ilk);
+    assert.match(satir, /^Mağaza: /);
+    assert.doesNotMatch(satir, /[Dd]epo|Bölümsüz/);
   });
 
   test("bölümlerine devrin dışından yazılmış depo ayrılmaz: mal Bölümsüz'de, yazılmış olan yerinde, devirde bir satır; öbür depo ayrılır", async () => {

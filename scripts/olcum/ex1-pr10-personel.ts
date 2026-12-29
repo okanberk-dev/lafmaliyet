@@ -24,6 +24,7 @@ import { settingsFromRows } from "../../src/lib/constants";
 import { num } from "../../src/lib/format";
 import { kurus, sumKurus } from "../../src/lib/money";
 import { BASE_MONTH, CALC_VERSION_KEY, settingsAt, type SettingVersion } from "../../src/lib/month-settings";
+import { panelAdresi } from "../../src/server/db/adres";
 import { SALT_OKUR_BAGLANTI, yerelAdresMi } from "./ex1-fark";
 
 export interface PersonelGirdisi {
@@ -197,7 +198,7 @@ export function markdownYaz(g: PersonelGirdisi, bilgi: Record<string, string>): 
 
 const giris = process.argv[1] ? resolve(process.argv[1]) : "";
 if (giris === fileURLToPath(import.meta.url)) {
-  const url = process.env.DATABASE_URL?.trim();
+  const url = panelAdresi()?.url;
   const ay = process.argv[2] ?? "2026-12";
   const isveren = Number(process.argv[3] ?? "0.1975");
   (url ? girdiOku(url, ay, isveren) : Promise.reject(new Error("DATABASE_URL yok."))).then(

@@ -6,7 +6,9 @@ import { z } from "zod";
 import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { cozHata, hataKaydet, zMetin, type DilliMetin } from "@/lib/dil/hata";
 import { isCalendarDate } from "@/lib/reminders";
+import { tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
+import { tasiniyorMu } from "@/server/db/tasiniyor";
 import { reportActionError } from "@/server/errors/action";
 import { UserError, userErrorMetni } from "@/server/user-error";
 
@@ -31,13 +33,30 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>>
       return { ok: false, error: ileti === undefined ? eylemMetin(dil).gecersizVeri : cozHata(ileti, dil) };
     }
     if (e instanceof UserError) return { ok: false, error: userErrorMetni(e, await eylemDili()) };
+    if (tasiniyorMu(e)) return { ok: false, error: tasiniyorMetin(await eylemDili()).ileti };
     const code = (e as { code?: string })?.code ?? (e as { cause?: { code?: string } })?.cause?.code;
     if (code === "23505") return { ok: false, error: eylemMetin(await eylemDili()).zatenVar };
-    if (code === "23503") return { ok: false, error: eylemMetin(await eylemDili()).kullaniliyor };
+    // Kaydı başka bir kayıt tutuyor. ON DELETE RESTRICT'li bağda Postgres 17 ve öncesi 23503, 18 ve sonrası 23001 verir
+    // (tests/kullanilan-kayit-db.test.ts)
+    if (code === "23503" || code === "23001") return { ok: false, error: eylemMetin(await eylemDili()).kullaniliyor };
     console.error(e);
     reportActionError(e);
     return { ok: false, error: eylemMetin(await eylemDili()).tamamlanamadi };
   }
+}
+
+/** `kesin`: kural reddetti, hiçbir şey yazılmadı; değilse (bağlantı, sunucu hatası) sonuç bilinmiyor */
+export async function kesinSonuc<T>(is: () => Promise<T>): Promise<ActionResult<T> & { kesin?: boolean }> {
+  let kesin = false;
+  const r = await attempt(async () => {
+    try {
+      return await is();
+    } catch (e) {
+      kesin = e instanceof UserError;
+      throw e;
+    }
+  });
+  return r.ok ? r : { ...r, kesin };
 }
 
 /** Düşen eylemin dili; dil okunamazsa (oturum da okunamıyordur) ileti Türkçe kalır, asıl hatanın yerine geçmez */

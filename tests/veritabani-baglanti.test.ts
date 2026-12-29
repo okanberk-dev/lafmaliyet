@@ -639,8 +639,8 @@ test("havuzun ayarları: boşta 5 sn, en çok 5 dk, açılış 10 sn; TLS adrese
 test("canlı derlemenin bağlantı denetimi", () => {
   const pre = read("scripts/predeploy.ts");
   // Havuzlu bağlantı migration'dan önce: açılmazsa derleme şemayı değiştirmeden durur (eski sürüm yeni şemayla kalmasın)
-  assert.match(pre, /await checkRuntimeConnection\(url\);\s*await runMigrations\(url\);[\s\S]{0,400}?await runSeed\(\{ url, emptySkip: /);
-  assert.ok(pre.indexOf("await checkRuntimeConnection(url);") < pre.indexOf("await runMigrations(url);"));
+  assert.match(pre, /await checkRuntimeConnection\(url\);\s*await runMigrations\(url, \{ hedef: yer \}\);[\s\S]{0,400}?await runSeed\(\{ url, hedef: yer, emptySkip: /);
+  assert.ok(pre.indexOf("await checkRuntimeConnection(url);") < pre.indexOf("await runMigrations(url, {"));
   assert.match(pre, /if \(!url \|\| url === migrated\) return;/);
 });
 

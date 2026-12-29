@@ -6,7 +6,8 @@
  * metinler ./onay-noktalari-metin.ts.
  */
 
-import { onayaGirer, sifirlamayaGirer, type OnaySatiri, type SayimCihazi } from "./sayim-onay";
+import { kasayiBekleyen, type SonrakiBelge } from "./sayim-belgeleri";
+import { onayaGirer, sifirlaDegistirir, sifirlamayaGirer, silinecekAdet, type OnaySatiri, type SayimCihazi } from "./sayim-onay";
 import type { BelgeTuru, SayilmayanlarKarari } from "./stok-belgesi";
 
 /** Onaylayanın işaretlediği noktalar. İşaret belgenin sürümüne aittir: belge değişince yeniden istenir */
@@ -25,6 +26,8 @@ export interface OncekiKayit {
 }
 
 export interface OnayNoktalari {
+  /** Sayılan ürünler okutulduktan sonra tamamlanan mal belgeleri: "Bu mal sayılan adetlerin içinde mi?" (./sayim-belgeleri.ts). Yanıtlanmadan onaylanmaz */
+  sonraki?: SonrakiBelge[];
   /** Stoğu onayla azalacak, daha önce sayılmış ya da belgeyle gelmiş ürün; `adet`: düşecek adet */
   azalan?: { urun: number; adet: number };
   /** Bu yerde daha önce sayılmış, stoğu onayla artacak ürün (bilgi) */
@@ -42,6 +45,8 @@ export interface OnayNoktalari {
    * çok `SIFIRLA_SAYIM_EN_COK`, çok ürünlüden aza). Bu nokta ve işareti yalnız Sıfırla'da
    */
   sifirla?: { urun: number; adet: number; sayimlar: { id: number; urun: number; yer?: string | null }[] };
+  /** Sayılmayan ürünün bitişten sonra çıktığı bir belgeyi kasa henüz uygulamadı: yalnız Sıfırla onu bekler */
+  sifirlaBekler?: true;
   /** Son bildiriminde gönderilmemiş okutması olan telefonlar. Panel yalnız telefonun son bildirdiğini bilir */
   telefon?: BekleyenTelefon[];
   /** Bu yerin kasayı bekleyen onaylı belgeleri: kasa uygulayınca beklenen sayılar değişebilir (bilgi). En çok `YOLDA_BELGE_EN_COK` bağlantı */
@@ -104,9 +109,9 @@ export function yerineGecer(k: OncekiKayit | undefined): boolean {
   return k?.tur === "sayim" && k.yer === undefined;
 }
 
-/** Sıfırla'nın stoğunu sileceği ürün: sayılmamış, stoğu sıfırın üstünde */
+/** Sıfırla'nın stoğunu sileceği ürün: sayılmamış, silinecek adedi olan */
 function sifirlaSiler(x: OnaySatiri): boolean {
-  return sifirlamayaGirer(x) && (x.beklenen ?? 0) > 0;
+  return sifirlamayaGirer(x) && silinecekAdet(x) > 0;
 }
 
 /** Önceki kaydına bakılacak ürünler: onayla stoğu değişenler, Sıfırla'nın sileceği dahil */
@@ -136,10 +141,12 @@ export interface OnayVerisi {
   /** Belgeye okutma gönderen, son bildiriminde bekleyeni olan telefonlar */
   telefonlar: readonly BekleyenTelefon[];
   yolda: YoldakiBelgeler;
+  sonraki?: readonly SonrakiBelge[];
+  sifirlaBekler?: boolean;
 }
 
 /** Belgenin satırlarından ve okunan kayıtlardan noktalar */
-export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda }: OnayVerisi): OnayBulgulari {
+export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yolda, sonraki = [], sifirlaBekler = false }: OnayVerisi): OnayBulgulari {
   const azalan = satirlar.filter((x) => stokAzalir(x) && onceki.has(x.urunId));
   const artan = satirlar.filter((x) => onayaGirer(x) && (x.fark ?? 0) > 0 && yerineGecer(onceki.get(x.urunId)));
   // Artı adedi olmayan barkodun (yalnız geri alma) stoğa girmeyen malı yok
@@ -151,22 +158,24 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yol
   const karisik = gitmeyen.filter((x) => x.beklenen !== null);
   const silinecek = satirlar.filter(sifirlaSiler);
   const noktalar: OnayNoktalari = {
+    ...(sonraki.length ? { sonraki: [...sonraki] } : {}),
     ...(azalan.length ? { azalan: { urun: azalan.length, adet: azalan.reduce((n, x) => n - (x.fark ?? 0), 0) } } : {}),
     ...(artan.length ? { artan: { urun: artan.length } } : {}),
     ...(girmeyen > 0 ? { bilinmeyen: { kod: bilinmeyenler.length, adet: girmeyen } } : {}),
     ...(kasadaYok ? { kasadaYok: { urun: kasadaYok } } : {}),
     ...(hesapsiz.length ? { hesapsiz: { urun: hesapsiz.length } } : {}),
     ...(karisik.length ? { karisik: { urun: karisik.length } } : {}),
-    // Ürün sayısı süzgecin ve onay penceresininkiyle aynı: stoğu sıfırın altındaki de sıfırlanır
+    // Ürün sayısı onay penceresininkiyle aynı: stoğu sıfırın altındaki de sıfırlanır, zaten değişmeyecek olan sayılmaz
     ...(silinecek.length
       ? {
           sifirla: {
-            urun: satirlar.filter(sifirlamayaGirer).length,
-            adet: silinecek.reduce((n, x) => n + (x.beklenen ?? 0), 0),
+            urun: satirlar.filter(sifirlaDegistirir).length,
+            adet: silinecek.reduce((n, x) => n + silinecekAdet(x), 0),
             sayimlar: sayildiklariSayimlar(silinecek.map((x) => x.urunId), onceki),
           },
         }
       : {}),
+    ...(sifirlaBekler ? { sifirlaBekler: true as const } : {}),
     ...(telefonlar.length ? { telefon: [...telefonlar] } : {}),
     ...(yolda.sayi ? { yolda } : {}),
   };
@@ -175,9 +184,17 @@ export function onayBulgulari({ satirlar, onceki, bilinmeyenler, telefonlar, yol
 
 /** Ekranda gösterilen noktalar; gösterilecek nokta yoksa null */
 export function gorunenNoktalar(n: OnayNoktalari, karar: SayilmayanlarKarari | null): OnayNoktalari | null {
-  const { sifirla, ...hep } = n;
-  const gorunen = sifirla && karar === "sifirla" ? n : hep;
+  const gorunen: OnayNoktalari = { ...n };
+  if (karar !== "sifirla") {
+    delete gorunen.sifirla;
+    delete gorunen.sifirlaBekler;
+  }
   return Object.keys(gorunen).length ? gorunen : null;
+}
+
+/** Onay kasanın bir belgeyi uygulamasını bekliyor: yanıtlanan belge ya da (Sıfırla'da) sayılmayan üründen sonradan çıkan */
+export function kasaBekleniyor(n: OnayNoktalari | null | undefined, karar: SayilmayanlarKarari | null): boolean {
+  return !!kasayiBekleyen(n?.sonraki) || (karar === "sifirla" && !!n?.sifirlaBekler);
 }
 
 /**

@@ -1,12 +1,14 @@
 /**
  * Derlenen işlevlerin paketinde çalışma anında diskten okunan dosyalar var mı (next.config.ts › outputFileTracingIncludes:
  * kodla okumanın çekirdeği ve dil verisi, PDF yazı tipleri). `next build`den sonra koşar (CI › "Yayın paketi"). Yerelde
- * eksik dosya görünmez, canlıda "Cannot find module" olur (docs/FOTOGRAF.md › Çalışma ortamı ve boyut).
+ * eksik dosya görünmez, canlıda "Cannot find module" olur (docs/FOTOGRAF.md › Çalışma ortamı ve boyut). Derlemenin içindeki
+ * veritabanı sürücüsünün düzeltilmiş olduğuna da bakar (scripts/surucu-yamasi.mjs; canlı derlemede bunu package.json › build yapar).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
 import nextConfig from "../../next.config";
+import { derlemeHatasi } from "../surucu-yamasi.mjs";
 import { paketDosyalari } from "./paket-dosyalari";
 
 const root = process.cwd();
@@ -28,4 +30,6 @@ for (const [key, patterns] of Object.entries(nextConfig.outputFileTracingInclude
     missing++;
   } else console.log(`✓ ${route}: ${wanted.length} dosya pakette`);
 }
-process.exit(missing ? 1 : 0);
+const surucu = derlemeHatasi(join(root, ".next"));
+console[surucu ? "error" : "log"](surucu ? `✗ ${surucu}` : "✓ veritabanı sürücüsü: düzeltilmiş");
+process.exit(missing || surucu ? 1 : 0);

@@ -231,14 +231,17 @@ export async function iptalOzeti(kisi: StokKisisi, belgeId: unknown, db: DB = ge
 
 const pgSayilar = (l: readonly number[]) => `{${l.join(",")}}`;
 
-/** Deponun yalnız bir kısmını sayan bölüm sayımları, saydıkları bölümlerle: öbür bölümdeki okutma onlarla sayılmış olmaz */
-async function kismiSayimlar(db: DB, b: Belge, sayimlar: readonly number[]): Promise<{ belge_id: number; bolumler: number[] }[]> {
-  if (b.depoId === null || !sayimlar.length) return [];
+/**
+ * Yerin yalnız bir kısmını sayan bölüm sayımları, saydıkları bölümlerle: öbür bölümdeki okutma onlarla sayılmış olmaz. `toplanan`: önceki
+ * sayımların toplamaları, topladıkları sayımlarla: okutmaları yoktur, satırları yalnız o sayımların okutmalarının yerine geçer
+ */
+async function kismiSayimlar(db: DB, b: Belge, sayimlar: readonly number[]): Promise<{ kismi: { belge_id: number; bolumler: number[] }[]; toplanan: { belge_id: number; kaynak: number[] }[] }> {
   const t = s.magazaStokBelgeleri;
-  const rows = await db.select({ id: t.id, sb: t.sayimBolumleri }).from(t).where(and(inArray(t.id, [...sayimlar]), isNotNull(t.sayimBolumleri)));
-  if (!rows.length) return [];
+  const rows = sayimlar.length ? await db.select({ id: t.id, sb: t.sayimBolumleri }).from(t).where(and(inArray(t.id, [...sayimlar]), isNotNull(t.sayimBolumleri))) : [];
+  const toplanan = rows.flatMap(({ id, sb }) => (sb!.toplanan ? [{ belge_id: id, kaynak: sb!.toplanan.map((x) => x.belge) }] : []));
+  if (rows.length === toplanan.length) return { kismi: [], toplanan };
   const bolumler = await depolarinBolumleri(db, b.branchId, [b.depoId]);
-  return rows.flatMap(({ id, sb }) => (tamamiMi(sb!, bolumler) ? [] : [{ belge_id: id, bolumler: hesabaGiren(sb!) }]));
+  return { kismi: rows.flatMap(({ id, sb }) => (sb!.toplanan || tamamiMi(sb!, bolumler) ? [] : [{ belge_id: id, bolumler: hesabaGiren(sb!) }])), toplanan };
 }
 
 /**
@@ -257,12 +260,13 @@ export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, sube
   const taninir = arama.sayan.filter((id) => kodSonradanTaninir(durum.get(id)!));
   const taninan = [...(await sonradanTaninan(db, b.branchId, [...arama.kaynak, ...taninir]))].map(([kod, urun_id]) => ({ kod, urun_id }));
   const sonraki = [...arama.sayan, ...arama.deneme];
-  const kismi = await kismiSayimlar(db, b, arama.sayan);
+  const { kismi, toplanan } = await kismiSayimlar(db, b, arama.sayan);
   const o = s.magazaStokOkutmalari;
   const u = s.perakendeUrunler;
   const rows = (await db.execute(sql`
     with taninan as (select kod, urun_id from jsonb_to_recordset(${JSON.stringify(taninan)}::text::jsonb) as t(kod text, urun_id int)),
     kismi as (select belge_id, bolumler from jsonb_to_recordset(${JSON.stringify(kismi)}::text::jsonb) as k(belge_id int, bolumler int[])),
+    toplanan as (select belge_id, kaynak from jsonb_to_recordset(${JSON.stringify(toplanan)}::text::jsonb) as p(belge_id int, kaynak int[])),
     bolumde as (
       select ${o.belgeId} as belge_id, coalesce(${o.urunId}, t.urun_id) as urun_id,
              coalesce(coalesce(${o.urunId}, t.urun_id)::text, 'kod:' || ${okutmaKodu}) as anahtar, coalesce(${o.bolumId}, 0) as bolum, sum(${o.adet})::int as adet
@@ -292,6 +296,9 @@ export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, sube
         select 1 from unnest(n.bolumler) x(bolum) where not exists (
           select 1 from sayilan y left join kismi k on k.belge_id = y.belge_id
           where y.anahtar = n.anahtar and y.belge_id > n.belge_id and y.belge_id = any(${pgSayilar(arama.sayan)}::int[]) and (k.belge_id is null or x.bolum = any(k.bolumler))
+        ) and not exists (
+          select 1 from toplanan p join magaza_stok_belge_satirlari r on r.belge_id = p.belge_id and r.urun_id = n.urun_id
+          where n.belge_id = any(p.kaynak) and r.sayilan > 0 and not r.kasada_yok and r.karar is distinct from 'ret'
         )
       )
       order by n.anahtar, n.belge_id desc

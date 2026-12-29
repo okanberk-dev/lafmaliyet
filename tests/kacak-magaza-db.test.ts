@@ -166,8 +166,16 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     assert.match(yazi, /ay içinde mal kabul 20 · satış 14 · stok çıkışı 1/, "satış perakende kimliğinin bağından; deneme mal kabulü girmez");
     assert.match(yazi, /TW-1 · /, "stok kodunun sonundaki nokta ekranda yazılmaz");
     assert.match(yazi, /maliyet yok/, "Pillow: alış maliyeti girilmemiş");
-    assert.match(yazi, /Alış maliyeti girilmemiş 1 ürünün farkı değere çevrilmedi: Pillow/);
+    assert.match(yazi, /Alış maliyeti girilmemiş 1 ürünün farkı \(2 adet eksik\) değere çevrilmedi: Pillow/);
+    // Maliyeti olmayan ürün eksik listesinde de var; kutu bilinen değeri, dışında kalan ürün ve adedi yazar
+    assert.match(yazi, /3 ürün, 7 adet\. 1 ürünün \(2 adet\) alış maliyeti yok, değeri eklenmedi/);
+    const eksikler = metin(/En çok kaçan ürünler[^]*?<\/table>/.exec(html)?.[0] ?? "");
+    assert.match(eksikler, /Towel[^]*Mug[^]*Pillow[^]*maliyet yok\s+—/);
     assert.match(yazi, /sayılmayan 1 ürün rapora girmedi/);
+    // Maliyetsiz ürün rapordadır: kendi başlığında, "Rapora girmeyenler"in altında değil
+    assert.match(yazi, /Alış maliyeti girilmemiş ürünler\s*Ayrıntı\s*Gizle\s*Alış maliyeti girilmemiş 1 ürünün farkı/);
+    assert.match(yazi, /Rapora girmeyenler\s*Ayrıntı\s*Gizle\s*Sayımın kapsamında olup sayılmayan 1 ürün/);
+    assert.doesNotMatch(yazi, /ürün daha var/, "liste kesilmedi");
     assert.match(yazi, /satış satırı kataloğa bağlı değil \(.*LOOSE ITEM/);
     // Önceki ayın Rug'ı bu ayda yok (bu ayın sayımında sayılmadı: yalnız sayısı notta)
     assert.ok(!yazi.includes("Rug"), "Rug yok");
@@ -189,8 +197,9 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
       assert.match(yazi, /Leakage \(short\)\s*5,300\sKES/);
       assert.match(yazi, /3 approved counts/);
       assert.match(yazi, /this month received 20 · sold 14 · removed 1/);
-      assert.match(yazi, /The difference of 1 product with no purchase cost has no value: Pillow/);
-      assert.match(yazi, /1 product in the scope of the count but not counted/);
+      assert.match(yazi, /The difference of 1 product with no purchase cost \(2 units short\) has no value: Pillow/);
+      assert.match(yazi, /Products with no purchase cost\s*(?:Details\s*Hide|Ayrıntı\s*Gizle)\s*The difference of 1 product/);
+      assert.match(yazi, /Not in the report\s*(?:Details\s*Hide|Ayrıntı\s*Gizle)\s*1 product in the scope of the count but not counted/);
       // Ortak parçalar (ay seçici, uyarının düğmesi) isteğin dilindedir: dil seçmemiş kişide bugünkü gibi Türkçe
       if (locale) assert.doesNotMatch(yazi, /[çğışöü]/, "Türkçe harf");
       assert.match(metin(await ciz1(yeni, { ay: "2025-01" })), /No count at Nairobi in January 2025/);
@@ -245,6 +254,15 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     assert.equal((await magazaKacakOku(KENYA.id, "2025-01")).durum, "sayim-yok");
     await girisYap(o, o.users.admin, KENYA.id);
     assert.match(metin(await ciz1(yeni, { ay: "2025-01" })), /Nairobi'de Ocak 2025 sayımı yok/);
+    // Ayın hiçbir ürününün alış maliyeti yoksa (maliyetler henüz girilmedi): fazla ve eksik adetle yazılır, "ürün yok" denmez
+    const urunMaliyetleri = await o.db.select({ id: s.perakendeUrunler.id, m: s.perakendeUrunler.alisMaliyeti }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, KENYA.id));
+    await o.db.update(s.perakendeUrunler).set({ alisMaliyeti: null }).where(eq(s.perakendeUrunler.branchId, KENYA.id));
+    const maliyetsiz = metin(await ciz1(yeni, { ay: o.ay }));
+    assert.match(maliyetsiz, /Kaçak \(eksik çıkan\)\s*7 adet\s*3 ürün, alış maliyeti girilmediği için değeri hesaplanamadı/);
+    assert.match(maliyetsiz, /Fazla çıkan\s*2 adet\s*1 ürün, alış maliyeti girilmediği için değeri hesaplanamadı/);
+    assert.match(maliyetsiz, /Net fark\s*-5 adet\s*4 ürün karşılaştırıldı, alış maliyeti girilmediği için değeri hesaplanamadı/);
+    assert.doesNotMatch(maliyetsiz, /çıkan ürün yok/);
+    for (const x of urunMaliyetleri) await o.db.update(s.perakendeUrunler).set({ alisMaliyeti: x.m }).where(eq(s.perakendeUrunler.id, x.id));
     // Kafe şubesinde mağaza tabloları okunmaz: veri katmanı reddeder
     await assert.rejects(magazaKacakOku("marina", null), /yalnız mağaza şubesinde/);
   });
@@ -306,6 +324,31 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     // Marina: kafenin yolu, mağaza alanı yok
     const marina = await withBranchScope("marina", () => ekOkuyucular(yonetici, "yazili").kacak(o.ay, simdi));
     assert.ok(!("magaza" in marina) && !("magazaRaporu" in marina), JSON.stringify(marina));
+  });
+
+  test("Nairobi: listeler kesilince maliyetsiz ürün maliyetlilerin arkasında kaybolmaz; gösterilmeyen ürün sayısı ve tam tablo yazılır", async () => {
+    const [b] = await o.db
+      .insert(s.magazaStokBelgeleri)
+      .values({ branchId: KENYA.id, tur: "sayim", durum: "uygulandi", surum: 1, kapsam: "tam", bittiAt: new Date("2025-06-10T09:00:00Z"), onaylandiAt: new Date("2025-06-10T09:00:00Z") })
+      .returning({ id: s.magazaStokBelgeleri.id });
+    const urunler = await o.db
+      .insert(s.perakendeUrunler)
+      .values([...Array.from({ length: 12 }, (_, i) => ({ ad: `Pin ${i + 1}`, alisMaliyeti: 100 })), { ad: "Curtain", alisMaliyeti: null }].map((x) => ({ ...x, branchId: KENYA.id, fiyat: 500 })))
+      .returning({ id: s.perakendeUrunler.id, ad: s.perakendeUrunler.ad });
+    await o.db.insert(s.magazaStokBelgeSatirlari).values(urunler.map((x) => ({ belgeId: b.id, urunId: x.id, ...(x.ad === "Curtain" ? { sayilan: 900, beklenen: 0, fark: 900 } : { sayilan: 2, beklenen: 1, fark: 1 }) })));
+    for (const [locale, bolum, aciklama, gizlenen] of [
+      ["tr", /Fazla çıkanlar[^]*?<\/section>/, /ikisinden de en çok 10 ürün/, /2 ürün daha var; hepsi alttaki “Bütün ürünler \(13\)” tablosunda/],
+      ["en", /Products over[^]*?<\/section>/, /up to 10 of each/, /2 more products are not shown; they are all in the “All products \(13\)” table below/],
+    ] as const) {
+      await o.db.update(s.users).set({ locale }).where(eq(s.users.id, o.users.admin));
+      await girisYap(o, o.users.admin, KENYA.id);
+      const fazla = metin(bolum.exec(await ciz1(yeni, { ay: "2025-06" }))?.[0] ?? "");
+      assert.match(fazla, /Curtain/, `${locale}: adedi en çok ürün listede`);
+      assert.equal(fazla.match(/Pin \d+/g)?.length, 10);
+      assert.match(fazla, aciklama);
+      assert.match(fazla, gizlenen);
+    }
+    await o.db.update(s.users).set({ locale: "tr" }).where(eq(s.users.id, o.users.admin));
   });
 
   test("Nairobi stoğu kapalı: boş durum; Kenya kafesi (Mombasa): para biriminde kapalı", async () => {

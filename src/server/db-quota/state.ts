@@ -2,8 +2,12 @@ import "server-only";
 
 import { eq, sql } from "drizzle-orm";
 
-import { asDbQuotaState, DB_QUOTA_STATE_KEY, quotaMb, quotaPct, type DbQuotaState } from "@/lib/db-quota";
+import { asDbQuotaState, DB_QUOTA_DEFAULT_MB, DB_QUOTA_STATE_KEY, DB_QUOTA_YENI_MB, quotaMb, quotaPct, type DbQuotaState } from "@/lib/db-quota";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { veritabaniYeri } from "@/server/db/adres";
+
+/** Kota: `DB_QUOTA_MB`, yoksa veritabanının yerine göre (Neon ücretsiz planı 512 MB, kendi sunucumuz 10 GB) */
+export const kotaMb = () => quotaMb(process.env.DB_QUOTA_MB, veritabaniYeri() === "yeni" ? DB_QUOTA_YENI_MB : DB_QUOTA_DEFAULT_MB);
 
 /** Veritabanının diskteki boyutu (bütün tablolar, dizinler ve boş alan; Neon'un kotası da buna bakar) */
 export async function readDbSizeBytes(db: DB = getDb()): Promise<number> {
@@ -11,10 +15,10 @@ export async function readDbSizeBytes(db: DB = getDb()): Promise<number> {
   return Number(rows[0]?.bytes ?? 0);
 }
 
-/** Ayarlar › Veritabanı: o anki boyut, kota (`DB_QUOTA_MB`, varsayılan 512) ve yüzde */
+/** Ayarlar › Veritabanı: o anki boyut, kota ve yüzde */
 export async function loadDbUsage(db: DB = getDb()): Promise<{ bytes: number; quotaMb: number; pct: number }> {
   const bytes = await readDbSizeBytes(db);
-  const mb = quotaMb(process.env.DB_QUOTA_MB);
+  const mb = kotaMb();
   return { bytes, quotaMb: mb, pct: quotaPct(bytes, mb) };
 }
 

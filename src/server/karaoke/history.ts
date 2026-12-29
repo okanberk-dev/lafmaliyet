@@ -28,12 +28,12 @@ import { signedSiteFetch, SITE_TIMEOUT_MS } from "@/server/site-link";
 
 import { bumpKaraokeVersion } from "./board";
 import { runKaraokeMails } from "./staff-mail";
-import { errorCodeOf, explain, karaokeSecret, siteUrl, syncKaraoke, type SyncResult } from "./sync";
+import { eksikGunleriKapat, errorCodeOf, explain, karaokeSecret, siteUrl, syncKaraoke, type SyncResult } from "./sync";
 
 /**
  * Karaoke geçmişi (sunucu; kurallar src/lib/karaoke/history.ts): laffogato.net'in geçmiş rezervasyonlarını ay ay alır
  * ("Geçmişi siteden al", Doluluk ekranı) ve KVKK saklama süresi dolan oturumların adını ve notunu siler (sabah işi).
- * Düzenli eşitleme (sync.ts) dünden sonrasına bakar; bu ondan önceki günlere. Ayrıntı: docs/KARAOKE.md › Doluluk haritası.
+ * Düzenli eşitleme (sync.ts) dünden (kesintiden sonra kaçan günlerden) sonrasına bakar; bu ondan önceki günlere. Ayrıntı: docs/KARAOKE.md › Doluluk haritası.
  */
 
 type Db = ReturnType<typeof getDb>;
@@ -147,7 +147,7 @@ async function applyWindow(tx: Tx, w: HistoryWindow, snapshot: SiteSnapshot, now
 /**
  * Geçmişi siteden alır: ay ay, en yeni aydan (pencere başına bir imzalı istek, en çok 31 gün; sitenin sınırı 400 gün).
  * `deadline`a yetmeyen ay bir sonraki çalışmaya kalır ("Devam et"). Her ay düzenli eşitlemeyle aynı kilitle tek
- * işlemde yazılır; zil çalmaz, bildirim gitmez, eşitlemenin durumuna dokunulmaz.
+ * işlemde yazılır; zil çalmaz, bildirim gitmez. Eşitlemenin durumundan yalnız uzun kesintinin eksik günleri kapanır.
  */
 export async function importKaraokeHistory(opts: { deadline: number }): Promise<HistoryResult> {
   const secret = karaokeSecret();
@@ -207,6 +207,7 @@ export async function importKaraokeHistory(opts: { deadline: number }): Promise<
   if (created || updated) await bumpKaraokeVersion();
   const progress = historyProgress(state, today);
   const remaining = plan.windows.slice(next).map((w) => w.month);
+  if (!error && !remaining.length) await eksikGunleriKapat(plan.through);
   return {
     status: error ? "error" : remaining.length ? "partial" : "ok",
     reread: plan.reread,

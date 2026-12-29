@@ -363,7 +363,7 @@ test("deponun bölüm sayfası: arşivdeki deponun Bölümsüz satırında Taş�
   const router = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch() {} } as unknown as NonNullable<ComponentProps<typeof AppRouterContext.Provider>["value"]>;
   const tasiyan = (arsiv: boolean) => {
     const veri = { depo: { id: 3, arsiv }, bolumler: [{ id: 6, ad: "Shelf A1", arsiv: false, urun: 1, adet: 2 }], bolumsuz: { urun: 2, adet: 5, eksi: 1 } };
-    const html = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, createElement(DepoBolumleri, { sube: "nairobi", dil: "en", veri })));
+    const html = renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: router }, createElement(DepoBolumleri, { sube: "nairobi", dil: "en", okuyucu: false, veri })));
     return [...html.matchAll(/data-bolumden-tasi="([^"]+)"/g)].map((m) => m[1]);
   };
   assert.deepEqual([tasiyan(false), tasiyan(true)], [["6", "yok"], ["6"]]);

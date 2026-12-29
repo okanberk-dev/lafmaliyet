@@ -232,7 +232,9 @@ export async function sendPush(
       }
     }
   };
-  // Aynı anda en çok 5 istek
-  for (let i = 0; i < subs.length; i += 5) await Promise.all(subs.slice(i, i + 5).map(one));
+  // Aynı anda en çok 5 istek. Cihazın kaydı yazılamazsa gönderim düşmez: hata yalnız hiçbir bildirim çıkmadan önce atılır
+  // (gidemeyeni yeniden deneyenler buna güvenir)
+  const kaydet = (e: unknown) => console.error("[push] cihaz kaydı", (e as Error).message);
+  for (let i = 0; i < subs.length; i += 5) await Promise.all(subs.slice(i, i + 5).map((sub) => one(sub).catch(kaydet)));
   return result;
 }

@@ -1,7 +1,8 @@
-import { cogul } from "../dil/cogul";
+import { bir, cogul } from "../dil/cogul";
 import { katalog } from "../dil/katalog";
 import { YAZILMIS_RAPOR_KALIR } from "../pos/tills";
 import { asilposDurumMetin } from "./durum-metin";
+import type { bekleyenYeri } from "./gecis-stok";
 
 const RAPOR_KALIR_EN = asilposDurumMetin.en.raporKalir;
 
@@ -44,6 +45,40 @@ export const gecisGunuMetin = katalog("AsilPOS'a geçiş günü", {
       aylar: (aylar: string) => `Kaynağı değişen günlerin ayları: ${aylar}.`,
       ayYok: "Geçmiş hiçbir gün değişmiyor (gün ileride).",
       silinmez: "Hiçbir kayıt silinmez; tarihi sonra değiştirebilir ya da boşaltabilirsiniz.",
+    },
+    /** Mağazanın stok uyarıları (gecis-stok.ts) */
+    stokUyari: {
+      ozetYok: { title: "Kasa stok durumunu henüz bildirmedi", text: "Mağaza'da ne kadar ürün olduğu bilinmiyor. Kasa özetini gün kapanınca ve bir belgeyi uygulayınca gönderir." },
+      /**
+       * `bekleyen`: kasayı bekleyen belgelerin cümlesi (perakende/bekleyen-belge.ts) ve nereye mal getirecekleri (gecis-stok.ts ›
+       * bekleyenYeri); varken `depoda` onlardan sonra iç depoda olacak adettir
+       */
+      magazaBos: (an: string, depoda: string | null, bekleyen?: { cumle: string } & ReturnType<typeof bekleyenYeri>) => {
+        const tasi = "satıştan önce depo transferiyle Mağaza'ya taşıyın.";
+        const depodakiler = `Ürünler iç depoda (${depoda} adet): ${tasi}`;
+        const sonra = () => {
+          if (!bekleyen) return depoda ? depodakiler : "Satıştan önce açılış sayımını ya da mal kabulü tamamlayın.";
+          const { magazaya, depoya } = bekleyen;
+          if (depoda && depoya === "uygulaninca") return `Kasa uygulayınca iç depoda ${depoda} adet olacak: ${magazaya ? "Mağaza'da satılacaksa depo transferiyle taşıyın." : tasi}`;
+          if (magazaya) return depoda && `İç depoda ${depoda} adet daha var: Mağaza'da satılacaksa depo transferiyle taşıyın.`;
+          return depoda ? depodakiler : `${depoya === "uygulaninca" ? "Kasa uygulayınca" : "Onaylanınca"} ürünleri ${tasi}`;
+        };
+        return { title: "Mağaza'nın stoğu 0", text: [`Kasanın ${an} özetine göre.`, bekleyen && `${bekleyen.cumle}.`, sonra()].filter(Boolean).join(" ") };
+      },
+      sayim: (nolar: readonly number[]) => {
+        const liste = nolar.map((n) => `#${n}`).join(", ");
+        return nolar.length === 1
+          ? { title: `Sayım ${liste} onay bekliyor`, text: "Onaylanınca stok değişir: geçişten önce onaylayın ya da iptal edin." }
+          : { title: `${nolar.length} sayım onay bekliyor`, text: `Sayım ${liste}. Onaylanınca stok değişir: geçişten önce onaylayın ya da iptal edin.` };
+      },
+      /** `kalir` / `bekle`: DenemeUyarisi (eski kasa sürümünde deneme bitince stok silinir) */
+      denemede: {
+        title: "Kasa hâlâ deneme kipinde",
+        kalir: "Denemede kapanan günler panele gelmez: gerçek satış başlamadan kasada denemeyi bitirin. Sayım ve mal kabuller kalır, yalnız deneme satışları silinir.",
+        bekle: "Denemede kapanan günler panele gelmez. Denemeyi henüz bitirmeyin: stoğu koruyan kasa sürümünü bekleyin.",
+      },
+      sonuc: "Geçiş günü stoğu değiştirmez ve satışı durdurmaz. Satılan ürün Mağaza'nın stoğundan düşer; orada yoksa stok eksiye iner.",
+      onay: "Stok bu haldeyken geçiş gününü kaydetmek istiyorum",
     },
     /** Geçiş gününün etkileri, kafede: her kasada aynı olanlar */
     etki: {
@@ -106,6 +141,36 @@ export const gecisGunuMetin = katalog("AsilPOS'a geçiş günü", {
       aylar: (aylar) => `Months with days whose source changes: ${aylar}.`,
       ayYok: "No past day changes (the day is ahead).",
       silinmez: "No record is deleted; you can change or clear the date later.",
+    },
+    stokUyari: {
+      ozetYok: { title: "The till hasn’t reported its stock yet", text: "How much there is on the Shop floor isn’t known. The till sends its summary when the day is closed and when it applies a document." },
+      magazaBos: (an, depoda, bekleyen) => {
+        const [birim, onu] = depoda && bir(depoda) ? ["unit", "it"] : ["units", "them"];
+        const tasi = "to the Shop floor with a stock transfer before selling.";
+        const satilacaksa = `to sell ${onu} on the Shop floor, use a stock transfer.`;
+        const depodakiler = `The products are in the stockroom (${depoda} ${birim}): move them ${tasi}`;
+        const sonra = () => {
+          if (!bekleyen) return depoda ? depodakiler : "Complete the opening count or a goods receipt before selling.";
+          const { magazaya, depoya } = bekleyen;
+          if (depoda && depoya === "uygulaninca") return `After that, the stockroom will have ${depoda} ${birim}: ${magazaya ? satilacaksa : `move ${onu} ${tasi}`}`;
+          if (magazaya) return depoda && `The stockroom has ${depoda} more ${birim}: ${satilacaksa}`;
+          return depoda ? depodakiler : `${depoya === "uygulaninca" ? "After that" : "Once it’s approved"}, move the products ${tasi}`;
+        };
+        return { title: "Shop floor stock is 0", text: [`As of the till’s summary of ${an}.`, bekleyen && `${bekleyen.cumle}.`, sonra()].filter(Boolean).join(" ") };
+      },
+      sayim: (nolar) => {
+        const liste = nolar.map((n) => `#${n}`).join(", ");
+        return nolar.length === 1
+          ? { title: `Count ${liste} is waiting for approval`, text: "Approving it changes the stock: approve or cancel it before the switch." }
+          : { title: `${nolar.length} counts are waiting for approval`, text: `Counts ${liste}. Approving them changes the stock: approve or cancel them before the switch.` };
+      },
+      denemede: {
+        title: "The till is still in training mode",
+        kalir: "Days closed in training mode don’t reach the panel: end the trial on the till before real sales start. Counts and goods receipts stay; only trial sales are deleted.",
+        bekle: "Days closed in training mode don’t reach the panel. Don’t finish the trial yet: wait for the till version that keeps the stock.",
+      },
+      sonuc: "The switch-over day doesn’t change the stock and doesn’t stop sales. A product sold goes down from the Shop floor stock; if there is none there, the stock goes below zero.",
+      onay: "I want to save the switch-over day with the stock as it is",
     },
     etki: {
       kasaRaporu:

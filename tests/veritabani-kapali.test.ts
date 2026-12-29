@@ -25,8 +25,10 @@ import { Button } from "../src/components/ui/button";
 import { kitMetin } from "../src/components/ui/kit-metin";
 import { createWriteGate, sanitizeEntry } from "../src/lib/error-log";
 import { AUTO_RETRY } from "../src/lib/error-retry";
+import { TASINIYOR_KODU, tasiniyorMetin } from "../src/lib/tasiniyor-metin";
 import { kapaliBekleme, kapaliSinifi, KAPALI_SINIFLARI, KAPALI_YOKLAMA, type KapaliSinifi } from "../src/lib/veritabani-kapali";
 import { baglantiSinifi, kapaliIsaretle } from "../src/server/db/kapali";
+import { TasiniyorHatasi } from "../src/server/db/tasiniyor";
 
 import { zamanla } from "./helpers/canli-sahnesi";
 import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
@@ -309,6 +311,59 @@ test("müşterinin QR menüsü (/menu): kapalı veritabanında neden, sahibin yo
   assert.ok(kap("src/app/error.tsx"));
 });
 
+// ---------------------------------------------------------------- Taşınırken (docs/planlar/coolify-tasima.md)
+
+test("taşınırken salt okunur veritabanı kapalı sayılmaz: hiçbir sınıfa girmez, kendi kodu durur", () => {
+  const donuk = [
+    sunucu("25006", "cannot execute INSERT in a read-only transaction"),
+    sunucu("25006", "cannot execute UPDATE in a read-only transaction", "FATAL"),
+    // İletisinde kota sözü geçse de
+    sunucu("25006", "exceeded the compute time quota"),
+    new TasiniyorHatasi(),
+  ];
+  for (const e of donuk) {
+    for (const x of [e, sarili(e)]) {
+      assert.equal(baglantiSinifi(x), null, e.message);
+      const kod = (x as { digest?: string }).digest;
+      kapaliIsaretle(x);
+      assert.equal((x as { digest?: string }).digest, kod, "koda dokunulmaz");
+    }
+  }
+  assert.equal(kapaliSinifi(TASINIYOR_KODU), null);
+});
+
+test("hata ekranı taşınırken: neden taşınma cümlesi, kapalı ya da kota sözü yok; ekran kendiliğinden de dener", () => {
+  for (const lang of ["tr", "en"] as const) {
+    const m = kitMetin[lang].hata;
+    const { html, sureler } = ciz(lang, kodlu(TASINIYOR_KODU));
+    assert.ok(html.includes(`${tasiniyorMetin[lang].ileti}.`), html);
+    assert.ok(html.includes(m.kapali.kendiliginden) && html.includes(m.tekrar) && html.includes(`${m.kod} ${TASINIYOR_KODU}</span>`), html);
+    for (const yanlis of [m.metin, m.kapali.baslik, m.kapali.veri, YOL, ...Object.values(m.kapali.neden)]) assert.ok(!html.includes(yanlis), `${lang}: ${yanlis}`);
+    assert.deepEqual(sureler, [KAPALI_YOKLAMA.ilkMs]);
+  }
+});
+
+test("müşterinin QR menüsü taşınırken: taşınma, panel ve hata kodu yazmaz", () => {
+  const ortam = sahteOrtam({ window: { ...zamanla().alanlar }, document: { documentElement: { lang: "tr" } } });
+  try {
+    const s = sahne(ErrorView, { error: kodlu(TASINIYOR_KODU), retry: () => {}, musteri: true });
+    const html = renderToStaticMarkup(s.agac as ReactElement);
+    s.kaldir();
+    const m = kitMetin.tr.hata;
+    assert.ok(html.includes(m.kapali.musteri.baslik) && html.includes(m.kapali.musteri.metin) && html.includes(m.kapali.kendiliginden), html);
+    assert.doesNotMatch(html.replace(/ class="[^"]*"/g, ""), /taşın|tasiniyor|panel|veritaban/i);
+  } finally {
+    ortam.kaldir();
+  }
+});
+
+test("giriş formu taşınırken: taşınma cümlesi, kapalı kutusu çizilmez", async () => {
+  const durum = await catchingFormAction(async (): Promise<{ error?: string }> => {
+    throw kodlu(TASINIYOR_KODU);
+  })({}, new FormData());
+  assert.deepEqual(durum, { error: tasiniyorMetin.tr.ileti });
+});
+
 // ---------------------------------------------------------------- Kendiliğinden deneme
 
 test("deneme aralığı: ilki 30 sn sonra, sonrakiler dakikada bir; geciken deneme hemen", () => {
@@ -554,7 +609,7 @@ test("giriş formu: veritabanı kapalıyken hata satırı nedeni söyler, kod du
   }
 });
 
-test("giriş (panel ve Yönetim konsolu): kod adımından dönünce kutu o adımın notunu gösterir, önceki denemenin kapalı bildirimini değil", async () => {
+test("giriş (panel ve Yönetim konsolu): kod adımından geri dönüp yeniden deneyen, veritabanı kapandıysa nedenini görür; kod adımının notu ondan sonra da kendi yerinde", async () => {
   let sonuc: () => Promise<unknown>;
   const giris = () => sonuc();
   const bos = async () => ({});
@@ -586,8 +641,18 @@ test("giriş (panel ve Yönetim konsolu): kod adımından dönünce kutu o adım
       await gonder();
       kodAdimi().onBack();
       assert.equal(kutu(), "", ad);
-      // Yeniden gönderdi, veritabanı kapandı (kod adımı durur); o adım süresinin dolduğunu söyleyip geri döndürdü
+      // Yeniden gönderdi, veritabanı kapandı: kod adımı iletisiz geri gelmez, parola formunda nedeni ve kodu yazar
       sonuc = async () => Promise.reject(kodlu("kota-7"));
+      await gonder();
+      assert.equal(s.bul((e) => turAdi(e) === "CodeStep").length, 0, `${ad}: kod adımı açılmaz`);
+      assert.ok(kutu().includes(renderToStaticMarkup(h(KapaliKutusu, { kod: "kota-7", sinif: "kota" }))), `${ad}: ${kutu()}`);
+      // Ağ kesilirse de aynı: satır görünür, kod adımı açılmaz
+      sonuc = async () => Promise.reject(new TypeError("Failed to fetch"));
+      await gonder();
+      assert.equal(s.bul((e) => turAdi(e) === "CodeStep").length, 0, `${ad}: ağ kesilince`);
+      assert.match(kutu(), new RegExp(kitMetin.tr.eylem.baglantiYok.slice(0, 20)), ad);
+      // Veritabanı açıldı, kod adımı geldi; o adım süresinin dolduğunu söyleyip geri döndürdü: kutuda yalnız onun notu
+      sonuc = async () => ({ step: "totp", email: "ayse@ornek.test" });
       await gonder();
       kodAdimi().onExpired("Kodun süresi doldu.");
       assert.match(kutu(), /<span>Kodun süresi doldu\.<\/span>/, ad);

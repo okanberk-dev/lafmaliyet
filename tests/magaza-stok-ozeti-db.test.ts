@@ -344,6 +344,13 @@ describe("mağazanın stok özeti, veritabanında", { skip: !SERVER_URL && "MAGA
     const y2 = await so.stokOzetiEkrani(kisi.ana, "nairobi", {}, db);
     assert.deepEqual(y2.deger, { toplam: 2_100_00, maliyetsiz: 1, eksi: 0 });
     assert.equal(y2.ozetteOlmayan, 2, "Bath Towel ve Linen Curtain yeni özette yok (Old Pillow arşivde)");
+    // Stokta yalnız maliyeti girilmemiş ürün kalınca değer hesaplanamaz; müdüre bu da söylenmez
+    await ozetGonder([
+      [urun.bej, 0],
+      [urun.ipek, 4],
+    ]);
+    assert.deepEqual((await so.stokOzetiEkrani(kisi.ana, "nairobi", {}, db)).deger, { toplam: 0, maliyetsiz: 1, eksi: 0, hesaplanamaz: { urun: 1, adet: 4 } });
+    assert.doesNotMatch(JSON.stringify(await so.stokOzetiEkrani(kisi.mudur, "nairobi", {}, db)), /deger|tutar|maliyet|hesaplanamaz/i);
   });
 
   test("deneme özeti: ayrı istenir, gerçeğe karışmaz; gerçek özet gelince silinir", async () => {

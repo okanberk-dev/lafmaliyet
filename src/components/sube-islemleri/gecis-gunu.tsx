@@ -11,8 +11,11 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { gecisGunuMetin } from "@/lib/asilpos/gecis-metin";
+import { gecisStokUyarilari, onayGerekir, type GecisStokDurumu } from "@/lib/asilpos/gecis-stok";
 import { dayMonthYearTR, switchAffectedMonths, switchDayProblem } from "@/lib/asilpos/switch";
 import { saveAsilposSwitchDay } from "@/server/actions/asilpos";
+
+import { GecisStokUyarisi } from "./gecis-stok";
 
 /*
  * AsilPOS'a geçiş günü (docs/ASILPOS.md › Geçiş günü): Yönetim konsolunda Şubeler ve kasalar › şube (/yonetim/sube/[id]),
@@ -34,6 +37,7 @@ export function AsilposSwitchDayForm({
   min,
   max,
   linked,
+  stok,
   onDirty,
 }: {
   branchId: string;
@@ -43,6 +47,8 @@ export function AsilposSwitchDayForm({
   min: string;
   max: string;
   linked: boolean;
+  /** Mağazanın stoğu: pencere uyarır ve açık onay ister (kafede yok) */
+  stok?: GecisStokDurumu;
   /** Kaydedilmemiş değişiklik var mı (gömüldüğü sihirbaz bu arada ilerlemesin: konsol › Şubeyi AsilPOS'a geçir) */
   onDirty?: (dirty: boolean) => void;
 }) {
@@ -58,11 +64,19 @@ export function AsilposSwitchDayForm({
     if (draft === (synced ?? "")) setDraft(value ?? "");
   }
   const [confirm, setConfirm] = useState<string | null | undefined>(undefined);
+  // Stok uyarısının onayı: her pencere yeniden sorar
+  const [stokOnayi, setStokOnayi] = useState(false);
   const [pending, start] = useActionTransition();
   const next = draft || null;
   const dirty = next !== value;
   const problem = next ? switchDayProblem(next, today, dil) : null;
   useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
+
+  const sor = (day: string | null) => {
+    setStokOnayi(false);
+    setConfirm(day);
+  };
+  const stokEngeli = Boolean(confirm && stok && !stokOnayi && onayGerekir(gecisStokUyarilari(stok)));
 
   const save = (day: string | null) =>
     start(async () => {
@@ -96,7 +110,7 @@ export function AsilposSwitchDayForm({
       <div className="flex flex-wrap gap-2 max-sm:flex-col">
         {dirty ? (
           <>
-            <Button onClick={() => setConfirm(next)} disabled={pending || problem !== null} className="max-sm:h-11 max-sm:w-full">
+            <Button onClick={() => sor(next)} disabled={pending || problem !== null} className="max-sm:h-11 max-sm:w-full">
               {next ? m.form.kaydet : m.form.kaldir}
             </Button>
             <Button variant="ghost" onClick={() => setDraft(value ?? "")} disabled={pending} className="max-sm:h-11 max-sm:w-full">
@@ -104,7 +118,7 @@ export function AsilposSwitchDayForm({
             </Button>
           </>
         ) : value ? (
-          <Button variant="secondary" onClick={() => setConfirm(null)} disabled={pending} className="max-sm:h-11 max-sm:w-full">
+          <Button variant="secondary" onClick={() => sor(null)} disabled={pending} className="max-sm:h-11 max-sm:w-full">
             {m.form.kaldir}
           </Button>
         ) : null}
@@ -119,7 +133,7 @@ export function AsilposSwitchDayForm({
             <Button variant="ghost" onClick={() => setConfirm(undefined)} disabled={pending} data-autofocus className="max-sm:h-11 max-sm:bg-panel">
               {m.form.vazgec}
             </Button>
-            <Button onClick={() => save(confirm ?? null)} disabled={pending} className="max-sm:h-11">
+            <Button onClick={() => save(confirm ?? null)} disabled={pending || stokEngeli} className="max-sm:h-11">
               {pending ? m.pencere.kaydediliyor : confirm ? m.pencere.kaydet : m.pencere.kaldir}
             </Button>
           </>
@@ -128,6 +142,8 @@ export function AsilposSwitchDayForm({
         <div className="space-y-3 pb-2 text-sm text-ink-soft">
           {confirm ? (
             <>
+              {/* En üstte: Kaydet onay kutusunu bekler, kutu kaydırmadan görünsün */}
+              {stok ? <GecisStokUyarisi stok={stok} onayli={stokOnayi} onOnay={setStokOnayi} /> : null}
               <p>{m.pencere.buGunden}</p>
               <ul className="list-disc space-y-1 pl-5">
                 {effects.map((e) => (

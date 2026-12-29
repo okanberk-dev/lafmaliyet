@@ -4,6 +4,99 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.199.0 (29 Aralık 2026)
+
+- Panel ya da internet kapalıyken kasada bekleyen mal girişleri artık 14 güne kadar kendi gününe yazılır. Aynı mal panelden de girilmişse işlem geçmişi "iki kez sayılmış olabilir" der.
+- Veritabanı sabah kapalıysa ya da takılırsa sabah e-postası, günlük yedek ve öteki sabah işleri aynı gün kendiliğinden yapılır. Hiçbir ileti iki kez gitmez, gönderilemeyen bildirim de kaybolmaz.
+- Uzun bir kesintiden sonra karaoke rezervasyonlarının kaçan günleri kendiliğinden gelir. Kesinti altmış günü aştıysa Karaoke doluluğu ekranı hangi günlerin eksik olabileceğini söyler; yanındaki düğme siteden tamamlar.
+- Eksik bir günün kasa raporu sonradan gelince ertesi günün "açılış tutmuyor" notu kendiliğinden düzelir. Sizin düzelttiğiniz rapor, o güne kasadan yeni bilgi gelmedikçe sizin adınızla kalır.
+- Uzun bir kesintiden sonra kasanın birçok günü aynı anda gelince Asil yönetim paneli takılmaz.
+- Hata kayıtlarına artık ad, adres, tutar gibi bilgiler yazılmaz.
+- Girişte "Geri" deyip yeniden denerken Asil yönetim paneline ulaşılamıyorsa nedeni görünür.
+
+## 0.198.1 (29 Aralık 2026)
+
+- Sayımları topla: hazırlanması ile tamamlanması arasında sayım yapılmış stok çıkışı ya da transferdeki ürün, o sırada çıkıp çıkmadığı bilinmiyorsa artık kesin gösterilmez. Az olan rakam yazılır, olabilecek en çoğu yanında durur.
+- Sayım sürerken malı gelen ya da çıkan ürünün yanında artık yanlış bir "en çok" rakamı yazmaz.
+- Kasanın tanımadığı, zaten toplanmayacak bir ürünün sonradan gelen malı için soru sorulmaz. Aynı belgede toplanacak ürün varsa yalnız o sorulur.
+- İptal ettiğiniz toplamanın arşivden geri getirdiği bölüm, o arada kullanılmadıysa yeniden arşive döner.
+- Eskiden ayrı açılmış "Altı" ve "Alti" gibi iki bölüm varsa her sayım kendi bölümünde kalır.
+
+## 0.198.0 (29 Aralık 2026)
+
+- Bölüm sayımında da, ürünler okutulduktan sonra tamamlanan transfer, mal kabul ya da stok çıkışı onay ekranında sorulur: mal çıktıysa "Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı?", geldiyse "Bu mal sayılan adetlerin içinde mi?" Her yanıtta kaç adet kalacağı seçmeden önce yazar; yanıtlamadan onaylanmaz. Böylece mal iki kez düşmez ya da iki kez eklenmez.
+- Mal kabul, stok çıkışı ve depo transferini tamamlarken, belge açıldıktan sonra aynı yerde sayılmış ürün varsa pencere bunu yazar: mal sayılırken oradaydıysa stoğa ikinci kez girer. Tamamlamayı engellemez.
+
+## 0.197.0 (29 Aralık 2026)
+
+- Telefonla okutma sayfası internet yokken de açılır ve yenilenir: sayım, mal kabul, stok çıkışı ve depo transferi. Belgeyi o telefonda bir kez internet varken açmış olmanız yeter; kamera da çalışır.
+- İnternet yokken okuttuklarınız telefonda bekler, internet gelince kendiliğinden gider. Belgenin toplamı ve Bitir, Tamamla düğmeleri internet gelince "Sayfanın tamamını aç" ile görünür. Çıkış yapınca bu sayfa telefondan silinir, bekleyen okutmalar kalır.
+
+## 0.196.0 (29 Aralık 2026)
+
+- Yanlış okutulan ürün de belgede düzeltilir: mal kabul, stok çıkışı, depo transferi ve sayımda ürünün yanındaki "Ürünü düzelt"e basıp doğru ürünü okutun ya da adıyla seçin. Hepsi ya da yazdığınız kadarı (ör. 10'un 4'ü) doğru ürüne geçer; onaydan önce iki ürünün de kaç adet olacağı yazar.
+- Belgenin toplam adedi değişmez. Ürün birden çok bölümde okutulduysa hangi bölümden geçeceği sorulur. Düzeltme belge açıkken geri alınabilir; sonradan okutulanlar yerinde kalır. İncelemedeki sayımda önce "Saymaya devam"a basın.
+
+## 0.195.1 (29 Aralık 2026)
+
+- Mal kabul, stok çıkışı, depo transferi ya da sayım açarken bağlantı koparsa yeniden bastığınızda ikinci belge açılmaz, ilk açılan belgeye girersiniz.
+- Elle yazdığınız stok kodunun ürünü sonradan barkodsuz eklenirse, bitmiş ama henüz onaylanmamış sayımdaki okutmalar da o ürüne geçer. Kodun sonundaki nokta fark etmez.
+- Ürün dosyasında barkod yerine harfli bir kod varsa ürünün kayıtlı geçerli barkodu artık silinmez. Önizleme kodun yazılmadığını ve hangi barkodun kaldığını söyler; satırın öbür bilgileri uygulanır.
+- İçe aktarmayı geri alma, geri alınınca zaten arşive kalkacak bir ürün yüzünden "çakışma" deyip öbür ürünü atlamaz.
+- Mağaza'da eksiye düşen ürünlerin bir kısmı depoda yoksa uyarı onlar için de ne yapılacağını yazar: mal kabulü tamamlayın ya da sayın.
+- Depo transferini tamamlarken çıkan "bilinen adetten fazlası" uyarısı, tamamlanmış ama kasanın henüz uygulamadığı belgeleri de hesaba katar. Aynı mal iki transferle götürülürse ikincisi uyarır.
+- Yeni açılan mağazanın AsilPOS kartı eski kasadan söz etmez.
+- Siparişler ve Hatırlatıcılar sayfalarının ilk açılışı hızlandı.
+
+## 0.195.0 (29 Aralık 2026)
+
+- Yanlış okutulan barkod belgede düzeltilir: mal kabul, stok çıkışı, depo transferi ve sayımda bilinmeyen barkodun yanındaki "Barkodu düzelt"e basıp doğru ürünü okutun ya da adıyla seçin. O kodla okutulanların hepsi, hangi telefondan okutulmuş olursa olsun, o ürüne geçer; onaydan önce kaç adet olacağı yazar.
+- Ürünün kendi barkodu değişmez, yanlış kod kataloğa eklenmez. Düzeltme belge açıkken geri alınabilir; ilk okutulan kod belgede ve işlem geçmişinde görünür.
+
+## 0.194.0 (29 Aralık 2026)
+
+- "Sayımları topla" ekranında bölüm artık yazılmaz, sayımdaki listeden seçilir. Eski sayımların numarası ("1. bölüm", "2. bölüm") yine hazır gelir; kendi adı olan bölümler Bölümler sayfasında açılır.
+- Aynı bölümü iki sayıma seçerseniz ekran "Aynı yer iki kez sayıldı" yazar: adetler toplanmaz, yeni sayım geçerli olur. Bölümü sonradan ayrıca saydıysanız da hangi sayımın geçerli olduğu yazar.
+- Adını değiştirdiğiniz bölümün eski numarası bu ekranda ikinci bir bölüm açmaz. Ekran açıkken başkası aynı numarayı başka bir yer için açarsa sayımınız sıradaki numarayı alır.
+
+## 0.193.0 (28 Aralık 2026)
+
+- Tam sayımda ve kategori sayımında, okutulduktan sonra tamamlanan transfer ya da mal kabul onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Yanıtınıza göre mal iki kez düşmez ya da iki kez eklenmez; her yanıtta kaç adet kalacağı yazar. Bölüm sayımında bu soru henüz yoktur: önce transferi ve mal kabulü tamamlayın, sonra sayın.
+- "Sayımları topla", ürünü sayımdan sonra eklenen barkodları da toplar. Sayılmış mal sonradan mal kabulle de girildiyse sorar ve ikinci kez eklemez; tamamlanmamış mal kabul varsa önceden söyler. Adetlerin hangi yere yazılacağı önizlemenin başında yazar.
+- Sayımın bilinmeyen barkod listesi, ürünü artık eklenmiş barkodları gösterir. Uygulanmış sayımda "kendiliğinden eşleşir" yazmaz.
+- Mal kabul ve sayım listelerindeki ürün, adet ve bilinmeyen barkod sayıları, belgenin içindekiyle aynıdır.
+- Ürün içe aktarmada stok kodunun sonundaki nokta artık ikinci ürün açmaz. Önizleme yeni, değişen, tekrar eden, geçersiz barkodlu, fiyatsız ve kategorisiz satırları ayrı gösterir; barkod yerine yazılmış kodu söyler.
+- Kaçak raporu ve sayım onayı, alış maliyeti girilmemiş ürünün fazlasını ve eksiğini adetle yazar, değerinin hesaplanamadığını söyler.
+- Geçiş günü seçilirken Mağaza'nın stoğu 0'sa, kasa stok bildirmediyse ya da onay bekleyen sayım varsa pencere uyarır ve onay ister.
+- Mağaza'da eksiye düşen ürünler Bugün'de ve Stok özeti'nde uyarı olarak görünür; iç depoda olanlar için depo transferi önerilir. Satış durmaz.
+- Stok özetinde stoktaki hiçbir ürünün alış maliyeti yoksa stoğun değeri 0 yerine "Hesaplanamadı" yazar.
+
+## 0.192.0 (28 Aralık 2026)
+
+- Sayımda ve depoya mal kabulde bölüm artık yazılmaz, listeden seçilir. Hiç bölümü olmayan yerde "1. bölüm", "2. bölüm" ve "3. bölüm" hazır gelir; bölümü olan yerde sıradaki numara tek düğmeyle eklenir.
+- Farklı bölümler toplanır (5 ve 4, toplam 9); aynı bölüm yeniden sayılınca yalnız onun adedi değişir. Sayım "Bölüm sayımı" seçili açılır, tam sayım yine seçilebilir.
+- Bölümün adı yalnız Bölümler sayfasından değişir; sayılanlar aynı bölümde kalır.
+- Bölüm seçilmeden ya da bölüm listesi açıkken okutulan ürün yazılmaz: hata sesi çalar ve ne yapılacağı yazar.
+- Sayım listesi, onay ve Stok özeti hangi bölümde kaç adet sayıldığını ve toplamı gösterir (adetleri yalnız yetkili görür). Açık sayım varken yenisinin neden açılamadığı yazar.
+
+## 0.190.0 (28 Aralık 2026)
+
+- Mağazayı parça parça saydıysanız önceki sayımlar toplanabilir: Sayım ekranındaki "Sayımları topla", her sayımı adını sizin verdiğiniz bir bölüm yapar ve stoğu bölümlerin toplamına getirir (bir bölümde 5, öbüründe 4 sayılan ürün 9 olur). Önce önizleme gösterilir, siz onaylamadan hiçbir şey değişmez.
+- Mağaza da depolar gibi bölümlere ayrılır; yalnız bir bölüm sayılınca öbür bölümlerin malı silinmez.
+- Bölüm adı sayımı başlatırken ya da sayarken yazılır, saklanır, sonra listeden seçilir ve istediğiniz zaman değişir. İki telefonda yazılan aynı ad tek bölüm olur.
+
+## 0.189.0 (28 Aralık 2026)
+
+- Panelin veritabanı artık kendi sunucunuza taşınabilir. Taşınırken panel birkaç dakika yalnız okunur: ekranlar açılır, kaydetmeye çalışınca panelin taşındığı ve birkaç dakika sonra yeniden denemeniz yazılır. Kasalar satışa devam eder, bekleyenler sonra kendiliğinden gider.
+- Yeni veritabanına, bütün kayıtların eksiksiz kopyalandığı kanıtlanmadan geçilmez.
+- Ayarlar › Günlük işler'de yazan nedenlerde sunucu adresi, e-posta ve anahtar görünmez.
+
+## 0.188.2 (28 Aralık 2026)
+
+- Veritabanı bağlantısı işin ortasında koparsa panel artık yanıtsız beklemez; birkaç saniye içinde nedenini söyler, bağlantı gelince kendiliğinden sürer.
+- Birkaç saniyelik kesintilerde sayfalar ve kayıtlar çoğunlukla hata vermeden tamamlanır.
+- Gece yedeği alınırken bağlantı koparsa yedek takılı kalmaz, hata olarak bildirilir.
+
 ## 0.188.1 (28 Aralık 2026)
 
 - İptal ettiğiniz ileri tarihli Marina fiyatı, ürünün tek planı olsa da artık hemen silinir; önceden panel siteyi baştan okuyana kadar saati gelince kasada satılabiliyordu.

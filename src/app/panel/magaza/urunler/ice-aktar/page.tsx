@@ -58,7 +58,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
     aktarmaId === null ? Promise.resolve(null) : iceAktarmaGetir(k.kisi, k.sube.id, aktarmaId),
   ]);
   return (
-    <DilKoku dil={k.b.dil}>
+    <DilKoku dil={k.b.dil} saatDilimi={k.b.saatDilimi}>
       <div lang={k.b.dil}>
         <Link href={MAGAZA_URUNLER_YOLU} className="mb-2 inline-flex min-h-11 items-center gap-1 text-sm text-ink-mute hover:text-ink">
           <ChevronLeft size={16} aria-hidden="true" />

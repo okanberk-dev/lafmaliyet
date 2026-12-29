@@ -22,7 +22,7 @@ import { createInterface } from "node:readline/promises";
 import { loadEnvConfig } from "@next/env";
 import { and, count, eq, sql } from "drizzle-orm";
 
-import { backupFileName, backupSummaryText, databaseTarget, databaseUrl } from "../src/lib/backup/format";
+import { backupFileName, backupSummaryText, databaseTarget } from "../src/lib/backup/format";
 import { BRANCH_SEED_KEY, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { posMatchKey } from "../src/lib/calc/pos-paste";
 import {
@@ -48,6 +48,7 @@ import { relinkWaste } from "../src/lib/waste";
 import { hashPassword } from "../src/server/auth/password";
 import { appVersion, writeBackupFile } from "../src/server/backup/core";
 import { createDb, type DB } from "../src/server/db";
+import { islemAdresi } from "../src/server/db/adres";
 import * as s from "../src/server/db/schema";
 import { datasetFromSeed, investmentSeed, readSeedData } from "../tests/fixtures/baslangic";
 
@@ -323,6 +324,8 @@ export interface SeedOptions {
    * kütüğü ve hazır kontrol listeleri yine eklenir. Verilmezse (db:seed, test:db) boş veritabanı dolar. --reset'te yok sayılır
    */
   emptySkip?: string | null;
+  /** Hedefin ekrana yazılan adı; verilmezse "sunucu/veritabanı" (migrate.ts'teki gibi) */
+  hedef?: string;
   now?: Date;
 }
 
@@ -338,17 +341,18 @@ async function ensureBasics(db: DB) {
 }
 
 export async function runSeed({
-  url = databaseUrl(process.env),
+  url = islemAdresi(process.env)?.url,
   reset = false,
   wipeCari = false,
   confirm = null,
   ask = null,
   emptySkip = null,
+  hedef,
   now = new Date(),
 }: SeedOptions = {}) {
   if (!url) throw new Error("DATABASE_URL tanımlı değil");
   const target = databaseTarget(url);
-  console.log(`Hedef: ${target.label}${target.local ? " (bu bilgisayar)" : ""}`);
+  console.log(`Hedef: ${hedef ?? `${target.label}${target.local ? " (bu bilgisayar)" : ""}`}`);
   if (reset) {
     const check = resetCheck(target, confirm);
     if (!check.ok) {
@@ -521,7 +525,7 @@ if (process.argv[1]?.endsWith("seed.ts")) {
   const args = process.argv.slice(2);
   const onay = args.find((a) => a.startsWith("--onay="))?.slice("--onay=".length) ?? null;
   const rl = process.stdin.isTTY ? createInterface({ input: process.stdin, output: process.stdout }) : null;
-  const url = databaseUrl(shell, process.env);
+  const url = islemAdresi(shell, process.env)?.url;
   runSeed({ url, reset: args.includes("--reset"), wipeCari: args.includes("--cari-sil"), confirm: onay, ask: rl ? (q) => rl.question(q) : null })
     .then(() => rl?.close())
     .catch((e) => {

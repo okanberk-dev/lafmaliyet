@@ -44,7 +44,7 @@ import {
 } from "../src/lib/barkod/kamera";
 import { kameraSonucunuBildir, sonucuBildir, TITRESIM } from "../src/components/barkod/geri-bildirim";
 import { kameraTercihi, kameraTercihiniYaz } from "../src/components/barkod/kamera-tercihi";
-import { KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI } from "../src/lib/barkod/kamera-anahtar";
+import { KAMERA_TERCIH_ANAHTARI, KAMERA_YENILE_ANAHTARI, kameraYeri, kameraYeriOku } from "../src/lib/barkod/kamera-anahtar";
 import { KAMERA_TASLAK_ANAHTARI, KAMERA_TASLAK_EN_ESKI_MS, kameraTaslagiOku, kameraTaslagiYaz } from "../src/lib/barkod/kamera-taslak";
 import { BARKOD_KALIPLARI, BARKOD_METINLERI, barkodMetinleri, kameraHataMetni } from "../src/lib/barkod/metin";
 import { OkutmaIsleyici, TEKRAR_SUSTURMA_MS } from "../src/lib/barkod/okutma";
@@ -688,11 +688,23 @@ test("bu cihazda kamerayla okut: seçenek cihazın deposunda; depo yoksa ya da h
   assert.equal(kameraTercihiniYaz(true), false);
 });
 
+test("pencerenin içindeki kamera sayfayı yenileyince ekranın kamerası değil o pencerenin kamerası açılır", () => {
+  assert.equal(kameraYeri("/panel/magaza/mal-kabul/1"), "/panel/magaza/mal-kabul/1");
+  assert.notEqual(kameraYeri("/panel/magaza/mal-kabul/1", "barkod-duzelt:A1"), kameraYeri("/panel/magaza/mal-kabul/1"));
+  assert.equal(kameraYeriOku(kameraYeri("/x/1", "barkod-duzelt:A#1"), "/x/1"), "barkod-duzelt:A#1");
+  for (const v of [null, "/x/1", "/x/12#barkod-duzelt:A1", "/x/2#barkod-duzelt:A1"]) assert.equal(kameraYeriOku(v, "/x/1"), null, String(v));
+  const dugme = read("src/components/barkod/kamera-dugmesi.tsx");
+  assert.match(read("src/components/barkod/kamera-okutma.tsx"), /sessionStorage\.setItem\(KAMERA_YENILE_ANAHTARI, kameraYeri\(location\.pathname, yer\)\);/);
+  assert.match(dugme, /yenilendi = isaret === kameraYeri\(location\.pathname, yer\);/);
+  // İşaret aynı sayfanın başka kamerasınınsa cihazın seçeneği de bu kamerayı onun üstüne açmaz
+  assert.match(dugme, /if \(kameraYeriOku\(isaret, location\.pathname\) !== null\) \{\s*otomatikDenendi\.current = true;\s*return;\s*\}/);
+});
+
 test("bu cihazda kamerayla okut: okutma ekranında pencere sayfa açılınca bir kez açılır; ses kilitliyse dokunuş bekler", () => {
   const dugme = read("src/components/barkod/kamera-dugmesi.tsx");
   const kamera = read("src/components/barkod/kamera-okutma.tsx");
   // Önce yeniden yükleme anahtarı (kamera için yenilenen sayfa), yoksa okutma ekranında cihazın seçeneği; ziyarette bir kez
-  const etki = dugme.slice(dugme.indexOf("sessionStorage.getItem(KAMERA_YENILE_ANAHTARI)"), dugme.indexOf("}, [disabled, otomatik]);"));
+  const etki = dugme.slice(dugme.indexOf("sessionStorage.getItem(KAMERA_YENILE_ANAHTARI)"), dugme.indexOf("}, [disabled, otomatik, yer]);"));
   assert.ok(etki.length > 0, "yeniden yükleme ve seçenek aynı etkide");
   assert.match(etki, /if \(yenilendi\) \{\s*otomatikDenendi\.current = true;\s*setKameraAcik\(\{ yenilendi: true \}\);\s*return;\s*\}/);
   assert.match(etki, /if \(!otomatik \|\| otomatikDenendi\.current\) return;\s*otomatikDenendi\.current = true;/);
@@ -892,5 +904,5 @@ test("kamera penceresinde deponun bölümü: yalnız ekran verince çizilir; lis
   assert.match(kamera, /const secimiAc = \(\) => \{\s*setSecimAcik\(true\);\s*bekletmeyiDegistir\(\{ secim: true \}\);/);
   assert.match(kamera, /const secimiKapat = \(\) => \{\s*setSecimAcik\(false\);\s*bekletmeyiDegistir\(\{ secim: false \}\);/);
   const ekran = read("src/components/magaza/sayim-ekrani.tsx");
-  assert.match(ekran, /\.\.\.\(bolumVar\s*\? \{\s*secim: \{/, "bölümü olmayan belgede alan yok");
+  assert.match(ekran, /\.\.\.\(bolumVar \|\| oneriler\s*\? \{\s*secim: \{/, "bölümü olmayan belgede alan yok; açık sayımda oradan bölüm açılır");
 });

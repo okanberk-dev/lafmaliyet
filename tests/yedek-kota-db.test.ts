@@ -230,14 +230,34 @@ describe("Otomatik yedek ve veritabanı kotası (veritabanında)", { skip: !SERV
     }
   });
 
+  test("yedek alınırken veritabanı bağlantısı koparsa kesinti sayılır (sabah işi gün içinde yeniden çalışır); deponun hatası sayılmaz", async () => {
+    const { kesintiSayisi } = await import("../src/server/db/kapali");
+    const once = kesintiSayisi();
+    // Yedek veritabanını doğrudan istemciden okur: yalnız o kopar, öteki sorgular çalışır
+    const kopuk = Object.assign(Object.create(db) as DB, { $client: { reserve: async () => Promise.reject(Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" })) } });
+    assert.deepEqual(await auto.runAutoBackup(tr("2026-11-24 08:05"), { db: kopuk, store: memoryBackupStore() }), { status: "error", error: "write CONNECTION_CLOSED" });
+    assert.equal(kesintiSayisi(), once + 1);
+    const depo: BackupStore = { ...memoryBackupStore(), list: async () => Promise.reject(new Error("Blob: 503")) };
+    assert.equal((await auto.runAutoBackup(tr("2026-11-24 08:05"), { db, store: depo })).status, "error");
+    assert.equal(kesintiSayisi(), once + 1);
+  });
+
   // ------------------------------------------------------------------ Veritabanı kotası
 
-  test("boyut pg_database_size'dan; kota DB_QUOTA_MB'den (varsayılan 512)", async () => {
+  test("boyut pg_database_size'dan; kota DB_QUOTA_MB'den (varsayılan 512, kendi sunucumuzda 10 GB)", async () => {
     const bytes = await quotaState.readDbSizeBytes(db);
     assert.ok(bytes > MB, `veritabanı boyutu ölçüldü (${bytes})`);
     const usage = await quotaState.loadDbUsage(db);
     assert.equal(usage.quotaMb, 512);
     assert.ok(Math.abs(usage.pct - (usage.bytes / (512 * MB)) * 100) < 1e-9, "yüzde");
+    process.env.PANEL_DATABASE_URL = "postgres://panel:uydurma@veri.deneme.test/panel";
+    try {
+      assert.equal((await quotaState.loadDbUsage(db)).quotaMb, 10_240);
+      process.env.DB_QUOTA_MB = "2048";
+      assert.equal((await quotaState.loadDbUsage(db)).quotaMb, 2048);
+    } finally {
+      delete process.env.PANEL_DATABASE_URL;
+    }
     process.env.DB_QUOTA_MB = "10240";
     assert.equal((await quotaState.loadDbUsage(db)).quotaMb, 10240);
   });
@@ -295,7 +315,7 @@ describe("Otomatik yedek ve veritabanı kotası (veritabanında)", { skip: !SERV
     assert.equal(sent[0].subject, "L'Affogato · Veritabanı kotasının %90'ı doldu");
     assert.match(sent[0].html, /Veritabanı kullanımını aç/);
     assert.match(sent[0].html, /\/panel\/ayarlar#veritabani/);
-    assert.match(sent[0].text, /Neon konsolunda/);
+    assert.match(sent[0].text, /veritabanının bulunduğu yerde yeri büyütün/);
     const [logged] = await db.select().from(s.notificationLog).where(eq(s.notificationLog.key, "db-kota:90:2026-11-26"));
     assert.ok(logged?.ok, "notification_log'a yazıldı");
     // Zil ve Genel bakış şeridi (sistem uyarıları): durumdan okunur, boyut yeniden sorulmaz

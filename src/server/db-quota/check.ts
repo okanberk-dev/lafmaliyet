@@ -1,6 +1,6 @@
 import "server-only";
 
-import { quotaMb, quotaMessage, quotaPct, quotaPctText, quotaTransition, quotaUsageText, type QuotaCheckResult } from "@/lib/db-quota";
+import { quotaMessage, quotaPct, quotaPctText, quotaTransition, quotaUsageText, type QuotaCheckResult } from "@/lib/db-quota";
 import type { Dil } from "@/lib/dil";
 import type { EmailProblem } from "@/lib/job-health";
 import { logActivity } from "@/server/actions/log";
@@ -8,7 +8,7 @@ import { getDb, type DB } from "@/server/db";
 import { sendSystemEmail } from "@/server/jobs/alerts";
 import { DB_QUOTA_ABOUT } from "@/server/notify/digest-template";
 
-import { readDbQuotaState, readDbSizeBytes, saveDbQuotaState } from "./state";
+import { kotaMb, readDbQuotaState, readDbSizeBytes, saveDbQuotaState } from "./state";
 
 /**
  * Sabah işinin kota denetimi (docs/YEDEK.md › Veritabanı kotası; kurallar src/lib/db-quota.ts): boyutu ölçer, %70 ya da
@@ -23,7 +23,7 @@ export async function runQuotaCheck(
   try {
     const db = opts.db ?? getDb();
     const [bytes, prev] = await Promise.all([opts.bytes ?? readDbSizeBytes(db), readDbQuotaState(db)]);
-    const mb = quotaMb(process.env.DB_QUOTA_MB);
+    const mb = kotaMb();
     const pct = quotaPct(bytes, mb);
     const { level, notify } = quotaTransition(prev.level, pct);
     const since = notify ? now.toISOString() : level === 0 ? null : level === prev.level ? prev.since : now.toISOString();

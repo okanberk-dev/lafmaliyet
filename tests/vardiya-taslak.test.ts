@@ -25,7 +25,7 @@ import {
   shiftDraftTask,
 } from "../src/lib/vardiya-taslak";
 import { replayShiftAnswer } from "../src/server/ai/replay";
-import { AI_FALLBACK_BETA, AI_MODEL, aiErrorText, buildRequest, runExtraction, type AiClient, type AiErrorCode, type CreateParams } from "../src/server/ai/run";
+import { AI_FALLBACK_BETA, AI_MODEL, AI_TIMEOUTS, aiErrorText, buildRequest, runExtraction, type AiClient, type AiErrorCode, type CreateParams } from "../src/server/ai/run";
 
 const ROOT = join(__dirname, "..");
 const src = (path: string) => readFileSync(join(ROOT, path), "utf8");
@@ -315,7 +315,7 @@ test("hata metinleri: her kod yöneticiyi kutuları elle doldurmaya ya da yenide
   assert.match(aiErrorText("nokey"), /Fotoğraftan okuma bu ortamda kurulu değil/);
 });
 
-test("bağlantılar: eylem yönetici ve müdürün ve kayıt yapmaz; günlük sınır okumadan ayrı; sayfa süresi 60 sn", () => {
+test("bağlantılar: eylem yönetici ve müdürün ve kayıt yapmaz; günlük sınır okumadan ayrı; sayfanın süresi isteği karşılar", () => {
   const action = src("src/server/actions/vardiya.ts");
   const draftAction = action.slice(action.indexOf("export async function draftShiftWeekAction"));
   assert.match(draftAction, /requireCan\("vardiya\.yaz"(?:, "\w+")?\)/);
@@ -333,7 +333,11 @@ test("bağlantılar: eylem yönetici ve müdürün ve kayıt yapmaz; günlük s�
   // (panel asistanının soruları da okuma sınırına sayılmaz: docs/ASISTAN.md; sınırı yönetici başına)
   assert.match(claude, /feature: SHIFT_FEATURE, photoId: null, model: AI_MODEL, keepResult: false/);
   const page = src("src/app/panel/vardiya/page.tsx");
-  assert.match(page, /export const maxDuration = 60;/);
+  // Eylem sayfanın süresini kullanır: kendi sınırı yok (varsayılan 300 sn; sayfa örneklerini öteki sayfalarla paylaşır) ya da en az 60 sn
+  const sure = /export const maxDuration = (\d+);/.exec(page)?.[1];
+  assert.equal(/\bconst maxDuration\b/.test(page), sure !== undefined, "sınır varsa sayı olarak okunur");
+  assert.ok(sure === undefined || Number(sure) >= 60, `maxDuration ${sure}`);
+  assert.ok(AI_TIMEOUTS.totalMs < 60_000, "yapay zekâ isteğinin en uzun beklemesi");
   assert.match(page, /canEdit \? shiftDraftState\(\) : Promise\.resolve\(null\)/);
   // Sayfa Claude kapısını doğrudan içeri almaz (tests/foto-altyapi.test.ts çağıran listesi)
   assert.doesNotMatch(page, /@\/server\/ai\/claude/);

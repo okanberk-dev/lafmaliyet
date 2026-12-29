@@ -1,0 +1,2 @@
+ALTER TABLE "magaza_stok_belgeleri" ADD COLUMN "acma_islemi" uuid;--> statement-breakpoint
+CREATE UNIQUE INDEX "magaza_stok_belgeleri_acma_islemi_uq" ON "magaza_stok_belgeleri" USING btree ("branch_id","acma_islemi") WHERE acma_islemi is not null;

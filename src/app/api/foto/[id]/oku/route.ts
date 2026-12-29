@@ -7,7 +7,7 @@ import { photoUrl, type PhotoKind, type PhotoMime } from "@/lib/photo-rules";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
-import { hataYaniti, istekDili } from "@/server/dil";
+import { hataYaniti, istekDili, tasiniyorHataYaniti } from "@/server/dil";
 import { readPhotoFor } from "@/server/photo-read/read";
 import { canUploadPhoto } from "@/server/photo-read/rules";
 import { sameOrigin } from "@/server/same-origin";
@@ -58,6 +58,6 @@ export const POST = kapsamliRota(async function POST(request: NextRequest, { par
   } catch (e) {
     if (e instanceof PhotoError) return await hataYaniti(e.message, e.status);
     console.error("[foto] yeniden okuma", id, e instanceof Error ? e.message : e);
-    return await hataYaniti(yol.okunamadi, 500);
+    return (await tasiniyorHataYaniti(e)) ?? (await hataYaniti(yol.okunamadi, 500));
   }
 });

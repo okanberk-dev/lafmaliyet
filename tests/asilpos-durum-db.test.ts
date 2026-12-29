@@ -320,6 +320,9 @@ describe("AsilPOS durumu ve onarımı: veritabanında", { skip: !SERVER_URL && "
       await db.insert(s.posDayReports).values({ ...gun, branchId: "ornekmagaza" });
       await db.update(s.posDayReports).set({ receivedAt: later(-60) });
       await db.delete(s.integrationState);
+      // Kart şubenin iş türünü okur: mağazanın eski kasası olmadı, kafenin kartı eskisi gibi
+      const turu = async (id: string) => (await status.loadAsilposCard(db, id, later(0))).isTuru ?? "kafe";
+      assert.deepEqual([await turu("ornekmagaza"), await turu("marina")], ["perakende", "kafe"]);
       for (const id of ["ornekmagaza", "marina"]) {
         await core.writeAsilposSwitchDay(db, users.admin, id, "2026-11-06", "2026-11-12");
         await db.insert(s.integrationState).values({ key: stateKeysOf(id).write, value: { rejections: { "2026-11-07": ret("2026-11-07"), "2026-11-08": { ...ret("2026-11-08"), error: "wrong_branch" } } } });

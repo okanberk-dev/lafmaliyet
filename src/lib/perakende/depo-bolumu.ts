@@ -20,7 +20,7 @@ import { aramaMetni, barkodYaz, denetimKarakteriVar, KATEGORI_AYRACI, metinYaz, 
 
 // ---------------------------------------------------------------- Sınırlar ve cümleler
 
-/** Bir depoda en çok bölüm (arşivdekiler dahil) */
+/** Bir yerde (iç depo ya da Mağaza) en çok bölüm (arşivdekiler dahil) */
 export const BOLUM_SAYISI_EN_COK = 200;
 export const BOLUM_AD_EN_COK = 40;
 /** Bölüme verilemeyen adlar: hiçbir bölümde olmayan stoğun iki dildeki adı */
@@ -34,11 +34,20 @@ const h = magazaHata.tr.depoBolumu;
 export const BOLUM_YOK = h.yok;
 export const BOLUM_ARSIVDE = h.arsivde;
 export const BOLUM_AD_VAR = h.adVar;
+export const BOLUM_AD_VAR_MAGAZA = h.adVarMagaza;
+/** Numara bir kez verilir: bölümün adı değişse de onundur (./bolum-numarasi.ts) */
+export const BOLUM_NUMARA_VAR = h.numaraVar;
+/** Sayım açarken seçilen yeni bölüm form açıkken eklendi */
+export const BOLUM_BU_ARADA = h.buArada;
+export const BOLUM_AD_BARKOD = h.barkod;
 export const BOLUM_AD_AYRILMIS = h.adAyrilmis;
 export const BOLUM_AD_BOS = h.adBos;
 export const BOLUM_AD_UZUN = h.adUzun(BOLUM_AD_EN_COK);
 export const BOLUM_YAZDIRILAMAZ = h.yazdirilamaz;
 export const BOLUM_COK = h.cok(BOLUM_SAYISI_EN_COK);
+export const BOLUM_COK_MAGAZA = h.cokMagaza(BOLUM_SAYISI_EN_COK);
+/** `bolumAdiKarari`'nın (./bolum-adi.ts) nedeni → cümle */
+export const BOLUM_ADI_HATASI = { bos: BOLUM_AD_BOS, uzun: BOLUM_AD_UZUN, ayrilmis: BOLUM_AD_AYRILMIS, karakter: BOLUM_YAZDIRILAMAZ, barkod: BOLUM_AD_BARKOD } as const;
 export const BOLUM_DOLU = h.dolu;
 export const BOLUM_ACIK_BELGE = h.acikBelge;
 export const BOLUM_YETKI_YOK = h.yetkiYok;
@@ -154,10 +163,26 @@ export type OkutmaBolumuSecimi = z.input<typeof okutmaBolumuSemasi>;
 
 /**
  * Belgenin okutmalarının anlattığı depo: mal kabul, çıkış ve sayımda belgenin yeri; transferde hedef depo, hedef Mağaza ise
- * kaynak. Null: Mağaza (satış alanında bölüm yok)
+ * kaynak. Null: Mağaza (Mağaza'ya giren ve oradan çıkan mal bölüm söylemez; sayımı için `okutmaYeri`)
  */
 export function okutmaDeposu(b: { tur: string; depoId: number | null; hedefDepoId: number | null }): number | null {
   return b.tur === "transfer" ? (b.hedefDepoId ?? b.depoId) : b.depoId;
+}
+
+/** Sayımın yeri; `yer` boş: Mağaza. Sayım değilse null */
+export function sayimYeri(b: { tur: string; depoId: number | null }): { yer: number | null } | null {
+  return b.tur === "sayim" ? { yer: b.depoId } : null;
+}
+
+/** Okutmaları bölüm taşıyan belgenin yeri: sayımda sayılan yer (Mağaza da), öbür belgelerde `okutmaDeposu`. Null: bölüm sorulmaz */
+export function okutmaYeri(b: { tur: string; depoId: number | null; hedefDepoId: number | null }): { yer: number | null } | null {
+  const depo = okutmaDeposu(b);
+  return sayimYeri(b) ?? (depo === null ? null : { yer: depo });
+}
+
+/** Okuturken yeni bölüm açılabilen belge: sayım (Mağaza da) ve iç depoya mal kabul */
+export function yeniBolumAlirMi(b: { tur: string; depoId: number | null }): boolean {
+  return b.tur === "sayim" || (b.tur === "mal_kabul" && b.depoId !== null);
 }
 
 /** Tamamla'da "Hangi bölümden aldınız?" sorulan belge: depodan stok çıkışı ve depodan Mağaza'ya transfer */
@@ -178,6 +203,8 @@ export interface BolumStogu {
   urunId: number;
   simdi: number;
   oAn?: number;
+  /** Bölümün sonraki hareketlerine göre sayım anında en az kaç adet olduğu (`bitisteKalan`): sonra girip çıkan mal sayılmaz */
+  kalan?: number;
 }
 
 export interface BolumHareketi {
@@ -201,13 +228,14 @@ export type BolumEtkisi =
     }
   /**
    * Depo sayımı: sayılan ürünler (t: satırın ilk okutması) ve "sıfırla" kararıyla sayılmayanlar (t: bitiş anı). `bakiye`: kasanın
-   * bildirdiği yeni miktar (bildirmediyse ürün yok). `dusemeyen`: t'den sonra uygulandığı bildirilmiş çıkışların bu deponun
+   * bildirdiği yeni miktar (bildirmediyse ürün yok). `kalan`: sıfırlanan üründen bitişten sonra belgeyle çıktığı için kasanın düşmediği
+   * adet. `dusemeyen`: t'den sonra uygulandığı bildirilmiş çıkışların bu deponun
    * bölümlerinden düşemeyen adedi; bildirimi henüz gelmeyen çıkış girmez, kendi bildirimi düşer
    */
   | {
       yon: "sayim";
       sayilan: readonly { urunId: number; adet: number; t: Date }[];
-      sifirlanan: readonly { urunId: number; t: Date }[];
+      sifirlanan: readonly { urunId: number; t: Date; kalan?: number }[];
       okutmalar: readonly BolumOkutmasi[];
       stok: readonly BolumStogu[];
       bakiye?: ReadonlyMap<number, number>;
@@ -323,11 +351,18 @@ export function belgeBolumHareketleri(e: BolumEtkisi): BolumHareketi[] {
     if (eksik > 0 && dolu.length === 1) sonra.set(dolu[0].bolumId, Math.max(0, dolu[0].simdi - eksik));
     bitir(urunId, t, byId, sonra);
   }
-  for (const { urunId, t } of e.sifirlanan) {
+  for (const { urunId, t, kalan = 0 } of e.sifirlanan) {
     if (islenen.has(urunId)) continue;
     islenen.add(urunId);
     const stok = stoklar.get(urunId) ?? [];
-    bitir(urunId, t, new Map(stok.map((x) => [x.bolumId, x])), new Map(stok.map((x) => [x.bolumId, sayimdanSonra(x, 0)])));
+    // Bitişten sonra belgeyle çıkan mal bitişte, defterin düştüğü bölümdeydi; düştüğü bölüm yazılı değilse Bölümsüz'de kalır
+    let artan = kalan;
+    const bolumde = (x: BolumStogu) => {
+      const n = Math.max(0, Math.min(artan, x.oAn ?? 0, x.kalan ?? 0));
+      artan -= n;
+      return n;
+    };
+    bitir(urunId, t, new Map(stok.map((x) => [x.bolumId, x])), new Map(stok.map((x) => [x.bolumId, sayimdanSonra(x, bolumde(x))])));
   }
   return out;
 }

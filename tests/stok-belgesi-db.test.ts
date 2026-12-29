@@ -32,6 +32,7 @@ import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { BELGE_KAPALI } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
 import { bakilmisOnay } from "./helpers/bakilmis-onay";
+import { kayitKullaniliyor } from "./helpers/kayit-kullaniliyor";
 
 const SERVER_URL = process.env.STOK_BELGESI_TEST_DATABASE_URL;
 const DB_NAME = `lm_stok_belgesi_${process.pid}`;
@@ -494,7 +495,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     await red(b.belgeyiTamamla(kisi.nairobiPersoneli, mk.id, db), "Belgede okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin");
     const bilinmeyen = olay({ barkod: "1111111111111" });
     await gonder(kisi.nairobiPersoneli, mk.id, [olay({ barkod: "8680000000013", adet: 10 }), bilinmeyen]);
-    await red(b.belgeyiTamamla(kisi.nairobiPersoneli, mk.id, db), "Belgede bilinmeyen barkodlu okutma var (1): ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın");
+    await red(b.belgeyiTamamla(kisi.nairobiPersoneli, mk.id, db), "Belgede bilinmeyen barkodlu okutma var (1): ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın");
     await gonder(kisi.nairobiPersoneli, mk.id, [olay({ barkod: "1111111111111", adet: -1, geriAlinan: bilinmeyen.id })]);
     const arsiv = olay({ barkod: "8680000000044" });
     await gonder(kisi.nairobiPersoneli, mk.id, [arsiv]);
@@ -522,8 +523,8 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     // Liste: türe ve açıklığa göre, beklenen yok
     const liste = await b.belgeleriListele(kisi.nairobiPersoneli, "nairobi", { tur: "cikis" }, db);
     assert.deepEqual(
-      liste.belgeler.map((x) => [x.id, x.durum, x.neden, x.okutma, x.urun]),
-      [[ck.id, "onaylandi", "hasar", 1, 1]],
+      liste.belgeler.map((x) => [x.id, x.durum, x.neden, x.netUrun, x.adet, x.bilinmeyen]),
+      [[ck.id, "onaylandi", "hasar", 1, 2, 0]],
     );
     assert.equal(JSON.stringify(liste).includes("beklenen"), false);
     const acik = await b.belgeleriListele(kisi.nairobiMuduru, "nairobi", { acik: true }, db);
@@ -577,7 +578,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     assert.equal((await branches.updateBranch({ id: "kisumu", isTuru: "kafe" })).ok, true);
     // Kaydı olan şube hemen silinmez: Silinenler'e taşıma gerekir (docs/SUBE.md › Şube işlemleri › Silme); kayıt sayısı aynı
     assert.deepEqual(await branches.deleteBranch({ id: "nakuru" }), { ok: true, data: { id: "nakuru", silindi: false, tasimaGerekir: true, kayit: 1 } });
-    await assert.rejects(db.delete(s.branches).where(eq(s.branches.id, "nakuru")), (x: Error & { cause?: { code?: string } }) => x.cause?.code === "23503");
+    await assert.rejects(db.delete(s.branches).where(eq(s.branches.id, "nakuru")), kayitKullaniliyor);
     // Kafeye dönen şubede belge açılmaz; kapalı mağazanın belgesi okunur, yazılmaz
     await red(b.belgeAc(kisi.ana, "kisumu", { tur: "sayim", kapsam: "tam" }, db), b.STOK_PERAKENDE_DEGIL);
     await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, "nakuru"));

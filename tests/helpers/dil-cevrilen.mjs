@@ -202,6 +202,7 @@ export const CEVRILEN = [
   "src/server/actions/photos.ts",
   "src/server/actions/pos-marks.ts",
   "src/server/actions/fiyat-onerileri.ts",
+  "src/server/actions/magaza-barkod-duzeltme.ts",
   "src/server/actions/magaza-depo.ts",
   "src/server/actions/magaza-depo-bolumu.ts",
   "src/server/actions/magaza-ice-aktarma.ts",

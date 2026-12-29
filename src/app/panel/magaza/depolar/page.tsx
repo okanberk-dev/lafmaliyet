@@ -50,7 +50,7 @@ async function Icerik() {
   const kisi = stokKisisiOf(k.me);
   const [depolar, kasa, bolumler] = await Promise.all([depolariListele(kisi, k.sube.id), kasaStokDestegi(k.sube.id), bolumSayilari(kisi, k.sube.id)]);
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="flex flex-col gap-4">
         <PageHeader title={m.baslik} path={MAGAZA_DEPOLAR_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.aciklama}`} />
         {depoSeviyede(kasa.seviye) ? null : (

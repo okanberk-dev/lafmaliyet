@@ -4,6 +4,7 @@ import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/karaoke/signature";
 import { GECIS_RAPORU_MAX_BYTES } from "@/lib/menu/gecis-raporu";
 import { posRequestCaller } from "@/server/asilpos/ingest";
 import { receiveMenuRaporu } from "@/server/asilpos/menu-rapor";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -35,6 +36,6 @@ export async function POST(request: NextRequest) {
     return Response.json(r.body, { status: r.status, headers: { ...NO_STORE, ...r.headers } });
   } catch (e) {
     console.error("[asilpos menu rapor] rapor yazılamadı:", e instanceof Error ? e.message : e);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

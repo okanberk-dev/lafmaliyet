@@ -79,11 +79,20 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
   const log = s.notificationLog;
   const morningKey = morning.length ? staffMorningKey(today) : null;
   const due = [...(morningKey ? [morningKey] : []), ...soon.map(staffSoonKey)];
+  const giden = new Set((await db.select({ key: log.key }).from(log).where(inArray(log.key, due))).map((r) => r.key));
+  const bekleyen = due.filter((key) => !giden.has(key));
+  if (!bekleyen.length) return none("e-postalar daha önce gönderildi");
+  // Alıcılar ve dilleri sahiplenmeden ÖNCE okunur: okunamazsa (bağlantı koptu) hiçbir şey sahiplenilmemiştir, sonraki çalışma
+  // yeniden dener. Bildirim alabilen hesaplar: şubesi kapalı müdür (panele giremez) vardiyada yazılı olsa da e-posta almaz
+  const [users, onShift] = await Promise.all([reachableUsers(db), onShiftUserIds(today, karaokeAt)]);
+  const recipients = staffMailRecipients(users, onShift, karaokeAt);
+  // Her kişiye kendi dilinde (docs/BILDIRIMLER.md › Alıcının dili); kayıttaki konu Türkçe, gönderimin anahtarı dilsiz
+  const diller = await iletiDilleriOf(recipients.map((u) => u.id), db);
   const claimed = new Set(
     (
       await db
         .insert(log)
-        .values(due.map((key) => ({ key, subject: "Karaoke", recipients: "", ok: true })))
+        .values(bekleyen.map((key) => ({ key, subject: "Karaoke", recipients: "", ok: true })))
         .onConflictDoNothing()
         .returning({ key: log.key })
     ).map((r) => r.key),
@@ -105,14 +114,6 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
   if (covered.length) await db.update(log).set({ subject: "Karaoke · sabah listesinde bildirildi", recipients: "(sabah e-postası)" }).where(inArray(log.key, covered));
   if (!mails.length) return none();
 
-  const [users, onShift] = await Promise.all([
-    // Bildirim alabilen hesaplar: şubesi kapalı müdür (panele giremez) vardiyada yazılı olsa da e-posta almaz
-    reachableUsers(db),
-    onShiftUserIds(today, karaokeAt),
-  ]);
-  const recipients = staffMailRecipients(users, onShift, karaokeAt);
-  // Her kişiye kendi dilinde (docs/BILDIRIMLER.md › Alıcının dili); kayıttaki konu Türkçe, gönderimin anahtarı dilsiz
-  const diller = await iletiDilleriOf(recipients.map((u) => u.id), db);
   const from = resolveFrom(settings.from);
   let sent = 0;
   let failed = 0;

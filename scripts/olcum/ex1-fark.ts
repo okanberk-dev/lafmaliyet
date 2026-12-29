@@ -31,6 +31,7 @@ import type { Model } from "../../src/lib/calc/engine";
 import { payrollFromModel } from "../../src/lib/bordro/payroll";
 import type { PayrollSettings } from "../../src/lib/bordro/settings";
 import { purchaseVat } from "../../src/lib/kdv";
+import { panelAdresi } from "../../src/server/db/adres";
 
 // ---------------------------------------------------------------------------- Yuvarlama kuralları (ölçüm için yerel)
 
@@ -817,7 +818,7 @@ export async function olcumuCalistir(url: string): Promise<string> {
 
 const girisDosyasi = process.argv[1] ? resolve(process.argv[1]) : "";
 if (girisDosyasi === fileURLToPath(import.meta.url)) {
-  const url = process.env.DATABASE_URL?.trim();
+  const url = panelAdresi()?.url;
   (url ? olcumuCalistir(url) : Promise.reject(new Error("DATABASE_URL yok. Örnek: DATABASE_URL=postgres://localhost/lm_ex1_olcum npx tsx scripts/olcum/ex1-fark.ts"))).then(
     (rapor) => {
       process.stdout.write(`${rapor}\n`);

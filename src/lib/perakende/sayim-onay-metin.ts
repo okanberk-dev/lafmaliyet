@@ -6,7 +6,8 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
-import type { SayimEylemHatasi, FarkSuzgeci, GeridekiNeden } from "./sayim-onay";
+import { degerBilinmez, yonTopla, type DegerYonu } from "./maliyet-tutari";
+import { sifirlamaDahilNet, type BilinmeyenHali, type FarkDegeri, type FarkSuzgeci, type GeridekiNeden, type SayimEylemHatasi } from "./sayim-onay";
 import type { BelgeTuru } from "./stok-belgesi";
 import type { KasaStokDurumu } from "./stok-kasa";
 import type { YazilmayanYolMetni } from "./yazilmayan-okutma";
@@ -99,6 +100,11 @@ export interface OnayMetinleri {
   farkHazirDegil: string;
   suzgec: Record<FarkSuzgeci, string>;
   suzgecAciklama: Partial<Record<FarkSuzgeci, string>>;
+  /** Bilinmeyen barkod süzgecinin açıklaması, ürünü eklemenin o sayımda ne yapacağına göre */
+  bilinmeyenAciklama: Record<BilinmeyenHali, string>;
+  /** Barkodun ürünü sayımdan sonra kataloğa eklenmiş */
+  bilinmeyenTaninan: (n: number, hepsi: number) => string;
+  bilinmeyenUrunu: (ad: string, arsiv: boolean, adetsiz?: boolean) => string;
   ara: string;
   araYerTutucu: string;
   araDugme: string;
@@ -148,12 +154,15 @@ export interface OnayMetinleri {
     net: string;
     sutun: string;
     satirMaliyetsiz: string;
-    maliyetsiz: Sayi;
-    pencereEksikFazla: (eksik: string, fazla: string) => string;
-    pencereNet: (net: string) => string;
-    pencereSifirlanacak: (tutar: string) => string;
+    maliyetsiz: (urun: number, adet: number) => string;
+    /** Tutarın yerine: yöndeki hiçbir ürünün alış maliyeti yok */
+    hesaplanamadi: string;
+    /** Penceredeki tutarlar; null: hesaplanamadı */
+    pencereEksikFazla: (eksik: string | null, fazla: string | null) => string;
+    pencereNet: (net: string | null) => string;
+    pencereSifirlanacak: (tutar: string | null) => string;
     /** Sıfırla seçiliyken: fazla − eksik − sıfırlanacakların değeri (işlem geçmişinin "net"iyle aynı anlam) */
-    pencereSifirlamaDahilNet: (net: string) => string;
+    pencereSifirlamaDahilNet: (net: string | null) => string;
   };
   // Hatalar
   hata: (h: SayimEylemHatasi) => string;
@@ -281,10 +290,18 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     suzgecAciklama: {
       sayilmayan: "Kapsamda olup bu sayımda okutulmayan ürünler: onayda Değiştirme ya da Sıfırla seçilir.",
       iki_kez: "Aynı bölümde aynı ürün iki ayrı cihazdan okutulmuş: iki kişi aynı rafı saymış olabilir.",
-      bilinmeyen: "Katalogda olmayan barkodlar: stoğa girmez. Onaydan önce ürünü kataloğa ekleyin ya da barkodunu tanıtın: okutma kendiliğinden eşleşir, sayım yeniden kasaya gider. Yeniden okutmak gerekmez.",
       kasada_yok: "Kasada karşılığı olmayan ürünler: kasa bu satırları uygulamaz.",
       uygulanmadi: "Kasanın uygulamadığı satırlar ve nedeni.",
     },
+    bilinmeyenAciklama: {
+      acik: "Katalogda olmayan barkodlar: stoğa girmez. Onaydan önce ürünü kataloğa ekleyin ya da barkodunu tanıtın: okutma kendiliğinden eşleşir, sayım yeniden kasaya gider. Yeniden okutmak gerekmez.",
+      toplanir: "Bu barkodlar okutulurken ürünlerde yoktu, sayım onaylandığı için stoğa girmedi. Ürünü şimdi eklemek bu sayımı değiştirmez. Adedi stoğa almak için önce ürünü ekleyin, sonra sayım listesinden “Sayımları topla”yı açın (en az iki sayım gerekir) ya da ürünü yeniden sayın.",
+      yazildi: "Bu barkodlar okutulurken ürünlerde yoktu, sayım onaylandığı için stoğa girmedi. Ürünü şimdi eklemek bu sayımı değiştirmez: ekledikten sonra ürünü yeniden sayın.",
+      stoksuz_toplanir: "Bu barkodlar okutulurken ürünlerde yoktu ve bu sayım stoğa yazılmadı. Ürünü şimdi eklemek bunu değiştirmez. Adedi stoğa almak için önce ürünü ekleyin, sonra sayım listesinden “Sayımları topla”yı açıp bu sayımı da seçin (en az iki sayım gerekir) ya da ürünü yeniden sayın.",
+      stoksuz: "Bu barkodlar okutulurken ürünlerde yoktu. Bu sayım stoğa yazılmadı; ürünü şimdi eklemek bunu değiştirmez.",
+    },
+    bilinmeyenTaninan: (n, hepsi) => `${hepsi.toLocaleString("tr-TR")} barkoddan ${n.toLocaleString("tr-TR")} tanesi artık ürünlerde`,
+    bilinmeyenUrunu: (ad, arsiv, adetsiz) => `${arsiv ? "Arşivdeki ürün" : "Artık ürünlerde"}: ${ad}${adetsiz ? ". Adetle satılmıyor, sayıma girmez" : ""}`,
     ara: "Ara",
     araYerTutucu: "Ürün adı ya da barkod",
     araDugme: "Ara",
@@ -316,14 +333,14 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     degistirme: "Değiştirme",
     degistirmeAciklama: "Bu sayımda okutulmayan ürünlerin stoğu olduğu gibi kalır. Mağazayı birkaç sayımda sayıyorsanız güvenli seçim budur.",
     sifirla: "Sıfırla",
-    sifirlaAciklama: (n) => `Sayılmayanların stoğu sıfırlanır (${tr(n)} adet düşer): rafta yoklar.`,
+    sifirlaAciklama: (n) => (n ? `Sayılmayanların stoğu sıfırlanır (${tr(n)} adet düşer): rafta yoklar.` : "Sayılmayanların stoğu sıfırlanır: rafta yoklar. Düşecek adet yok."),
     kararSecin: "Sayılmayan ürünler için seçim yapın",
     onayla: "Onayla",
     onaylaniyor: "Onaylanıyor…",
     onayPencereBaslik: "Sayım onaylansın mı?",
     onayGeriAlinmaz: "Onay geri alınmaz; kasa uygulamadan önce geri çekebilirsiniz.",
     degisecek: (n) => `${tr(n)} ürünün stoğu değişecek`,
-    sifirlanacak: (n) => `${tr(n)} sayılmayan ürün sıfırlanacak`,
+    sifirlanacak: (n) => (n ? `${tr(n)} sayılmayan ürün sıfırlanacak` : "Sayılmayan ürünlerin stoğu değişmez"),
     kasaSuresi: { olagan: "Kasa açıksa birkaç dakika sürer; en çok 10 dakika", gecikti: "Kasa bilgisayarı kapalı ya da çevrimdışı olabilir" },
     sayilmayanDegismez: (n) => `${tr(n)} sayılmayan ürün değişmeyecek`,
     eksikFazla: (e, f) => `${tr(e)} adet eksik, ${tr(f)} adet fazla`,
@@ -335,11 +352,12 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
       net: "net değer",
       sutun: "Değer",
       satirMaliyetsiz: "Maliyet yok",
-      maliyetsiz: (n) => `${tr(n)} ürünün alış maliyeti yok, değere katılmadı.`,
-      pencereEksikFazla: (e, f) => `Değeri: ${e} eksik, ${f} fazla`,
-      pencereNet: (n) => `Net değer: ${n} (bugünkü alış maliyetiyle)`,
-      pencereSifirlanacak: (t) => `Sıfırlanacakların değeri: ${t} düşer`,
-      pencereSifirlamaDahilNet: (n) => `Sıfırlama dahil net değer: ${n}`,
+      maliyetsiz: (n, adet) => `${tr(n)} ürünün (${tr(adet)} adet) alış maliyeti yok, değere katılmadı.`,
+      hesaplanamadi: "hesaplanamadı",
+      pencereEksikFazla: (e, f) => `Değeri: ${e === null ? "eksik hesaplanamadı" : `${e} eksik`}, ${f === null ? "fazla hesaplanamadı" : `${f} fazla`}`,
+      pencereNet: (n) => (n === null ? "Net değer hesaplanamadı" : `Net değer: ${n} (bugünkü alış maliyetiyle)`),
+      pencereSifirlanacak: (t) => (t === null ? "Sıfırlanacakların değeri hesaplanamadı" : `Sıfırlanacakların değeri: ${t} düşer`),
+      pencereSifirlamaDahilNet: (n) => (n === null ? "Sıfırlama dahil net değer hesaplanamadı" : `Sıfırlama dahil net değer: ${n}`),
     },
     hata: (h) => {
       switch (h.kod) {
@@ -359,6 +377,10 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return "Sıfırla seçilemez: belge çok büyük; bölüm bölüm sayın ya da Değiştirme'yi seçin";
         case "bakilmadi":
           return magazaHata.tr.belge.onay.bakilmadi;
+        case "belge_yaniti":
+          return magazaHata.tr.belge.onay.belgeYaniti;
+        case "belge_kasada":
+          return magazaHata.tr.belge.onay.belgeKasada;
         case "hareket_degisti":
           return magazaHata.tr.belge.onay.hareketDegisti;
         case "zaten_bitti":
@@ -509,10 +531,18 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     suzgecAciklama: {
       sayilmayan: "Products in scope that were not scanned in this count: choose Keep or Set to zero when approving.",
       iki_kez: "The same product was scanned in the same section from two devices: two people may have counted the same shelf.",
-      bilinmeyen: "Barcodes that aren't in the catalogue: they don't go into stock. Before approving, add the product to the catalogue or give it this barcode: the scan is matched automatically and the count goes back to the till. No need to scan again.",
       kasada_yok: "Products with no match at the till: the till won't apply these lines.",
       uygulanmadi: "Lines the till didn't apply, with the reason.",
     },
+    bilinmeyenAciklama: {
+      acik: "Barcodes that aren't in the catalogue: they don't go into stock. Before approving, add the product to the catalogue or give it this barcode: the scan is matched automatically and the count goes back to the till. No need to scan again.",
+      toplanir: "These barcodes weren't in the catalogue when they were scanned, and the count is approved, so they didn't go into stock. Adding the product now doesn't change this count. To get the units into stock, add the product first, then open “Add up counts” in the counts list (it needs at least two counts), or count the product again.",
+      yazildi: "These barcodes weren't in the catalogue when they were scanned, and the count is approved, so they didn't go into stock. Adding the product now doesn't change this count: add it, then count it again.",
+      stoksuz_toplanir: "These barcodes weren't in the catalogue when they were scanned, and this count wasn't written to stock. Adding the product now doesn't change that. To get the units into stock, add the product first, then open “Add up counts” in the counts list and select this count too (it needs at least two counts), or count the product again.",
+      stoksuz: "These barcodes weren't in the catalogue when they were scanned. This count wasn't written to stock, and adding the product now doesn't change that.",
+    },
+    bilinmeyenTaninan: (n, hepsi) => `${n.toLocaleString("en-GB")} of ${hepsi.toLocaleString("en-GB")} ${hepsi === 1 ? "barcode" : "barcodes"} ${n === 1 ? "is" : "are"} now in the catalogue`,
+    bilinmeyenUrunu: (ad, arsiv, adetsiz) => `${arsiv ? "Archived product" : "Now in the catalogue"}: ${ad}${adetsiz ? ". Not sold by the piece, so it isn't counted" : ""}`,
     ara: "Search",
     araYerTutucu: "Product name or barcode",
     araDugme: "Search",
@@ -544,14 +574,14 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     degistirme: "Keep",
     degistirmeAciklama: "Products not scanned in this count keep their stock. The safe choice when you count the store in several counts.",
     sifirla: "Set to zero",
-    sifirlaAciklama: (n) => `Stock is set to zero (${cogul(n, "unit", "units")} removed): nothing is on the shelf.`,
+    sifirlaAciklama: (n) => (n ? `Stock is set to zero (${cogul(n, "unit", "units")} removed): nothing is on the shelf.` : "Stock is set to zero: nothing is on the shelf. There are no units to remove."),
     kararSecin: "Choose what happens to the products that weren't counted",
     onayla: "Approve",
     onaylaniyor: "Approving…",
     onayPencereBaslik: "Approve this count?",
     onayGeriAlinmaz: "Approval can't be undone; you can withdraw it until the till applies it.",
     degisecek: (n) => `Stock will change for ${cogul(n, "product", "products")}`,
-    sifirlanacak: (n) => `${cogul(n, "product", "products")} not counted will be set to zero`,
+    sifirlanacak: (n) => (n ? `${cogul(n, "product", "products")} not counted will be set to zero` : "Stock won't change for the products not counted"),
     kasaSuresi: { olagan: "Takes a few minutes while the till is on, 10 at most", gecikti: "The till may be off or offline" },
     sayilmayanDegismez: (n) => `${cogul(n, "product", "products")} not counted will stay as ${n === 1 ? "it is" : "they are"}`,
     eksikFazla: (e, f) => `${cogul(e, "unit", "units")} short, ${cogul(f, "unit", "units")} over`,
@@ -563,11 +593,12 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
       net: "net value",
       sutun: "Value",
       satirMaliyetsiz: "No cost",
-      maliyetsiz: (n) => `${cogul(n, "product has", "products have")} no purchase cost and ${n === 1 ? "isn't" : "aren't"} in the value.`,
-      pencereEksikFazla: (e, f) => `Value: ${e} short, ${f} over`,
-      pencereNet: (n) => `Net value: ${n} (at today's purchase cost)`,
-      pencereSifirlanacak: (t) => `Value of products set to zero: ${t} removed`,
-      pencereSifirlamaDahilNet: (n) => `Net value including products set to zero: ${n}`,
+      maliyetsiz: (n, adet) => `${cogul(n, "product", "products")} (${cogul(adet, "unit", "units")}) ${n === 1 ? "has no purchase cost and isn't" : "have no purchase cost and aren't"} in the value.`,
+      hesaplanamadi: "can't be worked out",
+      pencereEksikFazla: (e, f) => `Value: ${e === null ? "shortage can't be worked out" : `${e} short`}, ${f === null ? "surplus can't be worked out" : `${f} over`}`,
+      pencereNet: (n) => (n === null ? "Net value can't be worked out" : `Net value: ${n} (at today's purchase cost)`),
+      pencereSifirlanacak: (t) => (t === null ? "Value of products set to zero can't be worked out" : `Value of products set to zero: ${t} removed`),
+      pencereSifirlamaDahilNet: (n) => (n === null ? "Net value including products set to zero can't be worked out" : `Net value including products set to zero: ${n}`),
     },
     hata: (h) => {
       switch (h.kod) {
@@ -587,6 +618,10 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
           return "Set to zero isn't possible: the count is too large. Count section by section or choose Keep";
         case "bakilmadi":
           return magazaHata.en.belge.onay.bakilmadi;
+        case "belge_yaniti":
+          return magazaHata.en.belge.onay.belgeYaniti;
+        case "belge_kasada":
+          return magazaHata.en.belge.onay.belgeKasada;
         case "hareket_degisti":
           return magazaHata.en.belge.onay.hareketDegisti;
         case "zaten_bitti":
@@ -657,4 +692,27 @@ export function degerYaz(altBirim: number, para: DegerParasi, isaretli = false):
   const metin = fiyatMetni(Math.abs(altBirim), para.currency, para.yerel);
   if (!isaretli || altBirim === 0 || metin === "–") return metin;
   return `${altBirim < 0 ? "\u2212" : "+"}${metin}`;
+}
+
+/** Değerin yazılışı; `bilinmez`: hiçbir ürünün alış maliyeti yok, tutar yerine "hesaplanamadı" (0 yazılmaz) */
+export interface DegerMetni {
+  metin: string;
+  bilinmez: boolean;
+}
+
+/** Farkın bütün değerleri (fark özeti ve onay penceresi aynı kuralla). Bir bölümünün maliyeti varsa bilinen tutar yazılır */
+export function farkDegeriniYaz(d: FarkDegeri, para: DegerParasi, m: Pick<OnayMetinleri["deger"], "hesaplanamadi">): Record<"eksik" | "fazla" | "net" | "sifirlanacak" | "sifirlamaDahilNet", DegerMetni> {
+  const y = d.yonler;
+  const yaz = (altBirim: number, yon: DegerYonu, isaretli = false): DegerMetni => {
+    const bilinmez = degerBilinmez(yon);
+    return { metin: bilinmez ? m.hesaplanamadi : degerYaz(altBirim, para, isaretli), bilinmez };
+  };
+  const fark = yonTopla(y.eksik, y.fazla);
+  return {
+    eksik: yaz(d.eksik, y.eksik),
+    fazla: yaz(d.fazla, y.fazla),
+    net: yaz(d.net, fark, true),
+    sifirlanacak: yaz(d.sifirlanacak, y.sifirlanacak),
+    sifirlamaDahilNet: yaz(sifirlamaDahilNet(d), yonTopla(fark, y.sifirlanacak), true),
+  };
 }

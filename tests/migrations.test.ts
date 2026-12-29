@@ -82,7 +82,7 @@ test("derleme migration'dan sonra, kilidi bırakmadan doğrular", () => {
     /await takeMigrationLock\(db, limits\.waitForOtherMs\);\s*await db\.execute\(sql\.raw\(`set lock_timeout = [^`]+`\)\);\s*const applied = await applyMigrations\(db, limits, folder\);\s*await verifyMigrations\(db, folder\);\s*const \[lock\] = await db\.execute<\{ released: boolean \}>\(sql`select pg_advisory_unlock/,
   );
   assert.match(src, /await migrate\(db, \{ migrationsFolder: folder \}\);/);
-  assert.match(src, /const \{ folder = "drizzle", \.\.\.given \} = options;/);
+  assert.match(src, /const \{ folder = "drizzle", hedef = [^;]+, \.\.\.given \} = options;/);
   assert.match(src, /if \(report\.error\) throw new Error\(report\.error\)/);
 });
 

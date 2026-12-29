@@ -19,9 +19,14 @@
  *    bölümlerin sayıldığını görmez ve taşıyamaz. Taşınan mal yeni bölümünde sayılınca toplam değişmez, ürünün yeri doğrudur. Türkçe mağaza (320 px).
  * 7. Bölümlü deponun tam sayımı sürerken mal gelir: bölümüyle gelen iki kez sayılmaz (fark 0), bölümsüz gelen ürün işaretle sayımın
  *    dışında kalır (1280 ve 320 px). Türkçe mağazada (390 px) onay ekranı açıkken belge geri çekilir: sayım bir kez kasaya döner.
+ * 8. Okutulduktan sonra tamamlanan belge: bölüm sayımının onayı (1280 ve 320 px, Türkçe mağazada 390 ve 320 px) "Bu mal sayılan
+ *    adetlerin içinde mi?" diye toplamlardan önce sorar; yanıtsızken Onayla kapalı, yanıt rakamları değiştirir, kasada doğru stok
+ *    kalır. Sayımdan sonra tamamlanan eski belgede Tamamla penceresi malın iki kez girebileceğini söyler, engellemez.
  * Her ekranda yatay taşma yok, düğmeler en az 44 px; İngilizce mağazada Türkçe harf yok.
  *
  *   E2E_DATABASE_URL=postgres://localhost/lm_bolum_e2e npx tsx scripts/magaza-bolum-sayimi-e2e.ts
+ *
+ * `next build` yerine geliştirme sunucusuyla: E2E_GELISTIRME=1. Mağaza'nın kendi bölümleri ve bölüm adları: magaza-bolumleri-e2e.ts
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
@@ -32,6 +37,7 @@ import { join } from "node:path";
 
 import postgres from "postgres";
 
+import { yalnizBuAdres } from "../src/server/db/adres";
 import type { ZamanliKasa } from "../tests/helpers/zamanli-kasa";
 import { sahteKamera } from "./sahte-kamera";
 import { isLocalDbUrl } from "./test-db";
@@ -42,6 +48,8 @@ const DB_URL = process.env.E2E_DATABASE_URL?.trim() ?? "";
 const PORT = Number(process.env.E2E_PORT ?? 3932);
 const BASE = `http://localhost:${PORT}`;
 const EKRAN = process.env.E2E_EKRAN?.trim() || null;
+/** Derleme yerine `next dev`: sayfa ilk açılışta derlenir, süreler uzar */
+const GELISTIRME = process.env.E2E_GELISTIRME === "1";
 const SUBE = "e2e-bsayim";
 const SUBE_TR = "e2e-bsayim-tr";
 const EPOSTALAR = ["e2e-bsayim-mudur@ornek.test", "e2e-bsayim-p1@ornek.test", "e2e-bsayim-p2@ornek.test", "e2e-bsayim-tr@ornek.test"];
@@ -161,6 +169,7 @@ async function hazirla(sql: postgres.Sql) {
     for (const x of bolumler) l.push((await sql<{ id: number }[]>`INSERT INTO magaza_depo_bolumleri (branch_id, depo_id, ad) VALUES (${sube}, ${d.id}, ${x}) RETURNING id`)[0].id);
     return { id: d.id, bolum: l };
   };
+  const reyonAc = async (ad: string) => (await sql<{ id: number }[]>`INSERT INTO magaza_depo_bolumleri (branch_id, depo_id, ad) VALUES (${SUBE}, NULL, ${ad}) RETURNING id`)[0].id;
   const urun: number[] = [];
   for (const [i, ad] of URUNLER.entries()) urun.push(await urunAc(SUBE, ad, i));
   await sql`INSERT INTO perakende_urunler (branch_id, ad, sku, kategori_yolu, satis_birimi, fiyat) VALUES (${SUBE}, 'Door Mat Old Code', ${kodOf(6)}, 'Bedroom', 'adet', 90000)`;
@@ -178,6 +187,11 @@ async function hazirla(sql: postgres.Sql) {
     tamTr: await urunAc(SUBE_TR, "Pamuklu battaniye tek kişilik gri", 12),
     tamDepo: await depoAc(SUBE, "Annex", ["Rack A", "Rack B"]),
     tamDepoTr: await depoAc(SUBE_TR, "Ek depo", ["Sol raf", "Sağ raf"]),
+    /** Geç tamamlanan belgenin malı ve bölümleri: İngilizcede Mağaza'nın reyonları, Türkçede ayrı depo */
+    gec: [await urunAc(SUBE, "Cotton Bath Towel Large Sand", 20), await urunAc(SUBE, "Ceramic Mug", 21), await urunAc(SUBE, "Oak Serving Tray", 22)],
+    gecTr: await urunAc(SUBE_TR, "Çift kişilik pamuklu yorgan kılıfı seti", 20),
+    reyon: [await reyonAc("Aisle 1"), await reyonAc("Aisle 2")],
+    gecDepoTr: await depoAc(SUBE_TR, "Üst kat depo", ["Uzun raf", "Kısa raf"]),
     depo: await depoAc(SUBE, "Back room", ["Shelf A", "Shelf B", "Shelf C", "Cage left wall by the loading door"]),
     depoTr: await depoAc(SUBE_TR, "Arka depo", ["Giriş rafı"]),
   };
@@ -202,13 +216,26 @@ const bosKuyruk = (s: Sayfa) =>
     "kuyruk boşalmadı",
   );
 const birak = (s: Sayfa) => s.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+/**
+ * Sayfaya gelen son `n` tuşun ortalama ve en uzun aralığı (ms). Yüklü makinede tuşlar okuyucu hızının altına düşerse sayfa onları haklı
+ * olarak okutma saymaz (src/lib/barkod/algilayici.ts › ARALIK_UST_MS, KOPMA_MS): düşen denemede suçun kimde olduğu buradan okunur
+ */
+const tusAraligi = (s: Sayfa, n: number) =>
+  s.evaluate((k) => {
+    const l = ((window as unknown as { __tuslar?: number[] }).__tuslar ?? []).slice(-k);
+    const ara = l.slice(1).map((x, i) => x - l[i]);
+    return { ortalama: Math.round(ara.reduce((x, y) => x + y, 0) / Math.max(1, ara.length)), uzun: Math.round(Math.max(0, ...ara)) };
+  }, n);
 /** Okuyucu gibi: karakterler ve Enter; satır çizilene kadar */
 async function okut(s: Sayfa, kod: string, kez = 1): Promise<void> {
   for (let i = 0; i < kez; i++) {
     const once = await s.evaluate(() => window.__sayimCizim?.length ?? 0);
     await s.keyboard.type(kod, { delay: 4 });
     await s.keyboard.press("Enter");
-    await s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, once, { timeout: 10_000 });
+    const cizildi = await s.waitForFunction((n) => (window.__sayimCizim?.length ?? 0) > n, once, { timeout: 10_000 }).then(() => true, () => false);
+    const { ortalama, uzun } = await tusAraligi(s, kod.length);
+    if (uzun >= 100 || ortalama > 35) console.log(`  ! tuşlar okuyucudan yavaş geldi (ortalama ${ortalama} ms, en uzun ${uzun} ms): makine yüklü, ${kod} bölünmüş ya da sayılmamış olabilir`);
+    if (!cizildi) throw new Error(`okutma çizilmedi: ${kod}, ${i + 1}. kez (tuş aralığı ortalama ${ortalama} ms, en uzun ${uzun} ms)`);
   }
 }
 async function duzen(s: Sayfa, ad: string, alan: string, turkce = false): Promise<void> {
@@ -228,7 +255,8 @@ async function duzen(s: Sayfa, ad: string, alan: string, turkce = false): Promis
 }
 
 function sunucuyuAc(env: Record<string, string>): ChildProcess {
-  const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), "start", "-p", String(PORT)], { cwd: root, env: { ...process.env, ...env, NODE_ENV: "production", PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
+  const p = spawn(process.execPath, [join(root, "node_modules/next/dist/bin/next"), GELISTIRME ? "dev" : "start", "-p", String(PORT)], { cwd: root, env: { ...process.env, ...env, NODE_ENV: GELISTIRME ? "development" : "production", PORT: String(PORT) }, stdio: ["ignore", "pipe", "pipe"] });
+  p.stdout?.resume();
   p.stderr?.on("data", (d: Buffer) => {
     if (/error/i.test(d.toString())) process.stderr.write(`  [sunucu] ${d.toString().slice(0, 600)}`);
   });
@@ -266,7 +294,7 @@ async function main() {
 
   // Oturum imzası: sunucuyla aynı (rastgele, yazdırılmaz) anahtar
   const AUTH_SECRET = randomBytes(36).toString("base64url");
-  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: "production", DATABASE_URL: DB_URL });
+  Object.assign(process.env, { AUTH_SECRET, NODE_ENV: GELISTIRME ? "development" : "production", ...yalnizBuAdres(DB_URL) });
   const req = createRequire(join(root, "scripts/x.js"));
   const sOnly = req.resolve("server-only");
   req.cache[sOnly] = { id: sOnly, filename: sOnly, loaded: true, exports: {} } as unknown as NodeJS.Module;
@@ -287,7 +315,7 @@ async function main() {
     await baglam.addCookies([{ name: session.SESSION_COOKIE, value: await session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv }), url: guvenli ? BASE.replace(/^http:/, "https:") : BASE, httpOnly: true, secure: guvenli, sameSite: "Lax" }]);
     const s = await baglam.newPage();
     s.on("pageerror", (e) => hatalar.push(`sayfa hatası (${k.name}): ${e.message}`));
-    await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; (${sahteKamera.toString()})();`);
+    await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; window.__tuslar = []; addEventListener("keydown", (e) => { if (e.key.length === 1) window.__tuslar.push(e.timeStamp); }, true); (${sahteKamera.toString()})();`);
     return { s, baglam };
   };
   const ekran = async (s: Sayfa, ad: string) => {
@@ -307,6 +335,15 @@ async function main() {
     const l = await sql<{ bolum_id: number; n: number }[]>`SELECT bolum_id, sum(miktar)::int AS n FROM magaza_stok_bolum_hareketleri WHERE urun_id = ${urun} GROUP BY 1`;
     const bolumler = depo.bolum.map((id) => l.find((x) => x.bolum_id === id)?.n ?? 0);
     return [...bolumler, kasa.stok(depo.id, urun) - bolumler.reduce((a, n) => a + n, 0)].join(",");
+  };
+  /** Belgenin sorusu yanıtlanır, sayfa yeni rakamlarla gelir. Çıkan malın "evet"i: sayılırken çıkmıştı */
+  const belgeyiYanitla = async (s: Sayfa, belge: number, yanit: "evet" | "hayir") => {
+    const surum = async () => (await sql<{ surum: number }[]>`SELECT surum FROM magaza_stok_belgeleri WHERE id = ${belgeNo(s)}`)[0].surum;
+    const once = await surum();
+    await s.check(`[data-belge-yaniti='${belge}:${yanit}']`);
+    await bekle(async () => (await surum()) > once, 15_000, "yanıt yazılmadı");
+    await bekle(() => s.isChecked(`[data-belge-yaniti='${belge}:${yanit}']`), 15_000, "yanıt seçili görünmedi");
+    await new Promise((ok) => setTimeout(ok, 800));
   };
   const onayAcik = (s: Sayfa) => s.waitForSelector("[data-bolum-onay-paneli]", { timeout: 20_000 });
 
@@ -328,8 +365,14 @@ async function main() {
     await baslangic(kasaTr, SUBE_TR, v.depoTr.id, v.urunTr, [], 5);
     await kasa.ozet();
     await kasaTr.ozet();
-    sunucu = sunucuyuAc({ DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" });
-    await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, 60_000, "sunucu açılmadı");
+    sunucu = sunucuyuAc({ ...yalnizBuAdres(DB_URL), AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" });
+    await bekle(async () => (await fetch(`${BASE}/giris`, { redirect: "manual" })).status < 500, GELISTIRME ? 240_000 : 60_000, "sunucu açılmadı");
+    if (GELISTIRME) {
+      // Sayfalar baştan derlenir: denemenin süreleri derlemeyi beklemesin
+      const isin = await oturumlu(v.mudur, BILGISAYAR);
+      for (const yol of [`${DEPOLAR}/${v.depo.id}`, `${SAYIM}/yeni`, `${SAYIM}/1`, SAYIM, `${TASIMA}?depo=${v.depo.id}`]) await isin.s.goto(`${BASE}${yol}`, { waitUntil: "load", timeout: 240_000 });
+      await isin.baglam.close();
+    }
     console.log(`Sunucu ${BASE}, Chromium ${tarayici.version()}`);
 
     console.log("1. Aç (müdür, 1280 px)");
@@ -340,7 +383,7 @@ async function main() {
     denetle(await m.s.isChecked("[data-kapsam-secenegi='bolum'] input"), "bölüm sayımı seçili gelir");
     denetle((await m.s.isChecked(`[data-sayilacak-bolum='${rafA}']`)) && !(await m.s.isChecked(`[data-sayilacak-bolum='${rafB}']`)), "yalnız o bölüm işaretli");
     await m.s.click("[data-kapsam-secenegi='tam'] input");
-    denetle((await ozellikOf(m.s, "#sayim-yer option:checked", "value")) === "", "tam sayıma dönünce yer Mağaza kalır");
+    denetle((await ozellikOf(m.s, "#sayim-yer option:checked", "value")) === String(v.depo.id), "tam sayıma geçince seçilen yer değişmez");
     await m.s.click("[data-kapsam-secenegi='bolum'] input");
     await m.s.click("[data-hepsini-sec]");
     denetle((await m.s.$$("[data-sayilacak-bolum]:checked")).length === 4, "hepsini seç");
@@ -476,6 +519,9 @@ async function main() {
     await kasa.sonuc(id);
     await m.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
     await onayAcik(m.s);
+    denetle((await ozellikOf(m.s, "[data-onay-engeli]", "data-onay-engeli")) === "yanitlayin" && (await m.s.isDisabled("[data-onayla]")), "sayım sürerken bölümsüz gelen mal önce sorulur");
+    denetle(/Yes leaves 5 in total, No means you need to count this product again/.test(await metinOf(m.s, "[data-onay-kutusu='sonraki']")), "yanıtların sonucu yazar");
+    await belgeyiYanitla(m.s, mal, "hayir");
     denetle((await ozellikOf(m.s, "[data-onay-engeli]", "data-onay-engeli")) === "yeniden" && (await m.s.isDisabled("[data-onayla]")), "baştan sayılacak ürün varken onay kapalı");
     denetle(!(await varMi(m.s, "[data-fark-listesi]")), "onaydan önce fark listesi yok");
     await ekran(m.s, "4-onay-ilk-1280");
@@ -486,7 +532,8 @@ async function main() {
     await a.s.goto(`${BASE}${SAYIM}/${id}`, { waitUntil: "networkidle" });
     await hazir(a.s);
     await a.s.waitForSelector(`[data-yeniden-urun='${v.urun[5]}']`, { timeout: 10_000 });
-    denetle((await varMi(a.s, "[data-bolum-sorusu]")) && !(await varMi(a.s, `[data-bolum-sorusu] [data-bolum-secenegi='${kafes}']`)), "sayılmadı denen bölüm seçili kalmaz ve sorulmaz");
+    denetle((await varMi(a.s, "[data-bolum-sorusu]")) && !(await varMi(a.s, `[data-bolum-sorusu] ul:not([data-eklenebilir-bolumler]) [data-bolum-secenegi='${kafes}']`)), "sayılmadı denen bölüm seçili kalmaz ve sorulmaz");
+    denetle(await varMi(a.s, `[data-bolum-sorusu] [data-eklenebilir-bolumler] [data-bolum-secenegi='${kafes}']`), "sayımda olmayan bölümler ayrı başlıkta");
     denetle(!/Shelf/.test(await metinOf(a.s, "[data-yeniden-sayilacaklar]")), "baştan sayılacak ürünün kayıtlı yeri yazılmaz");
     for (const [raf, n] of [[rafA, 2], [rafB, 3]]) {
       if (await varMi(a.s, "[data-bolum-sorusu]")) await a.s.click(`[data-bolum-sorusu] [data-bolum-secenegi='${raf}']`);
@@ -552,12 +599,14 @@ async function main() {
     denetle(await varMi(m.s, "[data-fark-listesi]"), "uygulanınca fark listesi görünür");
     await ekran(m.s, "4-uygulandi-1280");
     await m.s.goto(`${BASE}${SAYIM}`, { waitUntil: "networkidle" });
-    denetle(/Shelf A, Shelf B/.test(await metinOf(m.s, "main")), "sayımlar listesinde bölümler");
+    denetle(/Shelf A: \d+ pieces? · Shelf B: \d+ pieces? · Total: \d+ pieces/.test(await metinOf(m.s, "main")), "sayımlar listesinde bölüm bölüm adet ve toplam");
 
     console.log("5. Türkçe mağaza (320 px)");
     const d = await oturumlu(v.tr, telefon(320));
     await d.s.goto(`${BASE}${SAYIM}/yeni`, { waitUntil: "networkidle" });
+    denetle(await d.s.isChecked("[data-kapsam-secenegi='tam'] input"), "açılış sayımı bekleyen mağazada tam sayım seçili gelir");
     await d.s.click("[data-kapsam-secenegi='bolum'] input");
+    await d.s.selectOption("#sayim-yer", String(v.depoTr.id));
     await d.s.click(`[data-sayilacak-bolum='${v.depoTr.bolum[0]}']`);
     await duzen(d.s, "Sayım aç 320 px", "main form", true);
     await ekran(d.s, "5-ac-tr-320");
@@ -894,6 +943,118 @@ async function main() {
     await bekle(async () => (await durumOf(trBelge.belge)) === "onaylandi", 15_000, "ikinci onay geçmedi");
     denetle((await kasaTr.uygula(trBelge.belge)) === "uygulandi" && (await kayit(kasaTr, v.tamDepoTr, v.tamTr)) === "3,4,5", `ikinci onay geçer, stok değişmez (${await kayit(kasaTr, v.tamDepoTr, v.tamTr)})`);
     await g.baglam.close();
+
+    console.log("8. Okutulduktan sonra tamamlanan belge");
+    type Belge8 = Parameters<typeof b.belgeAc>[2];
+    /** Açık belge, malı `once` dakika önce okutulmuş; belge ondan da önce açılmış */
+    const acik8 = async (kim: Kisi, ac: Belge8, l: [number, number, number | null][], once: number) => {
+      const belge = (await b.belgeAc(kim, kim.branchId, ac, db)).id;
+      await sql`UPDATE magaza_stok_belgeleri SET acildi_at = ${dk(once + 5)} WHERE id = ${belge}`;
+      await tamOkut(kim, belge, l.map(([u, n, x]) => [u, n, x, once]));
+      return belge;
+    };
+    const say8 = async (kim: Kisi, ac: Belge8, l: [number, number, number | null][], once: number) => {
+      const belge = await acik8(kim, ac, l, once);
+      await b.sayimiBitir(kim, belge, db);
+      return belge;
+    };
+    const tamamla8 = async (kim: Kisi, belge: number, k: ZamanliKasa, urunler: number[]) => {
+      await b.belgeyiTamamla(kim, belge, db, null, null, urunler);
+      denetle((await k.uygula(belge)) === "uygulandi", "sayımdan sonra tamamlanan belge kasada");
+    };
+    const ac8 = async (kim: Kisi, o: Record<string, unknown>, sayim: number) => {
+      const x = await oturumlu(kim, o);
+      await x.s.goto(`${BASE}${SAYIM}/${sayim}`, { waitUntil: "networkidle" });
+      await x.s.waitForSelector("[data-onay-kutusu='sonraki']", { timeout: 20_000 });
+      return x;
+    };
+    const konum = (s: Sayfa, q: string) => s.evaluate((x) => document.querySelector(x)!.getBoundingClientRect().top + scrollY, q);
+    const onayla8 = async (s: Sayfa, sayim: number, k: ZamanliKasa) => {
+      for (const y of ["sifirla", "eksik"]) if (await varMi(s, `[data-yanit='${y}']`)) await s.click(`[data-yanit='${y}']`);
+      for (const ad of ["baska", "bilinmeyen", "disarida", "azalan", "artan"]) if (await varMi(s, `[data-onay-isareti='${ad}']`)) await s.check(`[data-onay-isareti='${ad}']`);
+      denetle(!(await s.isDisabled("[data-onayla]")), `yanıtlanınca Onayla açılır (${await metinOf(s, "[data-onay-engeli]")})`);
+      await s.click("[data-onayla]");
+      await s.click("[data-onay-onay]");
+      await bekle(async () => (await durumOf(sayim)) === "onaylandi", 15_000, "bölüm sayımı onaylanmadı");
+      denetle((await k.uygula(sayim)) === "uygulandi", "kasa sayımı uyguladı");
+    };
+    const [havlu, kupa, tepsi] = v.gec;
+    const [reyon1, reyon2] = v.reyon;
+    await sql`INSERT INTO magaza_stok_bolum_hareketleri (branch_id, bolum_id, urun_id, islem_id, miktar, an) VALUES (${SUBE}, ${reyon1}, ${kupa}, ${randomUUID()}, 6, ${dk(120)}), (${SUBE}, ${reyon1}, ${tepsi}, ${randomUUID()}, 3, ${dk(120)})`;
+    kasa.oyna(null, havlu, Date.now() - 120 * 60_000, 48);
+    kasa.oyna(null, kupa, Date.now() - 120 * 60_000, 6);
+    kasa.oyna(null, tepsi, Date.now() - 120 * 60_000, 3);
+    await kasa.ozet();
+    // 18 havlu depoya gitti, rafta 30 sayıldı; kupanın 4'ü sayımdan sonra geldi. 4 tepsi geldi ve sayılmadan yine depoya gitti.
+    // Belgelerin hepsi sayım bittikten sonra tamamlandı
+    const eskiKabul = await acik8(v.mudur, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "e2e" } as Belge8, [[havlu, 2, null]], 45);
+    const giden = await acik8(v.mudur, { tur: "transfer", hedefDepo: v.depo.id } as Belge8, [[havlu, 18, null], [tepsi, 4, reyon1]], 40);
+    const gecen8 = await acik8(v.mudur, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "e2e" } as Belge8, [[tepsi, 4, reyon1]], 42);
+    const gelen8 = await acik8(v.mudur, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "e2e" } as Belge8, [[kupa, 4, reyon1]], 38);
+    const sayim8 = await say8(v.p1, { tur: "sayim", kapsam: "bolum", bolumler: [reyon1, reyon2] } as Belge8, [[havlu, 20, reyon1], [havlu, 10, reyon2], [kupa, 6, reyon1], [tepsi, 3, reyon1]], 30);
+    await tamamla8(v.mudur, gecen8, kasa, [tepsi]);
+    await tamamla8(v.mudur, giden, kasa, [havlu, tepsi]);
+    await tamamla8(v.mudur, gelen8, kasa, [kupa]);
+    await kasa.sonuc(sayim8);
+    const k8 = await ac8(v.mudur, telefon(320), sayim8);
+    await duzen(k8.s, "Belge soruları 320 px", "[data-bolum-onay-paneli]");
+    await ekran(k8.s, "8-soru-320");
+    await k8.baglam.close();
+    const o8 = await ac8(v.mudur, BILGISAYAR, sayim8);
+    denetle((await konum(o8.s, "[data-onay-kutusu='sonraki']")) < (await konum(o8.s, "[data-bolum-toplamlari]")), "sorular toplamlardan önce");
+    denetle((await o8.s.$$("[data-belge-yaniti]")).length === 6 && !(await varMi(o8.s, "[data-belge-yaniti]:checked")), "üç belge, seçili gelen yanıt yok");
+    const ipucu8 = (belge: number) => metinOf(o8.s, `[data-sonraki-belge='${belge}']`).then((x) => /Choose this too if they arrived and left again before we counted/.test(x));
+    denetle((await ipucu8(gecen8)) && !(await ipucu8(gelen8)) && !(await ipucu8(giden)), "gelip yine çıkan malın ipucu yalnız çıkanı da sorulan üründe");
+    const gecenMetni = await metinOf(o8.s, `[data-sonraki-belge='${gecen8}']`);
+    denetle(/If Yes, the result depends on this product's other document/.test(gecenMetni) && !/count this product again/.test(gecenMetni), "öbür belge yanıtlanmadan baştan sayın denmez");
+    denetle(/counted 30, left 18\. Yes leaves 30 in total, No leaves 12 in total/.test(await metinOf(o8.s, "[data-onay-kutusu='sonraki']")), "yanıtların bırakacağı adet seçmeden yazar");
+    denetle((await o8.s.isDisabled("[data-onayla]")) && (await ozellikOf(o8.s, "[data-onay-engeli]", "data-onay-engeli")) === "yanitlayin", "yanıtsızken Onayla kapalı, nedeni yazar");
+    await duzen(o8.s, "Belge soruları 1280 px", "[data-bolum-onay-paneli]");
+    await ekran(o8.s, "8-soru-1280");
+    await belgeyiYanitla(o8.s, giden, "evet");
+    await belgeyiYanitla(o8.s, gecen8, "evet");
+    await belgeyiYanitla(o8.s, gelen8, "hayir");
+    await ekran(o8.s, "8-yanitli-1280");
+    await onayla8(o8.s, sayim8, kasa);
+    denetle(kasa.stok(null, havlu) === 30 && kasa.stok(null, kupa) === 10 && kasa.stok(null, tepsi) === 3, `doğru stok kaldı (${kasa.stok(null, havlu)} · ${kasa.stok(null, kupa)} · ${kasa.stok(null, tepsi)})`);
+    // Sayımdan önce açılmış, unutulmuş mal kabul
+    for (const [kim, o, ad, alan] of [[v.mudur, BILGISAYAR, "1280", "[role=dialog],dialog[open]"], [v.p1, telefon(320), "320", "[role=dialog],dialog[open]"]] as const) {
+      const x = await oturumlu(kim, o);
+      await x.s.goto(`${BASE}/panel/magaza/mal-kabul/${eskiKabul}`, { waitUntil: "networkidle" });
+      await x.s.click("[data-fis-tamamla]");
+      await x.s.waitForSelector("[data-sayildi-uyarisi='giris']", { timeout: 20_000 });
+      denetle(new RegExp(`counted after.*Count #${sayim8}\\).*stock twice`).test(await metinOf(x.s, "[data-sayildi-uyarisi]")), `Tamamla penceresi (${ad} px): sayılan mal iki kez girebilir (${await metinOf(x.s, "[data-sayildi-uyarisi]")})`);
+      await duzen(x.s, `Sayılmış malın uyarısı ${ad} px`, alan);
+      await ekran(x.s, `8-tamamla-${ad}`);
+      await x.baglam.close();
+    }
+    await o8.baglam.close();
+
+    // Türkçe mağaza: depoda sayılan 5 malın kabulü sonra tamamlanır, mal sayılanların içindedir
+    await kasaTr.ozet();
+    const [uzunRaf, kisaRaf] = v.gecDepoTr.bolum;
+    const eskiTr = await acik8(v.tr, { tur: "transfer", hedefDepo: v.gecDepoTr.id } as Belge8, [[v.gecTr, 1, null]], 45);
+    const gelenTr = await acik8(v.tr, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "e2e", depo: v.gecDepoTr.id } as Belge8, [[v.gecTr, 5, uzunRaf]], 40);
+    const sayimTr = await say8(v.tr, { tur: "sayim", kapsam: "bolum", depo: v.gecDepoTr.id, bolumler: [uzunRaf] } as Belge8, [[v.gecTr, 5, uzunRaf]], 30);
+    await tamamla8(v.tr, gelenTr, kasaTr, [v.gecTr]);
+    await kasaTr.sonuc(sayimTr);
+    const n8 = await ac8(v.tr, telefon(320), sayimTr);
+    await duzen(n8.s, "Belge sorusu (Türkçe) 320 px", "[data-bolum-onay-paneli]", true);
+    await ekran(n8.s, "8-soru-tr-320");
+    await n8.baglam.close();
+    const t8 = await ac8(v.tr, telefon(390), sayimTr);
+    denetle(/sayılan 5, gelen 5\. Evet derseniz toplam 5, Hayır derseniz toplam 10 kalır/.test(await metinOf(t8.s, "[data-onay-kutusu='sonraki']")), "Türkçe soru ve adetler");
+    await belgeyiYanitla(t8.s, gelenTr, "evet");
+    await duzen(t8.s, "Yanıtlanmış soru (Türkçe) 390 px", "[data-bolum-onay-paneli]", true);
+    await ekran(t8.s, "8-yanitli-tr-390");
+    await onayla8(t8.s, sayimTr, kasaTr);
+    denetle((await kayit(kasaTr, { id: v.gecDepoTr.id, bolum: [uzunRaf, kisaRaf] }, v.gecTr)) === "5,0,0", `depoda 5 kaldı, hepsi kendi rafında (${await kayit(kasaTr, { id: v.gecDepoTr.id, bolum: [uzunRaf, kisaRaf] }, v.gecTr)})`);
+    await t8.s.goto(`${BASE}/panel/magaza/depo-transferi/${eskiTr}`, { waitUntil: "networkidle" });
+    await t8.s.click("[data-fis-tamamla]");
+    await t8.s.waitForSelector("[data-sayildi-uyarisi='giris']", { timeout: 20_000 });
+    await duzen(t8.s, "Sayılmış malın uyarısı (Türkçe) 390 px", "[role=dialog],dialog[open]", true);
+    await ekran(t8.s, "8-tamamla-tr-390");
+    await t8.baglam.close();
   } catch (e) {
     hatalar.push(e instanceof Error ? e.message : String(e));
     console.error(e);

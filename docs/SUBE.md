@@ -198,7 +198,7 @@ düğmelerin yerinde salt okunur durum ve "Bu iş Yönetim konsolunda yapılır"
 |---|---|
 | Açık / kapalı | `updateBranch({id, active})`; onay penceresi. Sabit kayıt (Tuzla, laffogato.net) ve son açık şube kapatılmaz (`branchChangeError`, ekran önceden söyler) |
 | Tür ve kasa programı | `updateBranch({id, kind, posSource})`; onay penceresi ne değişeceğini söyler. AsilPOS'tan eski kasaya dönüşte şube AsilPOS'u kullanıyorsa sunucunun onayı (`posOffConfirmText`), onaylanınca geçiş günü silinir. Varsayılan dışı profilli şube (ülkesi Türkiye değil, perakende, dili Türkçe değil ya da franchise) online kanal yapılamaz: Şube açmadaki kural ("Ülke, iş türü, dil ve sahiplik yalnız fiziksel şubede") |
-| AsilPOS'a geçiş günü | Yalnız kasa programı AsilPOS olan şubede; form `src/components/sube-islemleri/gecis-gunu.tsx` (`saveAsilposSwitchDay`); onay penceresi etkileri ve ayları sayar, kapalı dönemi etkileyen değişiklik yazılmaz. Asil yönetim panelinin Ayarlar › AsilPOS'u günü yalnız gösterir |
+| AsilPOS'a geçiş günü | Yalnız kasa programı AsilPOS olan şubede; form `src/components/sube-islemleri/gecis-gunu.tsx` (`saveAsilposSwitchDay`); onay penceresi etkileri ve ayları sayar, stoğu açık mağazada stoğun durumunu da uyarır ([ASILPOS.md › Geçiş günü ve mağazanın stoğu](ASILPOS.md#geçiş-günü-ve-mağazanın-stoğu)), kapalı dönemi etkileyen değişiklik yazılmaz. Asil yönetim panelinin Ayarlar › AsilPOS'u günü yalnız gösterir |
 | AsilPOS bağlantısı (kasa anahtarı) | Kasası AsilPOS olan ya da kurulumu yapılmış şubede; kart `src/components/sube-islemleri/kasa-anahtari.tsx` (`saveAsilposSecret`). Döndürme ve silme parolayla (`requireStepUp`, konsol oturumuyla). Asil yönetim panelinin Şube ayarları kartı yalnız durumu gösterir |
 | Eski AsilPOS anahtarı | Kasası artık AsilPOS olmayan şubede panelde kalan anahtar: yalnız silinir, parolayla |
 | Şubeyi sil | Kaydı yoksa `deleteBranch` (tek onay, hemen silinir). Kaydı varsa üç adım: kayıtları indir, şubenin adını yaz, Silinenler'e taşı (`moveBranchToTrash`; aşağıda). Sabit kayıtta ve ayarı başka şubece kullanılan şubede neden önceden yazılı, düğme kapalı |
@@ -1992,7 +1992,7 @@ olur ve aynı cümlede söylenir ("Tuzla: 3 Ocak 10:00 M 220 ₺, L 250 ₺"). K
 - Toplu değişiklik geri alınınca üstüne yazdığı kalan plan da geri gelir (`kalanPlaniGeriAl`): yalnız geri alınan boy.
   Plan toplu değişiklikten sonra başladıysa ya da Tuzla'ya bu arada ayrı fiyat yazıldıysa geri alma ona dokunmaz. Araya
   aynı kalemin başka bir fiyat yazımı girdiyse plan her zaman geri gelmez; o zaman Tuzla ürünün geri dönülen fiyatından
-  satar, geri alınmış fiyattan hiçbir durumda satmaz.
+  satar. Tuzla'ya bu arada elle ayrı fiyat yazıldıysa (bir boya yazılsa da kayıt iki boyu birden taşır) o kayıt kalır.
 - Ürün yeniden bağlanırsa yürürlükteki kalan plan biter (`kalanPlaniKapat`): bağ bir daha kalkınca eski fiyatı geri gelmez.
 - L'si boş satır sitede bir önceki planın L'sini tutar; panelde tabana dönmesin diye önceki planın L'sini taşır. Taşınan L
   o satırındır: önceki plan iptal edilse ya da L arada değişse de anı gelince uygulanır. Bir önceki satırla aynı fiyatı

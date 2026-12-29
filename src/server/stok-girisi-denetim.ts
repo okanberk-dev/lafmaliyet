@@ -21,16 +21,17 @@ import { sealedWriteCheck } from "@/server/stok-defteri-muhurlu";
  */
 
 /**
- * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem (`donem`: o döneme yazılmaz; o dönemin sayımı o günkü hareketi zaten
- * içerir, yeniden girilmez), sonra açık dönemin başı (`gun`). İhlal ya da null; dönemi açık, durdurulmuş ya da hiç dönemi
- * olmayan şubede yalnız ikincisi (bugünkü gibi). `transfer`: şubeler [çıkan, giren] (yalnız ret iletisinin metni için)
+ * Şubelerin dönem denetimi, sırayla: önce mühürlü dönem, sonra açık dönemin başı. İkisi de `donem`: gün sayılmıştır, sayım o
+ * günkü hareketi zaten içerir, bugünün tarihiyle yeniden girilmez (kasa bunu `donem`de söyler; `gun`da "panelden girin" der).
+ * İhlal ya da null; dönemi açık, durdurulmuş ya da hiç dönemi olmayan şubede yalnız ikincisi. `transfer`: şubeler [çıkan,
+ * giren] (yalnız ret iletisinin metni için)
  */
 export async function periodsIssue(
   db: Pick<DB, "select">,
   date: string,
   branches: readonly { id: string; label?: string }[],
   opts: { transfer?: boolean } = {},
-): Promise<{ field: "gun" | "donem"; message: string } | null> {
+): Promise<{ field: "donem"; message: string } | null> {
   const sealed = await sealedWriteCheck(
     db,
     branches.map((b) => ({ branchId: b.id, date })),
@@ -40,7 +41,7 @@ export async function periodsIssue(
   if (sealed) return { field: "donem", message: sealed };
   for (const b of branches) {
     const early = await periodIssue(db, b.id, date, b.label);
-    if (early) return { field: "gun", message: early };
+    if (early) return { field: "donem", message: early };
   }
   return null;
 }

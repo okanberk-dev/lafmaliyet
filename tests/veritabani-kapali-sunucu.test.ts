@@ -14,13 +14,18 @@ import { after, before, mock, test } from "node:test";
 import { DrizzleQueryError, eq, sql } from "drizzle-orm";
 
 import { signedHeaders } from "../src/lib/karaoke/signature";
+import { muhurle, panelAnahtari } from "../src/lib/muhurlu-kutu";
+import { TASINIYOR_KODU } from "../src/lib/tasiniyor-metin";
 import { kapaliSinifi, KAPALI_YOKLAMA, type KapaliSinifi } from "../src/lib/veritabani-kapali";
 import { connectionString, createDb, type DB } from "../src/server/db";
+import { AdresHatasi } from "../src/server/db/adres";
 import * as s from "../src/server/db/schema";
 
 import { GIZLI, sahtePostgres, type Ret, type SahtePostgres } from "./helpers/sahte-postgres";
 
 const KOTA: Ret = { kod: "53000", ileti: "Your account or project has exceeded the compute time quota. Upgrade your plan to increase limits.", onem: "ERROR" };
+/** Taşınırken salt okunur eski veritabanı: her sorgusu Postgres'in bu retiyle düşer (yazma; okumalar gerçekte sürer) */
+const DONUK: Ret = { kod: "25006", ileti: "cannot execute INSERT in a read-only transaction", onem: "ERROR", islev: "PreventCommandIfReadOnly" };
 /** Hiçbir yanıta, koda ve satıra çıkmaması gerekenler: adresin parçaları ve sunucunun kendi iletisi */
 const SIZMAZ = new RegExp([...GIZLI, "exceeded", "quota", "password authentication", "Failed query"].join("|"), "i");
 
@@ -200,10 +205,14 @@ function sahteNext() {
   });
   stub("next/cache", { revalidatePath: () => {}, revalidateTag: () => {} });
 }
-const ORTAM = ["DATABASE_URL", "POSTGRES_URL", "AUTH_SECRET", "ASILPOS_SYNC_SECRET", "ASILPOS_CLOUD_SECRET", "ERROR_LOG_DISABLED"] as const;
+const ORTAM = [
+  "DATABASE_URL", "DATABASE_URL_UNPOOLED", "POSTGRES_URL", "PANEL_DATABASE_URL", "PANEL_DATABASE_URL_SIFRELI", "TASIMA_ALICI",
+  "AUTH_SECRET", "ASILPOS_SYNC_SECRET", "ASILPOS_CLOUD_SECRET", "ERROR_LOG_DISABLED",
+] as const;
+const PANEL_GIZLISI = "kapali-veritabani-testi-icin-en-az-otuz-iki-karakter";
 
-/** Panelin ortak bağlantısı sahte sunucuya; iş bitince ortam ve bağlantı eski hâline */
-async function panelde(is: (db: () => DB) => Promise<void>) {
+/** Panelin ortak bağlantısı sahte sunucuya (`ek`: başka ortam değişkenleri); iş bitince ortam ve bağlantı eski hâline */
+async function panelde(is: (db: () => DB) => Promise<void>, ek: Partial<Record<(typeof ORTAM)[number], string>> = {}) {
   const eski = Object.fromEntries(ORTAM.map((k) => [k, process.env[k]]));
   const g = globalThis as { __lafDb?: DB };
   const ortak = () => g.__lafDb;
@@ -211,7 +220,7 @@ async function panelde(is: (db: () => DB) => Promise<void>) {
   const eskiHata = console.error;
   console.error = () => {};
   for (const k of ORTAM) delete process.env[k];
-  Object.assign(process.env, { DATABASE_URL: pg.url, AUTH_SECRET: "kapali-veritabani-testi-icin-en-az-otuz-iki-karakter" });
+  Object.assign(process.env, { DATABASE_URL: pg.url, AUTH_SECRET: PANEL_GIZLISI, ...ek });
   delete g.__lafDb;
   try {
     await is(getDb);
@@ -236,15 +245,15 @@ test("sağlık ucu: 503 ve neden; adres, kullanıcı ve sunucunun iletisi yok; a
     };
     for (const [neden, ret] of [["kota", KOTA], ["kimlik", { kod: "28P01", ileti: "password authentication failed" }], ["dolu", { kod: "53300", ileti: "too many connections" }]] as const) {
       pg.reddet(ret);
-      for (const q of ["", "?isler=1"]) assert.deepEqual(await iste(q), { durum: 503, metin: `{"ok":false,"db":"down","neden":"${neden}"}` }, `${neden} ${q}`);
+      for (const q of ["", "?isler=1"]) assert.deepEqual(await iste(q), { durum: 503, metin: `{"ok":false,"db":"down","yer":"eski","neden":"${neden}"}` }, `${neden} ${q}`);
     }
     // Bağlantı açık ama sorgu düşüyor: sınıfı olmayan hata
     pg.sorguHatasi({ kod: "42501", ileti: "permission denied", onem: "ERROR", islev: "aclcheck_error" });
-    assert.deepEqual(await iste(), { durum: 503, metin: '{"ok":false,"db":"down","neden":"baska"}' });
+    assert.deepEqual(await iste(), { durum: 503, metin: '{"ok":false,"db":"down","yer":"eski","neden":"baska"}' });
     pg.kabul();
     const acik = await iste();
     assert.equal(acik.durum, 200);
-    assert.match(acik.metin, /^\{"ok":true,"db":"up","ms":\d+,"ilkMs":\d+\}$/);
+    assert.match(acik.metin, /^\{"ok":true,"db":"up","yer":"eski","ms":\d+,"ilkMs":\d+\}$/);
   });
   pg.reddet(KOTA);
 });
@@ -272,8 +281,8 @@ test("sağlık ucu: hata ekranı önbellekteki eski 'açık' yanıtını almaz; 
       await new Promise((r) => setTimeout(r, 50)); // boştaki bağlantının kapanışı istemciye ulaşsın
       mock.timers.tick(1);
       assert.equal((await iste("/api/health")).govde.cached, true, "dış izleme bugünkü gibi 5 dakika önbellekten");
-      assert.deepEqual(await iste(KAPALI_YOKLAMA.adres), { durum: 503, govde: { ok: false, db: "down", neden: "kota" } });
-      assert.deepEqual(await iste("/api/health"), { durum: 503, govde: { ok: false, db: "down", neden: "kota" } }, "eski yanıt silindi");
+      assert.deepEqual(await iste(KAPALI_YOKLAMA.adres), { durum: 503, govde: { ok: false, db: "down", yer: "eski", neden: "kota" } });
+      assert.deepEqual(await iste("/api/health"), { durum: 503, govde: { ok: false, db: "down", yer: "eski", neden: "kota" } }, "eski yanıt silindi");
       pg.kabul();
       const acik = await iste(KAPALI_YOKLAMA.adres);
       assert.deepEqual([acik.durum, acik.govde.ok, acik.govde.cached], [200, true, undefined]);
@@ -307,18 +316,19 @@ test("giriş: veritabanı kapalıyken form hata ekranına düşmez, nedeni ve ha
   });
 });
 
-test("kasanın imzalı uçları: anahtarlar okunamazsa 500 server_error (kasa saklar, yeniden dener); anahtar gerçekten yoksa 503 not_configured", async () => {
-  sahteNext();
-  const ANAHTAR = "uydurma-kasa-anahtari-en-az-otuz-iki-karakter";
-  const istek = (method: "GET" | "POST", yol: string) => {
-    const url = new URL(`https://panel.ornek.test${yol}?sube=marina&date=2026-12-25`);
-    const body = method === "GET" ? "" : '{"v":1}';
-    const headers = { ...signedHeaders(ANAHTAR, method, url, body), "content-type": "application/json" };
-    return new Request(url, method === "GET" ? { headers } : { method, headers, body });
-  };
-  // Kasanın imzaladığı bütün uçlar (iç içe olanlar dahil): yeni uç da bu kurala uyar
+const KASA_ANAHTARI = "uydurma-kasa-anahtari-en-az-otuz-iki-karakter";
+const kasaIstegi = (method: "GET" | "POST", yol: string) => {
+  const url = new URL(`https://panel.ornek.test${yol}?sube=marina&date=2026-12-25`);
+  const body = method === "GET" ? "" : '{"v":1}';
+  const headers = { ...signedHeaders(KASA_ANAHTARI, method, url, body), "content-type": "application/json" };
+  return new Request(url, method === "GET" ? { headers } : { method, headers, body });
+};
+type KasaYaniti = { durum: number; govde: unknown; onbellek: string | null; sonra: string | null };
+
+/** Kasanın imzaladığı bütün uçlar (iç içe olanlar dahil): yeni uç da aynı kurallara uyar */
+async function kasaUclari(): Promise<[ad: string, cagir: () => Promise<KasaYaniti>][]> {
   const gez = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? gez(`${dir}/${e.name}`) : e.name === "route.ts" ? [dir] : []));
-  const uclar: [ad: string, cagir: () => Promise<{ durum: number; govde: unknown; onbellek: string | null }>][] = [];
+  const uclar: [string, () => Promise<KasaYaniti>][] = [];
   for (const dir of [...gez("src/app/api/pos"), ...gez("src/app/api/panel/pos")]) {
     const mod = (await import(`../${dir}/route.ts`)) as Partial<Record<"GET" | "POST", (r: Request) => Promise<Response>>>;
     for (const method of ["GET", "POST"] as const) {
@@ -328,8 +338,8 @@ test("kasanın imzalı uçları: anahtarlar okunamazsa 500 server_error (kasa sa
       uclar.push([
         `${method} ${yol}`,
         async () => {
-          const r = await uc(istek(method, yol));
-          return { durum: r.status, govde: (await r.json()) as unknown, onbellek: r.headers.get("cache-control") };
+          const r = await uc(kasaIstegi(method, yol));
+          return { durum: r.status, govde: (await r.json()) as unknown, onbellek: r.headers.get("cache-control"), sonra: r.headers.get("retry-after") };
         },
       ]);
     }
@@ -337,19 +347,25 @@ test("kasanın imzalı uçları: anahtarlar okunamazsa 500 server_error (kasa sa
   const adlar = uclar.map(([ad]) => ad);
   for (const ad of ["POST /api/pos/gun", "GET /api/panel/pos/menu", "GET /api/panel/pos/baglanti", "POST /api/panel/pos/gun-fotografi", "POST /api/panel/pos/stok/giris"]) assert.ok(adlar.includes(ad), ad);
   assert.ok(uclar.length >= 20, adlar.join(", "));
+  return uclar;
+}
+
+test("kasanın imzalı uçları: anahtarlar okunamazsa 500 server_error (kasa saklar, yeniden dener); anahtar gerçekten yoksa 503 not_configured", async () => {
+  sahteNext();
+  const uclar = await kasaUclari();
 
   const { teslimPOST } = await import("../src/server/asilpos/acilis-route");
   const teslim = async () => {
-    const r = await teslimPOST(istek("POST", "/api/asilpos/acilis/teslim") as never);
+    const r = await teslimPOST(kasaIstegi("POST", "/api/asilpos/acilis/teslim") as never);
     return { durum: r.status, govde: (await r.json()) as { error?: string } };
   };
   const keys = await import("../src/server/asilpos/branch");
   await panelde(async () => {
-    process.env.ASILPOS_SYNC_SECRET = ANAHTAR;
+    process.env.ASILPOS_SYNC_SECRET = KASA_ANAHTARI;
     pg.reddet(KOTA);
     for (const [ad, cagir] of uclar) {
       keys.forgetPosKeys();
-      assert.deepEqual(await cagir(), { durum: 500, govde: { error: "server_error" }, onbellek: "no-store" }, ad);
+      assert.deepEqual(await cagir(), { durum: 500, govde: { error: "server_error" }, onbellek: "no-store", sonra: null }, ad);
     }
     assert.deepEqual(await teslim(), { durum: 500, govde: { ok: false, error: "sunucu", mesaj: "Asil yönetim paneli şu an yanıt veremedi; biraz sonra yeniden deneyin" } });
     // Okunamayan sonuç önbelleğe yazılmaz: veritabanı açılınca aynı istek hemen kabul yoluna girer
@@ -359,11 +375,72 @@ test("kasanın imzalı uçları: anahtarlar okunamazsa 500 server_error (kasa sa
     delete process.env.ASILPOS_SYNC_SECRET;
     for (const [ad, cagir] of uclar) {
       keys.forgetPosKeys();
-      assert.deepEqual(await cagir(), { durum: 503, govde: { error: "not_configured" }, onbellek: "no-store" }, ad);
+      assert.deepEqual(await cagir(), { durum: 503, govde: { error: "not_configured" }, onbellek: "no-store", sonra: null }, ad);
     }
     keys.forgetPosKeys();
     const anahtarsiz = await teslim();
     assert.deepEqual([anahtarsiz.durum, anahtarsiz.govde.error], [503, "not_configured"]);
+  });
+  pg.reddet(KOTA);
+});
+
+// ---------------------------------------------------------------- Taşınırken (docs/planlar/coolify-tasima.md)
+
+const muhurlu = (adres: string, gizli = PANEL_GIZLISI) => muhurle(panelAnahtari(gizli).acik, "yeni-adres", adres);
+
+test("yeni adres kullanılamıyorsa: ekrana giden kod ayar, sağlık ucu yeni veritabanı için ayar der; eskisine bağlanılmaz", async () => {
+  sahteNext();
+  const { GET } = await import("../src/app/api/health/route");
+  pg.kabul();
+  const bozuklar: [string, Parameters<typeof panelde>[1]][] = [
+    ["AUTH_SECRET değişmiş", { PANEL_DATABASE_URL_SIFRELI: muhurlu(pg.url, `${PANEL_GIZLISI}-degisti`) }],
+    ["eksik adres", { PANEL_DATABASE_URL: "postgres://127.0.0.1" }],
+    ["çözülemeyen parola", { PANEL_DATABASE_URL: `postgres://${GIZLI[0]}:%zz${GIZLI[1]}@${GIZLI[3]}:5432/${GIZLI[2]}` }],
+  ];
+  for (const [ad, ek] of bozuklar) {
+    await panelde(async (db) => {
+      const once = pg.baglanti();
+      const e = await yakala(() => db());
+      assert.ok(e instanceof AdresHatasi, ad);
+      assert.match(e.message, /^PANEL_DATABASE_URL/, `${ad}: hangi değişken olduğu yazar`);
+      assert.equal(kapaliSinifi(kodu(e)), "ayar", ad);
+      assert.doesNotMatch(`${e.stack} ${JSON.stringify(e)}`, SIZMAZ, ad);
+      // Düz adres önceki testlerin "açık" ölçümünü önbellekten verebilirdi
+      const r = await GET({ nextUrl: new URL("https://panel.ornek.test/api/health?isler=1") } as Parameters<typeof GET>[0]);
+      assert.deepEqual([r.status, await r.text()], [503, '{"ok":false,"db":"down","yer":"yeni","neden":"ayar"}'], ad);
+      assert.equal(pg.baglanti(), once, `${ad}: eski veritabanına gidilmez`);
+    }, ek);
+  }
+  pg.reddet(KOTA);
+});
+
+test("panelin ortak bağlantısı: donuk veritabanının retinde taşınma kodu, kapalı veritabanında sınıfın kodu", async () => {
+  await panelde(async (db) => {
+    pg.sorguHatasi(DONUK);
+    for (const is of [() => db().execute(sql`insert into x values (1)`), () => db().transaction(async (tx) => tx.execute(sql`insert into x values (1)`))]) {
+      assert.equal(kodu(await yakala(is)), TASINIYOR_KODU);
+    }
+    pg.reddet(KOTA);
+    pg.kes();
+    await new Promise((r) => setTimeout(r, 50));
+    for (const is of [() => db().execute(sql`select 1`), () => db().transaction(async (tx) => tx.execute(sql`select 1`))]) {
+      assert.equal(kapaliSinifi(kodu(await yakala(is))), "kota");
+    }
+  }, { PANEL_DATABASE_URL_SIFRELI: muhurlu(pg.url) });
+});
+
+test("kasanın imzalı uçları donuk veritabanında: hepsi 503 tasiniyor ve Retry-After; hiçbiri 2xx, 4xx ya da 'anahtar yok' demez", async () => {
+  sahteNext();
+  const uclar = await kasaUclari();
+  const keys = await import("../src/server/asilpos/branch");
+  await panelde(async () => {
+    process.env.ASILPOS_SYNC_SECRET = KASA_ANAHTARI;
+    pg.sorguHatasi(DONUK);
+    for (const [ad, cagir] of uclar) {
+      keys.forgetPosKeys();
+      const r = await cagir();
+      assert.deepEqual({ durum: r.durum, govde: r.govde, onbellek: r.onbellek, sonra: r.sonra }, { durum: 503, govde: { error: "tasiniyor" }, onbellek: "no-store", sonra: "120" }, ad);
+    }
   });
   pg.reddet(KOTA);
 });
@@ -420,6 +497,41 @@ test("canlı derleme ve db:migrate: kapalı veritabanında tek açık satır, ç
   assert.match(siradan.err, /^Veritabanı hazırlığı başarısız: (?:DrizzleQueryError|Error): Failed query: select pg_try_advisory_lock/);
   assert.match(siradan.err, /code: '42501'/);
   pg.reddet(KOTA);
+});
+
+test("canlı derleme ve db:migrate yeni adresle: tek satır yeni veritabanının değişkenini söyler; açılamayan kutu da", { timeout: 120_000 }, async () => {
+  const canli = { VERCEL_ENV: "production", VERCEL_GIT_COMMIT_REF: "main", AUTH_SECRET: PANEL_GIZLISI, DATABASE_URL: "postgres://eski.deneme.test/x", DATABASE_URL_UNPOOLED: "postgres://eski.deneme.test/x" };
+  pg.reddet({ kod: "28P01", ileti: `password authentication failed for user "${GIZLI[0]}"`, islev: "auth_failed" });
+  const acilmaz = { ...canli, PANEL_DATABASE_URL_SIFRELI: muhurlu(pg.url, `${PANEL_GIZLISI}-degisti`) };
+  const kosular = [
+    ["predeploy, kimlik", await betik("scripts/predeploy.ts", { ...canli, PANEL_DATABASE_URL_SIFRELI: muhurlu(pg.url) }), /^Veritabanı hazırlığı başarısız: veritabanına ulaşılamadı \(kimlik: .*PANEL_DATABASE_URL_SIFRELI/],
+    ["db:migrate, kimlik", await betik("scripts/migrate.ts", { AUTH_SECRET: PANEL_GIZLISI, PANEL_DATABASE_URL_SIFRELI: muhurlu(pg.url) }), /^Migration uygulanamadı: veritabanına ulaşılamadı \(kimlik: .*PANEL_DATABASE_URL_SIFRELI/],
+    ["predeploy, kutu", await betik("scripts/predeploy.ts", acilmaz), /^Veritabanı hazırlığı başarısız: veritabanına ulaşılamadı \(ayar: .*PANEL_DATABASE_URL_SIFRELI açılamadı .*Eski veritabanına dönülmedi.*AUTH_SECRET/],
+    ["db:migrate, kutu", await betik("scripts/migrate.ts", acilmaz), /^Migration uygulanamadı: veritabanına ulaşılamadı \(ayar: .*PANEL_DATABASE_URL_SIFRELI açılamadı/],
+  ] as const;
+  for (const [ad, r, kalip] of kosular) {
+    assert.equal(r.kod, 1, `${ad}: ${r.out}${r.err}`);
+    assert.equal(r.err.trim().split("\n").length, 1, `${ad}: hata çıktısı tek satır:\n${r.err}`);
+    assert.match(r.err, kalip, ad);
+    assert.match(r.err, /yayındaki sürüm değişmedi/, ad);
+    // Neon'un değişkenleri yeni adres varken okunmaz: onları düzeltmek hiçbir şeyi değiştirmezdi
+    assert.doesNotMatch(r.err, /(?<!PANEL_)DATABASE_URL(?!_SIFRELI)|Storage|DATABASE_SSL/, ad);
+    // Hedef satırı db:migrate'te bugünkü gibi sunucunun adını yazar; hata satırında hiçbir parça yok
+    assert.doesNotMatch(r.err, SIZMAZ, ad);
+  }
+  pg.reddet(KOTA);
+});
+
+test("betiğin satırı yeni veritabanında: her sınıf kapıyı ya da yeni değişkeni gösterir, Neon'u göstermez", async () => {
+  const { baglantiHatasiSatiri } = await import("../scripts/baglanti-hatasi");
+  for (const code of ["53300", "28P01", "ECONNREFUSED", "CERT_HAS_EXPIRED", "CONNECT_TIMEOUT", "57P03"]) {
+    const satir = baglantiHatasiSatiri(Object.assign(new Error("gizli ileti"), { code }), "yeni") ?? "";
+    assert.match(satir, /^veritabanına ulaşılamadı \([^\n]+\); yayındaki sürüm değişmedi\. [^\n]+\.$/);
+    assert.doesNotMatch(satir, /gizli ileti|(?<!PANEL_)DATABASE_URL(?!_SIFRELI)|DATABASE_SSL|Storage|sağlayıcı/, satir);
+  }
+  for (const code of ["ECONNREFUSED", "CERT_HAS_EXPIRED", "CONNECT_TIMEOUT", "57P03"]) assert.match(baglantiHatasiSatiri(Object.assign(new Error("x"), { code }), "yeni") ?? "", /Coolify'da .*kapı/, code);
+  // Taşınırken donuk veritabanı kapalı değildir: derleme onu kendi satırıyla söyler (scripts/predeploy-tasima.ts)
+  assert.equal(baglantiHatasiSatiri(Object.assign(new Error("x"), { code: "25006" })), null);
 });
 
 test("betiğin satırı: her sınıfın nedeni ve yapılacağı; bağlantı hatası değilse null", async () => {

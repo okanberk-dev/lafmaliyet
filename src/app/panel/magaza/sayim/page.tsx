@@ -1,10 +1,12 @@
-import { ChevronRight, ScanBarcode } from "lucide-react";
+import { ChevronRight, Info, LayoutGrid, ScanBarcode, Sigma } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
+import { BolumAdetleri } from "@/components/magaza/bolum-adetleri";
 import { GercekOlduNotu } from "@/components/magaza/deneme-uyarisi";
+import { GecToplama } from "@/components/magaza/gec-toplama";
 import { SayimBitir } from "@/components/magaza/sayim-bitir";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
 import { TelefondakiKuyruklar } from "@/components/magaza/telefondaki-kuyruklar";
@@ -13,16 +15,22 @@ import { PageHeader } from "@/components/panel/page-header";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
-import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { hasFeature } from "@/lib/branch-features";
+import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
+import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU, sayimToplaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
 import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayimEylemleriOf } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
-import { ACIK_SAYIM_DURUMLARI, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
+import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
+import { ACIK_SAYIM_DURUMLARI, type AcikSayimDurumu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { gecUygulananToplamalar, toplanabilirYerler } from "@/server/perakende/sayim-topla";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
+import { magazaBolumuVar } from "@/server/perakende/yer-bolumleri";
 import { selectedBranchRow } from "@/server/branch-scope";
+import { getDb } from "@/server/db";
 import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
 
@@ -67,15 +75,19 @@ async function Icerik() {
         <MagazaKapali dil={k.dil} neden={k.neden} />
       </>
     );
-  const { belgeler } = await belgeleriListele(stokKisisiOf(k.me), k.sube.id, { tur: "sayim", sayfaBoyu: 50 });
+  const kisi = stokKisisiOf(k.me);
+  const yetkili = beklenenGorur(k.me.role);
+  const [{ belgeler }, bolumlu, yerler, gecler] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id), yetkili ? toplanabilirYerler(getDb(), k.sube.id) : [], yetkili ? gecUygulananToplamalar(getDb(), k.sube.id) : []]);
+  const toplanir = yerler.some((y) => y === null || hasFeature(k.sube, "icdepo"));
+  const tm = sayimToplaMetinleri(k.dil);
   const acik = belgeler.find((b) => (ACIK_SAYIM_DURUMLARI as readonly string[]).includes(b.durum));
   const om = onayMetinleri(k.dil);
-  const yetkili = beklenenGorur(k.me.role);
+  const sm = bolumSayimiMetinleri(k.dil);
   const durumRozeti = (b: BelgeOzeti) => {
     const d = sayimDurumSozu(k.dil, b.durum, { yetkili, egitim: b.egitim });
     return <Badge tone={d.egitimde ? "amber" : DURUM_TONU[b.durum]}>{d.metin}</Badge>;
   };
-  const eylem = acik ? (
+  const acEylemi = acik ? (
     <ButtonLink href={`${MAGAZA_SAYIM_YOLU}/${acik.id}`} variant="primary" size="lg">
       <ScanBarcode size={18} aria-hidden="true" />
       {acik.durum === "sayiliyor" ? m.sayimaDevam : om.acikSayimaGit}
@@ -86,11 +98,44 @@ async function Icerik() {
       {m.sayimAc}
     </ButtonLink>
   );
+  const eylem =
+    bolumlu || toplanir ? (
+      <>
+        {toplanir ? (
+          <ButtonLink href={sayimToplaYolu()} variant="secondary" size="lg" data-sayimlari-topla="">
+            <Sigma size={18} aria-hidden="true" />
+            {tm.dugme}
+          </ButtonLink>
+        ) : null}
+        {bolumlu ? (
+          <ButtonLink href={MAGAZA_BOLUMLER_YOLU} variant="secondary" size="lg" data-magaza-bolumleri="">
+            <LayoutGrid size={18} aria-hidden="true" />
+            {magazaBolumleriMetinleri(k.dil).bolumler}
+          </ButtonLink>
+        ) : null}
+        {acEylemi}
+      </>
+    ) : (
+      acEylemi
+    );
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.listeAciklama}`} actions={eylem} />
+        {acik ? (
+          <p className="mb-4 flex items-start gap-2 text-sm text-ink-soft" data-acik-sayim={acik.durum}>
+            <Info size={16} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">{`${sm.acikVar[acik.durum as AcikSayimDurumu](m.belgeAdi(acik.id))}. ${sm.bolumAcarken}`}</span>
+          </p>
+        ) : null}
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
+        {gecler.length ? (
+          <div className="mb-4 flex flex-col gap-2">
+            {gecler.map((x) => (
+              <GecToplama key={x.id} id={x.id} yer={x.yer} dil={k.dil} />
+            ))}
+          </div>
+        ) : null}
         {belgeler.length === 0 ? (
           <EmptyState icon={<ScanBarcode size={22} aria-hidden="true" />} title={m.bos} description={m.bosAciklama} />
         ) : (
@@ -112,12 +157,14 @@ async function Icerik() {
                       ) : null}
                     </div>
                     <p className="mt-1 text-sm text-ink-mute">
-                      {b.sayilanBolumler ? bolumSayimiMetinleri(k.dil).adli(b.sayilanBolumler.join(", ")) : b.kapsam === "bolum" ? m.bolum : m.tam}
+                      {b.toplanan ? `${tm.belge.tur}: ${b.toplanan.map((x) => `#${x}`).join(", ")}` : b.bolumAdetleri ? sm.ad : b.sayilanBolumler ? sm.adli(b.sayilanBolumler.join(", ")) : b.kapsam === "bolum" ? m.bolum : m.tam}
                       {b.acilis ? ` · ${m.acilis}` : ""}
                       {b.acan ? ` · ${m.acan(b.acan)}` : ""}
                     </p>
+                    {b.bolumAdetleri ? <BolumAdetleri dil={k.dil} bolumler={b.bolumAdetleri} className="mt-0.5" /> : null}
                     <p className="mt-0.5 text-xs text-ink-mute">
-                      <Zaman iso={b.acildi} yerel={k.yerel} /> · {m.sayilanUrun(b.urun)}
+                      <Zaman iso={b.acildi} yerel={k.yerel} />
+                      {b.toplanan ? null : ` · ${m.sayilanUrun(b.netUrun)}`}
                     </p>
                     {b.yazilmayanVar ? (
                       <p className="mt-0.5 text-xs text-warn" data-yazilmayan-var="">
@@ -158,7 +205,7 @@ function SatirEylemleri({ b, yetkili, sube, kisiId, dil }: { b: BelgeOzeti; yetk
           {om.incele}
         </ButtonLink>
       ) : null}
-      {eylemler ? <SayimEylemleri belgeId={b.id} surum={b.surum} durum={b.durum} dil={dil} yer="liste" /> : null}
+      {eylemler ? <SayimEylemleri belgeId={b.id} surum={b.surum} durum={b.durum} dil={dil} yer="liste" toplama={!!b.toplanan} /> : null}
       {uygulandi ? <span className="text-xs text-ink-mute">{om.geriCekilemez}</span> : null}
     </div>
   );

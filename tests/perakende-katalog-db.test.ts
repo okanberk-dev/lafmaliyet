@@ -28,6 +28,7 @@ import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
+import { kayitKullaniliyor } from "./helpers/kayit-kullaniliyor";
 
 const SERVER_URL = process.env.PERAKENDE_KATALOG_TEST_DATABASE_URL;
 const DB_NAME = `lm_perakende_katalog_${process.pid}`;
@@ -395,7 +396,7 @@ describe("perakende kataloğu, veritabanında", { skip: !SERVER_URL && "PERAKEND
     assert.deepEqual(await branches.deleteBranch({ id: "eldoret" }), { ok: true, data: { id: "eldoret", silindi: false, tasimaGerekir: true, kayit: 3 } });
     assert.equal((await db.select().from(s.branches).where(eq(s.branches.id, "eldoret"))).length, 1);
     // Veritabanı da durdurur
-    await assert.rejects(db.delete(s.branches).where(eq(s.branches.id, "eldoret")), (x: Error & { cause?: { code?: string } }) => x.cause?.code === "23503");
+    await assert.rejects(db.delete(s.branches).where(eq(s.branches.id, "eldoret")), kayitKullaniliyor);
     // Kapalı mağazanın kataloğu okunur, yazılmaz
     await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, "eldoret"));
     assert.equal((await k.katalogListele(kisi.ana, "eldoret", { durum: "hepsi" })).toplam, 1);

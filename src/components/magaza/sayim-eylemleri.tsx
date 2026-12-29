@@ -10,6 +10,7 @@ import { useActionTransition } from "@/components/ui/action-error";
 import { fieldControl } from "@/components/ui/form";
 import { sayimEylemHatasi, sayimEylemleriOf, type SayimEylemHatasi, type YetkiliEylem as Eylem } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -26,7 +27,7 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * sayımda okutulan ürün ve adet okunur ve stoğa girmeyecekleri yazılır; okunamazsa pencere onsuz çalışır
  */
 
-export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yalniz }: { belgeId: number; surum: number; durum: BelgeDurumu; dil: SubeDili; yer?: "ekran" | "liste"; /** Yalnız bu eylem (uyarının içinde) */ yalniz?: Eylem }) {
+export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yalniz, toplama = false }: { belgeId: number; surum: number; durum: BelgeDurumu; dil: SubeDili; yer?: "ekran" | "liste"; /** Yalnız bu eylem (uyarının içinde) */ yalniz?: Eylem; /** Önceki sayımların toplaması: saymaya devam edilmez */ toplama?: boolean }) {
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [acik, setAcik] = useState<Eylem | null>(null);
@@ -35,14 +36,15 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
   /** İptal penceresinin sayıları; undefined: okunuyor */
   const [okutulan, setOkutulan] = useState<OkutmaOzeti | null | undefined>(null);
   const [bekliyor, basla] = useActionTransition();
-  const eylemler = sayimEylemleriOf(durum).filter((e) => !yalniz || e === yalniz);
+  const eylemler = sayimEylemleriOf(durum).filter((e) => (!yalniz || e === yalniz) && !(toplama && e === "devam"));
   if (!eylemler.length) return null;
 
   const ac = (e: Eylem) => {
     setAcik(e);
     setNeden("");
     setHata(null);
-    if (e !== "iptal") return;
+    // Toplama belgesinde okutma yoktur
+    if (e !== "iptal" || toplama) return;
     setOkutulan(undefined);
     stokIptalOzeti(belgeId).then(
       (r) => setOkutulan(r.ok ? r.data : null),
@@ -73,10 +75,11 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
   };
 
   const boy = yer === "ekran" ? "lg" : "sm";
-  const baslik = acik === "devam" ? om.saymayaDevamBaslik : acik === "iptal" ? om.iptalBaslik : om.geriCekBaslik;
-  const aciklama = acik === "devam" ? om.saymayaDevamAciklama : acik === "iptal" ? om.iptalAciklama : om.geriCekAciklama;
+  const tm = toplama && acik !== "devam" ? sayimToplaMetinleri(dil).belge[acik === "iptal" ? "iptal" : "geriCek"] : null;
+  const baslik = tm?.baslik ?? (acik === "devam" ? om.saymayaDevamBaslik : acik === "iptal" ? om.iptalBaslik : om.geriCekBaslik);
+  const aciklama = tm?.aciklama ?? (acik === "devam" ? om.saymayaDevamAciklama : acik === "iptal" ? om.iptalAciklama : om.geriCekAciklama);
   const dugme = acik === "devam" ? om.saymayaDevam : acik === "iptal" ? om.iptal : om.geriCek;
-  const hazir = acik === "iptal" ? om.hazirNedenler.iptal : acik === "geri_cek" ? om.hazirNedenler.geriCek : [];
+  const hazir = tm ? tm.nedenler : acik === "iptal" ? om.hazirNedenler.iptal : acik === "geri_cek" ? om.hazirNedenler.geriCek : [];
 
   return (
     <>

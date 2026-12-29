@@ -120,11 +120,17 @@ function ozetSayisi(metin: string): number {
   return h;
 }
 
+/** Bu süreçte veritabanı bağlantısının düştüğü sorgu ve işlemlerin sayısı */
+let kesinti = 0;
+/** Sabah işi başında ve sonunda bakar: arada arttıysa veritabanı iş sürerken kesikti (düşen adım hatayı kendi içinde yutmuş olabilir) */
+export const kesintiSayisi = (): number => kesinti;
+
 /** Bağlantı hatasıysa kodunu (`digest`) yazar; kodu olan, sınıfı olmayan ya da yazılamayan hataya dokunmaz */
 export function kapaliIsaretle(e: unknown): void {
   if (!e || typeof e !== "object" || (e as { digest?: unknown }).digest) return;
   const sinif = baglantiSinifi(e);
   if (sinif === null) return;
+  kesinti++;
   const err = e as { digest?: string; message?: unknown; stack?: unknown };
   try {
     err.digest = `${sinif}-${ozetSayisi(`${String(err.message)}${String(err.stack ?? "")}`)}`;
@@ -133,11 +139,19 @@ export function kapaliIsaretle(e: unknown): void {
   }
 }
 
-/** Adres yok ya da çözülemiyor (sınıfı `ayar`) */
-export function adresHatasi(ileti: string): Error {
-  const e = Object.assign(new Error(ileti), { code: ADRES_YOK });
-  kapaliIsaretle(e);
-  return e;
+/**
+ * Adres yok, açılamıyor ya da anlaşılmıyor (sınıfı `ayar`; kararı ./adres.ts verir). Ayar hatasıdır, yeniden denemek
+ * düzeltmez. İletisi hangi değişken olduğunu söyler; adresi, parolayı ve mühürlü kutuyu taşımaz
+ */
+export class AdresHatasi extends Error {
+  readonly code = ADRES_YOK;
+  /** Tarayıcıya giden hata kodu: ekran nedeni ondan okur */
+  declare digest?: string;
+  constructor(ileti: string) {
+    super(ileti);
+    this.name = "AdresHatasi";
+    kapaliIsaretle(this);
+  }
 }
 
 /**
@@ -148,7 +162,7 @@ export function istemciKur<T>(kur: () => T): T {
   try {
     return kur();
   } catch {
-    throw adresHatasi("DATABASE_URL okunamadı: geçerli bir veritabanı adresi değil (docs/DEPLOY.md § 4).");
+    throw new AdresHatasi("Veritabanının adresi okunamadı: geçerli bir adres değil (docs/DEPLOY.md § 4).");
   }
 }
 
