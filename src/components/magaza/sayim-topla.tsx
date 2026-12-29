@@ -15,7 +15,7 @@ import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { sayiYaz } from "@/lib/perakende/sayim-onay-metin";
-import { ayniYer, bolumleriTazele, bolumSecenekleri, ekranGirdisi, ilkSecim, yanitla, type EkranSecimi, type EkranYaniti, type SecilenBolum, type SupheGrubu, type ToplanmamaNedeni } from "@/lib/perakende/sayim-topla";
+import { ayniYer, birakilanNumara, bolumleriTazele, bolumSec, bolumSecenekleri, ekranGirdisi, ilkSecim, yanitla, type AyniYerdekiler, type EkranSecimi, type EkranYaniti, type SecilenBolum, type SupheGrubu, type ToplanmamaNedeni } from "@/lib/perakende/sayim-topla";
 import { farkYaz, sayimToplaMetinleri, type SayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -49,7 +49,7 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
   const [secilen, setSecilen] = useState<EkranSecimi>(() => ilkSecim(ekran, dil));
   const secim = useMemo(() => bolumleriTazele(secilen, ekran, dil), [secilen, ekran, dil]);
   const anahtar = useMemo(() => JSON.stringify(ekranGirdisi(secim)), [secim]);
-  const [hesap, setHesap] = useState<Hesap | null>(() => (ilk ? { anahtar, veri: ilk } : null));
+  const [hesap, setHesap] = useState<Hesap | null>(() => (ilk && !ilk.listeEski ? { anahtar, veri: ilk } : null));
   /** Önizlemenin hatası; o seçime aittir */
   const [hata, setHata] = useState<{ anahtar: string; metin: string | null } | null>(null);
   const [onayHatasi, setOnayHatasi] = useState<string | null>(null);
@@ -67,19 +67,22 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
     const z = setTimeout(async () => {
       const r = await sayimToplamasiOnizle(sube, yer, JSON.parse(anahtar)).catch(() => null);
       if (birak) return;
-      if (r?.ok) setHesap({ anahtar, veri: r.data });
-      else setHata({ anahtar, metin: r?.error ?? null });
+      if (r?.ok && !r.data.listeEski) return setHesap({ anahtar, veri: r.data });
+      setHata({ anahtar, metin: r?.ok ? sayimToplaMetinleri(dil).onizleme.listeEski : (r?.error ?? null) });
+      // Yenilenen listede seçim değişir, önizleme yeniden istenir
+      if (r?.ok) router.refresh();
     }, 0);
     return () => {
       birak = true;
       clearTimeout(z);
     };
-  }, [bekliyor, anahtar, sube, yer]);
+  }, [bekliyor, anahtar, sube, yer, dil, router]);
 
   const degistir: Degistir = (yeni) => {
     setOnayHatasi(null);
     setHata(null);
-    setSecilen(yeni);
+    // Ekranda görünenin üstüne: sonradan gelen sayımın gösterilen bölümü de seçimde dursun
+    setSecilen((s) => yeni(bolumleriTazele(s, ekran, dil)));
   };
   const yanit = (y: EkranYaniti) => degistir((s) => yanitla(s, y));
   const topla = () => {
@@ -102,7 +105,7 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
   return (
     <div className="flex flex-col gap-5" data-sayim-topla="" data-guncel={guncel || undefined}>
       {ekran.gec ? <GecToplama id={ekran.gec} dil={dil} /> : null}
-      <Sayimlar ekran={ekran} secim={secim} m={m} dil={dil} yerel={yerel} hatalar={guncel ? hesap.veri.hatalar : []} degistir={degistir} />
+      <Sayimlar ekran={ekran} secim={secim} onceki={secilen} m={m} dil={dil} yerel={yerel} hatalar={guncel ? hesap.veri.hatalar : []} degistir={degistir} />
       {guncel && hesap.veri.geriAlinan.length ? <p className="text-sm text-ink-mute" data-geri-alinan="">{m.secim.geriAlinan(hesap.veri.geriAlinan.join(", "))}</p> : null}
       {v ? <Sorular v={v} secim={secim} m={m} yerel={yerel} yanit={yanit} /> : null}
       {!secili ? (
@@ -145,7 +148,7 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
 
 type Degistir = (yeni: (s: EkranSecimi) => EkranSecimi) => void;
 
-function Sayimlar({ ekran, secim, m, dil, yerel, hatalar, degistir }: { ekran: ToplamaEkrani; secim: EkranSecimi; m: SayimToplaMetinleri; dil: SubeDili; yerel: string; hatalar: ToplamaOnizlemesi["hatalar"]; degistir: Degistir }) {
+function Sayimlar({ ekran, secim, onceki, m, dil, yerel, hatalar, degistir }: { ekran: ToplamaEkrani; secim: EkranSecimi; /** Sayfa yenilenmeden önceki seçim */ onceki: EkranSecimi; m: SayimToplaMetinleri; dil: SubeDili; yerel: string; hatalar: ToplamaOnizlemesi["hatalar"]; degistir: Degistir }) {
   const baslik = useId();
   const hataOf = new Map(hatalar);
   const secenekler = bolumSecenekleri(secim, ekran, dil);
@@ -172,7 +175,7 @@ function Sayimlar({ ekran, secim, m, dil, yerel, hatalar, degistir }: { ekran: T
                 onDegis={(secildi) => degistir((s) => ({ ...s, secilen: secildi ? [...s.secilen, x.id] : s.secilen.filter((y) => y !== x.id) }))}
               />
               {isaretli ? (
-                <BolumAlani belge={x.id} secim={secim} secenekler={secenekler} hata={hataOf.get(x.id) ?? null} m={m} dil={dil} onSec={(b) => degistir((s) => ({ ...s, bolumler: { ...s.bolumler, [x.id]: b } }))} />
+                <BolumAlani belge={x.id} ayni={ayniYer(secim, x.id, ekran.adlar)} secenekler={secenekler} birakilan={birakilanNumara(onceki, secim, x.id)} hata={hataOf.get(x.id) ?? null} m={m} dil={dil} onSec={(b) => degistir((s) => bolumSec(s, x.id, b))} />
               ) : null}
             </li>
           );
@@ -208,17 +211,19 @@ function SayimBilgisi({ x, m, dil, yerel, isaretli, onDegis }: { x: ToplamaSayim
 }
 
 /** İşaretli sayımın bölümü, sayımdaki listeden. Aynı yer iki kez sayıldıysa hangisinin geçerli olduğu altında yazar */
-function BolumAlani({ belge, secim, secenekler, hata, m, dil, onSec }: { belge: number; secim: EkranSecimi; secenekler: ReturnType<typeof bolumSecenekleri>; hata: keyof typeof BOLUM_ADI_HATASI | null; m: SayimToplaMetinleri; dil: SubeDili; onSec: (b: SecilenBolum) => void }) {
+function BolumAlani({ belge, ayni, secenekler, birakilan, hata, m, dil, onSec }: { belge: number; ayni: AyniYerdekiler | null; secenekler: ReturnType<typeof bolumSecenekleri>; birakilan: string | null; hata: keyof typeof BOLUM_ADI_HATASI | null; m: SayimToplaMetinleri; dil: SubeDili; onSec: (b: SecilenBolum) => void }) {
   const { belgeAdi } = sayimMetinleri(dil);
   const { bolumler, yeni } = secenekler;
-  const ayni = ayniYer(secim, belge);
-  const secili = bolumler.find((x) => x.sayimlar.includes(ayni?.kilitli ? ayni.gecerli : belge));
+  const secili = bolumler.find((x) => x.sayimlar.includes(belge));
+  const id = useId();
+  const yazilar = [hata ? `${id}h` : "", birakilan ? `${id}n` : "", ayni ? `${id}a` : ""].filter(Boolean).join(" ");
   return (
     <div className="flex min-w-0 flex-col gap-1.5" data-bolum-yeri={belge}>
       <BolumSecici
         dil={dil}
         etiket={belgeAdi(belge)}
         aciklama={m.secim.liste}
+        altYazi={yazilar || undefined}
         bolumler={bolumler.map((x) => ({ id: x.id, ad: x.ad, ...(x.sayimlar.length ? { not: x.sayimlar.map(belgeAdi).join(", ") } : {}) }))}
         sonlar={[]}
         secili={secili?.id ?? null}
@@ -232,12 +237,17 @@ function BolumAlani({ belge, secim, secenekler, hata, m, dil, onSec }: { belge: 
         }}
       />
       {hata ? (
-        <p role="alert" className="text-sm text-bad" data-bolum-hatasi={hata}>
+        <p id={`${id}h`} role="alert" className="text-sm text-bad" data-bolum-hatasi={hata}>
           {depoBolumuHatasi(dil, BOLUM_ADI_HATASI[hata])}
         </p>
       ) : null}
+      {birakilan ? (
+        <p id={`${id}n`} role="status" className="text-sm text-ink" data-birakilan-numara={belge}>
+          {m.secim.numaraAlindi(birakilan)}
+        </p>
+      ) : null}
       {ayni ? (
-        <p role="status" className="text-sm text-ink" data-ayni-yer={belge}>
+        <p id={`${id}a`} role="status" className="text-sm text-ink" data-ayni-yer={belge}>
           {m.secim.ayniYer(ayni.sayimlar, belge)}
         </p>
       ) : null}

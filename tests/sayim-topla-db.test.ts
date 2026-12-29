@@ -21,7 +21,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { magazaHata } from "../src/lib/perakende/hata-metin";
-import { ekranGirdisi, ilkSecim, type ToplamaGirdisi } from "../src/lib/perakende/sayim-topla";
+import { bolumleriTazele, ekranGirdisi, ilkSecim, type ToplamaGirdisi } from "../src/lib/perakende/sayim-topla";
 import { okutmaGonderimiSemasi } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
 import { bakilmisOnay } from "./helpers/bakilmis-onay";
@@ -1508,6 +1508,37 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.equal(await kasa.uygula(id), "uygulandi");
     return id;
   };
+
+  test("eski sayıma sonradan sayılmış bölüm seçilirse o sayım geçerlidir; ekran bölümün son sayımını bilir", async () => {
+    const [havlu, vazo] = await urunAc(2);
+    const ilk = await say([[havlu, 5]], 10);
+    const iki = await say([[havlu, 4], [vazo, 2]], 100);
+    const { id: uc } = await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "3. bölüm" }, db);
+    const { id: bos } = await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "Vitrin" }, db);
+    const sayim = await bolumSay([[uc, [havlu, 7]]]);
+    const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
+    assert.deepEqual(e.adlar, [{ id: uc, ad: "3. bölüm", sonSayim: sayim }, { id: bos, ad: "Vitrin" }]);
+    await girdiyleTopla({ secilen: [{ belge: ilk, ad: "1. bölüm" }, { belge: iki, bolum: uc }] });
+    assert.equal(await hal(havlu), "1. bölüm 5, 3. bölüm 7 = 12");
+    const son = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
+    assert.equal(son.adlar.find((x) => x.id === uc)!.sonSayim, sayim, "toplama bölümü saymaz");
+  });
+
+  test("ekran açıkken başka yer için açılan numara: önizleme listenin eskidiğini söyler", async () => {
+    const [havlu] = await urunAc();
+    const ilk = await say([[havlu, 5]], 10);
+    const iki = await say([[havlu, 4]], 100);
+    const g = { secilen: [{ belge: ilk, ad: "1. bölüm" }, { belge: iki, ad: "3. bölüm" }] };
+    assert.equal((await st.toplamaOnizle(kisi.mudur, SUBE, null, g, db)).listeEski, undefined);
+    const { id: uc } = await y.bolumKaydet(kisi.mudur, SUBE, null, { ad: "3. bölüm" }, db);
+    await bolumSay([[uc, [havlu, 7]]]);
+    assert.equal((await st.toplamaOnizle(kisi.mudur, SUBE, null, g, db)).listeEski, true);
+    const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
+    const s = bolumleriTazele({ ...ilkSecim(e, "tr"), bolumler: { [ilk]: "1. bölüm", [iki]: "3. bölüm" } }, e, "tr");
+    assert.equal((await st.toplamaOnizle(kisi.mudur, SUBE, null, ekranGirdisi(s), db)).listeEski, undefined);
+    await girdiyleTopla(ekranGirdisi(s));
+    assert.equal(await hal(havlu), "1. bölüm 5, 3. bölüm 7, 4. bölüm 4 = 16", "sayılan hiçbir adet düşmez");
+  });
 
   test("üç benzer sayımda \"aynı yer\" yanıtı toplamayı durdurmaz: onayda sorulmamış soru çıkmaz", async () => {
     const u = await urunAc(30);

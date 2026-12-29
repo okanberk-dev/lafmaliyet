@@ -25,7 +25,7 @@ export interface BolumAdiMetinleri {
   eklendi: (ad: string) => string;
   /** Bölüm listesi açıkken okutuldu */
   onceSec: string;
-  /** Okutma yapılmayan sayfada (bölümler, toplama) ad kutusunda okutuldu */
+  /** Okutma yapılmayan bölümler sayfasında ad kutusunda okutuldu */
   kodAlinmadi: string;
   /** Bağlantı yok ya da yanıt gelmedi; ad okutmalarla gider */
   sonraGider: (ad: string) => string;

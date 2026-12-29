@@ -101,6 +101,11 @@ const ac = (ek: Partial<Prop> = {}) => {
     const alan = icinde(s.tek((e) => "degistir" in e.props)).tek((e) => e.props.belge === id && "onSec" in e.props);
     return icinde(alan).tek((e) => "yeni" in e.props).props as unknown as ComponentProps<typeof BolumSecici>;
   };
+  /** Bölüm düğmesinin altında yazanlar */
+  const bolumYazilari = (id: number) => {
+    const alan = icinde(s.tek((e) => "degistir" in e.props)).tek((e) => e.props.belge === id && "onSec" in e.props);
+    return [...renderToStaticMarkup(alan as never).matchAll(/<p id[^>]*>([^<]*)</g)].map((x) => x[1]);
+  };
   const sec = (id: number, ad: string) => {
     const { bolumler, yeni, onSec } = secici(id);
     const b = bolumler.find((x) => x.ad === ad);
@@ -116,7 +121,7 @@ const ac = (ek: Partial<Prop> = {}) => {
     for (let i = 0; i < 6; i++) await Promise.resolve();
     await s.bekle();
   };
-  return { s, onay, liste, isaret, secici, sec, gecsin };
+  return { s, onay, liste, isaret, secici, bolumYazilari, sec, gecsin };
 };
 const istenen = () => giden.filter((x) => x[0] === "onizle").map((x) => (x[3] as { secilen: Secilen }).secilen.map((y) => `${y.belge}:${y.bolum ?? y.ad}`).join(" "));
 
@@ -188,13 +193,52 @@ test("iki sayıma aynı bölüm seçilince aynı yerin iki kez sayıldığı iki
 });
 
 test("sayfa yenilenince seçim durur: bu arada adı değişen bölüm yeni adıyla görünür, ikinci kez açılmaz", async () => {
-  const { s, sec, secici, gecsin } = ac({ ekran: { ...EKRAN, adlar: [{ id: 1, ad: "1. bölüm" }, { id: 2, ad: "2. bölüm" }] } });
+  const { s, sec, secici, gecsin, bolumYazilari } = ac({ ekran: { ...EKRAN, adlar: [{ id: 1, ad: "1. bölüm" }, { id: 2, ad: "2. bölüm" }] } });
   sec(5, "3. bölüm");
   await gecsin();
   s.ciz({ ekran: { ...EKRAN, adlar: [{ id: 1, ad: "Kasa yanı", eskiNumaralar: [1] }, { id: 2, ad: "2. bölüm" }, { id: 3, ad: "Giriş", eskiNumaralar: [3] }] } });
   await gecsin();
-  assert.deepEqual([secici(4).ad, secici(5).ad], ["Kasa yanı", "Giriş"]);
-  assert.deepEqual(istenen().at(-1), "4:1 5:3");
+  assert.deepEqual([secici(4).ad, secici(5).ad], ["Kasa yanı", "4. bölüm"], "3. bölümü bu arada başkası açtı: onun adedi bu sayımınkiyle değişmez");
+  assert.deepEqual(istenen().at(-1), "4:1 5:4. bölüm");
+  assert.deepEqual([bolumYazilari(4), bolumYazilari(5)], [[], ["3. bölüm bu arada başka yer için açıldı: sıradaki numara verildi"]]);
+  sec(4, "2. bölüm");
+  await gecsin();
+  assert.deepEqual([secici(4).ad, secici(5).ad, bolumYazilari(5)], ["2. bölüm", "4. bölüm", []]);
+});
+
+test("yenilenen ekranda seçim gösterilenin üstüne yazılır: sonradan gelen sayımın bölümünü seçmek aynı yer demektir", async () => {
+  const { s, sec, isaret, secici, gecsin, bolumYazilari } = ac();
+  sec(5, "3. bölüm");
+  await gecsin();
+  s.ciz({ ekran: { ...EKRAN, sayimlar: [sayim(4), sayim(5), sayim(6, { isaretli: false, ad: "3. bölüm" })] } });
+  isaret(6, true);
+  await gecsin();
+  assert.equal(secici(6).ad, "4. bölüm");
+  sec(4, "4. bölüm");
+  await gecsin();
+  assert.equal(istenen().at(-1), "4:4. bölüm 5:3. bölüm 6:4. bölüm");
+  assert.deepEqual(bolumYazilari(4), ["Aynı yer iki kez sayıldı: toplanmaz, sayım #6 geçerli"]);
+});
+
+test("önizleme listenin eskidiğini söylerse rakamı gösterilmez, düğme açılmaz, sayfa yenilenir", async () => {
+  onizleYanit = async (g) => ({ ok: true, data: onizleme(g.secilen.some((x) => x.ad === "3. bölüm") ? { listeEski: true } : {}) });
+  const { s, sec, onay, secici, gecsin } = ac();
+  sec(5, "3. bölüm");
+  await gecsin();
+  assert.deepEqual([onay().v, yollar], [null, ["yenile"]]);
+  assert.match(metin(renderToStaticMarkup(s.tek((e) => "data-onizleme-hatasi" in e.props) as never)), /Bölüm listesi bu arada değişti/);
+  s.ciz({ ekran: { ...EKRAN, adlar: [...EKRAN.adlar, { id: 3, ad: "3. bölüm" }] } });
+  await gecsin();
+  assert.equal(secici(5).ad, "4. bölüm");
+  assert.ok(onay().v);
+  assert.deepEqual(yollar, ["yenile"]);
+});
+
+test("bölüm düğmesi altındaki yazıya bağlıdır; bölüm sayımında sonra sayılan bölümü seçince hangisinin geçerli olduğu yazar", () => {
+  const h = html({ ekran: { ...EKRAN, sayimlar: [sayim(4, { ad: "Koridor 1" }), sayim(5)], adlar: [{ id: 1, ad: "Koridor 1", sonSayim: 8 }] } });
+  const dugmeler = [...h.matchAll(/<button[^>]*data-bolum-secici[^>]*>/g)].map((x) => /aria-describedby="([^"]*)"/.exec(x[0])?.[1]);
+  assert.equal(dugmeler[1], undefined);
+  assert.equal(new RegExp(`<p id="${dugmeler[0]}"[^>]*>([^<]*)<`).exec(h)?.[1], "Aynı yer iki kez sayıldı: toplanmaz, sayım #8 geçerli");
 });
 
 test("okutulan barkod bu ekranda hiçbir şey yapmaz: yutulur ve hata sesi verir", () => {

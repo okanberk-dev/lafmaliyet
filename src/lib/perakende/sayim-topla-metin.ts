@@ -55,6 +55,8 @@ export interface SayimToplaMetinleri {
     liste: string;
     /** `belge`nin bölümünün altında; `sayimlar` eskiden yeniye, sonuncusu geçerli */
     ayniYer: (sayimlar: readonly number[], belge: number) => string;
+    /** Yeni bölümün numarasını sayfa açıkken başkası açtı */
+    numaraAlindi: (ad: string) => string;
     geriAlinan: (adlar: string) => string;
     bos: string;
   };
@@ -75,6 +77,7 @@ export interface SayimToplaMetinleri {
     baslik: string;
     hesaplaniyor: string;
     gelmedi: string;
+    listeEski: string;
     yenidenDene: string;
     /** Adetlerin yazılacağı yer */
     yazilacakYer: (yer: string) => string;
@@ -193,6 +196,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       },
       liste: "Başka bir sayımın bölümünü seçerseniz aynı yer iki kez sayılmış olur: toplanmaz, yenisi geçerli olur",
       ayniYer: (l, belge) => `Aynı yer ${l.length > 2 ? l.length : "iki"} kez sayıldı: toplanmaz, ${belge === l.at(-1) ? `sayım ${numaralar("tr", l.slice(0, -1))} yerine bu geçerli` : `sayım #${l.at(-1)} geçerli`}`,
+      numaraAlindi: (ad) => `${ad} bu arada başka yer için açıldı: sıradaki numara verildi`,
       geriAlinan: (adlar) => `Arşivden geri alınacak: ${adlar}`,
       bos: "Toplanacak sayımları seçin",
     },
@@ -215,6 +219,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       baslik: "Önizleme",
       hesaplaniyor: "Hesaplanıyor",
       gelmedi: "Önizleme gelmedi",
+      listeEski: "Bölüm listesi bu arada değişti, yenileniyor",
       yenidenDene: "Yeniden dene",
       yazilacakYer: (yer) => `Yazılacak yer: ${yer}`,
       yerAciklama: "Yalnız bu yerin stoğu değişir. Bu yere giren ve buradan çıkan mal, transferler dahil, hesaba bir kez katılır",
@@ -358,6 +363,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       liste: "If you choose another count's section, the same place was counted twice: they aren't added, the later one is used",
       ayniYer: (l, belge) =>
         `Same place counted ${l.length > 2 ? `${l.length} times` : "twice"}: not added, ${belge === l.at(-1) ? `this one is used instead of ${l.length > 2 ? "counts" : "count"} ${numaralar("en-GB", l.slice(0, -1))}` : `count #${l.at(-1)} is used`}`,
+      numaraAlindi: (ad) => `${ad} was opened for another place in the meantime: this count got the next number`,
       geriAlinan: (adlar) => `Will be restored from the archive: ${adlar}`,
       bos: "Choose the counts to add up",
     },
@@ -380,6 +386,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       baslik: "Preview",
       hesaplaniyor: "Working it out",
       gelmedi: "The preview didn't load",
+      listeEski: "The section list has changed, loading the new one",
       yenidenDene: "Try again",
       yazilacakYer: (yer) => `Goes into: ${yer}`,
       yerAciklama: "Only this place's stock changes. Goods that came in or left here, transfers included, are counted once",

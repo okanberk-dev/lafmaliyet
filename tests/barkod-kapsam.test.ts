@@ -37,8 +37,10 @@ const IZIN_LISTESI: readonly string[] = [
   "src/components/magaza/sayim-raf-notu.tsx",
   // Bölümler arası taşıma: okutulan ürünün taşınacak adedi bir artar
   "src/components/magaza/bolumler-arasi.tsx",
-  // Sayım açma, bölümler ve toplama sayfaları: okutulan kod yazılan bölüm adına girmez
+  // Bölümler sayfaları: okutulan kod yazılan bölüm adına girmez
   "src/components/magaza/ad-okutmasi.ts",
+  // Sayımları toplama: okutulan kod yutulur, sonundaki Enter odaktaki düğmeye basmaz
+  "src/components/magaza/sayim-topla.tsx",
 ];
 
 function dosyalar(dir: string): string[] {

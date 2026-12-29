@@ -548,21 +548,27 @@ async function main() {
     await duzen(m.s, "Depo 1280 px", "main");
     await ekran(m.s, "4-depo-1280-acik-en");
     // Bölümleri değiştirilip iptal edilen toplama: seçilenler geri gelir, ikinci bölüm takımı açılmaz
+    // Ekran açıkken "Section 3" başka yer için açıldı: listede hâlâ yenidir, seçilince sıradaki numara verilir ve bu yazar
+    await bolumKaydet(v.mudur, SUBE, v.depo, { ad: "Section 3" }, db);
     await bolumSec(m.s, d1, "Section 3");
+    await bekle(async () => (await bolumu(m.s, d1)) === "Section 4", SURE, "başka yerin numarası bırakılmadı");
     await guncel(m.s);
+    denetle(/Section 3 was opened for another place in the meantime/.test(await metinOf(m.s, `[data-birakilan-numara='${d1}']`)), "numaranın neden değiştiği yazar");
+    denetle((await satirRakamlari(m.s, "Bath Towel Grey"))?.bolumler === "Section 4: 10 · Section 2: 20", "iki sayımın adedi de durur");
+    await ekran(m.s, "4-numara-alindi-1280-acik-en");
     await m.s.click("[data-stogu-topla]");
     await m.s.waitForURL(/\/sayim\/\d+$/, { timeout: SURE });
     const iptal = belgeNo(m.s);
     await b.belgeyiIptalEt(v.mudur, iptal, "Section names are wrong", db);
     await ac(m.s, `${TOPLA}?yer=${v.depo}`);
     await m.s.waitForSelector(`[data-toplanacak='${d1}']`, { timeout: SURE });
-    denetle((await bolumu(m.s, d1)) === "Section 3" && (await bolumu(m.s, d2)) === "Section 2", "iptal edilen toplamanın bölümleri geri gelir");
+    denetle((await bolumu(m.s, d1)) === "Section 4" && (await bolumu(m.s, d2)) === "Section 2", "iptal edilen toplamanın bölümleri geri gelir");
     denetle(new RegExp(`come from total #${iptal}`).test(await metinOf(m.s, "main")), "bölümlerin nereden geldiği yazar");
     await ekran(m.s, "4-iptalden-sonra-1280-acik-en");
     await m.s.click("[data-stogu-topla]");
     await m.s.waitForURL(/\/sayim\/\d+$/, { timeout: SURE });
     const depoToplami = belgeNo(m.s);
-    denetle((await sql`SELECT 1 FROM magaza_depo_bolumleri WHERE depo_id = ${v.depo}`).length === 2, "ikinci bölüm takımı açılmadı");
+    denetle((await sql`SELECT 1 FROM magaza_depo_bolumleri WHERE depo_id = ${v.depo}`).length === 3, "ikinci bölüm takımı açılmadı");
     await kasa.sonuc(depoToplami);
     denetle((await kasa.uygula(depoToplami)) === "uygulandi" && kasa.stok(v.depo, havlu) === 30 && kasa.stok(null, havlu) === 7, "depo 30, mağaza yine 7");
 

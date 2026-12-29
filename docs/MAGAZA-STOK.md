@@ -2241,6 +2241,10 @@ Yerler hiç karışmaz: her yerin kendi listesi vardır.
   Kendi adı olan bölüm (Vitrin) Bölümler sayfasında açılır, sonra bu listede çıkar. Raf notları burada önerilmez.
 - **İki sayıma aynı bölüm, aynı yer iki kez sayıldı demektir:** toplanmaz, yenisi geçerlidir ve bu iki sayımın altında yazar. "Aynı yer iki kez mi
   sayıldı?" sorusuna "aynı yer" denince de böyle yazar; eskisinin düğmesi kapanır, bölüm yenisinden seçilir.
+- **Bölüm sayımında sayılmış bölümü eski sayıma seçmek de aynı yerdir:** listede bölümün altında o sayım da yazar ("Sayım #8"); seçilince yeni olanın
+  geçerli olduğu yazar, eskisinin adedi toplanmaz.
+- **Ekran açıkken başka yer için açılan numara o yerindir:** yeni bölüm diye seçilen "3. bölüm"ü bu arada başkası açıp saydıysa sayım sıradaki numarayı
+  alır ve bu altında yazar; yoksa birinin adedi öbürünün yerine geçerdi. Liste kendiliğinden yenilenir.
 - **Adı değişmiş bölümün numarası yeni bölüm açmaz:** "1. bölüm" Vitrin olduysa hazır gelen "1. bölüm" Vitrin'dir ("Section 1" de). Kayıtlı bölüm
   kimliğiyle gider: ekran açıkken adı değişse de o bölümdür. Başka yerin bölümü reddedilir.
 - **Okutma bir şey yazmaz ve seçmez:** hata sesi çalar.

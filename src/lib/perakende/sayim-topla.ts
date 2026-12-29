@@ -575,10 +575,15 @@ export interface EkranSecimi {
   secilmeyen: ToplamaGirdisi["secilmeyen"];
 }
 
+/** `sonSayim`: bölümün son bölüm sayımı. Eski sayıma o bölüm seçilirse ikisi aynı yerdir, hesapta yenisi geçerlidir */
+export interface ToplamaBolumu extends NumaraliBolum {
+  sonSayim?: number;
+}
+
 /** Seçim listesinin okuduğu: sayımların hazır gelen adları (seçilemeyende boş) ve yerin bölümleri */
 interface BolumEkrani {
   sayimlar: readonly { id: number; ad: string }[];
-  adlar: readonly NumaraliBolum[];
+  adlar: readonly ToplamaBolumu[];
 }
 
 /** Sıradaki numara: yerin verilmiş numaralarını, sayımların hazır gelenlerini (işaretsizler de) ve bu ekranda eklenenleri atlar */
@@ -588,20 +593,28 @@ function siradakiBolum(s: Pick<EkranSecimi, "bolumler">, e: BolumEkrani, dil: st
 }
 
 /**
- * Seçim, sayfanın bugünkü verisiyle: adıyla duran bölüm bu arada kaydedildiyse kimliğini alır, yeni gelen sayım hazır adını. O adı bu
- * ekranda başka sayım aldıysa sıradaki numarayı: iki sayım kendiliğinden aynı bölüme düşmez
+ * Seçim, sayfanın bugünkü verisiyle. Adıyla duran bölüm bu arada kaydedildiyse: sunucu onu bu sayıma hazır getiriyorsa (aynı sayımlar
+ * başka ekrandan toplandı) kimliğini alır, yoksa başka yerindir ve sayım sıradaki numaraya geçer (aynı yer denen sayımlar birlikte);
+ * o bölümde sayılanla birbirinin yerine geçmez. Yeni gelen sayım hazır adını, onu bu ekranda başka sayım aldıysa sıradaki numarayı alır
  */
 export function bolumleriTazele(s: EkranSecimi, e: BolumEkrani, dil: string): EkranSecimi {
   const coz = (b: SecilenBolum): SecilenBolum => {
     const k = typeof b === "string" ? adinBolumu(b, e.adlar) : null;
     return k?.durum === "var" || k?.durum === "arsiv" ? k.bolum.id : b;
   };
-  const bolumler = Object.fromEntries(Object.entries(s.bolumler).map(([id, b]) => [id, coz(b)]));
-  for (const x of e.sayimlar) {
-    if (!x.ad || x.id in bolumler) continue;
-    const b = coz(x.ad);
+  const hazir = new Map(e.sayimlar.flatMap((x) => (x.ad ? [[x.id, coz(x.ad)] as const] : [])));
+  const secilenler = Object.entries(s.bolumler).map(([id, b]) => ({ id: Number(id), b, simdi: coz(b) }));
+  const bolumler: Record<number, SecilenBolum> = Object.fromEntries(secilenler.flatMap((x) => (x.simdi === x.b ? [[x.id, x.b]] : [])));
+  const kaydedilen = new Map<SecilenBolum, SecilenBolum>();
+  for (const { id, b, simdi } of secilenler) {
+    if (simdi === b) continue;
+    if (!kaydedilen.has(simdi)) kaydedilen.set(simdi, secilenler.some((x) => x.simdi === simdi && hazir.get(x.id) === simdi) ? simdi : siradakiBolum({ bolumler }, e, dil));
+    bolumler[id] = kaydedilen.get(simdi)!;
+  }
+  for (const [id, b] of hazir) {
+    if (id in bolumler) continue;
     const alindi = typeof b === "string" && Object.values(bolumler).some((y) => bolumAnahtari(y) === bolumAnahtari(b));
-    bolumler[x.id] = alindi ? siradakiBolum({ bolumler }, e, dil) : b;
+    bolumler[id] = alindi ? siradakiBolum({ bolumler }, e, dil) : b;
   }
   return { ...s, bolumler };
 }
@@ -609,11 +622,17 @@ export function bolumleriTazele(s: EkranSecimi, e: BolumEkrani, dil: string): Ek
 export const ilkSecim = (e: { sayimlar: readonly { id: number; isaretli: boolean; ad: string }[]; adlar: BolumEkrani["adlar"]; baslangic: Pick<ToplamaGirdisi, "ayni" | "fisler" | "secilmeyen"> }, dil: string): EkranSecimi =>
   bolumleriTazele({ secilen: e.sayimlar.filter((x) => x.isaretli).map((x) => x.id), bolumler: {}, ...e.baslangic }, e, dil);
 
+/** Sayımın yeni bölümünün, bu arada başka yer için açıldığından bırakılan numarası (`bolumleriTazele`); seçime dokununca biter */
+export function birakilanNumara(onceki: EkranSecimi, simdi: EkranSecimi, belge: number): string | null {
+  const [a, b] = [onceki.bolumler[belge], simdi.bolumler[belge]];
+  return typeof a === "string" && typeof b === "string" && a !== b ? a : null;
+}
+
 export interface BolumSecenegi {
   /** Kayıtlı bölümün kimliği; toplanırken açılacaksa eksi sırası */
   id: number;
   ad: string;
-  /** Bu bölümü seçmiş işaretli sayımlar */
+  /** Bu bölümün sayımları, eskiden yeniye: seçmiş işaretli sayımlar ve son bölüm sayımı */
   sayimlar: number[];
 }
 /**
@@ -632,11 +651,13 @@ export function bolumSecenekleri(s: EkranSecimi, e: BolumEkrani, dil: string): {
     out.set(k, x);
   };
   const hazir = bolumleriTazele({ ...s, bolumler: {} }, e, dil).bolumler;
-  for (const x of e.adlar) if (!x.arsiv) ekle(x.id);
-  for (const id of [...s.secilen].sort((a, b) => a - b)) {
+  for (const x of e.adlar) if (!x.arsiv) ekle(x.id, x.sonSayim);
+  for (const id of s.secilen) {
     ekle(hazir[id]);
-    ekle(s.bolumler[id], id);
+    ekle(s.bolumler[id]);
+    ekle(s.bolumler[yerininSayimlari(s, id).at(-1)!], id);
   }
+  for (const x of out.values()) x.sayimlar.sort((a, b) => a - b);
   return { bolumler: bolumleriSirala([...out.values()], dil), yeni: siradakiBolum(s, e, dil) };
 }
 
@@ -660,19 +681,37 @@ export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
   return { ...s, secilmeyen: [...s.secilmeyen.filter((x) => x[0] !== y.belge), [y.belge, y.yanit]] };
 }
 
+/**
+ * Bölümü listeden seçilince. Bölümü aynı olan ya da daha yeni sayımla verilmiş "aynı yer" yanıtı kalkar, yoksa seçim o sayımın bölümüne
+ * geri dönerdi; gerekirse yeniden sorulur. Bölümü ayrı duran eskisi yenisini izlemeyi sürdürür
+ */
+export function bolumSec(s: EkranSecimi, belge: number, b: SecilenBolum): EkranSecimi {
+  const anahtar = (id: number) => bolumAnahtari(s.bolumler[id] ?? "");
+  const kalkar = ([eski, yeni, yanit]: EkranSecimi["ayni"][number]) => yanit === "ayni" && (eski === belge || (yeni === belge && anahtar(eski) === anahtar(yeni)));
+  return { ...s, ayni: s.ayni.filter((x) => !kalkar(x)), bolumler: { ...s.bolumler, [belge]: b } };
+}
+
+const yerAnahtari = (s: EkranSecimi, id: number) => bolumAnahtari(s.bolumler[id] ?? "") || `#${id}`;
+/** Sayımla aynı yer denen (aynı bölüm seçilen ya da soruya öyle yanıtlanan) işaretli sayımlar, kendisiyle, eskiden yeniye */
+function yerininSayimlari(s: EkranSecimi, belge: number): number[] {
+  const ciftler = s.ayni.flatMap(([a, b, yanit]) => (yanit === "ayni" && s.secilen.includes(a) && s.secilen.includes(b) ? [[a, b] as const] : []));
+  return [...ayniYerinSayimlari(belge, [...ciftler, ...adiAyniCiftler(s.secilen.map((id) => [id, yerAnahtari(s, id)] as const))])].sort((a, b) => a - b);
+}
+
 export interface AyniYerdekiler {
-  /** Eskiden yeniye, kendisiyle */
+  /** Eskiden yeniye, kendisiyle; bölümün son bölüm sayımı da */
   sayimlar: number[];
-  /** En yenisi: bölümü ve bulduğu adetler geçerlidir */
+  /** En yenisi: bulduğu adetler geçerlidir */
   gecerli: number;
-  /** Sorunun yanıtıyla bağlandı, bölümü `gecerli`ninkidir: kendi seçimi kapalıdır, yanıt değişince geri gelir */
+  /** Sorunun yanıtıyla bağlandı, bölümü işaretlilerin en yenisininkidir: kendi seçimi kapalıdır, yanıt değişince geri gelir */
   kilitli: boolean;
 }
-/** Aynı yer iki kez sayıldıysa (iki sayıma aynı bölüm seçildi ya da soruya öyle yanıtlandı) o sayımlar; bir kez sayıldıysa null */
-export function ayniYer(s: EkranSecimi, belge: number): AyniYerdekiler | null {
-  const anahtar = (id: number) => bolumAnahtari(s.bolumler[id] ?? "") || `#${id}`;
-  const ciftler = s.ayni.flatMap(([a, b, yanit]) => (yanit === "ayni" && s.secilen.includes(a) && s.secilen.includes(b) ? [[a, b] as const] : []));
-  const sayimlar = [...ayniYerinSayimlari(belge, [...ciftler, ...adiAyniCiftler(s.secilen.map((id) => [id, anahtar(id)] as const))])].sort((a, b) => a - b);
-  const gecerli = sayimlar.at(-1)!;
-  return sayimlar.length > 1 ? { sayimlar, gecerli, kilitli: anahtar(gecerli) !== anahtar(belge) } : null;
+/** Aynı yer iki kez sayıldıysa (iki sayıma aynı bölüm seçildi, soruya öyle yanıtlandı ya da bölüm ayrıca sayıldı) o sayımlar; yoksa null */
+export function ayniYer(s: EkranSecimi, belge: number, bolumler: readonly ToplamaBolumu[]): AyniYerdekiler | null {
+  const isaretliler = yerininSayimlari(s, belge);
+  const yenisi = isaretliler.at(-1)!;
+  const bolum = s.bolumler[yenisi];
+  const sonSayim = typeof bolum === "number" ? bolumler.find((x) => x.id === bolum)?.sonSayim : undefined;
+  const sayimlar = sonSayim === undefined ? isaretliler : [...isaretliler, sonSayim].sort((a, b) => a - b);
+  return sayimlar.length > 1 ? { sayimlar, gecerli: sayimlar.at(-1)!, kilitli: yerAnahtari(s, yenisi) !== yerAnahtari(s, belge) } : null;
 }

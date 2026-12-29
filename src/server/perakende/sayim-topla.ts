@@ -38,6 +38,7 @@ import {
   type SayimSecimi,
   type SupheGrubu,
   type SupheNedeni,
+  type ToplamaBolumu,
   type ToplamaGirdisi,
   type ToplamaMali,
   type ToplamaSatiri,
@@ -697,7 +698,7 @@ export interface ToplamaEkrani {
   /** Eskiden yeniye */
   sayimlar: ToplamaSayimSatiri[];
   /** Yerin bölümleri, arşivdekiler ve eski numaralarıyla */
-  adlar: NumaraliBolum[];
+  adlar: ToplamaBolumu[];
   /** Son toplama ve yanıtları: ekran onunla başlar, iptal edilmiş olsa da (adları ikinci kez yazılmasın) */
   onceki: number | null;
   /** O toplama stoğa yazılmadı (iptal, geri çekme) */
@@ -746,7 +747,10 @@ export async function toplamaEkrani(kisi: StokKisisi, subeId: string, yer: Yer, 
       isaretli: isaretli(x),
       ad: adlar.get(x.id) ?? "",
     })),
-    adlar: bolumler.map((x) => ({ id: x.id, ad: x.ad, ...(x.arsiv ? { arsiv: true } : {}), ...(x.eskiNumaralar ? { eskiNumaralar: x.eskiNumaralar } : {}) })),
+    adlar: bolumler.map((x) => {
+      const son = x.arsiv ? undefined : hepsi.findLast((y) => y.bolumSayimi && !y.toplama && gercek(y) && y.sb?.bolumler.some((z) => z.id === x.id && z.durum !== "sayilmadi"));
+      return { id: x.id, ad: x.ad, ...(x.arsiv ? { arsiv: true } : {}), ...(x.eskiNumaralar ? { eskiNumaralar: x.eskiNumaralar } : {}), ...(son ? { sonSayim: son.id } : {}) };
+    }),
     onceki: onceki?.id ?? null,
     ...(onceki && !gercek(onceki) && onceki.id !== acik?.id ? { oncekiYazilmadi: true as const } : {}),
     ...(gec === undefined ? {} : { gec }),
@@ -794,6 +798,8 @@ export interface Toplanmayan {
 
 export interface ToplamaOnizlemesi {
   hatalar: [belge: number, neden: AdHatasi][];
+  /** Adıyla, yani yeni diye gelen bölüm kayıtlı: ekranın listesi eski, bölüm başka yerin olabilir. Ekran sayfayı yeniler */
+  listeEski?: true;
   /** Arşivdeki, toplanınca geri alınacak adlar */
   geriAlinan: string[];
   /** Bölümlerin adları; yeni açılacaklar eksi kimlikle */
@@ -894,6 +900,7 @@ export async function toplamaOnizle(kisi: StokKisisi, subeId: string, yer: Yer, 
   for (const x of satirlar) if (x.grup) suphe[x.grup]++;
   return {
     ...bosOnizleme,
+    ...(c.g.secilen.some((x) => "ad" in x && c.bolumler.get(x.belge)! > 0) ? { listeEski: true as const } : {}),
     geriAlinan: c.kayitli.filter((x) => x.arsiv && p.secilen.some((y) => y[1] === x.id) && geriGelir(p, x.id)).map((x) => x.ad),
     adlar: [...gecen].flatMap((id) => (adOf.has(id) ? [[id, adOf.get(id)!] as [number, string]] : [])),
     sorular: p.sorular,

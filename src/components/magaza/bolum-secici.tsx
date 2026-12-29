@@ -215,6 +215,7 @@ export function BolumSecici({
   ad,
   etiket,
   aciklama,
+  altYazi,
   disabled,
   bolumsuzYok,
   yeni,
@@ -234,6 +235,8 @@ export function BolumSecici({
   etiket?: string;
   /** Pencerenin başında, listenin üstünde */
   aciklama?: string;
+  /** Düğmenin altında duran yazıların `id`leri: düğmeyle okunur */
+  altYazi?: string;
   disabled?: boolean;
   bolumsuzYok?: boolean;
   yeni?: YeniBolumler;
@@ -285,6 +288,7 @@ export function BolumSecici({
       onClick={() => setAcik(true)}
       aria-haspopup="dialog"
       aria-label={etiket ? `${etiket}, ${m.bolum}: ${ad}` : undefined}
+      aria-describedby={altYazi}
       data-bolum-secici={secili ?? "yok"}
       className="flex min-h-14 w-full cursor-pointer touch-manipulation items-center gap-3 rounded-card bg-sunken px-4 py-2 text-left ring-1 ring-line ring-inset hover:bg-line/40 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
     >
