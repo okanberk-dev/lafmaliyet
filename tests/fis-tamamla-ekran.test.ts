@@ -14,6 +14,7 @@ import { before, beforeEach, test } from "node:test";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import type { ComponentProps, Context, ReactElement, ReactNode } from "react";
 
+import type { SayilanYer } from "../src/server/perakende/stok-belgesi";
 import type { OkutmaBolumuSecimi } from "../src/lib/perakende/depo-bolumu";
 
 import { sahne, yazi, type Sahne } from "./helpers/kanca-sahnesi";
@@ -33,6 +34,8 @@ let istekler: OkutmaBolumuSecimi[] = [];
 let ag: "yazildi" | "yazilmadi" | null = null;
 /** Pencerenin verisi okunamıyor */
 let onizlemeYok = false;
+/** Belge açıldıktan sonra aynı yerde sayılmış ürünler */
+let sayildi: SayilanYer[] | undefined;
 
 const kopuk = () => Promise.reject(new TypeError("Failed to fetch"));
 const sorulanlar = () => [...new Set(Object.values(okutmalar).filter((o) => o.bolum === null).map((o) => o.urunId))].sort();
@@ -55,6 +58,7 @@ before(async () => {
               simdi: new Date().toISOString(),
               ozet: { urun: 1, adet: 1 },
               engeller: [],
+              ...(sayildi ? { sayildi } : {}),
               bolumSorulari: sorulanlar().map((urunId) => ({ urunId, ad: `Product ${urunId}`, adet: 1, bolumler: [{ id: A, ad: "Shelf A" }, { id: B, ad: "Shelf B" }] })),
             },
           },
@@ -81,7 +85,7 @@ before(async () => {
 });
 beforeEach(() => {
   okutmalar = { o1: { urunId: 7, bolum: null } };
-  [tamamlanan, istekler, ag, onizlemeYok] = [[], [], null, false];
+  [tamamlanan, istekler, ag, onizlemeYok, sayildi] = [[], [], null, false, undefined];
 });
 
 const otur = async () => {
@@ -119,6 +123,7 @@ async function pencere() {
     yanit: () => ogeler("data-bolum-yaniti").map((e) => e.props["data-bolum-yaniti"]),
     hata: () => (soru?.bul((e) => e.props.role === "alert") ?? []).map((e) => yazi(e)).join("|"),
     not: () => ogeler("data-bolum-sorulmuyor").map((e) => yazi(e)).join("|"),
+    sayildi: () => ogeler("data-sayildi-uyarisi").map((e) => [e.props["data-sayildi-uyarisi"], yazi(e)]),
     acikMi: () => !ogeler("data-tamamla-onay")[0].props.disabled,
   };
 }
@@ -205,3 +210,19 @@ for (const durum of ["yazildi", "yazilmadi"] as const)
       assert.deepEqual(istekler.at(-1), { okutmaIds: ["o1"] });
     }
   });
+
+test("belge açıldıktan sonra sayılan ürünler iki uçta ayrı söylenir, Tamamla açık kalır", async () => {
+  okutmalar = {};
+  sayildi = [
+    { yon: "cikis", yer: null, sayimlar: [6], urunler: ["Product 7"] },
+    { yon: "giris", yer: "Shelf store", sayimlar: [4, 5], urunler: ["Product 7", "Product 8"] },
+  ];
+  const p = await pencere();
+  const [cikis, giris] = p.sayildi();
+  assert.deepEqual([cikis[0], giris[0]], ["cikis", "giris"]);
+  assert.match(String(cikis[1]), /1 product on this document was counted.*: Count #6\).*takes them off stock twice/);
+  assert.match(String(giris[1]), /2 products on this document were counted.*\(Shelf store: Count #4, Count #5\).*adds them to stock twice.*Product 7.*Product 8/);
+  assert.equal(p.acikMi(), true);
+  await p.bas("data-tamamla-onay");
+  assert.equal(tamamlanan.length, 1);
+});

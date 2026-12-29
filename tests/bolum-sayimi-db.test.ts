@@ -23,6 +23,7 @@ import { BOLUM_ACIK_BELGE, BOLUM_ARSIVDE, BOLUM_YOK } from "../src/lib/perakende
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { gerekenIsaretler } from "../src/lib/perakende/onay-noktalari";
 import * as s from "../src/server/db/schema";
+import { bolumBelgeleriniYanitla } from "./helpers/bakilmis-onay";
 import { A, B, ORNEKLER, rastgele } from "./helpers/bolum-dunyasi";
 import { ZamanliKasa } from "./helpers/zamanli-kasa";
 
@@ -172,7 +173,7 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
   };
   const bitir = (id: number) => b.sayimiBitir(kisi.personel, id, db);
   const bosDe = (id: number, ...bolumler: number[]) => bs.sayimBolumleriniYaz(kisi.personel, id, { durumlar: bolumler.map((x) => ({ id: x, durum: "bos" as const })) }, db);
-  /** Onay ekranını okuyup yanıtlayan ve bütün kutuları işaretleyen yetkili */
+  /** Onay ekranını okuyup yanıtlayan ve bütün kutuları işaretleyen yetkili; belge sorusuna kasanın yanıtını verir (tests/bolum-sayimi-belgeleri-db.test.ts) */
   const ekran = async (id: number, c: BolumOnayCevaplari = {}) => {
     const o = (await bs.bolumOnayiOku(kisi.mudur, id, SUBE, db))!;
     assert.ok(o, "onay ekranı açık");
@@ -181,6 +182,7 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     return { o, satirlar, engel: onayEngeli(satirlar, c, o.tamami), ...bolumOnayBulgulari(satirlar, { onceki: new Map(o.onceki), telefonlar: o.telefonlar, yolda: o.yolda, bilinmeyenler }) };
   };
   const onayla = async (id: number, c: BolumOnayCevaplari = {}, bakilan?: string[]) => {
+    await bolumBelgeleriniYanitla(bs, kisi.mudur, id, db);
     const { surum } = await belgeOku(id);
     const e = await ekran(id, c);
     return b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar: "degistirme", surum, bakilan: bakilan ?? e.isaretler, bolum: c as Parameters<typeof b.sayimiOnayla>[2]["bolum"] }, db);

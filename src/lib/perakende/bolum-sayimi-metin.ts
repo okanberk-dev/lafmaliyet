@@ -153,6 +153,7 @@ export interface BolumSayimiMetinleri {
       simdi: (n: number) => string;
       bulunamadi: (kayitli: number) => string;
       birakildi: (kayitli: number) => string;
+      cikmis: (n: number) => string;
       bolumsuzden: (n: number) => string;
       bolumsuzEksi: (n: number) => string;
       degismez: string;
@@ -196,7 +197,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
       hepsi: "Hepsini seç",
       hicbiri: "Seçimi kaldır",
       not: "Bugün sayacağınız bütün bölümleri işaretleyin; bu sayım kasaya işlenmeden yenisi açılamaz",
-      transfer: "Önce açık transferleri tamamlayın: raftan alınmış ama tamamlanmamış mal stoktan iki kez düşer",
+      transfer: "Önce açık transferleri tamamlayın: sayım onaylandıktan sonra tamamlanan transferin malı stoktan iki kez düşebilir",
       secin: "Sayılacak en az bir bölüm seçin",
       kapsam: { tam: "Deponun bütün rafları", kategori: "Bu kategorilerin bütün bölümleri", bolum: "Yalnız seçtiğiniz bölümler, öteki bölümler değişmez" },
       tamNotu: "Aynı ürün iki raftaysa ikisini de bu sayımda okutun; sonraki sayım bu yerdeki adedin yerine geçer",
@@ -308,6 +309,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         simdi: (n) => `sonraki giriş ve çıkışla ${tr(n)}`,
         bulunamadi: (k) => `kayıtlı ${tr(k)}, bulunamadı`,
         birakildi: (k) => `kayıtlı ${tr(k)}, olduğu gibi kalır`,
+        cikmis: (n) => `${tr(n)} adet sayılmadan önce çıkmış`,
         bolumsuzden: (n) => `Bölümsüz'den ${tr(n)} adet yerleşir`,
         bolumsuzEksi: (n) => `Bölümsüz'deki eksiden ${tr(n)} adet kapanır`,
         degismez: "depo toplamı değişmez",
@@ -354,7 +356,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
       hepsi: "Select all",
       hicbiri: "Clear selection",
       not: "Tick every section you'll count today; a new count can't start until the till has applied this one",
-      transfer: "Complete open transfers first: goods already taken off the shelf would be deducted twice",
+      transfer: "Complete open transfers first: goods on a transfer completed after the count is approved can be deducted twice",
       secin: "Choose at least one section to count",
       kapsam: { tam: "Every shelf in the stockroom", kategori: "Every section of these categories", bolum: "Only the sections you choose, the others don't change" },
       tamNotu: "If a product is on two shelves, scan both in this count; the next count replaces the quantity in this place",
@@ -466,6 +468,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         simdi: (n) => `${en(n)} after later movements`,
         bulunamadi: (k) => `on record ${en(k)}, not found`,
         birakildi: (k) => `on record ${en(k)}, stays as it is`,
+        cikmis: (n) => `${en(n)} left before the count`,
         bolumsuzden: (n) => `${adetler(n)} placed from No section`,
         bolumsuzEksi: (n) => `${adetler(n)} of the minus in No section closed`,
         degismez: "stockroom total doesn't change",

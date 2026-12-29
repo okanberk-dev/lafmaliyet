@@ -270,7 +270,7 @@ const yazildi = (r: ToplamaSatiri) => !r.kasadaYok && !r.ret && r.uygulanmadi ==
 function bolumSayimininBuldugu(h: BolumHesabi): Bulunan | null {
   if (h.yer) return satirinBulunani({ ...h, yer: h.yer });
   const r = bolumSonucu(h, h.cevap ?? {});
-  return r.durum === "tamam" ? { sayilan: r.sonra } : null;
+  return r.durum === "tamam" ? { sayilan: r.sonra, ...(h.icinde ? { icinde: h.icinde } : {}) } : null;
 }
 
 const YOK: ReadonlySet<number> = new Set();

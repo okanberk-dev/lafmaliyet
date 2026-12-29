@@ -38,6 +38,9 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - "Sayımları topla": son seçilen sayımda kasanın tanımadığı ürüne haftalar sonra mal gelirse o belge de sorulur ve sorunun sayısına girer, oysa ürün
   iki yanıtta da "Toplanmayanlar"da kalır. Yanlış stok yazmaz, gereksiz sorudur (`src/server/perakende/sayim-topla.ts` `girmemis`).
 - "Sayımları topla": geç tamamlanan çıkış belgesinin o sayımda bulunmayan ürünü sorulmaz, rakamı kesin görünüp yanlış olabilir (eski davranış, seyrek).
+- Bölüm sayımı: belgede sayılmayan bir bölüme yazılıp aslında sayılan bölüme konan mal, orada aynı kadar kayıp varsa sorulmaz ve kaybı örter; bölüm sayılınca
+  düzelir. Bilerek böyle, her mal kabulde gereksiz soru çıkmasın diye (docs/MAGAZA-STOK.md §16 › Bilinen sınırlar).
+- Bölüm sayımı: eksi stoklu ürünü "baştan sayın"a düşüren mal kabul sonradan geri çekilirse ekran "baştan sayın"da kalır; baştan sayılınca doğru biter.
 - Dosyada barkod yerine yalnız rakamdan oluşan sorunlu bir numara (hane sayısı ya da son hanesi tutmuyor) varsa kayıtlı geçerli barkodun yerine yine yazılır, önizleme söyler:
   etiketin kendisi hatalı basılmış olabilir (docs/PERAKENDE-KATALOG.md §10.16). Harfli kod 0.195.1'den beri yazılmaz.
 - Açma isteğinin numarası açık formda durur: yanıt kaybolduktan sonra formdan çıkılıp dönülürse ikinci mal belgesi açılabilir (mal kabulde aynı fatura numarası sorulur) (docs/MAGAZA-STOK.md §12 › Açma isteğinin numarası).
@@ -45,13 +48,11 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - Sayım toplamanın üç küçük açığı: [kontrol-listesi.md](kontrol-listesi.md) A6.
 - Mağaza ekranlarından genel hata cümlesi kalanlar: bölüm notları, toplu bölüm ekleme, depo bölümleri, etiket penceresi, toplu işlem, ürün arşivi, ürün formu.
 
-## Açık kalan önemli sınır: bölüm sayımında soru yok
+## Bölüm sayımında belge sorusu (0.198.0, bitti)
 
-"Bu mal sayılan adetlerin içinde mi?" yalnız tam ve kategori sayımında sorulur (`sayim-belgeleri.ts` `belgeSorulari`). 0.192.0'dan beri sayım formu "Bölüm sayımı"
-seçili açıldığından korunmayan yol varsayılan yol oldu. Birleştirmenin incelemesinde denendi: Mağaza'da kasa 48, 18 adet depoya gitmiş, 30 sayılmış, transfer sayımdan
-sonra tamamlanmış; bölüm sayımında uyarısız 12 kalır, tam sayımda sorulur ve 30 kalır. Depoda 5 sayılıp mal kabulü sonra tamamlanırsa 10 olur, doğrusu 5. Hesap 0.193.0'dan
-önce de böyleydi, yayın bozmadı. **Yapılacak:** soru bölüm sayımının onayına da gelsin (`bolum-onayi`, `bolum_hesabi`); o zamana kadar onay ekranı en azından sayımdan
-sonra tamamlanan belgeyi söylesin. Sahibe söylendi; sürüm notu ve MAGAZA-STOK.md §11 sınırı yazar.
+Okutulduktan sonra tamamlanan belge artık bölüm sayımının onayında da sorulur; çıkan malın sorusu orada "sayılmadan önce mi çıktı?"dır (Mağaza'da kasa 48, 18 depoya gitmiş, 30 sayılmış: 30 kalır; depoda 5 sayılıp
+mal kabulü sonra tamamlanan: 5 kalır). Ters sırada (sayım onaylandıktan sonra tamamlanan eski belge) Tamamla penceresi uyarır, engellemez. Kurallar
+docs/MAGAZA-STOK.md §11 ve §16 › Okutulduktan sonra tamamlanan belge; saf kural `src/lib/perakende/bolum-belgeleri.ts`.
 
 ## Başka oturumda: seçmeli bölüm
 

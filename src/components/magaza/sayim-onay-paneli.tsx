@@ -21,8 +21,9 @@ import { farkDegeriniYaz, onayMetinleri, type DegerMetni, type DegerParasi } fro
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
-import { stokSayimBelgesiniYanitla, stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
+import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 
+import { useBelgeSorulari } from "./belge-yaniti";
 import { DenemeUyarisi } from "./deneme-uyarisi";
 import { OnayNoktalariBlogu } from "./onay-noktalari";
 import { SayimEylemleri } from "./sayim-eylemleri";
@@ -147,26 +148,7 @@ export function SayimOnayPaneli({
     });
   };
 
-  /** Yazılan yanıt, sayfa yeni sürümle gelene dek seçili görünür */
-  const [yazilan, setYazilan] = useState<{ surum: number; belge: number; icinde: boolean } | null>(null);
-  const [soruHatasi, setSoruHatasi] = useState<{ belge: number; hata: SayimEylemHatasi } | null>(null);
-  const belgeyiYanitla = (belge: number, icinde: boolean) => {
-    setSoruHatasi(null);
-    setYazilan({ surum, belge, icinde });
-    basla(async () => {
-      try {
-        const r = await stokSayimBelgesiniYanitla(belgeId, { belge, icinde, surum });
-        if (r.ok) {
-          router.refresh();
-          return;
-        }
-        setSoruHatasi({ belge, hata: sayimEylemHatasi(r.error) });
-      } catch {
-        setSoruHatasi({ belge, hata: { kod: "genel", metin: "" } });
-      }
-      setYazilan(null);
-    });
-  };
+  const sorular = useBelgeSorulari({ belgeId, surum, dil, bekliyor, basla });
   const hataMetni = (h: SayimEylemHatasi) => (h.kod === "genel" && !h.metin ? genelMetin(dil) : om.hata(h));
 
   const yenidenYukle = (
@@ -174,20 +156,6 @@ export function SayimOnayPaneli({
       {om.yenidenYukle}
     </Button>
   );
-  const soruUyarisi = soruHatasi
-    ? {
-        belge: soruHatasi.belge,
-        uyari: (
-          <div className="flex flex-col items-start gap-2" data-soru-hatasi={soruHatasi.belge}>
-            <Uyari ton="bad" alert>
-              {hataMetni(soruHatasi.hata)}
-            </Uyari>
-            {yenidenYukle}
-          </div>
-        ),
-      }
-    : null;
-
   const secenek = (deger: SayilmayanlarKarari, ad: string, aciklama: string) => (
     <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
       <input type="radio" name={`sayilmayanlar-${belgeId}`} value={deger} checked={karar === deger} onChange={() => kararVer(deger)} className="mt-1 size-5 accent-[var(--color-accent)]" data-karar={deger} />
@@ -233,7 +201,7 @@ export function SayimOnayPaneli({
           <Checkbox label={bm.sayim.onayKutusu} checked={bolumlerBos} onChange={(e) => setBosSurum(e.target.checked ? surum : null)} className="min-h-11" data-bolumler-bos="" />
         </div>
       ) : null}
-      {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yerel={yerel} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} sorular={{ yanitla: belgeyiYanitla, yazilan: yazilan?.surum === surum ? yazilan : null, kapali: bekliyor, hata: soruUyarisi }} /> : null}
+      {noktalar ? <OnayNoktalariBlogu noktalar={noktalar} karar={karar} isaretli={isaretli} isaretle={isaretle} dil={dil} yerel={yerel} yol={`${MAGAZA_SAYIM_YOLU}/${belgeId}`} sorular={sorular} /> : null}
       {telefonlaSayildi ? (
         <p className="text-sm text-ink-mute" data-telefon-notu="">
           {onayNoktalariMetni[dil].cevrimdisiNotu}

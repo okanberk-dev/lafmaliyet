@@ -2,13 +2,14 @@ import "server-only";
 
 import { eq, sql } from "drizzle-orm";
 
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { bitisteKalan, gecerliYanitlar, sayimdanOnce, sonrakiBelgeler, yanitliRakam, type BelgeYaniti, type SonrakiBelge, type SonrakiSatir } from "@/lib/perakende/sayim-belgeleri";
 import { BELGE_DEGISTI, sifirlamayaGirer, type OnaySatiri } from "@/lib/perakende/sayim-onay";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { UserError } from "@/server/user-error";
 
-import { subeninOrtakKodlulari } from "./bolum-sayimi";
-import { belgeEtiketi, belgeKapisi, belgeKilitle, bildirimSirasi, gecisDenetle, gecmiseYaz, kisiKapisi, subeKilitle, yeniSurumle, type Belge, type EylemSonucu, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
+import { bolumBelgesiniYanitla, subeninOrtakKodlulari } from "./bolum-sayimi";
+import { belgeEtiketi, belgeKapisi, belgeKilitle, bildirimSirasi, gecisDenetle, gecmiseYaz, kisiKapisi, sayimiKasayaDondur, subeKilitle, yeniSurumle, type Belge, type EylemSonucu, type Exec, type StokKisisi, type Tx } from "./stok-belgesi";
 import { sayimdaAyrilir } from "./tam-sayim";
 import { yerde } from "./yer";
 import { canli, dizi, ms } from "./yer-toplami";
@@ -110,7 +111,7 @@ export interface BelgeSorulari {
   eskidi: boolean;
 }
 
-/** Onay bekleyen düz sayımın soruları; bölüm sayımının hesabı mal hareketlerini kendisi izler */
+/** Onay bekleyen düz sayımın soruları. Bölüm sayımınınki satırlarının hesabından çıkar (./bolum-sayimi.ts `bolumunBelgeleri`) */
 export async function belgeSorulari(db: Exec, b: Belge): Promise<BelgeSorulari> {
   if (b.sayimBolumleri) return { belgeler: [], eskidi: false };
   const satirlar = await satirlariOku(db, b);
@@ -214,18 +215,19 @@ export async function sifirlamayiYaz(tx: Tx, belgeId: number, l: readonly { urun
 export async function sayimBelgesiniYanitla(kisi: StokKisisi, belgeId: number, girdi: { belge: number; icinde: boolean; surum?: number | null }, db: DB = getDb()): Promise<EylemSonucu> {
   kisiKapisi(kisi, "stok.onay");
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
-  return db.transaction(async (tx) => {
+  const sonuc = await db.transaction(async (tx) => {
     await subeKilitle(tx, belge.branchId);
     await bildirimSirasi(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     gecisDenetle(kisi, "onayla", b, girdi.surum);
-    const satirlar = b.sayimBolumleri ? [] : await satirlariOku(tx, b);
-    const sorulan = satirlar.filter((x) => x.bugunku.some((y) => y.belge === girdi.belge));
-    if (!sorulan.length) throw new UserError(BELGE_DEGISTI);
-    const yanitlar = satirlar.map((satir) => ({ satir, yanitlar: gecerliYanitlar(satir.yazili, satir.bugunku, girdi) })).filter((x) => x.satir.yazili.length || x.yanitlar.length);
-    await yanitlariYaz(tx, b.id, yanitlar);
+    const l = b.sayimBolumleri ? await bolumBelgesiniYanitla(tx, b, girdi) : await duzSayimdaYanitla(tx, b, girdi);
+    if (l === "kasa") {
+      await sayimiKasayaDondur(tx, b, "kasada", b.kasaBildirimleri, new Date());
+      await gecmiseYaz(tx, kisi, b.branchId, "Bölüm sayımı yeniden kasaya gitti", `${belgeEtiketi(b)}: sayım sürerken ${b.depoId === null ? "Mağaza'da" : "bu depoda"} bir belge uygulandı, fark yeniden hesaplanacak`);
+      return { hata: b.depoId === null ? magazaHata.tr.belge.bolumSayimi.kasayaDonduMagaza : magazaHata.tr.belge.bolumSayimi.kasayaDondu };
+    }
+    if (!l.length) throw new UserError(BELGE_DEGISTI);
     const surum = await surumAtlat(tx, b);
-    const l = sorulan.map((x) => x.bugunku.find((y) => y.belge === girdi.belge)!);
     const adet = l.reduce((n, x) => n + Math.abs(x.adet), 0);
     const once = sayimdanOnce([girdi.belge, l[0].adet, girdi.icinde ? 1 : 0]);
     await gecmiseYaz(
@@ -233,8 +235,20 @@ export async function sayimBelgesiniYanitla(kisi: StokKisisi, belgeId: number, g
       kisi,
       b.branchId,
       "Sayımda belge yanıtlandı",
-      `${belgeEtiketi(b)}: ${belgeEtiketi({ id: girdi.belge, tur: l[0].tur })} ile ${l[0].adet > 0 ? "gelen" : "çıkan"} ${l.length} ürün (${adet} adet) sayılan adetlerin içinde${girdi.icinde ? "" : " değil"}; beklenen ${once ? "bu belgeyle düzeltildi" : "kasanın bildirdiği"}`,
+      `${belgeEtiketi(b)}: ${belgeEtiketi({ id: girdi.belge, tur: l[0].tur })} ile ${l[0].adet > 0 ? "gelen" : "çıkan"} ${l.length} ürün (${adet} adet) ${b.sayimBolumleri && l[0].adet < 0 ? (once ? "sayılan bölümlerden sayılmadan önce çıkmış" : "sonra çıkmış ya da sayılmayan yerdeymiş") : `sayılan adetlerin içinde${girdi.icinde ? "" : " değil"}`}; beklenen ${once ? "bu belgeyle düzeltildi" : "kasanın bildirdiği"}`,
     );
     return { id: b.id, durum: b.durum as EylemSonucu["durum"], surum };
   });
+  // İşlemin dışında: kasaya dönüş yazılı kalır
+  if ("hata" in sonuc) throw new UserError(sonuc.hata!);
+  return sonuc;
+}
+
+/** Yanıtı düz sayımın satırlarına yazar; dönen: yanıtlanan ürünlerin belge satırları */
+async function duzSayimdaYanitla(tx: Tx, b: Belge, girdi: { belge: number; icinde: boolean }): Promise<Pick<SonrakiSatir, "tur" | "adet">[]> {
+  const satirlar = await satirlariOku(tx, b);
+  const sorulan = satirlar.flatMap((x) => x.bugunku.filter((y) => y.belge === girdi.belge));
+  if (!sorulan.length) return [];
+  await yanitlariYaz(tx, b.id, satirlar.map((satir) => ({ satir, yanitlar: gecerliYanitlar(satir.yazili, satir.bugunku, girdi) })).filter((x) => x.satir.yazili.length || x.yanitlar.length));
+  return sorulan;
 }

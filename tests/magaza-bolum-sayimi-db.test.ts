@@ -23,7 +23,7 @@ import { bolumOnayBulgulari, onayEngeli, onayiHesapla, type BolumOnayCevaplari }
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { okutmaGonderimiSemasi } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
-import { bakilmisOnay } from "./helpers/bakilmis-onay";
+import { bakilmisOnay, bolumBelgeleriniYanitla } from "./helpers/bakilmis-onay";
 import { ZamanliKasa } from "./helpers/zamanli-kasa";
 
 const SERVER_URL = process.env.MAGAZA_BOLUM_SAYIMI_TEST_DATABASE_URL;
@@ -191,6 +191,7 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh: () => {} } as never }, createElement(BolumOnayPaneli, { belgeId: id, surum: 1, dil, yerel: "tr-TR", onay: o, egitim: false, kasa: "destekliyor" as never })));
   };
   const onayla = async (id: number, c: BolumOnayCevaplari = {}) => {
+    await bolumBelgeleriniYanitla(bs, kisi.mudur, id, db);
     const { surum } = await belgeOku(id);
     const e = await ekran(id, c);
     return b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar: "degistirme", surum, bakilan: e.isaretler, bolum: c as Parameters<typeof b.sayimiOnayla>[2]["bolum"] }, db);

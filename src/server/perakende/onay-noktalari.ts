@@ -44,7 +44,7 @@ async function oncekiKayitlar(db: Exec, b: Belge, urunler: readonly number[]): P
   const burada = sql<boolean>`(${t.tur} = 'transfer' or ${t.depoId} is not distinct from ${b.depoId}::int)`;
   const sayim = sql`(${t.tur} = 'sayim')`;
   const rows = await db
-    .selectDistinctOn([sr.urunId], { urunId: sr.urunId, id: t.id, tur: t.tur, adet: sql<number>`coalesce(case when ${sr.bolumHesabi}->'belgeler' is null then coalesce(${sr.bolumHesabi}->>'duzeltilen', ${sr.bolumHesabi}->>'beklenen')::int + ${sr.fark} end, ${sr.sayilan})`, an: sql<Date>`coalesce(${t.bittiAt}, ${t.onaylandiAt}, ${t.uygulandiAt})`.mapWith(t.uygulandiAt), burada, yer: d.ad })
+    .selectDistinctOn([sr.urunId], { urunId: sr.urunId, id: t.id, tur: t.tur, adet: sql<number>`coalesce(case when ${sr.bolumHesabi}->'belgeler' is null then coalesce(${sr.bolumHesabi}->>'duzeltilen', ${sr.bolumHesabi}->>'beklenen')::int + ${sr.fark} + coalesce((${sr.bolumHesabi}->>'once')::int, 0) end, ${sr.sayilan})`, an: sql<Date>`coalesce(${t.bittiAt}, ${t.onaylandiAt}, ${t.uygulandiAt})`.mapWith(t.uygulandiAt), burada, yer: d.ad })
     .from(sr)
     .innerJoin(t, eq(t.id, sr.belgeId))
     .leftJoin(d, eq(d.id, t.depoId))

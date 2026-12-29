@@ -34,6 +34,8 @@ export interface Bulunan {
   bolumsuze?: number;
   /** "Eksik say" denen: bu ana kadar girip hiçbir bölümde bulunmayan */
   eksikSay?: number;
+  /** Pencerede giren malın sayılanların içinde olduğu söylenen adedi: bulunanlardan önce o düşülür, kalanı eski malla karşılaştırılır */
+  icinde?: number;
 }
 export interface YerGirdisi extends Pick<Pencere, "giris" | "cikis"> {
   durum: YerDurumu;
@@ -84,10 +86,11 @@ const bulunmayanGelen = (acik: readonly AcikHareket[], gezildi: number) =>
  * düşülür, gelen mal sonraki sayımın içindedir); `cok` olabilecek en çoğunu verir
  */
 export function yerAdimi(once: YerDurumu, p: Pencere, b: Bulunan, cok = false): { bolumler: YerDurumu["bolumler"]; acik: AcikHareket[]; yerlesen: number; eksik: number } {
-  let acik = acikHareketler(once, p);
+  const icerde = b.icinde ?? 0;
+  let acik = acikHareketler(once, icerde ? { ...p, beklenen: p.beklenen - icerde, giris: p.giris - icerde } : p);
   const eski = new Map(once.bolumler.map((x) => [x[0], x]));
   const yeni = b.sayilan.filter(([id]) => !eski.has(id));
-  const fark = topla(b.sayilan.map(([id, n]) => n - (eski.get(id)?.[1] ?? 0)));
+  const fark = topla(b.sayilan.map(([id, n]) => n - (eski.get(id)?.[1] ?? 0))) - icerde;
   const oncekiAn = Math.min(...b.sayilan.map(([id]) => eski.get(id)?.[2] ?? -Infinity));
   let yerlesen = 0;
   if (fark > 0) yerlesen = kapat(acik, 1, cok ? Math.max(0, fark - topla(yeni.map((x) => x[1]))) : fark);
@@ -106,9 +109,9 @@ export function yerAdimi(once: YerDurumu, p: Pencere, b: Bulunan, cok = false): 
   kapat(acik, -1, topla(b.sayilan.map((x) => x[1])) - yerToplami({ bolumler, acik }));
   // Ürünün durduğu her bölüm çıkıştan sonra sayıldıysa çıkış sayımların içindedir; önce sayılmamış maldan düşer
   const enEski = cok && yeni.length ? p.an : Math.min(...bolumler.map((x) => x[2]));
-  const icinde = (x: AcikHareket) => x[1] < 0 && x[0] <= enEski;
-  if (!cok) kapat(acik, 1, -topla(acik.filter(icinde).map((x) => x[1])));
-  acik = acik.filter((x) => !icinde(x));
+  const sayimda = (x: AcikHareket) => x[1] < 0 && x[0] <= enEski;
+  if (!cok) kapat(acik, 1, -topla(acik.filter(sayimda).map((x) => x[1])));
+  acik = acik.filter((x) => !sayimda(x));
   if (b.eksikSay !== undefined) kapat(acik, 1, bulunmayanGelen(acik, b.eksikSay), (an) => an <= b.eksikSay!);
   return { bolumler, acik: acik.filter((x) => x[1] !== 0), yerlesen, eksik };
 }
@@ -120,9 +123,9 @@ export const eksikMal = (x: BolumHesabi["bolumler"][number], yer?: Pick<YerGirdi
 
 function hesapla(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi) {
   const { durum, giris, cikis, gezildi, hareket, toplama } = h.yer;
-  const p: Pencere = { an: h.an, beklenen: h.beklenen!, giris, cikis };
+  const p: Pencere = { an: h.an, beklenen: h.beklenen! + (h.once ?? 0), giris, cikis };
   if (toplama) return { soru: 0, giren: h.bolumler, kalan: 0, bulunan: null, r: { bolumler: durum.bolumler, acik: acikHareketler(durum, p), yerlesen: 0, eksik: 0 } };
-  const bulunanlar = (l: BolumHesabi["bolumler"], ek: Partial<Bulunan> = {}): Bulunan => ({ sayilan: l.map((x) => [x.id, x.mal]), hareket, ...ek });
+  const bulunanlar = (l: BolumHesabi["bolumler"], ek: Partial<Bulunan> = {}): Bulunan => ({ sayilan: l.map((x) => [x.id, x.mal]), hareket, ...(h.icinde ? { icinde: h.icinde } : {}), ...ek });
   const adim = (l: BolumHesabi["bolumler"], ek: Partial<Bulunan> = {}) => yerAdimi(durum, p, bulunanlar(l, ek));
   const hepsi = adim(h.bolumler);
   const soru = hareket && h.bolumler.length > 1 ? 0 : Math.min(hepsi.eksik, topla(h.bolumler.map((x) => eksikMal(x, h.yer))));
@@ -143,16 +146,21 @@ function hesapla(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi) {
 /** Uygulanan satırın bölümlerde bulduğu, onaylayanın yanıtlarıyla; toplama bir şey saymadığı için null */
 export const satirinBulunani = (h: BolumHesabi & { yer: YerGirdisi }): Bulunan | null => hesapla(h, h.cevap ?? {}).bulunan;
 
+/** Sayım kasanın eksisini (depoda Bölümsüz'ünkini de) kapatıyor, oysa sayılanların içinde olmayan mal gezildikten sonra işlendi: eksi onunki olabilir */
+export const eksiIkiKezKapanir = (h: Pick<BolumHesabi, "gecGelen" | "beklenen" | "once" | "adli" | "yer">, fark = 1): boolean =>
+  !!h.gecGelen && fark > 0 && h.beklenen !== null && h.beklenen + (h.once ?? 0) < (h.yer ? 0 : Math.max(0, h.adli));
+
 /** `bolumSonucu`'nun `yer`'li satırı */
 export function yerSonucu(h: BolumHesabi & { yer: YerGirdisi }, cevap: HesapCevabi, bos: (durum: BolumSonucu["durum"], bulunamayan?: number) => BolumSonucu): BolumSonucu {
   const { soru, giren, kalan, r } = hesapla(h, cevap);
   if (soru && !cevap.bulunamayan) return bos("yanit", soru);
   if (h.adsiz && h.bolumler.some((x) => x.mal !== x.kayitli)) return bos("yeniden", soru);
-  const E = h.beklenen!;
+  const E = h.beklenen! + (h.once ?? 0);
   const toplam = yerToplami(r);
   const fark = toplam - E;
   const gonderilir = fark !== 0 || giren.some((x) => x.sayilan !== null || x.mal !== x.kayitli);
-  if (gonderilir && toplam < 0) return bos("yeniden", soru);
+  // Kasaya giden adet: sayımdan önce sayılan belgeyi kasa sayımın üstüne işler
+  if ((gonderilir && Math.min(toplam, h.beklenen! + fark) < 0) || eksiIkiKezKapanir(h, fark)) return bos("yeniden", soru);
   const birakilan = h.bolumler.filter((x) => !giren.includes(x));
   return {
     durum: "tamam",

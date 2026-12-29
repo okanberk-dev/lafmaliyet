@@ -7,8 +7,11 @@
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil. Okuyan ve yazan src/server/perakende/sayim-belgeleri.ts.
  */
 
-/** Satırın yanıtlanmış belgesi: işaretli adet (gelen artı, çıkan eksi) ve malın sayılan adetlerin içinde olup olmadığı */
-export type BelgeYaniti = readonly [belge: number, adet: number, icinde: 0 | 1];
+/**
+ * Satırın yanıtlanmış belgesi: işaretli adet (gelen artı, çıkan eksi) ve malın sayılan adetlerin içinde olup olmadığı. `kendi`:
+ * onaylayana sorulmadı, bölüm sayımı kendisi yazdı (./bolum-belgeleri.ts)
+ */
+export type BelgeYaniti = readonly [belge: number, adet: number, icinde: 0 | 1, kendi?: 1];
 
 /** Düz sayımın satırındaki `bolum_hesabi`: kasanın bildirdiği beklenen ve belgelerin yanıtları. Satırın `beklenen` ve `fark`ı yanıtlıdır */
 export interface BelgeHesabi {
@@ -54,6 +57,8 @@ export interface SonrakiSatir {
   bekliyor?: boolean;
   /** Ürünün ilk okutmasından sonra tamamlanan, sorulmayan belgelerinin toplamı (işaretli): kasada sayılanın üstüne işler */
   sorulmayan?: number;
+  /** Bölüm sayımında: yanıta göre yerin tamamında kalacak adet, bölümlerin hesabıyla (./bolum-belgeleri.ts); null: ürün baştan sayılmalı */
+  bolumde?: { evet: number | null; hayir: number | null };
 }
 
 /** Onay ekranının sorusu: belge başına bir */
@@ -71,14 +76,18 @@ export interface SonrakiBelge {
   bekliyor?: true;
   /** En çok `SONRAKI_ORNEK_EN_COK`, adedi çok olandan aza */
   ornekler: SonrakiOrnek[];
-  /** Yanıta göre sayımın dışında kalacak ürün sayısı, örneklere girmeyenler dahil */
+  /** Yanıta göre sayımın dışında kalacak (bölüm sayımında baştan sayılacak) ürün sayısı, örneklere girmeyenler dahil; öbür belgesi yanıtsız ürün girmez */
   disarida?: { evet: number; hayir: number };
+  /** Bölüm sayımının sorusu: rakamlar yerin toplamıdır, sayılmayan bölümler dahil */
+  bolumde?: true;
+  /** Gelen ürünün çıkan malı da soruluyor: mal gelmiş, sayılmadan yine çıkmış olabilir. O da sayımdan önce gelmiştir ("Evet") */
+  gelipGecen?: true;
 }
 export interface SonrakiOrnek {
   ad: string;
   sayilan: number;
   adet: number;
-  /** Yanıta göre bu yerde kalacak adet, ürünün yanıtlanmış öbür belgeleriyle; null: ürün sayımın dışında kalır (`yanitliRakam`) */
+  /** Yanıta göre bu yerde kalacak adet, ürünün yanıtlanmış öbür belgeleriyle; null: ürün sayımın dışında kalır (`yanitliRakam`), bölüm sayımında baştan sayılır */
   icindeyse: number | null;
   disindaysa: number | null;
   /** Ürünün yanıtlanmamış başka belgesi var: rakam onun yanıtıyla değişebilir */
@@ -117,6 +126,7 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
           return icinde === null ? [] : [[y.belge, y.adet, icinde]];
         });
         const kalacak = (icinde: 0 | 1) => {
+          if (x.bolumde) return icinde ? x.bolumde.evet : x.bolumde.hayir;
           const n = kalacakAdet(x.sayilan, [...yanitli, [x.belge, x.adet, icinde]]);
           return n === null ? null : n + (x.sorulmayan ?? 0);
         };
@@ -131,8 +141,9 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
         };
       };
       const ornekler = [...l].sort((a, b) => Math.abs(b.adet) - Math.abs(a.adet) || a.urunId - b.urunId).map(ornek);
-      const evet = ornekler.filter((x) => x.icindeyse === null).length;
-      const hayir = ornekler.filter((x) => x.disindaysa === null).length;
+      // Öbür belgesi yanıtsız ürünün sonucu daha belli değildir
+      const evet = ornekler.filter((x) => x.icindeyse === null && !x.degisebilir).length;
+      const hayir = ornekler.filter((x) => x.disindaysa === null && !x.degisebilir).length;
       return {
         id: l[0].belge,
         tur: l[0].tur,
@@ -144,6 +155,8 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
         ...(l.some((x) => x.bekliyor) ? { bekliyor: true as const } : {}),
         ornekler: ornekler.slice(0, SONRAKI_ORNEK_EN_COK),
         ...(evet || hayir ? { disarida: { evet, hayir } } : {}),
+        ...(l[0].bolumde ? { bolumde: true as const } : {}),
+        ...(giris && l.some((x) => urunler.get(x.urunId)!.some((y) => y.adet < 0)) ? { gelipGecen: true as const } : {}),
       };
     });
 }

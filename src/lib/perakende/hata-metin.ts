@@ -447,7 +447,7 @@ export const magazaHata = katalog("mağaza hataları", {
       onay: {
         karar: "Sayılmayan ürünler için seçim yapın: Değiştirme ya da Sıfırla",
         bakilmadi: "Onaylanmadı: önce bakılması gerekenler var. Sayfayı yeniden yükleyin, “Onaylamadan önce bakın” bölümündeki kutuları işaretleyip yeniden onaylayın",
-        belgeYaniti: "Onaylanmadı: ürünler okutulduktan sonra tamamlanan bir belge var. Sayfayı yeniden yükleyin, “Onaylamadan önce bakın” bölümündeki soruyu yanıtlayıp yeniden onaylayın",
+        belgeYaniti: "Onaylanmadı: ürünler okutulduktan sonra tamamlanan bir belge var. Sayfayı yeniden yükleyin, belgenin sorusunu yanıtlayıp yeniden onaylayın",
         belgeKasada: "Onaylanmadı: sayımdan sonra tamamlanan bir belgeyi kasa henüz uygulamadı. Kasa uygulayınca sayfayı yeniden yükleyip onaylayın; belge yanlışsa geri çekin",
         cok: (n: number) => `Sayım ${tr(n)} satırı aşıyor: saymaya devam edip bölüm bölüm sayın`,
         hicbiriKasadaYok: "Sayılan ürünler kasada henüz yok. Kasada günü açın, birkaç dakika bekleyin, sonra “Saymaya devam” ile sayımı açıp yeniden bitirin",
@@ -861,7 +861,7 @@ export const magazaHata = katalog("mağaza hataları", {
       onay: {
         karar: "Choose what happens to the products that weren't counted: Keep or Set to zero",
         bakilmadi: "Not approved: some points must be checked first. Reload the page, tick the boxes under “Check before you approve” and approve again",
-        belgeYaniti: "Not approved: a document was completed after products in it were scanned. Reload the page, answer the question under “Check before you approve” and approve again",
+        belgeYaniti: "Not approved: a document was completed after products in it were scanned. Reload the page, answer the question about it and approve again",
         belgeKasada: "Not approved: the till hasn't applied a document completed after the count yet. Once it has, reload the page and approve; if the document is wrong, withdraw it",
         cok: (n) => `The count has more than ${en(n)} lines: continue counting and count section by section`,
         hicbiriKasadaYok: "The counted products are not at the till yet. Open the day on the till, wait a few minutes, then reopen the count and finish it again",
