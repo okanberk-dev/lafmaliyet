@@ -74,8 +74,9 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 1 | T25 | panel | Asistanın eksik ürün kartları (ödeme ve fatura kartları 0.187.0'da, tedarikçi hesabı 0.202.0'da) | KALAN |
+| 1 | T25 | panel | Asistanın eksik ürün, hammadde ve fiyat önerisi kartları. **Yarım:** dal `asistan-urun-kartlari` (kartların önizlemesi yazıldı; yazma, denetim ve testler kaldı) | Önce dalda `docs/planlar/kalan/devir/asistan-urun-devir.md` |
 | 2 | T33–T37 | panel | Eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 3 | – | panel | Asistanın sormadan iş yapması (`as1-8-kalici-izin-hafiza` dalının öbür yarısı). **Sahip karar verdi (29 Aralık): yapılacak, en son iş.** Dal birleştirilmez, bugünkü koda yeniden yazılır; göç yeni numarayla ve yalnız ekleme | Varsayılan kapalı; yalnız yönetici Ayarlar'dan açar; para hareketi, ücret ve stok kaydı yasak; en çok 90 gün; her işlem geri alınır ve zilde yazar |
 
 Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T18 (kasa #474), T19 (#652), T20 (0.188.0), T21 (#653), T22, T23, T24 (0.187.0, 0.202.0), T26, T27, T28 (#473), T29 (#471), T30 (kasa #476), T31 (0.201.0), T32 (0.197.0), T44 (0.194.0), T45 (0.196.0) ve İngilizcenin P1–P5 dilimleri.
 
@@ -152,7 +153,7 @@ En yenileri (panel 0.190.0, kasa 0.133.0–0.136.0) [devir/kontrol-listesi.md](d
 Liste KALAN §3'te; küçük kümelerle, önerisiyle birlikte sorulur. Bekleyenler: kontrol listesi hatırlatmasının
 saatini Vercel'in zamanlayıcısı da başlatsın mı (`vercel.json`, yayın ayarı; bugün açık panel sekmesi, yedekte GitHub başlatır, GitHub
 saatlerce gecikebiliyor; kod üçüncü bir tetiğe hazır, hatırlatma yine bir kez gider),
-asistanın sormadan iş yapması (`as1-8-kalici-izin-hafiza` dalının öbür yarısı; hafıza yarısı 0.185.0'da), iki deponun `AGENTS.md`'sine eklenecek cümleler.
+iki deponun `AGENTS.md`'sine eklenecek cümleler.
 
 ## 0. Nasıl devam edilir
 
