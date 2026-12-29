@@ -293,7 +293,7 @@ export function WasteBoard({
           />
           {noProducts && formKasasi ? (
             <Notice tone="neutral" size="sm" title={formKasasi.note} />
-          ) : (formKasasi ?? asilpos[0]) && kind === "zayi" ? (
+          ) : (branchId ? formKasasi : asilpos[0]) && kind === "zayi" ? (
             <Notice tone="neutral" size="sm" title={zayiNotu} />
           ) : kind === "ikram" ? (
             <p className="text-xs leading-5 text-ink-mute">

@@ -862,14 +862,15 @@ beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para
 | Paraşüt (fatura okuma ve ürün bağlantıları dahil) | Açık | Kapalı |
 | Maaşlar (bordro ve SGK oranları; Personel belgeleri ve avanslar açık kalır) | Açık | Kapalı |
 | Nakit planı (KDV ve SGK ödemeleri üstünde; Ödemeler açık kalır) | Açık | Kapalı |
-| Bugün, Kasa raporu, Satışlar, Giderler, Faturalar (elle), Vardiya, Kontrol listeleri, Zayi & ikram, Kullanıcılar, Şube ayarları ve öbürleri | Açık | Açık |
+| Bugün, Kasa raporu, Satışlar, Giderler, Faturalar (elle), Vardiya, Kontrol listeleri, Kullanıcılar, Şube ayarları ve öbürleri | Açık | Açık |
+| Zayi & ikram (KP-49; mağazada satış dışı çıkış Stok çıkışı'yla) | Açık | Kapalı |
 
 ### Şube tipine göre ekranlar: kararlar
 
-- **Karar: Stok sayımı perakendede kapalı, Zayi & ikram açık.** Sayım, eldeki stok, mal girişi ve tahmini stok tümüyle
-  hammadde üstünde (`stock_counts`, `stock_ledger_moves` hammaddeye bağlı); perakende şubede sayılacak hammadde yok,
-  mağazanın stoğu kasada tutulur (KP-16). Zayi & ikram ürün ya da hammadde kaydıdır ve ikram perakendede de olur: açık
-  kalır (Stok grubunda tek ekran kalınca grup doğrudan Zayi & ikram'a bağlanır, sekmesi çizilmez).
+- **Karar: Stok sayımı ve Zayi & ikram perakendede kapalı (KP-49).** Sayım, eldeki stok, mal girişi ve tahmini stok
+  tümüyle hammadde üstünde (`stock_counts`, `stock_ledger_moves` hammaddeye bağlı); perakende şubede sayılacak hammadde
+  yok. Zayi & ikram kafenin hammadde ve reçete tüketimidir; mağazada satış dışı çıkış Stok çıkışı'yla okutulur. "Tümü"de
+  Zayi'nin AsilPOS bölümleri yalnız kafelerin kasalarınındır.
 - **Sayım hatırlatmaları perakende şubeyi saymaz**: ay sonu bildirimi, sabah e-postası ve zil (o şube seçiliyken de,
   "Tümü"de de) yalnız Stok sayımı açık şubelerin sayımına bakar (`countProgressByBranch`); hammadde listesi işletme geneli
   olduğu için perakende şube önceden hep "sayımı girilmedi" diye çıkıyor, bağlantı kapalı ekrana gidiyordu.

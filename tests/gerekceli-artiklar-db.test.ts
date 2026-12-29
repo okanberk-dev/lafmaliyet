@@ -85,7 +85,7 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
     const { forgetPosTills } = await import("../src/server/pos/tills");
     const listeler = async (secim: string) => {
       await girisYap(o, o.users.admin, secim);
-      return [...(await ciz(kok(sayfa.zayi).props.children)).matchAll(/<h3[^>]*>AsilPOS(?:&#x27;|')ta işaretlenen ikram ve zayi(?:<!-- -->)?((?: · \w+)?)<\/h3>/g)].map((x) => x[1]);
+      return [...(await ciz(kok(sayfa.zayi).props.children)).matchAll(/<h3[^>]*>AsilPOS(?:&#x27;|')ta işaretlenen ikram ve zayi(?:<!-- -->)?((?: · [^<]+)?)<\/h3>/g)].map((x) => x[1]);
     };
     assert.deepEqual(await listeler(ALL_BRANCHES), [" · Marina"], "Tuzla'nın kasası henüz ModPOS");
     const [tuzla] = await o.db.select().from(s.branches).where(eq(s.branches.id, "tuzla"));
@@ -96,7 +96,12 @@ describe("gerekçeli artıklar, veritabanında", { skip: !SERVER_URL && "GEREKCE
       assert.deepEqual(await listeler(ALL_BRANCHES), [" · Tuzla", " · Marina"]);
       assert.deepEqual(await listeler("marina"), [""]);
       assert.deepEqual(await listeler("tuzla"), [""]);
+      // Mağazada Zayi kapalı (KP-49): kasası AsilPOS günündeyse de "Tümü"de bölümü çıkmaz
+      await o.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, IZMIR.id, { switchDay: "2026-11-01" }, "deneme"));
+      forgetPosTills();
+      assert.deepEqual(await listeler(ALL_BRANCHES), [" · Tuzla", " · Marina"]);
     } finally {
+      await o.db.delete(s.branchSettings).where(eq(s.branchSettings.branchId, IZMIR.id));
       await o.db.update(s.branches).set({ posSource: tuzla.posSource }).where(eq(s.branches.id, "tuzla"));
       forgetPosTills();
     }
