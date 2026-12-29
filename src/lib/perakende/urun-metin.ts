@@ -11,6 +11,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { KASA_MENUYU_YENILE } from "../asilpos/kasa-yollari";
 import { paraBicimi } from "../format";
 import { ingilizceIletiMi } from "../dil/hata";
 import { katalog } from "../dil/katalog";
@@ -391,7 +392,7 @@ const TR: UrunMetinleri = {
   listeIpucu: "İndirimdeyse indirimsiz fiyat; boşsa indirim yok",
   eskiFiyatiGoster: (tutar) => `Eski fiyatı (${tutar}) üstü çizili göster`,
   fiyatSifir: "Fiyatı 0 olan ürün kasaya gitmez, satılamaz",
-  kasayaSuresi: "Kasaya en çok 10 dakikada gider; kasada İşlemler › Ürünleri yenile hemen getirir",
+  kasayaSuresi: `Kasaya kendiliğinden gider: gün açıkken ya da ürünü bekleyen bir belge varken 10 dakika içinde, yoksa gün açılınca. Acele varsa kasada ${KASA_MENUYU_YENILE}'ye basın`,
   alisMaliyeti: "Alış maliyeti",
   maliyetIpucu: "Yalnız yönetici görür",
   satista: "Satışta",
@@ -638,7 +639,7 @@ const EN: UrunMetinleri = {
   listeIpucu: "The price before the discount; empty means no discount",
   eskiFiyatiGoster: (tutar) => `Show the old price (${tutar}) struck through`,
   fiyatSifir: "A product priced 0 is not sent to the till and cannot be sold",
-  kasayaSuresi: "Reaches the till within 10 minutes; Actions › Refresh products on the till fetches it at once",
+  kasayaSuresi: "Reaches the till by itself: within 10 minutes while the day is open there or a document is waiting for the product, otherwise when the day is opened. If you are in a hurry, tap Admin › Products › Refresh products on the till",
   alisMaliyeti: "Purchase cost",
   maliyetIpucu: "Only administrators see this",
   satista: "Active",

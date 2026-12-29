@@ -7,6 +7,7 @@
  * Saf ve yaprak: mağazanın başka modülünü içe aktarmaz (hepsi bunu içe aktarır), sınır sayıları değişken olarak gelir.
  */
 
+import { KASA_MENUYU_YENILE } from "@/lib/asilpos/kasa-yollari";
 import { hataIngilizcesi } from "@/lib/dil/hata";
 import { hataTablosu } from "@/lib/dil/hata-kalip";
 import { katalog } from "@/lib/dil/katalog";
@@ -450,7 +451,7 @@ export const magazaHata = katalog("mağaza hataları", {
         belgeYaniti: "Onaylanmadı: ürünler okutulduktan sonra tamamlanan bir belge var. Sayfayı yeniden yükleyin, belgenin sorusunu yanıtlayıp yeniden onaylayın",
         belgeKasada: "Onaylanmadı: sayımdan sonra tamamlanan bir belgeyi kasa henüz uygulamadı. Kasa uygulayınca sayfayı yeniden yükleyip onaylayın; belge yanlışsa geri çekin",
         cok: (n: number) => `Sayım ${tr(n)} satırı aşıyor: saymaya devam edip bölüm bölüm sayın`,
-        hicbiriKasadaYok: "Sayılan ürünler kasada henüz yok. Kasada günü açın, birkaç dakika bekleyin, sonra “Saymaya devam” ile sayımı açıp yeniden bitirin",
+        hicbiriKasadaYok: `Sayılan ürünler kasada henüz yok. “Saymaya devam” ile sayımı açıp yeniden bitirin: kasa ürünleri önce kendisi alır, gün kapalıyken de. Acele varsa önce kasada ${KASA_MENUYU_YENILE}'ye basın`,
         hareketDegisti: "Sayım sürerken tamamlanan bir belge sonradan değişti: sayım yeniden kasaya gitti, kasanın yanıtı gelince onaylayın",
         kesirli: (ad: string) => `Sayımda adetle sayılmayan ürün var (${ad}): saymaya devam edip okutmasını geri alın`,
         sifirlaCok: (n: number) => `Sıfırla seçilemez: belge ${tr(n)} satırı aşıyor; bölüm bölüm sayın ya da Değiştirme'yi seçin`,
@@ -864,7 +865,7 @@ export const magazaHata = katalog("mağaza hataları", {
         belgeYaniti: "Not approved: a document was completed after products in it were scanned. Reload the page, answer the question about it and approve again",
         belgeKasada: "Not approved: the till hasn't applied a document completed after the count yet. Once it has, reload the page and approve; if the document is wrong, withdraw it",
         cok: (n) => `The count has more than ${en(n)} lines: continue counting and count section by section`,
-        hicbiriKasadaYok: "The counted products are not at the till yet. Open the day on the till, wait a few minutes, then reopen the count and finish it again",
+        hicbiriKasadaYok: "The counted products are not at the till yet. Reopen the count and finish it again: the till gets the products by itself first, even while the day is closed. If you are in a hurry, tap Admin › Products › Refresh products on the till first",
         hareketDegisti: "A document completed during the count changed afterwards: the count went back to the till, approve it once the till answers",
         kesirli: (ad) => `The count has a product that isn't counted in units (${ad}): continue counting and undo its scans`,
         sifirlaCok: (n) => `Set to zero isn't possible: the document has more than ${en(n)} lines. Count section by section or choose Keep`,

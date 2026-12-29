@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 
-import { KASA_BANKA_GUN_SONU, KASA_GIDEN_KUTUSU, KASA_PANELE_GECIS, KASA_SUBE_KIMLIGI, KASA_YONETIM, KASA_YONETIM_ADLARI, yonetimYolu } from "../src/lib/asilpos/kasa-yollari";
+import { KASA_BANKA_GUN_SONU, KASA_GIDEN_KUTUSU, KASA_MENUYU_YENILE, KASA_PANELE_GECIS, KASA_SUBE_KIMLIGI, KASA_YONETIM, KASA_YONETIM_ADLARI, yonetimYolu } from "../src/lib/asilpos/kasa-yollari";
 import { GAP_TEXT, bankFailedText } from "../src/lib/asilpos/gun-sonu";
 import { rejectionText } from "../src/lib/asilpos/status";
 import { THEME_KEY } from "../src/lib/theme";
@@ -91,7 +91,7 @@ test("eski kasa menü yolları yok: Yönetim › Entegrasyon, 'Site ve lafmaliye
 
 test("kasa yolları: her 'Yönetim › …' yolu kasanın bugünkü Yönetim bölümlerinden biriyle başlar (Yönetim konsolu panelin kendisi)", () => {
   // Kasa deposu (src/components/admin/sections.ts) bölüm adları, 2 Aralık 2026; "Etiket" mağaza kasasında (docs/PERAKENDE-KATALOG.md §9.5)
-  assert.deepEqual([...KASA_YONETIM_ADLARI].sort(), ["Asil paneli", "Ayarlar ve yedek", "Bağlantı bilgileri", "Etiket", "Müşteri ekranı", "Paket platformları", "Personel", "Site ve Asil paneli", "Yazarkasa POS"].sort());
+  assert.deepEqual([...KASA_YONETIM_ADLARI].sort(), ["Asil paneli", "Ayarlar ve yedek", "Bağlantı bilgileri", "Etiket", "Müşteri ekranı", "Paket platformları", "Personel", "Site ve Asil paneli", "Yazarkasa POS", "Ürünler"].sort());
   const ihlal: string[] = [];
   for (const p of TUM) {
     for (const m of p.metin.matchAll(/Yönetim\s*›\s*([^›"”'’.;,)\n]+)/g)) {
@@ -106,6 +106,7 @@ test("kasa yolları: her 'Yönetim › …' yolu kasanın bugünkü Yönetim bö
 test("kasa yolu sabitleri ve onları kullanan cümleler (kasanın ekran adlarıyla)", () => {
   assert.equal(yonetimYolu("siteVePanel"), "Yönetim › Site ve Asil paneli");
   assert.equal(yonetimYolu("paketPlatformlari"), "Yönetim › Paket platformları");
+  assert.equal(KASA_MENUYU_YENILE, "Yönetim › Ürünler › Menüyü yenile");
   assert.equal(KASA_BANKA_GUN_SONU, "Yönetim › Yazarkasa POS › Gün sonu (banka)");
   assert.equal(KASA_SUBE_KIMLIGI, "Yönetim › Ayarlar ve yedek › Şube kimliği");
   assert.equal(KASA_GIDEN_KUTUSU, "Yönetim › Site ve Asil paneli (siteye bağlı olmayan kasada Yönetim › Asil paneli) ekranındaki giden kutusu");

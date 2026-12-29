@@ -14,6 +14,7 @@ import { fisEylemHatasi, gecKalanOnayiGerekir, type FisEylemHatasi, type FisTuru
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { kuyrukAnahtari, kuyrukOku } from "@/lib/perakende/sayim-kuyruk";
 import { geridekiCihazlar, kasaUyarisiDurumu } from "@/lib/perakende/sayim-onay";
+import type { KasadaYok } from "@/lib/perakende/kasada-yok";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { KASA_STOK_METNI } from "@/lib/perakende/stok-kasa";
@@ -22,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { magazaOkutmaBolumuDegistir } from "@/server/actions/magaza-depo-bolumu";
 import { stokBelgesiniTamamla, stokTamamlamaOnizlemesi } from "@/server/actions/stok-belgesi";
 
+import { KasadaYokKarti } from "./kasada-yok";
 import { cihazKimligi, depoAc } from "./sayim-depo";
 import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bitir";
 
@@ -37,6 +39,7 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * uyarıyı açınca görür;
  * personel yalnız "kaynağı kontrol edin" uyarısını (ürün ve sayı yok). İkisi de uyarı, engel değil. Belge açıldıktan sonra aynı yerde
  * sayılıp onaylanan ürünler herkese söylenir: sayım malı içerdiyse belge onu ikinci kez işler; bu da engellemez.
+ * Kasada görünmeyen ürün varsa adları ve belgenin onları bekleyeceği yazar (./kasada-yok.tsx); engel değildir.
  * Bölümü olan depodan alınan belgede, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden
  * aldınız?" (yalnız bölüm adları, stok yok): yanıt okutmaların bölümünü değiştirir, pencere açıkken düzeltilebilir. Her soru yanıtlanır:
  * bilmeyen "Bilmiyorum"a dokunur, yanıtsız soru varken düğme kapalıdır ve sunucu da reddeder (pencere soruları yeniden okur).
@@ -51,6 +54,7 @@ interface Veri extends CihazVerisi {
   kaynagaBak: boolean;
   sayildi: { yon: "giris" | "cikis"; yer: string | null; sayimlar: number[]; urunler: string[] }[];
   bolumSorulari: { urunId: number; ad: string; adet: number; bolumler: { id: number; ad: string }[] }[];
+  kasadaYok: KasadaYok | null;
 }
 
 /**
@@ -82,6 +86,7 @@ export function FisTamamla({
   sube,
   kisiId,
   dil,
+  yetkili,
   yer = "ekran",
   onAcilis,
   onBitti,
@@ -93,6 +98,8 @@ export function FisTamamla({
   sube: string;
   kisiId: number;
   dil: SubeDili;
+  /** Ürünü panelde düzeltebilen (yönetici, müdür): kasaya gitmeyen ürünün yönergesi */
+  yetkili: boolean;
   yer?: "ekran" | "liste";
   /** Pencere açılmadan önce (okutma ekranı: bu telefonun kuyruğunu göndermeyi dener) */
   onAcilis?: () => Promise<unknown>;
@@ -127,7 +134,7 @@ export function FisTamamla({
     ]);
     if (!r.ok) return r;
     const d = r.data;
-    const veri: Veri = { surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, kaynagaBak: d.kaynagaBak === true, sayildi: d.sayildi ?? [], bolumSorulari: d.bolumSorulari ?? [], ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) };
+    const veri: Veri = { surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, kaynagaBak: d.kaynagaBak === true, sayildi: d.sayildi ?? [], bolumSorulari: d.bolumSorulari ?? [], kasadaYok: d.kasadaYok ?? null, ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) };
     return { ok: true as const, veri };
   };
   const belgeyeBak = (v: Veri) => {
@@ -323,6 +330,7 @@ export function FisTamamla({
                   </details>
                 </div>
               ) : null}
+              {veri.kasadaYok ? <KasadaYokKarti veri={veri.kasadaYok} dil={dil} yer="tamamla" yetkili={yetkili} an={veri.kasadaYok.an ? anMetni(veri.kasadaYok.an, dil, saatDilimi) : null} /> : null}
               {veri.kaynagaBak ? (
                 <Uyari ton="warn">
                   <span data-kaynaga-bak="">{fm.kaynagaBak}</span>

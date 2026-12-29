@@ -82,8 +82,8 @@ test("fiyatı 0 olan ürün: alanın altında uyarı, kayıt açık; kayıttan s
   const ortam = sahteOrtam();
   try {
     for (const [dil, sifir, sure] of [
-      ["en", "A product priced 0 is not sent to the till and cannot be sold", "Reaches the till within 10 minutes; Actions › Refresh products on the till fetches it at once"],
-      ["tr", "Fiyatı 0 olan ürün kasaya gitmez, satılamaz", "Kasaya en çok 10 dakikada gider; kasada İşlemler › Ürünleri yenile hemen getirir"],
+      ["en", "A product priced 0 is not sent to the till and cannot be sold", "Reaches the till by itself: within 10 minutes while the day is open there or a document is waiting for the product, otherwise when the day is opened. If you are in a hurry, tap Admin › Products › Refresh products on the till"],
+      ["tr", "Fiyatı 0 olan ürün kasaya gitmez, satılamaz", "Kasaya kendiliğinden gider: gün açıkken ya da ürünü bekleyen bir belge varken 10 dakika içinde, yoksa gün açılınca. Acele varsa kasada Yönetim › Ürünler › Menüyü yenile'ye basın"],
     ] as const) {
       const sabit = { subeId: "nairobi", dil, currency: "KES", yerel: "en-KE", kesir: 0, maliyet: false, kategoriOnerileri: [], vergi: kdvGorunumu("KE", dil, null), azVarsayilan: 5, okuyucu: false };
       const ac = (fiyat: number) => {
