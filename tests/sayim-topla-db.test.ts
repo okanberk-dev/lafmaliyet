@@ -1732,7 +1732,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
 
   test("depo: çıkan mal ikinci toplamayla bölümlere geri gelmez", async () => {
     const [havlu, perde] = await urunAc(2);
-    const { id: depo } = await (await import("../src/server/perakende/ic-depo")).depoKaydet(kisi.mudur, SUBE, { ad: "Yan depo" }, db);
+    const { id: depo } = await (await import("../src/server/perakende/ic-depo")).depoKaydet(kisi.mudur, SUBE, { ad: "Çıkışlı depo" }, db);
     const ilk = await say([[havlu, 5]], 10, { depo });
     const iki = await say([[havlu, 4]], 100, { depo });
     const l = [[ilk, "1. bölüm"], [iki, "2. bölüm"]] as const;
