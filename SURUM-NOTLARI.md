@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.194.0 (29 Aralık 2026)
+
+- "Sayımları topla" ekranında bölüm artık yazılmaz, sayımdaki listeden seçilir. Eski sayımların numarası ("1. bölüm", "2. bölüm") yine hazır gelir; kendi adı olan bölümler Bölümler sayfasında açılır.
+- Aynı bölümü iki sayıma seçerseniz ekran "Aynı yer iki kez sayıldı" yazar: adetler toplanmaz, yeni sayım geçerli olur. Bölümü sonradan ayrıca saydıysanız da hangi sayımın geçerli olduğu yazar.
+- Adını değiştirdiğiniz bölümün eski numarası bu ekranda ikinci bir bölüm açmaz. Ekran açıkken başkası aynı numarayı başka bir yer için açarsa sayımınız sıradaki numarayı alır.
+
 ## 0.193.0 (28 Aralık 2026)
 
 - Tam sayımda ve kategori sayımında, okutulduktan sonra tamamlanan transfer ya da mal kabul onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Yanıtınıza göre mal iki kez düşmez ya da iki kez eklenmez; her yanıtta kaç adet kalacağı yazar. Bölüm sayımında bu soru henüz yoktur: önce transferi ve mal kabulü tamamlayın, sonra sayın.
