@@ -210,7 +210,8 @@ bağlantı yokken açılamaz ya da yenilenemez. Kameranın okuyucusu ilk açıl�
     Kamera düğmesi o zaman sayfayı **bir kez yeniler** ("Sayfa yenileniyor, kamera birazdan açılır…"), pencere yeniden
     yüklenen sayfada kendiliğinden açılır ve **"Kamerayı başlat"** dokunuşunu bekler: tarayıcı yenilenen sayfada sesi
     ancak bir dokunuşla açar, dokunuş sesi ve kamerayı birlikte açar. Ürün formunda yenilemeden önce sorulur (yukarıda Tek
-    seferlik okutma). Tarayıcının kendi algılayıcısı olan telefonda (Android Chrome) yenileme olmaz.
+    seferlik okutma). Kamera ekranın bir penceresindeyse (Barkodu düzelt) yenilenen sayfada o pencere ve kendi kamerası
+    açılır, ekranınki açılmaz (`kameraYeri`). Tarayıcının kendi algılayıcısı olan telefonda (Android Chrome) yenileme olmaz.
 
 ### Kameranın kısıtları
 
@@ -559,7 +560,8 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
   (`okundu`, `okunamadi`, `susturuldu`, `reddedildi`, `uyari`, ya da `bekliyor` ve sözü). Kaynak `kamera`
   (`OkutmaKaynagi`).
 - `kamera-anahtar.ts`: mağaza ekranlarının ilk yüküne giren sabitler: `KAMERA_YENILE_ANAHTARI` (sessionStorage),
-  `KAMERA_TERCIH_ANAHTARI` (`laf:barkod-kamera:tercih`, localStorage), `KAMERA_ARAMA_EN_UZUN_MS` (10 000).
+  `KAMERA_TERCIH_ANAHTARI` (`laf:barkod-kamera:tercih`, localStorage), `KAMERA_ARAMA_EN_UZUN_MS` (10 000); yenileme
+  işaretinin değeri `kameraYeri(yol, pencere?)` ve pencereyi okuyan `kameraYeriOku`.
 - `yanit.ts`: ekranın okutmaya yanıtı `OkutmaYaniti` (`kabul` ad ve ayrıntıyla, `uyari` yazıldı ama dikkat, `ret`
   yazılmadı ya da bulunamadı, isteğe bağlı `eylemler`); `OkutDonusu` (yanıt, ret cümlesi, `null` ya da hiç) ve
   `yanitCoz` (cümle → `ret`, `null`/hiç → `kabul`): eski ekranlar değişmeden çalışır. El terminalinin yolu dönüşe bakmaz.
@@ -586,7 +588,7 @@ React katmanı `src/components/barkod/` altında (istemci):
   yerleşik ayarlayıcısıyla yazılır, ardından `input` (listede `change` da) olayı gönderilir; geri yazma `setRangeText`
   ile. Düzenlenebilir alanda geri alma `Selection.modify` + `execCommand("delete")`, geri yazma `execCommand("insertText")`
   (yalnız alan hâlâ odaktaysa).
-- `okutma-kutusu.tsx`: `<OkutmaKutusu dil onOkut onHata? tekrarSustur? ses? titresim? klavyesiz? odakta? autoFocus? />`.
+- `okutma-kutusu.tsx`: `<OkutmaKutusu dil onOkut onHata? tekrarSustur? ses? titresim? klavyesiz? odakta? autoFocus? pencerede? kameraYeri? ad? />`.
   `beforeinput` `insertText` (iptal edilemezse `input`'ta geri alınır; kutudaki elle metin ve seçim kalır), Enter ile elle
   giriş, `inputmode="none"`; klavye kipinde `siki`. Sayfanın içerik alanında (`main`) odak bir yerden kaçınca
   (`focusout`) ve parmak kalkınca, ayrıca pencere, panel araması, telefon menüsü ya da asistan kapanıp odağı geri verince (`PENCERE_KAPANDI`,
@@ -599,13 +601,14 @@ React katmanı `src/components/barkod/` altında (istemci):
   `onHata`, `tekrarSustur`, `ses`, `titresim`, `ad`); kutunun içindeyken kutunun işleyicisini (`onKod`) kullanır.
   `gorunum` (sürekli ya da tek seferlik, liste ve adetler ekrandan), `otomatik` (cihazın seçeneği açıksa sayfa açılınca
   ziyarette bir kez açar; ses kilitliyse `dokunusla`), `yenileme` (`{ onay, once }`: yenilemeden önce sor, taslağı
-  sakla). `KAMERA_YENILE_ANAHTARI` bu sayfanın yoluysa açılışta pencereyi açar (seçenekten önce gelir).
+  sakla), `yer` (düğme bir pencerenin içinde: pencerenin adı). `KAMERA_YENILE_ANAHTARI` bu sayfanın yolu ve bu düğmenin
+  yeriyse açılışta pencereyi açar (seçenekten önce gelir); aynı sayfanın başka yeriyse seçenek de açmaz.
 - `kamera-tercihi.ts`: "Bu cihazda kamerayla okut" seçeneğinin okunup yazılması (`kameraTercihi`, `kameraTercihiniYaz`;
   localStorage, hata verirse kapalı). İlk yüke girer, küçük kalır.
 - `kamera-okutma.tsx` (KP-47b): kamera penceresi (`<dialog>`, varsayılan dışa aktarım). Algılayıcıyı seçer (yerel
   `BarcodeDetector` ya da `import("barcode-detector/ponyfill")` + `prepareZXingModule` `locateFile` →
   `/barkod/zxing_reader-${ZXING_WASM_VERSION}.wasm`, `fireImmediately`); belgenin ilk yolu
-  (`performance.getEntriesByType("navigation")`) `wasmYoluMu` değilse `sessionStorage`'a yol yazıp `location.reload()`
+  (`performance.getEntriesByType("navigation")`) `wasmYoluMu` değilse `sessionStorage`'a yolu (`kameraYeri`) yazıp `location.reload()`
   (`yenileme.onay` ise önce `onay` durumu: "Yenile ve aç" / "Vazgeç"). `getUserMedia({ audio: false, video: { facingMode:
   { ideal: "environment" }, 1280 × 720 } })`; odak, fener ve yakınlık tek kısıt kümesinde (`izKisitlari`), akış yeniden
   açılınca yeniden uygulanır, kamera reddederse düğmesi kalkar. Döngü `setTimeout` ile, `mesgul` bayrağıyla tek

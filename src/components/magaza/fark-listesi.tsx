@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
+import { barkodDuzeltmeMetinleri } from "@/lib/perakende/barkod-duzeltme-metin";
 import { skuGosterimi } from "@/lib/perakende/katalog";
 import { satirdakiFark, type SatirNotu } from "@/lib/perakende/sayilmayan-satir";
 import { FARK_SUZGECLERI, penceredeMaliyetsizAdet, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
@@ -134,7 +135,14 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
       </form>
 
       {liste.suzgec === "bilinmeyen" ? (
-        <Bilinmeyenler liste={liste} om={om} s={s} ekleDili={urunEkle ? dil : null} />
+        <>
+          {liste.bilinmeyenler.length && liste.belge.durum === "incelemede" ? (
+            <p className="text-sm text-ink-mute" data-barkod-duzelt-notu="">
+              {barkodDuzeltmeMetinleri(dil).sayimKapali(om.saymayaDevam)}
+            </p>
+          ) : null}
+          <Bilinmeyenler liste={liste} om={om} s={s} ekleDili={urunEkle ? dil : null} />
+        </>
       ) : liste.satirlar.length === 0 ? (
         <p className="rounded-card bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{liste.ara ? om.bosArama : om.bos}</p>
       ) : (

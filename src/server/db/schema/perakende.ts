@@ -358,6 +358,23 @@ export interface KasaBildirimKaydi {
   cihazlar?: YazilmayanCihaz[];
 }
 
+/**
+ * Belgede yanlış okutulmuş bir kodun okutmalarının seçilen ürüne geçirilmesi (docs/MAGAZA-STOK.md › Barkodu düzeltme). Geçen
+ * okutmalar `magaza_stok_okutmalari.duzeltme_id`'si bu `id` olanlardır; `okutma` ve `adet` o andaki sayılardır. `id` istemcinin
+ * kimliğidir: yanıtı kaybolan istek iki kez işlemez, geri almanınki (`geri.id`) de öyle
+ */
+export interface BarkodDuzeltmesi {
+  id: string;
+  kod: string;
+  urunId: number;
+  okutma: number;
+  adet: number;
+  kisiId: number;
+  kisi: string;
+  an: string;
+  geri?: { id: string; kisi: string; an: string; adet: number; eslesen: number };
+}
+
 // ---------------------------------------------------------------- Mağaza stok belgesi (KP-46a)
 /**
  * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md): perakende şubede sayım, mal kabul ve
@@ -394,6 +411,8 @@ export const magazaStokBelgeleri = pgTable(
      * `kapsam`'ı `bolum`, kategorileri boştur: kapsamı okuyan yer önce buna bakar
      */
     sayimBolumleri: jsonb("sayim_bolumleri").$type<SayimBolumleri>(),
+    /** Elle barkod düzeltmeleri, geri alınanlar dahil (docs/MAGAZA-STOK.md › Barkodu düzeltme); hiç yoksa boş */
+    barkodDuzeltmeleri: jsonb("barkod_duzeltmeleri").$type<BarkodDuzeltmesi[]>(),
     /** Açılış sayımı (kasada hareket türü `acilis`) */
     acilis: boolean("acilis").notNull().default(false),
     /** Mal kabulün kaynağı: `ithalat`, `tedarikci`, `duzeltme`; numarası ve serbest tedarikçi adı */
@@ -469,6 +488,7 @@ export const magazaStokBelgeleri = pgTable(
     ),
     check("magaza_stok_belgeleri_kategoriler_ck", sql`${t.kapsamKategoriler} is null or jsonb_typeof(${t.kapsamKategoriler}) = 'array'`),
     check("magaza_stok_belgeleri_sayim_bolumleri_ck", sql`${t.sayimBolumleri} is null or (jsonb_typeof(${t.sayimBolumleri}) = 'object' and ${t.tur} = 'sayim' and ${t.kapsam} = 'bolum')`),
+    check("magaza_stok_belgeleri_barkod_duzeltmeleri_ck", sql`${t.barkodDuzeltmeleri} is null or jsonb_typeof(${t.barkodDuzeltmeleri}) = 'array'`),
     check("magaza_stok_belgeleri_kapsam_urunler_ck", sql`${t.kapsamUrunler} is null or jsonb_typeof(${t.kapsamUrunler}) = 'array'`),
     check("magaza_stok_belgeleri_kaynak_ck", sql`${t.kaynakTur} is null or (${t.tur} = 'mal_kabul' and ${t.kaynakTur} in ('ithalat', 'tedarikci', 'duzeltme'))`),
     check("magaza_stok_belgeleri_neden_ck", sql`${t.neden} is null or (${t.tur} = 'cikis' and ${t.neden} in ('hasar', 'kayip', 'tedarikciye_iade', 'ic_kullanim', 'numune', 'diger'))`),
@@ -535,6 +555,11 @@ export const magazaStokOkutmalari = pgTable(
      * eşleşti ya da hâlâ bekliyor. Barkodu üründen alınınca yalnız işaretli okutma yeniden eşlenir
      */
     baglandiAt: timestamp("baglandi_at", { withTimezone: true }),
+    /**
+     * Yanlış okutulan kodu elle düzeltilmiş okutma: belgenin `barkod_duzeltmeleri`'ndeki kaydı (`barkod` okutulan kodda kalır).
+     * Geri alması ve yeni adedi de aynı kaydı taşır; düzeltme geri alınınca hepsi birlikte yeniden bilinmeyen olur
+     */
+    duzeltmeId: uuid("duzeltme_id"),
   },
   (t) => [
     index("magaza_stok_okutmalari_belge_urun_idx").on(t.belgeId, t.urunId),

@@ -411,6 +411,20 @@ export const magazaHata = katalog("mağaza hataları", {
         barkodUzun: (n: number) => `Barkod çok uzun (en çok ${n} karakter): bu okutma yazılmadı`,
         toplamCok: (n: number) => `Bu ürünün belgedeki toplamı ${tr(n)} adedi aşıyor: bu okutma yazılmadı`,
       },
+      duzeltme: {
+        gecersiz: "Düzeltme okunamadı: sayfayı yenileyip yeniden deneyin",
+        beklemiyor: "Bu kod artık bilinmeyen barkod değil: okutmaları geri alınmış ya da ürünü tanıtılmış",
+        baskasiDuzeltti: (kisi: string, urun: string) => `Bu kodu bu arada ${kisi} düzeltti, okutmaları “${urun}” ürününe geçti`,
+        okutmaDegisti: (n: number) => `Bu kodun okutmaları bu arada değişti, şimdi ${tr(n)} adet: yeniden bakıp onaylayın`,
+        arsivde: "Bu ürün arşivde: önce arşivden alın ya da başka ürün seçin",
+        birim: "Bu ürün adetle satılmıyor (metre ya da kilo): belgeye geçirilemez",
+        urunYok: "Bu ürün bu mağazanın kataloğunda yok: yeniden seçin",
+        cok: (n: number) => `Geçirilemez: bu ürünün belgedeki toplamı ${tr(n)} adedi aşardı`,
+        bastanSayiliyor: "Bu ürün baştan sayılıyor ve bu kod ondan önce okutulmuş, geçirilse sayılmazdı: ürünü bölümünde yeniden okutun, bilinmeyen satır stoğa girmez",
+        duzeltmeYok: "Geri alınacak düzeltme bu belgede yok: sayfayı yenileyin",
+        zatenGeriAlindi: (kisi: string) => `Bu düzeltmeyi ${kisi} zaten geri aldı`,
+        cokDuzeltme: (n: number) => `Bu belgede en çok ${n} barkod düzeltmesi yapılır`,
+      },
       bitir: {
         bos: "Sayımda okutulmuş ürün yok: önce okutun ya da sayımı iptal edin",
         cok: (n: number) => `Sayım ${tr(n)} ürünü aşıyor: bölüm bölüm sayın`,
@@ -432,7 +446,7 @@ export const magazaHata = katalog("mağaza hataları", {
       },
       tamamla: {
         bilinmeyen: (n: number) =>
-          `Belgede bilinmeyen barkodlu okutma var (${n}): ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`,
+          `Belgede bilinmeyen barkodlu okutma var (${n}): ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın`,
         bos: "Belgede okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin",
         cok: (n: number) => `Belge ${tr(n)} ürünü aşıyor: iki belgeye bölün`,
         arsiv: (ad: string) => `Belgede arşivdeki ürün var (${ad}): önce ürünü arşivden geri alın ya da okutmayı geri alın`,
@@ -798,6 +812,20 @@ export const magazaHata = katalog("mağaza hataları", {
         barkodUzun: (n) => `The barcode is too long (at most ${n} characters): this scan wasn't added`,
         toplamCok: (n) => `This product's total in the document goes over ${en(n)} units: this scan wasn't added`,
       },
+      duzeltme: {
+        gecersiz: "The correction could not be read: reload the page and try again",
+        beklemiyor: "This code is no longer an unknown barcode: its scans were undone or its product was added",
+        baskasiDuzeltti: (kisi, urun) => `${kisi} corrected this code in the meantime: its scans moved to “${urun}”`,
+        okutmaDegisti: (n) => `The scans of this code changed in the meantime, the quantity is now ${en(n)}: check again and confirm`,
+        arsivde: "This product is archived: restore it first or choose another product",
+        birim: "This product isn't sold in units (metres or kilos): scans can't be moved to it",
+        urunYok: "This product is not in this store's catalogue: choose again",
+        cok: (n) => `Can't move the scans: this product's total in the document would go over ${en(n)} units`,
+        bastanSayiliyor: "This product is being counted again and this code was scanned before that, so it would not be counted: scan the product again in its section; the unknown line does not go into stock",
+        duzeltmeYok: "The correction to undo is not in this document: reload the page",
+        zatenGeriAlindi: (kisi) => `${kisi} already undid this correction`,
+        cokDuzeltme: (n) => `A document takes at most ${n} barcode corrections`,
+      },
       bitir: {
         bos: "Nothing has been scanned yet: scan first, or cancel the count",
         cok: (n) => `The count has more than ${en(n)} products: count section by section`,
@@ -819,7 +847,7 @@ export const magazaHata = katalog("mağaza hataları", {
       },
       tamamla: {
         bilinmeyen: (n) =>
-          `Scans with a barcode that isn't in the catalogue: ${n}. Add the product or give it this barcode and the scan is matched automatically; undo it if it was scanned by mistake or the product isn't sold by the piece (metre, kilo)`,
+          `Scans with a barcode that isn't in the catalogue: ${n}. Add the product or give it this barcode and the scan is matched automatically; if the wrong barcode was scanned, use “Correct barcode” to move it to the right product; undo it if the product isn't sold by the piece (metre, kilo)`,
         bos: "Nothing has been scanned yet: scan first, or cancel the document",
         cok: (n) => `The document has more than ${en(n)} products: split it in two`,
         arsiv: (ad) => `An archived product is included (${ad}): restore it from the archive or undo the scan`,

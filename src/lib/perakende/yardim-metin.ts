@@ -412,7 +412,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bilinmeyen-barkod": {
         s: "“Bilinmeyen barkod” çıktı",
-        c: "Barkod mağazanın ürünlerinde yok. Ürünü bir kenara ayırıp yöneticiye ya da müdüre gösterin; yeniden okutmanız gerekmez. Ürün eklenince ya da barkodu ürüne yazılınca okutma kendiliğinden eşleşir. Sayımda okutma yine sayılır; mal kabulde, stok çıkışında ve transferde bilinmeyen barkod **Tamamla**'yı durdurur.",
+        c: "Barkod mağazanın ürünlerinde yok. Koli ya da kargo etiketini okuttuysanız **Barkodu düzelt**'e basıp doğru ürünü okutun ya da adıyla seçin: o kodla okutulanların hepsi o ürüne geçer, ürünün kendi barkodu değişmez. Yanlış ürünü seçtiyseniz **Düzeltmeyi geri al**'a basın. Ürün gerçekten yoksa bir kenara ayırıp yöneticiye ya da müdüre gösterin; yeniden okutmanız gerekmez. Ürün eklenince ya da barkodu ürüne yazılınca okutma kendiliğinden eşleşir. Sayımda okutma yine sayılır; mal kabulde, stok çıkışında ve transferde bilinmeyen barkod **Tamamla**'yı durdurur.",
       },
       internet: {
         s: "Okuturken internet kesildi",
@@ -727,7 +727,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "bilinmeyen-barkod": {
         s: "It says “Unknown barcode”",
-        c: "The barcode isn't in the store's products. Put the item aside and show it to an admin or manager; you don't need to scan it again. Once the product is added, or the barcode is written on its product, the scan is matched by itself. In a count the scan still counts; in a goods receipt, stock removal or stock transfer an unknown barcode blocks **Complete**.",
+        c: "The barcode isn't in the store's products. If you scanned a box or courier label, press **Correct barcode** and scan the right product or pick it by name: every scan of that code moves to that product, and the product's own barcode doesn't change. If you picked the wrong product, press **Undo correction**. If the product really is missing, put the item aside and show it to an admin or manager; you don't need to scan it again. Once the product is added, or the barcode is written on its product, the scan is matched by itself. In a count the scan still counts; in a goods receipt, stock removal or stock transfer an unknown barcode blocks **Complete**.",
       },
       internet: {
         s: "The internet dropped while I was scanning",

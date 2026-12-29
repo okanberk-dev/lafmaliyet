@@ -95,6 +95,14 @@ Remove time and order dependence from the tests that fail now and then, and spli
 **Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches; business-wide figures (tax, salaries of others, cash plan) are refused with a sentence. Until all readers are covered the feature stays closed as today.
 **Tests first.** A table test over all tools: no other branch in any answer; a new tool without a scope fails the test. Independent security review. No migration.
 
+### T45 `yanlis-urunu-duzeltme` (PANEL, medium, risk medium)
+**Already done (panel 0.195.0):** "Barkodu düzelt" for a code that is not in the catalogue (docs/MAGAZA-STOK.md §4 › Barkodu düzeltme; `src/server/perakende/barkod-duzeltme.ts`).
+**Behaviour.** The owner's sixth point (29 December): when a product that **is** in the catalogue was scanned by mistake, the same window moves all of its scans, or a part ("4 of the 10"), to the right product. Preview: "4 units move: this product 6 instead of 10, the other 7 instead of 3".
+**Why it was left out.** Today every scan row belongs to one product. The unknown-code correction only changes the product of whole rows. A part cannot be moved that way: a file row or a typed quantity is one row of 10, so the row has to be reversed and written again as 6 + 4, keeping section, time, person and device. Decide first: which rows go first when sections or phones differ (ask for the section when there is more than one), what undo restores after later scans, how rows waiting in another phone's queue (an undo of a row that was split) are answered, and how "start this product over" in section counts treats the new rows.
+**Files.** `barkod-duzeltme.ts` (`denetle`, `barkoduDuzelt`, `barkodDuzeltmesiniGeriAl`), `stok-belgesi.ts` › `olaylariYazIslemde` (undo and quantity change carry `duzeltme_id`), `sayim-ekrani.tsx` › `SayilanlarListesi`, `barkod-duzelt-penceresi.tsx` (quantity box), texts in two languages.
+**Tests first.** Part of one large row; two sections; two phones with an undo waiting; undo after new scans; lost answer; two people at once; blind count shows no expected quantity; the total of the document never changes. Browser: 320, 390 and 1280 px, two languages (`scripts/magaza-barkod-duzeltme-e2e.ts`).
+**Migration.** Probably none (`barkod_duzeltmeleri` can hold the source product). The till's contract must not change.
+
 ## 2. Stale notes
 
 Found by reading on 25 December; read the line and the code before changing it, numbers move.

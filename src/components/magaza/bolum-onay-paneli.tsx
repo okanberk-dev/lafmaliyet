@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, fieldControl } from "@/components/ui/form";
+import { barkodDuzeltmeMetinleri } from "@/lib/perakende/barkod-duzeltme-metin";
 import { bolumOnayBulgulari, onayEngeli, onayiHesapla, type BolumOnayCevaplari, type HesaplananSatir } from "@/lib/perakende/bolum-onayi";
 import { bolumSonucu, bolumToplamlari, BULUNAMAYAN_CEVAPLARI, bulunamayanBolumler, KALAN_CEVAPLARI, type BulunamayanCevabi, type HesapBolumu, type KalanCevabi } from "@/lib/perakende/bolum-sayimi";
 import type { BolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
@@ -470,6 +471,11 @@ export function BolumOnayPaneli({
             </button>
           )}
         </div>
+        {suzgec === "bilinmeyen" && onay.bilinmeyenler.length ? (
+          <p className="text-sm text-ink-mute" data-barkod-duzelt-notu="">
+            {barkodDuzeltmeMetinleri(dil).sayimKapali(om.saymayaDevam)}
+          </p>
+        ) : null}
         {suzgec === "bilinmeyen" ? (
           <ul className="flex flex-col divide-y divide-line" data-bilinmeyenler="">
             {onay.bilinmeyenler.map((x) => (

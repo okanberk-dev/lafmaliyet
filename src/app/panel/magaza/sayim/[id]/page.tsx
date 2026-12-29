@@ -8,6 +8,7 @@ import { AcilisUyarisi } from "@/components/magaza/acilis-uyarisi";
 import { BolumAdetleri } from "@/components/magaza/bolum-adetleri";
 import { BolumOnayPaneli } from "@/components/magaza/bolum-onay-paneli";
 import { DenemeUyarisi, GercekOlduNotu } from "@/components/magaza/deneme-uyarisi";
+import { DuzeltilenBarkodlar } from "@/components/magaza/duzeltilen-barkodlar";
 import { FarkListesi } from "@/components/magaza/fark-listesi";
 import { KasaSuresi } from "@/components/magaza/kasa-suresi";
 import { Uyari } from "@/components/magaza/sayim-bitir";
@@ -38,6 +39,7 @@ import { ACIK_SAYIM_DURUMLARI } from "@/lib/perakende/stok-belgesi";
 import { can } from "@/lib/roles";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
 import { acilisIsaretlenebilir, acilisUyarisi, beklenenGorur, belgeninBolumleri, farkListesi, sayimBasligi, sayimSonrasi, yazilmayanOkutmalar, type SayimBasligi, type SayimSonrasi } from "@/server/perakende/stok-belgesi";
+import { duzeltmeleriOku } from "@/server/perakende/barkod-duzeltme";
 import { bolumOnayiOku } from "@/server/perakende/bolum-sayimi";
 import { denemeNotuOku, denemeUyarisiOku } from "@/server/perakende/deneme-uyarisi";
 import { sayimYeri } from "@/server/perakende/ic-depo";
@@ -186,7 +188,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   }
 
   // Bitmiş sayım: durum; yetkiliye fark listesi, onay ve eylemler
-  const sonra = await sayimSonrasi(kisi, belge.id, k.sube.id);
+  const [sonra, duzeltmeler] = await Promise.all([sayimSonrasi(kisi, belge.id, k.sube.id), duzeltmeleriOku(kisi, belge.id)]);
   const om = onayMetinleri(k.dil);
   const yol = `${MAGAZA_SAYIM_YOLU}/${belge.id}`;
   const y = sonra.yetkili;
@@ -226,6 +228,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         <YazilmayanOkutmalar cihazlar={yazilmayan} tur="sayim" durum={sonra.durum} dil={k.dil} yerel={k.yerel} />
         {y && sonra.durum === "kasada" && !y.toplama ? <p className="text-sm text-ink-mute">{om.farkHazirDegil}</p> : null}
         {liste && liste.belge.sonucVar ? <FarkListesi liste={liste} dil={k.dil} yol={yol} para={para} urunEkle={can(k.me.role, "katalog.yonet")} notlar={notlar} yerel={k.yerel} /> : null}
+        <DuzeltilenBarkodlar duzeltmeler={duzeltmeler} dil={k.dil} />
       </div>
     </DilKoku>
   );

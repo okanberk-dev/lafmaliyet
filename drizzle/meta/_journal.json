@@ -1156,6 +1156,13 @@
       "when": 1798467388913,
       "tag": "0164_bolum_numaralari",
       "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1798529656920,
+      "tag": "0165_barkod_duzeltmeleri",
+      "breakpoints": true
     }
   ]
 }

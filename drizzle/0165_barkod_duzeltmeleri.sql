@@ -1,0 +1,3 @@
+ALTER TABLE "magaza_stok_belgeleri" ADD COLUMN "barkod_duzeltmeleri" jsonb;--> statement-breakpoint
+ALTER TABLE "magaza_stok_okutmalari" ADD COLUMN "duzeltme_id" uuid;--> statement-breakpoint
+ALTER TABLE "magaza_stok_belgeleri" ADD CONSTRAINT "magaza_stok_belgeleri_barkod_duzeltmeleri_ck" CHECK ("magaza_stok_belgeleri"."barkod_duzeltmeleri" is null or jsonb_typeof("magaza_stok_belgeleri"."barkod_duzeltmeleri") = 'array');
