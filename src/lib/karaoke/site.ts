@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { isCalendarDate } from "@/lib/reminders";
+
 import {
   DESK_BLOCK_CHANNEL,
   DESK_CHANNEL,
@@ -127,12 +129,17 @@ export function parseSiteResponse(json: unknown): SiteSnapshot {
  * yanıtta. Okunamayıp atlanan satır silinmiş sayılmaz (denetim 21 Kasım #33): sitede duruyor, panel bu kez okuyamadı;
  * silinirse sayacın uzatması, "bitti" işareti ve iptal anı gider, satır yeniden okununca sahte "yeni rezervasyon"
  * bildirimi gider. Kimliği okunabilen atlanan satırın kopyası kalır; kimliği de okunamayan bir satır varsa hangi
- * rezervasyon olduğu bilinmediği için bu çekmede hiçbir satır silinmez.
+ * rezervasyon olduğu bilinmediği için bu çekmede hiçbir satır silinmez. Günü (`date`) sitenin yanıtladığı aralığın dışında kalan
+ * satır da silinmiş sayılmaz: site istenenden dar bir aralık verdiyse o günler hakkında bir şey söylememiştir.
  */
-export function goneSiteRows<T extends { externalId: string | null }>(snapshot: Pick<SiteSnapshot, "complete" | "reservations" | "skipped" | "skippedIds">, existing: readonly T[]): T[] {
+export function goneSiteRows<T extends { externalId: string | null; date?: string }>(
+  snapshot: Pick<SiteSnapshot, "complete" | "reservations" | "skipped" | "skippedIds" | "from" | "to">,
+  existing: readonly T[],
+): T[] {
   if (!snapshot.complete || snapshot.skipped > snapshot.skippedIds.length) return [];
   const seen = new Set([...snapshot.reservations.map((r) => r.id), ...snapshot.skippedIds]);
-  return existing.filter((r) => r.externalId && !seen.has(r.externalId));
+  const disinda = (gun: string | undefined) => gun !== undefined && ((isCalendarDate(snapshot.from) && gun < snapshot.from) || (isCalendarDate(snapshot.to) && gun > snapshot.to));
+  return existing.filter((r) => r.externalId && !seen.has(r.externalId) && !disinda(r.date));
 }
 
 /** Sitenin zaman metni → Date; boş ya da bozuksa null */

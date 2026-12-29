@@ -6,6 +6,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import { KASA_MENUYU_YENILE } from "../asilpos/kasa-yollari";
 import { degerBilinmez, yonTopla, type DegerYonu } from "./maliyet-tutari";
 import { sifirlamaDahilNet, type BilinmeyenHali, type FarkDegeri, type FarkSuzgeci, type GeridekiNeden, type SayimEylemHatasi } from "./sayim-onay";
 import type { BelgeTuru } from "./stok-belgesi";
@@ -230,9 +231,9 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
       sayanBitti: "Sayım bitti, yetkili onaylayacak",
     },
     kasaBekliyor: {
-      urun_yok: "Kasa bekliyor: bir ürünün kasada karşılığı yok",
+      urun_yok: `Kasa bekliyor: bir ürün kasada yok. Ürün kendiliğinden gelir, acele varsa kasada ${KASA_MENUYU_YENILE}'ye basın`,
       depo_yok: "Kasa belgedeki depoyu tanımıyor: kasanın Stok ekranı açılınca ya da 'Panelden belgeleri al' denince düzelir",
-      onceki_belge: "Kasa bekliyor: önce bekleyen mal kabul, stok çıkışı ya da depo transferi uygulanmalı",
+      onceki_belge: "Kasa önce bekleyen mal kabul, stok çıkışı ya da depo transferini işleyecek, sonra bu sayımı kendiliğinden alır",
       seviye: "Kasa bekliyor: kasanın sürümü bu belgeyi bilmiyor, güncellenince alır",
       bicim: "Kasa bekliyor: belge okunamadı",
       yeniden_hesap: "Kasa farkı yeniden hesaplıyor: yetkili yeniden onaylayacak",
@@ -471,9 +472,9 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
       sayanBitti: "The count is finished, a manager will approve it",
     },
     kasaBekliyor: {
-      urun_yok: "The till is waiting: a product has no match at the till",
+      urun_yok: "The till is waiting: a product is not on the till. It arrives by itself; if you are in a hurry, tap Admin › Products › Refresh products on the till",
       depo_yok: "The till does not know the stockroom on this document: it resolves when the Stock screen is opened on the till or documents are fetched again",
-      onceki_belge: "The till is waiting: an earlier goods receipt, stock removal or stock transfer must be applied first",
+      onceki_belge: "The till will first apply the waiting goods receipt, stock removal or stock transfer, then take this count by itself",
       seviye: "The till is waiting: its version doesn't know this document yet and will pick it up after updating",
       bicim: "The till is waiting: it couldn't read the document",
       yeniden_hesap: "The till is working out the difference again: a manager will approve it again",

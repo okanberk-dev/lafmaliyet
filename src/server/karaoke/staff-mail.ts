@@ -21,6 +21,7 @@ import { karaokeBranchId } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { iletiDilleriOf } from "@/server/dil";
 import { renderStaffMorning, renderStaffSoon } from "@/server/notify/karaoke-staff-template";
+import { birDaha } from "@/server/jobs/bir-daha";
 import { reachableUsers } from "@/server/notify/reachable";
 import { isEmailConfigured, resolveFrom, sendEmail } from "@/server/notify/resend";
 import { loadNotifySettings } from "@/server/notify/settings";
@@ -79,11 +80,20 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
   const log = s.notificationLog;
   const morningKey = morning.length ? staffMorningKey(today) : null;
   const due = [...(morningKey ? [morningKey] : []), ...soon.map(staffSoonKey)];
+  const giden = new Set((await db.select({ key: log.key }).from(log).where(inArray(log.key, due))).map((r) => r.key));
+  const bekleyen = due.filter((key) => !giden.has(key));
+  if (!bekleyen.length) return none("e-postalar daha önce gönderildi");
+  // Alıcılar ve dilleri sahiplenmeden ÖNCE okunur: okunamazsa (bağlantı koptu) hiçbir şey sahiplenilmemiştir, sonraki çalışma
+  // yeniden dener. Bildirim alabilen hesaplar: şubesi kapalı müdür (panele giremez) vardiyada yazılı olsa da e-posta almaz
+  const [users, onShift] = await Promise.all([reachableUsers(db), onShiftUserIds(today, karaokeAt)]);
+  const recipients = staffMailRecipients(users, onShift, karaokeAt);
+  // Her kişiye kendi dilinde (docs/BILDIRIMLER.md › Alıcının dili); kayıttaki konu Türkçe, gönderimin anahtarı dilsiz
+  const diller = await iletiDilleriOf(recipients.map((u) => u.id), db);
   const claimed = new Set(
     (
       await db
         .insert(log)
-        .values(due.map((key) => ({ key, subject: "Karaoke", recipients: "", ok: true })))
+        .values(bekleyen.map((key) => ({ key, subject: "Karaoke", recipients: "", ok: true })))
         .onConflictDoNothing()
         .returning({ key: log.key })
     ).map((r) => r.key),
@@ -102,17 +112,12 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
     if (inMorning.has(sn.id)) covered.push(key);
     else mails.push({ key, msg: (dil) => renderStaffSoon(sn, nowMs, dil) });
   }
-  if (covered.length) await db.update(log).set({ subject: "Karaoke · sabah listesinde bildirildi", recipients: "(sabah e-postası)" }).where(inArray(log.key, covered));
+  // Kayıtlar yukarıda birlikte sahiplenildi: birinin sonucu yazılamazsa öteki e-postalar yine gider, yoksa hiç gitmezlerdi.
+  // Birkaç saniyelik kapanmada yazım bir kez daha denenir
+  const kaydet = (is: () => Promise<unknown>) => birDaha(is, { sonAn: deadlineAt }).catch((e: Error) => console.error("Karaoke personel e-postasının kaydı yazılamadı:", e.message));
+  if (covered.length) await kaydet(async () => db.update(log).set({ subject: "Karaoke · sabah listesinde bildirildi", recipients: "(sabah e-postası)" }).where(inArray(log.key, covered)));
   if (!mails.length) return none();
 
-  const [users, onShift] = await Promise.all([
-    // Bildirim alabilen hesaplar: şubesi kapalı müdür (panele giremez) vardiyada yazılı olsa da e-posta almaz
-    reachableUsers(db),
-    onShiftUserIds(today, karaokeAt),
-  ]);
-  const recipients = staffMailRecipients(users, onShift, karaokeAt);
-  // Her kişiye kendi dilinde (docs/BILDIRIMLER.md › Alıcının dili); kayıttaki konu Türkçe, gönderimin anahtarı dilsiz
-  const diller = await iletiDilleriOf(recipients.map((u) => u.id), db);
   const from = resolveFrom(settings.from);
   let sent = 0;
   let failed = 0;
@@ -136,18 +141,20 @@ export async function runStaffKaraokeMails(now: Date = new Date(), deadlineAt: n
     }
     // Kimseye gidemedi ve kesin gitmedi: sahiplenme bırakılır, sonraki çalışma yeniden dener
     if (recipients.length && !delivered.length && error && !unsure) {
-      await db.delete(log).where(eq(log.key, m.key));
+      await kaydet(async () => db.delete(log).where(eq(log.key, m.key)));
       continue;
     }
-    await db
-      .update(log)
-      .set({
-        subject: m.msg("tr").subject,
-        recipients: delivered.length ? delivered.join(", ") : recipients.length ? recipients.map((u) => u.email).join(", ") : "(personel yok)",
-        ok: !error,
-        error,
-      })
-      .where(eq(log.key, m.key));
+    await kaydet(async () =>
+      db
+        .update(log)
+        .set({
+          subject: m.msg("tr").subject,
+          recipients: delivered.length ? delivered.join(", ") : recipients.length ? recipients.map((u) => u.email).join(", ") : "(personel yok)",
+          ok: !error,
+          error,
+        })
+        .where(eq(log.key, m.key)),
+    );
     done.push(m.key);
   }
   return { mails: done, sent, failed };

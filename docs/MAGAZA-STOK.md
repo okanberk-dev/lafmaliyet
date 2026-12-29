@@ -105,8 +105,8 @@ dener: satır belge ve cihaz başına 24 saatte bir yazılır, gerçek kayıtlar
 - Bu sürümden önce reddedilenler geri getirilemez; o belgelerde kart çıkmaz.
 
 **Kasanın "bekliyor" durumu** (`kasaDurumuYaz`; sözleşme › Panelde): yalnız kasaya giden belgeye (kasada, onaylandı) yazılır,
-öbür durumda `belge_degisti`. Tekrar ölçüsü belge, sürüm ve neden: aynı sürüme aynı nedenle gelen ikincisi (sayısı başka olsa
-da) `tekrar`, ilk yazılan geçer; başka neden öncekinin yerine geçer. Sürümü değiştiren her yazım (`yeniSurumle`: tamamlama,
+öbür durumda `belge_degisti`. Tekrar ölçüsü belge, sürüm, neden ve sayı: başka neden öncekinin yerine geçer; aynı nedenin yeni
+sayısı (bekleyen ürünlerin bir kısmı indi) sayıyı yeniler, işlem geçmişine yazılmaz (`yeniden_hesap` ve `egitim_degisti`'de sayıya bakılmaz). Sürümü değiştiren her yazım (`yeniSurumle`: tamamlama,
 bitirme, devam, onay, iptal, geri çekme, geç okutma, yeniden hesap) bildirimi siler; geri çekilmiş belgede "Kasa bekliyor"
 kalmaz. Durum bildirimi belgeyi kasaya bağlamaz (kasa kimliğini liste yazar, KP-46b).
 
@@ -1203,6 +1203,28 @@ burada yalnız ayrılanlar yazılıdır. Binlerce satırlık belge için göç 0
 numarası ve tedarikçi adı (şemanın sınırı 60 ve 120 karakter, boşluksuz da) her yerde satır kırar: 320 px'te taşmaz.
 
 Belge ekranı en çok 300 ürün satırı gösterir ("ve N ürün daha"); tamamı kasaya gider.
+
+### Ürünü kasaya inmemiş belge (29 Aralık 2026)
+
+Mal kabul, stok çıkışı ya da transferin bir ürünü kasada yoksa kasa belgeyi bekletir (sözleşme › `urun_yok`) ve o belge beklerken
+sayımlar da uygulanmaz (`onceki_belge`). Kasa 0.139.2'den beri böyle bir belge beklerken yeni ürünleri gün kapalıyken de kendisi
+çeker, belge kendiliğinden işlenir; ekran da bunu söyler, mağazadan iş istemez. Kasa 0.139.3'ten beri biten sayımda da sonuçtan önce
+ürünleri alır; yine olmayan ürün sonuca `kasadaYok` ile girer, sayım yeniden bitirilince kasa bir daha bakar.
+
+- **Belgede ve listesinde:** kaç ürünün kasada olmadığı (bir kısmı inince kasanın yeni sayısı), bilinen adları ve sırayla ne olacağı; acelesi olan için kasanın düğmesi
+  (Yönetim › Ürünler › Menüyü yenile, İngilizcesi Refresh products). Bekleyen sayımın durum kartında beklenen belgeye bağlantı.
+- **Adlar tahmin değildir:** kasa yalnız sayı bildirir. Ad, kasanın son stok bildiriminden bulunur (`stok/ozet`; stoğu tutulan her
+  ürün sıfırıyla oradadır, olmayan ürün o an kasada yoktur). Bildirim eskiyse adaylar kasanın sayısından çok olabilir: ürün listesini
+  son aldığından beri değişmemiş olanlar elenir, yine çoksa "son stok bildiriminde olmayan ürünler" diye yazar. Bildirimin anı yazılır. Kasa hiç stok bildirmediyse yalnız
+  aşağıdaki, kasaya gönderilmeyen ürünler bilinir; önce inmiş, sonra satıştan kalkmış olabilirler, kesin denmez.
+- **Kasaya hiç gitmeyecek ürün** (fiyatı yok, satışta değil, arşivde, KDV'si eksik ya da geçersiz) nedeniyle yazılır: onu beklemek
+  çözmez, önce Ürünler ekranında düzeltilir. Listenin başında durur, uzun listede katlanmaz. Personele "müdüre haber verin" yazar.
+- **Tamamla penceresi** aynı kartı önceden gösterir, engellemez; okunamazsa kart çıkmaz, pencere açılır. Kasa hiç stok bildirmediyse bir şey söylemez.
+- Adet yazılmaz (kör sayım). Bekleyen belge yokken listede ek sorgu yoktur.
+
+Kural `src/lib/perakende/kasada-yok.ts`, metinler `kasada-yok-metin.ts`, okuma `src/server/perakende/kasada-yok.ts`, kart
+`src/components/magaza/kasada-yok.tsx`. Testler: `tests/kasada-yok.test.ts`, `tests/kasada-yok-db.test.ts`,
+`tests/fis-tamamla-ekran.test.ts`, `scripts/magaza-mal-kabul-e2e.ts`.
 
 ### Menü
 

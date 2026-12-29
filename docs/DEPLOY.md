@@ -213,7 +213,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `ANTHROPIC_API_KEY` | (isteğe bağlı, **yalnız Production**) Fotoğraftan okuma (Claude): kasa raporunda Z raporu, banka POS fişi ve kasadan çıkan fişler. Yoksa fotoğraf yine eklenir, rakamlar elle yazılır; AsilPOS gününün gün sonu fotoğrafı (Pavo'nun detaylı Z'si) anahtarsız da kodla (OCR) okunur, öteki fotoğraflar okunmaz. Aynı anahtar Vardiya'daki **Yazarak doldur**u da çalıştırır ([VARDIYA.md](VARDIYA.md) › Yazarak doldurma); yoksa kutular elle doldurulur. Ayrıntı [FOTOGRAF.md](FOTOGRAF.md) |
 | `BLOB_READ_WRITE_TOKEN` | (isteğe bağlı, **yalnız Production**) Fotoğraf deposu: Vercel › Storage › Blob, erişim **Private**, bölge Frankfurt (fra1). Depoyu projeye bağlayınca kendiliğinden eklenir (yeni bağlantı anahtar yerine `BLOB_STORE_ID` verirse o da yeter). Yoksa fotoğraf düğmeleri görünmez ([FOTOGRAF.md](FOTOGRAF.md)) |
 | `PHOTO_DIR` | (yalnız yerel, isteğe bağlı) Fotoğrafların yerel klasörü; yoksa `.data/photos` |
-| `DB_QUOTA_MB` | (isteğe bağlı) Veritabanının kotası, MB: sabah işi boyutu buna göre ölçer, %70 ve %90'da zil ve e-postayla uyarır. Yoksa Neon'da 512 (ücretsiz plan), yeni adresle (aşağıda) 10240; plan yükseltilince yeni kotayı yazın (ör. 10 GB için `10240`). [YEDEK.md](YEDEK.md) § 14 |
+| `DB_QUOTA_MB` | (isteğe bağlı) Haber verilecek veritabanı boyutu, MB: sabah işi boyutu buna göre ölçer, %70 ve %90'da zil ve e-postayla uyarır. Yoksa Neon'da 512 (eski ücretsiz planın sınırı; veritabanı 27 Aralık 2026'dan beri ücretli Launch planında olduğu için istediğiniz boyutu yazın), yeni adresle (aşağıda) 10240 (ör. 10 GB için `10240`). [YEDEK.md](YEDEK.md) § 14 |
 | `BACKUP_DIR` | (yalnız yerel, isteğe bağlı) Otomatik günlük yedeklerin yerel klasörü; yoksa `.data/backups`. Canlıda yedekler fotoğraflarla aynı özel Blob deposunda (`yedek/haftalik/`); depo bağlı değilse otomatik yedek kapalı ([YEDEK.md](YEDEK.md) § 13) |
 | `MCP_DISABLED` | (isteğe bağlı) `1` ise Claude bağlantısı kapalı (bütün uçlar 404, verilmiş anahtarlar çalışmaz). Önizlemelerde zaten kapalı ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md)) |
 | `MCP_ALLOW_LOCALHOST` | (isteğe bağlı) `1` ise Claude Code / MCP Inspector'ın localhost dönüş adresine canlıda da izin verilir; varsayılan kapalı |
@@ -285,7 +285,9 @@ Paraşüt'ü eşitler, `/api/cron/gunluk` 08:00–09:00 arasında sabah e-postas
 kaldırıldı; [MODPOS-API.md](arsiv/MODPOS-API.md)). Vercel → Settings → Cron Jobs
 ekranında görünür, **Run** ile elle çalıştırılır. Her çalışma panelde **Ayarlar › Günlük işler**'de görünür; çalışmayan
 ya da hata veren iş zilde, Genel bakış'ta ve e-postayla bildirilir ([BILDIRIMLER.md](BILDIRIMLER.md) › Sistem
-uyarıları; iki iş birden durursa diye isteğe bağlı dış izleme: `/api/health?isler=1`).
+uyarıları; iki iş birden durursa diye isteğe bağlı dış izleme: `/api/health?isler=1`). Veritabanı kapalıyken çalışamayan sabah
+işi, veritabanı açılınca aynı gün kendiliğinden yeniden çalışır ([BILDIRIMLER.md](BILDIRIMLER.md) › Sabah işi yarım kaldıysa;
+panel kendi adresini `APP_URL`'den bulur).
 
 ## 5. Deploy
 
@@ -906,8 +908,8 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
   - **Mağaza stoğunun seviye 4 duyurusu** (0.158.0; migration yok): bu sürümden geriye, 0.158.0'dan önceki bir dağıtıma Instant
     Rollback yapmayın. Önceki sürümler kasanın 4 numaralı bildirimini 400 ile reddeder, kasa da onu kalıcı ret sayıp bekletir. Duyuru
     `STOK_SOZLESME_SEVIYESI` 3 yazılıp ileri yayınla geri alınır ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Seviye duyurusunu geri almak).
-    Seviye 5 duyurusu için de aynı (0.199.1; göç 0167 yalnız bir denetimi genişletir): seviye 5 bilen kasa sürümü kurulduktan sonra
-    0.199.1'den önceki dağıtıma Instant Rollback yapmayın; duyuru 4 yazılıp ileri yayınla geri alınır.
+    Seviye 5 duyurusu için de aynı (0.200.1; göç 0167 yalnız bir denetimi genişletir): seviye 5 bilen kasa sürümü kurulduktan sonra
+    0.200.1'den önceki dağıtıma Instant Rollback yapmayın; duyuru 4 yazılıp ileri yayınla geri alınır.
 - **Aynı anda iki canlı derleme (26 Kas 2026).** Migration bir danışma kilidi altında çalışır
   (`scripts/migrate.ts`): ikinci derleme `… Başka bir migration sürüyor (pid …); bitmesi bekleniyor, en çok 10 dk`
   yazar, öteki bitince uygulanmış migration'ları **kilidi aldıktan sonra** okur ve `✓ Veritabanı şeması güncel` der.

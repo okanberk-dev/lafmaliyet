@@ -112,16 +112,17 @@ describe("mağaza stok belgesi, incelemenin bulguları, veritabanında", { skip:
   const durum = (sube: string, belge: number, surum: number, neden: "urun_yok" | "onceki_belge" | "bicim" | "seviye" | "yeniden_hesap", sayi?: number) =>
     b.kasaDurumuYaz(sube, { belge, surum, kasa: KASA, neden, sayi }, db);
 
-  test("kasanın durumu: tekrar ölçüsü sürüm ve neden; geri çekme, iptal ve onay silir; yalnız kasaya giden belgeye yazılır, kasaya bağlamaz", async () => {
-    // Mal kabul tamamlanır, kasa "urun_yok" der; aynı nedenle başka sayı tekrar (ilk yazılan geçer); başka neden yerine geçer
+  test("kasanın durumu: tekrar ölçüsü sürüm, neden ve sayı; geri çekme, iptal ve onay silir; yalnız kasaya giden belgeye yazılır, kasaya bağlamaz", async () => {
+    // Mal kabul tamamlanır, kasa "urun_yok" der; aynı nedenin yeni sayısı yazılır, aynı sayı tekrar; başka neden yerine geçer
     const mk = await b.belgeAc(ana, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-1", tedarikciAdi: "Acme Textiles" }, db);
     await kasaRed(durum("nairobi", mk.id, mk.surum, "yeniden_hesap"), "belge_degisti"); // taslak kasaya gitmez
     await gonder("nairobi", mk.id, [olay({ barkod: "8680000000013", adet: 3 })]);
     const tamam = await b.belgeyiTamamla(ana, mk.id, db);
     assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "urun_yok", 5), { tekrar: false });
     assert.equal((await belgeOku(mk.id)).kasaKimligi, null, "durum bildirimi belgeyi kasaya bağlamaz");
-    assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "urun_yok", 1), { tekrar: true });
-    assert.deepEqual((await b.belgeGetir(ana, mk.id, db)).belge.kasaDurumu?.sayi, 5);
+    assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "urun_yok", 5), { tekrar: true });
+    assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "urun_yok", 1), { tekrar: false });
+    assert.deepEqual((await b.belgeGetir(ana, mk.id, db)).belge.kasaDurumu?.sayi, 1);
     assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "bicim"), { tekrar: false });
     assert.equal((await belgeOku(mk.id)).kasaDurumNeden, "bicim");
     // Geri çekme sürümü değiştirir: "Kasa bekliyor" kalkar; geri çekilmiş belgeye durum yazılmaz

@@ -21,6 +21,7 @@ import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
 import { tasiniyorYaniti } from "@/server/db/tasiniyor";
+import { claimGunlukTelafi, gunlukTelafi } from "@/server/jobs/telafi";
 import { baglantiStok, noteKasaStok, stokSubesi } from "@/server/perakende/stok-kasa";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -135,6 +136,9 @@ export async function GET(request: NextRequest) {
   if (rapor.guncel && ortakAnahtarli) after(() => noteBaglantiRaporu(db, branchId, rapor));
   if (paketServisRaporuVar(kasaRaporu)) after(() => notePaketServisRaporu(db, branchId, kasaRaporu));
   if (ksurum) after(() => noteKasaSurum(db, branchId, ksurum, kbuild));
+  // Bugünkü sabah işi veritabanı kapalıyken çalışamadıysa yeniden çağrılır (docs/BILDIRIMLER.md › Sabah işi yarım kaldıysa):
+  // panel açık olmasa da kasanın bu sorusu 10 dakikada bir gelir; yanıtı değiştirmez, bekletmez
+  if (claimGunlukTelafi()) after(() => gunlukTelafi());
   // Menü işareti ve kip: yardımcı alan; okunamazsa null (alan gitmez, kasa kipini değiştirmez), bağlantı yanıtı yine döner
   const menu = await baglantiMenu(db, branchId);
   // ModPOS dönemi işareti: yardımcı alan; geçiş günü yoksa ya da okunamazsa null (alan gitmez)

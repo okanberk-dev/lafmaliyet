@@ -24,6 +24,7 @@ import { logActivity } from "@/server/actions/log";
 import { listBranches } from "@/server/branches";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { getDb, schema as s, type DB } from "@/server/db";
+import { sorguHatasiMi } from "@/server/db/degersiz-hata";
 import { reportError } from "@/server/errors/store";
 import { yoneticiAlicilari } from "@/server/notify/reachable";
 import { sendPush } from "@/server/push/send";
@@ -193,7 +194,7 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
       // Veritabanı hatası (okuma ya da yazım): iletisi SQL'i ve parametreleri (özet, açılış JSON'u) taşır; zile ve e-postaya
       // kısa sade satır gider, tam hata yalnız sunucu günlüğüne. Mührün yazım hatası sealLedgerPeriod'dan zaten sade iletiyle
       // döner: buraya ham veritabanı hatası olarak gelen mühür hatası hesabın OKUMA aşamasındadır (hiçbir şey yazılmadı)
-      const db = isDbError(e);
+      const db = sorguHatasiMi(e);
       out.error = db ? (stage === "muhur" ? SEAL_READ_FAILED_TEXT : OPENING_WRITE_FAILED_TEXT) : (e as Error).message || "bilinmeyen hata";
       console.error("[stok-defteri] günlük iş", { branchId, stage, error: e });
       // Uygulamanın hata kaydına da (Ayarlar › Hata kaydı): ileti sorgunun yalnız SQL'ini taşır, parametreler alınmaz
@@ -202,15 +203,6 @@ export async function runLedgerDailyStep(opts: { now?: Date; db?: DB; deadlineAt
     }
   }
   return run;
-}
-
-/** Postgres'in ya da drizzle'ın sorgu hatası (zincirde: sarmalayıcı → drizzle → postgres) */
-function isDbError(e: unknown): boolean {
-  for (let cur: unknown = e, i = 0; cur && typeof cur === "object" && i < 4; cur = (cur as { cause?: unknown }).cause, i++) {
-    const o = cur as { query?: unknown; name?: unknown };
-    if (typeof o.query === "string" || o.name === "PostgresError") return true;
-  }
-  return false;
 }
 
 /**
