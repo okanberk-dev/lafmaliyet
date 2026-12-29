@@ -1227,7 +1227,8 @@ onaylanan ya da düzeltilen rapora dokunulmaz), yeniden e-posta gitmez. Sabah i�
 aynıysa yeniden yazmaz: yalnız notu yenilenir (kişi notu değiştirmediyse); gönderen, sürüm ve rakamlar kalır, işlem geçmişine
 bir satır düşer. O güne yeni içerik geldiyse aşağıdaki **Düzeltme** kuralı geçer.
 Aynı şubenin günleri aynı anda gelse de sırayla işlenir: süreç içinde sıra bağlantı almadan beklenir (`kasaSirasinda`), öbür
-sunucu örneklerine karşı danışma kilidi vardır. Kilidi tutan işlem ikinci bir veritabanı bağlantısı istemez (okumalar işlemin
+sunucu örneklerine karşı danışma kilidi vardır. Bekleme ve raporun tek sorgusu en çok 20 sn sürer (`KASA_SIRASI_SINIRI_MS`): takılan
+tek gün o kasanın sonraki günlerini durdurmaz, sınırda düşen günü sabah işi tamamlar. Kilidi tutan işlem ikinci bir veritabanı bağlantısı istemez (okumalar işlemin
 kendi bağlantısından); yoksa bekleyen günler havuzu doldurur ve hepsi birbirini beklerdi (`tests/gun-sonu-havuz-db.test.ts`). Yöneticinin
 sildiği otomatik raporun günü sonradan düzeltme gelince de işlenmiş sayılır (rapor yeniden yazılmaz, gün her sabah öne
 geçmez).
@@ -3683,7 +3684,7 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
   mühürlü döneme yazılmaz), aynı değerleme (o günden önceki son alış fiyatı); defter, eldeki stok ve maliyet her okumada
   yeniden hesaplandığı için kendiliğinden düzelir, kasa raporuna ve giden e-postalara girmez. İki günden geç gelen girişin işlem
   geçmişi satırı kaç gün geciktiğini yazar; aynı malzeme aynı miktarla o günden bugüne **panelden de** girilmişse (mal girişi ya
-  da artı düzeltme) "iki kez sayılmış olabilir" der. Panelin bir kaydı yalnız bir geç girişle eşleşir (`paneldeAyni`). Giriş yine yazılır (iki ayrı teslim olabilir), fazlasını yönetici iptal eder.
+  da artı düzeltme) "iki kez sayılmış olabilir" der (kasanın notundan önce yazılır: uzun satır kesilirse not kısalır). Panelin bir kaydı yalnız bir geç girişle eşleşir (`paneldeAyni`). Giriş yine yazılır (iki ayrı teslim olabilir), fazlasını yönetici iptal eder.
 - Kabul edilen giriş `stock_entries`'e `source: "kasa"`, yazan "Kasa · <kişi>" ile düşer; işlem geçmişinde "Mal girişi" satırı
   şubesiyle. Panelde yönetici iptal edebilir. Gelir-gider ve sayım değişmez.
 

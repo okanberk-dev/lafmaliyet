@@ -298,6 +298,26 @@ describe("Karaoke e-postaları: misafir hatırlatması ve personel e-postaları 
     assert.equal(iki.flatMap((r) => r.mails).length, 1);
   });
 
+  test("personel: ilk e-postanın kaydı yazılamazsa ötekiler yine gider", async () => {
+    const day = "2031-03-13";
+    // 08:30: biri sabah listesinde ve 3 saat penceresinde; liste gittikten sonra iki "3 saat kala" kendi e-postasıyla
+    await addSession("p5", tr(day, 11));
+    assert.equal((await staffMail.runStaffKaraokeMails(new Date(tr(day, 8, 10)), soon())).mails.length, 1);
+    await addSession("p6", tr(day, 13), { customerName: "Ece" });
+    await addSession("p7", tr(day, 14), { customerName: "Can" });
+    const once = mine().length;
+    await db.execute(sql`CREATE FUNCTION kr_hat_dusur() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'yazilamaz'; END $$`);
+    await db.execute(sql`CREATE TRIGGER kr_hat_dusur BEFORE UPDATE ON notification_log FOR EACH ROW WHEN (OLD.key LIKE 'karaoke-personel-3saat:%:2031-03-13%') EXECUTE FUNCTION kr_hat_dusur()`);
+    try {
+      const r = await staffMail.runStaffKaraokeMails(new Date(tr(day, 11, 30)), soon());
+      assert.equal(r.mails.length, 2);
+    } finally {
+      await db.execute(sql`DROP TRIGGER kr_hat_dusur ON notification_log`);
+      await db.execute(sql`DROP FUNCTION kr_hat_dusur`);
+    }
+    assert.deepEqual([...new Set(mine().slice(once).map((m) => m.subject.slice(0, 13)))], ["Karaoke 13:00", "Karaoke 14:00"]);
+  });
+
   test("personel: sabah listesinde bildirilen rezervasyonun '3 saat kala'sı aynı anda ayrıca gitmez; e-posta kapalıysa hiç", async () => {
     const day = "2031-03-11";
     await addSession("p3", tr(day, 10));

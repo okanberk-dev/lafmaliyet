@@ -262,7 +262,7 @@ test("kaynakta: indirme yalnız yöneticiye ve parolayla; dosya adı bağlantıd
   assert.match(route, /"Cache-Control": "no-store"/);
   // Sabah işi yedeği bir kez başlatır, öteki adımları bekletmez; adım ve kota job_runs'a yazılır
   const cron = read("src/app/api/cron/gunluk/route.ts");
-  assert.match(cron, /const backupP = capped<AutoBackupResult>\(\s*runAutoBackup\(new Date\(jobStart\), \{ deadlineAt: jobStart \+ BACKUP_DEADLINE_MS \}\)/);
+  assert.match(cron, /const backupP = sinirli<AutoBackupResult>\(\s*runAutoBackup\(new Date\(jobStart\), \{ deadlineAt: jobStart \+ BACKUP_DEADLINE_MS \}\)/);
   assert.match(cron, /\.\.\.\(backupResult \? \{ backup: backupResult \} : \{\}\)/);
   // Ayarlar: bölüm ve kart
   const ids = SETTINGS_SECTIONS.map((s) => s.id) as string[];

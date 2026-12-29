@@ -217,6 +217,6 @@ export async function receivePosStockEntry(
     db,
   });
   if (!out.ok) return fail(400, { error: "invalid", field: out.field }, branchId);
-  if (!out.repeated) await logActivity({ name: who }, STOCK_ENTRY_LABEL.giris, entryLogText(d.gun, out.names, d.not ?? null) + gecGirisSozu(gecGun, out.names.filter((_, i) => ayni.has(i))), { branchId });
+  if (!out.repeated) await logActivity({ name: who }, STOCK_ENTRY_LABEL.giris, entryLogText(d.gun, out.names, null) + gecGirisSozu(gecGun, out.names.filter((_, i) => ayni.has(i))) + (d.not ? ` · ${d.not}` : ""), { branchId }); // not sonda: uzun satır kesilince uyarı değil not kısalır
   return { status: 200, body: { ok: true, kayit: out.count, tekrar: out.repeated }, headers: {}, branchId };
 }

@@ -308,8 +308,9 @@ Perşembe 18:00'den Pazar sonuna kadar gelecek haftanın planında bir şubenin 
 - **Zil (yönetici, Uyarılar):** "Gelecek haftanın vardiyası yazılmadı" (birden çok şube açıkken "Marina: gelecek
   haftanın vardiyası yazılmadı"), gövdesi haftayı söyler, o haftanın o şubesine götürür. Tek şube seçiliyken yalnız o
   şubeninki; "Tümü"de hepsi. Plan yazılınca kalkar. Okunamazsa Uyarılar'da "Vardiya planı" yüklenemedi satırı.
-- **Günlük iş (Cuma, Cumartesi, Pazar sabahı):** aynı metin etkin yöneticilerin bildirimi açık cihazlarına push, şube,
-  hafta ve gün başına bir kez (`notification_log` anahtarı `vardiya-plan:<şube>:<Pazartesi>:<gün>`). Ayarlar › Günlük
+- **Günlük iş (Cuma, Cumartesi, Pazar sabahı):** aynı metin etkin yöneticilerin bildirimi açık cihazlarına push, şube
+  ve gün başına bir kez (`src/server/notify/gunde-bir.ts`; gidemeyen aynı gün yeniden denenir). Son gönderimler'in satırı
+  gönderimden sonra yazılır (`notification_log` anahtarı `vardiya-plan:<şube>:<Pazartesi>:<gün>`). Ayarlar › Günlük
   işler'de adım yalnız bildirim denenince yazılır: "… yöneticilere bildirim gitti", bildirim açık yönetici cihazı
   yoksa bilgi olarak "(bildirim açık yönetici cihazı yok)", hiçbir cihaza gidemediyse "Vardiya hatırlatması hata".
 

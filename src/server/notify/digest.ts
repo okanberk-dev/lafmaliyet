@@ -15,7 +15,8 @@ import { allDroppedSentence, ANA_GRUP_ADI, digestItemInGroup, droppedListText, d
 import { epostasizKalemler, epostasizNotu, ozetBolumuAcik, SABAH_OZETI_EKRANLARI, yabanciOzetGruplari, yabanciOzetNotu, type OzetSubesi } from "@/lib/ozet-para";
 import { epostaMarkasi, kapsaminMarkasi, markaAdi, markaliGonderen } from "@/lib/eposta-marka";
 import { subeDili, type Dil } from "@/lib/dil";
-import { alinanKalemler, type Alindi, type Alinanlar, DIL_ONEKI, dileGoreGonder, kalemeGore, kalemleriIsaretle } from "./dile-gore";
+import { alinanKalemler, type Alindi, type Alinanlar, belkiGidenler, belkiKalsin, belkiYaz, DIL_ONEKI, dileGoreGonder, eskiBelkileriSil, kalemeGore, kalemleriIsaretle } from "./dile-gore";
+import { birDaha } from "@/server/jobs/bir-daha";
 import { capped } from "@/server/jobs/capped";
 import { hataKaydet, ikiDilde } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
@@ -33,7 +34,7 @@ import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data
 import { loadCariIndex, type CariIndex } from "@/server/data/cari";
 import { branchWhere, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { getDb, schema as s, type DB } from "@/server/db";
+import { getDb, schema as s } from "@/server/db";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { kiskac, ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 import { latestParasutRun } from "@/server/jobs/runs";
@@ -423,12 +424,23 @@ export async function loadDigestPrices(alindi?: Date): Promise<DigestPrices | nu
  * Sabah e-postasının kalemlerini almış adresler (bir dili düşmüş gönderimler; dile-gore.ts). Fatura ve zam bölümü bütün
  * bir bölümdür, kalemi değil anı vardır: sonradan herkese giden bölümden eski işaret düşer
  */
-async function sabahAlinanlari(db: DB): Promise<Alinanlar> {
-  const alinan = await alinanKalemler(db);
+async function sabahAlinanlari(alinan: Alinanlar): Promise<Alinanlar> {
   if (!alinan.size) return alinan;
   const [inv, zam] = await Promise.all([sonGonderim(INVOICE_LOG_PREFIX), sonGonderim(PRICE_LOG_PREFIX)]);
   const sonu = new Map([["inv", inv], ["zam", zam]]);
   return new Map([...alinan].map(([e, k]) => [e, new Map([...k].filter(([id, a]) => a.an.getTime() > (sonu.get(id)?.getTime() ?? 0)))]));
+}
+
+/** Alınmış kalemlere, bugün gönderilip sonucu günlüğe geçmemiş olanlar da (dile-gore.ts › belkiGidenler) */
+function belkilerle(alinan: Alinanlar, belki: Awaited<ReturnType<typeof belkiGidenler>>, gun: string): Alinanlar {
+  const hepsi = new Map([...alinan].map(([e, k]) => [e, new Map(k)]));
+  for (const b of belki) {
+    for (const e of b.to) {
+      if (!hepsi.has(e)) hepsi.set(e, new Map());
+      hepsi.get(e)!.set(b.kalem, { gun, an: b.an });
+    }
+  }
+  return hepsi;
 }
 
 /** İkinci dilin okuması, gönderim sınırına bu kadar kala beklenmez: bütün grupların gönderimine kalan pay (ms) */
@@ -700,7 +712,15 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   // ("kontrol:<gün>:<şube>"; PN09-eksik): firmaya giden e-postanınkiyle ortak sayılmaz, biri düşerse öbürü kalemi yinelemez
   // `yarim`: anahtarı taşıyan e-postanın bir dili düştü ya da alıcıları aldıklarına göre bölündü; alanlar kaleme işaretlenir
   const planned = new Map<string, { key: string; subject: string; to: string[]; groups: number; ok: number; yarim: boolean }>();
-  const alinan = await sabahAlinanlari(db);
+  const kesin = await alinanKalemler(db);
+  const alinan = await sabahAlinanlari(kesin);
+  // Aynı gün ikinci çalışma (docs/BILDIRIMLER.md › Sabah işi yarım kaldıysa): bugün gönderilip sonucu günlüğe geçmemiş ileti aynı
+  // içerikle aynı anahtarla yeniden sorulur (Resend ikinci kez göndermez, günlük tamamlanır); içerik değiştiyse o kalemler çıkar
+  const belki = await belkiGidenler(db, today);
+  const belkili = belki.length ? await sabahAlinanlari(belkilerle(kesin, belki, today)) : alinan;
+  const iletiAnahtari = (g: SendGroup) => createHash("sha256").update(mailOf(g).keySeed).digest("hex").slice(0, 40);
+  const baskaIletiyle = (e: string, g: SendGroup) => belki.some((b) => b.to.includes(emailKey(e)) && b.anahtar !== iletiAnahtari(g));
+  const bitenler: string[] = [];
   let kalansiz = false;
   for (const tam of sendGroups) {
     if (!tam.news) continue;
@@ -708,16 +728,34 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
     const { to: adresler, dropped } = await sendableRecipients(db, tam.emails, (e) => adresHedefi(subeleri.get(emailKey(e)) ?? [], branchRows));
     allDropped.push(...dropped);
     if (!adresler.length) continue;
-    const bolumler = kalemeGore(adresler, mailOf(tam).keys.map(([id]) => id), alinan);
+    const tamKeys = mailOf(tam).keys;
+    const bolumler = kalemeGore(adresler, tamKeys.map(([id]) => id), alinan);
+    const gidecek: { to: string[]; g: SendGroup }[] = [];
     for (const { to, gitmis, imza } of bolumler) {
       const g = gitmis.size ? await kalanIcerik(tam, gitmis, imza) : tam;
+      if (!belki.length || !to.some((e) => baskaIletiyle(e, g))) {
+        gidecek.push({ to, g });
+        continue;
+      }
+      for (const b of kalemeGore(to, tamKeys.map(([id]) => id), belkili)) {
+        gidecek.push({ to: b.to, g: b.gitmis.size ? await kalanIcerik(tam, b.gitmis, b.imza) : tam });
+        // Gidip gitmediği bilinmeyen kalem, öteki alıcılara gitti diye günlüğe yazılmaz: ertesi sabah yeniden söylenir
+        for (const [id, key] of tamKeys) {
+          if (!b.gitmis.has(id) || gitmis.has(id)) continue;
+          const p = planned.get(id) ?? { key, subject: "", to: [], groups: 0, ok: 0, yarim: true };
+          planned.set(id, { ...p, groups: p.groups + 1, yarim: true });
+        }
+      }
+    }
+    for (const { to, g } of gidecek) {
       if (!g.news) {
         kalansiz = true;
         continue;
       }
-      const { ileti, keySeed, keys } = mailOf(g);
+      const { ileti, keys } = mailOf(g);
+      const anahtar = iletiAnahtari(g);
       // Herkese kendi dilinde, dil başına bir ileti; hepsi Türkçeyken bugünkü tek gönderim. `subject` dilden bağımsız (Türkçe)
-      const { res, subject, alanlar } = await dileGoreGonder(
+      const { res, subject, alanlar, belirsizler } = await dileGoreGonder(
         db,
         {
           // Grubun kapsadığı şubelerin markasıyla: yalnız mağazaya bağlı adresin özetinde L'Affogato yok
@@ -725,19 +763,25 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
           to,
           hesapsiz: hesapsizDili(g.branchIds),
           ileti,
-          idempotencyKey: `digest-${today}-${createHash("sha256").update(keySeed).digest("hex").slice(0, 40)}`,
+          idempotencyKey: `digest-${today}-${anahtar}`,
           branchId: g.branchIds.length === 1 ? g.branchIds[0] : null,
+          // Kalemler gönderimden ÖNCE yazılır: günlük aşağıda, bütün gruplar gidince yazılır; arada veritabanı kapanırsa o günün
+          // ikinci çalışması gideni bilsin
+          sahiplen: async (konu) => (await belkiYaz(db, today, anahtar, keys.map(([id]) => id), { subject: konu, to }), true),
         },
         ctx.sendDeadlineAt === undefined ? undefined : { deadlineAt: ctx.sendDeadlineAt },
       );
       for (const [id, key] of keys) {
         const p = planned.get(id) ?? { key, subject, to: [], groups: 0, ok: 0, yarim: false };
         p.groups += 1;
+        p.subject ||= subject;
         p.to.push(...alanlar);
-        p.yarim ||= bolumler.length > 1 || (!res.ok && alanlar.length > 0);
+        p.yarim ||= gidecek.length > 1 || (!res.ok && alanlar.length > 0);
         planned.set(id, p);
       }
+      if (!belirsizler.length) bitenler.push(anahtar);
       if (!res.ok) {
+        await belkiKalsin(db, today, anahtar, [...alanlar, ...belirsizler]);
         // Belirsiz gönderimde (zaman aşımı, ör. sabah işinin 48. saniyesi; ağ hatası; 409) ileti gitmiş olabilir: Son
         // gönderimler, bildirim ve Günlük işler bunu Türkçe söyler; ham hata yalnız sunucu günlüğünde
         const failed = sendFailureText(res);
@@ -759,8 +803,12 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
     }
   }
   const logRows = [...planned.values()].filter((p) => p.ok === p.groups).map((p) => ({ key: p.key, subject: p.subject, recipients: [...new Set(p.to)].join(", "), ok: true }));
-  if (logRows.length) await db.insert(s.notificationLog).values(logRows).onConflictDoNothing();
-  await kalemleriIsaretle(db, today, [...planned].filter(([, p]) => p.ok < p.groups && p.yarim).map(([kalem, p]) => ({ kalem, subject: p.subject, to: p.to })));
+  // İletiler gitti; günlük birkaç saniyelik kapanmada bir kez daha denenir
+  const gunlugeYaz = <T,>(is: () => Promise<T>) => birDaha(is, { sonAn: ctx.sendDeadlineAt ?? Date.now() + 10_000 });
+  if (logRows.length) await gunlugeYaz(async () => void (await db.insert(s.notificationLog).values(logRows).onConflictDoNothing()));
+  await gunlugeYaz(() => kalemleriIsaretle(db, today, [...planned].filter(([, p]) => p.ok < p.groups && p.yarim).map(([kalem, p]) => ({ kalem, subject: p.subject, to: p.to }))));
+  // Sonucu günlüğe geçen iletilerin ve eski günlerin "belki"leri kalkar; silinemezse zararsız (yalnız bugün bakılır)
+  await Promise.all([...bitenler.map((a) => belkiKalsin(db, today, a, [])), eskiBelkileriSil(db, today)]).catch((e) => console.error("Sabah e-postasının işaretleri silinemedi", e));
   if (!recipients) {
     if (error) return notlu({ status: "error", error });
     if (kalansiz) return notlu({ status: "skipped", reason: odemelerHata.tr.zatenGonderildi });

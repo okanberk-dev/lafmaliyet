@@ -110,6 +110,8 @@ dışındaki günlerin kaydı durur.
 
 Kesinti altmış günü aştıysa daha eski günler sorulmaz; Karaoke doluluğu ekranı hangi günlerin eksik olabileceğini söyler
 (`integration_state` › `karaoke_sync` › `eksikGunler`). Yanındaki düğme geçmişi siteden alır; o günlerin hepsi alınınca satır kalkar.
+O günlerin ayları kesintiden önce alınmış olsa da yeniden okunur (`eksikGunlerinAylariniAc`): "alındı" kayıtları silinir, yarıda
+kalan alma **Devam et** ile sürdürülünce onları atlamaz.
 
 ### Çakışma uyarısı
 
@@ -560,7 +562,7 @@ personele hiç gitmez. Oda hangi gün ve saatte dolu, hangisinde boş:
   okunan ayla birlikte kaydedilir: hiç ay alınamadan düşen deneme günler sonra yeniden basılınca bugüne göre başlar,
   ilk ayında düşen Yeniden al alınmış geçmişi yarım göstermez. Yeni satır ad ve not olmadan yazılır; var olan
   satırın yalnız rezervasyon alanları değişir (ad, not, sayaç ve zil alanları değişmez); satır silinmez, zil çalmaz,
-  düzenli eşitlemenin durumuna dokunulmaz; düzenli eşitlemeyle aynı kilitle yazılır.
+  düzenli eşitlemenin durumundan yalnız uzun kesintinin eksik günleri kapanır; düzenli eşitlemeyle aynı kilitle yazılır.
   429'da sitenin `Retry-After`'ına uyulur (en çok 10 sn, bir kez). Durum: `integration_state` › `karaoke_history`.
 - **İptal anı:** site iptal anını saklamıyor. Eşitleme iptale geçişi görünce sitenin son değişikliğini (`updatedAt`;
   ping saniyeler içinde gelir) `cancelled_at`'e yazar; yeniden açılan rezervasyonda boşalır. Sütundan önceki iptallerde

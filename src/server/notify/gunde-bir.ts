@@ -8,7 +8,7 @@ import { getDb, schema as s, type DB } from "@/server/db";
 import type { PushResult } from "@/server/push/send";
 
 /**
- * Sabah işinin kendi gönderim kaydı olmayan iki bildirimi (kişisel hatırlatıcı özeti, ay sonu sayımı) günde bir kez gitsin: iş aynı
+ * Sabah işinin bildirimleri (kişisel hatırlatıcı özeti, ay sonu sayımı, yazılmamış vardiya planı) günde bir kez gitsin: iş aynı
  * gün ikinci kez çalışabilir (src/server/jobs/telafi.ts; adımın yeniden denenmesi, bir-daha.ts). Konu başına tek satır
  * (integration_state `sabah_bildirimi:<konu>`: `{ gun, giden: { "<kime>": "<jeton>" } }`); gün değişince liste baştan başlar.
  *
@@ -17,7 +17,7 @@ import type { PushResult } from "@/server/push/send";
  * sahiplenirken ya da kayıt silinirken koparsa jeton süreçte kalır: aynı işin ikinci denemesi kendi kaydını jetonundan tanır,
  * iş biterken de silinmeye çalışılır (birakilanlariTemizle).
  */
-export type GundeBirKonu = "hatirlatici" | "sayim";
+export type GundeBirKonu = "hatirlatici" | "sayim" | "vardiya";
 type Yazan = Pick<DB, "execute">;
 interface Kayit {
   konu: GundeBirKonu;

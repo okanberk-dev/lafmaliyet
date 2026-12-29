@@ -663,9 +663,17 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
   gün eşitlenmemiş hesabı kendisi eşitler. Bu denemeler Günlük işler'e ayrı çalışma olarak düşer; başarılı olunca "çalışmadı"
   uyarısı kalkar.
 - **Kesintiden olmayan hata** (Resend reddetti, Paraşüt yanıt vermedi) yeniden çalıştırmaz: bugünkü gibi yalnız uyarı.
-- **Hiçbir ileti iki kez gitmez.** Sabah e-postası, haftalık özet, vardiya ve gün sonu iletileri kendi kayıtlarına bakar; sabahın
-  hatırlatıcı bildirimi kişi başına, ay sonu sayım bildirimi şube başına günde bir kez sahiplenilir (`src/server/notify/gunde-bir.ts`,
-  `integration_state` › `sabah_bildirimi:…`).
+- **Aynı gün hiçbir ileti iki kez gitmez.** Haftalık özet ve gün sonu iletileri kendi kayıtlarına bakar; sabahın hatırlatıcı
+  bildirimi kişi başına, ay sonu sayım bildirimi ve vardiya planı hatırlatması şube başına günde bir kez sahiplenilir
+  (`src/server/notify/gunde-bir.ts`, `integration_state` › `sabah_bildirimi:…`).
+- **Sabah e-postasının kalemleri gönderimden hemen önce yazılır** (`notification_log` › `dil:belki:<gün>:<ileti>:<kalem>`,
+  `src/server/notify/dile-gore.ts`; Son gönderimler'de görünmez), sonuç günlüğe geçince silinir. Satır kaldıysa ileti gitmiş
+  olabilir (yanıt gelmedi ya da günlük yazılırken veritabanı kapandı). O gün yeniden çalışan iş, içerik aynıysa aynı iletiyi aynı
+  anahtarla sorar: gittiyse Resend ikinci kez göndermez, günlük tamamlanır. Araya yeni haber girdiyse yalnız o gider. Ertesi sabah
+  bu satıra bakılmaz: gidip gitmediği bilinmeyen kalem kaybolmasın diye yeniden söylenir. Resend iletiyi geri çevirdiyse satır
+  hemen silinir. Satır yazılamıyorsa (veritabanı kapalı ya da taşınırken salt okunur) e-posta gönderilmez.
+- **Haftalık özet** haftanın kaydını iletiler hazırlandıktan sonra, ilk gönderimden hemen önce alır: kayıttan sonra gönderime
+  kadar veritabanı okunmaz, araya giren kesinti haftayı "Gönderiliyor"da bırakmaz.
 - **Gönderilemeyen bildirim kaybolmaz.** Sahiplenen çalışma kimseye gönderemediyse ve sonucu belirsiz değilse sahipliği
   bırakır, sonraki çalışma gönderir. Bırakma da kesintiye denk gelirse iş biterken bir kez daha denenir. Sonucu belirsizse
   (gitmiş olabilir) yeniden gönderilmez.

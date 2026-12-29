@@ -5,6 +5,7 @@ import { and, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
 import { zMetin } from "@/lib/dil/hata";
 import { monthLabel } from "@/lib/format";
 import {
+  HISTORY_STATE_KEY,
   historyCancelledAt,
   historyChanged,
   historyPlan,
@@ -39,23 +40,22 @@ import { eksikGunleriKapat, errorCodeOf, explain, karaokeSecret, siteUrl, syncKa
 type Db = ReturnType<typeof getDb>;
 type Tx = Parameters<Parameters<Db["transaction"]>[0]>[0];
 
-const STATE_KEY = "karaoke_history";
 /** Bir pencereye bu kadar süre kalmadıysa başlanmaz: sitenin 8 sn sınırı ve yazma payı */
 const WINDOW_BUDGET_MS = SITE_TIMEOUT_MS + 1_000;
 
 export async function readHistoryState(): Promise<HistoryState> {
-  const [row] = await getDb().select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, STATE_KEY)).limit(1);
+  const [row] = await getDb().select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, HISTORY_STATE_KEY)).limit(1);
   return parseHistoryState(row?.value);
 }
 
 /** Durumu satır kilidiyle değiştirir (ayların kaydı iki çalışmada birbirini silmesin); `tx` verilirse onun içinde */
 async function updateHistory(change: (st: HistoryState) => HistoryState, tx?: Tx): Promise<HistoryState> {
   const run = async (t: Tx) => {
-    const [row] = await t.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, STATE_KEY)).for("update");
+    const [row] = await t.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, HISTORY_STATE_KEY)).for("update");
     const value = change(parseHistoryState(row?.value));
     await t
       .insert(s.integrationState)
-      .values({ key: STATE_KEY, value })
+      .values({ key: HISTORY_STATE_KEY, value })
       .onConflictDoUpdate({ target: s.integrationState.key, set: { value, updatedAt: new Date() } });
     return value;
   };
@@ -207,7 +207,7 @@ export async function importKaraokeHistory(opts: { deadline: number }): Promise<
   if (created || updated) await bumpKaraokeVersion();
   const progress = historyProgress(state, today);
   const remaining = plan.windows.slice(next).map((w) => w.month);
-  if (!error && !remaining.length) await eksikGunleriKapat(plan.through);
+  if (!error && !remaining.length) await eksikGunleriKapat(plan.through, Object.keys(state.months));
   return {
     status: error ? "error" : remaining.length ? "partial" : "ok",
     reread: plan.reread,
