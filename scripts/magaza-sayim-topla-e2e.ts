@@ -739,7 +739,8 @@ async function main() {
       await duzen(s, `Ürün ürün yanıt ${ad}`, "main");
       await ekran(s, `6-urun-urun-${ad}-en`);
     }
-    // Mum yalnız ikinci sayımda bulundu: o çıkarılıp yanıt verilirse, geri alınınca yanıt muma sessizce geçmez; havlunun işareti durur
+    // Mum yalnız ikinci sayımda, havlu ikisinde de bulundu: o çıkarılıp yanıt verilirse, geri alınınca yanıt onlara sessizce geçmez;
+    // yalnız ilk sayımda bulunan vazonun işareti durur
     await ac(nt.s, TOPLA);
     await nt.s.click(`[data-toplanacak-isareti='${n2}']`);
     await guncel(nt.s);
@@ -747,16 +748,17 @@ async function main() {
     await guncel(nt.s);
     await nt.s.click("[data-urun-urun] summary");
     denetle(!/Candle/.test(await metinOf(nt.s, "[data-urun-urun]")), "ikinci sayım yokken mum sorulmaz");
-    await nt.s.click(`[data-fis-urunu='${havluSon}']`);
+    for (const u of [havluSon, vazo]) await nt.s.click(`[data-fis-urunu='${u}']`);
     await nt.s.click(`[data-toplanacak-isareti='${n2}']`);
     await guncel(nt.s);
-    denetle(/Your earlier answer doesn't cover 1 product: [^.]*Candle/.test(await metinOf(nt.s, "[data-yeni-urun]")) && (await kapali(nt.s, "[data-stogu-topla]")) && !(await nt.s.isChecked(`[data-soru='fis-${fis}'] [data-yanit-secenegi='yerine']`)), `geri alınınca mum adıyla yeniden sorulur (${await metinOf(nt.s, `[data-soru='fis-${fis}']`)})`);
+    denetle(/Your earlier answer doesn't cover 2 products: Bath Towel Grey, [^.]*Candle/.test(await metinOf(nt.s, "[data-yeni-urun]")) && (await kapali(nt.s, "[data-stogu-topla]")) && !(await nt.s.isChecked(`[data-soru='fis-${fis}'] [data-yanit-secenegi='yerine']`)), `geri alınınca havlu ve mum adıyla yeniden sorulur (${await metinOf(nt.s, `[data-soru='fis-${fis}']`)})`);
     await duzen(nt.s, "Yeniden sorulan belge 320-koyu", "main");
     await ekran(nt.s, "6-yeniden-soru-320-koyu-en");
     await nt.s.click(`[data-soru='fis-${fis}'] [data-yanit-secenegi='yerine']`);
     await guncel(nt.s);
-    denetle(/1 product answered separately/.test(await metinOf(nt.s, "[data-urun-urun] summary")) && !(await kapali(nt.s, "[data-stogu-topla]")), "aynı yanıt verilince havlunun işareti durur, toplanabilir");
+    denetle(/1 product answered separately/.test(await metinOf(nt.s, "[data-urun-urun] summary")) && !(await kapali(nt.s, "[data-stogu-topla]")), "aynı yanıt verilince toplanabilir");
     await nt.s.click("[data-urun-urun] summary");
+    denetle((await nt.s.isChecked(`[data-fis-urunu='${vazo}']`)) && !(await nt.s.isChecked(`[data-fis-urunu='${havluSon}']`)), "vazonun işareti durur, yeniden sorulan havlununki kalkar");
     await nt.s.setViewportSize({ width: 390, height: 844 });
     await duzen(nt.s, "Ürün ürün yanıt 390-koyu", "main");
     await ekran(nt.s, "6-urun-urun-390-koyu-en");
