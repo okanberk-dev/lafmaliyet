@@ -116,6 +116,7 @@ En yenileri (panel 0.190.0, kasa 0.133.0–0.136.0) [devir/kontrol-listesi.md](d
   adedi değişmeli. El terminaliyle: bölüm listesi açıkken okutunca hata sesi çalmalı ve hiçbir şey yazılmamalı. Depoya mal kabulde de aynı liste çıkmalı.
 - **Teslimatı ürün ürün yanıtlama (panel 0.202.0, Sayımları topla ekranında, sayımdan sonra girilmiş bir mal kabul sorulursa):** soruyu yanıtlayın, altındaki
   "Bütün ürünler için aynı değil mi?"ye basın. Rafına bakıp yanıtı farklı olan ürünü işaretleyin: önizlemede yalnız o ürünün toplamı değişmeli.
+  Yanıttan sonra bir sayımın işaretini kaldırıp geri koyun: yalnız o sayımda bulunan ürün varsa adıyla yeniden sorulmalı, işaretleriniz durmalı.
 - **Sayımları topla (panel 0.194.0, 6 numaralı sayım uygulandıktan sonra):** eski sayımlar "1. bölüm", "2. bölüm" diye hazır gelmeli, bölüm yazılmadan listeden
   değişmeli; iki sayıma aynı bölüm seçilince "Aynı yer iki kez sayıldı" yazmalı ve önizlemede toplam değil yenisinin adedi durmalı (denedikten sonra geri seçin).
 - Tuzla'nın ileri tarihli fiyatı (panel 0.188.0): yalnız Kasa menüsü kaynağı "panel" olan şubede görünür; bugün öyle şube yoksa denenecek bir şey yok.
