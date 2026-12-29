@@ -188,7 +188,7 @@ async function hazirla(sql: postgres.Sql) {
     tamDepo: await depoAc(SUBE, "Annex", ["Rack A", "Rack B"]),
     tamDepoTr: await depoAc(SUBE_TR, "Ek depo", ["Sol raf", "Sağ raf"]),
     /** Geç tamamlanan belgenin malı ve bölümleri: İngilizcede Mağaza'nın reyonları, Türkçede ayrı depo */
-    gec: [await urunAc(SUBE, "Cotton Bath Towel Large Sand", 20), await urunAc(SUBE, "Ceramic Mug", 21)],
+    gec: [await urunAc(SUBE, "Cotton Bath Towel Large Sand", 20), await urunAc(SUBE, "Ceramic Mug", 21), await urunAc(SUBE, "Oak Serving Tray", 22)],
     gecTr: await urunAc(SUBE_TR, "Çift kişilik pamuklu yorgan kılıfı seti", 20),
     reyon: [await reyonAc("Aisle 1"), await reyonAc("Aisle 2")],
     gecDepoTr: await depoAc(SUBE_TR, "Üst kat depo", ["Uzun raf", "Kısa raf"]),
@@ -978,18 +978,22 @@ async function main() {
       await bekle(async () => (await durumOf(sayim)) === "onaylandi", 15_000, "bölüm sayımı onaylanmadı");
       denetle((await k.uygula(sayim)) === "uygulandi", "kasa sayımı uyguladı");
     };
-    const [havlu, kupa] = v.gec;
+    const [havlu, kupa, tepsi] = v.gec;
     const [reyon1, reyon2] = v.reyon;
-    await sql`INSERT INTO magaza_stok_bolum_hareketleri (branch_id, bolum_id, urun_id, islem_id, miktar, an) VALUES (${SUBE}, ${reyon1}, ${kupa}, ${randomUUID()}, 6, ${dk(120)})`;
+    await sql`INSERT INTO magaza_stok_bolum_hareketleri (branch_id, bolum_id, urun_id, islem_id, miktar, an) VALUES (${SUBE}, ${reyon1}, ${kupa}, ${randomUUID()}, 6, ${dk(120)}), (${SUBE}, ${reyon1}, ${tepsi}, ${randomUUID()}, 3, ${dk(120)})`;
     kasa.oyna(null, havlu, Date.now() - 120 * 60_000, 48);
     kasa.oyna(null, kupa, Date.now() - 120 * 60_000, 6);
+    kasa.oyna(null, tepsi, Date.now() - 120 * 60_000, 3);
     await kasa.ozet();
-    // 18 havlu depoya gitti, rafta 30 sayıldı; kupanın 4'ü sayımdan sonra geldi. İki belge de sayım bittikten sonra tamamlandı
+    // 18 havlu depoya gitti, rafta 30 sayıldı; kupanın 4'ü sayımdan sonra geldi. 4 tepsi geldi ve sayılmadan yine depoya gitti.
+    // Belgelerin hepsi sayım bittikten sonra tamamlandı
     const eskiKabul = await acik8(v.mudur, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "e2e" } as Belge8, [[havlu, 2, null]], 45);
-    const giden = await acik8(v.mudur, { tur: "transfer", hedefDepo: v.depo.id } as Belge8, [[havlu, 18, null]], 40);
+    const giden = await acik8(v.mudur, { tur: "transfer", hedefDepo: v.depo.id } as Belge8, [[havlu, 18, null], [tepsi, 4, reyon1]], 40);
+    const gecen8 = await acik8(v.mudur, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "e2e" } as Belge8, [[tepsi, 4, reyon1]], 42);
     const gelen8 = await acik8(v.mudur, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "e2e" } as Belge8, [[kupa, 4, reyon1]], 38);
-    const sayim8 = await say8(v.p1, { tur: "sayim", kapsam: "bolum", bolumler: [reyon1, reyon2] } as Belge8, [[havlu, 20, reyon1], [havlu, 10, reyon2], [kupa, 6, reyon1]], 30);
-    await tamamla8(v.mudur, giden, kasa, [havlu]);
+    const sayim8 = await say8(v.p1, { tur: "sayim", kapsam: "bolum", bolumler: [reyon1, reyon2] } as Belge8, [[havlu, 20, reyon1], [havlu, 10, reyon2], [kupa, 6, reyon1], [tepsi, 3, reyon1]], 30);
+    await tamamla8(v.mudur, gecen8, kasa, [tepsi]);
+    await tamamla8(v.mudur, giden, kasa, [havlu, tepsi]);
     await tamamla8(v.mudur, gelen8, kasa, [kupa]);
     await kasa.sonuc(sayim8);
     const k8 = await ac8(v.mudur, telefon(320), sayim8);
@@ -998,16 +1002,19 @@ async function main() {
     await k8.baglam.close();
     const o8 = await ac8(v.mudur, BILGISAYAR, sayim8);
     denetle((await konum(o8.s, "[data-onay-kutusu='sonraki']")) < (await konum(o8.s, "[data-bolum-toplamlari]")), "sorular toplamlardan önce");
-    denetle((await o8.s.$$("[data-belge-yaniti]")).length === 4 && !(await varMi(o8.s, "[data-belge-yaniti]:checked")), "iki belge, seçili gelen yanıt yok");
+    denetle((await o8.s.$$("[data-belge-yaniti]")).length === 6 && !(await varMi(o8.s, "[data-belge-yaniti]:checked")), "üç belge, seçili gelen yanıt yok");
+    const ipucu8 = (belge: number) => metinOf(o8.s, `[data-sonraki-belge='${belge}']`).then((x) => /Choose this too if they arrived and left again before we counted/.test(x));
+    denetle((await ipucu8(gecen8)) && !(await ipucu8(gelen8)) && !(await ipucu8(giden)), "gelip yine çıkan malın ipucu yalnız çıkanı da sorulan üründe");
     denetle(/counted 30, left 18\. Yes leaves 30 in total, No leaves 12 in total/.test(await metinOf(o8.s, "[data-onay-kutusu='sonraki']")), "yanıtların bırakacağı adet seçmeden yazar");
     denetle((await o8.s.isDisabled("[data-onayla]")) && (await ozellikOf(o8.s, "[data-onay-engeli]", "data-onay-engeli")) === "yanitlayin", "yanıtsızken Onayla kapalı, nedeni yazar");
     await duzen(o8.s, "Belge soruları 1280 px", "[data-bolum-onay-paneli]");
     await ekran(o8.s, "8-soru-1280");
     await belgeyiYanitla(o8.s, giden, "evet");
+    await belgeyiYanitla(o8.s, gecen8, "evet");
     await belgeyiYanitla(o8.s, gelen8, "hayir");
     await ekran(o8.s, "8-yanitli-1280");
     await onayla8(o8.s, sayim8, kasa);
-    denetle(kasa.stok(null, havlu) === 30 && kasa.stok(null, kupa) === 10, `doğru stok kaldı (${kasa.stok(null, havlu)} · ${kasa.stok(null, kupa)})`);
+    denetle(kasa.stok(null, havlu) === 30 && kasa.stok(null, kupa) === 10 && kasa.stok(null, tepsi) === 3, `doğru stok kaldı (${kasa.stok(null, havlu)} · ${kasa.stok(null, kupa)} · ${kasa.stok(null, tepsi)})`);
     // Sayımdan önce açılmış, unutulmuş mal kabul
     for (const [kim, o, ad, alan] of [[v.mudur, BILGISAYAR, "1280", "[role=dialog],dialog[open]"], [v.p1, telefon(320), "320", "[role=dialog],dialog[open]"]] as const) {
       const x = await oturumlu(kim, o);
