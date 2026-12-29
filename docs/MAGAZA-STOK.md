@@ -2115,10 +2115,11 @@ değiştirirsiniz, her yerde yenisi görünür. (Seçim 28 Aralık 2026'da geldi
   seçilmeden okutulan yazılmaz, hata sesi çalar; bölüm listesi açıkken de (sayfada, kamera penceresinde, Bölüm ekle'de).
 - **İç depoya mal kabulde** (`fis-ac-formu.tsx` ve aynı okutma ekranı): deponun hiç bölümü yokken de aynı seçim. Bölüm burada zorunlu değildir (Bölümsüz
   kalabilir) ve malın stoğa eklenmesi değişmez. Mağaza'ya mal kabulde, stok çıkışında ve transferde yeni bölüm açılmaz.
+- **Önceki sayımları toplarken** (`sayim-topla.tsx`): her sayımın bölümü aynı listeden; ayrıntısı aşağıda, Önceki sayımları toplama › Bölüm seçimi.
 - **Raf notu** kutusu bölümü olmayan tam ve kategori sayımında durur: ürünün yerini anlatan serbest nottur, bölüm açmaz.
 
-**Ad eşleşmesi** (`src/lib/perakende/bolum-adi.ts`, saf). Yetkilinin bölümler sayfasında ve Sayımları topla ekranında yazdığı ad ile eski sayfadan ve
-çevrimdışı telefondan gelen ad için geçerlidir:
+**Ad eşleşmesi** (`src/lib/perakende/bolum-adi.ts`, saf). Yetkilinin bölümler sayfasında yazdığı ad, önceki sayımların hazır gelen numarası ile eski
+sayfadan ve çevrimdışı telefondan gelen ad için geçerlidir:
 
 | Yazılan ya da gelen | Ne olur |
 | --- | --- |
@@ -2131,7 +2132,7 @@ değiştirirsiniz, her yerde yenisi görünür. (Seçim 28 Aralık 2026'da geldi
 - **Tek karşılaştırma, veritabanının dizininden ince değil:** telefon, sunucu ve toplama aynı anahtarı kullanır (`adAnahtari`, `src/lib/perakende/ic-depo.ts`); sunucu ayrıca veritabanının
   kendi küçük harfiyle de arar. Dizin yine de reddederse ekleme sessizce geçilir ve var olan bölüm okunur: ad yüzünden okutma paketi düşmez.
   Eskiden yalnız I'yla ayrılmış iki bölüm varsa harfi harfine yazılan seçilir.
-- **Okutulan ürün ad olmaz:** ad yalnız bölümler sayfasında (tek tek, listeyle, ad değiştirirken) ve Sayımları topla ekranında yazılır. El terminalinin
+- **Okutulan ürün ad olmaz:** ad yalnız bölümler sayfasında yazılır (tek tek, listeyle, ad değiştirirken). El terminalinin
   oradaki kutuya yazdığı kod kutudan çıkar, ondan önce yazılan kalır (`src/components/magaza/ad-okutmasi.ts`); sunucu da kodlu yeni adı almaz.
 - **İnternet yokken** seçilen yeni bölüm telefonda durur (`src/lib/perakende/yeni-bolumler.ts`) ve okutmalar adla gider: okutmada `bolum` dolu, `bolumId` boş
   (`null`). Sunucu bölümü bulur, arşivdeyse geri alır, yoksa ekler ve sayıma katar (`belgeyeAdlaEkle`); iki telefonun aynı adı tek bölümdür.
@@ -2230,8 +2231,19 @@ stok 4 görünür. Sayım listesindeki **Sayımları topla** her eski sayımı b
 sayımlar olduğu gibi durur (toplanana dek numaraları yeni sayımlarda önerilmez), ad sonra da değişir, aynı sayımları ikinci kez toplamak hiçbir şey eklemez. Kendiliğinden hiçbir şey olmaz.
 
 **Ekran** `/panel/magaza/sayim/topla?yer=magaza|<depo>` (`stok.onay`): tek sayfa, tek basış. Düğmesi bir yerde en az iki toplanabilir sayım olunca sayım
-listesinde çıkar. Üstte sayımlar ve bölüm adları (kayıtlı adlar ve raf notları önerilir), gerekiyorsa sorular, altta önizleme ve **Stoğu topla**.
+listesinde çıkar. Üstte sayımlar ve bölümleri, gerekiyorsa sorular, altta önizleme ve **Stoğu topla**.
 Yerler hiç karışmaz: her yerin kendi listesi vardır.
+
+**Bölüm seçimi** (28 Aralık 2026). Bölüm yazılmaz, sayımdaki listeden seçilir (`bolum-secici.tsx`):
+
+- **Numara hazır gelir:** eskiden yeniye "1. bölüm", "2. bölüm"; daha önce toplanmış sayımda onun bölümü. Listede yerin kayıtlı bölümleri, hazır gelen
+  numaralar ve tek düğmede sıradaki numara ("Yeni bölüm ekle: 4. bölüm") durur; bir sayımın aldığı bölümün altında o sayım yazar ("Sayım #4").
+  Kendi adı olan bölüm (Vitrin) Bölümler sayfasında açılır, sonra bu listede çıkar. Raf notları burada önerilmez.
+- **İki sayıma aynı bölüm, aynı yer iki kez sayıldı demektir:** toplanmaz, yenisi geçerlidir ve bu iki sayımın altında yazar. "Aynı yer iki kez mi
+  sayıldı?" sorusuna "aynı yer" denince de böyle yazar; eskisinin düğmesi kapanır, bölüm yenisinden seçilir.
+- **Adı değişmiş bölümün numarası yeni bölüm açmaz:** "1. bölüm" Vitrin olduysa hazır gelen "1. bölüm" Vitrin'dir ("Section 1" de). Kayıtlı bölüm
+  kimliğiyle gider: ekran açıkken adı değişse de o bölümdür. Başka yerin bölümü reddedilir.
+- **Okutma bir şey yazmaz ve seçmez:** hata sesi çalar.
 
 | Sayım | Seçilir mi |
 | --- | --- |
@@ -2257,7 +2269,7 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
 
 - **Aynı yer iki kez mi sayıldı?** İki sayımın en az 10 ortak ürünü varsa ve bu, küçüğünün beşte üçüyse. Daha az ortak üründe: en az iki ortak ürün küçüğünün dörtte
   üçüyse, ya da adetleri de aynı olup yarısıysa. Tek ortak ürün (havlu 5, sonra 4) sorulmaz. Benzeyen her çift ayrı
-  sorulur; aynı yer denen sayımlar birbirine bağlanır. Eşiğin altındaki küçük tekrar sorulmaz: ekran, aynı raf iki kez sayıldıysa iki sayıma aynı adın verilmesini
+  sorulur; aynı yer denen sayımlar birbirine bağlanır. Eşiğin altındaki küçük tekrar sorulmaz: ekran, aynı raf iki kez sayıldıysa iki sayıma aynı bölümün seçilmesini
   söyler. "Aynı yer" denirse yenisi geçerlidir; yalnız eskisinde
   bulunan ürünün adedi kalır ve listelenir. Onayda, önizlemede sorulmamış yeni bir soru çıkmaz.
 - **Düzeltme girişi:** ilk seçilen sayımdan sonra seçilen ürünlere "Düzeltme" kaynağıyla mal kabul girildiyse eksik kalan mal mı, yeni gelen mal mı.
@@ -2308,12 +2320,12 @@ kasa denemeye geçtiyse, kasa iki kez geri çevirdiyse. Saymaya devam, baştan s
 - **Kasa yanıtlayana kadar bir ürün değiştiyse** (başka sayımı uygulandı, stoğu eksiye düşerdi) yalnız o ürün dışarıda kalır, gerisi yazılır; belge kaç ürünün yazılmadığını
   söyler, listede "Yazılmadı" durur. Bölümüne giren mal toplamayı durdurmaz, o bölümün adedine eklenir.
 - **Yazılacak ürün kalmadıysa** belge kendiliğinden kapanır ve nedenini yazar: stok değişmez, yer yeni sayıma açıktır.
-- **İptal edilen ya da geri çekilen toplama:** ekran yeniden açılınca ondaki seçimler, adlar ve yanıtlar geri gelir, ikinci bir bölüm takımı açılmaz.
+- **İptal edilen ya da geri çekilen toplama:** ekran yeniden açılınca ondaki seçimler, bölümler ve yanıtlar geri gelir, ikinci bir bölüm takımı açılmaz.
 - **Geri çekilen toplamayı kasa önceden uyguladıysa** haberi sonradan gelir. Arada yenisi yapıldıysa stok iki kez düzeltilmiş olabilir: Sayımları topla ekranı ve o belge
   bunu yazar, sayımlar yeniden toplanınca düzelir (`onay.gec`).
 - **Aynı anda iki kişi, ikinci basış, eskimiş önizleme:** basınca hesap kilitlerin altında yeniden yapılır, görülenden başkaysa hiçbir şey yazılmaz.
 - **12.000 satır:** stoğu değişenler önce yazılır, ekran kaç ürünün kaldığını yazar; kasa uygulayınca bir kez daha toplanır.
-- **Geri alma:** kasa uygulayana dek "İptal et" ya da "Geri çek", hiçbir şey yazılmamıştır (eklenen bölüm adları kalır, yeniden toplanınca onlar kullanılır). Sonra geri alma düğmesi yoktur: yanlış
+- **Geri alma:** kasa uygulayana dek "İptal et" ya da "Geri çek", hiçbir şey yazılmamıştır (eklenen bölümler kalır, yeniden toplanınca onlar kullanılır). Sonra geri alma düğmesi yoktur: yanlış
   sayım çıkarılıp yeniden toplanır, yalnız farkı yazılır, ya da o bölüm yeniden sayılır.
 - **Stok özeti'nin "son sayım"ı** toplama değil, gerçekten sayılan gündür; bölümün son sayım günü de toplanan sayımınkidir.
 - **Kaçak raporu:** eski sayımların yazdığı yalancı kayıp, toplama aynı aydaysa onunla kapanır; başka aydaysa eski ayın kaybı olduğu gibi kalır.

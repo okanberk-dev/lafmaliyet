@@ -5,8 +5,8 @@ import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { bolumAdiKarari, kodsuzAd, type AdliBolum, type BolumAdiKarari } from "@/lib/perakende/bolum-adi";
-import { bolumNumarasi, taninanNumaralar } from "@/lib/perakende/bolum-numarasi";
+import { bolumAdiKarari, kodsuzAd } from "@/lib/perakende/bolum-adi";
+import { bolumNumarasi, numarasiylaBul, taninanNumaralar } from "@/lib/perakende/bolum-numarasi";
 import { adlariTekle, bolumleriEkleSemasi, urunYerlesimleri, type OkutulanYer, type SayimOkutmasi, type UrunYerlesimi } from "@/lib/perakende/bolum-yerlesim";
 import {
   belgeBolumHareketleri,
@@ -56,7 +56,7 @@ import {
   type TasimaSayimi,
 } from "@/lib/perakende/depo-bolumu";
 import { magazaHata } from "@/lib/perakende/hata-metin";
-import { adiylaBul, DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK, depoAdlariAyni, depoBakiyeleriOku, yerBakiyeleri } from "@/lib/perakende/ic-depo";
+import { DEPO_ARSIVDE, DEPO_KAPALI, DEPO_YOK, depoAdlariAyni, depoBakiyeleriOku, yerBakiyeleri } from "@/lib/perakende/ic-depo";
 import { niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import { ACIK_SAYIM_DURUMLARI, belgeSemaHatasi, type SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
@@ -120,6 +120,8 @@ export interface DepoBolumu {
   depoId: Yer;
   ad: string;
   arsiv: boolean;
+  /** Adı değişmeden önce taşıdığı numaralar; yoksa alan yok */
+  eskiNumaralar?: number[];
 }
 
 /** Yer → ürün → bölüm → miktar (sıfırdan farklı) */
@@ -144,12 +146,12 @@ export async function depolarinBolumleri(db: Exec, subeId: string, yerler: reado
   if (!yerler.length) return [];
   const t = s.magazaDepoBolumleri;
   const rows = await db
-    .select({ id: t.id, depoId: t.depoId, ad: t.ad, arsivlendiAt: t.arsivlendiAt })
+    .select({ id: t.id, depoId: t.depoId, ad: t.ad, arsivlendiAt: t.arsivlendiAt, eskiNumaralar: t.eskiNumaralar })
     .from(t)
     .where(and(eq(t.branchId, subeId), yerlerde(t.depoId, yerler)));
   if (!rows.length) return [];
   return bolumleriSirala(
-    rows.map((r) => ({ id: r.id, depoId: r.depoId, ad: r.ad, arsiv: r.arsivlendiAt !== null })),
+    rows.map((r) => ({ id: r.id, depoId: r.depoId, ad: r.ad, arsiv: r.arsivlendiAt !== null, ...(r.eskiNumaralar?.length ? { eskiNumaralar: r.eskiNumaralar } : {}) })),
     dil ?? (await subeDili(db, subeId)),
   );
 }
@@ -403,14 +405,6 @@ const bolumAdiIhlali = (e: unknown): boolean => /^magaza_depo_bolumleri_(magaza_
 function numaraninBolumu<T extends { ad: string; eskiNumaralar: number[] | null }>(ad: string, mevcut: readonly T[]): T | undefined {
   const n = bolumNumarasi(ad);
   return n === null ? undefined : mevcut.find((x) => taninanNumaralar([x]).includes(n));
-}
-
-/** Bu adla bölüm yoksa numarasını taşıyan: bugünkü adıyla, yoksa eski numarasıyla; yoksa null */
-function numarasiylaBul<T extends AdliBolum & { eskiNumaralar: number[] | null }>(yazilan: string, mevcut: readonly T[]): Extract<BolumAdiKarari<T>, { durum: "var" | "arsiv" }> | null {
-  const n = bolumNumarasi(yazilan);
-  if (n === null || adiylaBul(mevcut, yazilan)) return null;
-  const bolum = mevcut.find((x) => bolumNumarasi(x.ad) === n) ?? mevcut.find((x) => x.eskiNumaralar?.includes(n));
-  return bolum ? { durum: bolum.arsiv ? "arsiv" : "var", bolum } : null;
 }
 
 export interface BulunanBolum {

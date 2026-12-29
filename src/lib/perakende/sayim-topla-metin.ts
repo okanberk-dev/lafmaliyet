@@ -51,12 +51,10 @@ export interface SayimToplaMetinleri {
     iptal: string;
     geriCekildi: string;
     neden: Record<SecilmezNedeni, string>;
-    ad: string;
-    adOf: (id: number) => string;
-    /** "Aynı yer" denen eski sayımın adı yenisininkidir */
-    adYenisinden: (id: number) => string;
-    kayitli: string;
-    raf: string;
+    /** Bölüm listesinin başında: öbür sayımların bölümleri de seçilir */
+    liste: string;
+    /** `belge`nin bölümünün altında; `sayimlar` eskiden yeniye, sonuncusu geçerli */
+    ayniYer: (sayimlar: readonly number[], belge: number) => string;
     geriAlinan: (adlar: string) => string;
     bos: string;
   };
@@ -159,6 +157,8 @@ export interface SayimToplaMetinleri {
   };
 }
 
+const numaralar = (yerel: string, l: readonly number[]) => new Intl.ListFormat(yerel, { type: "conjunction" }).format(l.map((x) => `#${x}`));
+
 export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayımları toplama", {
   tr: {
     dugme: "Sayımları topla",
@@ -170,9 +170,9 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
     gec: (id) => `#${id} numaralı toplama geri çekilmişti ama kasa onu önceden uygulamış. Stok iki kez düzeltilmiş olabilir: sayımları yeniden toplayın, düzelir`,
     secim: {
       baslik: "Hangi sayımlar toplansın?",
-      aciklama: "Her sayım bir bölüm olur. Bir yeri iki kez saydıysanız iki sayıma aynı adı verin: toplanmaz, yenisi geçerli olur. Adları sonra da değiştirebilirsiniz",
+      aciklama: "Her sayım bir bölüm olur. Bir yeri iki kez saydıysanız iki sayıma aynı bölümü seçin: toplanmaz, yenisi geçerli olur. Bölüm adlarını sonra da değiştirebilirsiniz",
       onceki: (id) => `Seçimler önceki toplamadan (#${id}) geldi. Yeniden toplayınca yalnız farkı yazılır`,
-      oncekiYazilmadi: (id) => `Adlar ve seçimler #${id} numaralı toplamadan geldi. O toplama stoğa yazılmadı`,
+      oncekiYazilmadi: (id) => `Bölümler ve seçimler #${id} numaralı toplamadan geldi. O toplama stoğa yazılmadı`,
       adet: (u, a) => `${tr(u)} ürün, ${tr(a)} adet`,
       taninan: (n, a) => `Ürünü sonradan eklenen ${tr(n)} barkod (${tr(a)} adet) da toplanır`,
       bekleyen: (n, a) => `${tr(n)} barkod (${tr(a)} adet) hâlâ ürünlerde yok, toplanmaz`,
@@ -191,11 +191,8 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         toplama: "Önceki toplama",
         bolumlu: "Bölümleriyle sayıldı: bölümleri zaten kayıtlı",
       },
-      ad: "Bölüm adı",
-      adOf: (id) => `Sayım #${id}: bölüm adı`,
-      adYenisinden: (id) => `Aynı yer: sayım #${id} geçerli`,
-      kayitli: "Kayıtlı bölümler",
-      raf: "Raf notlarından",
+      liste: "Başka bir sayımın bölümünü seçerseniz aynı yer iki kez sayılmış olur: toplanmaz, yenisi geçerli olur",
+      ayniYer: (l, belge) => `Aynı yer ${l.length > 2 ? l.length : "iki"} kez sayıldı: toplanmaz, ${belge === l.at(-1) ? `sayım ${numaralar("tr", l.slice(0, -1))} yerine bu geçerli` : `sayım #${l.at(-1)} geçerli`}`,
       geriAlinan: (adlar) => `Arşivden geri alınacak: ${adlar}`,
       bos: "Toplanacak sayımları seçin",
     },
@@ -238,7 +235,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       farkAraligi: (az, cok) => `stok değişimi en az ${az}, en çok ${cok}`,
       neden: { satis: "Arada satıldı", cikis: "Arada stok çıkışı ya da transfer oldu", mal: "Arada mal geldi", sayarken: "Sayılırken satılmış olabilir", sayimda_mal: "Sayım sürerken mal girdi ya da çıktı", ayni_yer: "Aynı yerin yeni sayımında bulunmadı" },
       gerisi: "Öbür ürünlerin toplamı belgelere göre tam",
-      kural: "Belgesi olmayan hareketleri (kaybolan, yer değiştiren, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün hem satılıp hem iade edildiğini bu hesap göremez; bölümü yeniden saymak düzeltir. Aynı rafı iki kez saydıysanız iki sayıma da aynı adı verin",
+      kural: "Belgesi olmayan hareketleri (kaybolan, yer değiştiren, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün hem satılıp hem iade edildiğini bu hesap göremez; bölümü yeniden saymak düzeltir. Aynı rafı iki kez saydıysanız iki sayıma da aynı bölümü seçin",
       toplanmayan: (n) => `Toplanmayanlar: ${tr(n)}`,
       toplanmamaNedeni: {
         barkod: "Tanınmayan barkod: ürünü kataloğa eklenince bu toplamaya kendiliğinden girer",
@@ -277,7 +274,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       dugme: "Stoğu topla",
       bekliyor: "Toplanıyor",
       yanitla: (n) => (n === 1 ? "Önce yukarıdaki soruyu yanıtlayın" : `Önce yukarıdaki ${tr(n)} soruyu yanıtlayın`),
-      adlar: "Önce bölüm adlarını düzeltin",
+      adlar: "Önce bölümleri seçin",
       degismez: "Bu sayımlar zaten toplanmış: yazılacak bir şey yok",
       deneme: "Kasa deneme kipinde: sayımlar kasa gerçek kullanıma geçince toplanır",
       bekleyen: (id, ad) => `${id} numaralı belge (${ad}) kasayı bekliyor: kasa uygulayınca toplayın`,
@@ -314,8 +311,8 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         degisti: "Toplama kapandı, stok değişmedi: kasa yanıtlayana kadar sayımlar ya da belgeler değişti, yazılacak ürün kalmadı. Yeniden bakıp yeniden toplayın",
       },
       yazilmayan: (n) => `${tr(n)} ürün yazılmadı, listede “Yazılmadı” yazar. Kasa uygulayınca yeniden toplayın`,
-      iptal: { baslik: "Toplama iptal edilsin mi?", aciklama: "Stok değişmez, eski sayımlar olduğu gibi durur. İsterseniz yeniden toplarsınız", nedenler: ["Bölüm adları yanlış", "Yanlış sayım seçildi", "Yeniden toplanacak"] },
-      geriCek: { baslik: "Onaylı toplama geri çekilsin mi?", aciklama: "Kasa henüz uygulamadıysa stok değişmez, eski sayımlar olduğu gibi durur; isterseniz yeniden toplarsınız. Kasa geri çekmeden önce uyguladıysa toplama geçerli kalır", nedenler: ["Bölüm adları yanlış", "Yanlış sayım seçildi", "Kasa bekletiyor"] },
+      iptal: { baslik: "Toplama iptal edilsin mi?", aciklama: "Stok değişmez, eski sayımlar olduğu gibi durur. İsterseniz yeniden toplarsınız", nedenler: ["Yanlış bölüm seçildi", "Yanlış sayım seçildi", "Yeniden toplanacak"] },
+      geriCek: { baslik: "Onaylı toplama geri çekilsin mi?", aciklama: "Kasa henüz uygulamadıysa stok değişmez, eski sayımlar olduğu gibi durur; isterseniz yeniden toplarsınız. Kasa geri çekmeden önce uyguladıysa toplama geçerli kalır", nedenler: ["Yanlış bölüm seçildi", "Yanlış sayım seçildi", "Kasa bekletiyor"] },
       engelBaslik: "Toplama onay bekliyor",
       onayla: "Onayla",
       onaylaniyor: "Onaylanıyor",
@@ -337,9 +334,9 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
     gec: (id) => `Total #${id} was withdrawn, but the till had already applied it. Stock may have been corrected twice: add up the counts again to put it right`,
     secim: {
       baslik: "Which counts should be added up?",
-      aciklama: "Each count becomes a section. If you counted one place twice, give both counts the same name: they aren't added, the later one is used. You can change the names later",
+      aciklama: "Each count becomes a section. If you counted one place twice, choose the same section for both counts: they aren't added, the later one is used. You can rename the sections later",
       onceki: (id) => `Your choices come from the last time you added up (#${id}). Adding up again only writes the difference`,
-      oncekiYazilmadi: (id) => `The names and choices come from total #${id}. That total was never written to stock`,
+      oncekiYazilmadi: (id) => `The sections and choices come from total #${id}. That total was never written to stock`,
       adet: (u, a) => `${urunler(u)}, ${parca(a)}`,
       taninan: (n, a) => `${cogul(n, "barcode", "barcodes")} (${parca(a)}) added to your products later will be added up too`,
       bekleyen: (n, a) => `${cogul(n, "barcode is", "barcodes are")} still not in your products (${parca(a)}) and won't be added up`,
@@ -358,11 +355,9 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         toplama: "Earlier total",
         bolumlu: "Counted with sections: its sections are already saved",
       },
-      ad: "Section name",
-      adOf: (id) => `Count #${id}: section name`,
-      adYenisinden: (id) => `Same place: count #${id} is used`,
-      kayitli: "Saved sections",
-      raf: "From shelf notes",
+      liste: "If you choose another count's section, the same place was counted twice: they aren't added, the later one is used",
+      ayniYer: (l, belge) =>
+        `Same place counted ${l.length > 2 ? `${l.length} times` : "twice"}: not added, ${belge === l.at(-1) ? `this one is used instead of ${l.length > 2 ? "counts" : "count"} ${numaralar("en-GB", l.slice(0, -1))}` : `count #${l.at(-1)} is used`}`,
       geriAlinan: (adlar) => `Will be restored from the archive: ${adlar}`,
       bos: "Choose the counts to add up",
     },
@@ -405,7 +400,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       farkAraligi: (az, cok) => `stock changes by at least ${az}, at most ${cok}`,
       neden: { satis: "Sold in between", cikis: "Stock removed or transferred in between", mal: "Stock received in between", sayarken: "May have been sold while counting", sayimda_mal: "Stock moved in or out during the count", ayni_yer: "Not found in the later count of the same place" },
       gerisi: "The totals of the other products are complete according to the documents",
-      kural: "Movements without a document (lost, moved to another place, document entered later), and a product both sold and returned between two counts, can't be seen here; counting the section again corrects them. If you counted the same shelf twice, give both counts the same name",
+      kural: "Movements without a document (lost, moved to another place, document entered later), and a product both sold and returned between two counts, can't be seen here; counting the section again corrects them. If you counted the same shelf twice, choose the same section for both counts",
       toplanmayan: (n) => `Not added up: ${en(n)}`,
       toplanmamaNedeni: {
         barkod: "Unknown barcode: once its product is in the catalogue, it is included here automatically",
@@ -444,7 +439,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       dugme: "Add up stock",
       bekliyor: "Adding up",
       yanitla: (n) => (n === 1 ? "First answer the question above" : `First answer the ${en(n)} questions above`),
-      adlar: "First correct the section names",
+      adlar: "First choose the sections",
       degismez: "These counts are already added up: there is nothing to write",
       deneme: "The till is in training mode: counts can be added up once the till is in real use",
       bekleyen: (id, ad) => `Document ${id} (${ad}) is waiting for the till: add up once the till has applied it`,
@@ -481,8 +476,8 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         degisti: "This total was closed, stock hasn't changed: counts or documents changed before the till answered and nothing was left to write. Add up again",
       },
       yazilmayan: (n) => `${n === 1 ? "1 product wasn't written, it's" : `${en(n)} products weren't written, they're`} marked “Not written” in the list. Add up again once the till has applied it`,
-      iptal: { baslik: "Cancel this total?", aciklama: "Stock doesn't change and the earlier counts stay as they are. You can add up again if you like", nedenler: ["Wrong section names", "Wrong count chosen", "Adding up again"] },
-      geriCek: { baslik: "Withdraw the approved total?", aciklama: "If the till hasn't applied it yet, stock doesn't change and the earlier counts stay as they are; you can add up again. If the till applied it before the withdrawal, the total stays in force", nedenler: ["Wrong section names", "Wrong count chosen", "The till keeps waiting"] },
+      iptal: { baslik: "Cancel this total?", aciklama: "Stock doesn't change and the earlier counts stay as they are. You can add up again if you like", nedenler: ["Wrong section chosen", "Wrong count chosen", "Adding up again"] },
+      geriCek: { baslik: "Withdraw the approved total?", aciklama: "If the till hasn't applied it yet, stock doesn't change and the earlier counts stay as they are; you can add up again. If the till applied it before the withdrawal, the total stays in force", nedenler: ["Wrong section chosen", "Wrong count chosen", "The till keeps waiting"] },
       engelBaslik: "The total is waiting for approval",
       onayla: "Approve",
       onaylaniyor: "Approving",

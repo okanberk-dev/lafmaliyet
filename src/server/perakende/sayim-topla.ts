@@ -5,8 +5,7 @@ import { createHash } from "node:crypto";
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { isAnaAdmin } from "@/lib/asil-yonetici";
-import { rafNotuOnerileriSec, type AdliBolum } from "@/lib/perakende/bolum-adi";
-import { bolumNumarasi, numaraliBolum } from "@/lib/perakende/bolum-numarasi";
+import { bolumNumarasi, numaraliBolum, taninanNumaralar, type NumaraliBolum } from "@/lib/perakende/bolum-numarasi";
 import { bolumSonucu, hesabaGiren, type BolumHesabi, type SayimBolumleri, type ToplamaCevaplari, type ToplamaOnayi } from "@/lib/perakende/bolum-sayimi";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { DEPO_ARSIVDE } from "@/lib/perakende/ic-depo";
@@ -58,9 +57,8 @@ import { UserError } from "@/server/user-error";
 
 import { bolumSayimiMi, bolumSayimininYerleri, ortakKodlular, subeninOrtakKodlulari, toplamaMi } from "./bolum-sayimi";
 import { denemeUyarisiOku } from "./deneme-uyarisi";
-import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari, verilenNumaralar } from "./depo-bolumu";
+import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari } from "./depo-bolumu";
 import { magazayiGorur } from "./kisi";
-import { rafNotuAdlari } from "./raf-notlari";
 import {
   barkodlariEsle,
   belgeEtiketi,
@@ -207,13 +205,13 @@ async function bekleyenKodlar(db: Exec, subeId: string, belgeler: readonly numbe
 const kasaBilir = (c: Pick<SayimKaydi, "kapsam" | "kapsamUrunler" | "bitti">, urunId: number, eklendi: number) => c.kapsam === "tam" || !!c.kapsamUrunler?.includes(urunId) || eklendi > c.bitti;
 
 /** Yerin eski sayımları, önceki toplaması, hazır adları ve başta işaretliler: seçim ekranı ve ayrılan numaralar aynı kuraldan */
-function baslangicOf(hepsi: readonly SayimKaydi[], bolumler: readonly { id: number; ad: string }[], numaralar: readonly number[], ad: (n: number) => string) {
+function baslangicOf(hepsi: readonly SayimKaydi[], bolumler: readonly NumaraliBolum[], ad: (n: number) => string) {
   const onceki = hepsi.findLast((x) => x.toplama) ?? null;
   const adOf = new Map(bolumler.map((x) => [x.id, x.ad]));
   const once = new Map((onceki?.sb?.toplanan ?? []).flatMap((x): [number, string][] => (adOf.has(x.bolum) ? [[x.belge, adOf.get(x.bolum)!]] : [])));
   const secimler = new Map(hepsi.map((x) => [x.id, sayimSecilir(x)]));
   const secilir = (x: SayimKaydi) => secimler.get(x.id)!.secilir;
-  const adlar = varsayilanAdlar(hepsi.filter(secilir).map((x) => x.id), { once, dolu: [...bolumler.map((x) => x.ad), ...numaralar.map(ad)], ad });
+  const adlar = varsayilanAdlar(hepsi.filter(secilir).map((x) => x.id), { once, dolu: [...bolumler.map((x) => x.ad), ...taninanNumaralar(bolumler).map(ad)], ad });
   return { onceki, once, secimler, adlar, isaretli: (x: SayimKaydi) => (onceki ? once.has(x.id) && secilir(x) : bastaIsaretli(x, x.bas, Date.now())) };
 }
 
@@ -224,8 +222,8 @@ function baslangicOf(hepsi: readonly SayimKaydi[], bolumler: readonly { id: numb
 export async function ayrilanNumaralar(db: Exec, subeId: string, yerler: readonly Yer[]): Promise<Map<Yer, number[]>> {
   const out = new Map<Yer, number[]>();
   for (const yer of (await toplanabilirYerler(db, subeId)).filter((x) => yerler.includes(x))) {
-    const [hepsi, bolumler, numaralar] = await Promise.all([sayimlariOku(db, subeId, yer), depolarinBolumleri(db, subeId, [yer]), verilenNumaralar(db, subeId, [yer])]);
-    const { once, adlar, isaretli } = baslangicOf(hepsi, bolumler, numaralar.get(yer) ?? [], (n) => numaraliBolum("tr", n));
+    const [hepsi, bolumler] = await Promise.all([sayimlariOku(db, subeId, yer), depolarinBolumleri(db, subeId, [yer])]);
+    const { once, adlar, isaretli } = baslangicOf(hepsi, bolumler, (n) => numaraliBolum("tr", n));
     out.set(yer, hepsi.flatMap((x) => (isaretli(x) && !once.has(x.id) ? (bolumNumarasi(adlar.get(x.id) ?? "") ?? []) : [])).sort((a, b) => a - b));
   }
   return out;
@@ -698,9 +696,8 @@ export interface AcikSayim {
 export interface ToplamaEkrani {
   /** Eskiden yeniye */
   sayimlar: ToplamaSayimSatiri[];
-  adlar: AdliBolum[];
-  /** Eski raf notlarından bölüm olabilecek adlar */
-  oneriler: string[];
+  /** Yerin bölümleri, arşivdekiler ve eski numaralarıyla */
+  adlar: NumaraliBolum[];
   /** Son toplama ve yanıtları: ekran onunla başlar, iptal edilmiş olsa da (adları ikinci kez yazılmasın) */
   onceki: number | null;
   /** O toplama stoğa yazılmadı (iptal, geri çekme) */
@@ -721,8 +718,8 @@ async function acikSayimOku(db: Exec, subeId: string, yer: Yer): Promise<AcikSay
 export async function toplamaEkrani(kisi: StokKisisi, subeId: string, yer: Yer, o: { ad: (n: number) => string; dil: string }, db: DB = getDb()): Promise<ToplamaEkrani> {
   kisiKapisi(kisi, "stok.onay");
   const sube = await subeKapisi(db, kisi, subeId, false);
-  const [hepsi, bolumler, numaralar, notlar, acik, deneme, gecler] = await Promise.all([sayimlariOku(db, sube.id, yer), depolarinBolumleri(db, sube.id, [yer], o.dil), verilenNumaralar(db, sube.id, [yer]), rafNotuAdlari(db, sube.id, yer), acikSayimOku(db, sube.id, yer), denemeUyarisiOku(sube, db), gecUygulananToplamalar(db, sube.id)]);
-  const { onceki, secimler, adlar, isaretli } = baslangicOf(hepsi, bolumler, numaralar.get(yer) ?? [], o.ad);
+  const [hepsi, bolumler, acik, deneme, gecler] = await Promise.all([sayimlariOku(db, sube.id, yer), depolarinBolumleri(db, sube.id, [yer], o.dil), acikSayimOku(db, sube.id, yer), denemeUyarisiOku(sube, db), gecUygulananToplamalar(db, sube.id)]);
+  const { onceki, secimler, adlar, isaretli } = baslangicOf(hepsi, bolumler, o.ad);
   const gec = gecler.find((x) => x.yer === yer)?.id;
   const c = onceki?.sb?.cevaplar;
   const kodlar = await bekleyenKodlar(db, sube.id, hepsi.filter((x) => secimler.get(x.id)!.secilir).map((x) => x.id));
@@ -749,8 +746,7 @@ export async function toplamaEkrani(kisi: StokKisisi, subeId: string, yer: Yer, 
       isaretli: isaretli(x),
       ad: adlar.get(x.id) ?? "",
     })),
-    adlar: bolumler.map((x) => ({ id: x.id, ad: x.ad, ...(x.arsiv ? { arsiv: true } : {}) })),
-    oneriler: rafNotuOnerileriSec(notlar, bolumler),
+    adlar: bolumler.map((x) => ({ id: x.id, ad: x.ad, ...(x.arsiv ? { arsiv: true } : {}), ...(x.eskiNumaralar ? { eskiNumaralar: x.eskiNumaralar } : {}) })),
     onceki: onceki?.id ?? null,
     ...(onceki && !gercek(onceki) && onceki.id !== acik?.id ? { oncekiYazilmadi: true as const } : {}),
     ...(gec === undefined ? {} : { gec }),
@@ -831,7 +827,7 @@ const TOPLANMAYAN_EN_COK = 500;
 
 type CozulenGirdi = { hatalar: [number, AdHatasi][]; bolumler: Map<number, number>; yeni: { id: number; ad: string }[] };
 
-/** Yazılan adlar yerin bölümlerine çözülür; katalogda ürün olan kod ad olmaz */
+/** Seçilenler yerin bölümlerine çözülür: kimlikle gelen bu yerin bölümü olmalıdır, adla gelende katalogdaki kod ad olmaz */
 async function girdiyiCoz(db: Exec, subeId: string, yer: Yer, girdi: unknown): Promise<{ g: ToplamaGirdisi; kayitli: Awaited<ReturnType<typeof depolarinBolumleri>> } & CozulenGirdi> {
   const p = toplamaSemasi.safeParse(girdi);
   if (!p.success) throw new UserError(magazaHata.tr.belge.bilgiGecersiz);
@@ -839,6 +835,7 @@ async function girdiyiCoz(db: Exec, subeId: string, yer: Yer, girdi: unknown): P
   if (!g.secilen.length) throw new UserError(T.bos);
   if (new Set(g.secilen.map((x) => x.belge)).size !== g.secilen.length) throw new UserError(magazaHata.tr.belge.bilgiGecersiz);
   const kayitli = await depolarinBolumleri(db, subeId, [yer], "tr");
+  if (g.secilen.some((x) => "bolum" in x && !kayitli.some((k) => k.id === x.bolum))) throw new UserError(magazaHata.tr.belge.bilgiGecersiz);
   const c = adlariCoz(g.secilen, kayitli);
   const kodlar = new Map(c.yeni.flatMap((x) => (okutmaBarkodu(x.ad) ? [[x.id, okutmaBarkodu(x.ad)!] as const] : [])));
   const taninan = await barkodlariEsle(db, subeId, [...new Set(kodlar.values())]);

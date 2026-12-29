@@ -11,8 +11,10 @@
 
 import { z } from "zod";
 
-import { bolumAdiKarari, type AdliBolum } from "./bolum-adi";
+import { bolumAdiKarari } from "./bolum-adi";
+import { numaraliBolum, numarasiylaBul, siradakiNumaralar, taninanNumaralar, type NumaraliBolum } from "./bolum-numarasi";
 import { bolumSonucu, type BolumHesabi, type HesapBolumu, type ToplamaCevaplari } from "./bolum-sayimi";
+import { bolumleriSirala } from "./depo-bolumu";
 import { adAnahtari, depoAdlariAyni } from "./ic-depo";
 import { BELGE_SATIR_EN_COK } from "./stok-belgesi";
 import { satirinBulunani, toplamaHesabi, type ArsivOlayi, type Bulunan, type SayimOlayi, type YerDurumu } from "./yer-toplami";
@@ -25,8 +27,8 @@ const LISTE_EN_COK = 200;
 const CIFT_EN_COK = 5000;
 export const toplamaSemasi = z
   .object({
-    /** Toplanan sayımlar ve bölüm adları */
-    secilen: z.array(z.object({ belge: kimlik, ad: z.string().max(200) }).strict()).max(LISTE_EN_COK),
+    /** Toplanan sayımlar ve bölümleri: kayıtlısı kimliğiyle, toplanırken açılacak olanı adıyla */
+    secilen: z.array(z.union([z.object({ belge: kimlik, ad: z.string().max(200) }).strict(), z.object({ belge: kimlik, bolum: kimlik }).strict()])).max(LISTE_EN_COK),
     /** "Aynı yer iki kez mi sayıldı?" */
     ayni: z.array(z.tuple([kimlik, kimlik, z.enum(["ayni", "ayri"])])).max(CIFT_EN_COK).default([]),
     /** Sayımdan sonraki düzeltme fişleri: sayımda eksik kalanın yerine girilmiş ya da gelen mal */
@@ -102,11 +104,18 @@ export interface CozulenAdlar {
   hatalar: Map<number, AdHatasi>;
 }
 
-/** Aynı ad aynı bölümdür; arşivdeki ad geri alınır. Benzer ad sorulmaz: ekranda yazan ad geçerlidir */
-export function adlariCoz(secilen: ToplamaGirdisi["secilen"], kayitli: readonly AdliBolum[]): CozulenAdlar {
+/** Adın bölümü: numara, adı sonradan değişse de o bölümündür. Benzer ad sorulmaz: ekranda yazan ad geçerlidir */
+const adinBolumu = (ad: string, bolumler: readonly NumaraliBolum[]) => numarasiylaBul(ad, bolumler) ?? bolumAdiKarari(ad, bolumler, { ayri: true });
+
+/** Aynı ad aynı bölümdür; arşivdeki geri alınır. Kimliğiyle gelen (`bolum`) olduğu gibi geçer: bu yerin bölümü olduğuna sunucu bakar */
+export function adlariCoz(secilen: ToplamaGirdisi["secilen"], kayitli: readonly NumaraliBolum[]): CozulenAdlar {
   const out: CozulenAdlar = { bolumler: new Map(), yeni: [], hatalar: new Map() };
   for (const x of secilen) {
-    const k = bolumAdiKarari(x.ad, [...kayitli, ...out.yeni], { ayri: true });
+    if ("bolum" in x) {
+      out.bolumler.set(x.belge, x.bolum);
+      continue;
+    }
+    const k = adinBolumu(x.ad, [...kayitli, ...out.yeni]);
     if (k.durum === "hata") out.hatalar.set(x.belge, k.neden);
     else if (k.durum === "yeni") {
       const id = -1 - out.yeni.length;
@@ -156,15 +165,16 @@ export function ayniYerler(l: readonly { id: number; bolum: number | undefined; 
   });
 }
 
-/** "Aynı yer" yanıtlarıyla (doğrudan ya da başka bir sayım üzerinden) `belge`ye bağlananların en yenisi; yoksa kendisi */
-function ayniYerinSonu(belge: number, ciftler: readonly (readonly [number, number])[]): number {
+/** "Aynı yer" çiftleriyle (doğrudan ya da başka bir sayım üzerinden) `belge`ye bağlananlar, kendisiyle */
+function ayniYerinSayimlari(belge: number, ciftler: readonly (readonly [number, number])[]): Set<number> {
   const kume = new Set([belge]);
   for (let once = 0; once !== kume.size; ) {
     once = kume.size;
     for (const [a, b] of ciftler) if (kume.has(a) || kume.has(b)) kume.add(a).add(b);
   }
-  return Math.max(...kume);
+  return kume;
 }
+const ayniYerinSonu = (belge: number, ciftler: readonly (readonly [number, number])[]) => Math.max(...ayniYerinSayimlari(belge, ciftler));
 
 /** Aynı adı (bölümü) taşıyan sayımlar sorulmadan aynı yerdir: birine verilen "aynı yer" yanıtı öbürlerini de bağlar */
 function adiAyniCiftler(l: readonly (readonly [number, unknown])[]): [number, number][] {
@@ -552,23 +562,91 @@ export function toplamaOzu(p: {
 
 // ---------------------------------------------------------------- Ekranın seçimi
 
-/** Ekranda seçili olan: işaretler, adlar ve verilmiş yanıtlar. İşareti kalkan sayımın adı ve yanıtı durur, yeniden işaretlenince geri gelir */
+/** Sayımın listeden seçilen bölümü: kayıtlıysa kimliği (adı sonradan değişse de odur), toplanırken açılacaksa adı */
+export type SecilenBolum = number | string;
+const bolumAnahtari = (b: SecilenBolum) => (typeof b === "number" ? b : adAnahtari(b));
+
+/** Ekranda seçili olan: işaretler, bölümler ve verilmiş yanıtlar. İşareti kalkan sayımın bölümü ve yanıtı durur, yeniden işaretlenince geri gelir */
 export interface EkranSecimi {
   secilen: readonly number[];
-  adlar: Readonly<Record<number, string>>;
+  bolumler: Readonly<Record<number, SecilenBolum>>;
   ayni: ToplamaGirdisi["ayni"];
   fisler: ToplamaGirdisi["fisler"];
   secilmeyen: ToplamaGirdisi["secilmeyen"];
 }
 
-export const ilkSecim = (e: { sayimlar: readonly { id: number; isaretli: boolean; ad: string }[]; baslangic: Pick<ToplamaGirdisi, "ayni" | "fisler" | "secilmeyen"> }): EkranSecimi => ({
-  secilen: e.sayimlar.filter((x) => x.isaretli).map((x) => x.id),
-  adlar: Object.fromEntries(e.sayimlar.map((x) => [x.id, x.ad])),
-  ...e.baslangic,
-});
+/** Seçim listesinin okuduğu: sayımların hazır gelen adları (seçilemeyende boş) ve yerin bölümleri */
+interface BolumEkrani {
+  sayimlar: readonly { id: number; ad: string }[];
+  adlar: readonly NumaraliBolum[];
+}
+
+/** Sıradaki numara: yerin verilmiş numaralarını, sayımların hazır gelenlerini (işaretsizler de) ve bu ekranda eklenenleri atlar */
+function siradakiBolum(s: Pick<EkranSecimi, "bolumler">, e: BolumEkrani, dil: string): string {
+  const adlar = [...e.sayimlar.map((x) => x.ad), ...Object.values(s.bolumler)].flatMap((ad) => (typeof ad === "string" ? [{ ad }] : []));
+  return numaraliBolum(dil, siradakiNumaralar(1, taninanNumaralar([...e.adlar, ...adlar]))[0]);
+}
+
+/**
+ * Seçim, sayfanın bugünkü verisiyle: adıyla duran bölüm bu arada kaydedildiyse kimliğini alır, yeni gelen sayım hazır adını. O adı bu
+ * ekranda başka sayım aldıysa sıradaki numarayı: iki sayım kendiliğinden aynı bölüme düşmez
+ */
+export function bolumleriTazele(s: EkranSecimi, e: BolumEkrani, dil: string): EkranSecimi {
+  const coz = (b: SecilenBolum): SecilenBolum => {
+    const k = typeof b === "string" ? adinBolumu(b, e.adlar) : null;
+    return k?.durum === "var" || k?.durum === "arsiv" ? k.bolum.id : b;
+  };
+  const bolumler = Object.fromEntries(Object.entries(s.bolumler).map(([id, b]) => [id, coz(b)]));
+  for (const x of e.sayimlar) {
+    if (!x.ad || x.id in bolumler) continue;
+    const b = coz(x.ad);
+    const alindi = typeof b === "string" && Object.values(bolumler).some((y) => bolumAnahtari(y) === bolumAnahtari(b));
+    bolumler[x.id] = alindi ? siradakiBolum({ bolumler }, e, dil) : b;
+  }
+  return { ...s, bolumler };
+}
+
+export const ilkSecim = (e: { sayimlar: readonly { id: number; isaretli: boolean; ad: string }[]; adlar: BolumEkrani["adlar"]; baslangic: Pick<ToplamaGirdisi, "ayni" | "fisler" | "secilmeyen"> }, dil: string): EkranSecimi =>
+  bolumleriTazele({ secilen: e.sayimlar.filter((x) => x.isaretli).map((x) => x.id), bolumler: {}, ...e.baslangic }, e, dil);
+
+export interface BolumSecenegi {
+  /** Kayıtlı bölümün kimliği; toplanırken açılacaksa eksi sırası */
+  id: number;
+  ad: string;
+  /** Bu bölümü seçmiş işaretli sayımlar */
+  sayimlar: number[];
+}
+/**
+ * Sayımın bölüm listesi, ada göre: yerin bölümleri, işaretli sayımların hazır gelen ve seçilmiş bölümleri (arşivdeki yalnız öyleyse) ve
+ * sıradaki numarayla `yeni`
+ */
+export function bolumSecenekleri(s: EkranSecimi, e: BolumEkrani, dil: string): { bolumler: BolumSecenegi[]; yeni: string } {
+  const adOf = new Map(e.adlar.map((x) => [x.id, x.ad]));
+  const out = new Map<SecilenBolum, BolumSecenegi>();
+  let sira = 0;
+  const ekle = (b: SecilenBolum | undefined, belge?: number) => {
+    if (b === undefined) return;
+    const k = bolumAnahtari(b);
+    const x = out.get(k) ?? { ...(typeof b === "number" ? { id: b, ad: adOf.get(b) ?? "" } : { id: --sira, ad: b }), sayimlar: [] };
+    if (belge !== undefined) x.sayimlar.push(belge);
+    out.set(k, x);
+  };
+  const hazir = bolumleriTazele({ ...s, bolumler: {} }, e, dil).bolumler;
+  for (const x of e.adlar) if (!x.arsiv) ekle(x.id);
+  for (const id of [...s.secilen].sort((a, b) => a - b)) {
+    ekle(hazir[id]);
+    ekle(s.bolumler[id], id);
+  }
+  return { bolumler: bolumleriSirala([...out.values()], dil), yeni: siradakiBolum(s, e, dil) };
+}
 
 export const ekranGirdisi = (s: EkranSecimi): ToplamaGirdisi => ({
-  secilen: [...s.secilen].sort((a, b) => a - b).map((belge) => ({ belge, ad: s.adlar[belge] ?? "" })),
+  secilen: [...s.secilen]
+    .sort((a, b) => a - b)
+    .map((belge) => {
+      const b = s.bolumler[belge] ?? "";
+      return typeof b === "number" ? { belge, bolum: b } : { belge, ad: b };
+    }),
   ayni: s.ayni,
   fisler: s.fisler,
   secilmeyen: s.secilmeyen,
@@ -582,10 +660,19 @@ export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
   return { ...s, secilmeyen: [...s.secilmeyen.filter((x) => x[0] !== y.belge), [y.belge, y.yanit]] };
 }
 
-/** "Aynı yer" denen eski sayımın bölümünü veren en yeni sayım; yoksa null, adı kendi alanındadır */
-export function ayniYerinYenisi(s: EkranSecimi, belge: number): number | null {
-  const ad = (id: number) => adAnahtari(s.adlar[id] ?? "");
+export interface AyniYerdekiler {
+  /** Eskiden yeniye, kendisiyle */
+  sayimlar: number[];
+  /** En yenisi: bölümü ve bulduğu adetler geçerlidir */
+  gecerli: number;
+  /** Sorunun yanıtıyla bağlandı, bölümü `gecerli`ninkidir: kendi seçimi kapalıdır, yanıt değişince geri gelir */
+  kilitli: boolean;
+}
+/** Aynı yer iki kez sayıldıysa (iki sayıma aynı bölüm seçildi ya da soruya öyle yanıtlandı) o sayımlar; bir kez sayıldıysa null */
+export function ayniYer(s: EkranSecimi, belge: number): AyniYerdekiler | null {
+  const anahtar = (id: number) => bolumAnahtari(s.bolumler[id] ?? "") || `#${id}`;
   const ciftler = s.ayni.flatMap(([a, b, yanit]) => (yanit === "ayni" && s.secilen.includes(a) && s.secilen.includes(b) ? [[a, b] as const] : []));
-  const son = ayniYerinSonu(belge, [...ciftler, ...adiAyniCiftler(s.secilen.map((id) => [id, ad(id) || id] as const))]);
-  return ad(son) === ad(belge) ? null : son;
+  const sayimlar = [...ayniYerinSayimlari(belge, [...ciftler, ...adiAyniCiftler(s.secilen.map((id) => [id, anahtar(id)] as const))])].sort((a, b) => a - b);
+  const gecerli = sayimlar.at(-1)!;
+  return sayimlar.length > 1 ? { sayimlar, gecerli, kilitli: anahtar(gecerli) !== anahtar(belge) } : null;
 }

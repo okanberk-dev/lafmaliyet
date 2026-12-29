@@ -74,15 +74,3 @@ export function bolumAdiKarari<T extends AdliBolum>(yazilan: string, bolumler: r
   }
   return { durum: "yeni", ad };
 }
-
-/** Ad alanının altında önerilen eski raf notları: bölüm olabilecek, bölümlerde olmayan ilk altısı */
-export const RAF_ONERISI_EN_COK = 6;
-export function rafNotuOnerileriSec(notlar: readonly string[], bolumler: readonly AdliBolum[]): string[] {
-  const out: string[] = [];
-  for (const x of notlar) {
-    const k = bolumAdiKarari(x, [...bolumler, ...out.map((ad, i) => ({ id: -1 - i, ad }))]);
-    if (k.durum === "yeni") out.push(k.ad);
-    if (out.length >= RAF_ONERISI_EN_COK) break;
-  }
-  return out;
-}
