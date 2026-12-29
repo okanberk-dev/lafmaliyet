@@ -12,6 +12,8 @@ import { belgeBolumHareketleri } from "../src/lib/perakende/depo-bolumu";
 import type { BelgeYaniti } from "../src/lib/perakende/sayim-belgeleri";
 import { yerSonrasi, type YerGirdisi } from "../src/lib/perakende/yer-toplami";
 
+import { belgeleriDene, dunya, rastgeleDepo } from "./helpers/bolum-belgeleri-benzetimi";
+
 const mal = (adet: number, an: number, ek: Partial<SayimMali> = {}): SayimMali => ({ belge: 8, tur: adet > 0 ? "mal_kabul" : "transfer", an, adet, bolumler: [], defter: ek.bolumler ?? [], ...ek });
 const EVET = 1 as const;
 const HAYIR = 0 as const;
@@ -519,4 +521,54 @@ test("rastgele: birkaç hareket, kayıp ve geç belge; doğru yanıtlanan sayım
   assert.deepEqual(hatalar.slice(0, 8), []);
   assert.ok(say.dogru > 28_000 && say.soru > 30_000, JSON.stringify(say));
   assert.ok(say.bastan + say.bolumsuz + say.gecGiris + say.gelipGecen < 900, `baştan sayılan ve bilinen sınırlar az: ${JSON.stringify(say)}`);
+});
+
+describe("bağımsız benzetim (tests/helpers/bolum-belgeleri-benzetimi.ts)", () => {
+  /** `bastan`: hangi hareketin geç işlendiği bilinemez, doğru sonuç ürünün baştan sayılmasıdır */
+  const senaryolar: [ad: string, bastan: boolean, d: Parameters<typeof dunya>[0]][] = [
+    ["Bölümsüz'de kayıtlı mal sayımdan önce adıyla çıktı, bitişten sonra aynı bölüme mal geldi", false, { kayit: { 1: 0 }, ek: { 1: 3 }, sayim: [[1, 10]], mal: [[5, 80, 1, -3, true], [70, 81, 1, 5, true]] }],
+    ["aynısı, mal sayım sürerken geldi", false, { kayit: { 1: 0 }, ek: { 1: 3 }, sayim: [[1, 10]], mal: [[5, 80, 1, -3, true], [30, 30.1, 1, 5, true]] }],
+    ["başka bölüm sayılırken bölümü yazılmadan gelen mal, gezilmeden adıyla çıktı", false, { kayit: { 1: 0, 3: 1 }, sayim: [[3, 20], [1, 30]], mal: [[22, 22.1, 1, 1], [22.5, 90, 1, -1, true], [38, 38.1, 1, 2, true]] }],
+    ["gelip çıkan malın çıkışı girişinden önce işlendi, ikisi de sayım sürerken", true, { kayit: { 1: 0 }, sayim: [[1, 10]], mal: [[12, 50, 1, 3, true], [25, 25.1, 1, -2, true]] }],
+    ["gelip sayılmadan çıkan malın girişi sayım sürerken, çıkışı sonra işlendi", true, { kayit: { 1: 0, 2: 6 }, sayim: [[1, 10], [2, 26]], mal: [[3, 42, 1, 6, true], [8, 80, 1, -6]] }],
+    ["sonradan gelen malın çıkışı girişinden önce işlendi", true, { kayit: { 1: 0, 2: 1 }, sayim: [[1, 10], [2, 20]], mal: [[22, 85, 1, 5, true], [45, 45.1, 1, -5, true]] }],
+    ["Mağaza'da sayılmayan bölüme konan mal belgesinden önce satıldı, kasa eksi", true, { magaza: true, kayit: { 1: 0, 2: 2 }, sayim: [[2, 10]], satis: [[5, 1], [6, 1], [7, 1]], mal: [[3, 85, 1, 5]] }],
+    ["gelip bir kısmı çıkan malın çıkışı önce işlendi, defter sayılmayan bölümden düştü", false, { kayit: { 1: 4, 2: 0 }, sayim: [[2, 10]], mal: [[3, 81, 2, 6, true], [8, 80, 2, -5, true]] }],
+    ["sayılandan çoğu sonradan gelenle birlikte çıktı: kalan eksik yine sorulur", false, { kayit: { 1: 4 }, kayip: { 1: 2 }, sayim: [[1, 10]], mal: [[8, 8.1, 1, 2], [45, 82, 1, 2, true], [70, 86, 1, -5, true]] }],
+  ];
+  for (const [ad, bastan, g] of senaryolar)
+    test(ad, () => {
+      const { gercek, kalan } = belgeleriDene(dunya(g))!;
+      assert.equal(kalan, bastan ? null : gercek);
+    });
+
+  test("rastgele: kayıpsız depoda belgeleri geç kalan mal ne kaybolur ne çoğalır", () => {
+    let tohum = 11;
+    const r = () => {
+      tohum = (tohum + 0x6d2b79f5) | 0;
+      let t = Math.imul(tohum ^ (tohum >>> 15), 1 | tohum);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 2 ** 32;
+    };
+    const say = { dogru: 0, bastan: 0, bilinen: 0, soru: 0 };
+    const hatalar: string[] = [];
+    for (let i = 0; i < 40000; i++) {
+      const d = rastgeleDepo(r);
+      const x = belgeleriDene(d);
+      if (!x) continue;
+      say.soru += x.sorulan.length;
+      if (x.kalan === null) say.bastan++;
+      else if (x.kalan === x.gercek) say.dogru++;
+      else {
+        // Bilinen sınırlar: belge zamanında tamamlansa da yanlış çıkan; girişi geç, çıkışı zamanında tamamlanan
+        const eksiz = belgeleriDene({ ...d, mal: d.mal.map((m, k) => ({ ...m, belgeAn: m.t + 0.05 + k / 1000 })) })!;
+        const gecGiris = d.mal.some((g) => g.adet > 0 && d.mal.some((c) => c.adet < 0 && c.bolum === g.bolum && c.t >= g.t && c.belgeAn < g.belgeAn && g.belgeAn > x.an && c.belgeAn <= x.an));
+        if (eksiz.kalan !== eksiz.gercek || gecGiris) say.bilinen++;
+        else hatalar.push(`${x.kalan} yerine ${x.gercek}: ${JSON.stringify({ kayit: [...d.kayit], ek: [...d.ek], sayim: [...d.sayim], mal: d.mal, sorulan: x.sorulan })}`);
+      }
+    }
+    // Bölümü yazılmadan çıkan ya da kaydı yetmeyen bölümden düşen mal başka malın üstüne yazılır (belgedeki sınır): 23 bin dünyada 2
+    assert.ok(hatalar.length <= 5, `${hatalar.length}: ${hatalar.slice(0, 3).join("\n")}`);
+    assert.ok(say.dogru > 18_000 && say.soru > 25_000 && say.bilinen < 200 && say.bastan < 1500, JSON.stringify(say));
+  });
 });

@@ -2187,16 +2187,17 @@ sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği
 - Sorulmayan iki durum: sayılmayan bölümden çıkan ya da ürünün bulunmadığı bölüme gelen mal sayımdan sonra olmuştur (kasanın yaptığı doğru);
   ürünün bulunmadığı, gezilmiş bölümden çıkan mal sayımdan önce olmuştur. İkincisi ancak başka açıklama yoksa sorulmaz (`bulunmayanCikisi`):
   bölüm gezildikten sonra o kadar mal geldiyse, sayılmayan bölümlerde o kadar mal varsa ya da çıkanın bölümünde o kadar mal kayıtlı değilse
-  çıkan başka mal olabilir, sorulur. Sorulmazsa sayılan bölümdeki kayıp görünmezdi. Kaybolabilecek mal hiç kayıtlı değilse ve sonradan
-  geldiyse sorulmaz, sonra çıkmıştır.
+  çıkan başka mal olabilir, sorulur. Sorulmazsa sayılan bölümdeki kayıp görünmezdi. Gelen mal çıkana yetiyorsa ve gezilmeden çıkabilecek
+  mal hiç kayıtlı değilse (ne o bölümde ne Bölümsüz'de) sorulmaz, sonra çıkmıştır.
 - Sorulmadan yazılan yanıt onaylayanın değildir (`yanitlar`'da dördüncü alan `1`): belge sonradan sorulur olursa yanıtsız sorulur.
 - Aynı ürünün hem gelen hem çıkan belgesi soruluyorsa gelenin "Evet"i, malın gelip sayılmadan yine çıkmış olabileceğini de yazar: iki belge
   de sayımdan öncedir, ikisine de Evet denir. Tam sayımda da böyledir. Öbür belge yanıtlanmadan rakamı çıkmayan yanıtın yanında "baştan
   sayın" değil "sonuç bu ürünün öbür belgesine bağlıdır" yazar: doğru yanıt o olabilir.
-- Malın çıkışı işlenmiş, girişi sayımdan sonra tamamlanmışsa kasa ürünü eksi bilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi:
-  ürün baştan sayılır (`gecGelen`). Girişi gelmemiş eksi eskisi gibi kapanır.
+- Kasa ürünü eksi bilirken, sayılanların içinde olmayan bir giriş bölüm gezildikten sonra işlendiyse (sayım sürerken de, "Hayır" denmiş
+  olsa da) eksi o girişin olabilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi: ürün baştan sayılır (`gecGelen`), yeniden
+  okutulunca onaylanır. Böyle bir giriş yoksa eksi eskisi gibi kapanır.
 - Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
-- Sayılandan çoğu, adıyla ya da bölümü yazılmadan, sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
+- Sayılandan ve sonradan gelenden çoğu, adıyla ya da bölümü yazılmadan, sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
 - Kasanın henüz uygulamadığı belge, uygulanınca hesabın anını kaydıracaksa onay onu bekler.
 - Belge geri çekilir, adedi değişir ya da kasa ürünün satırını yazmazsa yanıt düşer, sayım onaya geri döner ve yeniden sorulur. Yeni okutma,
   ürünü baştan sayma ve sayımın kasaya dönmesi de rakamları yeniler.
@@ -2223,8 +2224,9 @@ yalnız bölümlerin adını; sayarken okutma ekranında bölümün adedi yetkil
   ürün baştan sayılır. Fark yoksa olduğu gibi onaylanır.
 - Gelen mal belgede sayılmayan bir bölüme yazıldıysa ve sayılanlarda net fazla yoksa sorulmaz: mal aslında sayılan bölüme konduysa ve orada
   aynı kadar kayıp varsa kayıp görünmez. O bölüm sayılınca düzelir. Her mal kabulde sormamak için bilerek böyledir.
-- Malın girişi sayımdan sonra, çıkışı zamanında tamamlandıysa ve ürünün o yerde başka malı varsa kasanın eksiği görünmez: çıkış öbür malın
-  üstüne yazılmıştır, kayıp o kadar az görünebilir. Mal gelip sayılmadan yine çıktıysa, iki belge de geç kaldıysa ve aynı bölümün kayıtlı
+- Malın girişi geç, çıkışı ya da satışı zamanında işlendiyse ve ürünün o yerde başka malı varsa kasanın eksiği görünmez: çıkış öbür malın
+  üstüne yazılmıştır. Kayıp o kadar az görünebilir; kayıp yoksa stok o kadar fazla kalabilir (rafa konan 5'in 1'i mal kabulü
+  tamamlanmadan satıldıysa 1 fazla). Mal gelip sayılmadan yine çıktıysa, iki belge de geç kaldıysa ve aynı bölümün kayıtlı
   malı da kaybolduysa kayıp yine görünmez. Mal kabulü mal gelir gelmez tamamlayın.
 - Bir kısmı bölümüyle, bir kısmı bölümsüz yazılmış tek belgenin malı kısmen sayımdan önce, kısmen sonra çıktıysa tek yanıt ikisine uymaz.
 - Bu sayım yalnız sayılan bölümleri düzeltir: sayılmayan bir bölümün eski yanlışı o bölüm sayılana dek durur.

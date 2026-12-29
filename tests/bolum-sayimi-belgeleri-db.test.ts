@@ -587,6 +587,82 @@ describe("bölüm sayımında okutulduktan sonra tamamlanan belge, veritabanınd
     assert.equal(kasa.stok(depo, urun), 2, "sayım yazılmadı, stok zaten doğru");
   });
 
+  test("depo: Bölümsüz'de kayıtlı mal sayımdan önce adıyla çıktı, sonra aynı bölüme mal geldi: çıkış sorulur, iki kez düşmez", async () => {
+    for (const ikiBolum of [false, true]) {
+      const depo = await depoAc();
+      const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+      const [urun, duran] = [await urunAc(), await urunAc()];
+      // Bölümü yazılmamış 3'ü K1'deydi, 5. dakikada çıktı; K1 10'da gezildi, ürün yok
+      await uygulanan(malKabul(depo), [[urun, 3], ...(ikiBolum ? [[urun, 2, k2] as [number, number, number]] : []), [duran, 1, k1]], 1);
+      const id = await sayimAc(depo, ikiBolum ? [k1, k2] : [k1]);
+      await okut(id, [[duran, 1, 10, k1], ...(ikiBolum ? [[urun, 2, 11, k2] as [number, number, number, number]] : [])]);
+      if (!ikiBolum) await uygulanan(malKabul(depo), [[urun, 5, k1]], 11);
+      await bitir(id, 12);
+      const cikis = await uygulanan(transfer(depo, null), [[urun, 3, k1]], 20);
+      if (ikiBolum) await uygulanan(malKabul(depo), [[urun, 5, k1]], 21);
+      assert.deepEqual(await sorulanlar(id), [[cikis, null]], `iki bölüm ${ikiBolum}`);
+      await yanitla(id, cikis, false);
+      await uygulat(id, SIFIRLA);
+      assert.equal(kasa.stok(depo, urun), ikiBolum ? 7 : 5, `iki bölüm ${ikiBolum}`);
+    }
+  });
+
+  test("depo: gelip bir kısmı çıkan malın çıkışı önce tamamlandı: sayılmayan bölümün sağlam malı düşmez", async () => {
+    const depo = await depoAc();
+    const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+    const urun = await urunAc();
+    await uygulanan(malKabul(depo), [[urun, 4, k1]], 1);
+    // 3. dakikada K2'ye 6 geldi, 8'de 5'i çıktı
+    const id = await sayimAc(depo, [k2]);
+    await okut(id, [[urun, 1, 10, k2]]);
+    await bitir(id, 12);
+    const cikis = await uygulanan(transfer(depo, null), [[urun, 5, k2]], 20);
+    const gelen = await uygulanan(malKabul(depo), [[urun, 6, k2]], 21);
+    await yanitla(id, cikis, false);
+    await yanitla(id, gelen, true);
+    await uygulat(id, { bulunamayan: "sifirla" });
+    assert.equal(kasa.stok(depo, urun), 5);
+  });
+
+  const durumu = async (sayim: number, urun: number) => (await ekran(sayim, SIFIRLA)).satirlar.find((x) => x.urunId === urun)?.sonuc?.durum;
+
+  test("depo: gelip sayılmadan çıkan malın girişi sayım sürerken işlendi: sayım eksiyi kapatmaz, ürün baştan sayılır", async () => {
+    // 3. dakikada K1'e 6 geldi (belgesi sayım sürerken), 8'de çıktı (belgesi sonra)
+    const depo = await depoAc();
+    const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(depo), [[duran, 1, k1], [urun, 6, k2]], 1);
+    const id = await sayimAc(depo, [k1, k2]);
+    await okut(id, [[duran, 1, 10, k1], [urun, 6, 11, k2]]);
+    await uygulanan(malKabul(depo), [[urun, 6, k1]], 12);
+    await bitir(id, 14);
+    const cikis = await uygulanan(transfer(depo, null), [[urun, 6]], 20);
+    await yanitla(id, cikis, false);
+    assert.equal(await durumu(id, urun), "yeniden");
+  });
+
+  test("Mağaza: kasa eksi, sayılmayan bölüme konan malın girişi sonra işlendi: ürün baştan sayılır", async () => {
+    // 5 geldi, sayılmayan R1'e kondu, 3'ü belgesinden önce satıldı
+    await magazayiKapat();
+    const [r1, r2] = [await bolumAc(null), await bolumAc(null)];
+    const [satilan, raftaki] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(null), [[satilan, 2]], 0.5);
+    const ilk = await sayimAc(null, [r1, r2]);
+    await okut(ilk, [[raftaki, 1, 1, r1], [satilan, 2, 1, r2]]);
+    await bitir(ilk, 2);
+    await uygulat(ilk, SIFIRLA);
+    kasa.oyna(null, satilan, dk(5).getTime(), -3);
+    const iki = await sayimAc(null, [r2]);
+    await okut(iki, [[satilan, 2, 10, r2]]);
+    await bitir(iki, 12);
+    const gelen = await uygulanan(malKabul(null), [[satilan, 5]], 20);
+    await yanitla(iki, gelen, false);
+    assert.equal(await durumu(iki, satilan), "yeniden");
+    assert.equal(kasa.stok(null, satilan), 4, "sayım yazılmadı, stok zaten doğru");
+    // Aynı sanal saati kullanan sonraki sayımlara eksi ürün karışmasın
+    kasa.oyna(null, satilan, dk(5).getTime(), 3);
+  });
+
   test("bölümü yazılmadan önce çıkan mal, boş bulunan bölümün kaydını da boşaltır", async () => {
     const depo = await depoAc();
     const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
