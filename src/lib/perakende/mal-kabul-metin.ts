@@ -133,8 +133,8 @@ export interface FisMetinleri {
   /** Transfer açılırken etkin depo yokken */
   depoYok: string;
   depolaraGit: string;
-  /** Tamamla penceresi (yalnız yetkili): kaynakta kasanın son bildirdiğinden fazlası aktarılıyor; engel değil */
-  kaynakUyarisi: (n: number, an: string) => string;
+  /** Tamamla penceresi (yalnız yetkili): kaynakta kasanın son bildirdiğinden fazlası aktarılıyor; engel değil. `bekleyen`: bilinen adede kasanın uygulamadığı belgeler de girdi */
+  kaynakUyarisi: (n: number, an: string, bekleyen?: boolean) => string;
   /** Uyarının altındaki katlı ürün listesi */
   kaynakUrunleri: (n: number) => string;
   kaynakUyarisiSatiri: (aktarilan: number, bilinen: number) => string;
@@ -400,7 +400,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kaynakHedef: (k, h) => `${k} → ${h}`,
     depoYok: "Önce Depolar'dan bir depo açın",
     depolaraGit: "Depolar'a git",
-    kaynakUyarisi: (n, an) => `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine göre; transfer yine de tamamlanabilir`,
+    kaynakUyarisi: (n, an, bekleyen) =>
+      `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine${bekleyen ? " ve henüz uygulamadığı belgelere" : ""} göre; transfer yine de tamamlanabilir`,
     kaynakUrunleri: (n) => `${tr(n)} ürünü göster`,
     kaynakUyarisiSatiri: (a, b) => `aktarılan ${tr(a)} · bilinen ${tr(b)}`,
     transferUygulandi: "Kasa uyguladı: geri çekilemez. Malı geri taşımak için ters yönde yeni bir transfer açın",
@@ -714,8 +715,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kaynakHedef: (k, h) => `${k} → ${h}`,
     depoYok: "Open a stockroom in Stockrooms first",
     depolaraGit: "Go to Stockrooms",
-    kaynakUyarisi: (n, an) =>
-      `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}; you can still complete the transfer`,
+    kaynakUyarisi: (n, an, bekleyen) =>
+      `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}${bekleyen ? " and the documents it hasn't applied yet" : ""}; you can still complete the transfer`,
     kaynakUrunleri: (n) => `Show ${cogul(n, "product", "products")}`,
     kaynakUyarisiSatiri: (a, b) => `moving ${en(a)} · known ${en(b)}`,
     transferUygulandi: "The till applied it: it can't be withdrawn. To move the stock back, start a new transfer in the opposite direction",

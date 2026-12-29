@@ -15,6 +15,7 @@ import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import {
   acilisaCevirmeHatasi,
   acilisUyarisiGerekir,
+  acmaIslemiSemasi,
   ADETLI_BIRIMLER,
   adetleSayilir,
   BARKOD_EN_COK,
@@ -105,6 +106,7 @@ import { UserError } from "@/server/user-error";
 
 import { magazaAzSayisi } from "./az-kalan-haberi";
 import { belgeninDuzeltmeleri, type DuzeltmeSatiri } from "./barkod-duzeltme";
+import { yerinBekleyenleri } from "./bekleyen-belge";
 import {
   bitisEngeli,
   bolumleriEsitle,
@@ -742,10 +744,17 @@ export async function okutmalariEsitle(tx: Tx, b: Belge, kim: { id: number | nul
 const OKUTMA_YENIDEN_BEKLIYOR = "Eşleşen okutmalar yeniden bekliyor";
 const yenidenBekleyenMetni = (n: number) => `${n} okutma yeniden ürününü bekliyor`;
 
+/** Ürünün okutmayla bulunduğu kodları */
+export interface TanitilanKodlar {
+  barkod?: string | null;
+  sku?: string | null;
+}
+
 /**
- * Ürün tanıtıldı ya da barkodu, satış birimi değişti (yeni ürün, ürün düzenleme, arşivden alma, içe aktarma ve geri alması;
- * ürünün yazıldığı işlemde, `acikBelgeleriKilitle`'nin belgeleriyle): `barkodlar` eski ve yeni barkodlardır, yalnız onlara
- * denk kodlar eşlenir. Kapanmış belgede (onaylandı, uygulandı) kalan kod belgesiyle, ürünü adetle satılmadığı için açık belgede
+ * Ürün tanıtıldı ya da barkodu, stok kodu, satış birimi değişti (yeni ürün, ürün düzenleme, arşivden alma, içe aktarma ve geri
+ * alması; ürünün yazıldığı işlemde, `acikBelgeleriKilitle`'nin belgeleriyle): `urunler` ürünlerin eski ve yeni kodlarıdır,
+ * yalnız barkoda denk ya da stok koduna (sondaki noktasız) uyan kodlar eşlenir; stok kodunun hangi ürünü bulduğunu
+ * `barkodlariEsle` söyler (barkodlu ürün stok koduyla bulunmaz). Kapanmış belgede (onaylandı, uygulandı) kalan kod belgesiyle, ürünü adetle satılmadığı için açık belgede
  * bekleyen kod adıyla, barkodu değiştiği için ürününü yitirip yeniden bekleyen okutmalar sayısıyla döner. Söylenecek yoksa null
  */
 // dışa açık: yalnız src/server/perakende/* kullanır
@@ -754,12 +763,18 @@ export async function tanitilanBarkodlariBagla(
   kim: { id: number | null; name: string },
   subeId: string,
   belgeler: readonly Belge[],
-  barkodlar: Iterable<string | null | undefined>,
+  urunler: Iterable<TanitilanKodlar>,
 ): Promise<EslesmeSonucu | null> {
-  const kume = new Set([...barkodlar].filter((x): x is string => !!x));
-  if (!kume.size) return null;
+  const barkodlar = new Set<string>();
+  const stokKodlari = new Set<string>();
+  for (const { barkod, sku } of urunler) {
+    if (barkod) barkodlar.add(barkod);
+    const kod = gorunenStokKodu(sku);
+    if (kod) stokKodlari.add(kod);
+  }
+  if (!barkodlar.size && !stokKodlari.size) return null;
   // Denklik iki yönlü: okutulan kodun denkleri arasında tanıtılan barkod varsa kod ilgilidir
-  const ilgili = (kod: string) => kume.has(kod) || barkodDenkleri(kod).some((x) => kume.has(x));
+  const ilgili = (kod: string) => barkodlar.has(kod) || barkodDenkleri(kod).some((x) => barkodlar.has(x)) || stokKodlari.has(gorunenStokKodu(kod));
   const { bekleyen: yitiren, ...r } = await bekleyenOkutmalariBagla(tx, kim, subeId, belgeler, ilgili);
   const t = s.magazaStokOkutmalari;
   const b = s.magazaStokBelgeleri;
@@ -785,18 +800,18 @@ export async function tanitilanBarkodlariBagla(
       ).filter((x) => ilgili(x.barkod))
     : [];
   const kodlar = [...kalan, ...bekleyen].map((x) => x.barkod);
-  const urunler = kodlar.length ? await barkodlariEsle(tx, subeId, kodlar) : null;
+  const eslenen = kodlar.length ? await barkodlariEsle(tx, subeId, kodlar) : null;
   // Kod başına en son belge
   const kapali = new Map<string, EslesmeSonucu["kapali"][number]>();
   let toplanir = false;
   for (const x of kalan) {
-    const u = urunler!.get(x.barkod);
+    const u = eslenen!.get(x.barkod);
     if (!u || !adetleSayilir(u.satisBirimi)) continue;
     toplanir ||= x.toplanir;
     if (!kapali.has(x.barkod)) kapali.set(x.barkod, { barkod: x.barkod, belgeId: x.belgeId, tur: x.tur as BelgeTuru });
   }
   const adetsiz = bekleyen.flatMap(({ barkod }) => {
-    const u = urunler!.get(barkod);
+    const u = eslenen!.get(barkod);
     return u && !adetleSayilir(u.satisBirimi) ? [barkod] : [];
   });
   if (!r.okutma && !kapali.size && !adetsiz.length && !yitiren) return null;
@@ -863,15 +878,37 @@ export interface AcilanBelge {
   surum: number;
 }
 
+const acilanBelge = (b: Belge): AcilanBelge => ({ id: b.id, subeId: b.branchId, tur: b.tur as BelgeTuru, durum: b.durum as BelgeDurumu, surum: b.surum });
+
+/** Açma isteğinin numarası; göndermeyen (eski sekme) null */
+export function acmaIslemiOku(islem: unknown): string | null {
+  return islem == null ? null : girdiOku(acmaIslemiSemasi.safeParse(islem));
+}
+
+/**
+ * Bu numarayla daha önce açılmış belge (docs/MAGAZA-STOK.md › Açma isteğinin numarası). İşlemin ilk işi olmalı: numara
+ * işlem bitene kadar kilitli kalır, aynı anda gelen ikinci istek birincinin belgesini bulur
+ */
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function acilmisBelge(tx: Tx, kisi: StokKisisi, subeId: string, tur: BelgeTuru, islem: string | null): Promise<Belge | null> {
+  if (islem === null) return null;
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`belge-acma:${subeId}:${islem}`}))`);
+  const t = s.magazaStokBelgeleri;
+  const [b] = await tx.select().from(t).where(and(eq(t.branchId, subeId), eq(t.acmaIslemi, islem)));
+  if (!b) return null;
+  if (b.tur !== tur || b.acanId !== kisi.id) throw new UserError(magazaHata.tr.belge.bilgiGecersiz);
+  return b;
+}
+
 /**
  * Yeni belge: sayım (tam ya da kategori; şubede aynı anda tek açık sayım), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da
  * depo transferi (Nereden, Nereye). Şube istemciden gelir ama kişinin şubesiyle denetlenir; "Tümü", kafe şubesi, stok kapalı
  * ve kapalı şube reddedilir. `numune` nedenli çıkış yalnız kasanın son bildirdiği seviye 2 ve üstüyken açılır
  * (`NUMUNE_KASA_ESKI`). Yer (iç depo) seçilen belge ve transfer yalnız İç depolar açıkken (`DEPO_KAPALI`) ve kasanın son
  * bildirdiği seviye 3 ve üstüyken (`DEPO_KASA_ESKI`) açılır; depo işlemin içinde kilitlenir (şubenin değilse `DEPO_YOK`,
- * arşivdeyse `DEPO_ARSIVDE`)
+ * arşivdeyse `DEPO_ARSIVDE`). `islem`: isteğin numarası; o numarayla açılmış belge varsa yenisi açılmaz, o döner (`acilmisBelge`)
  */
-export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcmaGirdisi, db: DB = getDb()): Promise<AcilanBelge> {
+export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcmaGirdisi, db: DB = getDb(), islem?: string | null): Promise<AcilanBelge> {
   kisiKapisi(kisi, "stok.say");
   const sube = await subeKapisi(db, kisi, subeId, true);
   const d = girdiOku(belgeAcmaSemasi.safeParse(girdi));
@@ -886,8 +923,11 @@ export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcma
   if (d.tur === "sayim" && d.acilis && !beklenenGorur(kisi.role)) throw new UserError(ACILIS_YETKI_YOK);
   const sayimBolumleri = d.tur === "sayim" ? (d.bolumler ?? null) : null;
   if (sayimBolumleri) await bolumSayimiAcilir(sube, db);
+  const acmaIslemi = acmaIslemiOku(islem);
   try {
     return await db.transaction(async (tx) => {
+      const acilmis = await acilmisBelge(tx, kisi, sube.id, d.tur, acmaIslemi);
+      if (acilmis) return acilanBelge(acilmis);
       const kilitli = await subeKilitle(tx, sube.id);
       if (depolu && !hasFeature(kilitli, "icdepo")) throw new UserError(DEPO_KAPALI);
       const depoAd = await belgeDepolariniKilitle(tx, sube.id, [d.depo, hedefDepo]);
@@ -927,10 +967,11 @@ export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcma
           hedefDepoId: hedefDepo,
           bolumId: bolum?.id ?? null,
           acanId: kisi.id,
+          acmaIslemi,
         })
         .returning();
       await gecmiseYaz(tx, kisi, sube.id, `${TUR_ADI[d.tur]} açıldı`, `${belgeEtiketi(b)}: ${acilisEki(d, depoAd, bolumAdlari ? [...bolumAdlari.values()] : null)}${bolum ? `; bölüm ${bolum.ad}` : ""}`);
-      return { id: b.id, subeId: b.branchId, tur: b.tur as BelgeTuru, durum: b.durum as BelgeDurumu, surum: b.surum };
+      return acilanBelge(b);
     });
   } catch (e) {
     if (e instanceof UserError) throw e;
@@ -2839,6 +2880,8 @@ export interface KaynakUyarisi {
   satirlar: { ad: string; aktarilan: number; bilinen: number }[];
   toplam: number;
   an: string;
+  /** Bilinen adetlerden birine kasayı bekleyen belge girdi: özetin adedinden farklıdır, cümle nedenini söyler */
+  bekleyen?: true;
 }
 
 /** Depodan alınan belgede bölümü sorulacak ürünler (`TamamlamaOnizlemesi.bolumSorulari`), ada göre */
@@ -2871,23 +2914,28 @@ async function bolumSorulariOf(db: Exec, kisi: StokKisisi, b: Belge, depoId: num
 
 /**
  * Transferin kaynağında bilinen miktarlar: şubenin GERÇEK özeti (deneme özeti değil). Kaynak Mağaza ise toplam − Σ depolar
- * (dağılım bilinmiyorsa toplam), kaynak depo ise o deponun kaydı (yoksa 0; dağılım bilinmiyorsa hesaplanmaz)
+ * (dağılım bilinmiyorsa toplam), kaynak depo ise o deponun kaydı (yoksa 0; dağılım bilinmiyorsa hesaplanmaz). Üstüne kasanın henüz
+ * uygulamadığı tamamlanmış belgeler (`yerinBekleyenleri`): aynı mal iki transferle birden götürülmesin
  */
-async function kaynakMiktarlari(db: Exec, b: Belge): Promise<{ miktar: (urunId: number) => number; an: Date } | null> {
+async function kaynakMiktarlari(db: Exec, b: Belge): Promise<{ miktar: (urunId: number) => number; bekleyen: ReadonlyMap<number, number>; an: Date } | null> {
   const o = s.magazaStokOzetleri;
   const [oz] = await db.select({ an: o.an, bakiyeler: o.bakiyeler, depoBakiyeleri: o.depoBakiyeleri }).from(o).where(and(eq(o.branchId, b.branchId), eq(o.egitim, false)));
   if (!oz) return null;
   const dagilim = depoBakiyeleriOku(oz.depoBakiyeleri);
   if (b.depoId != null && dagilim === null) return null;
   const kaynak = new Map(yerBakiyeleri(bakiyeleriOku(oz.bakiyeler), dagilim, b.depoId));
-  return { miktar: (u) => kaynak.get(u) ?? 0, an: oz.an };
+  const bekleyen = await yerinBekleyenleri(db, b.branchId, b.depoId);
+  return { miktar: (u) => (kaynak.get(u) ?? 0) + (bekleyen.get(u) ?? 0), bekleyen, an: oz.an };
 }
 
 /** Yetkilinin kaynak uyarısı: bilinenden fazlası aktarılan bütün ürünler */
 async function kaynakUyarisiOf(db: Exec, b: Belge, kalemler: readonly { urunId: number; ad: string; adet: number }[]): Promise<KaynakUyarisi | null> {
   const kaynak = await kaynakMiktarlari(db, b);
-  const satirlar = kaynak ? kaynakFazlalari(kalemler, kaynak.miktar) : [];
-  return kaynak && satirlar.length ? { satirlar, toplam: satirlar.length, an: kaynak.an.toISOString() } : null;
+  if (!kaynak) return null;
+  const satirlar = kaynakFazlalari(kalemler, kaynak.miktar);
+  if (!satirlar.length) return null;
+  const bekleyen = kalemler.some((x) => kaynak.bekleyen.get(x.urunId) && kaynakFazlalari([x], kaynak.miktar).length);
+  return { satirlar, toplam: satirlar.length, an: kaynak.an.toISOString(), ...(bekleyen ? { bekleyen: true as const } : {}) };
 }
 
 /**

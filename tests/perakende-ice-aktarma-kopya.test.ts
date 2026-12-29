@@ -279,6 +279,23 @@ test("geri alma: eski barkodun denk yazımı (12, 13 ve 14 hane) satıştaki ba�
   assert.equal(geriKarari("barkod", upc, BASKA, { barkod: ean("400000000905") }), "geri_alindi");
 });
 
+test("geri alma: denk barkodlu öbür ürünü bu geri alma arşive kaldırıyorsa çakışma değildir; arşive kalkmıyorsa çakışmadır", () => {
+  const upc = "036000291452";
+  // İçe aktarma 1'in barkodunu değiştirdi ve denk barkodlu 5'i arşivden aldı: önce satışta yalnız 1 vardı, geri almadan sonra da öyle
+  const kayitlar: AktarmaKaydi[] = [
+    { urunId: 1, satirNo: 2, islem: "guncellendi", once: { barkod: upc }, sonra: { barkod: BASKA }, revSonra: 2 },
+    { urunId: 5, satirNo: 3, islem: "arsivden_alindi", once: {}, sonra: {}, revSonra: 4 },
+  ];
+  const kararlar = (o: { rev?: number; stokta?: boolean } = {}) => {
+    const guncel = [asil({ rev: 2, barkod: BASKA }), urun({ id: 5, rev: o.rev ?? 4, barkod: `0${upc}` })];
+    return geriAlmaPlani(kayitlar, guncel, guncel, new Set(o.stokta ? [5] : []), true, { sku: new Set(), barkod: new Set() }).adimlar.map((a) => a.karar);
+  };
+  assert.deepEqual(kararlar(), ["geri_alindi", "arsivlendi"]);
+  // 5 satışta kalıyor (stoğa girdi ya da sonradan değişti): iki denk barkod satışta iki üründe kalırdı
+  assert.deepEqual(kararlar({ stokta: true }), ["atlandi_cakisma", "atlandi_stok"]);
+  assert.deepEqual(kararlar({ rev: 5 }), ["atlandi_cakisma", "atlandi_degisti"]);
+});
+
 test("geri alma: barkodu devralan ürün çakışma sayılmaz, kopya barkodunu geri alır", () => {
   assert.deepEqual(geri(sonrasi()).adimlar.map((a) => a.karar), ["geri_alindi", "geri_alindi"]);
 });

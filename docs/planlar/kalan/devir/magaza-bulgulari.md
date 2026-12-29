@@ -14,7 +14,7 @@ aktarma). Sahip yayını 28 Aralık'ta onayladı. Sahibin bu iş için sözü: c
 | 4 | Liste ile detayın sayıları farklı | Düzeltildi |
 | 5 | Kaçak raporu maliyetsiz fazlayı göstermiyor | Düzeltildi: adet yazar, değeri "hesaplanamadı" |
 | 6 | Geçiş günü ve stok | Geriye dönük seçilebilir ve ana yönetici sonradan değiştirebilir (kapanmış ay etkileniyorsa reddedilir); uyarılar ve eksiye düşen ürün uyarısı eklendi, satış durmaz |
-| 7 | Vardiya sayfası yavaş | Canlı günlükte ölçüldü: ortanca 0,15 sn, yavaş açılışların hepsi yeni sunucunun ilk isteğiydi. Sayfa artık öbürleriyle aynı sunucuyu paylaşır. **Yayından sonra yeniden ölçülür** |
+| 7 | Vardiya sayfası yavaş | Canlı günlükte ölçüldü: ortanca 0,15 sn, yavaş açılışların hepsi yeni sunucunun ilk isteğiydi. Sayfa artık öbürleriyle aynı sunucuyu paylaşır. **Yayından sonra ölçüldü (29 Aralık):** 5 açılışın hepsi 0,16 saniyenin altında (öncesi 2,2–2,9 sn) |
 
 Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste istenmez.
 
@@ -23,12 +23,11 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 1. ~~Bağımsız inceleme~~ bitti: kodun bütün parçaları yazmayan biri tarafından okundu; yanlış stok yazan bulguların hepsi önce düşen testle düzeltildi. Son
    düzeltmeyi ("seçilmeyen sayımda verilen yanıt…") inceleyici kendi kopyasında denedi. Kalan küçük sınırlar aşağıda.
 2. PR 677'nin bütün denetimleri; tarayıcı denemeleri `scripts/magaza-sayim-topla-e2e.ts` ve `scripts/magaza-urun-e2e.ts` (son hâliyle).
-3. ~~Sahibin yayın onayı~~ (28 Aralık). Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür.
+3. ~~Sahibin yayın onayı~~ (28 Aralık). ~~Yayından sonra: canlı hatalar okunur, Vardiya yeniden ölçülür~~ (29 Aralık: 0.193.0'dan beri 680 istekte sunucu hatası yok).
 
 ## Sahibe sorulacaklar
 
 - Betiğin yalnız okuyan denemesi canlı veride çalıştırılsın mı; listeyi gördükten sonra düzeltme ayrı onayla yapılır. İsteğe bağlıdır: içe aktarma noktasız da eşleştirir.
-- Dosyada barkod yerine kod ("K…") yazıyorsa, ürünün kayıtlı geçerli barkodu korunsun mu? Bugün dosyadaki yazılır, önizleme bunu söyler.
 - "Sayımları topla"dan önce açık mal kabul tamamlansın: önizleme de bunu yazar.
 
 ## Bilinen sınırlar, ayrı işler
@@ -41,13 +40,10 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - "Sayımları topla": geç tamamlanan çıkış belgesinin o sayımda bulunmayan ürünü sorulmaz, rakamı kesin görünüp yanlış olabilir (eski davranış, seyrek).
 - Bölüm sayımı: belgede sayılmayan bir bölüme yazılıp aslında sayılan bölüme konan mal, orada aynı kadar kayıp varsa sorulmaz ve kaybı örter; bölüm sayılınca
   düzelir. Bilerek böyle, her mal kabulde gereksiz soru çıkmasın diye (docs/MAGAZA-STOK.md §16 › Bilinen sınırlar).
-- Sayımda elle yazılan stok kodu: ürün sonradan barkodsuz eklenirse, bitmiş sayımın okutması ona bağlanmaz (açık sayımda bağlanır). `src/server/perakende/ice-aktarma.ts`
-  `tanitilanBarkodlar` ve ürün formu: barkodsuz üründe stok kodu da (noktalı ve noktasız) `tanitilanBarkodlariBagla`'ya verilir. Eski davranış; okutma silinmez.
-- İçe aktarmayı geri alma, 21 Aralık'tan önce kaydedilmiş denk barkodlu bir çiftte yersiz "çakışma" diyebilir (`ice-aktarma-plan.ts` `cakisir`); ekranda yazar.
-- Mağaza eksiye düştü uyarısı: ürünlerin bir kısmı depoda, bir kısmı hiçbir yerde değilse ikincilere ne yapılacağını yazmaz (`stok-ozeti-metin.ts` `depoda` dalı, `magaza-gunu.ts`).
-- Kaynak stoğu (`src/server/perakende/stok-belgesi.ts` `kaynakMiktarlari`) kasayı bekleyen transferi düşmez.
-- Siparişler ve Hatırlatıcılar da `maxDuration` yüzünden kendi sunucusunda açılır; Vardiya ölçümü iyi çıkarsa aynı düzeltme.
-- Mal belgesi açarken yanıt kaybolursa kişi ikinci belgeyi açabilir (ekran uyarır); çözümü belgeye işlem numarası.
+- Dosyada barkod yerine yalnız rakamdan oluşan sorunlu bir numara (hane sayısı ya da son hanesi tutmuyor) varsa kayıtlı geçerli barkodun yerine yine yazılır, önizleme söyler:
+  etiketin kendisi hatalı basılmış olabilir (docs/PERAKENDE-KATALOG.md §10.16). Harfli kod 0.195.1'den beri yazılmaz.
+- Açma isteğinin numarası açık formda durur: yanıt kaybolduktan sonra formdan çıkılıp dönülürse ikinci mal belgesi açılabilir (mal kabulde aynı fatura numarası sorulur) (docs/MAGAZA-STOK.md §12 › Açma isteğinin numarası).
+- Karaoke sayfası da `maxDuration` taşır, seyrek açılınca ilk isteği yavaş olabilir; istenmedi, ölçülmedi.
 - Sayım toplamanın üç küçük açığı: [kontrol-listesi.md](kontrol-listesi.md) A6.
 - Mağaza ekranlarından genel hata cümlesi kalanlar: bölüm notları, toplu bölüm ekleme, depo bölümleri, etiket penceresi, toplu işlem, ürün arşivi, ürün formu.
 

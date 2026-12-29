@@ -184,7 +184,7 @@ const TR_KITAP: KitapMetinleri = {
   },
   alanSayisi: (alan) => `Değişen alan: ${alan}`,
   uyariSayisi: (kod) => `Uyarı: ${kod}`,
-  uyariAdi: { barkod_saglama: "sağlama hanesi tutmuyor", barkod_rakam_degil: "barkod numarası değil (harf ya da işaret)", barkod_hane: "barkodun hane sayısı tutmuyor", sifir_farki: "baştaki sıfırlar farklı", fiyat_sifir: "fiyat 0", fiyat_sicrama: "fiyat yarıdan fazla değişiyor", barkod_degisti: "barkod değişiyor", barkod_devralindi: "barkod arşivdeki kopyadan geçiyor", arsivden_ikiz: "aynı stok kodlu iki ürün satışa dönüyor", dokum_eski_fatura: "en yeni faturanın fiyatı alındı" },
+  uyariAdi: { barkod_saglama: "sağlama hanesi tutmuyor", barkod_rakam_degil: "barkod numarası değil (harf ya da işaret)", barkod_hane: "barkodun hane sayısı tutmuyor", sifir_farki: "baştaki sıfırlar farklı", fiyat_sifir: "fiyat 0", fiyat_sicrama: "fiyat yarıdan fazla değişiyor", barkod_degisti: "barkod değişiyor", barkod_korundu: "barkod yerine kod: kayıtlı barkod kaldı", barkod_devralindi: "barkod arşivdeki kopyadan geçiyor", arsivden_ikiz: "aynı stok kodlu iki ürün satışa dönüyor", dokum_eski_fatura: "en yeni faturanın fiyatı alındı" },
   dosyaNotlari: "Dosya hakkında",
   ornek: "Örnek satır",
   talimat: (o) => [
@@ -250,7 +250,7 @@ const EN_KITAP: KitapMetinleri = {
   },
   alanSayisi: (alan) => `Changed field: ${alan}`,
   uyariSayisi: (kod) => `Warning: ${kod}`,
-  uyariAdi: { barkod_saglama: "check digit does not match", barkod_rakam_degil: "not a barcode number (letters or symbols)", barkod_hane: "wrong number of digits in the barcode", sifir_farki: "leading zeros differ", fiyat_sifir: "price is 0", fiyat_sicrama: "price changes by more than half", barkod_degisti: "barcode changes", barkod_devralindi: "barcode moves from an archived copy", arsivden_ikiz: "two products with the same SKU go back on sale", dokum_eski_fatura: "newest invoice price used" },
+  uyariAdi: { barkod_saglama: "check digit does not match", barkod_rakam_degil: "not a barcode number (letters or symbols)", barkod_hane: "wrong number of digits in the barcode", sifir_farki: "leading zeros differ", fiyat_sifir: "price is 0", fiyat_sicrama: "price changes by more than half", barkod_degisti: "barcode changes", barkod_korundu: "code instead of a barcode: saved barcode kept", barkod_devralindi: "barcode moves from an archived copy", arsivden_ikiz: "two products with the same SKU go back on sale", dokum_eski_fatura: "newest invoice price used" },
   dosyaNotlari: "About the file",
   ornek: "Example row",
   talimat: (o) => [

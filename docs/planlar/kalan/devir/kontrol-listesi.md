@@ -5,9 +5,8 @@ sahibin kendi hesabını ister. Biten satır silinir, bozuk çıkan şey düzelt
 
 ## A. Ajanın kendi yapacakları (yarım işlerden önce)
 
-28 Aralık'ta A1, A2, A4, A5 ve A7 bakıldı, sorun çıkmadı (toplama ekranı artık "Yazılacak yer"i söyler). Kalanlar, eski numaralarıyla:
+28 Aralık'ta A1, A2, A4, A5 ve A7, 29 Aralık'ta A3 (sabah işleri ve günlük yedek: hepsi hatasız) bakıldı, sorun çıkmadı (toplama ekranı artık "Yazılacak yer"i söyler). Kalanlar, eski numaralarıyla:
 
-- **A3.** **Sabah işleri:** 29 Aralık sabahının günlük işleri ve otomatik yedeği hatasız bitti mi (Vercel günlükleri).
 - **A6.** **Sayım toplamanın küçük açıkları** ([sayim-bulgular.md](sayim-bulgular.md), en sondaki inceleme): sayım sürerken mal geldiyse "en çok" rakamı düşük kalabiliyor (üst sınır
    gösterilmemeli); toplama iptal edilince geri getirilen bölüm arşive dönmüyor; bir yerde eskiden ayrı açılmış "Altı" ve "Alti" varsa ekran yanlış ad alanını gösterebiliyor.
 - **A8.** Her yeni sürümden sonra yayın sağlığı (`/api/health`, son commit'in denetimleri) ve canlı hatalar yeniden okunur.

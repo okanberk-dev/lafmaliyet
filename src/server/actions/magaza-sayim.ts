@@ -18,7 +18,8 @@ import { UserError } from "@/server/user-error";
  * (belgeAc: şube, tek açık sayım, açılış sayımının yetkisi ve koşulu). Sonuç kodla döner: ekran metni şubenin dilinde yazar
  * (src/lib/perakende/sayim-metin.ts). Açık sayım varsa onun kimliği de döner (ekran oraya gider). Sayılan yer (`depo`; iç depo,
  * yoksa Mağaza) yalnız verilmişse veri katmanına gider; depo cümlesi `depo` koduyla döner (src/lib/perakende/ic-depo-metin.ts).
- * Açarken seçilen yeni bölümler (`yeni`) sayımla tek işlemde açılır, kimlikleri döner (yer-bolumleri.ts › yeniBolumluSayimAc)
+ * Açarken seçilen yeni bölümler (`yeni`) sayımla tek işlemde açılır, kimlikleri döner (yer-bolumleri.ts › yeniBolumluSayimAc).
+ * `islem`: isteğin numarası; yinelenen istek ilk sayımı döndürür (`belgeAc`)
  */
 const zGirdi = z
   .object({
@@ -35,7 +36,7 @@ const zGirdi = z
 
 export type SayimAcmaSonucu = { ok: true; id: number; bolumler?: number[] } | { ok: false; kod: string; metin: string; acikId?: number | null; depo?: DepoHataKodu };
 
-export async function magazaSayimiAc(subeId: string, girdi: unknown): Promise<SayimAcmaSonucu> {
+export async function magazaSayimiAc(subeId: string, girdi: unknown, islem?: string): Promise<SayimAcmaSonucu> {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
     const p = zGirdi.safeParse(girdi);
@@ -43,9 +44,9 @@ export async function magazaSayimiAc(subeId: string, girdi: unknown): Promise<Sa
     const db = getDb();
     try {
       const { kapsam, kategoriler, acilis, depo, bolumler, yeni } = p.data;
-      if (kapsam === "bolum" && yeni) return { ok: true, ...(await yeniBolumluSayimAc(me, subeId, { depo: depo ?? null, bolumler: bolumler ?? [], yeni }, db)) };
+      if (kapsam === "bolum" && yeni) return { ok: true, ...(await yeniBolumluSayimAc(me, subeId, { depo: depo ?? null, bolumler: bolumler ?? [], yeni }, db, islem)) };
       const yer = depo != null ? { depo } : {};
-      const b = await belgeAc(me, subeId, kapsam === "bolum" ? { tur: "sayim", kapsam, ...(bolumler ? { bolumler } : { kategoriler, acilis }), ...yer } : { tur: "sayim", kapsam, acilis, ...yer }, db);
+      const b = await belgeAc(me, subeId, kapsam === "bolum" ? { tur: "sayim", kapsam, ...(bolumler ? { bolumler } : { kategoriler, acilis }), ...yer } : { tur: "sayim", kapsam, acilis, ...yer }, db, islem);
       return { ok: true, id: b.id };
     } catch (e) {
       if (!(e instanceof UserError)) throw e;

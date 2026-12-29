@@ -39,8 +39,8 @@ import { odemelerMetin } from "./odemeler-metin";
 import { RemindersClient } from "./reminders-client";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => odemelerMetin(dil).odemeler);
-// Haftalık özet önizlemesi ve örnek gönderimi (en çok ~16 sn): bu sayfanın sunucu eylemleri sayfanın süresini kullanır
-export const maxDuration = 30;
+// Haftalık özet önizlemesi ve örnek gönderimi en çok ~16 sn sürer: varsayılan 300 sn yeter. `maxDuration` bilerek yok
+// (panel/vardiya/page.tsx): kendi süresi olan sayfa seyrek açılınca hep soğuk başlar
 
 export default function RemindersPage() {
   return (
