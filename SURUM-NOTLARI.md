@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.200.4 (30 Aralık 2026)
+
+- Mal kabul, stok çıkışı ya da transfer açarken bağlantı koparsa, formdan çıkıp geri dönseniz ya da sayfayı yenileseniz de aynı bilgilerle yeniden açınca ilk belgeniz gelir; ikinci boş belge açılmaz.
+- Bir mal kabul yüzünden "baştan sayın" denen ürün, o mal kabul geri çekilince baştan sayılmadan onaylanır.
+
 ## 0.200.0 (29 Aralık 2026)
 
 - Panel ya da internet kapalıyken kasada bekleyen mal girişleri artık 14 güne kadar kendi gününe yazılır. Aynı mal panelden de girilmişse işlem geçmişi "iki kez sayılmış olabilir" der.

@@ -614,10 +614,10 @@ describe("bölüm sayımında okutulduktan sonra tamamlanan belge, veritabanınd
   });
 
   test("yanıtlanan belge geri çekilince ürün \"baştan sayın\"da kalmaz: eksiye düşen, bölümü tutmayan ve kasanın yanıtı eskiyen", async () => {
-    const depo = await depoAc();
-    const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
     const durum = async (id: number, urun: number) => (await ekran(id, { bulunamayan: "sifirla" })).satirlar.find((x) => x.urunId === urun)?.sonuc?.durum;
     for (const ne of ["eksi", "bolum", "kasa"] as const) {
+      const depo = await depoAc();
+      const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
       const [urun, duran] = [await urunAc(), await urunAc()];
       const id = await sayimAc(depo, [k1, k2]);
       await okut(id, [[urun, ne === "bolum" ? 5 : 2, 10, k1], [duran, 1, 10, k2]]);

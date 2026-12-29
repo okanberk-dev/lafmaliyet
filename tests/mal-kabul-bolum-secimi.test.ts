@@ -267,6 +267,17 @@ test("açık formda yineleyen, ilk belgesini bu arada başkası okuttuysa da ona
   assert.deepEqual([islemler.length, islemler[1] === islemler[0], gidilen.length], [2, true, 1]);
 });
 
+test("çıkıp dönenin isteği bir kez daha koparsa da bitirilmiş ilk belgeye gidilmez, yeni belge açılır", async () => {
+  yanitKaybolur = true;
+  await gonder(ac({ tur: "transfer", ilkHedef: 4 }));
+  kullanilan = islemler[0]!;
+  const donen = ac({ tur: "transfer", ilkHedef: 4 });
+  await gonder(donen);
+  yanitKaybolur = false;
+  await gonder(donen);
+  assert.deepEqual([islemler.map((x) => x === islemler[0]), gidilen.length], [[true, true, true, false], 1]);
+});
+
 test("sonucu belirsiz hatada numara saklı kalır, kuralın reddinde silinir", async () => {
   for (const ne of ["belirsiz", "kural"] as const) {
     islemler.length = 0;

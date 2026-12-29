@@ -69,6 +69,8 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
   /** Açık formda yinelenen istek. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği telefonda saklanandan gelir (`saklanan`) */
   const islem = useRef<AcmaIslemi | null>(null);
   useLayoutEffect(() => () => void (islem.current = null), []);
+  /** Telefonda saklanandan gelen numara: kişi formdan çıkıp dönmüştür, istek yine koparsa da öyle kalır */
+  const donen = useRef<string | null>(null);
   const saklanan = bekleyenAcma(`acma:${sube}:${kisiId}:${tur}`);
   const dm = icDepoMetinleri(dil);
   const am = bolumAdiMetinleri(dil);
@@ -113,7 +115,9 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
       setDepoHata("ayni_yer");
       return;
     }
-    const istek = acmaIslemi(islem.current ?? saklanan.oku(), [girdi(null), bolumAdi]);
+    const bekleyen = islem.current ?? saklanan.oku();
+    const istek = acmaIslemi(bekleyen, [girdi(null), bolumAdi]);
+    if (!islem.current && istek === bekleyen) donen.current = istek.no;
     try {
       // Aynı belge numarası: uyarı, engel değil (bir faturanın kolileri ayrı günlerde gelebilir). Açık formda yinelenen
       // istekte bir daha sorulmaz; isteğin kendi açtığı belge hiç sayılmaz
@@ -133,7 +137,7 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
         }
         bolumId = b.data.id;
       }
-      const yinelenen = istek === islem.current;
+      const yinelenen = istek === islem.current && istek.no !== donen.current;
       islem.current = istek;
       saklanan.yaz(istek);
       const r = await stokBelgesiAc(sube, girdi(bolumId), istek.no);

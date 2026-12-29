@@ -2221,10 +2221,10 @@ sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği
   sayın" değil "sonuç bu ürünün öbür belgesine bağlıdır" yazar: doğru yanıt o olabilir.
 - Kasa ürünü eksi bilirken, sayılanların içinde olmayan bir giriş bölüm gezildikten sonra işlendiyse (sayım sürerken de, "Hayır" denmiş
   olsa da) eksi o girişin olabilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi: ürün baştan sayılır (`gecGelen`), yeniden
-  okutulunca onaylanır. Böyle bir giriş yoksa eksi eskisi gibi kapanır. 
+  okutulunca onaylanır. Böyle bir giriş yoksa eksi eskisi gibi kapanır.
 - Bir belge yüzünden (yukarıdaki eksi, ya da "Evet" yanıtı) "baştan sayın" denen ürün, o belge geri çekilince baştan sayılmadan onaylanabilir:
   rakamlar geri çekerken yenilenir, kasanın yanıtı da eskidiyse sayım kasaya döner (`geriCekileniSayimdanCikar`; sayım, belgenin sürüm
-  kilidinden önce kilitlenir). Takılmayan üründe rakama onay bakar ve değiştiğini söyler. Sınır: belge geri çekilmez de kasa o ürünün satırını
+  kilidinden önce kilitlenir). Kasaya dönen sayımda öbür belgelerin sorusu yeniden sorulur. Takılmayan üründe rakama onay bakar ve değiştiğini söyler. Sınır: belge geri çekilmez de kasa o ürünün satırını
   yazmazsa ürün baştan sayılır ya da "Saymaya devam" denip sayım yeniden bitirilir.
 - Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
   Bölümü yazılarak çıkan mal Bölümsüz'de kayıtlıysa Bölümsüz'den düşer, başka bölümün eksiğini açıklamaz.
