@@ -350,7 +350,7 @@ test("günlük iş: içinde bulunulan ay ve önceki iki ay, her gün (geç gelen
   assert.match(read("src/app/panel/gelir-gider/page.tsx"), /refreshMonths: salesMonthsToPull\(/);
   assert.match(read("src/server/actions/site-sales.ts"), /\.max\(3\)/);
   const cron = read("src/app/api/cron/gunluk/route.ts");
-  assert.match(cron, /syncSiteSales\(\)\.catch\(/, "adım kendi hatasını yakalar, öteki işleri durdurmaz");
+  assert.match(cron, /syncSiteSales\(\)\)\.catch\(/, "adım kendi hatasını yakalar, öteki işleri durdurmaz");
   assert.deepEqual(JSON.parse(read("vercel.json")).crons.length, 2, "yeni zamanlanmış iş yok");
 });
 

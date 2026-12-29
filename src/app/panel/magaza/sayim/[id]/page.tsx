@@ -29,7 +29,9 @@ import type { BolumAdedi } from "@/lib/perakende/bolum-sayimi";
 import { bolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
 import type { DenemeNotu } from "@/lib/perakende/deneme-uyarisi";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
-import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
+import { kasadaYokMetinleri } from "@/lib/perakende/kasada-yok-metin";
+import { belgeYolu } from "@/lib/perakende/magaza-ekranlari";
+import { fisMetinleri, sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
 import { yerAnahtari } from "@/lib/perakende/sayim-acma";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
@@ -273,6 +275,16 @@ function SayimDurumKarti({ sonra, dil, yerel, yol, denemeNotu, bolumAdetleri }: 
       {bolumAdetleri ? <BolumAdetleri dil={dil} bolumler={bolumAdetleri} /> : null}
       {(d === "kasada" || d === "incelemede") && !y?.toplama ? <p className="text-sm text-ink-mute">{om.sayimBitti}</p> : null}
       {bekleme ? <Uyari ton="warn">{bekleme}</Uyari> : null}
+      {bekleme && y?.oncekiler ? (
+        <p className="flex flex-wrap items-center gap-x-3 text-sm text-ink" data-beklenen-belgeler="">
+          {kasadaYokMetinleri(dil).oncekiler}
+          {y.oncekiler.map((o) => (
+            <Link key={o.id} href={belgeYolu(o.tur, o.id)} className="inline-flex min-h-11 items-center font-medium text-accent-ink underline underline-offset-2">
+              {fisMetinleri(dil).tur[o.tur].belgeAdi(o.id)}
+            </Link>
+          ))}
+        </p>
+      ) : null}
       {!bekleme && !y?.toplama && (y?.kasa ?? "destekliyor") === "destekliyor" && (d === "onaylandi" || (y && d === "kasada")) ? <KasaSuresi an={an} dil={dil} /> : null}
       {y && y.kasa !== "destekliyor" && (d === "kasada" || d === "onaylandi") ? <Uyari ton="warn">{om.kasaStok[y.kasa]}</Uyari> : null}
       {denemeNotu ? <DenemeUyarisi tur={denemeNotu} dil={dil} /> : y?.egitim && d !== "uygulandi" ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}

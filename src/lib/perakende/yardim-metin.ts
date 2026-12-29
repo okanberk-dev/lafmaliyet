@@ -484,7 +484,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "belge-durumu": {
         s: "Belge kasada bekliyor",
-        c: "Tamamlanan belge **Kasaya gidiyor** durumundadır, kasa uygulayınca **Uygulandı** olur. Uzun sürerse kasa bilgisayarının açık ve internete bağlı olduğuna bakın; satırda bekleme nedeni yazar (ör. ürünün kasada karşılığı yok). Kasa uygulamadan önce **Geri çek** ile vazgeçilir, uygulandıktan sonra düzeltme yeni belgeyle yapılır. Kasa deneme kipindeyken uygulanan belgenin sayfası, deneme bitince ne olacağını yazar.",
+        c: "Tamamlanan belge **Kasaya gidiyor** durumundadır, kasa uygulayınca **Uygulandı** olur. Uzun sürerse kasa bilgisayarının açık ve internete bağlı olduğuna bakın; satırda bekleme nedeni yazar (ör. bir ürün kasada yok). Kasa uygulamadan önce **Geri çek** ile vazgeçilir, uygulandıktan sonra düzeltme yeni belgeyle yapılır. Kasa deneme kipindeyken uygulanan belgenin sayfası, deneme bitince ne olacağını yazar.",
       },
       "cikis-tamamla": {
         s: "Stok çıkışını tamamlamak",
@@ -799,7 +799,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "belge-durumu": {
         s: "A document is waiting for the till",
-        c: "A completed document says **Going to the till** and changes to **Applied** when the till has taken it in. If it takes long, check that the till computer is on and online; the line says why it is waiting (e.g. a product has no match at the till). Until it is applied you can **Withdraw** it; after that, correct it with a new document. If the till applied a document in training mode, its page says what happens to it when the trial ends.",
+        c: "A completed document says **Going to the till** and changes to **Applied** when the till has taken it in. If it takes long, check that the till computer is on and online; the line says why it is waiting (e.g. a product is not on the till). Until it is applied you can **Withdraw** it; after that, correct it with a new document. If the till applied a document in training mode, its page says what happens to it when the trial ends.",
       },
       "cikis-tamamla": {
         s: "Completing a stock removal",

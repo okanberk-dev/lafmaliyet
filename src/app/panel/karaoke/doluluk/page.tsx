@@ -52,7 +52,7 @@ import { branchScope } from "@/server/branch-scope";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { readHistoryState } from "@/server/karaoke/history";
 import { karaokeCoverage, loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
-import { karaokeSecret } from "@/server/karaoke/sync";
+import { karaokeSecret, readSyncState } from "@/server/karaoke/sync";
 
 import { dolulukMetin } from "./doluluk-metin";
 import { Heatmap, type HeatmapView } from "./heatmap";
@@ -146,7 +146,7 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
   }
   // Çerez okunduktan sonra (istek anı): önbelleğe alınan kabukta saat okunmaz
   const now = new Date().getTime();
-  const [{ hours, saved }, coverage, history] = await Promise.all([readKaraokeHours(), karaokeCoverage(), readHistoryState()]);
+  const [{ hours, saved }, coverage, history, { eksikGunler }] = await Promise.all([readKaraokeHours(), karaokeCoverage(), readHistoryState(), readSyncState()]);
   const configured = Boolean(karaokeSecret());
   const progress = historyProgress(history, todayTR(new Date(now)));
   const historyLabel = progress.complete && progress.done ? m.yenidenAl : progress.done ? m.devamEt : m.gecmisiSitedenAl;
@@ -239,7 +239,15 @@ async function OccupancyContent({ searchParams }: { searchParams: PageProps<"/pa
       <p className="-mt-3 mb-4 text-[13px] leading-5 text-ink-mute">{periodLine(period, hours, dil)}</p>
 
       <div className="space-y-4">
-        {configured && !progress.complete ? (
+        {configured && eksikGunler ? (
+          // Uzun kesinti: düğme aynı düğmedir, aşağıdaki "geçmiş alınmadı" satırı yinelenmez
+          <Notice
+            tone="warn"
+            title={m.uzunKesintideEksikGunler(longDayText(eksikGunler.from, dil), longDayText(eksikGunler.to, dil))}
+            text={m.uzunKesintiNeYapilir(historyLabel)}
+            action={<HistoryButton label={historyLabel} />}
+          />
+        ) : configured && !progress.complete ? (
           <Notice
             tone="neutral"
             title={

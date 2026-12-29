@@ -58,7 +58,7 @@ GET /api/panel/karaoke  ◀─────────────────�
   yerine kısa söz görür: "Rezervasyonlar şu an siteden alınamıyor (son başarılı kontrol 14:05). Yeni rezervasyon burada
   görünmeyebilir; sorun sürerse yöneticiye haber verin.") Karaoke sayfası açılınca da
   en çok beş dakikada bir site sorulur; günlük iş (`/api/cron/gunluk`) bir kez eşitler. Yönetici **Şimdi eşitle** ile
-  elle eşitler.
+  elle eşitler. Hangi günlerin istendiği: aşağıda **Çekilen günler**.
 - **İlk eşitleme** geçmiş kayıtları sessizce alır (eski rezervasyonlar için zil çalmaz). Bitmiş rezervasyonun
   değişikliği bildirilmez. Ödemesi beklenen tutma (sitede ödeme sayfası açık) sessizdir; ödeme tamamlanınca "yeni
   rezervasyon" olarak çalar.
@@ -70,8 +70,8 @@ GET /api/panel/karaoke  ◀─────────────────�
   karaoke alarmları açık) 10 dakikada bir sorar: yeni sipariş ve rezervasyon zili en geç o kadar gecikir. Alarm
   çalarken arka planda da 15 saniyede bir (başka cihazda susturulursa burada da sussun). "Bildirim açık": izin
   verilmiş, abonelik kaydedilmiş ve çalan zillerin konuları (Sipariş / Karaoke bildirimleri) bu cihazın aboneliğinde
-  açık. Panelin veritabanı Neon'un ücretsiz planında: her kontrol onu uyandırır ([BILDIRIMLER.md](BILDIRIMLER.md) ›
-  Neon kotası).
+  açık. Panelin veritabanı (Neon) boşta kalınca uyur ve uyanık kaldığı süre ücretlenir: her kontrol onu uyandırır
+  ([BILDIRIMLER.md](BILDIRIMLER.md) › Neon kullanımı).
 - **Uzatma** tek yazımda ve SQL'de toplanır: bar ekranı ve bir telefon aynı anda +15'e basarsa ikisi de sayılır.
 - **Sayaç sunucu saatiyle sayar:** tabletin saati yanlış olsa da alarm zamanında çalar. Sekme arka plandayken
   tarayıcı zamanlayıcıları yavaşlatsa da bitiş sesi önceden ses saatine kurulur.
@@ -96,6 +96,22 @@ GET /api/panel/karaoke  ◀─────────────────�
   küçük: geç iptal payı ya da yeniden satılan saatin payı), "İptal · iade edildi" / "İptal · iade sürüyor" (tamamı ya
   da tutar bilinmiyor; alanı göndermeyen eski site). Tutar yalnız yöneticiye gider; personel yalnız türünü görür.
   Yeniden satılan saatin iadesi sitede yalnız bu tutarı değiştirebildiği için eşitleme onu da karşılaştırır.
+
+### Çekilen günler
+
+28 Aralık 2026 (`src/lib/karaoke/freshness.ts` › `karaokePenceresi`). Her eşitleme dünden 90 gün ister. Panel bir günden
+uzun süre çekemediyse (veritabanı kapalıydı, siteye ulaşılamadı) son başarılı eşitlemenin gününden **bir gün öncesinden**
+başlar, en çok **60 gün** geriden: kapalı kalınan günlerin rezervasyonları, iptalleri ve silinenleri de gelir. Önceden hep
+dünden başlıyordu; iki günden uzun kesintide aradaki günler "Geçmişi siteden al"a kadar eksik kalırdı. Gece yarısından
+sonraki ilk eşitleme de bir gün fazla sorar (son başarılı eşitleme dündü); sonrakiler bugünkü gibidir. Kaçan günün bitmiş
+rezervasyonu sessizce gelir (zil ve bildirim yok), "Gelmedi" işareti ve sayaç alanları değişmez. Yanıtta olmayan
+rezervasyon yalnız sitenin **yanıtladığı** günlerdeyse silinmiş sayılır: site istenenden dar bir aralık verirse
+dışındaki günlerin kaydı durur.
+
+Kesinti altmış günü aştıysa daha eski günler sorulmaz; Karaoke doluluğu ekranı hangi günlerin eksik olabileceğini söyler
+(`integration_state` › `karaoke_sync` › `eksikGunler`). Yanındaki düğme geçmişi siteden alır; o günlerin hepsi alınınca satır kalkar.
+O günlerin ayları kesintiden önce alınmış olsa da yeniden okunur (`eksikGunlerinAylariniAc`): "alındı" kayıtları silinir, yarıda
+kalan alma **Devam et** ile sürdürülünce onları atlamaz.
 
 ### Çakışma uyarısı
 
@@ -297,7 +313,7 @@ kadar. Başlamamasının nedenleri bulunup giderildi:
    eski (sürümsüz) bir yönetici kaydındaki "kapalı" eski varsayılandan ayırt edilemediği için (kayıt her tercihte bütün
    tercihleri yazar; hoparlör seçen bar bilgisayarı da yazmıştı) açık sayılır; bundan sonra seçilen her değer korunur.
    Yan etkisi: bildirim izni olmayan yönetici cihazı da artık bir "zil cihazı"dır, sekme arka plandayken 10 dakikada
-   bir sorar (Neon kotası; bildirimleri açan cihaz sormaz).
+   bir sorar (Neon kullanımı; bildirimleri açan cihaz sormaz).
 2. **Cihaz çalmayacaksa ekran söylemiyordu:** uyarılar kapalı cihazda Karaoke ekranında (başka ekranda oturum
    sürerken ya da bir saat içinde başlayacakken) sayfanın başında "Bu cihazda karaoke uyarıları kapalı · Saat gelince
    ses ve alarm çalmaz." ve **Aç**. Açılınca satır o sayfada "açık" olarak kalır (içerik kaymaz); "Sesli uyarılar
@@ -377,7 +393,7 @@ Operatör: "elle karaoke eklediğimizde kişinin mailine 1 gün kalan mail hatı
   yazar: "Karaoke 20:00 (1 saat 20 dk sonra)"). Sabah listesi aynı çalışmada gidiyorsa listedeki rezervasyonun 3 saat
   kalası ayrıca gitmez. Saati değişen rezervasyon yeni saatin 3 saat öncesinde yeniden bildirilir.
 - **Bir kez:** her e-postanın anahtarı gönderimden önce `notification_log`'a yazılır (`karaoke-personel-sabah:<gün>`,
-  `karaoke-personel-3saat:<oturum>:<saat>`); kimseye kesin olarak gidemeyen e-postanın anahtarı bırakılır, sonraki
+  `karaoke-personel-3saat:<oturum>:<saat>`); alıcılar okunamadıysa yazılmaz; kimseye kesin olarak gidemeyen e-postanın anahtarı bırakılır, sonraki
   tetikleyici yeniden dener. Ayarlar'daki **e-posta hatırlatmaları** kapalıysa ya da Resend kurulu değilse gitmez.
 
 ### Tetikleyiciler
@@ -546,7 +562,7 @@ personele hiç gitmez. Oda hangi gün ve saatte dolu, hangisinde boş:
   okunan ayla birlikte kaydedilir: hiç ay alınamadan düşen deneme günler sonra yeniden basılınca bugüne göre başlar,
   ilk ayında düşen Yeniden al alınmış geçmişi yarım göstermez. Yeni satır ad ve not olmadan yazılır; var olan
   satırın yalnız rezervasyon alanları değişir (ad, not, sayaç ve zil alanları değişmez); satır silinmez, zil çalmaz,
-  düzenli eşitlemenin durumuna dokunulmaz; düzenli eşitlemeyle aynı kilitle yazılır.
+  düzenli eşitlemenin durumundan yalnız uzun kesintinin eksik günleri kapanır; düzenli eşitlemeyle aynı kilitle yazılır.
   429'da sitenin `Retry-After`'ına uyulur (en çok 10 sn, bir kez). Durum: `integration_state` › `karaoke_history`.
 - **İptal anı:** site iptal anını saklamıyor. Eşitleme iptale geçişi görünce sitenin son değişikliğini (`updatedAt`;
   ping saniyeler içinde gelir) `cancelled_at`'e yazar; yeniden açılan rezervasyonda boşalır. Sütundan önceki iptallerde
@@ -620,4 +636,5 @@ hoparlörden çalmalı.
 | `tests/karaoke-istek.test.ts`, `tests/karaoke-istek-db.test.ts` | Sayaç silme kipi ve isteği, bitir ve geri aç izi, okuyucuların sızıntısı, kilit sırası yarışı (`ONAY_TEST_DATABASE_URL`) |
 | `tests/karaoke-elle.test.ts` | Elle rezervasyon ve saati kapatma: yanıtın eşlenmesi, `desk` / `block` (eski sitede türetme), ay özeti ve doluluktan çıkma, kapatılan saatle çakışma, personelin kaldırma kuralı, sayacın ve alarmın yolu (elle rezervasyon çalar, kapatılan saat hiç), geç başlangıç, cihazın varsayılanı |
 | `tests/karaoke-hatirlatma.test.ts`, `tests/karaoke-hatirlatma-db.test.ts` | Karaoke e-postaları: kurallar, sözler, şablonlar (ödeme vurgusu, konuda ad ve tutar yok), adresin şifreli durup silinmesi, tetikleyiciler; gerçek Postgres ve Resend'in sahte ucuyla gönderim, yineleme, vardiyaya göre alıcılar (`HATIRLATMA_TEST_DATABASE_URL`) |
+| `tests/karaoke-baglanti.test.ts`, `tests/karaoke-kacan-gunler-db.test.ts` | Çekilen günler: olağan günde aynı istek, kesintiden sonra kaçan günler, iptal ve silinen, "Gelmedi"nin durması, dar yanıt (`SUBE_TEST_DATABASE_URL`) |
 | `tests/karaoke-bildirim-db.test.ts` | Gerçek Postgres ve sitenin sahte ucuyla: pingle gelen yeni, iptal edilen ve saati değişen rezervasyonun bildiriminde ad ve not yok, kopyada ve canlı veride ad var (`BAGLANTI_TEST_DATABASE_URL`) |

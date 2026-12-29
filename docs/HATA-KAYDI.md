@@ -74,6 +74,13 @@ kullanıcı aracısı. Kanca isteğin başlıklarını hiç okumaz (`requestErro
 
 Her metin yazılmadan önce temizlenir ve kısaltılır (`src/lib/error-log.ts` › `redactText`, `sanitizeEntry`):
 
+- veritabanı hatası değerleri zaten **taşımaz** (28 Aralık 2026; `src/server/db/degersiz-hata.ts`): hata bağlantı katmanından
+  çıkarken parametreleri atılır (`params: [gizli]`), Postgres'in hatası sınıfının adından değil `severity_local` alanından
+  tanınır (yayın derlemesi sınıf adlarını kısaltır; ada bakan ilk hâli orada çalışmıyordu), ayrıntısındaki değerler (`Key (email)=(…)`, `Failing row
+  contains …`) ve değeri yineleyen veri hatalarının tırnak içi kısmı gizlenir. Aşağıdaki temizlik yalnız bu tabloyu
+  korurdu; aynı hatayı Next'in kendisi, bir betik ya da sabah işi Vercel günlüğüne yazınca ad, adres ve tutar orada
+  görünüyordu. Sorgunun metni, hata kodu, tablo, sütun ve kısıt adı kalır; "aynı ad" iletileri ve kapalı veritabanı ekranı
+  bunlardan çalışır. Yedekle geri yüklemenin kendi bağlantısı bu katmandan geçmez; betikleri yalnız iletiyi yazar;
 - veritabanı hatasının parametreleri (drizzle'ın `params: …`: kayda gidecek ad, adres, tutar, e-posta) **hiç
   alınmaz**: sorgu hatasının iletisi sorgunun kendisinden (`Failed query: <sql>`) kurulur, değerler drizzle'ın
   iletisinden okunmaz. Değer çok satırlı olabildiği için (not, adres) yalnız `params:` satırını silmek yetmezdi. Yedek
@@ -125,7 +132,7 @@ tanı için geçici satırlar).
   30, **IP başına dakikada en çok 20** günlük satırı, örnek başına dakikada en çok 10 kayıt yazımı, günde en çok 30 yeni
   CSP satırı. Raporun alanlarındaki denetim karakterleri (satır sonu dahil) boşluk olur: günlüğe sahte satır yazılamaz.
   Sahte raporla en çok bu kadar satır açılabilir; panelin işleyişine ve öteki kaynakların kaydına dokunmaz.
-- **Neon kotası:** yazım yalnız hata olunca yapılır; hata çoğu zaman zaten açık bir sayfanın isteğinde olduğu için
+- **Neon kullanımı:** yazım yalnız hata olunca yapılır; hata çoğu zaman zaten açık bir sayfanın isteğinde olduğu için
   veritabanı uyanıktır. Kayıt kapatılmak istenirse (acil durum) Vercel'de `ERROR_LOG_DISABLED=1`: hatalar yalnız
   günlüğe düşer, e-posta gitmez.
 
@@ -191,7 +198,8 @@ kökeni, kişisel veri için aynı temizlik (`beforeSend` içinde `redactText`).
   `src/server/errors/action.ts` (`attempt()`); tablo `error_log` (migration `hata_kaydi`).
 - Uçlar: `src/instrumentation.ts`, `src/app/api/hata/route.ts`, `src/app/api/csp-rapor/route.ts`.
 - Ekran: `src/app/panel/ayarlar/errors-card.tsx`, `errors-client.tsx`; eylemler `src/server/actions/error-log.ts`.
-- Testler: `tests/hata-kaydi.test.ts` (temizlik, çok satırlı sorgu parametresi, denetim karakterleri, uzun girdinin
+- Testler: `tests/sorgu-hatasi-degersiz.test.ts` ve `tests/sorgu-hatasi-degersiz-db.test.ts` (hatadaki değerler: yazdırılan hata,
+  nedenleri, işlem ve COMMIT), `tests/hata-kaydi.test.ts` (temizlik, çok satırlı sorgu parametresi, denetim karakterleri, uzun girdinin
   süresi, özet, kanca girdisi, tarayıcı, kaynak başına kapı, bozuk satırın kapıyı kapatmaması, CSP kararı ve Çözüldü,
   sınır satırı, e-postanın süresi, kaydın isteği bozmaması), `tests/hata-kaydi-db.test.ts` (gruplama, son beş hata
   kodu, Çözüldü, günlük sınır, saklama, NUL'lu satır, günde bir e-posta ve takılan gönderimin yeniden alınması, uçların

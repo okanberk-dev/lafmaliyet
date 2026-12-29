@@ -1594,6 +1594,7 @@ export function SayimEkrani({
               sube={sube}
               kisiId={kisiId}
               dil={dil}
+              yetkili={yetkili}
               onAcilis={() => bosalt(true)}
               onBitti={() => setBelge((b) => ({ ...b, durum: "onaylandi", okutmayaAcik: false }))}
               onBolum={() => void yenile()}

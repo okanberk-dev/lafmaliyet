@@ -1,6 +1,6 @@
 import "server-only";
 
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 
 import { zMetin } from "@/lib/dil/hata";
 import { kasaHata } from "@/lib/kasa-hata-metin";
@@ -69,10 +69,15 @@ export async function seciliParaDurumu(kapsam?: BranchScope): Promise<ParaDurumu
 /**
  * Kaydın şubesinin biçimi, sunucuda (kasa raporu e-postası, işlem geçmişi, eylemin ret metni): seçimden değil kaydın
  * şubesinden. Kütük isteğin çerez kabındaki bellekten (`currentBranches`; istek dışında bir okuma). Şube kütükte yoksa hata
- * (`subeninParasi`): Türk lirası varsayılmaz
+ * (`subeninParasi`): Türk lirası varsayılmaz.
+ *
+ * `tx`: işlemin içinden çağıran kendi işlemini verir, şube onun bağlantısında okunur. Verilmezse kütük havuzdan ikinci bir
+ * bağlantı ister: kilit tutan işlem onu beklerken ötekiler de o kilidi beklerse havuz (5 bağlantı) kalıcı kilitlenir
+ * (docs/ASILPOS.md › Kasa zinciri; tests/gun-sonu-havuz-db.test.ts)
  */
-export async function kayitParasi(branchId: string): Promise<ParaBicimi> {
-  return subeninParasi(await currentBranches(), branchId);
+export async function kayitParasi(branchId: string, tx?: Pick<DB, "select">): Promise<ParaBicimi> {
+  if (!tx) return subeninParasi(await currentBranches(), branchId);
+  return subeninParasi(await tx.select({ id: s.branches.id, currency: s.branches.currency }).from(s.branches).where(eq(s.branches.id, branchId)).limit(1), branchId);
 }
 
 /**
