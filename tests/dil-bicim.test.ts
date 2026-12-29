@@ -110,8 +110,8 @@ test("İngilizce yüzde ve adet", () => {
   // Kutu kendi yazdığı sayıyı geri okur
   for (const u of ["KG", "ADET"]) for (const v of [1.333, 12.5, 1022, 0.125, 1500]) assert.equal(en.adetOku(en.adetGirdisi(v, u), u), v, `${v} ${u}`);
   // Türkçede yeni okuyucular bugünkünün kendisi
-  assert.equal(tr.tutarOku, parseNumberTR);
-  for (const s of ["1.250", "1,5", "1.250,50", "2.5"]) assert.equal(tr.miktarOku(s, "KG"), parseNumberTR(s), s);
+  for (const s of ["1.250", "1,5", "1.250,50", "2.5", "", " 12 ", "%5", "1.250 ₺", "abc", "1?5", "?"]) for (const oku of [tr.tutarOku, (x: string) => tr.miktarOku(x, "KG")]) assert.equal(oku(s), parseNumberTR(s), s);
+  assert.deepEqual([tr.tutarOku(1250.5), tr.tutarOku(null), tr.tutarOku(undefined)], [1250.5, null, null]);
   assert.deepEqual(en.adetOku("1,5", "KG"), { hata: "belirsiz" });
 });
 

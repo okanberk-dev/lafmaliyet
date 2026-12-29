@@ -229,7 +229,7 @@ export function BarkodDuzeltPenceresi({
   };
   const hedef = onizleme?.urun ?? secilen;
 
-  useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => void ara(o.kod), onHata: (h) => void ara(h.kod), almaz: () => yaziliyor, tekrarSustur: false });
+  useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => ara(o.kod), onHata: (h) => ara(h.kod), almaz: () => yaziliyor, tekrarSustur: false });
 
   return (
     <Dialog
@@ -264,8 +264,8 @@ export function BarkodDuzeltPenceresi({
             dil={dil}
             id="barkod-duzelt-kutu"
             pencerede
-            onOkut={(o) => (o.kaynak === "kamera" ? ara(o.kod).then((y) => y ?? null) : void ara(o.kod))}
-            onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? void ara(h.kod) : undefined)}
+            onOkut={(o) => ara(o.kod)}
+            onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? ara(h.kod) : undefined)}
             tekrarSustur={false}
             disabled={yaziliyor}
             kamera={okuyucu}

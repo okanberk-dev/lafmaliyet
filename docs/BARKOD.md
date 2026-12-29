@@ -95,8 +95,8 @@ yazar:
 - Fişte arşivdeki ürün: "{ürün} arşivde. Bu satır dururken belge tamamlanamaz", satır "Arşivde" işaretli.
 
 Ekranın yazmadığı okutma (sayımda metreyle ya da kiloyla satılan ürün, okutmaya kapanmış belge) pencerede bugünkü
-cümleyle görünür, hata sesi çalar, satır düşmez. Sağlaması tutmayan EAN: "Barkod okunamadı, yeniden okutun". Bu hata
-sesi yalnız kamerada: el terminalinin ve okuyucunun sesi değişmedi (bilinmeyen barkodda bugünkü gibi bip).
+cümleyle görünür, hata sesi çalar, satır düşmez. Sağlaması tutmayan EAN: "Barkod okunamadı, yeniden okutun". Hata sesi
+el terminalinde, okuyucuda ve elle girişte de aynıdır (aşağıda › Aynı kod, ses ve titreşim).
 
 ### Çerçeve, duraklatma, yakınlaştırma
 
@@ -387,7 +387,10 @@ UPC-A olarak). Ürün kataloğa başka uzunlukta yazılmışsa (ör. 13 hane) pa
 
 Aynı kod 1,5 saniye içinde ikinci kez gelirse susturulur (okuyucunun çift okuması, tetiğe iki kez basmak); araya başka kod
 girerse aynı kod yeniden sayılır. Sayımda aynı ürünü art arda okutmak bilinçli bir eylemdir: sayım ekranı susturmayı
-kapatabilir. Okunan kodda kısa tiz bip, okunamayanda pes iki ton çalar; destekleyen telefonda kısa titreşim de olur. Ses
+kapatabilir. Kabul edilen okutmada kısa tiz bip çalar. Okunamayan, bulunamayan ya da katalogda olmayan kodda ve ekranın
+yazmadığı okutmada pes iki ton çalar: katalogda olmayan barkod sayımda ve fişte yine yazılır, ses ekrana bakılsın diyedir.
+Destekleyen telefonda kısa titreşim de olur. Ürünü sunucuda arayan ekranlarda (Ürün bul, Ürünler'in araması, Barkodu düzelt,
+bölümler arası taşıma) ses yanıt gelince çalar. Ses
 ve titreşim ekranda kapatılabilir. Sesler panelin öbür sesleri gibi çalar (ilk dokunuştan sonra; uyarı saatleri bu
 seslere uygulanmaz, okutma kullanıcının kendi eylemidir).
 
@@ -647,10 +650,10 @@ React katmanı `src/components/barkod/` altında (istemci):
   ve `kameraOtomatik` düğmeye geçer. Ekranlar `kamera={okuyucu}` verir; sayım ekranı sürekli görünümü listeyle, Ürün bul
   tek seferliği verir.
 - `geri-bildirim.ts`: sesler `src/components/panel/live/sounds.ts`'in `okut` ve `okut_hata` türleriyle (panelde bütün
-  sesler oradan; `tests/ses-cikisi.test.ts`), titreşim `navigator.vibrate`. `sonucuBildir` (el terminali: önce ses,
-  sonra ekran) değişmedi. `kameraSonucunuBildir` kamerada önce ekranı çağırır, yanıtına göre çalar (`kabul` başarı;
-  `uyari` ve `ret` hata); söz dönerse `bekliyor` verir, ses söz bitince (reddedilirse ya da geç kalırsa
-  `kameraAramaHatasi`).
+  sesler oradan; `tests/ses-cikisi.test.ts`), titreşim `navigator.vibrate`. `sonucuBildir` (el terminali, okuyucu, elle)
+  de `kameraSonucunuBildir` (kamera) da önce ekranı çağırır, yanıtına göre çalar (`kabul` başarı; `uyari` ve `ret` hata;
+  yanıtsız ekranda okunan kod başarı). Söz dönerse el terminalinin sesi söz bitince çalar; kamera `bekliyor` verir, onun
+  sesi de söz bitince (reddedilirse ya da geç kalırsa `kameraAramaHatasi`).
 
 Okuyucuyu kullanacak sayfa `tests/barkod-kapsam.test.ts` › `IZIN_LISTESI`'ne eklenir ve kancayı
 `etkin: okuyucuKapsamdaEtkin(kapsam, subeler)` ile açar. Kafenin hiçbir dosyası okuyucu modülünü içe aktarmaz. Okutma

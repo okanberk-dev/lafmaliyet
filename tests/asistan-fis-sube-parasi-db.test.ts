@@ -121,7 +121,7 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
     foto.keKesir = await fis("NAIVAS", 5_260.5, null, "K-3");
     foto.keOnay = await fis("QUICKMART", 1_800, 248.28, "K-4");
     // Sona eklenir: yukarıdaki fotoğrafların kimlikleri (Türkiye özetlerindeki `fisFotografi`) değişmesin
-    foto.keKesirBuyuk = await fis("NAIVAS", 25_000.5, null, "K-5", { items: [12_000, 8_000] });
+    foto.keKesirBuyuk = await fis("NAIVAS", 65_000.5, null, "K-5", { items: [12_000, 8_000] });
     foto.keFatura = await fis("NAIVAS", 7_400, null, "INV-7", { documentType: "invoice" });
   });
   after(async () => {
@@ -244,14 +244,14 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
     assert.ok(r.ok);
     const t = duz(r.text);
     assert.match(t, /Toplam: küsuratlı okundu/);
-    // Fişte 25.000,50 yazıyor: 25.001 (yuvarlanmış) da 25.000 de fişin tutarı değil; hiçbir satırda yok
-    assert.doesNotMatch(t, /25\.00[01]/);
+    // Fişte 65.000,50 yazıyor: 65.001 (yuvarlanmış) da 65.000 de fişin tutarı değil; hiçbir satırda yok
+    assert.doesNotMatch(t, /65\.00[01]/);
     assert.match(t, /- Tutar alışılmadık büyük; fişle karşılaştırın\./);
     assert.match(t, /- Kalemlerin toplamı fiş toplamını tutmuyor; toplamı fişle karşılaştırın\./);
     assert.doesNotMatch(t, TL_IZI);
     // Kartın uyarıları da aynı okumadan: yuvarlanmış tutar karta da sızmaz
-    const k = acik(await kart("nairobi", "kasadan_cikan_ekle", { tur: "harcama", tutar: 25_000, yer: "Naivas", belge: "fis", harcamalaraYaz: false, fisFotografi: foto.keKesirBuyuk }), "küsuratlı büyük fiş");
-    assert.doesNotMatch(duz(k.kart.warnings), /25\.001|Fişte okunan toplam/);
+    const k = acik(await kart("nairobi", "kasadan_cikan_ekle", { tur: "harcama", tutar: 65_000, yer: "Naivas", belge: "fis", harcamalaraYaz: false, fisFotografi: foto.keKesirBuyuk }), "küsuratlı büyük fiş");
+    assert.doesNotMatch(duz(k.kart.warnings), /65\.001|Fişte okunan toplam/);
     assert.match(duz(k.kart.warnings), /Tutar alışılmadık büyük; fişle karşılaştırın\./);
     // Türkiye'de aynı fiş bugünkü metinle (kuruşuyla)
     const tr = await blok("tuzla", foto.keKesirBuyuk);

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 
 import { okcFieldsOf, okcValuesOf } from "../src/app/panel/kasa/okc-form";
-import { countDraftJson, ekKalemleriCevir, extraPrice, extraQty, formQty, parseCountDraft, sayimKutulariniCevir } from "../src/app/panel/sayim/logic";
+import { countDraftJson, ekKalemleriCevir, extraPrice, extraQty, formQty, invalidCount, parseCountDraft, sayimKutulariniCevir } from "../src/app/panel/sayim/logic";
 import { oranlariCevir, checkRates } from "../src/app/panel/personel/rates";
 import { alanCevir, fieldPayload, fieldText, fieldValue } from "../src/app/panel/satislar/sales-logic";
 import { cashDraftJson, kasaKutulariniCevir, parseCashDraft } from "../src/lib/cash-draft";
@@ -15,6 +15,7 @@ import { readPackagePrice } from "../src/lib/count-item";
 import type { Dil } from "../src/lib/dil";
 import { okunanMiktar } from "../src/lib/dil/okunan-miktar";
 import { belirsizMi, ortakBicim } from "../src/lib/dil/ortak-bicim";
+import { belirsizSozu, sayiMetin } from "../src/lib/dil/sayi-metin";
 import { taslakMiktari, taslakSayisi } from "../src/lib/dil/taslak-sayi";
 import { paraBicimi } from "../src/lib/format";
 import { parseThresholdInput, thresholdInputValue } from "../src/lib/stock-estimate";
@@ -109,10 +110,34 @@ test("miktar kutusu ayraçlı yazımı nasıl okuduğunu söyler; Türkçede ve 
   assert.match(kaynak("src/app/panel/sayim/stock-form.tsx"), /okunanMiktar\(e\.qty, e\.unit, dil\)/, "listede olmayanlar");
 });
 
-test("belirsiz yazım çevrilmez: olduğu gibi kalır, kutu söyler", () => {
+test("İngilizcede iki türlü okunan yazım Türkçeye geçince kaybolmaz, 1250 de sayılmaz: soru işaretiyle durur, kutu sorar", () => {
+  const tr = ortakBicim("tr");
+  for (const [yazi, birim] of [["1.250", undefined], ["1.250", "ADET"], ["1.234,5", undefined]] as const) {
+    const kutu = taslakSayisi(yazi, "en", "tr", birim);
+    assert.equal(kutu, `${yazi}?`);
+    assert.ok(belirsizMi(tr.tutarOku(kutu)) && belirsizMi(tr.adetOku(kutu, "ADET")) && belirsizMi(tr.miktarOku(kutu, "KG")), kutu);
+    // Yeniden İngilizceye dönülürse yazılan geri gelir, orada da sorulur
+    assert.equal(taslakSayisi(kutu, "tr", "en", birim), yazi);
+    assert.equal(taslakSayisi(kutu, "tr", "tr", birim), kutu);
+  }
+  assert.equal(taslakMiktari("28.500", "en", "tr", "ADET"), "28.500?");
+  assert.equal(belirsizSozu("28.500?", "tr"), "Bu sayı iki türlü okunuyor; 28500 ya da 28,5 diye yazın");
+  assert.equal(belirsizSozu("1.234,5?", "tr"), sayiMetin("tr").belirsiz);
+  // Kişi soruyu yazarak yanıtlar
+  assert.deepEqual([tr.tutarOku("1250"), tr.tutarOku("1,25"), tr.tutarOku("1.250")], [1250, 1.25, 1250]);
+  // Türkçede tek türlü okunan ve hiç okunamayan yazım olduğu gibi
   assert.equal(taslakSayisi("1,5", "en", "tr"), "1,5");
-  assert.equal(taslakSayisi("1.250", "en", "tr"), "1.250");
   assert.equal(taslakSayisi("abc", "tr", "en"), "abc");
+  assert.equal(taslakSayisi("1.250", "en", "tr", "KG"), "1,25");
+});
+
+test("sayım kutusu, kasa ve ay bilgisi: iki türlü okunan yazım Türkçede kaydedilmez, kutuda durur", () => {
+  const satir = { id: 1, archived: false, qty: null, unitNow: "ADET", countUnit: "ADET" };
+  const kutular = sayimKutulariniCevir({ 1: "1.250" }, [satir], "en", "tr");
+  assert.deepEqual([kutular, formQty(satir, kutular[1], "tr"), invalidCount(satir, kutular[1], "tr")], [{ 1: "1.250?" }, null, true]);
+  assert.equal(ortakBicim("tr").tutarOku(kasaKutulariniCevir({ cash: "1.250" }, "en", "tr").cash) === 1250, false);
+  assert.equal(alanCevir("posRevenue", "1.250", [], "en", "tr"), "1.250?");
+  assert.equal(fieldValue("posRevenue", "1.250?", "tr"), null);
 });
 
 test("maaş, avans, harcama, ödeme ve bakiye: \"1.250\" ve \"28.500\" İngilizcede sorulur, Türkçede 1250 ve 28500; açık formdaki yazım aynı tutar kalır", () => {

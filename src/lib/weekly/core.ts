@@ -303,6 +303,8 @@ export interface WeeklyRunResult {
   weekday: number;
   error?: string;
   items?: number;
+  /** Başka para birimli şubelerin kendi özetleri (src/server/weekly/send.ts); böyle şube yokken alan hiç yok */
+  subeler?: { ad: string; sonuc: WeeklyRunResult }[];
 }
 
 /**
@@ -328,9 +330,24 @@ export function weeklyDecision(i: {
 
 /**
  * Sabah işinin `weekly` adımı (Ayarlar › Günlük işler; src/lib/job-health.ts STEP_LABELS.weekly). undefined: adım
- * yazılmaz (perşembe–pazar, bu hafta gitti, kapalıyken salı ve çarşamba). Yalnız `error` işi "Kısmen" yapar.
+ * yazılmaz (perşembe–pazar, bu hafta gitti, kapalıyken salı ve çarşamba). Yalnız `error` işi "Kısmen" yapar. Başka para
+ * birimli şubenin gidemeyen özeti şubenin adıyla eklenir (sıra: işletme geneli, sonra şubeler).
  */
 export function weeklyStep(r: WeeklyRunResult): StepResult | undefined {
+  const kendi = isletmeAdimi(r);
+  const subeler = (r.subeler ?? []).flatMap(({ ad, sonuc }) => {
+    const x = isletmeAdimi(sonuc);
+    // Örnek yalnız işletme geneli özetin: şubenin belirsiz gönderiminde önerilmez
+    const neden = sonuc.status === "uncertain" ? BELIRSIZ_GONDERIM : x?.code === "error" ? x.error : null;
+    return neden ? [`${ad}: ${neden}`] : [];
+  });
+  if (!subeler.length) return kendi;
+  return { code: "error", error: [...(kendi?.code === "error" && kendi.error ? [kendi.error] : []), ...subeler].join(". ") };
+}
+
+const BELIRSIZ_GONDERIM = "gönderim belirsiz, e-posta gitmiş olabilir";
+
+function isletmeAdimi(r: WeeklyRunResult): StepResult | undefined {
   const last = r.weekday >= WEEKLY_LAST_WEEKDAY;
   switch (r.status) {
     case "sent":
@@ -347,7 +364,7 @@ export function weeklyStep(r: WeeklyRunResult): StepResult | undefined {
       return { code: "error", error: `${stepReason(r.error ?? "Resend iletiyi kabul etmedi")}; ${weeklyRetryText(r.weekday)}` };
     // Belirsizin nedeni hep aynı (sendFailureText): iç içe parantez yerine tek cümle
     case "uncertain":
-      return { code: "error", error: "gönderim belirsiz, e-posta gitmiş olabilir; gelmediyse Ödemeler'den örneği alın" };
+      return { code: "error", error: `${BELIRSIZ_GONDERIM}; gelmediyse Ödemeler'den örneği alın` };
     case "norecipient":
       return { code: "error", error: "etkin yönetici e-postası yok" };
     case "error":

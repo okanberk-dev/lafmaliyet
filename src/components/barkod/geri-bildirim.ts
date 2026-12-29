@@ -60,23 +60,44 @@ export function taninanOkutma(sonuc: IslemSonucu, taniyor?: (kod: string) => boo
   return { tur: "okundu", okutma: { kod, bicim: bicim ?? "diger", kaynak, zaman } };
 }
 
+/** Ekranın okutmaya dönüşü: yanıt ya da yanıtın sözü (ürünü sunucuda arayan ekran) */
+export type KameraOkutDonusu = OkutDonusu | Promise<OkutDonusu>;
+
+function sozMu(d: KameraOkutDonusu): d is Promise<OkutDonusu> {
+  return typeof (d as { then?: unknown } | null | undefined)?.then === "function";
+}
+
+/** Ekranın yanıtının sesi: kabulde başarı; uyarıda (yazıldı ama katalogda yok) ve retde pes ton */
+const yanitinSesi = (y: OkutmaYaniti): GeriBildirimTuru => (y.tur === "kabul" ? "basari" : "hata");
+
 /**
- * İşleyicinin sonucunu bildirir: okunduysa bip ve onOkut, okunamadıysa pes ton ve onHata; susturulduysa hiçbir şey. `almaz`:
- * ekran şu an okutma yazmıyor (sayılan bölüm seçilmedi); okunan kodda pes ton çalar, onOkut nedenini ekrana yazar
+ * Elle, okuyucuyla ve dize biçiminde gelen okutmanın sonucunu bildirir: önce ekran okutmayı alır, sonra yanıtının sesi çalar
+ * (yanit.ts). Yanıt vermeyen ekranda okunan kod bip, okunamayan pes ton; ekran söz döndürürse (ürünü sunucuda arayan) ses söz
+ * sonuçlanınca çalar, reddedilen söz hatadır. Susturulan okutmada hiçbir şey. `almaz`: ekran şu an okutma yazmıyor (sayılan
+ * bölüm seçilmedi); pes ton beklemeden çalar, onOkut nedenini ekrana yazar
  */
 export function sonucuBildir(
   islem: IslemSonucu,
-  s: { onOkut: (okutma: Okutma) => void; onHata?: (hata: OkutmaHatasi) => void; taniyor?: (kod: string) => boolean; almaz?: () => boolean; ses?: boolean; titresim?: boolean },
+  s: { onOkut: (okutma: Okutma) => KameraOkutDonusu; onHata?: (hata: OkutmaHatasi) => KameraOkutDonusu; taniyor?: (kod: string) => boolean; almaz?: () => boolean; ses?: boolean; titresim?: boolean },
 ): void {
   const sonuc = taninanOkutma(islem, s.taniyor);
   if (sonuc.tur === "susturuldu") return;
-  okutmaGeriBildirimi(sonuc.tur === "okundu" && !s.almaz?.() ? "basari" : "hata", s);
-  if (sonuc.tur === "okundu") s.onOkut(sonuc.okutma);
-  else s.onHata?.(sonuc.hata);
+  const okundu = sonuc.tur === "okundu";
+  const almaz = okundu && !!s.almaz?.();
+  if (almaz) okutmaGeriBildirimi("hata", s);
+  const d = okundu ? s.onOkut(sonuc.okutma) : s.onHata?.(sonuc.hata);
+  if (almaz) return;
+  if (!sozMu(d)) {
+    okutmaGeriBildirimi(d || okundu ? yanitinSesi(yanitCoz(d)) : "hata", s);
+    return;
+  }
+  // Ses, okutmanın tuşu sürerken açılır: yanıt gelince artık kullanıcı hareketi sayılmaz
+  if (s.ses !== false) sesiHazirla();
+  d.then(
+    (y) => okutmaGeriBildirimi(y || okundu ? yanitinSesi(yanitCoz(y)) : "hata", s),
+    () => okutmaGeriBildirimi("hata", s),
+  );
 }
-
-/** Ekranın kamera okutmasına dönüşü: yanıt ya da yanıtın sözü (ürünü sunucuda arayan ekran) */
-export type KameraOkutDonusu = OkutDonusu | Promise<OkutDonusu>;
 
 /**
  * Kameranın bildirim seçenekleri: ekran, okunamayan, ses, titreşim ve arama hatasının dili. `onOkut`un ikinci argümanı
@@ -94,21 +115,17 @@ export interface KameraBildirimi {
   dil?: string | null;
 }
 
-function sozMu(d: KameraOkutDonusu): d is Promise<OkutDonusu> {
-  return typeof (d as { then?: unknown } | null | undefined)?.then === "function";
-}
-
-/** Ekranın yanıtının sesi ve pencerenin kesin sonucu: kabulde başarı, uyarıda ve retde hata sesi */
+/** Ekranın yanıtının sesi ve pencerenin kesin sonucu */
 function yanitiBildir(y: OkutmaYaniti, okutma: Okutma, s: KameraBildirimi): KameraKesinSonuc {
-  okutmaGeriBildirimi(y.tur === "kabul" ? "basari" : "hata", s);
+  okutmaGeriBildirimi(yanitinSesi(y), s);
   if (y.tur === "kabul") return { tur: "okundu", okutma, ...(y.ad !== undefined ? { ad: y.ad } : {}), ...(y.ayrinti !== undefined ? { ayrinti: y.ayrinti } : {}) };
   if (y.tur === "uyari") return { tur: "uyari", kod: okutma.kod, metin: y.metin, ...(y.ad !== undefined ? { ad: y.ad } : {}) };
   return { tur: "reddedildi", kod: okutma.kod, metin: y.metin, ...(y.eylemler ? { eylemler: y.eylemler } : {}) };
 }
 
 /**
- * Kameranın okutmasının sonucunu bildirir (KP-47b). Okutma kutusunun yolundan tek farkı sıra: önce ekran okutmayı alır,
- * sonra ses çalar; ekranın yanıtı (yanit.ts) sesi seçer. Kabulde başarı bipi; uyarıda (yazıldı ama katalogda yok) ve
+ * Kameranın okutmasının sonucunu bildirir (KP-47b). Okutma kutusunun yolu gibi önce ekran okutmayı alır, sonra ses çalar;
+ * ekranın yanıtı (yanit.ts) sesi seçer. Farkı, yanıtın pencereye de dönmesi ve aramanın süresi. Kabulde başarı bipi; uyarıda (yazıldı ama katalogda yok) ve
  * retde (sayımda metreyle satılan ürün, okutmaya kapanmış belge, bulunamayan ürün) okunamadının sesi ve titreşimi, pencere
  * ekranın cümlesini gösterir (ekranın uyarısı tam ekran pencerenin arkasında kalır). Ekran söz döndürürse (ürünü sunucuda
  * arayan Ürün bul, Ürünler) sonuç `bekliyor` olur, ses söz sonuçlanınca çalar; reddedilen söz ve KAMERA_ARAMA_EN_UZUN_MS'yi

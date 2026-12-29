@@ -37,7 +37,7 @@ import { kutuyuBosalt } from "./kutu-deger";
  * düğmesi (kamera-dugmesi.tsx) kamera penceresini açar (kamera-okutma.tsx, yalnız o an yüklenir). Kameranın bulduğu kod
  * bu kutunun işleyicisinden geçer: elle ve dize biçimindeki okutmayla aynı sağlama, susturma, ses, titreşim ve `onOkut` /
  * `onHata`.
- * Tek fark: ekran okutmayı reddederse (`onOkut` ret cümlesini döndürür) pencere o cümleyi gösterir ve hata sesi çalar
+ * Tek fark: ekran okutmayı reddederse (`onOkut` ret cümlesini döndürür) pencere o cümleyi de gösterir
  * (geri-bildirim.ts › kameraSonucunuBildir); ekranın kendi uyarısı tam ekran pencerenin arkasında kalırdı. Kutu
  * kapanınca (`disabled`: ör. belge başka telefonda bitti) pencere de kapanır. Pencere WebAssembly'ye izin vermeyen bir
  * belgede sayfayı yeniden yüklediyse (kamera-okutma.tsx) yüklenince kendiliğinden yeniden açılır. Ekran pencereye
@@ -50,18 +50,18 @@ import { kutuyuBosalt } from "./kutu-deger";
  * (geri-bildirim.ts › taninanOkutma), `onHata` öbürlerinin nedenini ekrana yazdırır, `almaz` ekran okutma yazmazken hata sesi
  * çaldırır. Verilmeyen ekranda kutu eskisi gibi
  */
-export const OkunamayanKod = createContext<{ taniyor: (kod: string) => boolean; onHata: (hata: OkutmaHatasi) => void; almaz?: () => boolean } | null>(null);
+export const OkunamayanKod = createContext<{ taniyor: (kod: string) => boolean; onHata: (hata: OkutmaHatasi) => KameraOkutDonusu; almaz?: () => boolean } | null>(null);
 
 export interface OkutmaKutusuProps {
   /** Metinlerin dili (şubenin dili) */
   dil: SubeDili;
   /**
    * Okutma geldi. Ekran ne yaptığını döndürebilir (src/lib/barkod/yanit.ts): ret cümlesi ya da yanıt (kabul, uyarı, ret);
-   * kamera penceresi uyarıyı ve reti gösterir, hata sesi çalar (KP-47b). Ürünü sunucuda arayan ekran söz döndürebilir.
-   * Elle ve dize biçimindeki okutmada dönüş kullanılmaz, söz beklenmez (ekranın uyarısı görünür; hatasını ekran yakalar)
+   * uyarıda ve retde hata sesi çalar, kamera penceresi cümleyi de gösterir (KP-47b). Ürünü sunucuda arayan ekran söz
+   * döndürebilir: ses yanıt gelince çalar
    */
   onOkut: (okutma: Okutma) => KameraOkutDonusu;
-  onHata?: (hata: OkutmaHatasi) => void;
+  onHata?: (hata: OkutmaHatasi) => KameraOkutDonusu;
   /** Aynı kodun art arda okutulması susturulsun mu (varsayılan true) */
   tekrarSustur?: boolean;
   /** Ses (varsayılan true) */
