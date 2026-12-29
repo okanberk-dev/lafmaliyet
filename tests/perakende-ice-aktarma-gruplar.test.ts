@@ -224,6 +224,13 @@ test("barkod: geçersiz kod ürünün kayıtlı geçerli barkodunun yerine geçi
   assert.match(iceSorunMetni(r.plan.sorunlar.find((x) => x.satir === 7 && x.kod === "barkod_rakam_degil")!, "tr", "KE"), /barkod olarak yazılır/);
 });
 
+test("eski içe aktarmanın saklanan raporu: harfli kodun geçerli barkodun yerine geçtiği yazmayı sürdürür", () => {
+  // 0.195.1'den önce uygulanan dosyada kod barkodun üstüne yazıldı: rapor ne olduğunu söyler
+  const sorun = { satir: 2, kod: "barkod_rakam_degil", sutun: "barkod", deger: "K0012345678", param: { sonuc: "degistirir" } } as unknown as Parameters<typeof iceSorunMetni>[0];
+  assert.match(iceSorunMetni(sorun, "tr", "KE"), /kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz/);
+  assert.match(iceSorunMetni(sorun, "en", "KE"), /replaces the valid barcode saved on the product: scanning the old barcode no longer finds it/);
+});
+
 test("barkod yerine kod: ürünün kayıtlı geçerli barkodu korunur, satırın öbür hücreleri uygulanır ve önizleme söyler", () => {
   const [eski, eski2, eski3] = [ean("400000000301"), ean("400000000302"), ean("400000000303")];
   const katalog = [

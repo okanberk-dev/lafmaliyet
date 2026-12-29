@@ -3,7 +3,7 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
@@ -111,8 +111,9 @@ export function SayimAcFormu({
   const sonlar = useSonBolumler(sube);
   const [hata, setHata] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
-  /** Yanıtı gelmemiş açma isteği */
+  /** Yanıtı gelmemiş açma isteği. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği yenidir, eski sayımı getirmez */
   const islem = useRef<AcmaIslemi | null>(null);
+  useLayoutEffect(() => () => void (islem.current = null), []);
 
   const ustSecili = (yol: string) => [...secili].some((s) => yol !== s && yol.startsWith(`${s} > `));
   const degistir = (yol: string) =>

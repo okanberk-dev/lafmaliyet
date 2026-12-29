@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
@@ -65,8 +65,9 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const [bolum, setBolum] = useState(ilkBolum === undefined ? "" : String(ilkBolum));
   const [bolumHata, setBolumHata] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
-  /** Yanıtı gelmemiş açma isteği */
+  /** Yanıtı gelmemiş açma isteği. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği yenidir, eski belgeyi getirmez */
   const islem = useRef<AcmaIslemi | null>(null);
+  useLayoutEffect(() => () => void (islem.current = null), []);
   const dm = icDepoMetinleri(dil);
   const am = bolumAdiMetinleri(dil);
   const bm = depoBolumuMetinleri(dil);
@@ -78,6 +79,8 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const numara = yeniBolumAlirMi({ tur, depoId: bolumDeposu }) ? numaralar[yerAnahtari(bolumDeposu)] : undefined;
   const yeniler = numara ? siradakiNumaralar(yerBolumleri.length ? 1 : HAZIR_BOLUM, numara.dolu, numara.ayrilan) : [];
   const seciliYeni = yeniler.find((n) => bolum === YENI + n) ?? null;
+  /** Seçilen bölümün adı: yanıtı kaybolan istek "1. bölüm"ü kaydettiyse yenilenen listede kimliğiyle de aynı bölümdür */
+  const bolumAdi = bolum.startsWith(YENI) ? numaraliBolum(dil, Number(bolum.slice(YENI.length))) : (seciliBolum?.ad ?? bolum);
 
   /** Yer alanı yalnız seçilmiş bir depoyken gider (deposuz belge bugünküyle aynı) */
   const yerAlani = () => (depolar.length && yerOf(yer) != null ? { depo: yerOf(yer) } : {});
@@ -108,7 +111,7 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
       setDepoHata("ayni_yer");
       return;
     }
-    const istek = acmaIslemi(islem.current, [girdi(null), bolum]);
+    const istek = acmaIslemi(islem.current, [girdi(null), bolumAdi]);
     try {
       // Aynı belge numarası: uyarı, engel değil (bir faturanın kolileri ayrı günlerde gelebilir). Yinelenen istekte sorulmaz:
       // bulunan belge yanıtı kaybolan isteğin açtığı olabilir

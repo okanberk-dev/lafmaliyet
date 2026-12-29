@@ -40,7 +40,7 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - "Sayımları topla": geç tamamlanan çıkış belgesinin o sayımda bulunmayan ürünü sorulmaz, rakamı kesin görünüp yanlış olabilir (eski davranış, seyrek).
 - Dosyada barkod yerine yalnız rakamdan oluşan sorunlu bir numara (hane sayısı ya da son hanesi tutmuyor) varsa kayıtlı geçerli barkodun yerine yine yazılır, önizleme söyler:
   etiketin kendisi hatalı basılmış olabilir (docs/PERAKENDE-KATALOG.md §10.16). Harfli kod 0.195.1'den beri yazılmaz.
-- Açma isteğinin numarası açık formda durur: yanıt kaybolduktan sonra form kapatılıp yeniden açılırsa ikinci mal belgesi açılabilir (docs/MAGAZA-STOK.md §12 › Açma isteğinin numarası).
+- Açma isteğinin numarası açık formda durur: yanıt kaybolduktan sonra formdan çıkılıp dönülürse ikinci mal belgesi açılabilir (mal kabulde aynı fatura numarası sorulur) (docs/MAGAZA-STOK.md §12 › Açma isteğinin numarası).
 - Karaoke sayfası da `maxDuration` taşır, seyrek açılınca ilk isteği yavaş olabilir; istenmedi, ölçülmedi.
 - Sayım toplamanın üç küçük açığı: [kontrol-listesi.md](kontrol-listesi.md) A6.
 - Mağaza ekranlarından genel hata cümlesi kalanlar: bölüm notları, toplu bölüm ekleme, depo bölümleri, etiket penceresi, toplu işlem, ürün arşivi, ürün formu.

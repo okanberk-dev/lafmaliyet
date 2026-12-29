@@ -95,8 +95,8 @@ bırakıyordu.
 
 En yenileri (panel 0.190.0, kasa 0.133.0–0.136.0) [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) B bölümündedir; önce onlar sorulur.
 
-- **Yarım kalan açma (panel 0.195.1):** telefonda ya da el terminalinde Mal kabul aç formunu doldurun, kablosuz ağı kapatıp "Başlat"a basın, hata yazınca ağı açıp
-  yeniden basın: belge bir tane açılmalı. Aynı şey Sayım aç'ta da denenir.
+- **Yarım kalan açma (panel 0.195.1):** telefonda ya da el terminalinde Mal kabul aç formunu doldurun, "Mal kabulü aç"a ("Start receipt")
+  basar basmaz kablosuz ağı kapatın; hata yazınca ağı açıp aynı düğmeye yeniden basın: belge bir tane açılmalı. Aynı şey Sayım aç'ta da denenir.
 - **Barkodu düzelt (panel 0.195.0):** açık mal kabuldeki bilinmeyen barkod satırında "Barkodu düzelt"e basın, el terminaliyle doğru ürünü okutun. Okutma
   belgeye değil pencereye yazılmalı, "… adet bu ürüne geçer" yazmalı; onaylayınca bilinmeyen satır kalkmalı, toplam adet aynı kalmalı, Tamamla açılmalı.
   Yanlış seçildiyse "Düzeltilen barkodlar"da "Düzeltmeyi geri al". Telefonun kamerasıyla da denenir.

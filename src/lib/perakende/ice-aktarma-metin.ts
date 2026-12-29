@@ -50,9 +50,11 @@ export interface IceAktarmaMetinleri {
   /** Sorun kodunun cümlesi; `{ad}` gibi yerler sorunun değişkenleriyle dolar */
   sorun: Record<IceSorunKodu, string>;
   /** İki ürünlü cümlede arşivdeki ürünün yanına yazılan sözcük (`ARSIVDE_IZI`) */
-  /** Barkod numarası olmayan kodun satırda ne olacağı: `sorun` cümlesindeki {sonuc} */
-  /** Harfli kod geçerli barkodun yerine geçmez (`barkod_korundu`): "degistirir"de cümlesi yok */
-  barkodSonucu: Record<Exclude<BarkodSonucu, "degistirir">, Record<BarkodSorunu, string>> & { degistirir: Record<Exclude<BarkodSorunu, "barkod_rakam_degil">, string> };
+  /**
+   * Barkod numarası olmayan kodun satırda ne olacağı: `sorun` cümlesindeki {sonuc}. Harfli kodun "degistirir" cümlesi yalnız eski
+   * raporlarındır: 0.195.1'den beri geçerli barkodun yerine geçmez (`barkod_korundu`)
+   */
+  barkodSonucu: Record<BarkodSonucu, Record<BarkodSorunu, string>>;
   arsivdeSozu: string;
   // Sayfa ve ilk adım
   baslik: string;
@@ -215,6 +217,8 @@ const TR: IceAktarmaMetinleri = {
     degistirir: {
       barkod_saglama:
         "Satır bu yüzden atlanmaz, kod ürünün kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz. Etiketle karşılaştırın. Kayıtlı barkod kalsın istiyorsanız hücreyi boşaltın",
+      barkod_rakam_degil:
+        "Satır bu yüzden atlanmaz, kod ürünün kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz, bu kod da ancak etikette basılıysa bulunur. Kayıtlı barkod kalsın istiyorsanız hücreyi boşaltın",
       barkod_hane:
         "Satır bu yüzden atlanmaz, kod ürünün kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz. Etiketle karşılaştırın. Kayıtlı barkod kalsın istiyorsanız hücreyi boşaltın",
     },
@@ -390,6 +394,8 @@ const EN: IceAktarmaMetinleri = {
     degistirir: {
       barkod_saglama:
         "The row is not skipped for this and the code replaces the valid barcode saved on the product: scanning the old barcode no longer finds it. Compare with the label. To keep the saved barcode, empty the cell",
+      barkod_rakam_degil:
+        "The row is not skipped for this and the code replaces the valid barcode saved on the product: scanning the old barcode no longer finds it, and this code works only if it is printed on the label. To keep the saved barcode, empty the cell",
       barkod_hane:
         "The row is not skipped for this and the code replaces the valid barcode saved on the product: scanning the old barcode no longer finds it. Compare with the label. To keep the saved barcode, empty the cell",
     },
@@ -512,10 +518,7 @@ export function iceSorunMetni(s: IceSorun, dil: SubeDili | string | null | undef
   return iceAktarmaMetinleri(dil).sorun[s.kod].replace(/\{(\w+)(?:\|([^|}]*)\|([^|}]*))?\}/g, (_, k: string, tek?: string, cok?: string) => {
     const v = p[k];
     if (k === "deger" && v === undefined) return s.deger ?? "";
-    if (k === "sonuc" && barkodKodu(s.kod)) {
-      const cumleler: Partial<Record<BarkodSorunu, string>> = iceAktarmaMetinleri(dil).barkodSonucu[(v as BarkodSonucu | undefined) ?? "yazilir"];
-      return cumleler[s.kod] ?? "";
-    }
+    if (k === "sonuc" && barkodKodu(s.kod)) return iceAktarmaMetinleri(dil).barkodSonucu[(v as BarkodSonucu | undefined) ?? "yazilir"][s.kod];
     if (s.kod === "dokum_tanindi" && k === "okunan") return dokumAciklamasi(p, dil);
     if (s.kod === "dokum_eski_fatura") {
       if (DOKUM_TUTARLARI.has(k)) return typeof v === "number" ? fiyatMetni(v, para, yerel) : iceAktarmaMetinleri(dil).bos;

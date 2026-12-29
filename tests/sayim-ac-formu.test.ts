@@ -287,3 +287,15 @@ test("yanıtı kaybolan açma aynı seçimle aynı numarayla yinelenir; seçim d
   await gonder(s);
   assert.equal(new Set(islemler.slice(1)).size, 3);
 });
+
+test("formdan çıkıp dönen kişi yeni sayım açar: eski numara taşınmaz", async () => {
+  // Next sayfadan çıkan formu saklar; o arada ilk sayım bitmiş ya da iptal edilmiş olabilir
+  const s = ac();
+  numaraSec(s, 1);
+  yanitKaybolur = true;
+  await gonder(s);
+  s.geriDon();
+  await gonder(s);
+  assert.deepEqual(acilan[1], acilan[0]);
+  assert.notEqual(islemler[1], islemler[0]);
+});

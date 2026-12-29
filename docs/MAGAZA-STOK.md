@@ -1019,7 +1019,9 @@ tek açık sayım kuralı ikinciyi zaten durduruyor ama kişiyi kendi açtığı
   istek numaranın kilidinde sıraya girer, veritabanında da şube ve numara tekildir. Yeni bölümle açılan sayımda ("Bölüm 3") bölüm de ikinci kez açılmaz.
 - Numara kişiye ve belgenin türüne bağlıdır: başkasının ya da başka türün numarası "bilgi geçersiz" ile reddedilir. Numarasız istek (eski sekme) eskisi gibi açar.
 - Yinelenen istekte "Bu numarayla belge var" uyarısı sorulmaz: bulunan belge ilk isteğin açtığı olabilir.
-- Sınır: numara açık formda durur. Form kapatılıp yeniden açılırsa ya da sayfa yenilenirse istek yenidir; açılmış belge listede görünür.
+- Yeni seçilen bölüm adıyla karşılaştırılır: kaybolan istek "1. bölüm"ü kaydettiyse yenilenen listeden seçilince de istek aynıdır.
+- Sınır: numara açık formda durur. Formdan çıkılınca (geri dönülse ve kutular dolu gelse de) ya da sayfa yenilenince istek yenidir: o arada listeden bitirilen
+  ya da iptal edilen ilk belge geri gelmez. Açılmış belge listede görünür; mal kabulde "Bu numarayla belge var" yine sorulur.
 
 Testler: `tests/acma-islemi.test.ts`, `tests/belge-acma-islemi-db.test.ts`, formlar `tests/mal-kabul-bolum-secimi.test.ts` ve `tests/sayim-ac-formu.test.ts`.
 

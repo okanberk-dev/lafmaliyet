@@ -120,7 +120,7 @@ const cogul = (n: number, tek: string, cok: string) => `${sayi(n, "en-GB")} ${n 
 
 /** Eksiye düşen ürünlerin bir kısmı iç depodayken (ya da oraya girecekken) malı hiçbir yerde görünmeyen `n` ürüne ne yapılacağı */
 const caresizTr = (n: number) => (n > 0 ? ` Kalan ${sayi(n, "tr-TR")} ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın.` : "");
-const caresizEn = (n: number) => (n > 0 ? ` For the other ${n === 1 ? "product" : cogul(n, "product", "products")}, complete the goods receipt for what arrived, or count ${n === 1 ? "it" : "them"}.` : "");
+const caresizEn = (n: number) => (n > 0 ? ` For the other ${n === 1 ? "product" : cogul(n, "product", "products")}, complete the goods receipt for what arrived, or count ${n === 1 ? "the product" : "them"}.` : "");
 
 const TR: StokOzetiMetinleri = {
   baslik: "Stok özeti",
@@ -262,7 +262,7 @@ const EN: StokOzetiMetinleri = {
   acilisYok: "Opening count not done yet",
   eksiUyarisi: (n, depoda) => {
     const bas = cogul(n, "product is", "products are") + " below zero on the Shop floor";
-    if (!depoda) return `${bas}. Sales don't stop: complete the goods receipt for what arrived, or count ${n === 1 ? "it" : "them"}.`;
+    if (!depoda) return `${bas}. Sales don't stop: complete the goods receipt for what arrived, or count ${n === 1 ? "the product" : "them"}.`;
     return `${bas}; ${depoda === n ? (n === 1 ? "it is" : "all of them are") : `${sayi(depoda, "en-GB")} of them ${depoda === 1 ? "is" : "are"}`} in the stockroom. Sales always come out of the Shop floor stock and don't stop: move the stockroom items to the Shop floor with a stock transfer.${caresizEn(n - depoda)}`;
   },
   eksiBekleyen: (n, cumle, kalan, depoda, depoyaGelen = 0) => {
@@ -276,7 +276,7 @@ const EN: StokOzetiMetinleri = {
         ...(depoda ? [`${cogul(depoda, "product is", "products are")} already in the stockroom: move ${onu(depoda)} with a stock transfer too.`] : []),
       ].join(" ") + caresizEn(caresiz);
     if (depoda) return `${bas} After that, ${cogul(depoda, "product is", "products are")} still below zero and in the stockroom: move ${depoda === 1 ? "it" : "them"} to the Shop floor with a stock transfer.${caresizEn(caresiz)}`;
-    return kalan ? `${bas} After that, ${cogul(kalan, "product is", "products are")} still below zero: complete the goods receipt for what arrived, or count ${kalan === 1 ? "it" : "them"}.` : bas;
+    return kalan ? `${bas} After that, ${cogul(kalan, "product is", "products are")} still below zero: complete the goods receipt for what arrived, or count ${kalan === 1 ? "the product" : "them"}.` : bas;
   },
   eksiListesi: "Show products below zero",
   depoTransferi: "Stock transfers",

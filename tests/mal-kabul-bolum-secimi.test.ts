@@ -189,3 +189,44 @@ test("bölümlü mal kabul, stok çıkışı ve transfer: yinelenen istek aynı 
     assert.equal(islemler[1], islemler[0], p.tur);
   }
 });
+
+test("formdan çıkıp dönen kişi yeni belge açar: eski numara taşınmaz, aynı belge no yeniden sorulur", async () => {
+  // Next sayfadan çıkan formu saklar, dönünce kutular dolu gelir; o arada belge listeden bitirilmiş ya da iptal edilmiş olabilir
+  const s = ac();
+  fatura(s, "F-1");
+  yanitKaybolur = true;
+  await gonder(s);
+  s.geriDon();
+  [yanitKaybolur, ayniBelgeler] = [false, [{ id: 77 }]];
+  await gonder(s);
+  assert.deepEqual([acilan.length, ayniSoru, gidilen.length], [1, 2, 0], "önce açılmış belgeyi söyler");
+  ayniBelgeler = [];
+  await gonder(s);
+  assert.notEqual(islemler[1], islemler[0]);
+  yanitKaybolur = true;
+  islemler.length = 0;
+  const t = ac({ tur: "transfer", ilkHedef: 4 });
+  await gonder(t);
+  t.geriDon();
+  await gonder(t);
+  assert.equal(new Set(islemler).size, 2);
+});
+
+test("yanıtı kaybolan istekte kaydedilen bölüm yenilenen listeden seçilince de aynı numara gider", async () => {
+  const s = ac();
+  duzeltme(s);
+  degistir(s, "fis-yer", "3");
+  degistir(s, "fis-bolum", "yeni-1");
+  yanitKaybolur = true;
+  await gonder(s);
+  // Sayfa yenilendi: "1. bölüm" artık kayıtlı bölümdür
+  s.ciz({ bolumler: { 3: [{ id: 91, ad: "1. bölüm" }] } });
+  await gonder(s);
+  degistir(s, "fis-bolum", "91");
+  await gonder(s);
+  assert.equal(new Set(islemler).size, 1);
+  s.ciz({ bolumler: { 3: [{ id: 91, ad: "1. bölüm" }, { id: 92, ad: "2. bölüm" }] } });
+  degistir(s, "fis-bolum", "92");
+  await gonder(s);
+  assert.equal(new Set(islemler).size, 2);
+});

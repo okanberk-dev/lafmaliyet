@@ -214,7 +214,8 @@ test("Stok özeti: uyarı ‘Tümü’ görünümünde de çıkar; listeye ve de
   assert.equal(ciz(veri()), "", "eksi yoksa uyarı yok");
   const tr = ciz(veri({ eksi: { urun: 3, depoda: 2 } }));
   assert.match(metin(tr), /Mağaza'da 3 ürün eksiye düştü; 2 ürün iç depoda var.*depo transferiyle Mağaza'ya taşıyın\. Kalan 1 ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın\./);
-  assert.match(metin(ciz(veri({ eksi: { urun: 3, depoda: 2 } }), "en")), /with a stock transfer\. For the other product, complete the goods receipt for what arrived, or count it\./);
+  assert.match(metin(ciz(veri({ eksi: { urun: 3, depoda: 2 } }), "en")), /with a stock transfer\. For the other product, complete the goods receipt for what arrived, or count the product\./);
+  assert.match(metin(ciz(veri({ eksi: { urun: 1, depoda: 0 } }), "en")), /complete the goods receipt for what arrived, or count the product\./);
   assert.match(metin(ciz(veri({ eksi: { urun: 3, depoda: 1 } }), "en")), /with a stock transfer\. For the other 2 products, complete the goods receipt for what arrived, or count them\./);
   assert.doesNotMatch(metin(ciz(veri({ eksi: { urun: 3, depoda: 3 } }))), /mal kabul/, "hepsi iç depodaysa mal kabul istenmez");
   assert.match(tr, /href="\/panel\/magaza\/stok\?durum=eksi&yer=magaza"/);
@@ -235,7 +236,7 @@ test("Stok özeti: uyarı ‘Tümü’ görünümünde de çıkar; listeye ve de
   // Karşılamadığı ürünler: iç depodakine transfer, orada olmayana mal kabul
   const ikiCare = { urun: 4, depoda: 2, bekleyen: bekleyen(1, 12) };
   assert.match(metin(ciz(veri({ eksi: ikiCare }))), /2 ürün iç depoda var: depo transferiyle Mağaza'ya taşıyın\. Kalan 1 ürün için gelen malın mal kabulünü tamamlayın ya da ürünleri sayın\./);
-  assert.match(metin(ciz(veri({ eksi: ikiCare }), "en")), /move them to the Shop floor with a stock transfer\. For the other product, complete the goods receipt for what arrived, or count it\./);
+  assert.match(metin(ciz(veri({ eksi: ikiCare }), "en")), /move them to the Shop floor with a stock transfer\. For the other product, complete the goods receipt for what arrived, or count the product\./);
   const kalan = ciz(veri({ eksi: { urun: 3, depoda: 2, bekleyen: bekleyen(1, 12) } }));
   assert.match(metin(kalan), /bekleniyor\. Ondan sonra da eksi kalan 2 ürün iç depoda var: depo transferiyle Mağaza'ya taşıyın\./);
   assert.doesNotMatch(metin(kalan), /mal kabul/);
