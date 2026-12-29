@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { gecenOkutmalar, okutmaParcalari } from "../src/lib/perakende/bolunen-okutma";
+import { gecenOkutmalar, okutmaParcalari, parcalarinAsillari } from "../src/lib/perakende/bolunen-okutma";
 
 test("verilen sırayla dolar, en çok bir okutma bölünür", () => {
   const l = [{ id: "yeni", adet: 2 }, { id: "orta", adet: 5 }, { id: "eski", adet: 3 }];
@@ -24,4 +24,6 @@ test("bölünen okutmanın parçaları iç içe çözülür; bölünmemişin par
   assert.deepEqual(okutmaParcalari(kayitlar, "a"), ["a11", "a12", "a2"]);
   assert.deepEqual(okutmaParcalari(kayitlar, "a2"), ["a2"]);
   assert.deepEqual(okutmaParcalari(null, "a"), ["a"]);
+  assert.deepEqual(Object.fromEntries(parcalarinAsillari(kayitlar)), { a1: "a", a2: "a", a11: "a", a12: "a" }, "parçanın parçası da ilk asıla çıkar");
+  assert.equal(parcalarinAsillari(null).size, 0);
 });

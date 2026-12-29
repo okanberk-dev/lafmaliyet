@@ -26,6 +26,14 @@ export function gecenOkutmalar(okutmalar: readonly { id: string; adet: number }[
   return { tam, bolunen: null };
 }
 
+/** Bölünmeyle yazılmış okutmaların ilk asılı (parçası da bölünmüşse en baştaki): dosyanın satırları bununla sayılır */
+export function parcalarinAsillari(kayitlar: readonly { bolunen?: BolunenOkutma }[] | null | undefined): Map<string, string> {
+  const out = new Map<string, string>();
+  // Kayıtlar yapılış sırasıyladır: asıl, parçasından önce bölünmüştür
+  for (const { bolunen: b } of kayitlar ?? []) if (b) for (const x of [b.kalan, b.gecen]) out.set(x, out.get(b.asil) ?? b.asil);
+  return out;
+}
+
 /** Okutmanın bugünkü parçaları: bölünmemişse kendisi. Parçası da bölünmüşse onun parçaları; düzeltme geri alınmış olsa da bölünme durur */
 export function okutmaParcalari(kayitlar: readonly { bolunen?: BolunenOkutma }[] | null | undefined, id: string): string[] {
   const b = kayitlar?.find((x) => x.bolunen?.asil === id)?.bolunen;

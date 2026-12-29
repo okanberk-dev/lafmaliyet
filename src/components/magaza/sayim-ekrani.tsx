@@ -1269,6 +1269,7 @@ export function SayimEkrani({
       // İlk okutulan yanlış kodla eklenen adet yeniden bilinmeyen barkod olurdu
       const barkod = enYeni.urunId === undefined ? enYeni.barkod : (urun?.barkod ?? "");
       if (enYeni.urunId !== undefined && !barkod) return;
+      // Geri alma ve ekleme aynı anı taşır: sunucu adet değişikliğini bundan tanır (okutma o arada bölündüyse ikisi birlikte reddedilir)
       const zaman = new Date().toISOString();
       const eklendi = Date.now();
       const ogeler: KuyrukOgesi[] = plan.geriAl.flatMap((id) => {

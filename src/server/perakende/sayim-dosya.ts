@@ -38,6 +38,7 @@ import {
   type SayimPlanBaglami,
   type SayimPlani,
 } from "@/lib/perakende/sayim-dosya";
+import { okutmaParcalari, parcalarinAsillari } from "@/lib/perakende/bolunen-okutma";
 import { KISI_ADI_EN_COK, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import type { Capability } from "@/lib/roles";
@@ -214,9 +215,10 @@ async function dosyaOku(is: DosyaIsi, dosya: SayimDosyaGirdisi | null | undefine
 
 /**
  * Bu dosyanın bu belgedeki asıl olayları (geri alma değil) ve geri alınmışları; `elle`: dosyayla birlikte değil, başka cihazdan
- * tek başına geri alınmış ya da adedi düzeltilmiş olanlar
+ * tek başına geri alınmış ya da adedi düzeltilmiş olanlar. Bir kısmı doğru ürüne geçmiş satırın durumu parçalarınındır: hepsini
+ * dosya geri aldıysa satır da dosyayla geri alınmıştır, yeniden yüklenir. `baskaGeriAlan`: geri alması başka cihazda duranlar
  */
-async function dosyaOlaylari(ex: Exec, belgeId: number, cihaz: string) {
+async function dosyaOlaylari(ex: Exec, { id: belgeId, barkodDuzeltmeleri }: Pick<Belge, "id" | "barkodDuzeltmeleri">, cihaz: string) {
   const o = s.magazaStokOkutmalari;
   const asillar = await ex
     .select({ id: o.id, adet: o.adet, barkod: o.barkod, barkodNorm: o.barkodNorm, urunId: o.urunId, bolum: o.bolum, cihazAdi: o.cihazAdi })
@@ -227,7 +229,10 @@ async function dosyaOlaylari(ex: Exec, belgeId: number, cihaz: string) {
     asillar.map((a) => a.id),
     (ids) => ex.select({ g: o.geriAlinan, cihaz: o.cihaz }).from(o).where(and(eq(o.belgeId, belgeId), inArray(o.geriAlinan, ids))),
   );
-  return { asillar, geriAlinmis: new Set(geriler.map((r) => r.g!)), elle: new Set(geriler.filter((r) => r.cihaz !== cihaz).map((r) => r.g!)) };
+  const geriAlinmis = new Set(geriler.map((r) => r.g!));
+  const baskaGeriAlan = new Set(geriler.filter((r) => r.cihaz !== cihaz).map((r) => r.g!));
+  const dosyayla = (id: string) => okutmaParcalari(barkodDuzeltmeleri, id).every((x) => geriAlinmis.has(x) && !baskaGeriAlan.has(x));
+  return { asillar, geriAlinmis, baskaGeriAlan, elle: new Set([...baskaGeriAlan].filter((id) => !dosyayla(id))) };
 }
 
 /**
@@ -283,12 +288,12 @@ async function baglamOku(is: DosyaIsi, ex: Exec, b: Belge, okunan: readonly Okun
   // Telefonun okutmasıyla aynı anahtar: normalleştirilmiş barkod, yoksa okunan ham kod
   const kod = sql<string>`coalesce(${o.barkodNorm}, ${o.barkod})`;
   const bekleyenler = is.belge === "mal_kabul" ? await ex.select({ kod, ...adetler }).from(o).where(and(eq(o.belgeId, b.id), isNull(o.urunId))).groupBy(kod) : null;
-  const onceki = await dosyaOlaylari(ex, b.id, cihaz);
+  const onceki = await dosyaOlaylari(ex, b, cihaz);
   const mevcut = new Map(toplamlar.map((r) => [r.urunId!, sayiya(r)]));
   const bekleyen = bekleyenler && new Map(bekleyenler.map((r) => [r.kod, sayiya(r)]));
   // Dosyanın elle geri alınan satırının eksisi başka cihazındır ama başka kaynağın adedi değildir: "zaten var" uyarısını örtmesin
   for (const a of onceki.asillar) {
-    if (!onceki.elle.has(a.id)) continue;
+    if (!onceki.baskaGeriAlan.has(a.id)) continue;
     const m = a.urunId !== null ? mevcut.get(a.urunId) : bekleyen?.get(a.barkodNorm ?? a.barkod ?? "");
     if (m) m.baska += a.adet;
   }
@@ -451,21 +456,22 @@ async function uygula(is: DosyaIsi, kisi: StokKisisi, subeId: string, belgeId: n
 
 /**
  * Bu sayıma yüklenmiş dosyalar (olayların dosya anahtarından): adı, son yükleyen ve anı, sayılan (geri alınmamış) ve geri
- * alınmış satırı, durumu. Belgenin her durumunda okunur (yalnız `stok.onay`, yalnız açılış sayımı); en eski yükleme önce
+ * alınmış satırı, durumu. Bir kısmı doğru ürüne geçmiş satır yine bir satırdır, parçası durdukça sayılır. Belgenin her durumunda
+ * okunur (yalnız `stok.onay`, yalnız açılış sayımı); en eski yükleme önce
  */
 async function dosyalar(is: DosyaIsi, kisi: StokKisisi, subeId: string, belgeId: number, db: DB): Promise<SayimDosyasi[]> {
   const { belge } = await dosyaKapisi(is, db, kisi, subeId, belgeId, false);
   const o = s.magazaStokOkutmalari;
   const asil = sql`${o.geriAlinan} is null`;
-  const geriAlinmis = sql`exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)`;
+  const satiri = sql`coalesce(${JSON.stringify(Object.fromEntries(parcalarinAsillari(belge.barkodDuzeltmeleri)))}::jsonb ->> ${o.id}::text, ${o.id}::text)`;
   const rows = await db
     .select({
       cihaz: o.cihaz,
       ad: sql<string | null>`(array_agg(${o.cihazAdi} order by ${o.varisAt} desc) filter (where ${asil}))[1]`,
       yukleyen: sql<string | null>`(array_agg(${o.kisiAdi} order by ${o.varisAt} desc) filter (where ${asil}))[1]`,
       an: sql<Date | null>`max(${o.varisAt}) filter (where ${asil})`,
-      satir: sql<number>`count(*) filter (where ${asil} and not ${geriAlinmis})::int`,
-      geriAlinan: sql<number>`count(*) filter (where ${asil} and ${geriAlinmis})::int`,
+      satir: sql<number>`(count(distinct ${satiri}) filter (where ${asil} and not exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)))::int`,
+      hepsi: sql<number>`(count(distinct ${satiri}) filter (where ${asil}))::int`,
     })
     .from(o)
     .where(and(eq(o.belgeId, belge.id), sql`starts_with(${o.cihaz}, 'dosya:')`))
@@ -478,7 +484,7 @@ async function dosyalar(is: DosyaIsi, kisi: StokKisisi, subeId: string, belgeId:
       yukleyen: r.yukleyen,
       an: r.an ? new Date(r.an).toISOString() : null,
       satir: Number(r.satir),
-      geriAlinan: Number(r.geriAlinan),
+      geriAlinan: Number(r.hepsi) - Number(r.satir),
       durum: Number(r.satir) > 0 ? ("yuklendi" as const) : ("geri_alindi" as const),
     }))
     .sort((a, b) => (a.an ?? "").localeCompare(b.an ?? "") || a.cihaz.localeCompare(b.cihaz));
@@ -500,7 +506,7 @@ async function geriAl(is: DosyaIsi, kisi: StokKisisi, subeId: string, belgeId: n
     await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     acikMi(is, b);
-    const { asillar, geriAlinmis } = await dosyaOlaylari(tx, b.id, anahtar);
+    const { asillar, geriAlinmis } = await dosyaOlaylari(tx, b, anahtar);
     if (!asillar.length) throw new UserError(is.yok);
     const kalan = asillar.filter((a) => !geriAlinmis.has(a.id) && a.adet > 0);
     const dosyaAdi = asillar[asillar.length - 1].cihazAdi ?? anahtar;
@@ -513,8 +519,10 @@ async function geriAl(is: DosyaIsi, kisi: StokKisisi, subeId: string, belgeId: n
       olaylar: kalan.map((a) => ({ id: uuidBicimi(sha256(geriAlmaTohumu(a.id))), barkod: a.barkod, urunId: a.urunId, adet: -a.adet, geriAlinan: a.id, bolum: a.bolum, not: null, zaman: varis })),
     };
     const r = await olaylariYazIslemde(tx, b, b.branchId, g, { cihaz: anahtar, cihazAdi: dosyaAdi, kuyrukta: 0 }, yazar, { butun: true, dosya: true });
-    await gecmiseYaz(tx, kisi, b.branchId, is.gecmis.geriAlindi, `${belgeEtiketi(b)}: ${dosyaAdi}; ${r.yazilan} satır geri alındı`);
-    return { dosyaAdi, geriAlinan: r.yazilan };
+    const asillari = parcalarinAsillari(b.barkodDuzeltmeleri);
+    const geriAlinan = r.yazilan && new Set(kalan.map((a) => asillari.get(a.id) ?? a.id)).size;
+    await gecmiseYaz(tx, kisi, b.branchId, is.gecmis.geriAlindi, `${belgeEtiketi(b)}: ${dosyaAdi}; ${geriAlinan} satır geri alındı`);
+    return { dosyaAdi, geriAlinan };
   });
 }
 

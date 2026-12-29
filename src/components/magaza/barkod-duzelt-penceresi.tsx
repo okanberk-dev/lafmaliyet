@@ -76,6 +76,8 @@ export function BarkodDuzeltPenceresi({
   const [bolumId, setBolumId] = useState<number | null | undefined>("kod" in konu ? undefined : konu.bolumId);
   /** Yanlış üründe seçilen doğru ürün: adet ya da bölüm değişince önizlemesi yenilenir */
   const [secilen, setSecilen] = useState<DuzeltmeUrunu | null>(null);
+  /** Kutudaki seçimin bugünkü hâli: arama yoldayken değişen adet ya da bölüm önizlemeye girsin */
+  const guncel = useRef({ adet, bolumId, secilen });
   const tazeleme = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   /** Son isteğin sırası: geç gelen yanıt sonra okutulanın yerine geçmez */
   const istek = useRef(0);
@@ -104,7 +106,8 @@ export function BarkodDuzeltPenceresi({
   const secim = secimi(adet, bolumId);
 
   /** Ürünün önizlemesi; geçirilemezse nedeni */
-  const onizle = async (urunId: number, s: Secim | { hata: string } = secim): Promise<{ onizleme: DuzeltmeOnizlemesi } | { hata: string }> => {
+  const onizle = async (urunId: number): Promise<{ onizleme: DuzeltmeOnizlemesi } | { hata: string }> => {
+    const s = secimi(guncel.current.adet, guncel.current.bolumId);
     if ("hata" in s) return s;
     if (!(await bekleyenleriGonder().catch(() => false))) return { hata: m.bekleyen };
     const r = await magazaBarkodDuzeltmesiniOnizle(belgeId, { ...s, urunId }).catch(() => null);
@@ -126,10 +129,14 @@ export function BarkodDuzeltPenceresi({
     }
     return neden;
   };
-  const sec = async (u: DuzeltmeUrunu, guncelMi: () => boolean, s?: Secim | { hata: string }) => {
+  const urunSec = (u: DuzeltmeUrunu | null) => {
+    guncel.current.secilen = u;
+    setSecilen(u);
+  };
+  const sec = async (u: DuzeltmeUrunu, guncelMi: () => boolean) => {
     if (u.id === kaynakUrunId) return hataMetni(magazaHata.tr.belge.duzeltme.ayniUrun, dil);
-    if (kaynakUrunId !== null && guncelMi()) setSecilen(u);
-    const r = await onizle(u.id, s);
+    if (kaynakUrunId !== null && guncelMi()) urunSec(u);
+    const r = await onizle(u.id);
     if ("hata" in r) return r.hata;
     if (guncelMi()) setOnizleme(r.onizleme);
     return null;
@@ -138,7 +145,7 @@ export function BarkodDuzeltPenceresi({
     const q = metin.trim();
     if (!q || yaziliyor) return undefined;
     setSonuc(null);
-    setSecilen(null);
+    urunSec(null);
     let bulunan = q;
     const neden = await sor(async (guncelMi) => {
       const r = await magazaDuzeltmeUrunleri(belgeId, q);
@@ -173,7 +180,9 @@ export function BarkodDuzeltPenceresi({
   const degistir = (metin: string | null, bolum: number | null | undefined) => {
     setAdet(metin);
     setBolumId(bolum);
-    if (!secilen) {
+    guncel.current = { ...guncel.current, adet: metin, bolumId: bolum };
+    const urun = guncel.current.secilen;
+    if (!urun) {
       setHata(null);
       return;
     }
@@ -183,7 +192,7 @@ export function BarkodDuzeltPenceresi({
     setAraniyor(true);
     setHata(null);
     clearTimeout(tazeleme.current);
-    tazeleme.current = setTimeout(() => void sor((guncelMi) => sec(secilen, guncelMi, secimi(metin, bolum))), TAZELEME_MS);
+    tazeleme.current = setTimeout(() => void sor((guncelMi) => sec(urun, guncelMi)), TAZELEME_MS);
   };
 
   const onayla = () => {
@@ -212,7 +221,7 @@ export function BarkodDuzeltPenceresi({
   const baskaUrun = () => {
     clearTimeout(tazeleme.current);
     istek.current++;
-    setSecilen(null);
+    urunSec(null);
     setOnizleme(null);
     setAraniyor(false);
     setHata(null);

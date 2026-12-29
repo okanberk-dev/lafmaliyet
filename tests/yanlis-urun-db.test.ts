@@ -354,6 +354,22 @@ describe("yanlış okutulan ürünü düzeltme, veritabanında", { skip: !SERVER
     cerezler.clear();
   });
 
+  test("kamera listesinde bekleyen yeni adet (geri alma ve ekleme aynı anda): okutma bölündüyse ikisi de koduyla reddedilir, geçen adet kaybolmaz", async () => {
+    const { m, belge, asil } = await senaryo();
+    await gecir(m.personel, belge, m.yanlis, m.dogru, { adet: 4 });
+    const an = (sn: number) => new Date(Date.now() + sn).toISOString();
+    // Eksiye iki kez basıldı: 10 yerine 9, sonra 9 yerine 8; arada başka ürün okutuldu
+    const [dokuz, sekiz] = [olay(YANLIS, 9, { zaman: an(-300) }), olay(YANLIS, 8, { zaman: an(-100) })];
+    const baska = olay(UCUNCU, 1, { zaman: an(-200) });
+    const r = await okut(m.mudur, belge, "telefon-2", olay(YANLIS, -10, { geriAlinan: asil, zaman: dokuz.zaman }), dokuz, baska, olay(YANLIS, -9, { geriAlinan: dokuz.id, zaman: sekiz.zaman }), sekiz);
+    assert.deepEqual(r.reddedilen.map((x) => x.neden), Array(4).fill("okutma_bolundu"));
+    assert.deepEqual(r.sonuclar.map((x) => [x.id, x.durum]), [[baska.id, "yazildi"]]);
+    assert.deepEqual(await adetler(belge), { [m.yanlis]: 6, [m.dogru]: 7, [m.ucuncu]: 1, toplam: 14 });
+    // Geri alıp sonra yeniden okutmak adet değişikliği değildir
+    await okut(m.mudur, belge, "telefon-2", olay(YANLIS, -10, { geriAlinan: asil, zaman: an(-50) }), olay(YANLIS, 2, { zaman: an(-10) }));
+    assert.deepEqual(await adetler(belge), { [m.yanlis]: 2, [m.dogru]: 3, [m.ucuncu]: 1, toplam: 6 });
+  });
+
   test("belge tamamlandıktan sonra gelen geri alma: yazılmayan okutmalar kaydında iki ürün de kendi adediyle", async () => {
     const { m, belge, asil } = await senaryo();
     await gecir(m.personel, belge, m.yanlis, m.dogru, { adet: 4 });
@@ -373,6 +389,15 @@ describe("yanlış okutulan ürünü düzeltme, veritabanında", { skip: !SERVER
     const yeniAdet = { olayId: x.asil, yeniAdet: 8, geriAlmaId: randomUUID(), yeniOlayId: randomUUID(), cihaz: "telefon-2", zaman: an, gonderim: an };
     for (let i = 0; i < 2; i++) await red(b.adetDuzelt(x.m.mudur, x.belge, yeniAdet, db), BELGE_KAPALI);
     assert.deepEqual(((await belgeOku(x.belge)).kasaBildirimleri?.yazilmayan?.cihazlar ?? []).flatMap((c) => c.satirlar), [[YANLIS, x.m.yanlis, -2]], "10 yerine 8");
+
+    // Geçen 4 daha önce geri alınmış: belgede 6 duruyor, yeni adet 8 ise eksik 2'dir
+    const y = await senaryo();
+    await gecir(y.m.personel, y.belge, y.m.yanlis, y.m.dogru, { adet: 4 });
+    const gecen = canli(await okutmalar(y.belge)).find((o) => o.adet === 4)!;
+    await okut(y.m.personel, y.belge, "telefon-1", olay(YANLIS, -4, { geriAlinan: gecen.id }));
+    await b.belgeyiTamamla(y.m.personel, y.belge, db);
+    await red(b.adetDuzelt(y.m.mudur, y.belge, { ...yeniAdet, olayId: y.asil, geriAlmaId: randomUUID(), yeniOlayId: randomUUID() }, db), BELGE_KAPALI);
+    assert.deepEqual(((await belgeOku(y.belge)).kasaBildirimleri?.yazilmayan?.cihazlar ?? []).flatMap((c) => c.satirlar), [[YANLIS, y.m.yanlis, 2]], "6 yerine 8");
   });
 
   test("yanıtı kaybolan istek aynı kimlikle yeniden gelir: bir kez böler; geri alınmışsa ne olduğunu söyler", async () => {
@@ -517,6 +542,7 @@ describe("yanlış okutulan ürünü düzeltme, veritabanında", { skip: !SERVER
     const kaynak = await dz.duzeltmeKaynagi(m.personel, sayim, m.yanlis, db);
     assert.deepEqual(kaynak.bolumler, [{ id: m.raflar[0], ad: "Raf A1", adet: null }, { id: m.raflar[1], ad: "Raf A2", adet: null }]);
     await red(dz.barkodDuzeltmesiniOnizle(m.personel, sayim, { kaynakUrunId: m.yanlis, urunId: m.dogru, adet: 5, bolumId: m.raflar[1] }, db), M.bolumdeYetmiyor);
+    for (const bolumId of [m.raflar[1], null]) await red(dz.barkodDuzeltmesiniOnizle(m.personel, sayim, { kaynakUrunId: m.yanlis, urunId: m.dogru, bolumId }, db), M.gecersiz);
     const { onizleme, sonuc, id } = await gecir(m.personel, sayim, m.yanlis, m.dogru, { adet: 4, bolumId: m.raflar[0] });
     const metin = JSON.stringify([kaynak, onizleme, sonuc, (await durum(m.personel, m, sayim)).duzeltmeler, await geriAl(m.personel, sayim, id)]);
     for (const x of ["7331", "8442", "beklenen", "fark", "stok\"", "fiyat", "bakiye"]) assert.ok(!metin.includes(x), x);
@@ -569,8 +595,54 @@ describe("yanlış okutulan ürünü düzeltme, veritabanında", { skip: !SERVER
     assert.deepEqual(await adetler(belge), { [m.yanlis]: 6, [m.dogru]: 7, toplam: 13 });
     await yukle().catch((e: Error) => assert.equal(e.constructor.name, "UserError", e.message));
     assert.deepEqual(await adetler(belge), { [m.yanlis]: 6, [m.dogru]: 7, toplam: 13 }, "yeniden yükleme yazmaz");
-    await sd.malKabulDosyasiniGeriAl(m.mudur, m.id, belge, ilk.cihaz, db);
+    const listede = async () => (await sd.malKabulDosyalari(m.mudur, m.id, belge, db)).map((x) => [x.satir, x.geriAlinan, x.durum]);
+    assert.deepEqual(await listede(), [[2, 0, "yuklendi"]], "bölünen satır listede yine bir satırdır");
+    assert.equal((await sd.malKabulDosyasiniGeriAl(m.mudur, m.id, belge, ilk.cihaz, db)).geriAlinan, 2);
     assert.deepEqual(await adetler(belge), { toplam: 0 });
+    assert.deepEqual(await listede(), [[0, 2, "geri_alindi"]]);
+    // Geri alınan dosya yeniden yüklenir: bölünmüş satırı da
+    const o = await sd.malKabulDosyasiOnizle(m.mudur, m.id, belge, dosya, db);
+    assert.ok(o.tur === "onizleme");
+    assert.deepEqual(o.satirlar.map((x) => [x.adet, x.durum, x.yazilir]), [[10, "gecerli", true], [3, "gecerli", true]]);
+    await yukle();
+    assert.deepEqual(await adetler(belge), { [m.yanlis]: 10, [m.dogru]: 3, toplam: 13 });
+  });
+
+  test("dosyadan eklenen satırın bölünen bir parçası telefonda geri alındıysa: dosya geri alınıp yeniden yüklenince o satır yazılmaz, elle değiştiği yazar", async () => {
+    const m = await magaza();
+    const belge = await malKabul(m);
+    const dosya = { ad: "ceki.csv", bayt: new TextEncoder().encode(`barkod;adet\n${YANLIS};10\n`) };
+    const onizle = async () => {
+      const o = await sd.malKabulDosyasiOnizle(m.mudur, m.id, belge, dosya, db);
+      assert.ok(o.tur === "onizleme");
+      return o;
+    };
+    const ilk = await sd.malKabulDosyasiUygula(m.mudur, m.id, belge, dosya, { ozet: (await onizle()).ozet }, db);
+    await gecir(m.personel, belge, m.yanlis, m.dogru, { adet: 4 });
+    const gecen = canli(await okutmalar(belge)).find((x) => x.urunId === m.dogru)!;
+    await okut(m.personel, belge, "telefon-1", olay(YANLIS, -4, { geriAlinan: gecen.id }));
+    await sd.malKabulDosyasiniGeriAl(m.mudur, m.id, belge, ilk.cihaz, db);
+    assert.deepEqual((await onizle()).satirlar.map((x) => [x.yazilir, x.sorunlar.map((y) => y.kod)]), [[false, ["elle_degisti"]]]);
+  });
+
+  test("ürünü ekleyen içe aktarma, okutmaları başka ürüne geçmişken geri alınırsa ürün arşivlenmez: düzeltme geri alınınca okutmalar satıştaki ürüne döner", async () => {
+    const ice = await import("../src/server/perakende/ice-aktarma");
+    const m = await magaza();
+    const YENI = "8680000000044";
+    const bayt = new TextEncoder().encode(`SKU,Barcode,Name,Price (KES),Category\nYENI-1,${YENI},Aktarılan ürün,500,Ev\n`);
+    const o = await ice.iceAktarmaOnizle(ana, m.id, { ad: "urunler.csv", bayt }, db);
+    assert.ok(o.tur === "onizleme", JSON.stringify(o).slice(0, 400));
+    const { aktarmaId } = await ice.iceAktarmaUygula(ana, m.id, o.aktarmaId, o.planOzeti, db);
+    const [yeni] = await db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(and(eq(s.perakendeUrunler.branchId, m.id), eq(s.perakendeUrunler.barkod, YENI)));
+    const belge = await malKabul(m);
+    await okut(m.personel, belge, "telefon-1", olay(YENI, 5));
+    const { id } = await gecir(m.personel, belge, yeni.id, m.dogru);
+    const g = await ice.iceAktarmaGeriAlOnizle(ana, m.id, aktarmaId, db);
+    assert.deepEqual([g.arsivlenen, g.atlanan.stok], [0, 1], "belgede geçiyor");
+    // Düzeltme geri alınırsa ürün yine kullanılmıştır; okutması da geri alınmadıkça
+    await geriAl(m.personel, belge, id);
+    assert.deepEqual(await adetler(belge), { [yeni.id]: 5, toplam: 5 });
+    assert.equal((await ice.iceAktarmaGeriAlOnizle(ana, m.id, aktarmaId, db)).arsivlenen, 0);
   });
 
   test("sonradan bağlanan okutma: geçtikten sonra barkodu başka ürüne verilse de yerinde kalır, geri alınınca ürününe döner", async () => {

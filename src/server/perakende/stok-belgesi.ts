@@ -816,7 +816,8 @@ const geriAlinabilirBag = () => and(isNotNull(s.magazaStokOkutmalari.baglandiAt)
 
 /**
  * Stokta kullanılan ürünler: belge satırında ya da okutmada geçenler. Yalnız sonradan bağlanan okutması olan ve belgeleri hâlâ
- * okutmaya açık ürün kullanılmış sayılmaz (içe aktarma geri alınınca okutmalar yeniden bekler: `baglananOkutmalariBeklet`)
+ * okutmaya açık ürün kullanılmış sayılmaz (içe aktarma geri alınınca okutmalar yeniden bekler: `baglananOkutmalariBeklet`).
+ * Okutmaları doğru ürüne geçirilmiş yanlış ürün de kullanılmıştır: düzeltme geri alınınca okutmalar ona döner
  */
 // dışa açık: yalnız src/server/perakende/* kullanır
 export async function stoktaKullanilanUrunler(db: Exec, ids: readonly number[]): Promise<Set<number>> {
@@ -829,6 +830,9 @@ export async function stoktaKullanilanUrunler(db: Exec, ids: readonly number[]):
     for (const r of await db.selectDistinct({ id: sr.urunId }).from(sr).where(inArray(sr.urunId, parti))) out.add(r.id);
     for (const r of await db.selectDistinct({ id: o.urunId }).from(o).innerJoin(b, eq(b.id, o.belgeId)).where(and(inArray(o.urunId, parti), sql`not (${geriAlinabilirBag()})`))) if (r.id != null) out.add(r.id);
   }
+  const aranan = new Set(ids);
+  const duzeltilenler = await db.select({ l: b.barkodDuzeltmeleri }).from(b).where(sql`jsonb_path_exists(${b.barkodDuzeltmeleri}, '$[*] ? (exists(@.kaynakUrunId) && !exists(@.geri))')`);
+  for (const x of duzeltilenler.flatMap((r) => r.l ?? [])) if (!x.geri && x.kaynakUrunId !== undefined && aranan.has(x.kaynakUrunId)) out.add(x.kaynakUrunId);
   return out;
 }
 
@@ -1211,9 +1215,23 @@ export async function olaylariYazIslemde(
   const satirlar: (typeof t.$inferInsert)[] = [];
   // Bölünmüş okutmanın geri almasının ikinci ve sonraki satırları: gönderimde olayları yok
   const ekSatirlar = new Set<string>();
+  // Telefonun kamera listesinde değişen adet, geri alma ve ekleme olarak aynı anla gelir (sayim-ekrani.tsx › adetAyarla). Okutma bu
+  // arada bölündüyse yeni adet hangi parçanın, bilinemez: ikisi de, üstüne yapılan değişiklikler de reddedilir
+  const bolundu = new Set<string>();
+  if (!butun && !secenek.dosya && !kisiler) {
+    const durur = (id: string) => parcalariOf(id).length > 1 && parcalariOf(id).some((x) => !geriAlinmis.has(x));
+    for (const grup of Map.groupBy(yeni, (o) => o.zaman.getTime()).values()) {
+      const ekler = grup.some((o) => !o.geriAlinan);
+      if (grup.some((o) => o.geriAlinan && (bolundu.has(o.geriAlinan) || (ekler && durur(o.geriAlinan))))) for (const o of grup) bolundu.add(o.id);
+    }
+  }
   // Anı belgenin açılışına çekilen olaylar (cihazın saati kuyruktayken düzelmiş): işlem geçmişine düşer
   const kirpilan = new Set<string>();
   for (const o of yeni) {
+    if (bolundu.has(o.id)) {
+      red(o.id, "okutma_bolundu");
+      continue;
+    }
     const zaman = secenek.dosya ? olayAni(o.zaman, varis, varis) : olayAni(o.zaman, g.gonderim, varis, b.acildiAt);
     if (!secenek.dosya && zaman.getTime() > olayAni(o.zaman, g.gonderim, varis).getTime()) kirpilan.add(o.id);
     const ortak = { belgeId: b.id, ...bolumuOf(o), not: o.not, kisiId: yazar.kisiId, kisiAdi: kisiler?.get(o.id) ?? yazar.kisiAdi, cihaz: cihaz.cihaz, cihazAdi: cihaz.cihazAdi, zaman, istemciZamani: o.zaman, varisAt: varis, gec };
@@ -1362,7 +1380,8 @@ async function yazilmayanKaydet(tx: Tx, b: Belge, cihazlar: YazilmayanCihaz[]): 
  * Kapanmış belgeye gelen okutmalar belgeye girmez, ama barkodu, ürünü ve adediyle belgenin kaydına geçer (docs/MAGAZA-STOK.md ›
  * Yazılmayan okutmalar). Belgenin sürümü, satırları ve değişme anı aynı kalır. Belge satırı kilitli okunmuş olmalı. Geri alma
  * açık belgenin kurallarıyla sayılır: bölünmüş okutmanınki duran parçalarının her birinden (kendi ürünü ve adediyle) düşer, elle
- * yeni adet verilmişse parçalara bölünmez, okutulan ürünün farkı yazılır. Kayıtta gösterilecek okutma varsa true
+ * yeni adet verilmişse parçalara bölünmez, duran parçaların toplamıyla farkı okutulan ürüne yazılır. Kayıtta gösterilecek okutma
+ * varsa true
  */
 async function yazilmayanlariYaz(tx: Tx, b: Belge, subeId: string, gelen: Gonderim["olaylar"], cihaz: { cihaz: string; cihazAdi: string | null }, an: Date, duzeltme = false): Promise<boolean> {
   const o = s.magazaStokOkutmalari;
@@ -1415,7 +1434,7 @@ async function yazilmayanlariYaz(tx: Tx, b: Belge, subeId: string, gelen: Gonder
         barkod: norm ?? urun?.barkod ?? null,
         // Başka şubenin ürünü ya da silinmiş ürün kimliğiyle durur: adedi yine kayda geçer
         urunId: urun?.id ?? (norm ? eslesen.get(norm)?.id : undefined) ?? (norm ? null : x.urunId),
-        adet: x.adet,
+        adet: yeniAdetli && x.geriAlinan && duranlari(x.geriAlinan).length ? -duranlari(x.geriAlinan).reduce((n, id) => n + duran.get(id)!, 0) : x.adet,
         ...(x.geriAlinan ? { asil: { iz: okutmaIzi(x.geriAlinan), belgede: belgedeki(asil, x.adet) } } : {}),
       };
     }),

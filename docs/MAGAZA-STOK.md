@@ -282,11 +282,18 @@ eylemler `src/server/actions/magaza-barkod-duzeltme.ts`, pencere `src/components
   listelerinde ve Son okutmalar'da görünmez. Bir düzeltme en çok bir okutmayı böler. Hangi okutmanın hangi parçalara ayrıldığı düzeltmenin
   kaydındadır (`bolunen`).
 - **Birden çok bölüm:** bir kısmı geçecekse hangi bölümden geçeceği sorulur (Bölümsüz de bir seçenektir), sunucu bölümsüz isteği reddeder.
-  Hepsi geçecekse sorulmaz: her okutma kendi bölümünde kalır. Bölüm sayımında bölümün adedi yazmaz.
+  Hepsi geçecekse sorulmaz: her okutma kendi bölümünde kalır. Bölüm sayımında bölümün adedi yazmaz; bölüm
+  adetsiz sorulamaz.
 - **İkinci kez geçmez:** düzeltmeyle gelmiş okutma yeniden düzeltilmez; pencere kaçının geçirilebileceğini yazar. Önce ilk düzeltme geri alınır.
 - **Başka telefonda bekleyen geri alma:** bölünen okutmanın geri alması duran bütün parçalarını, her birini kendi ürününden geri alır; telefon tek
   yanıt ve iki ürünün toplamını alır. Bekleyen yeni adet 0 ise aynıdır; başka bir sayıysa hangi parçanın olduğu bilinemez, "bölündü" nedeniyle
-  reddedilir ve telefonda görünür. Belge kapandıysa ikisi de "yazılmayan okutmalar"a geçer. Bölümü değiştirme parçalara uygulanır.
+  reddedilir ve telefonda görünür. Kameranın listesinde değişen adet geri alma ve ekleme olarak, ikisi aynı anla gider: aynı kural onda da
+  işler, ikisi birlikte reddedilir (geri alıp sonra yeniden okutmak adet değişikliği sayılmaz). Belge kapandıysa ikisi de "yazılmayan
+  okutmalar"a geçer; yeni adedin farkı duran parçaların toplamına göredir. Bölümü değiştirme parçalara uygulanır.
+- **Dosyadan eklenen satır:** bölünse de dosyanın bir satırı sayılır. Dosya yeniden yüklenince yazılmaz; dosya geri alınınca parçaları da gider
+  ve dosya yeniden yüklenebilir. Bir parçasını telefon geri aldıysa satır elle değişmiş sayılır.
+- **İçe aktarmayı geri alma** (KP-21): okutmaları doğru ürüne geçmiş yanlış ürün, düzeltme durdukça belgede kullanılmış sayılır ve arşivlenmez;
+  düzeltme geri alınınca okutmalar satıştaki ürüne döner.
 - **Geri alma:** o düzeltmeyle geçen okutmalar eski ürününe döner. Sonradan okutulanlar yerinde kalır; bölünen satır birleştirilmez (toplam aynı).
 - **Baştan say** (§16 › Bölüm sayımı): doğru ürüne "baştan say" dendiyse o andan önce okutulan geçirilemez; yanlış ürüne sonradan "baştan say"
   dendiyse eski okutmalarını geri getirecek geri alma yapılamaz. Nedeni yazar.

@@ -135,11 +135,14 @@ const zUuid = z.uuid().transform((x) => x.toLowerCase());
 const zKod = z.string().min(1).max(BARKOD_EN_COK).transform((x) => okutmaBarkodu(x) ?? x);
 const zSayi = z.number().int().min(1).max(2_147_483_647);
 const zKodSecimi = z.object({ kod: zKod, urunId: zSayi });
-/** `adet` yoksa geçirilebileceklerin hepsi; `bolumId` null: bölümsüz okutulanlar, yoksa bölüm seçilmedi */
+/**
+ * `adet` yoksa geçirilebileceklerin hepsi; `bolumId` null: bölümsüz okutulanlar, yoksa bölüm seçilmedi. Bölüm adetsiz sorulmaz: bölüm
+ * sayımında bölümün adedi yanıta girerdi
+ */
 const zUrunSecimi = z.object({ kaynakUrunId: zSayi, urunId: zSayi, adet: zSayi.optional(), bolumId: zSayi.nullish() });
 type KodSecimi = z.infer<typeof zKodSecimi>;
 type UrunSecimi = z.infer<typeof zUrunSecimi>;
-const zSecim = z.union([zUrunSecimi, zKodSecimi]);
+const zSecim = z.union([zUrunSecimi.refine((x) => x.bolumId === undefined || x.adet !== undefined), zKodSecimi]);
 const zDuzeltme = z.union([zUrunSecimi.extend({ id: zUuid, adet: zSayi, kaynakAdet: zSayi }), zKodSecimi.extend({ id: zUuid, okutma: zSayi, adet: zSayi })]);
 const zGeriAl = z.object({ duzeltmeId: zUuid, id: zUuid });
 function oku<T>(sema: z.ZodType<T>, girdi: unknown): T {
@@ -235,7 +238,7 @@ async function urunuDenetle(db: Exec, b: Belge, g: UrunSecimi & { kaynakAdet?: n
   if (g.kaynakUrunId === g.urunId) throw new UserError(M.ayniUrun);
   const k = await kaynagiOku(db, b, g.kaynakUrunId);
   if (g.kaynakAdet !== undefined && g.kaynakAdet !== k.toplam) throw new UserError(M.urunOkutmasiDegisti(k.toplam));
-  const adet = g.adet ?? (g.bolumId === undefined ? k.gecebilir : (k.bolumde.get(g.bolumId) ?? 0));
+  const adet = g.adet ?? k.gecebilir;
   if (adet > k.gecebilir) throw new UserError(k.gecebilir < k.toplam ? M.duzeltilmisVar(k.gecebilir) : M.urundeAz(k.gecebilir));
   if (g.bolumId === undefined) {
     if (adet < k.gecebilir && k.bolumde.size > 1) throw new UserError(M.bolumSec);

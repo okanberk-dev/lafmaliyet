@@ -17,7 +17,7 @@
  *    kamerasıyla yeniden açılır; okutulan ürün belgeye yazılmaz. Geri almanın yanıtı kaybolunca ekran geri alındığını yazar.
  * 8. Katalogda olan ama yanlış okutulmuş ürün, iki dilde ve üç genişlikte: tek satırda yazılmış 10 adedin 4'ü doğru ürüne geçer.
  *    Adet kutusu odaktayken okutulan barkod kutuya yazılmaz; önizleme iki ürünün de adedini söyler; belgenin ve bölümün toplamı
- *    değişmez; geri alınca 10 ve 3 geri gelir.
+ *    değişmez; geri alınca 10 ve 3 geri gelir. Ürün aranırken adet değiştirilirse kutudaki adet geçer.
  * 9. Okutmalar iki bölümdeyken bir kısmı geçecekse bölüm sorulur, hepsi geçecekse sorulmaz. Son okutmalar'dan açılınca o okutmanın
  *    adedi hazır gelir. Kamera sayfayı yenileyince pencere aynı ürün, adet ve bölümle geri gelir.
  *
@@ -517,6 +517,33 @@ async function main() {
         denetle(geri[m.yanlis] === 10 && geri[m.dogru] === 3, "geri alınca 10 ve 3");
         await baglam.close();
       }
+    }
+
+    if (kosulur(8)) {
+      console.log("8. Ürün aranırken adet değişir (390 px)");
+      const belge = await yanlisUrunlu(m, "INV-8-yolda");
+      const { s, baglam } = await oturumlu(m.personel, 390, "en");
+      await ac(s, m, belge, "mal-kabul", urunDugmesi(m));
+      const yol = `**/panel/magaza/mal-kabul/${belge}`;
+      for (const [ilk, degistir, gecen] of [["4", () => s.click("[data-barkod-duzelt-hepsi]"), 10], ["10", () => s.fill("#barkod-duzelt-adet", "4"), 4]] as const) {
+        await s.click(urunDugmesi(m));
+        await s.waitForSelector("dialog[open] #barkod-duzelt-adet");
+        await s.fill("#barkod-duzelt-adet", ilk);
+        let bekleyen = 0;
+        await s.route(yol, (r) => void (bekleyen++, setTimeout(() => void r.continue(), 1_200)));
+        await okuyucu(s, DOGRU);
+        await bekle(async () => bekleyen > 0, "arama gönderilmedi");
+        await degistir();
+        await s.waitForSelector("[data-barkod-duzelt-sonuc]", { timeout: 15_000 });
+        await s.unroute(yol);
+        denetle((await metinOf(s, "[data-barkod-duzelt-sonuc]")).startsWith(`${gecen} units will move`), `arama yoldayken ${ilk} yerine ${gecen} yazıldı: önizleme ${gecen} adet`);
+        if (gecen === 10) await s.keyboard.press("Escape");
+        else await s.click("[data-barkod-duzelt-onay]");
+        await s.waitForFunction(() => !document.querySelector("dialog[open]"));
+      }
+      const son = await adetler(belge);
+      denetle(son[m.yanlis] === 6 && son[m.dogru] === 7, `kutudaki 4 adet geçti (${son[m.yanlis]} ve ${son[m.dogru]})`);
+      await baglam.close();
     }
 
     if (kosulur(9)) {
