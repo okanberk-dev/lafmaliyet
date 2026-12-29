@@ -5,10 +5,9 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { dateTR } from "@/lib/format";
-import { linkChange } from "@/lib/price-hold";
 import { bulkPrice } from "@/lib/supplier-prices";
 import { requireAdmin } from "@/server/auth/dal";
-import { newerPriceInvoice, supersedeHolds } from "@/server/data/price-holds";
+import { newerPriceInvoice, staleHold, supersedeHolds } from "@/server/data/price-holds";
 import { getDb, schema as s } from "@/server/db";
 import { cafeCategory } from "@/server/invoice-category-where";
 import { recomputePurchaseQuantities } from "@/server/parasut/sync";
@@ -62,26 +61,7 @@ export async function approvePriceHold(id: number) {
     // geri alınırdı); sayfa yenilenir, kullanıcıya nedeni söylenir
     const [hold] = await db.select().from(h).where(eq(h.id, hid)).limit(1);
     if (!hold || hold.status !== "pending") throw new UserError(NOT_PENDING);
-    const [[link], [line], newer] = await Promise.all([
-      db.select().from(s.parasutProductLinks).where(eq(s.parasutProductLinks.productKey, hold.productKey)).limit(1),
-      db
-        .select({ id: s.parasutBillLines.id })
-        .from(s.parasutBillLines)
-        .innerJoin(s.invoices, eq(s.invoices.id, s.parasutBillLines.invoiceId))
-        .where(and(eq(s.parasutBillLines.invoiceId, hold.invoiceId), eq(s.parasutBillLines.productKey, hold.productKey), cafeCategory(s.invoices.category)))
-        .limit(1),
-      // Eşitleme daha yeni faturayı değerlendirince bekleyen öneriyi zaten geçersiz sayar; arada kalan öneride (yarıda
-      // kalan eşitleme, aynı anda okunan kalemler) eski faturanın fiyatı yenisinin üstüne yazılmasın
-      newerPriceInvoice(hold),
-    ]);
-    const changed = linkChange(hold, link);
-    const stale = changed
-      ? { note: changed, message: "Paraşüt bağlantısı değişti; bu öneri geçersiz oldu." }
-      : !line
-        ? { note: "Faturadaki kalem artık yok", message: "Faturadaki kalem artık yok (fatura kafe dışına taşınmış olabilir); bu öneri geçersiz oldu." }
-        : newer
-          ? { note: "Daha yeni fatura geldi", message: `Bu hammaddenin daha yeni bir faturası var (${newer.supplier} ${dateTR(newer.date)}); bu öneri geçersiz oldu.` }
-          : null;
+    const stale = await staleHold(hold);
     if (stale) {
       await supersedeHolds([hold.id], stale.note);
       // Geçersiz kalan öneri bağlantının faturalarını artık dışarıda bırakmaz: alınan miktar bütün aylarda yeniden yazılır

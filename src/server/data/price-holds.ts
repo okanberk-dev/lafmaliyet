@@ -3,7 +3,8 @@ import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, ne } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
-import { holdInScope, livePct, newerInvoice } from "@/lib/price-hold";
+import { dateTR } from "@/lib/format";
+import { holdInScope, linkChange, livePct, newerInvoice } from "@/lib/price-hold";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { cafeCategory } from "@/server/invoice-category-where";
 import { ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
@@ -171,4 +172,31 @@ export async function pendingHoldSummary(
       branch: r.invoiceBranch ?? null,
     })),
   };
+}
+
+/**
+ * Bekleyen önerinin artık uygulanamayacağının nedeni (null: uygulanabilir): bağlantı değişti, kalem kalktı ya da daha yeni
+ * fatura geldi. Onaylayan eylem öneriyi bu nedenle kapatır; asistanın kartı aynı denetimle hiç açılmaz. Yalnız okur
+ */
+export async function staleHold(hold: Pick<typeof h.$inferSelect, "id" | "productKey" | "invoiceId" | "ingredientId" | "invoiceDate"> & Parameters<typeof linkChange>[0]): Promise<{ note: string; message: string } | null> {
+  const [[link], [line], newer] = await Promise.all([
+    getDb().select().from(s.parasutProductLinks).where(eq(s.parasutProductLinks.productKey, hold.productKey)).limit(1),
+    getDb()
+      .select({ id: s.parasutBillLines.id })
+      .from(s.parasutBillLines)
+      .innerJoin(s.invoices, eq(s.invoices.id, s.parasutBillLines.invoiceId))
+      .where(and(eq(s.parasutBillLines.invoiceId, hold.invoiceId), eq(s.parasutBillLines.productKey, hold.productKey), cafeCategory(s.invoices.category)))
+      .limit(1),
+    // Eşitleme daha yeni faturayı değerlendirince bekleyen öneriyi zaten geçersiz sayar; arada kalan öneride (yarıda
+    // kalan eşitleme, aynı anda okunan kalemler) eski faturanın fiyatı yenisinin üstüne yazılmasın
+    newerPriceInvoice(hold),
+  ]);
+  const changed = linkChange(hold, link);
+  return changed
+    ? { note: changed, message: "Paraşüt bağlantısı değişti; bu öneri geçersiz oldu." }
+    : !line
+      ? { note: "Faturadaki kalem artık yok", message: "Faturadaki kalem artık yok (fatura kafe dışına taşınmış olabilir); bu öneri geçersiz oldu." }
+      : newer
+        ? { note: "Daha yeni fatura geldi", message: `Bu hammaddenin daha yeni bir faturası var (${newer.supplier} ${dateTR(newer.date)}); bu öneri geçersiz oldu.` }
+        : null;
 }

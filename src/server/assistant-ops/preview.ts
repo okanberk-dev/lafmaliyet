@@ -8,8 +8,8 @@ import { z } from "zod";
 import { creditRoom, dueOf, invoiceLabel } from "@/lib/cari/account";
 import { linkTolerance } from "@/lib/cari/match";
 import { CARI_METHODS, EPS, isPartiallyPaid, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
-import { countFactor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
-import { COMMISSION_CATEGORY, PACKAGING_CATEGORY } from "@/lib/constants";
+import { countFactor, countUnitsFor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
+import { COMMISSION_CATEGORY, groupVatRate, PACKAGING_CATEGORY } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
 import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -31,13 +31,17 @@ import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, set
 import { ask, KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
+import { urunKartMetin } from "@/lib/assistant/urun-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
 import type { OpMoney } from "@/lib/assistant/op-contract";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import { kayitliKategori } from "@/lib/harcama-kayit-metin";
-import { isCountable } from "@/lib/ingredient-usage";
+import { isCountable, passiveRefusal } from "@/lib/ingredient-usage";
+import { listedFromMonth } from "@/lib/count-item";
+import type { NamedItem } from "@/lib/named-list";
+import { bulkPrice } from "@/lib/supplier-prices";
 import { categoryName, isSeparateCategory } from "@/lib/invoice-categories";
 import { kararHata } from "@/lib/karar-hata-metin";
 import {
@@ -80,6 +84,10 @@ import {
   weekStart,
 } from "@/lib/vardiya";
 import { loadModel } from "@/server/data/dataset";
+import { loadPriceAlerts } from "@/server/data/price-alerts";
+import { type HoldRow, loadPriceHolds, staleHold } from "@/server/data/price-holds";
+import { loadCountGroups, loadIngredientCategories } from "@/server/ingredient-lists";
+import { ignoredProducts } from "@/server/parasut/sync";
 import { currentSnapshot } from "@/server/data/recipe-snapshot";
 import { readAccountItems } from "@/server/cari/entries";
 import { kasaCheck } from "@/server/cari/kasa";
@@ -254,35 +262,41 @@ const soldOutBefore = z.object({ isActive: z.boolean() });
 /** Türkçe kartta kapatma anı ("1.12.2026 08:03") */
 const kisaAn = (iso: string) => new Date(iso).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Istanbul" });
 
+/** Siteye bağlı kalem, adıyla: bir kalem M ve L'yi birlikte taşır (`sizes`). Listesiz ya da kopyada olmayan kalemde kart açılmaz */
+async function bagliSiteKalemi(urun: string, dil: Dil) {
+  const m = onizlemeMetin(dil);
+  if (!siteLinkSecret()) throw new ToolInputError("Site bağlantısı kurulu değil: Tükendi yalnız laffogato.net menüsüne bağlı üründe çalışır (Ayarlar › Site bağlantısı).");
+  const rows = await db()
+  .select({ id: s.products.id, name: s.products.name, size: s.products.size, active: s.products.active, siteMenuId: s.products.siteMenuId })
+  .from(s.products)
+  .where(isNotNull(s.products.siteMenuId));
+  const linked = rows.filter((r) => r.active);
+  // Bir site kalemi M ve L'yi birlikte taşır: kalem başına bir aday
+  const items = [...new Map(linked.map((r) => [r.siteMenuId!, r])).values()];
+  const hit = pickByName(items, urun, (r) => r.name, "Siteye bağlı ürün", "Ürün siteye bağlı değilse Tükendi yapılamaz: Ürünler › ürün › Site menüsü kartından bağlayın.", {
+  field: "urun",
+  text: m.soru.urun,
+  // Aynı adla iki site kalemi: panelde bağlı boylarıyla ayrılır
+  detail: (r, d) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === TEK_BOY ? onizlemeMetin(d).tukendi.tekBoyKucuk : onizlemeMetin(d).boy(x.size))).join(", "),
+  }, dil);
+  const siteMenuId = hit.siteMenuId!;
+  const item = (await readSiteSnapshot()).items.find((i) => i.id === siteMenuId);
+  if (!item) throw new ToolInputError("Ürünün site kalemi panelin kopyasında yok; önce Site menüsü'nden eşitleyin (/panel/urunler/site).");
+  // P5: ana şubede listesiz kalem (yalnız öbür şubenin müşteri menüsünde, ör. Marina'ya özel): ortak menünün
+  // Tükendi / Satışa aç'ı ona dokunmaz (sold-out-core da reddeder); kart açılmaz
+  if (notListedAtHome(item)) throw new KartReddi(m.tukendi.listesiz);
+  return { hit, siteMenuId, item, sizes: linked.filter((r) => r.siteMenuId === siteMenuId).map((r) => r.size) };
+}
+
 function soldOutPreview(soldOut: boolean): OpPreview<"urun_tukendi_yap" | "urun_satisa_ac", z.output<typeof soldOutArgs>, z.output<typeof soldOutBefore>> {
   return {
     args: soldOutArgs,
     before: soldOutBefore,
     async preview(input, ctx) {
       const { m, e, dil, dayText, tarihSaat } = yazi(ctx.dil);
-      if (!siteLinkSecret()) throw new ToolInputError("Site bağlantısı kurulu değil: Tükendi yalnız laffogato.net menüsüne bağlı üründe çalışır (Ayarlar › Site bağlantısı).");
-      const rows = await db()
-        .select({ id: s.products.id, name: s.products.name, size: s.products.size, active: s.products.active, siteMenuId: s.products.siteMenuId })
-        .from(s.products)
-        .where(isNotNull(s.products.siteMenuId));
-      const linked = rows.filter((r) => r.active);
-      // Bir site kalemi M ve L'yi birlikte taşır: kalem başına bir aday
-      const items = [...new Map(linked.map((r) => [r.siteMenuId!, r])).values()];
-      const hit = pickByName(items, input.urun, (r) => r.name, "Siteye bağlı ürün", "Ürün siteye bağlı değilse Tükendi yapılamaz: Ürünler › ürün › Site menüsü kartından bağlayın.", {
-        field: "urun",
-        text: m.soru.urun,
-        // Aynı adla iki site kalemi: panelde bağlı boylarıyla ayrılır
-        detail: (r, d) => linked.filter((x) => x.siteMenuId === r.siteMenuId).map((x) => (x.size === TEK_BOY ? onizlemeMetin(d).tukendi.tekBoyKucuk : onizlemeMetin(d).boy(x.size))).join(", "),
-      }, dil);
-      const siteMenuId = hit.siteMenuId!;
-      const item = (await readSiteSnapshot()).items.find((i) => i.id === siteMenuId);
-      if (!item) throw new ToolInputError("Ürünün site kalemi panelin kopyasında yok; önce Site menüsü'nden eşitleyin (/panel/urunler/site).");
-      // P5: ana şubede listesiz kalem (yalnız öbür şubenin müşteri menüsünde, ör. Marina'ya özel): ortak menünün
-      // Tükendi / Satışa aç'ı ona dokunmaz (sold-out-core da reddeder); kart açılmaz
-      if (notListedAtHome(item)) throw new KartReddi(m.tukendi.listesiz);
+      const { hit, siteMenuId, item, sizes } = await bagliSiteKalemi(input.urun, dil);
       if (soldOut && !item.isActive) throw NO_CHANGE(`${cleanName(hit.name)} zaten Tükendi`);
       if (!soldOut && item.isActive) throw NO_CHANGE(`${cleanName(hit.name)} zaten satışta`);
-      const sizes = linked.filter((r) => r.siteMenuId === siteMenuId).map((r) => r.size);
       const lines: OpCardLine[] = [
         { label: e.durum, from: item.isActive ? m.tukendi.satista : m.tukendi.tukendi, to: soldOut ? m.tukendi.tukendi : m.tukendi.satista },
         { label: e.boylar, to: sizes.filter((x) => x !== TEK_BOY).join(", ") || m.tekBoy },
@@ -3628,6 +3642,663 @@ function paraKapili<N extends OpName>(name: N, op: OpPreview<N, unknown, unknown
   };
 }
 
+// ---------------------------------------------------------------- Ürün, hammadde ve fiyat önerisi (T25; docs/ASISTAN-ISLEMLER.md § 2.1–2.2)
+
+const kapaliArgs = z.object({ siteMenuId: z.string().regex(SITE_MENU_ID) });
+const kapaliBefore = z.object({ isActive: z.boolean(), isaret: z.string().nullable() });
+
+/** Site kaleminin satış durumu ve varsa "personel açabilir" işaretinin anı */
+export async function kalemDurumu(siteMenuId: string): Promise<z.output<typeof kapaliBefore> | null> {
+  const [snap, isaret] = await Promise.all([readSiteSnapshot(), soldOutNoteFor(siteMenuId)]);
+  const item = snap.items.find((i) => i.id === siteMenuId);
+  return item ? { isActive: item.isActive, isaret: isaret?.at ?? null } : null;
+}
+
+const keepSoldOut: OpPreview<"urun_kapali_tut", z.output<typeof kapaliArgs>, z.output<typeof kapaliBefore>> = {
+  args: kapaliArgs,
+  before: kapaliBefore,
+  async preview(input, ctx) {
+    const { m, e, dil, dayText } = yazi(ctx.dil);
+    const { kapali } = urunKartMetin(dil);
+    const { hit, siteMenuId, sizes } = await bagliSiteKalemi(input.urun, dil);
+    const once = (await kalemDurumu(siteMenuId))!;
+    if (!once.isActive && once.isaret === null) throw NO_CHANGE(`${cleanName(hit.name)} zaten kapalı tutuluyor; satışa yalnız yönetici açar`);
+    return {
+      card: {
+        title: kapali.baslik(cleanName(hit.name)),
+        subject: cleanName(hit.name),
+        branch: m.butunSubeler,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: e.durum, from: once.isActive ? m.tukendi.satista : m.tukendi.tukendi, to: kapali.durum },
+          { label: e.boylar, to: sizes.filter((x) => x !== TEK_BOY).join(", ") || m.tekBoy },
+        ],
+        effects: ["site"],
+        undo: once.isActive ? kapali.geri : kapali.geriElle,
+        undoable: once.isActive,
+        warnings: [kapali.uyari],
+      },
+      args: { siteMenuId },
+      before: once,
+      branch: null,
+    };
+  },
+  async stale(args, before, dil = "tr") {
+    const now = await kalemDurumu(args.siteMenuId);
+    return now && now.isActive === before.isActive && now.isaret === before.isaret ? null : urunKartMetin(dil).kapali.degisti;
+  },
+};
+
+const zamArgs = z.object({ productId: z.number().int().positive() });
+const zamBefore = z.object({ price: z.number(), cost: z.number() });
+
+/** Zam uyarısı açık (fiyatı önerilenin altında kalan, "böyle kalsın" denmemiş) ürünler */
+const zamUyarilari = async () => (await loadPriceAlerts(await loadModel())).actionable;
+
+const priceAlertClose: OpPreview<"zam_uyarisini_kapat", z.output<typeof zamArgs>, z.output<typeof zamBefore>> = {
+  args: zamArgs,
+  before: zamBefore,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dayText } = yazi(ctx.dil);
+    const { zam, etiket: et } = urunKartMetin(dil);
+    const acik = (await zamUyarilari()).filter((i) => !input.boy || i.size === input.boy);
+    const hit = pickByName(acik, input.urun, (i) => i.name, "Zam uyarısı açık ürün", "Yalnız maliyeti artan ve fiyatı önerilenin altında kalan ürünün uyarısı kapanır (Ürünler › Zam uyarısı).", {
+      field: "urun",
+      text: m.soru.urun,
+      detail: (i, d) => (i.size === TEK_BOY ? onizlemeMetin(d).tukendi.tekBoyKucuk : onizlemeMetin(d).boy(i.size)),
+    }, dil);
+    const ad = cleanName(productLabel(hit));
+    return {
+      card: {
+        title: zam.baslik(ad),
+        subject: ad,
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: e.satisFiyati, to: tl(hit.price, 2) },
+          { label: e.birimMaliyet, from: tl(hit.costBefore, 2), to: tl(hit.costAfter, 2) },
+          { label: et.zam, from: zam.acik, to: zam.kapali },
+        ],
+        effects: [],
+        undo: zam.geri,
+        undoable: true,
+        warnings: [zam.uyari],
+      },
+      args: { productId: hit.productId },
+      before: { price: hit.price, cost: hit.costAfter },
+      branch: null,
+    };
+  },
+  async stale(args, before, dil = "tr") {
+    const now = (await zamUyarilari()).find((i) => i.productId === args.productId);
+    return now && Math.abs(now.price - before.price) < 0.005 && Math.abs(now.costAfter - before.cost) < 0.005 ? null : urunKartMetin(dil).zam.degisti;
+  },
+};
+
+const urunAcArgs = z.object({
+  name: z.string().min(1).max(120),
+  size: z.enum(["M", "L", "Tek"]),
+  categoryId: z.number().int().positive(),
+  price: z.number().positive(),
+  copyFromId: z.number().int().positive().nullable(),
+  branchId: z.string(),
+});
+const urunAcBefore = z.object({ kategori: z.string(), oburBoylar: z.array(z.string()), kopya: z.string().nullable() });
+
+/** Yeni ürünün kartının gördüğü: aynı adın boyları, kategorinin ve kopyalanacak ürünün adı (aynı ad ve boy varsa ya da biri silindiyse null) */
+async function urunAcHali(a: Pick<z.output<typeof urunAcArgs>, "name" | "size" | "categoryId" | "copyFromId">): Promise<z.output<typeof urunAcBefore> | null> {
+  const [ayni, [kategori], [kopya]] = await Promise.all([
+    db().select({ size: s.products.size }).from(s.products).where(eq(s.products.name, a.name)).orderBy(asc(s.products.size)),
+    db().select({ name: s.categories.name }).from(s.categories).where(eq(s.categories.id, a.categoryId)).limit(1),
+    a.copyFromId ? db().select({ name: s.products.name, size: s.products.size }).from(s.products).where(eq(s.products.id, a.copyFromId)).limit(1) : Promise.resolve([]),
+  ]);
+  if (ayni.some((r) => r.size === a.size) || !kategori || (a.copyFromId && !kopya)) return null;
+  return { kategori: kategori.name, oburBoylar: ayni.map((r) => r.size), kopya: kopya ? `${kopya.name} ${kopya.size}` : null };
+}
+
+const productAdd: OpPreview<"urun_ac", z.output<typeof urunAcArgs>, z.output<typeof urunAcBefore>> = {
+  args: urunAcArgs,
+  before: urunAcBefore,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dayText } = yazi(ctx.dil);
+    const { urunAc, etiket: et } = urunKartMetin(dil);
+    const kategoriler = await db().select({ id: s.categories.id, name: s.categories.name }).from(s.categories).orderBy(asc(s.categories.sortOrder), asc(s.categories.name));
+    const kategori = pickByName(kategoriler, input.kategori, (k) => k.name, "Ürün kategorisi", "Yeni kategori Ayarlar'dan açılır.", { field: "kategori", text: urunAc.hangiKategori }, dil);
+    const sube = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:urun_ac", dil);
+    let kopya: { id: number; name: string; size: string } | null = null;
+    if (input.kopyalanacakUrun) {
+      const urunler = await db().select({ id: s.products.id, name: s.products.name, size: s.products.size }).from(s.products).where(eq(s.products.active, true));
+      kopya = pickByName(urunler.filter((p) => !input.kopyalanacakBoy || p.size === input.kopyalanacakBoy), input.kopyalanacakUrun, (p) => p.name, "Ürün", "Adını ara ile bulun.", {
+        field: "kopyalanacakUrun",
+        text: urunAc.kopyaHangisi,
+        detail: (p, d) => (p.size === TEK_BOY ? onizlemeMetin(d).tukendi.tekBoyKucuk : onizlemeMetin(d).boy(p.size)),
+      }, dil);
+    }
+    const ayni = (await db().select({ name: s.products.name, size: s.products.size }).from(s.products)).find((p) => foldName(p.name) === foldName(input.ad) && p.size === input.boy);
+    if (ayni) throw new ToolInputError(`“${cleanName(ayni.name)}” ${ayni.size} zaten var; kart açılmadı. Fiyatı için urun_fiyati_degistir, pasifse Ürünler'den açılır.`);
+    const args = { name: input.ad, size: input.boy, categoryId: kategori.id, price: input.fiyat, copyFromId: kopya?.id ?? null, branchId: sube.id };
+    const once = (await urunAcHali(args))!;
+    const satir = kopya ? (await db().select({ id: s.recipeItems.id }).from(s.recipeItems).where(eq(s.recipeItems.productId, kopya.id))).length : 0;
+    const ad = cleanName(productLabel({ name: input.ad, size: input.boy }));
+    return {
+      card: {
+        title: urunAc.baslik(ad, tl(input.fiyat, 2)),
+        subject: ad,
+        branch: sube.name,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: e.kategori, to: cleanName(kategori.name) },
+          { label: e.satisFiyati, to: tl(input.fiyat, 2) },
+          { label: et.satis, to: cleanName(sube.name) },
+          { label: et.recete, to: kopya ? urunAc.kopya(cleanName(productLabel(kopya)), satir) : urunAc.bos },
+        ],
+        effects: ["maliyet"],
+        undo: urunAc.geri,
+        undoable: false,
+        warnings: [...(once.oburBoylar.length ? [urunAc.ayniKalem(once.oburBoylar.join(", "), cleanName(sube.name))] : []), ...(satir ? [] : [urunAc.receteYok]), urunAc.site],
+      },
+      args,
+      before: once,
+      branch: sube.id,
+    };
+  },
+  async stale(args, before, dil = "tr") {
+    const now = await urunAcHali(args);
+    return now && JSON.stringify(now) === JSON.stringify(before) ? null : urunKartMetin(dil).urunAc.arada;
+  },
+};
+
+/** Hammaddenin kartların gördüğü hâli. `updatedAt` da: kart açıkken herhangi bir alanı değişen hammaddeye yazılmaz */
+export const hammaddeHali = z.object({
+  name: z.string(),
+  category: z.string(),
+  supplier: z.string().nullable(),
+  packageDesc: z.string().nullable(),
+  countGroup: z.string().nullable(),
+  note: z.string().nullable(),
+  isEstimate: z.boolean(),
+  active: z.boolean(),
+  updatedAt: z.string(),
+});
+export type HammaddeHali = z.output<typeof hammaddeHali>;
+
+export async function hammaddeKaydi(id: number): Promise<typeof s.ingredients.$inferSelect | null> {
+  const [r] = await db().select().from(s.ingredients).where(eq(s.ingredients.id, id)).limit(1);
+  return r ?? null;
+}
+export const hammaddeHaliOf = (r: typeof s.ingredients.$inferSelect): HammaddeHali => ({
+  name: r.name,
+  category: r.category,
+  supplier: r.supplier,
+  packageDesc: r.packageDesc,
+  countGroup: r.countGroup,
+  note: r.note,
+  isEstimate: r.isEstimate,
+  active: r.active,
+  updatedAt: r.updatedAt.toISOString(),
+});
+async function hammaddeBayat(id: number, before: HammaddeHali, dil: Dil): Promise<string | null> {
+  const { hammadde: h } = urunKartMetin(dil);
+  const now = await hammaddeKaydi(id);
+  if (!now) return h.yok;
+  return JSON.stringify(hammaddeHaliOf(now)) === JSON.stringify(before) ? null : h.degisti;
+}
+async function hammaddeBul(ad: string, dil: Dil) {
+  const rows = await db().select().from(s.ingredients).orderBy(asc(s.ingredients.name));
+  return pickByName(rows, ad, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: onizlemeMetin(dil).soru.hammadde }, dil);
+}
+
+const tahminArgs = z.object({ ingredientId: z.number().int().positive(), isEstimate: z.boolean() });
+
+const ingredientEstimate: OpPreview<"hammadde_tahmini", z.output<typeof tahminArgs>, HammaddeHali> = {
+  args: tahminArgs,
+  before: hammaddeHali,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, dayText, yesNo } = yazi(ctx.dil);
+    const { hammadde: h } = urunKartMetin(dil);
+    const r = await hammaddeBul(input.hammadde, dil);
+    if (r.isEstimate === input.tahmini) throw NO_CHANGE(`${cleanName(r.name)} zaten ${input.tahmini ? "tahmini" : "tahmini değil"}`);
+    return {
+      card: {
+        title: h.tahminiBaslik(cleanName(r.name), input.tahmini),
+        subject: cleanName(r.name),
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: e.tahmini, from: yesNo(r.isEstimate), to: yesNo(input.tahmini) },
+          { label: e.paketFiyati, to: tl(r.packagePrice, 2) },
+        ],
+        effects: [],
+        undo: h.geri,
+        undoable: true,
+        warnings: [input.tahmini ? h.tahminiUyari : h.tahminiKalkar],
+      },
+      args: { ingredientId: r.id, isEstimate: input.tahmini },
+      before: hammaddeHaliOf(r),
+      branch: null,
+    };
+  },
+  stale: (args, before, dil = "tr") => hammaddeBayat(args.ingredientId, before, dil),
+};
+
+const aktifArgs = z.object({ ingredientId: z.number().int().positive(), active: z.boolean() });
+
+const ingredientActive: OpPreview<"hammadde_aktiflik", z.output<typeof aktifArgs>, HammaddeHali> = {
+  args: aktifArgs,
+  before: hammaddeHali,
+  async preview(input, ctx) {
+    const { m, dil, dayText, yesNo, monthLabel } = yazi(ctx.dil);
+    const { hammadde: h, etiket: et } = urunKartMetin(dil);
+    const r = await hammaddeBul(input.hammadde, dil);
+    if (r.active === input.aktif) throw NO_CHANGE(`${cleanName(r.name)} zaten ${input.aktif ? "aktif" : "pasif"}`);
+    if (!input.aktif) {
+      // Eylemin kendi reddi: aktif bir üründe kullanılan hammadde pasif yapılmaz
+      const ret = passiveRefusal(r.name, (await activeProductsUsing(db(), [r.id])).get(r.id) ?? []);
+      if (ret) throw new ToolInputError(ret);
+    }
+    const listeye = input.aktif && r.countUnit ? [h.sayimAy(monthLabel(listedFromMonth(r.countFrom, currentMonthTR())))] : [];
+    return {
+      card: {
+        title: h.aktifBaslik(cleanName(r.name), input.aktif),
+        subject: cleanName(r.name),
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [{ label: et.aktif, from: yesNo(r.active), to: yesNo(input.aktif) }],
+        effects: ["stok"],
+        undo: !input.aktif && r.countUnit ? h.geriSayim : h.geri,
+        undoable: true,
+        warnings: [input.aktif ? h.aktifUyari : h.pasifUyari, ...listeye],
+      },
+      args: { ingredientId: r.id, active: input.aktif },
+      before: hammaddeHaliOf(r),
+      branch: null,
+    };
+  },
+  async stale(args, before, dil = "tr") {
+    const bayat = await hammaddeBayat(args.ingredientId, before, dil);
+    if (bayat || args.active) return bayat;
+    return passiveRefusal(before.name, (await activeProductsUsing(db(), [args.ingredientId])).get(args.ingredientId) ?? []);
+  },
+};
+
+const BILGI_ALANLARI = ["name", "category", "supplier", "packageDesc", "countGroup", "note"] as const;
+const bilgiArgs = z.object({ ingredientId: z.number().int().positive(), yeni: hammaddeHali.pick({ name: true, category: true, supplier: true, packageDesc: true, countGroup: true, note: true }).partial() });
+
+/** Listedeki hammadde kategorisi ya da sayım grubu, adıyla (yalnız aktif olanlar) */
+async function listedekiAd(liste: readonly NamedItem[], ad: string, alan: "kategori" | "sayimGrubu", dil: Dil): Promise<NamedItem> {
+  const { hammadde: h } = urunKartMetin(dil);
+  return pickByName(liste.filter((x) => x.active), ad, (x) => x.name, alan === "kategori" ? "Hammadde kategorisi" : "Sayım grubu", "Yenisi Ayarlar'dan açılır.", { field: alan, text: alan === "kategori" ? h.hangiKategori : h.hangiGrup }, dil);
+}
+
+const ingredientEdit: OpPreview<"hammadde_bilgisi_duzenle", z.output<typeof bilgiArgs>, HammaddeHali> = {
+  args: bilgiArgs,
+  before: hammaddeHali,
+  async preview(input, ctx) {
+    const { m, e, dil, dayText } = yazi(ctx.dil);
+    const { hammadde: h, etiket: et } = urunKartMetin(dil);
+    const r = await hammaddeBul(input.hammadde, dil);
+    const [kategoriler, gruplar] = await Promise.all([loadIngredientCategories(db()), loadCountGroups(db())]);
+    if (input.sayimGrubu && !r.countUnit) throw new ToolInputError(`${cleanName(r.name)} sayım listesinde değil; sayım grubu yazılmaz. Sayım birimi Hammaddeler'den verilir.`);
+    const istenen: z.output<typeof bilgiArgs>["yeni"] = {
+      ...(input.ad ? { name: input.ad } : {}),
+      ...(input.kategori ? { category: (await listedekiAd(kategoriler, input.kategori, "kategori", dil)).key } : {}),
+      ...(input.tedarikci ? { supplier: input.tedarikci } : {}),
+      ...(input.paketAciklamasi ? { packageDesc: input.paketAciklamasi } : {}),
+      ...(input.sayimGrubu ? { countGroup: (await listedekiAd(gruplar, input.sayimGrubu, "sayimGrubu", dil)).key } : {}),
+      ...(input.aciklama ? { note: input.aciklama } : {}),
+    };
+    const degisen = BILGI_ALANLARI.filter((k) => istenen[k] !== undefined && istenen[k] !== r[k]);
+    if (!degisen.length) throw NO_CHANGE(Object.keys(istenen).length ? `${cleanName(r.name)} zaten böyle kayıtlı` : "Değişecek alan verilmedi (ad, kategori, tedarikci, paketAciklamasi, sayimGrubu, aciklama)");
+    if (istenen.name && degisen.includes("name")) {
+      const ayni = (await db().select({ id: s.ingredients.id, name: s.ingredients.name }).from(s.ingredients)).find((x) => x.id !== r.id && foldName(x.name) === foldName(istenen.name!));
+      if (ayni) throw new ToolInputError(`“${cleanName(ayni.name)}” adında bir hammadde zaten var; kart açılmadı.`);
+    }
+    const adi = (liste: readonly NamedItem[], key: string | null) => (key ? cleanName(liste.find((x) => x.key === key)?.name ?? key) : h.yok2);
+    const goster = (k: (typeof BILGI_ALANLARI)[number], v: string | null) => (k === "category" ? adi(kategoriler, v) : k === "countGroup" ? adi(gruplar, v) : v ? cleanName(v, 120) : h.yok2);
+    const etiket = { name: et.ad, category: e.kategori, supplier: e.tedarikci, packageDesc: et.paketAciklamasi, countGroup: et.sayimGrubu, note: e.not } as const;
+    return {
+      card: {
+        title: h.bilgiBaslik(cleanName(r.name)),
+        subject: cleanName(r.name),
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: degisen.map((k) => ({ label: etiket[k], from: goster(k, r[k]), to: goster(k, istenen[k] ?? null) })),
+        effects: [],
+        undo: h.geri,
+        undoable: true,
+        warnings: [h.bilgiUyari],
+      },
+      args: { ingredientId: r.id, yeni: Object.fromEntries(degisen.map((k) => [k, istenen[k]])) },
+      before: hammaddeHaliOf(r),
+      branch: null,
+    };
+  },
+  stale: (args, before, dil = "tr") => hammaddeBayat(args.ingredientId, before, dil),
+};
+
+const hammaddeAcArgs = z.object({
+  name: z.string().min(1).max(120),
+  category: z.string(),
+  supplier: z.string().nullable(),
+  packageDesc: z.string().nullable(),
+  packagePrice: z.number().min(0),
+  packageSize: z.number().positive(),
+  unit: z.enum(["gr", "ml", "adet", "dilim"]),
+  vatRate: z.number(),
+  isEstimate: z.boolean(),
+  countUnit: z.enum(["KG", "LT", "ADET", "DİLİM"]).nullable(),
+  countGroup: z.string().nullable(),
+});
+const hammaddeAcBefore = z.object({});
+
+/** Bu adla (büyük küçük harfe bakmadan) hammadde var mı */
+const ayniHammadde = async (ad: string) => (await db().select({ name: s.ingredients.name }).from(s.ingredients)).find((x) => foldName(x.name) === foldName(ad)) ?? null;
+
+const ingredientAdd: OpPreview<"hammadde_ac", z.output<typeof hammaddeAcArgs>, z.output<typeof hammaddeAcBefore>> = {
+  args: hammaddeAcArgs,
+  before: hammaddeAcBefore,
+  async preview(input, ctx) {
+    const { m, e, dil, tl, tlUnit, num, dayText, yesNo, miktar } = yazi(ctx.dil);
+    const { hammadde: h, etiket: et } = urunKartMetin(dil);
+    const ayni = await ayniHammadde(input.ad);
+    if (ayni) throw new ToolInputError(`“${cleanName(ayni.name)}” adında bir hammadde zaten var; kart açılmadı. Fiyatı için hammadde_fiyati_degistir.`);
+    if (input.sayimGrubu && !input.sayimda) throw new ToolInputError("Sayım grubu yalnız sayıma giren hammaddede yazılır (sayimda: true).");
+    const [kategoriler, gruplar, model] = await Promise.all([loadIngredientCategories(db()), loadCountGroups(db()), loadModel()]);
+    const kategori = await listedekiAd(kategoriler, input.kategori, "kategori", dil);
+    const grup = input.sayimGrubu ? await listedekiAd(gruplar, input.sayimGrubu, "sayimGrubu", dil) : null;
+    const countUnit = input.sayimda ? countUnitsFor(input.birim)[0] : null;
+    const vatRate = groupVatRate(model.settings, grup?.key ?? null);
+    const ad = cleanName(input.ad);
+    return {
+      card: {
+        title: h.acBaslik(ad),
+        subject: ad,
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: e.kategori, to: cleanName(kategori.name) },
+          { label: e.paket, to: [miktar(input.paketIcerigi, input.birim), input.paketAciklamasi ? cleanName(input.paketAciklamasi, 80) : null].filter(Boolean).join(" · ") },
+          { label: e.paketFiyati, to: tl(input.paketFiyati, 2) },
+          { label: e.birimFiyat, to: `${tlUnit(input.paketFiyati / input.paketIcerigi)} / ${birimAdi(input.birim, dil, 1)}` },
+          { label: e.tahmini, to: yesNo(input.tahmini) },
+          { label: et.kdv, to: `%${num(vatRate * 100, 2)}` },
+          { label: et.sayimda, to: countUnit ? [birimAdi(countUnit, dil, 1), grup ? cleanName(grup.name) : null].filter(Boolean).join(" · ") : h.yok2 },
+          ...(input.tedarikci ? [{ label: e.tedarikci, to: cleanName(input.tedarikci, 80) }] : []),
+        ],
+        effects: countUnit ? ["stok"] : [],
+        undo: h.geriAc,
+        undoable: false,
+        warnings: [h.acUyari],
+      },
+      args: {
+        name: input.ad,
+        category: kategori.key,
+        supplier: input.tedarikci ?? null,
+        packageDesc: input.paketAciklamasi ?? null,
+        packagePrice: input.paketFiyati,
+        packageSize: input.paketIcerigi,
+        unit: input.birim,
+        vatRate,
+        isEstimate: input.tahmini,
+        countUnit,
+        countGroup: grup?.key ?? null,
+      },
+      before: {},
+      branch: null,
+    };
+  },
+  async stale(args, _before, dil = "tr") {
+    const { hammadde: h } = urunKartMetin(dil);
+    const [ayni, kategoriler, gruplar] = await Promise.all([ayniHammadde(args.name), loadIngredientCategories(db()), loadCountGroups(db())]);
+    const acik = (liste: readonly NamedItem[], key: string) => liste.some((x) => x.active && x.key === key);
+    return ayni || !acik(kategoriler, args.category) || (args.countGroup && !acik(gruplar, args.countGroup)) ? h.arada : null;
+  },
+};
+
+// Fiyat önerisi: Hammaddeler › Onay bekleyen fiyatlar
+
+const birimFiyati = (price: number, size: number) => (size > 0 ? price / size : 0);
+const oneriHali = z.object({
+  status: z.string(),
+  decidedAt: z.string().nullable(),
+  packagePrice: z.number(),
+  packageSize: z.number(),
+  simdiFiyat: z.number(),
+  simdiPaket: z.number(),
+  tahmini: z.boolean(),
+});
+type OneriHali = z.output<typeof oneriHali>;
+const oneriHaliOf = (r: HoldRow): OneriHali => ({
+  status: r.status,
+  decidedAt: r.decidedAt,
+  packagePrice: r.packagePrice,
+  packageSize: r.packageSize,
+  simdiFiyat: r.ingredient.packagePrice,
+  simdiPaket: r.ingredient.packageSize,
+  tahmini: r.ingredient.isEstimate,
+});
+
+async function oneriBul(input: { hammadde: string; faturaNo?: string }, karar: "bekleyen" | "verilen", dil: Dil): Promise<HoldRow> {
+  const { oneri } = urunKartMetin(dil);
+  const { tarih, tlUnit } = bicim(dil);
+  const hepsi = await loadPriceHolds();
+  const rows = (karar === "bekleyen" ? hepsi.pending : hepsi.recent.filter((r) => r.status === "approved" || r.status === "rejected")).filter((r) => !input.faturaNo || foldName(r.invoiceNo ?? "") === foldName(input.faturaNo));
+  if (!rows.length) {
+    throw new ToolInputError(
+      `${karar === "bekleyen" ? "Onay bekleyen fiyat önerisi" : "Son üç günde karara bağlanmış fiyat önerisi"}${input.faturaNo ? " bu fatura numarasıyla" : ""} yok (Hammaddeler › Onay bekleyen fiyatlar).`,
+    );
+  }
+  return pickByName(rows, input.hammadde, (r) => r.ingredient.name, "Fiyat önerisi", "Hammaddenin adını öneride göründüğü gibi verin.", {
+    field: "faturaNo",
+    text: oneri.hangisi,
+    detail: (r) => [cleanName(r.supplier, 40), r.invoiceNo, tarih(r.invoiceDate), tlUnit(birimFiyati(r.packagePrice, r.packageSize))].filter(Boolean).join(" · "),
+  }, dil);
+}
+
+const oneriFaturasi = (r: HoldRow, dil: Dil) => [cleanName(r.supplier, 60), r.invoiceNo, bicim(dil).tarih(r.invoiceDate)].filter(Boolean).join(" · ");
+
+/** Öneri ve hammaddenin fiyatı kartın gördüğü gibi mi; bekleyen öneride geçerliliği de (eylem geçersizi kapatır: kart ona uzanmaz) */
+async function oneriBayat(holdId: number, before: OneriHali, dil: Dil): Promise<string | null> {
+  const { oneri } = urunKartMetin(dil);
+  const { pending, recent } = await loadPriceHolds();
+  const r = [...pending, ...recent].find((x) => x.id === holdId);
+  if (!r || JSON.stringify(oneriHaliOf(r)) !== JSON.stringify(before)) return oneri.degisti;
+  return r.status === "pending" && (await staleHold(r)) ? oneri.gecersiz : null;
+}
+
+async function gecerliOneri(input: { hammadde: string; faturaNo?: string }, dil: Dil): Promise<HoldRow> {
+  const r = await oneriBul(input, "bekleyen", dil);
+  if (await staleHold(r)) throw new KartReddi(urunKartMetin(dil).oneri.gecersiz);
+  return r;
+}
+
+const onayArgs = z.object({ holdId: z.number().int().positive(), ingredientId: z.number().int().positive() });
+
+const holdApprove: OpPreview<"fiyat_onerisini_onayla", z.output<typeof onayArgs>, OneriHali> = {
+  args: onayArgs,
+  before: oneriHali,
+  async preview(input, ctx) {
+    const { m, e, dil, pct, dayText, yesNo } = yazi(ctx.dil);
+    const { oneri, etiket: et } = urunKartMetin(dil);
+    const r = await gecerliOneri(input, dil);
+    const [eski, yeni] = [birimFiyati(r.ingredient.packagePrice, r.ingredient.packageSize), birimFiyati(r.packagePrice, r.packageSize)];
+    const fark = eski > 0 ? yeni / eski - 1 : null;
+    const ad = cleanName(r.ingredient.name);
+    return {
+      card: {
+        title: oneri.onayBaslik(ad, bulkPrice(yeni, r.ingredient.unit)),
+        subject: ad,
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: e.birimFiyat, from: bulkPrice(eski, r.ingredient.unit), to: bulkPrice(yeni, r.ingredient.unit) },
+          ...(fark === null ? [] : [{ label: et.fark, to: pct(fark) }]),
+          { label: et.fatura, to: oneriFaturasi(r, dil) },
+          { label: et.kalem, to: cleanName(r.productName, 100) },
+          ...(r.ingredient.isEstimate ? [{ label: e.tahmini, from: yesNo(true), to: yesNo(false) }] : []),
+        ],
+        effects: ["maliyet", "stok"],
+        undo: oneri.geri,
+        undoable: true,
+        warnings: [...(fark !== null && Math.abs(fark) > 0.4 ? [oneri.buyuk(pct(fark))] : []), oneri.miktar],
+      },
+      args: { holdId: r.id, ingredientId: r.ingredientId },
+      before: oneriHaliOf(r),
+      branch: null,
+    };
+  },
+  stale: (args, before, dil = "tr") => oneriBayat(args.holdId, before, dil),
+};
+
+const retArgs = onayArgs.extend({ stopUpdates: z.boolean(), note: z.string().nullable() });
+
+const holdReject: OpPreview<"fiyat_onerisini_reddet", z.output<typeof retArgs>, OneriHali> = {
+  args: retArgs,
+  before: oneriHali,
+  async preview(input, ctx) {
+    const { m, e, dil, dayText } = yazi(ctx.dil);
+    const { oneri, etiket: et } = urunKartMetin(dil);
+    const r = await gecerliOneri(input, dil);
+    const ad = cleanName(r.ingredient.name);
+    const kapanir = input.guncellemeKapansin ?? false;
+    return {
+      card: {
+        title: oneri.retBaslik(ad),
+        subject: ad,
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: e.birimFiyat, to: bulkPrice(birimFiyati(r.ingredient.packagePrice, r.ingredient.packageSize), r.ingredient.unit) },
+          { label: et.onerilen, to: oneri.yazilmaz(bulkPrice(birimFiyati(r.packagePrice, r.packageSize), r.ingredient.unit)) },
+          { label: et.fatura, to: oneriFaturasi(r, dil) },
+          { label: et.kalem, to: cleanName(r.productName, 100) },
+          { label: et.guncelleme, to: kapanir ? oneri.kapanir : oneri.aynen },
+          ...(input.neden ? [{ label: e.neden, to: cleanName(input.neden, 200) }] : []),
+        ],
+        effects: ["stok"],
+        undo: oneri.geri,
+        undoable: true,
+        warnings: [oneri.retMiktar],
+      },
+      args: { holdId: r.id, ingredientId: r.ingredientId, stopUpdates: kapanir, note: input.neden ?? null },
+      before: oneriHaliOf(r),
+      branch: null,
+    };
+  },
+  stale: (args, before, dil = "tr") => oneriBayat(args.holdId, before, dil),
+};
+
+const holdReopen: OpPreview<"fiyat_kararini_geri_al", z.output<typeof onayArgs>, OneriHali> = {
+  args: onayArgs,
+  before: oneriHali,
+  async preview(input, ctx) {
+    const { m, e, dil, dayText } = yazi(ctx.dil);
+    const { oneri, etiket: et } = urunKartMetin(dil);
+    const r = await oneriBul(input, "verilen", dil);
+    const ad = cleanName(r.ingredient.name);
+    const onayli = r.status === "approved";
+    const eskisi = onayli && r.prevPackagePrice !== null && r.prevPackageSize !== null ? birimFiyati(r.prevPackagePrice, r.prevPackageSize) : null;
+    return {
+      card: {
+        title: oneri.geriBaslik(ad),
+        subject: ad,
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: et.karar, from: onayli ? oneri.onaylandi : oneri.reddedildi, to: oneri.bekler },
+          ...(eskisi === null ? [] : [{ label: e.birimFiyat, from: bulkPrice(birimFiyati(r.ingredient.packagePrice, r.ingredient.packageSize), r.ingredient.unit), to: bulkPrice(eskisi, r.ingredient.unit) }]),
+          { label: et.fatura, to: oneriFaturasi(r, dil) },
+        ],
+        effects: onayli ? ["maliyet", "stok"] : ["stok"],
+        undo: oneri.geriElle,
+        undoable: false,
+        warnings: [oneri.miktar],
+      },
+      args: { holdId: r.id, ingredientId: r.ingredientId },
+      before: oneriHaliOf(r),
+      branch: null,
+    };
+  },
+  stale: (args, before, dil = "tr") => oneriBayat(args.holdId, before, dil),
+};
+
+const okutArgs = onayArgs.extend({ yeniden: z.boolean(), invoiceId: z.number().int().positive(), productKey: z.string() });
+
+const holdRead: OpPreview<"fatura_okut", z.output<typeof okutArgs>, OneriHali> = {
+  args: okutArgs,
+  before: oneriHali,
+  async preview(input, ctx) {
+    const { m, dil, dayText } = yazi(ctx.dil);
+    const { oneri, etiket: et } = urunKartMetin(dil);
+    const r = await gecerliOneri(input, dil);
+    const ad = cleanName(r.ingredient.name);
+    return {
+      card: {
+        title: oneri.okutBaslik(ad),
+        subject: ad,
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [
+          { label: et.fatura, to: oneriFaturasi(r, dil) },
+          { label: et.kalem, to: cleanName(r.productName, 100) },
+        ],
+        effects: [],
+        undo: oneri.okutGeri,
+        undoable: false,
+        warnings: [oneri.okutUyari],
+      },
+      args: { holdId: r.id, ingredientId: r.ingredientId, yeniden: input.yeniden ?? false, invoiceId: r.invoiceId, productKey: r.productKey },
+      before: oneriHaliOf(r),
+      branch: null,
+    };
+  },
+  stale: (args, before, dil = "tr") => oneriBayat(args.holdId, before, dil),
+};
+
+const degilArgs = z.object({ productKey: z.string().min(1).max(600), productName: z.string().min(1).max(300) });
+const degilBefore = z.object({});
+
+/** Faturalarda gelen, hammaddeye bağlı olmayan ve "hammadde değil" denmemiş Paraşüt ürünleri */
+async function bekleyenParasutUrunleri(): Promise<{ productKey: string; productName: string }[]> {
+  const [kalemler, baglar, degiller] = await Promise.all([
+    db().selectDistinct({ productKey: s.parasutBillLines.productKey, productName: s.parasutBillLines.productName }).from(s.parasutBillLines).where(isNotNull(s.parasutBillLines.productKey)),
+    db().select({ productKey: s.parasutProductLinks.productKey }).from(s.parasutProductLinks),
+    ignoredProducts(),
+  ]);
+  const cikan = new Set([...baglar.map((b) => b.productKey), ...degiller.map((d) => d.productKey)]);
+  return [...new Map(kalemler.filter((k) => k.productKey && !cikan.has(k.productKey)).map((k) => [k.productKey!, { productKey: k.productKey!, productName: k.productName }])).values()].sort((a, b) => (a.productKey < b.productKey ? -1 : 1));
+}
+
+const productIgnore: OpPreview<"parasut_hammadde_degil", z.output<typeof degilArgs>, z.output<typeof degilBefore>> = {
+  args: degilArgs,
+  before: degilBefore,
+  async preview(input, ctx) {
+    const { m, dil, dayText } = yazi(ctx.dil);
+    const { parasut, etiket: et } = urunKartMetin(dil);
+    const rows = await bekleyenParasutUrunleri();
+    const sellers = await sellersOfSameNamed(rows);
+    const r = pickByName(rows, input.urun, (k) => k.productName, "Bekleyen Paraşüt ürünü", "Adı parasut_bekleyenler'den olduğu gibi alın; hammaddeye bağlı ürün buradan çıkarılmaz.", { field: "urun", text: m.soru.faturaUrunu, detail: (k) => sellers.get(k.productKey) ?? null }, dil);
+    const ad = cleanName(r.productName);
+    return {
+      card: {
+        title: parasut.baslik(ad),
+        subject: ad,
+        branch: m.isletmeGeneli,
+        day: dayText(today(ctx)),
+        lines: [{ label: et.bekleyen, from: parasut.bekliyor, to: parasut.cikar }],
+        effects: [],
+        undo: parasut.geri,
+        undoable: true,
+        warnings: [parasut.uyari],
+      },
+      args: { productKey: r.productKey, productName: r.productName.slice(0, 300) },
+      before: {},
+      branch: null,
+    };
+  },
+  stale: async (args, _before, dil = "tr") => ((await bekleyenParasutUrunleri()).some((k) => k.productKey === args.productKey) ? null : urunKartMetin(dil).parasut.degisti),
+};
+
 const ONIZLEMELER: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   urun_tukendi_yap: soldOutPreview(true) as OpPreview<"urun_tukendi_yap", unknown, unknown>,
   urun_satisa_ac: soldOutPreview(false) as OpPreview<"urun_satisa_ac", unknown, unknown>,
@@ -3669,6 +4340,18 @@ const ONIZLEMELER: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   faturasiz_alim_bekle: debtSnooze as OpPreview<"faturasiz_alim_bekle", unknown, unknown>,
   aday_fatura_ayri_alim: candidateDismiss as OpPreview<"aday_fatura_ayri_alim", unknown, unknown>,
   kasa_satiri_ayri_tut: cashOutApart as OpPreview<"kasa_satiri_ayri_tut", unknown, unknown>,
+  urun_kapali_tut: keepSoldOut as OpPreview<"urun_kapali_tut", unknown, unknown>,
+  zam_uyarisini_kapat: priceAlertClose as OpPreview<"zam_uyarisini_kapat", unknown, unknown>,
+  urun_ac: productAdd as OpPreview<"urun_ac", unknown, unknown>,
+  hammadde_tahmini: ingredientEstimate as OpPreview<"hammadde_tahmini", unknown, unknown>,
+  hammadde_aktiflik: ingredientActive as OpPreview<"hammadde_aktiflik", unknown, unknown>,
+  hammadde_bilgisi_duzenle: ingredientEdit as OpPreview<"hammadde_bilgisi_duzenle", unknown, unknown>,
+  hammadde_ac: ingredientAdd as OpPreview<"hammadde_ac", unknown, unknown>,
+  fiyat_onerisini_onayla: holdApprove as OpPreview<"fiyat_onerisini_onayla", unknown, unknown>,
+  fiyat_onerisini_reddet: holdReject as OpPreview<"fiyat_onerisini_reddet", unknown, unknown>,
+  fiyat_kararini_geri_al: holdReopen as OpPreview<"fiyat_kararini_geri_al", unknown, unknown>,
+  fatura_okut: holdRead as OpPreview<"fatura_okut", unknown, unknown>,
+  parasut_hammadde_degil: productIgnore as OpPreview<"parasut_hammadde_degil", unknown, unknown>,
 };
 
 /** İşlem adı → önizleme (her işlem: kendi bağımsız değişken ve önceki değer şemasıyla), para kapısından geçerek */
