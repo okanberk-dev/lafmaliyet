@@ -594,8 +594,9 @@ function siradakiBolum(s: Pick<EkranSecimi, "bolumler">, e: BolumEkrani, dil: st
 
 /**
  * Seçim, sayfanın bugünkü verisiyle. Adıyla duran bölüm bu arada kaydedildiyse: sunucu onu bu sayıma hazır getiriyorsa (aynı sayımlar
- * başka ekrandan toplandı) kimliğini alır, yoksa başka yerindir ve sayım sıradaki numaraya geçer (aynı yer denen sayımlar birlikte);
- * o bölümde sayılanla birbirinin yerine geçmez. Yeni gelen sayım hazır adını, onu bu ekranda başka sayım aldıysa sıradaki numarayı alır
+ * başka ekrandan toplandı) kimliğini alır; öbür ekran sayımların bölümlerini değiştirdiyse sayım orada verileni alır, ikinci takım
+ * açılmaz. Yoksa bölüm başka yerindir ve sayım sıradaki numaraya geçer (aynı yer denen sayımlar birlikte): o bölümde sayılanla
+ * birbirinin yerine geçmez. Yeni gelen sayım hazır adını, onu bu ekranda başka sayım aldıysa sıradaki numarayı alır
  */
 export function bolumleriTazele(s: EkranSecimi, e: BolumEkrani, dil: string): EkranSecimi {
   const coz = (b: SecilenBolum): SecilenBolum => {
@@ -605,11 +606,12 @@ export function bolumleriTazele(s: EkranSecimi, e: BolumEkrani, dil: string): Ek
   const hazir = new Map(e.sayimlar.flatMap((x) => (x.ad ? [[x.id, coz(x.ad)] as const] : [])));
   const secilenler = Object.entries(s.bolumler).map(([id, b]) => ({ id: Number(id), b, simdi: coz(b) }));
   const bolumler: Record<number, SecilenBolum> = Object.fromEntries(secilenler.flatMap((x) => (x.simdi === x.b ? [[x.id, x.b]] : [])));
-  const kaydedilen = new Map<SecilenBolum, SecilenBolum>();
-  for (const { id, b, simdi } of secilenler) {
-    if (simdi === b) continue;
-    if (!kaydedilen.has(simdi)) kaydedilen.set(simdi, secilenler.some((x) => x.simdi === simdi && hazir.get(x.id) === simdi) ? simdi : siradakiBolum({ bolumler }, e, dil));
-    bolumler[id] = kaydedilen.get(simdi)!;
+  const kaydedilen = secilenler.filter((x) => x.simdi !== x.b);
+  for (const simdi of new Set(kaydedilen.map((x) => x.simdi))) {
+    const l = kaydedilen.filter((x) => x.simdi === simdi);
+    const oradaki = l.length === 1 && [...hazir.values()].includes(simdi) ? hazir.get(l[0].id) : undefined;
+    const yeni = l.some((x) => hazir.get(x.id) === simdi) ? simdi : typeof oradaki === "number" ? oradaki : siradakiBolum({ bolumler }, e, dil);
+    for (const x of l) bolumler[x.id] = yeni;
   }
   for (const [id, b] of hazir) {
     if (id in bolumler) continue;
@@ -682,13 +684,17 @@ export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
 }
 
 /**
- * Bölümü listeden seçilince. Bölümü aynı olan ya da daha yeni sayımla verilmiş "aynı yer" yanıtı kalkar, yoksa seçim o sayımın bölümüne
- * geri dönerdi; gerekirse yeniden sorulur. Bölümü ayrı duran eskisi yenisini izlemeyi sürdürür
+ * Bölümü listeden seçilince. Bölümü aynı olan ya da onu daha yeni bir sayıma bağlayan "aynı yer" yanıtı kalkar, yoksa seçim o sayımın
+ * bölümüne geri dönerdi; gerekirse yeniden sorulur. Bölümü ayrı duran eskisi yenisini izlemeyi sürdürür. Seçilen bölüm başka bir
+ * kapalı satırın altında saklıysa o satır göründüğü bölümde kalır: saklı bölüm iki yeri birbirine bağlamaz
  */
 export function bolumSec(s: EkranSecimi, belge: number, b: SecilenBolum): EkranSecimi {
-  const anahtar = (id: number) => bolumAnahtari(s.bolumler[id] ?? "");
-  const kalkar = ([eski, yeni, yanit]: EkranSecimi["ayni"][number]) => yanit === "ayni" && (eski === belge || (yeni === belge && anahtar(eski) === anahtar(yeni)));
-  return { ...s, ayni: s.ayni.filter((x) => !kalkar(x)), bolumler: { ...s.bolumler, [belge]: b } };
+  const kalan = s.secilen.filter((x) => x !== belge);
+  /** Bu sayım olmasa `id`nin yerinin en yenisi (işaretsizse işaretlenince) */
+  const sonu = (id: number) => yerininSayimlari({ ...s, secilen: kalan.includes(id) ? kalan : [...kalan, id] }, id).at(-1)!;
+  const sakli = Object.keys(s.bolumler).map(Number).filter((id) => id !== belge && yerAnahtari(s, id) === bolumAnahtari(b));
+  const kalir = ([eski, yeni, yanit]: EkranSecimi["ayni"][number]) => yanit === "ayri" || (eski !== belge && (yeni !== belge || (yerAnahtari(s, eski) !== yerAnahtari(s, belge) && sonu(eski) < belge)));
+  return { ...s, ayni: s.ayni.filter(kalir), bolumler: { ...s.bolumler, ...Object.fromEntries(sakli.map((id) => [id, s.bolumler[sonu(id)]])), [belge]: b } };
 }
 
 const yerAnahtari = (s: EkranSecimi, id: number) => bolumAnahtari(s.bolumler[id] ?? "") || `#${id}`;

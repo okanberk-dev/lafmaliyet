@@ -232,6 +232,11 @@ test("önizleme listenin eskidiğini söylerse rakamı gösterilmez, düğme aç
   assert.equal(secici(5).ad, "4. bölüm");
   assert.ok(onay().v);
   assert.deepEqual(yollar, ["yenile"]);
+  onizleYanit = async () => ({ ok: true, data: onizleme({ listeEski: true }) });
+  const en = ac({ dil: "en" });
+  en.sec(5, "Section 3");
+  await en.gecsin();
+  assert.match(metin(renderToStaticMarkup(en.s.tek((e) => "data-onizleme-hatasi" in e.props) as never)), /The section list has changed/);
 });
 
 test("bölüm düğmesi altındaki yazıya bağlıdır; bölüm sayımında sonra sayılan bölümü seçince hangisinin geçerli olduğu yazar", () => {

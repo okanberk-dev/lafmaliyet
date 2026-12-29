@@ -51,7 +51,7 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
   const anahtar = useMemo(() => JSON.stringify(ekranGirdisi(secim)), [secim]);
   const [hesap, setHesap] = useState<Hesap | null>(() => (ilk && !ilk.listeEski ? { anahtar, veri: ilk } : null));
   /** Önizlemenin hatası; o seçime aittir */
-  const [hata, setHata] = useState<{ anahtar: string; metin: string | null } | null>(null);
+  const [hata, setHata] = useState<{ anahtar: string; metin: string | null; listeEski?: true } | null>(null);
   const [onayHatasi, setOnayHatasi] = useState<string | null>(null);
   const [toplaniyor, basla] = useActionTransition();
   // Burada okutma yoktur: kod yutulur (sonundaki Enter odaktaki düğmeye basmasın), hata sesi verir
@@ -68,15 +68,16 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
       const r = await sayimToplamasiOnizle(sube, yer, JSON.parse(anahtar)).catch(() => null);
       if (birak) return;
       if (r?.ok && !r.data.listeEski) return setHesap({ anahtar, veri: r.data });
-      setHata({ anahtar, metin: r?.ok ? sayimToplaMetinleri(dil).onizleme.listeEski : (r?.error ?? null) });
+      if (!r?.ok) return setHata({ anahtar, metin: r?.error ?? null });
+      setHata({ anahtar, metin: null, listeEski: true });
       // Yenilenen listede seçim değişir, önizleme yeniden istenir
-      if (r?.ok) router.refresh();
+      router.refresh();
     }, 0);
     return () => {
       birak = true;
       clearTimeout(z);
     };
-  }, [bekliyor, anahtar, sube, yer, dil, router]);
+  }, [bekliyor, anahtar, sube, yer, router]);
 
   const degistir: Degistir = (yeni) => {
     setOnayHatasi(null);
@@ -126,7 +127,7 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
           {hatali ? (
             <div className="flex flex-col items-start gap-2" data-onizleme-hatasi="">
               <Uyari ton="bad" alert>
-                {hata.metin ? hataMetni(hata.metin, dil) : m.onizleme.gelmedi}
+                {hata.listeEski ? m.onizleme.listeEski : hata.metin ? hataMetni(hata.metin, dil) : m.onizleme.gelmedi}
               </Uyari>
               <Button variant="secondary" size="lg" onClick={() => setHata(null)}>
                 {m.onizleme.yenidenDene}

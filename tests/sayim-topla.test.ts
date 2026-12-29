@@ -392,6 +392,46 @@ describe("ekranın seçimi", () => {
     const en = { ...EKRAN, sayimlar: [{ id: 4, isaretli: true, ad: "Section 1" }, { id: 5, isaretli: true, ad: "Section 2" }] };
     assert.deepEqual(liste(ilkSecim(en, "en"), en, "en"), ["Section 1 #4", "Section 2 #5", "+ Section 3"]);
   });
+  test("elle seçilen bölüm üçüncü bir sayımın yanıtıyla da geri dönmez: kapalı satırın saklı bölümü kimseyi bağlamaz", () => {
+    const uc: EkranSecimi = { ...ilk, secilen: [4, 5, 6] };
+    const ayni = (s: EkranSecimi, eski: number, yeni: number) => yanitla(s, { soru: "ayni", eski, yeni, yanit: "ayni" });
+    // 4 ile 6 aynı yer: 4 kapalı, listede "1. bölüm" boşta görünür
+    const a = bolumSec(ayni(uc, 4, 6), 5, "1. bölüm");
+    assert.deepEqual(liste(a), ["1. bölüm #5", "2. bölüm", "3. bölüm #4,6", "+ 4. bölüm"]);
+    assert.deepEqual([ayniYer(a, 5, []), ayniYer(a, 4, [])], [null, { sayimlar: [4, 6], gecerli: 6, kilitli: false }]);
+    // Üç çift de aynı yer; 6 5'in bölümünü alır, sonra 5 ayrılır
+    const b = bolumSec(bolumSec(ayni(ayni(ayni(uc, 4, 5), 4, 6), 5, 6), 6, "2. bölüm"), 5, "4. bölüm");
+    assert.deepEqual(liste(b), ["1. bölüm", "2. bölüm #4,6", "3. bölüm", "4. bölüm #5", "+ 5. bölüm"]);
+  });
+  test("rastgele seçim ve yanıtlarda: seçilen bölüm hep satırda yazandır, ilgisiz sayımın bölümü değişmez, sunucunun hesabı ekrandakidir", () => {
+    let t = 7;
+    const r = (n: number) => (t = (t * 48271) % 2147483647) % n;
+    const sayimlar = [1, 2, 3, 4, 5].map((id) => ({ id, isaretli: true, ad: `${id}. bölüm` }));
+    const e = { sayimlar, adlar: [{ id: 20, ad: "Vitrin" }, { id: 21, ad: "Kasa yanı" }], baslangic: EKRAN.baslangic };
+    const satirda = (s: EkranSecimi, id: number) => bolumSecenekleri(s, e, "tr").bolumler.find((x) => x.sayimlar.includes(id))!;
+    for (let tur = 0; tur < 400; tur++) {
+      let s = ilkSecim(e, "tr");
+      for (let i = 0; i < 12; i++) {
+        const [x, y] = [1 + r(5), 1 + r(5)];
+        if (r(3) === 0 && x !== y) s = yanitla(s, { soru: "ayni", eski: Math.min(x, y), yeni: Math.max(x, y), yanit: r(3) ? "ayni" : "ayri" });
+        else if (r(4) === 0) s = { ...s, secilen: s.secilen.includes(x) ? s.secilen.filter((z) => z !== x) : [...s.secilen, x] };
+        else if (s.secilen.includes(x) && !ayniYer(s, x, [])?.kilitli) {
+          const { bolumler, yeni } = bolumSecenekleri(s, e, "tr");
+          const b = r(4) === 0 ? { id: -99, ad: yeni, sayimlar: [] } : bolumler[r(bolumler.length)];
+          const once = s;
+          s = bolumSec(s, x, b.id > 0 ? b.id : b.ad);
+          assert.equal(satirda(s, x).ad, b.ad, JSON.stringify([once, x, b]));
+          const ilgili = new Set([...(ayniYer(once, x, [])?.sayimlar ?? [x]), ...b.sayimlar]);
+          for (const z of s.secilen) if (!ilgili.has(z)) assert.equal(satirda(s, z).ad, satirda(once, z).ad, JSON.stringify([once, x, b, z]));
+        }
+        const g = ekranGirdisi(s);
+        const c = adlariCoz(g.secilen, e.adlar);
+        const sunucu = ayniYerleriBirlestir(c.bolumler, s.ayni.filter((z) => s.secilen.includes(z[0])).map(([eski, yeni]) => ({ eski, yeni, ortak: 9 })), s.ayni);
+        const adOf = new Map([...e.adlar, ...c.yeni].map((z) => [z.id, z.ad]));
+        for (const z of s.secilen) assert.equal(adOf.get(sunucu.get(z)!), satirda(s, z).ad);
+      }
+    }
+  });
   test("sayfa yenilenince: yeni bölümün numarası bu arada başka yer için açıldıysa sıradakini alır, o yerin adediyle karışmaz", () => {
     const e = { ...EKRAN, sayimlar: [...EKRAN.sayimlar, { id: 9, isaretli: false, ad: "" }], adlar: [{ id: 30, ad: "4. bölüm" }] };
     assert.deepEqual(bolumleriTazele(sec(ilk, 5, "4. bölüm"), e, "tr").bolumler, { 4: "1. bölüm", 5: "5. bölüm", 6: "3. bölüm" });
@@ -400,6 +440,9 @@ describe("ekranın seçimi", () => {
     assert.deepEqual(bolumleriTazele(sec(sec(ilk, 5, "4. bölüm"), 4, "5. bölüm"), adiDegisen, "tr").bolumler, { 4: "6. bölüm", 5: "7. bölüm", 6: "3. bölüm" }, "iki ayrı yer ayrı kalır");
     const toplanan = { ...e, sayimlar: [{ id: 5, isaretli: true, ad: "4. bölüm" }, { id: 4, isaretli: true, ad: "1. bölüm" }] };
     assert.deepEqual(bolumleriTazele(sec(ilk, 5, "4. bölüm"), toplanan, "tr").bolumler, { 4: "1. bölüm", 5: 30, 6: "3. bölüm" }, "aynı sayımlar başka ekrandan toplandıysa kendi bölümüdür");
+    const caprazAdlar = [{ id: 30, ad: "1. bölüm" }, { id: 31, ad: "2. bölüm" }];
+    const capraz = { ...EKRAN, sayimlar: [{ id: 5, isaretli: true, ad: "1. bölüm" }, { id: 4, isaretli: true, ad: "2. bölüm" }], adlar: caprazAdlar };
+    assert.deepEqual(bolumleriTazele({ ...ilk, bolumler: { 4: "1. bölüm", 5: "2. bölüm" } }, capraz, "tr").bolumler, { 4: 31, 5: 30 }, "öbür ekran bölümleri çapraz verdiyse onunkiler: ikinci takım açılmaz");
   });
   test("sayfa yenilenince: bu arada kaydedilen bölüm kimliğini alır, adı değişen odur; yeni gelen sayım kimsenin bölümünü almaz", () => {
     const s = sec(sec(ilk, 5, "4. bölüm"), 6, 9);
