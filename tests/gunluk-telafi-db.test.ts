@@ -36,6 +36,11 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
   let pushDurumu = 201;
   let pushlar: string[] = [];
   let epostalar: string[] = [];
+  /** Giden e-postaların metni; Resend gibi aynı tekil anahtar ikinci kez gitmez */
+  let metinler: string[] = [];
+  const anahtarlar = new Set<string>();
+  /** E-posta servisinin yanıtı: "red" iletiyi geri çevirir, "kopuk" yanıt vermez ama ileti gitmiştir */
+  let postaDurumu: "ok" | "red" | "kopuk" = "ok";
   const gercekFetch = globalThis.fetch;
 
   before(async () => {
@@ -68,7 +73,15 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       const hedef = new URL(String(input));
       if (hedef.hostname === "127.0.0.1") return gercekFetch(input, init);
       if (hedef.hostname === "api.resend.com") {
-        epostalar.push((JSON.parse(String(init?.body)) as { subject: string }).subject);
+        if (postaDurumu === "red") return Response.json({ message: "Invalid `to` field." }, { status: 422 });
+        const anahtar = (init?.headers as Record<string, string>)["Idempotency-Key"];
+        if (!anahtarlar.has(anahtar)) {
+          const ileti = JSON.parse(String(init?.body)) as { subject: string; text: string };
+          epostalar.push(ileti.subject);
+          metinler.push(ileti.text);
+        }
+        anahtarlar.add(anahtar);
+        if (postaDurumu === "kopuk") throw new TypeError("fetch failed");
         return Response.json({ id: `deneme-${epostalar.length}` });
       }
       if (hedef.hostname !== "fcm.googleapis.com") return Response.json({ error: "denemede yok" }, { status: 404 });
@@ -97,6 +110,9 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     cagrilar = [];
     pushlar = [];
     epostalar = [];
+    metinler = [];
+    anahtarlar.clear();
+    postaDurumu = "ok";
     durum = 200;
     pushDurumu = 201;
     telafi.telafiyiSifirla();
@@ -296,5 +312,188 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     assert.equal((await calistir()).status, 200);
     assert.deepEqual({ e: epostalar, p: pushlar, g: (await db.select().from(s.notificationLog)).length }, ilk);
     assert.equal((await db.select().from(s.jobRuns)).length, 2);
+  });
+
+  // ---------------------------------------------------------------- Kesintiye denk gelen gönderim
+
+  const odeme = async (ad: string) => {
+    const { todayTR } = await import("../src/lib/reminders");
+    await db.insert(s.reminders).values({ title: ad, kind: "kira", amount: 1000, dueDate: todayTR(), anchorDate: todayTR(), repeat: "none", remindDaysBefore: 0 });
+  };
+  /** Sabah e-postasının baştan başlayan günü: yalnız "Kira" ödemesi, tek alıcı */
+  const sabah = async () => {
+    await db.execute(sql`DELETE FROM notification_log`);
+    await db.execute(sql`DELETE FROM reminders`);
+    await db.execute(sql`DELETE FROM notification_recipients`);
+    await db.insert(s.notificationRecipients).values({ email: "muhasebe@example.test", name: "Muhasebe" });
+    await odeme("Kira");
+    process.env.RESEND_API_KEY = "re_deneme";
+    const { runReminderDigest } = await import("../src/server/notify/digest");
+    return (tetik: "cron" | "manual" = "cron") => runReminderDigest(tetik, { syncedToday: true, sendDeadlineAt: Date.now() + 4_000 });
+  };
+  const iceren = (ad: string) => metinler.filter((m) => m.includes(ad)).length;
+  const kopuk = () => Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" });
+
+  test("sabah e-postası gitti, günlüğü yazılırken veritabanı kapandı: o gün yeniden çalışınca giden kalem ikinci kez gitmez, yenisi gider", async () => {
+    const calistir = await sabah();
+    // Yalnız gönderimden sonra yazılan satırlar düşer (kalemin kendi anahtarı)
+    await db.execute(sql`CREATE FUNCTION gunluk_dusur() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.key LIKE 'dil:%' THEN RETURN NEW; END IF; RAISE EXCEPTION 'kapaniyor' USING ERRCODE = '57P01'; END $$`);
+    await db.execute(sql`CREATE TRIGGER gunluk_dusur BEFORE INSERT ON notification_log FOR EACH ROW EXECUTE FUNCTION gunluk_dusur()`);
+    try {
+      await assert.rejects(calistir());
+    } finally {
+      await db.execute(sql`DROP TRIGGER gunluk_dusur ON notification_log`);
+      await db.execute(sql`DROP FUNCTION gunluk_dusur`);
+    }
+    assert.deepEqual([iceren("Kira"), metinler.length], [1, 1]);
+    await odeme("Elektrik");
+    assert.equal((await calistir()).status, "sent");
+    assert.deepEqual([iceren("Kira"), iceren("Elektrik"), metinler.length], [1, 1, 2]);
+    // Üçüncü çalışmada yalnız günlüğe geçmemiş kalem kaldı: ilk ileti aynı anahtarla sorulur (yeniden gitmez), günlük tamamlanır
+    assert.equal((await calistir()).status, "sent");
+    assert.equal(metinler.length, 2);
+    assert.equal((await calistir()).status, "skipped");
+  });
+
+  test("aynısı içerik değişmeden: ikinci çalışma aynı iletiyi aynı anahtarla sorar ve günlüğü tamamlar", async () => {
+    const calistir = await sabah();
+    await db.execute(sql`CREATE FUNCTION gunluk_dusur() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN IF NEW.key LIKE 'dil:%' THEN RETURN NEW; END IF; RAISE EXCEPTION 'kapaniyor' USING ERRCODE = '57P01'; END $$`);
+    await db.execute(sql`CREATE TRIGGER gunluk_dusur BEFORE INSERT ON notification_log FOR EACH ROW EXECUTE FUNCTION gunluk_dusur()`);
+    try {
+      await assert.rejects(calistir());
+    } finally {
+      await db.execute(sql`DROP TRIGGER gunluk_dusur ON notification_log`);
+      await db.execute(sql`DROP FUNCTION gunluk_dusur`);
+    }
+    assert.equal((await calistir()).status, "sent");
+    assert.equal(metinler.length, 1);
+    const kayitlar = (await db.select({ key: s.notificationLog.key }).from(s.notificationLog)).map((r) => r.key);
+    assert.equal(kayitlar.filter((k) => !k.startsWith("dil:")).length, 1, "kalemin kendi satırı yazıldı");
+    assert.equal(kayitlar.filter((k) => k.startsWith("dil:")).length, 0, "biten gönderimin işareti kalmaz");
+  });
+
+  test("sabah e-postasının yanıtı gelmedi (gitmiş olabilir): o gün yeni kalemle yeniden çalışınca yinelenmez, ertesi sabah yeniden söylenir", async () => {
+    const calistir = await sabah();
+    postaDurumu = "kopuk";
+    assert.equal((await calistir()).status, "error");
+    postaDurumu = "ok";
+    await odeme("Elektrik");
+    assert.equal((await calistir()).status, "sent");
+    assert.deepEqual([iceren("Kira"), iceren("Elektrik"), metinler.length], [1, 1, 2]);
+    // Ertesi sabah: gidip gitmediği bilinmeyen kalem kaybolmaz
+    const { addDays, todayTR } = await import("../src/lib/reminders");
+    await db.execute(sql`UPDATE notification_log SET key = replace(key, ${todayTR()}, ${addDays(todayTR(), -1)}) WHERE key LIKE 'dil:%'`);
+    // Tekil anahtar günü taşır: ertesi günün iletisi Resend için yeni
+    anahtarlar.clear();
+    assert.equal((await calistir()).status, "sent");
+    assert.deepEqual([iceren("Kira"), iceren("Elektrik")], [2, 1]);
+    assert.equal((await db.select().from(s.notificationLog).where(sql`key like 'dil:%'`)).length, 0, "eski günün işareti silindi");
+  });
+
+  test("sabah e-postası geri çevrildi: hiçbir kalem gitmiş sayılmaz, sonraki çalışma hepsini gönderir", async () => {
+    const calistir = await sabah();
+    postaDurumu = "red";
+    assert.equal((await calistir()).status, "error");
+    postaDurumu = "ok";
+    await odeme("Elektrik");
+    assert.equal((await calistir()).status, "sent");
+    assert.deepEqual([iceren("Kira"), iceren("Elektrik"), metinler.length], [1, 1, 1]);
+  });
+
+  test("veritabanı salt okunurken (taşınma) sabah e-postası gönderilmez: kaydı yazılamazdı", async () => {
+    const calistir = await sabah();
+    await db.execute(sql.raw(`ALTER DATABASE ${DB_NAME} SET default_transaction_read_only = on`));
+    const baglantilariKapat = () => admin`select pg_terminate_backend(pid) from pg_stat_activity where datname = ${DB_NAME}`;
+    await baglantilariKapat();
+    try {
+      await assert.rejects(calistir(), (e: { cause?: { code?: string }; code?: string }) => (e.cause?.code ?? e.code) === "25006");
+      assert.equal(metinler.length, 0);
+    } finally {
+      await admin.unsafe(`ALTER DATABASE ${DB_NAME} RESET default_transaction_read_only`);
+      await baglantilariKapat();
+    }
+    assert.equal((await calistir()).status, "sent");
+    assert.equal(metinler.length, 1);
+  });
+
+  /** Panelin veritabanı bağlantısı: `key` ile başlayan kayıt yazıldıktan hemen sonraki ilk okuma bir kez düşer */
+  const kayittanSonraKop = (onek: string) => {
+    const asil = { insert: db.insert, select: db.select };
+    let kop = false;
+    let koptu = 0;
+    const hedef = db as unknown as Record<string, unknown>;
+    hedef.insert = (tablo: never) => {
+      const b = (asil.insert as (t: never) => { values: (v: never) => unknown }).call(db, tablo);
+      const values = b.values.bind(b);
+      b.values = (v: never) => {
+        if (String((v as { key?: string }).key ?? "").startsWith(onek)) kop = true;
+        return values(v);
+      };
+      return b;
+    };
+    hedef.select = (...a: never[]) => {
+      if (kop) {
+        kop = false;
+        koptu++;
+        throw kopuk();
+      }
+      return (asil.select as (...x: never[]) => unknown).apply(db, a);
+    };
+    return { koptu: () => koptu, birak: () => Object.assign(hedef, asil) };
+  };
+
+  test("haftalık özet: kayıt yazıldıktan hemen sonra bağlantı koparsa aynı işin ikinci denemesi özeti gönderir; iki kez gitmez", async () => {
+    await sabah();
+    await db.update(s.users).set({ passwordHash: "x" });
+    const { runWeeklyStep } = await import("../src/server/weekly/send");
+    const { birDaha } = await import("../src/server/jobs/bir-daha");
+    const pazartesi = new Date("2026-12-28T08:10:00+03:00");
+    const calistir = () => birDaha(() => runWeeklyStep(pazartesi, { deadlineAt: Date.now() + 20_000 }), { sonAn: Date.now() + 10_000, ara: 5 });
+    const kopma = kayittanSonraKop("haftalik:");
+    try {
+      await calistir();
+    } finally {
+      kopma.birak();
+    }
+    assert.equal(kopma.koptu(), 1);
+    assert.equal(epostalar.length, 1, "özet gitti");
+    assert.equal((await calistir()).status, "skip");
+    assert.equal(epostalar.length, 1);
+    const [satir] = await db.select().from(s.notificationLog).where(sql`key like 'haftalik:%'`);
+    assert.deepEqual([satir.ok, satir.error], [true, null]);
+  });
+
+  test("vardiya hatırlatması: kayıttan hemen sonra bağlantı koparsa ikinci deneme bildirimi gönderir; öteki şube de bir kez alır", async () => {
+    await db.execute(sql`DELETE FROM notification_log`);
+    await db.execute(sql`DELETE FROM push_subscriptions`);
+    await kisi("sude", "2027-06-01");
+    const { DEFAULT_BRANCHES } = await import("../src/lib/branches");
+    await db.insert(s.branches).values(DEFAULT_BRANCHES.map((b) => ({ ...b, active: true }))).onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
+    const { pushPlanReminders } = await import("../src/server/vardiya/notify");
+    const { birDaha } = await import("../src/server/jobs/bir-daha");
+    const cuma = new Date("2026-11-27T08:10:00+03:00");
+    const calistir = () => birDaha(() => pushPlanReminders(db, cuma), { sonAn: Date.now() + 10_000, ara: 5 });
+    const { sendPush } = await import("../src/server/push/send");
+    assert.equal(typeof sendPush, "function");
+    // Alıcıların cihazları okunurken bir kez düşer
+    const asil = db.select;
+    let kaldi = 1;
+    (db as unknown as Record<string, unknown>).select = (...a: never[]) => {
+      if (kaldi && a[0] && "p256dh" in (a[0] as object)) {
+        kaldi--;
+        throw kopuk();
+      }
+      return (asil as (...x: never[]) => unknown).apply(db, a);
+    };
+    try {
+      await calistir();
+    } finally {
+      (db as unknown as Record<string, unknown>).select = asil;
+    }
+    assert.equal(kaldi, 0);
+    const subeler = (await db.select({ key: s.notificationLog.key }).from(s.notificationLog)).map((r) => r.key.split(":")[1]).sort();
+    assert.deepEqual([pushlar.length, subeler], [2, ["marina", "tuzla"]]);
+    assert.equal((await calistir()).tried, 0);
+    assert.equal(pushlar.length, 2);
   });
 });

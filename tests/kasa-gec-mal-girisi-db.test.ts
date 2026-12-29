@@ -85,11 +85,11 @@ describe("kasadan geç gelen mal girişi", { skip: !SERVER_URL && "STOK_DEFTERI_
     await db.delete(s.activityLog);
   });
 
-  const kasa = async (gun: string, anahtar: string, o: { sube?: string; kalemler?: [number, number, string, number][] } = {}) => {
+  const kasa = async (gun: string, anahtar: string, o: { sube?: string; not?: string; kalemler?: [number, number, string, number][] } = {}) => {
     const sube = o.sube ?? "marina";
     const url = new URL(`https://panel.ornek.test/api/panel/pos/stok/giris?sube=${sube}`);
     const kalemler = (o.kalemler ?? [[kahve, 2, "KG", 1000]]).map(([malzeme, miktar, birim, carpan]) => ({ malzeme, miktar, birim, carpan }));
-    const body = JSON.stringify({ sube, gun, anahtar, kisi: "Ayşe", kalemler });
+    const body = JSON.stringify({ sube, gun, anahtar, kisi: "Ayşe", not: o.not, kalemler });
     const now = new Date();
     const h = signedHeaders(SECRET, "POST", url, body, now.getTime());
     const r = await ep.receivePosStockEntry({ branchId: sube, secret: SECRET, url, body, timestamp: h["x-laf-timestamp"], signature: h["x-laf-signature"], now }, { db, limiter: { hit: () => true } });
@@ -169,6 +169,13 @@ describe("kasadan geç gelen mal girişi", { skip: !SERVER_URL && "STOK_DEFTERI_
     await db.delete(s.activityLog);
     assert.deepEqual(await kasa("2027-01-02", "gec-cift-0001", { kalemler: [[kahve, 2, "KG", 1000], [sut, 5, "LT", 1000]] }), [200, { ok: true, kayit: 2, tekrar: false }]);
     assert.deepEqual(await gecmis(), ["2027-01-02: Espresso çekirdeği 2 KG, Süt 5 LT · kasadan 3 gün geç geldi · aynı miktar panelden de girilmiş, iki kez sayılmış olabilir: Espresso çekirdeği 2 KG"]);
+  });
+
+  test("uzun notlu geç giriş: çift sayılma uyarısı işlem geçmişinin sınırında kesilmez, not sonda kalır", async () => {
+    await db.insert(s.stockEntries).values({ branchId: "marina", kind: "giris", ingredientId: kahve, qty: 2000, enteredQty: 2, enteredUnit: "KG", factor: 1000, createdByName: "Mehmet", date: "2027-01-02", source: "panel" });
+    assert.deepEqual(await kasa("2027-01-02", "gec-uzun-0001", { not: "Tedarikçi notu ".repeat(20).trim(), kalemler: [2, 3, 4, 5, 6, 7].map((n) => [kahve, n, "KG", 1000]) }), [200, { ok: true, kayit: 6, tekrar: false }]);
+    const [satir] = await gecmis();
+    assert.match(satir!, / · kasadan 3 gün geç geldi · aynı miktar panelden de girilmiş, iki kez sayılmış olabilir: Espresso çekirdeği 2 KG · Tedarikçi notu/);
   });
 
   test("geç giriş: iptal edilmiş, daha eski ya da kasanın kendi kaydı çift sayılmaz; satır yalnız geç geldiğini söyler", async () => {

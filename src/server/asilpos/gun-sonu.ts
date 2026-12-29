@@ -52,6 +52,7 @@ import { onNextReport, onReportSaved } from "@/server/closed-days";
 import { loadCashSettings } from "@/server/data/cash-reports";
 import { schema as s, type DB } from "@/server/db";
 import { loadPosTills, switchDayOf } from "@/server/pos/tills";
+import { capped } from "@/server/jobs/capped";
 import { APP_URL } from "@/server/notify/digest-template";
 import { DIL_ONEKI, dileGoreGonder, dilleriIsaretle, isaretliler } from "@/server/notify/dile-gore";
 import { activeDigestRecipients, sendableRecipients } from "@/server/notify/recipients";
@@ -306,13 +307,25 @@ async function ensureState(tx: CashTx, date: string, branchId: string) {
 const kasaSirasi = new Map<string, Promise<unknown>>();
 
 /**
+ * Kasanın sırasında en uzun bekleme ve raporun tek sorgusunun en uzun süresi. Olağan gün bir saniyenin altında yazılır; sınırsız
+ * sırada takılan tek gün (kilidi bırakmayan işlem, yanıt vermeyen bağlantı) o kasanın sonraki bütün günlerini de durdururdu.
+ * Sınırda düşen günü sabah işi tamamlar
+ */
+const KASA_SIRASI_SINIRI_MS = 20_000;
+
+/**
  * Kasanın günlerini bu süreçte birer birer yazar: sırası gelmeyen gün işlem açmaz, yani havuzdan bağlantı almaz. Yoksa art
  * arda gelen günler `kasa-zinciri` kilidini bağlantılarını tutarak beklerdi; 5 bağlantılı havuz dolar, o sunucudaki her istek
  * dururdu. Başka sunucuların günleriyle sırayı veritabanındaki kilit tutar (süreç başına en çok bir bağlantı bekler). Düşen
  * gün sonrakini durdurmaz
  */
-function kasaSirasinda<T>(branchId: string, is: () => Promise<T>): Promise<T> {
-  const benim = (kasaSirasi.get(branchId) ?? Promise.resolve()).then(is, is);
+function kasaSirasinda<T>(branchId: string, sinirMs: number, is: () => Promise<T>): Promise<T> {
+  const onceki = (kasaSirasi.get(branchId) ?? Promise.resolve()).then(
+    () => {},
+    () => {},
+  );
+  // Sınır günün sırası gelene kadarki bütün beklemenindir: öndeki takılırsa sıra veritabanındaki kilitte sürer
+  const benim = capped(onceki, sinirMs, undefined).then(is);
   kasaSirasi.set(branchId, benim);
   const bitti = () => {
     if (kasaSirasi.get(branchId) === benim) kasaSirasi.delete(branchId);
@@ -330,14 +343,15 @@ function kasaSirasinda<T>(branchId: string, is: () => Promise<T>): Promise<T> {
  * işinde kişinin dokunduğu raporun günü aynı içerikteyse yalnız notu yenilenir, gönderen kalır; yeni içerik geldiyse kişinin
  * düzeltmediği alanlar güncellenir ve gönderen AsilPOS olur (kişinin sürümü geçmişte).
  */
-export async function writeAutoReport(db: DB, date: string, branchId: string, now = new Date(), opts: { yalnizDevir?: boolean } = {}): Promise<AutoReportResult> {
+export async function writeAutoReport(db: DB, date: string, branchId: string, now = new Date(), opts: { yalnizDevir?: boolean; sinirMs?: number } = {}): Promise<AutoReportResult> {
   if (!(await isCountedAsilposDay(db, date, branchId))) return "skipped";
-  return kasaSirasinda(branchId, () => raporuYaz(db, date, branchId, now, opts));
+  return kasaSirasinda(branchId, opts.sinirMs ?? KASA_SIRASI_SINIRI_MS, () => raporuYaz(db, date, branchId, now, opts));
 }
 
 /** writeAutoReport'un işlemi. İçindeki her okuma `tx` ile: kilidi tutan işlem havuzdan ikinci bağlantı istemez (tests/gun-sonu-havuz-db.test.ts) */
-function raporuYaz(db: DB, date: string, branchId: string, now: Date, opts: { yalnizDevir?: boolean }): Promise<AutoReportResult> {
+function raporuYaz(db: DB, date: string, branchId: string, now: Date, opts: { yalnizDevir?: boolean; sinirMs?: number }): Promise<AutoReportResult> {
   return db.transaction(async (tx) => {
+    await tx.execute(sql.raw(`set local statement_timeout = '${Math.trunc(opts.sinirMs ?? KASA_SIRASI_SINIRI_MS)}ms'`));
     // Kasanın zinciri: aynı kasanın iki günü sırayla yazılır. Panel açılınca kasa bekleyen günleri art arda gönderir; aynı anda
     // yazılan iki gün birbirini görmez, sonrakinin notu yanlış güne bakardı
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`kasa-zinciri:${branchId}`}))`);

@@ -33,6 +33,8 @@ describe("karaoke: kesintide kaçan günler", { skip: !SERVER_URL && "SUBE_TEST_
   let sitede: SiteReservation[] = [];
   let durum = 200;
   let enErken: string | null = null;
+  /** Site bu kadar istekten sonra düşer */
+  let enCok = Infinity;
   const istekler: { from: string; to: string }[] = [];
   let bildirim = 0;
 
@@ -78,7 +80,7 @@ describe("karaoke: kesintide kaçan günler", { skip: !SERVER_URL && "SUBE_TEST_
       const from = u.searchParams.get("from")!;
       const to = u.searchParams.get("to")!;
       istekler.push({ from, to });
-      if (durum !== 200) return new Response(JSON.stringify({ error: "unavailable" }), { status: durum });
+      if (durum !== 200 || istekler.length > enCok) return new Response(JSON.stringify({ error: "unavailable" }), { status: durum === 200 ? 503 : durum });
       const bas = enErken && enErken > from ? enErken : from;
       const body = { now: new Date().toISOString(), from: bas, to, complete: true, reservations: sitede.filter((r) => r.date >= bas && r.date <= to) };
       return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
@@ -117,6 +119,7 @@ describe("karaoke: kesintide kaçan günler", { skip: !SERVER_URL && "SUBE_TEST_
     istekler.length = 0;
     durum = 200;
     enErken = null;
+    enCok = Infinity;
     bildirim = 0;
   });
 
@@ -209,6 +212,37 @@ describe("karaoke: kesintide kaçan günler", { skip: !SERVER_URL && "SUBE_TEST_
     assert.equal((await history.importKaraokeHistory({ deadline: Date.now() + 45_000 })).status, "ok");
     assert.deepEqual(await satirlar(), ["kacan", "yeni"]);
     assert.equal(await eksik(), null);
+  });
+
+  test("geçmiş kesintiden önce alınmışsa: eksik günlerin ayları yeniden okunur; yarıda kalıp sürdürülen alma onları atlayıp uyarıyı kaldırmaz", async () => {
+    const eksik = async () => (await sync.readSyncState()).eksikGunler;
+    // Kesinti 130 gün önce başladı; o güne kadarki bütün aylar alınmıştı (kesintinin başladığı ay o günkü hâliyle)
+    const aylar: Record<string, { count: number; at: string }> = {};
+    for (let n = 131; gun(-n).slice(0, 7) >= "2026-01"; n++) aylar[gun(-n).slice(0, 7)] = { count: 0, at: `${gun(-130)}T09:00:00.000Z` };
+    await db.insert(s.integrationState).values({ key: "karaoke_history", value: { months: aylar, through: gun(-131), lastRunAt: null, lastError: null } });
+    await sonBasarili(130);
+    sitede = [rez("ilk-gun", -131), rez("orta", -90)];
+    await sync.syncKaraoke("screen");
+    assert.deepEqual([await eksik(), await satirlar()], [{ from: gun(-131), to: gun(-61) }, []]);
+    // İlk almada site bir aydan sonra düştü, sonra "Devam et"
+    enCok = istekler.length + 1;
+    assert.equal((await history.importKaraokeHistory({ deadline: Date.now() + 45_000 })).status, "error");
+    assert.ok(await eksik());
+    enCok = Infinity;
+    assert.equal((await history.importKaraokeHistory({ deadline: Date.now() + 45_000 })).status, "ok");
+    assert.deepEqual(await satirlar(), ["ilk-gun", "orta"]);
+    assert.equal(await eksik(), null);
+  });
+
+  test("alma sürerken eşitleme yeni eksik günler yazarsa: önceden okunmuş aylar yüzünden uyarı kalkmaz", async () => {
+    const eksik = { from: gun(-131), to: gun(-61) };
+    await db.insert(s.integrationState).values({ key: "karaoke_sync", value: { eksikGunler: eksik } });
+    await sync.eksikGunleriKapat(gun(-2), [gun(-61).slice(0, 7)]);
+    assert.deepEqual((await sync.readSyncState()).eksikGunler, eksik, "aradaki aylar okunmadı");
+    const hepsi: string[] = [];
+    for (let n = 131; n >= 61; n--) if (!hepsi.includes(gun(-n).slice(0, 7))) hepsi.push(gun(-n).slice(0, 7));
+    await sync.eksikGunleriKapat(gun(-2), hepsi);
+    assert.equal((await sync.readSyncState()).eksikGunler, null);
   });
 
   test("olağan gün: istek ve yazılan bugünkü gibi (dünden 90 gün); hiç eşitlenmemiş panelde de", async () => {

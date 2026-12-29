@@ -315,6 +315,38 @@ describe("gün sonu ve bağlantı havuzu: veritabanında", { skip: !SERVER_URL &
     }
   });
 
+  test("sıra çok uzun süre başkasındaysa bekleyen gün sınırında düşer, kasanın sonraki günleri ve sabah işi yazar", async () => {
+    for (const d of ESKI_GUNLER.slice(0, 2)) await yukle(d);
+    const baska = postgres(process.env.DATABASE_URL!, { max: 1, prepare: false, onnotice: () => {} });
+    let birak!: () => void;
+    const kapi = new Promise<void>((r) => (birak = r));
+    let aldi!: () => void;
+    const alindi = new Promise<void>((r) => (aldi = r));
+    const tutan = baska.begin(async (tx) => {
+      await tx`select pg_advisory_xact_lock(hashtext('kasa-zinciri:marina'))`;
+      aldi();
+      await kapi;
+    });
+    try {
+      await alindi;
+      const t0 = Date.now();
+      await assert.rejects(gun.writeAutoReport(db, ESKI_GUNLER[0], "marina", NOW, { sinirMs: 300 }), (e: { cause?: { code?: string } }) => e.cause?.code === "57014");
+      assert.ok(Date.now() - t0 < 5_000);
+    } finally {
+      birak();
+      await tutan.catch(() => {});
+      await baska.end({ timeout: 5 });
+    }
+    assert.deepEqual(await biter("sonraki günler", Promise.all(ESKI_GUNLER.slice(0, 2).map((d) => gun.writeAutoReport(db, d, "marina", NOW)))), ["written", "written"]);
+  });
+
+  test("yanıtı hiç gelmeyen gün kasanın sırasını sınırdan uzun tutmaz", async () => {
+    await yukle(ESKI_GUNLER[0]);
+    const takilan = Object.assign(Object.create(db), { transaction: () => new Promise(() => {}) }) as DB;
+    void gun.writeAutoReport(takilan, ESKI_GUNLER[1], "marina", NOW, { sinirMs: 300 });
+    assert.equal(await biter("sıradaki gün", gun.writeAutoReport(db, ESKI_GUNLER[0], "marina", NOW, { sinirMs: 300 }), 5_000), "written");
+  });
+
   test("sırada düşen gün ötekileri durdurmaz", async () => {
     for (const d of ESKI_GUNLER.slice(0, 3)) await yukle(d);
     const bozuk = Object.assign(Object.create(db), { transaction: () => Promise.reject(new Error("bağlantı koptu")) }) as DB;
