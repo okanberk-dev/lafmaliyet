@@ -2470,7 +2470,8 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   doğuran sayımda ve sonraki sayımlarda bulunan ürünlerine geçer; yalnız daha önceki sayımda bulunan ürünün malı sonra gelmiş olabilir, ona dokunulmaz ve sorunun
   sayısına girmez. Sayımın onayında o belgeye verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: belgeye "sayılanın içinde değil" denmiş sayımda
   bulunmak ürünü sorunun kapsamına sokmaz. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
-  toplanmaz. **Sınır:** belge başına tek soru sorulur. Aynı belgenin
+  toplanmaz. Aynı belgenin toplanan, sayılmış başka ürünü varsa belge onun için sorulur ve yalnız o sayılır (yeni ürünlü teslimat).
+  **Sınır:** belge başına tek soru sorulur. Aynı belgenin
   malının bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa iki yanıt da bazı ürünlerde tutmaz; o rafları yeniden sayın.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
 
@@ -2489,9 +2490,11 @@ transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan s
 **Tamamlanmamış mal kabul ya da transfer.** Bu yere mal getiren açık belgede, sayılıp kasaya hiç yazılmamış ürün de okutulduysa önizleme bunu yazar:
 önce o belgeyi tamamlayın. Tamamlanınca yukarıdaki soru çıkar; önce toplanırsa aynı mal ikinci kez girebilir. Uyarır, engellemez.
 
-**Geç tamamlanan çıkış.** Malı seçilen son sayım bitmeden belgeye okutulmuş (sayımda okutulduysa ondan önce), kendisi sayımdan sonra tamamlanmış stok
-çıkışı ya da transfer o sayımda sorulmadıysa mal sayılırken çoktan çıkmış olabilir. Ürün iki kez hesaplanır (mal tamamlandığı an çıktı, okutulduğu an
-çıktı); rakamlar ayrıysa azı yazılır, çoğu gösterilir, ürün kesin denmeyenler arasındadır. Belge sayımdan sonra hazırlandıysa mal sayılırken buradaydı, rakam kesindir.
+**Geç tamamlanan çıkış.** Stok çıkışının ya da transferin malı belgeye okutulduğu an ile tamamlandığı an ("çoktan çıkmıştı" denen sayımda o sayımın
+anı) arasında ürünü arayan seçili bir sayım varsa mal o sayımda çoktan çıkmış olabilir. Tam sayımda "sayılanın içinde" dendiyse o sayımdan önceye
+gidilmez; bölüm sayımının "Hayır"ı malın sayılmayan yerde olduğunu da söyler, sınır değildir. Ürün iki kez hesaplanır (mal tamamlandığı an çıktı, okutulduğu an
+çıktı); rakamlar ayrıysa azı yazılır, çoğu gösterilir, ürün kesin denmeyenler arasındadır. Belge sayımdan sonra hazırlandıysa ya da bölümler sonradan yeniden sayılıp rakam
+belli olduysa kesindir.
 
 **Hangisi olduğu bilinemeyen çıkış.** Bir ürünün iki sayımı arasında hem gelen hem çıkan mal "sayılanların dışında" denmişse çıkanın hangisinden
 olduğu bilinmez: rakam kesin denmez, en azı yazılır. Kasanın o sayımda yazdığı düzeltme değişmez.
@@ -2518,7 +2521,8 @@ kasa denemeye geçtiyse, kasa iki kez geri çevirdiyse. Saymaya devam, baştan s
 - **Yazılacak ürün kalmadıysa** belge kendiliğinden kapanır ve nedenini yazar: stok değişmez, yer yeni sayıma açıktır.
 - **İptal edilen ya da geri çekilen toplama:** ekran yeniden açılınca ondaki seçimler, bölümler ve yanıtlar geri gelir, ikinci bir bölüm takımı açılmaz.
 - **Arşivden geri gelen bölüm:** toplama iptal edilir ya da kendiliğinden kapanırsa, onun için arşivden çıkan bölüm ilk arşivlendiği anla arşive döner
-  (`geriGelen`). O arada malı olan ya da başka belgenin kullandığı bölüm açık kalır. Geri çekilen toplamada bölüm açık kalır: kasa onu önceden
+  (`geriGelen`). O arada malı olan ya da başka belgenin kullandığı bölüm açık kalır; toplama beklerken açılmış, süren bir belge varsa hepsi açık
+  kalır (telefonda bölüm seçilmiş olabilir). Geri çekilen toplamada bölüm açık kalır: kasa onu önceden
   uygulamış olabilir, mal o bölüme yazılır.
 - **Aynı sayılan iki eski ad** ("Altı" ile "Alti" eskiden ayrı açılabiliyordu): her sayım kendi bölümünde kalır, tam yazılan ad geçerlidir.
 - **Geri çekilen toplamayı kasa önceden uyguladıysa** haberi sonradan gelir. Arada yenisi yapıldıysa stok iki kez düzeltilmiş olabilir: Sayımları topla ekranı ve o belge

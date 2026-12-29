@@ -6,9 +6,9 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.198.1 (29 Aralık 2026)
 
-- Sayımları topla: sayımdan önce hazırlanıp sayımdan sonra tamamlanan stok çıkışı ya da transferdeki ürün artık kesin gösterilmez. Az olan rakam yazılır, olabilecek en çoğu yanında durur.
+- Sayımları topla: hazırlanması ile tamamlanması arasında sayım yapılmış stok çıkışı ya da transferdeki ürün, o sırada çıkıp çıkmadığı bilinmiyorsa artık kesin gösterilmez. Az olan rakam yazılır, olabilecek en çoğu yanında durur.
 - Sayım sürerken malı gelen ya da çıkan ürünün yanında artık yanlış bir "en çok" rakamı yazmaz.
-- Kasanın tanımadığı, zaten toplanmayacak bir ürünün sonradan gelen malı için soru sorulmaz.
+- Kasanın tanımadığı, zaten toplanmayacak bir ürünün sonradan gelen malı için soru sorulmaz. Aynı belgede toplanacak ürün varsa yalnız o sorulur.
 - İptal ettiğiniz toplamanın arşivden geri getirdiği bölüm, o arada kullanılmadıysa yeniden arşive döner.
 - Eskiden ayrı açılmış "Altı" ve "Alti" gibi iki bölüm varsa her sayım kendi bölümünde kalır.
 

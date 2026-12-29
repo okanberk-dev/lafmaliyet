@@ -2,7 +2,7 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, asc, eq, inArray, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
 import { bolumAdiKarari, kodsuzAd } from "@/lib/perakende/bolum-adi";
@@ -573,7 +573,8 @@ async function kullananBelgeVar(tx: Tx, subeId: string, bolumId: number, kosul: 
 
 /**
  * Yazılmayan toplamanın (iptal edildi ya da kapandı) arşivden geri getirdiği bölümler arşive döner; anı ilk arşivlendiği andır, çünkü
- * malı bölümden o gün çıkmıştı. O arada mal konan ya da başka belgenin kullandığı bölüm kalır. Geri çekilen toplamada çağrılmaz: kasa
+ * malı bölümden o gün çıkmıştı. O arada mal konan, başka belgenin kullandığı ya da o arada açılıp süren belgenin telefonda seçmiş
+ * olabileceği bölüm kalır. Geri çekilen toplamada çağrılmaz: kasa
  * onu önceden uygulamış olabilir, mal o bölümlere yazılır. Kapı çağıranın; şube ve belge kilitli olmalı
  */
 export async function geriGelenleriArsivle(tx: Tx, kim: { id: number | null; name: string }, b: { id: number; branchId: string; depoId: number | null; sayimBolumleri: SayimBolumleri | null }): Promise<void> {
@@ -584,6 +585,8 @@ export async function geriGelenleriArsivle(tx: Tx, kim: { id: number | null; nam
   const h = s.magazaStokBolumHareketleri;
   const belge = s.magazaStokBelgeleri;
   const l = await tx.select({ id: t.id, ad: t.ad }).from(t).where(and(eq(t.branchId, b.branchId), yerde(t.depoId, b.depoId), inArray(t.id, [...gelen.keys()]), isNull(t.arsivlendiAt))).orderBy(t.id).for("update");
+  const [acik] = await tx.select({ id: belge.id }).from(belge).where(and(eq(belge.branchId, b.branchId), gt(belge.id, b.id), eq(belge.durum, "taslak"), or(yerde(belge.depoId, b.depoId), and(eq(belge.tur, "transfer"), yerde(belge.hedefDepoId, b.depoId))))).limit(1);
+  if (acik) return;
   for (const x of l) {
     const [dolu] = await tx.select({ urunId: h.urunId }).from(h).where(eq(h.bolumId, x.id)).groupBy(h.urunId).having(sql`sum(${h.miktar}) <> 0`).limit(1);
     if (dolu || (await kullananBelgeVar(tx, b.branchId, x.id, sql`${belge.id} <> ${b.id} and (${belge.id} > ${b.id} or ${inArray(belge.durum, [...ACIK_BELGE_DURUMLARI])})`))) continue;
