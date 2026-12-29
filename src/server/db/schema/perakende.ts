@@ -17,6 +17,7 @@ import {
 
 // Yalnız tip (derlemede silinir): drizzle-kit'in okuduğu şemaya uygulama kodu girmez
 import type { BolumHesabi, SayimBolumleri } from "../../../lib/perakende/bolum-sayimi";
+import type { BolunenOkutma } from "../../../lib/perakende/bolunen-okutma";
 import type { UrunNiteligi } from "../../../lib/perakende/katalog";
 import type { UrunGecmisDegisimi } from "../../../lib/perakende/urun-ekrani";
 import type { IceGirdi, IceRapor, IceSayilar } from "../../../lib/perakende/ice-aktarma";
@@ -359,12 +360,13 @@ export interface KasaBildirimKaydi {
 }
 
 /**
- * Belgede yanlış okutulmuş bir kodun okutmalarının seçilen ürüne geçirilmesi (docs/MAGAZA-STOK.md › Barkodu düzeltme). Geçen
- * okutmalar `magaza_stok_okutmalari.duzeltme_id`'si bu `id` olanlardır; `okutma` ve `adet` o andaki sayılardır. `id` istemcinin
+ * Belgede yanlış okutulmuş bir kodun ya da ürünün okutmalarının seçilen ürüne geçirilmesi (docs/MAGAZA-STOK.md › Barkodu düzeltme).
+ * Geçen okutmalar `magaza_stok_okutmalari.duzeltme_id`'si bu `id` olanlardır; `okutma` ve `adet` o andaki sayılardır. `id` istemcinin
  * kimliğidir: yanıtı kaybolan istek iki kez işlemez, geri almanınki (`geri.id`) de öyle
  */
 export interface BarkodDuzeltmesi {
   id: string;
+  /** Okutulan kod; katalogdaki ürün yanlış okutulmuşsa (`kaynakUrunId`) o ürünün barkodu, stok kodu ya da adı */
   kod: string;
   urunId: number;
   okutma: number;
@@ -372,6 +374,10 @@ export interface BarkodDuzeltmesi {
   kisiId: number;
   kisi: string;
   an: string;
+  /** Yanlış okutulan, katalogda olan ürün; bilinmeyen kodun düzeltmesinde yok */
+  kaynakUrunId?: number;
+  /** Bir kısmı geçen okutma; düzeltme geri alınsa da durur (src/lib/perakende/bolunen-okutma.ts) */
+  bolunen?: BolunenOkutma;
   geri?: { id: string; kisi: string; an: string; adet: number; eslesen: number };
 }
 
@@ -556,8 +562,8 @@ export const magazaStokOkutmalari = pgTable(
      */
     baglandiAt: timestamp("baglandi_at", { withTimezone: true }),
     /**
-     * Yanlış okutulan kodu elle düzeltilmiş okutma: belgenin `barkod_duzeltmeleri`'ndeki kaydı (`barkod` okutulan kodda kalır).
-     * Geri alması ve yeni adedi de aynı kaydı taşır; düzeltme geri alınınca hepsi birlikte yeniden bilinmeyen olur
+     * Yanlış okutulan kodu ya da ürünü elle düzeltilmiş okutma: belgenin `barkod_duzeltmeleri`'ndeki kaydı (`barkod` okutulan kodda
+     * kalır). Geri alması ve yeni adedi de aynı kaydı taşır; düzeltme geri alınınca hepsi birlikte eski ürününe (bilinmeyen koda) döner
      */
     duzeltmeId: uuid("duzeltme_id"),
   },

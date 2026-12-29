@@ -263,10 +263,37 @@ eylemler `src/server/actions/magaza-barkod-duzeltme.ts`, pencere `src/components
   barkod düzeltildi" (eski kod → yeni ürün, adet) ve "Barkod düzeltmesi geri alındı". Belge başına en çok 200 düzeltme. Göç
   `drizzle/0165_barkod_duzeltmeleri.sql`: boş bırakılabilen iki sütun, hiçbir satır yazılmaz. Telefonun durum yanıtına iki isteğe bağlı alan
   eklendi: `duzeltmeler` ve son okutmada `duzeltildi`.
-- **Kapsam dışı:** katalogda olan ama yanlış okutulmuş ürünün okutmalarını (hepsini ya da "10'un 4'ünü") başka ürüne geçirmek
-  ([KALANLAR.md](../KALANLAR.md), T45). Bugün o okutma Son okutmalar'dan geri alınır ya da adedi düzeltilir, doğru ürün okutulur.
-- **Testler:** `tests/barkod-duzeltme-db.test.ts` (`BARKOD_DUZELTME_TEST_DATABASE_URL`), `tests/barkod-duzeltme.test.ts` (veritabanısız) ve
-  tarayıcı denemesi `scripts/magaza-barkod-duzeltme-e2e.ts` (320, 390 ve 1280 px, iki dil, klavye gibi okuyucu, sahte kamera, kesik bağlantı).
+- **Testler:** `tests/barkod-duzeltme-db.test.ts` (`BARKOD_DUZELTME_TEST_DATABASE_URL`), `tests/yanlis-urun-db.test.ts`
+  (`YANLIS_URUN_TEST_DATABASE_URL`), `tests/barkod-duzeltme.test.ts` ve `tests/bolunen-okutma.test.ts` (veritabanısız), tarayıcı denemesi
+  `scripts/magaza-barkod-duzeltme-e2e.ts` (320, 390 ve 1280 px, iki dil, klavye gibi okuyucu, sahte kamera, kesik bağlantı).
+
+**Yanlış okutulan ürün** (sahip, 29 Aralık 2026). Okutulan ürün katalogdadır ama yanlış üründür: okutmaları, istenirse bir kısmı ("10'un
+4'ü"), doğru ürüne geçer. Aynı pencere, aynı yetki, aynı belgeler, aynı geri alma; yukarıdakilerin hepsi geçerlidir. Farkları:
+
+- **Nerede:** "Okutulan ürünler"in ("Sayılan ürünler"in) her ürün satırında ve Son okutmalar'da tanınan okutmada "Ürünü düzelt". Son
+  okutmalar'dan açılınca o okutmanın adedi ve bölümü hazır gelir. İncelemedeki sayımın fark listesinde önce "Saymaya devam"a basılması gerektiği
+  yazar.
+- **Adet:** kutuda hepsi yazar, azaltılabilir. Önizleme "4 adet geçer: bu üründe 10 yerine 6, öbüründe 3 yerine 7". Adet ya da bölüm değişince
+  önizleme kalkar ve yenilenir. Belgenin toplamı hiç değişmez.
+- **Hangi okutmalar geçer:** en yeni okutulandan başlanır. Geriye kalanın ilk okutma anı böylece aynı kalır (sayımda beklenen stok o ana
+  bakar). Geri alınmış okutmalar geri almalarıyla eski üründe kalır.
+- **Bölünen okutma** (`src/lib/perakende/bolunen-okutma.ts`): dosyadan ya da elle yazılan 10 adet tek satırdır. Bir kısmı geçecekse satır geri
+  alınır ve yerine 6 + 4 yazılır: bölüm, not, barkod, kişi, cihaz ve anlar aynı. Geri alma satırının cihazı `duzeltme:<belge>`dir, cihaz
+  listelerinde ve Son okutmalar'da görünmez. Bir düzeltme en çok bir okutmayı böler. Hangi okutmanın hangi parçalara ayrıldığı düzeltmenin
+  kaydındadır (`bolunen`).
+- **Birden çok bölüm:** bir kısmı geçecekse hangi bölümden geçeceği sorulur (Bölümsüz de bir seçenektir), sunucu bölümsüz isteği reddeder.
+  Hepsi geçecekse sorulmaz: her okutma kendi bölümünde kalır. Bölüm sayımında bölümün adedi yazmaz.
+- **İkinci kez geçmez:** düzeltmeyle gelmiş okutma yeniden düzeltilmez; pencere kaçının geçirilebileceğini yazar. Önce ilk düzeltme geri alınır.
+- **Başka telefonda bekleyen geri alma:** bölünen okutmanın geri alması duran bütün parçalarını, her birini kendi ürününden geri alır; telefon tek
+  yanıt ve iki ürünün toplamını alır. Bekleyen yeni adet 0 ise aynıdır; başka bir sayıysa hangi parçanın olduğu bilinemez, "bölündü" nedeniyle
+  reddedilir ve telefonda görünür. Belge kapandıysa ikisi de "yazılmayan okutmalar"a geçer. Bölümü değiştirme parçalara uygulanır.
+- **Geri alma:** o düzeltmeyle geçen okutmalar eski ürününe döner. Sonradan okutulanlar yerinde kalır; bölünen satır birleştirilmez (toplam aynı).
+- **Baştan say** (§16 › Bölüm sayımı): doğru ürüne "baştan say" dendiyse o andan önce okutulan geçirilemez; yanlış ürüne sonradan "baştan say"
+  dendiyse eski okutmalarını geri getirecek geri alma yapılamaz. Nedeni yazar.
+- **Kayıt:** düzeltmenin `kaynakUrunId`'si ve varsa `bolunen`'i aynı sütundadır, göç yoktur. İşlem geçmişinde "Yanlış okutulan ürün düzeltildi" ve
+  "Yanlış ürün düzeltmesi geri alındı". Ürünün kodu sonradan başkasına verilse de düzeltilmiş okutma yerinde kalır.
+- **Önceki sürüme dönüş:** 0.196.0'dan öncesi bölünen okutmayı bilmez: başka telefonda bekleyen geri alması "zaten geri alındı" diye reddedilir,
+  yanlış ürünün düzeltmesi geri alınırsa okutmalar kodun sahibine (aynı ürüne) bağlanır. Toplam bozulmaz.
 
 ## 5. Veri katmanı ve eylemler
 

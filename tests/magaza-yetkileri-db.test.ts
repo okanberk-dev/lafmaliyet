@@ -400,6 +400,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     // Yanlış okutulan barkodu düzeltme: elle adet düzeltmesinin (adetDuzelt) kapısı
     "barkod-duzelt": [
       { ad: "duzeltmeUrunleri", yap: async (x) => bd.duzeltmeUrunleri(x, (await yanlisKod()).id, "Duvet"), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "duzeltmeKaynagi", yap: async (x) => bd.duzeltmeKaynagi(x, (await yanlisKod(true)).id, urun.bej), ret: { ...STOK(), baska: b.BELGE_YOK } },
       { ad: "barkodDuzeltmesiniOnizle", yap: async (x) => yanlisKod().then(({ id, istek }) => bd.barkodDuzeltmesiniOnizle(x, id, istek)), ret: { ...STOK(), baska: b.BELGE_YOK } },
       { ad: "barkoduDuzelt", yap: async (x) => yanlisKod().then(({ id, istek }) => bd.barkoduDuzelt(x, id, istek)), ret: { ...STOK(), baska: b.BELGE_YOK } },
       { ad: "barkodDuzeltmesiniGeriAl", yap: async (x) => yanlisKod(true).then(({ id, istek }) => bd.barkodDuzeltmesiniGeriAl(x, id, { duzeltmeId: istek.id, id: randomUUID() })), ret: { ...STOK(), baska: b.BELGE_YOK } },
@@ -1137,7 +1138,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       sayim: ["belgeleriListele", "belgeGetir", "sayimCihazlari"],
       "urun-bul": ["urunBul", "urunKarti"],
       "sayim-say": ["belgeAc (sayım)", "okutmalariYaz (sayım)", "adetDuzelt", "sayimiBitir"],
-      "barkod-duzelt": ["duzeltmeUrunleri", "barkodDuzeltmesiniOnizle", "barkoduDuzelt", "barkodDuzeltmesiniGeriAl", "duzeltmeleriOku"],
+      "barkod-duzelt": ["duzeltmeUrunleri", "duzeltmeKaynagi", "barkodDuzeltmesiniOnizle", "barkoduDuzelt", "barkodDuzeltmesiniGeriAl", "duzeltmeleriOku"],
       acilis: ["belgeAc (açılış sayımı)", "acilisaCevir"],
       "acilis-isareti": ["acilisOlarakIsaretle"],
       beklenen: ["farkListesi"],
