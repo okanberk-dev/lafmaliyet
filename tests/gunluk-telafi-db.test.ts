@@ -45,6 +45,8 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
   let postaDurumu: "ok" | "red" | "kopuk" | "kayip" = "ok";
   /** Yalnız bu adresin iletisi geri çevrilir */
   let redAlici = "";
+  /** Yalnız bu adresin iletisi yanıtsız kalır ve gitmez */
+  let kayipAlici = "";
   const gercekFetch = globalThis.fetch;
 
   before(async () => {
@@ -77,7 +79,7 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       const hedef = new URL(String(input));
       if (hedef.hostname === "127.0.0.1") return gercekFetch(input, init);
       if (hedef.hostname === "api.resend.com") {
-        if (postaDurumu === "kayip") throw new TypeError("fetch failed");
+        if (postaDurumu === "kayip" || (kayipAlici && String(init?.body).includes(kayipAlici))) throw new TypeError("fetch failed");
         if (postaDurumu === "red" || (redAlici && String(init?.body).includes(redAlici))) return Response.json({ message: "Invalid `to` field." }, { status: 422 });
         const anahtar = (init?.headers as Record<string, string>)["Idempotency-Key"];
         if (!anahtarlar.has(anahtar)) {
@@ -121,6 +123,7 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     anahtarlar.clear();
     postaDurumu = "ok";
     redAlici = "";
+    kayipAlici = "";
     durum = 200;
     pushDurumu = 201;
     telafi.telafiyiSifirla();
@@ -414,6 +417,7 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
   const faturaSabahi = async () => {
     const calistir = await sabah();
     await db.delete(s.reminders);
+    await db.delete(s.invoices);
     await db.insert(s.notificationLog).values({ key: "invoices:dun", subject: "Dün", ok: true, sentAt: new Date(Date.now() - 20 * 3_600_000) });
     return calistir;
   };
@@ -446,6 +450,33 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     await fatura("ÜÇÜNCÜ");
     assert.equal((await calistir()).status, "sent");
     assert.deepEqual(["BİRİNCİ", "İKİNCİ", "ÜÇÜNCÜ"].map(iceren), [1, 1, 1]);
+  });
+
+  test("faturalar: önce bir dile giden, sonra gidip gitmediği bilinmeyen: üçüncü çalışma başkasını gönderse de ertesi sabah söylenir", async () => {
+    const calistir = await faturaSabahi();
+    await db.delete(s.notificationRecipients);
+    await db.insert(s.notificationRecipients).values([
+      { email: "tr@example.test", name: "TR" },
+      { email: "en@example.test", name: "EN" },
+    ]);
+    const [en] = await db.insert(s.users).values({ username: "enkisi", name: "En", role: "admin", email: "en@example.test", locale: "en", passwordHash: "x" } as never).returning({ id: s.users.id });
+    await fatura("BİRİNCİ");
+    redAlici = "en@example.test";
+    await calistir();
+    redAlici = "";
+    await fatura("İKİNCİ");
+    kayipAlici = "tr@example.test";
+    await calistir();
+    kayipAlici = "";
+    await fatura("ÜÇÜNCÜ");
+    await calistir();
+    const trye = (ad: string) => giden.filter((m) => m.to.includes("tr@example.test") && m.text.includes(ad)).length;
+    assert.deepEqual([trye("BİRİNCİ"), trye("İKİNCİ"), trye("ÜÇÜNCÜ")], [1, 0, 1]);
+    await birGunGecer();
+    await fatura("DÖRDÜNCÜ");
+    await calistir();
+    assert.deepEqual([trye("İKİNCİ"), trye("DÖRDÜNCÜ")], [1, 1], "belirsiz kalan fatura kaybolmaz");
+    await db.delete(s.users).where(sql`id = ${en.id}`);
   });
 
   test("iki alıcı grubunun ortak ödemesi: birinin iletisi geri çevrildiyse o gün yeniden çalışınca ötekine ikinci kez gitmez", async () => {
