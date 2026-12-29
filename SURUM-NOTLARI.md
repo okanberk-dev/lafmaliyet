@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.201.0 (29 Aralık 2026)
+## 0.201.0 (30 Aralık 2026)
 
 - Mağazada okutulan barkod bulunamazsa ya da katalogda yoksa el terminali artık kalın hata sesi çalar. Tiz bip yalnız kabul edilen okutmada çalar.
 - Mağazada toplu fiyat değişikliğinden sonra etiketin nereden basılacağı yazar. Yanındaki "A4 etiket PDF'i" düğmesi yalnız fiyatı değişen ürünlerin etiketini hazırlar.
