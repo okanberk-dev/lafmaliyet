@@ -7,7 +7,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.202.0 (30 Aralık 2026)
 
 - Sayımları topla: sayımdan sonra girilen teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa artık ürün ürün yanıtlayabilirsiniz. Soruyu yanıtlayınca altında ürünlerin listesi açılır, kaç geldiği ve kaç sayıldığı yazar; yanıtı farklı olanları işaretlersiniz. Böylece aynı mal iki kez eklenmez, sayılmayan rafa konan mal da eksik kalmaz.
-- Sayımları topla: bir teslimata verdiğiniz yanıt, listeye sonradan giren ürüne kendiliğinden geçmez. Yeni ürün adıyla sorulur; siz yanıtlamadan stok yazılmaz.
+- Sayımları topla: bir teslimata verdiğiniz yanıt başka ürüne ya da başka sayımlara kendiliğinden geçmez. Listeye yeni ürün girer ya da sayım ekleyip çıkarırsanız ürün adıyla yeniden sorulur; siz yanıtlamadan stok yazılmaz.
+- Sayımları topla: sayımı onaylarken ekranda gösterilmeyen ürün (sayılırken kasada ya da panelde kaydı yoktu) artık başka ürüne verdiğiniz yanıtı almaz, burada ayrıca sorulur. Önceden yeni gelen malı stoğa hiç yazılmayabiliyordu.
 - Sayımları topla: iki kez sayılan bir bölümün artışı başka bir teslimattan da gelmiş olabiliyorsa ürün artık "kesin" sayılmaz, en az ve en çok kaç olabileceği yazar.
 
 ## 0.200.0 (29 Aralık 2026)
