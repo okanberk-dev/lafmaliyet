@@ -670,7 +670,10 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
   `src/server/notify/dile-gore.ts`; Son gönderimler'de görünmez), sonuç günlüğe geçince silinir. Satır kaldıysa ileti gitmiş
   olabilir (yanıt gelmedi ya da günlük yazılırken veritabanı kapandı). O gün yeniden çalışan iş, içerik aynıysa aynı iletiyi aynı
   anahtarla sorar: gittiyse Resend ikinci kez göndermez, günlük tamamlanır. Araya yeni haber girdiyse yalnız o gider. Ertesi sabah
-  bu satıra bakılmaz: gidip gitmediği bilinmeyen kalem kaybolmasın diye yeniden söylenir. Resend iletiyi geri çevirdiyse satır
+  bu satıra bakılmaz: gidip gitmediği bilinmeyen kalem kaybolmasın diye yeniden söylenir. Fatura ve zam bölümü bir andan sonrasını
+  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah onunla birlikte yeniden yazılır. Günlük kontrol listesi kutusu
+  yalnız bir önceki günü anlatır, ertesi sabah o gün yinelenmez. Kalem bütün alıcı gruplarında günlüğe geçmediyse (birinin iletisi
+  geri çevrildi) satır gün boyu durur, almış olana o gün ikinci kez gitmez. Resend iletiyi geri çevirdiyse o iletinin satırı
   hemen silinir. Satır yazılamıyorsa (veritabanı kapalı ya da taşınırken salt okunur) e-posta gönderilmez.
 - **Haftalık özet** haftanın kaydını iletiler hazırlandıktan sonra, ilk gönderimden hemen önce alır: kayıttan sonra gönderime
   kadar veritabanı okunmaz, araya giren kesinti haftayı "Gönderiliyor"da bırakmaz.
