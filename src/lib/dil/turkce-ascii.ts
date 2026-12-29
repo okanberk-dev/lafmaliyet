@@ -115,7 +115,7 @@ hedef hedefe hedefi hedefin hedefte hedefteyken hediye hediyesi hem hemen hep he
 hepsinin herkes herkese herkesin herkeste hesaba hesap hesapla hesaplanamaz hesaplanan hesaplanana hesaplanmaz
 hesaplar hesaplara hesaplarda hesapta hesaptaki hesaptan hf hijyen hizmet hizmeti hizmetine hizmetinin
 hizmetler iade iadede iadeler iadeleri iadelerinin iadenin iadesi iadesinde iadesini iadesinin idaresine idi
-idir ihlal ihlalden ihlalinden iki ikinci ikincisi ikisi ikisinde ikisinden ikisini ikisinin ikiz ikram
+idir ihlal ihlalden ihlalinden iki ikinci ikincisi ikisi ikisinde ikisinden ikisini ikisinin ikiye ikiz ikram
 ikramdan ikramla ile ileri ileride ilerisi ileriye ilerledi ilerlemesi ilerlemez ilerlenir ilerler
 ilerletilmedi ilerletin ilerletme ileti iletilmedi iletin iletir iletirsiniz iletisi iletisiz iletiyi iletmeniz
 ilgileniyor ilgili ilk ilkesiyle imalat imi imza incelemede inceleyip inde indeki inden indi indir indirebilir

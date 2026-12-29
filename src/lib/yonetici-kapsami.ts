@@ -295,6 +295,7 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/magaza-barkod-duzeltme.ts#magazaBarkodDuzeltmesiniGeriAl": "sube",
   "src/server/actions/magaza-barkod-duzeltme.ts#magazaBarkodDuzeltmesiniOnizle": "sube",
   "src/server/actions/magaza-barkod-duzeltme.ts#magazaBarkoduDuzelt": "sube",
+  "src/server/actions/magaza-barkod-duzeltme.ts#magazaDuzeltmeKaynagi": "sube",
   "src/server/actions/magaza-barkod-duzeltme.ts#magazaDuzeltmeUrunleri": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumdekiler": "sube",
   "src/server/actions/magaza-depo-bolumu.ts#magazaBolumuEkle": "sube",

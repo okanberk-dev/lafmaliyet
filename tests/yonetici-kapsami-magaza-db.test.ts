@@ -491,6 +491,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
       assert.deepEqual(await bolum.magazaOkutmaBolumuDegistir(otekiFis.data.id, { kaynakBolumId: null }, otekiRaf.data.id), { ok: false, error: veri.BELGE_YOK }, `${k}: okutmaların bölümü`);
       for (const [ad, r] of [
         ["ürün arama", await duzeltme.magazaDuzeltmeUrunleri(otekiFis.data.id, "8680000000099")],
+        ["yanlış ürün", await duzeltme.magazaDuzeltmeKaynagi(otekiFis.data.id, urunler.mombasa)],
         ["önizleme", await duzeltme.magazaBarkodDuzeltmesiniOnizle(otekiFis.data.id, { kod: "KOLI-1", urunId: urunler.mombasa })],
         ["düzeltme", await duzeltme.magazaBarkoduDuzelt(otekiFis.data.id, { id: randomUUID(), kod: "KOLI-1", urunId: urunler.mombasa, okutma: 1, adet: 1 })],
         ["geri alma", await duzeltme.magazaBarkodDuzeltmesiniGeriAl(otekiFis.data.id, { duzeltmeId: randomUUID(), id: randomUUID() })],

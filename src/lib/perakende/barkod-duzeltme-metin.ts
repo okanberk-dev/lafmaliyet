@@ -1,5 +1,5 @@
 /**
- * Yanlış okutulan barkodu belgede düzeltmenin metinleri, şubenin dilinde (docs/MAGAZA-STOK.md › Barkodu düzeltme). Ret cümleleri
+ * Yanlış okutulan barkodu ve ürünü belgede düzeltmenin metinleri, şubenin dilinde (docs/MAGAZA-STOK.md › Barkodu düzeltme). Ret cümleleri
  * hata-metin.ts › belge.duzeltme'de. Cümlelerde sonda nokta yok.
  *
  * Saf: DOM'a ve Next'e bağlı değil.
@@ -43,6 +43,35 @@ export interface BarkodDuzeltmeMetinleri {
     geriAliniyor: string;
     geriAlindi: (kod: string, adet: number) => string;
     eslesti: (kod: string, adet: number) => string;
+    /** Yanlış okutulan ürünün düzeltmesi */
+    urunSatiri: (urun: string, adet: number, kisi: string) => string;
+    urunGeriAlindi: (urun: string, adet: number) => string;
+  };
+  /** Katalogda olan ama yanlış okutulmuş ürün: hepsi ya da bir kısmı doğru ürüne geçer */
+  urun: {
+    dugme: string;
+    dugmeAdi: (ad: string) => string;
+    baslik: string;
+    aciklama: string;
+    okutulan: string;
+    adet: string;
+    belgede: (n: number) => string;
+    /** Bir kısmı daha önce düzeltmeyle gelmiş: yalnız kalanı geçirilebilir */
+    gecebilir: (n: number, gecebilir: number) => string;
+    hepsi: string;
+    adetHatasi: (enCok: number) => string;
+    bolum: string;
+    bolumSecin: string;
+    bolumAdedi: (ad: string, n: number) => string;
+    yeniden: string;
+    /** Onay düğmesi: sonuç cümlesindeki "bu ürün" yanlış okutulandır */
+    onayla: string;
+    /** Sonuç cümlesindeki "bu ürün" ve "öbürü" */
+    bu: (ad: string) => string;
+    oburu: string;
+    sonuc: (adet: number, kaynak: { once: number; sonra: number }, hedef: { once: number; sonra: number }) => string;
+    /** İncelemedeki sayımda; `dugme`: sayımı yeniden açan düğmenin adı */
+    sayimKapali: (dugme: string) => string;
   };
   /** Sayım okutmaya kapalıyken bilinmeyen barkodun yanında: düzeltme yalnız sayım sürerken yapılır. `dugme`: sayımı açan düğmenin adı */
   sayimKapali: (dugme: string) => string;
@@ -86,6 +115,29 @@ export const barkodDuzeltmeMetinleri = katalog<BarkodDuzeltmeMetinleri>("barkod 
       geriAliniyor: "Geri alınıyor…",
       geriAlindi: (kod, adet) => `Düzeltme geri alındı: ${kod} yeniden bilinmeyen barkod (${tr(adet)} adet)`,
       eslesti: (kod, adet) => `Düzeltme geri alındı. ${kod} bu arada bir ürüne tanıtılmış: ${tr(adet)} adet o ürüne geçti`,
+      urunSatiri: (urun, adet, kisi) => `Okutulan ürün ${urun} · ${tr(adet)} adet · ${kisi}`,
+      urunGeriAlindi: (urun, adet) => `Düzeltme geri alındı: ${tr(adet)} adet yeniden “${urun}”`,
+    },
+    urun: {
+      dugme: "Ürünü düzelt",
+      dugmeAdi: (ad) => `Yanlış ürünü düzelt: ${ad}`,
+      baslik: "Yanlış ürünü düzelt",
+      aciklama: "Bu ürün yerine başkası okutulmalıydıysa okutmaları doğru ürüne geçer. Belgenin toplam adedi değişmez",
+      okutulan: "Yanlış okutulan ürün",
+      adet: "Kaç adet geçecek?",
+      belgede: (n) => `Bu belgede ${tr(n)} adet var`,
+      gecebilir: (n, gecebilir) => `Bu belgede ${tr(n)} adet var, ${tr(gecebilir)} adedi geçirilebilir: kalanı buraya bir düzeltmeyle geldi`,
+      hepsi: "Hepsi",
+      adetHatasi: (enCok) => `1 ile ${tr(enCok)} arasında bir adet yazın`,
+      bolum: "Yanlış okutulanlar hangi bölümde?",
+      bolumSecin: "Bölüm seçin",
+      bolumAdedi: (ad, n) => `${ad} (${tr(n)} adet)`,
+      yeniden: "Yeniden dene",
+      onayla: "Doğru ürüne geçir",
+      bu: (ad) => `Bu ürün: ${ad}`,
+      oburu: "Öbürü:",
+      sonuc: (adet, k, h) => `${tr(adet)} adet geçer: bu üründe ${tr(k.once)} yerine ${tr(k.sonra)}, öbüründe ${tr(h.once)} yerine ${tr(h.sonra)}`,
+      sayimKapali: (dugme) => `Yanlış ürün okutulduysa önce “${dugme}” düğmesine dokunun, sonra sayım ekranında o ürünün yanındaki “Ürünü düzelt” ile doğru ürüne geçirin`,
     },
     sayimKapali: (dugme) => `Barkod yanlış okutulduysa önce “${dugme}” düğmesine dokunun, sonra sayım ekranında “Barkodu düzelt” ile doğru ürüne geçirin`,
   },
@@ -122,6 +174,29 @@ export const barkodDuzeltmeMetinleri = katalog<BarkodDuzeltmeMetinleri>("barkod 
       geriAliniyor: "Undoing…",
       geriAlindi: (kod, adet) => `Correction undone: ${kod} is an unknown barcode again (${units(adet)})`,
       eslesti: (kod, adet) => `Correction undone. ${kod} was given to a product in the meantime: ${units(adet)} moved to that product`,
+      urunSatiri: (urun, adet, kisi) => `Scanned product ${urun} · ${units(adet)} · ${kisi}`,
+      urunGeriAlindi: (urun, adet) => `Correction undone: ${units(adet)} went back to “${urun}”`,
+    },
+    urun: {
+      dugme: "Correct product",
+      dugmeAdi: (ad) => `Correct wrong product: ${ad}`,
+      baslik: "Correct wrong product",
+      aciklama: "If another product should have been scanned instead, the scans move to the right product. The document's total does not change",
+      okutulan: "Product scanned by mistake",
+      adet: "How many units should move?",
+      belgede: (n) => `${units(n)} in this document`,
+      gecebilir: (n, gecebilir) => `${units(n)} in this document, ${en(gecebilir)} can be moved: the rest came here by a correction`,
+      hepsi: "All",
+      adetHatasi: (enCok) => `Enter a quantity between 1 and ${en(enCok)}`,
+      bolum: "Which section are the wrong scans in?",
+      bolumSecin: "Choose a section",
+      bolumAdedi: (ad, n) => `${ad} (${units(n)})`,
+      yeniden: "Try again",
+      onayla: "Move to right product",
+      bu: (ad) => `This product: ${ad}`,
+      oburu: "The other:",
+      sonuc: (adet, k, h) => `${units(adet)} will move: this product goes from ${en(k.once)} to ${en(k.sonra)}, the other from ${en(h.once)} to ${en(h.sonra)}`,
+      sayimKapali: (dugme) => `If the wrong product was scanned, tap “${dugme}” first, then use “Correct product” next to that product on the count screen to move it to the right one`,
     },
     sayimKapali: (dugme) => `If the wrong barcode was scanned, tap “${dugme}” first, then use “Correct barcode” on the count screen to move it to the right product`,
   },
