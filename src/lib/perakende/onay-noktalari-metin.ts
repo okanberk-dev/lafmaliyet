@@ -36,6 +36,8 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
         evetAciklama: "Sayılan adet olduğu gibi kalır.",
         hayir: "Hayır, sayımdan sonra geldi",
         hayirAciklama: "Gelen adet sayılanın üstüne eklenir.",
+        /** "Evet"in altında: ürünün çıkan malı da soruluyor */
+        gelipGecen: "Gelip sayılmadan yine çıktıysa da bunu seçin.",
       },
       /** `bolumde`: rakam yerin toplamıdır, sayılmayan bölümler dahil; çıkan malın sorusu orada başkadır (`bolum.cikis`) */
       satir: (ad: string, x: SonrakiOrnek, giris: boolean, bolumde?: boolean) => {
@@ -156,6 +158,7 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
         evetAciklama: "The counted figure stays as it is.",
         hayir: "No, they arrived after the count",
         hayirAciklama: "What arrived is added to the counted figure.",
+        gelipGecen: "Choose this too if they arrived and left again before we counted.",
       },
       satir: (ad, x, giris, bolumde) => {
         const disarida = (yanit: string) => (bolumde ? `${yanit} means you need to count this product again` : `${yanit} leaves this product out of the count: the count doesn't change its stock`);

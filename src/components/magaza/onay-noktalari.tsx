@@ -229,7 +229,7 @@ function BelgeSorusu({ x, dil, yerel, yanit, kapali, hata, yanitla }: { x: Sonra
       </Link>
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-medium">{sm.soru}</legend>
-        {secenek(!ters, sm.evet, aciklama(sm.evetAciklama, x.disarida?.[ters ? "hayir" : "evet"]))}
+        {secenek(!ters, sm.evet, [aciklama(sm.evetAciklama, x.disarida?.[ters ? "hayir" : "evet"]), ...(x.gelipGecen ? [m.giris.gelipGecen] : [])].join(" "))}
         {secenek(ters, sm.hayir, aciklama(sm.hayirAciklama, x.disarida?.[ters ? "evet" : "hayir"]))}
       </fieldset>
       {hata}

@@ -112,6 +112,8 @@ export interface SayimCihazi {
 export const DOSYA_CIHAZ_ONEKI = "dosya:";
 /** Baştan sayılacak ürünün eski okutmalarını geri alan olayların "cihazı" (`yeniden:<belge>`): telefon değildir, listede görünmez */
 export const YENIDEN_CIHAZ_ONEKI = "yeniden:";
+/** Bir kısmı doğru ürüne geçerken bölünen okutmayı geri alan olayın "cihazı" (`duzeltme:<belge>`): telefon değildir, listede görünmez */
+export const DUZELTME_CIHAZ_ONEKI = "duzeltme:";
 
 /** Cihaz bir dosya mı: Bitir'in "geride kalan cihaz" uyarısına girmez, listede dosya adıyla görünür */
 export function dosyaCihaziMi(cihaz: string | null | undefined): boolean {

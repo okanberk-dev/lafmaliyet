@@ -64,6 +64,11 @@ export function TelefondakiKuyruklar({ kisiId, sube, dil, haric, bu, className }
     }
   }, [kisiId, sube, haric, bu]);
 
+  // Kapanmış belge bağlantı yokken okutma sayfası olarak açılmasın (use-okutma-kabugu.ts yalnız açık okutma ekranında çalışır)
+  useEffect(() => {
+    if (bu) void import("./okutma-kabugu-deposu").then((d) => d.kabukKaydiSil(bu)).catch(() => undefined);
+  }, [bu]);
+
   const kaldir = async () => {
     if (!bu) return;
     try {

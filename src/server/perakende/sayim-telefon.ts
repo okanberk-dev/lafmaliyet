@@ -218,6 +218,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
             sonuclar.push({ id, durum: x.durum === "yinelenen" ? "yinelenen" : x.urunId == null ? "bilinmeyen" : "yazildi", urunId: x.urunId });
             if (x.urunId != null) urunIds.add(x.urunId);
           }
+          for (const x of r.ekUrunler ?? []) urunIds.add(x);
           for (const x of r.reddedilen) sonuclar.push({ id: asil.get(x.id) ?? x.id, durum: "reddedildi", kod: x.neden, metin: x.metin });
           for (const o of gecerli) {
             const k = okutmaBarkodu(o.barkod);
@@ -237,6 +238,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
           sonuclar.push({ id: ids.find((i) => i.toLowerCase() === x.id) ?? x.id, durum: x.durum === "yinelenen" ? "yinelenen" : x.urunId == null ? "bilinmeyen" : "yazildi", urunId: x.urunId });
           if (x.urunId != null) urunIds.add(x.urunId);
         }
+        for (const x of r.ekUrunler ?? []) urunIds.add(x);
       } catch (e) {
         if (!(e instanceof UserError)) throw e;
         if ([BELGE_YOK, STOK_PERAKENDE_DEGIL, STOK_KAPALI, STOK_SUBE_KAPALI, STOK_BASKA_SUBE].includes(e.message)) throw e;

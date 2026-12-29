@@ -25,7 +25,7 @@ import {
   type UrunHareketi,
 } from "@/lib/perakende/bolum-sayimi";
 import { BOLUM_SAYISI_EN_COK, bolumKimligiMi, type BolumHareketi } from "@/lib/perakende/depo-bolumu";
-import type { YerGirdisi } from "@/lib/perakende/yer-toplami";
+import { eksiIkiKezKapanir, type YerGirdisi } from "@/lib/perakende/yer-toplami";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { niteliklerOzeti, urunKoduYaz } from "@/lib/perakende/katalog";
 import { isaretlerOf, onayEngeli, onayiHesapla, type OnaylanacakSatir } from "@/lib/perakende/bolum-onayi";
@@ -613,10 +613,11 @@ async function sakliSatirlar(tx: Exec, belgeId: number): Promise<SakliSatir[]> {
 const kasaGirdisi = (x: { sayilan: number; hesap: BolumHesabi; son?: number }, toplamla: boolean) => JSON.stringify([x.sayilan, x.hesap.an, x.hesap.disarida ?? null, toplamla ? x.hesap.belgeToplami : null, x.hesap.disarida ? null : (x.son ?? null)]);
 /**
  * Panelin bölüm kaydından gelen girdiler. Alanlar tek tek: `jsonb`den dönen nesnenin alan sırası yazılanınki değildir. Malı bölümden
- * çıkmış sayılan belgeyi kasa uygulayınca kaydı defter düşer (`cikan` boşalır): sonuç değişmez, rakam eskimiş sayılmaz
+ * çıkmış sayılan belgeyi kasa uygulayınca kaydı defter düşer (`cikan` boşalır): sonuç değişmez, rakam eskimiş sayılmaz. Sonradan
+ * gelen mal da yalnız kasa eksideyse sonucu değiştirir
  */
-const bolumGirdisi = ({ adli, adsiz, adsizBastan, bolumler, oteki, yer: y, yanitlar = [], once = 0, icinde = 0, icindeKayitli = 0 }: BolumHesabi) =>
-  JSON.stringify([yanitlar, once, icinde, icindeKayitli, adli, adsiz, adsizBastan, bolumler.flatMap((x) => (x.sayilan === null && !x.kayitli && !x.mal ? [] : [[x.id, x.sayilan, x.ilk, x.kayitli, x.mal]])), oteki, ...(y ? [y.durum.kitap, y.durum.bolumler, y.durum.acik, y.giris, y.cikis, y.gezildi ?? null, y.eski ?? null] : [])]);
+const bolumGirdisi = ({ adli, adsiz, adsizBastan, bolumler, oteki, yer: y, yanitlar = [], once = 0, icinde = 0, icindeKayitli = 0, ...h }: BolumHesabi) =>
+  JSON.stringify([yanitlar, once, icinde, icindeKayitli, eksiIkiKezKapanir({ ...h, once, adli, yer: y }), adli, adsiz, adsizBastan, bolumler.flatMap((x) => (x.sayilan === null && !x.kayitli && !x.mal ? [] : [[x.id, x.sayilan, x.ilk, x.kayitli, x.mal]])), oteki, ...(y ? [y.durum.kitap, y.durum.bolumler, y.durum.acik, y.giris, y.cikis, y.gezildi ?? null, y.eski ?? null] : [])]);
 /** Yeniden kurulan hesap, kasanın önceki yanıtıyla: beklediği adet ve (Mağaza'da) sayarken gördüğü hareket */
 const yanitli = (h: BolumHesabi, beklenen: number | null, hareket: boolean): BolumHesabi => ({ ...h, beklenen, ...(h.yer && hareket ? { yer: { ...h.yer, hareket: true as const } } : {}) });
 
@@ -629,7 +630,7 @@ async function satirlarDegisti(tx: Exec, b: BolumluBelge, sakli: readonly SakliS
     // Sığmadığı için dışarıda kalan okutulmamış ürün her kuruluşta yeniden çıkar
     [...satirlar.values()].some((x) => !eski.has(x.urunId) && (x.sayilan > 0 || !b.sayimBolumleri.sigmayan));
   if (kasa) return { degisen: "kasa", satirlar };
-  return { degisen: sakli.some((x) => bolumGirdisi(x.hesap) !== bolumGirdisi(satirlar.get(x.urunId)!.hesap)) ? "bolum" : null, satirlar };
+  return { degisen: sakli.some((x) => bolumGirdisi(x.hesap) !== bolumGirdisi({ ...satirlar.get(x.urunId)!.hesap, beklenen: x.hesap.beklenen })) ? "bolum" : null, satirlar };
 }
 
 const hesaplariYaz = async (tx: Tx, belgeId: number, satirlar: readonly { urunId: number; hesap: BolumHesabi; hareketGordu?: boolean | null; kasadaYok?: boolean }[]) => {
@@ -948,6 +949,8 @@ export async function bolumOnayiOku(kisi: StokKisisi, belgeId: unknown, subeId: 
 async function sorulariOku(db: Exec, b: BolumluBelge, sakli: readonly SakliSatir[]): Promise<SonrakiBelge[]> {
   if (!sakli.length) return [];
   const t = s.magazaStokBelgeleri;
+  // Boş denen bölüm, ilk okutmadan önce gezilmiş olabilir
+  const gezildi = new Date(Math.min((b.bittiAt ?? b.acildiAt).getTime(), ...b.sayimBolumleri.bolumler.flatMap((x) => x.bakildi ?? [])));
   const [aday] = await db
     .select({ id: t.id })
     .from(t)
@@ -957,7 +960,7 @@ async function sorulariOku(db: Exec, b: BolumluBelge, sakli: readonly SakliSatir
         sql`${t.tur} <> 'sayim'`,
         or(eq(t.durum, "onaylandi"), and(eq(t.durum, "uygulandi"), eq(t.egitim, false))),
         or(yerde(t.depoId, b.depoId), and(eq(t.tur, "transfer"), yerde(t.hedefDepoId, b.depoId))),
-        sql`coalesce(${t.onaylandiAt}, ${t.uygulandiAt}) > (select least(min(o.zaman), ${(b.bittiAt ?? b.acildiAt).toISOString()}::timestamptz) from magaza_stok_okutmalari o where o.belge_id = ${b.id})`,
+        sql`coalesce(${t.onaylandiAt}, ${t.uygulandiAt}) > (select least(min(o.zaman), ${gezildi.toISOString()}::timestamptz) from magaza_stok_okutmalari o where o.belge_id = ${b.id})`,
       ),
     )
     .limit(1);

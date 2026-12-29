@@ -75,7 +75,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
       </>
     );
   const kisi = stokKisisiOf(k.me);
-  let belge: BelgeBasligi & { okutmayaAcik: boolean; netUrun: number };
+  let belge: Awaited<ReturnType<typeof fisBasligi>>;
   try {
     belge = await fisBasligi(kisi, /^\d{1,10}$/.test(id) ? Number(id) : 0, k.sube.id, tur);
   } catch (e) {
@@ -158,6 +158,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
             tamamlayabilir={!tamamlayamaz(tur, k.me.role)}
             belge={{ id: belge.id, durum: belge.durum, surum: belge.surum, kapsam: "tam", kategoriler: [], acilis: false, okutmayaAcik: belge.okutmayaAcik }}
             {...(bolumler ? { bolumler } : {})}
+            {...(belge.dosyaVar ? { dosyaVar: true } : {})}
             {...(numaralar ? { yer: { depoId: belge.depo!.id, numaralar } } : {})}
           />
         </div>

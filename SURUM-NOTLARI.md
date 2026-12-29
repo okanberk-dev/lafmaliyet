@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.196.1 (29 Aralık 2026)
+## 0.198.1 (29 Aralık 2026)
 
 - Sayımları topla: sayımdan önce hazırlanıp sayımdan sonra tamamlanan stok çıkışı ya da transferdeki ürün artık kesin gösterilmez. Az olan rakam yazılır, olabilecek en çoğu yanında durur.
 - Sayım sürerken malı gelen ya da çıkan ürünün yanında artık yanlış bir "en çok" rakamı yazmaz.
@@ -12,10 +12,20 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - İptal ettiğiniz toplamanın arşivden geri getirdiği bölüm, o arada kullanılmadıysa yeniden arşive döner.
 - Eskiden ayrı açılmış "Altı" ve "Alti" gibi iki bölüm varsa her sayım kendi bölümünde kalır.
 
-## 0.196.0 (29 Aralık 2026)
+## 0.198.0 (29 Aralık 2026)
 
 - Bölüm sayımında da, ürünler okutulduktan sonra tamamlanan transfer, mal kabul ya da stok çıkışı onay ekranında sorulur: mal çıktıysa "Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı?", geldiyse "Bu mal sayılan adetlerin içinde mi?" Her yanıtta kaç adet kalacağı seçmeden önce yazar; yanıtlamadan onaylanmaz. Böylece mal iki kez düşmez ya da iki kez eklenmez.
 - Mal kabul, stok çıkışı ve depo transferini tamamlarken, belge açıldıktan sonra aynı yerde sayılmış ürün varsa pencere bunu yazar: mal sayılırken oradaydıysa stoğa ikinci kez girer. Tamamlamayı engellemez.
+
+## 0.197.0 (29 Aralık 2026)
+
+- Telefonla okutma sayfası internet yokken de açılır ve yenilenir: sayım, mal kabul, stok çıkışı ve depo transferi. Belgeyi o telefonda bir kez internet varken açmış olmanız yeter; kamera da çalışır.
+- İnternet yokken okuttuklarınız telefonda bekler, internet gelince kendiliğinden gider. Belgenin toplamı ve Bitir, Tamamla düğmeleri internet gelince "Sayfanın tamamını aç" ile görünür. Çıkış yapınca bu sayfa telefondan silinir, bekleyen okutmalar kalır.
+
+## 0.196.0 (29 Aralık 2026)
+
+- Yanlış okutulan ürün de belgede düzeltilir: mal kabul, stok çıkışı, depo transferi ve sayımda ürünün yanındaki "Ürünü düzelt"e basıp doğru ürünü okutun ya da adıyla seçin. Hepsi ya da yazdığınız kadarı (ör. 10'un 4'ü) doğru ürüne geçer; onaydan önce iki ürünün de kaç adet olacağı yazar.
+- Belgenin toplam adedi değişmez. Ürün birden çok bölümde okutulduysa hangi bölümden geçeceği sorulur. Düzeltme belge açıkken geri alınabilir; sonradan okutulanlar yerinde kalır. İncelemedeki sayımda önce "Saymaya devam"a basın.
 
 ## 0.195.1 (29 Aralık 2026)
 

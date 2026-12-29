@@ -7,7 +7,7 @@ sahibin kendi hesabını ister. Biten satır silinir, bozuk çıkan şey düzelt
 
 28 Aralık'ta A1, A2, A4, A5 ve A7, 29 Aralık'ta A3 (sabah işleri ve günlük yedek: hepsi hatasız) bakıldı, sorun çıkmadı (toplama ekranı artık "Yazılacak yer"i söyler). Kalanlar, eski numaralarıyla:
 
-- **A6.** Bitti (0.196.1): sayım toplamanın üç küçük açığı kapandı (docs/MAGAZA-STOK.md §16 › Önceki sayımları toplama).
+- **A6.** Bitti (0.198.1): sayım toplamanın üç küçük açığı kapandı (docs/MAGAZA-STOK.md §16 › Önceki sayımları toplama).
 - **A8.** Her yeni sürümden sonra yayın sağlığı (`/api/health`, son commit'in denetimleri) ve canlı hatalar yeniden okunur.
 
 ## B. Sahiple birlikte (ajan küçük parçalar hâlinde sorar, sonucu buraya yazar)

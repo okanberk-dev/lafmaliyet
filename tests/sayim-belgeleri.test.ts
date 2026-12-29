@@ -66,6 +66,13 @@ test("satırların hepsi aynı yanıtı taşıyorsa yanıtlıdır; yeni ürün y
   assert.equal(yanitBekleyen(undefined), false);
 });
 
+test("aynı ürünün hem gelen hem çıkan belgesi soruluyorsa gelenin sorusu, gelip yine çıkan malı söyler", () => {
+  const gecen = (...l: SonrakiSatir[]) => sonrakiBelgeler(l).map((x) => [x.id, x.gelipGecen === true]);
+  assert.deepEqual(gecen(satir(1, 9, 4, { tur: "mal_kabul", an: 1 }), satir(1, 8, -4, { an: 2 })), [[9, true], [8, false]]);
+  assert.deepEqual(gecen(satir(1, 9, 4, { tur: "mal_kabul", an: 1 }), satir(2, 8, -4, { an: 2 })), [[9, false], [8, false]], "başka ürün");
+  assert.deepEqual(gecen(satir(1, 9, 4, { tur: "mal_kabul" })), [[9, false]]);
+});
+
 test("kasanın uygulamadığı belge: yalnız kasaya giden adedi değiştiren yanıt bekletir", () => {
   const soru = (adet: number, icinde: 0 | 1 | null, bekliyor?: boolean) => sonrakiBelgeler([satir(1, 8, adet, { ...(icinde === null ? {} : { yanitlar: [[8, adet, icinde]] }), ...(bekliyor === undefined ? {} : { bekliyor }) })]);
   assert.equal("bekliyor" in soru(-4, null, false)[0], false);

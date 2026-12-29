@@ -43,7 +43,7 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - Karaoke sayfası da `maxDuration` taşır, seyrek açılınca ilk isteği yavaş olabilir; istenmedi, ölçülmedi.
 - Mağaza ekranlarından genel hata cümlesi kalanlar: bölüm notları, toplu bölüm ekleme, depo bölümleri, etiket penceresi, toplu işlem, ürün arşivi, ürün formu.
 
-## Bölüm sayımında belge sorusu (0.196.0, bitti)
+## Bölüm sayımında belge sorusu (0.198.0, bitti)
 
 Okutulduktan sonra tamamlanan belge artık bölüm sayımının onayında da sorulur; çıkan malın sorusu orada "sayılmadan önce mi çıktı?"dır (Mağaza'da kasa 48, 18 depoya gitmiş, 30 sayılmış: 30 kalır; depoda 5 sayılıp
 mal kabulü sonra tamamlanan: 5 kalır). Ters sırada (sayım onaylandıktan sonra tamamlanan eski belge) Tamamla penceresi uyarır, engellemez. Kurallar

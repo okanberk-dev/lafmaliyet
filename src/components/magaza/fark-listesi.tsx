@@ -134,6 +134,11 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
         ) : null}
       </form>
 
+      {liste.suzgec !== "bilinmeyen" && liste.satirlar.length && liste.belge.durum === "incelemede" && !liste.toplama ? (
+        <p className="text-sm text-ink-mute" data-barkod-duzelt-notu="urun">
+          {barkodDuzeltmeMetinleri(dil).urun.sayimKapali(om.saymayaDevam)}
+        </p>
+      ) : null}
       {liste.suzgec === "bilinmeyen" ? (
         <>
           {liste.bilinmeyenler.length && liste.belge.durum === "incelemede" ? (

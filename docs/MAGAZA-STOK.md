@@ -265,10 +265,46 @@ eylemler `src/server/actions/magaza-barkod-duzeltme.ts`, pencere `src/components
   barkod düzeltildi" (eski kod → yeni ürün, adet) ve "Barkod düzeltmesi geri alındı". Belge başına en çok 200 düzeltme. Göç
   `drizzle/0165_barkod_duzeltmeleri.sql`: boş bırakılabilen iki sütun, hiçbir satır yazılmaz. Telefonun durum yanıtına iki isteğe bağlı alan
   eklendi: `duzeltmeler` ve son okutmada `duzeltildi`.
-- **Kapsam dışı:** katalogda olan ama yanlış okutulmuş ürünün okutmalarını (hepsini ya da "10'un 4'ünü") başka ürüne geçirmek
-  ([KALANLAR.md](../KALANLAR.md), T45). Bugün o okutma Son okutmalar'dan geri alınır ya da adedi düzeltilir, doğru ürün okutulur.
-- **Testler:** `tests/barkod-duzeltme-db.test.ts` (`BARKOD_DUZELTME_TEST_DATABASE_URL`), `tests/barkod-duzeltme.test.ts` (veritabanısız) ve
-  tarayıcı denemesi `scripts/magaza-barkod-duzeltme-e2e.ts` (320, 390 ve 1280 px, iki dil, klavye gibi okuyucu, sahte kamera, kesik bağlantı).
+- **Testler:** `tests/barkod-duzeltme-db.test.ts` (`BARKOD_DUZELTME_TEST_DATABASE_URL`), `tests/yanlis-urun-db.test.ts`
+  (`YANLIS_URUN_TEST_DATABASE_URL`), `tests/barkod-duzeltme.test.ts` ve `tests/bolunen-okutma.test.ts` (veritabanısız), tarayıcı denemesi
+  `scripts/magaza-barkod-duzeltme-e2e.ts` (320, 390 ve 1280 px, iki dil, klavye gibi okuyucu, sahte kamera, kesik bağlantı).
+
+**Yanlış okutulan ürün** (sahip, 29 Aralık 2026). Okutulan ürün katalogdadır ama yanlış üründür: okutmaları, istenirse bir kısmı ("10'un
+4'ü"), doğru ürüne geçer. Aynı pencere, aynı yetki, aynı belgeler, aynı geri alma; yukarıdakilerin hepsi geçerlidir. Farkları:
+
+- **Nerede:** "Okutulan ürünler"in ("Sayılan ürünler"in) her ürün satırında ve Son okutmalar'da tanınan okutmada "Ürünü düzelt". Son
+  okutmalar'dan açılınca o okutmanın adedi ve bölümü hazır gelir. İncelemedeki sayımın fark listesinde önce "Saymaya devam"a basılması gerektiği
+  yazar.
+- **Adet:** kutuda hepsi yazar, azaltılabilir. Önizleme "4 adet geçer: bu üründe 10 yerine 6, öbüründe 3 yerine 7". Adet ya da bölüm değişince
+  önizleme kalkar ve yenilenir. Belgenin toplamı hiç değişmez.
+- **Hangi okutmalar geçer:** en yeni okutulandan başlanır. Geriye kalanın ilk okutma anı böylece aynı kalır (sayımda beklenen stok o ana
+  bakar). Geri alınmış okutmalar geri almalarıyla eski üründe kalır.
+- **Bölünen okutma** (`src/lib/perakende/bolunen-okutma.ts`): dosyadan ya da elle yazılan 10 adet tek satırdır. Bir kısmı geçecekse satır geri
+  alınır ve yerine 6 + 4 yazılır: bölüm, not, barkod, kişi, cihaz ve anlar aynı. Geri alma satırının cihazı `duzeltme:<belge>`dir, cihaz
+  listelerinde ve Son okutmalar'da görünmez. Bir düzeltme en çok bir okutmayı böler. Hangi okutmanın hangi parçalara ayrıldığı düzeltmenin
+  kaydındadır (`bolunen`).
+- **Birden çok bölüm:** bir kısmı geçecekse hangi bölümden geçeceği sorulur (Bölümsüz de bir seçenektir), sunucu bölümsüz isteği reddeder.
+  Hepsi geçecekse sorulmaz: her okutma kendi bölümünde kalır. Bölüm sayımında bölümün adedi yazmaz; bölüm
+  adetsiz sorulamaz.
+- **İkinci kez geçmez:** düzeltmeyle gelmiş okutma yeniden düzeltilmez; pencere kaçının geçirilebileceğini yazar. Önce ilk düzeltme geri alınır.
+- **Başka telefonda bekleyen geri alma:** bölünen okutmanın geri alması duran bütün parçalarını, her birini kendi ürününden geri alır; telefon tek
+  yanıt ve iki ürünün toplamını alır. Bekleyen yeni adet 0 ise aynıdır; başka bir sayıysa hangi parçanın olduğu bilinemez, "bölündü" nedeniyle
+  reddedilir ve telefonda görünür. Kameranın listesinde değişen adet geri alma ve ekleme olarak, ikisi aynı anla gider: aynı kural onda da
+  işler, ikisi birlikte reddedilir (geri alıp sonra yeniden okutmak adet değişikliği sayılmaz); telefon ikisini ayrı gönderimlere bölmez.
+  Reddedilen yeni adedin üstüne yapılan değişiklik sonraki gönderimle gelse de reddedilir, yoksa belgenin toplamı şişerdi. Belge kapandıysa
+  ikisi de "yazılmayan okutmalar"a geçer; yeni adedin farkı duran parçaların toplamına göredir (kameradan gelende fark iki ürüne ayrı
+  yazılır, toplamı aynıdır). Bölümü değiştirme parçalara uygulanır.
+- **Dosyadan eklenen satır:** bölünse de dosyanın bir satırı sayılır. Dosya yeniden yüklenince yazılmaz; dosya geri alınınca parçaları da gider
+  ve dosya yeniden yüklenebilir. Bir parçasını telefon geri aldıysa satır elle değişmiş sayılır.
+- **İçe aktarmayı geri alma** (KP-21): okutmaları doğru ürüne geçmiş yanlış ürün, düzeltme durdukça belgede kullanılmış sayılır ve arşivlenmez;
+  düzeltme geri alınınca okutmalar satıştaki ürüne döner.
+- **Geri alma:** o düzeltmeyle geçen okutmalar eski ürününe döner. Sonradan okutulanlar yerinde kalır; bölünen satır birleştirilmez (toplam aynı).
+- **Baştan say** (§16 › Bölüm sayımı): doğru ürüne "baştan say" dendiyse o andan önce okutulan geçirilemez; yanlış ürüne sonradan "baştan say"
+  dendiyse eski okutmalarını geri getirecek geri alma yapılamaz. Nedeni yazar.
+- **Kayıt:** düzeltmenin `kaynakUrunId`'si ve varsa `bolunen`'i aynı sütundadır, göç yoktur. İşlem geçmişinde "Yanlış okutulan ürün düzeltildi" ve
+  "Yanlış ürün düzeltmesi geri alındı". Ürünün kodu sonradan başkasına verilse de düzeltilmiş okutma yerinde kalır.
+- **Önceki sürüme dönüş:** 0.196.0'dan öncesi bölünen okutmayı bilmez: başka telefonda bekleyen geri alması "zaten geri alındı" diye reddedilir,
+  yanlış ürünün düzeltmesi geri alınırsa okutmalar kodun sahibine (aynı ürüne) bağlanır. Toplam bozulmaz.
 
 ## 5. Veri katmanı ve eylemler
 
@@ -610,6 +646,38 @@ orada stok koduyla aranır. Barkodlu ve arşivdeki ürünlerin bu listedeki bir 
 barkodsuz ürünün (arşivdeki) adı belgenin yanıtında gelir (`adlar`), o da yoksa "Ürün #…".
 Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
 
+### Bağlantı yokken açılış
+
+Okutmaya açık bir belge telefonda bir kez açıldıysa okutma sayfası (sayım, mal kabul, stok çıkışı, depo transferi) bağlantı yokken
+de açılır ve yenilenir. Yeni okutmalar aynı kuyruğa yazılır, önceden bekleyenler durur, bağlantı gelince hepsi gider.
+
+- **Ne açılır:** aynı okutma ekranı, belgenin adresinde. Üstte "Bağlantı yok, okutmaya devam edebilirsiniz" yazar. Belgede daha önce
+  okutulanlar bilinmediği için ürün ve adet toplamları, "Okutulan ürünler", bölümlerin sayım durumu, Bitir ve Tamamla görünmez; son
+  okutmaların yanında "Bu telefonda 3" yazar. Bağlantı gelince okutmalar gider, toplamlar gelir ve "Sayfanın tamamını aç" çıkar; sayfa
+  kendiliğinden yenilenmez (okuturken ekran elden gitmesin). Oturum bu arada kapandıysa aynı düğme girişe götürür.
+- **Telefonda ne durur** (tarayıcı deposu `laf-okutma-kabugu`): kabuğun kişisiz ve verisiz HTML'i (`/okutma-kabugu`, önceden çizilir),
+  onun derlenmiş dosyaları, gerekiyorsa kameranın WebAssembly okuyucusu ve açılan belgenin açılış bilgisi (`KabukKaydi`: belgenin
+  numarası, türü, durumu, kişinin numarası, mağaza, dil, bölüm adları, mal kabulde dosyadan eklenmiş satır olduğu: "yeniden
+  okutmayın" uyarısı burada da çıkar). Panelin sayfası, uçların ve sunucu eylemlerinin yanıtı, adet,
+  stok, fiyat, ürün ve kategori saklanmaz. Kabuk ve dosyalar çerezsiz istenir.
+- **Ne zaman yazılır:** okutmaya açık belge açıldıktan 3 saniye sonra ve bağlantı gelince arka planda. Dosya adları içeriğe göre olduğu
+  için var olan yeniden inmez; yarıda kalan hazırlık sayfaya dönülünce yeniden denenir. Belge okutmaya kapanınca açılış bilgisi silinir; telefonda başka kişininki kalmaz.
+- **Çıkış:** depoyu giriş sayfası siler; çıkış, süresi dolan ve başka yerden kapatılan oturum hep oraya düşer. Bağlantı yokken basılan
+  Çıkış çıkamaz ve hiçbir şey silmez. Kuyruktaki okutmalar bu depoda değildir, silinmez.
+- **Yeni sürüm:** bağlantı varken sayfa her zaman sunucudan gelir. Kabuk değiştiyse yeni dosyalar iner, hepsi tamamlanınca kabuk
+  değişir, eskiler silinir; yarıda kesilirse eski kabuk bütün dosyalarıyla kalır. Eski kabuğun gönderimi `v: 1` sözleşmesindedir.
+- **İşçi:** `public/okutma-sw.js`, kapsamı `/panel/magaza/`; yalnız bu dört belge adresini ve depodaki dosyaları karşılar, hiçbir yanıtı
+  saklamaz. Sunucunun verdiği hata ve giriş yönlendirmesi olduğu gibi görünür; kabuk yalnız sunucuya ulaşılamazsa ya da 10 saniye
+  yanıt başlamazsa açılır (yanıt yarıda kesilirse sayfa yenilenmeli). Bildirimler `/sw.js`'te kalır; dokunulan bildirim açık mağaza
+  sayfasını iletiyle götürür (`laf:git`), kabuk öndeyken gelen bildirimi kendisi gösterir.
+- **Sınırlar:** panelin kendisi, listeler ve belge açma yine bağlantı ister; ana ekrandaki simgeden açılış da öyle (`/panel`). Belge o
+  telefonda hiç açılmadıysa sayfa bunu yazar. Bağlantı yokken ürün eklenmez, barkod düzeltilmez.
+
+Kod: `src/lib/perakende/okutma-kabugu.ts` (saf), `src/components/magaza/okutma-kabugu-deposu.ts` (depo), `use-okutma-kabugu.ts`,
+`kabuk-ekrani.tsx`, `kabuk-sil.tsx`, `src/app/okutma-kabugu/page.tsx`. Testler: `tests/okutma-kabugu.test.ts`,
+`tests/okutma-kabugu-ekrani.test.ts`; tarayıcı denemesi
+`scripts/magaza-okutma-kabugu-e2e.ts`.
+
 ### Ölçüm
 
 `scripts/magaza-sayim-e2e.ts` panelin derlenmiş halini kendi portunda ve kendi veritabanında açar, 3.500 ürünlük mağazada
@@ -871,7 +939,7 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   bölüm bölüm çıkar (`bolumdeKalanlar`): 3. bölüme gelen, 2. bölümden çıkanın yerini tutmaz. Bir belgenin adedi bölümlere tam yazılmamışsa,
   yazılan bölüm okutulan değil tahminse ya da ürün bitişten sonra taşınmış veya sayılmışsa bütün depo birlikte hesaplanır; bekleyen belge
   varsa Sıfırla onu bekler. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
-- **Bölüm sayımında da sorulur** (0.196.0): kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da değiştirir. Çıkan malın sorusu
+- **Bölüm sayımında da sorulur** (0.198.0): kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da değiştirir. Çıkan malın sorusu
   orada başkadır, çünkü mal sayılmayan bir bölümden de çıkmış olabilir. Ayrıntısı §16 › Bölüm sayımı › Okutulduktan sonra tamamlanan belge.
 - **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
   - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
@@ -1342,7 +1410,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Deponun bölümleri: liste, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı, az kalan ürünler) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
 | A Sayım aç (tam, kategori, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
-| A Yanlış okutulan barkodu açık belgede doğru ürüne geçir, düzeltmeyi geri al | ✓ | ✓ | ✓ | ✗ |  |
+| A Yanlış okutulan barkodu ya da ürünü açık belgede doğru ürüne geçir, düzeltmeyi geri al | ✓ | ✓ | ✓ | ✗ |  |
 | A Açılış sayımı aç, sayımı açılış sayımına çevir | ✓ | ✓ | ✗ | ✗ |  |
 | A Uygulanmış ilk tam sayımı açılış sayımı olarak işaretle | ✓ | ✗ | ✗ | ✗ |  |
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
@@ -2117,10 +2185,17 @@ sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği
   `once`, `yanitlar`, `icinde`). Bölümü yazılmamış mal çıkanda sayılan bölümlerin eksiği, girende okutulan bölümün malıdır. Kasaya giden sayı
   kasanın beklediği + farktır; bölüm defterine o belge ikinci kez yazılmaz.
 - Sorulmayan iki durum: sayılmayan bölümden çıkan ya da ürünün bulunmadığı bölüme gelen mal sayımdan sonra olmuştur (kasanın yaptığı doğru);
-  ürünün bulunmadığı, gezilmiş bölümden çıkan mal sayımdan önce olmuştur. Bölümü yazılmamış çıkış, sayılmayan bölümlerde o kadar mal varken
-  sorulur: oradan da çıkmış olabilir, sorulmazsa sayılan bölümdeki kayıp görünmezdi.
+  ürünün bulunmadığı, gezilmiş bölümden çıkan mal sayımdan önce olmuştur. İkincisi ancak başka açıklama yoksa sorulmaz (`bulunmayanCikisi`):
+  bölüm gezildikten sonra o kadar mal geldiyse, sayılmayan bölümlerde o kadar mal varsa ya da çıkanın bölümünde o kadar mal kayıtlı değilse
+  çıkan başka mal olabilir, sorulur. Sorulmazsa sayılan bölümdeki kayıp görünmezdi. Kaybolabilecek mal hiç kayıtlı değilse ve sonradan
+  geldiyse sorulmaz, sonra çıkmıştır.
+- Sorulmadan yazılan yanıt onaylayanın değildir (`yanitlar`'da dördüncü alan `1`): belge sonradan sorulur olursa yanıtsız sorulur.
+- Aynı ürünün hem gelen hem çıkan belgesi soruluyorsa gelenin "Evet"i, malın gelip sayılmadan yine çıkmış olabileceğini de yazar: iki belge
+  de sayımdan öncedir, ikisine de Evet denir. Tam sayımda da böyledir.
+- Malın çıkışı işlenmiş, girişi sayımdan sonra tamamlanmışsa kasa ürünü eksi bilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi:
+  ürün baştan sayılır (`gecGelen`). Girişi gelmemiş eksi eskisi gibi kapanır.
 - Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
-- Sayılandan çoğu bölümü yazılmadan sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
+- Sayılandan çoğu, adıyla ya da bölümü yazılmadan, sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
 - Kasanın henüz uygulamadığı belge, uygulanınca hesabın anını kaydıracaksa onay onu bekler.
 - Belge geri çekilir, adedi değişir ya da kasa ürünün satırını yazmazsa yanıt düşer, sayım onaya geri döner ve yeniden sorulur. Yeni okutma,
   ürünü baştan sayma ve sayımın kasaya dönmesi de rakamları yeniler.
@@ -2147,6 +2222,10 @@ yalnız bölümlerin adını; sayarken okutma ekranında bölümün adedi yetkil
   ürün baştan sayılır. Fark yoksa olduğu gibi onaylanır.
 - Gelen mal belgede sayılmayan bir bölüme yazıldıysa ve sayılanlarda net fazla yoksa sorulmaz: mal aslında sayılan bölüme konduysa ve orada
   aynı kadar kayıp varsa kayıp görünmez. O bölüm sayılınca düzelir. Her mal kabulde sormamak için bilerek böyledir.
+- Malın girişi sayımdan sonra, çıkışı zamanında tamamlandıysa ve ürünün o yerde başka malı varsa kasanın eksiği görünmez: çıkış öbür malın
+  üstüne yazılmıştır, kayıp o kadar az görünebilir. Mal gelip sayılmadan yine çıktıysa, iki belge de geç kaldıysa ve aynı bölümün kayıtlı
+  malı da kaybolduysa kayıp yine görünmez. Mal kabulü mal gelir gelmez tamamlayın.
+- Bir kısmı bölümüyle, bir kısmı bölümsüz yazılmış tek belgenin malı kısmen sayımdan önce, kısmen sonra çıktıysa tek yanıt ikisine uymaz.
 - Bu sayım yalnız sayılan bölümleri düzeltir: sayılmayan bir bölümün eski yanlışı o bölüm sayılana dek durur.
 - Kasada eksik kalmış eski bir belge ("Eksik stok belgelerini geri getir") bölüm sayımından **önce** geri getirilir. Sonra getirilirse adedi
   sayılmayan bölümlerden düşebilir.
