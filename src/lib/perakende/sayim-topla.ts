@@ -251,8 +251,6 @@ export interface ToplamaMali {
   n: number;
   /** Düzeltme fişi: sayımda eksik kalanın yerine girilmiş olabilir, kişiye sorulur */
   duzeltme: boolean;
-  /** Çıkan mal seçilen bir sayım bitmeden belgeye okutuldu, belge sayımdan sonra tamamlandı ve o sayımda yanıtlanmadı */
-  gec?: true;
 }
 
 export type ToplanmamaNedeni = "barkod" | "kasada_yok" | "karisti" | "adetsiz" | "ortak" | "gecerli" | "sira" | "depo_bolumu" | "eksi" | "onceki";
@@ -423,10 +421,7 @@ export function urunuTopla(
   // O bölüm sonradan yeniden bulunduysa eski adet artık geçerli değildir
   if (ayniYer && tutan.get(ayniYer.bolum) !== ayniYer.eski) ayniYer = undefined;
   if (ayniYer) nedenler.add("ayni_yer");
-  // Sayılırken çoktan çıkmış da olabilir: çıkan, sayılanlardan düşülmemeli. Sayımların arasında tamamlananı `toplamaHesabi` tartar
-  const gecCikan = g.mallar.reduce((n, m) => (m.gec && m.an > son ? n - m.n : n), 0);
-  if (gecCikan) nedenler.add("cikis");
-  const emin = h.emin && !ayniYer && !gecCikan;
+  const emin = h.emin && !ayniYer;
   if (h.fark !== h.enCok) {
     for (let i = ilkSecili + 1; i < tam.length; i++) {
       const [once, o] = [tam[i - 1], tam[i]];
@@ -436,7 +431,7 @@ export function urunuTopla(
       if (kasa > 0 || o.giris > 0) nedenler.add("mal");
     }
   }
-  return { urunId, durum: h.durum, fark: h.fark, enCok: enCogu(h.fark, h.enCok + gecCikan, nedenler), emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
+  return { urunId, durum: h.durum, fark: h.fark, enCok: enCogu(h.fark, h.enCok, nedenler), emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
 }
 
 /** Sayım sürerken giren ya da çıkan malın sayılıp sayılmadığı bilinmez: üst sınır hesaplanamaz, aralık yazılmaz */

@@ -211,8 +211,6 @@ describe("bir ürünün eski sayımlardan toplamı", () => {
     ["ilk sayım sürerken mal geldi, sonra satıldı: olabilecek en çoğu bilinmez, aralık yazılmaz", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 6, 4)]], { mallar: [fis(103, 3)] }), "+3 (en çok +3: sayimda_mal, satis, mal); 1:5 2:4"],
     ["arada mal kabul", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 8, 4)]], { mallar: [fis(150, 3)] }), "+5 (en çok +8: mal); 1:5 2:4"],
     ["arada başka yere transfer", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 3, 4)]], { mallar: [fis(150, -2)] }), "+3 (en çok +5: cikis); 1:5 2:4"],
-    ["son sayımdan önce hazırlanıp sonra tamamlanan çıkış: mal sayılırken çoktan çıkmış olabilir, kesin değildir", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulmayan(5)]], { mallar: [fis(300, -2, { gec: true })] }), "0 (en çok +2: cikis); 1:5"],
-    ["aynısı, sayımdan sonra hazırlanan çıkış", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulmayan(5)]], { mallar: [fis(300, -2)] }), "0; 1:5"],
     ["sonradan elle girilen 5, sayımın yerine", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(300, 5, { duzeltme: true })], yerine: [90] }), "0; 1:5 2:4"],
     ["aynısı, gelen maldı", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(300, 5, { duzeltme: true })] }), "+5; 1:5 2:4"],
     ["fiş iki sayımın arasında, sayımın yerine: satış ya da giriş sayılmaz", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 7, 4)]], { mallar: [fis(150, 2, { duzeltme: true })], yerine: [90] }), "+5; 1:5 2:4"],
