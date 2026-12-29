@@ -736,7 +736,7 @@ export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
   }
   if (y.soru === "fisUrunu") {
     const degistir = (l: readonly number[]) => (l.includes(y.urun) ? l.filter((u) => u !== y.urun) : [...l, y.urun].sort((a, b) => a - b));
-    return { ...s, fisler: s.fisler.map((x): FisYaniti => (x[0] === y.belge ? [x[0], x[1], degistir(x[2] ?? []), ...(x[3] ? ([x[3]] as const) : [])] : x)) };
+    return { ...s, fisler: s.fisler.map((x): FisYaniti => (x[0] !== y.belge ? x : x[3] ? [x[0], x[1], degistir(x[2] ?? []), x[3]] : [x[0], x[1], degistir(x[2] ?? [])])) };
   }
   return { ...s, secilmeyen: [...s.secilmeyen.filter((x) => x[0] !== y.belge), [y.belge, y.yanit]] };
 }
