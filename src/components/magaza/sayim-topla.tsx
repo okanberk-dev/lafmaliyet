@@ -293,7 +293,7 @@ function Sorular({ v, secim, m, dil, yerel, yanit }: { v: ToplamaOnizlemesi; sec
             }
             secili={yeniler.length ? undefined : verilen?.[1]}
             secenekler={[["yerine", m.soru.fisEvet(x.tur === "duzeltme")], ["gelen", m.soru.fisHayir(x.tur === "duzeltme")]]}
-            onSec={(c) => yanit({ soru: "fis", belge: x.belge, yanit: c, urunler: x.urunler.map((u) => u.urunId) })}
+            onSec={(c) => yanit({ soru: "fis", belge: x.belge, yanit: c, urunler: x.urunler })}
           >
             {verilen && !yeniler.length ? <UrunUrun x={x} verilen={verilen} m={m} dil={dil} onIsaret={(urun) => yanit({ soru: "fisUrunu", belge: x.belge, urun })} /> : null}
           </Soru>

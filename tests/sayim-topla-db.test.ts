@@ -701,7 +701,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     await topla(l, { fisler: [[elle, "yerine"]] });
     assert.equal(await hal(havlu), "1. bölüm 5, 2. bölüm 4 = 9");
     const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: String, dil: "tr" }, db);
-    assert.deepEqual(e.baslangic.fisler, [[elle, "yerine", [], [havlu]]]);
+    assert.deepEqual(e.baslangic.fisler, [[elle, "yerine", [], [[havlu, 9, ...l.map((x) => x[0])]]]]);
     const yeni = await mal([[havlu, 2]], 300, { kaynak: "duzeltme" });
     const tekrar = await onizle(l, { fisler: [[elle, "yerine"]] });
     assert.deepEqual([tekrar.sorular.fisler.map((x) => x.belge), tekrar.yanitsiz], [[elle, yeni], 1]);
@@ -1133,10 +1133,10 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const c: Cevap = { fisler: [[fis, "yerine", [tabak]]] };
     const id = await topla(l, c);
     assert.deepEqual([kasa.stok(null, vazo), kasa.stok(null, tabak), kasa.stok(null, kase)], [4, 11, 2]);
-    assert.deepEqual((await belgeOku(id)).sayimBolumleri!.cevaplar, { yerine: [fis], istisna: [[fis, tabak]], sorulan: [[fis, ...[vazo, tabak, kase].sort((x, z) => x - z)]] });
+    assert.deepEqual((await belgeOku(id)).sayimBolumleri!.cevaplar, { yerine: [fis], istisna: [[fis, tabak]], sorulan: [[fis, ...[[vazo, 4, ilk], [tabak, 6, ilk], [kase, 2, ilk]].sort((x, z) => x[0] - z[0])]] });
     // Sonraki toplama aynı yanıtla başlar ve bir şey eklemez
     const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
-    assert.deepEqual(e.baslangic.fisler, [[fis, "yerine", [tabak], [vazo, tabak, kase].sort((x, z) => x - z)]]);
+    assert.deepEqual(e.baslangic.fisler, [[fis, "yerine", [tabak], [[vazo, 4, ilk], [tabak, 6, ilk], [kase, 2, ilk]].sort((x, z) => x[0] - z[0])]]);
     const tekrar = await onizle(l, { fisler: e.baslangic.fisler });
     assert.deepEqual([tekrar.yanitsiz, tekrar.yazilacak], [0, 0]);
   });
@@ -1181,7 +1181,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const eksik = await yaz([[on, "Ön"]], { fisler: (await ekranOku()).baslangic.fisler });
     await b.belgeyiIptalEt(kisi.mudur, eksik, "Arka unutuldu", db);
     const { fisler } = (await ekranOku()).baslangic;
-    assert.deepEqual(fisler, [[fis, "yerine", [tabak], [vazo, tabak].sort((x, z) => x - z)]]);
+    assert.deepEqual(fisler, [[fis, "yerine", [tabak], [[vazo, 4, on], [tabak, 2, arka]].sort((x, z) => x[0] - z[0])]]);
     const o = await onizle(ikisi, { fisler });
     assert.deepEqual([o.yanitsiz, satirOf(o, vazo)!.toplam, satirOf(o, tabak)!.toplam, o.yazilacak], [0, 4, 7, 0]);
   });
@@ -1207,7 +1207,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     await assert.rejects(st.toplamayiYaz(kisi.mudur, SUBE, null, girdiOf(l, { fisler }), o.oz, db));
     // Yanıt yeniden verilir, kâse işaretlenir
     const secim: EkranSecimi = { secilen: [on, arka], bolumler: {}, ayni: [], fisler, secilmeyen: [] };
-    const yeniden = ekranYaniti(secim, { soru: "fis", belge: fis, yanit: "yerine", urunler: o.sorular.fisler[0].urunler.map((x) => x.urunId) });
+    const yeniden = ekranYaniti(secim, { soru: "fis", belge: fis, yanit: "yerine", urunler: o.sorular.fisler[0].urunler });
     const son = await onizle(l, { fisler: ekranYaniti(yeniden, { soru: "fisUrunu", belge: fis, urun: kase }).fisler });
     assert.deepEqual([son.yanitsiz, satirOf(son, vazo)!.toplam, satirOf(son, tabak)!.toplam, satirOf(son, kase)!.enCok], [0, 4, 9, 7]);
     // Hangi ürünlere verildiği yazılmamış eski yanıt da yeniden sorulur
@@ -1217,7 +1217,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual([eski, (await onizle(l, { fisler: eski })).yanitsiz], [[[fis, "yerine", [], []]], 1]);
   });
 
-  test("sayımın onayında 'içinde' denmiş ürün toplamada sorulmaz: listede etkisiz bir işareti olmaz", async () => {
+  test("düzeltme girişinde de onayda gösterilmeyen ürünün yanıtı toplamada verilir", async () => {
     const [dolgu, tabak, kase] = await urunAc(3, { createdAt: dk(-100) });
     kasa.oyna(null, tabak, dk(1).getTime(), 8);
     const on = await say([[dolgu, 1], [tabak, 5]], 10);
@@ -1230,13 +1230,72 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const yan = await say([[kase, 1], [dolgu, 1]], 200);
     await kasa.ozet();
     const l = [[on, "Ön"], [arka, "Arka"], [yan, "Yan"]] as const;
-    const o = await onizle(l);
-    assert.deepEqual([o.yanitsiz, o.sorular.fisler.map((x) => [x.urun, x.adet, x.urunler.map((u) => u.urunId)])], [1, [[1, 1, [tabak]]]]);
-    // Kâsenin üçü Arka'da (ikisi sonra girildi), biri Yan'da
-    for (const fisler of [[[fis, "yerine"]], [[fis, "gelen"]], [[fis, "gelen", [kase]]]] satisfies Cevap["fisler"][]) assert.equal(satirOf(await onizle(l, { fisler }), kase)!.toplam, 4);
+    const kasenin = async (fisler: Cevap["fisler"]) => {
+      const { toplam, enCok } = satirOf(await onizle(l, { fisler }), kase)!;
+      return [toplam, enCok];
+    };
+    // Eksik kalan ikinin yerine girildiyse 3 + 1. Yeni geldiyse Yan'da bulunan biri o ikiden olabilir: en az 3 + 2, en çok 3 + 2 + 1
+    const [icinde, geldi] = [await kasenin([[fis, "yerine"]]), await kasenin([[fis, "gelen"]])];
+    assert.deepEqual([icinde[0], geldi], [4, [5, 6]]);
+    assert.deepEqual([await kasenin([[fis, "yerine", [kase]]]), await kasenin([[fis, "gelen", [kase]]])], [geldi, icinde]);
   });
 
-  test("ürünü sonradan eklenen barkodun mal kabulü: sayımın onayındaki yanıt onun için de geçer, kasayı bekleyen durdurur, sonradan görünen ürünü dışarıda bırakır", async () => {
+  // Teslimat 40'ta gelip Raf'a kondu; Köşe ondan önce, Raf sonra sayıldı, belgesi en son girildi: gerçek 9
+  for (const [ad, ilki, yanit] of [["bir sayım eklenince", "az", "gelen"], ["bir sayımın işareti kaldırılınca", "hepsi", "yerine"]] as const)
+    test(`belgenin yanıtı verildiği sayımlarındır: ${ad} yeniden sorulur`, async () => {
+      const [dolgu, urun] = await urunAc(2, { createdAt: dk(-100) });
+      kasa.oyna(null, dolgu, dk(1).getTime(), 1);
+      const kose = await say([[urun, 4], [dolgu, 1]], 10, { son: "iptal" });
+      const raf = await say([[urun, 5]], 50, { son: "iptal" });
+      const fis = await mal([[urun, 5]], 70);
+      const vitrin = await say([[dolgu, 1]], 100, { son: "iptal" });
+      await kasa.ozet();
+      const l = { az: [[kose, "Köşe"], [vitrin, "Vitrin"]], hepsi: [[kose, "Köşe"], [raf, "Raf"], [vitrin, "Vitrin"]] } as const;
+      await topla(l[ilki], { fisler: [[fis, yanit]] });
+      assert.equal(kasa.stok(null, urun), 9);
+      await kasa.ozet();
+      const { fisler } = (await ekranOku()).baslangic;
+      const obur = l[ilki === "az" ? "hepsi" : "az"];
+      const [ayni, degisen] = [await onizle(l[ilki], { fisler }), await onizle(obur, { fisler })];
+      assert.deepEqual([ayni.yanitsiz, degisen.yanitsiz], [0, 1]);
+      await assert.rejects(st.toplamayiYaz(kisi.mudur, SUBE, null, girdiOf(obur, { fisler }), degisen.oz, db));
+      assert.equal(satirOf(await onizle(obur, { fisler: [[fis, yanit === "gelen" ? "yerine" : "gelen"]] }), urun)!.toplam, 9);
+    });
+
+  // Onayın sorusu yalnız o sayımda kasanın bildiği, bulunan ürünleri gösterir: P'nin beşi Arka sayıldıktan sonra girişe kondu
+  for (const [ad, kur, sayilan] of [
+    ["kasada kaydı yoktu", "yok", 3],
+    ["kodu sonradan tanındı", "kod", 3],
+    ["o sayımda bulunmadı", "bulunmadi", 0],
+  ] as const)
+    test(`sayımın onayında gösterilmeyen ürün başka ürünün yanıtını almaz: ${ad}`, async () => {
+      const K = "8690000004468";
+      const [dolgu, tabak] = await urunAc(2, { createdAt: dk(-100) });
+      let [urun] = kur === "kod" ? [0] : await urunAc(1, { createdAt: dk(-100) });
+      kasa.oyna(null, tabak, dk(1).getTime(), 1);
+      if (kur === "yok") kasa.bilinmeyen.add(urun);
+      const arka = await saySirali([...(sayilan ? [[urun || K, sayilan, 100] as const] : []), [tabak, 2, 100.2]], 101);
+      kasa.bilinmeyen.delete(urun);
+      if (!urun) [urun] = await urunAc(1, { barkod: K });
+      const fis = await mal([[urun, 5], [tabak, 1]], 120);
+      await yanitla(arka, fis, true);
+      await onayla(arka);
+      const yan = await say([[urun, 1], [dolgu, 1]], 200);
+      await kasa.ozet();
+      const l = [[arka, "Arka"], [yan, "Yan"]] as const;
+      const o = await onizle(l);
+      if (sayilan) {
+        assert.deepEqual([o.yanitsiz, o.sorular.fisler.map((x) => x.urunler.map((u) => [u.urunId, u.adet]))], [1, [[[urun, 5]]]]);
+        const icinde = satirOf(await onizle(l, { fisler: [[fis, "yerine"]] }), urun)!;
+        assert.deepEqual([icinde.toplam, icinde.enCok], [4, 4]);
+      }
+      // Yan'da bulunan biri gelen beşten olabilir: en az sayılan + 5, en çok sayılan + 5 + 1
+      const son = await onizle(l, { fisler: [[fis, "gelen"]] });
+      const x = satirOf(son, urun);
+      assert.deepEqual([satirOf(son, tabak)?.fark ?? 0, x?.toplam ?? kasa.stok(null, urun), x?.enCok ?? kasa.stok(null, urun)], [0, sayilan + 5, sayilan + 6]);
+    });
+
+  test("ürünü sonradan eklenen barkodun mal kabulü: sayımın onayındaki yanıt onun için geçmez, kasayı bekleyen durdurur, sonradan görünen ürünü dışarıda bırakır", async () => {
     const K1 = "8690000000903";
     const [dolgu] = await urunAc(1, { createdAt: dk(-100) });
     kasa.oyna(null, dolgu, dk(1).getTime(), 3);
@@ -1246,8 +1305,8 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     await yanitla(ilk, fis, true);
     await onayla(ilk);
     await kasa.ozet();
-    const o = await onizle([[ilk, "Ön"]]);
-    assert.deepEqual([o.sorular.fisler, ozetle(o, vazo), ozetle(o, dolgu)], [[], [0, 0, 4, null], [0, 0, 4, null]]);
+    const o = await onizle([[ilk, "Ön"]], { fisler: [[fis, "yerine"]] });
+    assert.deepEqual([o.sorular.fisler.map((x) => x.urunler.map((u) => u.urunId)), ozetle(o, vazo), ozetle(o, dolgu)], [[[vazo]], [0, 0, 4, null], [0, 0, 4, null]]);
 
     const K2 = "8690000000910";
     const iki = await say([[dolgu, 4], [K2, 5]], 100);
@@ -1592,7 +1651,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     });
   });
 
-  test("kasada olmayan ürünün malı sayımın onayında 'sayılanın içinde' dendiyse toplama onu ikinci kez eklemez", async () => {
+  test("kasada olmayan ürünün malı toplamada sorulur: 'sayılanın içinde' denirse ikinci kez eklenmez", async () => {
     const [p, q] = await urunAc(2, { createdAt: dk(-100) });
     kasa.oyna(null, q, dk(1).getTime(), 3);
     kasa.bilinmeyen.add(p);
@@ -1604,8 +1663,8 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const iki = await say([[p, 3], [q, 2]], 100);
     await kasa.ozet();
     assert.equal(kasa.stok(null, p), 3);
-    const o = await onizle([[bir, "Köşe"], [iki, "Vitrin"]], { ayni: [[bir, iki, "ayri"]] });
-    assert.deepEqual(ozetle(o, p), [4, 4, 7, null]);
+    const o = await onizle([[bir, "Köşe"], [iki, "Vitrin"]], { ayni: [[bir, iki, "ayri"]], fisler: [[fis, "yerine"]] });
+    assert.deepEqual([o.yanitsiz, o.sorular.fisler.map((x) => x.urunler.map((u) => u.urunId)), ozetle(o, p)], [0, [[p]], [4, 4, 7, null]]);
   });
 
   test("kasada olmayan ürünün malına seçilmeyen sayımda verilen yanıt, seçilen sayımların sorusunu cevaplamaz", async () => {
@@ -1626,8 +1685,8 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     const sonuc = async (l: Parameters<typeof onizle>[0], c: Cevap) => ozetle(await onizle(l, c), p);
     const secili = [[bir, "Köşe"], [uc, "Vitrin"]] as const;
     assert.deepEqual([await sonuc(secili, { fisler: [[fis, "gelen"]] }), await sonuc(secili, { fisler: [[fis, "yerine"]] })], [[4, 4, 9, null], [-1, -1, 4, null]]);
-    // O sayım da seçilirse yanıtı geçerlidir
-    assert.deepEqual(await sonuc([[bir, "Köşe"], [iki, "Raf"], [uc, "Vitrin"]], { ayni: [[bir, iki, "ayri"]], fisler: [[fis, "gelen"]] }), [4, 4, 9, null]);
+    // O sayım da seçilirse beşi sayılanın içindedir
+    assert.deepEqual(await sonuc([[bir, "Köşe"], [iki, "Raf"], [uc, "Vitrin"]], { ayni: [[bir, iki, "ayri"]], fisler: [[fis, "yerine"]] }), [4, 4, 9, null]);
   });
 
   test("onayda 'çoktan çıkmıştı' denen belgenin o sayımda bulunmayan ürünü: sorulmamış gelen malla karışırsa en azı yazılır", async () => {

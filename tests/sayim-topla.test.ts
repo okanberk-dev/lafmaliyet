@@ -162,8 +162,8 @@ const sayim = (id: number, an: number, x: Partial<ToplamaSayimi> = {}): ToplamaS
 const okutulan = (an: number, beklenen: number, sayilan: number, x: Partial<ToplamaSatiri> = {}): ToplamaSatiri => ({ sayilan, ilk: an, sayilmadi: false, kasadaYok: false, ret: false, uygulanmadi: null, beklenen, fark: sayilan - beklenen, hareket: false, ...x });
 const okutulmayan = (beklenen: number, x: Partial<ToplamaSatiri> = {}): ToplamaSatiri => ({ ...okutulan(0, beklenen, 0), ilk: null, sayilmadi: true, fark: -beklenen, ...x });
 const fis = (an: number, n: number, x: Partial<ToplamaMali> = {}): ToplamaMali => ({ belge: 90, an, uygulandi: an + 1, n, duzeltme: false, ...x });
-const topla = (l: [ToplamaSayimi, ToplamaSatiri?][], o: { mallar?: ToplamaMali[]; yerine?: number[]; yoksay?: number[]; ilk?: number } = {}) =>
-  urunuTopla(HAVLU, { sayimlar: l.map((x) => x[0]), satirlar: new Map(l.flatMap(([s, r]) => (r ? [[s.id, r] as const] : []))), mallar: o.mallar ?? [], yerine: new Set(o.yerine), yoksay: new Set(o.yoksay), ilk: o.ilk ?? l.find((x) => x[0].secilen !== undefined)?.[0].id ?? 0 });
+const topla = (l: [ToplamaSayimi, ToplamaSatiri?][], o: { mallar?: ToplamaMali[]; yerine?: number[]; yoksay?: number[]; ilk?: number; arsivler?: [bolum: number, an: number][] } = {}) =>
+  urunuTopla(HAVLU, { sayimlar: l.map((x) => x[0]), satirlar: new Map(l.flatMap(([s, r]) => (r ? [[s.id, r] as const] : []))), mallar: o.mallar ?? [], yerine: new Set(o.yerine), yoksay: new Set(o.yoksay), ilk: o.ilk ?? l.find((x) => x[0].secilen !== undefined)?.[0].id ?? 0, arsivler: o.arsivler });
 /** "+5 (en çok +6: satis); 1:5 2:4" */
 function yazi(r: ReturnType<typeof topla>): string {
   if (!r) return "yok";
@@ -220,6 +220,8 @@ describe("bir ürünün eski sayımlardan toplamı", () => {
     ["aynı bölüm yeniden sayıldı, artışı sayılanın içindeki maldan olabilir: kesin değil", topla([[ILK, okutulan(100, 1, 1)], [sayim(5, 200, { secilen: 1, uygulandi: null }), okutulan(200, 2, 4)]], { mallar: [fis(150, 1, { belge: 91 }), fis(300, 3)], yerine: [90] }), "-1 (en çok 0: mal); 1:4"],
     // Bölüm 1'deki tek adet satıldı, yerine sonradan belgelenen 4 kondu: artış net 3 görünür. Raf 4 + 3, kasa 7
     ["aynı bölümün artışı sayılanın içindeki maldansa aradaki satış o bölümden olabilir: kesin değil", topla([[sayim(4, 100, { secilen: 1, uygulandi: null }), okutulan(100, 4, 1)], [sayim(5, 200, { secilen: 2, uygulandi: null }), okutulan(200, 4, 3)], [sayim(6, 300, { secilen: 1, uygulandi: null }), okutulan(300, 3, 4)]], { mallar: [fis(400, 4)], yerine: [90] }), "-1 (en çok 0: satis); 1:4 2:3"],
+    // 1. bölümün üçü arşivlenince 2'ye taşındı; ondan sonra belgelenen 1 de orada olabilir
+    ["arşivlenen bölümün malıyla artan bölüm: kesin değilse nedeni yazar", topla([[sayim(4, 100, { secilen: 1, uygulandi: null }), okutulan(100, 5, 3)], [sayim(5, 200, { secilen: 2, uygulandi: null }), okutulan(200, 5, 2)], [sayim(6, 300, { secilen: 2, uygulandi: null }), okutulan(300, 5, 5)]], { mallar: [fis(400, 1)], yerine: [90], arsivler: [[1, 250]] }), "-1 (en çok 0: mal); 2:5"],
     ["iki düzeltme fişi: biri sayımın yerine, öbürü gelen mal", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(300, 5, { duzeltme: true }), fis(310, 2, { belge: 91, duzeltme: true })], yerine: [90] }), "0; 1:5 2:4"],
     ["sayım sürerken giren mal yüzünden sayımın dışında bırakılan satır", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 9, 4, { fark: null })]]), "toplanmaz: karisti"],
     ["seçilen satır sayımdan çıkarılmıştı", topla([[ILK, okutulan(100, 0, 5, { ret: true })]]), "toplanmaz: kasada_yok"],
@@ -342,45 +344,59 @@ describe("ekranın seçimi", () => {
   test("girdi sayımların sırasıyladır; işareti olmayan gitmez", () => {
     assert.deepEqual(ekranGirdisi(ilk).secilen, [{ belge: 4, ad: "1. bölüm" }, { belge: 5, ad: "2. bölüm" }]);
   });
+  /** 4 numaralı sayımda beşer tane bulunan ürünler */
+  const sorulanlar = (...l: number[]) => l.map((urunId) => ({ urunId, sayilan: 5, sayimlar: [4] }));
+  const kayit = (...l: number[]) => l.map((x) => [x, 5, 4]);
   test("yanıt değişince eskisi kalmaz, öbür sorununki durur", () => {
     let s = yanitla(ilk, { soru: "ayni", eski: 4, yeni: 5, yanit: "ayni" });
     s = yanitla(s, { soru: "ayni", eski: 4, yeni: 6, yanit: "ayri" });
     s = yanitla(s, { soru: "ayni", eski: 4, yeni: 5, yanit: "ayri" });
     assert.deepEqual(s.ayni, [[4, 6, "ayri"], [4, 5, "ayri"]]);
-    s = yanitla(yanitla(s, { soru: "fis", belge: 90, yanit: "yerine", urunler: [1] }), { soru: "fis", belge: 90, yanit: "gelen", urunler: [1] });
+    s = yanitla(yanitla(s, { soru: "fis", belge: 90, yanit: "yerine", urunler: sorulanlar(1) }), { soru: "fis", belge: 90, yanit: "gelen", urunler: sorulanlar(1) });
     s = yanitla(yanitla(s, { soru: "secilmeyen", belge: 6, yanit: "gecerli" }), { soru: "secilmeyen", belge: 6, yanit: "yoksay" });
-    assert.deepEqual([s.fisler, s.secilmeyen], [[[90, "gelen", [], [1]]], [[6, "yoksay"]]]);
+    assert.deepEqual([s.fisler, s.secilmeyen], [[[90, "gelen", [], [[1, 5, 4]]]], [[6, "yoksay"]]]);
     assert.ok(toplamaSemasi.safeParse(ekranGirdisi(s)).success);
   });
   test("belgenin yanıtından ayrılan ürünler işaretlenir, geri alınır; belgenin yanıtı değişince silinir", () => {
     const isaretle = (s: EkranSecimi, urun: number) => yanitla(s, { soru: "fisUrunu", belge: 90, urun });
     assert.deepEqual(isaretle(ilk, 7).fisler, [], "yanıtsız belgede işaret olmaz");
-    const fis = (yanit: "yerine" | "gelen", urunler: number[], belge = 90) => ({ soru: "fis" as const, belge, yanit, urunler });
+    const fis = (yanit: "yerine" | "gelen", urunler: number[], belge = 90) => ({ soru: "fis" as const, belge, yanit, urunler: sorulanlar(...urunler) });
     let s = yanitla(yanitla(ilk, fis("gelen", [3], 91)), fis("yerine", [9, 8, 7]));
     s = isaretle(isaretle(s, 8), 7);
-    assert.deepEqual(s.fisler, [[91, "gelen", [], [3]], [90, "yerine", [7, 8], [7, 8, 9]]]);
+    assert.deepEqual(s.fisler, [[91, "gelen", [], kayit(3)], [90, "yerine", [7, 8], kayit(7, 8, 9)]]);
     assert.ok(toplamaSemasi.safeParse(ekranGirdisi(s)).success);
-    assert.deepEqual(isaretle(isaretle(s, 7), 8).fisler, [[91, "gelen", [], [3]], [90, "yerine", [], [7, 8, 9]]]);
-    assert.deepEqual(yanitla(s, fis("gelen", [7, 8])).fisler, [[91, "gelen", [], [3]], [90, "gelen", [], [7, 8]]]);
+    assert.deepEqual(isaretle(isaretle(s, 7), 8).fisler, [[91, "gelen", [], kayit(3)], [90, "yerine", [], kayit(7, 8, 9)]]);
+    assert.deepEqual(yanitla(s, fis("gelen", [7, 8])).fisler, [[91, "gelen", [], kayit(3)], [90, "gelen", [], kayit(7, 8)]]);
   });
   test("belgenin listesine sonradan ürün girerse yanıt onu kapsamaz; aynı yanıt yeniden verilince kapsar, işaretler durur", () => {
-    const urunler = (...l: number[]) => l.map((urunId) => ({ urunId }));
-    let s = yanitla(ilk, { soru: "fis", belge: 90, yanit: "yerine", urunler: [7, 8] });
+    let s = yanitla(ilk, { soru: "fis", belge: 90, yanit: "yerine", urunler: sorulanlar(7, 8) });
     s = yanitla(s, { soru: "fisUrunu", belge: 90, urun: 8 });
-    const yeni = (l: { urunId: number }[]) => yeniSorulanlar(s.fisler[0], l).map((x) => x.urunId);
-    assert.deepEqual([yeni(urunler(7, 8)), yeni(urunler(8)), yeni(urunler(7, 9, 8))], [[], [], [9]]);
-    assert.deepEqual(yeniSorulanlar([90, "yerine"], urunler(7)), [], "listesiz yanıt bütün belgenindir");
-    assert.deepEqual(yeniSorulanlar(undefined, urunler(7)), []);
-    s = yanitla(s, { soru: "fis", belge: 90, yanit: "yerine", urunler: [7, 9] });
-    assert.deepEqual(s.fisler, [[90, "yerine", [8], [7, 8, 9]]], "listeden şimdilik çıkan ürünün işareti ve yanıtı durur");
+    const yeni = (l: ReturnType<typeof sorulanlar>) => yeniSorulanlar(s.fisler[0], l).map((x) => x.urunId);
+    assert.deepEqual([yeni(sorulanlar(7, 8)), yeni(sorulanlar(8)), yeni(sorulanlar(7, 9, 8))], [[], [], [9]]);
+    assert.deepEqual(yeniSorulanlar([90, "yerine"], sorulanlar(7)), [], "listesiz yanıt bütün belgenindir");
+    assert.deepEqual(yeniSorulanlar(undefined, sorulanlar(7)), []);
+    s = yanitla(s, { soru: "fis", belge: 90, yanit: "yerine", urunler: sorulanlar(7, 9) });
+    assert.deepEqual(s.fisler, [[90, "yerine", [8], kayit(7, 8, 9)]], "listeden şimdilik çıkan ürünün işareti ve yanıtı durur");
+  });
+  test("ürünün bulunduğu sayımlar değişirse eski yanıt onu kapsamaz, işareti yeniden yanıtlanınca kalkar", () => {
+    let s = yanitla(ilk, { soru: "fis", belge: 90, yanit: "yerine", urunler: sorulanlar(7, 8) });
+    s = yanitla(yanitla(s, { soru: "fisUrunu", belge: 90, urun: 8 }), { soru: "fisUrunu", belge: 90, urun: 7 });
+    const [yedi] = sorulanlar(7);
+    // Adet aynı kalsa da başka sayımda bulunan mal başka maldır
+    for (const x of [{ ...yedi, sayimlar: [5] }, { ...yedi, sayimlar: [4, 5] }, { ...yedi, sayilan: 9 }]) {
+      assert.deepEqual(yeniSorulanlar(s.fisler[0], [x, ...sorulanlar(8)]), [x]);
+      const { fisler } = yanitla(s, { soru: "fis", belge: 90, yanit: "yerine", urunler: [x, ...sorulanlar(8)] });
+      assert.deepEqual(fisler, [[90, "yerine", [8], [[7, x.sayilan, ...x.sayimlar], [8, 5, 4]]]]);
+      assert.deepEqual(yeniSorulanlar(fisler[0], [x]), []);
+    }
   });
   test("belgedeki yanıtlar sonraki toplamanın girdisi olur; hangi ürünlere verildiği bilinmeyen eski yanıt yeniden sorulur", () => {
-    assert.deepEqual(cevaplarinGirdisi({ ayri: [[4, 5]], yerine: [90, 92], gelen: [91], istisna: [[90, 8], [91, 3]], sorulan: [[90, 7, 8], [91, 3]], yoksay: [6] }), {
+    assert.deepEqual(cevaplarinGirdisi({ ayri: [[4, 5]], yerine: [90, 92], gelen: [91], istisna: [[90, 8], [91, 3]], sorulan: [[90, ...kayit(7, 8)], [91, ...kayit(3)]], yoksay: [6] }), {
       ayni: [[4, 5, "ayri"]],
-      fisler: [[90, "yerine", [8], [7, 8]], [92, "yerine", [], []], [91, "gelen", [3], [3]]],
+      fisler: [[90, "yerine", [8], kayit(7, 8)], [92, "yerine", [], []], [91, "gelen", [3], kayit(3)]],
       secilmeyen: [[6, "yoksay"]],
     });
-    assert.deepEqual(yeniSorulanlar([92, "yerine", [], []], [{ urunId: 7 }]), [{ urunId: 7 }]);
+    assert.deepEqual(yeniSorulanlar([92, "yerine", [], []], sorulanlar(7)), sorulanlar(7));
     assert.deepEqual(cevaplarinGirdisi(), { ayni: [], fisler: [], secilmeyen: [] });
   });
   test("aynı yer denen eski sayımın adı en yenisininkidir; yenisinin işareti kalkınca kendi adı geri gelir", () => {

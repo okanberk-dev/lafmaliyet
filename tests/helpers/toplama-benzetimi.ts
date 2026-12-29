@@ -10,7 +10,7 @@ import { eq } from "drizzle-orm";
 
 import { bolumOnayBulgulari, onayiHesapla, type BolumOnayCevaplari } from "../../src/lib/perakende/bolum-onayi";
 import type { BulunamayanCevabi } from "../../src/lib/perakende/bolum-sayimi";
-import { yanitla, yeniSorulanlar, type EkranSecimi, type ToplamaGirdisi } from "../../src/lib/perakende/sayim-topla";
+import { yanitla, yeniSorulanlar, type EkranSecimi, type SorulanUrun, type ToplamaGirdisi } from "../../src/lib/perakende/sayim-topla";
 import { kasaninYaniti, kasayiBekleyen } from "../../src/lib/perakende/sayim-belgeleri";
 import type { DB } from "../../src/server/db";
 import * as s from "../../src/server/db/schema";
@@ -477,7 +477,7 @@ export class Benzetim {
    * Belgenin doğru yanıtı, ekrandaki gibi: önceki toplamadan hazır gelen durur, yanıt yalnız istenirse verilir. Ürünleri ayrılıyorsa
    * belgeninki rastgele biri, ona uymayan ürünler işaretlenir
    */
-  private fisYaniti(x: { belge: number; urunler: readonly { urunId: number }[] }, tasinan: ToplamaGirdisi["fisler"]): ToplamaGirdisi["fisler"][number] {
+  private fisYaniti(x: { belge: number; urunler: readonly SorulanUrun[] }, tasinan: ToplamaGirdisi["fisler"]): ToplamaGirdisi["fisler"][number] {
     const urunler = x.urunler.map((u) => u.urunId);
     const icinde = (u: number) => !!this.fisler.get(x.belge)?.has(u);
     const uymayan = (f: ToplamaGirdisi["fisler"][number]) => urunler.filter((u) => ((f[1] === "yerine") !== !!f[2]?.includes(u)) !== icinde(u));
@@ -492,7 +492,7 @@ export class Benzetim {
     if (var_ && yok) this.art("ürün ürün yanıt");
     const yanit = var_ && (!yok || this.olur(0.5)) ? "yerine" : "gelen";
     const bos: EkranSecimi = { secilen: [], bolumler: {}, ayni: [], fisler: eski ? [eski] : [], secilmeyen: [] };
-    const s = yanitla(bos, { soru: "fis", belge: x.belge, yanit, urunler });
+    const s = yanitla(bos, { soru: "fis", belge: x.belge, yanit, urunler: x.urunler });
     return uymayan(s.fisler[0]).reduce((s, urun) => yanitla(s, { soru: "fisUrunu", belge: x.belge, urun }), s).fisler[0];
   }
   /** Sayımların bir kısmı toplanır: kalanı unutulmuş ya da henüz sayılmamış gibidir */

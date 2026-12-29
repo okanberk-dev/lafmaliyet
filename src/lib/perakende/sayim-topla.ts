@@ -26,6 +26,9 @@ const kimlik = z.number().int().positive().max(2_147_483_647);
 const LISTE_EN_COK = 200;
 /** Benzeyen her çift sorulur: 20'den çok sayımda çift sayısı sayımları çok aşar */
 const CIFT_EN_COK = 5000;
+/** `sorulanUrun` */
+const sorulanSemasi = z.array(z.number().int().min(0).max(2_147_483_647)).min(3).max(LISTE_EN_COK + 2);
+
 export const toplamaSemasi = z
   .object({
     /** Toplanan sayımlar ve bölümleri: kayıtlısı kimliğiyle, toplanırken açılacak olanı adıyla */
@@ -36,7 +39,7 @@ export const toplamaSemasi = z
      * Sayımdan sonraki mal: sayımda eksik kalanın yerine girilmiş ya da gelen mal; ardından yanıtı belgesininkinin tersi olan ürünler
      * ve yanıt verilirken sorulan ürünler (yoksa yanıt bütün belgenindir)
      */
-    fisler: z.array(z.tuple([kimlik, z.enum(["yerine", "gelen"]), z.array(kimlik).max(BELGE_SATIR_EN_COK).optional(), z.array(kimlik).max(BELGE_SATIR_EN_COK).optional()])).max(1000).default([]),
+    fisler: z.array(z.tuple([kimlik, z.enum(["yerine", "gelen"]), z.array(kimlik).max(BELGE_SATIR_EN_COK).optional(), z.array(sorulanSemasi).max(BELGE_SATIR_EN_COK).optional()])).max(1000).default([]),
     /** Seçilmeyen, sonraki sayımlar */
     secilmeyen: z.array(z.tuple([kimlik, z.enum(["gecerli", "yoksay"])])).max(LISTE_EN_COK).default([]),
   })
@@ -436,6 +439,8 @@ export function urunuTopla(
       if (o.cikis > 0) nedenler.add("cikis");
       if (kasa > 0 || o.giris > 0) nedenler.add("mal");
     }
+    // Arada kasanın gördüğü hareket yoksa artış, sonradan belgelenen mal olabilir
+    if (!nedenler.size) nedenler.add("mal");
   }
   return { urunId, durum: h.durum, fark: h.fark, enCok: enCogu(h.fark, h.enCok, nedenler), emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
 }
@@ -581,11 +586,19 @@ export function toplamaOzu(p: {
 
 type FisYaniti = ToplamaGirdisi["fisler"][number];
 
-/** Belgenin yanıtı verilirken sorulmamış ürünler: biri bile varsa belge yeniden sorulur, yanıt ona sessizce geçmez */
-export function yeniSorulanlar<T extends { urunId: number }>(y: FisYaniti | undefined, urunler: readonly T[]): T[] {
+/** Belgenin sorusundaki ürün: `sayimlar`, sorunun baktığı sayımlar; `sayilan`, onlarda bulunan */
+export type SorulanUrun = { urunId: number; sayilan: number; sayimlar: readonly number[] };
+/** Yanıtla saklanan hali. "Mal sayılırken burada mıydı" sorusunun yanıtı seçilen sayımlara bağlıdır: onlar değişirse yanıt eskidir */
+const sorulanUrun = (x: SorulanUrun): number[] => [x.urunId, x.sayilan, ...x.sayimlar];
+const ayniSoru = (x: readonly number[] | undefined, y: readonly number[]) => !!x && x.length === y.length && x.every((n, i) => n === y[i]);
+export const sorulanlariKat = (eski: readonly number[][] = [], yeni: readonly SorulanUrun[]): number[][] =>
+  [...new Map([...eski, ...yeni.map(sorulanUrun)].map((x) => [x[0], x])).values()].sort((x, y) => x[0] - y[0]);
+
+/** Belgenin yanıtı verilirken böyle sorulmamış ürünler: biri bile varsa belge yeniden sorulur, yanıt ona sessizce geçmez */
+export function yeniSorulanlar<T extends SorulanUrun>(y: FisYaniti | undefined, urunler: readonly T[]): T[] {
   if (!y?.[3]) return [];
-  const sorulan = new Set(y[3]);
-  return urunler.filter((x) => !sorulan.has(x.urunId));
+  const sorulan = new Map(y[3].map((x) => [x[0], x]));
+  return urunler.filter((x) => !ayniSoru(sorulan.get(x.urunId), sorulanUrun(x)));
 }
 
 /** Belgede kayıtlı yanıtlar, girdi olarak: sonraki toplama onlarla başlar, onay planı onlarla yeniden kurar */
@@ -594,7 +607,7 @@ export function cevaplarinGirdisi(c: ToplamaCevaplari = {}): Pick<ToplamaGirdisi
     belge,
     yanit,
     (c.istisna ?? []).flatMap(([b, urunId]) => (b === belge ? [urunId] : [])),
-    c.sorulan?.find(([b]) => b === belge)?.slice(1) ?? [],
+    (c.sorulan?.find(([b]) => b === belge)?.slice(1) ?? []) as number[][],
   ];
   return {
     ayni: (c.ayri ?? []).map(([x, y]) => [x, y, "ayri"]),
@@ -721,7 +734,7 @@ export const ekranGirdisi = (s: EkranSecimi): ToplamaGirdisi => ({
 export type EkranYaniti =
   | { soru: "ayni"; eski: number; yeni: number; yanit: "ayni" | "ayri" }
   /** `urunler`: sorulanlar */
-  | { soru: "fis"; belge: number; yanit: "yerine" | "gelen"; urunler: readonly number[] }
+  | { soru: "fis"; belge: number; yanit: "yerine" | "gelen"; urunler: readonly SorulanUrun[] }
   /** Yanıtlanmış belgede ürünün yanıtı belgeninkinden ayrılır ya da ona döner */
   | { soru: "fisUrunu"; belge: number; urun: number }
   | { soru: "secilmeyen"; belge: number; yanit: "gecerli" | "yoksay" };
@@ -729,10 +742,10 @@ export type EkranYaniti =
 export function yanitla(s: EkranSecimi, y: EkranYaniti): EkranSecimi {
   if (y.soru === "ayni") return { ...s, ayni: [...s.ayni.filter((x) => x[0] !== y.eski || x[1] !== y.yeni), [y.eski, y.yeni, y.yanit]] };
   if (y.soru === "fis") {
-    // Aynı yanıt yeniden verildiyse (listeye ürün girdi) işaretler durur
+    // Aynı yanıt yeniden verildiyse (listeye ürün girdi) işaretler durur; sorusu değişen ürününki kalkar
     const eski = s.fisler.find((x) => x[0] === y.belge && x[1] === y.yanit);
-    const sorulan = [...new Set([...(eski?.[3] ?? []), ...y.urunler])].sort((a, b) => a - b);
-    return { ...s, fisler: [...s.fisler.filter((x) => x[0] !== y.belge), [y.belge, y.yanit, eski?.[2] ?? [], sorulan]] };
+    const degisen = new Set(yeniSorulanlar(eski, y.urunler).map((x) => x.urunId));
+    return { ...s, fisler: [...s.fisler.filter((x) => x[0] !== y.belge), [y.belge, y.yanit, (eski?.[2] ?? []).filter((u) => !degisen.has(u)), sorulanlariKat(eski?.[3], y.urunler)]] };
   }
   if (y.soru === "fisUrunu") {
     const degistir = (l: readonly number[]) => (l.includes(y.urun) ? l.filter((u) => u !== y.urun) : [...l, y.urun].sort((a, b) => a - b));

@@ -218,7 +218,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
           : `${tur === "transfer" ? "Transfer" : "Mal kabul"} #${id}: sayılan ürünlerden ${tr(u)} ürün, ${tr(a)} adet sayımdan sonra girildi. Bu mal sayılırken burada mıydı?`,
       fisEvet: (duzeltme) => (duzeltme ? "Evet, eksik kalan girildi: bir daha toplanmaz" : "Evet, sayılan adetlerin içinde: bir daha toplanmaz"),
       fisHayir: (duzeltme) => (duzeltme ? "Hayır, yeni mal geldi" : "Hayır, sayımdan sonra geldi"),
-      yeniUrun: (adlar, n) => `Önceki yanıtınız ${tr(n)} ürünü kapsamıyor: ${adlar.join(", ")}${n > adlar.length ? ` ve ${tr(n - adlar.length)} ürün daha` : ""}. Yeniden yanıtlayın; ayrı yanıtladığınız ürünler işaretli kalır`,
+      yeniUrun: (adlar, n) => `Önceki yanıtınız ${tr(n)} ürünü kapsamıyor: ${adlar.join(", ")}${n > adlar.length ? ` ve ${tr(n - adlar.length)} ürün daha` : ""}. Yeniden yanıtlayın; öbür ürünlerde koyduğunuz işaretler durur`,
       urunUrun: (n) => (n ? `${tr(n)} ürün ayrı yanıtlandı` : "Bütün ürünler için aynı değil mi? Ürün ürün işaretleyin"),
       isaretle: (icinde, duzeltme) =>
         icinde
@@ -392,7 +392,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
           : `${tur === "transfer" ? "Transfer" : "Goods receipt"} #${id}: ${urunler(u)} of the counted ones, ${parca(a)}, entered after the count. Was this stock already here when it was counted?`,
       fisEvet: (duzeltme) => (duzeltme ? "Yes, it was missed: don't add it again" : "Yes, it's in the counted quantities: don't add it again"),
       fisHayir: (duzeltme) => (duzeltme ? "No, new stock arrived" : "No, it arrived after the count"),
-      yeniUrun: (adlar, n) => `Your earlier answer doesn't cover ${urunler(n)}: ${adlar.join(", ")}${n > adlar.length ? ` and ${en(n - adlar.length)} more` : ""}. Answer again; products you answered separately stay marked`,
+      yeniUrun: (adlar, n) => `Your earlier answer doesn't cover ${urunler(n)}: ${adlar.join(", ")}${n > adlar.length ? ` and ${en(n - adlar.length)} more` : ""}. Answer again; your marks on the other products stay`,
       urunUrun: (n) => (n ? `${urunler(n)} answered separately` : "Not the same for every product? Mark them one by one"),
       isaretle: (icinde, duzeltme) =>
         icinde

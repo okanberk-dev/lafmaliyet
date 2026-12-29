@@ -73,8 +73,8 @@ export interface ToplamaCevaplari {
   gelen?: number[];
   /** Yanıtı belgesininkinin tersi olan ürünler: teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa kondu */
   istisna?: [belge: number, urunId: number][];
-  /** Belgenin yanıtı verilirken sorulan ürünler: sonradan sorulan ürün o yanıtı almaz */
-  sorulan?: [belge: number, ...urunler: number[]][];
+  /** Belgenin yanıtı verilirken sorulan ürünler (`sorulanUrun`): sonradan sorulan ya da başka sayımlarda bulunan ürün o yanıtı almaz */
+  sorulan?: [belge: number, ...urunler: number[][]][];
   /** Seçilmeyen sayımlar: ürünleri toplanmayan ve yok sayılan */
   gecerli?: number[];
   yoksay?: number[];
