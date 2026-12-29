@@ -472,6 +472,8 @@ yazımı toplu değişikliğin `writeSalePrice`'ından geçer) ve `saveRecipe` (
    değişen fiyatı **Ürünler › Fiyatlar › Kasaya işle** listesine ekler, kasada elle değiştirilince işaretlenir
    ([FIYATLAR.md](FIYATLAR.md)).
 
+### Panel → site yazımı: toplu fiyat değişikliği
+
 **Toplu fiyat değişikliği** ve geri alması (Ürünler › Fiyatlar, [FIYATLAR.md](FIYATLAR.md)) aynı kalem kalem yazımı
 kullanır (sitede toplu uç yok): bağlı ürünler site kalemine göre gruplanır, bir kalemin M ve L satırı sırayla gider
 (öteki boyu güncelleyen yanıt eski fiyatı geri yazmasın), gruplar dörder dörder; site kapalı görünürse (ağ, zaman
