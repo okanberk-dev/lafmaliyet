@@ -30,7 +30,7 @@ import {
   tamamlamaOnizlemesi,
 } from "@/server/perakende/stok-belgesi";
 
-import { attempt } from "./util";
+import { attempt, kesinSonuc } from "./util";
 
 /**
  * Mağaza stok belgesinin sunucu eylemleri (KP-46a; docs/MAGAZA-STOK.md): ince sarmalayıcı. Kapı burada `requireCan` (sayan
@@ -53,7 +53,7 @@ const zSubeId = z.string({ message: magazaHata.tr.ortak.subeSecin }).min(1, { me
 export async function stokBelgesiAc(subeId: string, girdi: unknown, islem?: string) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb(), islem));
+    return kesinSonuc(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb(), islem));
   });
 }
 

@@ -40,7 +40,7 @@ import { Uyari } from "./sayim-bitir";
  * adı sistem verir, seçilen belge açılırken kaydedilir. Depo cümleleri (arşivde, kasa eski, iç depolar kapalı) şubenin dilinde
  *
  * Yanıtı gelmeyen açma aynı bilgilerle yinelenince aynı numarayla gider (acma-islemi.ts), formdan çıkılmış ya da sayfa yenilenmiş
- * olsa da: ikinci belge açılmaz. İlk belge bu arada kullanılmışsa (`kullanildi`) istek yeni numarayla baştan başlar
+ * olsa da: ikinci belge açılmaz. Çıkıp dönenin ilk belgesi bu arada kullanılmışsa (`kullanildi`) istek yeni numarayla baştan başlar
  */
 type Eksik = FisAcmaHatasi | "kaynak_sec" | "neden_sec";
 
@@ -133,12 +133,15 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
         }
         bolumId = b.data.id;
       }
+      const yinelenen = istek === islem.current;
       islem.current = istek;
       saklanan.yaz(istek);
       const r = await stokBelgesiAc(sube, girdi(bolumId), istek.no);
-      saklanan.sil(istek.no);
+      // Kesin olmayan hatada belge açılmış olabilir: numara saklı kalır
+      if (r.ok || r.kesin) saklanan.sil(istek.no);
       if (r.ok) islem.current = null;
-      if (r.ok && r.data.kullanildi) return ac(false);
+      // Açık formda yineleyen o belgeyi hiç görmedi: bu arada başkası okuttuysa da ona gider
+      if (r.ok && r.data.kullanildi && !yinelenen) return ac(false);
       if (r.ok) router.push(belgeYolu(tur, r.data.id));
       else {
         const dk = depoHataKodu(r.error);

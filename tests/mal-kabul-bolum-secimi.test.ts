@@ -33,6 +33,8 @@ const islemler: (string | undefined)[] = [];
 let ekleHatasi: string | null = null;
 let ayniSoru = 0;
 let yanitKaybolur = false;
+/** `kural`: sunucu reddetti, hiçbir şey yazılmadı; `belirsiz`: yazılıp yazılmadığı bilinmiyor */
+let sunucuHatasi: "kural" | "belirsiz" | null = null;
 let ayniBelgeler: { id: number; islem?: string }[] = [];
 /** Belgesi okutulmuş, bitirilmiş ya da iptal edilmiş isteğin numarası */
 let kullanilan = "";
@@ -49,6 +51,7 @@ before(async () => {
       acilan.push(g);
       islemler.push(no);
       if (yanitKaybolur) throw new TypeError("Failed to fetch");
+      if (sunucuHatasi) return { ok: false, error: "İşlem tamamlanamadı", kesin: sunucuHatasi === "kural" };
       return { ok: true, data: { id: 77, ...(no === kullanilan ? { kullanildi: true } : {}) } };
     },
   });
@@ -59,7 +62,7 @@ before(async () => {
 });
 beforeEach(() => {
   [acilan, eklenen, gidilen, islemler].forEach((l) => (l.length = 0));
-  [ekleHatasi, ayniSoru, yanitKaybolur, ayniBelgeler, kullanilan] = [null, 0, false, [], ""];
+  [ekleHatasi, ayniSoru, yanitKaybolur, sunucuHatasi, ayniBelgeler, kullanilan] = [null, 0, false, null, [], ""];
   telefon.clear();
 });
 
@@ -252,6 +255,28 @@ test("ilk belge okutulmuş, bitirilmiş ya da iptal edilmişse yinelenen istek y
   await gonder(s);
   assert.deepEqual([islemler.length, gidilen.length], [2, 0], "kullanılmış belge listededir: yenisi sorulmadan açılmaz");
   assert.match(s.bul((e) => "data-ayni-belge-no" in e.props).map((e) => yazi(e)).join(), /#77/);
+});
+
+test("açık formda yineleyen, ilk belgesini bu arada başkası okuttuysa da ona gider: boş ikinci belge açılmaz", async () => {
+  yanitKaybolur = true;
+  const s = ac({ tur: "transfer", ilkHedef: 4 });
+  await gonder(s);
+  yanitKaybolur = false;
+  kullanilan = islemler[0]!;
+  await gonder(s);
+  assert.deepEqual([islemler.length, islemler[1] === islemler[0], gidilen.length], [2, true, 1]);
+});
+
+test("sonucu belirsiz hatada numara saklı kalır, kuralın reddinde silinir", async () => {
+  for (const ne of ["belirsiz", "kural"] as const) {
+    islemler.length = 0;
+    telefon.clear();
+    sunucuHatasi = ne;
+    await gonder(ac({ tur: "transfer", ilkHedef: 4 }));
+    sunucuHatasi = null;
+    await gonder(ac({ tur: "transfer", ilkHedef: 4 }));
+    assert.equal(islemler[1] === islemler[0], ne === "belirsiz", ne);
+  }
 });
 
 test("yanıtı kaybolan istekte kaydedilen bölüm yenilenen listeden seçilince de aynı numara gider", async () => {

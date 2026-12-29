@@ -54,6 +54,7 @@ import {
   KASA_SONUCU_YOK,
   kesirliUrun,
   kisiKapisi,
+  sayimiKasayaDondur,
   subeKilitle,
   yeniSurumle,
   type Belge,
@@ -621,6 +622,9 @@ const bolumGirdisi = ({ adli, adsiz, adsizBastan, bolumler, oteki, yer: y, yanit
 /** Yeniden kurulan hesap, kasanın önceki yanıtıyla: beklediği adet ve (Mağaza'da) sayarken gördüğü hareket */
 const yanitli = (h: BolumHesabi, beklenen: number | null, hareket: boolean): BolumHesabi => ({ ...h, beklenen, ...(h.yer && hareket ? { yer: { ...h.yer, hareket: true as const } } : {}) });
 
+/** Panelin bildikleri değişince sonucu da değişen satır; kasanın beklediği aynı sayılır */
+const rakamDegisti = (x: SakliSatir, yeni: KurulanSatir | undefined) => !yeni || bolumGirdisi(x.hesap) !== bolumGirdisi({ ...yeni.hesap, beklenen: x.hesap.beklenen });
+
 /** Saklanan satırlar ile bugünkü girdiler: `kasa`: kasanın yanıtı eskidi; `bolum`: yalnız bölümlerin kaydı ya da belge yanıtları değişti */
 async function satirlarDegisti(tx: Exec, b: BolumluBelge, sakli: readonly SakliSatir[], toplamla: boolean): Promise<{ degisen: "kasa" | "bolum" | null; satirlar: Map<number, KurulanSatir> }> {
   const satirlar = new Map((await hesaplariKur(tx, b, sakli.map((x) => x.urunId), new Map(sakli.map((x) => [x.urunId, x.hesap.yanitlar ?? []])))).map((x) => [x.urunId, x]));
@@ -630,7 +634,7 @@ async function satirlarDegisti(tx: Exec, b: BolumluBelge, sakli: readonly SakliS
     // Sığmadığı için dışarıda kalan okutulmamış ürün her kuruluşta yeniden çıkar
     [...satirlar.values()].some((x) => !eski.has(x.urunId) && (x.sayilan > 0 || !b.sayimBolumleri.sigmayan));
   if (kasa) return { degisen: "kasa", satirlar };
-  return { degisen: sakli.some((x) => bolumGirdisi(x.hesap) !== bolumGirdisi({ ...satirlar.get(x.urunId)!.hesap, beklenen: x.hesap.beklenen })) ? "bolum" : null, satirlar };
+  return { degisen: sakli.some((x) => rakamDegisti(x, satirlar.get(x.urunId))) ? "bolum" : null, satirlar };
 }
 
 const hesaplariYaz = async (tx: Tx, belgeId: number, satirlar: readonly { urunId: number; hesap: BolumHesabi; hareketGordu?: boolean | null; kasadaYok?: boolean }[]) => {
@@ -764,9 +768,9 @@ async function rakamlariYenile(tx: Tx, kisi: StokKisisi, b: BolumluBelge, sakli:
 }
 
 /**
- * Mal belgesi geri çekildi (`belgeyiGeriCek` çağırır; şube kilitli): onaydaki bölüm sayımının bir ürünü onun yüzünden "baştan
- * sayılmalı" ise (`gecGelen`) rakamlar yenilenir. Onay bunu kendi yenileyemezdi: ekran o ürün baştan sayılmadan onaylatmaz.
- * Kasanın yanıtı da eskidiyse dokunulmaz, onay sayımı kasaya döndürür
+ * Mal belgesi geri çekildi (`belgeyiGeriCek` çağırır; şube ve belge kilitli, yeni sürüm henüz alınmadı): onaydaki bölüm sayımının
+ * bir ürünü onun yüzünden "baştan sayın" diyorsa rakamlar yenilenir, kasanın yanıtı da eskidiyse sayım kasaya döner. Onay bunu
+ * kendi yapamazdı: ekran o ürün baştan sayılmadan onaylatmaz. Öbür rakamlara dokunulmaz, onay onları yenilediğini söyler
  */
 export async function geriCekileniSayimdanCikar(tx: Tx, kisi: StokKisisi, belge: Belge): Promise<void> {
   const t = s.magazaStokBelgeleri;
@@ -779,17 +783,27 @@ export async function geriCekileniSayimdanCikar(tx: Tx, kisi: StokKisisi, belge:
         eq(t.branchId, belge.branchId),
         eq(t.tur, "sayim"),
         eq(t.durum, "incelemede"),
-        sql`exists (select 1 from ${sr} x join ${sr} y on y.urun_id = x.urun_id and y.belge_id = ${belge.id} where x.belge_id = ${t.id} and x.bolum_hesabi ->> 'gecGelen' = 'true')`,
+        sql`exists (select 1 from ${sr} x join ${sr} y on y.urun_id = x.urun_id and y.belge_id = ${belge.id} where x.belge_id = ${t.id})`,
       ),
     )
     .limit(1);
   if (!aday) return;
   const b = await belgeKilitle(tx, aday.id, belge.branchId);
-  if (!bolumSayimiMi(b) || toplamaMi(b)) return;
+  if (b.durum !== "incelemede" || !bolumSayimiMi(b) || toplamaMi(b)) return;
   if (b.depoId === null) await magazaKilidi(tx, b.branchId, "share");
   const sakli = await sakliSatirlar(tx, b.id);
   const { degisen, satirlar } = await satirlarDegisti(tx, b, sakli, true);
-  if (degisen === "bolum") await rakamlariYenile(tx, kisi, b, sakli, satirlar);
+  if (!degisen) return;
+  const ortak = new Set((await tx.select({ id: sr.urunId }).from(sr).where(eq(sr.belgeId, belge.id))).map((x) => x.id));
+  const degisenler = sakli.filter((x) => ortak.has(x.urunId) && rakamDegisti(x, satirlar.get(x.urunId))).map(onaylanacak);
+  const tamami = kalanSorulur(b, await depolarinBolumleri(tx, b.branchId, [b.depoId], "tr"));
+  if (!BULUNAMAYAN_CEVAPLARI.some((bulunamayan) => onayiHesapla(degisenler, { bulunamayan }, tamami).some((x) => x.sonuc?.durum === "yeniden"))) return;
+  if (degisen === "bolum") {
+    await rakamlariYenile(tx, kisi, b, sakli, satirlar);
+    return;
+  }
+  await sayimiKasayaDondur(tx, b, "kasada", b.kasaBildirimleri, new Date());
+  await gecmiseYaz(tx, kisi, b.branchId, "Bölüm sayımı yeniden kasaya gitti", `${belgeEtiketi(b)}: ${belgeEtiketi(belge)} geri çekildi, fark yeniden hesaplanacak`);
 }
 
 /**

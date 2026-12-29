@@ -1965,11 +1965,13 @@ export async function belgeyiGeriCek(kisi: StokKisisi, belgeId: number, neden: u
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     const g = gecisDenetle(kisi, "geri_cek", b, beklenenSurum);
     await bolumSayimininYerleri(tx, kisi, b);
+    const an = await siradakiAn(tx, b.branchId);
+    await tx.update(s.magazaStokBelgeleri).set({ durum: g.hedef, geriCekenId: kisi.id, geriCekildiAt: an, geriCekmeNedeni: n, updatedAt: an }).where(eq(s.magazaStokBelgeleri.id, b.id));
+    // Sayımı da kilitler: belgenin sürümünden önce (sürüm kilidi işlemin son kilidi)
+    if (b.tur !== "sayim") await geriCekileniSayimdanCikar(tx, kisi, b);
     const ys = await yeniSurumle(tx, b.branchId);
     const surum = ys.surum;
-    const an = await siradakiAn(tx, b.branchId);
-    await tx.update(s.magazaStokBelgeleri).set({ durum: g.hedef, ...ys, geriCekenId: kisi.id, geriCekildiAt: an, geriCekmeNedeni: n, updatedAt: an }).where(eq(s.magazaStokBelgeleri.id, b.id));
-    if (b.tur !== "sayim") await geriCekileniSayimdanCikar(tx, kisi, b);
+    await tx.update(s.magazaStokBelgeleri).set(ys).where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, kisi, b.branchId, "Stok belgesi geri çekildi", `${belgeEtiketi(b)}: ${n}; kasada uygulanmadı, stoğa etkisi yok${b.tur === "transfer" ? "; kasa önceden uyguladıysa düzeltmesi ters yönde transferdir" : ""}`);
     return { id: b.id, durum: g.hedef, surum };
   });
