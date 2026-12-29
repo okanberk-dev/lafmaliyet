@@ -63,7 +63,7 @@ export async function gunlukTelafi(now = new Date()): Promise<"tamam" | "bekle" 
     const gun = trClock(now).day;
     // Yalnız burada ve gecikmeli: uyarı modülü e-posta şablonlarını da yükler
     const { isProductionRuntime } = await import("./alerts");
-    const durum = isProductionRuntime() ? telafiDurumu(await loadJobRuns(1), now) : "tamam";
+    const durum = isProductionRuntime() ? telafiDurumu(await loadJobRuns(1, now), now) : "tamam";
     if (durum === "tamam") tamamGun = gun;
     if (durum !== "gerek") return durum;
     if (!(await sahiplen(gun, now))) return "bekle";

@@ -81,6 +81,8 @@ const cagrilar: Cagri[] = [];
 const sayisi = (ad: string) => cagrilar.filter((c) => c.ad === ad).length;
 let hesaplar: (() => Promise<{ id: string }[]>)[] = [];
 let dustu: Record<string, Error[]> = {};
+/** Hiç sonuçlanmayan adımlar (veritabanı yanıt vermiyor) */
+let asili: string[] = [];
 let kayitAcildi = true;
 let sonuc: { id: number | null; outcome: { status: string; steps: Record<string, string>; message: string | null } } | null = null;
 let GUNLUK: (r: unknown) => Promise<Response>;
@@ -93,6 +95,7 @@ const adim =
   <T,>(ad: string, r: T) =>
   async (arg?: unknown): Promise<T> => {
     cagrilar.push({ ad, arg });
+    if (asili.includes(ad)) return new Promise<never>(() => {});
     const e = dustu[ad]?.shift();
     if (e) {
       kapaliIsaretle(e);
@@ -156,6 +159,7 @@ beforeEach(() => {
   cagrilar.length = 0;
   hesaplar = [];
   dustu = {};
+  asili = [];
   kayitAcildi = true;
   sonuc = null;
 });
@@ -212,6 +216,18 @@ test("sabah işi: bağlantısı kopan adım bir kez daha denenir; düzelirse iz 
   await GUNLUK(iste());
   assert.equal(sayisi("gunSonu"), 1);
   assert.deepEqual([sonuc!.outcome.status, sonuc!.outcome.steps[KESINTI_ADIMI]], ["partial", undefined]);
+});
+
+test("sabah işi: süresi dolan iş adımı da işaretlenir (yanıt vermeyen veritabanı bağlantı hatası saymaz); iş adımı olmayan temizlik işaretlemez", async () => {
+  asili = ["istekler"];
+  await GUNLUK(iste());
+  assert.deepEqual([sonuc!.outcome.status, sonuc!.outcome.steps.requests, sonuc!.outcome.steps[KESINTI_ADIMI]], ["partial", "error", KESINTI_KODU]);
+  assert.match(sonuc!.outcome.message ?? "", /süre doldu/);
+  // Eski kayıtların temizliği iş adımı değildir: yarına kalır, Paraşüt'ün kendi hatası da yeniden çalıştırmaz
+  asili = ["mcp"];
+  dustu = { esitleme: [new Error("Paraşüt yanıt vermedi"), new Error("Paraşüt yanıt vermedi")] };
+  await GUNLUK(iste());
+  assert.deepEqual([sonuc!.outcome.status, sonuc!.outcome.steps.sync, sonuc!.outcome.steps[KESINTI_ADIMI]], ["partial", "error", undefined]);
 });
 
 test("sabah işi: kaydı açılamadıysa (veritabanı başta kapalıydı) sonuç sonunda tek satır yazılır", async () => {

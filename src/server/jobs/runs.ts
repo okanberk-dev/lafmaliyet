@@ -66,11 +66,11 @@ export async function recordJobRun(job: RunJobKey, startedAt: Date, outcome: Job
 }
 
 /** Son `days` günün çalışmaları, yeni önce */
-export async function loadJobRuns(days = 8): Promise<JobRunLite[]> {
+export async function loadJobRuns(days = 8, now = new Date()): Promise<JobRunLite[]> {
   const rows = await getDb()
     .select()
     .from(s.jobRuns)
-    .where(gte(s.jobRuns.startedAt, new Date(Date.now() - days * 86_400_000)))
+    .where(gte(s.jobRuns.startedAt, new Date(now.getTime() - days * 86_400_000)))
     .orderBy(desc(s.jobRuns.startedAt))
     .limit(200);
   return rows.map((r) => ({

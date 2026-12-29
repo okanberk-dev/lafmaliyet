@@ -9,7 +9,7 @@ import { listBranches } from "@/server/branches";
 import { countProgressByBranch } from "@/server/data/count-progress";
 import { sendPush } from "@/server/push/send";
 
-import { gundeBirSahiplen } from "./gunde-bir";
+import { gundeBirGonder } from "./gunde-bir";
 import { reachableUsers } from "./reachable";
 
 /**
@@ -22,7 +22,7 @@ import { reachableUsers } from "./reachable";
  * şubenin bildirimi başlığında şubenin adıyla o şubenin personeline, yöneticilere ve şubesiz personele gider
  * (`countPushReaches`; mağaza ve yurt dışı şubesinde şubesiz personele değil); tek şubede herkese tek bildirim, bugünkü gibi. Önceden günlük işte şube seçimi olmadığı için
  * yalnız Tuzla'nın sayımına bakılıyor, Marina'nın personeline Tuzla'nın sayısı gidiyordu (denetim 21 Kasım #16).
- * İş aynı gün yeniden çalışırsa gitmiş bildirim ikinci kez gitmez (gunde-bir.ts).
+ * İş aynı gün yeniden çalışırsa gitmiş bildirim ikinci kez gitmez, gidemeyen yeniden denenir (gunde-bir.ts).
  */
 export async function pushMonthEndCount(now = new Date()): Promise<{ status: "sent" | "skip"; sent: number; failed: number }> {
   const day = businessDate(now);
@@ -40,10 +40,10 @@ export async function pushMonthEndCount(now = new Date()): Promise<{ status: "se
   let sent = 0;
   let failed = 0;
   for (const [i, { branchId, push }] of pushes.entries()) {
-    if (!(await gundeBirSahiplen("sayim", day, branchId ?? "hepsi"))) continue;
-    gonderilen++;
     const userIds = branchId ? users.filter((u) => yoneticiSubeyiGorur(u, branchId) && countPushReaches(u, branchId, open, ekip)).map((u) => u.id) : undefined;
-    const r = await sendPush("reminders", (dil) => ({ kind: "reminders", ...(dil === "en" ? enPushes[i].push : push) }), { ttl: 16 * 3600, urgency: "normal", userIds });
+    const r = await gundeBirGonder("sayim", day, branchId ?? "hepsi", () => sendPush("reminders", (dil) => ({ kind: "reminders", ...(dil === "en" ? enPushes[i].push : push) }), { ttl: 16 * 3600, urgency: "normal", userIds }));
+    if (!r) continue;
+    gonderilen++;
     sent += r.sent;
     failed += r.failed;
   }

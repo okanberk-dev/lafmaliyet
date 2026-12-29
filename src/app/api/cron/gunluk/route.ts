@@ -24,6 +24,7 @@ import { pruneMcp } from "@/server/mcp/store";
 import { purgeExpiredStatements } from "@/server/mutabakat/store";
 import { pushMonthEndCount } from "@/server/notify/count-push";
 import { runReminderDigest } from "@/server/notify/digest";
+import { birakilanlariTemizle } from "@/server/notify/gunde-bir";
 import { pushReminderSummaries } from "@/server/notify/reminder-push";
 import { configuredParasutAccounts } from "@/server/parasut/accounts";
 import { syncParasutAccounts } from "@/server/parasut/sync";
@@ -83,6 +84,9 @@ const SYNC_END_MS = 40_000;
 /** Düşen eşitleme (hesapların okunması dahil) en geç bu anda bir kez daha denenir */
 const SYNC_RETRY_MS = 20_000;
 
+/** Sınırında bitmeyen iş adımının işareti (sınırlı) */
+const BITMEDI = Symbol("süre doldu");
+
 /** Site eşitlemelerinin sonucu adım koduna (hata metniyle) */
 function siteStep(r: { status: string; error?: string; results?: { month: string; status: string; error?: string }[] }): StepResult {
   if (r.status !== "error") return { code: r.status };
@@ -96,15 +100,24 @@ export async function GET(request: NextRequest) {
   const denied = await rejectUnlessCron(request);
   if (denied) return denied;
   const kesintiBasi = kesintiSayisi();
+  // İş adımının sınırı: dolarsa hatası yazılır, ayrıca kesinti sayılır. Bağlantıyı alıp yanıt vermeyen veritabanı bağlantı hatası
+  // vermez, adım yalnız süresinde bitmez; gün içinde yeniden denenmezse o günün gün sonu e-postası hiç gitmezdi
+  let suresiDoldu = false;
+  const sinirli = <T,>(p: Promise<T>, ms: number, sonuc: T): Promise<T> =>
+    capped<T | typeof BITMEDI>(p, ms, BITMEDI).then((r) => {
+      if (r !== BITMEDI) return r as T;
+      suresiDoldu = true;
+      return sonuc;
+    });
   const runId = await startJobRun("gunluk");
   // Otomatik günlük yedek (bugünün dosyası depoda yoksa) ve veritabanı kotası: yalnız burada ve bir kez başlar
   // (extras() iki kez çalışabilir), öteki adımları bekletmez; ikisi de hata fırlatmaz
-  const backupP = capped<AutoBackupResult>(
+  const backupP = sinirli<AutoBackupResult>(
     runAutoBackup(new Date(jobStart), { deadlineAt: jobStart + BACKUP_DEADLINE_MS }).catch((e: Error): AutoBackupResult => ({ status: "error", error: e.message })),
     BACKUP_CAP_MS,
     { status: "error", error: "süre doldu" },
   );
-  const quotaP = capped<QuotaCheckResult>(
+  const quotaP = sinirli<QuotaCheckResult>(
     runQuotaCheck(new Date(jobStart)).catch((e: Error): QuotaCheckResult => ({ status: "error", error: e.message })),
     BACKUP_CAP_MS,
     { status: "error", error: "süre doldu" },
@@ -153,7 +166,7 @@ export async function GET(request: NextRequest) {
   // Süresi dolan fotoğraflar: en çok 100 adet, kendi sınırında (en çok 8 sn, kuyruğun 55 sn'sini aşmadan)
   const photosTask = () => {
     const deadlineAt = tailStepDeadline(jobStart);
-    return capped(
+    return sinirli(
       dene(() => cleanupPhotos({ limit: 100, deadlineAt })).catch((e: Error) => ({ error: e.message })),
       deadlineAt - Date.now() + 500,
       { error: "süre doldu" },
@@ -242,7 +255,7 @@ export async function GET(request: NextRequest) {
   // Ay sonu stok sayımı bildirimi (ayın son günü, sayım tamamlanmadıysa): en çok 8 sn, kuyruğun 55 sn'sini aşmadan;
   // adım yalnız bildirim gönderilince yazılır
   const countTask = () =>
-    capped(
+    sinirli(
       dene(() => pushMonthEndCount()).catch((e: Error) => ({ error: e.message })),
       Math.min(8_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
@@ -251,7 +264,7 @@ export async function GET(request: NextRequest) {
   // öteki adımlarla aynı anda; kendi son anı jobStart + 52 sn (okuma 4 sn, gönderim tek deneme 4 sn), takılan veritabanı
   // için kuyruğun sınırında (55 sn) bırakılır. Adım yalnız çalıştığı gün yazılır, sonucu yanıtta (body.weekly)
   const weeklyTask = () =>
-    capped<WeeklyRunResult>(
+    sinirli<WeeklyRunResult>(
       dene(() => runWeeklyStep(new Date(), { deadlineAt: jobStart + WEEKLY_DEADLINE_MS })).catch((e: Error): WeeklyRunResult => ({ status: "error", weekday: 0, error: e.message })),
       jobStart + WEEKLY_DEADLINE_MS + 3_000 - Date.now(),
       { status: "error", weekday: 0, error: "süre doldu" },
@@ -259,7 +272,7 @@ export async function GET(request: NextRequest) {
   // Personel istekleri (docs/ONAYLAR.md): süresi dolan bekleyen ve onaylanmış istekler "Süresi doldu" olur; en çok 3 sn,
   // kuyruğun 55 sn'sini aşmadan. Adım yalnız bir istek kapanınca ya da hata verince yazılır
   const requestsTask = () =>
-    capped(
+    sinirli(
       expireStaffRequests(getDb(), new Date()).catch((e: Error) => ({ error: e.message })),
       Math.min(3_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
@@ -270,7 +283,7 @@ export async function GET(request: NextRequest) {
   // başlanmaz (başlanamayan bekleyen gün adımda hata). E-posta tek deneme, kuyruğun 55 sn'sini aşmadan
   const gunSonuTask = () => {
     const deadlineAt = tailStepDeadline(jobStart);
-    return capped(
+    return sinirli(
       dene(() => catchUpAsilposDayEnds(getDb(), new Date(), { attempts: 1, deadlineAt })).catch((e: Error) => ({ error: e.message })),
       deadlineAt - Date.now() + 500,
       { error: "süre doldu" },
@@ -279,7 +292,7 @@ export async function GET(request: NextRequest) {
   // Vardiya (docs/VARDIYA.md › Bildirimler): Cuma–Pazar sabahı gelecek haftanın planı yazılmamış şube için yöneticilere
   // bildirim (şube ve gün başına bir kez); en çok 5 sn, kuyruğun 55 sn'sini aşmadan. Adım yalnız bildirim denenince yazılır
   const vardiyaTask = () =>
-    capped(
+    sinirli(
       dene(() => pushPlanReminders(getDb(), new Date())).catch((e: Error) => ({ error: e.message })),
       Math.min(5_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
@@ -345,8 +358,9 @@ export async function GET(request: NextRequest) {
     outcome = dailyOutcome({ sync: syncStep, digest: { code: "error", error: (e as Error).message }, ...ex.steps });
     return NextResponse.json({ status: "error", error: (e as Error).message, sync, ...ex.body, weekly: ex.weekly }, { status: 500 });
   } finally {
-    // Bir adım düştü ve iş sürerken veritabanı kesikti: gün içinde yeniden denensin (src/lib/gunluk-telafi.ts)
-    if (outcome.status !== "ok" && kesintiSayisi() !== kesintiBasi) outcome.steps[KESINTI_ADIMI] = KESINTI_KODU;
+    // Bir adım düştü ve iş sürerken veritabanı kesikti ya da yanıt vermedi (süresi dolan adım): gün içinde yeniden denensin (src/lib/gunluk-telafi.ts)
+    if (outcome.status !== "ok" && (suresiDoldu || kesintiSayisi() !== kesintiBasi)) outcome.steps[KESINTI_ADIMI] = KESINTI_KODU;
+    await birakilanlariTemizle();
     // Kayıt açılamadıysa (veritabanı iş başlarken kapalıydı) sonuç tek satırda yazılır: iş yapıldıysa "çalışmadı" denmesin
     if (runId === null) await recordJobRun("gunluk", new Date(jobStart), outcome);
     else await finishJobRun(runId, outcome);
