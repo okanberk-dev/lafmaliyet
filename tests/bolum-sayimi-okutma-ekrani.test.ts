@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { before, beforeEach, test } from "node:test";
 
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createContext, isValidElement, type ComponentProps, type Context, type ReactElement, type ReactNode } from "react";
+import { createContext, isValidElement, useEffect, type ComponentProps, type Context, type ReactElement, type ReactNode } from "react";
 
 import type { SayimBolumDurumu, SayilanBolumler } from "../src/lib/perakende/bolum-sayimi";
 
@@ -44,7 +44,9 @@ let adSonucu: "ok" | "yok" | { ok: false; error: string; kesin: true } = "ok";
 let adiDegisen: number | null = null;
 const depo = new Map<string, unknown>();
 const yerel = new Map<string, string>();
-let okuyucu: { onOkut: (x: { kod: string }) => unknown };
+let okuyucu: { onOkut: (x: { kod: string }) => unknown; etkin: boolean; hazir?: boolean };
+/** Okuyucu okutmayı vermeye başlayınca (sayfa hazır olmadan okutulanlar o an gelir) */
+let dinleyince: () => void = () => {};
 const AD: Record<number, string> = { 1: "Shelf A", 2: "Shelf B", 3: "Shelf C" };
 
 const sayimVerisi = (): SayilanBolumler => ({
@@ -90,7 +92,14 @@ before(async () => {
   });
   sahte(src("server/actions/stok-belgesi.ts"), {});
   sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
-  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: typeof okuyucu) => void (okuyucu = o) });
+  sahte(src("components/barkod/use-barkod-okuyucu.ts"), {
+    useBarkodOkuyucu: (o: typeof okuyucu) => {
+      okuyucu = o;
+      useEffect(() => {
+        if (o.etkin && o.hazir !== false) dinleyince();
+      }, [o.etkin, o.hazir]);
+    },
+  });
   sahte(src("components/magaza/sayim-depo.ts"), {
     cihazKimligi: () => "tel-0123456789abcdef0001",
     depoAc: async () => ({ oku: async (k: string) => depo.get(k), yaz: async (k: string, v: unknown) => void depo.set(k, v), degistir: async (k: string, fn: (v: unknown) => unknown) => (depo.set(k, fn(depo.get(k))), depo.get(k)) }),
@@ -113,6 +122,7 @@ beforeEach(() => {
   [adlar, adSozu, adSonucu, adiDegisen] = [[], Promise.resolve(), "ok", null];
   yerel.clear();
   depo.clear();
+  dinleyince = () => {};
 });
 
 const otur = async () => {
@@ -142,6 +152,9 @@ const yenidenOku = async (s: S) => {
 };
 const KIMLIK = "asilpos.sayim.bolum-id:31";
 const AN = "asilpos.sayim.son-okutma:31";
+
+/** Telefonun kuyruğundaki okutmaların bölümü */
+const bekleyenBolumler = () => [...depo.values()].flatMap((x) => ((x as { bekleyen?: { olay?: { bolumId?: number } }[] }).bekleyen ?? []).map((o) => o.olay?.bolumId));
 
 /** Kutunun ağaçtaki yeri: React aynı yerdeki aynı öğeyi korur */
 function yeri(n: ReactNode, yol = ""): string | null {
@@ -602,5 +615,16 @@ test("yeni bölüm yalnız yeri verilen belgede: çıkışta ve transferde liste
   const { s, kapat } = await ac();
   assert.equal(s.bul((e) => !!e.props.yeni).length, 0);
   assert.equal((soru(s) as unknown as { eklenebilir?: unknown }).eklenebilir, undefined);
+  kapat();
+});
+
+test("sayfa hazır olmadan okutulan, telefonda saklanan bölüme yazılır: okuyucu bölüm geri gelmeden okutma vermez", async () => {
+  agYok = true;
+  yerel.set(KIMLIK, "2");
+  yerel.set(AN, String(Date.now()));
+  dinleyince = () => void okuyucu.onOkut({ kod: "8680000000013" });
+  const { s, kapat } = await ac();
+  assert.equal(secili(s), 2);
+  assert.deepEqual(bekleyenBolumler(), [2]);
   kapat();
 });

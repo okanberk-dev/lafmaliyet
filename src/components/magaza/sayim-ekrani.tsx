@@ -313,6 +313,8 @@ export function SayimEkrani({
   const [baglar, setBaglar] = useState<ReadonlyMap<string, string>>(() => new Map());
 
   const depoRef = useRef<Depo | null>(null);
+  /** Saklanan bölüm ve raf geri geldi: sayfa hazır olmadan okutulan ondan sonra yazılır, yanlış yere gitmesin */
+  const [acildi, setAcildi] = useState(false);
   const cihaz = useRef<string>("");
   const anahtar = kuyrukAnahtari(kisiId, ilkBelge.id);
   const [tek] = useState(tekGonderim);
@@ -769,6 +771,7 @@ export function SayimEkrani({
         // depo yok
         setRaflar(rafDugmeleri(rafOnerileri));
       }
+      setAcildi(true);
       const depo = (depoRef.current = await depoAc());
       const k = kuyrukOku(await depo.oku(anahtar), kisiId, ilkBelge.id);
       if (iptal) return;
@@ -925,7 +928,7 @@ export function SayimEkrani({
   const okunamayan = useMemo(() => ({ taniyor, onHata: okunamadi, almaz }), [taniyor, okunamadi, almaz]);
   // "Barkodu düzelt" açıkken okuyucuyu pencere dinler
   const duzeltmeAcik = duzeltmeKonusu !== null && acik;
-  useBarkodOkuyucu({ etkin: okuyucu && acik && !duzeltmeAcik, onOkut: okut, onHata: okunamadi, taniyor, almaz, tekrarSustur: false });
+  useBarkodOkuyucu({ etkin: okuyucu && acik && !duzeltmeAcik, hazir: acildi, onOkut: okut, onHata: okunamadi, taniyor, almaz, tekrarSustur: false });
 
   // Uzun aradan sonra ekrana dönüldü: bölüm okutmadan önce sorulur
   useEffect(() => {
@@ -1370,7 +1373,7 @@ export function SayimEkrani({
   );
 
   return (
-    <div lang={dil} className="flex flex-col gap-4" data-sayim-ekrani="" data-sozluk={sozlukDurumu}>
+    <div lang={dil} className="flex flex-col gap-4" data-sayim-ekrani="" data-okuyucu={okuyucu && acik ? "" : undefined} data-sozluk={sozlukDurumu}>
       {kabuk ? (
         <section className={cn("flex flex-wrap items-center gap-3 rounded-card px-4 py-3 text-sm text-ink", bagli ? "bg-good-soft" : "bg-warn-soft")} role="status" data-kabuk-notu={bagli ? "geldi" : "yok"}>
           <CloudOff size={18} className={cn("shrink-0", bagli && "hidden")} aria-hidden="true" />

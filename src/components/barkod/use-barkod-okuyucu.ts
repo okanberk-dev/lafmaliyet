@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 
-import { kutudaMetinOkutmasi, metinSonekiMi, OkutmaAlgilayici, type AlgilayiciKarari, type OlayAni } from "@/lib/barkod/algilayici";
-import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
+import { kutudaMetinOkutmasi, metinSonekiMi, OkutmaAlgilayici, tekSeferdeMetinMi, type AlgilayiciKarari, type OlayAni } from "@/lib/barkod/algilayici";
+import { OkutmaIsleyici, type IslemSonucu, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
 
 import { sonucuBildir } from "./geri-bildirim";
 import { anligaDon, anlikOf, kutuyaYaz, odaktakiAnlik, type KutuAnligi } from "./kutu-deger";
@@ -29,11 +29,23 @@ import { anligaDon, anlikOf, kutuyaYaz, odaktakiAnlik, type KutuAnligi } from ".
  * Sessizlik zamanlayıcısı işlenme saatiyle kurulur (son karakterin işlendiği an + SESSIZLIK_MS + SESSIZLIK_PAYI_MS); kopma
  * tuş damgalarıyla. Android'de tuş damgasından 10-30 ms sonra işlenir: zamanlayıcı damgaya kurulsaydı 100 ms'den kısa
  * takılmada kodu bölerdi; pay, takılmadan sonra gecikme birkaç ms büyüyünce de kodu bölmez.
+ *
+ * Mağazanın okutma belgesinde betikler inmeden okutulanlar (src/lib/perakende/erken-okutma.ts) dinleyici kurulunca aynı
+ * algılayıcıdan sırayla geçer: sayfa bir okutmanın ortasında hazır olsa da kod bölünmez.
  */
+
+declare global {
+  interface Window {
+    /** Betikler inmeden gelen tuş ve metin olayları; bir kez alınır */
+    __erkenOkutma?: () => (KeyboardEvent | InputEvent)[];
+  }
+}
 
 export interface BarkodOkuyucuSecenekleri {
   /** Dinleyici kurulsun mu (okuyucuEtkin(şube)); false iken hiçbir şey dinlenmez */
   etkin: boolean;
+  /** Ekran okutmayı yazmaya hazır mı (varsayılan true); değilken okunanlar bekler, hazır olunca sırayla verilir */
+  hazir?: boolean;
   onOkut: (okutma: Okutma) => void;
   /** Okunamadı (EAN/UPC sağlama hanesi tutmadı ya da metin barkod olamaz) */
   onHata?: (hata: OkutmaHatasi) => void;
@@ -54,10 +66,18 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
   useEffect(() => {
     ref.current = secenekler;
   });
-  const { etkin } = secenekler;
+  const { etkin, hazir = true } = secenekler;
+  const bekleyenler = useRef<IslemSonucu[]>([]);
+  useEffect(() => {
+    if (hazir) for (const x of bekleyenler.current.splice(0)) sonucuBildir(x, ref.current);
+  }, [hazir]);
 
   useEffect(() => {
     if (!etkin) return;
+    const bildir = (x: IslemSonucu) => {
+      if (ref.current.hazir ?? true) sonucuBildir(x, ref.current);
+      else bekleyenler.current.push(x);
+    };
     const algilayici = new OkutmaAlgilayici();
     const isleyici = new OkutmaIsleyici({ tekrarSustur: ref.current.tekrarSustur ?? true });
     /** Dizideki her karakterden hemen önce odaktaki kutunun hâli (sıra numarasıyla) */
@@ -69,7 +89,7 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
         const a = anliklar.get(k.okutma.ilkSira);
         if (a) anligaDon(a);
         isleyici.tekrarSustur = ref.current.tekrarSustur ?? true;
-        sonucuBildir(isleyici.isle(k.okutma.kod, "okuyucu", zaman), ref.current);
+        bildir(isleyici.isle(k.okutma.kod, "okuyucu", zaman));
       }
       // Yutulanlar, geldiklerinde odakta olan kutuya geri yazılır (arada odak başka kutuya geçmiş olabilir)
       if (k.geriYaz) kutuyaYaz(k.geriYazSira !== undefined ? (anliklar.get(k.geriYazSira)?.el ?? null) : document.activeElement, k.geriYaz);
@@ -127,10 +147,11 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
     };
     const okut = (kod: string, zaman: number) => {
       isleyici.tekrarSustur = ref.current.tekrarSustur ?? true;
-      sonucuBildir(isleyici.isle(kod, "metin", zaman), ref.current);
+      bildir(isleyici.isle(kod, "metin", zaman));
     };
 
-    const tusa = (e: KeyboardEvent) => {
+    /** Tuş yutuldu mu */
+    const tusa = (e: KeyboardEvent): boolean => {
       const islenme = performance.now();
       if (e.keyCode !== 229 && e.key !== "Unidentified" && e.key !== "Process") {
         const sonek = (e.key === "Enter" || e.key === "Tab") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey;
@@ -140,7 +161,7 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
           // Dize biçimindeki okutmanın son eki: form gönderilmez, odak kaymaz
           e.preventDefault();
           e.stopImmediatePropagation();
-          return;
+          return true;
         }
       }
       const k = algilayici.tus({
@@ -163,7 +184,26 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
       // Kutunun hâli, önceki okutma geri alındıktan ve yutulanlar yazıldıktan SONRA, bu karakter düşmeden önce saklanır
       if (k.sira !== undefined) anliklar.set(k.sira, odaktakiAnlik());
       sessizlikKur();
+      return k.yut;
     };
+
+    // Betikler inmeden gelenler: kutuya düşmesi durdurulan karakter okutma çıkmazsa kutuya yazılır
+    for (const e of window.__erkenOkutma?.() ?? []) {
+      const kutu = e.target instanceof Element ? e.target : null;
+      const durduruldu = e.defaultPrevented;
+      if (!(e instanceof InputEvent)) {
+        if (!tusa(e) && durduruldu && e.key.length === 1) kutuyaYaz(kutu, e.key);
+        continue;
+      }
+      const data = e.data ?? "";
+      if (tekSeferdeMetinMi(e.inputType, data)) {
+        const a = anlikOf(kutu);
+        // İptal edilemeyen metin kutuya düşmüştür
+        if (!durduruldu && a?.tur === "yazi") anligaDon({ ...a, deger: a.deger.replace(data, ""), bas: null, son: null });
+        sonMetin = { zaman: e.timeStamp, islenme: performance.now() };
+        okut(data, e.timeStamp);
+      } else if (durduruldu) kutuyaYaz(kutu, data);
+    }
 
     window.addEventListener("keydown", tusa, { capture: true });
     window.addEventListener("beforeinput", metinOnce, { capture: true });
