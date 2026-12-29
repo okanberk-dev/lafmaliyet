@@ -2498,7 +2498,7 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   yanıtlanınca altında ürünlerinin listesi açılır (kaç geldi, kaç sayıldı; geleninden az sayılan önce) ve yanıtı ayrılan ürünler işaretlenir:
   "Evet" denmiş belgede sayımdan sonra gelenler, "Hayır" denmişte sayılanın içinde olanlar. Belgenin yanıtı değişince işaretler silinir. Rakamı yalnız
   sorulan ürünün işareti değiştirir. İşaretler belgede (`cevaplar.istisna`) durur, o an sorulmayan ürününki de: sayım listeden çıkarılıp geri
-  alınınca ürün belgenin yanıtına dönmez. Düzeltme girişinde de vardır; toplamada verilen yanıt, sayımın onayında verilenin yerine geçer.
+  alınınca ürün belgenin yanıtına dönmez. Düzeltme girişinde de vardır. Seçilen sayımın onayında "içinde" denmiş ürün listeye girmez, orada yanıtlanmıştır.
   **Yanıt, verildiği ürünlerindir:** yanıtla birlikte o an sorulan ürünler de saklanır (`cevaplar.sorulan`). Listeye sonradan ürün girerse (yeni bir
   sayım seçildi ya da yapıldı) belge ürünün adıyla yeniden sorulur, yanıtlanmadan toplanmaz; aynı yanıt verilince işaretler durur. 0.202.0'dan önce
   verilmiş yanıtın ürünleri bilinmediğinden belge bir kez yeniden sorulur.

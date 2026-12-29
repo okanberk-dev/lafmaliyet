@@ -548,7 +548,8 @@ async function planKur(
   };
   const sorulanBelgeler = new Map<number, Set<number>>();
   for (const id of bulunanlar) for (const m of mallar.get(id) ?? []) if (sorulur(id, m)) sorulanBelgeler.set(m.belge, new Set([...(sorulanBelgeler.get(m.belge) ?? []), ...soranlar(id, m)]));
-  const soruda = (urunId: number, m: YerMali) => m.n > 0 && m.an > ilkAn && !taninmayan.has(urunId) && sorulanBelgeler.has(m.belge) && (m.duzeltme || kapsamda(sorulanBelgeler.get(m.belge)!, urunId, m));
+  // Seçilen sayımın onayında "içinde" denmiş ürün yeniden sorulmaz: yanıtı oradaki adedindir, burada hiçbir yanıt onu değiştirmez
+  const soruda = (urunId: number, m: YerMali) => m.n > 0 && m.an > ilkAn && !taninmayan.has(urunId) && !yokIcinde.get(urunId)?.has(m.belge) && sorulanBelgeler.has(m.belge) && (m.duzeltme || kapsamda(sorulanBelgeler.get(m.belge)!, urunId, m));
   const fisOf = new Map<number, FisSorusu>();
   for (const id of bulunanlar) {
     for (const m of mallar.get(id) ?? []) {
@@ -671,16 +672,8 @@ async function planKur(
   const aradi = (x: SayimKaydi, urunId: number) => arayan(x, urunId) || (x.bolumSayimi && !x.toplama && !!satirOf.get(urunId)?.has(x.id));
   const [yoksaySet, sorulan] = [new Set(yoksay), new Set([...yerine, ...gelen])];
   const tersi = new Set(istisna.map(([belge, urunId]) => anahtar(belge, urunId)));
-  // Burada sorulup yanıtlanan ürünün yanıtı, sayımın onayında verilenin yerine geçer
-  const yerineOf = (urunId: number): ReadonlySet<number> => {
-    const icinde = new Set(yokIcinde.get(urunId));
-    for (const m of mallar.get(urunId) ?? []) {
-      if (!sorulan.has(m.belge) || !soruda(urunId, m)) continue;
-      if ((tersi.has(anahtar(m.belge, urunId)) ? gelen : yerine).includes(m.belge)) icinde.add(m.belge);
-      else icinde.delete(m.belge);
-    }
-    return icinde;
-  };
+  const yerineOf = (urunId: number): ReadonlySet<number> =>
+    new Set([...(yokIcinde.get(urunId) ?? []), ...(mallar.get(urunId) ?? []).flatMap((m) => ((tersi.has(anahtar(m.belge, urunId)) ? gelen : yerine).includes(m.belge) && soruda(urunId, m) ? [m.belge] : []))]);
   const out: Pick<Plan, "urunler" | "toplanmayan"> = { urunler: [], toplanmayan: [] };
   for (const urunId of urunler) {
     const k = katalog.get(urunId);
