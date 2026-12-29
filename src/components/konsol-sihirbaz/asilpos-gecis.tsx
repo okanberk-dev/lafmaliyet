@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/form";
 import { Notice } from "@/components/ui/notice";
 import { useWizard, WizardPanel } from "@/components/ui/wizard";
+import type { GecisStokDurumu } from "@/lib/asilpos/gecis-stok";
 import type { IlkPersonelDurumu } from "@/lib/asilpos/kasa-acilis";
 import { gunMetni, type KasaDurumu } from "@/lib/asilpos/kasa-durumu";
 import { epostaGecerli, type BranchKind, type BranchPosSource } from "@/lib/branches";
@@ -49,7 +50,7 @@ export interface GecisSubesi {
   email: string | null;
   canli: boolean;
   /** Geçiş günü formunun verisi (Şube işlemleri'yle aynı); kasa programı AsilPOS ve anahtar varken */
-  gecis: { effects: string[]; value: string | null; today: string; min: string; max: string; linked: boolean } | null;
+  gecis: { effects: string[]; value: string | null; today: string; min: string; max: string; linked: boolean; stok?: GecisStokDurumu } | null;
   /** Kasa anahtarının sorununun kodu; yoksa null */
   anahtarSorunu: string | null;
   menuKaynagi: MenuKaynagi;
@@ -242,6 +243,7 @@ export function AsilposGecisSihirbazi({
                 min={sube.gecis.min}
                 max={sube.gecis.max}
                 linked={sube.gecis.linked}
+                stok={sube.gecis.stok}
               />
             </div>
           ) : sube && durum("program") === "tamam" ? (

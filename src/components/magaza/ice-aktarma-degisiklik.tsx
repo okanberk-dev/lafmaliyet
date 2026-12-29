@@ -1,14 +1,15 @@
 import { Badge } from "@/components/ui/badge";
 import type { DegisiklikSatiri } from "@/lib/perakende/ice-aktarma";
-import { alanDegeriMetni, alanEtiketi, iceAktarmaMetinleri } from "@/lib/perakende/ice-aktarma-metin";
+import { alanDegeriMetni, alanEtiketi, iceAktarmaMetinleri, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import type { SubeDili } from "@/lib/sube-tipi";
 
-/** Önizlemenin değişiklik satırı: satır no, ad, varyant ve fiyat, işlem; güncellemede alan başına eski → yeni */
+/** Önizlemenin değişiklik satırı: satır no, ad, varyant ve fiyat, işlem; yeni üründe yazılacak kodlar, güncellemede alan başına eski → yeni */
 export function Degisiklik({ d, dil, currency, country, yerel, sayi }: { d: DegisiklikSatiri; dil: SubeDili; currency: string; country: string | null; yerel: string; sayi: (n: number) => string }) {
   const m = iceAktarmaMetinleri(dil);
   const deger = (alan: string, v: unknown) => alanDegeriMetni(alan, v, { dil, currency, country, yerel });
   const alanlar = Object.entries(d.alanlar);
+  const kodlar = d.islem === "ekle" ? (["sku", "barkod"] as const).flatMap((k) => (d[k] ? [`${sutunAdi(k, dil, country)}: ${d[k]}`] : [])).join(" · ") : "";
   // Fiyat ve varyant adın yanında; değişen alan aşağıda [eski → yeni] yazdığından burada yinelenmez
   const yaninda = d.urun ? [niteliklerOzeti(d.alanlar.nitelikler ? null : d.urun.nitelikler), d.urun.fiyat === null || d.alanlar.fiyat ? "" : deger("fiyat", d.urun.fiyat)].filter(Boolean).join(" · ") : "";
   return (
@@ -23,6 +24,11 @@ export function Degisiklik({ d, dil, currency, country, yerel, sayi }: { d: Degi
           <Badge tone="blue">{m.arsivdenDonecek}</Badge>
         ) : null}
       </span>
+      {kodlar ? (
+        <span className="text-xs text-ink-mute [overflow-wrap:anywhere]" data-ice-yeni-kodlar="">
+          {kodlar}
+        </span>
+      ) : null}
       {alanlar.length ? (
         <ul className="flex flex-col gap-0.5">
           {alanlar.map(([alan, [eski, yeni]]) => (

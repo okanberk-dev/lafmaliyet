@@ -257,6 +257,57 @@ describe("mağazanın iç depoları, veritabanında", { skip: !SERVER_URL && "IC
     assert.deepEqual([iptal.belge.durum, iptal.okutma, iptal.satirlar.map((x) => [x.urunId, x.sayilan])], ["iptal", 1, [[urun.bej, 1]]]);
   });
 
+  test("transferin kaynağı: tamamlanmış, kasanın uygulamasını bekleyen belge çıktığı yerden düşer, girdiği yere eklenir; sayım ve geri çekilen belge sayılmaz", async () => {
+    await db.insert(s.branches).values({ id: "thika", name: "Thika", sortOrder: 7, ...MAGAZA, features: [...STOKLU, "icdepo"] });
+    await seviye("thika", 3);
+    const [p] = await db.insert(s.users).values({ name: "Mumbi", email: "mumbi@ornek.com", role: "staff", branchId: "thika", passwordHash: "x" }).returning({ id: s.users.id });
+    const sayan: Kisi = { id: p.id, name: "Mumbi", role: "staff", branchId: "thika" };
+    const yeni = async (ad: string, barkod: string) => (await k.urunOlustur(kisi.ana, "thika", { ad, barkod, fiyat: 1_000_00 }, db)).urun.id;
+    const [havlu, tepsi] = [await yeni("Deneme Havlu", "8680000000013"), await yeni("Deneme Tepsi", "8680000000020")];
+    const [on, ust] = [(await d.depoKaydet(kisi.ana, "thika", { ad: "Arka oda" }, db)).id, (await d.depoKaydet(kisi.ana, "thika", { ad: "Üst kat" }, db)).id];
+    // Mağaza'da 8 havlu ve 5 tepsi; arka odada 2 havlu
+    await ozet("thika", [[havlu, 10], [tepsi, 5]], [[on, havlu, 2]]);
+    const ac = async (girdi: Parameters<typeof b.belgeAc>[2], ...satirlar: [number, number][]) => {
+      const { id } = await b.belgeAc(kisi.ana, "thika", girdi, db);
+      for (const [u, n] of satirlar) await okut(kisi.ana, id, u, n);
+      return id;
+    };
+    const uyari = async (id: number) => (await b.tamamlamaOnizlemesi(kisi.ana, id, "thika", db)).kaynakUyarisi;
+    const an = "2026-12-20T09:00:00.000Z";
+
+    const yeniTransfer = await ac({ tur: "transfer", hedefDepo: ust }, [havlu, 6], [tepsi, 5]);
+    assert.equal(await uyari(yeniTransfer), null, "bekleyen belge yok: Mağaza'da 8 ve 5 var");
+    const ilk = await ac({ tur: "transfer", hedefDepo: on }, [havlu, 3]);
+    assert.equal(await uyari(yeniTransfer), null, "taslak belge malı ayırmaz");
+    await b.belgeyiTamamla(kisi.ana, ilk, db);
+    assert.deepEqual(await uyari(yeniTransfer), { satirlar: [{ ad: "Deneme Havlu", aktarilan: 6, bilinen: 5 }], toplam: 1, an, bekleyen: true });
+    const personelin = async () => b.tamamlamaOnizlemesi(sayan, yeniTransfer, "thika", db);
+    assert.equal((await personelin()).kaynagaBak, true);
+    assert.ok(!("kaynakUyarisi" in (await personelin())), "personele sayı gitmez");
+    // Arka odaya girecek 3 havlu oradan alınabilir: 2 + 3
+    const arkadan = await ac({ tur: "transfer", depo: on, hedefDepo: ust }, [havlu, 5]);
+    assert.equal(await uyari(arkadan), null);
+
+    // Stok çıkışı da çıktığı yerden düşer, mal kabul girdiği yere eklenir; başka yerin belgesi karışmaz
+    const cikis = await ac({ tur: "cikis", neden: "hasar", not: "Kırık" }, [tepsi, 1]);
+    await b.belgeyiTamamla(kisi.ana, cikis, db);
+    assert.deepEqual((await uyari(yeniTransfer))?.satirlar, [{ ad: "Deneme Havlu", aktarilan: 6, bilinen: 5 }, { ad: "Deneme Tepsi", aktarilan: 5, bilinen: 4 }]);
+    const depoya = await ac({ tur: "mal_kabul", kaynakTur: "duzeltme", not: "Deneme", depo: on }, [havlu, 9]);
+    await b.belgeyiTamamla(kisi.ana, depoya, db);
+    assert.equal((await uyari(yeniTransfer))?.toplam, 2);
+    const magazaya = await ac({ tur: "mal_kabul", kaynakTur: "duzeltme", not: "Deneme" }, [havlu, 1]);
+    await b.belgeyiTamamla(kisi.ana, magazaya, db);
+    assert.deepEqual((await uyari(yeniTransfer))?.satirlar, [{ ad: "Deneme Tepsi", aktarilan: 5, bilinen: 4 }]);
+
+    // Geri çekilen belge artık beklemez; kasanın uyguladığı belge özettedir, bir daha düşmez
+    await b.belgeyiGeriCek(kisi.ana, cikis, "Yanlış ürün", db);
+    assert.equal(await uyari(yeniTransfer), null);
+    await db.update(s.magazaStokBelgeleri).set({ durum: "uygulandi" }).where(inArray(s.magazaStokBelgeleri.id, [ilk, magazaya]));
+    await okut(kisi.ana, yeniTransfer, havlu, 3);
+    const son = await uyari(yeniTransfer);
+    assert.deepEqual(son, { satirlar: [{ ad: "Deneme Havlu", aktarilan: 9, bilinen: 8 }], toplam: 1, an }, "yalnız özet: bekleyen denmez");
+  });
+
   test("İç depolar kapatılınca depolu belge tamamlanmaz (iptal edilir); Mağaza'daki belge etkilenmez", async () => {
     const tr = await b.belgeAc(kisi.personel, "nairobi", { tur: "transfer", depo: arka, hedefDepo: raf }, db);
     await okut(kisi.personel, tr.id, urun.bej, 1);

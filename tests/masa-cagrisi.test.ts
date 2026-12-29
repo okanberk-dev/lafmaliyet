@@ -281,8 +281,6 @@ test("Gördüm eylemi: oturum gerekir (personel de); önce doğrulama, ortak imz
   // tests/siparis-takip-db.test.ts'te sınanır (SB-06)
   assert.equal(callAckFailureMessage({ kind: "http", status: 404, error: "expired" }), "Çağrı sitede bulunamadı; ekran yenilendi.");
   assert.doesNotMatch(action, /integration_state|\.insert\(|\.update\(|logActivity/);
-  // Sayfanın süre sınırı: istek + çekme
-  assert.match(read("src/app/panel/siparisler/page.tsx"), /export const maxDuration = 30;/);
 });
 
 test("ekran: Masa çağrıları kartı, tek dokunuş Gördüm (istekte kapalı, çift dokunuş gitmez); zil ayrı desenle ve ayrı anahtarla", () => {

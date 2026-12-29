@@ -62,7 +62,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   } catch (e) {
     if (!(e instanceof UserError)) throw e;
     return (
-      <DilKoku dil={k.dil}>
+      <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
         <div lang={k.dil}>
           <Geri href={MAGAZA_MAL_KABUL_YOLU} metin={tm.baslik} />
           <EmptyState title={tm.belgeYok} />
@@ -72,7 +72,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   }
   const dosyalar = await malKabulDosyalari(kisi, k.sube.id, belge.id);
   return (
-    <DilKoku dil={k.dil}>
+    <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <Geri href={belgeYolu("mal_kabul", belge.id)} metin={m.sayimaDon} />
         <PageHeader

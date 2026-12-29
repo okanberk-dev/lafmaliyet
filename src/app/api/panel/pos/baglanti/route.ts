@@ -20,6 +20,7 @@ import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 import { claimGunlukTelafi, gunlukTelafi } from "@/server/jobs/telafi";
 import { baglantiStok, noteKasaStok, stokSubesi } from "@/server/perakende/stok-kasa";
 
@@ -93,9 +94,9 @@ export async function GET(request: NextRequest) {
   let caller: PosCaller;
   try {
     caller = await posRequestCaller(request);
-  } catch {
+  } catch (e) {
     // Veritabanı okunamadı (nedenini posRequestCaller günlüğe yazdı): "anahtar yok" denmez, kasa elindekiyle sürer
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
   const check = checkAsilposRequest({
     secret: caller.secret,

@@ -8,9 +8,10 @@ import { Dialog } from "@/components/ui/dialog";
 import type { SayilanBolumler } from "@/lib/perakende/bolum-sayimi";
 import { bolumSayimiMetinleri, type GorunenBolumDurumu } from "@/lib/perakende/bolum-sayimi-metin";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
+import { bolumSayimiMetni } from "@/lib/perakende/magaza-bolum-sayimi-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 
-import { BolumListesi } from "./bolum-secici";
+import { BolumListesi, type SecilecekBolum, type YeniBolumler } from "./bolum-secici";
 import { Uyari } from "./sayim-bitir";
 
 /*
@@ -32,20 +33,19 @@ export function BolumSorusu({
   bolumler,
   sonlar,
   aradan,
-  bekliyor,
+  yeni,
+  eklenebilir,
   onSec,
-  onEkle,
 }: {
   dil: SubeDili;
-  bolumler: readonly SayimdakiBolum[];
+  bolumler: readonly SecilecekBolum[];
   sonlar: readonly number[];
   /** Uzun aradan sonra yeniden soruluyor */
   aradan: boolean;
-  /** Bölüm yazımı sürüyor: yalnız ekleme bekler, sayılan bölüm yine seçilir */
-  bekliyor: boolean;
+  yeni?: YeniBolumler;
+  /** Yerin sayımda olmayan bölümleri */
+  eklenebilir?: readonly SecilecekBolum[];
   onSec: (id: number) => void;
-  /** Sayıma eklenecek bölüm yoksa verilmez */
-  onEkle?: () => void;
 }) {
   const m = bolumSayimiMetinleri(dil).okut;
   return (
@@ -57,13 +57,7 @@ export function BolumSorusu({
         </h2>
         <p className="mt-1 text-sm text-ink-soft">{aradan ? m.aradan : m.soruAciklama}</p>
       </div>
-      <BolumListesi dil={dil} bolumler={bolumler} sonlar={sonlar} bolumsuzYok onSec={(id) => id !== null && onSec(id)} />
-      {onEkle ? (
-        <Button variant="secondary" size="lg" className="self-start" disabled={bekliyor} onClick={onEkle} data-bolum-ekle="">
-          <Plus size={18} aria-hidden="true" />
-          {m.bolumEkle}
-        </Button>
-      ) : null}
+      <BolumListesi dil={dil} bolumler={bolumler} sonlar={sonlar} bolumsuzYok {...(yeni ? { yeni } : {})} {...(eklenebilir ? { eklenebilir } : {})} onSec={(id) => id !== null && onSec(id)} />
     </section>
   );
 }
@@ -74,6 +68,7 @@ export function SayilanBolumlerKarti({
   veri,
   acik,
   bekliyor,
+  magaza = false,
   onDurum,
   onEkle,
 }: {
@@ -81,10 +76,12 @@ export function SayilanBolumlerKarti({
   veri: SayilanBolumler;
   acik: boolean;
   bekliyor: boolean;
+  /** Mağaza'nın sayımı: cümleler "depo" demez */
+  magaza?: boolean;
   onDurum: (id: number, durum: "bitti" | "sayiliyor") => void;
   onEkle?: () => void;
 }) {
-  const m = bolumSayimiMetinleri(dil).okut;
+  const m = bolumSayimiMetni(dil, magaza).okut;
   return (
     <section className="flex flex-col gap-2" aria-labelledby="sayilan-bolumler">
       <h2 id="sayilan-bolumler" className="text-base font-semibold text-ink">
@@ -126,7 +123,7 @@ export function SayilanBolumlerKarti({
 }
 
 /** Sayıma eklenecek bölümün seçimi */
-export function BolumEklePenceresi({ dil, bolumler, bekliyor, hata, onKapat, onSec }: { dil: SubeDili; bolumler: readonly { id: number; ad: string }[]; bekliyor: boolean; hata: string | null; onKapat: () => void; onSec: (id: number) => void }) {
+export function BolumEklePenceresi({ dil, bolumler, bekliyor, hata, uyari, onAcik, onKapat, onSec }: { dil: SubeDili; bolumler: readonly { id: number; ad: string }[]; bekliyor: boolean; hata: string | null; uyari: string | null; onAcik: (acik: boolean) => void; onKapat: () => void; onSec: (id: number) => void }) {
   const m = bolumSayimiMetinleri(dil).okut;
   return (
     <Dialog open onClose={() => !bekliyor && onKapat()} title={m.bolumEkle} description={m.bolumEkleAciklama} closeLabel={depoBolumuMetinleri(dil).secici.kapat}>
@@ -137,7 +134,7 @@ export function BolumEklePenceresi({ dil, bolumler, bekliyor, hata, onKapat, onS
           </Uyari>
         ) : null}
         {bekliyor ? <Loader2 size={18} className="animate-spin text-ink-mute" aria-hidden="true" /> : null}
-        <BolumListesi dil={dil} bolumler={bolumler} bolumsuzYok disabled={bekliyor} onSec={(id) => id !== null && onSec(id)} />
+        <BolumListesi dil={dil} bolumler={bolumler} bolumsuzYok disabled={bekliyor} uyari={uyari} onAcik={onAcik} onSec={(id) => id !== null && onSec(id)} />
       </div>
     </Dialog>
   );

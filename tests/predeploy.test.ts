@@ -140,8 +140,11 @@ test("betik kararı bu fonksiyonlara bırakır: önce dal, sonra atlama, sonra v
   // Havuzlu bağlantının denetimi de kararın arkasında ve migration'dan önce (açılmazsa şemaya dokunulmadan durulur)
   assert.match(
     src,
-    /const skip = predeploySkipReason\(process\.env\);\s*if \(skip\) \{[\s\S]*?return;\s*\}\s*const url = databaseUrl\(shell, process\.env\);\s*await checkRuntimeConnection\(url\);\s*await runMigrations\(url\);[^\n]*\n(\s*\/\/[^\n]*\n)*\s*const target = databaseTarget\(url \?\? ""\);\s*const seedOverride = emptySeedOverride\(process\.env, target\);\s*if \(seedOverride\) console\.warn\(`! \$\{seedOverride\}`\);\s*await runSeed\(\{ url, emptySkip: emptySeedSkipReason\(process\.env, target\) \}\);/,
+    /const skip = predeploySkipReason\(process\.env\);\s*if \(skip\) \{[\s\S]*?return;\s*\}\s*const \{ url, yer \} = islemAdresi\(shell, process\.env\) \?\? \{\};\s*console\.log\(`Veritabanı: \$\{yer\}`\);\n(?:\s*\/\/[^\n]*\n)*\s*if \(yer === "eski" && [^\n]*console\.log\([^\n]*\n\s*const gecis = url && yer === "yeni" \? await yeniVeritabaniKapisi\(url, process\.env\) : null;\s*if \(gecis === "basladi"\) console\.log\([^\n]*\n\s*await checkRuntimeConnection\(url\);\s*await runMigrations\(url, \{ hedef: yer \}\);[^\n]*\n(\s*\/\/[^\n]*\n)*\s*const target = databaseTarget\(url \?\? ""\);\s*const seedOverride = emptySeedOverride\(process\.env, target\);\s*if \(seedOverride\) console\.warn\(`! \$\{seedOverride\}`\);\s*await runSeed\(\{ url, hedef: yer, emptySkip: emptySeedSkipReason\(process\.env, target\) \}\);/,
   );
+  // Taşıma görevinin satırları ve günlüğün süzgeci ilk bağlantıdan (ve atlama kararından) önce
+  assert.ok(src.indexOf("tasimaSatirlari(process.env)") < src.indexOf("gunluguSuz(gizliDegerler(shell, process.env));"));
+  assert.ok(src.indexOf("gunluguSuz(gizliDegerler(shell, process.env));") < src.indexOf("predeploySkipReason(process.env)"));
   // Hedef db:migrate gibi: kabuktaki adres .env.local'dakinden önce (kopya loadEnvConfig'ten önce alınır; denetim AL-02)
   assert.ok(src.indexOf("const shell = { ...process.env };") < src.indexOf("loadEnvConfig(process.cwd());"));
   assert.doesNotMatch(src, /DATABASE_URL_UNPOOLED \?\?/, "boş havuzsuz adres verilmemiş sayılır (AL-03)");
@@ -195,14 +198,14 @@ test("DEPLOY.md ve README: bekçi yalnız onu içeren commit'te çalışır; esk
   const doc = readFileSync(join(process.cwd(), "docs/DEPLOY.md"), "utf8").replace(/\s*\n\s*/g, " ");
   const s7 = doc.slice(doc.indexOf("## 7. Güncelleme ve yedek"), doc.indexOf("## 8."));
   assert.match(s7, /\*\*Bekçi yalnız onu içeren commit'te çalışır\.\*\*/);
-  assert.ok(s7.includes("`tsx scripts/predeploy.ts && next build`"));
+  assert.ok(s7.includes("`tsx scripts/predeploy.ts && next build && …`"));
   assert.match(s7, /`593c536`[^*]*\*\*durmaz\*\*/);
   assert.match(s7, /`verifyMigrations`/);
   assert.match(s7, /eski dal dağıtımları \*\*hiçbir zaman\*\* yeniden derlenmez/);
   assert.match(s7, /dal main'le birleştirilir; böylece hem bekçiyi hem `vercel\.json` › `git\.deploymentEnabled`'ı/);
   // Derleme komutu belgedekiyle aynı (bekçi commit'in kendi betiğinden çalışır)
   const pkg = JSON.parse(readFileSync(join(process.cwd(), "package.json"), "utf8")) as { scripts: Record<string, string> };
-  assert.equal(pkg.scripts.build, "tsx scripts/predeploy.ts && next build");
+  assert.match(pkg.scripts.build, /^tsx scripts\/predeploy\.ts && next build && /);
   // Hiçbir yerde koşulsuz "durur" kalmasın: README satırı da nitelikli
   const readme = readFileSync(join(process.cwd(), "README.md"), "utf8");
   assert.match(readme, /bekçiyi içeren commit'lerde `main` dışındaki bir dalın Production derlemesi veritabanına dokunmadan durur; ondan önce açılmış eski dallar durmaz/);

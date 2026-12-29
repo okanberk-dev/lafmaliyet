@@ -9,6 +9,7 @@ import { magazaHata } from "@/lib/perakende/hata-metin";
 import type { YerSecimi } from "@/lib/perakende/ic-depo";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
+import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import {
   bakiyeleriOku,
   STOK_ARAMA_EN_COK,
@@ -30,8 +31,10 @@ import { magazaDili } from "@/server/dil";
 import { UserError } from "@/server/user-error";
 
 import { azVarsayilaniOku } from "./az-kalan";
+import { sayimBolumAdetleri, toplamaDegil } from "./bolum-sayimi";
 import { ozetYeri } from "./ic-depo";
 import { kapi, maliyetGorur, type KatalogKisisi } from "./katalog";
+import { eksiVeBekleyenler } from "./magaza-eksi";
 import { denemedeUygulananKalir } from "./stok-belgesi";
 import { stokOzeti } from "./stok-kasa";
 
@@ -104,9 +107,10 @@ async function stokOzetiOku(kisi: KatalogKisisi, subeId: string, secenek: Omit<S
     azVarsayilaniOku(db, sube.id),
     sayimlar
       ? db
-          .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam, bolumlu: sql<boolean>`${b.sayimBolumleri} is not null` })
+          .select({ id: b.id, bitti: b.bittiAt, onay: b.onaylandiAt, kapsam: b.kapsam, sayimBolumleri: b.sayimBolumleri })
           .from(b)
-          .where(sayimSonu)
+          // Önceki sayımların toplaması o gün sayılmış değildir
+          .where(and(sayimSonu, toplamaDegil))
           .orderBy(desc(sql`coalesce(${b.bittiAt}, ${b.onaylandiAt}, ${b.acildiAt})`), desc(b.id))
           .limit(1)
       : [],
@@ -141,6 +145,7 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
   const { sube, deger, ozetler, gosterilen, azVarsayilani, yer, hesap, suzulmus, son, acilisYapildi } = await stokOzetiOku(kisi, subeId, secenek, db, true);
   const sayfa = stokSayfasi(suzulmus, secenek.sayfa ?? 1);
   const sonAn = son ? (son.bitti ?? son.onay) : null;
+  const sonBolumler = son ? (await sayimBolumAdetleri(db, [son])).get(son.id)?.map(({ ad, adet }) => ({ ad, adet })) : undefined;
   const out: StokOzetiEkranVerisi = {
     sube: { id: sube.id, name: sube.name, country: sube.country, currency: sube.currency },
     ozet: gosterilen ? { deneme: gosterilen.egitim, an: gosterilen.an.toISOString(), neden: gosterilen.neden, gun: gosterilen.gun, disarida: gosterilen.disarida } : null,
@@ -149,32 +154,37 @@ export async function stokOzetiEkrani(kisi: KatalogKisisi, subeId: string, secen
     sayaclar: hesap.sayaclar,
     azVarsayilani,
     // Özet yokken "özette olmayan" sayılmaz (ekran boş durum çizer); depoda olmayan ürün de sayılmaz
-    ozetteOlmayan: gosterilen && typeof yer.yer !== "number" ? hesap.ozetteOlmayan : 0,
+    ozetteOlmayan: gosterilen && typeof yer.yer !== "number" && (yer.bolum?.secili ?? "tumu") === "tumu" ? hesap.ozetteOlmayan : 0,
     toplam: sayfa.toplam,
     sayfa: sayfa.sayfa,
     sayfaSayisi: sayfa.sayfaSayisi,
     satirlar: yer.bolum
       ? sayfa.satirlar.map((x) => {
           const bolumler = yer.bolum!.paylar(x.id, x.miktar);
-          return bolumler.length ? { ...x, bolumler } : x;
+          const magaza = yer.bolum!.magaza?.(x.id, x.miktar);
+          return bolumler.length ? { ...x, bolumler } : magaza ? { ...x, magaza } : x;
         })
       : sayfa.satirlar,
-    sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" && !son.bolumlu, ...(son.bolumlu ? { depoBolumu: true as const } : {}) } : null,
+    sonSayim: son && sonAn ? { id: son.id, an: sonAn.toISOString(), bolum: son.kapsam === "bolum" && !son.sayimBolumleri, ...(sonBolumler ? { bolumler: sonBolumler } : {}) } : null,
     acilisYapildi,
     yer: yer.yer,
     yerler: yer.yerler,
   };
-  if (yer.bolum) out.bolum = { secili: yer.bolum.secili, bolumler: yer.bolum.bolumler, ...(yer.bolum.deneme ? { deneme: true as const } : {}) };
+  // Yer seçimi yoksa liste toplamı gösterir: sayı da
+  const eksi = gosterilen && (await eksiVeBekleyenler(sube.id, gosterilen, yer.yerler.length > 0, db));
+  if (eksi) out.eksi = eksi;
+  if (yer.bolum) out.bolum = { secili: yer.bolum.secili, bolumler: yer.bolum.bolumler, ...(yer.bolum.magaza ? { magaza: true as const } : {}), ...(yer.bolum.deneme ? { deneme: true as const } : {}) };
   if (deger && hesap.deger) out.deger = hesap.deger;
   return out;
 }
 
-/** Dosyanın ilk satırındaki yer: deponun adı, bölüm seçiliyse bölümüyle ("Arka depo, Raf A1") */
+/** Dosyanın ilk satırındaki yer, bölüm seçiliyse bölümüyle ("Arka depo, Raf A1"); yer seçimi olmayan mağazada yalnız bölüm */
 function yerVeBolum(yer: Awaited<ReturnType<typeof stokOzetiOku>>["yer"], dil: string): string | null {
-  const ad = yer.yerler.find((y) => y.id === yer.yer)?.ad ?? null;
+  const ad = yer.yer === "tumu" ? null : yer.yer === null ? icDepoMetinleri(dil).yer.magaza : (yer.yerler.find((y) => y.id === yer.yer)?.ad ?? null);
   const secili = yer.bolum ? yer.bolum.secili : "tumu";
-  if (ad === null || secili === "tumu") return ad;
-  return `${ad}, ${secili === null ? depoBolumuMetinleri(dil).bolumsuz : (yer.bolum!.bolumler.find((b) => b.id === secili)?.ad ?? "")}`;
+  if (secili === "tumu") return ad;
+  const bolum = secili !== null ? (yer.bolum!.bolumler.find((b) => b.id === secili)?.ad ?? "") : yer.bolum!.magaza ? magazaBolumleriMetinleri(dil).sayilmayan : depoBolumuMetinleri(dil).bolumsuz;
+  return ad === null ? bolum : `${ad}, ${bolum}`;
 }
 
 /**
@@ -204,7 +214,7 @@ export async function stokOzetiDosyasi(
     ozet: { an: gosterilen.an.toISOString(), deneme },
     suzgec: secenek.suzgec ?? "tumu",
     arama: (secenek.arama ?? "").slice(0, STOK_ARAMA_EN_COK),
-    yer: yer.yer === "tumu" ? null : yer.yer === null ? icDepoMetinleri(dil).yer.magaza : yerVeBolum(yer, dil),
+    yer: yerVeBolum(yer, dil),
     // Yalnız yöneticide: müdürün kataloğunda alış maliyeti hiç okunmadı
     maliyetler: deger ? new Map(katalog.map((u) => [u.id, u.alisMaliyeti ?? null] as const)) : null,
   });

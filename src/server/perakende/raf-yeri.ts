@@ -83,7 +83,7 @@ async function sozleriOku(db: Okuyan, subeId: string, g: SozSuzgeci): Promise<{ 
     select distinct on (r.urun_id, r.depo_id) r.id, r.urun_id, r.depo_id, d.ad depo_adi, r.kaynak, r.belge_id, (extract(epoch from r.an) * 1000)::float8 an,
       to_json(array(
         select x.ad from unnest(r.raflar) x(ad)
-        where not exists (select 1 from magaza_depo_bolumleri t where t.depo_id = r.depo_id and t.ad = x.ad and t.arsivlendi_at > r.kayit_an)
+        where not exists (select 1 from magaza_depo_bolumleri t where t.branch_id = r.branch_id and t.depo_id is not distinct from r.depo_id and t.ad = x.ad and t.arsivlendi_at > r.kayit_an)
       )) raflar
     from magaza_stok_raf_kayitlari r left join magaza_depolari d on d.id = r.depo_id
     where r.branch_id = ${subeId} and d.arsivlendi_at is null

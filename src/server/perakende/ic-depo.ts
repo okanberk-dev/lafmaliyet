@@ -21,6 +21,7 @@ import {
   yerBakiyeleri,
   type YerSecimi,
 } from "@/lib/perakende/ic-depo";
+import { magazaBolumBakiyesi, magazaDagilimi, type MagazaDagilimi } from "@/lib/perakende/magaza-bolumleri";
 import { belgeSemaHatasi, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import { depoSeviyede } from "@/lib/perakende/stok-kasa";
 import { can } from "@/lib/roles";
@@ -145,7 +146,7 @@ export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>
     .orderBy(asc(sql`lower(${t.ad})`), asc(t.id));
   // Özet sıfır miktarı saklamaz: arşivdeki deponun bölümlerinde kalan stok da görünür
   const belirsiz = secenek.bolumsuz ? [] : rows.filter((r) => r.arsivlendiAt !== null && !kayitli.has(r.id)).map((r) => r.id);
-  if (belirsiz.length) for (const id of (await bolumBakiyeleri(db, sube.id, { depoIds: belirsiz })).keys()) kayitli.add(id);
+  if (belirsiz.length) for (const id of (await bolumBakiyeleri(db, sube.id, { depoIds: belirsiz })).keys()) kayitli.add(id!);
   const out = rows.filter((r) => r.arsivlendiAt === null || kayitli.has(r.id)).map((r) => ({ id: r.id, ad: r.ad, arsiv: r.arsivlendiAt !== null }));
   return out.length ? out : null;
 }
@@ -158,7 +159,8 @@ export async function ozetDepolari(db: Exec, sube: Parameters<typeof hasFeature>
  *
  * Bölümü olan depo seçiliyken `bolum` (docs/MAGAZA-STOK.md › Depo bölümleri): bakiyeler bölüm defteriyle birleşir (özet sıfır
  * miktarı saklamaz; bölümünde stok görünen ürün 0 ile listededir), seçilen bölümde yalnız o bölümün miktarları. `paylar` ürünün
- * bölümlere dağılımı (bölüm seçiliyken boş). Deneme özetinde bölüm yoktur
+ * bölümlere dağılımı (bölüm seçiliyken boş). Deneme özetinde bölüm yoktur. Mağaza'nın etkin bölümü varsa Mağaza seçiliyken ve yer
+ * seçimi olmayan mağazada bölüm yine vardır (docs/MAGAZA-STOK.md › Mağaza'nın bölümleri)
  */
 export async function ozetYeri(
   db: Exec,
@@ -170,13 +172,14 @@ export async function ozetYeri(
 ): Promise<{ yer: "tumu" | YerSecimi; yerler: { id: number | null; ad: string; arsiv: boolean }[]; bakiyeler: [number, number][]; bolum?: OzetBolumleri }> {
   const dagilim = depoBakiyeleriOku(depoBakiyeleri);
   const depolar = await ozetDepolari(db, sube, dagilim);
-  if (!depolar) return { yer: "tumu", yerler: [], bakiyeler: toplam };
-  const yer: "tumu" | YerSecimi = istenen === null || (typeof istenen === "number" && depolar.some((d) => d.id === istenen)) ? istenen : "tumu";
-  const sonuc = { yer, yerler: [{ id: null, ad: "Mağaza", arsiv: false }, ...depolar], bakiyeler: yerBakiyeleri(toplam, dagilim, yer) };
-  if (typeof yer !== "number") return sonuc;
-  const bolumler = await depolarinBolumleri(db, sube.id, [yer], secenek.dil);
-  if (!bolumler.length) return sonuc;
+  const yer: "tumu" | YerSecimi = depolar && (istenen === null || (typeof istenen === "number" && depolar.some((d) => d.id === istenen))) ? istenen : "tumu";
+  const sonuc = depolar ? { yer, yerler: [{ id: null, ad: "Mağaza", arsiv: false }, ...depolar], bakiyeler: yerBakiyeleri(toplam, dagilim, yer) } : { yer, yerler: [], bakiyeler: toplam };
+  // Yer seçimi olmayan mağazada her şey Mağaza'dadır
+  if (yer === "tumu" && depolar) return sonuc;
+  const bolumler = await depolarinBolumleri(db, sube.id, [typeof yer === "number" ? yer : null], secenek.dil);
+  if (typeof yer === "number" ? !bolumler.length : bolumler.every((b) => b.arsiv)) return sonuc;
   if (secenek.deneme) return { ...sonuc, bolum: { deneme: true, secili: "tumu", bolumler: [], paylar: () => [] } };
+  if (typeof yer !== "number") return { ...sonuc, ...(await magazaBolumleri(db, sube.id, bolumler, sonuc.bakiyeler, secenek.bolum)) };
   const stok = (await bolumBakiyeleri(db, sube.id, { depoIds: [yer] })).get(yer) ?? new Map<number, Map<number, number>>();
   const dolu = new Set([...stok.values()].flatMap((x) => [...x.keys()]));
   const gorunen = bolumler.filter((b) => !b.arsiv || dolu.has(b.id)).map((b) => ({ id: b.id, ad: b.ad, arsiv: b.arsiv }));
@@ -187,11 +190,24 @@ export async function ozetYeri(
   return { ...sonuc, bakiyeler, bolum: { secili, bolumler: gorunen, paylar: (urunId, miktar) => depoBolumDagilimi(miktar, gorunen, stok.get(urunId)) } };
 }
 
-/** Seçilen deponun bölümleri (stok özeti); deneme özetinde liste boş ve `deneme` */
+/** Mağaza'nın bölümleriyle stok özeti: `bolum` null henüz bir bölümde sayılmayanlardır */
+async function magazaBolumleri(db: Exec, subeId: string, bolumler: readonly { id: number; ad: string; arsiv: boolean }[], bakiyeler: [number, number][], istenen: BolumSuzgeci = "tumu"): Promise<{ bakiyeler: [number, number][]; bolum: OzetBolumleri }> {
+  const stok = (await bolumBakiyeleri(db, subeId, { depoIds: [null] })).get(null) ?? new Map<number, Map<number, number>>();
+  const magaza = (urunId: number, miktar: number) => magazaDagilimi(miktar, bolumler, stok.get(urunId));
+  const hepsi = depoUrunleri(bakiyeler, stok);
+  const gorunen = bolumler.filter((b) => !b.arsiv).map(({ id, ad, arsiv }) => ({ id, ad, arsiv }));
+  const secili = istenen === null || gorunen.some((b) => b.id === istenen) ? istenen : "tumu";
+  if (secili === "tumu") return { bakiyeler: hepsi, bolum: { secili, bolumler: gorunen, paylar: () => [], magaza } };
+  return { bakiyeler: magazaBolumBakiyesi(hepsi, secili, magaza), bolum: { secili, bolumler: gorunen, paylar: () => [], magaza: () => null } };
+}
+
+/** Seçilen yerin bölümleri (stok özeti); deneme özetinde liste boş ve `deneme` */
 export interface OzetBolumleri {
   secili: BolumSuzgeci;
   bolumler: { id: number; ad: string; arsiv: boolean }[];
   paylar: (urunId: number, miktar: number) => BolumPayi[];
+  /** Yalnız Mağaza'da: miktarın bölümlerin son sayımıyla dağılımı */
+  magaza?: (urunId: number, miktar: number) => MagazaDagilimi | null;
   deneme?: true;
 }
 

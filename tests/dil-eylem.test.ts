@@ -52,6 +52,7 @@ const at = (e: unknown) => () => {
 const GENEL: readonly [string, () => unknown, string, string][] = [
   ["aynı ad", at(Object.assign(new Error("x"), { code: "23505" })), "Bu kayıt zaten var (aynı isim kullanılıyor)", "This record already exists (the name is taken)"],
   ["sarmalanmış kod", at(new Error("x", { cause: { code: "23503" } })), "Bu kayıt başka yerlerde kullanıldığı için silinemez", "This record can’t be deleted because it is used elsewhere"],
+  ["Postgres 18'in RESTRICT kodu", at(new Error("x", { cause: { code: "23001" } })), "Bu kayıt başka yerlerde kullanıldığı için silinemez", "This record can’t be deleted because it is used elsewhere"],
   ["beklenmeyen", at(new Error("bağlantı koptu")), "İşlem tamamlanamadı. Lütfen tekrar deneyin.", "Couldn’t complete this. Please try again."],
 ];
 

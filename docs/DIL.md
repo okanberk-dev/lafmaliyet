@@ -77,7 +77,7 @@ oturumun kabuğu çizilince silinir (`src/components/dil/giris-secimi.ts`), ayn�
 2. İstemcide `useMetin(k)`, sunucuda `k(await istekDili())`; mağaza ekranında `k(await magazaDili(sube))`.
    Sunucuda çizilen parça (dosyasında `"use client"` yoksa ve bir sayfadan ulaşılıyorsa) kanca kullanamaz: dili `dil` olarak sayfadan
    alır (`tests/dil-kapsam.test.ts` yakalar).
-3. Sayfanın içeriği `<DilKoku>` ile sarılır (Suspense'in içinde; mağaza ekranı `dil={…}` verir). Kökü olmayan yerde
+3. Sayfanın içeriği `<DilKoku>` ile sarılır (Suspense'in içinde; mağaza ekranı `dil={…}` ve anları şubenin saatiyle yazmak için `saatDilimi={…}` verir). Kökü olmayan yerde
    `useMetin` Türkçedir: çevrilmemiş sayfa olduğu gibi kalır.
 4. Sayfanın adı `generateMetadata = () => sayfaBasligi((dil) => …)`, konsolda ikinci alan `"konsol"`.
 5. Yol `tests/helpers/dil-cevrilen.mjs`'teki listeye eklenir, `npx tsx scripts/turkce-ascii.ts` koşulur.
@@ -593,6 +593,7 @@ tamamının çevrilmiş olmasını ister. Bir yol eklenince `tests/dil-magaza-yo
 | `/panel/raporlar/iscilik` (yalnız Türk lirası şubesi) | Müdür | `dil-gunluk` (#615) |
 | `/panel/magaza/urun-bul`, `/panel/magaza/sayim`, `/panel/magaza/mal-kabul`, `/panel/magaza/stok-cikisi`, `/panel/magaza/depo-transferi` (yeni, belge ve dosya sayfalarıyla) | İkisi | `dil-magaza` (#614) |
 | `/panel/magaza/bolumler-arasi` | İkisi | `bolumler-arasi-tasima` (#627) |
+| `/panel/magaza/bolumler` | Müdür | `sayimlari-bolumlere-topla` |
 | `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `/panel/magaza/stok`, `/panel/magaza/depolar`, `/panel/magaza/depolar/[id]` | Müdür | `dil-magaza` (#614) |
 
 Listede Türkçe kalan yol yoktur (0.146.0'dan beri). Kafeye özel ekranlar (Siparişler, Karaoke, Zayi & ikram, Reçete defteri,

@@ -391,7 +391,7 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
 /**
  * Ürün bul'un ad araması: arşivde olmayan ürünler, Ürünler'in arama kuralıyla; önce adı böyle başlayan, sonra içeren, sonra
  * eşanlamlısı tutan. En çok `ADLA_EN_COK` ürün; `fazla` gerisi var mı. En az `ADLA_EN_AZ` harf (kısası boş liste). Alış
- * maliyeti hiçbir rolün yanıtında yok
+ * maliyeti hiçbir rolün yanıtında yok. `arsivli`: arşivdekiler de, en sonda (Barkodu düzelt: neden seçilemediği yazsın)
  */
 export async function adlaBul(
   kisi: KatalogKisisi,
@@ -399,6 +399,7 @@ export async function adlaBul(
   arama: string,
   db: DB = getDb(),
   yetenekler: readonly Capability[] = ["katalog.yonet", "stok.say"],
+  arsivli = false,
 ): Promise<{ urunler: PerakendeUrunu[]; fazla: boolean }> {
   const sube = await kapi(db, kisi, subeId, false, yetenekler);
   const metin = aramaMetni(typeof arama === "string" ? arama : "");
@@ -408,8 +409,8 @@ export async function adlaBul(
   const rows = await db
     .select()
     .from(t)
-    .where(and(eq(t.branchId, sube.id), DURUM_KOSULU.acik, ara.kosul))
-    .orderBy(ara.yakinlik, ...adSirasi())
+    .where(and(eq(t.branchId, sube.id), arsivli ? undefined : DURUM_KOSULU.acik, ara.kosul))
+    .orderBy(...(arsivli ? [isNotNull(t.arsivlendiAt)] : []), ara.yakinlik, ...adSirasi())
     .limit(ADLA_EN_COK + 1);
   return { urunler: rows.slice(0, ADLA_EN_COK).map((r) => yanit(r, false, false)), fazla: rows.length > ADLA_EN_COK };
 }
@@ -615,7 +616,7 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
       const kuralGuncel = await kuralHatasi(tx, yeni, guncel);
       if (kuralGuncel) throw new UserError(kuralGuncel);
       // Bekleyen barkod: açık stok belgeleri üründen önce kilitlenir (kilit sırası acikBelgeleriKilitle'de)
-      const belgeler = yeni.barkod ? await acikBelgeleriKilitle(tx, sube.id) : [];
+      const belgeler = yeni.barkod || yeni.sku ? await acikBelgeleriKilitle(tx, sube.id) : [];
       const cakisma = await tekillikHatasi(tx, sube.id, yeni, null);
       yeni.kategoriYolu = await kategoriYaziminaUy(tx, sube, yeni.kategoriYolu, null);
       if (cakisma) throw new UserError(cakisma);
@@ -624,7 +625,7 @@ export async function urunOlustur(kisi: KatalogKisisi, subeId: string, girdi: Ur
       await gecmiseYaz(tx, kisi, sube.id, "Perakende ürünü eklendi", `${urunEtiketi(r)}: ${ek.join(", ")}`);
       await urunGecmisineYaz(tx, kisi, sube.id, r.id, "eklendi", { fiyat: [null, r.fiyat], ...(r.listeFiyati != null ? { liste: [null, r.listeFiyati] as [null, number] } : {}) });
       await touchBranchMenu(tx, [sube.id]);
-      return { satir: r, eslesme: await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler, [r.barkod]) };
+      return { satir: r, eslesme: await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler, [r]) };
     });
     return { urun: yanit(satir, maliyetGorur(kisi.role)), uyarilar: uyarilar(satir.barkod), ...(eslesme ? { eslesme } : {}) };
   } catch (e) {
@@ -684,15 +685,19 @@ export function yalnizAzEsigi(degisenAlanlar: readonly string[]): boolean {
 // dışa açık: yalnız src/server/perakende/* kullanır
 export const URUN_KILIDI = "no key update";
 
+/** Değişince okutmanın bulduğu ürünü değiştiren alanlar: okutma barkodla, barkodsuz üründe stok koduyla ve adetle bağlanır */
+// dışa açık: yalnız src/server/perakende/* kullanır
+export const TANITAN_ALANLAR = ["barkod", "sku", "satisBirimi"] as const;
+
 /**
- * Barkodu ya da satış birimini değiştirecek düzenlemede şubenin açık stok belgeleri, ürün satırından önce kilitli; değiştirmeyen
+ * Barkodu, stok kodunu ya da satış birimini değiştirecek düzenlemede şubenin açık stok belgeleri, ürün satırından önce kilitli; değiştirmeyen
  * kayıtta (ör. fiyat; form bütün alanları gönderir) kilit yok, null
  */
-async function tanitmaKilidi(tx: Tx, subeId: string, id: number, d: { barkod?: string | null; satisBirimi?: string }) {
-  if (d.barkod === undefined && d.satisBirimi === undefined) return null;
+async function tanitmaKilidi(tx: Tx, subeId: string, id: number, d: { barkod?: string | null; sku?: string | null; satisBirimi?: string }) {
+  if (TANITAN_ALANLAR.every((x) => d[x] === undefined)) return null;
   const t = s.perakendeUrunler;
-  const [r] = await tx.select({ barkod: t.barkod, satisBirimi: t.satisBirimi }).from(t).where(and(eq(t.branchId, subeId), eq(t.id, id)));
-  const degisir = !!r && ((d.barkod !== undefined && d.barkod !== r.barkod) || (d.satisBirimi !== undefined && d.satisBirimi !== r.satisBirimi));
+  const [r] = await tx.select({ barkod: t.barkod, sku: t.sku, satisBirimi: t.satisBirimi }).from(t).where(and(eq(t.branchId, subeId), eq(t.id, id)));
+  const degisir = !!r && TANITAN_ALANLAR.some((x) => d[x] !== undefined && d[x] !== r[x]);
   return degisir ? acikBelgeleriKilitle(tx, subeId) : null;
 }
 
@@ -730,8 +735,8 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
         if (JSON.stringify(once) !== JSON.stringify(v)) (degisen as Record<string, unknown>)[k] = v;
       }
       if (!Object.keys(degisen).length) return { satir: eski, yazildi: false, eslesme: null };
-      const tanitildi = "barkod" in degisen || "satisBirimi" in degisen;
-      // Barkod ya da birim kilitsiz okumadan sonra değişti: belgeler kilitlenmedi, üründen sonra kilitlenemez
+      const tanitildi = TANITAN_ALANLAR.some((x) => x in degisen);
+      // Barkod, stok kodu ya da birim kilitsiz okumadan sonra değişti: belgeler kilitlenmedi, üründen sonra kilitlenemez
       if (tanitildi && !belgeler) throw new UserError(URUN_DEGISTI);
       // KRA alanları yalnız Kenya'da: Türkiye'de yalnız DEĞİŞEN ve null olmayan KRA değeri reddedilir (birleşmiş satıra
       // bakılmaz: kayıtlı KRA değeri taşıyan eski ürün kaydedilebilir kalır; null'a çekmek serbest)
@@ -768,7 +773,7 @@ export async function urunGuncelle(kisi: KatalogKisisi, subeId: string, id: numb
         await urunGecmisineYaz(tx, kisi, sube.id, r.id, "guncellendi", { alanlar: obur });
       }
       await touchBranchMenu(tx, [sube.id]);
-      const eslesme = tanitildi ? await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler!, [eski.barkod, r.barkod]) : null;
+      const eslesme = tanitildi ? await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler!, [eski, r]) : null;
       return { satir: r, yazildi: true, eslesme };
     });
     return { urun: yanit(sonuc.satir, maliyet), uyarilar: sonuc.yazildi && d.barkod !== undefined ? uyarilar(sonuc.satir.barkod) : [], ...(sonuc.eslesme ? { eslesme: sonuc.eslesme } : {}) };
@@ -806,7 +811,7 @@ export async function urunArsivle(kisi: KatalogKisisi, subeId: string, id: numbe
     await gecmiseYaz(tx, kisi, sube.id, arsiv ? "Perakende ürünü arşivlendi" : "Perakende ürünü arşivden alındı", urunEtiketi(r));
     await urunGecmisineYaz(tx, kisi, sube.id, r.id, arsiv ? "arsivlendi" : "arsivden_alindi");
     await touchBranchMenu(tx, [sube.id]);
-    return { satir: r, eslesme: arsiv ? null : await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler, [r.barkod]) };
+    return { satir: r, eslesme: arsiv ? null : await tanitilanBarkodlariBagla(tx, kisi, sube.id, belgeler, [r]) };
   });
   return { ...yanit(satir, maliyetGorur(kisi.role)), ...(eslesme ? { eslesme } : {}) };
 }

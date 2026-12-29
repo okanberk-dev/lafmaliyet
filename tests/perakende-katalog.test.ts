@@ -370,6 +370,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/sayilmayan-satir.ts",
     // Onaylamadan önce bakılacaklar: Bitir penceresinin örneklerinde yalnız ürünün adı, yalnız onaylayana (docs/MAGAZA-STOK.md § 11)
     "src/server/perakende/onay-noktalari.ts",
+    // Sayımdan sonra tamamlanan belgenin sorusu: yalnız ürünün adı, yalnız onaylayana (docs/MAGAZA-STOK.md § 11)
+    "src/server/perakende/sayim-belgeleri.ts",
     "src/server/actions/stok-belgesi.ts",
     // Mağazanın iç depoları: stok belgesinin kapısını ve işlem geçmişini kullanır; ürün ve katalog okumaz (yalnız depo adı,
     // kodu ve özetin depo dağılımının sayısı); Depolar sayfası ve eylemleri yalnız bu veri katmanını çağırır
@@ -388,6 +390,28 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Eylemleri yalnız bu veri katmanını çağırır; onay ekranı yalnız türlerini okur, yalnız stok.onay'a çizilir
     "src/server/perakende/bolum-sayimi.ts",
     "src/server/actions/bolum-sayimi.ts",
+    // Yanlış okutulan barkodu düzeltme (docs/MAGAZA-STOK.md › Barkodu düzeltme): stok belgesinin kapısı, kilidi ve işlem geçmişi;
+    // üründen kimlik, ad, nitelik, barkod, stok kodu ve birim (fiyat, maliyet ve stok yok), kataloğa yazmaz
+    // (tests/barkod-duzeltme-db.test.ts). Penceresi, listesi ve okutma ekranı yalnız türlerini okur
+    "src/server/perakende/barkod-duzeltme.ts",
+    "src/server/actions/magaza-barkod-duzeltme.ts",
+    "src/components/magaza/barkod-duzelt-penceresi.tsx",
+    "src/components/magaza/duzeltilen-barkodlar.tsx",
+    "src/components/magaza/sayim-ekrani.tsx",
+    // Mağaza'nın bölümleri ve bölüm adları (docs/MAGAZA-STOK.md › Mağaza'nın bölümleri): bölüm adları, son sayım günü ve bölüm
+    // başına adet (fiyat ve maliyet yok); hepsi kişi ve şube kapısından geçer (tests/magaza-bolumu-db.test.ts, magaza-yetkileri-db)
+    "src/server/perakende/yer.ts",
+    "src/server/perakende/yer-toplami.ts",
+    "src/server/perakende/yer-bolumleri.ts",
+    "src/app/panel/magaza/bolumler/page.tsx",
+    // Önceki sayımları toplama: üründen kimlik, ad, nitelik, barkod, birim ve ortak kodlu öbür kalem (fiyat ve maliyet yok);
+    // kapı stok.onay (tests/sayim-topla-db.test.ts). Eylemi ve sayfası yalnız bu veri katmanını çağırır
+    "src/server/perakende/sayim-topla.ts",
+    "src/server/actions/magaza-sayim-topla.ts",
+    "src/app/panel/magaza/sayim/topla/page.tsx",
+    // Ekranı ve belgenin kartı yalnız türlerini okur, yalnız stok.onay'a çizilir
+    "src/components/magaza/sayim-topla.tsx",
+    "src/components/magaza/toplama-belgesi.tsx",
     // Tam depo sayımında hareketi okutmalara karışan ürün: yalnız stok-belgesi.ts ve kacak.ts çağırır; belge, satır ve okutmanın
     // adedi, anı ve bölümü; üründen yalnız ortak kodlu kimlikler, bolum-sayimi.ts üzerinden (tests/tam-sayim-db.test.ts)
     "src/server/perakende/tam-sayim.ts",
@@ -493,6 +517,13 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Mağazanın Bugün kartı (KP-56): stok belgesinin veri katmanından yalnız süren sayım ve taslak belge sayıları (magazaGunu;
     // ürün, fiyat ve katalog okunmaz); kafede, "Tümü"de ve şubesiz kişide veri katmanına inmez (tests/magaza-yetkileri-db.test.ts)
     "src/app/panel/bugun/today-magaza.tsx",
+    // Geçiş günü penceresinin stok uyarısı (docs/ASILPOS.md › Geçiş günü ve mağazanın stoğu): kasanın son özeti, onay bekleyen sayımın
+    // kimliği ve denemenin sürüp sürmediği; ürün ve katalog okumaz. Kafede kapı tabloya inmez (tests/gecis-stok-db.test.ts sorgu günlüğüyle)
+    "src/server/perakende/gecis-stok.ts",
+    // Mağaza'da eksiye düşen ürünün uyarısı (Bugün'ün mağaza kartı ve Stok özeti), kasayı bekleyen belgeleriyle: ürünün kimliği ve adedi,
+    // adı ve fiyatı yok; çağıranlar stoğu açık mağazada okur (tests/gecis-stok-db.test.ts)
+    "src/server/perakende/magaza-eksi.ts",
+    "src/server/sube-islemleri.ts",
     // Zilin mağaza satırları: yalnız "belgede geri alınmamış okutma var" koşulu (okutmasiVar; Bugün'ün kartıyla aynı); ürün
     // okumaz, kapsamda mağaza yoksa mağaza tablosuna sorgu gitmez (tests/magaza-bildirim-db.test.ts)
     "src/server/bell/magaza.ts",
@@ -510,8 +541,12 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "scripts/barkod-kamera-e2e.ts",
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
+    "scripts/magaza-barkod-duzeltme-e2e.ts",
+    "scripts/magaza-okutma-kabugu-e2e.ts",
     "scripts/magaza-bolum-ayirma-e2e.ts",
     "scripts/magaza-bolum-sayimi-e2e.ts",
+    "scripts/magaza-bolumleri-e2e.ts",
+    "scripts/magaza-sayim-topla-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının ürünlerini yazar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
     "scripts/dil-magaza-e2e.ts",
@@ -575,6 +610,14 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Özelliğin yazımı: mağazada stok ya da iç depolar açılıp kapanınca kasaya giden son bilinen yerler için menü işareti
     // (rafOzelligiIsareti; kataloğu okumaz, kafede ek sorgu ve yazım yok: tests/raf-yeri-db.test.ts)
     "src/server/branch-features.ts",
+    // Veritabanı taşımasının provası: bu bilgisayardaki deneme veritabanının boş tablolarına uydurma satır yazar; panel, derleme ve CI
+    // çalıştırmaz (scripts/tasima/deneme.mjs dışında çağıran yok)
+    "scripts/tasima/deneme/doldur.mjs",
+    // Kayıtlı stok kodlarının noktasını temizleme (docs/PERAKENDE-KATALOG.md §10.17): üründen kimlik, ad, kodlar ve sürüm; kaçının
+    // kasaya gittiğini kasanın menü okumasından sayar (maliyet yok). Yalnız stok kodunu yazar. Yalnız elle çalışan betik çağırır
+    // (tests/stok-kodu-duzeltme.test.ts); kafe şubesi katalog okunmadan reddedilir (tests/stok-kodu-duzeltme-db.test.ts)
+    "src/server/perakende/stok-kodu-duzeltme.ts",
+    "scripts/stok-kodu-noktasi.ts",
   ]);
   const dokunur = (f: string) => katalogaDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);

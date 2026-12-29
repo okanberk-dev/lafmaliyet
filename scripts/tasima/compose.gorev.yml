@@ -1,0 +1,54 @@
+# Taşıma görevi (gorev.mjs). Her başlatmada KIP'in söylediği işi bir kez yapar, sonra günlüğü okunabilsin diye bekler; aynı KOSU değeri
+# ikinci kez çalışmaz. Taşıma bitince (KIP=kapat) servis kaldırılır.
+#
+# Doldurulacak yer tutucular (yalnız sunucudaki kopyada, depoda değil):
+#   __DEPO__            herkese açık depo, sahip/ad
+#   __COMMIT__          gorev.mjs'in okunduğu commit (40 hane)
+#   __SHA256__          o commit'teki gorev.mjs'in SHA-256 özeti (64 hane)
+#   __VERITABANI_AGI__  yeni veritabanının Docker ağı
+# Değerler servisin ortam değişkenlerine yazılır: KIP, KOSU, YENI_SUNUCU, KAPI, PANEL_ACIK_ANAHTAR, ESKI_ADRES_MUHURLU. Hiçbiri düz gizli
+# değildir. YEREL_FARKI, DEGISEN_KOPYA ve YENI_SUNUCU_KAYIP olağan akışta boş kalır (gorev.mjs'in başındaki açıklama).
+services:
+  gorev:
+    image: postgres:18-alpine
+    restart: "no"
+    init: true
+    stop_grace_period: 120s
+    mem_limit: 1g
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      KIP: ${KIP:-durum}
+      KOSU: ${KOSU:-}
+      YENI_SUNUCU: ${YENI_SUNUCU:-}
+      KAPI: ${KAPI:-}
+      PANEL_ACIK_ANAHTAR: ${PANEL_ACIK_ANAHTAR:-}
+      ESKI_ADRES_MUHURLU: ${ESKI_ADRES_MUHURLU:-}
+      YEREL_FARKI: ${YEREL_FARKI:-}
+      DEGISEN_KOPYA: ${DEGISEN_KOPYA:-}
+      YENI_SUNUCU_KAYIP: ${YENI_SUNUCU_KAYIP:-}
+      BITINCE: bekle
+    # İnen dosya özeti tutmadan çalışmaz. /gorev/gorev.mjs bağlanmışsa indirilmez, özeti yine denetlenir
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        command -v node >/dev/null || apk add --no-cache nodejs
+        if [ -f /gorev/gorev.mjs ]; then
+          cp /gorev/gorev.mjs /tmp/gorev.mjs
+        else
+          wget -q -T 60 -O /tmp/gorev.mjs https://raw.githubusercontent.com/__DEPO__/__COMMIT__/scripts/tasima/gorev.mjs
+        fi
+        echo "__SHA256__  /tmp/gorev.mjs" | sha256sum -c -
+        exec node /tmp/gorev.mjs
+    volumes:
+      - durum:/durum
+    networks:
+      - veritabani
+
+volumes:
+  durum:
+
+networks:
+  veritabani:
+    external: true
+    name: __VERITABANI_AGI__

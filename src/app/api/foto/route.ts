@@ -8,7 +8,7 @@ import { fotoHata } from "@/lib/foto-hata-metin";
 import { can, READ_ONLY_TEXT } from "@/lib/roles";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { kapsamliRota } from "@/server/auth/istek-tutucusu";
-import { hataYaniti, istekDili } from "@/server/dil";
+import { hataYaniti, istekDili, tasiniyorHataYaniti } from "@/server/dil";
 import { readPhotoFor, type ReadOutcome } from "@/server/photo-read/read";
 import { canUploadPhoto } from "@/server/photo-read/rules";
 import { sameOrigin } from "@/server/same-origin";
@@ -100,7 +100,7 @@ export const POST = kapsamliRota(async function POST(request: NextRequest) {
   } catch (e) {
     if (e instanceof PhotoError) return await hataYaniti(e.message, e.status);
     console.error("[foto] kaydedilemedi", e);
-    return await hataYaniti(yol.kaydedilemedi, 500);
+    return (await tasiniyorHataYaniti(e)) ?? (await hataYaniti(yol.kaydedilemedi, 500));
   }
   let out = NO_READING;
   if (form.get("oku") === "1") {

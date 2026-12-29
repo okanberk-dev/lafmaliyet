@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { useSaatDilimi } from "@/components/dil/dil-saglayici";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useActionTransition } from "@/components/ui/action-error";
@@ -221,6 +222,7 @@ export function SayimBitir({
 export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: CihazVerisi; kisiId: number; dil: SubeDili; geriKalanNotu?: string | null }) {
   const om = onayMetinleri(dil);
   const yerel = dil === "en" ? "en-GB" : "tr-TR";
+  const timeZone = useSaatDilimi();
   const geride = geridekiCihazlar(veri.cihazlar, { cihaz: veri.buCihaz, kisiId, simdi: veri.simdi });
   const etiket = (c: Pick<SayimCihazi, "cihaz" | "cihazAdi">) => cihazEtiketi(c, om.kasa, om.telefon, om.dosya);
   return (
@@ -250,7 +252,7 @@ export function OkutanCihazlar({ veri, kisiId, dil, geriKalanNotu }: { veri: Cih
               {veri.cihazlar.map((c) => {
                 const bu = c.cihaz === veri.buCihaz && c.kisiId === kisiId;
                 const kuyruk = bu ? veri.yerel : c.kuyrukta;
-                const saat = c.sonTemas ? new Date(c.sonTemas).toLocaleTimeString(yerel, { hour: "2-digit", minute: "2-digit" }) : null;
+                const saat = c.sonTemas ? new Date(c.sonTemas).toLocaleTimeString(yerel, { hour: "2-digit", minute: "2-digit", timeZone }) : null;
                 return (
                   <li key={`${c.kisiId ?? 0}:${c.cihaz}`} className="flex flex-col gap-0.5 px-4 py-2.5 text-sm" data-cihaz-satiri={c.cihaz}>
                     <span className="font-medium break-words text-ink">

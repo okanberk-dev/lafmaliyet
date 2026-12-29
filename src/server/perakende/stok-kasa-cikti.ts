@@ -88,10 +88,17 @@ function satirlari(b: Belge, rows: readonly CiktiSatiri[]): { satirlar: unknown[
     };
   }
   // Onaylı sayım: yalnız onaylanan satırlar (sayılan, kasada karşılığı olan, reddedilmemiş, farkı gelmiş); sıfırlanacaklar ayrı.
-  // Bölüm sayımının adedi yalnız bölümlerinkidir: kasaya deponun yeni toplamı (beklenen + fark) gider
-  const satirlar = rows.filter((r) => !r.sayilmadi && !r.kasadaYok && r.karar !== "ret" && r.fark !== null).map((r) => [r.urunId, r.barkod, r.sku, r.kasaBekledi === null ? r.sayilan : r.kasaBekledi + r.fark!, ms(r.ilk ?? r.son), r.fark]);
+  // Bölüm sayımının adedi yalnız bölümlerinkidir: kasaya deponun yeni toplamı (beklenen + fark) gider. Sayılmayan ürünün bitişten
+  // sonra belgeyle çıkan malı bitişte oradaydı: sıfırlanmaz, o adetle bitiş anında sayılmış gider (sayim-belgeleri.ts)
+  const sifirlanir = (r: CiktiSatiri) => b.sayilmayanlar === "sifirla" && r.sayilmadi && r.karar !== "ret" && r.beklenen !== null;
+  const kalan = (r: CiktiSatiri) => (r.fark === null ? 0 : r.beklenen! + r.fark);
+  const satirlar = rows.flatMap((r) => {
+    if (r.sayilmadi) return sifirlanir(r) && kalan(r) > 0 ? [[r.urunId, r.barkod, r.sku, kalan(r), ms(b.bittiAt), r.fark]] : [];
+    if (r.kasadaYok || r.karar === "ret" || r.fark === null) return [];
+    return [[r.urunId, r.barkod, r.sku, r.kasaBekledi === null ? r.sayilan : r.kasaBekledi + r.fark, ms(r.ilk ?? r.son), r.fark]];
+  });
   if (b.sayilmayanlar !== "sifirla") return { satirlar };
-  return { satirlar, sifirla: rows.filter((r) => r.sayilmadi && r.karar !== "ret" && r.beklenen !== null).map((r) => [r.urunId, r.barkod, r.sku, r.beklenen]) };
+  return { satirlar, sifirla: rows.filter((r) => sifirlanir(r) && !(kalan(r) > 0)).map((r) => [r.urunId, r.barkod, r.sku, r.beklenen]) };
 }
 
 /**

@@ -139,11 +139,19 @@ export function kapaliIsaretle(e: unknown): void {
   }
 }
 
-/** Adres yok ya da çözülemiyor (sınıfı `ayar`) */
-export function adresHatasi(ileti: string): Error {
-  const e = Object.assign(new Error(ileti), { code: ADRES_YOK });
-  kapaliIsaretle(e);
-  return e;
+/**
+ * Adres yok, açılamıyor ya da anlaşılmıyor (sınıfı `ayar`; kararı ./adres.ts verir). Ayar hatasıdır, yeniden denemek
+ * düzeltmez. İletisi hangi değişken olduğunu söyler; adresi, parolayı ve mühürlü kutuyu taşımaz
+ */
+export class AdresHatasi extends Error {
+  readonly code = ADRES_YOK;
+  /** Tarayıcıya giden hata kodu: ekran nedeni ondan okur */
+  declare digest?: string;
+  constructor(ileti: string) {
+    super(ileti);
+    this.name = "AdresHatasi";
+    kapaliIsaretle(this);
+  }
 }
 
 /**
@@ -154,7 +162,7 @@ export function istemciKur<T>(kur: () => T): T {
   try {
     return kur();
   } catch {
-    throw adresHatasi("DATABASE_URL okunamadı: geçerli bir veritabanı adresi değil (docs/DEPLOY.md § 4).");
+    throw new AdresHatasi("Veritabanının adresi okunamadı: geçerli bir adres değil (docs/DEPLOY.md § 4).");
   }
 }
 

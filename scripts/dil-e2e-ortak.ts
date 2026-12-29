@@ -7,6 +7,7 @@ import { join } from "node:path";
 import postgres from "postgres";
 
 import { hashPassword } from "../src/server/auth/password";
+import { yalnizBuAdres } from "../src/server/db/adres";
 
 const root = process.cwd();
 
@@ -199,7 +200,7 @@ export async function sunucuAc(klasor: string, port: number, dbUrl: string, secr
   if (await fetch(`http://localhost:${port}/`, { redirect: "manual" }).then(() => true, () => false)) throw new Error(`${port} kapısı dolu: orada çalışan sunucuyu kapatın ya da E2E_PORT verin`);
   const p = spawn(process.execPath, [join(klasor, "node_modules/next/dist/bin/next"), "start", "-p", String(port)], {
     cwd: klasor,
-    env: { ...process.env, DATABASE_URL: dbUrl, AUTH_SECRET: secret, ADMIN_2FA_OPTIONAL: "1", LADMIN_ANA_ADMIN: ASIL_EPOSTA, NODE_ENV: "production", PORT: String(port) },
+    env: { ...process.env, ...yalnizBuAdres(dbUrl), AUTH_SECRET: secret, ADMIN_2FA_OPTIONAL: "1", LADMIN_ANA_ADMIN: ASIL_EPOSTA, NODE_ENV: "production", PORT: String(port) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   p.stderr?.on("data", (d: Buffer) => {

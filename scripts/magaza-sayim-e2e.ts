@@ -36,6 +36,8 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 
 import postgres from "postgres";
+
+import { yalnizBuAdres } from "../src/server/db/adres";
 import { isLocalDbUrl } from "./test-db";
 
 const root = process.cwd();
@@ -338,7 +340,7 @@ async function main() {
   const imzala = (k: Kisi) => session.signSession({ sub: String(k.id), name: k.name, role: k.role, sv: k.sv });
 
   const sql = postgres(DB_URL, { max: 2, onnotice: () => {} });
-  const env = { DATABASE_URL: DB_URL, AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" };
+  const env = { ...yalnizBuAdres(DB_URL), AUTH_SECRET, ADMIN_2FA_OPTIONAL: "1" };
   let sunucu: ChildProcess | null = null;
   const tarayici = await pw.chromium.launch();
   const olcum: Record<string, { p50: number; p95: number; enCok: number; n: number; uzunIs: number }> = {};
@@ -362,6 +364,7 @@ async function main() {
     await ingilizce(m.sayfa, "Sayım aç");
     await duzen(m.sayfa, "Sayım aç 390 px");
     await ekran(m.sayfa, "sayim-ac-390");
+    await m.sayfa.click("[data-kapsam-secenegi='tam'] input");
     await m.sayfa.getByRole("button", { name: "Start count" }).click();
     await m.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge = Number(/(\d+)$/.exec(m.sayfa.url())![1]);
@@ -605,6 +608,7 @@ async function main() {
     await m.sayfa.goto(`${BASE}${SAYIM_YOLU}`, { waitUntil: "networkidle" });
     await m.sayfa.getByRole("link", { name: "Start a count" }).first().click();
     await m.sayfa.waitForURL(/\/panel\/magaza\/sayim\/yeni$/);
+    await m.sayfa.click("[data-kapsam-secenegi='tam'] input");
     await m.sayfa.getByRole("button", { name: "Start count" }).click();
     await m.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge2 = Number(/(\d+)$/.exec(m.sayfa.url())![1]);

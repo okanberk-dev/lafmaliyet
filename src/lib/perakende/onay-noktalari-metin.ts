@@ -6,6 +6,7 @@
  */
 
 import { katalog } from "../dil/katalog";
+import type { SonrakiOrnek } from "./sayim-belgeleri";
 import { sayiYaz } from "./sayim-onay-metin";
 
 const tr = (n: number) => sayiYaz(n, "tr");
@@ -17,6 +18,62 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
     baslik: "Onaylamadan önce bakın",
     /** Onayla kapalıyken yanında */
     isaretleyin: "Onaylamak için yukarıdaki kutuları işaretleyin",
+    yanitlayin: "Onaylamak için yukarıdaki soruyu yanıtlayın",
+    kasayiBekleyin: "Kasa belgeyi uygulayınca onaylayabilirsiniz: birkaç dakika sonra sayfayı yeniden yükleyin",
+    /** Ürünler okutulduktan sonra tamamlanan belge (./sayim-belgeleri.ts); `belge`: "Transfer #8" */
+    sonraki: {
+      /** Ardından belgenin tamamlandığı an */
+      cumle: (belge: string, n: number, adet: number, giris: boolean) => `${belge} ile ${tr(n)} ürün (${tr(adet)} adet) ${giris ? "buraya geldi" : "buradan çıktı"}. Belge, ${n === 1 ? "bu ürün" : "bu ürünler"} okutulduktan sonra tamamlandı:`,
+      soru: "Bu mal sayılan adetlerin içinde mi?",
+      cikis: {
+        evet: "Evet, sayıldı, sonra çıktı",
+        evetAciklama: "Çıkan adet sayılandan düşülür.",
+        hayir: "Hayır, sayılırken burada değildi",
+        hayirAciklama: "Sayılan adet olduğu gibi kalır.",
+      },
+      giris: {
+        evet: "Evet, sayılırken buradaydı",
+        evetAciklama: "Sayılan adet olduğu gibi kalır.",
+        hayir: "Hayır, sayımdan sonra geldi",
+        hayirAciklama: "Gelen adet sayılanın üstüne eklenir.",
+        /** "Evet"in altında: ürünün çıkan malı da soruluyor */
+        gelipGecen: "Gelip sayılmadan yine çıktıysa da bunu seçin.",
+      },
+      /** `bolumde`: rakam yerin toplamıdır, sayılmayan bölümler dahil; çıkan malın sorusu orada başkadır (`bolum.cikis`) */
+      satir: (ad: string, x: SonrakiOrnek, giris: boolean, bolumde?: boolean) => {
+        const disarida = bolumde ? "bu ürünü baştan saymanız gerekir" : "bu ürün sayımın dışında kalır, sayım stoğunu değiştirmez";
+        const adet = (n: number) => `${bolumde ? "toplam " : ""}${tr(n)}`;
+        // Öbür belge yanıtsızken rakamı çıkmayan yanıt yanlış değildir: "baştan sayın" demek kişiyi öbür yanıta iterdi
+        const yok = x.degisebilir ? "sonuç bu ürünün öbür belgesine bağlıdır" : disarida;
+        const kalir = (yanit: string, n: number | null) => `${yanit} derseniz ${n === null ? yok : `${adet(n)} kalır`}`;
+        const [evet, hayir] = bolumde && !giris ? [x.disindaysa, x.icindeyse] : [x.icindeyse, x.disindaysa];
+        const sonuc = evet !== null && hayir !== null ? `Evet derseniz ${adet(evet)}, ${kalir("Hayır", hayir)}` : `${kalir("Evet", evet)}. ${kalir("Hayır", hayir)}`;
+        return `${ad}: sayılan ${tr(x.sayilan)}, ${giris ? "gelen" : "çıkan"} ${tr(x.adet)}. ${sonuc}.${x.degisebilir && (evet !== null || hayir !== null) ? " Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir." : ""}${x.sorulmayan ? ` Okutulduktan sonra başka belgeyle ${x.sorulmayan > 0 ? "gelen" : "çıkan"} ${tr(Math.abs(x.sorulmayan))} adet de bu hesabın içinde.` : ""}`;
+      },
+      /** Seçeneğin altında: bu yanıtla sayımın dışında kalacak `n` ürün, belgedeki `hepsi` üründen */
+      disarida: (n: number, hepsi: number) => (n < hepsi ? `${tr(n)} ürün sayımın dışında kalır, sayım stoğunu değiştirmez.` : `${n === 1 ? "Bu ürün" : "Bu ürünler"} sayımın dışında kalır, sayım stoğunu değiştirmez.`),
+      /** Bölüm sayımının onayında soruların kutusu */
+      bolum: {
+        baslik: (n: number, yanitsiz: boolean) => (!yanitsiz ? `Ürünler okutulduktan sonra tamamlanan ${n === 1 ? "belge" : "belgeler"}` : n === 1 ? "Önce bu belgeyi yanıtlayın" : `Önce bu ${tr(n)} belgeyi yanıtlayın`),
+        aciklama: "Yanıtınız aşağıdaki adetleri değiştirir.",
+        /** Mal sayılmayan bir bölümden de çıkmış olabilir: sayılanların içinde değildir ama sayılan bölümün eksiğini de açıklamaz */
+        cikis: {
+          soru: "Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı?",
+          evet: "Evet, sayılırken çıkmıştı",
+          evetAciklama: "Sayılan adet olduğu gibi kalır.",
+          hayir: "Hayır, sonra çıktı ya da sayılmayan bir yerdeydi",
+          hayirAciklama: "Çıkan adet toplamdan düşülür.",
+        },
+        gelisHayir: "Hayır, sonra geldi ya da sayılmayan bir yere kondu",
+        gelisHayirAciklama: "Gelen adet toplama eklenir.",
+        /** Seçeneğin altında: bu yanıtla baştan sayılacak `n` ürün, belgedeki `hepsi` üründen */
+        bastan: (n: number, hepsi: number) => (n < hepsi ? `${tr(n)} ürünü baştan saymanız gerekir.` : `${n === 1 ? "Bu ürünü" : "Bu ürünleri"} baştan saymanız gerekir.`),
+      },
+      fazla: (n: number) => `ve ${tr(n)} ürün daha`,
+      /** Yanıt sayılan adedin doğru kalmasını belgenin kasada uygulanmasına bağlıyor */
+      bekliyor: "Kasa bu belgeyi henüz uygulamadı. Kasa uygulayınca sayımı onaylayabilirsiniz: birkaç dakika sonra sayfayı yeniden yükleyin. Belge yanlışsa geri çekin, soru kalkar.",
+    },
+    sifirlaBekler: "Sayılmayan ürünlerden bazıları sayımdan sonra bir belgeyle çıktı ve kasa o belgeyi henüz uygulamadı. Kasa uygulayınca Sıfırla'yla onaylayabilirsiniz: birkaç dakika sonra sayfayı yeniden yükleyin. Belge yanlışsa geri çekin.",
     azalan: {
       cumle: (n: number, dusen: number) => `${tr(n)} ürünün stoğu azalacak (${tr(dusen)} adet). ${n === 1 ? "Daha önce sayılmış ya da belgeyle gelmişti." : "Bu ürünler daha önce sayılmış ya da belgeyle gelmişti."}`,
       oneri: "Malın bir kısmı başka raftaysa Saymaya devam'a dokunup onu da okutun. Gerçekten satıldıysa ya da kaybolduysa onaylayın.",
@@ -87,6 +144,51 @@ export const onayNoktalariMetni = katalog("onaylamadan önce bakılacaklar", {
   en: {
     baslik: "Check before you approve",
     isaretleyin: "Tick the boxes above to approve",
+    yanitlayin: "Answer the question above to approve",
+    kasayiBekleyin: "You can approve once the till has applied the document: reload the page in a few minutes",
+    sonraki: {
+      cumle: (belge, n, x, giris) => `${belge} ${giris ? "brought in" : "took out"} ${urun(n)} (${adet(x)}). It was completed after ${n === 1 ? "this product was" : "these products were"} scanned:`,
+      soru: "Are these goods included in the counted figures?",
+      cikis: {
+        evet: "Yes, they were counted and left afterwards",
+        evetAciklama: "What left is taken off the counted figure.",
+        hayir: "No, they were already gone when we counted",
+        hayirAciklama: "The counted figure stays as it is.",
+      },
+      giris: {
+        evet: "Yes, they were already here when we counted",
+        evetAciklama: "The counted figure stays as it is.",
+        hayir: "No, they arrived after the count",
+        hayirAciklama: "What arrived is added to the counted figure.",
+        gelipGecen: "Choose this too if they arrived and left again before we counted.",
+      },
+      satir: (ad, x, giris, bolumde) => {
+        const disarida = (yanit: string) => (bolumde ? `${yanit} means you need to count this product again` : `${yanit} leaves this product out of the count: the count doesn't change its stock`);
+        const kalir = (yanit: string, n: number | null) => (n === null ? (x.degisebilir ? `If ${yanit}, the result depends on this product's other document` : disarida(yanit)) : `${yanit} leaves ${sayiYaz(n, "en")}${bolumde ? " in total" : ""}`);
+        const [evet, hayir] = bolumde && !giris ? [x.disindaysa, x.icindeyse] : [x.icindeyse, x.disindaysa];
+        const ayrac = evet === null ? ". " : ", ";
+        return `${ad}: counted ${sayiYaz(x.sayilan, "en")}, ${giris ? "arrived" : "left"} ${sayiYaz(x.adet, "en")}. ${kalir("Yes", evet)}${ayrac}${kalir("No", hayir)}.${x.degisebilir && (evet !== null || hayir !== null) ? " Answering this product's other document can change this figure." : ""}${x.sorulmayan ? ` This includes ${sayiYaz(Math.abs(x.sorulmayan), "en")} that ${x.sorulmayan > 0 ? "arrived" : "left"} with another document after scanning.` : ""}`;
+      },
+      disarida: (n, hepsi) =>
+        n < hepsi ? `${urun(n)} will be left out of the count: the count doesn't change ${n === 1 ? "its" : "their"} stock.` : `${n === 1 ? "This product is" : "These products are"} left out of the count: the count doesn't change ${n === 1 ? "its" : "their"} stock.`,
+      bolum: {
+        baslik: (n, yanitsiz) => (!yanitsiz ? `${n === 1 ? "Document" : "Documents"} completed after scanning` : n === 1 ? "Answer this document first" : `Answer these ${sayiYaz(n, "en")} documents first`),
+        aciklama: "Your answer changes the figures below.",
+        cikis: {
+          soru: "Did these goods leave the counted sections before we counted?",
+          evet: "Yes, they were already gone when we counted",
+          evetAciklama: "The counted figure stays as it is.",
+          hayir: "No, they left afterwards or were somewhere we didn't count",
+          hayirAciklama: "What left is taken off the total.",
+        },
+        gelisHayir: "No, they arrived afterwards or went somewhere we didn't count",
+        gelisHayirAciklama: "What arrived is added to the total.",
+        bastan: (n, hepsi) => (n < hepsi ? `You need to count ${urun(n)} again.` : `You need to count ${n === 1 ? "this product" : "these products"} again.`),
+      },
+      fazla: (n) => `and ${sayiYaz(n, "en")} more ${n === 1 ? "product" : "products"}`,
+      bekliyor: "The till hasn't applied this document yet. You can approve the count once it has: reload the page in a few minutes. If the document is wrong, withdraw it and this question goes away.",
+    },
+    sifirlaBekler: "Some of the products that weren't counted left with a document after the count, and the till hasn't applied that document yet. You can approve with Set to zero once it has: reload the page in a few minutes. If the document is wrong, withdraw it.",
     azalan: {
       cumle: (n, dusen) => `Stock goes down for ${urun(n)} (${adet(dusen)}). ${n === 1 ? "It was" : "They were"} counted before or came in with a document.`,
       oneri: "If more of the goods lie on another shelf, tap Reopen count and scan them too. If they were really sold or lost, approve.",

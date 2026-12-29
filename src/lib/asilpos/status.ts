@@ -7,6 +7,7 @@ import { KASA_SUBE_KIMLIGI } from "./kasa-yollari";
 
 import { VARSAYILAN_DIL, type Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import type { IsTuru } from "@/lib/sube-tipi";
 import { paraBirimiAdi } from "@/lib/yabanci-rapor";
 import { addDays, dayLocativeTR, dayMonthTR } from "@/lib/reminders";
 
@@ -335,6 +336,8 @@ export interface AsilposCardInput {
    * (Şube ayarları ya da kurulum kodu). Verilmezse eski kurulum (true)
    */
   secretLegacy?: boolean;
+  /** Şubenin iş türü: mağazanın eski kasası olmadı, cümleler ondan söz etmez. Verilmezse kafe */
+  isTuru?: IsTuru;
   switchDay: string | null;
   /** İş günü */
   today: string;
@@ -408,8 +411,8 @@ export function isFreshRejection(e: AsilposRejection, ok: AsilposOk | null): boo
 }
 
 /**
- * Kartın özeti. Sakin dil (sahibin 26 Ekim kararı): kurulmamış bağlantı ve seçilmemiş geçiş günü hata değildir, kasa
- * ModPOS'tur. Rozet bağlantının durumudur; kırmızı yalnız geçiş günü seçili ama bağlantı kapalıyken (AsilPOS günleri
+ * Kartın özeti. Sakin dil (sahibin 26 Ekim kararı): kurulmamış bağlantı ve seçilmemiş geçiş günü hata değildir, kafede kasa
+ * ModPOS'tur (mağazanın eski kasası olmadı). Rozet bağlantının durumudur; kırmızı yalnız geçiş günü seçili ama bağlantı kapalıyken (AsilPOS günleri
  * gelemez). Retler kartta ayrı kutulardadır (açık günlü ret ve taze güne bağlanamayan ret kırmızı, elle gönderim
  * bekleyen turuncu); telefonda kapalı özetin başına yazılır. Metinler okuyanın dilinde; asistan ve konsol sihirbazları
  * Türkçesini okur (dil verilmez).
@@ -442,6 +445,7 @@ export function asilposCardSummary(c: AsilposCardInput, dil: Dil = VARSAYILAN_DI
 
 function summaryOf(c: AsilposCardInput, dil: Dil): Omit<AsilposCardSummary, "dayRejections" | "undated" | "alerts" | "short"> {
   const m = asilposDurumMetin(dil).ozet;
+  const eskiKasa = c.isTuru !== "perakende";
   const lines: string[] = [];
   const last = c.lastDay ? m.sonGun(dayText(c.lastDay.date, c.today, dil), c.lastDay.zNo, ortakBicim(dil).tarihSaat(c.lastDay.receivedAt)) : null;
 
@@ -459,7 +463,7 @@ function summaryOf(c: AsilposCardInput, dil: Dil): Omit<AsilposCardSummary, "day
     }
     if (c.secretProblem !== "missing") lines.push(m.anahtar.kapali(capital(problem, dil)));
     if (c.totalDays) lines.push(m.saklanan(c.totalDays));
-    return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: m.kurulmadi, headline: m.henuzKurulmadi, lines, raporNotu: null };
+    return { tone: c.secretProblem === "missing" ? "gray" : "amber", badge: m.kurulmadi, headline: m.henuzKurulmadi(eskiKasa), lines, raporNotu: null };
   }
 
   let tone: CardTone;
@@ -469,13 +473,13 @@ function summaryOf(c: AsilposCardInput, dil: Dil): Omit<AsilposCardSummary, "day
   if (!c.switchDay) {
     tone = "green";
     badge = m.bagli;
-    headline = c.totalDays ? m.bagliDeneme : m.bagliGelmedi;
+    headline = c.totalDays ? m.bagliDeneme : m.bagliGelmedi(eskiKasa);
     if (last) lines.push(last);
     if (c.totalDays) lines.push(m.denemeGunleri(c.totalDays));
   } else if (c.switchDay > c.today) {
     tone = "blue";
     badge = m.gecisBekliyor;
-    headline = m.gecisGunu(dayMonthYearTR(c.switchDay, dil), String(daysUntilText(c.switchDay, c.today, dil)));
+    headline = m.gecisGunu(dayMonthYearTR(c.switchDay, dil), String(daysUntilText(c.switchDay, c.today, dil)), eskiKasa);
     if (last) lines.push(last);
     if (c.trialDays) lines.push(m.denemeGunleri(c.trialDays));
   } else {

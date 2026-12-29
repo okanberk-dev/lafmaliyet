@@ -25,9 +25,11 @@ import type { SozlukYaniti } from "@/lib/perakende/sayim-sozluk";
 import { BELGE_KAPALI, BELGE_TURLERI, OKUTMA_RED_NEDENLERI, okutmaBarkodu, type OkutmaGirdisi, type OkutmaRedNedeni } from "@/lib/perakende/stok-belgesi";
 import { can, isAdmin } from "@/lib/roles";
 import { isTuruOf } from "@/lib/sube-tipi";
+import { tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { KAPSAM_METINLERI } from "@/lib/yonetici-kapsami";
 import { getCurrentUser, kapsamKapisi } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
+import { tasiniyorMu, tasiniyorYaniti } from "@/server/db/tasiniyor";
 import { istekDili } from "@/server/dil";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import { sameOrigin } from "@/server/same-origin";
@@ -141,6 +143,8 @@ async function kapiyla(fn: () => Promise<Response>): Promise<Response> {
   try {
     return await fn();
   } catch (e) {
+    // Panel taşınıyor: okutmalar telefonda bekler, sonra yeniden gönderilir
+    if (tasiniyorMu(e)) return tasiniyorYaniti(e, { hata: "sunucu", metin: tasiniyorMetin(await istekDili()).ileti })!;
     if (e instanceof KapiHatasi) return await hataYaniti(e.kod, e.message);
     if (e instanceof UserError) {
       const k = koduOf(e);
@@ -214,6 +218,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
             sonuclar.push({ id, durum: x.durum === "yinelenen" ? "yinelenen" : x.urunId == null ? "bilinmeyen" : "yazildi", urunId: x.urunId });
             if (x.urunId != null) urunIds.add(x.urunId);
           }
+          for (const x of r.ekUrunler ?? []) urunIds.add(x);
           for (const x of r.reddedilen) sonuclar.push({ id: asil.get(x.id) ?? x.id, durum: "reddedildi", kod: x.neden, metin: x.metin });
           for (const o of gecerli) {
             const k = okutmaBarkodu(o.barkod);
@@ -233,6 +238,7 @@ export async function olaylariAl(request: Request): Promise<Response> {
           sonuclar.push({ id: ids.find((i) => i.toLowerCase() === x.id) ?? x.id, durum: x.durum === "yinelenen" ? "yinelenen" : x.urunId == null ? "bilinmeyen" : "yazildi", urunId: x.urunId });
           if (x.urunId != null) urunIds.add(x.urunId);
         }
+        for (const x of r.ekUrunler ?? []) urunIds.add(x);
       } catch (e) {
         if (!(e instanceof UserError)) throw e;
         if ([BELGE_YOK, STOK_PERAKENDE_DEGIL, STOK_KAPALI, STOK_SUBE_KAPALI, STOK_BASKA_SUBE].includes(e.message)) throw e;

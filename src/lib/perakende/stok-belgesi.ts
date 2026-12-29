@@ -376,7 +376,7 @@ const sayimBolumleriSemasi = z
   .transform((l) => [...new Set(l)]);
 
 /**
- * Yeni belge: sayım (tam, kategori ya da bir deponun bölümleri), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
+ * Yeni belge: sayım (tam, kategori ya da bir yerin bölümleri), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da depo transferi (Nereden, Nereye).
  * `depo`: mal kabulde giriş yeri, çıkışta çıkış yeri, sayımda sayılan yer, transferde kaynak; `hedefDepo` yalnız transferde.
  * Yoksa Mağaza. Deponun şubesi, arşivi ve kasanın seviyesi veri katmanında (src/server/perakende/stok-belgesi.ts belgeAc)
  */
@@ -388,7 +388,7 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
         tur: z.literal("sayim"),
         kapsam: z.enum(KAPSAMLAR, { message: magazaHata.tr.belge.kapsam }),
         kategoriler: kategorilerSemasi.optional(),
-        /** Deponun sayılacak bölümleri (`kapsam` "bolum"; `kategoriler`'le birlikte verilmez) */
+        /** Yerin sayılacak bölümleri (`kapsam` "bolum"; `kategoriler`'le birlikte verilmez) */
         bolumler: sayimBolumleriSemasi.optional(),
         acilis: z.boolean({ message: magazaHata.tr.belge.acilis.evetHayir }).optional(),
         depo: depoAlani,
@@ -397,7 +397,6 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
       .strict()
       .superRefine((v, ctx) => {
         if (v.bolumler && (v.kapsam !== "bolum" || v.kategoriler)) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.bolumSayimi.kapsam });
-        if (v.bolumler && v.depo === null) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.bolumSayimi.depoSec });
         if (v.kapsam === "bolum" && !v.bolumler && !v.kategoriler?.length) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.kategoriEnAz });
         if (v.kapsam === "tam" && v.kategoriler?.length) ctx.addIssue({ code: "custom", message: magazaHata.tr.belge.tamdaKategori });
         if (v.acilis && v.kapsam !== "tam") ctx.addIssue({ code: "custom", message: ACILIS_TAM });
@@ -450,6 +449,9 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
   { message: magazaHata.tr.belge.turSec },
 );
 export type BelgeAcmaGirdisi = z.input<typeof belgeAcmaSemasi>;
+
+/** Açma isteğinin işlem numarası (src/lib/perakende/acma-islemi.ts) */
+export const acmaIslemiSemasi = z.uuid({ message: magazaHata.tr.belge.bilgiGecersiz }).transform((v) => v.toLowerCase());
 export type BelgeAcma = z.output<typeof belgeAcmaSemasi>;
 
 /** Not zorunlu çıkış nedenleri (KP-49): diğer ve kayıp */
@@ -515,8 +517,13 @@ export const okutmaSemasi = z
       .refine((v) => v !== 0, { message: magazaHata.tr.belge.okutma.adetSifir }),
     geriAlinan: olayKimligi.nullable().optional().transform((v) => v ?? null),
     bolum: istegeBagliMetin("bolum", BOLUM_EN_COK),
-    /** Deponun bölümü: sayı seçilen bölüm, null bölümsüz (seçildi), yok: belgenin varsayılanı. Tanınmayan bölüm okutmayı düşürmez */
+    /**
+     * Yerin bölümü: sayı seçilen bölüm, null bölümsüz (seçildi), yok: belgenin varsayılanı. Tanınmayan bölüm okutmayı düşürmez. Sayımda
+     * null ile gelen `bolum` telefonda yeni yazılmış bölüm adıdır, numarası henüz yok: sunucu adıyla bulur ya da ekler
+     */
     bolumId: z.custom<number>(bolumKimligiMi, { message: BOLUM_YOK }).nullable().optional(),
+    /** Telefonda listeden seçilip sayıma daha katılmamış kayıtlı bölüm: okutma bölümünü (`bolumId`) sayıma da katar. Kasa göndermez */
+    sayimaKat: z.literal(true).optional(),
     not: istegeBagliMetin("not", 200),
     zaman: isoAn("okutma"),
   }, { message: magazaHata.tr.belge.okutma.liste })
@@ -558,7 +565,8 @@ export type OkutmaGonderimi = z.output<typeof okutmaGonderimiSemasi>;
  * Ürün tanıtılınca (yeni ürün, barkod ya da birim değişikliği, içe aktarma) bekleyen okutmaların sonucu: ürüne bağlanan okutma,
  * belge ve ürün sayısı; `kapali` kapanmış (onaylandı, uygulandı) belgede kalıp stoğa girmeyen kodlar (`kapaliFazla`: listeye
  * sığmayanlar); `adetsiz` ürünü adetle satılmadığı (metre, kilo) için eşleşmeyip açık belgede bekleyen kodlar (yoksa alan
- * yok). Adet, beklenen ve stok yoktur (kör sayım)
+ * yok); `bekleyen` daha önce eşleşmişken barkodu ürününden kalktığı için yeniden bekleyen okutma sayısı (yoksa alan yok).
+ * Adet, beklenen ve stok yoktur (kör sayım)
  */
 export interface EslesmeSonucu {
   okutma: number;
@@ -566,8 +574,11 @@ export interface EslesmeSonucu {
   urun: number;
   kapali: { barkod: string; belgeId: number; tur: BelgeTuru }[];
   kapaliFazla: number;
+  /** Kapanmış belgelerden en az biri önceki sayımların toplamasında seçilebilen sayım; değilse alan yok */
+  toplanir?: true;
   adetsiz?: string[];
   adetsizFazla?: number;
+  bekleyen?: number;
 }
 
 /** Okutmanın normalleştirilmiş barkodu (katalogla eşleşen hal; kasanın `barkodYaz`'ı) */
@@ -585,5 +596,6 @@ export const OKUTMA_RED_NEDENLERI = {
   geri_alma_geri_alinmaz: magazaHata.tr.belge.red.geriAlmaGeri,
   barkod_uzun: magazaHata.tr.belge.red.barkodUzun(BARKOD_EN_COK),
   toplam_cok: magazaHata.tr.belge.red.toplamCok(SATIR_TOPLAM_EN_COK),
+  okutma_bolundu: magazaHata.tr.belge.red.bolundu,
 } as const;
 export type OkutmaRedNedeni = keyof typeof OKUTMA_RED_NEDENLERI;

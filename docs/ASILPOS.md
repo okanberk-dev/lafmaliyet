@@ -157,7 +157,8 @@ Gövde katı JSON, en çok 256 KB. Tutarlar günün para biriminin ana biriminde
   düşürürdü). Ortak örnekler: altın gövde `tests/fixtures/asilpos-gun.golden.json` ve kabul günü
   `tests/fixtures/kabul-gunu-2026-11-22.json` (ikisi de AsilPOS'taki aynı adlı / karşılığı dosyanın bayt bayt kopyası).
 - **Denetim sırası:** anahtar yoksa `503 {"error":"not_configured"}` (veritabanı kapalı, anahtarlar okunamıyorsa
-  `500 {"error":"server_error"}`: kasa günü saklar, yeniden gönderir); gövde 256 KB'tan büyükse
+  `500 {"error":"server_error"}`; panel yeni sunucusuna taşınırken yazılamıyorsa `503 {"error":"tasiniyor"}` ve
+  `Retry-After`: kasa ikisinde de günü saklar, yeniden gönderir); gövde 256 KB'tan büyükse
   `413 {"error":"too_large"}`; imza yok, yanlış ya da 5 dakikadan eski / ileriyse `401 {"error":"unauthorized"}`
   (ayrıntı verilmez); gövde sözleşmeye uymazsa `400 {"error":"invalid","field":"lines.3.qty"}` (ilk sorunlu alanın
   yolu; gövde okunamazsa `body`); kasa başka şubeye ayarlıysa `409 wrong_branch` (aşağıda "Şubeler"); para birimi
@@ -1659,7 +1660,9 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
   okutmaz, yalnız önbellek `POS_KEYS_RELOAD_MS`'tan (10 sn) eskiyse bir kez yeniden okunur. Anahtarı kaydeden örnekte
   önbellek hemen düşer; anahtarlar okunamazsa (veritabanı kapalı) uç `500 server_error` döner, `503 not_configured` yalnız
   gerçekten anahtar yokken: kasa ikisinde de isteği saklayıp yeniden dener, ama 503'ü "bağlantı panelde kapalı / anahtar
-  tanımlı değil" diye gösterir. Deneme: `tests/veritabani-kapali-sunucu.test.ts` (bütün imzalı uçlar),
+  tanımlı değil" diye gösterir. Panel taşınırken eski veritabanı salt okunurdur, yazan uç `503 tasiniyor` ve `Retry-After`
+  döner ([planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 3); kasa isteği saklar, sonra yeniden dener. Deneme:
+  `tests/veritabani-kapali-sunucu.test.ts` (bütün imzalı uçlar),
   `tests/sube-ayarlari-2-db.test.ts` (iki örnek, aynı anahtarın reddi), `tests/asilpos-sube-db.test.ts` (her anahtar
   kendi şubesi).
 - **Hiçbir veri yazılmaz ya da silinmez:** ayar yalnız okuyanları değiştirir; geri almak günü değiştirmek ya da
@@ -1679,6 +1682,35 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
 - Müdür ve öbür yöneticiler nedeni Kasa raporu'nda okur, asıl yönetici günü nereye gireceğini ([KASA-RAPORU.md](KASA-RAPORU.md) › Geçiş günü girilmemiş mağaza).
 - "Tümü"nün geçiş günü yalnız ana para birimindeki kasalardan okunur: yabancı para birimli şubenin günü kafelerin ay ekranını
   oynatmaz (`src/server/data/dataset.ts`).
+
+### Geçiş günü ve mağazanın stoğu
+
+Geçiş günü stoğu değiştirmez ve satışı durdurmaz: satış Mağaza'dan düşer, orada yoksa eksiye iner ([MAGAZA-STOK.md › Mağaza'da
+eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)). Stoğu açık mağazada onay penceresi (Şube işlemleri ve "Şubeyi AsilPOS'a
+geçir" sihirbazı) gün seçilirken bu yüzden uyarır; gün kaldırılırken uyarı yoktur:
+
+| Uyarı | Ne zaman | Açık onay |
+|---|---|---|
+| Mağaza'nın stoğu 0 | Kasanın son özetinde Mağaza'da stoğu olan ürün yok; özetin anı ve iç depodaki adet yazılır. Kasayı bekleyen belge varsa o yazılır (aşağıda) | ister |
+| Kasa stok durumunu henüz bildirmedi | Hiç özet yok | ister |
+| Sayım onay bekliyor | `incelemede` sayım var (zilin kuralı); numarasıyla | ister |
+| Kasa hâlâ deneme kipinde | Kasanın son bildirimi denemeden ([MAGAZA-STOK.md › Deneme sürerken uyarı](MAGAZA-STOK.md#deneme-sürerken-uyarı)): denemede kapanan günler panele gelmez | istemez |
+
+Açık onay kutusu işaretlenmeden Kaydet kapalıdır; gün yasaklanmaz, sunucu ayrıca denetlemez.
+
+- **Okunan özet:** kasanın gerçek özeti. Deneme özeti yalnız şubenin kayıtlı kasası denemedeyken ya da gerçek özet hiç yokken okunur; şubedeki
+  ikinci bir kasanın denemesi canlı kasanın stoğunun yerine geçmez.
+- **İç depolar kapalıysa** sayı, Stok özeti'ndeki gibi toplamladır: iç depodaki adet ayrılmaz, açılamayacak bir transfer istenmez.
+- **Kasayı bekleyen belge:** Mağaza'nın stoğu 0'ken Mağaza'ya tamamlanmış depo transferi ya da mal kabul, bitmiş ya da onaylanmış Mağaza sayımı
+  varsa pencere işi yeniden istemez; "Transfer #12 tamamlandı, kasanın uygulaması bekleniyor" der ve belgeyi yeni sekmede açar. Transferden sonra iç
+  depoda kalacak adet ayrıca yazılır. İç depoya giren belge (mal kabul ya da iç deponun sayımı) yeriyle yazılır: "Mal kabul #13 (Arka depo)
+  tamamlandı, kasanın uygulaması bekleniyor. Kasa uygulayınca iç depoda 50 adet olacak: satıştan önce depo transferiyle Mağaza'ya taşıyın." Farkı
+  hesaplanan iç depo sayımının adedi bilinmez, onaydan sonra transfer istenir. Stok hâlâ 0 olduğu için açık onay yine istenir. Kural Bugün ve Stok özeti'yle ortaktır ([MAGAZA-STOK.md › Mağaza'da
+  eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)).
+
+Kafede ve stoğu kapalı mağazada uyarı da sorgu da yoktur. Kural `src/lib/asilpos/gecis-stok.ts`, okuyan
+`src/server/perakende/gecis-stok.ts`, çizen `src/components/sube-islemleri/gecis-stok.tsx`. Testler: `tests/gecis-stok.test.ts`,
+`tests/gecis-stok-db.test.ts` (`GECIS_STOK_TEST_DATABASE_URL`).
 
 ### Şubeler (çok şube, 27 Kasım 2026)
 
@@ -1827,6 +1859,8 @@ okunamayan 400) son başarılı gönderimden yeniyse kırmızı, değilse gri "�
   seçilmedi: AsilPOS günleri saklanıyor (deneme)." · "Geçiş günü 10 Kasım 2026 (4 gün sonra). O güne kadar
   kasa eski kasa." · "Kasa AsilPOS (10 Kasım'dan beri)." ve son gün sonu. Kırmızı yalnız geçiş günü seçili ama anahtar
   yokken ("AsilPOS günleri gelemez"). Anahtar 32 karakterden kısa ya da sitenin anahtarıyla aynıysa nedeni yazılır.
+- Mağazanın eski kasası olmadı (`isTuru`): kartı eski kasadan söz etmez, "Henüz kurulmadı." der, geçiş gününü beklerken "O güne kadar gelen günler deneme
+  sayılır." yazar.
 - Güne göre açık retler (kırmızı, her biri kendi kutusunda, en yeni gün önce) ve metni; 409'da, gün hâlâ reddeden Z ile
   kayıtlıysa **Bu günün AsilPOS kaydını sil**. Silinen gün "AsilPOS'tan Gönder bekleniyor" (turuncu) olur, AsilPOS'tan
   gelince kalkar. Güne bağlanamayan son ret ayrı kutuda. Telefonda kapalı özetin başına yazılır ("7 Kasım gönderimi
@@ -3703,6 +3737,7 @@ Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/
 | `400 invalid` + `field` | Gövde sözleşmeye uymuyor; `field` ilk sorunlu alanın yolu (`date`: ileri ya da bozuk gün, `lines.5.posName`: aynı ad iki kez). AsilPOS kendisi yeniden denemez: düzeltilince AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder. Kart o günün reddini alanıyla, gün yeniden gelene kadar gösterir |
 | `409 z_conflict` + `date`, `zNo` | O güne panelde başka bir Z no ile (`zNo`) yazılmış gün sonu var; hiçbir şey yazılmadı, yeniden deneme de 409 alır. Bir tarihte bir Z olur: paneldeki doğruysa AsilPOS'taki fazla günü düzeltin; AsilPOS'taki doğruysa yönetici Ayarlar › AsilPOS (kasa)'da **Bu günün AsilPOS kaydını sil**'e basar (parolayla; o günün özeti ve satırları tek işlemde silinir), **sonra AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder'e basılır** (AsilPOS reddedilen günü kendisi yeniden denemez). Kart reddi gününe göre iki Z'siyle, silindikten sonra "AsilPOS'tan Gönder bekleniyor" diye gösterir |
 | `500 server_error` | Panel yazamadı (veritabanı); AsilPOS yeniden dener. Sürüyorsa Vercel günlüğünde `[asilpos]` |
+| `503 tasiniyor` | Panel yeni sunucusuna taşınıyor, birkaç dakika kayıt almaz; AsilPOS yeniden dener, bir şey yapılmaz |
 | Günlükte `[asilpos] okunamayan alanlar yazılmadı: <gün> okc (provider: invalid_type)` | Gün yazıldı ama `okc` alanı sözleşmeye uymadığı için yazılmadı (satır alan adını ve zod hata yolu ile kodunu söyler, DEĞER yazmaz). `okc` yoksa raporda yazarkasa rakamları ve Z no eksik görünür; AsilPOS düzeltilince günü yeniden gönderin |
 | Günlükte `[asilpos] okc.provider tanınmıyor, diger sayıldı` | AsilPOS panelin tanımadığı bir yazarkasa adı gönderdi: gün ve `okc` yazıldı, sağlayıcı `diger`, ham ad `providerRaw`'da. Ayrı mali Z basan cihazsa (`zReport: true`) Z fotoğrafı istenir; ada özel metin için sağlayıcı `OKC_PROVIDERS`'a eklenir |
 | Tuzla'nın geçmiş günlerinde yazarkasa alanı ve "Yazarkasa: AsilPOS'ta cihaz belgesi yok" notu | TK1 düzeltmesinden önce gelen Tuzla günlerinde `provider: "tokenkablo"` panelce tanınmıyor, `okc` yazılmadı ve sürüm geçmişine de girmedi. Panel bunu kendiliğinden geri getiremez: o günler için **kasadan yeniden gönderim gerekir** (AsilPOS'ta Kasa › Geçmiş günler › o günün Z raporu › Gönder). Bundan sonraki günler kendiliğinden tam gelir |

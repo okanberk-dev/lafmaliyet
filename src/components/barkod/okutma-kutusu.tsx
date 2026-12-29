@@ -76,6 +76,8 @@ export interface OkutmaKutusuProps {
   autoFocus?: boolean;
   /** Değişince kutu odağı geri alır (kişi başka bir kutuya yazmıyor ve klavyeyle gezinmiyorsa): açık kalan kutuda dize biçimindeki okutma kaybolmasın */
   odakAni?: number;
+  /** Kutu bir `Dialog`'un içinde: pencere açılınca odağı (dokunmatikte de) bu kutuya verir */
+  pencerede?: boolean;
   /** "Kamerayla okut" düğmesi (KP-47b; varsayılan false): yalnız okuyucunun etkin olduğu mağaza ekranlarında */
   kamera?: boolean;
   /** Kamera şimdilik beklesin: yalnız düğmesi (ve penceresi) kalkar, kutu aynı öğe kalır; dinleyicileri ve odağı kaybolmaz */
@@ -87,6 +89,10 @@ export interface OkutmaKutusuProps {
   kameraGorunumu?: KameraGorunumu;
   /** Okutma ekranı: cihazın "Bu cihazda kamerayla okut" seçeneği açıksa pencere sayfa açılınca kendiliğinden açılır */
   kameraOtomatik?: boolean;
+  /** Kutu bir pencerede: kamera sayfayı yeniden yüklerse ekranınki değil bu kutununki açılır (kamera-anahtar.ts › kameraYeri) */
+  kameraYeri?: string;
+  /** Kutunun erişilebilir adı (varsayılan "Barkod okut") */
+  ad?: string;
   disabled?: boolean;
   id?: string;
   className?: string;
@@ -136,10 +142,13 @@ export function OkutmaKutusu({
   odakta = true,
   autoFocus = true,
   odakAni = 0,
+  pencerede = false,
   kamera = false,
   kameraBekler = false,
   kameraGorunumu,
   kameraOtomatik = false,
+  kameraYeri,
+  ad,
   disabled = false,
   id,
   className,
@@ -316,7 +325,8 @@ export function OkutmaKutusu({
         spellCheck={false}
         disabled={disabled}
         data-barkod-kutusu=""
-        aria-label={m.kutuAdi}
+        data-autofocus={pencerede ? "always" : undefined}
+        aria-label={ad ?? m.kutuAdi}
         placeholder={m.yerTutucu}
         className={cn(fieldControl, "h-12 pl-12 text-base", klavyesiz ? "pr-14" : "pr-4")}
       />
@@ -341,7 +351,7 @@ export function OkutmaKutusu({
   return (
     <div className={cn("flex items-center gap-2", className)}>
       {kutuOgesi}
-      {kameraBekler ? null : <KameraDugmesi dil={dil} onKod={kameradan} gorunum={kameraGorunumu} otomatik={kameraOtomatik} disabled={disabled} onKapandi={kameraKapandi} etiketli />}
+      {kameraBekler ? null : <KameraDugmesi dil={dil} onKod={kameradan} gorunum={kameraGorunumu} otomatik={kameraOtomatik} yer={kameraYeri} disabled={disabled} onKapandi={kameraKapandi} etiketli />}
     </div>
   );
 }

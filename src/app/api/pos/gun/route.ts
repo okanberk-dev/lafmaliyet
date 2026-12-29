@@ -6,6 +6,7 @@ import { getDb } from "@/server/db";
 import { runAsilposDayEnd, settlePavoWait } from "@/server/asilpos/gun-sonu";
 import { posKeysConfigured, posRequestCaller } from "@/server/asilpos/ingest";
 import { handlePosDay, noteUnverified } from "@/server/asilpos/status";
+import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -35,7 +36,8 @@ export async function POST(request: NextRequest) {
   // İşlevin süresi (maxDuration) isteğin başından sayılır: after()'ın son anı da buradan (Vercel 60. saniyede keser)
   const start = Date.now();
   await connection();
-  // Anahtarlar da buranın içinde okunur: veritabanı kapalıysa yanıt 500 (kasa günü saklar, yeniden gönderir), 503 değil
+  // Anahtarlar da buranın içinde okunur: veritabanı kapalıysa yanıt 500 (kasa günü saklar, yeniden gönderir), "anahtar yok"
+  // (503 not_configured) değil. Panel taşınırken yazma düşerse 503 tasiniyor ve Retry-After
   try {
     // Ön süzgeç (önbellekli): hiçbir kasanın anahtarı yoksa gövde okunmaz
     if (!(await posKeysConfigured())) return Response.json({ error: "not_configured" }, { status: 503, headers: NO_STORE });
@@ -80,6 +82,6 @@ export async function POST(request: NextRequest) {
     return Response.json(r.body, { status: r.status, headers: { ...NO_STORE, ...r.headers } });
   } catch (e) {
     console.error("[asilpos] gün sonu yazılamadı:", e);
-    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
 }

@@ -16,6 +16,7 @@ import { z } from "zod";
 import type { BolumPayi } from "./depo-bolumu";
 import { magazaHata } from "./hata-metin";
 import { denetimKarakteriVar, metinYaz } from "./katalog";
+import type { MagazaDagilimi } from "./magaza-bolumleri";
 
 // ---------------------------------------------------------------- Sınırlar
 
@@ -63,14 +64,25 @@ export function ayrilmisAdMi(ad: string): boolean {
 }
 
 /**
- * İki depo adı aynı mı: büyük-küçük harf ayrımsız (Türkçe ve genel küçük harfle; "ÜST RAF" = "üst raf", "INDIGO" = "indigo").
- * Veritabanının tekil dizini `lower(ad)` ile durdurur ama sunucunun yerel ayarı C ise ASCII dışı harfleri küçültmez; asıl
- * denetim budur
+ * Adın anahtarı: anahtarı aynı olan iki ad aynı addır. Büyük-küçük harf, boşluk ve I, İ, ı, i farkı sayılmaz. Veritabanının tekil
+ * dizini `lower(ad)`'dir ve sonucu veritabanının diline bağlıdır ("KAPI İÇİ" C.UTF-8'de "kapi içi", Türkçe'de "kapı içi" olur);
+ * anahtar hiçbir dilde ondan ince değildir (tests/magaza-bolumu-db.test.ts): burada ayrı olan iki ad dizine takılmaz
  */
+export function adAnahtari(ad: string): string {
+  // Harf harf: bağlama göre küçülen harf (kelime sonundaki Σ) iki yazımda ayrılmasın
+  const harf = (h: string) => h.toLowerCase().toUpperCase().toLowerCase();
+  return Array.from(metinYaz(ad), harf).join("").normalize("NFC").replaceAll("\u0307", "").normalize("NFC");
+}
+
+/** İki depo ya da bölüm adı aynı mı (`adAnahtari`). Sunucu, telefon ve sayım toplama aynı kuralı kullanır */
 export function depoAdlariAyni(a: string, b: string): boolean {
-  const x = metinYaz(a);
-  const y = metinYaz(b);
-  return x.toLowerCase() === y.toLowerCase() || x.toLocaleLowerCase("tr") === y.toLocaleLowerCase("tr");
+  return adAnahtari(a) === adAnahtari(b);
+}
+
+/** Listede bu adla olan. Eskiden ayrı açılmış iki ad ("Alti", "Altı") bugün aynı sayılıyorsa tam yazılanı */
+export function adiylaBul<T extends { ad: string }>(liste: readonly T[], ad: string): T | undefined {
+  const yazilan = metinYaz(ad);
+  return liste.find((x) => metinYaz(x.ad) === yazilan) ?? liste.find((x) => depoAdlariAyni(x.ad, ad));
 }
 
 /** Kodun saklanan hali: kırpılır, büyük harf; boşsa null (geçerliliğini şema denetler) */
@@ -198,6 +210,8 @@ export function yerSorgusu(yer: "tumu" | YerSecimi): string | null {
  */
 export interface UrunDagilimi {
   magaza: number;
+  /** Mağaza'nın etkin bölümü varken: bölümlerin son sayımı ve kasayla farkı */
+  magazaBolumleri?: MagazaDagilimi;
   /** `arsiv`: yalnız bölümlerinde stoğu olan arşivdeki depoda (taşıma bağlantısı Bölümsüz'den başlamaz) */
   depolar: { id: number; ad: string; miktar: number; bolumler?: BolumPayi[]; arsiv?: true }[];
 }
@@ -207,7 +221,7 @@ export interface UrunDagilimi {
  * Dağılım bilinmiyorsa (null) ya da şubenin deposu yoksa null: ekran yalnız toplamı yazar. Hiçbir depoda sıfırdan farklı kaydı
  * olmayan ürünün hepsi Mağaza'dadır.
  * `bolumPaylari` deponun miktarının bölümlere dağılımı (bölümlerde stok yoksa boş): deponun miktarı sıfırken bölümlerde stok
- * görünüyorsa depo yine listelenir
+ * görünüyorsa depo yine listelenir. `magazaBolumleri` verilirse Mağaza'nın miktarını bölümlere ayırır; şubenin deposu olmasa da döner
  */
 export function urunDagilimi(
   urunId: number,
@@ -215,17 +229,20 @@ export function urunDagilimi(
   depoBakiyeleri: readonly (readonly [number, number, number])[] | null,
   depolar: readonly { id: number; ad: string; arsiv?: boolean }[],
   bolumPaylari?: (depoId: number, miktar: number) => BolumPayi[],
+  magazaBolumleri?: (miktar: number) => MagazaDagilimi | null,
 ): UrunDagilimi | null {
-  if (!depoBakiyeleri || !depolar.length) return null;
+  if (!magazaBolumleri && (!depoBakiyeleri || !depolar.length)) return null;
   const miktar = new Map<number, number>();
-  for (const [depo, urun, q] of depoBakiyeleri) if (urun === urunId) miktar.set(depo, (miktar.get(depo) ?? 0) + q);
+  for (const [depo, urun, q] of depoBakiyeleri ?? []) if (urun === urunId) miktar.set(depo, (miktar.get(depo) ?? 0) + q);
   const out: UrunDagilimi["depolar"] = [];
   for (const d of depolar) {
     const q = miktar.get(d.id) ?? 0;
     const bolumler = bolumPaylari?.(d.id, q) ?? [];
     if (q !== 0 || bolumler.length) out.push({ id: d.id, ad: d.ad, miktar: q, ...(bolumler.length ? { bolumler, ...(d.arsiv ? { arsiv: true as const } : {}) } : {}) });
   }
-  return { magaza: out.reduce((m, d) => m - d.miktar, toplam), depolar: out };
+  const magaza = out.reduce((m, d) => m - d.miktar, toplam);
+  const bolumlu = magazaBolumleri?.(magaza);
+  return bolumlu || (depoBakiyeleri && depolar.length) ? { magaza, depolar: out, ...(bolumlu ? { magazaBolumleri: bolumlu } : {}) } : null;
 }
 
 /**

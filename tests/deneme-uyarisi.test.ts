@@ -125,7 +125,7 @@ test("onay adımı seviye 4'te: kartta ve sayımda yalnız kalır cümlesi; ger�
   const { DenemeUyarisi, GercekOlduNotu } = await import("../src/components/magaza/deneme-uyarisi");
   for (const dil of ["tr", "en"] as const) {
     const m = denemeUyarisiMetni(dil);
-    const panel = metin(renderToStaticMarkup(createElement(SayimOnayPaneli, { belgeId: 7, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0 }, egitim: false, kasa: "destekliyor", denemeUyari: "kalir" })));
+    const panel = metin(renderToStaticMarkup(createElement(SayimOnayPaneli, { belgeId: 7, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0, sifirlaDegisen: 0 }, egitim: false, kasa: "destekliyor", denemeUyari: "kalir" })));
     assert.ok(panel.includes(m.uyari.kalir), dil);
     for (const x of [m.uyari.bekle, onayMetinleri(dil).egitimUyarisi]) assert.equal(panel.includes(x), false, `${dil}: ${x}`);
     const ciz = (tur: DenemeNotu, belge = true) => metin(renderToStaticMarkup(createElement(DenemeUyarisi, { tur, dil, belge })));
@@ -147,7 +147,7 @@ test("onay adımı: uyarı kartta yazar, Onayla bugünkü gibi açık; uyarı yo
   const { SayimOnayPaneli } = await import("../src/components/magaza/sayim-onay-paneli");
   for (const [dil, cumle] of [["tr", TR], ["en", EN]] as const) {
     const ciz = (denemeUyari?: "bekle") =>
-      metin(renderToStaticMarkup(createElement(SayimOnayPaneli, { belgeId: 7, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0 }, egitim: true, kasa: "destekliyor", ...(denemeUyari ? { denemeUyari } : {}) })));
+      metin(renderToStaticMarkup(createElement(SayimOnayPaneli, { belgeId: 7, surum: 3, dil, ozet: { farkOlan: 1, eksik: 1, fazla: 0, sayilmayan: 0, sayilmayanBeklenen: 0, sifirlaDegisen: 0 }, egitim: true, kasa: "destekliyor", ...(denemeUyari ? { denemeUyari } : {}) })));
     const dugme = (h: string) => /<button[^>]*data-onayla=""[^>]*>/.exec(h)?.[0] ?? "";
     const uyarili = ciz("bekle");
     assert.ok(uyarili.includes(cumle), dil);

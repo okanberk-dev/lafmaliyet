@@ -66,7 +66,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   );
   if (!urun)
     return (
-      <DilKoku dil={b.dil}>
+      <DilKoku dil={b.dil} saatDilimi={b.saatDilimi}>
         <div lang={b.dil}>
           {geri}
           <PageHeader title={m.urunAdi} path={MAGAZA_URUNLER_YOLU} role={k.me.role} dil={b.dil} />
@@ -88,7 +88,7 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
   const formUrunu = maliyet ? urun : maliyetsiz(urun);
 
   return (
-    <DilKoku dil={b.dil}>
+    <DilKoku dil={b.dil} saatDilimi={b.saatDilimi}>
       <div lang={b.dil} data-urun-sayfasi={urun.id}>
         {geri}
         <PageHeader

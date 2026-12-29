@@ -217,8 +217,8 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     for (const o of ["asilpos.kasa:", "asilpos.hazirlik:", "asilpos.ilk-personel:", "pos_kasa_surum:", "pos_menu:", "pos_kasa_stok:", "pos_kasa_stok_kimlik:", "pos_kasa_stok_anlar:", "sube_fiyat_sabitleme:", "site_sales_sube:"]) assert.ok(onekler.has(o), `tarama ${o} anahtarını görmeli`);
     onekler.delete(""); // genel yardımcının parametresi (`${prefix}${id}`): önekleri çağıranlarda
     const kapsanan = new Set(durumlar.subeDurumAnahtarlari("SUBE"));
-    // Aynı kalıpta üretilen ama durum kaydı olmayan adlar: nakit planının satır kimliği, gün, stok özeti ve kasa bildirimi danışma kilitleri
-    const durumDegil = ["expense:", GUN_KILIDI_ONEKI, "magaza_stok_ozeti:", "stok-kasa-bildirimi:"];
+    // Aynı kalıpta üretilen ama durum kaydı olmayan adlar: nakit planının satır kimliği; gün, stok özeti, kasa bildirimi ve belge açma danışma kilitleri
+    const durumDegil = ["expense:", GUN_KILIDI_ONEKI, "magaza_stok_ozeti:", "stok-kasa-bildirimi:", "belge-acma:"];
     // Anahtarı yardımcı işlevle kurulan kayıt (haftalık özetin geçmişi) kalıpla görünmez: çağıranlar ve anahtar adıyla
     const haftalik = dosyalar.flatMap((d) => [...d.matchAll(/(?<!const )haftalikGecmisAnahtari\(([^)]*)\)/g)].map((m) => m[1]));
     assert.deepEqual([...new Set(haftalik)].sort(), ["WEEKLY_HISTORY_KEY, id", "WEEKLY_HISTORY_KEY, sube.id"]);
@@ -279,6 +279,9 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
       // Mağazanın satırı: kataloğa bağlı (KP-20b)
       const [{ id: magazaUrunu }] = await rows<{ id: number }>(sql`insert into perakende_urunler (branch_id, ad, fiyat) values (${b}, 'Pil', 10000) returning id`);
       await ex(sql`insert into pos_daily_sales (date, branch_id, pos_name, qty, revenue, perakende_kimligi, perakende_urun_id) values (${gun}, ${b}, 'Pil', 1, 100, ${magazaUrunu}, ${magazaUrunu})`);
+      // Mağaza'nın kendi bölümü (deposuz) ve sayımda bulunan adedi
+      const [{ id: magazaBolumu }] = await rows<{ id: number }>(sql`insert into magaza_depo_bolumleri (branch_id, depo_id, ad) values (${b}, null, 'Koridor 1') returning id`);
+      await ex(sql`insert into magaza_stok_bolum_hareketleri (branch_id, bolum_id, urun_id, miktar, islem_id, an) values (${b}, ${magazaBolumu}, ${magazaUrunu}, 5, gen_random_uuid(), now())`);
       await ex(sql`insert into activity_log (action, detail, branch_id) values ('test', ${`işlem ${b}`}, ${b})`);
       await ex(sql`insert into notification_log (key, branch_id) values (${`test:${b}`}, ${b})`);
       // Azalan ürün haberinin gitmiş numaraları: firmanın e-postası, şubenin kendi e-postası, yarım kalmış gönderimin kalemi

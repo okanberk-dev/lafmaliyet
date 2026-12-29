@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { jobMessage } from "../src/lib/error-log";
 import {
   CUT_OFF_MESSAGE,
   dailyOutcome,
@@ -407,6 +408,18 @@ test("rotalar çalışmayı kaydeder; sabah işi e-postaya eşitleme bilgisini v
   assert.match(runsSrc, /\.set\(\{ status: "error", finishedAt: new Date\(now\), message: CUT_OFF_MESSAGE \}\)/);
 });
 
+test("kaydedilen ileti veritabanının adresini, e-postayı ve anahtarı taşımaz; olağan ileti aynen kalır", () => {
+  assert.equal(jobMessage("connect ECONNREFUSED 10.20.30.40:5432"), "connect ECONNREFUSED [sunucu]");
+  assert.equal(jobMessage("karaoke: kisi@uydurma.test gönderilemedi"), "karaoke: [e-posta] gönderilemedi");
+  const olagan = "Paraşüt: 3 fatura alındı, 1 fatura okunamadı (Marina: zaman aşımı); 12.10'da yeniden denenecek";
+  assert.equal(jobMessage(olagan), olagan);
+  assert.equal(jobMessage("x".repeat(900))?.length, 500);
+  assert.equal(jobMessage(undefined), null);
+  assert.equal(jobMessage(null), null, "iletisiz biten iş");
+  const runs = readFileSync(join(process.cwd(), "src/server/jobs/runs.ts"), "utf8");
+  assert.equal(runs.split("message: jobMessage(outcome.message)").length, 3, "iki yazma yeri de süzer");
+});
+
 test("okuyan ekranlar yazmaz: izleme başlangıcını yalnız derleme ve iş başlangıcı yazar", () => {
   const runs = readFileSync(join(process.cwd(), "src/server/jobs/runs.ts"), "utf8");
   const read = runs.slice(runs.indexOf("export async function readWatchSince"), runs.indexOf("export async function parasutSyncedToday"));
@@ -414,7 +427,8 @@ test("okuyan ekranlar yazmaz: izleme başlangıcını yalnız derleme ve iş ba�
   const alerts = readFileSync(join(process.cwd(), "src/server/jobs/alerts.ts"), "utf8");
   assert.doesNotMatch(alerts, /markWatchSince|insert\(s\.integrationState\)/);
   const predeploy = readFileSync(join(process.cwd(), "scripts/predeploy.ts"), "utf8");
-  assert.match(predeploy, /if \(process\.env\.VERCEL_ENV === "production"\) await markJobsWatched\(url\);/);
+  // Yeni veritabanına geçen derleme yazmaz: hemen dönülebilsin (tests/predeploy-tasima-db.test.ts)
+  assert.match(predeploy, /if \(process\.env\.VERCEL_ENV === "production" && gecis !== "basladi"\) await markJobsWatched\(url\);/);
   assert.match(predeploy, /await restartWatchOnDeploy\(db\)/);
 });
 

@@ -13,6 +13,7 @@ import {
   asDbQuotaState,
   DB_QUOTA_DEFAULT_MB,
   DB_QUOTA_HREF,
+  DB_QUOTA_YENI_MB,
   EMPTY_DB_QUOTA_STATE,
   QUOTA_REARM_POINTS,
   quotaAlert,
@@ -43,6 +44,11 @@ test("kota: DB_QUOTA_MB, yoksa ya da geçersizse 512 MB (Neon ücretsiz)", () =>
   assert.equal(quotaMb("-5"), 512);
   assert.equal(quotaMb(" 10240 "), 10240);
   assert.equal(quotaMb("1.5"), 1.5);
+  // Kendi sunucumuzdaki veritabanı: varsayılan 10 GB, yazılan kota yine geçer
+  assert.equal(DB_QUOTA_YENI_MB, 10_240);
+  assert.equal(quotaMb(undefined, DB_QUOTA_YENI_MB), 10_240);
+  assert.equal(quotaMb("abc", DB_QUOTA_YENI_MB), 10_240);
+  assert.equal(quotaMb("2048", DB_QUOTA_YENI_MB), 2048);
 });
 
 test("yüzde ve metinler", () => {
@@ -110,7 +116,7 @@ test("zil: seviye varken uyarı; %90 Genel bakış şeridinde de; kimlik geçiş
   assert.ok(a70, "%70 uyarısı");
   assert.equal(a70.id, "db-kota-70-2026-11-26");
   assert.equal(a70.title, "Veritabanı kotasının %70'i doldu");
-  assert.equal(plain(a70.body), "365 MB / 512 MB (%71). Henüz bir şey bozulmadı; %90'da yeniden uyarılır. Neon'da ücretli plana geçin ya da geliştiriciden eski kayıtların temizlenmesini isteyin.");
+  assert.equal(plain(a70.body), "365 MB / 512 MB (%71). Henüz bir şey bozulmadı; %90'da yeniden uyarılır. Veritabanının yerini büyütün ya da geliştiriciden eski kayıtların temizlenmesini isteyin.");
   assert.equal(a70.banner, undefined, "%70 yalnız zilde");
   const a90 = quotaAlert({ ...s70, level: 90, bytes: 470 * MB });
   assert.ok(a90, "%90 uyarısı");
@@ -156,8 +162,9 @@ test("sabah işinin adımı: yalnız eşik geçildiği gün ya da ölçüm hata 
 test("kaynakta: ölçüm pg_database_size; e-posta sistem uyarısı kabuğuyla, kendi konusu ve bağlantısıyla", () => {
   const state = read("src/server/db-quota/state.ts");
   assert.match(state, /pg_database_size\(current_database\(\)\)/);
-  assert.match(state, /quotaMb\(process\.env\.DB_QUOTA_MB\)/);
+  assert.match(state, /kotaMb = \(\) => quotaMb\(process\.env\.DB_QUOTA_MB, veritabaniYeri\(\) === "yeni" \? DB_QUOTA_YENI_MB : DB_QUOTA_DEFAULT_MB\)/);
   const check = read("src/server/db-quota/check.ts");
+  assert.match(check, /const mb = kotaMb\(\);/);
   assert.match(check, /sendSystemEmail\(items\("tr"\), now, DB_QUOTA_ABOUT, items\)/);
   assert.match(check, /key: `db-kota:\$\{mailLevel\}:\$\{day\}`/);
   const tpl = read("src/server/notify/digest-template.ts");

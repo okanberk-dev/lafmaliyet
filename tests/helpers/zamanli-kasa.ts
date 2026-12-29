@@ -1,7 +1,9 @@
 // Kasanın stok defterinin zamanlı benzetimi: her hareket etkin anıyla durur, sayımın beklediği adet satırın anındaki (t*)
 // defterdir. Belgeyi panelin kasaya verdiği biçimden (belgeCikti) okur; onaylı sayımda farkı yeniden hesaplar, bir satır
 // tutmuyorsa hiçbir şey yazmaz ve "yeniden_hesap" bildirir (sözleşme › Bildirimler; kasadaki eşi server/services/stok-belgesi.ts).
-// Kullanan: tests/bolum-sayimi-db.test.ts.
+// Sayılmayan ürünün beklediği de "Sıfırla"nın yazdığı da sayımın bitiş anındadır; ondan sonraki hareket stokta kalır.
+// Mağaza'nın sayımında "hareket gördü" kasanın gerçek kuralıdır (server/services/stok-belge-hesap.ts `hareketGordu`).
+// Kullanan: tests/bolum-sayimi-db.test.ts, tests/magaza-bolum-sayimi-db.test.ts.
 
 import assert from "node:assert/strict";
 
@@ -21,6 +23,7 @@ interface Cikti {
   kapsam?: string;
   kapsamUrunler?: number[];
   onaylandi?: string;
+  bitti?: string;
   satirlar: number[][];
   sifirla?: number[][];
 }
@@ -67,6 +70,7 @@ export class ZamanliKasa {
     const sayilan = new Set(c.satirlar.map((x) => x[0]));
     const kapsam = c.kapsam === "bolum" ? new Set(c.kapsamUrunler) : null;
     const yerdekiler = [...new Set(this.hareketler.filter((x) => x.yer === (c.depo ?? null)).map((x) => x.urun))];
+    const bitti = Date.parse(c.bitti!);
     await this.m.belge.kasaSonucuYaz(
       this.sube,
       {
@@ -75,11 +79,14 @@ export class ZamanliKasa {
         kasa: this.kimlik,
         anahtar: this.anahtar("sonuc"),
         egitim: this.egitim,
-        satirlar: bilinen.map(([urun, , , adet, ilk]) => {
+        satirlar: bilinen.map(([urun, , , adet, ilk, son]) => {
           const beklenen = this.stok(c.depo ?? null, urun, ilk);
-          return [urun, beklenen, adet - beklenen, this.hareketler.some((x) => x.urun === urun && x.an > ilk) ? 1 : 0];
+          const hareket = c.depo === undefined
+            ? this.hareketler.some((x) => x.yer === null && x.urun === urun && x.adet !== 0 && x.an >= ilk - 2 * 60_000 && x.an <= Math.max(ilk + 2 * 60_000, son))
+            : this.hareketler.some((x) => x.urun === urun && x.an > ilk);
+          return [urun, beklenen, adet - beklenen, hareket ? 1 : 0];
         }),
-        sayilmayanlar: yerdekiler.flatMap((u): [number, number][] => (sayilan.has(u) || (kapsam && !kapsam.has(u)) || !this.stok(c.depo ?? null, u) ? [] : [[u, this.stok(c.depo ?? null, u)]])),
+        sayilmayanlar: yerdekiler.flatMap((u): [number, number][] => (sayilan.has(u) || (kapsam && !kapsam.has(u)) || !this.stok(c.depo ?? null, u, bitti) ? [] : [[u, this.stok(c.depo ?? null, u, bitti)]])),
         kasadaYok: c.satirlar.filter((x) => this.bilinmeyen.has(x[0])).map((x) => x[0]),
         disarida: 0,
       },
@@ -93,7 +100,8 @@ export class ZamanliKasa {
     const { tur, c } = await this.cikti(id);
     assert.equal(c.durum, "onaylandi");
     const yer = c.depo ?? null;
-    if (tur === "sayim" && c.satirlar.some(([urun, , , adet, an, fark]) => adet - this.stok(yer, urun, an) !== fark)) {
+    const bitti = c.bitti ? Date.parse(c.bitti) : NaN;
+    if (tur === "sayim" && (c.satirlar.some(([urun, , , adet, an, fark]) => adet - this.stok(yer, urun, an) !== fark) || c.sifirla?.some(([urun, , , beklenen]) => this.stok(yer, urun, bitti) !== beklenen))) {
       await this.m.belge.kasaDurumuYaz(this.sube, { belge: id, surum: c.surum, kasa: this.kimlik, neden: "yeniden_hesap", sayi: 1, anahtar: this.anahtar("durum") }, this.db);
       return "yeniden_hesap";
     }
@@ -110,13 +118,15 @@ export class ZamanliKasa {
       else oyna(yer, urun, onay, tur === "mal_kabul" ? adet : -adet);
       if (tur === "transfer") oyna(c.hedefDepo ?? null, urun, onay, adet);
     }
+    const sifirla = (c.sifirla ?? []).filter((x) => !haric.has(x[0]));
+    for (const [urun, , , beklenen] of sifirla) oyna(yer, urun, bitti, -beklenen);
     const bildirim = {
       belge: id,
       surum: c.surum,
       kasa: this.kimlik,
       egitim: this.egitim,
       an: new Date(),
-      uygulanan: satirlar.map((x): [number, number] => [x[0], x[3]]),
+      uygulanan: [...satirlar.map((x): [number, number] => [x[0], x[3]]), ...sifirla.map((x): [number, number] => [x[0], -x[3]])],
       uygulanmayan: o.uygulanmayan ?? [],
       anahtar: this.anahtar("uygulandi"),
     };

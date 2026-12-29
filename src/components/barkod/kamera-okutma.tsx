@@ -30,7 +30,7 @@ import {
   type KameraKesinSonuc,
   type KameraSonucu,
 } from "@/lib/barkod/kamera";
-import { KAMERA_YENILE_ANAHTARI } from "@/lib/barkod/kamera-anahtar";
+import { KAMERA_YENILE_ANAHTARI, kameraYeri } from "@/lib/barkod/kamera-anahtar";
 import { barkodMetinleri, kameraHataMetni, okunamadiMetni } from "@/lib/barkod/metin";
 import type { OkutmaEylemi } from "@/lib/barkod/yanit";
 import { wasmYoluMu } from "@/lib/csp";
@@ -196,6 +196,8 @@ export interface KameraOkutmaProps {
   tercih?: boolean;
   /** Yeniden yükleme gerekirse önce sorulsun (`onay`); `once` yüklemeden hemen önce (ekran taslağını saklar) */
   yenileme?: { onay: boolean; once?: () => void };
+  /** Kamera sayfanın bir penceresinde: yeniden yüklenince ekranınki değil bu kamera açılır (kamera-anahtar.ts) */
+  yer?: string;
   /** Varsayılan: sürekli, listesiz */
   gorunum?: KameraGorunumu;
 }
@@ -206,7 +208,7 @@ function bostaSuresi(): number {
   return typeof t === "number" && t > 0 ? t : KAMERA_BOSTA_MS;
 }
 
-export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla = false, tercih = false, yenileme, gorunum }: KameraOkutmaProps) {
+export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla = false, tercih = false, yenileme, yer, gorunum }: KameraOkutmaProps) {
   const m = barkodMetinleri(dil);
   const baslikId = useId();
   const pencere = useRef<HTMLDialogElement>(null);
@@ -298,7 +300,7 @@ export default function KameraOkutma({ dil, onKod, onKapat, yenilendi, dokunusla
   const sayfayiYenile = () => {
     setDurum("yenileniyor");
     try {
-      sessionStorage.setItem(KAMERA_YENILE_ANAHTARI, location.pathname);
+      sessionStorage.setItem(KAMERA_YENILE_ANAHTARI, kameraYeri(location.pathname, yer));
     } catch {
       // depo kapalı: yeniden yüklenince düğmeye yeniden basılır
     }

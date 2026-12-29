@@ -17,6 +17,8 @@ test("eşleşme cümleleri: bağlanan, kapanmış belgede kalan ve söylenecek y
   const kapali = { okutma: 0, belge: 0, urun: 0, kapali: [{ barkod: "8680000000013", belgeId: 8, tur: "sayim" as const }], kapaliFazla: 3 };
   assert.deepEqual(eslesmeMetinleri(kapali, "tr", "urun"), ["8680000000013 kodu #8 sayımında okutulmuştu ama belge kapandığı için stoğa girmedi.", "Kapanmış belgelerde kalan 3 kod daha stoğa girmedi."]);
   assert.deepEqual(eslesmeMetinleri(kapali, "en", "urun"), ["8680000000013 was scanned in count #8, but that document is closed, so it didn't go into stock.", "3 more codes in closed documents didn't go into stock."]);
+  assert.deepEqual(eslesmeMetinleri({ ...kapali, toplanir: true }, "tr", "aktarma").at(-1), "Onaylanmış sayımda kalan adetler, sayım listesindeki “Sayımları topla” ile stoğa alınabilir.");
+  assert.deepEqual(eslesmeMetinleri({ ...kapali, toplanir: true }, "en", "aktarma").at(-1), "Units left in an approved count can be added to stock with “Add up counts” in the counts list.");
   assert.deepEqual(eslesmeMetinleri(undefined, "tr", "urun"), []);
 });
 
@@ -24,6 +26,16 @@ test("içe aktarmanın sonucunda tek ürün de sayısıyla yazılır (ekranda ad
   const bag = { okutma: 12, belge: 2, urun: 1, kapali: [], kapaliFazla: 0 };
   assert.deepEqual(eslesmeMetinleri(bag, "tr", "aktarma"), ["Bekleyen 12 okutma 2 belgede 1 ürüne eşleşti."]);
   assert.deepEqual(eslesmeMetinleri(bag, "en", "aktarma"), ["12 waiting scans in 2 documents matched to 1 product."]);
+});
+
+test("barkodu değişince ürününü yitiren okutmaların sayısı söylenir; başka eşleşme olmasa da", () => {
+  const e = { okutma: 0, belge: 0, urun: 0, kapali: [], kapaliFazla: 0, bekleyen: 1200 };
+  for (const yer of ["aktarma", "urun"] as const) {
+    assert.deepEqual(eslesmeMetinleri(e, "tr", yer), ["Daha önce eşleşmiş 1.200 okutma ürününü yitirdi ve yeniden beklemeye döndü. Ürünün eski barkodu ya da stok kodu hâlâ kullanılıyorsa geri yazın."]);
+    assert.deepEqual(eslesmeMetinleri({ ...e, bekleyen: 1 }, "en", yer), ["1 scan matched earlier lost its product and went back to waiting. If the old barcode or stock code is still in use, put it back on the product."]);
+    assert.deepEqual(eslesmeMetinleri(e, "en", yer), ["1,200 scans matched earlier lost their product and went back to waiting. If the old barcode or stock code is still in use, put it back on the product."]);
+  }
+  assert.equal(eslesmeMetinleri({ ...e, okutma: 2, belge: 1, urun: 1 }, "tr", "aktarma").length, 2);
 });
 
 test("adetle satılmayan ürünün okutması neden bekliyor", () => {

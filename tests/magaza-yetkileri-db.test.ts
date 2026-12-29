@@ -91,9 +91,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let rn: typeof import("../src/server/perakende/raf-notlari");
   let ia: typeof import("../src/server/perakende/ice-aktarma");
   let sd: typeof import("../src/server/perakende/sayim-dosya");
+  let bd: typeof import("../src/server/perakende/barkod-duzeltme");
   let d: typeof import("../src/server/perakende/ic-depo");
   let bl: typeof import("../src/server/perakende/depo-bolumu");
   let bs: typeof import("../src/server/perakende/bolum-sayimi");
+  let st: typeof import("../src/server/perakende/sayim-topla");
+  let yb: typeof import("../src/server/perakende/yer-bolumleri");
   let et: typeof import("../src/server/perakende/etiket");
   let YETKI_CUMLELERI: readonly string[] = [];
   let jar = new Jar();
@@ -174,9 +177,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     rn = await import("../src/server/perakende/raf-notlari");
     ia = await import("../src/server/perakende/ice-aktarma");
     sd = await import("../src/server/perakende/sayim-dosya");
+    bd = await import("../src/server/perakende/barkod-duzeltme");
     d = await import("../src/server/perakende/ic-depo");
     bl = await import("../src/server/perakende/depo-bolumu");
+    yb = await import("../src/server/perakende/yer-bolumleri");
     bs = await import("../src/server/perakende/bolum-sayimi");
+    st = await import("../src/server/perakende/sayim-topla");
     et = await import("../src/server/perakende/etiket");
     YETKI_CUMLELERI = [DEPO_YETKI_YOK, b.STOK_YETKI_YOK, b.STOK_ONAY_YOK, b.STOK_SUBESIZ, b.STOK_BASKA_SUBE, b.BELGE_YOK, b.ACILIS_YETKI_YOK, magazaHata.tr.belge.acilis.isaretYetki, k.KATALOG_YETKI_YOK, k.KATALOG_SUBESIZ, k.URUN_BULMA_YETKI_YOK, BASKA_KATALOG];
     const yeni = async (sube: string, girdi: Parameters<typeof k.urunOlustur>[2]) => (await k.urunOlustur(kisi.ana, sube, girdi)).urun.id;
@@ -231,6 +237,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   const olay = (barkod = "8680000000013") => ({ id: randomUUID(), barkod, adet: 1, zaman: simdi() });
   const gonderim = (olaylar = [olay()]) => ({ cihaz: CIHAZ, gonderim: simdi(), olaylar });
   const IPTAL = "Yetki tablosu denemesi";
+  const TOPLAMA = { secilen: [{ belge: 987_654_321, ad: "1. bölüm" }], ayni: [], fisler: [], secilmeyen: [] };
 
   /** Nairobi'nin açık sayımı varsa yönetici iptal eder (mağazada aynı anda tek açık sayım) */
   const kapat = async () => {
@@ -253,6 +260,14 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     if (o.okut || o.tamamla) await b.okutmalariYaz(kisi.ana, id, gonderim());
     if (o.tamamla) await b.belgeyiTamamla(kisi.ana, id);
     return id;
+  };
+  /** Yöneticinin mal kabulünde katalogda olmayan kodla bir okutma ve onu "gri"ye geçirecek istek; `duzelt`: düzeltilmiş olarak */
+  const yanlisKod = async (duzelt = false) => {
+    const id = await tazeFis(MAL_KABUL);
+    await b.okutmalariYaz(kisi.ana, id, gonderim([olay("KOLI-YETKI")]));
+    const istek = { id: randomUUID(), kod: "KOLI-YETKI", urunId: urun.gri, okutma: 1, adet: 1 };
+    if (duzelt) await bd.barkoduDuzelt(kisi.ana, id, istek);
+    return { id, istek };
   };
   const yeniBarkod = () => `86811${String(barkodSayac++).padStart(7, "0")}`;
   const rev = async (id: number) => (await db.select({ rev: s.perakendeUrunler.rev }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.id, id)))[0].rev;
@@ -382,6 +397,15 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       },
       { ad: "sayimiBitir", yap: async (x) => b.sayimiBitir(x, await tazeSayim({ okut: true })), ret: { ...STOK(), baska: b.BELGE_YOK } },
     ],
+    // Yanlış okutulan barkodu düzeltme: elle adet düzeltmesinin (adetDuzelt) kapısı
+    "barkod-duzelt": [
+      { ad: "duzeltmeUrunleri", yap: async (x) => bd.duzeltmeUrunleri(x, (await yanlisKod()).id, "Duvet"), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "duzeltmeKaynagi", yap: async (x) => bd.duzeltmeKaynagi(x, (await yanlisKod(true)).id, urun.bej), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "barkodDuzeltmesiniOnizle", yap: async (x) => yanlisKod().then(({ id, istek }) => bd.barkodDuzeltmesiniOnizle(x, id, istek)), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "barkoduDuzelt", yap: async (x) => yanlisKod().then(({ id, istek }) => bd.barkoduDuzelt(x, id, istek)), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "barkodDuzeltmesiniGeriAl", yap: async (x) => yanlisKod(true).then(({ id, istek }) => bd.barkodDuzeltmesiniGeriAl(x, id, { duzeltmeId: istek.id, id: randomUUID() })), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "duzeltmeleriOku", yap: async (x) => bd.duzeltmeleriOku(x, (await yanlisKod(true)).id), ret: { ...STOK(), baska: b.BELGE_YOK } },
+    ],
     acilis: [
       {
         ad: "belgeAc (açılış sayımı)",
@@ -476,6 +500,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "bolumTasimasininUrunleri", yap: (x) => depoyla(() => bl.bolumTasimasininUrunleri(x, "nairobi", 1)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
     ],
     "bolum-tasi": [{ ad: "bolumTasi", yap: (x) => depoyla(() => bolumTasiOrnegi(x)), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } }],
+    // Yetkisi olan, bu yerde böyle bir sayım bulunmadığı için geri döner: hiçbir şey toplanmaz
+    "sayim-topla": [
+      { ad: "toplamaEkrani", yap: (x) => st.toplamaEkrani(x, "nairobi", null, { ad: (n) => `Bölüm ${n}`, dil: "tr" }), ret: { personel: b.STOK_ONAY_YOK, subesiz: b.STOK_ONAY_YOK, baska: b.STOK_BASKA_SUBE } },
+      { ad: "toplamaOnizle", yap: (x) => st.toplamaOnizle(x, "nairobi", null, TOPLAMA), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
+      { ad: "toplamayiYaz", yap: (x) => st.toplamayiYaz(x, "nairobi", null, TOPLAMA, ""), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
+    ],
     "bolum-sayimi": [
       {
         ad: "sayimBolumleriniYaz",
@@ -508,7 +538,17 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
         ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK },
       },
     ],
+    "magaza-bolumleri": [{ ad: "magazaBolumleriniListele", yap: (x) => yb.magazaBolumleriniListele(x, "nairobi", { yerel: "tr-TR", saatDilimi: "Africa/Nairobi", dil: "tr" }), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.STOK_BASKA_SUBE } }],
+    "bolum-adi-ekle": [
+      { ad: "yeniBolumEkle", yap: (x) => yb.yeniBolumEkle(x, "nairobi", null, `Yetki koridoru ${++depoSayac}`), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
+      {
+        ad: "yeniBolumEkle (sayarken)",
+        yap: async (x) => yb.yeniBolumEkle(x, "nairobi", null, `Yetki koridoru ${++depoSayac}`, await tazeSayim()),
+        ret: { ...STOK(), baska: b.BELGE_YOK },
+      },
+    ],
     "bolum-yonet": [
+      { ad: "bolumKaydet (Mağaza)", yap: (x) => bl.bolumKaydet(x, "nairobi", null, { ad: `Yetki koridoru ${++depoSayac}` }), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumKaydet", yap: (x) => depoyla(() => bl.bolumKaydet(x, "nairobi", yetkiDeposu, { ad: `Yetki bölümü ${++depoSayac}` })), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumleriEkle", yap: (x) => depoyla(() => bl.bolumleriEkle(x, "nairobi", yetkiDeposu, { adlar: [`Yetki bölümü ${++depoSayac}`, `Yetki bölümü ${++depoSayac}`] })), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
       { ad: "bolumArsivle", yap: (x) => depoyla(async () => bl.bolumArsivle(x, "nairobi", yetkiDeposu, await tazeBolum())), ret: { ...BOLUM_YETKI, baska: b.STOK_BASKA_SUBE } },
@@ -659,8 +699,9 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     // Mağaza ekranları (Bugün'ün mağaza kartı ayrı testte: sayfası herkese açık, kartı çizilir ya da çizilmez)
     const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && x.yol !== BUGUN_YOLU);
     // Stok özeti (KP-24a) sekizinci ekran: stok.onay; İç depolar: Depo transferi (stok.say) ve Depolar (stok.onay),
-    // deponun bölümleri Depolar'ın altında, bölümler arası taşıma (stok.say) menüsüz
-    assert.equal(ekranlar.length, 12);
+    // deponun bölümleri Depolar'ın altında, bölümler arası taşıma (stok.say), Mağaza'nın bölümleri ve önceki sayımları
+    // toplama (stok.onay) menüsüz
+    assert.equal(ekranlar.length, 14);
     for (const satir of ekranlar) {
       const yetenek = satir.yetenek![0] as Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet">;
       const urunSayfasi = /\/urunler|\/urun-bul/.test(satir.yol!);
@@ -1097,6 +1138,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       sayim: ["belgeleriListele", "belgeGetir", "sayimCihazlari"],
       "urun-bul": ["urunBul", "urunKarti"],
       "sayim-say": ["belgeAc (sayım)", "okutmalariYaz (sayım)", "adetDuzelt", "sayimiBitir"],
+      "barkod-duzelt": ["duzeltmeUrunleri", "duzeltmeKaynagi", "barkodDuzeltmesiniOnizle", "barkoduDuzelt", "barkodDuzeltmesiniGeriAl", "duzeltmeleriOku"],
       acilis: ["belgeAc (açılış sayımı)", "acilisaCevir"],
       "acilis-isareti": ["acilisOlarakIsaretle"],
       beklenen: ["farkListesi"],
@@ -1115,9 +1157,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "depo-bolumleri": ["depoBolumleriniListele"],
       "bolumler-arasi": ["tasimaDepolari", "bolumdekiler", "esanlamliUrunler", "bolumTasimalari", "bolumTasimasininUrunleri"],
       "bolum-tasi": ["bolumTasi"],
+      "sayim-topla": ["toplamaEkrani", "toplamaOnizle", "toplamayiYaz"],
       "bolum-sayimi": ["sayimBolumleriniYaz", "yenidenYokYaz"],
       "bolum-sayimi-onay": ["urunleriBastanSay", "urunleriSayimdanCikar"],
-      "bolum-yonet": ["bolumKaydet", "bolumleriEkle", "bolumArsivle", "bolumGeriAl"],
+      "magaza-bolumleri": ["magazaBolumleriniListele"],
+      "bolum-adi-ekle": ["yeniBolumEkle", "yeniBolumEkle (sayarken)"],
+      "bolum-yonet": ["bolumKaydet (Mağaza)", "bolumKaydet", "bolumleriEkle", "bolumArsivle", "bolumGeriAl"],
       "bolum-sec": ["okutmalariYaz (bölümle)", "okutmaBolumuDegistir"],
       "transfer-yaz": ["belgeAc (transfer)", "okutmalariYaz (transfer)", "belgeyiTamamla (transfer)", "tamamlamaOnizlemesi (transfer)"],
       "yer-sec": ["belgeAc (mal kabul, depo)", "belgeAc (sayım, depo)"],

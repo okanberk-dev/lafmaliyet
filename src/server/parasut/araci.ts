@@ -14,6 +14,7 @@ import {
 } from "@/lib/parasut/araci";
 import { checkSitePing } from "@/lib/site-ping";
 import { createLimiter } from "@/server/auth/rate-limit";
+import { TASINIYOR_BEKLEME_SN, tasiniyorMu } from "@/server/db/tasiniyor";
 
 import { loadParasutAccounts } from "./accounts";
 import { brokerAccessToken, ParasutNotConnectedError } from "./client";
@@ -34,7 +35,7 @@ const NO_STORE = { "Cache-Control": "no-store" } as const;
 /** Dakikada 30 istek (sunucu örneği başına sayılır) */
 export const araciLimiter = createLimiter(ARACI_RATE);
 
-export type AraciAccess = { kind: "ok"; access: string; expiresAt: number } | { kind: "not_connected" } | { kind: "refresh_failed" };
+export type AraciAccess = { kind: "ok"; access: string; expiresAt: number } | { kind: "not_connected" } | { kind: "refresh_failed"; tasiniyor?: true };
 
 export interface AraciResult {
   status: number;
@@ -68,7 +69,8 @@ export async function parasutAccessFor(account: string): Promise<AraciAccess> {
     const grant = await brokerAccessToken(configFrom(resolved, account), ARACI_MIN_VALID_MS);
     return { kind: "ok", access: grant.access, expiresAt: grant.expiresAt };
   } catch (e) {
-    return e instanceof ParasutNotConnectedError ? { kind: "not_connected" } : { kind: "refresh_failed" };
+    if (e instanceof ParasutNotConnectedError) return { kind: "not_connected" };
+    return { kind: "refresh_failed", ...(tasiniyorMu(e) ? { tasiniyor: true } : {}) };
   }
 }
 
@@ -98,7 +100,8 @@ export async function serveParasutAraci(
   const account = pickParasutAccount(await (deps.accounts ?? parasutCompanyAccounts)(), parsed.companyId);
   if (account === null) return fail(409, "company_mismatch", false);
   const access = await (deps.access ?? parasutAccessFor)(account);
-  if (access.kind !== "ok") return fail(503, access.kind, true);
+  // Panel taşınıyor (veritabanı salt okunur): site birkaç dakika sonra yeniden sorar
+  if (access.kind !== "ok") return fail(503, access.kind, true, access.kind === "refresh_failed" && access.tasiniyor ? { "Retry-After": String(TASINIYOR_BEKLEME_SN) } : {});
 
   log(araciLogLine({ status: 200, matched: true, remainingMin: remainingMinutes(access.expiresAt, now) }));
   return {

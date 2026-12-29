@@ -98,6 +98,11 @@ export interface SayimOlayi {
    * göndermez: belgenin varsayılan bölümü geçer. Bozuk değer yok sayılır, okutma reddedilmez
    */
   bolumId?: number | null;
+  /**
+   * İsteğe bağlı (geriye uyumlu): `bolumId` listeden seçildi, sayıma daha katılmamıştı; okutma bölümünü sayıma da katar. Katma isteği
+   * gitmeden sayım başka telefondan bitirilebilir. Başka değer yok sayılır
+   */
+  sayimaKat?: true;
   /** Okutmanın anı, telefonun saatiyle (ISO 8601, saat dilimli) */
   zaman: string;
 }
@@ -186,7 +191,7 @@ export function olayDenetle(ham: unknown): OlayDenetimi {
   if (geriAlinan !== null && !uuidMi(geriAlinan)) return { ok: false, id, kod: "gecersiz" };
   const bolum = o.bolum == null ? null : o.bolum;
   if (bolum !== null && (typeof bolum !== "string" || bolum.trim().length > BOLUM_EN_COK)) return { ok: false, id, kod: "bolum_uzun" };
-  const girdi: OkutmaGirdisi = { id, barkod: barkod ?? null, adet, geriAlinan: geriAlinan as string | null, bolum: bolum as string | null, ...(o.bolumId === null || bolumKimligiMi(o.bolumId) ? { bolumId: o.bolumId } : {}), zaman: o.zaman as string };
+  const girdi: OkutmaGirdisi = { id, barkod: barkod ?? null, adet, geriAlinan: geriAlinan as string | null, bolum: bolum as string | null, ...(o.bolumId === null || bolumKimligiMi(o.bolumId) ? { bolumId: o.bolumId } : {}), ...(o.sayimaKat === true ? { sayimaKat: true } : {}), zaman: o.zaman as string };
   const p = okutmaSemasi.safeParse(girdi);
   if (!p.success) {
     const yol = p.error.issues[0]?.path?.[0];
