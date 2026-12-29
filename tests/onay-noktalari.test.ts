@@ -235,6 +235,11 @@ test("sorunun satırı: sayımın dışında kalacak ürün rakam yerine bunu s�
   const o = { sayilan: 2, adet: 10, icindeyse: null, disindaysa: 12 };
   assert.equal(tr("Havlu", { ad: "", ...o }, true), "Havlu: sayılan 2, gelen 10. Evet derseniz bu ürün sayımın dışında kalır, sayım stoğunu değiştirmez. Hayır derseniz 12 kalır.");
   assert.equal(en("Towel", { ad: "", ...o }, true), "Towel: counted 2, arrived 10. Yes leaves this product out of the count: the count doesn't change its stock. No leaves 12.");
+  // Öbür belge yanıtlanmadan "baştan sayın" ya da "sayımın dışında kalır" denmez
+  const bagli = { ad: "", sayilan: 3, adet: 4, icindeyse: null, disindaysa: 3, degisebilir: true } as const;
+  assert.equal(tr("Tepsi", bagli, true, true), "Tepsi: sayılan 3, gelen 4. Evet derseniz sonuç bu ürünün öbür belgesine bağlıdır. Hayır derseniz toplam 3 kalır. Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir.");
+  assert.equal(tr("Tepsi", { ...bagli, disindaysa: null }, true), "Tepsi: sayılan 3, gelen 4. Evet derseniz sonuç bu ürünün öbür belgesine bağlıdır. Hayır derseniz sonuç bu ürünün öbür belgesine bağlıdır.");
+  assert.equal(en("Tray", bagli, true, true), "Tray: counted 3, arrived 4. If Yes, the result depends on this product's other document. No leaves 3 in total. Answering this product's other document can change this figure.");
   assert.equal(tr("Havlu", { ad: "", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30, degisebilir: true }, false), "Havlu: sayılan 30, çıkan 18. Evet derseniz 12, Hayır derseniz 30 kalır. Bu ürünün öbür belgesini yanıtlayınca bu sayı değişebilir.");
   assert.equal(en("Towel", { ad: "", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30 }, false), "Towel: counted 30, left 18. Yes leaves 12, No leaves 30.");
   const oteki = { ad: "", sayilan: 5, adet: 4, icindeyse: 11, disindaysa: 15, sorulmayan: 10 };

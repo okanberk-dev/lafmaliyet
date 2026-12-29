@@ -76,7 +76,7 @@ export interface SonrakiBelge {
   bekliyor?: true;
   /** En çok `SONRAKI_ORNEK_EN_COK`, adedi çok olandan aza */
   ornekler: SonrakiOrnek[];
-  /** Yanıta göre sayımın dışında kalacak (bölüm sayımında baştan sayılacak) ürün sayısı, örneklere girmeyenler dahil */
+  /** Yanıta göre sayımın dışında kalacak (bölüm sayımında baştan sayılacak) ürün sayısı, örneklere girmeyenler dahil; öbür belgesi yanıtsız ürün girmez */
   disarida?: { evet: number; hayir: number };
   /** Bölüm sayımının sorusu: rakamlar yerin toplamıdır, sayılmayan bölümler dahil */
   bolumde?: true;
@@ -141,8 +141,9 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
         };
       };
       const ornekler = [...l].sort((a, b) => Math.abs(b.adet) - Math.abs(a.adet) || a.urunId - b.urunId).map(ornek);
-      const evet = ornekler.filter((x) => x.icindeyse === null).length;
-      const hayir = ornekler.filter((x) => x.disindaysa === null).length;
+      // Öbür belgesi yanıtsız ürünün sonucu daha belli değildir
+      const evet = ornekler.filter((x) => x.icindeyse === null && !x.degisebilir).length;
+      const hayir = ornekler.filter((x) => x.disindaysa === null && !x.degisebilir).length;
       return {
         id: l[0].belge,
         tur: l[0].tur,

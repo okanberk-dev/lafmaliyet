@@ -55,6 +55,8 @@ interface YerBilgisi {
   yerde: number;
   /** Gezilmeyen bölümlerin kaydı */
   oteki?: number;
+  /** Bölüm gezilirken Bölümsüz'de kayıtlı olan: o bölümde duruyor olabilir */
+  bolumsuzde?: ReadonlyMap<number, number>;
   /** Yere giren mal belgeleri */
   girisler: readonly SayimMali[];
 }
@@ -75,7 +77,7 @@ export function malSorusu(m: SayimMali, g: YerBilgisi): "sor" | "once" | "sonra"
 /**
  * Ürünün gezilirken bulunmadığı bölümden çıkan mal: orada kayıtlı duran mal gezilmeden önce çıkmış olabilir, kaybolmuş da. Bölüm
  * gezildikten sonra o kadar mal geldiyse, sayılmayan yerde o kadar mal duruyorsa ya da bölümde o kadar mal kayıtlı değilse çıkan
- * başka maldır, bilinmez
+ * başka mal olabilir, bilinmez. Sonradan gelen yetiyor ve gezilmeden çıkabilecek mal (Bölümsüz'deki dahil) hiç yoksa sonra çıkmıştır
  */
 function bulunmayanCikisi(m: SayimMali, g: YerBilgisi): "sor" | "once" | "sonra" {
   const bulunmadi = g.okutulmayan.filter((x) => m.an > x.ilk);
@@ -92,7 +94,7 @@ function bulunmayanCikisi(m: SayimMali, g: YerBilgisi): "sor" | "once" | "sonra"
     const x = bulunmadi.find((y) => y.id === id);
     if (!x) return [];
     const [kayit, sonradan] = [g.kayitli.get(id) ?? 0, gelen(x.ilk, id)];
-    return [sonradan.adet + n >= 0 ? (kayit || !sonradan.kesin ? "sor" : "sonra") : kayit + n >= 0 ? "once" : "sor"] as const;
+    return [sonradan.adet + n >= 0 ? (kayit || g.bolumsuzde?.get(id) || !sonradan.kesin ? "sor" : "sonra") : kayit + n >= 0 ? "once" : "sor"] as const;
   });
   const kayitli = Math.max(0, Math.min(g.yerde, topla([...g.kayitli.values()]) - (g.adsizCikan ?? 0)));
   /** Yerin geri kalanında (Bölümsüz dahil) durabilen: önceki çıkışların hangi bölümden olduğu yazılmamış olabilir */
@@ -123,6 +125,8 @@ export interface BelgeEtkisi {
   bolumsuzCikan: number;
   /** Sayıldıktan sonra çıktığı söylenen adet: sayılan bölümden adıyla ya da bölümü yazılmadan */
   sonraCikan: number;
+  /** Sonra çıkanın bir kısmı Bölümsüz'de duran maldı: kalan eksik sayılırsa iki kez düşerdi */
+  kalandanCikti: boolean;
   /** Tek yanıt belgenin bütün bölümlerine uymuyor: ürünün bir kısmı bulunmadığı bölüme yazılmış. Fark çıkarsa ürün baştan sayılır */
   karisik: boolean;
   /** Sayımdan önce sayılan ama kasanın henüz uygulamadığı belge: uygulamazsa sayılan adet kasada tutmaz */
@@ -139,7 +143,7 @@ type OkutulanBolum = GezilenBolum & { adet: number };
  * yer toplamı, en çok (satışı bilmez). `hepsi`: hesabın bildiği, sorulmayan belgelerle; yoksa `mallar`
  */
 export function belgeEtkisi(mallar: readonly SayimMali[], g: { sayilan: readonly OkutulanBolum[]; okutulmayan: readonly GezilenBolum[]; kayitli: ReadonlyMap<number, number>; toplam: number; hepsi?: readonly SayimMali[] }, yazili: readonly BelgeYaniti[], an: number): BelgeEtkisi {
-  const out: BelgeEtkisi = { hesap: {}, kayitli: new Map(g.kayitli), haric: new Set(), giris: 0, cikis: 0, bolumsuzCikan: 0, sonraCikan: 0, karisik: false, sorulan: [] };
+  const out: BelgeEtkisi = { hesap: {}, kayitli: new Map(g.kayitli), haric: new Set(), giris: 0, cikis: 0, bolumsuzCikan: 0, sonraCikan: 0, kalandanCikti: false, karisik: false, sorulan: [] };
   const fazla = topla(g.sayilan.map((x) => x.adet - Math.max(0, g.kayitli.get(x.id) ?? 0))) > 0;
   const yanitlar: BelgeYaniti[] = [];
   const gezilen = new Set([...g.sayilan, ...g.okutulmayan].map((x) => x.id));
@@ -149,15 +153,25 @@ export function belgeEtkisi(mallar: readonly SayimMali[], g: { sayilan: readonly
   /** Hesabın bildiği, `an`dan sonraki belgelerin toplamı: çıkarılınca o andaki hal kalır */
   const sonraki = (bas: number, n: (m: SayimMali) => number) => topla((g.hepsi ?? mallar).map((x) => (x.bekliyor || x.an > an || x.an <= bas ? 0 : n(x))));
   const oteki = topla([...g.kayitli].map(([id, n]) => (gezilen.has(id) ? 0 : Math.max(0, n))));
+  /** Bölümün, `bas` anındaki kaydı */
+  const kaydi = (id: number, bas: number) => Math.max(0, Math.max(0, g.kayitli.get(id) ?? 0) - sonraki(bas, (y) => bolumde(y.defter, id)) - (cikan.get(id) ?? 0));
+  const yerde = (bas: number) => g.toplam - sonraki(bas, (y) => y.adet) - topla([...cikan.values()]);
   /** Sayımdan önce çıktığı bilinen adet, bölümüyle: sıradaki belge aynı malı bir daha açıklamaz */
   const cikan = new Map<number | null, number>();
-  let [once, icinde, icindeKayitli] = [0, 0, 0];
+  let [once, icinde, icindeKayitli, sonraGelen] = [0, 0, 0, 0];
   for (const m of mallar) {
     /** Kasanın beklediği de defter de belgeyi henüz bilmiyor */
     const bilinmiyor = m.an > an || !!m.bekliyor;
-    const kayitli = new Map([...g.sayilan, ...g.okutulmayan].map((x) => [x.id, Math.max(0, Math.max(0, g.kayitli.get(x.id) ?? 0) - sonraki(x.ilk, (y) => bolumde(y.defter, x.id)) - (cikan.get(x.id) ?? 0))]));
-    const soru = malSorusu(m, { ...g, fazla, kayitli, adsizCikan: cikan.get(null) ?? 0, yerde: g.toplam - sonraki(ilk, (y) => y.adet) - topla([...cikan.values()]), oteki, girisler });
-    if (soru === "sonra" && bilinmiyor && m.adet > 0) out.hesap = { gecGelen: true };
+    const kayitli = new Map([...g.sayilan, ...g.okutulmayan].map((x) => [x.id, kaydi(x.id, x.ilk)]));
+    const bolumsuzde = new Map(g.okutulmayan.map((x) => [x.id, Math.max(0, yerde(x.ilk) - topla([...new Set([...g.kayitli.keys(), ...gezilen])].map((id) => kaydi(id, x.ilk))))]));
+    const soru = malSorusu(m, { ...g, fazla, kayitli, adsizCikan: cikan.get(null) ?? 0, yerde: yerde(ilk), oteki, bolumsuzde, girisler });
+    /** Gelen mal gezildikten sonra işlendi ve sayılanların içinde değil */
+    const sonraGeldi = () => {
+      if (m.adet <= 0 || m.bilinen || (!bilinmiyor && m.an <= ilk)) return;
+      out.hesap = { gecGelen: true };
+      sonraGelen += m.adet;
+    };
+    if (soru === "sonra") sonraGeldi();
     if (soru === "sonra" || (m.bilinen && !bilinmiyor)) continue;
     if (soru === "sor") out.sorulan.push(m);
     // Sorulmadan yazılan yanıt onaylayanın değildir: belge sonradan sorulur olduysa yanıtı yoktur
@@ -167,6 +181,7 @@ export function belgeEtkisi(mallar: readonly SayimMali[], g: { sayilan: readonly
     const etkiler = sayilaniEtkiler(m, g.sayilan);
     if (y[2] === 1 && etkiler && m.bolumler.some(([id]) => g.okutulmayan.some((x) => x.id === id && m.an > x.ilk))) out.karisik = true;
     if (!sayimdanOnce(y)) {
+      sonraGeldi();
       if (m.adet < 0) out.sonraCikan += adsizAdet(m) - topla(m.bolumler.map(([id, n]) => (g.sayilan.some((x) => x.id === id && m.an > x.ilk) ? n : 0)));
       continue;
     }
@@ -182,8 +197,8 @@ export function belgeEtkisi(mallar: readonly SayimMali[], g: { sayilan: readonly
       }
     }
     if (m.bilinen) continue;
-    // Defter bölümü yazılmayan çıkışı sayılmayan bölümden düştüyse de mal sayılan bölümdendi
-    if (m.adet < 0) out.bolumsuzCikan += Math.max(0, adsizAdet(m) - topla(m.defter.filter(([id]) => gezilen.has(id)).map(([id, n]) => Math.max(0, topla(m.bolumler.map((x) => (x[0] === id ? x[1] : 0))) - n))));
+    // Defter çıkışı (kaydı yetmeyen bölümden adıyla çıkanı da) sayılmayan bölümden düştüyse de mal sayılan bölümdendi
+    if (m.adet < 0) out.bolumsuzCikan += Math.max(0, adsizAdet(m) - topla(m.bolumler.map(([id, n]) => (gezilen.has(id) ? n : 0))) + topla(m.defter.map(([id, n]) => (gezilen.has(id) ? n : 0))));
     // Okutulduğu bölüme yazılan mal o bölümün kaydındadır; yazılmayanı ve başka bölüme yazılanı sayılanlar taşır
     else if (etkiler) icinde += adsizAdet(m);
     else {
@@ -191,6 +206,8 @@ export function belgeEtkisi(mallar: readonly SayimMali[], g: { sayilan: readonly
       icindeKayitli += m.adet;
     }
   }
+  // Çıkan, sayılandan ve sonradan gelenden çoksa gerisi Bölümsüz'de duran maldı
+  out.kalandanCikti = out.sonraCikan > topla(g.sayilan.map((x) => x.adet)) + sonraGelen;
   if (yanitlar.length) out.hesap = { ...out.hesap, yanitlar, once, ...(icinde ? { icinde } : {}), ...(icindeKayitli ? { icindeKayitli } : {}) };
   return out;
 }
@@ -223,13 +240,11 @@ export function belgeliHesap(g: Parameters<typeof bolumHesabiKur>[0] & { yer?: Y
   const toplam = !yer ? g.belgeToplami : yer.durum.kitap === null ? Infinity : yer.durum.kitap + yer.giris - yer.cikis;
   const etki = belgeEtkisi(yer ? mallar.filter((m) => m.an > g.an) : mallar, { ...girdi, toplam, hepsi: mallar }, yazili, g.an);
   const kur = bolumHesabiKur({ ...girdi, kayitli: etki.kayitli, hareketler: girdi.hareketler.filter((x) => x.belge === undefined || !etki.haric.has(x.belge)) });
-  // Sayılandan çoğu çıktıysa Bölümsüz'de duran da çıkmıştır: kalan eksik sayılırsa iki kez düşerdi
-  const kalandanCikti = etki.sonraCikan > topla(g.sayilan.map((x) => x.adet));
-  if (!yer) return { hesap: { ...eksigiAcikla({ ...kur, ...etki.hesap }, etki.bolumsuzCikan), ...(etki.karisik ? { adsiz: true } : {}), ...(kalandanCikti ? { adsizBastan: true } : {}) }, etki };
+  if (!yer) return { hesap: { ...eksigiAcikla({ ...kur, ...etki.hesap }, etki.bolumsuzCikan), ...(etki.karisik ? { adsiz: true } : {}), ...(etki.kalandanCikti ? { adsizBastan: true } : {}) }, etki };
   const son = Math.max(g.an, ...(kur.bolumler.some((x) => x.sayilan === null) ? [g.bitti] : g.sayilan.map((x) => x.ilk)));
   const oldu = (bas: number, bitis: number) => mallar.some((m) => !m.bekliyor && !m.bilinen && !etki.haric.has(m.belge) && m.an > bas && m.an <= bitis);
   return {
-    hesap: { ...kur, adsiz: oldu(g.an, son), adsizBastan: kalandanCikti || oldu(g.sayimBasi, Math.max(g.bitti, g.an)), ...etki.hesap, yer: { ...yer, giris: yer.giris + etki.giris, cikis: yer.cikis + etki.cikis } },
+    hesap: { ...kur, adsiz: oldu(g.an, son), adsizBastan: etki.kalandanCikti || oldu(g.sayimBasi, Math.max(g.bitti, g.an)), ...etki.hesap, yer: { ...yer, giris: yer.giris + etki.giris, cikis: yer.cikis + etki.cikis } },
     etki,
   };
 }

@@ -1005,6 +1005,8 @@ async function main() {
     denetle((await o8.s.$$("[data-belge-yaniti]")).length === 6 && !(await varMi(o8.s, "[data-belge-yaniti]:checked")), "üç belge, seçili gelen yanıt yok");
     const ipucu8 = (belge: number) => metinOf(o8.s, `[data-sonraki-belge='${belge}']`).then((x) => /Choose this too if they arrived and left again before we counted/.test(x));
     denetle((await ipucu8(gecen8)) && !(await ipucu8(gelen8)) && !(await ipucu8(giden)), "gelip yine çıkan malın ipucu yalnız çıkanı da sorulan üründe");
+    const gecenMetni = await metinOf(o8.s, `[data-sonraki-belge='${gecen8}']`);
+    denetle(/If Yes, the result depends on this product's other document/.test(gecenMetni) && !/count this product again/.test(gecenMetni), "öbür belge yanıtlanmadan baştan sayın denmez");
     denetle(/counted 30, left 18\. Yes leaves 30 in total, No leaves 12 in total/.test(await metinOf(o8.s, "[data-onay-kutusu='sonraki']")), "yanıtların bırakacağı adet seçmeden yazar");
     denetle((await o8.s.isDisabled("[data-onayla]")) && (await ozellikOf(o8.s, "[data-onay-engeli]", "data-onay-engeli")) === "yanitlayin", "yanıtsızken Onayla kapalı, nedeni yazar");
     await duzen(o8.s, "Belge soruları 1280 px", "[data-bolum-onay-paneli]");
