@@ -14,7 +14,7 @@ geriye gidilir. Bu dosya sizde kalan uzun süreli kopyadır. Aynı karttaki **D�
 
 Panel ayrıca her sabah aynı yedeği kendiliğinden alır ve özel dosya deposunda son 14 yedeği, son 8 haftanın da birer yedeğini saklar
 (**otomatik günlük yedek**, § 13); Ayarlar › Yedek'te listelenir, parolayla iner. Veritabanının boyutu da her sabah
-ölçülür: kotanın %70'i ve %90'ı geçilince zil ve e-postayla uyarılır (**Ayarlar › Veritabanı**, § 14).
+ölçülür: `DB_QUOTA_MB` boyutunun %70'i ve %90'ı geçilince zil ve e-postayla uyarılır (**Ayarlar › Veritabanı**, § 14).
 
 ## 1. Yedek almak
 
@@ -425,12 +425,15 @@ o günün (İstanbul günü) yedeği depoda yoksa tam yedeği alır; alınamazsa
 
 ## 14. Veritabanı kotası
 
-Panelin veritabanı Neon'un ücretsiz planında: kota 0,5 GB; dolunca yazma durur (laffogato.net'in veritabanı 24 Kasım
-2026'da böyle doldu). Kendi sunucumuza taşınınca sınır sunucunun diskidir, panel 10 GB sayar. İkisinde de panel uyarır.
+Panelin veritabanı 27 Aralık 2026'dan beri Neon'un ücretli **Launch** planında: kullandıkça ödenir, ücretsiz planın 0,5
+GB'lık ve aylık kullanım süresi sınırı yoktur (o gün aylık süre dolduğu için veritabanı yaklaşık bir gün kapalı kaldı;
+laffogato.net'in veritabanı da 24 Kasım 2026'da ücretsiz planda dolmuştu). Kendi sunucumuza taşınınca sınır sunucunun
+diskidir. Boyut ölçümü ve uyarısı ikisinde de sürer: `DB_QUOTA_MB` planın sınırı değil, haber verilmesi istenen boyuttur.
 
 - **Ölçüm:** sabah işi her gün `pg_database_size(current_database())` ile boyuta bakar (tablolar, dizinler ve boş alan).
-  Kota `DB_QUOTA_MB` ortam değişkeninden (MB); yoksa ya da geçersizse veritabanının yerine göre: Neon'da 512 (ücretsiz plan),
-  yeni adresle 10240 (`src/server/db-quota/state.ts` › `kotaMb`).
+  Kota `DB_QUOTA_MB` ortam değişkeninden (MB); yoksa ya da geçersizse veritabanının yerine göre: Neon'da 512 (eski ücretsiz
+  planın sınırı; Launch'ta yazılmazsa uyarı veritabanı durmayacakken de gelir), yeni adresle 10240
+  (`src/server/db-quota/state.ts` › `kotaMb`).
 - **Uyarı:** %70 ve %90 eşiği **ilk geçildiğinde** yöneticiye zil ve e-posta. Eşik başına bir kez; kullanım eşiğin
   altına inip yeniden geçerse yine. Seviye eşiğin 2 puan altına inmeden düşmez (%70 çevresinde gidip gelen boyut her gün
   e-posta atmasın). Bir günde %65'ten %93'e sıçrarsa yalnız "%90" gider.
@@ -448,7 +451,7 @@ Panelin veritabanı Neon'un ücretsiz planında: kota 0,5 GB; dolunca yazma duru
 - **İşlem geçmişi:** "Veritabanı kotası uyarısı" (yüzde, kullanım, geçilen eşik). **Günlük işler:** eşik geçildiği gün
   adım "Veritabanı kotası %70'i geçti" (iş "Çalıştı" kalır); ölçüm hata verirse "Veritabanı kotası ölçülemedi" (iş
   "Kısmen").
-- **Yer büyüyünce** (Neon'da plan, kendi sunucumuzda disk): Vercel'de `DB_QUOTA_MB`'yi yeni kotaya göre yazın (ör. 10 GB için `10240`) ve yeniden
+- **Haber boyutu:** yer büyüyünce (kendi sunucumuzda disk) ya da daha geç haber istenince Vercel'de `DB_QUOTA_MB`'yi haber almak istediğiniz boyuta göre yazın (ör. 10 GB için `10240`) ve yeniden
   yayınlayın. Yer açmak için eski kayıtların temizliği geliştiricinin işidir; önce yedek alınır (§ 1).
 - **Durum kaydı:** `integration_state` › `db.quota` (bildirilmiş seviye, geçiş anı, e-postası gitti mi, son ölçüm).
 

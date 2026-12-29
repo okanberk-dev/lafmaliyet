@@ -2,12 +2,13 @@ import "server-only";
 
 import { and, eq, gt, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 
-import { CATCH_UP, needsCatchUp } from "@/lib/karaoke/freshness";
+import { CATCH_UP, eksikGunleriBirlestir, karaokeEksikGunler, karaokePenceresi, needsCatchUp, type GunAraligi } from "@/lib/karaoke/freshness";
+import { eksikGunlerinAylariniAc, HISTORY_START, HISTORY_STATE_KEY, historyWindows, parseHistoryState } from "@/lib/karaoke/history";
 import { roomBusyUntil, type OverlapSession } from "@/lib/karaoke/overlap";
 import { detectEvent, pushMessages, type KaraokeEvent, type SiteReservation } from "@/lib/karaoke/session";
 import { cancelledAtFor, goneSiteRows, parseSiteResponse, sessionChannel, siteTime, type SiteSnapshot } from "@/lib/karaoke/site";
 import { fetchFailure, karaokePullError, siteErrorCode } from "@/lib/karaoke/sync-text";
-import { addDays, todayTR } from "@/lib/reminders";
+import { todayTR } from "@/lib/reminders";
 import { featureAudienceIds } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { sendPush } from "@/server/push/send";
@@ -23,6 +24,8 @@ export function karaokeSecret(): string | null {
   return siteLinkSecret();
 }
 
+type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
 const STATE_KEY = "karaoke_sync";
 
 export interface SyncState {
@@ -37,9 +40,11 @@ export interface SyncState {
   lastSiteNow: string | null;
   /** Son eşitlemede sitede kaç rezervasyon vardı (pencerede) */
   count: number | null;
+  /** Uzun kesintide hiç çekilmeyen günler (karaokeEksikGunler); geçmiş siteden alınınca kalkar (eksikGunleriKapat) */
+  eksikGunler: GunAraligi | null;
 }
 
-const EMPTY: SyncState = { lastOkAt: null, lastTryAt: null, lastError: null, lastPingAt: null, lastSiteNow: null, count: null };
+const EMPTY: SyncState = { lastOkAt: null, lastTryAt: null, lastError: null, lastPingAt: null, lastSiteNow: null, count: null, eksikGunler: null };
 
 export async function readSyncState(): Promise<SyncState> {
   const [row] = await getDb().select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, STATE_KEY)).limit(1);
@@ -66,6 +71,24 @@ async function patchState(patch: Partial<SyncState>, db: { execute: (query: SQL)
   await db.execute(sql`
     insert into integration_state (key, value) values (${STATE_KEY}, ${JSON.stringify(patch)}::jsonb)
     on conflict (key) do update set value = integration_state.value || ${JSON.stringify(patch)}::jsonb, updated_at = now()`);
+}
+
+/**
+ * Geçmiş `through` gününe kadar alındı; `aylar`: alınmış aylar. Eksik günlerin her ayı alındıysa tamam, Doluluk'taki uyarı
+ * kalkar. Alma sürerken yazılan eksik günlerin ayı listede olmaz (eksikGunlerinAylariniAc): uyarı kalır
+ */
+export async function eksikGunleriKapat(through: string, aylar: readonly string[]): Promise<void> {
+  const { eksikGunler } = await readSyncState();
+  if (!eksikGunler || eksikGunler.to > through) return;
+  if (historyWindows(eksikGunler.from.slice(0, 7), eksikGunler.to).some((w) => w.month >= HISTORY_START && !aylar.includes(w.month))) return;
+  await patchState({ eksikGunler: null });
+}
+
+/** Geçmişin durumunda eksik günlerin ayları yeniden okunacak olur (eşitlemenin işleminde, satır kilidiyle) */
+async function gecmisAylariniAc(eksik: GunAraligi, today: string, tx: Tx): Promise<void> {
+  const satir = eq(s.integrationState.key, HISTORY_STATE_KEY);
+  const [row] = await tx.select({ value: s.integrationState.value }).from(s.integrationState).where(satir).for("update");
+  if (row) await tx.update(s.integrationState).set({ value: eksikGunlerinAylariniAc(parseHistoryState(row.value), eksik, today), updatedAt: new Date() }).where(satir);
 }
 
 export async function notePing(): Promise<void> {
@@ -99,7 +122,8 @@ export async function errorCodeOf(res: Response): Promise<string | null> {
 }
 
 /**
- * Sitenin rezervasyonlarını çeker ve panelin kopyasına yazar. Pencere: dünden 90 gün sonrasına. Site her karaoke
+ * Sitenin rezervasyonlarını çeker ve panelin kopyasına yazar. Pencere: dünden 90 gün; günlerce çekilemediyse son başarılı
+ * eşitlemenin bir gün öncesinden (karaokePenceresi, src/lib/karaoke/freshness.ts). Site her karaoke
  * değişikliğinde ping atar (/api/karaoke/ping); sayfa açılışı en çok beş dakikada bir sorar (ping kaçtıysa). Çekme
  * imzalıdır (src/lib/karaoke/signature.ts), panele yalnız ad, saat, kişi sayısı, durum ve not gelir.
  *
@@ -113,8 +137,7 @@ export async function syncKaraoke(trigger: "ping" | "page" | "manual" | "cron" |
   const state = await readSyncState();
   if (trigger === "page" && state.lastOkAt && Date.now() - Date.parse(state.lastOkAt) < PAGE_SYNC_INTERVAL_MS) return { status: "fresh" };
 
-  const from = addDays(todayTR(), -1);
-  const to = addDays(from, 90);
+  const { from, to } = karaokePenceresi(state.lastOkAt);
   const url = new URL("/api/panel/karaoke", siteUrl());
   url.searchParams.set("from", from);
   url.searchParams.set("to", to);
@@ -234,7 +257,10 @@ export async function syncKaraoke(trigger: "ping" | "page" | "manual" | "cron" |
     }
     // Önceki çekme hatalıydıysa da: ekranların uyarı satırı kalksın
     if (created || updated || removed || curState.lastError) await bumpKaraokeVersion(tx);
-    await patchState({ lastOkAt: now.toISOString(), lastTryAt: tryAt, lastError: null, lastSiteNow: snapshot.now, count: snapshot.reservations.length }, tx);
+    const eksik = karaokeEksikGunler(state.lastOkAt, new Date(tryAt));
+    if (eksik) await gecmisAylariniAc(eksik, todayTR(new Date(tryAt)), tx);
+    const eksikGunler = eksik ? { eksikGunler: eksikGunleriBirlestir(curState.eksikGunler ?? null, eksik) } : {};
+    await patchState({ lastOkAt: now.toISOString(), lastTryAt: tryAt, lastError: null, lastSiteNow: snapshot.now, count: snapshot.reservations.length, ...eksikGunler }, tx);
     return { created, updated, removed, events };
   });
   if (!applied) return { status: "fresh" };

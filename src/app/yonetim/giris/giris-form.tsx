@@ -21,7 +21,8 @@ import { yonetimGirisAction, yonetimKodAction, yonetimKodVazgecAction, type Yone
  * panelin adresinden (APP_URL) gelir. Kurtarma koduyla parola yenilenince (`?parola=yenilendi`) bildirim gösterilir.
  */
 
-const giris = catchingFormAction(yonetimGirisAction, (fd: FormData) => ({ email: String(fd.get("email") ?? "") }));
+// Düşen deneme önceki denemenin kod adımını geri getirmez (panelin girişindeki gibi, src/app/giris/login-form.tsx)
+const giris = catchingFormAction(yonetimGirisAction, (fd: FormData) => ({ email: String(fd.get("email") ?? ""), step: undefined }));
 const kod = catchingFormAction(yonetimKodAction);
 
 export function YonetimGirisForm({ parolaUnuttum, ladminGiris }: { parolaUnuttum: string; ladminGiris: string }) {

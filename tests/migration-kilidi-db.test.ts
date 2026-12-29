@@ -28,11 +28,14 @@ import { readJournal } from "../scripts/migration-check";
 const SERVER_URL = process.env.GOC_TEST_DATABASE_URL;
 const PREFIX = `laffogato_goc_test_${process.pid}`;
 
-/** Veritabanında migration kilidini tutan oturum sayısı (pg_locks sunucu genelidir) */
+/**
+ * Veritabanında migration kilidini tutan oturum sayısı (pg_locks sunucu genelidir). `numeric`: eksi anahtarın classid'i
+ * 2^31'den büyüktür, bigint çarpımı taşar (başka bir testin hashtext'li kilidi yeter)
+ */
 const LOCK_HELD = (dbName: string) => `
   select count(*)::int as n from pg_locks l join pg_database d on d.oid = l.database
   where d.datname = '${dbName}' and l.locktype = 'advisory' and l.granted and l.objsubid = 1
-    and l.classid::bigint * 4294967296 + l.objid::bigint = ${MIGRATION_LOCK}`;
+    and l.classid::bigint::numeric * 4294967296 + l.objid::bigint = ${MIGRATION_LOCK}`;
 
 async function waitFor(what: string, check: () => Promise<boolean>, ms = 15_000) {
   const end = Date.now() + ms;
@@ -96,6 +99,8 @@ describe("migration kilidi: aynı anda iki derleme", { skip: !SERVER_URL && "GOC
   test("iki canlı derleme aynı anda: biri hepsini uygular, öteki kilidi bekler, sonra okur ve 'güncel' der", async () => {
     const { url, name } = await freshDb("ikili");
     const journal = readJournal();
+    // Eksi anahtarlı başka bir kilit (hashtext eksi de verir) sorguyu düşürmemeli: "bigint out of range"
+    await client(url, "eksi-anahtar").unsafe("select pg_advisory_lock(-5)");
     logs.length = 0;
     const first = runMigrations(url);
     // İkinci derleme birincinin migration'ı sürerken başlar (olaydaki gibi: 11:43, öteki 11:27'den beri sürüyordu)
@@ -129,6 +134,7 @@ describe("migration kilidi: aynı anda iki derleme", { skip: !SERVER_URL && "GOC
     const { url } = await freshDb("bekleme");
     const other = client(url, "baska-derleme");
     await other.unsafe(`select pg_advisory_lock(${MIGRATION_LOCK})`);
+    await client(url, "eksi-anahtar").unsafe("select pg_advisory_lock(-5)");
     await assert.rejects(runMigrations(url, { waitForOtherMs: 300 }), (e: Error) => {
       assert.match(e.message, /^Migration kilidi 0,3 sn içinde alınamadı: başka bir migration hâlâ sürüyor \(pid \d+ · baska-derleme · /);
       assert.match(e.message, /Şemaya dokunulmadı, yayındaki sürüm değişmedi/);

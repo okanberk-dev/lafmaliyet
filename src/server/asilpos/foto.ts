@@ -150,7 +150,7 @@ export async function photoCheckOf(
         ...(device.z ? { asilposZNo: device.z.okcZNo ?? null } : {}),
       },
     },
-    await kayitParasi(report.branchId),
+    await kayitParasi(report.branchId, db),
     now,
   );
 }
@@ -166,7 +166,7 @@ export async function pendingPhotoCheck(db: Reader, date: string, branchId: stri
   if (!device) return null;
   return asilposPhotoCheck(
     { day: date, reads: await photoReads(db, ids), bankPos: device.bankPos, okc: device.okc, report: deviceCompareReport({ bankPos: device.bankPos, okc: device.okc, asilposZNo: device.z.okcZNo ?? null }) },
-    await kayitParasi(branchId),
+    await kayitParasi(branchId, db),
     now,
   );
 }
@@ -512,7 +512,7 @@ export async function setAsilposBankPosCore(db: DB, me: CashActor, input: { date
       .set({ photoCheck: check, missing: autoMissing(device.z, device, { attached, check }), updatedAt: now })
       .where(and(eq(s.asilposDayEnds.date, date), eq(s.asilposDayEnds.branchId, branchId)));
     await applyPhotoZNo(tx, row, check, now);
-    const { simge } = await kayitParasi(branchId);
+    const { simge } = await kayitParasi(branchId, tx);
     await tx.insert(s.activityLog).values({ userName: me.name, userId: me.id, action: "Banka POS fotoğraftan yazıldı (AsilPOS günü)", detail: `${longDateTR(date)}: ${amount.toLocaleString("tr-TR")} ${simge}`, branchId });
   });
 }

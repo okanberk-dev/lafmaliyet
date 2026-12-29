@@ -604,7 +604,7 @@ export async function adoptPendingDayPhotos(tx: CashTx, row: CashReportRow, now 
 export async function okcServerColumns(tx: CashTx, row: CashReportRow): Promise<{ okcCumTotal: number | null; okcCumVat: number | null; okcOutside: number | null }> {
   const none = { okcCumTotal: null, okcCumVat: null, okcOutside: null };
   if (!row.okcZNo || row.okcTotal === null) return none;
-  const read = await okcReadOfReport(tx, row.id, row.date, await kayitParasi(row.branchId));
+  const read = await okcReadOfReport(tx, row.id, row.date, await kayitParasi(row.branchId, tx));
   if (!read) return none;
   // Kümülatif zinciri raporun kendi kasasının (şubenin) zinciridir: başka şubenin yazarkasası karışmaz
   const { cum } = await previousOkc(row.date, tx, row.branchId);
@@ -637,7 +637,7 @@ export async function clearOkcCumulativeCore(db: DB, me: CashActor, reportId: nu
     if (!row) throw new UserError(dilli(kasaHata, (m) => m.raporBulunamadi));
     if (row.okcCumTotal === null && row.okcCumVat === null) throw new UserError(dilli(kasaHata, (m) => m.buRapordaSaklanmisKumulatifYok));
     await tx.update(s.cashReports).set({ okcCumTotal: null, okcCumVat: null }).where(eq(s.cashReports.id, row.id));
-    const { money } = await kayitParasi(row.branchId);
+    const { money } = await kayitParasi(row.branchId, tx);
     const detail = [
       longDateTR(row.date),
       row.okcZNo ? `Banka POS Z no ${row.okcZNo}` : null,

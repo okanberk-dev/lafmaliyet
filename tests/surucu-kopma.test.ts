@@ -477,6 +477,7 @@ test("yedek: bağlantı ortada koparsa ROLLBACK gönderilmez ve yedek hemen dü�
   sahteModul("server-only", {});
   const { backupLines, GERI_ALMA_SINIRI_MS } = await import("../src/server/backup/core");
   const { runAutoBackup } = await import("../src/server/backup/auto");
+  const { kesintiSayisi } = await import("../src/server/db/kapali");
   const pg = await sahtePostgres(KOTA);
   const yakalanmamis: unknown[] = [];
   const yakala = (e: unknown) => void yakalanmamis.push(e);
@@ -521,12 +522,14 @@ test("yedek: bağlantı ortada koparsa ROLLBACK gönderilmez ve yedek hemen dü�
     const depo = { list: async () => [], put: async () => assert.fail("yarım yedek yazılmaz"), del: async () => {}, get: async () => null } as unknown as NonNullable<Parameters<typeof runAutoBackup>[1]>["store"];
     pg.kabul();
     const once = pg.yanitsiz();
+    const kesintiBasi = kesintiSayisi();
     const gunluk = runAutoBackup(new Date("2026-12-28T05:05:00Z"), { db, store: depo, force: true });
     await olana(() => pg.yanitsiz() > once);
     pg.kesReddet(KOTA);
     const r = await sonucu("günlük yedek", 5_000, gunluk);
     assert.equal(r.status, "error");
     assert.match((r as { error: string }).error, /CONNECTION_CLOSED/);
+    assert.ok(kesintiSayisi() > kesintiBasi, "sabah işi bunu kesinti sayar, yedek gün içinde yeniden alınır");
 
     // Yalnız yedeğin bağlantısı RST ile kopar, veritabanı açık: hatanın hemen ardından gelen yazım ölü bağlantıya düşmez
     const tek = createDb(pg.url, 1);
