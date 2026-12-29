@@ -745,8 +745,12 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
         gidecek.push({ to: b.to, g: b.gitmis.size ? await kalanIcerik(tam, b.gitmis, b.imza) : tam });
         // Gidip gitmediği bilinmeyen kalem, öteki alıcılara gitti diye günlüğe yazılmaz: ertesi sabah yeniden söylenir
         for (const [id, key] of tamKeys) {
-          if (!b.gitmis.has(id) || gitmis.has(id)) continue;
-          if (id === "inv" || id === "zam") aniBilinmeyen.add(id);
+          const belkiAn = b.gitmis.get(id)?.an;
+          const kesinAn = gitmis.get(id)?.an;
+          const anli = id === "inv" || id === "zam";
+          // Fatura ve zamda daha önce kesin alınmış olması, sonradan belirsiz kalan kısmı kapsamaz
+          if (!belkiAn || (kesinAn && !(anli && belkiAn > kesinAn))) continue;
+          if (anli) aniBilinmeyen.add(id);
           const p = planned.get(id) ?? { key, subject: "", to: [], groups: 0, ok: 0, yarim: true };
           planned.set(id, { ...p, groups: p.groups + 1, yarim: true });
         }
