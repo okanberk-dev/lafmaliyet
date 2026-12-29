@@ -371,11 +371,11 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     ozet: (u, a) => `${tr(u)} ürün, toplam ${tr(a)} adet`,
     engelBaslik: "Tamamlanamaz",
     arsivde: "Arşivde: Tamamla'yı durdurur",
-    engelBarkod: (n) => `${tr(n)} barkod katalogda yok: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutması kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`,
+    engelBarkod: (n) => `${tr(n)} barkod katalogda yok: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutması kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın`,
     engel: (e) => {
       switch (e.kod) {
         case "bilinmeyen":
-          return `${tr(e.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`;
+          return `${tr(e.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın`;
         case "bos":
           return "Henüz okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
         case "cok_satir":
@@ -417,7 +417,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "belge_degisti":
           return "Belge değişti, yeniden yükleyin";
         case "bilinmeyen":
-          return `${tr(h.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`;
+          return `${tr(h.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın`;
         case "arsiv":
           return `Arşivdeki ürün var (${h.ad}): ürünü arşivden geri alın ya da okutmayı geri alın`;
         case "bos":
@@ -679,11 +679,11 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     ozet: (u, a) => `${cogul(u, "product", "products")}, ${cogul(a, "unit", "units")} in total`,
     engelBaslik: "Can't be completed",
     arsivde: "Archived: blocks Complete",
-    engelBarkod: (n) => `${cogul(n, "barcode isn't", "barcodes aren't")} in the catalogue: add the product or give it the barcode and its scans are matched automatically; undo them if scanned by mistake or the product isn't sold by the piece (metre, kilo)`,
+    engelBarkod: (n) => `${cogul(n, "barcode isn't", "barcodes aren't")} in the catalogue: add the product or give it the barcode and its scans are matched automatically; if the wrong barcode was scanned, use “Correct barcode” to move them to the right product; undo them if the product isn't sold by the piece (metre, kilo)`,
     engel: (e) => {
       switch (e.kod) {
         case "bilinmeyen":
-          return `${cogul(e.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; undo it if it was scanned by mistake or the product isn't sold by the piece (metre, kilo)`;
+          return `${cogul(e.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; if the wrong barcode was scanned, use “Correct barcode” to move it to the right product; undo it if the product isn't sold by the piece (metre, kilo)`;
         case "bos":
           return "Nothing has been scanned yet: scan first, or cancel the document";
         case "cok_satir":
@@ -726,7 +726,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "belge_degisti":
           return "The document has changed: reload the page";
         case "bilinmeyen":
-          return `${cogul(h.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; undo it if it was scanned by mistake or the product isn't sold by the piece (metre, kilo)`;
+          return `${cogul(h.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; if the wrong barcode was scanned, use “Correct barcode” to move it to the right product; undo it if the product isn't sold by the piece (metre, kilo)`;
         case "arsiv":
           return `An archived product is included (${h.ad}): restore it from the archive or undo the scan`;
         case "bos":

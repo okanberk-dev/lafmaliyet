@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, CloudOff, FileSpreadsheet, Loader2, RotateCcw, Send, Undo2, X } from "lucide-react";
+import { AlertTriangle, CloudOff, FileSpreadsheet, Loader2, RotateCcw, ScanBarcode, Send, Undo2, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { memo, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -12,10 +12,12 @@ import { Badge } from "@/components/ui/badge";
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
+import { KAMERA_YENILE_ANAHTARI, kameraYeriOku } from "@/lib/barkod/kamera-anahtar";
 import { barkodMetinleri, okunamadiMetni } from "@/lib/barkod/metin";
 import type { Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
 import { adetPlani, okutmaTurlari, satiraYerlestir } from "@/lib/barkod/okutma-listesi";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
+import { barkodDuzeltmeMetinleri } from "@/lib/perakende/barkod-duzeltme-metin";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { HAZIR_BOLUM, numaraliBolum, siradakiNumaralar, taninanNumaralar, type BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
@@ -61,13 +63,18 @@ import { olayBolumuOf, yeniAdKat, yeniAdlariCoz, yeniAdlariOku, yeniAdliMi, type
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { bolumSayimiBolumleri, bolumSayimiHicbirindeYok } from "@/server/actions/bolum-sayimi";
+import { magazaBarkodDuzeltmesiniGeriAl } from "@/server/actions/magaza-barkod-duzeltme";
 import { magazaBolumuEkle, magazaOkutmaBolumuDegistir } from "@/server/actions/magaza-depo-bolumu";
+import type { DuzeltmeSatiri } from "@/server/perakende/barkod-duzeltme";
 
 import { AdetFormu } from "./adet-formu";
+import { BarkodDuzeltPenceresi, DUZELTME_KAMERASI } from "./barkod-duzelt-penceresi";
 import { BolumEklePenceresi, BolumSorusu, SayilanBolumlerKarti, YenidenSayilacaklar } from "./bolum-sayimi-okut";
 import { BolumListesi, BolumSecici, BolumTasi, kapatan, sonBolumleriOku, sonBolumuYaz, type YeniBolumler } from "./bolum-secici";
+import { DuzeltilenBarkodlar } from "./duzeltilen-barkodlar";
 import { FisEylemleri } from "./fis-eylemleri";
 import { FisTamamla } from "./fis-tamamla";
+import { useHataMetni } from "./hata-metni";
 import { SayimBitir, Uyari } from "./sayim-bitir";
 import { cihazKimligi, depoAc, type Depo } from "./sayim-depo";
 import { SayimEylemleri } from "./sayim-eylemleri";
@@ -104,6 +111,10 @@ import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
  * Yeni bölüm (docs/MAGAZA-STOK.md › Bölüm adları): her sayımda (Mağaza'da da, yerin hiç bölümü yokken de) sayarken listeden seçilir;
  * adını sistem verir (bolum-numarasi.ts), burada ad yazılmaz ve değiştirilmez. Hemen seçilir; kimliği gelene kadar okutmalar adla
  * gider (yeni-bolumler.ts), bağlantı beklenmez
+ *
+ * Barkodu düzelt (docs/MAGAZA-STOK.md › Barkodu düzeltme): bilinmeyen barkodun okutmaları (bütün cihazların) sunucuda seçilen ürüne
+ * geçer; önce bu telefonun bekleyenleri gider. Pencere açıkken okuyucuyu pencere dinler: okutulan barkod belgeye yazılmaz.
+ * Düzeltilmiş okutmanın ürünü koddan değil sunucunun yazdığı üründen bulunur (`Satir.urunId`); okutulan kod satırda durur
  */
 
 export interface SayimEkraniBelgesi {
@@ -133,6 +144,8 @@ interface Satir {
   geriAlindi: boolean;
   durum: SatirDurumu;
   kod?: string;
+  /** Barkodu elle düzeltilmiş okutmanın ürünü (`barkod` ilk okutulan kod) */
+  urunId?: number;
 }
 
 interface SunucuOkutmasi {
@@ -144,6 +157,7 @@ interface SunucuOkutmasi {
   geriAlindi: boolean;
   bolum: string | null;
   bolumId?: number | null;
+  duzeltildi?: true;
 }
 
 /** Belgenin bölümleri: etkin bölümler ve arşivde olup burada okutulanlar, bu belgede okutulan ürün ve adetle */
@@ -164,6 +178,7 @@ interface BelgeYaniti extends Partial<EkranBolumleri> {
   adlar?: { urunId: number; ad: string }[];
   /** Mal kabulde: dosyadan eklenmiş satırı var */
   dosyadan?: boolean;
+  duzeltmeler?: DuzeltmeSatiri[];
 }
 
 /** Telefondaki sözlük kopyası (`etag`: koşullu istek) */
@@ -187,6 +202,7 @@ const sonRaflarAnahtari = (sube: string) => `asilpos.sayim.son-raflar:${sube}`;
 const BOLUM_YENILEME_MS = 4_000;
 
 const RAF_ONERISI_YOK: readonly string[] = [];
+const DUZELTME_YOK: readonly DuzeltmeSatiri[] = [];
 const YERIN_BOLUMU_YOK: EkranBolumleri = { bolumler: [], bolumsuz: { urun: 0, adet: 0 }, varsayilanBolum: null };
 
 /** Bu telefonda mağazada en son kullanılan raflar, en yenisi önce */
@@ -289,6 +305,9 @@ export function SayimEkrani({
   const [uyari, setUyari] = useState<string | null>(null);
   const [duyuru, setDuyuru] = useState("");
   const [duzeltilen, setDuzeltilen] = useState<string | null>(null);
+  /** "Barkodu düzelt" penceresinin açık olduğu kod ve belgenin geri alınabilecek düzeltmeleri */
+  const [duzeltilenKod, setDuzeltilenKod] = useState<string | null>(null);
+  const [duzeltmeler, setDuzeltmeler] = useState<readonly DuzeltmeSatiri[]>(DUZELTME_YOK);
   const [tumListe, setTumListe] = useState(false);
   /** Kamera listesinde eski satıra eklenen okutma → satırın anahtarı (okutma-listesi.ts › satiraYerlestir; yalnız görünüm) */
   const [baglar, setBaglar] = useState<ReadonlyMap<string, string>>(() => new Map());
@@ -494,12 +513,15 @@ export function SayimEkrani({
 
   /** Ürün ya da barkod anahtarı (toplamlar ve bekleyen etkisi aynı anahtarla) */
   const anahtarOf = useCallback(
-    (barkod: string | null) => {
+    (barkod: string | null, urunId?: number) => {
+      if (urunId !== undefined) return `u${urunId}`;
       const u = sozluk?.bul(barkod);
       return u ? `u${u.id}` : `b${okutmaBarkodu(barkod) ?? barkod ?? ""}`;
     },
     [sozluk],
   );
+  /** Satırın ürünü: barkodu düzeltilmişse sunucunun yazdığı, değilse kodunun ürünü */
+  const urunuOf = useCallback((x: Pick<Satir, "barkod" | "urunId">) => (x.urunId === undefined ? (sozluk?.bul(x.barkod) ?? null) : sozluk?.urun(x.urunId)) ?? null, [sozluk]);
 
   // ---------------------------------------------------------------- Sunucudan durum
 
@@ -530,7 +552,7 @@ export function SayimEkrani({
   useEffect(() => sozlukSirasi.birak, [sozlukSirasi]);
 
   /** `donus`: ekrana dönüldü; bağlanan ürünün adı sözlüğün 30 saniyelik aralığını beklemez (art arda eklenen ürünler) */
-  const yenile = useCallback(async (donus = false) => {
+  const yenile = useCallback(async (donus = false): Promise<BelgeYaniti | undefined> => {
     sonYenile.current = Date.now();
     try {
       const q = new URLSearchParams({ sube, belge: String(ilkBelge.id), cihaz: cihaz.current });
@@ -555,17 +577,19 @@ export function SayimEkrani({
           else sozlukEskidi();
         }
         setOzet(d.ozet);
+        setDuzeltmeler(d.duzeltmeler ?? DUZELTME_YOK);
         if (d.adlar) setAdlar(new Map(d.adlar.map((x) => [x.urunId, x.ad])));
         setSon((eski) => {
           const sunucu = d.son
             .filter((x) => !x.geriAlinan)
-            .map((x): Satir => ({ id: x.id, barkod: x.barkod, adet: x.adet, bolum: x.bolum, ...(x.bolumId === undefined ? {} : { bolumId: x.bolumId }), geriAlindi: x.geriAlindi, durum: x.urunId == null ? "bilinmeyen" : "yazildi" }));
+            .map((x): Satir => ({ id: x.id, barkod: x.barkod, adet: x.adet, bolum: x.bolum, ...(x.bolumId === undefined ? {} : { bolumId: x.bolumId }), geriAlindi: x.geriAlindi, durum: x.urunId == null ? "bilinmeyen" : "yazildi", ...(x.duzeltildi && x.urunId != null ? { urunId: x.urunId } : {}) }));
           const ids = new Set(sunucu.map((x) => x.id));
           // Telefonda bekleyenler ve reddedilenler önde kalır (sunucu henüz bilmiyor)
           const yerel = eski.filter((x) => !ids.has(x.id) && (x.durum === "bekliyor" || x.durum === "reddedildi"));
           return [...yerel, ...sunucu].slice(0, SON_EN_COK);
         });
       });
+      return d;
     } catch {
       // çevrimdışı: ekran telefondakiyle sürer
     }
@@ -869,7 +893,9 @@ export function SayimEkrani({
   const taniyor = useCallback((kod: string) => sozlukRef.current?.bul(kod) != null, []);
   const okunamadi = useCallback((h: OkutmaHatasi) => setUyari(h.kod.trim() ? okunamadiMetni(h.neden, dil) : null), [dil]);
   const okunamayan = useMemo(() => ({ taniyor, onHata: okunamadi, almaz }), [taniyor, okunamadi, almaz]);
-  useBarkodOkuyucu({ etkin: okuyucu && acik, onOkut: okut, onHata: okunamadi, taniyor, almaz, tekrarSustur: false });
+  // "Barkodu düzelt" açıkken okuyucuyu pencere dinler
+  const duzeltmeAcik = duzeltilenKod !== null && acik;
+  useBarkodOkuyucu({ etkin: okuyucu && acik && !duzeltmeAcik, onOkut: okut, onHata: okunamadi, taniyor, almaz, tekrarSustur: false });
 
   // Uzun aradan sonra ekrana dönüldü: bölüm okutmadan önce sorulur
   useEffect(() => {
@@ -885,7 +911,7 @@ export function SayimEkrani({
     if (x.geriAlindi || x.durum === "reddedildi") return;
     const olay: SayimOlayi = { id: crypto.randomUUID(), barkod: x.barkod, adet: -x.adet, geriAlinan: x.id, ...bolumAlani(x), zaman: new Date().toISOString() };
     setSon((s) => s.map((y) => (y.id === x.id ? { ...y, geriAlindi: true } : y)));
-    void ekle({ tur: "okutma", olay, eklendi: Date.now() });
+    void ekle({ tur: "okutma", olay, eklendi: Date.now(), ...urunAlani(x) });
   };
 
   const duzelt = (x: Satir, yeniAdet: number) => {
@@ -930,6 +956,61 @@ export function SayimEkrani({
       setTasinan(null);
       setDuyuru(dbm.belge.degisti(r.data.okutma));
       await yenile();
+    });
+  };
+
+  // ---------------------------------------------------------------- Barkod düzeltme
+
+  const redCumlesi = useHataMetni();
+  const dm = barkodDuzeltmeMetinleri(dil);
+  const [duzeltmeHatasi, setDuzeltmeHatasi] = useState<string | null>(null);
+  const [duzeltmeNotu, setDuzeltmeNotu] = useState<string | null>(null);
+  const [geriAliniyor, duzeltmeyiAl] = useActionTransition();
+  /** Yanıtı gelmeyen geri alma aynı kimlikle yinelenir (düzeltme → istek) */
+  const geriAlmaKimlikleri = useRef(new Map<string, string>());
+  const barkoduDuzelt = useCallback((kod: string) => {
+    setDuzeltmeHatasi(null);
+    setDuzeltmeNotu(null);
+    setDuzeltilenKod(kod);
+  }, []);
+  // Pencerenin kamerası sayfayı yeniden yükledi (kamera-anahtar.ts): pencere aynı kodla geri gelir, kamerasını kendisi açar
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const yer = kameraYeriOku(sessionStorage.getItem(KAMERA_YENILE_ANAHTARI), location.pathname);
+        if (!yer?.startsWith(DUZELTME_KAMERASI)) return;
+        if (acik) barkoduDuzelt(yer.slice(DUZELTME_KAMERASI.length));
+        else sessionStorage.removeItem(KAMERA_YENILE_ANAHTARI);
+      } catch {
+        // depo kapalı: pencere düğmesiyle yeniden açılır
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, [acik, barkoduDuzelt]);
+  /** Pencere kapandı: sonucu bilinmeyen düzeltme de yazılmış olabilir, ekran sunucudan okunur */
+  const duzeltmeKapandi = (not: string | null = null) => {
+    setDuzeltilenKod(null);
+    setDuzeltmeNotu(not);
+    void yenile();
+  };
+  const duzeltmeyiGeriAl = (d: DuzeltmeSatiri) => {
+    setDuzeltmeHatasi(null);
+    setDuzeltmeNotu(null);
+    duzeltmeyiAl(async () => {
+      if (!(await hepsiniGonder().catch(() => false))) {
+        setDuzeltmeHatasi(dm.bekleyen);
+        return;
+      }
+      const id = geriAlmaKimlikleri.current.get(d.id) ?? crypto.randomUUID();
+      geriAlmaKimlikleri.current.set(d.id, id);
+      const r = await magazaBarkodDuzeltmesiniGeriAl(ilkBelge.id, { duzeltmeId: d.id, id }).catch(() => null);
+      const taze = await yenile();
+      // Yanıt kayboldu ama düzeltme listeden kalktı: geri alınmış, yeniden denenecek bir şey yok
+      const yazilmis = !r?.kesin && taze !== undefined && !taze.duzeltmeler?.some((x) => x.id === d.id);
+      if (r?.ok) setDuzeltmeNotu(r.data.eslesen ? dm.liste.eslesti(r.data.kod, r.data.adet) : dm.liste.geriAlindi(r.data.kod, r.data.adet));
+      else if (yazilmis) setDuzeltmeNotu((taze.bilinmeyenler.some((x) => x.barkod === d.kod) ? dm.liste.geriAlindi : dm.liste.eslesti)(d.kod, d.adet));
+      else setDuzeltmeHatasi(r?.kesin ? redCumlesi(r.error, dil) : dm.yanitYok);
+      if (r?.ok || r?.kesin || yazilmis) geriAlmaKimlikleri.current.delete(d.id);
     });
   };
 
@@ -1075,7 +1156,7 @@ export function SayimEkrani({
   }, [toplamlar, etki]);
   /** Barkodun toplamı; sözlük ürünü tanıyor ama sunucuda okutma hâlâ ürününü bekliyorsa bekleyeninki */
   const toplamOf = useCallback(
-    (barkod: string | null) => Math.max(0, birlesik.get(anahtarOf(barkod)) ?? birlesik.get(`b${okutmaBarkodu(barkod) ?? barkod ?? ""}`) ?? 0),
+    (barkod: string | null, urunId?: number) => Math.max(0, birlesik.get(anahtarOf(barkod, urunId)) ?? birlesik.get(`b${okutmaBarkodu(barkod) ?? barkod ?? ""}`) ?? 0),
     [birlesik, anahtarOf],
   );
   // İlerleme sunucunun özetinden (bütün cihazlar) ve bu telefonda bekleyenlerden; özet yoksa telefonun bildiğinden
@@ -1127,7 +1208,7 @@ export function SayimEkrani({
       okutmaTurlari(
         satiraYerlestir(son, baglar).map((x) => ({
           id: x.id,
-          anahtar: `${anahtarOf(x.barkod)}\u0000${bolumluk ? (satirBolumu(x) ?? "") : (x.bolum ?? "")}`,
+          anahtar: `${anahtarOf(x.barkod, x.urunId)}\u0000${bolumluk ? (satirBolumu(x) ?? "") : (x.bolum ?? "")}`,
           adet: x.adet,
           geriAlindi: x.geriAlindi,
           reddedildi: x.durum === "reddedildi",
@@ -1142,11 +1223,11 @@ export function SayimEkrani({
       // Satırın barkodu ve bölümü en yeni yazılan üyesinden (reddedilen okutma satır açmaz, yazılan üye hep var)
       const x = satirlar.get((t.olaylar.find((o) => !o.reddedildi) ?? t.olaylar[0]).id);
       if (!x) return [];
-      const u = sozluk?.bul(x.barkod) ?? null;
+      const u = urunuOf(x);
       const bekliyor = t.olaylar.some((o) => !o.geriAlindi && !o.reddedildi && satirlar.get(o.id)?.durum === "bekliyor");
       // Tek işaret: Tamamla'yı durduran (bilinmeyen, arşivde) bekleyenden önce
       const isaret: Pick<KameraSatiri, "isaret" | "isaretMetni"> =
-        !u && sozlukDurumu === "hazir" ? { isaret: "bilinmeyen" } : fis && u?.arsiv ? { isaret: "arsiv", isaretMetni: fm.arsivde } : bekliyor ? { isaret: "bekliyor", isaretMetni: m.bekliyor } : {};
+        !u && x.urunId === undefined && sozlukDurumu === "hazir" ? { isaret: "bilinmeyen" } : fis && u?.arsiv ? { isaret: "arsiv", isaretMetni: fm.arsivde } : bekliyor ? { isaret: "bekliyor", isaretMetni: m.bekliyor } : {};
       const yer = bolumYazisi(x);
       const ayrinti = [u?.nitelik, bolumluk ? null : yer].filter(Boolean).join(" · ");
       return [
@@ -1156,13 +1237,14 @@ export function SayimEkrani({
           ...(ayrinti ? { ayrinti } : {}),
           ...(bolumluk && yer ? { yer } : {}),
           adet: t.adet,
-          toplam: m.toplam(toplamOf(x.barkod)),
+          toplam: m.toplam(toplamOf(x.barkod, x.urunId)),
           ...isaret,
-          duzenlenebilir: acik,
+          // Barkodu düzeltilmiş satıra eklenen adet ürünün kendi barkoduyla yazılır; barkodsuz üründe Son okutmalar'dan düzeltilir
+          duzenlenebilir: acik && (x.urunId === undefined || !!u?.barkod),
         },
       ];
     });
-  }, [turlar, son, sozluk, sozlukDurumu, fis, fm, m, toplamOf, acik, bolumYazisi, bolumluk]);
+  }, [turlar, son, urunuOf, sozlukDurumu, fis, fm, m, toplamOf, acik, bolumYazisi, bolumluk]);
 
   /**
    * Pencerede adet değişti (artı, eksi, tuş takımı, Geri al): satırın planı (okutma-listesi.ts › adetPlani) düz okutma
@@ -1179,26 +1261,29 @@ export function SayimEkrani({
       const satirlar = new Map(son.map((x) => [x.id, x]));
       const enYeni = satirlar.get((tur.olaylar.find((o) => !o.reddedildi) ?? tur.olaylar[0]).id);
       if (!enYeni) return;
+      const urun = urunuOf(enYeni);
+      // İlk okutulan yanlış kodla eklenen adet yeniden bilinmeyen barkod olurdu
+      const barkod = enYeni.urunId === undefined ? enYeni.barkod : (urun?.barkod ?? "");
+      if (enYeni.urunId !== undefined && !barkod) return;
       const zaman = new Date().toISOString();
-      const olaylar: SayimOlayi[] = plan.geriAl.flatMap((id) => {
+      const eklendi = Date.now();
+      const ogeler: KuyrukOgesi[] = plan.geriAl.flatMap((id) => {
         const x = satirlar.get(id);
-        return x ? [{ id: crypto.randomUUID(), barkod: x.barkod, adet: -x.adet, geriAlinan: x.id, ...bolumAlani(x), zaman }] : [];
+        return x ? [{ tur: "okutma" as const, olay: { id: crypto.randomUUID(), barkod: x.barkod, adet: -x.adet, geriAlinan: x.id, ...bolumAlani(x), zaman }, eklendi, ...urunAlani(x) }] : [];
       });
-      const yeni: SayimOlayi | null = plan.ekle > 0 ? { id: crypto.randomUUID(), barkod: enYeni.barkod, adet: plan.ekle, geriAlinan: null, ...bolumAlani(enYeni), zaman } : null;
-      if (yeni) olaylar.push(yeni);
+      const yeni: SayimOlayi | null = plan.ekle > 0 ? { id: crypto.randomUUID(), barkod, adet: plan.ekle, geriAlinan: null, ...bolumAlani(enYeni), zaman } : null;
+      if (yeni) ogeler.push({ tur: "okutma", olay: yeni, eklendi });
       const geri = new Set(plan.geriAl);
       if (yeni && sira > 0) setBaglar((b) => new Map(b).set(yeni.id, tur.anahtar));
       setSon((s) => [...(yeni ? [satirOf(yeni, "bekliyor")] : []), ...s.map((y) => (geri.has(y.id) ? { ...y, geriAlindi: true } : y))].slice(0, SON_EN_COK));
       setUyari(null);
-      setDuyuru(bm.kameraSonuc(sozluk?.bul(enYeni.barkod)?.ad ?? enYeni.barkod ?? "", hedef));
-      const eklendi = Date.now();
-      const ogeler: KuyrukOgesi[] = olaylar.map((olay) => ({ tur: "okutma", olay, eklendi }));
+      setDuyuru(bm.kameraSonuc(urun?.ad ?? enYeni.barkod ?? "", hedef));
       void (async () => {
         await kuyrukDegistir((k) => ogeler.reduce(kuyrugaEkle, k));
         void bosalt();
       })();
     },
-    [acik, turlar, son, sozluk, bm, kuyrukDegistir, bosalt, bolumAlani],
+    [acik, turlar, son, urunuOf, bm, kuyrukDegistir, bosalt, bolumAlani],
   );
 
   const durumSatiri = m.durumSatiri(ilerleme.urun, ilerleme.adet);
@@ -1541,15 +1626,17 @@ export function SayimEkrani({
         ) : (
           <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line" data-son-okutmalar="">
             {son.map((x) => {
-              const u = sozluk?.bul(x.barkod) ?? null;
-              const bilinmeyen = !u && sozlukDurumu === "hazir";
+              const u = urunuOf(x);
+              const duzeltilmis = x.urunId !== undefined;
+              const bilinmeyen = !u && !duzeltilmis && sozlukDurumu === "hazir";
+              const ad = u?.ad ?? (duzeltilmis ? (duzeltmeler.find((d) => d.urunId === x.urunId)?.urun ?? m.urunAdsiz(x.urunId!)) : bilinmeyen ? m.bilinmeyen : x.barkod);
               return (
                 <li key={x.id} data-okutma-satiri={x.barkod ?? ""} data-durum={x.durum} className={cn("px-4 py-2.5", x.geriAlindi && "opacity-60")}>
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className={cn("truncate font-medium text-ink", x.geriAlindi && "line-through")}>{u?.ad ?? (bilinmeyen ? m.bilinmeyen : x.barkod)}</p>
-                      <p className={cn("text-xs text-ink-mute", bilinmeyen ? "break-words" : "truncate")}>
-                        {[u?.nitelik, bilinmeyen ? `${x.barkod} · ${m.bilinmeyenAciklama}` : null, bolumluk ? null : bolumYazisi(x)].filter(Boolean).join(" · ")}
+                      <p className={cn("truncate font-medium text-ink", x.geriAlindi && "line-through")}>{ad}</p>
+                      <p className={cn("text-xs text-ink-mute", bilinmeyen || duzeltilmis ? "[overflow-wrap:anywhere]" : "truncate")}>
+                        {[u?.nitelik, duzeltilmis && x.barkod ? dm.okutulanKod(x.barkod) : null, bilinmeyen ? `${x.barkod} · ${m.bilinmeyenAciklama}` : null, bolumluk ? null : bolumYazisi(x)].filter(Boolean).join(" · ")}
                       </p>
                       {/* Bölümler çoğu kez adın sonunda ayrılır: kendi satırında, kesilmeden */}
                       {bolumluk ? (
@@ -1560,10 +1647,11 @@ export function SayimEkrani({
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         {x.durum === "bekliyor" ? <Badge tone="gray">{m.bekliyor}</Badge> : null}
                         {bilinmeyen ? <Badge tone="amber">{m.bilinmeyen}</Badge> : null}
+                        {duzeltilmis ? <Badge tone="gray">{dm.rozet}</Badge> : null}
                         {fis && u?.arsiv ? <Badge tone="amber">{fm.arsivde}</Badge> : null}
                         {x.durum === "reddedildi" ? <Badge tone="red">{kuyrukRedMetni(x.kod, dil, tur)}</Badge> : null}
                         {x.geriAlindi ? <Badge tone="gray">{m.geriAlindi}</Badge> : null}
-                        {!x.geriAlindi && x.durum !== "reddedildi" ? <span className="text-xs text-ink-mute tabular-nums">{m.toplam(toplamOf(x.barkod))}</span> : null}
+                        {!x.geriAlindi && x.durum !== "reddedildi" ? <span className="text-xs text-ink-mute tabular-nums">{m.toplam(toplamOf(x.barkod, x.urunId))}</span> : null}
                       </div>
                     </div>
                     <span className="shrink-0 text-lg font-semibold text-ink tabular-nums" aria-label={`${m.adet}: ${x.adet}`}>
@@ -1587,6 +1675,7 @@ export function SayimEkrani({
                             {dbm.belge.birini}
                           </Button>
                         ) : null}
+                        {bilinmeyen && x.barkod ? <BarkodDuzeltDugmesi kod={x.barkod} dil={dil} duzelt={barkoduDuzelt} /> : null}
                         {urunEkle && bilinmeyen && x.barkod ? <UrunEkleBaglantisi barkod={x.barkod} dil={dil} /> : null}
                       </div>
                     )
@@ -1621,7 +1710,42 @@ export function SayimEkrani({
         />
       ) : null}
 
-      <SayilanlarListesi sayilanlar={sayilanlar} tumListe={tumListe} dil={dil} m={m} onTumu={tumunuGoster} arsivde={fis ? fm.arsivde : null} urunEkle={urunEkle} />
+      {duzeltilenKod !== null && acik ? (
+        <BarkodDuzeltPenceresi
+          dil={dil}
+          belgeId={ilkBelge.id}
+          kod={duzeltilenKod}
+          okuyucu={okuyucu}
+          bekleyenleriGonder={hepsiniGonder}
+          onKapat={() => duzeltmeKapandi()}
+          onDuzeldi={(s, u) => duzeltmeKapandi(s.geriAlindi === null ? dm.duzeldi(s.adet, u.ad) : dm.geriAlinmis(s.geriAlindi))}
+        />
+      ) : null}
+
+      {duzeltmeHatasi ? (
+        <Uyari ton="bad" alert>
+          <span data-barkod-duzeltme-hatasi="">{duzeltmeHatasi}</span>
+        </Uyari>
+      ) : null}
+      {duzeltmeNotu ? (
+        <p role="status" className="rounded-card bg-sunken px-4 py-3 text-sm text-ink [overflow-wrap:anywhere]" data-barkod-duzeltme-notu="">
+          {duzeltmeNotu}
+        </p>
+      ) : null}
+      {acik ? (
+        <DuzeltilenBarkodlar
+          duzeltmeler={duzeltmeler}
+          dil={dil}
+          eylem={(d) => (
+            <Button variant="ghost" size="sm" disabled={geriAliniyor} onClick={() => duzeltmeyiGeriAl(d)} aria-label={dm.liste.geriAlAdi(d.kod)}>
+              <RotateCcw size={14} aria-hidden="true" />
+              {geriAliniyor ? dm.liste.geriAliniyor : dm.liste.geriAl}
+            </Button>
+          )}
+        />
+      ) : null}
+
+      <SayilanlarListesi sayilanlar={sayilanlar} tumListe={tumListe} dil={dil} m={m} onTumu={tumunuGoster} arsivde={fis ? fm.arsivde : null} urunEkle={urunEkle} barkoduDuzelt={acik ? barkoduDuzelt : null} />
     </div>
   );
 }
@@ -1650,18 +1774,38 @@ function BelgeBolumListesi({ dil, satirlar, onTasi }: { dil: SubeDili; satirlar:
   );
 }
 
+/** Kuyrukta: barkodu düzeltilmiş okutmanın geri alması ve yeni adedi ürününün toplamına işler */
+const urunAlani = (x: Satir) => (x.urunId === undefined ? {} : { urunId: x.urunId });
+
 /** Elle adet: eski okutmanın geri alınması ve yeni adet tek gönderimde (kimlikler telefonda üretilir, yinelenen güvenli) */
 function duzeltmeOgesi(x: Satir, yeniAdet: number): Extract<KuyrukOgesi, { tur: "duzeltme" }> {
   return {
     tur: "duzeltme",
     duzeltme: { olayId: x.id, yeniAdet, geriAlmaId: crypto.randomUUID(), yeniOlayId: yeniAdet > 0 ? crypto.randomUUID() : null, zaman: new Date().toISOString() },
-    yerel: { barkod: x.barkod, eskiAdet: x.adet },
+    yerel: { barkod: x.barkod, eskiAdet: x.adet, ...urunAlani(x) },
     eklendi: Date.now(),
   };
 }
 
 function satirOf(o: SayimOlayi, durum: SatirDurumu): Satir {
   return { id: o.id, barkod: o.barkod, adet: o.adet, bolum: o.bolum, ...(o.bolumId === undefined ? {} : { bolumId: o.bolumId }), ...(yeniAdliMi(o) ? { yeniAd: true } : {}), geriAlindi: false, durum };
+}
+
+/** Bilinmeyen barkodun satırında, "Ürün ekle"nin yanında aynı görünümde */
+function BarkodDuzeltDugmesi({ kod, dil, duzelt }: { kod: string; dil: SubeDili; duzelt: (kod: string) => void }) {
+  const m = barkodDuzeltmeMetinleri(dil);
+  return (
+    <button
+      type="button"
+      onClick={() => duzelt(kod)}
+      aria-label={m.dugmeAdi(kod)}
+      className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-full px-3 text-[13px] font-medium text-ink ring-1 ring-inset ring-line-strong hover:bg-sunken focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
+      data-barkodu-duzelt={kod}
+    >
+      <ScanBarcode size={16} aria-hidden="true" />
+      {m.dugme}
+    </button>
+  );
 }
 
 interface SayilanSatir {
@@ -1686,6 +1830,7 @@ const SayilanlarListesi = memo(function SayilanlarListesi({
   onTumu,
   arsivde,
   urunEkle,
+  barkoduDuzelt,
 }: {
   sayilanlar: SayilanSatir[];
   tumListe: boolean;
@@ -1695,6 +1840,8 @@ const SayilanlarListesi = memo(function SayilanlarListesi({
   /** Fişte arşivdeki ürünün işareti (sayımda null: işaret yok) */
   arsivde: string | null;
   urunEkle: boolean;
+  /** Bilinmeyen barkodun satırında "Barkodu düzelt" (belge okutmaya kapalıyken null) */
+  barkoduDuzelt: ((kod: string) => void) | null;
 }) {
   if (!sayilanlar.length) return null;
   return (
@@ -1702,13 +1849,18 @@ const SayilanlarListesi = memo(function SayilanlarListesi({
       <h2 className="text-base font-semibold text-ink">{m.sayilanlar}</h2>
       <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-sayilanlar="">
         {(tumListe ? sayilanlar : sayilanlar.slice(0, LISTE_ILK)).map((x) => (
-          <li key={x.k} className="flex items-center gap-3 px-4 py-2">
+          <li key={x.k} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2" data-sayilan={x.k}>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm text-ink">{x.bilinmeyen ? `${m.bilinmeyen} · ${x.ad}` : x.ad}</span>
+              <span className={cn("block text-sm text-ink", x.bilinmeyen ? "[overflow-wrap:anywhere]" : "truncate")}>{x.bilinmeyen ? `${m.bilinmeyen} · ${x.ad}` : x.ad}</span>
               {arsivde && (x.bilinmeyen || x.arsiv) ? <span className="block text-xs text-warn" data-tamamla-engeli="">{x.bilinmeyen ? m.bilinmeyenAciklama : arsivde}</span> : null}
               {x.nitelik ? <span className="block truncate text-xs text-ink-mute">{x.nitelik}</span> : null}
             </span>
-            {urunEkle && x.bilinmeyen ? <UrunEkleBaglantisi barkod={x.ad} dil={dil} /> : null}
+            {x.bilinmeyen && (barkoduDuzelt || urunEkle) ? (
+              <span className="order-last flex basis-full flex-wrap gap-2 sm:order-none sm:basis-auto">
+                {barkoduDuzelt ? <BarkodDuzeltDugmesi kod={x.ad} dil={dil} duzelt={barkoduDuzelt} /> : null}
+                {urunEkle ? <UrunEkleBaglantisi barkod={x.ad} dil={dil} /> : null}
+              </span>
+            ) : null}
             <span className="shrink-0 font-semibold text-ink tabular-nums">{x.n.toLocaleString(dil === "en" ? "en-GB" : "tr-TR")}</span>
           </li>
         ))}

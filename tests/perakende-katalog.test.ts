@@ -390,6 +390,13 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Eylemleri yalnız bu veri katmanını çağırır; onay ekranı yalnız türlerini okur, yalnız stok.onay'a çizilir
     "src/server/perakende/bolum-sayimi.ts",
     "src/server/actions/bolum-sayimi.ts",
+    // Yanlış okutulan barkodu düzeltme (docs/MAGAZA-STOK.md › Barkodu düzeltme): stok belgesinin kapısı, kilidi ve işlem geçmişi;
+    // üründen kimlik, ad, nitelik, barkod, stok kodu ve birim (fiyat, maliyet ve stok yok), kataloğa yazmaz
+    // (tests/barkod-duzeltme-db.test.ts). Penceresi ve okutma ekranı yalnız türlerini okur
+    "src/server/perakende/barkod-duzeltme.ts",
+    "src/server/actions/magaza-barkod-duzeltme.ts",
+    "src/components/magaza/barkod-duzelt-penceresi.tsx",
+    "src/components/magaza/sayim-ekrani.tsx",
     // Mağaza'nın bölümleri ve bölüm adları (docs/MAGAZA-STOK.md › Mağaza'nın bölümleri): bölüm adları, son sayım günü ve bölüm
     // başına adet (fiyat ve maliyet yok); hepsi kişi ve şube kapısından geçer (tests/magaza-bolumu-db.test.ts, magaza-yetkileri-db)
     "src/server/perakende/yer.ts",
@@ -533,6 +540,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "scripts/barkod-kamera-e2e.ts",
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
+    "scripts/magaza-barkod-duzeltme-e2e.ts",
     "scripts/magaza-bolum-ayirma-e2e.ts",
     "scripts/magaza-bolum-sayimi-e2e.ts",
     "scripts/magaza-bolumleri-e2e.ts",

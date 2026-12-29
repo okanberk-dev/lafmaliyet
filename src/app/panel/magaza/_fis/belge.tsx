@@ -6,6 +6,7 @@ import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
 import { DenemeUyarisi, GercekOlduNotu } from "@/components/magaza/deneme-uyarisi";
+import { DuzeltilenBarkodlar } from "@/components/magaza/duzeltilen-barkodlar";
 import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { KasaSuresi } from "@/components/magaza/kasa-suresi";
@@ -30,6 +31,7 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { numuneSeviyede } from "@/lib/perakende/stok-kasa";
 import { can } from "@/lib/roles";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { duzeltmeleriOku } from "@/server/perakende/barkod-duzeltme";
 import { denemeNotuOku } from "@/server/perakende/deneme-uyarisi";
 import { tasinacakRafNotuSayisi } from "@/server/perakende/raf-notlari";
 import { ayniBelgeNoluMalKabuller, beklenenGorur, belgeGetir, belgeninBolumleri, fisBasligi, kasaStokDestegi, yazilmayanOkutmalar, type BelgeBasligi, type BelgeDetayi } from "@/server/perakende/stok-belgesi";
@@ -164,12 +166,13 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
   }
 
   // Tamamlanmış, iptal ya da geri çekilmiş fiş: durum, okutulan ürünler, yetkiliye eylemler
-  const [detay, kasa, denemeUyari, yazilmayan, rafNotu] = await Promise.all([
+  const [detay, kasa, denemeUyari, yazilmayan, rafNotu, duzeltmeler] = await Promise.all([
     belgeGetir(kisi, belge.id),
     belge.durum === "onaylandi" ? kasaStokDestegi(k.sube.id) : null,
     d === "uygulandi_egitim" ? denemeNotuOku(k.sube, belge.id) : null,
     yetkili ? yazilmayanOkutmalar(kisi, belge.id, k.sube.id) : null,
     yetkili && tur === "transfer" && belge.durum === "uygulandi" ? tasinacakRafNotuSayisi(kisi, belge.id) : null,
+    duzeltmeleriOku(kisi, belge.id),
   ]);
   const eylemler = fisEylemleriOf(tur, belge.durum, k.me.role).filter((e) => e !== "tamamla");
   return (
@@ -197,6 +200,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
         {eylemler.length ? <FisEylemleri tur={tur} belgeId={belge.id} surum={belge.surum} durum={belge.durum} dil={k.dil} /> : null}
         {yazilmayan ? <YazilmayanOkutmalar cihazlar={yazilmayan} tur={tur} durum={belge.durum} dil={k.dil} yerel={k.yerel} /> : null}
         <Urunler detay={detay} dil={k.dil} uygulandi={belge.durum === "uygulandi"} iptal={belge.durum === "iptal"} urunEkle={belge.durum !== "iptal" && can(k.me.role, "katalog.yonet")} />
+        <DuzeltilenBarkodlar duzeltmeler={duzeltmeler} dil={k.dil} />
       </div>
     </DilKoku>
   );

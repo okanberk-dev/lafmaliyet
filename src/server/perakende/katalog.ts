@@ -391,7 +391,7 @@ export async function katalogListele(kisi: KatalogKisisi, subeId: string, secene
 /**
  * Ürün bul'un ad araması: arşivde olmayan ürünler, Ürünler'in arama kuralıyla; önce adı böyle başlayan, sonra içeren, sonra
  * eşanlamlısı tutan. En çok `ADLA_EN_COK` ürün; `fazla` gerisi var mı. En az `ADLA_EN_AZ` harf (kısası boş liste). Alış
- * maliyeti hiçbir rolün yanıtında yok
+ * maliyeti hiçbir rolün yanıtında yok. `arsivli`: arşivdekiler de, en sonda (Barkodu düzelt: neden seçilemediği yazsın)
  */
 export async function adlaBul(
   kisi: KatalogKisisi,
@@ -399,6 +399,7 @@ export async function adlaBul(
   arama: string,
   db: DB = getDb(),
   yetenekler: readonly Capability[] = ["katalog.yonet", "stok.say"],
+  arsivli = false,
 ): Promise<{ urunler: PerakendeUrunu[]; fazla: boolean }> {
   const sube = await kapi(db, kisi, subeId, false, yetenekler);
   const metin = aramaMetni(typeof arama === "string" ? arama : "");
@@ -408,8 +409,8 @@ export async function adlaBul(
   const rows = await db
     .select()
     .from(t)
-    .where(and(eq(t.branchId, sube.id), DURUM_KOSULU.acik, ara.kosul))
-    .orderBy(ara.yakinlik, ...adSirasi())
+    .where(and(eq(t.branchId, sube.id), arsivli ? undefined : DURUM_KOSULU.acik, ara.kosul))
+    .orderBy(...(arsivli ? [isNotNull(t.arsivlendiAt)] : []), ara.yakinlik, ...adSirasi())
     .limit(ADLA_EN_COK + 1);
   return { urunler: rows.slice(0, ADLA_EN_COK).map((r) => yanit(r, false, false)), fazla: rows.length > ADLA_EN_COK };
 }

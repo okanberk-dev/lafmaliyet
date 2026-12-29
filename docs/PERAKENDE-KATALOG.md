@@ -135,7 +135,7 @@ Kişi oturumdan gelir; şube kimliği istemciden gelse de kişinin şubesiyle de
 katlanmış ve eşanlamlılarıyla (§9.2), barkod tam ya da başka yazımı, stok kodu başı, grup kodu tam; kategori öneki: "Bedroom" kendisini ve "Bedroom > …"yı bulur, "Bedrooms"u bulmaz; durum: açık, satışta,
 satış dışı, arşiv, hepsi; sayfa 50, en çok 200; ada göre Türkçe
 harmanlamayla sıralı, aramada önce yakın eşleşme), `katalogAgaclari` (kategori ağacı: aramasız ve aramaya uyan sayılar), `adlaBul` (Ürün bul'un ad
-araması), `barkodlaBul` (okutulan metin kasanın kuralıyla çevrilir;
+araması; Barkodu düzelt arşivdekileri de ister, en sonda), `barkodlaBul` (okutulan metin kasanın kuralıyla çevrilir;
 önce tam eşitlik, yoksa başka yazımdan yalnız tek ürün: `denkBul`, `src/lib/gs1.ts`), `urunGetir`,
 `urunOlustur`, `urunGuncelle` (yama: gönderilmeyen alan değişmez, birleşmiş hâlin kuralı denetlenir), `urunArsivle` (arşiv ve
 geri alma). Girdi `src/lib/perakende/katalog.ts`'teki Zod şemasıyla doğrulanır (tanınmayan alan reddedilir; düzenleme şeması

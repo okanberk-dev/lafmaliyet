@@ -192,6 +192,13 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yetenek: ["stok.say"],
     eylemler: ["magazaSayimiAc", "stokBelgesiAc", "stokOkutmalariGonder", "stokAdetDuzelt", "stokSayiminiBitir"],
   },
+  {
+    id: "barkod-duzelt",
+    tur: "eylem",
+    ad: "Yanlış okutulan barkodu açık belgede doğru ürüne geçir, düzeltmeyi geri al",
+    yetenek: ["stok.say"],
+    eylemler: ["magazaDuzeltmeUrunleri", "magazaBarkodDuzeltmesiniOnizle", "magazaBarkoduDuzelt", "magazaBarkodDuzeltmesiniGeriAl"],
+  },
   { id: "acilis", tur: "eylem", ad: "Açılış sayımı aç, sayımı açılış sayımına çevir", yetenek: ["stok.onay"], eylemler: ["magazaSayimiAc", "stokSayiminiAcilisaCevir"] },
   { id: "acilis-isareti", tur: "eylem", ad: "Uygulanmış ilk tam sayımı açılış sayımı olarak işaretle", yetenek: ["stok.onay"], yalnizYonetici: true, eylemler: ["stokSayiminiAcilisIsaretle"] },
   { id: "beklenen", tur: "eylem", ad: "Beklenen miktar, fark listesi, kasanın bekleme nedeni", yetenek: ["stok.onay"], eylemler: ["stokBelgesiniGetir"] },

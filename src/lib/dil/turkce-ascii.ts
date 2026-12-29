@@ -79,19 +79,19 @@ eksiden eksik eksikle eksikler eksikleri eksikse eksiksiz eksikti eksisi eksiye 
 ekstresi ekte ekten el eldeki elden ele elektrik eline elinizde elinizdeki elle emin eminim emniyet engel
 engeli engelleme engellendi engellenirdi engelleri entegrasyonu envanter erdi erer erken ertele erteleme
 ertelemek ertelendi ertelenecek ertelenemez ertelenen erteleyin ertesi esas eski eskiler eskileri eskilerini
-eskisi eskisinden eskisine eskisini eskisinin eskiye et etiket etiketi etiketinde etiketiyle etiketle etiketler
-etiketleri etikette etkiledi etkilemez etkilenen etkilenmedi etkilenmez etkiler etkileyebilir etkileyen
-etkiliyor etkiliyorsa etkin etkinlik etkisi etkisine etkisini etkisizdir etkiyi etme etmedi etmek etmemek etmez
-etmezse etmiyor etti ettir ettiriyor ev evdeki evet eyl eylem eylemi eylemler eylemleri ezmez fark farkla
-farklar farkta fatura faturada faturadaki faturadan faturalar faturalara faturalarda faturalardaki faturalardan
-faturalarla faturaya faturayla fazla fazlaysa feneri fi filtre fincan fireden firenin fireyi firma firmaya
-fiyat fiyata fiyatla fiyatlar fiyatlara fiyatlarla fiyatta fiyattan fiziksel forma formda formdaki formlara
-formu formun formuna formunda formundan formuyla foto fotokopisi galeriden garson garsona gece geceler gecenin
-gecesi gecikebilir geciken gecikenler gecikince gecikti gel geldi geldiniz geldiyse gelebilir gelecek gelecekse
-gelecekte gelemez gelen gelene geleni gelenler gelenleri gelince gelir gelirdi gelire geliri gelirse geliyor
-geliyorsa gelmeden gelmedi gelmediyse gelmeli gelmesi gelmeye gelmeyen gelmeyenler gelmez gelmezse gelmiyor
-gelse gelsin genel genelde geneli genelidir genelinde genelinden geneline genelinin genellikle gerek gereken
-gerekenden gerekenler gerekir gerekirse gerekiyor gerekiyordu gerekiyorsa gerekli gerekmez gerekmiyor
+eskisi eskisinden eskisine eskisini eskisinin eskiye et etiket etiketi etiketinde etiketini etiketiyle etiketle
+etiketler etiketleri etikette etkiledi etkilemez etkilenen etkilenmedi etkilenmez etkiler etkileyebilir
+etkileyen etkiliyor etkiliyorsa etkin etkinlik etkisi etkisine etkisini etkisizdir etkiyi etme etmedi etmek
+etmemek etmez etmezse etmiyor etti ettir ettiriyor ev evdeki evet eyl eylem eylemi eylemler eylemleri ezmez
+fark farkla farklar farkta fatura faturada faturadaki faturadan faturalar faturalara faturalarda faturalardaki
+faturalardan faturalarla faturaya faturayla fazla fazlaysa feneri fi filtre fincan fireden firenin fireyi firma
+firmaya fiyat fiyata fiyatla fiyatlar fiyatlara fiyatlarla fiyatta fiyattan fiziksel forma formda formdaki
+formlara formu formun formuna formunda formundan formuyla foto fotokopisi galeriden garson garsona gece geceler
+gecenin gecesi gecikebilir geciken gecikenler gecikince gecikti gel geldi geldiniz geldiyse gelebilir gelecek
+gelecekse gelecekte gelemez gelen gelene geleni gelenler gelenleri gelince gelir gelirdi gelire geliri gelirse
+geliyor geliyorsa gelmeden gelmedi gelmediyse gelmeli gelmesi gelmeye gelmeyen gelmeyenler gelmez gelmezse
+gelmiyor gelse gelsin genel genelde geneli genelidir genelinde genelinden geneline genelinin genellikle gerek
+gereken gerekenden gerekenler gerekir gerekirse gerekiyor gerekiyordu gerekiyorsa gerekli gerekmez gerekmiyor
 gerekmiyorsa gerektiren gerektirir gerektirmeyen geri geriye getirebilirsiniz getiren getirildi getirilecek
 getirilen getirilir getirin getirip getirir getirmedi getirmez gezin gibi gibidir gidecek gidemedi gidemeyecek
 gidemez giden gidenden gidenler gider giderde giderdeki giderden gidere gideri giderildi giderin giderinde
@@ -138,12 +138,12 @@ kapama kapanacak kapanan kapananlar kapananlardan kapanmadan kapanmaz kapat kapa
 kapatana kapatma kapatmadan kapatmak kapatmaya kapatmaz kapsam kapsamaz kapsamda kapsar kar karakter
 karakterden karakterle karakterlik karamel karaokede karaokesi karar karara kararlar kararmaz karekod karekodda
 karekodu kargo karsilastirma kart kartla kartta karttaki karttakinden karttan kas kasa kasada kasadaki
-kasadakinden kasadakini kasadan kasalar kasalara kasaya kasiyer kat katalog katalogda kategori kategoride
-kategorideki kategoriden kategoriler kategorilerde kategorilerden kategorilere kategorileri kategorilerin
-kategorilerinden kategorinin kategorisi kategorisinde kategorisindeki kategorisinden kategorisini kategorisinin
-kategorisiz kategoriye kategoriyi katman kayar kaybeden kaybeder kaybederseniz kaybetti kaybolan kayboldu
-kaybolduysa kaybolmaz kaybolur kaybolursa kayboluyor kayda kaydedebilirsiniz kaydeden kaydedeni kaydeder
-kaydederken kaydederseniz kaydedildi kaydedilebilir kaydedilecek kaydedilemedi kaydedilemez kaydedilen
+kasadakinden kasadakini kasadan kasalar kasalara kasaya kasiyer kat katalog katalogda katalogdaki kategori
+kategoride kategorideki kategoriden kategoriler kategorilerde kategorilerden kategorilere kategorileri
+kategorilerin kategorilerinden kategorinin kategorisi kategorisinde kategorisindeki kategorisinden kategorisini
+kategorisinin kategorisiz kategoriye kategoriyi katman kayar kaybeden kaybeder kaybederseniz kaybetti kaybolan
+kayboldu kaybolduysa kaybolmaz kaybolur kaybolursa kayboluyor kayda kaydedebilirsiniz kaydeden kaydedeni
+kaydeder kaydederken kaydederseniz kaydedildi kaydedilebilir kaydedilecek kaydedilemedi kaydedilemez kaydedilen
 kaydedilene kaydedilince kaydedilir kaydedilirse kaydediliyor kaydedilmeden kaydedilmedi kaydedilmeye
 kaydedilmez kaydedilsin kaydedin kaydedince kaydedip kaydet kaydetme kaydetmeden kaydetmek kaydetmem kaydetmez
 kaydetti kaydettim kayip kaynak kaynaklar kaynakta kelime kenara kenardan kenarlar kenarlardan kendi kendime

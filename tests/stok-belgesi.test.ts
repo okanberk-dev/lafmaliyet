@@ -390,6 +390,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // bölüm adları; eylemi açık belgede okutmanın bölümünü değiştirir
     "src/server/perakende/depo-bolumu.ts",
     "src/server/actions/magaza-depo-bolumu.ts",
+    // Yanlış okutulan barkodu düzeltme: açık belgede bilinmeyen barkodun okutmalarını seçilen ürüne geçirir (belgenin kapısı ve kilit
+    // sırası; belgenin durumuna ve sürümüne yazmaz: tests/barkod-duzeltme-db.test.ts)
+    "src/server/perakende/barkod-duzeltme.ts",
     // Bölüm sayımı: deponun yalnız seçilen bölümlerinin sayımı (belgenin satırları, bölüm durumları, onayın hesabı; veri
     // katmanının kilidi ve kapısıyla), eylemleri, okutma ekranı ve onay kartı; hepsi yalnız mağaza sayım sayfalarında
     "src/server/perakende/bolum-sayimi.ts",
@@ -541,6 +544,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "scripts/barkod-kamera-e2e.ts",
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
+    "scripts/magaza-barkod-duzeltme-e2e.ts",
     "scripts/magaza-bolum-ayirma-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının belgelerini yazar ve sayfalarını açar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",

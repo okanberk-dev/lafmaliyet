@@ -158,9 +158,9 @@ export async function eskiOkutmalariGeriAl(tx: Tx, belge: Belge, kim: { id: numb
   if (!l.length) return 0;
   const zaman = an.toISOString();
   const rows = (await tx.execute(sql`
-    insert into magaza_stok_okutmalari (id, belge_id, urun_id, barkod, barkod_norm, adet, geri_alinan, bolum, bolum_id, kisi_id, kisi_adi, cihaz, zaman, istemci_zamani, varis_at, gec, baglandi_at)
+    insert into magaza_stok_okutmalari (id, belge_id, urun_id, barkod, barkod_norm, adet, geri_alinan, bolum, bolum_id, kisi_id, kisi_adi, cihaz, zaman, istemci_zamani, varis_at, gec, baglandi_at, duzeltme_id)
     select gen_random_uuid(), o.belge_id, o.urun_id, o.barkod, o.barkod_norm, -o.adet, o.id, o.bolum, o.bolum_id, ${kim.id}::int, ${kim.name.slice(0, 80)}, ${`${YENIDEN_CIHAZ_ONEKI}${b.id}`},
-      ${zaman}::timestamptz, ${zaman}::timestamptz, ${zaman}::timestamptz, ${!okutmayaAcikMi(b.durum)}::boolean, o.baglandi_at
+      ${zaman}::timestamptz, ${zaman}::timestamptz, ${zaman}::timestamptz, ${!okutmayaAcikMi(b.durum)}::boolean, o.baglandi_at, o.duzeltme_id
     from magaza_stok_okutmalari o
     join unnest(${dizi(l.map((x) => x.urunId))}::int[], ${msDizisi(l.map((x) => x.an))}::timestamptz[]) x(urun_id, an) on x.urun_id = o.urun_id and o.zaman <= x.an
     where o.belge_id = ${b.id} and ${canli}

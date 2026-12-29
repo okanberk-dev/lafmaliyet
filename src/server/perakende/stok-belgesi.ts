@@ -104,6 +104,7 @@ import type { YazilmayanCihaz } from "@/server/db/schema/perakende";
 import { UserError } from "@/server/user-error";
 
 import { magazaAzSayisi } from "./az-kalan-haberi";
+import { belgeninDuzeltmeleri, type DuzeltmeSatiri } from "./barkod-duzeltme";
 import {
   bitisEngeli,
   bolumleriEsitle,
@@ -590,7 +591,7 @@ const KAPANAN_DURUMLAR = ["onaylandi", "uygulandi"] as const satisfies readonly 
 /** Kapanmış belgede kalan ve birimi yüzünden bekleyen kodların cevapta en çok bu kadarı adıyla */
 const KAPALI_KOD_EN_COK = 5;
 
-const okutmayaAcikMi = (durum: string) => okutmaKabulu(durum as BelgeDurumu).kabul === "normal";
+export const okutmayaAcikMi = (durum: string) => okutmaKabulu(durum as BelgeDurumu).kabul === "normal";
 
 /**
  * Şubenin bağlanabilen belgelerini kimlik sırasıyla kilitler. Ürün tanıtan yol bunu şubenin paylaşımlı kilidinden sonra ve
@@ -692,7 +693,8 @@ async function eslemePlani(db: Exec, subeId: string, belgeler: readonly Pick<Bel
  * işareti değişir. Bitmiş sayım geç gelen okutmanın yolundan geçer (`bitmisSayimiYenile`); okutmaların hepsi geri alınmışsa
  * satırlar değişmez, belge yerinde kalır. İşlem geçmişine belge başına bir satır (adet, beklenen ve stok yazılmaz)
  */
-async function bekleyenOkutmalariBagla(tx: Tx, kim: { id: number | null; name: string }, subeId: string, belgeler: readonly Belge[], ilgili?: (kod: string) => boolean): Promise<{ okutma: number; belge: number; urun: number; bekleyen: number }> {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function bekleyenOkutmalariBagla(tx: Tx, kim: { id: number | null; name: string }, subeId: string, belgeler: readonly Belge[], ilgili?: (kod: string) => boolean): Promise<{ okutma: number; belge: number; urun: number; bekleyen: number }> {
   const plan = await eslemePlani(tx, subeId, belgeler, ilgili);
   const an = new Date();
   for (let i = 0; i < plan.length; i += 1000) {
@@ -730,7 +732,8 @@ async function bekleyenOkutmalariBagla(tx: Tx, kim: { id: number | null; name: s
 }
 
 /** Süren bölüm sayımının okutmaları değişti: bölümlerin durumu ve baştan sayılan ürünlerin eski okutmaları (./bolum-sayimi.ts) */
-async function okutmalariEsitle(tx: Tx, b: Belge, kim: { id: number | null; name: string }, an: Date): Promise<void> {
+// dışa açık: yalnız src/server/perakende/* kullanır
+export async function okutmalariEsitle(tx: Tx, b: Belge, kim: { id: number | null; name: string }, an: Date): Promise<void> {
   await eskiOkutmalariGeriAl(tx, b, kim, an);
   await bolumleriEsitle(tx, b);
 }
@@ -1125,10 +1128,10 @@ export async function olaylariYazIslemde(
   // Geri almalar: geri alınan olay bu belgede (önceki gönderimde ya da bu gönderimde) olmalı, bir kez geri alınır
   const geriIds = [...new Set(yeni.map((o) => o.geriAlinan).filter((x): x is string => !!x))];
   const eskiler = new Map(
-    (geriIds.length ? await tx.select({ id: t.id, belgeId: t.belgeId, urunId: t.urunId, barkod: t.barkod, barkodNorm: t.barkodNorm, adet: t.adet, geriAlinan: t.geriAlinan, baglandiAt: t.baglandiAt, bolum: t.bolum, bolumId: t.bolumId }).from(t).where(inArray(t.id, geriIds)) : []).map((r) => [r.id, r]),
+    (geriIds.length ? await tx.select({ id: t.id, belgeId: t.belgeId, urunId: t.urunId, barkod: t.barkod, barkodNorm: t.barkodNorm, adet: t.adet, geriAlinan: t.geriAlinan, baglandiAt: t.baglandiAt, duzeltmeId: t.duzeltmeId, bolum: t.bolum, bolumId: t.bolumId }).from(t).where(inArray(t.id, geriIds)) : []).map((r) => [r.id, r]),
   );
   // Elle düzeltmenin yeni olayı düzelttiği okutmanın kilit altındaki ürününde kalır (barkod o arada üründen alınmış ya da başka
-  // ürüne geçmiş olsa da) ve "sonradan bağlandı" işaretini taşır; yalnız ürününü bekleyen okutmada barkodla yeniden eşlenir
+  // ürüne geçmiş olsa da) ve "sonradan bağlandı" ile "barkodu düzeltildi" işaretlerini taşır; yalnız ürününü bekleyen okutmada barkodla yeniden eşlenir
   const duzeltilen = butun ? eskiler.get(geriIds[0] ?? "") : undefined;
   // Okutmanın bölümü: seçilen (null: bölümsüz seçildi), söylenmediyse belgenin varsayılanı. Bu yerin bölümü değilse bölümsüz
   // yazılır, okutma düşmez. Geri alma asılınınkini, elle düzeltmenin yeni olayı düzelttiği okutmanınkini taşır
@@ -1225,7 +1228,7 @@ export async function olaylariYazIslemde(
       geriAlinmis.add(asil.id);
       const k = anahtar(asil.urunId, asil.barkodNorm ?? asil.barkod);
       toplamlar.set(k, (toplamlar.get(k) ?? 0) + o.adet);
-      satirlar.push({ ...ortak, id: o.id, urunId: asil.urunId, barkod: asil.barkod, barkodNorm: asil.barkodNorm, adet: o.adet, geriAlinan: asil.id, baglandiAt: asil.baglandiAt, bolum: asil.bolum, bolumId: asil.bolumId });
+      satirlar.push({ ...ortak, id: o.id, urunId: asil.urunId, barkod: asil.barkod, barkodNorm: asil.barkodNorm, adet: o.adet, geriAlinan: asil.id, baglandiAt: asil.baglandiAt, duzeltmeId: asil.duzeltmeId, bolum: asil.bolum, bolumId: asil.bolumId });
       continue;
     }
     const norm = okutmaBarkodu(o.barkod);
@@ -1253,10 +1256,10 @@ export async function olaylariYazIslemde(
       continue;
     }
     toplamlar.set(k, toplam);
-    const satir = { ...ortak, id: o.id, urunId: urun?.id ?? null, barkod: o.barkod, barkodNorm: norm, adet: o.adet, geriAlinan: null, baglandiAt: urun ? (duzeltilen?.baglandiAt ?? null) : null };
+    const satir = { ...ortak, id: o.id, urunId: urun?.id ?? null, barkod: o.barkod, barkodNorm: norm, adet: o.adet, geriAlinan: null, baglandiAt: urun ? (duzeltilen?.baglandiAt ?? null) : null, duzeltmeId: duzeltilen?.duzeltmeId ?? null };
     satirlar.push(satir);
     // Aynı gönderimde sonradan gelen geri alma bu olayı bulsun
-    eskiler.set(o.id, { id: o.id, belgeId: b.id, urunId: satir.urunId, barkod: satir.barkod, barkodNorm: satir.barkodNorm, adet: o.adet, geriAlinan: null, baglandiAt: satir.baglandiAt, bolum: satir.bolum, bolumId: satir.bolumId });
+    eskiler.set(o.id, { id: o.id, belgeId: b.id, urunId: satir.urunId, barkod: satir.barkod, barkodNorm: satir.barkodNorm, adet: o.adet, geriAlinan: null, baglandiAt: satir.baglandiAt, duzeltmeId: satir.duzeltmeId, bolum: satir.bolum, bolumId: satir.bolumId });
   }
   if (butun && reddedilen.length) throw new UserError(reddedilen[0].metin);
   // Geri alma, aynı gönderimdeki olayı geri alıyorsa ondan sonra gelir: yukarıdaki sıra korunur
@@ -2397,6 +2400,8 @@ export interface SayimOkutmasi {
   bolum: string | null;
   /** Yalnız belgenin yeri bölümlü bir depoyken: okutmanın bölümü (null: bölümsüz) */
   bolumId?: number | null;
+  /** Yanlış okutulan barkodu elle düzeltildi: ürünü `urunId`, `barkod` ilk okutulan kod. Düzeltilmemişte anahtar yok */
+  duzeltildi?: true;
   zaman: string;
 }
 
@@ -2410,6 +2415,8 @@ export interface SayimDurumu extends SayimToplamlari, Partial<BelgeBolumleri> {
   adlar?: { urunId: number; ad: string }[];
   /** Yalnız mal kabulde: belgede dosyadan eklenmiş, geri alınmamış satır var (ekran "yeniden okutmayın" der) */
   dosyadan?: boolean;
+  /** Geri alınabilecek barkod düzeltmeleri; yoksa anahtar yok */
+  duzeltmeler?: DuzeltmeSatiri[];
 }
 
 /** Verilen ürünlerden barkodu olmayanların adı */
@@ -2522,7 +2529,7 @@ export async function sayimDurumu(
   const o = s.magazaStokOkutmalari;
   const enCok = Math.min(100, Math.max(0, Math.trunc(secenek.son ?? 0)));
   const cihaz = typeof secenek.cihaz === "string" && secenek.cihaz.length <= 70 ? secenek.cihaz : null;
-  const [belge, toplamlar, kapsamUrun, son, dosyadan, bolumler] = await Promise.all([
+  const [belge, toplamlar, kapsamUrun, son, dosyadan, bolumler, duzeltmeler] = await Promise.all([
     sayimBasligiOf(db, b),
     sayimToplamlariOf(db, b.id, secenek.sadece),
     b.kapsam === "bolum" && !b.sayimBolumleri ? kapsamUrunSayisi(db, b) : Promise.resolve(null),
@@ -2537,6 +2544,7 @@ export async function sayimDurumu(
             bolum: o.bolum,
             bolumId: o.bolumId,
             zaman: o.zaman,
+            duzeltmeId: o.duzeltmeId,
             geriAlindi: sql<boolean>`exists (select 1 from ${o} g where g.geri_alinan = ${o}.id)`,
           })
           .from(o)
@@ -2546,6 +2554,7 @@ export async function sayimDurumu(
       : Promise.resolve([]),
     b.tur === "mal_kabul" ? dosyaSatiriVar(db, b.id) : Promise.resolve(null),
     belgeBolumOzeti(db, b),
+    belgeninDuzeltmeleri(db, b),
   ]);
   const adlar = await barkodsuzAdlar(db, toplamlar.urunler.map((x) => x.urunId));
   return {
@@ -2553,8 +2562,9 @@ export async function sayimDurumu(
     ...toplamlar,
     ...(adlar.length ? { adlar } : {}),
     kapsamUrun,
-    son: son.map(({ bolumId, ...r }) => ({ ...r, ...(bolumler ? { bolumId } : {}), geriAlindi: !!r.geriAlindi, zaman: new Date(r.zaman).toISOString() })),
+    son: son.map(({ bolumId, duzeltmeId, ...r }) => ({ ...r, ...(bolumler ? { bolumId } : {}), ...(duzeltmeId ? { duzeltildi: true as const } : {}), geriAlindi: !!r.geriAlindi, zaman: new Date(r.zaman).toISOString() })),
     ...(dosyadan === null ? {} : { dosyadan }),
+    ...(duzeltmeler.length ? { duzeltmeler } : {}),
     // Bölümü olmayan yerde yanıt değişmez: anahtarlar hiç yok
     ...(bolumler ?? {}),
   };

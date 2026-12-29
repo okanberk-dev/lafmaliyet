@@ -37,6 +37,8 @@ const IZIN_LISTESI: readonly string[] = [
   "src/components/magaza/sayim-raf-notu.tsx",
   // Bölümler arası taşıma: okutulan ürünün taşınacak adedi bir artar
   "src/components/magaza/bolumler-arasi.tsx",
+  // Barkodu düzelt penceresi: okutma ekranının içinde, yanlış kodun doğru ürünü okutulur (belgeye yazılmaz)
+  "src/components/magaza/barkod-duzelt-penceresi.tsx",
   // Sayım açma, bölümler ve toplama sayfaları: okutulan kod yazılan bölüm adına girmez
   "src/components/magaza/ad-okutmasi.ts",
 ];
@@ -152,6 +154,7 @@ function kameraAcanlar(): string[] {
 test("kamera yalnız izin listesindeki mağaza ekranlarında; WebAssembly izni tam olarak onları çizen sayfaların yollarında", () => {
   const acanlar = kameraAcanlar();
   assert.deepEqual(acanlar.sort(), [
+    "src/components/magaza/barkod-duzelt-penceresi.tsx",
     "src/components/magaza/bolumler-arasi.tsx",
     "src/components/magaza/sayim-ekrani.tsx",
     "src/components/magaza/urun-arama.tsx",

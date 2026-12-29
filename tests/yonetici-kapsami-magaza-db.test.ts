@@ -88,6 +88,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
   let belge: typeof import("../src/server/actions/stok-belgesi");
   let depo: typeof import("../src/server/actions/magaza-depo");
   let bolum: typeof import("../src/server/actions/magaza-depo-bolumu");
+  let duzeltme: typeof import("../src/server/actions/magaza-barkod-duzeltme");
   let stokKasa: typeof import("../src/server/perakende/stok-kasa");
   let dosyaIndir: typeof import("../src/server/actions/magaza-stok-ozeti");
   let veri: typeof import("../src/server/perakende/stok-belgesi");
@@ -163,6 +164,7 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
     belge = await import("../src/server/actions/stok-belgesi");
     depo = await import("../src/server/actions/magaza-depo");
     bolum = await import("../src/server/actions/magaza-depo-bolumu");
+    duzeltme = await import("../src/server/actions/magaza-barkod-duzeltme");
     stokKasa = await import("../src/server/perakende/stok-kasa");
     dosyaIndir = await import("../src/server/actions/magaza-stok-ozeti");
     veri = await import("../src/server/perakende/stok-belgesi");
@@ -487,6 +489,13 @@ describe("Yöneticinin şube kapsamı: mağaza", { skip: !SERVER_URL && "YONETIC
       assert.deepEqual(await belge.stokSayiminiAcilisaCevir(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılışa çevir`);
       assert.deepEqual(await belge.stokSayiminiAcilisIsaretle(mombasaSayimi), { ok: false, error: veri.BELGE_YOK }, `${k}: açılış işareti`);
       assert.deepEqual(await bolum.magazaOkutmaBolumuDegistir(otekiFis.data.id, { kaynakBolumId: null }, otekiRaf.data.id), { ok: false, error: veri.BELGE_YOK }, `${k}: okutmaların bölümü`);
+      for (const [ad, r] of [
+        ["ürün arama", await duzeltme.magazaDuzeltmeUrunleri(otekiFis.data.id, "8680000000099")],
+        ["önizleme", await duzeltme.magazaBarkodDuzeltmesiniOnizle(otekiFis.data.id, { kod: "KOLI-1", urunId: urunler.mombasa })],
+        ["düzeltme", await duzeltme.magazaBarkoduDuzelt(otekiFis.data.id, { id: randomUUID(), kod: "KOLI-1", urunId: urunler.mombasa, okutma: 1, adet: 1 })],
+        ["geri alma", await duzeltme.magazaBarkodDuzeltmesiniGeriAl(otekiFis.data.id, { duzeltmeId: randomUUID(), id: randomUUID() })],
+      ] as const)
+        assert.deepEqual([r.ok, !r.ok && r.error], [false, veri.BELGE_YOK], `${k}: barkod düzeltme, ${ad}`);
       const d = await dosyaIndir.magazaStokOzetiDosyasi(MOMBASA, {});
       assert.equal(d.ok, false, `${k}: stok listesi`);
       sizmaz(d, `${k}: stok listesi`);

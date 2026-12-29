@@ -5,7 +5,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 
 import { audioState } from "@/components/panel/live/sounds";
 import type { KameraSonucu } from "@/lib/barkod/kamera";
-import { KAMERA_YENILE_ANAHTARI } from "@/lib/barkod/kamera-anahtar";
+import { KAMERA_YENILE_ANAHTARI, kameraYeri, kameraYeriOku } from "@/lib/barkod/kamera-anahtar";
 import { barkodMetinleri, kameraHataMetni } from "@/lib/barkod/metin";
 import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -85,8 +85,8 @@ function KameraYuklenemedi({ dil, onKapat }: KameraOkutmaProps) {
  * İki kullanım: okutma kutusunun içinde (`onKod`: kutunun işleyicisi; elle, dize biçimi ve kamera aynı susturma
  * hafızasını paylaşır) ya da tek başına (`onOkut`: düğme kendi işleyicisini tutar; aynı sağlama, ses ve titreşim).
  * Düğme kapanınca (`disabled`: ör. belge başka telefonda bitti) pencere de kapanır. Pencere WebAssembly'ye izin vermeyen
- * bir belgede sayfayı yeniden yüklediyse yüklenince kendiliğinden yeniden açılır (anahtarın değeri sayfanın yolu: başka
- * sayfadaki düğme açmaz). Pencere kapanınca odak `onKapandi`'ya (okutma kutusu kendi kutusuna alır), yoksa düğmeye döner.
+ * bir belgede sayfayı yeniden yüklediyse yüklenince kendiliğinden yeniden açılır (anahtarın değeri sayfanın yolu ve varsa
+ * düğmenin penceresi, `yer`: başka sayfadaki ya da aynı sayfadaki öbür düğme açmaz). Pencere kapanınca odak `onKapandi`'ya (okutma kutusu kendi kutusuna alır), yoksa düğmeye döner.
  *
  * Okutma ekranı (`otomatik`: belgeler, Ürün bul) cihazın "Bu cihazda kamerayla okut" seçeneği açıksa (kamera-tercihi.ts)
  * pencereyi sayfa açılınca kendisi açar; seçenek kutusu da yalnız bu ekranların penceresinde görünür. Dokunuşsuz açılan
@@ -127,6 +127,8 @@ export interface KameraDugmesiProps {
   otomatik?: boolean;
   /** Kamera için sayfa yenilenecekse önce sorulsun; `once` yenilemeden hemen önce (ekran yazılanları saklar) */
   yenileme?: { onay: boolean; once?: () => void };
+  /** Düğme sayfanın bir penceresinde: pencerenin adı (kamera-anahtar.ts › kameraYeri). Yenilenen sayfada pencereyi ekran açar */
+  yer?: string;
   /** Erişilebilir ad ve başlık (varsayılan "Kamerayla okut") */
   ad?: string;
   /** Simgenin yanında yazı da görünsün (`sm` ve üstü; okutma kutusundaki düğme) */
@@ -148,6 +150,7 @@ export function KameraDugmesi({
   gorunum,
   otomatik = false,
   yenileme,
+  yer,
   ad,
   etiketli = false,
   disabled = false,
@@ -190,8 +193,10 @@ export function KameraDugmesi({
     if (disabled) return;
     const t = setTimeout(() => {
       let yenilendi = false;
+      let isaret: string | null = null;
       try {
-        yenilendi = sessionStorage.getItem(KAMERA_YENILE_ANAHTARI) === location.pathname;
+        isaret = sessionStorage.getItem(KAMERA_YENILE_ANAHTARI);
+        yenilendi = isaret === kameraYeri(location.pathname, yer);
         if (yenilendi) sessionStorage.removeItem(KAMERA_YENILE_ANAHTARI);
       } catch {
         // depo kapalı: sayfa kamera için yenilenmiş sayılmaz
@@ -201,12 +206,17 @@ export function KameraDugmesi({
         setKameraAcik({ yenilendi: true });
         return;
       }
+      // Sayfa bir pencerenin kamerası için yenilendi: ekranınki onun üstüne açılmaz
+      if (kameraYeriOku(isaret, location.pathname) !== null) {
+        otomatikDenendi.current = true;
+        return;
+      }
       if (!otomatik || otomatikDenendi.current) return;
       otomatikDenendi.current = true;
       if (kameraTercihi()) setKameraAcik({ yenilendi: false, dokunusla: audioState() !== "ready" });
     }, 0);
     return () => clearTimeout(t);
-  }, [disabled, otomatik]);
+  }, [disabled, otomatik, yer]);
   // Sayfadan çıkılınca (bileşen kalkar ya da Next sayfayı gizler) ziyaret biter: yeniden gelinince seçenek yeniden açar
   useEffect(
     () => () => {
@@ -271,6 +281,7 @@ export function KameraDugmesi({
             dokunusla={kameraAcik.dokunusla}
             tercih={otomatik}
             yenileme={yenileme}
+            yer={yer}
             gorunum={gorunum ?? (onKod ? undefined : TEK_SEFERLIK)}
           />
         </Suspense>
