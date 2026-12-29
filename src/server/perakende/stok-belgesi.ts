@@ -3802,7 +3802,7 @@ export async function kasaDurumuYaz(
 /**
  * Kasanın "uygulandı" bildirimi (sözleşme › `uygulandi`): her zaman yazılır (kasanın defteri değişmiştir), belge `uygulandi`
  * olur; bu arada geri çekilmişse de ve işlem geçmişine "geri çekme geç kaldı" düşer. Uygulanmayan satırlar (`urun_yok`,
- * `hizmet`) işaretlenir. Bakiyeler ve (seviye 3) depo bakiyeleri aynı kipin stok özetine işlenir. Yalnız başka kasa kimliği ve
+ * `hizmet`, `ortak_kod`) işaretlenir. Bakiyeler ve (seviye 3) depo bakiyeleri aynı kipin stok özetine işlenir. Yalnız başka kasa kimliği ve
  * başka şube reddedilir. Uygulanan sayımın raf notları ürünün son bilinen yeridir: işlemden sonra menü işareti oynar (raf-yeri.ts;
  * bildirim onu beklemez, hatası belgeye ulaşmaz)
  */

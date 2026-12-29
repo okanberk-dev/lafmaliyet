@@ -297,6 +297,22 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
     assert.equal(await fotograf(), once);
   });
 
+  test("`ortak_kod` (seviye 5): `uygulandi` ile de ulaşmamış belgenin devriyle de satıra yazılır, arşivde nedeniyle görünür", async () => {
+    const satir = [{ urunId: urun.bej, sayilan: 2 }, { urunId: urun.gri, sayilan: 3 }];
+    const ulasan = await belge({ tur: "sayim", durum: "onaylandi", egitim: true }, satir);
+    const surum = (await oku(ulasan)).surum;
+    const uygulanmayan = [[urun.bej, "ortak_kod"], [urun.gri, "ortak_kod"]] as [number, string][];
+    const u = await iste("uygulandi", { govde: { v: 5, sube: "nairobi", kasa: KASA, egitim: true, anahtar: "ortak-kod-1", belge: ulasan, surum, an: AN(12), uygulanan: [], uygulanmayan } });
+    assert.deepEqual([u.durum, u.govde.tekrar], [200, false], JSON.stringify(u.govde));
+    // Şubede aynı anda tek açık sayım olur: ikincisi ilki uygulanınca
+    const ulasmayan = await belge({ tur: "sayim", durum: "onaylandi", egitim: true }, satir);
+    kabul(await gecis(mesaj({ belgeler: [[ulasan, AN(12), []], [ulasmayan, AN(13), uygulanmayan]] as GecisGovdesi["belgeler"] })));
+    for (const id of [ulasan, ulasmayan]) {
+      const sr = await db.select().from(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id)).orderBy(asc(s.magazaStokBelgeSatirlari.urunId));
+      assert.deepEqual(sr.map((x) => x.uygulanmadi), ["ortak_kod", "ortak_kod"]);
+    }
+  });
+
   test("deneme bitince uygulanmamış deneme sayımı yeni sürümle kasaya döner; gerçek sonuç, başka kasa, gün silme ve geri getirme dokunmaz", async () => {
     // Açık sayım şubede tektir: onaylı ve incelemede sayım ayrı turda
     for (const durum of ["onaylandi", "incelemede"] as const) {
@@ -595,7 +611,10 @@ describe("denemenin devri, veritabanında", { skip: !SERVER_URL && "DENEME_DEVRI
     const { v, simdi, ...ucuncu } = (await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "3" } })).govde;
     assert.ok([_v, v].join() === "4,3" && _s && simdi, "yanıtın seviyesi istenendir");
     assert.deepEqual(liste, ucuncu, "liste seviye 3'tekiyle aynı");
-    assert.equal((await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "5" } })).durum, 400);
+    const { v: _v5, simdi: _s5, ...besinci } = (await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "5" } })).govde;
+    assert.ok(_v5 === 5 && _s5);
+    assert.deepEqual(besinci, ucuncu, "liste seviye 5'te de aynı");
+    assert.equal((await iste("belgeler", { sorgu: { sube: "nairobi", kasa: KASA, v: "6" } })).durum, 400);
     uc.stokBelgeLimiter.reset();
     let r: Yanit = { durum: 200, govde: {} };
     for (let i = 0; i < 31; i++) r = i % 2 ? await arsiv() : await gecis(mesaj());

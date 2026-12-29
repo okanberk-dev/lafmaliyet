@@ -461,7 +461,7 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   - Kasanın yeni özeti kalan bütün anları düşürür. Depodaki miktarı sıfırlanan ürünün anı durur: silinmiş çift eski bildirimle geri gelmez.
   - **Bildirim bu yüzden hiç reddedilmez:** kasanın yanıtı aynıdır; anların okunması ya da yazılması aksarsa bakiye eskisi gibi
     işlenir, günlüğe satır düşer.
-- **Denemenin devri** (sözleşme seviyesi 4, `DEVIR_SEVIYESI`; bağlantı yanıtı 4 der, `STOK_SOZLESME_SEVIYESI`). Veri katmanı
+- **Denemenin devri** (sözleşme seviyesi 4, `DEVIR_SEVIYESI`). Veri katmanı
   `src/server/perakende/stok-devir.ts`, arşivin biçimi `stok-kasa-cikti.ts` `arsivCikti`. `gecisiIsle` şubeyi ve ilgili bütün
   belgeleri kimlik sırasıyla kilitler; kasanın öbür bildirimleri bekler. Aynı mesaj yeniden, ters sırada, parça parça ya da
   iki istekle birden gelse de sonuç aynıdır: belge bir kez gerçek olur, ürünün düzeltmesini yalnız anı daha yeni mesaj korur
@@ -471,9 +471,12 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   **Bölümler:** gerçek olan depo belgesi aynı işlemde bölümlerine ayrılır (§16 › Depo bölümleri, "Deneme bitince"); ayrımdaki
   hata devri geri almaz. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`), `tests/devir-bolumleri-db.test.ts`
   (`DEVIR_BOLUMLERI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
+- **Ortak kod** (sözleşme seviyesi 5, `ORTAK_KOD_SEVIYESI`; bağlantı yanıtı 5 der, `STOK_SOZLESME_SEVIYESI`): kodu iki panel ürününde
+  olan kasa ürününün farkı yazılamazsa satırları "Uygulanmadı: kodu başka bir üründe de var" der (göç 0167 denetimi genişletir).
+  Eski kasa `urun_yok` göndermeyi sürdürür, saklanmış satırlar değişmez. Duyuru 4'e indirilebilir; uçlar 5'i kabul etmeyi sürdürür.
 - **Seviye duyurusunu geri almak:** `STOK_SOZLESME_SEVIYESI` 3 yazılıp yayımlanır, başka değişiklik gerekmez: testler duyurulan seviyeyi
-  bu sabitten alır, sözleşme metni uçların kabul ettiği en yüksek seviyeyi (4) söylemeyi sürdürür. Yeni yazılan test de 4'ü elle yazmaz
-  (`STOK_SOZLESME_SEVIYESI`, `devirSeviyesinde`). Kasa sonraki bağlantı
+  bu sabitten alır, sözleşme metni uçların kabul ettiği en yüksek seviyeyi (5) söylemeyi sürdürür. Yeni yazılan test de seviyeyi elle
+  yazmaz (`STOK_SOZLESME_SEVIYESI`, `devirSeviyesinde`). Kasa sonraki bağlantı
   yanıtında seviye 3 konuşur; liste aynı biçimdedir. Uçlar 4 numaralı gövdeyi kabul etmeyi sürdürür (`seviyeGecerli`): kasanın
   bekleyen bildirimleri yazılır, `gecis` kasada 4 yeniden duyurulana kadar bekler. Hiçbir belge silinmez, gerçek olmuş belge gerçek
   kalır.

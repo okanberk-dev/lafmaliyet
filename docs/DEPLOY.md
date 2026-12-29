@@ -906,6 +906,8 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
   - **Mağaza stoğunun seviye 4 duyurusu** (0.158.0; migration yok): bu sürümden geriye, 0.158.0'dan önceki bir dağıtıma Instant
     Rollback yapmayın. Önceki sürümler kasanın 4 numaralı bildirimini 400 ile reddeder, kasa da onu kalıcı ret sayıp bekletir. Duyuru
     `STOK_SOZLESME_SEVIYESI` 3 yazılıp ileri yayınla geri alınır ([MAGAZA-STOK.md](MAGAZA-STOK.md) › Seviye duyurusunu geri almak).
+    Seviye 5 duyurusu için de aynı (0.199.1; göç 0167 yalnız bir denetimi genişletir): seviye 5 bilen kasa sürümü kurulduktan sonra
+    0.199.1'den önceki dağıtıma Instant Rollback yapmayın; duyuru 4 yazılıp ileri yayınla geri alınır.
 - **Aynı anda iki canlı derleme (26 Kas 2026).** Migration bir danışma kilidi altında çalışır
   (`scripts/migrate.ts`): ikinci derleme `… Başka bir migration sürüyor (pid …); bitmesi bekleniyor, en çok 10 dk`
   yazar, öteki bitince uygulanmış migration'ları **kilidi aldıktan sonra** okur ve `✓ Veritabanı şeması güncel` der.
