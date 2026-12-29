@@ -498,6 +498,8 @@ export class Benzetim {
   /** Sayımların bir kısmı toplanır: kalanı unutulmuş ya da henüz sayılmamış gibidir */
   private async parcaliTopla() {
     const l = this.sayimlar.filter((x) => !x.yanlis);
+    // Açılan bölümler sonraki toplamanın adlarıyla çakışmasın
+    for (const x of l) x.ad = this.ad(x.alan);
     this.yalniz = new Set(l.filter(() => this.olur(0.6)).map((x) => x.id));
     if (this.yalniz.size && this.yalniz.size < l.length) {
       await this.kasaTuru();
@@ -507,7 +509,10 @@ export class Benzetim {
         this.yazdi(`parçalı toplama #${id}: ${[...this.yalniz].join(" ")} ${JSON.stringify(g.fisler)}`);
         this.art("parçalı toplama");
         if (this.olur(0.3)) await this.o.b.belgeyiIptalEt(this.o.kisi, id, "Eksik seçildi", this.o.db);
-        for (let i = 0; i < 8 && !["uygulandi", "iptal"].includes((await this.belge(id)).durum); i++) await this.o.kasa.tur();
+        for (let i = 0; i < 8 && !["uygulandi", "iptal"].includes((await this.belge(id)).durum); i++) {
+          await this.o.kasa.tur();
+          this.gec(1);
+        }
       }
     }
     this.yalniz = null;

@@ -218,6 +218,8 @@ describe("bir ürünün eski sayımlardan toplamı", () => {
     ["fiş iki sayımın arasında, sayımın yerine: satış ya da giriş sayılmaz", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 7, 4)]], { mallar: [fis(150, 2, { duzeltme: true })], yerine: [90] }), "+5; 1:5 2:4"],
     // Bölüm 1'in artışı sonradan belgelenen 3'ün kendisi olabilir: aradaki 1 o zaman başka raftadır (raf 5, kasa 5)
     ["aynı bölüm yeniden sayıldı, artışı sayılanın içindeki maldan olabilir: kesin değil", topla([[ILK, okutulan(100, 1, 1)], [sayim(5, 200, { secilen: 1, uygulandi: null }), okutulan(200, 2, 4)]], { mallar: [fis(150, 1, { belge: 91 }), fis(300, 3)], yerine: [90] }), "-1 (en çok 0: mal); 1:4"],
+    // Bölüm 1'deki tek adet satıldı, yerine sonradan belgelenen 4 kondu: artış net 3 görünür. Raf 4 + 3, kasa 7
+    ["aynı bölümün artışı sayılanın içindeki maldansa aradaki satış o bölümden olabilir: kesin değil", topla([[sayim(4, 100, { secilen: 1, uygulandi: null }), okutulan(100, 4, 1)], [sayim(5, 200, { secilen: 2, uygulandi: null }), okutulan(200, 4, 3)], [sayim(6, 300, { secilen: 1, uygulandi: null }), okutulan(300, 3, 4)]], { mallar: [fis(400, 4)], yerine: [90] }), "-1 (en çok 0: satis); 1:4 2:3"],
     ["iki düzeltme fişi: biri sayımın yerine, öbürü gelen mal", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 5, 4)]], { mallar: [fis(300, 5, { duzeltme: true }), fis(310, 2, { belge: 91, duzeltme: true })], yerine: [90] }), "0; 1:5 2:4"],
     ["sayım sürerken giren mal yüzünden sayımın dışında bırakılan satır", topla([[ILK, okutulan(100, 0, 5)], [IKINCI, okutulan(200, 9, 4, { fark: null })]]), "toplanmaz: karisti"],
     ["seçilen satır sayımdan çıkarılmıştı", topla([[ILK, okutulan(100, 0, 5, { ret: true })]]), "toplanmaz: kasada_yok"],

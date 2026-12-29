@@ -84,7 +84,7 @@ const bulunmayanGelen = (acik: readonly AcikHareket[], gezildi: number) =>
 /**
  * Bir sayım: bulunanlar bölümlere yazılır, farkı açık hareketler karşılar. Belirsizlikte toplamın en azı çıkar (her satış bir kez
  * düşülür, gelen mal sonraki sayımın içindedir); `cok` olabilecek en çoğunu verir. `sonradan`: belgesi sonra girilen, sayılanların
- * içindeki mal; eski bölümün artışı o olabilir, aradaki belgeli giriş o zaman başka yerdedir
+ * içindeki mal. Bölümün artışı o olabilir: aradaki belgeli giriş o zaman başka yerdedir, aradaki satış da bu bölümden yapılmıştır
  */
 export function yerAdimi(once: YerDurumu, p: Pencere, b: Bulunan, cok = false, sonradan = 0): { bolumler: YerDurumu["bolumler"]; acik: AcikHareket[]; yerlesen: number; eksik: number } {
   const icerde = b.icinde ?? 0;
@@ -93,11 +93,13 @@ export function yerAdimi(once: YerDurumu, p: Pencere, b: Bulunan, cok = false, s
   const yeni = b.sayilan.filter(([id]) => !eski.has(id));
   const fark = topla(b.sayilan.map(([id, n]) => n - (eski.get(id)?.[1] ?? 0))) - icerde;
   const oncekiAn = Math.min(...b.sayilan.map(([id]) => eski.get(id)?.[2] ?? -Infinity));
+  // Eski maldaki değişim: en çoğu, bulunanın olabildiğince çoğu sonradan belgelenen malsa çıkar
+  const eskisi = cok ? fark - Math.min(sonradan, topla(b.sayilan.map((x) => x[1]))) : fark;
   let yerlesen = 0;
-  if (fark > 0) yerlesen = kapat(acik, 1, cok ? Math.max(0, fark - topla(yeni.map((x) => x[1])) - sonradan) : fark);
-  if (fark < 0) {
+  if (eskisi > 0) yerlesen = kapat(acik, 1, cok ? Math.max(0, eskisi - topla(yeni.map((x) => x[1]))) : eskisi);
+  if (eskisi < 0) {
     if (cok) acik.reverse();
-    yerlesen = -kapat(acik, -1, -fark, (an) => an > oncekiAn);
+    yerlesen = -kapat(acik, -1, -eskisi, (an) => an > oncekiAn);
     if (cok) acik.reverse();
   }
   // Çıkışların açıklamadığı eksik. Birkaç bölüm sayılırken satılan ürününki o satış olabilir: düşülmez, satış gelince kapanır
