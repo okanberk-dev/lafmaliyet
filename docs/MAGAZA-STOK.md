@@ -2493,7 +2493,8 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   doğuran sayımda ve sonraki sayımlarda bulunan ürünlerine geçer; yalnız daha önceki sayımda bulunan ürünün malı sonra gelmiş olabilir, ona dokunulmaz ve sorunun
   sayısına girmez. Sayımın onayında o ürüne verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: "sayılanın içinde değil" denmiş sayımda
   bulunmak ürünü sorunun kapsamına sokmaz. Onayın sorusunun göstermediği ürün (o sayımda kasada olmayan, kodu sonradan tanınan, bulunmayan) başka
-  ürüne verilen yanıtı almaz (0.202.0): ilk ikisi burada sorulur, bulunmayanın malı sayımdan sonra gelmiş sayılır. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
+  ürüne verilen yanıtı almaz (0.202.0): ilk ikisi burada sorulur, bulunmayanın malı sayımdan sonra gelmiş sayılır. Bulunmayan ürün
+  o sayımda kasada eksideyse malı belgesi girilmeden gelip satılmıştır: belgenin "Evet"i onu da kapsar. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
   toplanmaz. Aynı belgenin toplanan, sayılmış başka ürünü varsa belge onun için sorulur ve yalnız o sayılır (yeni ürünlü teslimat).
   **Ürün ürün yanıt (0.202.0):** yanıt bütün belgenindir, ama teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konmuş olabilir. Belge
   yanıtlanınca altında ürünlerinin listesi açılır (kaç geldi, kaç sayıldı; geleninden az sayılan önce) ve yanıtı ayrılan ürünler işaretlenir:

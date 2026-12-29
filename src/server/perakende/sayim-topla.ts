@@ -306,7 +306,7 @@ type OnayYaniti = (sayim: number, urunId: number, m: Pick<YerMali, "belge" | "n"
  * sonradan tanınan ya da bulunmayan ürünü göstermez, onaylayan ona yanıt vermemiştir. Çıkan malda yanıt belgenin tamamınadır; bölüm
  * sayımı ise bulunmayan ürünün çıkışını sorulmadan önce sayar: o yalnız kendi satırınındır, onaylayanın "sonra"sını örtmez
  */
-async function onayYanitlari(db: Exec, sayimlar: readonly number[]): Promise<{ yanitli: number[]; yanitliBelgeler: ReadonlySet<number>; onayYaniti: OnayYaniti }> {
+async function onayYanitlari(db: Exec, sayimlar: readonly number[]): Promise<{ yanitli: number[]; yanitliBelgeler: ReadonlySet<number>; genelYanit: (sayim: number, belge: number) => boolean | undefined; onayYaniti: OnayYaniti }> {
   const rows = (await db.execute(sql`
     select r.belge_id b, r.urun_id u, y from magaza_stok_belge_satirlari r cross join lateral jsonb_array_elements(${belgeYanitlariOf()}) y
     where r.belge_id = any(${dizi(sayimlar)}::int[])`)) as unknown as { b: number; u: number; y: BelgeYaniti }[];
@@ -315,13 +315,15 @@ async function onayYanitlari(db: Exec, sayimlar: readonly number[]): Promise<{ y
     const l = hepsi.get(x.b) ?? new Map<number, Map<number, boolean>>();
     hepsi.set(x.b, l.set(x.y[0], (l.get(x.y[0]) ?? new Map<number, boolean>()).set(x.u, sayimdanOnce(x.y))));
   }
+  const genelYanit = (sayim: number, belge: number) => {
+    const urunler = hepsi.get(sayim)?.get(belge);
+    return urunler && [...urunler.values()].every(Boolean);
+  };
   return {
     yanitli: [...hepsi.keys()],
     yanitliBelgeler: new Set([...hepsi.values()].flatMap((l) => [...l.keys()])),
-    onayYaniti(sayim, urunId, m) {
-      const urunler = hepsi.get(sayim)?.get(m.belge);
-      return urunler?.get(urunId) ?? (urunler && m.n < 0 ? [...urunler.values()].every(Boolean) : undefined);
-    },
+    genelYanit,
+    onayYaniti: (sayim, urunId, m) => hepsi.get(sayim)?.get(m.belge)?.get(urunId) ?? (m.n < 0 ? genelYanit(sayim, m.belge) : undefined),
   };
 }
 
@@ -392,7 +394,7 @@ async function planKur(
     if (l) l.push(m);
     else mallar.set(x.u, [m]);
   }
-  const { yanitli, yanitliBelgeler, onayYaniti } = await onayYanitlari(db, ilgili.map((x) => x.id));
+  const { yanitli, yanitliBelgeler, genelYanit, onayYaniti } = await onayYanitlari(db, ilgili.map((x) => x.id));
   // Yanıtlanan belge sonra geri çekildiyse, kasa satırını yazmadıysa ya da henüz uygulamadıysa yanıtı geçmez: beklenen kasanınkidir
   for (const x of satirlar) {
     if (!x.belgeler) continue;
@@ -439,8 +441,10 @@ async function planKur(
     const c = sayimlar.get(b)!;
     for (const [urunId, x] of mallar) {
       for (const m of x) {
-        if (!onayYaniti(b, urunId, m)) continue;
         const r = satirBul.get(anahtar(b, urunId));
+        // Bulunmayan ürünün stoğu o sayımda eksideydi: belgesi girilmemiş mal gelip satılmıştı, onayda gösterilmese de "Evet" onundur
+        const tukenmis = !!r?.sayilmadi && (r.beklenen ?? 0) < 0 && genelYanit(b, m.belge);
+        if (!onayYaniti(b, urunId, m) && !tukenmis) continue;
         const an = r && !r.sayilmadi && r.ilk !== null ? Number(r.ilk) : c.bitti;
         if (!r?.belgeler?.some((y) => y[0] === m.belge)) {
           // Bölüm sayımı, bulunmayan ürünün belgesini kendisi yazar: yazmadıysa mal sayımdan sonra yer değiştirmiştir

@@ -1217,6 +1217,28 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual([eski, (await onizle(l, { fisler: eski })).yanitsiz], [[[fis, "yerine", [], []]], 1]);
   });
 
+  // Belgesi girilmeden gelen beş satıldı: kasa o sayımda eksideydi, mal o sayımdan önce gelmişti. "Evet" yanıtı onu da kapsar
+  for (const [ad, satilan, karar, bolum, aralik] of [
+    ["ilk bölümünki duruyor", 5, "degistirme", "Ön", [4, 9]],
+    ["hepsi satıldı, aynı bölüm sıfırlandı", 9, "sifirla", "Arka", [0, 5]],
+  ] as const)
+    test(`gelip belgesi girilmeden tükenen, sayımda bulunmayan ürünün malı ikinci kez eklenmez: ${ad}`, async () => {
+      const [dolgu, urun, tabak] = await urunAc(3, { createdAt: dk(-100) });
+      kasa.oyna(null, urun, dk(1).getTime(), 4);
+      kasa.oyna(null, tabak, dk(1).getTime(), 1);
+      const bir = await say([[urun, 4], [tabak, 1], [dolgu, 1]], 10);
+      kasa.oyna(null, urun, dk(60).getTime(), 0 - satilan);
+      const iki = await saySirali([[tabak, 2, 100]], 101);
+      const fis = await mal([[urun, 5], [tabak, 1]], 120);
+      await yanitla(iki, fis, true);
+      await onayla(iki, karar);
+      await kasa.ozet();
+      const o = await onizle([[bir, bolum], [iki, "Arka"]]);
+      const x = satirOf(o, urun)!;
+      // Gerçek, yazılan en azıdır
+      assert.deepEqual([o.yanitsiz, [x.toplam, x.enCok]], [0, aralik]);
+    });
+
   test("düzeltme girişinde de onayda gösterilmeyen ürünün yanıtı toplamada verilir", async () => {
     const [dolgu, tabak, kase] = await urunAc(3, { createdAt: dk(-100) });
     kasa.oyna(null, tabak, dk(1).getTime(), 8);
