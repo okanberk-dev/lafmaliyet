@@ -2492,9 +2492,9 @@ transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan s
 önce o belgeyi tamamlayın. Tamamlanınca yukarıdaki soru çıkar; önce toplanırsa aynı mal ikinci kez girebilir. Uyarır, engellemez.
 
 **Geç tamamlanan çıkış.** Stok çıkışının ya da transferin malı belgeye okutulduğu an ile tamamlandığı an ("çoktan çıkmıştı" denen sayımda o sayımın
-anı) arasında ürünü arayan seçili bir sayım varsa mal o sayımda çoktan çıkmış olabilir. Tam sayımda "sayılanın içinde" dendiyse o sayımdan önceye
-gidilmez; bölüm sayımının "Hayır"ı malın sayılmayan yerde olduğunu da söyler, sınır değildir. Ürün iki kez hesaplanır (mal tamamlandığı an çıktı, okutulduğu an
-çıktı); rakamlar ayrıysa azı yazılır, çoğu gösterilir, ürün kesin denmeyenler arasındadır. Belge sayımdan sonra hazırlandıysa ya da bölümler sonradan yeniden sayılıp rakam
+anı) arasında ürünü arayan seçili bir sayım ya da bölüm sayımı varsa mal o sayımda çoktan çıkmış olabilir. Tam sayımda "sayılanın içinde" dendiyse o sayımdan önceye
+gidilmez; bölüm sayımının "Hayır"ı malın sayılmayan yerde olduğunu da söyler, sınır değildir. Ürün yeniden hesaplanır (mal tamamlandığı an, okutulduğu an ya da
+aradaki bir sayımın hemen ardında çıktı); rakamlar ayrıysa azı yazılır, çoğu gösterilir, ürün kesin denmeyenler arasındadır. Belge sayımdan sonra hazırlandıysa ya da bölümler sonradan yeniden sayılıp rakam
 belli olduysa kesindir.
 
 **Hangisi olduğu bilinemeyen çıkış.** Bir ürünün iki sayımı arasında hem gelen hem çıkan mal "sayılanların dışında" denmişse çıkanın hangisinden
@@ -2522,8 +2522,8 @@ kasa denemeye geçtiyse, kasa iki kez geri çevirdiyse. Saymaya devam, baştan s
 - **Yazılacak ürün kalmadıysa** belge kendiliğinden kapanır ve nedenini yazar: stok değişmez, yer yeni sayıma açıktır.
 - **İptal edilen ya da geri çekilen toplama:** ekran yeniden açılınca ondaki seçimler, bölümler ve yanıtlar geri gelir, ikinci bir bölüm takımı açılmaz.
 - **Arşivden geri gelen bölüm:** toplama iptal edilir ya da kendiliğinden kapanırsa, onun için arşivden çıkan bölüm ilk arşivlendiği anla arşive döner
-  (`geriGelen`). O arada malı olan ya da başka belgenin kullandığı bölüm açık kalır; toplama beklerken açılmış, süren bir belge varsa hepsi açık
-  kalır (telefonda bölüm seçilmiş olabilir). Geri çekilen toplamada bölüm açık kalır: kasa onu önceden
+  (`geriGelen`). O arada malı olan ya da başka belgenin kullandığı bölüm açık kalır; o yerde tamamlanmamış bir belge varsa hepsi açık kalır
+  (telefonda bölüm seçilmiş olabilir). Geri çekilen toplamada bölüm açık kalır: kasa onu önceden
   uygulamış olabilir, mal o bölüme yazılır.
 - **Aynı sayılan iki eski ad** ("Altı" ile "Alti" eskiden ayrı açılabiliyordu): her sayım kendi bölümünde kalır, tam yazılan ad geçerlidir.
 - **Geri çekilen toplamayı kasa önceden uyguladıysa** haberi sonradan gelir. Arada yenisi yapıldıysa stok iki kez düzeltilmiş olabilir: Sayımları topla ekranı ve o belge

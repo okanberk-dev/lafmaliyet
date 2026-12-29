@@ -1432,6 +1432,29 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
       assert.deepEqual(await aralik([[on, "Ön"], [arka, "Arka"]], urun), BEKLENEN);
     });
 
+    test("mal iki sayımın ortasında çıkmış olabilir, bölüm üç kez sayıldıysa da", async () => {
+      // Ön 2, Arka 5; 100'de okutulan 2 adet Arka'nın rafında bekledi, 250'de alındı: gerçek 5
+      const [urun, dolgu] = await urunAc(2, { createdAt: dk(-100) });
+      kasa.oyna(null, urun, dk(1).getTime(), 7);
+      const [on, bir] = [await say([[urun, 2], [dolgu, 1]], 10), await say([[urun, 5]], 50)];
+      const c = await hazirla(urun, 100);
+      const [iki, uc] = [await say([[urun, 5]], 200), await say([[urun, 3]], 300)];
+      await c.tamamla(400);
+      assert.deepEqual(await aralik([[on, "Ön"], [bir, "Arka"], [iki, "Arka"], [uc, "Arka"]], urun), [3, 5, "cok", true]);
+    });
+
+    test("arada yalnız bölüm sayımı varsa da: toplamadan sonraki olağan akış", async () => {
+      const { urun, dolgu } = await bas();
+      const [on, arka] = [await say([[urun, 5], [dolgu, 1]], 10), await say([[urun, 5]], 20)];
+      const l = [[on, "Ön"], [arka, "Arka"]] as const;
+      await topla(l);
+      const c = await hazirla(urun, 30);
+      await bolumSay([[await bolumOf("Arka"), [urun, 3]]]);
+      const sonra = (Date.now() - BAS) / 60_000 + 20;
+      await c.tamamla(sonra);
+      assert.deepEqual(await saatle(sonra + 10, () => aralik(l, urun)), BEKLENEN);
+    });
+
     test("her bölüm sonradan yeniden sayıldıysa rakam kesindir", async () => {
       const { urun, dolgu } = await bas();
       const on = await say([[urun, 5], [dolgu, 1]], 10);
@@ -1809,20 +1832,21 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
       assert.deepEqual(await arsiv(), bastaki);
       kasa.bilinmeyen.clear();
 
-      // Açık mal kabulde o arada Vitrin'e okutuldu: bölüm artık kullanılıyor
+      // O arada Vitrin'e mal okutulup tamamlandı, kasayı bekliyor: bölüm artık kullanılıyor
       if (yer) {
-        const { id: kabul } = await b.belgeAc(kisi.mudur, SUBE, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-1", tedarikciAdi: "Örnek Tekstil", depo: yer }, db);
         const ucuncu = await yaz(l, {}, yer);
+        const { id: kabul } = await b.belgeAc(kisi.mudur, SUBE, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-1", tedarikciAdi: "Örnek Tekstil", depo: yer }, db);
         await okut(kabul, [[havlu, 2, vitrin]], 300, kisi.mudur);
+        await b.belgeyiTamamla(kisi.mudur, kabul, db, null, null, [havlu]);
         await b.belgeyiIptalEt(kisi.mudur, ucuncu, "Yanlış seçildi", db);
         assert.deepEqual(await arsiv(), [bastaki[0], null]);
-        await b.belgeyiIptalEt(kisi.mudur, kabul, "Deneme", db);
+        await b.belgeyiGeriCek(kisi.mudur, kabul, "Deneme", db);
         await y.bolumArsivle(kisi.mudur, SUBE, yer, vitrin, db);
         await db.update(t).set({ arsivlendiAt: new Date(bastaki[1]!) }).where(eq(t.id, vitrin));
 
-        // Toplama beklerken açılan belgede telefon bölümü seçmiş, henüz okutmamış olabilir: bölüm elinden alınmaz
-        const dorduncu = await yaz(l, {}, yer);
+        // Süren belgede telefon bölümü seçmiş, henüz okutmamış olabilir: bölüm elinden alınmaz
         const { id: bosKabul } = await b.belgeAc(kisi.mudur, SUBE, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-2", tedarikciAdi: "Örnek Tekstil", depo: yer }, db);
+        const dorduncu = await yaz(l, {}, yer);
         await b.belgeyiIptalEt(kisi.mudur, dorduncu, "Yanlış seçildi", db);
         assert.deepEqual(await arsiv(), [null, null]);
         await b.belgeyiIptalEt(kisi.mudur, bosKabul, "Deneme", db);

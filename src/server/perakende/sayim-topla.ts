@@ -574,11 +574,12 @@ async function planKur(
     });
     return ek.length ? [...(l ?? []), ...ek].sort((x, y) => x[1] - y[1]) : l;
   };
+  type UrunHesabi = { satirlar: Map<number, ToplamaSatiri>; mallar: YerMali[] };
   /**
    * Aynı sayımda ürünün hem geleni hem çıkanı sayılanların dışında dendiyse (onaydan önce gelen, sorulmadıysa da) çıkan, sayılanlardan önce ayrılmış da olabilir, yeni gelen
    * maldan da: ikincisi, çıkanın gelen kadarını sayımdan sonraya bırakan hesaptır
    */
-  const belirsizCikis = (urunId: number): { satirlar: Map<number, ToplamaSatiri>; mallar: YerMali[] } | null => {
+  const belirsizCikis = (urunId: number): UrunHesabi | null => {
     let l = mallar.get(urunId) ?? [];
     let satirlar: Map<number, ToplamaSatiri> | null = null;
     for (const [b, r] of satirOf.get(urunId)!) {
@@ -606,14 +607,13 @@ async function planKur(
   };
   /**
    * Çıkan mal, belgeye okutulduğu an ile hesaptaki anı (tamamlanması ya da "çoktan çıkmıştı" denen sayım) arasında ürünü arayan bir sayım
-   * varsa o sayımda çoktan çıkmış da olabilir. İkinci hesap: mal okutulduğu an çıktı, aradaki sayımlarda kasanın beklediği çıkan kadar
-   * azdı. Tam sayımda orada olduğu söylenen sayımdan önceye gitmez; bölüm sayımının "hayır"ı malın sayılmayan yerde olduğunu da söyler,
-   * alt sınır değildir. Yeniden sayılan bölümler rakamı belirliyorsa iki hesap aynı çıkar, ürün kesin kalır
+   * varsa o sayımda çoktan çıkmış da olabilir. Öbür hesap: mal okutulduğu an çıktı (`enErken`: ondan önce değil), aradaki sayımlarda
+   * kasanın beklediği çıkan kadar azdı. Tam sayımda orada olduğu söylenen sayımdan önceye gitmez; bölüm sayımının "hayır"ı malın
+   * sayılmayan yerde olduğunu da söyler, alt sınır değildir. Yeniden sayılan bölümler rakamı belirliyorsa hesaplar aynı çıkar, ürün
+   * kesin kalır
    */
-  const gecCikis = (urunId: number): { satirlar: Map<number, ToplamaSatiri>; mallar: YerMali[] } | null => {
-    const l = mallar.get(urunId) ?? [];
-    if (!l.some((m) => m.okundu !== undefined)) return null;
-    const satirlar = new Map(satirOf.get(urunId)!);
+  const gecCikis = (urunId: number, { satirlar: ilki, mallar: l }: UrunHesabi, enErken: number): UrunHesabi | null => {
+    const satirlar = new Map(ilki);
     const sayildi = (x: SayimKaydi) => {
       const r = satirlar.get(x.id);
       return r && !r.sayilmadi && r.ilk !== null ? r.ilk : x.bitti;
@@ -621,9 +621,9 @@ async function planKur(
     const cikti = new Map<YerMali, number>();
     for (const m of l) {
       if (m.okundu === undefined) continue;
-      const an = Math.max(m.okundu, ...ilgili.flatMap((x) => (!x.bolumSayimi && yanitlar.get(x.id)?.get(m.belge)?.(urunId) === false ? [sayildi(x)] : [])));
+      const an = Math.max(m.okundu, enErken, ...ilgili.flatMap((x) => (!x.bolumSayimi && yanitlar.get(x.id)?.get(m.belge)?.(urunId) === false ? [sayildi(x)] : [])));
       const aradaki = ilgili.filter((x) => sayildi(x) > an && sayildi(x) < m.an && (satirlar.has(x.id) || arayan(x, urunId)));
-      if (!aradaki.some((x) => arayan(x, urunId))) continue;
+      if (!aradaki.some((x) => aradi(x, urunId))) continue;
       cikti.set(m, an);
       for (const x of aradaki) {
         const r = satirlar.get(x.id) ?? { sayilan: 0, ilk: null, sayilmadi: true, kasadaYok: false, ret: false, uygulanmadi: null, beklenen: 0, fark: 0, hareket: false };
@@ -638,6 +638,8 @@ async function planKur(
     }
     return cikti.size ? { satirlar, mallar: l.map((m) => (cikti.has(m) ? { ...m, an: cikti.get(m)! } : m)).sort((x, y) => x.an - y.an || x.belge - y.belge) } : null;
   };
+  /** Seçilen ya da bölüm sayımı ürünü aradı: rakamını o belirler */
+  const aradi = (x: SayimKaydi, urunId: number) => arayan(x, urunId) || (x.bolumSayimi && !x.toplama && !!satirOf.get(urunId)?.has(x.id));
   const [yoksaySet, sorulan] = [new Set(yoksay), new Set([...yerine, ...gelen])];
   const yerineOf = (urunId: number): ReadonlySet<number> => new Set([...(yokIcinde.get(urunId) ?? []), ...(mallar.get(urunId) ?? []).flatMap((m) => (yerine.includes(m.belge) && soruda(urunId, m) ? [m.belge] : []))]);
   const out: Pick<Plan, "urunler" | "toplanmayan"> = { urunler: [], toplanmayan: [] };
@@ -647,16 +649,21 @@ async function planKur(
     if (onayda && mallar.get(urunId)?.some((m) => soruda(urunId, m) && !sorulan.has(m.belge))) continue;
     const hesapla = (satirlar: ReadonlyMap<number, ToplamaSatiri>, l: readonly ToplamaMali[]) => urunuTopla(urunId, { sayimlar: hesapSayimlari, satirlar, mallar: l, yerine: yerineOf(urunId), yoksay: yoksaySet, ilk, arsivler: arsivlerOf(urunId) });
     let r = hesapla(satirOf.get(urunId)!, mallar.get(urunId) ?? []);
-    for (const [baska, neden] of [[belirsizCikis, "mal"], [gecCikis, "cikis"]] as const) {
-      const ikinci = r && !("neden" in r) ? baska(urunId) : null;
+    const ikinciyleDene = (kur: () => UrunHesabi | null, neden: "mal" | "cikis") => {
+      if (!r || "neden" in r) return;
+      const ikinci = kur();
       const y = ikinci && hesapla(ikinci.satirlar, ikinci.mallar);
-      if (!ikinci || !y || !r || "neden" in r || "neden" in y) continue;
+      if (!ikinci || !y || "neden" in y) return;
       const az = azOlani(r, y, neden);
       r = az.r;
-      if (!az.ikinci) continue;
+      if (!az.ikinci) return;
       mallar.set(urunId, ikinci.mallar);
       satirOf.set(urunId, ikinci.satirlar);
-    }
+    };
+    ikinciyleDene(() => belirsizCikis(urunId), "mal");
+    const ilki: UrunHesabi = { satirlar: satirOf.get(urunId)!, mallar: mallar.get(urunId) ?? [] };
+    // Mal aradaki bir sayımın hemen ardında da çıkmış olabilir
+    if (ilki.mallar.some((m) => m.okundu !== undefined)) for (const enErken of [-Infinity, ...ilgili.flatMap((x) => (aradi(x, urunId) ? [x.bitti + 1] : []))]) ikinciyleDene(() => gecCikis(urunId, ilki, enErken), "cikis");
     if (!r) {
       // Önceki toplamada vardı, seçilen sayımlarda yok; bölümleri hâlâ o toplamanınki
       const son = hesapSayimlari.findLast((x) => satirOf.get(urunId)!.has(x.id) && x.uygulandi !== null);
