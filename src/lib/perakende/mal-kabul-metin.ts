@@ -140,6 +140,8 @@ export interface FisMetinleri {
   kaynakUyarisiSatiri: (aktarilan: number, bilinen: number) => string;
   /** Aynı uyarının personele gideni: ürün, sayı ve miktar yok (kör sayım) */
   kaynagaBak: string;
+  /** Tamamla penceresi: belgenin `n` ürünü, belge açıldıktan sonra aynı yerde sayıldı. `sayimlar`: "Sayım #6, Sayım #7" */
+  sayildi: { cumle: (n: number, yer: string, sayimlar: string, yon: "giris" | "cikis") => string; oneri: string; urunler: (n: number) => string };
   /** Uygulanmış transfer geri çekilemez: düzeltmesi ters yönde transferdir (sayım ya da stok çıkışı toplamı bozardı) */
   transferUygulandi: string;
   /** Uygulanmış transferde raf notlarını malla birlikte taşımak (yalnız yetkili) */
@@ -409,6 +411,12 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
       kaynaktaStok: "Çıktığı yerde hâlâ stok var",
       tasi: "Taşı",
       tasindi: (n) => `${tr(n)} ürünün raf notu taşındı`,
+    },
+    sayildi: {
+      cumle: (n, yer, sayimlar, yon) =>
+        `Belgedeki ${tr(n)} ürün, belge açıldıktan sonra sayıldı (${yer}: ${sayimlar}). ${yon === "giris" ? "Mal sayılırken oradaydıysa tamamlayınca stoğa iki kez girer" : "Mal sayılmadan önce oradan alındıysa tamamlayınca stoktan iki kez düşer"}.`,
+      oneri: "Öyleyse tamamladıktan sonra bu ürünleri orada yeniden sayın. Değilse tamamlayabilirsiniz.",
+      urunler: (n) => `${tr(n)} ürünü göster`,
     },
     kaynagaBak: "Tamamlamadan önce kaynağı kontrol edin: okuttuklarınız gerçekten aldığınız yerden mi, adetleri doğru mu? Doğruysa transferi tamamlayabilirsiniz",
     hata: (h, tur) => {
@@ -718,6 +726,12 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
       kaynaktaStok: "Still in stock at the source",
       tasi: "Move",
       tasindi: (n) => `Shelf notes moved for ${cogul(n, "product", "products")}`,
+    },
+    sayildi: {
+      cumle: (n, yer, sayimlar, yon) =>
+        `${cogul(n, "product", "products")} on this document ${n === 1 ? "was" : "were"} counted after it was opened (${yer}: ${sayimlar}). ${yon === "giris" ? "If the goods were already there when they were counted, completing adds them to stock twice" : "If the goods had already been taken from there before the count, completing takes them off stock twice"}.`,
+      oneri: "If so, count these products there again after you complete. If not, you can complete.",
+      urunler: (n) => `Show ${cogul(n, "product", "products")}`,
     },
     kaynagaBak: "Check the source before you complete: did the items you scanned really come from there, and are the quantities right? If so, you can complete the transfer",
     hata: (h, tur) => {

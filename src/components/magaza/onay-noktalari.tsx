@@ -13,6 +13,7 @@ import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
+import type { BelgeSorulari } from "./belge-yaniti";
 import { belgeAdiYeriyle, OncekiKayitNotu, stokBelgesiAdi } from "./sayilmayan-notu";
 import { Zaman } from "./zaman";
 
@@ -46,8 +47,8 @@ export function OnayNoktalariBlogu({
   onGor?: (suzgec: GorulenSatirlar) => void;
   /** Bölüm sayımının işaretleri ürünlere de bağlıdır (src/lib/perakende/bolum-onayi.ts) */
   isaretOf?: (ad: OnayIsareti) => string | null;
-  /** Sayımdan sonra tamamlanan belgelerin yanıtı; yazılırken seçim değişmez (`kapali`), odak yerinde kalır. Hata sorunun kendi içindedir: telefonda bloğun başı görünmez */
-  sorular?: { yanitla: (belge: number, icinde: boolean) => void; yazilan: { belge: number; icinde: boolean } | null; kapali: boolean; hata: { belge: number; uyari: ReactNode } | null };
+  /** Sayımdan sonra tamamlanan belgelerin yanıtı; yoksa soru çizilmez */
+  sorular?: BelgeSorulari;
 }) {
   const m = onayNoktalariMetni[dil];
   const om = onayMetinleri(dil);
@@ -65,9 +66,9 @@ export function OnayNoktalariBlogu({
         {uyari ? <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" /> : null}
         {m.baslik}
       </h3>
-      {sorular?.hata && !n.sonraki?.some((x) => x.id === sorular.hata?.belge) ? sorular.hata.uyari : null}
+      {sorular && n.sonraki ? <KopukSoruHatasi sonraki={n.sonraki} sorular={sorular} /> : (sorular?.hata?.uyari ?? null)}
       <ul className="flex flex-col divide-y divide-line-strong">
-        {sorular ? n.sonraki?.map((x) => <BelgeSorusu key={x.id} x={x} dil={dil} yerel={yerel} yanit={sorular.yazilan?.belge === x.id ? sorular.yazilan.icinde : x.icinde} kapali={sorular.kapali} hata={sorular.hata?.belge === x.id ? sorular.hata.uyari : null} yanitla={(icinde) => sorular.yanitla(x.id, icinde)} />) : null}
+        {sorular && n.sonraki ? <SoruSatirlari sonraki={n.sonraki} sorular={sorular} dil={dil} yerel={yerel} /> : null}
         {n.azalan ? (
           <Nokta ad="azalan" cumle={m.azalan.cumle(n.azalan.urun, n.azalan.adet)} oneri={m.azalan.oneri}>
             <Satirlar yol={yol} onGor={onGor} suzgec="azalan">
@@ -162,13 +163,45 @@ export function OnayNoktalariBlogu({
   );
 }
 
+/**
+ * Bölüm sayımının soruları: yanıt her rakamı değiştirdiği için onayın ilk kutusudur, öbür seçimler ondan sonra gelir
+ * (bolum-onay-paneli.tsx). Yanıtı reddedilen belge artık sorulmuyorsa yalnız hata yazar
+ */
+export function BolumBelgeSorulari({ sonraki, sorular, dil, yerel }: { sonraki: readonly SonrakiBelge[]; sorular: BelgeSorulari; dil: SubeDili; yerel: string }) {
+  const m = onayNoktalariMetni[dil].sonraki.bolum;
+  if (!sonraki.length) return sorular.hata?.uyari ?? null;
+  const yanitsiz = yanitBekleyen(sonraki);
+  const baslik = m.baslik(sonraki.length, !!yanitsiz);
+  return (
+    <section className={cn("flex flex-col gap-2 rounded-card px-4 py-3 text-sm text-ink", yanitsiz || kasayiBekleyen(sonraki) ? "bg-warn-soft" : "bg-sunken")} aria-label={baslik} data-onay-kutusu="sonraki">
+      <div>
+        <h3 className="text-base font-semibold">{baslik}</h3>
+        <p className="text-ink-soft">{m.aciklama}</p>
+      </div>
+      <KopukSoruHatasi sonraki={sonraki} sorular={sorular} />
+      <ul className="flex flex-col divide-y divide-line-strong">
+        <SoruSatirlari sonraki={sonraki} sorular={sorular} dil={dil} yerel={yerel} />
+      </ul>
+    </section>
+  );
+}
+
+/** Yanıtı reddedilen belge artık sorulmuyorsa hatası soruların üstünde yazar */
+const KopukSoruHatasi = ({ sonraki, sorular }: { sonraki: readonly SonrakiBelge[]; sorular: BelgeSorulari }) => (sorular.hata && !sonraki.some((x) => x.id === sorular.hata?.belge) ? sorular.hata.uyari : null);
+
+function SoruSatirlari({ sonraki, sorular, dil, yerel }: { sonraki: readonly SonrakiBelge[]; sorular: BelgeSorulari; dil: SubeDili; yerel: string }) {
+  return sonraki.map((x) => (
+    <BelgeSorusu key={x.id} x={x} dil={dil} yerel={yerel} yanit={sorular.yazilan?.belge === x.id ? sorular.yazilan.icinde : x.icinde} kapali={sorular.kapali} hata={sorular.hata?.belge === x.id ? sorular.hata.uyari : null} yanitla={(icinde) => sorular.yanitla(x.id, icinde)} />
+  ));
+}
+
 /** Ürünler okutulduktan sonra tamamlanan belge: malın sayılan adetlerde olup olmadığını yalnız onaylayan bilir, seçili gelmez */
 function BelgeSorusu({ x, dil, yerel, yanit, kapali, hata, yanitla }: { x: SonrakiBelge; dil: SubeDili; yerel: string; yanit: boolean | null; kapali: boolean; hata: ReactNode; yanitla: (icinde: boolean) => void }) {
   const m = onayNoktalariMetni[dil].sonraki;
   const sm = m[x.giris ? "giris" : "cikis"];
   const fazla = x.urun - x.ornekler.length;
   const kasada = !!kasayiBekleyen([{ ...x, icinde: yanit }]);
-  const aciklama = (genel: string, disarida = 0) => (disarida ? [...(disarida < x.urun ? [genel] : []), m.disarida(disarida, x.urun)].join(" ") : genel);
+  const aciklama = (genel: string, disarida = 0) => (disarida ? [...(disarida < x.urun ? [genel] : []), (x.bolumde ? m.bolum.bastan : m.disarida)(disarida, x.urun)].join(" ") : genel);
   const secenek = (icinde: boolean, ad: string, aciklama: string) => (
     <label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-card bg-surface px-4 py-3 ring-1 ring-line has-[:checked]:bg-accent-soft has-[:checked]:ring-accent has-[:focus-visible]:ring-2">
       <input type="radio" name={`sonraki-belge-${x.id}`} checked={yanit === icinde} aria-disabled={kapali || undefined} onChange={() => (kapali ? undefined : yanitla(icinde))} className="mt-1 size-5 accent-[var(--color-accent)]" data-belge-yaniti={`${x.id}:${icinde ? "evet" : "hayir"}`} />
@@ -185,7 +218,7 @@ function BelgeSorusu({ x, dil, yerel, yanit, kapali, hata, yanitla }: { x: Sonra
       </p>
       <ul className="flex flex-col gap-1">
         {x.ornekler.map((o, i) => (
-          <li key={i}>{m.satir(o.ad, o, x.giris)}</li>
+          <li key={i}>{m.satir(o.ad, o, x.giris, x.bolumde)}</li>
         ))}
         {fazla > 0 ? <li>{m.fazla(fazla)}</li> : null}
       </ul>

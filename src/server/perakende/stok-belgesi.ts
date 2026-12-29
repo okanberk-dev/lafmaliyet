@@ -121,6 +121,7 @@ import {
   sayimBolumAdlari,
   okutulanlariSayimaKat,
   secilenBolumler,
+  toplamaDegil,
   toplamaMi,
   type BolumOnayGirdisi,
 } from "./bolum-sayimi";
@@ -2813,6 +2814,18 @@ export interface TamamlamaOnizlemesi extends SayimCihazlari {
    * belgenindir, bölümün yanında miktar yoktur; kör sayımın bu kişiden gizlediği ürün girmez. Yoksa anahtar yok
    */
   bolumSorulari?: BolumSorusu[];
+  /** Belge açıldıktan sonra aynı yerde sayılıp onaylanan ürünler, malın çıktığı ve girdiği yer ayrı. Engellemez; yoksa anahtar yok */
+  sayildi?: SayilanYer[];
+}
+
+/** Sayım malı içerdiyse belge onu ikinci kez işler: onaylanmış sayım belgeyi bilmiyordu (docs/MAGAZA-STOK.md › Sayımdan sonra tamamlanan belge) */
+export interface SayilanYer {
+  yon: "giris" | "cikis";
+  /** Deponun adı; Mağaza null */
+  yer: string | null;
+  sayimlar: number[];
+  /** Adları, ada göre; miktar yok */
+  urunler: string[];
 }
 
 export interface BolumSorusu {
@@ -2894,10 +2907,50 @@ async function kaynagaBakilsinMi(db: DB, b: Belge, kalemler: readonly { urunId: 
 }
 
 /**
+ * Taslağın ürünlerinden, belge açıldıktan sonra aynı yerde sayılıp sayımı onaylananlar. Gelen mal yalnız bulunduysa sayılanın içinde
+ * olabilir; çıkan malın eksiğini sayım, bulunmayan ürünü sıfırladıysa da yazmıştır. Önceki sayımların toplaması saymaz, okur
+ */
+async function sayilanYerler(db: Exec, b: Belge, kalemler: readonly { urunId: number; ad: string; adet: number }[]): Promise<SayilanYer[]> {
+  const urunler = new Map(kalemler.filter((x) => x.adet > 0).map((x) => [x.urunId, x.ad]));
+  const uclar: { yon: SayilanYer["yon"]; yer: number | null }[] = b.tur === "transfer" ? [{ yon: "cikis", yer: b.depoId }, { yon: "giris", yer: b.hedefDepoId }] : [{ yon: b.tur === "cikis" ? "cikis" : "giris", yer: b.depoId }];
+  if (!urunler.size) return [];
+  const t = s.magazaStokBelgeleri;
+  const r = s.magazaStokBelgeSatirlari;
+  const rows = await db
+    .select({ id: t.id, yer: t.depoId, urunId: r.urunId, giris: sql<boolean>`${r.sayilan} > 0 and ${r.sonOkutma} > ${b.acildiAt.toISOString()}::timestamptz`, cikis: sql<boolean>`coalesce(${r.ilkOkutma}, ${t.bittiAt}) > ${b.acildiAt.toISOString()}::timestamptz and (not ${r.sayilmadi} or ${r.fark} <> 0 or ${t.sayilmayanlar} = 'sifirla')` })
+    .from(t)
+    .innerJoin(r, eq(r.belgeId, t.id))
+    .where(
+      and(
+        eq(t.branchId, b.branchId),
+        eq(t.tur, "sayim"),
+        inArray(t.durum, ["onaylandi", "uygulandi"]),
+        eq(t.egitim, false),
+        sql`${t.bittiAt} > ${b.acildiAt.toISOString()}::timestamptz`,
+        toplamaDegil,
+        eq(r.kasadaYok, false),
+        isNull(r.uygulanmadi),
+        sql`${r.karar} is distinct from 'ret'`,
+        sql`${r.urunId} = any(${`{${[...urunler.keys()].join(",")}}`}::int[])`,
+      ),
+    )
+    .orderBy(asc(t.id));
+  const l = uclar.map((uc) => ({ ...uc, satirlar: rows.filter((x) => x.yer === uc.yer && x[uc.yon]) })).filter((x) => x.satirlar.length);
+  if (!l.length) return [];
+  const adlar = await depoAdlari(db, b.branchId);
+  return l.map(({ yon, yer, satirlar }) => ({
+    yon,
+    yer: yer === null ? null : (adlar.get(yer) ?? ""),
+    sayimlar: [...new Set(satirlar.map((x) => x.id))],
+    urunler: [...new Set(satirlar.map((x) => x.urunId))].map((id) => urunler.get(id)!).sort((x, y) => x.localeCompare(y, "tr")),
+  }));
+}
+
+/**
  * Tamamla penceresinin verisi (`stok.say`): okutma gönderen cihazlar (Bitir'in kalıbı: kişi, cihaz adı, son temas, kuyrukta
  * kalan), kasanın stok desteği, özet ve engeller. Stok, beklenen ve kasa bakiyesi YOK; yalnız yetkili (`stok.onay`) taslak
  * transferde kaynakta bilinenden fazlasını görür (`kaynakUyarisi`), personel yalnız "kaynağı kontrol edin" uyarısını (`kaynagaBak`). Yalnız mal kabul, çıkış ve transfer; sayım ve başka
- * şubenin belgesi "Belge bulunamadı"
+ * şubenin belgesi "Belge bulunamadı". Belge açıldıktan sonra aynı yerde sayılmış ürünler herkese söylenir (`sayildi`; miktar yok)
  */
 export async function tamamlamaOnizlemesi(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<TamamlamaOnizlemesi> {
   kisiKapisi(kisi, "stok.say");
@@ -2948,6 +3001,10 @@ export async function tamamlamaOnizlemesi(kisi: StokKisisi, belgeId: unknown, su
   if (b.durum === "taslak" && b.depoId !== null && bolumdenAliyorMu(b)) {
     const sorular = await bolumSorulariOf(db, kisi, b, b.depoId);
     if (sorular.length) onizleme.bolumSorulari = sorular;
+  }
+  if (b.durum === "taslak") {
+    const sayildi = await sayilanYerler(db, b, kalemler);
+    if (sayildi.length) onizleme.sayildi = sayildi;
   }
   if (tur === "transfer" && beklenenGorur(kisi.role)) onizleme.kaynakUyarisi = b.durum === "taslak" ? await kaynakUyarisiOf(db, b, kalemler) : null;
   else if (tur === "transfer" && b.durum === "taslak" && (await kaynagaBakilsinMi(db, b, kalemler))) onizleme.kaynagaBak = true;

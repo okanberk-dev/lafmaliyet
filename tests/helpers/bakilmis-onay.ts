@@ -11,6 +11,20 @@ import type { DB } from "../../src/server/db";
 import * as s from "../../src/server/db/schema";
 
 type Belge = typeof import("../../src/server/perakende/stok-belgesi");
+type Bolum = typeof import("../../src/server/perakende/bolum-sayimi");
+type Kisi = Parameters<Belge["farkListesi"]>[0];
+
+/** Bölüm sayımının yanıtsız belgelerine yanıt: verilmezse kasanın kendiliğinden yaptığı (gelen mal sonradan geldi, çıkan sayıldı) */
+export async function bolumBelgeleriniYanitla(bs: Pick<Bolum, "bolumOnayiOku">, kisi: Kisi, id: number, db: DB, yanit: (belge: { id: number; giris: boolean }) => boolean = (x) => kasaninYaniti(x.giris)): Promise<void> {
+  const { sayimBelgesiniYanitla } = await import("../../src/server/perakende/sayim-belgeleri");
+  // Bir belgenin yanıtı öbürünün sorusunu değiştirebilir: ekran her yanıttan sonra yeniden okunur
+  for (;;) {
+    const [x] = await db.select({ sube: s.magazaStokBelgeleri.branchId, surum: s.magazaStokBelgeleri.surum }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, id));
+    const y = (await bs.bolumOnayiOku(kisi, id, x.sube, db))?.sonraki.find((z) => z.icinde === null);
+    if (!y) return;
+    await sayimBelgesiniYanitla(kisi, id, { belge: y.id, icinde: yanit(y), surum: x.surum }, db);
+  }
+}
 
 export async function bakilmisOnay(b: Pick<Belge, "farkListesi">, kisi: Parameters<Belge["farkListesi"]>[0], id: number, sayilmayanlar: SayilmayanlarKarari, db: DB) {
   const [x] = await db.select({ sube: s.magazaStokBelgeleri.branchId, surum: s.magazaStokBelgeleri.surum }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, id));

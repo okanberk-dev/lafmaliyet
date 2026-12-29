@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.196.0 (29 Aralık 2026)
+
+- Bölüm sayımında da, ürünler okutulduktan sonra tamamlanan transfer, mal kabul ya da stok çıkışı onay ekranında sorulur: "Bu mal sayılan adetlerin içinde mi?" Her yanıtta kaç adet kalacağı seçmeden önce yazar; yanıtlamadan onaylanmaz. Böylece mal iki kez düşmez ya da iki kez eklenmez.
+- Mal kabul, stok çıkışı ve depo transferini tamamlarken, belge açıldıktan sonra aynı yerde sayılmış ürün varsa pencere bunu yazar: mal sayılırken oradaydıysa stoğa ikinci kez girer. Tamamlamayı engellemez.
+
 ## 0.195.0 (29 Aralık 2026)
 
 - Yanlış okutulan barkod belgede düzeltilir: mal kabul, stok çıkışı, depo transferi ve sayımda bilinmeyen barkodun yanındaki "Barkodu düzelt"e basıp doğru ürünü okutun ya da adıyla seçin. O kodla okutulanların hepsi, hangi telefondan okutulmuş olursa olsun, o ürüne geçer; onaydan önce kaç adet olacağı yazar.

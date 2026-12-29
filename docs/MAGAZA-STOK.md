@@ -869,15 +869,17 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   bölüm bölüm çıkar (`bolumdeKalanlar`): 3. bölüme gelen, 2. bölümden çıkanın yerini tutmaz. Bir belgenin adedi bölümlere tam yazılmamışsa,
   yazılan bölüm okutulan değil tahminse ya da ürün bitişten sonra taşınmış veya sayılmışsa bütün depo birlikte hesaplanır; bekleyen belge
   varsa Sıfırla onu bekler. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
-- **Bölüm sayımında bu soru yoktur** (`belgeSorulari` boş döner). Sayılmadan önce yer değiştirmiş ama belgesi sayımdan sonra tamamlanan mal
-  bir kez daha düşer ya da eklenir: kasa 48, 18'i depoya gitmiş, 30 sayılmış, transfer bitişten sonra tamamlanmışsa Mağaza 12 kalır. Doğru
-  sıra: önce transfer ve mal kabul tamamlanır, sonra sayılır.
+- **Bölüm sayımında da sorulur** (0.196.0): soru, seçenekler ve kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da
+  değiştirir. Ayrıntısı §16 › Bölüm sayımı › Okutulduktan sonra tamamlanan belge.
 - **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
   - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
     düzeltilince geçer.
   - Kasanın saati belge ile sayımın yanıtı arasında geri ya da ileri alınırsa belgenin "sayımdan önce mi" bilgisi yanlış olabilir.
-- **Kalan sınır.** Sayım onaylandıktan sonra tamamlanan belge sorulmaz: kasa malı o anda girmiş ya da çıkmış sayar. Malı çoktan
-  taşınmış belgeler sayım onaylanmadan tamamlanmalıdır.
+- **Sayım onaylandıktan sonra tamamlanan belge** sorulmaz: kasa malı o anda girmiş ya da çıkmış sayar. **Tamamla penceresi uyarır**
+  (`sayilanYerler`, `src/server/perakende/stok-belgesi.ts`): belge açıldıktan sonra ürünleri aynı yerde sayıldıysa ve sayım onaylandıysa kaç
+  ürün olduğunu, yeri ve sayımın numarasını yazar; sayılırken mal oradaydıysa tamamlayınca iki kez gireceğini (çıkış ucunda iki kez
+  düşeceğini) ve o ürünlerin sonra yeniden sayılmasını söyler. Mal kabul, stok çıkışı ve transferin iki ucu; engellemez. Personel de
+  görür: ürün adları yazar, adet ve stok yazmaz. Malı çoktan taşınmış belgeler sayım onaylanmadan tamamlanmalıdır.
 - Göç yok.
 
 **Onay** (`stok.onay`). Kasa sayılmayan ürün bildirdiyse Değiştirme ya da Sıfırla seçilir; **varsayılan yok**, seçmeden Onayla
@@ -2071,6 +2073,23 @@ başka ürün azalırsa yeniden istenir. Öteki sayımların işaretleri olduğu
 Kasa rakamları kabul etmezse sayım yeniden onaya döner; aynı rakamlar iki kez dönerse bir daha
 onaylanmaz: farkı olan ürünler sayımdan çıkarılır, tam depo sayımında sayılır.
 
+**Okutulduktan sonra tamamlanan belge** (29 Aralık 2026; saf kural `src/lib/perakende/bolum-belgeleri.ts`). Ürün okutulduktan sonra aynı yere
+mal getiren ya da oradan mal çıkaran belge tamamlandıysa onay, toplamlardan **önce** belge belge sorar: "Bu mal sayılan adetlerin içinde
+mi?" (§11 › Sayımdan sonra tamamlanan belge). Yanıtsız soru ya da yanıtı kasanın uygulamadığı bir belgeye bağlı soru varken Onayla kapalıdır,
+sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği için öbür seçimler yeniden sorulur.
+
+- Satırın yazacağı adet yerin toplamıdır: Mağaza'da kasa 48, 18 depoya gitmiş, 30 sayılmış, transfer sonra tamamlanmışsa "Evet derseniz toplam
+  12, Hayır derseniz toplam 30 kalır". Depoda 5 sayılıp mal kabulü sonra tamamlanmışsa Evet 5, Hayır 10.
+- Yanıt "sayımdan önce olmuş" diyorsa belge hem kasanın beklediğine hem bölümün malına sayımdan önceki yerinde katılır (`bolum_hesabi` ›
+  `once`, `yanitlar`, `icinde`). Bölümü yazılmamış mal çıkanda sayılan bölümlerin eksiği, girende okutulan bölümün malıdır. Kasaya giden sayı
+  kasanın beklediği + farktır; bölüm defterine o belge ikinci kez yazılmaz.
+- Sorulmayan iki durum: sayılmayan bölümden çıkan ya da ürünün bulunmadığı bölüme gelen mal sayımdan sonra olmuştur (kasanın yaptığı doğru);
+  ürünün bulunmadığı, gezilmiş bölümden çıkan mal sayımdan önce olmuştur.
+- Belge geri çekilir, adedi değişir ya da kasa ürünün satırını yazmazsa yanıt düşer, sayım onaya geri döner ve yeniden sorulur. Yeni okutma,
+  ürünü baştan sayma ve sayımın kasaya dönmesi de rakamları yeniler.
+- Yanıtla rakamı çıkmayan ürün (kasaya gidecek sayı eksiye düşer) sayımın dışında kalmaz, baştan sayılır; seçenek bunu önceden yazar.
+- "Sayımları topla" yanıtı kullanır: "sayımdan önce" denen belge o bölüm sayımından önce tamamlanmış gibi hesaplanır.
+
 **Hangi bölümde kaç adet** (`src/components/magaza/bolum-adetleri.tsx`): "1. bölüm: 5 adet · 2. bölüm: 4 adet · Toplam: 9 adet". Sayım listesinde,
 sayımın ayrıntısında, onayda ve Stok özeti'nin "Son sayım"ında yazar; fark listesi de ürünün hangi bölümde kaç sayıldığını gösterir. Adet o bölümde
 okutulan tanınan ürünlerin toplamıdır; sayımdan çıkarılan ürün girmez, sayılmadı denen bölümde adet yazmaz. **Kör sayım:** adetleri yalnız yetkili (`stok.onay`) görür, sayan
@@ -2101,8 +2120,8 @@ yalnız bölümlerin adını; sayarken okutma ekranında bölümün adedi yetkil
   kez taşınır. Yarım kalan seçimi sayımdan sonra sürdürmeden önce malın hâlâ eski yerinde olduğuna bakın.
 - Bölümü yazılmadan çıkan mal, ürün tek bölümde kayıtlıysa o bölümden düşer: sayım sürerken yapılan taşıma ürünün kayıtlı olduğu bölümleri
   değiştirdiği için düştüğü yer de değişebilir. Toplam doğrudur.
-- Raftan alınmış ama transferi sayımdan sonra tamamlanan mal iki kez düşer (bugünkü sayımlarda da). Sayımı açarken yazar: önce açık
-  transferleri tamamlayın.
+- Raftan alınmış malın transferi sayım **onaylandıktan** sonra tamamlanırsa mal iki kez düşer. Sayımı açarken yazar: önce açık transferleri
+  tamamlayın; Tamamla penceresi de uyarır (§11). Onaydan önce tamamlanan belge onayda sorulur.
 - Kasanın artık tanımadığı ya da adetle sayılmayan ürünün adedi yazılmaz, yalnız onaylayana söylenir.
 
 **Sürüm.** Kasa bölüm bilmez; depoları bilen kasa (seviye 3) olduğu gibi çalışır, gönderilen alanlar aynıdır.
@@ -2120,7 +2139,9 @@ tamamı sanardı. Önce sayımı bitirip kasada uygulatın ya da iptal edin. Yin
 `src/server/perakende/bolum-sayimi.ts` (açma, bitirme, onay ve kasa çıktısı `stok-belgesi.ts` ve `stok-kasa-cikti.ts` içinde), eylemler
 `src/server/actions/bolum-sayimi.ts`, ekranlar `src/components/magaza/bolum-sayimi-okut.tsx` ve `bolum-onay-paneli.tsx`.
 
-**Testler:** `tests/bolum-sayimi.test.ts` (tarifteki örnekler; tohumlu rastgele depolar), `tests/bolum-onayi.test.ts` (onay işaretleri), `tests/bolum-sayimi-db.test.ts` (açılıştan kasanın
+**Testler:** `tests/bolum-sayimi.test.ts` (tarifteki örnekler; tohumlu rastgele depolar), `tests/bolum-onayi.test.ts` (onay işaretleri),
+`tests/bolum-sayimi-belgeleri.test.ts` ve `tests/bolum-sayimi-belgeleri-db.test.ts` (okutulduktan sonra tamamlanan belge),
+`tests/toplama-benzetimi-db.test.ts` (rastgele mağaza: belgesi geç tamamlanan mal gerçeğe göre yanıtlanınca doğru stok bozulmaz), `tests/bolum-sayimi-db.test.ts` (açılıştan kasanın
 uygulamasına; geç okutma, baştan sayma, kör sayım, aynı anda onay, 1.500 ürün ve 50.000 okutma), `tests/bolum-sayimi-ekran.test.ts`, `tests/bolum-sayimi-okutma-ekrani.test.ts`, `tests/sayim-bolum-ekranlari-db.test.ts` (liste, ayrıntı, Stok özeti; sayan adet görmez), tarayıcıda
 `scripts/magaza-bolum-sayimi-e2e.ts` (iki telefon, çevrimdışı okutma, bitirme, onay, iki dil; 320, 390 ve 1280 piksel).
 

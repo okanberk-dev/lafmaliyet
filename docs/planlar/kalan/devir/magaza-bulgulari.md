@@ -49,13 +49,11 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - Sayım toplamanın üç küçük açığı: [kontrol-listesi.md](kontrol-listesi.md) A6.
 - Mağaza ekranlarından genel hata cümlesi kalanlar: bölüm notları, toplu bölüm ekleme, depo bölümleri, etiket penceresi, toplu işlem, ürün arşivi, ürün formu.
 
-## Açık kalan önemli sınır: bölüm sayımında soru yok
+## Bölüm sayımında belge sorusu (0.196.0, bitti)
 
-"Bu mal sayılan adetlerin içinde mi?" yalnız tam ve kategori sayımında sorulur (`sayim-belgeleri.ts` `belgeSorulari`). 0.192.0'dan beri sayım formu "Bölüm sayımı"
-seçili açıldığından korunmayan yol varsayılan yol oldu. Birleştirmenin incelemesinde denendi: Mağaza'da kasa 48, 18 adet depoya gitmiş, 30 sayılmış, transfer sayımdan
-sonra tamamlanmış; bölüm sayımında uyarısız 12 kalır, tam sayımda sorulur ve 30 kalır. Depoda 5 sayılıp mal kabulü sonra tamamlanırsa 10 olur, doğrusu 5. Hesap 0.193.0'dan
-önce de böyleydi, yayın bozmadı. **Yapılacak:** soru bölüm sayımının onayına da gelsin (`bolum-onayi`, `bolum_hesabi`); o zamana kadar onay ekranı en azından sayımdan
-sonra tamamlanan belgeyi söylesin. Sahibe söylendi; sürüm notu ve MAGAZA-STOK.md §11 sınırı yazar.
+"Bu mal sayılan adetlerin içinde mi?" artık bölüm sayımının onayında da sorulur (Mağaza'da kasa 48, 18 depoya gitmiş, 30 sayılmış: 30 kalır; depoda 5 sayılıp
+mal kabulü sonra tamamlanan: 5 kalır). Ters sırada (sayım onaylandıktan sonra tamamlanan eski belge) Tamamla penceresi uyarır, engellemez. Kurallar
+docs/MAGAZA-STOK.md §11 ve §16 › Okutulduktan sonra tamamlanan belge; saf kural `src/lib/perakende/bolum-belgeleri.ts`.
 
 ## Başka oturumda: seçmeli bölüm
 

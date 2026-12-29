@@ -20,6 +20,7 @@ import { bolumSayimiMetni } from "@/lib/perakende/magaza-bolum-sayimi-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { isaretlerTamam, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
+import { kasayiBekleyen, yanitBekleyen } from "@/lib/perakende/sayim-belgeleri";
 import { sayimEylemHatasi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri, sayiYaz } from "@/lib/perakende/sayim-onay-metin";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
@@ -29,19 +30,21 @@ import { bolumSayimiBastanSay, bolumSayimiBolumleri, bolumSayimindanCikar } from
 import { stokSayiminiOnayla, stokSaymayaDevam } from "@/server/actions/stok-belgesi";
 import type { BolumOnayi, BolumOnaySatiri } from "@/server/perakende/bolum-sayimi";
 
+import { useBelgeSorulari } from "./belge-yaniti";
 import { DenemeUyarisi } from "./deneme-uyarisi";
-import { OnayNoktalariBlogu, type GorulenSatirlar } from "./onay-noktalari";
+import { BolumBelgeSorulari, OnayNoktalariBlogu, type GorulenSatirlar } from "./onay-noktalari";
 import { genelMetin, Uyari } from "./sayim-bitir";
 import { SayimEylemleri } from "./sayim-eylemleri";
 import { OncekiKayitNotu } from "./sayilmayan-notu";
 import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
 
 /*
- * Bölüm sayımının onayı (docs/MAGAZA-STOK.md › Bölüm sayımı › Onay; yalnız `stok.onay`, incelemede). Dört toplam, sırayla: baştan
- * sayılacaklar, "kayıtlı ama bulunamadı", bütün bölümler sayıldıysa Bölümsüz'de kalan, "başka bölümde de kayıtlı", her sayımın
+ * Bölüm sayımının onayı (docs/MAGAZA-STOK.md › Bölüm sayımı › Onay; yalnız `stok.onay`, incelemede). Önce ürünler okutulduktan sonra
+ * tamamlanan belgelerin soruları (yanıt her rakamı değiştirir, seçilince yazılır), sonra dört toplam, sırayla: baştan sayılacaklar, "kayıtlı ama bulunamadı", bütün bölümler sayıldıysa Bölümsüz'de kalan, "başka bölümde de kayıtlı", her sayımın
  * noktaları, ürünler. Hiçbir seçim hazır gelmez; seçimin deponun toplamına etkisi seçmeden önce yazar. Rakamları istemci sunucunun
  * onayıyla aynı kurallardan hesaplar (src/lib/perakende/bolum-onayi.ts), sunucu onayda yeniden hesaplar. Yanıtlar ve işaretler
- * belgenin sürümüne aittir; ürün çıkarmak sürümü değiştirse de yanıtlar kalır
+ * belgenin sürümüne aittir; ürün çıkarmak sürümü değiştirse de yanıtlar kalır, belgenin yanıtı ise altındaki rakamları değiştirdiği
+ * için öbür seçimler yeniden sorulur
  */
 
 const SATIR_BOYU = 50;
@@ -129,7 +132,9 @@ export function BolumOnayPaneli({
   const girmeyenIsareti = isaretOf("disarida");
   const secilenler = yeniden.filter((x) => secilen.has(x.urunId)).map((x) => x.urunId);
   const bakildi = isaretlerTamam(gereken, isaretli);
-  const etkin = !engel && bakildi && !onay.hicbiriKasadaYok && !bekliyor;
+  const sorular = useBelgeSorulari({ belgeId, surum, dil, bekliyor, basla });
+  const belgeBekler = yanitBekleyen(onay.sonraki) ? "yanitlayin" : kasayiBekleyen(onay.sonraki) ? "kasayiBekleyin" : null;
+  const etkin = !belgeBekler && !engel && bakildi && !onay.hicbiriKasadaYok && !bekliyor;
 
   /** Seçeneğin deponun toplamına etkisi: yalnız bulunamayan malı olan ürünler */
   const etki = useMemo(() => {
@@ -277,6 +282,7 @@ export function BolumOnayPaneli({
         </div>
       ) : null}
       {bilgi}
+      <BolumBelgeSorulari sonraki={onay.sonraki} sorular={sorular} dil={dil} yerel={yerel} />
 
       <dl className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 lg:grid-cols-4" data-bolum-toplamlari="">
         {cikis ? null : <Toplam ad={m.toplam.yerlesen} veri="yerlesen" t={toplam.yerlesen} deger={m.toplam.deger} yok={m.toplam.yok} />}
@@ -526,7 +532,11 @@ export function BolumOnayPaneli({
           <CheckCircle2 size={18} aria-hidden="true" />
           {om.onayla}
         </Button>
-        {onay.hicbiriKasadaYok ? null : engel ? (
+        {onay.hicbiriKasadaYok ? null : belgeBekler ? (
+          <p className="text-sm text-ink-mute" data-onay-engeli={belgeBekler}>
+            {onayNoktalariMetni[dil][belgeBekler]}
+          </p>
+        ) : engel ? (
           <p className="text-sm text-ink-mute" data-onay-engeli={engel.ne}>
             {m.engel[engel.ne]}
           </p>

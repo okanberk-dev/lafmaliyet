@@ -14,6 +14,7 @@ import { fisEylemHatasi, gecKalanOnayiGerekir, type FisEylemHatasi, type FisTuru
 import { fisMetinleri } from "@/lib/perakende/mal-kabul-metin";
 import { kuyrukAnahtari, kuyrukOku } from "@/lib/perakende/sayim-kuyruk";
 import { geridekiCihazlar, kasaUyarisiDurumu } from "@/lib/perakende/sayim-onay";
+import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { KASA_STOK_METNI } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -34,7 +35,8 @@ import { genelMetin, OkutanCihazlar, Uyari, type CihazVerisi } from "./sayim-bit
  * da geri alındıysa "Belge değişti, yeniden yükleyin". Stok, beklenen ve kasa bakiyesi yok. Depo transferinde
  * yetkili (yalnız onun yanıtında gelir) kaynakta kasanın son bildirdiğinden fazlası aktarıldığını özetin altında, bütün ürünleri
  * uyarıyı açınca görür;
- * personel yalnız "kaynağı kontrol edin" uyarısını (ürün ve sayı yok). İkisi de uyarı, engel değil.
+ * personel yalnız "kaynağı kontrol edin" uyarısını (ürün ve sayı yok). İkisi de uyarı, engel değil. Belge açıldıktan sonra aynı yerde
+ * sayılıp onaylanan ürünler herkese söylenir: sayım malı içerdiyse belge onu ikinci kez işler; bu da engellemez.
  * Bölümü olan depodan alınan belgede, bölümü söylenmeden okutulup birden çok bölümde duran ürünler için "Hangi bölümden
  * aldınız?" (yalnız bölüm adları, stok yok): yanıt okutmaların bölümünü değiştirir, pencere açıkken düzeltilebilir. Her soru yanıtlanır:
  * bilmeyen "Bilmiyorum"a dokunur, yanıtsız soru varken düğme kapalıdır ve sunucu da reddeder (pencere soruları yeniden okur).
@@ -47,6 +49,7 @@ interface Veri extends CihazVerisi {
   dosyaOlayi: number | null;
   kaynakUyarisi: { satirlar: { ad: string; aktarilan: number; bilinen: number }[]; toplam: number; an: string } | null;
   kaynagaBak: boolean;
+  sayildi: { yon: "giris" | "cikis"; yer: string | null; sayimlar: number[]; urunler: string[] }[];
   bolumSorulari: { urunId: number; ad: string; adet: number; bolumler: { id: number; ad: string }[] }[];
 }
 
@@ -124,7 +127,7 @@ export function FisTamamla({
     ]);
     if (!r.ok) return r;
     const d = r.data;
-    const veri: Veri = { surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, kaynagaBak: d.kaynagaBak === true, bolumSorulari: d.bolumSorulari ?? [], ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) };
+    const veri: Veri = { surum: d.belge.surum, durum: d.belge.durum, cihazlar: d.cihazlar, kasa: d.kasa, simdi: d.simdi, yerel, buCihaz: cihazKimligi(), ozet: d.ozet, engeller: d.engeller, dosyaOlayi: d.dosyaOlayi ?? null, kaynakUyarisi: d.kaynakUyarisi ?? null, kaynagaBak: d.kaynagaBak === true, sayildi: d.sayildi ?? [], bolumSorulari: d.bolumSorulari ?? [], ...(d.bilinmeyen ? { bilinmeyen: d.bilinmeyen } : {}) };
     return { ok: true as const, veri };
   };
   const belgeyeBak = (v: Veri) => {
@@ -325,6 +328,20 @@ export function FisTamamla({
                   <span data-kaynaga-bak="">{fm.kaynagaBak}</span>
                 </Uyari>
               ) : null}
+              {veri.sayildi.map((x) => (
+                <div key={x.yon} className="flex flex-col gap-1 rounded-card bg-warn-soft px-4 pt-3 pb-1 text-sm text-ink [overflow-wrap:anywhere]" role="status" data-sayildi-uyarisi={x.yon}>
+                  <p className="font-medium">{fm.sayildi.cumle(x.urunler.length, x.yer ?? fm.magaza, x.sayimlar.map((id) => sayimMetinleri(dil).belgeAdi(id)).join(", "), x.yon)}</p>
+                  <p>{fm.sayildi.oneri}</p>
+                  <details>
+                    <summary className="flex min-h-11 cursor-pointer items-center font-medium underline underline-offset-2">{fm.sayildi.urunler(x.urunler.length)}</summary>
+                    <ul className="flex flex-col gap-1 pb-2">
+                      {x.urunler.map((ad, i) => (
+                        <li key={i}>{ad}</li>
+                      ))}
+                    </ul>
+                  </details>
+                </div>
+              ))}
               {veri.bolumSorulari.length ? <BolumSorulari belgeId={belgeId} dil={dil} sorular={veri.bolumSorulari} yanitlar={bolumYanitlari} onYanit={setBolumYanitlari} onYenile={sorulariYenile} disabled={bekliyor} onBolum={onBolum} /> : null}
               {sorulmayan.length ? (
                 <p role="status" className="px-4 text-sm text-ink-mute [overflow-wrap:anywhere]" data-bolum-sorulmuyor="">

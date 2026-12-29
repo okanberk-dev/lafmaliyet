@@ -54,6 +54,8 @@ export interface SonrakiSatir {
   bekliyor?: boolean;
   /** Ürünün ilk okutmasından sonra tamamlanan, sorulmayan belgelerinin toplamı (işaretli): kasada sayılanın üstüne işler */
   sorulmayan?: number;
+  /** Bölüm sayımında: yanıta göre yerin tamamında kalacak adet, bölümlerin hesabıyla (./bolum-belgeleri.ts); null: ürün baştan sayılmalı */
+  bolumde?: { evet: number | null; hayir: number | null };
 }
 
 /** Onay ekranının sorusu: belge başına bir */
@@ -71,14 +73,16 @@ export interface SonrakiBelge {
   bekliyor?: true;
   /** En çok `SONRAKI_ORNEK_EN_COK`, adedi çok olandan aza */
   ornekler: SonrakiOrnek[];
-  /** Yanıta göre sayımın dışında kalacak ürün sayısı, örneklere girmeyenler dahil */
+  /** Yanıta göre sayımın dışında kalacak (bölüm sayımında baştan sayılacak) ürün sayısı, örneklere girmeyenler dahil */
   disarida?: { evet: number; hayir: number };
+  /** Bölüm sayımının sorusu: rakamlar yerin toplamıdır, sayılmayan bölümler dahil */
+  bolumde?: true;
 }
 export interface SonrakiOrnek {
   ad: string;
   sayilan: number;
   adet: number;
-  /** Yanıta göre bu yerde kalacak adet, ürünün yanıtlanmış öbür belgeleriyle; null: ürün sayımın dışında kalır (`yanitliRakam`) */
+  /** Yanıta göre bu yerde kalacak adet, ürünün yanıtlanmış öbür belgeleriyle; null: ürün sayımın dışında kalır (`yanitliRakam`), bölüm sayımında baştan sayılır */
   icindeyse: number | null;
   disindaysa: number | null;
   /** Ürünün yanıtlanmamış başka belgesi var: rakam onun yanıtıyla değişebilir */
@@ -117,6 +121,7 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
           return icinde === null ? [] : [[y.belge, y.adet, icinde]];
         });
         const kalacak = (icinde: 0 | 1) => {
+          if (x.bolumde) return icinde ? x.bolumde.evet : x.bolumde.hayir;
           const n = kalacakAdet(x.sayilan, [...yanitli, [x.belge, x.adet, icinde]]);
           return n === null ? null : n + (x.sorulmayan ?? 0);
         };
@@ -144,6 +149,7 @@ export function sonrakiBelgeler(satirlar: readonly SonrakiSatir[]): SonrakiBelge
         ...(l.some((x) => x.bekliyor) ? { bekliyor: true as const } : {}),
         ornekler: ornekler.slice(0, SONRAKI_ORNEK_EN_COK),
         ...(evet || hayir ? { disarida: { evet, hayir } } : {}),
+        ...(l[0].bolumde ? { bolumde: true as const } : {}),
       };
     });
 }

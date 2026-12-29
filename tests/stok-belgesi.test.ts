@@ -463,6 +463,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/components/magaza/acilis-uyarisi.tsx",
     "src/components/magaza/sayim-eylemleri.tsx",
     "src/components/magaza/sayim-onay-paneli.tsx",
+    // "Bu mal sayılan adetlerin içinde mi?" yanıtının eylemi: iki sayım onayı paneli ortak kullanır
+    "src/components/magaza/belge-yaniti.tsx",
     // Sayılmayan ürünün satırı ve unutulan okutma: yetkiliye başka sayımlardaki okutmaları ve kasanın son özetindeki stoğu okur
     // (yalnız okur; kapı stok.onay ve belgenin kendisi: tests/sayilmayan-satir-db.test.ts)
     "src/server/perakende/sayilmayan-satir.ts",

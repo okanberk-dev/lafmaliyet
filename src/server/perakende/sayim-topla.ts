@@ -80,7 +80,7 @@ import {
 } from "./stok-belgesi";
 import { kasayaSigmaz } from "./stok-kasa-cikti";
 import { yerde, yeriKilitle, yerSubesiniKilitle, yerYazimKapisi, type Yer } from "./yer";
-import { arsivOlaylari, canli, dizi, etkiler, kasaBekledi, ms } from "./yer-toplami";
+import { arsivOlaylari, belgeYanitlariOf, canli, dizi, etkiler, kasaBekledi, ms, onceToplami } from "./yer-toplami";
 
 /*
  * Önceki sayımların toplanması (docs/MAGAZA-STOK.md › Önceki sayımları toplama; kurallar src/lib/perakende/sayim-topla.ts). Eski
@@ -285,8 +285,8 @@ const BOS: ReadonlyMap<number, number> = new Map();
 /** Sayımların onayında yanıtlanan belgeler: sayım → belge → mal, sayılmadan önce mi yer değiştirmişti. Yanıt belgenin tamamınadır */
 async function belgeYanitlari(db: Exec, sayimlar: readonly number[]): Promise<Map<number, Map<number, boolean>>> {
   const rows = (await db.execute(sql`
-    select distinct r.belge_id b, y from magaza_stok_belge_satirlari r cross join lateral jsonb_array_elements(r.bolum_hesabi->'belgeler') y
-    where r.belge_id = any(${dizi(sayimlar)}::int[]) and r.bolum_hesabi ? 'belgeler'`)) as unknown as { b: number; y: BelgeYaniti }[];
+    select distinct r.belge_id b, y from magaza_stok_belge_satirlari r cross join lateral jsonb_array_elements(${belgeYanitlariOf()}) y
+    where r.belge_id = any(${dizi(sayimlar)}::int[])`)) as unknown as { b: number; y: BelgeYaniti }[];
   const out = new Map<number, Map<number, boolean>>();
   for (const x of rows) out.set(x.b, (out.get(x.b) ?? new Map<number, boolean>()).set(x.y[0], sayimdanOnce(x.y)));
   return out;
@@ -320,7 +320,7 @@ async function planKur(
 
   const satirlar = (await db.execute(sql`
     select r.belge_id b, r.urun_id u, r.sayilan, ${ms(sql`r.ilk_okutma`)} ilk, ${ms(sql`r.son_okutma`)} son, r.sayilmadi, r.kasada_yok, r.karar = 'ret' ret, r.uygulanmadi,
-      case when r.bolum_hesabi->'belgeler' is null then ${kasaBekledi()} else r.beklenen end beklenen, r.fark, r.hareket_gordu hareket, r.bolum_hesabi->'belgeler' belgeler,
+      case when r.bolum_hesabi->'belgeler' is null then ${kasaBekledi()} + ${onceToplami()} else r.beklenen end beklenen, r.fark, r.hareket_gordu hareket, ${belgeYanitlariOf()} belgeler,
       case when r.belge_id = any(${dizi(hesapli)}::int[]) then r.bolum_hesabi end hesap
     from magaza_stok_belge_satirlari r
     where r.belge_id = any(${dizi(ilgili.map((x) => x.id))}::int[]) and r.urun_id in (
@@ -409,7 +409,8 @@ async function planKur(
         const r = satirBul.get(anahtar(b, urunId));
         const an = r && !r.sayilmadi && r.ilk !== null ? Number(r.ilk) : c.bitti;
         if (!r?.belgeler?.some((y) => y[0] === m.belge)) {
-          if (m.asil <= an) continue;
+          // Bölüm sayımı, bulunmayan ürünün belgesini kendisi yazar: yazmadıysa mal sayımdan sonra yer değiştirmiştir
+          if (m.asil <= an || c.bolumSayimi) continue;
           if (r) {
             if (r.beklenen === null) {
               // Kasa satırı hiç yazmadı: seçilen sayımın yanıtı malı sayılanın içine alır; seçilmeyenin yanıtı seçilenlerin sorusunu cevaplamaz

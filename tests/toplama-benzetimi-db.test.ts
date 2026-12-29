@@ -128,4 +128,13 @@ describe("toplama ve bölüm sayımı, rastgele yerlerde", { skip: !SERVER_URL &
     const say = await hepsi([1, 2, 3, 15], { alan: 3, depo: true });
     for (const k of ["kesin", "kesin değil", "toplama", "arşivlenen bölüm", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
   });
+  // Mal sayım sürerken yer değiştirir, belgesi okutmadan ya da bitişten sonra tamamlanır; onaylayan gerçeği söyler
+  test("mağaza: belgesi geç tamamlanan mal yanıtlanınca doğru stok bozulmaz", async () => {
+    const say = await hepsi([1, 2, 3, 4, 5, 6], { alan: 3, gec: true });
+    for (const k of ["geç tamamlanan belge", "sorulan belge", "kesin", "toplama", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
+  test("depo: belgesi geç tamamlanan mal yanıtlanınca doğru stok bozulmaz", async () => {
+    const say = await hepsi([1, 2, 3, 4], { alan: 3, depo: true, gec: true });
+    for (const k of ["geç tamamlanan belge", "sorulan belge", "kesin", "toplama", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
 });

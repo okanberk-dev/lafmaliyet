@@ -10,6 +10,7 @@ import { eq } from "drizzle-orm";
 
 import { bolumOnayBulgulari, onayiHesapla, type BolumOnayCevaplari } from "../../src/lib/perakende/bolum-onayi";
 import type { BulunamayanCevabi } from "../../src/lib/perakende/bolum-sayimi";
+import { kasaninYaniti, kasayiBekleyen } from "../../src/lib/perakende/sayim-belgeleri";
 import type { DB } from "../../src/server/db";
 import * as s from "../../src/server/db/schema";
 import type { StokKisisi } from "../../src/server/perakende/stok-belgesi";
@@ -42,12 +43,16 @@ export interface BenzetimAyari {
   alan: number;
   /** Müşteri iadesi: satışla aynı aralıkta kasa ikisini tek rakam görür */
   iade?: true;
+  /** Bölüm sayımı sürerken yer değiştiren malın belgesi okutmadan ya da bitişten sonra tamamlanır; onaylayan soruya gerçeği söyler */
+  gec?: true;
   /** Toplamadan sonraki adım sayısı */
   adim: number;
 }
 
 const DK = 60_000;
 type Sayim = { id: number; alan: number; yanlis: boolean; ad: string };
+/** Yer değiştirmiş ama belgesi tamamlanmamış mal */
+type GecMal = { l: readonly [urun: number, adet: number][]; alan: number; icinde: boolean };
 
 /** Benzetim boyunca `new Date()` sanal saattir */
 export class SanalSaat {
@@ -83,6 +88,7 @@ export class Benzetim {
   private readonly bolumsuzMal = new Set<number>();
   /** Kasanın henüz işlemediği mal belgeleri */
   private bekleyen: [urun: number, adet: number][] = [];
+  private geciken: GecMal[] = [];
   private readonly kapali = new Set<number>();
 
   constructor(
@@ -127,7 +133,7 @@ export class Benzetim {
   }
   /** Kasanın stoğu eksi raftaki; kasanın işlemediği belgeler işlenmiş sayılır */
   private sapma(u: number) {
-    return this.o.kasa.stok(this.a.yer, u) + this.bekleyen.reduce((x, y) => (y[0] === u ? x + y[1] : x), 0) - this.gercek(u);
+    return this.o.kasa.stok(this.a.yer, u) + [...this.bekleyen, ...this.geciken.flatMap((x) => x.l)].reduce((x, y) => (y[0] === u ? x + y[1] : x), 0) - this.gercek(u);
   }
   private sapmalar() {
     return new Map(this.a.urunler.map((u) => [u, this.sapma(u)]));
@@ -162,7 +168,7 @@ export class Benzetim {
     this.o.kasa.oyna(null, u, this.saat.an, -k);
     this.yazdi(`satış ${u} ${k} (${this.ad(i)})`);
   }
-  private async mal(l: readonly [urun: number, adet: number][], alan: number, o: { duzeltme?: "yerine" | "gelen" } = {}) {
+  private async mal(l: readonly [urun: number, adet: number][], alan: number, o: { duzeltme?: "yerine" | "gelen"; raftaydi?: true } = {}): Promise<number> {
     const { b, db, sube, kisi } = this.o;
     const depo = this.a.yer === null ? {} : { depo: this.a.yer };
     const giris = l[0][1] > 0;
@@ -174,13 +180,38 @@ export class Benzetim {
     this.gec(1);
     await b.belgeyiTamamla(kisi, id, db, null, null, l.map(([u]) => u));
     for (const [u, n] of l) {
-      if (o.duzeltme !== "yerine") this.raf.get(u)![alan] += n;
+      if (o.duzeltme !== "yerine" && !o.raftaydi) this.raf.get(u)![alan] += n;
       this.bekleyen.push([u, n]);
       if (this.a.yer !== null && !bolum) this.bolumsuzMal.add(u);
     }
     if (o.duzeltme) this.fisler.set(id, o.duzeltme);
-    this.yazdi(`belge #${id} ${o.duzeltme ?? (giris ? "mal kabul" : "çıkış")} ${this.ad(alan)}${bolum ? " (bölümlü)" : ""}: ${l.map((x) => x.join(":")).join(" ")}`);
+    this.yazdi(`belge #${id} ${o.duzeltme ?? (giris ? "mal kabul" : "çıkış")} ${this.ad(alan)}${bolum ? " (bölümlü)" : ""}${o.raftaydi ? " GEÇ" : ""}: ${l.map((x) => x.join(":")).join(" ")}`);
     if (this.olur(0.7)) await this.kasaTuru();
+    return id;
+  }
+  /** Mal yer değiştirir, belgesi sonra tamamlanacak. `gezilen`: sayımın gezdiği alanlar, `sayilan`: gezeceği alanlar da */
+  private kay(gezilen: ReadonlySet<number>, sayilan: readonly number[]) {
+    if (!this.a.gec || !this.olur(0.45)) return;
+    const alan = this.olur(0.75) ? this.sec(sayilan) : this.sec(this.acikAlan());
+    const giris = this.olur(0.5);
+    const dolu = this.a.urunler.filter((x) => this.raf.get(x)![alan] > 0);
+    if (!giris && !dolu.length) return;
+    const l = [...new Set(giris ? [this.sec(this.a.urunler), this.sec(this.a.urunler)] : [this.sec(dolu), this.sec(dolu)])].map((u): [number, number] => [u, giris ? 1 + this.n(5) : -(1 + this.n(this.raf.get(u)![alan]))]);
+    this.gec(0.3);
+    for (const [u, n] of l) this.raf.get(u)![alan] += n;
+    this.geciken.push({ l, alan, icinde: giris ? sayilan.includes(alan) && !gezilen.has(alan) : gezilen.has(alan) });
+    this.yazdi(`mal ${giris ? "geldi" : "çıktı"}, belgesi yok ${this.ad(alan)}: ${l.map((x) => x.join(":")).join(" ")}`);
+  }
+  /** Geciken belgeler tamamlanır; dönen: belge → malın sayılanların içinde olup olmadığı */
+  private async gecikenler(p: number, gercek: Map<number, boolean>) {
+    for (const x of [...this.geciken]) {
+      if (!this.olur(p)) continue;
+      this.gec(1);
+      const id = await this.mal(x.l, x.alan, { raftaydi: true });
+      this.geciken = this.geciken.filter((y) => y !== x);
+      gercek.set(id, x.icinde);
+      this.art("geç tamamlanan belge");
+    }
   }
   private async olay() {
     this.gec(8);
@@ -193,12 +224,12 @@ export class Benzetim {
       this.o.kasa.oyna(null, u, this.saat.an, 1);
       return this.yazdi(`iade ${u} (${this.ad(alan)})`);
     }
-    if (z < 0.85) return this.mal([...new Set([u, this.sec(this.a.urunler)])].map((x): [number, number] => [x, 1 + this.n(5)]), alan);
+    if (z < 0.85) return void (await this.mal([...new Set([u, this.sec(this.a.urunler)])].map((x): [number, number] => [x, 1 + this.n(5)]), alan));
     const l = this.a.urunler.filter((x) => this.raf.get(x)![alan] > 0);
     if (!l.length) return;
     const c = this.sec(l);
     const k = this.raf.get(c)![alan];
-    return this.mal([[c, -(1 + this.n(k))]], alan);
+    await this.mal([[c, -(1 + this.n(k))]], alan);
   }
   private async olaylar(k: number) {
     for (let i = this.n(k + 1); i > 0; i--) await this.olay();
@@ -272,22 +303,39 @@ export class Benzetim {
     const { id } = await b.belgeAc(kisi, sube, { tur: "sayim", kapsam: "bolum", bolumler: [...idler.values()], ...yer }, db);
     await this.acildi(id);
     this.gec(1);
+    const gercek = new Map<number, boolean>();
+    const gezilen = new Set<number>();
+    this.kay(gezilen, alanlar);
     for (const x of alanlar) {
       const l = this.gez(x, idler.get(x));
+      gezilen.add(x);
       if (l.length) await this.okut(id, l);
       else await bs.sayimBolumleriniYaz(kisi, id, { durumlar: [{ id: idler.get(x)!, durum: "bos" }] }, db);
       this.yazdi(`bölüm sayımı #${id} ${this.ad(x)}: ${l.map((q) => `${q.u}:${q.n}`).join(" ")}`);
+      this.kay(gezilen, alanlar);
+      if (this.geciken.length) await this.gecikenler(0.3, gercek);
     }
     this.gec(1);
     await b.sayimiBitir(kisi, id, db);
+    if (this.geciken.length) await this.gecikenler(0.3, gercek);
     await this.kasaTuru();
+    await this.gecikenler(1, gercek);
     const once = this.sapmalar();
     const sorulan = new Set<number>();
     for (let i = 0; (await this.belge(id)).durum !== "uygulandi"; i++) {
-      if (i > 6) throw new Error(`#${id} uygulanmadı`);
-      const { durum, surum } = await this.belge(id);
-      if (durum === "incelemede") {
+      if (i > (this.a.gec ? 14 : 6)) throw new Error(`#${id} uygulanmadı`);
+      if ((await this.belge(id)).durum === "incelemede") {
+        await this.belgeleriYanitla(id, gercek);
+        if ((await this.belge(id)).durum !== "incelemede") {
+          await this.kasaTuru();
+          continue;
+        }
+        const { surum } = await this.belge(id);
         const o = (await bs.bolumOnayiOku(kisi, id, sube, db))!;
+        if (kasayiBekleyen(o.sonraki)) {
+          await this.kasaTuru();
+          continue;
+        }
         const bas = onayiHesapla(o.satirlar, {}, o.tamami);
         const yeniden = bas.filter((x) => x.sonuc?.durum === "yeniden").map((x) => x.urunId);
         if (yeniden.length) {
@@ -311,7 +359,13 @@ export class Benzetim {
         // "Başka bölümde de kayıtlı, toplamı artıyor": onaylayan ürün listesini işaretler
         for (const x of son) if (x.sonuc?.baskaYerde.length) sorulan.add(x.urunId);
         const { isaretler } = bolumOnayBulgulari(son, { onceki: new Map(o.onceki), telefonlar: o.telefonlar, yolda: o.yolda, bilinmeyenler: [] });
-        await b.sayimiOnayla(kisi, id, { sayilmayanlar: "degistirme", surum, bakilan: isaretler, bolum: c as Parameters<typeof b.sayimiOnayla>[2]["bolum"] }, db);
+        try {
+          await b.sayimiOnayla(kisi, id, { sayilmayanlar: "degistirme", surum, bakilan: isaretler, bolum: c as Parameters<typeof b.sayimiOnayla>[2]["bolum"] }, db);
+        } catch (e) {
+          // Satırlar yeni belgeyle yenilendi, sayım kasaya döndü ya da bulunmayan malın belgesi kasada: ekran yeniden okunur
+          if (!this.a.gec || !(e instanceof Error) || !/yenilendi|kasaya gitti|kasayı bekliyor|yeniden yükleyin/.test(e.message)) throw e;
+          this.art("onayı bekleten");
+        }
       }
       if (this.a.yer === null && this.olur(0.2)) this.sat(this.sec(this.a.urunler));
       await this.kasaTuru();
@@ -324,6 +378,24 @@ export class Benzetim {
       else {
         this.art("bölüm sayımında sorulmadan bozulan");
         this.hata(`bölüm sayımı #${id} doğru stoğu bozdu (${this.sapma(u)})`, u);
+      }
+    }
+  }
+  /** Onaylayan malın ne zaman yer değiştirdiğini bilir; bilinmeyen belge okutmadan sonra tamamlandığı gün işlemiştir */
+  private async belgeleriYanitla(id: number, gercek: ReadonlyMap<number, boolean>) {
+    const { bs, db, sube, kisi } = this.o;
+    const { sayimBelgesiniYanitla } = await import("../../src/server/perakende/sayim-belgeleri");
+    for (;;) {
+      const x = (await bs.bolumOnayiOku(kisi, id, sube, db))?.sonraki.find((q) => q.icinde === null);
+      if (!x) return;
+      this.art("sorulan belge");
+      const icinde = gercek.get(x.id) ?? kasaninYaniti(x.giris);
+      this.yazdi(`  belge #${x.id} içinde mi: ${icinde ? "evet" : "hayır"}`);
+      try {
+        await sayimBelgesiniYanitla(kisi, id, { belge: x.id, icinde, surum: (await this.belge(id)).surum }, db);
+      } catch (e) {
+        if (!(e instanceof Error) || !/kasaya gitti/.test(e.message)) throw e;
+        return;
       }
     }
   }

@@ -11,6 +11,7 @@
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır. Veri katmanı src/server/perakende/bolum-sayimi.ts
  */
 
+import type { BelgeYaniti } from "./sayim-belgeleri";
 import { eksikMal, yerSonucu, type YerGirdisi } from "./yer-toplami";
 
 // ---------------------------------------------------------------- Belgenin bölümleri
@@ -104,6 +105,8 @@ export interface SayilanBolumler {
 
 /** Uygulanmış bir belgenin (ya da bölümler arası taşımanın) bir üründeki hareketi; an panel saatiyle (ms), sıra uygulama sırası */
 export interface UrunHareketi {
+  /** Hareketi yazan belge; taşımada yok */
+  belge?: number;
   an: number;
   /** Deponun toplamındaki değişim (taşımada 0) */
   toplam: number;
@@ -154,6 +157,17 @@ export interface BolumHesabi {
   duzeltilen?: number;
   /** Onaylayanın yanıtı; onaydan önce yok */
   cevap?: HesapCevabi;
+  /**
+   * Ürün okutulduktan sonra tamamlanan belgelerin yanıtları ve sorulmadan sayımdan önce sayılanlar (./bolum-belgeleri.ts). Düz
+   * sayımın satırındaki adıyla (`belgeler`) yazılmaz: iki hesabı o ad ayırır (./sayim-belgeleri.ts `belgeHesabiMi`)
+   */
+  yanitlar?: BelgeYaniti[];
+  /** Sayımdan önce sayılan ama T'den sonra tamamlanan belgelerin toplamı (işaretli): kasa bunları sayımın üstüne işler */
+  once?: number;
+  /** Sayılanların içinde olduğu söylenen, okutulduğu bölümün kaydında olmayan gelen mal */
+  icinde?: number;
+  /** Bunun, okutulmadığı bir bölüme yazılmış olanı */
+  icindeKayitli?: number;
 }
 
 /** Sayılan ama ürünün okutulmadığı bölüm; `ilk`: gezilmeye başlandığı an, `kayitli`: bitişteki kaydı */
@@ -257,11 +271,11 @@ export interface HesapCevabi {
 export interface BolumSonucu {
   /**
    * `tamam`; `yanit`: bulunamayan malın yanıtı bekleniyor; `yeniden`: sayım sürerken bölümü yazılmamış mal hareketi oldu ya da
-   * toplam eksi çıkıyor, ürün baştan sayılmalı; `kasa`: kasanın beklediği yok (sonuç gelmedi, ürün kasada yok); `disarida`:
+   * toplam (ya da kasaya giden adet) eksi çıkıyor, ürün baştan sayılmalı; `kasa`: kasanın beklediği yok (sonuç gelmedi, ürün kasada yok); `disarida`:
    * ürün bölüm sayımının hesabına girmez
    */
   durum: "tamam" | "yanit" | "yeniden" | "kasa" | "disarida";
-  /** Deponun toplamındaki gerçek değişim (D) ve yeni toplamı (E + D) */
+  /** Deponun toplamındaki gerçek değişim (D) ve yeni toplamı (E + D); E, sayımdan önce sayılan belgelerle */
   fark: number;
   toplam: number;
   /** Bölümsüz'den yerleşen (artı) ya da Bölümsüz'ün eksisini kapatan (eksi) adet */
@@ -306,21 +320,23 @@ export function bolumSonucu(h: BolumHesabi, cevap: HesapCevabi = {}): BolumSonuc
   if (h.yer) return yerSonucu({ ...h, yer: h.yer }, cevap, bosSonuc);
   if (bulunamayan > 0 && !cevap.bulunamayan) return bosSonuc("yanit", bulunamayan);
 
-  const E = h.beklenen;
-  const bolumsuzOnce = E - h.adli;
+  // Sayımdan önce sayılan belge zamanında tamamlanmış gibidir; kasa onu bilmez, sayımın üstüne kendisi işler
+  const E = h.beklenen + (h.once ?? 0);
+  const icinde = h.icinde ?? 0;
+  const bolumsuzOnce = E - (icinde - (h.icindeKayitli ?? 0)) - h.adli;
   const birakilan = h.bolumler.filter((x) => eksikMal(x) > 0 && cevap.bulunamayan === "birak");
   const giren = h.bolumler.filter((x) => !birakilan.includes(x));
   const bolumsuze = giren.filter((x) => eksikMal(x) > 0 && cevap.bulunamayan === "bolumsuz");
   const U = bolumsuzOnce + bolumsuze.reduce((a, x) => a + eksikMal(x), 0);
   const farklar = giren.map((x) => (bolumsuze.includes(x) ? 0 : x.mal - x.kayitli));
-  const d = farklar.reduce((a, n) => a + n, 0);
+  const d = farklar.reduce((a, n) => a + n, 0) - icinde;
   const mal = giren.reduce((a, x) => a + x.mal, 0);
 
   let m = 0;
   let fark = 0;
   if (h.adsiz) {
     // Bir bölümün fazlası öbürünün eksiğini götürse de hareketin hangisinden olduğu bilinmez
-    if (farklar.some((n) => n !== 0)) return bosSonuc("yeniden", bulunamayan);
+    if (icinde || farklar.some((n) => n !== 0)) return bosSonuc("yeniden", bulunamayan);
   } else {
     // Farkı önce Bölümsüz karşılar; depoda sayılandan azı olamaz
     if (d > 0 && U > 0) m = Math.min(d, U);
@@ -336,7 +352,8 @@ export function bolumSonucu(h: BolumHesabi, cevap: HesapCevabi = {}): BolumSonuc
   }
   const sonra = giren.map((x): [number, number] => [x.id, x.mal]);
   const gonderilir = fark !== 0 || giren.some((x) => x.sayilan !== null || x.mal !== x.kayitli);
-  if (gonderilir && E + fark < 0) return bosSonuc("yeniden", bulunamayan);
+  // Gelenden azı sayıldıysa kasaya giden adet eksi olurdu: belge artık uygulandı, baştan sayılınca kasa onu bilir
+  if (gonderilir && Math.min(h.beklenen, E) + fark < 0) return bosSonuc("yeniden", bulunamayan);
   return {
     durum: "tamam",
     fark,

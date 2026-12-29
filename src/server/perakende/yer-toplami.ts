@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 
+import type { SayimMali } from "@/lib/perakende/bolum-belgeleri";
 import type { BolumHesabi } from "@/lib/perakende/bolum-sayimi";
 import { hesabaGiren } from "@/lib/perakende/bolum-sayimi";
 import { yerSonrasi, type AcikHareket, type ArsivOlayi, type YerDurumu, type YerGirdisi } from "@/lib/perakende/yer-toplami";
@@ -32,12 +33,27 @@ export const kasaBekledi = (r = "r") => {
   return sql`coalesce((${x}.bolum_hesabi->>'duzeltilen')::int, (${x}.bolum_hesabi->>'beklenen')::int, ${x}.beklenen)`;
 };
 
-/** Onaylayanın sayımdan önce saydığı belge yanıtları (`BelgeYaniti`; src/lib/perakende/sayim-belgeleri.ts `sayimdanOnce`) */
-const onceSayilan = (r: string) => sql`jsonb_array_elements(${sql.raw(r)}.bolum_hesabi->'belgeler') y where ((y->>1)::int > 0) = ((y->>2)::int = 1)`;
+/** Satırın belge yanıtları (`BelgeYaniti[]`): düz sayımda `belgeler`, bölüm sayımının hesabında `yanitlar` */
+export const belgeYanitlariOf = (r = "r") => {
+  const x = sql.raw(r);
+  return sql`coalesce(${x}.bolum_hesabi->'belgeler', ${x}.bolum_hesabi->'yanitlar')`;
+};
+
+/** Onaylayanın sayımdan önce saydığı belge yanıtları (src/lib/perakende/sayim-belgeleri.ts `sayimdanOnce`) */
+const onceSayilan = (r: string) => sql`jsonb_array_elements(${belgeYanitlariOf(r)}) y where ((y->>1)::int > 0) = ((y->>2)::int = 1)`;
+
+/**
+ * Sayımdan önce sayılan belgelerden kasanın sayımın üstüne işlediği toplam (işaretli): satırın bıraktığı adet kasada beklenen + fark +
+ * budur. Bölüm sayımının hesabı kendi toplamını taşır: sayım sürerken tamamlananı kasa sayımın anında bilir
+ */
+export const onceToplami = (r = "r") => {
+  const x = sql.raw(r);
+  return sql`coalesce(case when ${x}.bolum_hesabi->'belgeler' is null then (${x}.bolum_hesabi->>'once')::int else (select sum((y->>1)::int) from ${onceSayilan(r)}) end, 0)::int`;
+};
 
 /**
  * Uygulanmış belgelerin yerin toplamına etkisi, ürün başına (`uygulananDegisimler`'in SQL'i): `e.n` işaretli adet, `e.an` etkin
- * an (mal kabul, çıkış ve transferde onay, sayımda ilk okutma), `e.uygulandi`; `e.kitap` sayımın bıraktığı adet. Belgenin kendisi ve
+ * an (mal kabul, çıkış ve transferde onay, sayımda ilk okutma), `e.onay` belgenin kendi anı, `e.uygulandi`; `e.kitap` sayımın bıraktığı adet. Belgenin kendisi ve
  * denemenin belgeleri yok.
  *
  * Onaylayan, sayımdan sonra tamamlanan belgenin malı sayılırken çoktan çıkmış ya da gelmiş dediyse belge o sayımdan öncedir: anı
@@ -48,7 +64,7 @@ export const etkiler = (b: YerBelgesi, urunler: readonly number[]) => sql`
     case when x.tur = 'sayim' then r.fark when x.giris then r.sayilan else -r.sayilan end n,
     case when x.tur <> 'sayim' then least(coalesce(x.onaylandi_at, x.uygulandi_at), yanit.an) when r.sayilmadi then coalesce(x.bitti_at, x.onaylandi_at, x.uygulandi_at)
       else coalesce(r.ilk_okutma, x.bitti_at, x.onaylandi_at, x.uygulandi_at) end an,
-    x.uygulandi_at uygulandi, ${kasaBekledi()} + r.fark + (select coalesce(sum((y->>1)::int), 0) from ${onceSayilan("r")})::int kitap, case when r.bolum_hesabi->'belgeler' is null then r.bolum_hesabi end hesap
+    coalesce(x.onaylandi_at, x.uygulandi_at) onay, yanit.an is not null bilinen, x.uygulandi_at uygulandi, ${kasaBekledi()} + r.fark + ${onceToplami()} kitap, case when r.bolum_hesabi->'belgeler' is null then r.bolum_hesabi end hesap
   from (
     select *, tur = 'mal_kabul' or (tur = 'transfer' and ${yerde(sql`hedef_depo_id`, b.depoId)}) giris from magaza_stok_belgeleri
     where branch_id = ${b.branchId} and durum = 'uygulandi' and egitim is false and id <> ${b.id} and (${yerde(sql`depo_id`, b.depoId)} or (tur = 'transfer' and ${yerde(sql`hedef_depo_id`, b.depoId)}))
@@ -62,6 +78,42 @@ export const etkiler = (b: YerBelgesi, urunler: readonly number[]) => sql`
     ) yanit on yanit.urun_id = r.urun_id and yanit.belge = x.id and x.tur <> 'sayim'
   where r.urun_id = any(${dizi(urunler)}::int[]) and r.uygulanmadi is null
     and case when x.tur = 'sayim' then not r.kasada_yok and r.karar is distinct from 'ret' and r.fark is not null and (not r.sayilmadi or x.sayilmayanlar = 'sifirla') else r.sayilan > 0 end`;
+
+/**
+ * Yere `bas`'tan sonra giren (artı) ve oradan çıkan (eksi) mal belgeleri, ürün başına tamamlanma sırasıyla; kasayı bekleyenler de
+ * (`bekliyor`). Kural src/lib/perakende/bolum-belgeleri.ts. `bolumIds`: deponun bölümleri; Mağaza'nın belgesi bölüm söylemez, boş verilir
+ */
+export async function sonrakiMallar(tx: Exec, b: YerBelgesi, urunler: readonly number[], bolumIds: readonly number[], bas: number): Promise<Map<number, SayimMali[]>> {
+  if (!urunler.length) return new Map();
+  const an = sql`${new Date(bas).toISOString()}::timestamptz`;
+  const rows = (await tx.execute(sql`
+    select m.*, ${ms(sql`m.onay`)} an from (
+      select e.urun_id, e.belge, e.tur, e.n::int n, e.onay, false bekliyor, e.bilinen from (${etkiler(b, urunler)}) e where e.tur <> 'sayim' and e.onay > ${an}
+      union all
+      select r.urun_id, x.id, x.tur, case when x.tur = 'mal_kabul' or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, b.depoId)}) then r.sayilan else -r.sayilan end, x.onaylandi_at, true, false
+      from magaza_stok_belgeleri x join magaza_stok_belge_satirlari r on r.belge_id = x.id and r.sayilan > 0 and r.urun_id = any(${dizi(urunler)}::int[])
+      where x.branch_id = ${b.branchId} and x.durum = 'onaylandi' and x.tur <> 'sayim' and x.onaylandi_at > ${an}
+        and (${yerde(sql`x.depo_id`, b.depoId)} or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, b.depoId)}))
+    ) m order by m.urun_id, m.onay, m.belge`)) as unknown as { urun_id: number; belge: number; tur: SayimMali["tur"]; n: number; an: number; bekliyor: boolean; bilinen: boolean }[];
+  const ids = [...new Set(rows.map((x) => x.belge))];
+  const bolumler = new Map<string, [number, number][]>();
+  const defter = new Map<string, [number, number][]>();
+  if (ids.length && bolumIds.length) {
+    const kosul = sql`belge_id = any(${dizi(ids)}::int[]) and urun_id = any(${dizi(urunler)}::int[]) and bolum_id = any(${dizi(bolumIds)}::int[])`;
+    const okutulan = (await tx.execute(sql`
+      select o.belge_id belge, o.urun_id u, o.bolum_id id, sum(o.adet)::int n from (select * from magaza_stok_okutmalari where ${kosul}) o where ${canli} group by 1, 2, 3 order by 3`)) as unknown as { belge: number; u: number; id: number; n: number }[];
+    const yazilan = (await tx.execute(sql`select belge_id belge, urun_id u, bolum_id id, sum(miktar)::int n from magaza_stok_bolum_hareketleri where ${kosul} group by 1, 2, 3 order by 3`)) as unknown as typeof okutulan;
+    for (const [m, l] of [[bolumler, okutulan], [defter, yazilan]] as const) for (const x of l) if (x.n) m.set(`${x.belge}:${x.u}`, [...(m.get(`${x.belge}:${x.u}`) ?? []), [x.id, x.n]]);
+  }
+  const out = new Map<number, SayimMali[]>();
+  for (const x of rows) {
+    const k = `${x.belge}:${x.urun_id}`;
+    const adli = (bolumler.get(k) ?? []).map(([id, n]): [number, number] => [id, x.n < 0 ? 0 - n : n]);
+    const mal: SayimMali = { belge: x.belge, tur: x.tur, an: Number(x.an), adet: x.n, bolumler: adli, defter: x.bekliyor ? adli : (defter.get(k) ?? []), ...(x.bekliyor ? { bekliyor: true } : {}), ...(x.bilinen ? { bilinen: true } : {}) };
+    out.set(x.urun_id, [...(out.get(x.urun_id) ?? []), mal]);
+  }
+  return out;
+}
 
 export interface MalPenceresi {
   urunId: number;
