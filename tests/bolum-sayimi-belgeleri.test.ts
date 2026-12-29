@@ -475,7 +475,7 @@ test("rastgele: birkaç hareket, kayıp ve geç belge; doğru yanıtlanan sayım
       const mallar = [...l].sort((a, b) => a.m.an - b.m.an).map(({ m }): SayimMali => {
         kasa += m.adet;
         const ortak = { an: new Date(m.an), urunler: [1], okutmalar: [{ urunId: 1, bolumId: m.bolumler[0]?.[0] ?? null, adet: Math.abs(m.adet) }] };
-        const yazilan = magaza ? [] : m.adet > 0 ? belgeBolumHareketleri({ yon: "giris", ...ortak }) : belgeBolumHareketleri({ yon: "cikis", ...ortak, stok: [...defter].map(([bolumId, simdi]) => ({ bolumId, urunId: 1, simdi, oAn: null })), bakiye: new Map([[1, kasa]]) });
+        const yazilan = magaza ? [] : m.adet > 0 ? belgeBolumHareketleri({ yon: "giris", ...ortak }) : belgeBolumHareketleri({ yon: "cikis", ...ortak, stok: [...defter].map(([bolumId, simdi]) => ({ bolumId, urunId: 1, simdi })), bakiye: new Map([[1, kasa]]) });
         for (const x of yazilan) defter.set(x.bolumId, defter.get(x.bolumId)! + x.miktar);
         kayitlar.push({ an: m.an, kasa, defter: new Map(defter) });
         return { ...m, defter: yazilan.map((x) => [x.bolumId, x.miktar] as const) };
