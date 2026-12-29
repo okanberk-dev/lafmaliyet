@@ -39,6 +39,8 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - "Sayımları topla": son seçilen sayımda kasanın tanımadığı ürüne haftalar sonra mal gelirse o belge de sorulur ve sorunun sayısına girer, oysa ürün
   iki yanıtta da "Toplanmayanlar"da kalır. Yanlış stok yazmaz, gereksiz sorudur (`src/server/perakende/sayim-topla.ts` `girmemis`).
 - "Sayımları topla": geç tamamlanan çıkış belgesinin o sayımda bulunmayan ürünü sorulmaz, rakamı kesin görünüp yanlış olabilir (eski davranış, seyrek).
+- Bölüm sayımı: belgede sayılmayan bir bölüme yazılıp aslında sayılan bölüme konan mal, orada aynı kadar kayıp varsa sorulmaz ve kaybı örter; bölüm sayılınca
+  düzelir. Bilerek böyle, her mal kabulde gereksiz soru çıkmasın diye (docs/MAGAZA-STOK.md §16 › Bilinen sınırlar).
 - Sayımda elle yazılan stok kodu: ürün sonradan barkodsuz eklenirse, bitmiş sayımın okutması ona bağlanmaz (açık sayımda bağlanır). `src/server/perakende/ice-aktarma.ts`
   `tanitilanBarkodlar` ve ürün formu: barkodsuz üründe stok kodu da (noktalı ve noktasız) `tanitilanBarkodlariBagla`'ya verilir. Eski davranış; okutma silinmez.
 - İçe aktarmayı geri alma, 21 Aralık'tan önce kaydedilmiş denk barkodlu bir çiftte yersiz "çakışma" diyebilir (`ice-aktarma-plan.ts` `cakisir`); ekranda yazar.
@@ -51,7 +53,7 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 
 ## Bölüm sayımında belge sorusu (0.196.0, bitti)
 
-"Bu mal sayılan adetlerin içinde mi?" artık bölüm sayımının onayında da sorulur (Mağaza'da kasa 48, 18 depoya gitmiş, 30 sayılmış: 30 kalır; depoda 5 sayılıp
+Okutulduktan sonra tamamlanan belge artık bölüm sayımının onayında da sorulur; çıkan malın sorusu orada "sayılmadan önce mi çıktı?"dır (Mağaza'da kasa 48, 18 depoya gitmiş, 30 sayılmış: 30 kalır; depoda 5 sayılıp
 mal kabulü sonra tamamlanan: 5 kalır). Ters sırada (sayım onaylandıktan sonra tamamlanan eski belge) Tamamla penceresi uyarır, engellemez. Kurallar
 docs/MAGAZA-STOK.md §11 ve §16 › Okutulduktan sonra tamamlanan belge; saf kural `src/lib/perakende/bolum-belgeleri.ts`.
 

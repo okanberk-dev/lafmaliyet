@@ -235,7 +235,7 @@ export async function sayimBelgesiniYanitla(kisi: StokKisisi, belgeId: number, g
       kisi,
       b.branchId,
       "Sayımda belge yanıtlandı",
-      `${belgeEtiketi(b)}: ${belgeEtiketi({ id: girdi.belge, tur: l[0].tur })} ile ${l[0].adet > 0 ? "gelen" : "çıkan"} ${l.length} ürün (${adet} adet) sayılan adetlerin içinde${girdi.icinde ? "" : " değil"}; beklenen ${once ? "bu belgeyle düzeltildi" : "kasanın bildirdiği"}`,
+      `${belgeEtiketi(b)}: ${belgeEtiketi({ id: girdi.belge, tur: l[0].tur })} ile ${l[0].adet > 0 ? "gelen" : "çıkan"} ${l.length} ürün (${adet} adet) ${b.sayimBolumleri && l[0].adet < 0 ? (once ? "sayılan bölümlerden sayılmadan önce çıkmış" : "sonra çıkmış ya da sayılmayan yerdeymiş") : `sayılan adetlerin içinde${girdi.icinde ? "" : " değil"}`}; beklenen ${once ? "bu belgeyle düzeltildi" : "kasanın bildirdiği"}`,
     );
     return { id: b.id, durum: b.durum as EylemSonucu["durum"], surum };
   });

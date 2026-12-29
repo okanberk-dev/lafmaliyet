@@ -869,8 +869,8 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   bölüm bölüm çıkar (`bolumdeKalanlar`): 3. bölüme gelen, 2. bölümden çıkanın yerini tutmaz. Bir belgenin adedi bölümlere tam yazılmamışsa,
   yazılan bölüm okutulan değil tahminse ya da ürün bitişten sonra taşınmış veya sayılmışsa bütün depo birlikte hesaplanır; bekleyen belge
   varsa Sıfırla onu bekler. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
-- **Bölüm sayımında da sorulur** (0.196.0): soru, seçenekler ve kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da
-  değiştirir. Ayrıntısı §16 › Bölüm sayımı › Okutulduktan sonra tamamlanan belge.
+- **Bölüm sayımında da sorulur** (0.196.0): kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da değiştirir. Çıkan malın sorusu
+  orada başkadır, çünkü mal sayılmayan bir bölümden de çıkmış olabilir. Ayrıntısı §16 › Bölüm sayımı › Okutulduktan sonra tamamlanan belge.
 - **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
   - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
     düzeltilince geçer.
@@ -2074,21 +2074,33 @@ Kasa rakamları kabul etmezse sayım yeniden onaya döner; aynı rakamlar iki ke
 onaylanmaz: farkı olan ürünler sayımdan çıkarılır, tam depo sayımında sayılır.
 
 **Okutulduktan sonra tamamlanan belge** (29 Aralık 2026; saf kural `src/lib/perakende/bolum-belgeleri.ts`). Ürün okutulduktan sonra aynı yere
-mal getiren ya da oradan mal çıkaran belge tamamlandıysa onay, toplamlardan **önce** belge belge sorar: "Bu mal sayılan adetlerin içinde
-mi?" (§11 › Sayımdan sonra tamamlanan belge). Yanıtsız soru ya da yanıtı kasanın uygulamadığı bir belgeye bağlı soru varken Onayla kapalıdır,
+mal getiren ya da oradan mal çıkaran belge tamamlandıysa onay, toplamlardan **önce** belge belge sorar (§11 › Sayımdan sonra tamamlanan belge).
+Yanıtsız soru ya da yanıtı kasanın uygulamadığı bir belgeye bağlı soru varken Onayla kapalıdır,
 sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği için öbür seçimler yeniden sorulur.
 
+| Mal | Soru | Evet | Hayır |
+| --- | --- | --- | --- |
+| çıkmış | "Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı?" | sayılırken çıkmıştı: sayılan kalır | sonra çıktı ya da sayılmayan bir yerdeydi: çıkan toplamdan düşer |
+| gelmiş | "Bu mal sayılan adetlerin içinde mi?" | sayılırken buradaydı: sayılan kalır | sonra geldi ya da sayılmayan bir yere kondu: gelen toplama eklenir |
+
+- Çıkanın sorusu tam sayımdakinden bilerek ayrıdır: sayılmayan bölümden çıkan mal "sayılanların içinde" değildir ama sayılan bölümün eksiğini
+  de açıklamaz. "İçinde mi?" diye sorulsaydı "Hayır" o eksiği örterdi. Saklanan yanıt aynı kalır: çıkanın "Evet"i `0` (sayımdan önce) yazılır.
 - Satırın yazacağı adet yerin toplamıdır: Mağaza'da kasa 48, 18 depoya gitmiş, 30 sayılmış, transfer sonra tamamlanmışsa "Evet derseniz toplam
-  12, Hayır derseniz toplam 30 kalır". Depoda 5 sayılıp mal kabulü sonra tamamlanmışsa Evet 5, Hayır 10.
+  30, Hayır derseniz toplam 12 kalır". Depoda 5 sayılıp mal kabulü sonra tamamlanmışsa Evet 5, Hayır 10.
 - Yanıt "sayımdan önce olmuş" diyorsa belge hem kasanın beklediğine hem bölümün malına sayımdan önceki yerinde katılır (`bolum_hesabi` ›
   `once`, `yanitlar`, `icinde`). Bölümü yazılmamış mal çıkanda sayılan bölümlerin eksiği, girende okutulan bölümün malıdır. Kasaya giden sayı
   kasanın beklediği + farktır; bölüm defterine o belge ikinci kez yazılmaz.
 - Sorulmayan iki durum: sayılmayan bölümden çıkan ya da ürünün bulunmadığı bölüme gelen mal sayımdan sonra olmuştur (kasanın yaptığı doğru);
-  ürünün bulunmadığı, gezilmiş bölümden çıkan mal sayımdan önce olmuştur.
+  ürünün bulunmadığı, gezilmiş bölümden çıkan mal sayımdan önce olmuştur. Bölümü yazılmamış çıkış, sayılmayan bölümlerde o kadar mal varken
+  sorulur: oradan da çıkmış olabilir, sorulmazsa sayılan bölümdeki kayıp görünmezdi.
+- Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
+- Sayılandan çoğu bölümü yazılmadan sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
+- Kasanın henüz uygulamadığı belge, uygulanınca hesabın anını kaydıracaksa onay onu bekler.
 - Belge geri çekilir, adedi değişir ya da kasa ürünün satırını yazmazsa yanıt düşer, sayım onaya geri döner ve yeniden sorulur. Yeni okutma,
   ürünü baştan sayma ve sayımın kasaya dönmesi de rakamları yeniler.
 - Yanıtla rakamı çıkmayan ürün (kasaya gidecek sayı eksiye düşer) sayımın dışında kalmaz, baştan sayılır; seçenek bunu önceden yazar.
-- "Sayımları topla" yanıtı kullanır: "sayımdan önce" denen belge o bölüm sayımından önce tamamlanmış gibi hesaplanır.
+- "Sayımları topla" yanıtı ürün ürün kullanır: "sayımdan önce" denen belge o bölüm sayımından önce tamamlanmış gibi hesaplanır. Sayımda
+  bulunmayan ürünün sorulmadan önce sayılan çıkışı, aynı belgenin öbür ürünlerinin yanıtını değiştirmez.
 
 **Hangi bölümde kaç adet** (`src/components/magaza/bolum-adetleri.tsx`): "1. bölüm: 5 adet · 2. bölüm: 4 adet · Toplam: 9 adet". Sayım listesinde,
 sayımın ayrıntısında, onayda ve Stok özeti'nin "Son sayım"ında yazar; fark listesi de ürünün hangi bölümde kaç sayıldığını gösterir. Adet o bölümde
@@ -2107,6 +2119,8 @@ yalnız bölümlerin adını; sayarken okutma ekranında bölümün adedi yetkil
   uyarısı çıkar. Giren malda bölümü hep seçin.
 - Başka yere giden transferde malın hangi bölümden alındığı seçilemez: sayılan üründen sayım sürerken transfer çıktıysa ve fark varsa
   ürün baştan sayılır. Fark yoksa olduğu gibi onaylanır.
+- Gelen mal belgede sayılmayan bir bölüme yazıldıysa ve sayılanlarda net fazla yoksa sorulmaz: mal aslında sayılan bölüme konduysa ve orada
+  aynı kadar kayıp varsa kayıp görünmez. O bölüm sayılınca düzelir. Her mal kabulde sormamak için bilerek böyledir.
 - Bu sayım yalnız sayılan bölümleri düzeltir: sayılmayan bir bölümün eski yanlışı o bölüm sayılana dek durur.
 - Kasada eksik kalmış eski bir belge ("Eksik stok belgelerini geri getir") bölüm sayımından **önce** geri getirilir. Sonra getirilirse adedi
   sayılmayan bölümlerden düşebilir.

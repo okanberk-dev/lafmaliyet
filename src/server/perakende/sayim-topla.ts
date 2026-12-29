@@ -282,14 +282,33 @@ interface Plan {
 
 const BOS: ReadonlyMap<number, number> = new Map();
 
-/** Sayımların onayında yanıtlanan belgeler: sayım → belge → mal, sayılmadan önce mi yer değiştirmişti. Yanıt belgenin tamamınadır */
-async function belgeYanitlari(db: Exec, sayimlar: readonly number[]): Promise<Map<number, Map<number, boolean>>> {
+/** Sayımın onayında yanıtlanan belge: ürünün malı, sayılmadan önce mi yer değiştirmişti */
+type SayiminYaniti = (urunId: number) => boolean;
+
+/**
+ * Sayımların onayında yanıtlanan belgeler: sayım → belge → ürünün yanıtı. Yanıt belgenin tamamınadır, sorulmayan ürün de onu alır;
+ * bölüm sayımı ise bulunmayan ürünün çıkışını sorulmadan önce sayar: o yalnız kendi satırınındır, onaylayanın "sonra"sını örtmez
+ */
+async function belgeYanitlari(db: Exec, sayimlar: readonly number[]): Promise<Map<number, Map<number, SayiminYaniti>>> {
   const rows = (await db.execute(sql`
-    select distinct r.belge_id b, y from magaza_stok_belge_satirlari r cross join lateral jsonb_array_elements(${belgeYanitlariOf()}) y
-    where r.belge_id = any(${dizi(sayimlar)}::int[])`)) as unknown as { b: number; y: BelgeYaniti }[];
-  const out = new Map<number, Map<number, boolean>>();
-  for (const x of rows) out.set(x.b, (out.get(x.b) ?? new Map<number, boolean>()).set(x.y[0], sayimdanOnce(x.y)));
-  return out;
+    select r.belge_id b, r.urun_id u, y from magaza_stok_belge_satirlari r cross join lateral jsonb_array_elements(${belgeYanitlariOf()}) y
+    where r.belge_id = any(${dizi(sayimlar)}::int[])`)) as unknown as { b: number; u: number; y: BelgeYaniti }[];
+  const hepsi = new Map<number, Map<number, Map<number, boolean>>>();
+  for (const x of rows) {
+    const l = hepsi.get(x.b) ?? new Map<number, Map<number, boolean>>();
+    hepsi.set(x.b, l.set(x.y[0], (l.get(x.y[0]) ?? new Map<number, boolean>()).set(x.u, sayimdanOnce(x.y))));
+  }
+  return new Map(
+    [...hepsi].map(([b, l]) => [
+      b,
+      new Map(
+        [...l].map(([belge, urunler]) => {
+          const genel = [...urunler.values()].every(Boolean);
+          return [belge, (urunId: number) => urunler.get(urunId) ?? genel];
+        }),
+      ),
+    ]),
+  );
 }
 
 /**
@@ -405,7 +424,7 @@ async function planKur(
     const c = sayimlar.get(b)!;
     for (const [urunId, x] of mallar) {
       for (const m of x) {
-        if (!l.get(m.belge)) continue;
+        if (!l.get(m.belge)?.(urunId)) continue;
         const r = satirBul.get(anahtar(b, urunId));
         const an = r && !r.sayilmadi && r.ilk !== null ? Number(r.ilk) : c.bitti;
         if (!r?.belgeler?.some((y) => y[0] === m.belge)) {
@@ -497,7 +516,7 @@ async function planKur(
   // malı o sayımdan sonra gelmiş olabilir, yanıt ona geçmez. Sayımlar belge sırasıyla yapılır (yerde tek açık sayım)
   const kapsamda = (soran: Iterable<number>, urunId: number, m: Gelen) => {
     const bas = Math.min(...soran);
-    return [...bulunan].some(([b, l]) => b >= bas && l.has(urunId) && yanitlar.get(b)?.get(m.belge) !== false);
+    return [...bulunan].some(([b, l]) => b >= bas && l.has(urunId) && yanitlar.get(b)?.get(m.belge)?.(urunId) !== false);
   };
   const sorulanBelgeler = new Map<number, Set<number>>();
   for (const id of bulunanlar) for (const m of mallar.get(id) ?? []) if (sorulur(id, m)) sorulanBelgeler.set(m.belge, new Set([...(sorulanBelgeler.get(m.belge) ?? []), ...soranlar(id, m)]));
@@ -554,7 +573,7 @@ async function planKur(
       const onay = sayimlar.get(b)!.onay ?? Infinity;
       const cikanlar = l.filter((m) => m.n < 0 && r.once?.includes(m.belge) && m.asil > m.an);
       if (!y || !cikanlar.length || r.beklenen === null) continue;
-      const gelen = l.reduce((n, m) => (m.n > 0 && !yerineOf(urunId).has(m.belge) && !(y.get(m.belge) ?? m.asil > onay) && m.an > (r.ilk ?? sayimlar.get(b)!.bitti) ? n + m.n : n), 0);
+      const gelen = l.reduce((n, m) => (m.n > 0 && !yerineOf(urunId).has(m.belge) && !(y.get(m.belge)?.(urunId) ?? m.asil > onay) && m.an > (r.ilk ?? sayimlar.get(b)!.bitti) ? n + m.n : n), 0);
       let kalan = Math.min(gelen, 0 - cikanlar.reduce((n, m) => n + m.n, 0));
       if (kalan <= 0) continue;
       satirlar ??= new Map(satirOf.get(urunId)!);

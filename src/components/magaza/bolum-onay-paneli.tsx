@@ -712,5 +712,5 @@ function bolumCumlesi(b: HesapBolumu, m: BolumSayimiMetinleri["onay"], birak: bo
   if (b.sayilan !== null) return [m.satirlar.bolum(b.kayitli, b.sayilan), b.mal === b.sayilan ? null : m.satirlar.simdi(b.mal)].filter(Boolean).join(" · ");
   const eksik = b.kayitli > b.mal;
   const ilk = eksik ? (birak ? m.satirlar.birakildi(b.kayitli) : m.satirlar.bulunamadi(b.kayitli)) : null;
-  return [ilk, b.mal > 0 ? m.bulunamayan.gelen(b.mal) : null].filter(Boolean).join(" · ");
+  return [ilk, b.cikan ? m.satirlar.cikmis(b.cikan) : null, b.mal > 0 ? m.bulunamayan.gelen(b.mal) : null].filter(Boolean).join(" · ");
 }

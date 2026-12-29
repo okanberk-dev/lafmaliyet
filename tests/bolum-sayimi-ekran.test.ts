@@ -124,8 +124,14 @@ test("okutulduktan sonra tamamlanan belge toplamlardan önce sorulur; yanıtsız
   assert.ok(yanitsiz.indexOf('data-onay-kutusu="sonraki"') > 0 && yanitsiz.indexOf('data-onay-kutusu="sonraki"') < yanitsiz.indexOf("data-bolum-toplamlari"));
   assert.deepEqual([...yanitsiz.matchAll(/data-belge-yaniti="([^"]+)"/g)].map((x) => x[1]), ["31:evet", "31:hayir"]);
   assert.doesNotMatch(yanitsiz, /<input[^>]*type="radio"[^>]*checked/, "yanıt seçili gelmez");
-  assert.match(yanitsiz, /Evet derseniz toplam 12, Hayır derseniz toplam 30 kalır/);
-  assert.match(panel("en", [belge({})]), /Yes leaves 12 in total, No leaves 30 in total/);
+  // Çıkan mal sayılmayan bölümden de olabilir: sorulan, sayılan bölümlerden sayılmadan önce çıkıp çıkmadığıdır
+  assert.match(yanitsiz, /Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı\?[\s\S]*Evet, sayılırken çıkmıştı[\s\S]*Hayır, sonra çıktı ya da sayılmayan bir yerdeydi/);
+  assert.match(yanitsiz, /Evet derseniz toplam 30, Hayır derseniz toplam 12 kalır/);
+  assert.match(panel("en", [belge({})]), /Did these goods leave the counted sections before we counted\?[\s\S]*Yes leaves 30 in total, No leaves 12 in total|Yes leaves 30 in total, No leaves 12 in total[\s\S]*Did these goods leave the counted sections before we counted\?/);
+  assert.match(panel("tr", [belge({ icinde: false })]), /<input[^>]*data-belge-yaniti="31:evet"[^>]*checked=""/);
+  const gelen = panel("tr", [belge({ tur: "mal_kabul", giris: true, disarida: { evet: 1, hayir: 0 } })]);
+  assert.match(gelen, /Bu mal sayılan adetlerin içinde mi\?[\s\S]*Evet, sayılırken buradaydı[\s\S]*Bu ürünü baştan saymanız gerekir[\s\S]*Hayır, sonra geldi ya da sayılmayan bir yere kondu/);
+  assert.match(panel("tr", [belge({ disarida: { evet: 0, hayir: 1 } })]), /Evet, sayılırken çıkmıştı<\/span><span[^>]*>Bu ürünü baştan saymanız gerekir/);
   assert.deepEqual([engel(yanitsiz), kapali(yanitsiz)], ["yanitlayin", true]);
   const kasada = panel("tr", [belge({ icinde: false, bekliyor: true })]);
   assert.deepEqual([engel(kasada), kapali(kasada)], ["kasayiBekleyin", true]);

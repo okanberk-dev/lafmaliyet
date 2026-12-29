@@ -17,7 +17,7 @@ const HAYIR = 0 as const;
 
 describe("hangi belge sorulur", () => {
   const [K1, K2, K3] = [1, 2, 3];
-  const g = (sayilan: [number, number][], okutulmayan: [number, number][] = [], fazla = false) => ({ sayilan: sayilan.map(([id, ilk]) => ({ id, ilk })), okutulmayan: okutulmayan.map(([id, ilk]) => ({ id, ilk })), fazla });
+  const g = (sayilan: [number, number][], okutulmayan: [number, number][] = [], fazla = false, [kayitli, disarida] = [6, 0]) => ({ sayilan: sayilan.map(([id, ilk]) => ({ id, ilk })), okutulmayan: okutulmayan.map(([id, ilk]) => ({ id, ilk })), fazla, kayitli, disarida });
 
   test("bölümü yazılmamış mal, ürünün ilk okutmasından sonra tamamlandıysa sorulur", () => {
     for (const n of [18, -18]) {
@@ -50,6 +50,13 @@ describe("hangi belge sorulur", () => {
     assert.equal(malSorusu(mal(-6, 20, { bolumler: [[K2, -6]] }), g([[K1, 10]], [[K2, 12]])), "once", "adıyla yazılan bölümde bulunmadı");
     assert.equal(malSorusu(mal(-6, 11, { bolumler: [[K2, -6]] }), g([[K1, 10]], [[K2, 12]])), "sonra", "bölüm belgeden sonra gezildi");
     assert.equal(malSorusu(mal(-6, 20, { bolumler: [[K3, -6]] }), g([], [[K1, 10]])), "sonra", "sayılmayan bölümden");
+  });
+
+  test("bulunmayan ürünün bölümü yazılmamış çıkışı sayılmayan yerden de olabilirse sorulur", () => {
+    const soru = (kayitli: number, disarida: number) => malSorusu(mal(-6, 20), g([], [[K1, 10]], false, [kayitli, disarida]));
+    assert.equal(soru(4, 6), "sor", "öbür bölümdeki 6 çıkmış, buradaki 4 kaybolmuş olabilir");
+    assert.equal(soru(4, 5), "once", "sayılmayan yerde o kadar mal yoktu");
+    assert.equal(soru(0, 6), "once", "sayılan bölümde kayıtlı değildi: eksiği yok");
   });
 
   test("ürünün bulunmadığı bölüme gelen mal sayımdan sonra gelmiştir", () => {
@@ -85,7 +92,7 @@ function hesap(d: Dunya, yanitlar: BelgeYaniti[] = []): BolumHesabi {
   const yer: YerGirdisi | undefined = d.magaza ? { durum: { kitap: null, bolumler: [...kayitli].map(([id, n]) => [id, n, -100]), acik: [] }, giris: 0, cikis: 0, ...d.yer } : undefined;
   // Bekleyen belge hareket değildir; öbürlerini kasa kendi anında işledi
   const hareketler = d.magaza ? [] : d.mallar.filter((m) => !m.bekliyor).map((m) => ({ belge: m.belge, an: m.an, toplam: m.adet, bolumler: m.bolumler, defter: m.defter }));
-  return { ...belgeliHesap({ an, sayimBasi: 0, bitti, sayilan, okutulmayan, kayitli, hareketler, belgeToplami: 0, yer }, d.mallar, yanitlar).hesap, beklenen: d.stok };
+  return { ...belgeliHesap({ an, sayimBasi: 0, bitti, sayilan, okutulmayan, kayitli, hareketler, belgeToplami: d.stok, yer }, d.mallar, yanitlar).hesap, beklenen: d.stok };
 }
 /** Kasa sayımı T'de, sonraki belgeleri üstüne işler: ürünün son stoğu. Kasaya eksi adet gitmez */
 function son(d: Dunya, yanitlar: BelgeYaniti[] = [], cevap: HesapCevabi = {}) {
@@ -184,9 +191,39 @@ describe("yanıtın hesabı", () => {
 
   test("depo: bulunmayan ürünün çıkışı eksiği açıklar, 'bulunamadı' diye bir daha sorulmaz", () => {
     const d: Dunya = { stok: 36, kayit: [[1, 18]], sayilan: [], okutulmayan: [[1, 10, 18]], mallar: [mal(-18, 80)] };
-    assert.equal(son(d), 18, "Bölümsüz'deki 18 durur");
+    // Bölümsüz'de de 18 var: hangisinin çıktığını onaylayan söyler
+    assert.equal(son(d, [[8, -18, HAYIR]]), 18, "Bölümsüz'deki 18 durur");
+    assert.equal(son(d, [[8, -18, EVET]], { bulunamayan: "sifirla" }), 0, "bölümdeki kayboldu, Bölümsüz'deki çıktı");
     const iki: Dunya = { stok: 41, kayit: [[1, 18], [2, 5]], sayilan: [[2, 5, 12]], okutulmayan: [[1, 10, 18]], mallar: [mal(-18, 80)] };
     assert.equal(son(iki, [[8, -18, HAYIR]]), 23);
+  });
+
+  test("bulunmayan ürün sayılmayan bölümden çıktıysa kayıp gizlenmez", () => {
+    for (const magaza of [true, false]) {
+      // Bölüm 1'in 4'ü kayıp; sayımdan sonra bölüm 2'nin 6'sı çıktı
+      const d: Dunya = { magaza, stok: 10, kayit: [[1, 4], [2, 6]], sayilan: [], okutulmayan: [[1, 10, 4]], mallar: [mal(-6, 80)], yer: { durum: { kitap: 10, bolumler: [[1, 4, -100], [2, 6, -100]], acik: [] } } };
+      assert.equal(hesap(d).yanitlar, undefined, "yanıt beklenir");
+      assert.equal(son(d, [[8, -6, EVET]], { bulunamayan: "sifirla" }), 0, `sayılmayan yerdeydi, magaza ${magaza}`);
+      assert.equal(son(d, [[8, -6, HAYIR]], { bulunamayan: "sifirla" }), 4, `sayılmadan önce çıkmıştı, magaza ${magaza}`);
+    }
+  });
+
+  test("depo: bölümü yazılmadan önce çıkan mal, boş bulunan bölümün kaydını da boşaltır", () => {
+    const d: Dunya = { stok: 7, kayit: [[1, 2], [2, 5]], sayilan: [], okutulmayan: [[1, 10, 2]], mallar: [mal(-2, 80)] };
+    const h = hesap(d, [[8, -2, HAYIR]]);
+    const r = bolumSonucu(h);
+    assert.deepEqual([son(d, [[8, -2, HAYIR]]), r.fark, r.bulunamayan, r.sonra, r.gonderilir], [5, 0, 0, [[1, 0]], true]);
+    assert.deepEqual(h.bolumler.map((x) => [x.id, x.kayitli, x.mal]), [[1, 0, 0]]);
+  });
+
+  test("sayılandan çoğu sonra çıktıysa Bölümsüz'de duran çıkmıştır: kalanı eksik saymak sorulmaz", () => {
+    for (const magaza of [true, false]) {
+      const d: Dunya = { magaza, stok: 9, kayit: [[1, 3]], sayilan: [[1, 3, 10]], mallar: [mal(-6, 80)], yer: { gezildi: 10, durum: { kitap: 9, bolumler: [[1, 3, -100]], acik: [[-100, 6]] } } };
+      const r = bolumSonucu(hesap(d, [[8, -6, EVET]]), { kalan: "eksik" });
+      assert.deepEqual([r.eksikSorulur, son(d, [[8, -6, EVET]], { kalan: "eksik" })], [false, 3], `magaza ${magaza}`);
+      const az: Dunya = { ...d, mallar: [mal(-3, 80)] };
+      assert.deepEqual([bolumSonucu(hesap(az, [[8, -3, EVET]])).eksikSorulur, son(az, [[8, -3, EVET]], { kalan: "eksik" })], [true, 0], "sayılan 3 çıktı, Bölümsüz'deki eksik sayılabilir");
+    }
   });
 
   test("depo: tek belge hem bulunan hem boş çıkan bölümden aldıysa 'Evet' malı iki kez düşürmez", () => {
@@ -235,7 +272,7 @@ describe("yanıtın saklanması", () => {
   const d: Dunya = { stok: 48, sayilan: [[1, 30, 10]], mallar: [mal(-18, 20)] };
 
   test("belgesi kalkan, adedi değişen ya da artık sorulmayan yanıt düşer", () => {
-    const e = (mallar: SayimMali[], y: BelgeYaniti[]) => belgeEtkisi(mallar, { sayilan: [{ id: 1, adet: 30, ilk: 10 }], okutulmayan: [], kayitli: new Map() }, y, 10).hesap.yanitlar;
+    const e = (mallar: SayimMali[], y: BelgeYaniti[]) => belgeEtkisi(mallar, { sayilan: [{ id: 1, adet: 30, ilk: 10 }], okutulmayan: [], kayitli: new Map(), toplam: 48 }, y, 10).hesap.yanitlar;
     assert.deepEqual(e(d.mallar, [[8, -18, 0]]), [[8, -18, 0]]);
     assert.equal(e([], [[8, -18, 0]]), undefined, "geri çekildi");
     assert.equal(e([mal(-17, 20)], [[8, -18, 0]]), undefined, "adedi değişti");
@@ -243,7 +280,7 @@ describe("yanıtın saklanması", () => {
   });
 
   test("kasayı bekleyen belge sayımdan önce sayıldıysa sayım onu bekler", () => {
-    const e = (y: BelgeYaniti[], ek: Partial<SayimMali> = {}) => belgeEtkisi([mal(-18, 20, { bekliyor: true, ...ek })], { sayilan: [{ id: 1, adet: 30, ilk: 10 }], okutulmayan: [], kayitli: new Map() }, y, 10).bekleyen;
+    const e = (y: BelgeYaniti[], ek: Partial<SayimMali> = {}) => belgeEtkisi([mal(-18, 20, { bekliyor: true, ...ek })], { sayilan: [{ id: 1, adet: 30, ilk: 10 }], okutulmayan: [], kayitli: new Map(), toplam: 48 }, y, 10).bekleyen;
     assert.equal(e([[8, -18, 0]]), 8);
     assert.equal(e([[8, -18, 1]]), undefined, "kasanın yaptığı değişmez");
     assert.equal(e([]), undefined);
@@ -285,11 +322,38 @@ test("rastgele: geç tamamlanan belge doğru yanıtlanınca zamanında tamamlanm
     const tekBolum = kayit.length === 1 && !giris && !bolumsuz;
     const m = mal(n, 80, { bolumler: adli ? [[hedef, n]] : [], defter: adli || tekBolum ? [[hedef, n]] : [] });
     const d: Dunya = { magaza, stok, kayit, sayilan, okutulmayan, mallar: [m], yer: { durum: { kitap: stok, bolumler: kayit.map(([id, q]) => [id, q, -100]), acik: [] } } };
-    const soru = malSorusu(m, { sayilan: sayilan.map(([id, , ilk]) => ({ id, ilk })), okutulmayan: okutulmayan.map(([id, ilk]) => ({ id, ilk })), fazla: false });
-    assert.notEqual(soru, "sonra", JSON.stringify(d));
-    const x = son(d, soru === "sor" ? [[8, n, giris ? EVET : HAYIR]] : [], { bulunamayan: "sifirla" });
-    assert.equal(x, stok + n, JSON.stringify({ d, soru }));
+    assert.ok(hesap(d, [[8, n, giris ? EVET : HAYIR]]).yanitlar, JSON.stringify(d));
+    assert.equal(son(d, [[8, n, giris ? EVET : HAYIR]], { bulunamayan: "sifirla" }), stok + n, JSON.stringify(d));
     denenen++;
   }
   assert.ok(denenen > 2500, String(denenen));
+});
+
+/** Mal sayılmayan bölümden çıktı, sayılan bölümlerde de kayıp var: kayıp ne sorulmadan gizlenir ne iki kez düşer */
+test("rastgele: sayılmayan bölümden çıkan mal, sayılan bölümün kaybını gizlemez", () => {
+  let tohum = 20261230;
+  const r = () => (tohum = (Math.imul(tohum, 1103515245) + 12345) >>> 0) / 2 ** 32;
+  const zar = (n: number) => Math.floor(r() * n);
+  let [denenen, sorulmayan] = [0, 0];
+  for (let i = 0; i < 4000; i++) {
+    const magaza = zar(2) === 0;
+    const kayit = Array.from({ length: 2 + zar(3) }, (_, k): [number, number] => [k + 1, 1 + zar(9)]);
+    // Son bölüm sayılmadı; mal oradan çıktı
+    const [oteki, varOlan] = kayit[kayit.length - 1];
+    const n = 1 + zar(varOlan);
+    const bulunan = kayit.slice(0, -1).map(([id, q]): [number, number] => [id, zar(2) ? q : zar(q + 1)]);
+    const stok = kayit.reduce((a, x) => a + x[1], 0);
+    const gercek = bulunan.reduce((a, x) => a + x[1], varOlan - n);
+    const m = mal(-n, 80, { bolumler: !magaza && zar(3) === 0 ? [[oteki, -n]] : [] });
+    const d: Dunya = {
+      magaza, stok, kayit, mallar: [m],
+      sayilan: bulunan.flatMap(([id, q]): [number, number, number][] => (q ? [[id, q, 10 + id]] : [])),
+      okutulmayan: bulunan.flatMap(([id, q]): [number, number, number][] => (q ? [] : [[id, 10 + id, kayit[id - 1][1]]])),
+      yer: { durum: { kitap: stok, bolumler: kayit.map(([id, q]) => [id, q, -100]), acik: [] } },
+    };
+    if (!hesap(d, [[8, -n, EVET]]).yanitlar) sorulmayan++;
+    assert.equal(son(d, [[8, -n, EVET]], { bulunamayan: "sifirla" }), gercek, JSON.stringify(d));
+    denenen++;
+  }
+  assert.ok(denenen - sorulmayan > 3000 && sorulmayan > 300, `${denenen} ${sorulmayan}`);
 });
