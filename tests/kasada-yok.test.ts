@@ -130,6 +130,10 @@ test("listede kısa biçim: en çok iki ad, kalanı sayıyla; adlar kesin değil
   const nedenli = { ...v(["Bowl"], 1), urunler: [{ urunId: 1, ad: "Bowl", neden: "fiyat_sifir" as const }] };
   assert.match(m.listede(nedenli), /panelde düzeltilmesi gerekir/, "personele de yazar: kimseye buyurmaz");
   assert.doesNotMatch(m.listede(nedenli), /kendiliğinden/);
+  // Adlar kesin değilse eksik olan, kendiliğinden gelecek öbür ürün olabilir: satır iki yönde de söz vermez
+  const belirsiz = { ...nedenli, kesin: false };
+  assert.match(m.listede(belirsiz), /kasada yok\. Ne olacağı belgede yazar$/);
+  assert.match(kasadaYokMetinleri("en").listede(belirsiz), /not on the till\. The document shows what happens next$/);
 });
 
 test("öbür metinler de gün kapalıyken doğru: 'günü açın' demez, on dakikayı koşulsuz söz vermez", () => {

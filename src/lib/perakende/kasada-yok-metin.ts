@@ -63,7 +63,8 @@ function kisaAdlar(v: KasadaYok, kalan: (n: number) => string): string {
   return ` (${adlar}${n > 0 ? kalan(n) : ""})`;
 }
 
-const nedenliVar = (v: KasadaYok) => v.urunler.some((u) => u.neden);
+/** Listedeki satırın ikinci cümlesi. Adlar kesin değilken nedenli ürün varsa eksik olan, kendiliğinden gelecek öbür ürün olabilir */
+const sonrasi = (v: KasadaYok, m: { duzelt: string; belirsiz: string; gelir: string }) => (!v.urunler.some((u) => u.neden) ? m.gelir : v.kesin ? m.duzelt : m.belirsiz);
 
 const TR: KasadaYokMetinleri = {
   bekliyor: (n) => (n ? `Kasa bekliyor: ${tr(n)} ürün kasada yok` : "Kasa bekliyor: kasada olmayan ürün var"),
@@ -89,7 +90,7 @@ const TR: KasadaYokMetinleri = {
   },
   sayimlar: "Bu belge beklerken sayımlar da uygulanmaz.",
   listede: (v) =>
-    `${TR.bekliyor(v.sayi)}${kisaAdlar(v, (n) => ` ve ${tr(n)} ürün daha`)}. ${nedenliVar(v) ? "Önce ürünün panelde düzeltilmesi gerekir: nedeni belgede yazar" : "Ürünler kendiliğinden gelir, belge kendiliğinden işlenir"}`,
+    `${TR.bekliyor(v.sayi)}${kisaAdlar(v, (n) => ` ve ${tr(n)} ürün daha`)}. ${sonrasi(v, { duzelt: "Önce ürünün panelde düzeltilmesi gerekir: nedeni belgede yazar", belirsiz: "Ne olacağı belgede yazar", gelir: "Ürünler kendiliğinden gelir, belge kendiliğinden işlenir" })}`,
   oncekiler: "Beklenen belge:",
 };
 
@@ -117,7 +118,7 @@ const EN: KasadaYokMetinleri = {
   },
   sayimlar: "While this document waits, counts are not applied either.",
   listede: (v) =>
-    `${EN.bekliyor(v.sayi)}${kisaAdlar(v, (n) => ` and ${en(n)} more ${n === 1 ? "product" : "products"}`)}. ${nedenliVar(v) ? "The product has to be corrected in the panel first: the document shows why" : "The products reach the till by themselves and the document is then applied by itself"}`,
+    `${EN.bekliyor(v.sayi)}${kisaAdlar(v, (n) => ` and ${en(n)} more ${n === 1 ? "product" : "products"}`)}. ${sonrasi(v, { duzelt: "The product has to be corrected in the panel first: the document shows why", belirsiz: "The document shows what happens next", gelir: "The products reach the till by themselves and the document is then applied by itself" })}`,
   oncekiler: "Waiting for:",
 };
 
