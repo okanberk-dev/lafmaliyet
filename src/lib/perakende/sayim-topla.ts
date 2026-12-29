@@ -11,11 +11,12 @@
 
 import { z } from "zod";
 
-import { bolumAdiKarari } from "./bolum-adi";
+import { bolumAdiKarari, type BolumAdiKarari } from "./bolum-adi";
 import { numaraliBolum, numarasiylaBul, siradakiNumaralar, taninanNumaralar, type NumaraliBolum } from "./bolum-numarasi";
 import { bolumSonucu, type BolumHesabi, type HesapBolumu, type ToplamaCevaplari } from "./bolum-sayimi";
 import { bolumleriSirala } from "./depo-bolumu";
 import { adAnahtari, depoAdlariAyni } from "./ic-depo";
+import { metinYaz } from "./katalog";
 import { BELGE_SATIR_EN_COK } from "./stok-belgesi";
 import { satirinBulunani, toplamaHesabi, type ArsivOlayi, type Bulunan, type SayimOlayi, type YerDurumu } from "./yer-toplami";
 
@@ -104,8 +105,15 @@ export interface CozulenAdlar {
   hatalar: Map<number, AdHatasi>;
 }
 
-/** Adın bölümü: numara, adı sonradan değişse de o bölümündür. Benzer ad sorulmaz: ekranda yazan ad geçerlidir */
-const adinBolumu = (ad: string, bolumler: readonly NumaraliBolum[]) => numarasiylaBul(ad, bolumler) ?? bolumAdiKarari(ad, bolumler, { ayri: true });
+/**
+ * Adın bölümü: numara, adı sonradan değişse de o bölümündür. Benzer ad sorulmaz: ekranda yazan ad geçerlidir. Eskiden ayrı açılmış iki ad
+ * ("Alti", "Altı") bugün aynı sayılıyorsa tam yazılanı, arşivde de olsa: önceki toplamanın bölümü adıyla gelir, öbürüne geçmez
+ */
+function adinBolumu(ad: string, bolumler: readonly NumaraliBolum[]): BolumAdiKarari<NumaraliBolum> {
+  const tam = bolumler.find((x) => metinYaz(x.ad) === metinYaz(ad));
+  if (tam) return { durum: tam.arsiv ? "arsiv" : "var", bolum: tam };
+  return numarasiylaBul(ad, bolumler) ?? bolumAdiKarari(ad, bolumler, { ayri: true });
+}
 
 /** Aynı ad aynı bölümdür; arşivdeki geri alınır. Kimliğiyle gelen (`bolum`) olduğu gibi geçer: bu yerin bölümü olduğuna sunucu bakar */
 export function adlariCoz(secilen: ToplamaGirdisi["secilen"], kayitli: readonly NumaraliBolum[]): CozulenAdlar {
@@ -243,6 +251,8 @@ export interface ToplamaMali {
   n: number;
   /** Düzeltme fişi: sayımda eksik kalanın yerine girilmiş olabilir, kişiye sorulur */
   duzeltme: boolean;
+  /** Çıkan mal seçilen bir sayım bitmeden belgeye okutuldu, belge sayımdan sonra tamamlandı ve o sayımda yanıtlanmadı */
+  gec?: true;
 }
 
 export type ToplanmamaNedeni = "barkod" | "kasada_yok" | "karisti" | "adetsiz" | "ortak" | "gecerli" | "sira" | "depo_bolumu" | "eksi" | "onceki";
@@ -413,7 +423,10 @@ export function urunuTopla(
   // O bölüm sonradan yeniden bulunduysa eski adet artık geçerli değildir
   if (ayniYer && tutan.get(ayniYer.bolum) !== ayniYer.eski) ayniYer = undefined;
   if (ayniYer) nedenler.add("ayni_yer");
-  const emin = h.emin && !ayniYer;
+  // Sayılırken çoktan çıkmış da olabilir: çıkan, sayılanlardan düşülmemeli. Sayımların arasında tamamlananı `toplamaHesabi` tartar
+  const gecCikan = g.mallar.reduce((n, m) => (m.gec && m.an > son ? n - m.n : n), 0);
+  if (gecCikan) nedenler.add("cikis");
+  const emin = h.emin && !ayniYer && !gecCikan;
   if (h.fark !== h.enCok) {
     for (let i = ilkSecili + 1; i < tam.length; i++) {
       const [once, o] = [tam[i - 1], tam[i]];
@@ -423,8 +436,11 @@ export function urunuTopla(
       if (kasa > 0 || o.giris > 0) nedenler.add("mal");
     }
   }
-  return { urunId, durum: h.durum, fark: h.fark, enCok: h.enCok, emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
+  return { urunId, durum: h.durum, fark: h.fark, enCok: enCogu(h.fark, h.enCok + gecCikan, nedenler), emin, nedenler: emin ? [] : [...nedenler], son, kaynak: [...tutan].flatMap(([bolum, belge]) => (h.durum.bolumler.some((y) => y[0] === bolum) ? [belge] : [])), ...(ayniYer ? { ayniYer: { yeni: ayniYer.yeni, eski: ayniYer.eski } } : {}) };
 }
+
+/** Sayım sürerken giren ya da çıkan malın sayılıp sayılmadığı bilinmez: üst sınır hesaplanamaz, aralık yazılmaz */
+const enCogu = (fark: number, enCok: number, nedenler: ReadonlySet<SupheNedeni>) => (nedenler.has("sayimda_mal") ? fark : enCok);
 
 /**
  * Aynı sayım iki türlü hesaplandıysa (hangisinin doğru olduğu bilinmez) azı yazılır, çoğu en çoktur; ürün kesin değildir.
@@ -433,7 +449,9 @@ export function urunuTopla(
 export function azOlani(x: ToplananUrun, y: ToplananUrun, neden: SupheNedeni): { r: ToplananUrun; ikinci: boolean } {
   if (x.fark === y.fark && x.enCok === y.enCok) return { r: x, ikinci: false };
   const ikinci = y.fark < x.fark;
-  return { r: { ...(ikinci ? y : x), enCok: Math.max(x.enCok, y.enCok), emin: false, nedenler: [...new Set([...x.nedenler, ...y.nedenler, neden])] }, ikinci };
+  const az = ikinci ? y : x;
+  const nedenler = new Set([...x.nedenler, ...y.nedenler, neden]);
+  return { r: { ...az, enCok: enCogu(az.fark, Math.max(x.enCok, y.enCok), nedenler), emin: false, nedenler: [...nedenler] }, ikinci };
 }
 
 // ---------------------------------------------------------------- Yazılacak satırlar
@@ -520,7 +538,7 @@ export function onizlemeSayilari(l: readonly Pick<ToplananUrun, "fark">[]): Oniz
 export type SupheGrubu = "cok" | "tek" | "sayarken" | "ayni_yer";
 /**
  * Emin olunmayan ürünün önizlemedeki grubu: birden çok bölümde bulunan açık durur, tek bölümdeki büyük olasılıkla doğrudur. Aralığı
- * hesaplanamayan (sayılırken satılan ya da taşınan) ürünün en azı ve en çoğu yoktur
+ * hesaplanamayan (sayılırken satılan, taşınan, malı gelen) ürünün en azı ve en çoğu yoktur
  */
 export function supheGrubu(x: Pick<ToplananUrun, "emin" | "durum" | "ayniYer" | "fark" | "enCok">): SupheGrubu | null {
   if (x.emin) return null;

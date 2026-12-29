@@ -480,9 +480,11 @@ export class Benzetim {
       const eksik = -once.get(x.urunId)!;
       this.art(x.grup === null ? "kesin" : "kesin değil");
       if (x.grup === null && x.fark !== eksik) this.hata(`önizleme kesin dedi, tutmuyor (yazacağı ${x.fark}, gereken ${eksik})`, x.urunId);
-      if (x.grup !== null && (eksik < x.fark || eksik > x.enCokFark)) {
+      // Sayım sürerken mal girip çıktıysa ekran üst sınır yazmaz; en az yine tutar
+      const ustunde = eksik > x.enCokFark && !x.nedenler.includes("sayimda_mal");
+      if (x.grup !== null && (eksik < x.fark || ustunde)) {
         this.art("aralığın dışında");
-        if (eksik > x.enCokFark || x.grup !== "ayni_yer") this.hata(`gerçek aralığın dışında (${x.fark}…${x.enCokFark}, gereken ${eksik}, ${x.nedenler.join(",")})`, x.urunId);
+        if (ustunde || x.grup !== "ayni_yer") this.hata(`gerçek aralığın dışında (${x.fark}…${x.enCokFark}, gereken ${eksik}, ${x.nedenler.join(",")})`, x.urunId);
       }
     }
     if (!o.yazilacak) {

@@ -61,6 +61,8 @@ export interface SayimBolumleri {
   cevaplar?: ToplamaCevaplari;
   /** Toplayanın önizlemedeki onayı: kasanın yanıtı gelince onun adına geçer */
   onay?: ToplamaOnayi;
+  /** Toplamanın arşivden geri getirdiği bölümler ve arşivlendikleri an: toplama yazılmazsa arşive dönerler */
+  geriGelen?: { id: number; arsiv: number }[];
 }
 
 export interface ToplamaCevaplari {
