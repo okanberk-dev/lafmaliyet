@@ -22,6 +22,7 @@ export const KASA_YONETIM = {
   personel: "Personel",
   /** Etiket yazıcısının ekranı, yalnız mağaza kasasında */
   etiket: "Etiket",
+  urunler: "Ürünler",
 } as const;
 
 /** `Yönetim › <bölüm>`. dil-sabit-blok: kasanın Türkçe ekran adları */
@@ -44,6 +45,9 @@ export const KASA_SUBE_KIMLIGI = yonetimYolu("ayarlarVeYedek", "Şube kimliği")
  * "Asil paneli" diye gösterir: iki adı birlikte yazarız (çağıran cümle "…kutusu" + "na bakın" diye ek getirir). dil-sabit-blok: kasanın Türkçe ekran adları
  */
 export const KASA_GIDEN_KUTUSU = `${yonetimYolu("siteVePanel")} (siteye bağlı olmayan kasada ${yonetimYolu("siteVePanelSitesiz")}) ekranındaki giden kutusu`;
+
+/** Mağaza kasasında ürün listesini hemen alan düğme; gün kapalıyken de çalışır. dil-sabit-blok: kasanın Türkçe ekran adları */
+export const KASA_MENUYU_YENILE = yonetimYolu("urunler", "Menüyü yenile");
 
 /** Menünün kaynağı kartı: geçiş dönemindeki deneme ve panele geçiş düğmeleri */
 /**

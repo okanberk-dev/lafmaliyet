@@ -44,8 +44,8 @@ KP-20 birleşince ana dala girer).
 - **Gövdenin ortak alanları:** her POST'ta `v` (konuşulan sözleşme seviyesi: 1 … 4), `sube`, `kasa`. Olaylar dışında `anahtar`
   (8–80 karakter, `[A-Za-z0-9_-]`): kasa kaydı açarken üretir, her denemede aynıdır. Panel tekrarı her denetimden önce
   yanıtlar (`tekrar: true`). Aynı belge, sürüm ve bildirim türüne farklı anahtarla gelen ikinci bildirim de `tekrar: true`
-  alır; ilk yazılan geçer. `durum`'da tekrar ölçüsü belge, sürüm ve `neden`dir: aynı sürüme başka nedenle gelen durum
-  yazılır ve öncekinin yerine geçer.
+  alır; ilk yazılan geçer. `durum`'da tekrar ölçüsü belge, sürüm, `neden` ve `sayi`dır: aynı sürüme başka nedenle ya da aynı
+  nedenin başka sayısıyla (ürünlerin bir kısmı indi) gelen durum yazılır ve öncekinin yerine geçer.
 - Her 200 yanıtı panelin saatini taşır: `simdi`. Kasa yalnız 200 ve `ok: true`'yu başarı sayar.
 - Bütün alanların "yokken" kuralı kendi tablosundadır; zorunlu alan yoksa panel 400 `invalid` döner, `field` o alandır.
 - **Sınırlar:** liste yanıtı en çok 1 MB (sıkıştırmasız); sonuç, uygulandı ve özet gövdesi en çok 1 MB, durum 4 KB,
@@ -156,7 +156,7 @@ Ortak alanlara ek olarak sonuç, durum ve uygulandı `belge` (belgenin `id`'si),
 | sonuç, durum, uygulandı, özet | `egitim` | boolean | kasanın deneme kipi | 400 `invalid` (gerçek güne karışmasın diye varsayılan yok) |
 | `sonuc` | `satirlar` | `[perakendeId, beklenen, fark, hareketGordu]` dizisi | sayılan ve kasada karşılığı olan her ürün; `hareketGordu` 0 ya da 1 | 400 `invalid` (boş dizi olabilir) |
 | `sonuc` | `sayilmayanlar` | `[perakendeId, beklenen]` dizisi | kapsamda olup sayılmayan, perakende kimliği yazılmış, birimi kesirli olmayan ve bitiş anında beklenen sıfır olmayan kasa ürünleri | 400 `invalid` (boş dizi olabilir) |
-| `sonuc` | `kasadaYok` | perakende kimliği dizisi | kasada karşılığı bulunmayan sayılan ürünler | boş dizi |
+| `sonuc` | `kasadaYok` | perakende kimliği dizisi | kasada karşılığı bulunmayan sayılan ürünler (önce ürün listesine bakılır: "Sıklık") | boş dizi |
 | `sonuc` | `disarida` | tam sayı | kapsamda olup sonuca giremeyen stoklu kasa ürünü sayısı (perakende kimliği yok ya da birimi kesirli) | `0` |
 | `durum` | `durum` | `bekliyor` | belge kasada bekliyor | 400 `invalid` |
 | `durum` | `neden` | `yeniden_hesap`, `egitim_degisti`, `urun_yok`, `onceki_belge`, `seviye`, `bicim` | aşağıdaki tablo | 400 `invalid` |
@@ -387,8 +387,10 @@ biçimindedir (seviye 3 alanları dahil); farkları:
 - **Belge listesi:** kendi zamanlayıcısı yok. Bağlantı yanıtındaki `stok.isaret` kasanın son işlediğinden farklıysa işaret
   başına bir kez; yanıtta `devam` varsa aynı turda sonraki sayfa (sayfa başına bir) ve işaret ancak son sayfa işlenince
   "işlendi" sayılır. Ayrıca kasanın derlemesi ya da konuşulan seviye değişince bir kez; `urun_yok` ya da `depo_yok` ile bekleyen belge
-  varken panel menüsü uygulanınca ve gün açılınca birer kez. Başarısızlıkta aynı işaret için 2 dk, 10 dk, sonra
-  bağlantı sorusu başına bir (10 dk); 401, gövdesiz 404, 409 ve 503 saatte bir; 429 `Retry-After` kadar. Elle: Yönetim ›
+  varken panel menüsü uygulanınca ve gün açılınca birer kez (o sırada süren tur varsa bitince; kasa arada kapansa da açılınca).
+  Biten sayımın sonucu hesaplanmadan önce, sayılan bir ürün kasada yoksa ve menü işareti uygulanandan farklıysa ürün listesi
+  bir kez çekilir (§4e; süren çekim beklenir); alınamazsa ya da ürün yine yoksa sonuç `kasadaYok` ile yazılır, liste için
+  bekletilmez. Başarısızlıkta (bu yeniden denemede de) aynı işaret için 2 dk, 10 dk, sonra bağlantı sorusu başına bir (10 dk); 401, gövdesiz 404, 409 ve 503 saatte bir; 429 `Retry-After` kadar. Elle: Yönetim ›
   Stok açılınca (en sık 60 sn; saatlik beklemeye ve `Retry-After`'a uyar) ve "Panelden belgeleri al" ile (en sık 30 sn;
   saatlik beklemeyi aşar, çünkü anahtar ya da şube düzeltilmiş olabilir; `Retry-After`'ı aşmaz). Gün kapalıyken de (gece
   sayımı).

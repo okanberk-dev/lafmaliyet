@@ -381,7 +381,8 @@ oynamaz (`dusenOdagiKoy`, `src/components/magaza/odak.ts`).
 hiç yok: `maliyetsiz`); listede kimseye gösterilmez, Ürün bul'da hiçbir rolde yok.
 
 **Fiyatı 0 olan ürün** kaydedilir ama kasaya gitmez: formda fiyat kutusunun altında ve ürünün ayrıntısında uyarı durur. Ürün ya
-da fiyat kaydedilince bir satır kasaya en çok 10 dakikada gideceğini, kasadaki "Ürünleri yenile"nin hemen getireceğini söyler.
+da fiyat kaydedilince bir satır kasaya kendiliğinden ne zaman gideceğini (gün açıkken ya da ürünü bekleyen belge varken 10 dakika
+içinde, yoksa gün açılınca) ve acele varsa kasadaki "Menüyü yenile"nin hemen getireceğini söyler.
 
 ### 9.4 Son bilinen stok ve kör sayım
 

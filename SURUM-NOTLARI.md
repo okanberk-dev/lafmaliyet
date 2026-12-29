@@ -4,7 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.200.0 (29 Aralık 2026)
+## 0.201.1 (29 Aralık 2026)
+
+- Zayi & ikram'da "Tümü" ve tek gün seçiliyken AsilPOS'ta işaretlenen ikram ve zayi artık bütün kasalar için, her biri kendi adıyla görünür. Önceden yalnız ilk kasanınki geliyordu.
+- İki kişi aynı anda iki ürüne aynı adı verirse geri çevrilen kartın yeni fiyatı artık panelde de sitedekiyle aynı kalır; uyarı neyin kaydedildiğini, neyin kaydedilmediğini söyler.
+- Veritabanı doluluk uyarısı eski ücretsiz planın küçük sınırına göre verilmez; ölçü artık 10 GB.
+
+## 0.201.0 (29 Aralık 2026)
 
 - Mağazada okutulan barkod bulunamazsa ya da katalogda yoksa el terminali artık kalın hata sesi çalar. Tiz bip yalnız kabul edilen okutmada çalar.
 - Mağazada toplu fiyat değişikliğinden sonra etiketin nereden basılacağı yazar. Yanındaki "A4 etiket PDF'i" düğmesi yalnız fiyatı değişen ürünlerin etiketini hazırlar.
@@ -14,7 +20,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Kenya mağazasının hesap e-postalarında ve bulunamayan sayfada artık kafenin adı ve işareti değil, kendi adı ve işareti var.
 - Kaldırılan "Tahmin" sayfasının eski bağlantısı artık hata vermez, ana sayfaya gider.
 
-## 0.199.0 (29 Aralık 2026)
+## 0.200.0 (29 Aralık 2026)
 
 - Panel ya da internet kapalıyken kasada bekleyen mal girişleri artık 14 güne kadar kendi gününe yazılır. Aynı mal panelden de girilmişse işlem geçmişi "iki kez sayılmış olabilir" der.
 - Veritabanı sabah kapalıysa ya da takılırsa sabah e-postası, günlük yedek ve öteki sabah işleri aynı gün kendiliğinden yapılır. O gün giden ileti yinelenmez; gidip gitmediği bilinmeyen sabah e-postası ertesi sabah yeniden söylenir.
@@ -23,6 +29,14 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Uzun bir kesintiden sonra kasanın birçok günü aynı anda gelince Asil yönetim paneli takılmaz.
 - Hata kayıtlarına artık ad, adres, tutar gibi bilgiler yazılmaz.
 - Girişte "Geri" deyip yeniden denerken Asil yönetim paneline ulaşılamıyorsa nedeni görünür.
+
+## 0.199.0 (29 Aralık 2026)
+
+- Mal kabul, stok çıkışı ya da transfer "Kasa bekliyor" diye kalınca belge ve liste hangi ürünlerin kasada olmadığını adıyla yazar ve ne olacağını söyler: ürünler kasaya gün kapalıyken de kendiliğinden gelir, belge kendiliğinden işlenir. Acele varsa kasadaki düğmenin yeri de yazar.
+- Fiyatı olmayan ya da satışta olmayan ürün kasaya hiç gitmez: belge onu nedeniyle gösterir, önce Ürünler ekranında düzeltirsiniz.
+- Tamamla penceresi kasada olmayan ürünleri önceden söyler, tamamlamanızı engellemez.
+- Bir belgeyi bekleyen sayım, hangi belgeyi beklediğini bağlantısıyla gösterir.
+- "Kasada günü açın" diyen yazılar düzeldi: ürünler kasaya kendiliğinden gelir. Sayımda kasada olmayan ürün kaldıysa sayımı yeniden bitirmek yeter, kasa ürünü önce kendisi alır.
 
 ## 0.198.1 (29 Aralık 2026)
 
