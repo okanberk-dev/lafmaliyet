@@ -1,11 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
+import { acmaIslemi, type AcmaIslemi } from "@/lib/perakende/acma-islemi";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { HAZIR_BOLUM, numaraliBolum, siradakiNumaralar, type BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
 import { okutmaDeposu, yeniBolumAlirMi } from "@/lib/perakende/depo-bolumu";
@@ -37,6 +38,8 @@ import { Uyari } from "./sayim-bitir";
  * aynı olamaz; bölümler arası taşımadan gelince hedef depo ve bölüm dolu: `ilkHedef`, `ilkBolum`) ve isteğe bağlı not. Okutmaların anlattığı deponun bölümü varsa (`bolumler`) isteğe bağlı "Bölüm": okutmalar onunla başlar.
  * Depoya mal kabulde yeni bölüm de seçilir (`numaralar`: sunucunun bolumNumaralari'sı): deponun bölümü yokken ilk üçü, varken sıradaki numara;
  * adı sistem verir, seçilen belge açılırken kaydedilir. Depo cümleleri (arşivde, kasa eski, iç depolar kapalı) şubenin dilinde
+ *
+ * Yanıtı gelmeyen açma aynı bilgilerle yinelenince aynı numarayla gider (acma-islemi.ts): ikinci belge açılmaz
  */
 type Eksik = FisAcmaHatasi | "kaynak_sec" | "neden_sec";
 
@@ -62,6 +65,9 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const [bolum, setBolum] = useState(ilkBolum === undefined ? "" : String(ilkBolum));
   const [bolumHata, setBolumHata] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
+  /** Yanıtı gelmemiş açma isteği. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği yenidir, eski belgeyi getirmez */
+  const islem = useRef<AcmaIslemi | null>(null);
+  useLayoutEffect(() => () => void (islem.current = null), []);
   const dm = icDepoMetinleri(dil);
   const am = bolumAdiMetinleri(dil);
   const bm = depoBolumuMetinleri(dil);
@@ -73,6 +79,8 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
   const numara = yeniBolumAlirMi({ tur, depoId: bolumDeposu }) ? numaralar[yerAnahtari(bolumDeposu)] : undefined;
   const yeniler = numara ? siradakiNumaralar(yerBolumleri.length ? 1 : HAZIR_BOLUM, numara.dolu, numara.ayrilan) : [];
   const seciliYeni = yeniler.find((n) => bolum === YENI + n) ?? null;
+  /** Seçilen bölümün adı: yanıtı kaybolan istek "1. bölüm"ü kaydettiyse yenilenen listede kimliğiyle de aynı bölümdür */
+  const bolumAdi = bolum.startsWith(YENI) ? numaraliBolum(dil, Number(bolum.slice(YENI.length))) : (seciliBolum?.ad ?? bolum);
 
   /** Yer alanı yalnız seçilmiş bir depoyken gider (deposuz belge bugünküyle aynı) */
   const yerAlani = () => (depolar.length && yerOf(yer) != null ? { depo: yerOf(yer) } : {});
@@ -103,9 +111,11 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
       setDepoHata("ayni_yer");
       return;
     }
+    const istek = acmaIslemi(islem.current, [girdi(null), bolumAdi]);
     try {
-      // Aynı belge numarası: uyarı, engel değil (bir faturanın kolileri ayrı günlerde gelebilir)
-      if (tur === "mal_kabul" && kaynak !== "duzeltme" && !uyariGecildi) {
+      // Aynı belge numarası: uyarı, engel değil (bir faturanın kolileri ayrı günlerde gelebilir). Yinelenen istekte sorulmaz:
+      // bulunan belge yanıtı kaybolan isteğin açtığı olabilir
+      if (tur === "mal_kabul" && kaynak !== "duzeltme" && !uyariGecildi && istek !== islem.current) {
         const r = await stokAyniBelgeNo(sube, no.trim());
         if (r.ok && r.data.length) {
           setAyni({ no: no.trim(), belgeler: r.data.map((b) => `#${b.id}`).join(", ") });
@@ -121,7 +131,9 @@ export function FisAcFormu({ tur, sube, dil, ulke, numune, depolar = [], bolumle
         }
         bolumId = b.data.id;
       }
-      const r = await stokBelgesiAc(sube, girdi(bolumId));
+      islem.current = istek;
+      const r = await stokBelgesiAc(sube, girdi(bolumId), islem.current.no);
+      if (r.ok) islem.current = null;
       if (r.ok) router.push(belgeYolu(tur, r.data.id));
       else {
         const dk = depoHataKodu(r.error);

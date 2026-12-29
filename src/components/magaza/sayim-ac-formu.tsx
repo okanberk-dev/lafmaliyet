@@ -3,11 +3,12 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
+import { acmaIslemi, type AcmaIslemi } from "@/lib/perakende/acma-islemi";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { HAZIR_BOLUM, NUMARA_YOK, numaraliBolum, siradakiNumaralar, type BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
 import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
@@ -38,7 +39,9 @@ import { Uyari } from "./sayim-bitir";
  * Bölümler büyük düğmelerdir: ad ve son sayım günü, adet yazılmaz (kör sayım). Ad yazılmaz, sistem verir (bolum-numarasi.ts): bölümü
  * olmayan yerde ilk üçü hazırdır, varsa sıradaki numarayla tek düğme. Seçilen yeni bölüm sayım açılırken kaydedilir, seçilmeyen hiç
  * kaydedilmez. `secim`: bölümler sayfasındaki "Bu bölümü say". Yakında tam sayılmış yerin yeni tam sayımında, toplanmayacağı
- * söylenir (engellemez)
+ * söylenir (engellemez).
+ *
+ * Yanıtı gelmeyen açma aynı seçimle yinelenince aynı numarayla gider (acma-islemi.ts): açılmış sayıma girilir
  */
 
 /** Bu kadar bölümden fazlasında arama kutusu görünür */
@@ -108,6 +111,9 @@ export function SayimAcFormu({
   const sonlar = useSonBolumler(sube);
   const [hata, setHata] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
+  /** Yanıtı gelmemiş açma isteği. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği yenidir, eski sayımı getirmez */
+  const islem = useRef<AcmaIslemi | null>(null);
+  useLayoutEffect(() => () => void (islem.current = null), []);
 
   const ustSecili = (yol: string) => [...secili].some((s) => yol !== s && yol.startsWith(`${s} > `));
   const degistir = (yol: string) =>
@@ -150,14 +156,15 @@ export function SayimAcFormu({
       try {
         // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
         const depo = depolar.length && yerId !== null ? { depo: yerId } : {};
-        const r = await magazaSayimiAc(
-          sube,
+        const girdi =
           kapsam === "bolum"
             ? { kapsam: "bolum", ...(sayilacaklar.length ? { bolumler: sayilacaklar } : {}), ...(yeni.secili.length ? { yeni: artan(yeni.secili) } : {}), ...depo }
             : kapsam === "kategori"
               ? { kapsam: "bolum", kategoriler: [...secili], ...depo }
-              : { kapsam, acilis: acilisSecilebilir && acilis, ...depo },
-        );
+              : { kapsam, acilis: acilisSecilebilir && acilis, ...depo };
+        islem.current = acmaIslemi(islem.current, girdi);
+        const r = await magazaSayimiAc(sube, girdi, islem.current.no);
+        if (r.ok) islem.current = null;
         if (r.ok) {
           if (kapsam === "bolum") for (const id of [...(r.bolumler ?? sayilacaklar)].reverse()) sonBolumuYaz(sube, id);
           router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);

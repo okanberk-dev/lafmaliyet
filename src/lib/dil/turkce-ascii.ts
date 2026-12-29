@@ -153,24 +153,24 @@ kesintileri kesintisi kesintisiz kesintiyi kesirli kesirsiz kesiyorsa kesmez kez
 kilit kilitle kilitlendi kilitlendikten kilitlenince kilitleniyor kilitlenmez kilitler kilitleyin kilitleyince
 kilitli kilitten kiloyla kim kimde kimden kime kimin kimle kimlik kimlikle kimlikte kimse kimsede kimsenin
 kimseye kimseyle kipi kipinde kipindeki kipindeydi kipine kipini kipinin kipte kira kirada kiradan klasik
-klavye klavyede klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlarla kodlu kodsuz kodu kodum kodun
-koduna kodunda kodundaki kodundan kodunu kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli kolileri kombi
-komisyon komisyonlar komisyonu komisyonunu komut komutla konan kondu konduysa konsol konsolu konsolun konsoluna
-konsolunda konsolundaki konsolundan konsolunu konsolunun kontrol kontrolde kontrole kontroller kontrollerde
-kontrolleri konu konuda konunca konur kopar koparmaz koptu kopuk kopya kopyadan kopyala kopyalama kopyalanacak
-kopyalanan kopyalanmayan koridor korundu korunur korunuyor korur koruyan koruyucu koruyun kota kotaya koy koyar
-koyu koyun kozmetik kredi kredili kredinin kredisi kritik kruvasan kullan kullanabilecek kullanabilir
-kullanabilirsiniz kullanamaz kullanan kullanma kullanmak kullanmaya kullanmaz kupon kuponu kuponuyla kur
-kurabilir kurabilirsiniz kural kurala kuralla kurallara kurana kurar kurdu kurduktan kurmadan kurmak kurmaz
-kurmuyorsa kurtarma kurucu kurucusu kurulacak kurulan kurulana kuruldu kurulduysa kurulmadan kurulmaz kurulsun
-kurulu kurulum kurulumda kurulumla kurulumluktur kurulumu kurulumun kurulumunda kurulumunuz kurulunca kurulup
-kurulur kuruluyor kurumlar kurun kurunca kurye kuryeye kusurlu kusurluysa kutu kutuda kutular kutulara
-kutularda kutunuza kutusu kutusuna kutusunun kutuya kuyrukta la lar le lekeli ler leri lerini lerinin lerle li
-limitedle liraya lisans lisansa liste listede listedeki listeden listedir listelenemedi listelenen listelenir
-listelenmez listeler listelerde listeleri listelerin listelerinde listelerini listelerinin listenin listesi
-listesinde listesindeki listesinden listesine listesini listesinin listesiyle listeye listeyi listeyle litreyle
-madde maddede maddeler maddeleri maddelerini maddeleriyle maddeye maddeyi mahalle mahsubu makbuzu makine
-makinenizin makinesi makinesini mal mali maliyet maliyeti maliyetidir maliyetin maliyetine maliyetini
+klavye klavyede klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlarla kodlu kodsa kodsuz kodu kodum
+kodun koduna kodunda kodundaki kodundan kodunu kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli kolileri
+kombi komisyon komisyonlar komisyonu komisyonunu komut komutla konan kondu konduysa konsol konsolu konsolun
+konsoluna konsolunda konsolundaki konsolundan konsolunu konsolunun kontrol kontrolde kontrole kontroller
+kontrollerde kontrolleri konu konuda konunca konur kopar koparmaz koptu kopuk kopya kopyadan kopyala kopyalama
+kopyalanacak kopyalanan kopyalanmayan koridor korundu korunur korunuyor korur koruyan koruyucu koruyun kota
+kotaya koy koyar koyu koyun kozmetik kredi kredili kredinin kredisi kritik kruvasan kullan kullanabilecek
+kullanabilir kullanabilirsiniz kullanamaz kullanan kullanma kullanmak kullanmaya kullanmaz kupon kuponu
+kuponuyla kur kurabilir kurabilirsiniz kural kurala kuralla kurallara kurana kurar kurdu kurduktan kurmadan
+kurmak kurmaz kurmuyorsa kurtarma kurucu kurucusu kurulacak kurulan kurulana kuruldu kurulduysa kurulmadan
+kurulmaz kurulsun kurulu kurulum kurulumda kurulumla kurulumluktur kurulumu kurulumun kurulumunda kurulumunuz
+kurulunca kurulup kurulur kuruluyor kurumlar kurun kurunca kurye kuryeye kusurlu kusurluysa kutu kutuda kutular
+kutulara kutularda kutunuza kutusu kutusuna kutusunun kutuya kuyrukta la lar le lekeli ler leri lerini lerinin
+lerle li limitedle liraya lisans lisansa liste listede listedeki listeden listedir listelenemedi listelenen
+listelenir listelenmez listeler listelerde listeleri listelerin listelerinde listelerini listelerinin listenin
+listesi listesinde listesindeki listesinden listesine listesini listesinin listesiyle listeye listeyi listeyle
+litreyle madde maddede maddeler maddeleri maddelerini maddeleriyle maddeye maddeyi mahalle mahsubu makbuzu
+makine makinenizin makinesi makinesini mal mali maliyet maliyeti maliyetidir maliyetin maliyetine maliyetini
 maliyetinin maliyetiyle maliyetle maliyetler maliyetlerde maliyetleri maliyetlerine maliyetlerle maliyetsiz
 maliyette mallar malsa malzeme malzemede malzemeler malzemelerde malzemelere malzemelerin malzemelerinin
 malzemeleriniz malzemenin malzemesi malzemesiyle malzemeye malzemeyi marj marja marjlar marketten mart masa

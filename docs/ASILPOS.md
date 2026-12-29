@@ -1849,6 +1849,8 @@ okunamayan 400) son başarılı gönderimden yeniyse kırmızı, değilse gri "�
   seçilmedi: AsilPOS günleri saklanıyor (deneme)." · "Geçiş günü 10 Kasım 2026 (4 gün sonra). O güne kadar
   kasa eski kasa." · "Kasa AsilPOS (10 Kasım'dan beri)." ve son gün sonu. Kırmızı yalnız geçiş günü seçili ama anahtar
   yokken ("AsilPOS günleri gelemez"). Anahtar 32 karakterden kısa ya da sitenin anahtarıyla aynıysa nedeni yazılır.
+- Mağazanın eski kasası olmadı (`isTuru`): kartı eski kasadan söz etmez, "Henüz kurulmadı." der, geçiş gününü beklerken "O güne kadar gelen günler deneme
+  sayılır." yazar.
 - Güne göre açık retler (kırmızı, her biri kendi kutusunda, en yeni gün önce) ve metni; 409'da, gün hâlâ reddeden Z ile
   kayıtlıysa **Bu günün AsilPOS kaydını sil**. Silinen gün "AsilPOS'tan Gönder bekleniyor" (turuncu) olur, AsilPOS'tan
   gelince kalkar. Güne bağlanamayan son ret ayrı kutuda. Telefonda kapalı özetin başına yazılır ("7 Kasım gönderimi

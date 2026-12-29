@@ -49,11 +49,11 @@ const zDosyaOlayi = z.number({ message: magazaHata.tr.belge.degisti }).int({ mes
 const zBolumuBilinmeyen = z.array(z.number().int().min(1).max(2_147_483_647), { message: magazaHata.tr.belge.tamamla.bolumYanitsiz }).max(BELGE_SATIR_EN_COK, { message: magazaHata.tr.belge.tamamla.bolumYanitsiz }).nullish();
 const zSubeId = z.string({ message: magazaHata.tr.ortak.subeSecin }).min(1, { message: magazaHata.tr.ortak.subeSecin }).max(64, { message: magazaHata.tr.ortak.subeYok });
 
-/** Yeni sayım, mal kabul ya da stok çıkışı (şube istemciden; kişinin şubesiyle denetlenir) */
-export async function stokBelgesiAc(subeId: string, girdi: unknown) {
+/** Yeni sayım, mal kabul ya da stok çıkışı (şube istemciden; kişinin şubesiyle denetlenir). `islem`: isteğin numarası (`belgeAc`) */
+export async function stokBelgesiAc(subeId: string, girdi: unknown, islem?: string) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb()));
+    return attempt(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb(), islem));
   });
 }
 

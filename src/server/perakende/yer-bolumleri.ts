@@ -17,7 +17,7 @@ import { UserError } from "@/server/user-error";
 import { bolumSayimiMi, sayimaBolumKat } from "./bolum-sayimi";
 import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari, subeDili, verilenNumaralar, type BulunanBolum } from "./depo-bolumu";
 import { ayrilanNumaralar } from "./sayim-topla";
-import { barkodlariEsle, belgeAc, belgeKapisi, belgeKilitle, kisiKapisi, subeKapisi, type Exec, type StokKisisi } from "./stok-belgesi";
+import { acilmisBelge, acmaIslemiOku, barkodlariEsle, belgeAc, belgeKapisi, belgeKilitle, kisiKapisi, subeKapisi, type Exec, type StokKisisi } from "./stok-belgesi";
 import { yeriKilitle, yerlerde, yerSubesiniKilitle, type Yer } from "./yer";
 
 /**
@@ -192,14 +192,18 @@ export async function yeniBolumEkle(kisi: StokKisisi, subeId: string, yer: Yer, 
 /**
  * Bölüm sayımı, açarken seçilen yeni bölümleriyle (numara; adını sistem verir): hepsi tek işlemdedir, sayım açılamazsa bölüm de
  * kalmaz. Numara bu arada verildiyse sayım açılmaz: form onu boş bir bölüm sanıyordu, sayılsaydı başkasının saydığı değişirdi.
- * Dönen `bolumler`: kayıtlılar, sonra yeniler numara sırasıyla
+ * Dönen `bolumler`: kayıtlılar, sonra yeniler numara sırasıyla. `islem`: `belgeAc`'taki gibi; bölümler de ilk istekte açılanlardır
  */
-export async function yeniBolumluSayimAc(kisi: StokKisisi, subeId: string, girdi: { depo: Yer; bolumler: readonly number[]; yeni: readonly number[] }, db: DB = getDb()): Promise<{ id: number; bolumler: number[] }> {
+export async function yeniBolumluSayimAc(kisi: StokKisisi, subeId: string, girdi: { depo: Yer; bolumler: readonly number[]; yeni: readonly number[] }, db: DB = getDb(), islem?: string | null): Promise<{ id: number; bolumler: number[] }> {
   kisiKapisi(kisi, "stok.say");
   const sube = await subeKapisi(db, kisi, subeId, true);
   const yeni = [...new Set(girdi.yeni)].sort((x, y) => x - y);
   if (!yeni.length || yeni.length !== girdi.yeni.length || yeni.some((n) => bolumNumarasi(numaraliBolum("tr", n)) !== n)) throw new UserError(BOLUM_YOK);
+  const no = acmaIslemiOku(islem);
   return db.transaction(async (tx) => {
+    // Bölümlerden önce: yinelenen istek numaraları dolu görür, "bu arada açıldı" derdi
+    const acilmis = await acilmisBelge(tx, kisi, sube.id, "sayim", no);
+    if (acilmis) return { id: acilmis.id, bolumler: acilmis.sayimBolumleri?.bolumler.map((x) => x.id) ?? [] };
     await yerSubesiniKilitle(tx, sube.id, girdi.depo);
     if ((await yeriKilitle(tx, sube.id, girdi.depo)).arsivlendiAt) throw new UserError(DEPO_ARSIVDE);
     const dil = await subeDili(tx, sube.id);
@@ -209,7 +213,7 @@ export async function yeniBolumluSayimAc(kisi: StokKisisi, subeId: string, girdi
       if (r.durum !== "eklendi") throw new UserError(BOLUM_BU_ARADA);
       bolumler.push(r.id);
     }
-    const { id } = await belgeAc(kisi, sube.id, { tur: "sayim", kapsam: "bolum", bolumler, ...(girdi.depo === null ? {} : { depo: girdi.depo }) }, tx as unknown as DB);
+    const { id } = await belgeAc(kisi, sube.id, { tur: "sayim", kapsam: "bolum", bolumler, ...(girdi.depo === null ? {} : { depo: girdi.depo }) }, tx as unknown as DB, no);
     return { id, bolumler };
   });
 }

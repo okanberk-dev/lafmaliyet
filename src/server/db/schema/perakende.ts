@@ -472,8 +472,11 @@ export const magazaStokBelgeleri = pgTable(
     geriCekmeNedeni: text("geri_cekme_nedeni"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
+    /** Açma isteğinin formda üretilen işlem numarası: yinelenen istek bu belgeyi bulur. Eski belgede ve numarasız istekte boş */
+    acmaIslemi: uuid("acma_islemi"),
   },
   (t) => [
+    uniqueIndex("magaza_stok_belgeleri_acma_islemi_uq").on(t.branchId, t.acmaIslemi).where(sql`acma_islemi is not null`),
     index("magaza_stok_belgeleri_sube_idx").on(t.branchId, t.durum),
     index("magaza_stok_belgeleri_surum_idx").on(t.branchId, t.surum),
     // Şubede aynı anda tek açık sayım (onaylı ama kasada uygulanmamış sayım da açıktır: geri çekilince kapanır)

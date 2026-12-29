@@ -202,7 +202,7 @@ test("barkod: geçersiz kod ürünün kayıtlı geçerli barkodunun yerine geçi
   const satir = (n: number) => r.isaretliler.find((s) => s.satir === n)!;
   const kodlari = (n: number) => satir(n).nedenler.map((x) => x.kod);
   assert.deepEqual([2, 3, 4, 5, 6, 7].map(kodlari), [
-    ["barkod_rakam_degil", "barkod_degisti"],
+    ["barkod_korundu"], // harfli kod kayıtlı geçerli barkodun üstüne yazılmaz (aşağıdaki deneme)
     ["barkod_hane", "barkod_degisti"],
     ["barkod_saglama", "barkod_degisti"],
     ["barkod_rakam_degil", "barkod_degisti"],
@@ -210,7 +210,7 @@ test("barkod: geçersiz kod ürünün kayıtlı geçerli barkodunun yerine geçi
     ["barkod_rakam_degil"],
   ]);
   const cumle = (n: number, dil: "tr" | "en") => satir(n).nedenler.map((x) => iceSorunMetni(x, dil, "KE")).join("\n");
-  for (const [n, once, sonra] of [[2, eski, "K0012345678"], [3, eski2, "12345"], [4, eski3, saglamasiz]] as const) {
+  for (const [n, once, sonra] of [[3, eski2, "12345"], [4, eski3, saglamasiz]] as const) {
     assert.match(cumle(n, "tr"), /ürünün kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz/, `${n}`);
     assert.match(cumle(n, "tr"), /Kayıtlı barkod kalsın istiyorsanız hücreyi boşaltın/, `${n}`);
     assert.match(cumle(n, "en"), /replaces the valid barcode saved on the product: scanning the old barcode no longer finds it/, `${n}`);
@@ -218,10 +218,63 @@ test("barkod: geçersiz kod ürünün kayıtlı geçerli barkodunun yerine geçi
     assert.ok(cumle(n, "tr").includes(`${once} → ${sonra}`) && cumle(n, "en").includes(`${once} → ${sonra}`), `${n}`);
     assert.doesNotMatch(cumle(n, "en"), /[çğıöşüÇĞİÖŞÜ{}]/, `${n}`);
   }
-  for (const n of [5, 6, 7]) assert.doesNotMatch(cumle(n, "tr") + cumle(n, "en"), /yerine geçer|replaces the valid/, `${n}`);
+  for (const n of [2, 5, 6, 7]) assert.doesNotMatch(cumle(n, "tr") + cumle(n, "en"), /yerine geçer|replaces the valid/, `${n}`);
   // Uyarı listesinin cümlesi grubunkiyle aynı
-  assert.match(iceSorunMetni(r.plan.sorunlar.find((x) => x.satir === 2 && x.kod === "barkod_rakam_degil")!, "tr", "KE"), /yerine geçer/);
+  assert.match(iceSorunMetni(r.plan.sorunlar.find((x) => x.satir === 3 && x.kod === "barkod_hane")!, "tr", "KE"), /yerine geçer/);
   assert.match(iceSorunMetni(r.plan.sorunlar.find((x) => x.satir === 7 && x.kod === "barkod_rakam_degil")!, "tr", "KE"), /barkod olarak yazılır/);
+});
+
+test("eski içe aktarmanın saklanan raporu: harfli kodun geçerli barkodun yerine geçtiği yazmayı sürdürür", () => {
+  // 0.195.1'den önce uygulanan dosyada kod barkodun üstüne yazıldı: rapor ne olduğunu söyler
+  const sorun = { satir: 2, kod: "barkod_rakam_degil", sutun: "barkod", deger: "K0012345678", param: { sonuc: "degistirir" } } as unknown as Parameters<typeof iceSorunMetni>[0];
+  assert.match(iceSorunMetni(sorun, "tr", "KE"), /kayıtlı geçerli barkodunun yerine geçer: eski barkod okutulunca ürün artık bulunmaz/);
+  assert.match(iceSorunMetni(sorun, "en", "KE"), /replaces the valid barcode saved on the product: scanning the old barcode no longer finds it/);
+});
+
+test("barkod yerine kod: ürünün kayıtlı geçerli barkodu korunur, satırın öbür hücreleri uygulanır ve önizleme söyler", () => {
+  const [eski, eski2, eski3] = [ean("400000000301"), ean("400000000302"), ean("400000000303")];
+  const katalog = [
+    urun({ id: 1, sku: "9XTSTA", barkod: eski, kategoriYolu: "Banyo" }),
+    urun({ id: 2, sku: "9XTSTB", barkod: eski2, kategoriYolu: "Banyo", arsivlendiAt: new Date("2026-01-01T00:00:00Z") }),
+    urun({ id: 3, sku: "9XTSTC", barkod: eski3, kategoriYolu: "Banyo" }),
+    urun({ id: 4, sku: "9XTSTD", barkod: "K0012345674", kategoriYolu: "Banyo" }),
+  ];
+  const satirlar: HamHucre[][] = [
+    ["9XTSTA", "K0012345671", null, "900", null],
+    ["9XTSTB", "K0012345672", null, null, null], // arşivden dönen
+    ["9XTSTC", "K0012345673", null, null, null], // başka değişiklik yok
+  ];
+  const g = girdiPlani(girdisi(B, satirlar), katalog);
+  g.geriArsivlenen.add(2);
+  const r = planla(g);
+  assert.deepEqual(
+    r.plan.islemler.map((i) => [i.satir, i.tur, i.sonra]),
+    [
+      [2, "guncelle", { fiyat: 900_00 }],
+      [3, "arsivden_al", {}],
+    ],
+    "kod hiçbir satırda yazılmaz",
+  );
+  assert.deepEqual([r.plan.sayilar.guncel, r.plan.sayilar.arsivden, r.plan.sayilar.degismeyen, r.plan.sayilar.hatali, r.plan.sayilar.uyarili], [1, 1, 1, 0, 3]);
+  assert.deepEqual(r.plan.sayilar.uyariKodlari, { barkod_korundu: 3 });
+  assert.equal(onaySayilari(r.plan.sayilar, String).supheli, "0", "onay penceresi yazılmayan koda 'olduğu gibi yazılacak' demez");
+  assert.deepEqual(r.plan.sorunlar.map((x) => [x.satir, x.kod, x.seviye, x.sutun, x.deger]), [2, 3, 4].map((n) => [n, "barkod_korundu", "uyari", "barkod", `K001234567${n - 1}`]));
+  for (const [n, barkod] of [[2, eski], [3, eski2], [4, eski3]] as const) {
+    const x = r.isaretliler.find((i) => i.satir === n)!;
+    assert.deepEqual([x.isaretler, x.nedenler.map((y) => y.kod)], [["barkod"], ["barkod_korundu"]], `${n}: grupta da`);
+    const [tr, en] = [iceSorunMetni(x.nedenler[0], "tr", "KE"), iceSorunMetni(x.nedenler[0], "en", "KE")];
+    assert.match(tr, new RegExp(`yazılmaz, ürünün kayıtlı geçerli barkodu ${barkod} yerinde kalır`));
+    assert.match(tr, /öbür hücreleri uygulanır.*ürün sayfasından/);
+    assert.match(en, new RegExp(`not saved, and the product keeps its valid saved barcode ${barkod}`));
+    assert.match(en, /other cells of the row still apply.*product page/);
+    assert.doesNotMatch(en, /[çğıöşüÇĞİÖŞÜ{}]/);
+  }
+  // Kod başka ürünün barkoduysa satır bugünkü gibi durur
+  const baska = planla(girdiPlani(girdisi(["Panel no", ...B], [["1", null, "K0012345674", null, "250", null]]), katalog));
+  assert.deepEqual([baska.plan.islemler.length, baska.plan.sorunlar.map((x) => x.kod)], [0, ["anahtar_baska_urunde"]]);
+  // Uygulanmayan satır korumadan söz etmez
+  const olmaz = planla(girdiPlani(girdisi(B, [["9XTSTA", "K0012345671", null, "olmaz", null]]), katalog));
+  assert.deepEqual(olmaz.isaretliler[0].nedenler.map((x) => [x.kod, x.param?.sonuc]), [["barkod_rakam_degil", "uygulanmaz"]]);
 });
 
 test("onay: pencere geçersiz görünen barkodların sayısını da söyler; yoksa cümle yok", () => {
