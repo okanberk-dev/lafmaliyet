@@ -1376,7 +1376,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Deponun bölümleri: liste, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı, az kalan ürünler) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
 | A Sayım aç (tam, kategori, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
-| A Yanlış okutulan barkodu açık belgede doğru ürüne geçir, düzeltmeyi geri al | ✓ | ✓ | ✓ | ✗ |  |
+| A Yanlış okutulan barkodu ya da ürünü açık belgede doğru ürüne geçir, düzeltmeyi geri al | ✓ | ✓ | ✓ | ✗ |  |
 | A Açılış sayımı aç, sayımı açılış sayımına çevir | ✓ | ✓ | ✗ | ✗ |  |
 | A Uygulanmış ilk tam sayımı açılış sayımı olarak işaretle | ✓ | ✗ | ✗ | ✗ |  |
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
