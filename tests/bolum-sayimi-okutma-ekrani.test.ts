@@ -719,3 +719,26 @@ test("sözlük hiç gelmezse bekletilen okutmalar takılmaz; okunamayanın neden
   assert.ok(!yazi(s.agac).includes(RET));
   kapat();
 });
+
+/** Sözlük gelmeden bozuk koddan sonra okutulan, kişi yer değiştirmeden önce okunduğu bölüme yazılır */
+for (const [ad, yap] of [
+  ["bölüm listesi açılınca", (s) => (secici(s) as unknown as { onAcik: (a: boolean) => void }).onAcik(true)],
+  ["başka bölüm seçilince", (s) => secici(s)!.onSec(1)],
+  ["bölüm bitirilince", (s) => kart(s).onDurum(2, "bitti")],
+  ["sayfadan çıkılınca", null],
+] as [string, ((s: S) => void) | null][])
+  test(`bekletilen okutma ${ad} kaybolmaz, okutulduğu bölüme yazılır`, async () => {
+    agYok = true;
+    yerel.set(KIMLIK, "2");
+    yerel.set(AN, String(Date.now()));
+    sozlukSozu = new Promise(() => {});
+    dinleyince = () => gelir(BOZUK, TEPSI);
+    const { s, kapat } = await ac();
+    assert.deepEqual(bekleyenler(), []);
+    if (yap) yap(s);
+    else kapat();
+    await otur();
+    assert.deepEqual(bekleyenler(), [TEPSI]);
+    assert.deepEqual(bekleyenBolumler(), [2]);
+    if (yap) kapat();
+  });

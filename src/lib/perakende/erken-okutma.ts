@@ -30,6 +30,7 @@ g.disconnect();
 if(document.activeElement===document.body)k.focus({preventScroll:true});
 });
 function al(e){
+if(!e.target.matches||e.type==="keydown"&&!e.key)return;
 var h=e.target,k=h.matches(K),v=document.querySelector(K),t=e.type==="keydown",u=e.key,m=e.ctrlKey||e.altKey||e.metaKey,s=o[o.length-1],x=o[o.length-6];
 if(o.length>=5000||!k&&(h.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(h.tagName)))return;
 if(!t&&(!v||e.inputType!=="insertText"||!e.data||(k?e.data.length<6:!/^(\\d{8}|\\d{12,13})$/.test(e.data.trim()))))return;

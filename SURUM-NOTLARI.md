@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.200.3 (30 Aralık 2026)
+
+- Sayım, mal kabul, stok çıkışı ve transferde sayfa açılır açılmaz okutulan barkod artık kaybolmaz: ekran hazır olana dek bekler, sonra sırasıyla ve bir kez yazılır.
+- O sırada bölüm değiştirirseniz ya da sayfadan çıkarsanız bekleyen okutma, okuttuğunuz bölüme yazılır.
+- Telefonun deposu kısıtlıyken art arda okutulan barkodlar birbirinin yerine geçmez.
+
 ## 0.200.0 (29 Aralık 2026)
 
 - Panel ya da internet kapalıyken kasada bekleyen mal girişleri artık 14 güne kadar kendi gününe yazılır. Aynı mal panelden de girilmişse işlem geçmişi "iki kez sayılmış olabilir" der.

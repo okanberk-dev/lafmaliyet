@@ -371,9 +371,12 @@ export function SayimEkrani({
   const bolumEskidi = useCallback(() => cokBolum && (bolumAni.current === null || Date.now() - bolumAni.current > RAF_NOTU_ARASI_MS), [cokBolum]);
   /** Açık bölüm listesi sayısı (sayfada, kamera penceresinde, Bölüm ekle'de): başka rafa geçiliyor, okutma eski bölüme yazılmasın */
   const acikListe = useRef(0);
+  /** Sözlüğü bekleyen okutmaları hemen yazar: kişi bölümden ya da sayfadan ayrılmadan, okutulduğu bölüme */
+  const sirayiBosalt = useRef<() => void>(() => {});
   /** Ekran okutma yazmıyor: bölüm sorusu yanıtlanmadı ya da eskidi, liste açık */
   const almaz = useCallback(() => acikListe.current > 0 || bolumSorulur || bolumEskidi(), [bolumSorulur, bolumEskidi]);
   const listeAcildi = useCallback((a: boolean) => {
+    if (a) sirayiBosalt.current();
     acikListe.current += a ? 1 : -1;
     setUyari(null);
   }, []);
@@ -386,6 +389,7 @@ export function SayimEkrani({
   /** Seçili bölüm bırakılır (Bitti dendi, uzun ara geçti, sayımdan çıktı): sayfa yenilenince de kendiliğinden gelmez */
   const secimiBirak = useCallback(
     (uzunAra = false) => {
+      sirayiBosalt.current();
       secimSirasi.current++;
       setBolumId(null);
       setBolumNotu(null);
@@ -422,6 +426,7 @@ export function SayimEkrani({
   const sayimMi = sayim !== null;
   const bolumSec = useCallback(
     (id: number | null) => {
+      sirayiBosalt.current();
       secimSirasi.current++;
       setBolumId(id);
       setBolumNotu(null);
@@ -959,6 +964,11 @@ export function SayimEkrani({
     const t = setTimeout(() => bekletileniVer(true), SOZLUK_BEKLEME_MS);
     return () => clearTimeout(t);
   }, [acildi, sozlukBelli]);
+  useEffect(() => {
+    if (!acildi) return;
+    sirayiBosalt.current = () => bekletileniVer(true);
+    return () => sirayiBosalt.current();
+  }, [acildi]);
 
   // Uzun aradan sonra ekrana dönüldü: bölüm okutmadan önce sorulur
   useEffect(() => {

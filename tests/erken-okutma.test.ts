@@ -374,3 +374,27 @@ test("hazır olmadan elle yazılan sırasıyla işlenir: silinen karakter ve Ent
   assert.deepEqual([e.alinan, gonderilen, kutu.value], [[], ["13"], "45"]);
   e.kaldir();
 });
+
+test("tuşu yazmayan olay (otomatik doldurma, eklenti) ve sayfanın kendisine gelen olay saklanmaz, ekranı düşürmez", async () => {
+  betik();
+  gorun();
+  const hatalar: unknown[] = [];
+  const yakala = (h: unknown) => void hatalar.push(h);
+  // Node'un EventTarget'ı dinleyicinin hatasını sonraki turda sürece atar
+  process.on("uncaughtException", yakala);
+  try {
+    for (const [hedef, ek] of [
+      [kutu, {}],
+      [{}, { key: "a" }],
+    ] as const) {
+      const e = Object.assign(new Event("keydown", { cancelable: true }), ek);
+      Object.defineProperty(e, "target", { value: hedef });
+      ortam.window.dispatchEvent(e);
+    }
+    await new Promise((r) => setTimeout(r, 5));
+  } finally {
+    process.removeListener("uncaughtException", yakala);
+  }
+  assert.deepEqual(hatalar, []);
+  assert.deepEqual((ortam.window as unknown as { __erkenOkutma: () => unknown[] }).__erkenOkutma(), []);
+});
