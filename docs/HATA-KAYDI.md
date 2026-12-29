@@ -75,7 +75,8 @@ kullanıcı aracısı. Kanca isteğin başlıklarını hiç okumaz (`requestErro
 Her metin yazılmadan önce temizlenir ve kısaltılır (`src/lib/error-log.ts` › `redactText`, `sanitizeEntry`):
 
 - veritabanı hatası değerleri zaten **taşımaz** (28 Aralık 2026; `src/server/db/degersiz-hata.ts`): hata bağlantı katmanından
-  çıkarken parametreleri atılır (`params: [gizli]`), Postgres'in ayrıntısındaki değerler (`Key (email)=(…)`, `Failing row
+  çıkarken parametreleri atılır (`params: [gizli]`), Postgres'in hatası sınıfının adından değil `severity_local` alanından
+  tanınır (yayın derlemesi sınıf adlarını kısaltır; ada bakan ilk hâli orada çalışmıyordu), ayrıntısındaki değerler (`Key (email)=(…)`, `Failing row
   contains …`) ve değeri yineleyen veri hatalarının tırnak içi kısmı gizlenir. Aşağıdaki temizlik yalnız bu tabloyu
   korurdu; aynı hatayı Next'in kendisi, bir betik ya da sabah işi Vercel günlüğüne yazınca ad, adres ve tutar orada
   görünüyordu. Sorgunun metni, hata kodu, tablo, sütun ve kısıt adı kalır; "aynı ad" iletileri ve kapalı veritabanı ekranı

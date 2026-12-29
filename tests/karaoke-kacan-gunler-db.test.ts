@@ -27,6 +27,7 @@ describe("karaoke: kesintide kaçan günler", { skip: !SERVER_URL && "SUBE_TEST_
   let admin: postgres.Sql;
   let db: DB;
   let sync: typeof import("../src/server/karaoke/sync");
+  let history: typeof import("../src/server/karaoke/history");
   const realFetch = globalThis.fetch;
   /** Site: bütün rezervasyonları; uç istenen aralıktakileri verir */
   let sitede: SiteReservation[] = [];
@@ -99,6 +100,7 @@ describe("karaoke: kesintide kaçan günler", { skip: !SERVER_URL && "SUBE_TEST_
     await migrate(db, { migrationsFolder: "drizzle" });
     await seedBranches(db);
     sync = await import("../src/server/karaoke/sync");
+    history = await import("../src/server/karaoke/history");
   });
 
   after(async () => {
@@ -178,6 +180,35 @@ describe("karaoke: kesintide kaçan günler", { skip: !SERVER_URL && "SUBE_TEST_
     await sync.syncKaraoke("screen");
     assert.deepEqual(istekler.map((i) => i.from), [gun(-6), gun(-6)]);
     assert.deepEqual(await satirlar(), ["sonra-a"]);
+  });
+
+  test("altmış günü aşan kesinti: eksik günler kaydedilir ve durur; geçmiş siteden alınınca kalkar, yarım kalan almada kalkmaz", async () => {
+    const eksik = async () => (await sync.readSyncState()).eksikGunler;
+    await sonBasarili(5);
+    await sync.syncKaraoke("screen");
+    assert.equal(await eksik(), null, "beş günlük kesintinin bütün günleri çekildi");
+    await sonBasarili(100);
+    sitede = [rez("kacan", -80), rez("yeni", -10)];
+    await sync.syncKaraoke("screen");
+    assert.deepEqual(await satirlar(), ["yeni"]);
+    assert.deepEqual(await eksik(), { from: gun(-101), to: gun(-61) });
+    await sync.syncKaraoke("screen");
+    assert.deepEqual(await eksik(), { from: gun(-101), to: gun(-61) }, "sonraki eşitleme satırı silmez");
+    // Site yarıda düştü: eksik durur
+    durum = 503;
+    assert.equal((await history.importKaraokeHistory({ deadline: Date.now() + 45_000 })).status, "error");
+    assert.deepEqual(await eksik(), { from: gun(-101), to: gun(-61) });
+    durum = 200;
+    // Kesintiden önce yarım kalmış alma ("Devam et") eski son güne kadar okur: eksik günler hâlâ alınmadı
+    const eskiAy = gun(-150).slice(0, 7);
+    await db.insert(s.integrationState).values({ key: "karaoke_history", value: { months: { [eskiAy]: { count: 0, at: `${gun(-140)}T09:00:00.000Z` } }, through: gun(-142), lastRunAt: null, lastError: null } }).onConflictDoUpdate({ target: s.integrationState.key, set: { value: { months: { [eskiAy]: { count: 0, at: `${gun(-140)}T09:00:00.000Z` } }, through: gun(-142), lastRunAt: null, lastError: null } } });
+    assert.equal((await history.importKaraokeHistory({ deadline: Date.now() + 45_000 })).status, "ok");
+    assert.deepEqual(await eksik(), { from: gun(-101), to: gun(-61) });
+    assert.deepEqual(await satirlar(), ["yeni"]);
+    // "Yeniden al": bugünden iki gün öncesine kadar bütün aylar
+    assert.equal((await history.importKaraokeHistory({ deadline: Date.now() + 45_000 })).status, "ok");
+    assert.deepEqual(await satirlar(), ["kacan", "yeni"]);
+    assert.equal(await eksik(), null);
   });
 
   test("olağan gün: istek ve yazılan bugünkü gibi (dünden 90 gün); hiç eşitlenmemiş panelde de", async () => {

@@ -4,6 +4,16 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.199.0 (29 Aralık 2026)
+
+- Panel ya da internet kapalıyken kasada bekleyen mal girişleri artık 14 güne kadar kendi gününe yazılır. Aynı mal panelden de girilmişse işlem geçmişi "iki kez sayılmış olabilir" der.
+- Veritabanı sabah kapalıysa ya da takılırsa sabah e-postası, günlük yedek ve öteki sabah işleri aynı gün kendiliğinden yapılır. Hiçbir ileti iki kez gitmez, gönderilemeyen bildirim de kaybolmaz.
+- Uzun bir kesintiden sonra karaoke rezervasyonlarının kaçan günleri kendiliğinden gelir. Kesinti altmış günü aştıysa Karaoke doluluğu ekranı hangi günlerin eksik olabileceğini söyler; yanındaki düğme siteden tamamlar.
+- Eksik bir günün kasa raporu sonradan gelince ertesi günün "açılış tutmuyor" notu kendiliğinden düzelir. Sizin düzelttiğiniz rapor, o güne kasadan yeni bilgi gelmedikçe sizin adınızla kalır.
+- Uzun bir kesintiden sonra kasanın birçok günü aynı anda gelince Asil yönetim paneli takılmaz.
+- Hata kayıtlarına artık ad, adres, tutar gibi bilgiler yazılmaz.
+- Girişte "Geri" deyip yeniden denerken Asil yönetim paneline ulaşılamıyorsa nedeni görünür.
+
 ## 0.198.1 (29 Aralık 2026)
 
 - Sayımları topla: hazırlanması ile tamamlanması arasında sayım yapılmış stok çıkışı ya da transferdeki ürün, o sırada çıkıp çıkmadığı bilinmiyorsa artık kesin gösterilmez. Az olan rakam yazılır, olabilecek en çoğu yanında durur.

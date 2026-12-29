@@ -656,8 +656,9 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
   sonra, adımın süresi kaldıysa. Hesapların okunması ve eşitleme her hatada bir kez daha denenir. İşin süre sınırları aynıdır.
 - **O gün yapılamayan sabah işi gün içinde yeniden çalışır** (`src/server/jobs/telafi.ts`, kuralı `src/lib/gunluk-telafi.ts`).
   Yeni bir zamanlayıcı yoktur: zaten gelen bir istek yanıttan sonra bakar (kasaların 10 dakikalık bağlantı sorusu, açık panel
-  sekmesi, kontrol listesi işi). 09:30–21:00 arasında, bugünkü sabah işi hiç çalışmadıysa, yarıda kesildiyse ya da
-  veritabanı kesikken bir adımı (günlük yedek dahil) düştüyse panel kendi `/api/cron/gunluk` adresini çağırır (`APP_URL`, `CRON_SECRET`). Günde en çok
+  sekmesi, kontrol listesi işi). 09:30–21:00 arasında, bugünkü sabah işi hiç çalışmadıysa, yarıda kesildiyse,
+  veritabanı kesikken bir adımı (günlük yedek dahil) düştüyse ya da bir adımı süresinde bitmediyse (veritabanı takılıp sonra
+  yanıt verdi) panel kendi `/api/cron/gunluk` adresini çağırır (`APP_URL`, `CRON_SECRET`). Günde en çok
   üç kez, en az yarım saat arayla (`integration_state` › `gunluk_telafi`). Paraşüt işinin ayrı telafisi yok: sabah işi o
   gün eşitlenmemiş hesabı kendisi eşitler. Bu denemeler Günlük işler'e ayrı çalışma olarak düşer; başarılı olunca "çalışmadı"
   uyarısı kalkar.
@@ -665,6 +666,9 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
 - **Hiçbir ileti iki kez gitmez.** Sabah e-postası, haftalık özet, vardiya ve gün sonu iletileri kendi kayıtlarına bakar; sabahın
   hatırlatıcı bildirimi kişi başına, ay sonu sayım bildirimi şube başına günde bir kez sahiplenilir (`src/server/notify/gunde-bir.ts`,
   `integration_state` › `sabah_bildirimi:…`).
+- **Gönderilemeyen bildirim kaybolmaz.** Sahiplenen çalışma kimseye gönderemediyse ve sonucu belirsiz değilse sahipliği
+  bırakır, sonraki çalışma gönderir. Bırakma da kesintiye denk gelirse iş biterken bir kez daha denenir. Sonucu belirsizse
+  (gitmiş olabilir) yeniden gönderilmez.
 - **Olağan günde** bir şey değişmez: iş tamam görülünce o gün bir daha bakılmaz (sunucu örneği başına günde bir küçük sorgu).
 
 Testler: `tests/gunluk-telafi.test.ts`, `tests/gunluk-telafi-db.test.ts`.

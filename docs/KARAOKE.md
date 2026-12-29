@@ -108,6 +108,9 @@ rezervasyonu sessizce gelir (zil ve bildirim yok), "Gelmedi" işareti ve sayaç 
 rezervasyon yalnız sitenin **yanıtladığı** günlerdeyse silinmiş sayılır: site istenenden dar bir aralık verirse
 dışındaki günlerin kaydı durur.
 
+Kesinti altmış günü aştıysa daha eski günler sorulmaz; Karaoke doluluğu ekranı hangi günlerin eksik olabileceğini söyler
+(`integration_state` › `karaoke_sync` › `eksikGunler`). Yanındaki düğme geçmişi siteden alır; o günlerin hepsi alınınca satır kalkar.
+
 ### Çakışma uyarısı
 
 Oda tektir. Hızlı sayaç başlatılırken ya da süren bir oturum uzatılırken (+15 / +30 dk; zildeki "uzat" dahil) o saatte
@@ -388,7 +391,7 @@ Operatör: "elle karaoke eklediğimizde kişinin mailine 1 gün kalan mail hatı
   yazar: "Karaoke 20:00 (1 saat 20 dk sonra)"). Sabah listesi aynı çalışmada gidiyorsa listedeki rezervasyonun 3 saat
   kalası ayrıca gitmez. Saati değişen rezervasyon yeni saatin 3 saat öncesinde yeniden bildirilir.
 - **Bir kez:** her e-postanın anahtarı gönderimden önce `notification_log`'a yazılır (`karaoke-personel-sabah:<gün>`,
-  `karaoke-personel-3saat:<oturum>:<saat>`); kimseye kesin olarak gidemeyen e-postanın anahtarı bırakılır, sonraki
+  `karaoke-personel-3saat:<oturum>:<saat>`); alıcılar okunamadıysa yazılmaz; kimseye kesin olarak gidemeyen e-postanın anahtarı bırakılır, sonraki
   tetikleyici yeniden dener. Ayarlar'daki **e-posta hatırlatmaları** kapalıysa ya da Resend kurulu değilse gitmez.
 
 ### Tetikleyiciler

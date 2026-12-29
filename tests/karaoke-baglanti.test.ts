@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { CATCH_UP, KARAOKE_GERI_GUN, karaokePenceresi, karaokeStaleLine, needsCatchUp, type KaraokeSyncMarks } from "../src/lib/karaoke/freshness";
+import { CATCH_UP, eksikGunleriBirlestir, KARAOKE_GERI_GUN, karaokeEksikGunler, karaokePenceresi, karaokeStaleLine, needsCatchUp, type KaraokeSyncMarks } from "../src/lib/karaoke/freshness";
 import { fetchFailure, karaokePullError, siteErrorCode } from "../src/lib/karaoke/sync-text";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
@@ -81,6 +81,21 @@ test("çekilen günler: her günkü eşitlemede dünden 90 gün; uzun kesintiden
   assert.deepEqual(uzun, { ...OLAGAN, from: "2026-09-21" });
   assert.equal(KARAOKE_GERI_GUN, 60);
   assert.ok((Date.parse(uzun.to) - Date.parse(uzun.from)) / 86_400_000 < 400);
+});
+
+test("altmış günü aşan kesinti: sorulmayan günler söylenir; aşmayan, hiç eşitlenmemiş ve bozuk kayıtta yok", () => {
+  const simdi = new Date("2026-11-20T12:00:00+03:00");
+  const eksik = (lastOkAt: string | null) => karaokeEksikGunler(lastOkAt, simdi);
+  assert.equal(eksik(null), null);
+  assert.equal(eksik("bozuk"), null);
+  assert.equal(eksik("2026-11-20T11:55:00+03:00"), null);
+  // Pencere 21 Eylül'den başlar: 22 Eylül'deki son eşitlemede eksik yok, 21 Eylül'dekinde bir gün
+  assert.equal(eksik("2026-09-22T12:00:00+03:00"), null);
+  assert.deepEqual(eksik("2026-09-21T12:00:00+03:00"), { from: "2026-09-20", to: "2026-09-20" });
+  assert.deepEqual(eksik("2026-06-05T12:00:00+03:00"), { from: "2026-06-04", to: "2026-09-20" });
+  // İkinci uzun kesinti ilkinin eksiğini silmez
+  assert.deepEqual(eksikGunleriBirlestir({ from: "2026-03-01", to: "2026-04-02" }, { from: "2026-06-04", to: "2026-09-20" }), { from: "2026-03-01", to: "2026-09-20" });
+  assert.deepEqual(eksikGunleriBirlestir(null, { from: "2026-06-04", to: "2026-09-20" }), { from: "2026-06-04", to: "2026-09-20" });
 });
 
 // ---------------------------------------------------------------- Kaçan pingin yakalanması

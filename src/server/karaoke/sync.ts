@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gt, gte, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 
-import { CATCH_UP, karaokePenceresi, needsCatchUp } from "@/lib/karaoke/freshness";
+import { CATCH_UP, eksikGunleriBirlestir, karaokeEksikGunler, karaokePenceresi, needsCatchUp, type GunAraligi } from "@/lib/karaoke/freshness";
 import { roomBusyUntil, type OverlapSession } from "@/lib/karaoke/overlap";
 import { detectEvent, pushMessages, type KaraokeEvent, type SiteReservation } from "@/lib/karaoke/session";
 import { cancelledAtFor, goneSiteRows, parseSiteResponse, sessionChannel, siteTime, type SiteSnapshot } from "@/lib/karaoke/site";
@@ -36,9 +36,11 @@ export interface SyncState {
   lastSiteNow: string | null;
   /** Son eşitlemede sitede kaç rezervasyon vardı (pencerede) */
   count: number | null;
+  /** Uzun kesintide hiç çekilmeyen günler (karaokeEksikGunler); geçmiş siteden alınınca kalkar (eksikGunleriKapat) */
+  eksikGunler: GunAraligi | null;
 }
 
-const EMPTY: SyncState = { lastOkAt: null, lastTryAt: null, lastError: null, lastPingAt: null, lastSiteNow: null, count: null };
+const EMPTY: SyncState = { lastOkAt: null, lastTryAt: null, lastError: null, lastPingAt: null, lastSiteNow: null, count: null, eksikGunler: null };
 
 export async function readSyncState(): Promise<SyncState> {
   const [row] = await getDb().select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, STATE_KEY)).limit(1);
@@ -65,6 +67,12 @@ async function patchState(patch: Partial<SyncState>, db: { execute: (query: SQL)
   await db.execute(sql`
     insert into integration_state (key, value) values (${STATE_KEY}, ${JSON.stringify(patch)}::jsonb)
     on conflict (key) do update set value = integration_state.value || ${JSON.stringify(patch)}::jsonb, updated_at = now()`);
+}
+
+/** Geçmiş `through` gününe kadar bütünüyle alındı: o güne kadarki eksik günler tamam, Doluluk'taki uyarı kalkar */
+export async function eksikGunleriKapat(through: string): Promise<void> {
+  const { eksikGunler } = await readSyncState();
+  if (eksikGunler && eksikGunler.to <= through) await patchState({ eksikGunler: null });
 }
 
 export async function notePing(): Promise<void> {
@@ -233,7 +241,9 @@ export async function syncKaraoke(trigger: "ping" | "page" | "manual" | "cron" |
     }
     // Önceki çekme hatalıydıysa da: ekranların uyarı satırı kalksın
     if (created || updated || removed || curState.lastError) await bumpKaraokeVersion(tx);
-    await patchState({ lastOkAt: now.toISOString(), lastTryAt: tryAt, lastError: null, lastSiteNow: snapshot.now, count: snapshot.reservations.length }, tx);
+    const eksik = karaokeEksikGunler(state.lastOkAt, new Date(tryAt));
+    const eksikGunler = eksik ? { eksikGunler: eksikGunleriBirlestir(curState.eksikGunler ?? null, eksik) } : {};
+    await patchState({ lastOkAt: now.toISOString(), lastTryAt: tryAt, lastError: null, lastSiteNow: snapshot.now, count: snapshot.reservations.length, ...eksikGunler }, tx);
     return { created, updated, removed, events };
   });
   if (!applied) return { status: "fresh" };

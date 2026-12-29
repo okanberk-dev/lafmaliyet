@@ -49,6 +49,30 @@ export function karaokePenceresi(lastOkAt: string | null, now: Date = new Date()
   return { from: basla >= dun ? dun : basla < sinir ? sinir : basla, to: addDays(bugun, ILERI_GUN) };
 }
 
+/** İki uç dahil takvim günleri (Türkiye) */
+export interface GunAraligi {
+  from: string;
+  to: string;
+}
+
+/**
+ * Kesinti KARAOKE_GERI_GUN'ü aştıysa pencerenin dışında kalan, siteden hiç sorulmayan günler: Doluluk ekranı söyler, "Geçmişi
+ * siteden al" tamamlar (docs/KARAOKE.md › Çekilen günler). Kesinti pencereye sığdıysa ya da panel hiç eşitlenmediyse null.
+ */
+export function karaokeEksikGunler(lastOkAt: string | null, now: Date = new Date()): GunAraligi | null {
+  const son = at(lastOkAt);
+  if (!Number.isFinite(son)) return null;
+  const from = addDays(todayTR(new Date(son)), -1);
+  const to = addDays(todayTR(now), -KARAOKE_GERI_GUN - 1);
+  return from <= to ? { from, to } : null;
+}
+
+/** Daha önce de eksik gün varsa (geçmiş hâlâ alınmadı) ikisini kapsayan aralık */
+export function eksikGunleriBirlestir(onceki: GunAraligi | null, yeni: GunAraligi): GunAraligi {
+  if (!onceki) return yeni;
+  return { from: onceki.from < yeni.from ? onceki.from : yeni.from, to: onceki.to > yeni.to ? onceki.to : yeni.to };
+}
+
 export type CatchUpRules = { [K in keyof typeof CATCH_UP]: number };
 
 export interface KaraokeSyncMarks {

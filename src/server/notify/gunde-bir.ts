@@ -26,7 +26,6 @@ interface Kayit {
   jeton: string;
 }
 
-const t = s.integrationState;
 const satir = (konu: GundeBirKonu) => `sabah_bildirimi:${konu}`;
 
 /** Sahiplenildi (ya da belki sahiplenildi), bildirim gitmedi, kayıt silinemedi */
@@ -36,7 +35,7 @@ const kalan = new Map<string, Kayit>();
 async function sahiplen(k: Kayit, db: Yazan): Promise<boolean> {
   const ilk = sql`jsonb_build_object('gun', ${k.gun}::text, 'giden', jsonb_build_object(${k.kim}::text, ${k.jeton}::text))`;
   const rows = await db.execute(sql`
-    insert into ${t} as t (key, value) values (${satir(k.konu)}, ${ilk})
+    insert into ${s.integrationState} as t (key, value) values (${satir(k.konu)}, ${ilk})
     on conflict (key) do update set
       value = case when t.value->>'gun' = ${k.gun}::text then jsonb_set(t.value, array['giden', ${k.kim}::text], to_jsonb(${k.jeton}::text)) else ${ilk} end,
       updated_at = now()
@@ -48,7 +47,7 @@ async function sahiplen(k: Kayit, db: Yazan): Promise<boolean> {
 /** Yalnız kendi kaydını siler */
 async function birak(k: Kayit, db: Yazan): Promise<void> {
   await db.execute(sql`
-    update ${t} set value = value #- array['giden', ${k.kim}::text], updated_at = now()
+    update ${s.integrationState} set value = value #- array['giden', ${k.kim}::text], updated_at = now()
     where key = ${satir(k.konu)} and value->>'gun' = ${k.gun}::text and value->'giden'->>${k.kim}::text = ${k.jeton}::text`);
 }
 
