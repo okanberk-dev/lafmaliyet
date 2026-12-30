@@ -30,8 +30,9 @@ import { productHistoryCounts } from "@/server/data/product-history";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { loadTillScope } from "@/server/data/till-scope";
 import { getDb, schema as s } from "@/server/db";
+import { reportActionError } from "@/server/errors/action";
 import { recordPriceChange } from "@/server/prices/record";
-import { PriceChangedError, writeSalePrice } from "@/server/prices/write";
+import { PriceChangedError, writePushedSale, writeSalePrice } from "@/server/prices/write";
 import { applyPushed, pushSaleChange } from "@/server/site-menu/push";
 import { keepLoneLPrices, retireEmptySaleItems, syncSaleItems, touchCategoryMenus, touchSaleItems } from "@/server/menu/sale-items";
 import { lockMenu, SITE_ACTOR } from "@/server/site-menu/sync";
@@ -224,13 +225,22 @@ const recipeSchema = z.object({
     .max(40, "En fazla 40 malzeme"),
 });
 
+const AYNI_URUN_VAR = "Aynı isim ve boyda başka bir ürün var";
+
+/** Kart yazılamadıysa kişiye söylenecek neden; beklenmeyen hatada null */
+function kartNedeni(e: unknown): string | null {
+  if (e instanceof UserError) return e.message;
+  const kisit = (e as { constraint_name?: string })?.constraint_name ?? (e as { cause?: { constraint_name?: string } })?.cause?.constraint_name;
+  return kisit === "products_name_size_uq" ? AYNI_URUN_VAR : null;
+}
+
 /** Kaydın panel denetimleri (aynı ad + boy, malzemeler var mı); siteye yazmadan önce de çalışır */
 async function checkRecipe(db: Pick<ReturnType<typeof getDb>, "select">, data: z.output<typeof recipeSchema>) {
   const [dup] = await db
     .select({ id: s.products.id })
     .from(s.products)
     .where(and(eq(s.products.name, data.name), eq(s.products.size, data.size), ne(s.products.id, data.productId)));
-  if (dup) throw new UserError("Aynı isim ve boyda başka bir ürün var");
+  if (dup) throw new UserError(AYNI_URUN_VAR);
   const ids = [...new Set(data.items.map((i) => i.ingredientId))];
   if (ids.length) {
     const found = await db.select({ id: s.ingredients.id }).from(s.ingredients).where(inArray(s.ingredients.id, ids));
@@ -248,6 +258,9 @@ async function checkRecipe(db: Pick<ReturnType<typeof getDb>, "select">, data: z
  * anahtar veritabanındaki güncel değerde kalır (bu arada sitede, eşitlemede ya da toplu Fiyatlar'da yazılanı geri
  * almaz, siteye eski değeri göndermez, fiyat geçmişine sahte kayıt düşürmez). Dokunulan fiyat bu arada başka yerde de
  * değiştiyse kayıt yapılmaz: kart güncel fiyatı görür, kullanıcı hangisinin kalacağını seçer.
+ *
+ * Site kabul ettikten sonra kart yazılamazsa (o anda başka bir ürün bu adı aldı) sitenin aldığı fiyat ve menü durumu panele
+ * de yazılır, ileti neyin kaydedildiğini söyler: site ile panel ayrışmaz.
  */
 export async function saveRecipe(input: z.input<typeof recipeSchema>) {
   return attempt(async () => {
@@ -377,6 +390,30 @@ export async function saveRecipe(input: z.input<typeof recipeSchema>) {
             )
           : { posPending: false };
       return { ...written, posPending: pos.posPending };
+    }).catch(async (e: unknown) => {
+      if (push.kind !== "pushed") throw e;
+      // Menü durumu siteye gitmediyse kartın "Menüde aktif" ve QR düğmeleri de yazılmayan "öbür değişiklikler"dendir
+      const siteninAldigi = push.visibility ? desired : { ...desired, active: before.active, showOnMenu: before.showOnMenu };
+      const yazilan = await writePushedSale(before, siteninAldigi, push, push.price ? { source: "manual", changedBy: me.name } : { source: "site", changedBy: SITE_ACTOR.name }).catch((yazim: unknown) => {
+        // Kişi kartın kendi hatasını görür; site ile panelin ayrıştığı burada kalır (sitenin sonraki çekmesi onarır)
+        console.error("[reçete kartı] sitenin aldığı satış alanları panele yazılamadı", before.id, yazim instanceof Error ? yazim.name : typeof yazim);
+        return null;
+      });
+      if (!yazilan) throw e;
+      const ne = push.price ? (push.visibility ? "Yeni fiyat ve menü durumu" : "Yeni fiyat") : "Menü durumu";
+      await logActivity(
+        me,
+        push.price ? "Satış fiyatı" : "Menü durumu",
+        `${before.name} ${before.size}: ${[push.price ? `${tl(before.price)} → ${tl(yazilan.price)}` : null, push.visibility ? (panelIsActive(yazilan) ? "Satışta" : "Tükendi") : null].filter(Boolean).join(", ")} (sitede de) · kartın öbür değişiklikleri kaydedilmedi`,
+      );
+      refresh();
+      const neden = kartNedeni(e);
+      if (neden === null) {
+        // Beklenmeyen hata günlüğe ve hata kaydına yine düşer (attempt'in genel sözü "hiçbir şey kaydedilmedi" sandırırdı)
+        console.error(e);
+        reportActionError(e);
+      }
+      throw new UserError(`${ne} kaydedildi, öbür değişiklikler kaydedilmedi${neden === null ? "; sayfayı yenileyip yeniden deneyin" : `: ${neden}`}`);
     });
     const site = push.kind === "pushed" ? { price: push.price, visibility: push.visibility } : null;
     /** Dokunulmayan fiyat kart açıldıktan sonra başka yerde değişmişti: o korundu (bildirim söyler) */

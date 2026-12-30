@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { countText, parseCount } from "../src/lib/calc/adet";
-import { mergeCounts, staffCountIssue, staffCountMonths, unusualCount } from "../src/app/panel/sayim/logic";
+import { mergeCounts, mergeExtras, sameExtra, staffCountIssue, staffCountMonths, unusualCount } from "../src/app/panel/sayim/logic";
+import { ortakBicim, sayiYa } from "../src/lib/dil/ortak-bicim";
 import { parseNumberTR } from "../src/lib/calc/expr";
 import { yalinKaynak } from "./helpers/yalin-kaynak";
 
@@ -66,6 +67,21 @@ test("birleştirme: dokunulmayan satır başkasının kaydını alır, ikisi de 
   // Sayımı silinen satır
   const gone = mergeCounts({ 1: "2" }, new Map([[1, 2]]), new Map([[1, null]]), read);
   assert.deepEqual(gone, { values: { 1: "" }, conflicts: [] });
+});
+
+test("okunamayan yazım dokunulmamış sayılmaz: başkasının kaydı gelince kutuda kalır ve çakışma olur", () => {
+  for (const [dil, yazi] of [["tr", "1.250?"], ["en", "1.250"]] as const) {
+    const oku = (_: number, raw: string) => sayiYa(ortakBicim(dil).adetOku(raw, "ADET"));
+    const birlesen = (benim: string, was: number | null, now: number | null) => mergeCounts({ 1: benim }, new Map([[1, was]]), new Map([[1, now]]), oku, dil, () => "ADET");
+    assert.deepEqual(birlesen(yazi, null, 5), { values: { 1: yazi }, conflicts: [1] }, dil);
+    assert.deepEqual(birlesen(yazi, 5, null), { values: { 1: yazi }, conflicts: [1] }, `${dil}: başkası sildi`);
+    assert.deepEqual(birlesen("", null, 5), { values: { 1: "5" }, conflicts: [] }, `${dil}: boş kutu yeni değeri alır`);
+    // Listede olmayanlar: fiyatı ya da miktarı okunamayan satır da dokunulmuştur
+    const ek = (qty: string, unitPrice: string) => ({ name: "Tepsi", unit: "ADET", qty, unitPrice });
+    const ekler = (m: ReturnType<typeof ek>) => mergeExtras([m], [ek("2", "")], [ek("3", "")], (a, b) => sameExtra(a, b, dil));
+    for (const m of [ek("2", yazi), ek(yazi, "")]) assert.deepEqual(ekler(m), { extras: [m], conflicts: ["Tepsi"] }, dil);
+    assert.deepEqual(ekler(ek("2", "0")), { extras: [ek("3", "")], conflicts: [] }, `${dil}: 0 fiyat boş fiyatla aynı`);
+  }
 });
 
 test("personel bu ayı, geçen ayı yalnız ilk 10 günde sayar; sunucu çakışmada üzerine yazmaz", () => {

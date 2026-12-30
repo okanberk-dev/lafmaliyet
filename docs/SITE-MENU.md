@@ -434,7 +434,9 @@ yazımı toplu değişikliğin `writeSalePrice`'ından geçer) ve `saveRecipe` (
    yenilenen karttan yeniden kayıt siteye de gider).
 1. Değişiklik siteyi ilgilendiriyor mu: fiyatın kuruşu ya da `active && showOnMenu` değişiyor mu. Değişmiyorsa
    (yalnız reçete, ad, not) her zamanki gibi yazılır.
-2. Panelin kendi denetimleri önce (aynı ad + boy, malzemeler): site kabul ettikten sonra kayıt düşmesin.
+2. Panelin kendi denetimleri önce (aynı ad + boy, malzemeler): site kabul ettikten sonra kayıt düşmesin. O arada başka
+   biri aynı adı aldıysa kart yazılmaz ama sitenin aldığı fiyat ve menü durumu panele de yazılır (`writePushedSale`); ileti
+   "Yeni fiyat kaydedildi, öbür değişiklikler kaydedilmedi: …" der, İşlem geçmişi de yazar.
 3. Gönderilmeden reddedilenler: fiyat 0 (sitede 0 ₺ bedava demek; L'de kalemi tek boy yapar), sitenin tavanının
    (1.000.000 ₺) üstü, kopuk L bağlantısı, bağlantı kapalı (anahtar yok; bağlı ürün değiştirilemez, iki yer
    ayrışmasın: anahtarı ekleyin ya da bağlantıyı kaldırın).
@@ -469,6 +471,8 @@ yazımı toplu değişikliğin `writeSalePrice`'ından geçer) ve `saveRecipe` (
    tarihini bağlantı değiştirmez (sitenin kararı); kasanın fiyatı üçüncü bir kopyadır, iki depo da ona ulaşamaz: panel
    değişen fiyatı **Ürünler › Fiyatlar › Kasaya işle** listesine ekler, kasada elle değiştirilince işaretlenir
    ([FIYATLAR.md](FIYATLAR.md)).
+
+### Panel → site yazımı: toplu fiyat değişikliği
 
 **Toplu fiyat değişikliği** ve geri alması (Ürünler › Fiyatlar, [FIYATLAR.md](FIYATLAR.md)) aynı kalem kalem yazımı
 kullanır (sitede toplu uç yok): bağlı ürünler site kalemine göre gruplanır, bir kalemin M ve L satırı sırayla gider

@@ -4,6 +4,22 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.203.1 (30 Aralık 2026)
+
+- Zayi & ikram'da "Tümü" ve tek gün seçiliyken AsilPOS'ta işaretlenen ikram ve zayi artık kafelerin bütün kasaları için, her biri kendi adıyla görünür. Önceden yalnız ilk kasanınki geliyordu.
+- İki kişi aynı anda iki ürüne aynı adı verirse geri çevrilen kartın yeni fiyatı artık panelde de sitedekiyle aynı kalır; uyarı neyin kaydedildiğini, neyin kaydedilmediğini söyler.
+- Veritabanı doluluk uyarısı eski ücretsiz planın küçük sınırına göre verilmez; ölçü artık 10 GB.
+
+## 0.203.0 (30 Aralık 2026)
+
+- Mağazada okutulan barkod bulunamazsa ya da katalogda yoksa el terminali artık kalın hata sesi çalar. Tiz bip yalnız kabul edilen okutmada çalar.
+- Mağazada toplu fiyat değişikliğinden sonra etiketin nereden basılacağı yazar. Yanındaki "A4 etiket PDF'i" düğmesi yalnız fiyatı değişen ürünlerin etiketini hazırlar.
+- Kenya mağazasının haftalık özeti gidemezse Ayarlar › Günlük işler bunu ve nedenini söyler.
+- Fişteki "Tutar alışılmadık büyük" uyarısının sınırı artık şubenin parasına göredir: Kenya'da 60.000 KES.
+- Form açıkken dil değişince iki türlü okunabilen sayı ("1.250") artık sorulmadan bin iki yüz elli sayılmaz; kutu hangisi olduğunu sorar.
+- Kenya mağazasının hesap e-postalarında ve bulunamayan sayfada artık kafenin adı ve işareti değil, kendi adı ve işareti var.
+- Kaldırılan "Tahmin" sayfasının eski bağlantısı artık hata vermez, ana sayfaya gider.
+
 ## 0.202.4 (30 Aralık 2026)
 
 - Mal kabul, stok çıkışı ya da transfer açarken bağlantı koparsa, formdan çıkıp geri dönseniz ya da sayfayı yenileseniz de aynı bilgilerle yeniden açınca ilk belgeniz gelir; ikinci boş belge açılmaz.

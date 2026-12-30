@@ -371,7 +371,7 @@ test("sunucuda aranan ürün taşıma başladıktan sonra bulunursa seçime girm
     const [b, t] = [kapi(), kapi()];
     [bulKapisi, tasimaKapisi] = [b.soz, t.soz];
     // Listedeki barkodun denk yazılışı: ekranda bulunmaz, sunucuya sorulur
-    const y = yol === "kamera" ? okut("kod-02") : (assert.equal(await oku("kod-02"), "okut"), null);
+    const y = yol === "kamera" ? okut("kod-02") : (assert.equal(await oku("kod-02"), "", "ses yanıtı bekler"), null);
     await otur();
     await bas(s, "data-tasi");
     sesler = [];

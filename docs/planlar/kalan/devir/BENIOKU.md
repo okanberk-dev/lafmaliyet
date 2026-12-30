@@ -20,7 +20,6 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 | T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi. Sırası bulgulardan sonra | kasa `uyarilar-acik-anlatsin` (PR 478), panel `uyarilar-ne-oldugunu-soylesin` (PR 672) | **İki dalda da kod bitti (28 Aralık akşamı), birleşmedi.** Kasa 0.137.0: asistanın cihaza numaralı göndermesi, P8, İ7–İ17 bitti; **kalan: para yollarının incelemesi altı bulgu verdi, biri kritik (hesap eksik parayla kapanıyor); kapanmadan birleşmez** ([kasa-odeme-bulgular.md](kasa-odeme-bulgular.md)), sonra gerçek Pavo'yla mağazada deneme; kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te. Panel: incelemeler bitti, denetimler yeşil; kalan bir küçük bulgu aynı dosyada. Bulgular dalı 0.193.0 ile girdi: bu dal ana dalı alır, sürümü 0.194.0 olur ve `sayim-onay-paneli.tsx` `belgeyiYanitla`, `eylemSonucu(() => stokSayimBelgesiniYanitla(…), "kayit")` ile sarılır (tarama testi yoksa düşer) | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
 | T42 | Kasa bilgisayarının adresi değişince kasa söyler, yeni karekodu gösterir, patronun telefonuna haber gider | kasa `adres-kendini-duzeltsin` | İlk dilim yazıldı, testleri ve ekranları tamam. Kalan: bağımsız inceleme, uyarı kodu (T38'den sonra), sürüm, PR. Sonraki dilimler dosyada (fiş yazıcısı, açık sayfanın kendini düzeltmesi) | [kasa-adres.md](kasa-adres.md) |
 | T43 | Veritabanının Neon'dan sahibin Coolify sunucusuna taşınması | araçlar panelde 0.189.0 ile | Araçlar ana dalda; **taşıma yapılmadı**. Günün sırası: [../../coolify-tasima.md](../../coolify-tasima.md), ayrıntısı | [tasima-gunu.md](tasima-gunu.md) |
-| T31 | Panelin küçük metinleri | panel `panel-kucuk-duzeltmeler` | 1. madde (kafe adı) yazıldı, 2. madde (bulunamadı imi) yarım ve testi düşüyor; hiçbiri incelenmedi | [../isler.md](../isler.md) T31 |
 | T24 | Asistanın tedarikçi hesabı kartları (2. bölüm) | dal yok | Sözleşmesi hazır, kod yok | [asistan-cari-sozlesme.md](asistan-cari-sozlesme.md) |
 | T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); ajan 6 numaralı sayıma ve canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
 
@@ -75,8 +74,6 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
 - Aynı günün içinde kasadan tutarsız, panelden tutarlı mal girişi varsa değer geliş sırasına göre değişir (miktar aynı); eski davranış.
 - Kişinin başlattığı kasa raporu ve gider yazımları şube listesini işlem sürerken okuyabilir (`kayitParasi`'na `tx` verilmeyen yerler); sabah işi ve kasadan
   gelen gün sonları 0.200.0 ile düzeldi, burada takılma görülmedi, denenmedi de.
-- Panelde iki kişi aynı anda iki ürüne aynı adı verirse biri reddedilir ama onun yeni fiyatı sitede kalmış olur.
-- Zayi sayfasında "Tümü" ve tek gün seçilince yalnız ilk kasa görünür. `DB_QUOTA_MB` varsayılanı (512) hâlâ ücretli plana geçmeyi önerir.
 - Kasada Windows'un kısayol günlüğünde Türkçe harfler bozuk yazılıyor.
 
 ## Bulut makinesinde işe yarayanlar

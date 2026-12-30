@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { kutudaMetinOkutmasi, metinSonekiMi, OkutmaAlgilayici, tekSeferdeMetinMi, type AlgilayiciKarari, type OlayAni } from "@/lib/barkod/algilayici";
 import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
 
-import { sonucuBildir, type Bekletilen } from "./geri-bildirim";
+import { sonucuBildir, type Bekletilen, type KameraOkutDonusu } from "./geri-bildirim";
 import { anligaDon, anlikOf, kutuyaYaz, odaktakiAnlik, type KutuAnligi } from "./kutu-deger";
 
 /*
@@ -14,7 +14,8 @@ import { anligaDon, anlikOf, kutuyaYaz, odaktakiAnlik, type KutuAnligi } from ".
  * dinler. Okuyucu patlaması algılanınca olaylar yutulur ve odaktaki kutuya yazılmaz; okutma kesinleşince kutu patlamanın
  * başındaki değerine ve seçimine döner (ilk karakterler okuyucu olduğu anlaşılmadan düşmüş olabilir). İnsan yazımı olduğu
  * gibi kutuya düşer. Okutma biçim ve sağlama hanesiyle çözülür, aynı kodun kısa sürede tekrarı susturulur
- * (src/lib/barkod). Okununca kısa bip, okunamayınca pes iki ton ve titreşim (kapatılabilir).
+ * (src/lib/barkod). Ses ve titreşim ekranın yanıtıyla: kabulde kısa bip, okunamayınca, bulunamayınca ve katalogda yoksa pes iki
+ * ton (kapatılabilir; geri-bildirim.ts › sonucuBildir).
  *
  * Yalnız perakende şubede etkin olur (src/lib/barkod/etkin.ts okuyucuEtkin); `etkin` false iken hiçbir dinleyici kurulmaz.
  * DataWedge'in dize biçimi tuş olayı göndermez (metin odaktaki kutuya tek seferde girer): onu okutma kutusu karşılar
@@ -46,9 +47,10 @@ export interface BarkodOkuyucuSecenekleri {
   etkin: boolean;
   /** Ekran hazır olana kadar okunanların biriktiği sıra (geri-bildirim.ts › sonucuBildir) */
   bekletilen?: Bekletilen;
-  onOkut: (okutma: Okutma) => void;
+  /** Okutma geldi. Ekranın yanıtı sesi seçer (src/lib/barkod/yanit.ts); ürünü sunucuda arayan ekran söz döndürür */
+  onOkut: (okutma: Okutma) => KameraOkutDonusu;
   /** Okunamadı (EAN/UPC sağlama hanesi tutmadı ya da metin barkod olamaz) */
-  onHata?: (hata: OkutmaHatasi) => void;
+  onHata?: (hata: OkutmaHatasi) => KameraOkutDonusu;
   /** Okunamayan kodu ekran katalogdan tanıyor mu: tanınan kod okutma sayılır (geri-bildirim.ts › taninanOkutma) */
   taniyor?: (kod: string) => boolean;
   /** Ekran şu an okutma yazmıyor: hata sesi çalar, `onOkut` nedenini yazar */

@@ -357,6 +357,7 @@ function under(pathname: string, base: string): boolean {
  *   artık sayfadır, yönlenmez; eski `?kaldirildi=vergi` notu kalktı (eski bağlantıda not çıkmaz).
  * - Kâr & ödemeler › Mutabakat (banka ve tedarikçi ekstresi, POS hakediş) ve sekmeleri (28 Kasım 2026, sahibin isteği;
  *   yüklenen ekstreler silinmedi): Kâr & ödemeler'in ana ekranı Gelir-gider, kısa notla (`?kaldirildi=mutabakat`).
+ * - Satış tahmini (Kasım 2026'da kaldırıldı): ana ekran.
  * - Kafe › Özel günler (4 Aralık 2026, L5; satırlar silinmedi): Kasa raporu'nun kapalı günler bölümü (`#kapali-gunler`:
  *   yönetici ve müdürde İleri tarihli kapalı günler, personelde Kapalı gün bildirimlerim). Her rol Kasa raporu'nu açar;
  *   sayfa da (src/app/panel/ozel-gunler/page.tsx) aynı yere yönlendirir.
@@ -370,6 +371,7 @@ export const RETIRED_PATHS: readonly { path: string; target: string }[] = [
   { path: "/panel/vergi/demirbas", target: "/panel/vergi" },
   { path: "/panel/vergi/kurallar", target: "/panel/vergi" },
   { path: "/panel/mutabakat", target: "/panel/gelir-gider?kaldirildi=mutabakat" },
+  { path: "/panel/tahmin", target: "/panel" },
   { path: "/panel/ozel-gunler", target: "/panel/kasa#kapali-gunler" },
   { path: "/panel/muhasebe", target: "/panel/ayarlar#muhasebe" },
 ];

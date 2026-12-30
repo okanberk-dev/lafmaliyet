@@ -50,21 +50,6 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 **Behaviour.** The missing product, ingredient, price-suggestion and invoice-link cards (`urun_kapali_tut`, `zam_uyarisini_kapat`, `urun_ac`, `kasaya_islendi`, `hammadde_*`, `fiyat_*`, `fatura_okut`, `parasut_hammadde_degil`) with the limits in the table. The remaining cards (:707-758) are a later part of the same shape: cash plan and fixed cost first, checklists and karaoke next, view cards last.
 **Tests first.** As T24. No migration.
 
-### T31 `panel-metin-kucukler` (PANEL, medium, risk low)
-Small independent corrections in one PR:
-1. The cafe's name is written into prompts and account mails: `invoice-reading.ts:136`, `product-match-ai.ts:200`, `ai/assistant/prompt.ts:100,179`, `hesap-eposta-metin.ts:150,223,254`, `email-kit.ts`. Use the branch's or business's own name; for the two cafes the text stays byte-identical.
-2. `src/app/not-found.tsx` always shows the old mark.
-3. `src/components/magaza/toplu-islem.tsx`: hint to the till's label screen after a bulk price change ([etiket.md](etiket.md), P2). After T13 the list is called "Fiyatı değişenler".
-4. The old address `/panel/tahmin` redirects [verify].
-5. Month-end card says for how many days a report is missing [verify].
-6. The weekly mail result shows a foreign branch's error (`src/server/weekly/send.ts:239-313`) [verify].
-7. `LARGE_RECEIPT` in `src/lib/photo-read/receipt.ts:64,177` is a lira figure: use a limit by currency.
-8. The scanner gives the low tone for an unknown barcode (`src/components/barkod/geri-bildirim.ts:64`): ask the screen before the tone. Try the scan screens with a simulated handheld (fast key presses ending in Enter) before and after.
-9. `src/lib/dil/taslak-sayi.ts` (`cevir`): a number that can be read two ways in English ("1.234") keeps its text when the reader switches to
-   Turkish with the form open, and is then read as 1234 without a question. In Settings the box empties (0.182.0). Decide per screen: a
-   count box must never lose what was typed, so there it should ask, not empty.
-**Tests first.** One per point. No migration.
-
 ### T33 `belgeler-guncel` (PANEL docs, medium, risk low)
 Correct every line of "Stale notes" below, print the day-close guide again with `scripts/gun-sonu-rehberi.ts` (step 7 changed with kasa PR 347), then `npm run asistan:bilgi`. No version, no code. Correct from the code, not from another document.
 

@@ -1,13 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { OTURUM_DILI_CEREZI } from "@/lib/dil/cerez";
+import { MARKA_CEREZI } from "@/lib/marka-cerez";
 import { canOpen, homeFor, REMOVED_PARAM, retiredRedirect } from "@/lib/roles";
 import { isYonetimHost, konsolOturumYolu, konsolYolu, YANLIS_ADRES, YONETIM_GIRIS, YONETIM_OTURUM_BITTI, YONETIM_YOLU } from "@/lib/yonetim-host";
 import { COOKIE_BASE, expiredLoginQuery, LEGACY_COOKIES, readCookie, SESSION_COOKIE, sessionMark, verifySession, verifyYonetim, YONETIM_COOKIE } from "@/server/auth/session";
 
-/** Biten oturumun dili sonraki kişiye kalmaz (docs/DIL.md › Ortak cihaz); çerezi olmayan istekte yanıt aynı */
+/** Biten oturumun dili ve markası sonraki kişiye kalmaz (docs/DIL.md › Ortak cihaz); çerezi olmayan istekte yanıt aynı */
 function dilAynasiniSil(request: NextRequest, res: NextResponse) {
   if (request.cookies.has(OTURUM_DILI_CEREZI)) res.cookies.set(OTURUM_DILI_CEREZI, "", { path: "/", maxAge: 0 });
+  if (request.cookies.has(MARKA_CEREZI)) res.cookies.set(MARKA_CEREZI, "", { path: "/", maxAge: 0 });
 }
 
 // İyimser kontrol: imzası geçerli oturum çerezi yoksa panel sayfalarına girilmez.

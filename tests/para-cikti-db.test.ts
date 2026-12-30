@@ -568,6 +568,35 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
     }
   });
 
+  test("(a) Nairobi'nin haftalık özeti gidemezse sabah işinin adımı şubenin adıyla söyler; işletme geneli özet yine gider", async () => {
+    const { runWeeklyStep } = await import("../src/server/weekly/send");
+    const { weeklyStep } = await import("../src/lib/weekly/core");
+    const gun = new Date("2026-12-07T08:10:00+03:00");
+    const eski = process.env.VERCEL_ENV;
+    const gercek = globalThis.fetch;
+    process.env.VERCEL_ENV = "production";
+    mock.timers.setTime(gun.getTime());
+    globalThis.fetch = (async (u: string | URL | Request, init?: RequestInit) =>
+      String(init?.body ?? "").includes('"subject":"Nairobi: ') ? Response.json({ name: "validation_error", message: "Invalid `to` field." }, { status: 422 }) : gercek(u, init)) as typeof fetch;
+    try {
+      const r = await runWeeklyStep(gun, { deadlineAt: Date.now() + 52_000 });
+      assert.equal(r.status, "sent", JSON.stringify(r));
+      assert.deepEqual(r.subeler?.map((x) => [x.ad, x.sonuc.status]), [["Nairobi", "retry"]]);
+      assert.match(weeklyStep(r)?.error ?? "", /^Nairobi: .+; salı sabahı yeniden denenecek$/);
+      // Ertesi gün şube de gider: adım yazılmaz
+      globalThis.fetch = gercek;
+      const sali = new Date("2026-12-08T08:10:00+03:00");
+      mock.timers.setTime(sali.getTime());
+      const iki = await runWeeklyStep(sali, { deadlineAt: Date.now() + 52_000 });
+      assert.deepEqual([iki.status, iki.subeler?.map((x) => x.sonuc.status), weeklyStep(iki)], ["skip", ["sent"], undefined]);
+    } finally {
+      globalThis.fetch = gercek;
+      mock.timers.setTime(SIMDI.getTime());
+      if (eski === undefined) delete process.env.VERCEL_ENV;
+      else process.env.VERCEL_ENV = eski;
+    }
+  });
+
   test("(a) PN09-eksik haftalık: Nairobi'nin haftalık özeti sabah e-postasının bildirdiği kontrol listesini yinelemez; şubenin kendi özeti varsa şube ekli anahtara bakar", async () => {
     const { buildForeignWeekly, buildWeekly } = await import("../src/server/weekly/collect");
     const { loadForeignDigestExtras } = await import("../src/server/notify/digest-extras");

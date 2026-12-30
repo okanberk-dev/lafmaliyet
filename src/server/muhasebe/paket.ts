@@ -11,6 +11,7 @@ import { iadelerOf, iadeVar } from "@/lib/asilpos/iadeler";
 import { dateTR, money } from "@/lib/format";
 import { sumKurus } from "@/lib/money";
 import { invoiceSourceLabel } from "@/lib/import-labels";
+import { kapsamMarkasi } from "@/lib/kapsam-markasi";
 import { roundedPurchaseVat, roundedPurchaseWithheld } from "@/lib/kdv";
 import { SHARED_LABEL, UNASSIGNED_LABEL } from "@/lib/invoice-branch";
 import { categoryName, datasetCategories } from "@/lib/invoice-categories";
@@ -125,6 +126,8 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
     month,
     scope: kapsamAdi(scope, branches),
     ...(tumuMu(scope) ? {} : { branchFile: true }),
+    // Yalnız mağazada yazılır: kafelerin verisi ve dosyası bayt bayt aynı kalır (para altını)
+    ...(kapsamMarkasi(scope, branches) === "asil" ? { marka: "asil" as const } : {}),
     createdAt: now,
     closed: closed ? { at: closed.at, by: closed.by } : null,
     // Ayın yuvarlama kuralı (EX1 PR 11c): tek kuruş ayında toplamlar tamsayı kuruşta, sürüm 1 ayında bugünkü gibi
@@ -205,5 +208,5 @@ export async function loadPackageData(month: string, now = new Date(), scope: Br
 export async function packageFile(month: string, now = new Date(), scope: BranchScope = ALL_BRANCHES): Promise<{ data: PackageData; bytes: Uint8Array; filename: string }> {
   const data = await loadPackageData(month, now, scope);
   const buffer = await buildPackageWorkbook(data).xlsx.writeBuffer();
-  return { data, bytes: new Uint8Array(buffer as ArrayBuffer), filename: packageFileName(month, tumuMu(scope) ? null : scope) };
+  return { data, bytes: new Uint8Array(buffer as ArrayBuffer), filename: packageFileName(month, tumuMu(scope) ? null : scope, data.marka) };
 }

@@ -19,6 +19,13 @@ export const belirsizMi = (v: OkunanSayi): v is BelirsizSayi => typeof v === "ob
 /** Belirsiz yazım boş sayılır (sayının olduğu yerde ayrıca uyarı gösterilir) */
 export const sayiYa = (v: OkunanSayi): number | null => (belirsizMi(v) ? null : v);
 
+/**
+ * Yanıt bekleyen yazımın işareti: İngilizcede iki türlü okunan "1.250" Türkçe forma "1.250?" gelir (taslak-sayi.ts). Yazılan
+ * kaybolmaz, sayı da sayılmaz; kutu sorar
+ */
+export const SORU_ISARETI = "?";
+export const soruluYazim = (raw: string | number | null | undefined): boolean => typeof raw === "string" && /^[^.]*\d\.\d{3}[^.\d]*\?\s*$/.test(raw);
+
 export interface OrtakBicim {
   num: (v: number | null | undefined, digits?: number, minDigits?: number) => string;
   pct: (v: number | null | undefined, digits?: number) => string;
@@ -83,10 +90,10 @@ export const ORTAK_TR: OrtakBicim = Object.freeze<OrtakBicim>({
   tarih: dateTR,
   tarihSaat: dateTimeTR,
   sayiOku: parseNumberTR,
-  tutarOku: parseNumberTR,
+  tutarOku: (raw) => (soruluYazim(raw) ? { hata: "belirsiz" } : parseNumberTR(raw)),
   yuzdeOku: parsePercentInput,
-  adetOku: parseCount,
-  miktarOku: (raw) => parseNumberTR(raw),
+  adetOku: (raw, unit) => (soruluYazim(raw) ? { hata: "belirsiz" } : parseCount(raw, unit)),
+  miktarOku: (raw) => (soruluYazim(raw) ? { hata: "belirsiz" } : parseNumberTR(raw)),
   sayiGirdisi: trGirdi,
   yuzdeGirdisi: formatPercentInput,
   adetGirdisi: countText,

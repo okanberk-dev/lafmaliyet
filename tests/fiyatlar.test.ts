@@ -771,7 +771,7 @@ test("panel → site yazımı: önce site, sonra tek işlemde yazım ve geçmiş
   assert.match(push, /const failure: PushFailure = \{ kind: "http", status: res\.status, field: errorField\(res\.json\), error: errorCode\(res\.json\), message: errorMessage\(res\.json\) \};/);
   assert.match(push, /throw new UserError\(pushFailureMessage\(failure, consequence\), \{ cause: failure \}\);/);
   // Panelde yazım da koşullu: okumadan sonra fiyat değiştiyse ya da ürün siteye bağlandıysa yazılmaz (denetim E-11)
-  const local = write.slice(write.indexOf("} else {"), write.indexOf("recordPriceChange("));
+  const local = write.slice(write.indexOf("await lockMenu(tx)"), write.indexOf("await recordPriceChange("));
   assert.match(local, /abs\(\$\{s\.products\.price\} - \$\{before\.price\}\) < 0\.005/);
   assert.match(local, /before\.siteMenuId \? eq\(s\.products\.siteMenuId, before\.siteMenuId\) : isNull\(s\.products\.siteMenuId\)/);
   assert.match(local, /throw new PriceChangedError\(priceChangedText\(cur\.price\), cur\.price\);/);
