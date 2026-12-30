@@ -953,10 +953,11 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   varsa Sıfırla onu bekler. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
 - **Bölüm sayımında da sorulur** (0.198.0): kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da değiştirir. Çıkan malın sorusu
   orada başkadır, çünkü mal sayılmayan bir bölümden de çıkmış olabilir. Ayrıntısı §16 › Bölüm sayımı › Okutulduktan sonra tamamlanan belge.
-- **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
-  - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
-    düzeltilince geçer.
-  - Kasanın saati belge ile sayımın yanıtı arasında geri ya da ileri alınırsa belgenin "sayımdan önce mi" bilgisi yanlış olabilir.
+- **Eski iki sınır kasa 0.139.1 ile kapandı** (daha eski kasada sürer):
+  - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa sayım yine onaylanır; yalnız farkı yazılamayan ürünün
+    satırları uygulanmaz ve ürünün kodu düzeltilip yeniden sayılır. Nedeni ("kasada başka bir ürünle aynı") panel 0.202.1 ve kasa 0.141.2 yazar.
+  - Kasanın saati belge ile sayımın yanıtı arasında değişse de belgenin "sayımdan önce mi" bilgisi doğru kalır; çok seyrek kalan hâller
+    kasanın `docs/KALANLAR.md`'sindedir.
 - **Sayım onaylandıktan sonra tamamlanan belge** sorulmaz: kasa malı o anda girmiş ya da çıkmış sayar. **Tamamla penceresi uyarır**
   (`sayilanYerler`, `src/server/perakende/stok-belgesi.ts`): belge açıldıktan sonra ürünleri aynı yerde sayıldıysa ve sayım onaylandıysa kaç
   ürün olduğunu, yeri ve sayımın numarasını yazar; sayılırken mal oradaydıysa tamamlayınca iki kez gireceğini (çıkış ucunda iki kez

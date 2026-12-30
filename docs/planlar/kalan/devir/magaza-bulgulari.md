@@ -32,8 +32,6 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 
 ## Bilinen sınırlar, ayrı işler
 
-- **Kasa işi K1:** kasadaki tek ürün, panelde iki ürünün barkoduyla stok kodunu taşıyorsa sayım her onayda yeniden hesaplanır. **Kasa işi K2:** belge ile sayımın
-  yanıtı arasında kasanın saati değişirse belgenin "sayımdan önce" bilgisi yanlış olabilir. İkisi de kasa sürümü ister (docs/MAGAZA-STOK.md §11 "Kalan sınırlar").
 - "Sayımları topla": tek ürünün gelen adedi hem sayılmış hem sayılmamış rafa bölündüyse iki yanıt da tutmaz, o raf yeniden sayılır. Belgenin ürünleri 0.202.0'dan beri tek tek yanıtlanır (docs/MAGAZA-STOK.md §16).
 - "Sayımları topla": sayımın onayında stok çıkışına ya da giden transfere verilen yanıt, onayda gösterilmeyen (kasada olmayan, kodu sonradan tanınan) ürüne de geçer; gelen malda
   0.202.0'dan beri geçmez. O ürün aslında sayımdan sonra çıktıysa toplam çıkan kadar fazla yazılır; bölümü yeniden saymak düzeltir. Çok seyrek: hem kasada kaydı olmayan hem çıkışı sayımdan sonra tamamlanan ürün gerekir.
