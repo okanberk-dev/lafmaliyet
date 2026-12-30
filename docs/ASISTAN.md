@@ -374,7 +374,7 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   yanıtlar kısa tutulur). Fiyat: milyon token başına girdi 2 $, çıktı 10 $, önbellekten okuma 0,10 $.
 - Sabit kısım (yönergeler, ekran listesi, kavramlar, araç tanımları) her istekte aynıdır ve önbellekten okunur; bir
   sorunun araç turları da önceki turu önbellekten okur.
-- Sabit önek (61 araç tanımı ve sistem istemi) yaklaşık 96 bin karakterdir (Türkçe ve JSON; sistem istemi ~25 bini).
+- Sabit önek (67 araç tanımı ve sistem istemi) yaklaşık 104 bin karakterdir (Türkçe ve JSON; sistem istemi ~25 bini).
   Token ve tutarlar bu karakter sayısından **tahmindir, ölçülmedi** (anahtarsız ortamda `count_tokens` çağrılamadı):
   yaklaşık 28–33 bin token. Var olan hatırlatıcı, fatura ve kasadan alım kartlarının beş aracı öneki ~86 bin karakterden %7
   büyüttü; ilk soruya tahminen ≈ 0,005 $ ekler (öncesi ≈ 0,08–0,10 $). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre

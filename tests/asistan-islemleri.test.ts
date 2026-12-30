@@ -55,7 +55,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 40);
+  assert.equal(OP_SPECS.length, 52);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -144,12 +144,14 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     // Personel kartları (AS1-5): dar eylemler; saveStaff değil
     costs: ["endStaff", "hireStaff", "restoreStaffPay", "setStaffPay"],
     expenses: ["saveExpenseEntry"],
-    ingredients: ["setIngredientEstimate", "updateIngredientPrice"],
+    ingredients: ["saveIngredient", "setIngredientActive", "setIngredientEstimate", "updateIngredientPrice"],
+    "invoice-readings": ["readHoldInvoice"],
     invoices: ["confirmInvoices", "restoreInvoicePayment", "setInvoiceCategory", "setInvoicePayment"],
     log: ["logActivity"],
-    "menu-status": ["setSoldOut"],
-    parasut: ["saveProductLink"],
-    products: ["updateProductPrice"],
+    "menu-status": ["holdSoldOut", "setSoldOut"],
+    parasut: ["ignoreProduct", "saveProductLink", "unignoreProduct"],
+    "price-holds": ["approvePriceHold", "rejectPriceHold", "undoPriceHold"],
+    products: ["acknowledgePriceAlert", "createProduct", "updateProductPrice"],
     // Reçete satırı (AS1-5): öneri ve geri çekme; reçeteyi doğrudan yazan saveRecipe değil
     "recipe-requests": ["proposeRecipeChanges", "withdrawRecipeChange"],
     // T24: erteleme, vade ve sabit gider; hatırlatıcı silen deleteReminder ve ödemeyi geri alan undoRecentPaid yok

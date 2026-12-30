@@ -245,11 +245,13 @@ export function pendingProposalIssue(
   sizes: readonly ProductSize[],
   pending: readonly { name: string; size: ProductSize; by: string | null }[],
   then: string,
+  dil: Dil = "tr",
 ): string | null {
   const key = nameKey(name);
   if (!key) return null;
   const hit = pending.find((p) => sizes.includes(p.size) && nameKey(p.name) === key);
   if (!hit) return null;
+  if (dil === "en") return `There is a new product suggestion waiting for “${productSizeLabel(hit.name, hit.size, dil)}” ${hit.by === null ? "in another branch (visible under All)" : `from ${hit.by}`}: ${then}`;
   // Öbür şubenin önerisi (`by: null`, şube ayrımı): önereni yazılmaz, Onaylar'da o şube ya da Tümü seçiliyken görünür
   if (hit.by === null) return `“${productSizeLabel(hit.name, hit.size)}” için öbür şubede bekleyen yeni ürün önerisi var (Tümü'de görünür): ${then}`;
   return `“${productSizeLabel(hit.name, hit.size)}” için ${genitive(hit.by)} bekleyen yeni ürün önerisi var: ${then}`;

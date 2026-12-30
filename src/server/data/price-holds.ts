@@ -3,7 +3,9 @@ import "server-only";
 import { and, asc, desc, eq, gt, gte, inArray, ne } from "drizzle-orm";
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { type DilliMetin, dilli } from "@/lib/dil/hata";
 import { dateTR } from "@/lib/format";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { holdInScope, linkChange, livePct, newerInvoice } from "@/lib/price-hold";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { cafeCategory } from "@/server/invoice-category-where";
@@ -178,7 +180,7 @@ export async function pendingHoldSummary(
  * Bekleyen önerinin artık uygulanamayacağının nedeni (null: uygulanabilir): bağlantı değişti, kalem kalktı ya da daha yeni
  * fatura geldi. Onaylayan eylem öneriyi bu nedenle kapatır; asistanın kartı aynı denetimle hiç açılmaz. Yalnız okur
  */
-export async function staleHold(hold: Pick<typeof h.$inferSelect, "id" | "productKey" | "invoiceId" | "ingredientId" | "invoiceDate"> & Parameters<typeof linkChange>[0]): Promise<{ note: string; message: string } | null> {
+export async function staleHold(hold: Pick<typeof h.$inferSelect, "id" | "productKey" | "invoiceId" | "ingredientId" | "invoiceDate"> & Parameters<typeof linkChange>[0]): Promise<{ note: string; message: DilliMetin } | null> {
   const [[link], [line], newer] = await Promise.all([
     getDb().select().from(s.parasutProductLinks).where(eq(s.parasutProductLinks.productKey, hold.productKey)).limit(1),
     getDb()
@@ -193,10 +195,10 @@ export async function staleHold(hold: Pick<typeof h.$inferSelect, "id" | "produc
   ]);
   const changed = linkChange(hold, link);
   return changed
-    ? { note: changed, message: "Paraşüt bağlantısı değişti; bu öneri geçersiz oldu." }
+    ? { note: changed, message: dilli(kararHata, (m) => m.oneriBaglanti) }
     : !line
-      ? { note: "Faturadaki kalem artık yok", message: "Faturadaki kalem artık yok (fatura kafe dışına taşınmış olabilir); bu öneri geçersiz oldu." }
+      ? { note: "Faturadaki kalem artık yok", message: dilli(kararHata, (m) => m.oneriKalemYok) }
       : newer
-        ? { note: "Daha yeni fatura geldi", message: `Bu hammaddenin daha yeni bir faturası var (${newer.supplier} ${dateTR(newer.date)}); bu öneri geçersiz oldu.` }
+        ? { note: "Daha yeni fatura geldi", message: dilli(kararHata, (m) => m.oneriYeniFatura(newer.supplier, dateTR(newer.date))) }
         : null;
 }

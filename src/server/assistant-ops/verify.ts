@@ -86,17 +86,23 @@ async function money(branchId: string | null | undefined, dil: Dil): Promise<(n:
 
 // ---------------------------------------------------------------- Tükendi / satışa aç
 
+/**
+ * Site yazdı ama yanıtı okunamadı (push.ts applyPushed): kopya eski kalır, panelin satırı yazılmıştır. Bu fark değil,
+ * doğrulanamayan yazımdır
+ */
+async function siteYanitiOkundu(siteMenuId: string, satista: boolean): Promise<void> {
+  const rows = await db().select({ showOnMenu: s.products.showOnMenu }).from(s.products).where(and(eq(s.products.siteMenuId, siteMenuId), eq(s.products.active, true)));
+  // dil-sabit: sunucu kaydı
+  if (rows.some((r) => r.showOnMenu === satista)) throw new Error("site yanıtı okunamadı");
+}
+
 const soldOut: OpVerifier<{ siteMenuId: string; soldOut: boolean }, unknown> = async (args, _before, ctx) => {
   const { m, o, e, diff, missing } = yazi(ctx.dil);
   const item = (await readSiteSnapshot()).items.find((i) => i.id === args.siteMenuId);
   if (!item) return missing(m.siteKalemi);
   const state = (active: boolean) => (active ? o.tukendi.satista : o.tukendi.tukendi);
   if (item.isActive === !args.soldOut) return [];
-  // Site yazdı ama yanıtı okunamadı (push.ts applyPushed): kopya eski kalır, panelin satırı yazılmıştır. Bu fark değil,
-  // doğrulanamayan yazımdır
-  const rows = await db().select({ showOnMenu: s.products.showOnMenu }).from(s.products).where(and(eq(s.products.siteMenuId, args.siteMenuId), eq(s.products.active, true)));
-  // dil-sabit: sunucu kaydı
-  if (rows.some((r) => r.showOnMenu === !args.soldOut)) throw new Error("site yanıtı okunamadı");
+  await siteYanitiOkundu(args.siteMenuId, !args.soldOut);
   return { diffs: diff(e.durum, state(item.isActive), state(!args.soldOut)), undo: { soldOut: args.soldOut, isActive: item.isActive } };
 };
 
@@ -631,13 +637,14 @@ const keepSoldOut: OpVerifier<{ siteMenuId: string }, unknown> = async (args, _b
   const { kapali } = urunKartMetin(ctx.dil ?? "tr");
   const now = await kalemDurumu(args.siteMenuId);
   if (!now) return missing(m.siteKalemi);
+  if (now.isActive) await siteYanitiOkundu(args.siteMenuId, false);
   return diff(e.durum, now.isActive ? o.tukendi.satista : o.tukendi.tukendi, kapali.durum, !now.isActive && now.isaret === null);
 };
 
 const priceAlertClose: OpVerifier<{ productId: number }, { cost: number }> = async (args, before, ctx) => {
   const { same } = yazi(ctx.dil);
   const now = await zamKaydi(args.productId);
-  return same(urunKartMetin(ctx.dil ?? "tr").etiket.zam, now !== null && near(now.cost, before.cost));
+  return { diffs: same(urunKartMetin(ctx.dil ?? "tr").etiket.zam, now !== null && near(now.cost, before.cost)), undo: { at: now?.at ?? null } };
 };
 
 const productAdd: OpVerifier<{ name: string; size: string; categoryId: number; price: number; copyFromId: number | null }, unknown> = async (args, _before, ctx) => {
@@ -656,17 +663,20 @@ const productAdd: OpVerifier<{ name: string; size: string; categoryId: number; p
   ];
 };
 
+/** Geri al'ın baktığı an, okunan satırınki: kart farkı gösterdiyse Geri al o değerden döner */
+const okunanAn = (r: { updatedAt: Date }) => ({ updatedAt: r.updatedAt.toISOString() });
+
 const ingredientEstimate: OpVerifier<{ ingredientId: number; isEstimate: boolean }, unknown> = async (args, _before, ctx) => {
   const { e, diff, yesNo, missing } = yazi(ctx.dil);
   const now = await hammaddeKaydi(args.ingredientId);
-  return now ? diff(e.tahmini, yesNo(now.isEstimate), yesNo(args.isEstimate)) : missing(urunKartMetin(ctx.dil ?? "tr").fark.hammadde);
+  return now ? { diffs: diff(e.tahmini, yesNo(now.isEstimate), yesNo(args.isEstimate)), undo: okunanAn(now) } : missing(urunKartMetin(ctx.dil ?? "tr").fark.hammadde);
 };
 
 const ingredientActive: OpVerifier<{ ingredientId: number; active: boolean }, unknown> = async (args, _before, ctx) => {
   const { diff, yesNo, missing } = yazi(ctx.dil);
   const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
   const now = await hammaddeKaydi(args.ingredientId);
-  return now ? diff(et.aktif, yesNo(now.active), yesNo(args.active)) : missing(fark.hammadde);
+  return now ? { diffs: diff(et.aktif, yesNo(now.active), yesNo(args.active)), undo: okunanAn(now) } : missing(fark.hammadde);
 };
 
 /** Hammaddenin kartta yazılan alanları kayıttakiyle aynı mı (kategori ve sayım grubu anahtarla karşılaştırılır, adı gösterilmez) */
@@ -685,7 +695,7 @@ function hammaddeFarki(now: typeof s.ingredients.$inferSelect, beklenen: { name?
 
 const ingredientEdit: OpVerifier<{ ingredientId: number; yeni: Parameters<typeof hammaddeFarki>[1] }, unknown> = async (args, _before, ctx) => {
   const now = await hammaddeKaydi(args.ingredientId);
-  return now ? hammaddeFarki(now, args.yeni, ctx.dil) : yazi(ctx.dil).missing(urunKartMetin(ctx.dil ?? "tr").fark.hammadde);
+  return now ? { diffs: hammaddeFarki(now, args.yeni, ctx.dil), undo: okunanAn(now) } : yazi(ctx.dil).missing(urunKartMetin(ctx.dil ?? "tr").fark.hammadde);
 };
 
 const ingredientAdd: OpVerifier<{ name: string; category: string; supplier: string | null; packageDesc: string | null; countGroup: string | null; packagePrice: number; packageSize: number; unit: string; vatRate: number; isEstimate: boolean; countUnit: string | null }, unknown> = async (args, _before, ctx) => {
@@ -708,12 +718,13 @@ const holdApprove: OpVerifier<{ holdId: number }, { packagePrice: number; packag
   const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
   const now = await oneriKaydi(args.holdId);
   if (!now) return missing(fark.oneri);
-  return [
+  const diffs = [
     ...same(et.karar, now.status === "approved"),
     ...diff(e.paketFiyati, tl(now.packagePrice, 2), tl(before.packagePrice, 2), near(now.packagePrice, before.packagePrice)),
     ...diff(e.paket, miktar(now.packageSize, now.unit), miktar(before.packageSize, now.unit)),
     ...diff(e.tahmini, yesNo(now.isEstimate), yesNo(false)),
   ];
+  return { diffs, undo: { at: now.decidedAt } };
 };
 
 const holdReject: OpVerifier<{ holdId: number; ingredientId: number; stopUpdates: boolean }, { simdiFiyat: number }> = async (args, before, ctx) => {
@@ -722,11 +733,12 @@ const holdReject: OpVerifier<{ holdId: number; ingredientId: number; stopUpdates
   const now = await oneriKaydi(args.holdId);
   if (!now) return missing(fark.oneri);
   const [bag] = await db().select({ acik: s.parasutProductLinks.updatePrice }).from(s.parasutProductLinks).where(eq(s.parasutProductLinks.productKey, now.productKey)).limit(1);
-  return [
+  const diffs = [
     ...same(et.karar, now.status === "rejected"),
     ...diff(e.paketFiyati, tl(now.packagePrice, 2), tl(before.simdiFiyat, 2), near(now.packagePrice, before.simdiFiyat)),
     ...same(et.guncelleme, bag?.acik === !args.stopUpdates),
   ];
+  return { diffs, undo: { at: now.decidedAt } };
 };
 
 const holdReopen: OpVerifier<{ holdId: number }, unknown> = async (args, _before, ctx) => {
@@ -739,12 +751,12 @@ const holdReopen: OpVerifier<{ holdId: number }, unknown> = async (args, _before
 const holdRead: OpVerifier<{ invoiceId: number; productKey: string }, unknown> = async (args, _before, ctx) => {
   const r = s.invoiceReadings;
   const [now] = await db().select({ status: r.status }).from(r).where(and(eq(r.invoiceId, args.invoiceId), eq(r.productKey, args.productKey))).limit(1);
-  return now?.status === "ok" ? [] : [urunKartMetin(ctx.dil ?? "tr").fark.okuma];
+  return now?.status === "ok" ? [] : yazi(ctx.dil).missing(urunKartMetin(ctx.dil ?? "tr").fark.okuma);
 };
 
 const productIgnore: OpVerifier<{ productKey: string }, unknown> = async (args, _before, ctx) => {
-  const { same } = yazi(ctx.dil);
-  return same(urunKartMetin(ctx.dil ?? "tr").etiket.bekleyen, (await degilIsareti(args.productKey)) !== null);
+  const at = await degilIsareti(args.productKey);
+  return { diffs: yazi(ctx.dil).same(urunKartMetin(ctx.dil ?? "tr").etiket.bekleyen, at !== null), undo: { at } };
 };
 
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {

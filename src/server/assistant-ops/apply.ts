@@ -1286,7 +1286,9 @@ const holdApprove: OpApplier<KararArgs, unknown> = {
     const r = await approvePriceHold(args.holdId);
     return notOk(r) ? r : { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.onaylandi(r.data.name), undo: await kararAni(args.holdId) };
   },
-  undo: (args, _before, data, ctx) => kararGeri(args, data, ctx.dil),
+  async undo(args, _before, data, ctx) {
+    return kararGeri(args, data, ctx.dil);
+  },
 };
 
 const holdReject: OpApplier<KararArgs & { stopUpdates: boolean; note: string | null }, unknown> = {
@@ -1294,7 +1296,9 @@ const holdReject: OpApplier<KararArgs & { stopUpdates: boolean; note: string | n
     const r = await rejectPriceHold({ id: args.holdId, stopUpdates: args.stopUpdates, note: args.note });
     return notOk(r) ? r : { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.reddedildi(r.data.name), undo: await kararAni(args.holdId) };
   },
-  undo: (args, _before, data, ctx) => kararGeri(args, data, ctx.dil),
+  async undo(args, _before, data, ctx) {
+    return kararGeri(args, data, ctx.dil);
+  },
 };
 
 const holdReopen: OpApplier<KararArgs, unknown> = {
@@ -1309,7 +1313,9 @@ const holdRead: OpApplier<KararArgs & { yeniden: boolean }, unknown> = {
     const r = await readHoldInvoice({ id: args.holdId, mode: args.yeniden ? "force" : "manual" });
     if (notOk(r)) return r;
     // ok: true başarı değil: okunuyor ya da okunamadı da böyle döner
-    return r.data.status === "ok" ? { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.okundu, undo: null } : fail(r.data.message);
+    const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
+    if (r.data.status === "ok") return { ok: true, message: m.okundu, undo: null };
+    return fail(r.data.status === "busy" ? m.okunuyor : m.okunamadi(r.data.message));
   },
 };
 

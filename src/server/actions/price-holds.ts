@@ -4,7 +4,9 @@ import { and, eq } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli } from "@/lib/dil/hata";
 import { dateTR } from "@/lib/format";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { bulkPrice } from "@/lib/supplier-prices";
 import { requireAdmin } from "@/server/auth/dal";
 import { newerPriceInvoice, staleHold, supersedeHolds } from "@/server/data/price-holds";
@@ -21,8 +23,8 @@ const h = s.ingredientPriceHolds;
 
 /** Karar bu kadar gün geri alınabilir (kartın "Son kararlar"ı 3 günü gösterir, bildirimde de Geri al var) */
 const UNDO_DAYS = 30;
-const NOT_PENDING = "Bu fiyat önerisi artık geçerli değil; sayfayı yenileyin.";
-const NEW_PENDING = "Bu hammadde için yeni bir fiyat önerisi var; önce onu karara bağlayın.";
+const NOT_PENDING = dilli(kararHata, (m) => m.oneriGecersiz);
+const NEW_PENDING = dilli(kararHata, (m) => m.oneriYenisiVar);
 
 /**
  * Karardan sonra alınan miktar yeniden hesaplanır: bekleyen fiyatın bağlantısının faturaları alınan miktara ve stok
@@ -74,7 +76,7 @@ export async function approvePriceHold(id: number) {
       const [cur] = await tx.select().from(h).where(eq(h.id, hid)).for("update");
       if (!cur || cur.status !== "pending") throw new UserError(NOT_PENDING);
       const [ing] = await tx.select().from(s.ingredients).where(eq(s.ingredients.id, cur.ingredientId)).for("update");
-      if (!ing) throw new UserError("Hammadde bulunamadı; sayfayı yenileyin.");
+      if (!ing) throw new UserError(dilli(kararHata, (m) => m.hammaddeYok));
       const now = new Date();
       await tx
         .update(s.ingredients)
@@ -174,24 +176,23 @@ export async function undoPriceHold(id: number) {
     const done = await db
       .transaction(async (tx) => {
         const [cur] = await tx.select().from(h).where(eq(h.id, hid)).for("update");
-        if (!cur || (cur.status !== "approved" && cur.status !== "rejected")) throw new UserError("Bu karar artık geri alınamaz; sayfayı yenileyin.");
-        if (!cur.decidedAt || Date.now() - cur.decidedAt.getTime() > UNDO_DAYS * 86_400_000) throw new UserError(`Karar ${UNDO_DAYS} günden eski; geri alınamaz. Hammaddeler'den elle düzeltin.`);
+        if (!cur || (cur.status !== "approved" && cur.status !== "rejected")) throw new UserError(dilli(kararHata, (m) => m.kararGeriAlinmaz));
+        if (!cur.decidedAt || Date.now() - cur.decidedAt.getTime() > UNDO_DAYS * 86_400_000) throw new UserError(dilli(kararHata, (m) => m.kararEski(UNDO_DAYS)));
         const [other] = await tx.select({ id: h.id }).from(h).where(and(eq(h.ingredientId, cur.ingredientId), eq(h.status, "pending"))).limit(1);
         if (other) throw new UserError(NEW_PENDING);
         // Fiyatı artık daha yeni fatura belirliyor: yeniden bekleyen öneriye eşitleme bir daha bakmaz, onaylanırsa eski
         // faturanın fiyatı yenisinin üstüne yazılırdı
         const newer = await newerPriceInvoice(cur, tx);
         if (newer) {
-          const hint =
-            cur.status === "approved" ? " Hammaddeler'den elle düzeltin." : cur.stoppedUpdates ? " Kapatılan fiyat güncellemesini Paraşüt sayfasından açabilirsiniz." : "";
-          throw new UserError(`Bu karardan sonra daha yeni bir fatura geldi (${newer.supplier} ${dateTR(newer.date)}); geri alınamaz.${hint}`);
+          const yol = cur.status === "approved" ? "onay" : cur.stoppedUpdates ? "kapali" : "yok";
+          throw new UserError(dilli(kararHata, (m) => m.kararYeniFatura(newer.supplier, dateTR(newer.date), yol)));
         }
         const [ing] = await tx.select().from(s.ingredients).where(eq(s.ingredients.id, cur.ingredientId)).for("update");
-        if (!ing) throw new UserError("Hammadde bulunamadı; sayfayı yenileyin.");
+        if (!ing) throw new UserError(dilli(kararHata, (m) => m.hammaddeYok));
         let reopened = false;
         if (cur.status === "approved") {
           if (Math.abs(ing.packagePrice - cur.packagePrice) > 1e-9 || Math.abs(ing.packageSize - cur.packageSize) > 1e-9) {
-            throw new UserError("Fiyat sonradan değişti; geri alınamaz. Hammaddeler'den elle düzeltin.");
+            throw new UserError(dilli(kararHata, (m) => m.kararFiyatDegisti));
           }
           await tx
             .update(s.ingredients)

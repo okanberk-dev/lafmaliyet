@@ -3751,6 +3751,7 @@ const priceAlertClose: OpPreview<"zam_uyarisini_kapat", z.output<typeof zamArgs>
 
 const urunAcArgs = z.object({
   name: z.string().min(1).max(120),
+  // dil-sabit: kayıttaki değer
   size: z.enum(["M", "L", "Tek"]),
   categoryId: z.number().int().positive(),
   price: z.number().positive(),
@@ -3907,7 +3908,7 @@ const ingredientActive: OpPreview<"hammadde_aktiflik", z.output<typeof aktifArgs
     if (r.active === input.aktif) throw NO_CHANGE(`${cleanName(r.name)} zaten ${input.aktif ? "aktif" : "pasif"}`);
     if (!input.aktif) {
       // Eylemin kendi reddi: aktif bir üründe kullanılan hammadde pasif yapılmaz
-      const ret = passiveRefusal(r.name, (await activeProductsUsing(db(), [r.id])).get(r.id) ?? []);
+      const ret = passiveRefusal(r.name, (await activeProductsUsing(db(), [r.id])).get(r.id) ?? [], dil);
       if (ret) throw new ToolInputError(ret);
     }
     const listeye = input.aktif && r.countUnit ? [h.sayimAy(monthLabel(listedFromMonth(r.countFrom, currentMonthTR())))] : [];
@@ -3931,7 +3932,7 @@ const ingredientActive: OpPreview<"hammadde_aktiflik", z.output<typeof aktifArgs
   async stale(args, before, dil = "tr") {
     const bayat = await hammaddeBayat(args.ingredientId, before, dil);
     if (bayat || args.active) return bayat;
-    return passiveRefusal(before.name, (await activeProductsUsing(db(), [args.ingredientId])).get(args.ingredientId) ?? []);
+    return passiveRefusal(before.name, (await activeProductsUsing(db(), [args.ingredientId])).get(args.ingredientId) ?? [], dil);
   },
 };
 
@@ -4000,6 +4001,7 @@ const hammaddeAcArgs = z.object({
   unit: z.enum(["gr", "ml", "adet", "dilim"]),
   vatRate: z.number(),
   isEstimate: z.boolean(),
+  // dil-sabit: kayıttaki değer
   countUnit: z.enum(["KG", "LT", "ADET", "DİLİM"]).nullable(),
   countGroup: z.string().nullable(),
 });
