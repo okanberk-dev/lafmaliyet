@@ -12,13 +12,15 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 33 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 40 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
 `harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`,
 `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18), `sayim_miktari`, `aylik_ayar_degistir` (§ 1.19),
 `hatirlatici_duzenle`, `hatirlatici_ertele`, `hatirlatici_kapat`, `sabit_giderden_hatirlatici`, `fatura_vadesi_ertele`, `fatura_vadesi_ayarla`,
-`fatura_kategorisi`, `fatura_kontrol_edildi`, `kasadan_alim_gidere_yaz`, `kasadan_alim_listeden_cikar` (§ 2.4). Son onun sekizi modelin araç
-listesinde üç gruplu araçtadır: `hatirlatici_islemi`, `fatura_islemi`, `kasa_satiri_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
+`fatura_kategorisi`, `fatura_kontrol_edildi`, `kasadan_alim_gidere_yaz`, `kasadan_alim_listeden_cikar` (§ 2.4), `tedarikci_borcu_ekle`,
+`faturasiz_alim_odendi`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `faturasiz_alim_bekle`, `aday_fatura_ayri_alim`,
+`kasa_satiri_ayri_tut` (§ 2.5). Son on yedinin on üçü modelin araç listesinde dört gruplu araçtadır: `hatirlatici_islemi`,
+`fatura_islemi`, `kasa_satiri_islemi`, `faturasiz_alim_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
 `stok_donemi`, `stok_hareketleri`. Bir de kişinin tercihini hafızasına yazan `hafiza_ekle` (§ 1.21): panelin verisine dokunmadığı
@@ -413,7 +415,9 @@ işte ya da tek işlemin toplu hâlinde (vardiya) bugünkü araç kullanılır; 
   faturası "ödendi" yapılamaz (ikinci adımın kartı birincinin harcayacağı parayı yeniden sayar, "Hesaptan sayılacak … faturanın
   tamamı" derdi; ikinci adım onayda bayat düşer, yapılan ilk adım geri alınırdı). Asistana dönen metin birini tek kartla hazırlamasını, ya da kullanıcı biri ayrıca ödendi
   dediyse onu `ayricaOdendi` ile istemesini söyler. Önizleme bu kaydı kendisi verir (`keys`: "cari:<kart>", tek kart
-  saklamaz). Planın satırı ve adım satırları tek işlemde yazılır.
+  saklamaz). Tedarikçi ödemesi ve faturasız alımın ödenmesi kartın bütün açık kalemlerinden sayar ("acik:<kart>"): o hesabın
+  bir kalemini değiştiren adımla (ödenen ya da vadesi değişen fatura, ertelenen alım, ayrılan aday; `touches`) aynı planda
+  olmaz; iki böyle adım birlikte olur. Planın satırı ve adım satırları tek işlemde yazılır.
 - **Kart:** üstte "3 adımlı plan: …", "3 adım · plan #3f2a9c1b", şubeler, günler, bütün dış etkiler, planın geri alma yolu ve
   uyarısı; altında adımlar sırayla, her biri kendi kartının satırları (ilk 20 açık), **para etkisi** ve uyarılarıyla. Para
   etkisi adımın kendi önizlemesinin motorla hesapladığıdır (tek kartınkiyle bayt bayt aynı; adımlar arasında toplanmaz:
@@ -493,8 +497,9 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
   "(tutar yalnız kartta)" olur; para etkisi "Bordro maliyeti farkı kartta gösterildi (tutar yalnız kartta)". Kartın başlığı,
   seçenekleri, hata, bayatlık ve sonuç iletileri tutar taşımaz; doğrulamanın farkı yine yalnız kartta. (Kullanıcının sohbette
   yazdığı tutarı model zaten görür; sunucunun hesapladığı bordro maliyeti ve kayıttaki eski ücret gitmez.)
-- **Çift onay** (yüksek risk: `fatura_odendi`, `tedarikci_odemesi_ekle`, `personel_ise_giris`, `personel_ucret_degistir`): kart
-  yeniden yazılacak tutarları taşır (`confirmAmounts`: faturanın tutarı, ödemenin tutarı, net maaş ya da günlük ücret, yeni
+- **Çift onay** (yüksek risk: `fatura_odendi`, `tedarikci_odemesi_ekle`, `tedarikci_borcu_ekle`, `faturasiz_alim_odendi`,
+  `personel_ise_giris`, `personel_ucret_degistir`): kart yeniden yazılacak tutarları taşır (`confirmAmounts`: faturanın,
+  ödemenin ya da borcun tutarı, alımın kalanı, net maaş ya da günlük ücret, yeni
   ek ödeme). İlk Onayla tutar alanlarını açar ("Bu kart para ya da ücret yazar. Onaylamak için tutarı karttaki gibi yeniden
   yazın."; sol düğme Geri olur); ikinci Onayla yazılanlar kuruşu kuruşuna tutunca açılır ("12.500", "12500" ve "12.500,00"
   aynı; `op-contract.ts › typedAmountMatches`). Sunucu (`confirmOp`) planı tüketmeden önce yazılanları **saklı kartın**
@@ -696,7 +701,8 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 |---|---|---|
 | `hatirlatici_islemi` | `ertele`, `kapat` | hatirlatici_ertele, hatirlatici_kapat |
 | `fatura_islemi` | `vade_ertele`, `vade_ayarla`, `kategori`, `kontrol_edildi` | fatura_vadesi_ertele, fatura_vadesi_ayarla, fatura_kategorisi, fatura_kontrol_edildi |
-| `kasa_satiri_islemi` | `gidere_yaz`, `listeden_cikar` | kasadan_alim_gidere_yaz, kasadan_alim_listeden_cikar |
+| `kasa_satiri_islemi` | `gidere_yaz`, `listeden_cikar`, `ayri_tut` | kasadan_alim_gidere_yaz, kasadan_alim_listeden_cikar, kasa_satiri_ayri_tut |
+| `faturasiz_alim_islemi` | `ertele`, `vade`, `bekle`, `ayri_alim` | faturasiz_alim_ertele, faturasiz_alim_vadesi, faturasiz_alim_bekle, aday_fatura_ayri_alim |
 
 - **Grup yalnız araç listesindedir.** Sunucu `is` değerini ilk adımda karta çevirir (`islemeCevir`, `plan.ts`); rol, şema, önizleme,
   bayatlık, uygulama, doğrulama, Geri al, `assistant_ops.tool`, para listesi ve işlem geçmişi kartın kendi adıyladır. Çok adımlı
@@ -704,8 +710,8 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 - **Kartın bilmediği alan hatadır, yok sayılmaz:** "kapat" deyip süre de veren model isteği yanlış anlamıştır; alanların listesiyle
   döner. Eksik alan kartın kendi şemasından döner.
 - Araç ancak içindeki **her** kart role açıksa listelenir (müdürün listesi değişmedi). Yüksek riskli, çift onaylı kart gruba girmez.
-- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 58 araç ve yaklaşık 72 KB (gruplar olmasa 63 araç ve
-  yaklaşık 75 KB; T24'ten önce 53 araç ve 65 KB). Strict kümesi (§ 6, 11. not) değişmedi. Yeni kart eklenirken bu tavan bilerek
+- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 61 araç ve yaklaşık 76 KB (gruplar olmasa 70 araç;
+  T24'ten önce 53 araç ve 65 KB). Strict kümesi (§ 6, 11. not) değişmedi. Yeni kart eklenirken bu tavan bilerek
   yükseltilir.
 
 ---
@@ -791,14 +797,14 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
-| `tedarikci_odemesi_ekle` (**var**) | cari.ts:saveSupplierPayment | Yalnız id=null. method ∈ elden, havale, kart, çek, diğer: **kasa yöntemi yok**, kasa raporuna satır açar. cashOut=null, photoId=null, tarih ≤ bugün, allocation mode 'auto' ya da 'none' (manual yok). target {cardId} var olan karttır. Yeni kart açmak ({key}) rehberdir. | **Tedarikçi, tutar, tarih, ödeme şekli, nereye sayılacağı** (otomatikte "en eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur", beklesinde "hiçbir kaleme sayılmaz"), not. Kalem kalem tahmin kartta yok (eylem önizleme vermez; defter kilit altında ve takip başlatılarak okunur, salt okunur önizlemede aynısı kurulamaz): kapanan kalem sayısı ve hesapta kalan sonuç iletisinde | Ödemeler › Son ödenenler › Geri al (30 gün, `rememberPayment` yazılır) | Yalnız kayıt; banka ödemesi yapmaz |
-| `tedarikci_borcu_ekle` (henüz yok) | cari.ts:saveSupplierDebt | Yalnız yeni. target {cardId}, id=null, paid=null, photoId=null, adoptExpenseId=null, kasaChoice=null, confirmPast=[]. costMode 'fatura' ya da 'gider'+categoryId. Tarih bu ay. | **Tedarikçi, tutar, alım günü, vade, gider kategorisi** ('gider' ise "Aylık harcamalar'a da yazılır") | Tedarikçiler › hareket › Sil (kullanıcı yapar, 15 dk Geri al) | Gelir-gider ('gider' modunda) |
-| `faturasiz_alim_odendi` (henüz yok) | cari.ts:payDebt | (debtId) | **Tedarikçi, alım, tutar, hesaptan sayılacak tahmini tutar, kalan için ödeme şekli** (kartın şekli; "nakit" kasa dışı elden), bugünün tarihi | Ödemeler › Son ödenenler › Geri al (30 gün) | Kasayı kullanmaz |
-| `faturasiz_alim_ertele` (henüz yok) | cari.ts:postponeSupplierDebt | (debtId, 'week' ya da 'month') | Vade eski → yeni | setSupplierDebtDueDate(previous) | Yok |
-| `faturasiz_alim_vadesi` (henüz yok) | cari.ts:setSupplierDebtDueDate | (debtId, tarih), null kullanılmaz | Vade eski → yeni | Önceki vadeyle aynı eylem | Yok |
-| `faturasiz_alim_bekle` (henüz yok) | cari.ts:snoozeDebt | {debtId} | "45 gün sonra (tarih) yeniden uyarır; erken geri almanın yolu yok" | Yok (kendiliğinden düşer); yalnız uyarı görünürlüğü | Yok |
-| `aday_fatura_ayri_alim` (henüz yok) | cari.ts:dismissLinkCandidate | {debtIds:[1], invoiceId}: aday listesinden okunur | Alım ve aday fatura | Aynı eylem, undo:true | Yok |
-| `kasa_satiri_ayri_tut` (henüz yok) | cari.ts:dismissCashOut | {cashOutId}: şerit okumasından | Kasa satırı (gün, yer, tutar, şube) | Aynı eylem, undo:true | Yok |
+| `tedarikci_odemesi_ekle` (**var**) | cari.ts:saveSupplierPayment | Yalnız id=null. method ∈ elden, havale, kart, çek, diğer: **kasa yöntemi yok**, kasa raporuna satır açar. cashOut=null, photoId=null, tarih ≤ bugün, allocation mode 'auto' ya da 'none' (manual yok). target {cardId} var olan karttır. 'auto'da kartın gösterdiği dağıtım kilit altında yeniden karşılaştırılır; tutmazsa yazılmaz. Yeni kart açmak ({key}) rehberdir. | **Tedarikçi, tutar, tarih, ödeme şekli, nereye sayılacağı** (otomatikte "en eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur", beklesinde "hiçbir kaleme sayılmaz"), otomatikte **kapanacak ve kısmen sayılacak kalemler ile hesapta kalacak** (beklenen; yazımın kendi hesabı kilitsiz okunur: `cari/entries.ts` `readAccountItems`, `autoAllocation`), not. Kalemler onaya kadar değiştiyse yazılmaz; hesaptaki bir alımın faturası olabilecek fatura atlanır ve uyarıda yazar | Ödemeler › Son ödenenler › Geri al (30 gün, `rememberPayment` yazılır) | Yalnız kayıt; banka ödemesi yapmaz |
+| `tedarikci_borcu_ekle` (**var**) | cari.ts:saveSupplierDebt | Yalnız yeni. target {cardId}, id=null, paid=null, photoId=null, adoptExpenseId=null, kasaChoice=null, confirmPast=[], applyCredit=false. costMode 'fatura' ya da 'gider'+kategori+şube (şube hep açıkça yazılır). Alım günü bu ay, en çok bugün. Kasada bu tedarikçinin adıyla ±3 günde işlenmemiş satır varsa kart açılmaz: hangisi olduğu Borç ekle penceresinde seçilir | **Alım günü, ne alındı, tutar, vade (yoksa tahmini), gider** (faturayla mı, Aylık harcamalar'a mı); aynı gün ve tutarda alım, faturası gelmiş olabilir ve hesapta bekleyen para uyarıları | Tedarikçiler › tedarikçi › Hesap hareketleri › kayıt › Sil (kullanıcı yapar, 15 dk Geri al) | Gelir-gider ('gider' modunda) |
+| `faturasiz_alim_odendi` (**var**) | cari.ts:payDebt | (debtId, {kalan, hesaptan, şekil}): kartın gösterdiği hesap kilit altında yeniden karşılaştırılır; tutmazsa yazılmaz; gün döndüyse ya da kart açıkken alımın faturası geldiyse de (ekranın çağrısı karşılaştırmasız, aynı). Alım ne alındığı, günü ya da tutarıyla bulunur; birden çoksa sorulur | **Alım, kalan, hesaptan sayılacak, kayda geçecek ödeme** (kartın ödeme şekli; "nakit" kasa dışı elden; bugün); faturası gelmiş görünüyor ve kasada satır var uyarıları | Ödemeler › Son ödenenler › Geri al (30 gün); hesaptan sayılan kısım orada geri alınmaz: ödeme › Neye sayıldı | Kasayı kullanmaz |
+| `faturasiz_alim_ertele` (**var**) | cari.ts:postponeSupplierDebt | (debtId, 'week' ya da 'month'); yalnız ödenmemiş, faturasına bağlanmamış alım | Vade eski (yazılı ya da tahmini) → yeni | Kartın Geri al'ı: setSupplierDebtDueDate(önceki); yazılı vadesi yoktuysa Geri al çıkmaz | Yok |
+| `faturasiz_alim_vadesi` (**var**) | cari.ts:setSupplierDebtDueDate | (debtId, tarih), null kullanılmaz; alım gününden önce ve iki yıldan sonra olmaz | Vade eski → yeni | Aynı | Yok |
+| `faturasiz_alim_bekle` (**var**) | cari.ts:snoozeDebt | {debtId}; yalnız gelmeyen fatura uyarısı olan alım (`lateDebts`) | Alım, tutar, yeniden uyaracağı gün | Yok ("Erken geri almanın yolu yok"); borç ve vadesi değişmez | Yok |
+| `aday_fatura_ayri_alim` (**var**) | cari.ts:dismissLinkCandidate | {debtIds:[1], invoiceId}: aday listesinden, fatura numarasıyla; birden çok alımı karşılayan aday ekrandan | Alım, aday fatura, öneri gösteriliyor → gösterilmez; ödenmemiş güçlü adayda (başka alımın da adayı değilse) "Ödemeler'de yeniden ödenecek görünür" | Kartın Geri al'ı: aynı eylem, undo:true; alım bu arada bağlandıysa geri alınmaz | Yok |
+| `kasa_satiri_ayri_tut` (**var**) | cari.ts:dismissCashOut | {cashOutId}: Tedarikçiler'deki şeridin okumasından (son 60 gün); gün, yer ya da tutarla | Kasa günü, yer, tutar, şube, tedarikçi; işlenmedi → ayrı tutuldu. Yer modele gitmez | Kartın Geri al'ı: aynı eylem, undo:true; satır bu arada ödemeye bağlandıysa ya da düzeltildiyse geri alınmaz | Yok |
 
 ### 2.6 Kasa, gider, plan, gelir-gider
 

@@ -5,15 +5,12 @@ import { ortakBicim } from "./dil/ortak-bicim";
 /*
  * Veritabanı kotası uyarısının saf kuralları (tests/db-kota.test.ts; docs/YEDEK.md › Veritabanı kotası).
  *
- * Veritabanının yeri sınırlıdır: Neon'un ücretsiz planı 0,5 GB tutar; dolunca yazma durur (laffogato.net'in veritabanı 24 Kasım
- * 2026'da böyle doldu). Kendi sunucumuzda sınır disktir, ölçü 10 GB. Sabah işi her gün boyuta bakar (pg_database_size); %70 ve %90 eşiği ilk geçildiğinde
+ * Veritabanı büyüyünce haber verilir: ücretli planda yer ücrete yazılır, kendi sunucumuzda disk dolunca yazma durur. Sabah işi her gün boyuta bakar (pg_database_size); %70 ve %90 eşiği ilk geçildiğinde
  * yöneticilere zil uyarısı ve e-posta gider. Eşik başına bir kez: kullanım eşiğin altına inip yeniden geçerse yine.
- * Kota `DB_QUOTA_MB` ortam değişkeninden; yoksa veritabanının yerine göre (src/server/db-quota/state.ts › kotaMb).
+ * Kota `DB_QUOTA_MB` ortam değişkeninden, yoksa 10 GB (eski ücretsiz planın 512 MB'ı 27 Aralık 2026'dan beri sınır değil).
  */
 
-export const DB_QUOTA_DEFAULT_MB = 512;
-/** Kendi sunucumuzdaki veritabanının varsayılan ölçüsü (docs/planlar/coolify-tasima.md) */
-export const DB_QUOTA_YENI_MB = 10_240;
+export const DB_QUOTA_DEFAULT_MB = 10_240;
 export const QUOTA_THRESHOLDS = [70, 90] as const;
 export type QuotaLevel = 0 | 70 | 90;
 /** Eşiğin bu kadar puan altına inmeden seviye düşmez: %70 çevresinde gidip gelen boyut her gün e-posta atmasın */
@@ -24,9 +21,9 @@ export const DB_QUOTA_HREF = "/panel/ayarlar#veritabani";
 const MB = 1024 * 1024;
 
 /** `DB_QUOTA_MB`: pozitif sayı değilse varsayılan */
-export function quotaMb(env: string | undefined, varsayilan: number = DB_QUOTA_DEFAULT_MB): number {
+export function quotaMb(env: string | undefined): number {
   const n = Number(env?.trim() || NaN);
-  return Number.isFinite(n) && n > 0 ? n : varsayilan;
+  return Number.isFinite(n) && n > 0 ? n : DB_QUOTA_DEFAULT_MB;
 }
 
 /** Kullanım yüzdesi (ondalıklı; 100'ü aşabilir) */

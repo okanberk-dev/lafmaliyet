@@ -53,9 +53,12 @@ export interface Plan<A, B> {
    * Yalnız çok adımlı plan okur (AS1-4, src/lib/assistant/plan-card.ts › planClash, planReads); tek kart saklamaz. `keys`:
    * adımın args'tan çıkmayan, değiştireceği paylaşılan kayıt (faturanın sayacağı, tedarikçinin hesabındaki sayılmamış
    * ödeme: "cari:<kart>"); `reads`: kartın hesabına giren başka kayıtlar (ürün fiyatı kartının maliyeti ve marjı:
-   * reçetesindeki hammaddeler, "hammadde:<id>")
+   * reçetesindeki hammaddeler, "hammadde:<id>"); `touches`: adımın değiştirdiği ama
+   * kendisinin saymadığı açık kalemler ("acik:<kart>": ödenen ya da vadesi değişen fatura, ayrılan aday): iki böyle adım yan
+   * yana olur; kartın bütün açık kalemlerinden sayan adımla (tedarikçi ödemesi, alımın ödenmesi; `keys`te "acik:<kart>") olmaz
    */
   keys?: string[];
+  touches?: string[];
   reads?: string[];
 }
 

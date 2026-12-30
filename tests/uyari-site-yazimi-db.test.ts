@@ -155,20 +155,18 @@ describe("Önce siteye yazan eylemin uyarısı: veritabanında, sahte siteyle", 
     return { productId: id, name: ad, size: boy, categoryId: silinen.id, price: fiyat, fireOverride: null, note: null, active: true, showOnMenu: true, items: [] };
   };
 
-  test("reçete kaydı: fiyat sitede değişti, seçilen kategori silinmiş; 'Kaydedilmedi' denmez", async () => {
+  test("reçete kaydı: fiyat sitede değişti, seçilen kategori silinmiş; fiyat panele de yazılır, uyarı neyin kaydedildiğini ve kodunu söyler", async () => {
     const girdi = await kart(ids.bagli, "Latte", "M", 245);
     const metin = await iletisi(() => urunler.saveRecipe(girdi));
     assert.equal(kalem.priceMinor, 24_500, "müşteri yeni fiyatı görüyor");
-    assert.equal(await paneldeki(ids.bagli), 200);
-    assert.match(metin, /\(P-303\)$/);
-    assert.doesNotMatch(metin, KESIN);
-    assert.match(metin, BELKI);
+    assert.equal(await paneldeki(ids.bagli), 245);
+    assert.equal(metin, "Yeni fiyat kaydedildi, öbür değişiklikler kaydedilmedi; sayfayı yenileyip yeniden deneyin (P-303)");
   });
 
   test("ürün fiyatı: site kabul etti, panelde kilit çakıştı", async () => {
     const metin = await iletisi(() => urunler.updateProductPrice(ids.bagli, 299));
     assert.equal(kalem.priceMinor, 29_900);
-    assert.equal(await paneldeki(ids.bagli), 200);
+    assert.equal(await paneldeki(ids.bagli), 245);
     assert.match(metin, /\(P-304, kayıt \d+\)$/);
     assert.doesNotMatch(metin, KESIN);
     assert.match(metin, BELKI);

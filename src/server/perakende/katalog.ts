@@ -1106,6 +1106,8 @@ export interface TopluUygulama {
   atlanan: Record<AtlamaNedeni, number>;
   /** Önizlemeden sonra değiştiği için atlananların adı (ilk 20) */
   degisenler: string[];
+  /** Fiyatı değişen ürünler (yalnız fiyat işlemlerinde): etiketi yenilenecekler */
+  kimlikler?: number[];
 }
 
 const bosAtlanan = (): Record<AtlamaNedeni, number> => Object.fromEntries(ATLAMA_NEDENLERI.map((n) => [n, 0])) as Record<AtlamaNedeni, number>;
@@ -1278,6 +1280,6 @@ export async function topluUygula(kisi: KatalogKisisi, subeId: string, islem: un
       return { branchId: sube.id, urunId: r.id, tur: (fiyatMi ? "fiyat" : "guncellendi") as GecmisTuru, degisim, toplu: true, kisiId: kisi.id, kisiAdi: kisi.name.slice(0, 80), at: simdi };
     });
     for (let i = 0; i < gecmis.length; i += PARTI) await tx.insert(s.perakendeUrunGecmisi).values(gecmis.slice(i, i + PARTI));
-    return { uygulanan: yazilacak.length, atlanan, degisenler };
+    return { uygulanan: yazilacak.length, atlanan, degisenler, ...(fiyatMi ? { kimlikler: yazilacak.map(({ r }) => r.id) } : {}) };
   });
 }

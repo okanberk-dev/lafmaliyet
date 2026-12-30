@@ -43,18 +43,25 @@ export async function attempt<T>(fn: () => Promise<T>): Promise<ActionResult<T>>
     }
     // Panel taşınırken yazmanın reti (P-112) UserError olarak da gelir (yazmaAcikOlmali): o da kodunu alır
     if (e instanceof UserError && !tasiniyorMu(e)) return { ok: false, error: userErrorMetni(e, await eylemDili()) };
-    const hata = sunucuHatasi(e);
-    const kayit = kaydaGirer(hata) ? yeniKayitNo() : null;
-    // Kapalı veritabanı ekranda numarasızdır ama hatanın kendi kodu günlükte ve kayıtta durur
-    if (kayit || hata.kapali) {
-      const digest = kayit ? uyariDigesti(hata.kod, kayit) : undefined;
-      if (digest) console.error(`[uyarı] ${digest}`);
-      console.error(e);
-      reportActionError(e, digest);
-    }
+    const hata = beklenmeyenHata(e);
+    const { kayit } = hata;
     const error = islemCumlesi({ ...hata, kayit, yazildi: iz.yazildi }, await eylemDili());
     return { ok: false, error, kod: hata.kod, ...(kayit ? { kayit } : {}) };
   }
+}
+
+/** Kişinin düzeltemeyeceği hatayı sınıflandırır, günlüğe ve hata kaydına yazar; uyarının sonuna yazılacak kod ve numara */
+export function beklenmeyenHata(e: unknown): ReturnType<typeof sunucuHatasi> & { kayit: string | null } {
+  const hata = sunucuHatasi(e);
+  const kayit = kaydaGirer(hata) ? yeniKayitNo() : null;
+  // Kapalı veritabanı ekranda numarasızdır ama hatanın kendi kodu günlükte ve kayıtta durur
+  if (kayit || hata.kapali) {
+    const digest = kayit ? uyariDigesti(hata.kod, kayit) : undefined;
+    if (digest) console.error(`[uyarı] ${digest}`);
+    console.error(e);
+    reportActionError(e, digest);
+  }
+  return { ...hata, kayit };
 }
 
 /** `kesin`: kural reddetti, hiçbir şey yazılmadı; değilse (bağlantı, sunucu hatası) sonuç bilinmiyor */

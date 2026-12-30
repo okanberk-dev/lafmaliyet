@@ -93,6 +93,7 @@ import {
   lineLayers,
   liveTotals,
   mergeCounts,
+  sameExtra,
   mergeExtras,
   nextEmptyIndex,
   parseCountDraft,
@@ -170,9 +171,6 @@ const badPrice = (e: Extra, dil: Dil) => badNumber(e.unitPrice, extraPrice(e, di
 const extraSig = (list: Extra[]) => JSON.stringify(list.map((e) => [e.name, e.unit, e.qty, e.unitPrice]));
 /** Taslağa yazılan biçim (fiyat yalnız yöneticide) */
 const draftRow = (e: Extra, isAdmin: boolean) => ({ name: e.name, unit: e.unit, qty: e.qty, unitPrice: isAdmin ? e.unitPrice : "" });
-/** İki ek satır aynı mı (ad + birim, miktar ve fiyat sayı olarak) */
-const sameExtra = (a: Extra, b: Extra, dil: Dil) =>
-  extraKey(a.name, a.unit) === extraKey(b.name, b.unit) && extraQty(a, dil) === extraQty(b, dil) && (extraPrice(a, dil) ?? 0) === (extraPrice(b, dil) ?? 0);
 /** Kutunun dolu gelen yazımı; İngilizcede binlik ayırıcısız (virgüllü yazım iki türlü okunur) */
 const miktarKutusu = (v: number, unit: string, dil: Dil) => (dil === "tr" ? ortakBicim(dil).num(v, 3) : ortakBicim(dil).miktarGirdisi(v, unit));
 const fiyatKutusu = (v: number, dil: Dil) => (dil === "tr" ? ortakBicim(dil).num(v, 2) : ortakBicim(dil).sayiGirdisi(v, 2));

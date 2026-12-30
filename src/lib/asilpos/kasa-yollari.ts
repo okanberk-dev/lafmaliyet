@@ -21,6 +21,8 @@ export const KASA_YONETIM = {
   musteriEkrani: "Müşteri ekranı",
   personel: "Personel",
   hataKaydi: "Hata kaydı",
+  /** Etiket yazıcısının ekranı, yalnız mağaza kasasında */
+  etiket: "Etiket",
   urunler: "Ürünler",
 } as const;
 

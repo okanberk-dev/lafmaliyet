@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { before, test } from "node:test";
+import vm from "node:vm";
 
 import { PDFDocument } from "pdf-lib";
 import { createElement, type ReactElement, type ReactNode } from "react";
@@ -22,6 +23,7 @@ import { authMetin } from "../src/lib/auth-metin";
 import { buildMonthReport } from "../src/lib/checklist-month";
 import { OTURUM_DILI_CEREZI } from "../src/lib/dil/cerez";
 import { hesapMarkasiOf } from "../src/lib/eposta-marka";
+import { MARKA_CEREZI, MARKA_SCRIPT, markaCereziMetni } from "../src/lib/marka-cerez";
 import { markaMetin } from "../src/lib/marka-metin";
 import { TOTP_ISSUER_ASIL, otpauthUri } from "../src/server/auth/totp";
 import { renderChecklistMonthPdf } from "../src/server/checklists/month-pdf";
@@ -102,6 +104,32 @@ test("kapalı ekranın başlığı: kafeyi anan açıklama kalkar, öbür açık
   const b = (description: string) => (kafesizBaslik(createElement(PageHeader, { title: "Siparişler", description })) as ReactElement<{ title: string; description?: string }>).props;
   assert.deepEqual([b("laffogato.net'ten siparişler").title, b("laffogato.net'ten siparişler").description, b("Masa çağrıları").description], ["Siparişler", undefined, "Masa çağrıları"]);
   assert.equal(kafesizBaslik(null), null);
+});
+
+test("bulunamayan adres: mağaza hesabında panelin işareti, misafirde ve kafede bugünkü sayfa; sayfa önceden çizili kalır", () => {
+  /** Boyamadan önceki betiğin <html>'e yazdığı işaret */
+  const isaret = (cookie: string) => {
+    const document = { cookie, documentElement: { dataset: {} as Record<string, string> } };
+    vm.runInNewContext(MARKA_SCRIPT, { document });
+    return document.documentElement.dataset.marka;
+  };
+  assert.deepEqual(["", "baska=asil", `x${MARKA_CEREZI}=asil`, `${MARKA_CEREZI}=laffogato`, `${MARKA_CEREZI}=asilx`].map(isaret), [undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual([`${MARKA_CEREZI}=asil`, `a=1; ${MARKA_CEREZI}=asil; b=2`].map(isaret), ["asil", "asil"]);
+  // Kabuk yazar ve siler: kafede çerez hiç oluşmaz, eskisi kalmaz
+  assert.equal(markaCereziMetni("", false, true), null);
+  assert.equal(markaCereziMetni(`${MARKA_CEREZI}=asil`, true, true), null);
+  assert.match(markaCereziMetni("", true, true) ?? "", /^ladmin-oturum-marka=asil; Path=\/; Max-Age=\d+; SameSite=Lax; Secure$/);
+  assert.match(markaCereziMetni(`${MARKA_CEREZI}=asil`, false, false) ?? "", /^ladmin-oturum-marka=; Path=\/; Max-Age=0; SameSite=Lax$/);
+  const kok = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+  // Sayfa oturumu, çerezi ve veritabanını okumaz (misafirde önbellekten gelir); iki işaret de çizilidir, biri gizlidir
+  const sayfa = kok("src/app/not-found.tsx");
+  assert.doesNotMatch(sayfa, /cookies|headers|server\/|async|"use client"/);
+  assert.match(sayfa, /<LafMark tone="green" className="h-14 w-auto in-data-\[marka=asil\]:hidden" \/>/);
+  assert.match(sayfa, /hidden [^"]*in-data-\[marka=asil\]:block/);
+  assert.match(kok("src/app/layout.tsx"), /__html: MARKA_SCRIPT/);
+  // Oturum bitince ve çıkışta silinir: ortak cihazda sonraki kişi misafirdir
+  assert.match(kok("src/proxy.ts"), /MARKA_CEREZI, ""/);
+  assert.match(kok("src/server/dil-cerez.ts"), /MARKA_CEREZI, ""/);
 });
 
 test("panelin kendi metinleri: iki dilde kafenin adı yok; kafelerin metinleri değişmedi", () => {

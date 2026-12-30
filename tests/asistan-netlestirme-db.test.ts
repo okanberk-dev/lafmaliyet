@@ -446,6 +446,12 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
   /** Faturası beklenen üç kasadan alım: tutar, tutar + 1, tutar + 2 */
   const kasadanAlim = (tutar: number) =>
     db.insert(s.cashOuts).values([0, 1, 2].map((i) => ({ branchId: "tuzla", date: "2026-12-04", kind: "harcama" as const, amount: tutar + i, store: "Köşe Yapı", docType: "e_arsiv" as const, createdByName: "Ali" })));
+  /** Üç tedarikçi kartı ve istenirse her birine ödenmemiş bir faturasız alım */
+  const cariKart = (ad: string) => db.insert(s.suppliers).values(name3(ad).map((name, i) => ({ key: `${ad}-${i}`, name, paymentTermDays: 30, paymentMethod: "havale" as const }))).returning();
+  const cariAlim = async (ad: string, x: Partial<typeof s.supplierEntries.$inferInsert> = {}) =>
+    db.insert(s.supplierEntries).values((await cariKart(ad)).map((k) => ({ supplierId: k.id, kind: "borc" as const, date: "2026-12-02", amount: 320, description: "alım", costMode: "fatura" as const, dueDate: "2027-01-10", createdByName: "Ali", ...x })));
+  const kartNo = async (ad: string) => (await db.select().from(s.suppliers).where(eq(s.suppliers.name, name3(ad)[1])))[0].id;
+  const BUGUN = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
   const GIDER = SEED_CATEGORIES.filter((c) => c.role === "gider");
 
   const CASES: Record<OpName, Case> = {
@@ -709,6 +715,63 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       input: (i) => ({ gun: "2026-12-04", tutar: 801 + i }),
       tamper: () => db.delete(s.integrationState).where(eq(s.integrationState.key, "cashOuts.invoiceHandled")),
       diff: /^Kasadan alım hâlâ listede$/,
+      undo: true,
+    },
+    tedarikci_borcu_ekle: {
+      setup: () => cariKart("Sütçü"),
+      input: (i) => ({ tedarikci: name3("Sütçü")[i], tutar: 410, alimGunu: BUGUN(), neAlindi: "peynir", gider: "faturasi_gelecek" }),
+      tamper: async () => db.update(s.supplierEntries).set({ amount: 41 }).where(eq(s.supplierEntries.supplierId, await kartNo("Sütçü"))),
+      diff: /^Tutar: okunan 41,00\s₺, beklenen 410,00\s₺$/,
+      // Geri alması kaydı silmek olurdu
+      undo: false,
+    },
+    faturasiz_alim_odendi: {
+      setup: () => cariAlim("Yoğurtçu"),
+      input: (i) => ({ tedarikci: name3("Yoğurtçu")[i] }),
+      tamper: async () => db.update(s.supplierEntries).set({ amount: 32 }).where(and(eq(s.supplierEntries.supplierId, await kartNo("Yoğurtçu")), eq(s.supplierEntries.kind, "odeme"))),
+      diff: /^Kayda geçecek ödeme: okunan 32,00\s₺, beklenen 320,00\s₺$/,
+      undo: false,
+    },
+    faturasiz_alim_ertele: {
+      setup: () => cariAlim("Kremacı"),
+      input: (i) => ({ tedarikci: name3("Kremacı")[i], sure: "hafta" }),
+      tamper: async () => db.update(s.supplierEntries).set({ dueDate: "2027-03-01" }).where(eq(s.supplierEntries.supplierId, await kartNo("Kremacı"))),
+      diff: /^Vade: okunan 01\.03\.2027, beklenen 17\.01\.2027$/,
+      undo: true,
+    },
+    faturasiz_alim_vadesi: {
+      setup: () => cariAlim("Balcı"),
+      input: (i) => ({ tedarikci: name3("Balcı")[i], vade: "2027-01-25" }),
+      tamper: async () => db.update(s.supplierEntries).set({ dueDate: "2027-01-10" }).where(eq(s.supplierEntries.supplierId, await kartNo("Balcı"))),
+      diff: /^Vade: okunan 10\.01\.2027, beklenen 25\.01\.2027$/,
+      undo: true,
+    },
+    faturasiz_alim_bekle: {
+      setup: () => cariAlim("Unlucu", { date: "2026-10-01" }),
+      input: (i) => ({ tedarikci: name3("Unlucu")[i] }),
+      tamper: async () => db.update(s.supplierEntries).set({ remindAfter: null }).where(eq(s.supplierEntries.supplierId, await kartNo("Unlucu"))),
+      diff: /^Uyarı günü: okunan boş, beklenen \d\d\.\d\d\.\d{4}$/,
+      undo: false,
+    },
+    aday_fatura_ayri_alim: {
+      setup: async () => {
+        await cariAlim("Çaycı");
+        await vadeliFatura("Çaycı", { invoiceNo: "CY-7", amount: 320, payable: 320 });
+      },
+      input: (i) => ({ tedarikci: name3("Çaycı")[i], faturaNo: "CY-7" }),
+      tamper: async () => db.update(s.supplierEntries).set({ dismissedInvoiceIds: [] }).where(eq(s.supplierEntries.supplierId, await kartNo("Çaycı"))),
+      diff: /^Fatura hâlâ bu alımın adayı$/,
+      // İşaret araya giren başka sekmede kalkmışsa geri alınacak bir şey de yoktur
+      undo: true,
+    },
+    kasa_satiri_ayri_tut: {
+      setup: async () => {
+        await cariKart("Şekerci");
+        await db.insert(s.cashOuts).values(name3("Şekerci").map((store, i) => ({ branchId: "tuzla", date: "2026-12-04", kind: "teslim" as const, amount: 901 + i, store, docType: "yok" as const, createdByName: "Ali" })));
+      },
+      input: (i) => ({ gun: "2026-12-04", tutar: 901 + i }),
+      tamper: () => db.delete(s.integrationState).where(eq(s.integrationState.key, "cari.kasa-ayri")),
+      diff: /^Tedarikçi hesabı/,
       undo: true,
     },
   };

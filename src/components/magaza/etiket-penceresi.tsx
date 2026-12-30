@@ -31,16 +31,18 @@ export interface EtiketDugmesiProps {
   dil: SubeDili;
   yerel: string;
   hedef: EtiketHedefi;
+  /** Düğmenin adı (varsayılan "Etiket bas") */
+  ad?: string;
 }
 
-export function EtiketDugmesi({ hedef, ...p }: EtiketDugmesiProps) {
+export function EtiketDugmesi({ hedef, ad, ...p }: EtiketDugmesiProps) {
   // Pencere açıldığı andaki hedefle çalışır (kapanınca sökülür: her açılış temiz durumla başlar)
   const [acik, setAcik] = useState<EtiketHedefi | null>(null);
   return (
     <>
       <Button variant="secondary" size="lg" onClick={() => setAcik(hedef)} data-etiket-ac="">
         <Printer size={18} aria-hidden="true" />
-        {etiketMetinleri(p.dil).ac}
+        {ad ?? etiketMetinleri(p.dil).ac}
       </Button>
       {acik ? <EtiketPenceresi {...p} hedef={acik} onClose={() => setAcik(null)} /> : null}
     </>
@@ -52,7 +54,7 @@ const tamSayi = (metin: string, enCok: number): number | null => {
   return n >= 1 && n <= enCok ? n : null;
 };
 
-function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiProps & { onClose: () => void }) {
+function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugmesiProps, "ad"> & { onClose: () => void }) {
   const m = etiketMetinleri(dil);
   const hataMetni = useHataMetni();
   const router = useRouter();
@@ -327,6 +329,9 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: EtiketDugmesiPr
           {m.kasaUyarisi}
         </p>
         <p className="text-xs text-ink-mute">{m.yazdirma}</p>
+        <p className="text-xs text-ink-mute" data-etiket-yazicisi="">
+          {m.yazici}
+        </p>
         {hata ? (
           <Uyari ton="bad" alert>
             {hata}

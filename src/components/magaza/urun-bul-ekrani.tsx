@@ -185,7 +185,7 @@ export function UrunBulEkrani({
     }
   };
 
-  const okuyucudan = (kod: string) => (yerPenceresi ? undefined : void okut(kod));
+  const okuyucudan = (kod: string) => (yerPenceresi ? undefined : okut(kod));
   useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => okuyucudan(o.kod), onHata: (h) => okuyucudan(h.kod), tekrarSustur: false, ses: !yerPenceresi, titresim: !yerPenceresi });
 
   return (
@@ -194,8 +194,8 @@ export function UrunBulEkrani({
         <span className="text-[13px] font-medium text-ink-soft">{m.okutEtiket}</span>
         <OkutmaKutusu
           dil={b.dil}
-          onOkut={(o) => (o.kaynak === "kamera" ? okut(o.kod, true) : void okut(o.kod))}
-          onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? void okut(h.kod) : undefined)}
+          onOkut={(o) => okut(o.kod, o.kaynak === "kamera")}
+          onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? okut(h.kod) : undefined)}
           tekrarSustur={false}
           id="urun-bul-kutu"
           kamera={okuyucu}

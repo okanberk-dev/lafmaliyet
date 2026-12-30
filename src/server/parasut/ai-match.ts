@@ -3,6 +3,7 @@ import "server-only";
 import { desc, eq, inArray } from "drizzle-orm";
 
 import { supplierMatchKey } from "@/app/panel/faturalar/rules";
+import { kapsamMarkasi } from "@/lib/kapsam-markasi";
 import { parseIgnored } from "@/lib/product-ignore";
 
 import {
@@ -28,7 +29,7 @@ import {
 } from "@/lib/product-match-ai";
 import { extractMatch, matchSuggestStatus } from "@/server/ai/claude";
 import { MATCH_TIMEOUTS } from "@/server/ai/run";
-import { currentBranchScope } from "@/server/branch-scope";
+import { currentBranches, currentBranchScope } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { ingredientCategoryName } from "@/server/ingredient-lists";
 import { UserError } from "@/server/user-error";
@@ -162,7 +163,8 @@ export async function suggestNextBatch(me: { id: number }, now = new Date(), sta
   // ("KRP END KONTY") ancak bağlamla anlaşılır
   const context = await matchContext(db, batch);
   const asked = batch.map((p) => ({ ...p, context: context.get(p.productKey) }));
-  const res = await extractMatch({ userId: me.id, system: matchSystemPrompt(active, pickExamples(links, ids)), task: matchTask(asked), schema: MatchAiRaw, totalMs });
+  const marka = kapsamMarkasi(scope, await currentBranches());
+  const res = await extractMatch({ userId: me.id, system: matchSystemPrompt(active, pickExamples(links, ids), marka), task: matchTask(asked), schema: MatchAiRaw, totalMs });
   if (!res.ok) throw new UserError(res.message);
   const items = validateAnswer(res.data, { keys: shortKeys(batch), ingredientIds: ids, units: new Map(active.map((i) => [i.id, i.unit])), at: now.toISOString() });
   await saveSuggestions(db, hash, items, pendingKeys, active);

@@ -31,6 +31,7 @@ import {
   weeklyStep,
   WEEKLY_DEADLINE_MS,
   type WeeklyItem,
+  type WeeklyRunResult,
   type WeeklySource,
   type WeeklySummary,
 } from "../src/lib/weekly/core";
@@ -204,6 +205,17 @@ test("adım: yalnız çalıştığı gün; kapalı ve Resend yok yalnız pazarte
   assert.deepEqual(weeklyStep({ status: "uncertain", weekday: 1, error: "Resend yanıt vermedi; e-posta yine de gitmiş olabilir." }), {
     code: "error",
     error: "gönderim belirsiz, e-posta gitmiş olabilir; gelmediyse Ödemeler'den örneği alın",
+  });
+  // Başka para birimli şubenin gidemeyen özeti adımda adıyla yazar; giden ve atlanan şube adımı değiştirmez
+  const sube = (ad: string, r: WeeklyRunResult) => ({ ad, sonuc: r });
+  assert.deepEqual(weeklyStep({ status: "sent", weekday: 1, items: 4, subeler: [sube("Şube A", { status: "sent", weekday: 1 }), sube("Şube B", { status: "skip", weekday: 1 }), sube("Şube C", { status: "late", weekday: 1 })] }), { code: "sent" });
+  assert.deepEqual(weeklyStep({ status: "skip", weekday: 2, subeler: [sube("Şube A", { status: "retry", weekday: 2, error: "Alıcı adresi geçerli biçimde değil." })] }), {
+    code: "error",
+    error: "Şube A: Alıcı adresi geçerli biçimde değil; çarşamba sabahı yeniden denenecek",
+  });
+  assert.deepEqual(weeklyStep({ status: "norecipient", weekday: 3, subeler: [sube("Şube A", { status: "late", weekday: 3 }), sube("Şube B", { status: "uncertain", weekday: 3, error: "x" })] }), {
+    code: "error",
+    error: "etkin yönetici e-postası yok. Şube A: süre yetmedi; bu haftanın özeti gönderilemedi. Şube B: gönderim belirsiz, e-posta gitmiş olabilir",
   });
   assert.equal(stepReason("ornek.com alan adı Resend'de doğrulanmamış; bu adresten e-posta çıkmaz. Doğrulanmış bir gönderen adresi yazın."), "ornek.com alan adı Resend'de doğrulanmamış; bu adresten e-posta çıkmaz. Doğrulanmış bir gönderen adresi yazın");
   assert.deepEqual([1, 2, 3, 0].map(weeklyRetryText), ["salı sabahı yeniden denenecek", "çarşamba sabahı yeniden denenecek", "bu hafta gönderilemedi", "bu hafta gönderilemedi"]);

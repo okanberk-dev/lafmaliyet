@@ -4,7 +4,7 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.203.0 (30 Aralık 2026)
+## 0.205.0 (30 Aralık 2026)
 
 - Bir iş yapılamayınca çıkan uyarıların çoğu artık ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapacağınızı yazar. Sonunda kısa bir kod (ör. P-101), gerekiyorsa bir kayıt numarası vardır; "Kopyala"ya dokununca geliştiriciye göndereceğiniz metin hazır olur. Metinde ad, tutar ve parola yoktur, uyarının çıktığı ekran ve saat vardır.
 - "Kaydedilmedi" yalnız gerçekten hiçbir şey yazılmadıysa çıkıyor. Sonuç belirsizse "yapılmış olabilir, sayfayı yenileyip bakın" yazar; stok sayımı, kontrol listesi, menü fiyatları ve mağazanın sayım, mal kabul, stok çıkışı, transfer, barkod düzeltme ve içe aktarma ekranları da buna uyar. Mağazanın ürün ve bölüm tanımlama ekranları daha değişmedi.
@@ -12,6 +12,28 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - "Yapılmış olabilir" diyen uyarı siz kapatana kadar durur: başka bir iş kaydedilince, sayfa değişince ya da aynı işin yeni denemesi internet olmadığı için gitmeyince kaybolmaz. Mağazada belge açarken çıkarsa önce listeye bakmanızı söyler. "Kaydedilmedi" diyen uyarı okunacak kadar durur, siz çalışmaya devam edince kendiliğinden kapanır; "internet yok" uyarısı internet gelince, çıkış yapınca hepsi kapanır. Telefonda Kaydet düğmesinin ve pencerenin başlığının üstüne binmez.
 - Ekran açılamazsa personele "yöneticinize gösterin", yöneticiye "Kopyala'ya dokunup geliştiriciye gönderin" yazar. Uyarının kodu ya da numarası Ayarlar › Hata kaydı'nda aranınca anlamı ve ayrıntısı çıkar.
 - Dosya indirilemezse boş bir sayfa yerine hangi dosyanın neden hazırlanamadığı yazar.
+
+## 0.204.0 (30 Aralık 2026)
+
+- Asistan artık tedarikçi hesabında da iş yapar; her biri onay kartıyla. "Kuzey Süt'ten bugün 1.200 liralık peynir aldık, faturası gelecek" deyince alımı hesaba yazar, "peyniri ödedik" deyince ödendi yapar. İkisinde de tutarı bir kez daha yazmanızı ister.
+- Faturasız alımın vadesini erteler ya da değiştirir, "faturası gelmedi" uyarısını 45 gün susturur, yanlış önerilen faturayı "bu ayrı bir alım" diye ayırır, tedarikçiyle ilgisi olmayan kasa satırını listeden çıkarır.
+- Tedarikçi ödemesinin kartı artık hangi borçların kapanacağını, hangisinin yarım kalacağını ve hesapta ne kadar kalacağını onaydan önce gösterir. Kart açıkken hesap değişirse hiçbir şey yazılmaz, yeni kart istenir.
+
+## 0.203.1 (30 Aralık 2026)
+
+- Zayi & ikram'da "Tümü" ve tek gün seçiliyken AsilPOS'ta işaretlenen ikram ve zayi artık kafelerin bütün kasaları için, her biri kendi adıyla görünür. Önceden yalnız ilk kasanınki geliyordu.
+- İki kişi aynı anda iki ürüne aynı adı verirse geri çevrilen kartın yeni fiyatı artık panelde de sitedekiyle aynı kalır; uyarı neyin kaydedildiğini, neyin kaydedilmediğini söyler.
+- Veritabanı doluluk uyarısı eski ücretsiz planın küçük sınırına göre verilmez; ölçü artık 10 GB.
+
+## 0.203.0 (30 Aralık 2026)
+
+- Mağazada okutulan barkod bulunamazsa ya da katalogda yoksa el terminali artık kalın hata sesi çalar. Tiz bip yalnız kabul edilen okutmada çalar.
+- Mağazada toplu fiyat değişikliğinden sonra etiketin nereden basılacağı yazar. Yanındaki "A4 etiket PDF'i" düğmesi yalnız fiyatı değişen ürünlerin etiketini hazırlar.
+- Kenya mağazasının haftalık özeti gidemezse Ayarlar › Günlük işler bunu ve nedenini söyler.
+- Fişteki "Tutar alışılmadık büyük" uyarısının sınırı artık şubenin parasına göredir: Kenya'da 60.000 KES.
+- Form açıkken dil değişince iki türlü okunabilen sayı ("1.250") artık sorulmadan bin iki yüz elli sayılmaz; kutu hangisi olduğunu sorar.
+- Kenya mağazasının hesap e-postalarında ve bulunamayan sayfada artık kafenin adı ve işareti değil, kendi adı ve işareti var.
+- Kaldırılan "Tahmin" sayfasının eski bağlantısı artık hata vermez, ana sayfaya gider.
 
 ## 0.202.4 (30 Aralık 2026)
 

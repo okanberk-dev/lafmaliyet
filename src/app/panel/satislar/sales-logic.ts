@@ -10,6 +10,7 @@ import { listDiscount, type AsilposListPart } from "@/lib/cash-month";
 import type { Dil } from "@/lib/dil";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
+import { sayisizYazim } from "@/lib/dil/taslak-sayi";
 import type { ParaBicimi } from "@/lib/format";
 import { kurus } from "@/lib/money";
 
@@ -95,14 +96,16 @@ export const amountProblem = (text: string, dil: Dil = "tr"): string => (belirsi
 
 /**
  * Yazım başka dile çevrilir (dil form açıkken değişti; docs/DIL.md › Sayılar). `kayitli`: alanın kayıtlı ve kasadaki değeri;
- * dokunulmamış yazım o değerin yeni yazımıdır, kasaya bağlı alan elle yazılmış sayılmaz. Okunamayan yazım olduğu gibi kalır
+ * dokunulmamış yazım o değerin yeni yazımıdır, kasaya bağlı alan elle yazılmış sayılmaz. Okunamayan yazım olduğu gibi kalır, iki
+ * türlü okunan tutar sorulur (sayisizYazim)
  */
 export function alanCevir(f: MonthField, text: string, kayitli: readonly (number | null)[], yazildigi: Dil, dil: Dil): string {
   if (yazildigi === dil || !text.trim()) return text;
   const ayni = kayitli.find((v) => v !== null && fieldText(f, v, yazildigi) === text.trim());
   if (ayni != null) return fieldText(f, ayni, dil);
   const v = fieldValue(f, text, yazildigi);
-  return v === null ? text : fieldText(f, v, dil);
+  if (v !== null) return fieldText(f, v, dil);
+  return f === "cardShare" || f === "openDays" ? text : sayisizYazim(text, ortakBicim(yazildigi).tutarOku(text), dil);
 }
 
 /** Kartlı satış oranı alanının hatası (yüzde, 0–100); boşsa null */

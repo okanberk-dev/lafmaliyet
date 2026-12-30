@@ -4,7 +4,6 @@ import { ArrowRight, Loader2, PackageOpen, RotateCw, Search, SlidersHorizontal, 
 import Link from "next/link";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
-import { okutmaGeriBildirimi } from "@/components/barkod/geri-bildirim";
 import { OkunamayanKod, OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { useSaatDilimi } from "@/components/dil/dil-saglayici";
@@ -640,7 +639,7 @@ export function BolumlerArasi({
     return l.dagilim ? null : dm.dagilimYok;
   };
   const kaynaktaki = (kod: string) => simdi.current.liste?.urunler.find((x) => x.barkod === kod.trim());
-  const okut = async (kod: string, kamera = false): Promise<OkutmaYaniti> => {
+  const okut = async (kod: string): Promise<OkutmaYaniti> => {
     const bitir = (y: OkutmaYaniti) => {
       setHata(y.tur === "ret" ? y.metin : null);
       // Taşıma giderken her okutma ret alır (okutmaEngeli)
@@ -655,11 +654,8 @@ export function BolumlerArasi({
     const burada = kaynaktaki(kod);
     if (burada) return bitir(okutulaniEkle(burada));
     const r = await magazaUrunBul(sube, kod).catch(() => null);
-    // Yanıt beklenirken taşıma başladıysa ya da liste yenileniyorsa ürün yeniden okutulur; okutulurken "tamam" sesi çalmıştı
-    if (calisan.current || okunuyor.current) {
-      if (!kamera) okutmaGeriBildirimi("hata");
-      return bitir({ tur: "ret", metin: m.okutulamadi });
-    }
+    // Yanıt beklenirken taşıma başladıysa ya da liste yenileniyorsa ürün yeniden okutulur
+    if (calisan.current || okunuyor.current) return bitir({ tur: "ret", metin: m.okutulamadi });
     if (!r) return bitir({ tur: "ret", metin: um.bulHatasi });
     if (!r.ok) return bitir({ tur: "ret", metin: hataMetni(r.metin, dil) });
     if (!r.kart) return bitir({ tur: "ret", metin: um.bulunamadi });
@@ -670,8 +666,8 @@ export function BolumlerArasi({
     setHata(r.kart.stok.durum === "gizli" && y.tur === "ret" ? y.metin : null);
     return y;
   };
-  const okuyucuYolu = { taniyor: (kod: string) => !!kaynaktaki(kod), almaz: () => okutmaEngeli() !== null, onHata: (h: OkutmaHatasi) => void okut(h.kod) };
-  useBarkodOkuyucu({ ...okuyucuYolu, etkin: okuyucu, onOkut: (o) => void okut(o.kod), tekrarSustur: false });
+  const okuyucuYolu = { taniyor: (kod: string) => !!kaynaktaki(kod), almaz: () => okutmaEngeli() !== null, onHata: (h: OkutmaHatasi) => okut(h.kod) };
+  useBarkodOkuyucu({ ...okuyucuYolu, etkin: okuyucu, onOkut: (o) => okut(o.kod), tekrarSustur: false });
 
   // ---- Liste
   const urunler = useMemo(() => liste?.urunler ?? [], [liste]);
@@ -955,8 +951,8 @@ export function BolumlerArasi({
             <OkunamayanKod.Provider value={okuyucuYolu}>
               <OkutmaKutusu
                 dil={dil}
-                onOkut={(o) => (o.kaynak === "kamera" ? okut(o.kod, true) : void okut(o.kod))}
-                onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? void okut(h.kod) : undefined)}
+                onOkut={(o) => okut(o.kod)}
+                onHata={(h) => (h.kaynak !== "kamera" && h.kod.trim() ? okut(h.kod) : undefined)}
                 tekrarSustur={false}
                 odakAni={odakAni}
                 // Taşınırken, liste gelirken ve bölüm sayımında açık kalır: odaktaki kutuya yazan okuyucunun okutması da hata sesi verir

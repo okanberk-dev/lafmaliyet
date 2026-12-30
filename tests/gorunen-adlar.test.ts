@@ -90,8 +90,8 @@ test("eski kasa menü yolları yok: Yönetim › Entegrasyon, 'Site ve lafmaliye
 });
 
 test("kasa yolları: her 'Yönetim › …' yolu kasanın bugünkü Yönetim bölümlerinden biriyle başlar (Yönetim konsolu panelin kendisi)", () => {
-  // Kasa deposu (src/components/admin/sections.ts) bölüm adları, 30 Aralık 2026
-  assert.deepEqual([...KASA_YONETIM_ADLARI].sort(), ["Asil paneli", "Ayarlar ve yedek", "Bağlantı bilgileri", "Hata kaydı", "Müşteri ekranı", "Paket platformları", "Personel", "Site ve Asil paneli", "Yazarkasa POS", "Ürünler"].sort());
+  // Kasa deposu (src/components/admin/sections.ts) bölüm adları, 30 Aralık 2026; "Etiket" mağaza kasasında (docs/PERAKENDE-KATALOG.md §9.5)
+  assert.deepEqual([...KASA_YONETIM_ADLARI].sort(), ["Asil paneli", "Ayarlar ve yedek", "Bağlantı bilgileri", "Etiket", "Hata kaydı", "Müşteri ekranı", "Paket platformları", "Personel", "Site ve Asil paneli", "Yazarkasa POS", "Ürünler"].sort());
   const ihlal: string[] = [];
   for (const p of TUM) {
     for (const m of p.metin.matchAll(/Yönetim\s*›\s*([^›"”'’.;,)\n]+)/g)) {
