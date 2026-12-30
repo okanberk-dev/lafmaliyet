@@ -21,10 +21,17 @@ import { anMakul, anSaklanabilir, BELGE_SATIR_EN_COK, KASA_DURUM_NEDENLERI, KISI
  * Panelin bildiği en yüksek sözleşme seviyesi (bağlantı yanıtındaki `stok.v`). 2: çıkış nedeni `numune` (S-14); 3: iç depolar
  * ve depo transferi (liste yanıtında `depolar`, belgede `depo` ve `hedefDepo`, `uygulandi` ve `ozet` gövdesinde
  * `depoBakiyeleri`, bekleme nedeni `depo_yok`); 4: denemenin devri (`uygulananlar` ve `gecis`; belge listesinin ve öbür
- * bildirimlerin biçimi seviye 3'le aynı). Geri almak için burada 3 yazılır: kasa seviye 3'e döner, uçlar kuyrukta 4 ile
- * bekleyen bildirimleri kabul etmeye devam eder (`seviyeGecerli`)
+ * bildirimlerin biçimi seviye 3'le aynı); 5: uygulanmama nedeni `ortak_kod` (`uygulandi`; başka fark yok). Geri almak için
+ * burada bir düşüğü yazılır: kasa o seviyeye döner, uçlar kuyrukta eski seviyeyle bekleyen bildirimleri kabul etmeye devam eder
+ * (`seviyeGecerli`)
  */
-export const STOK_SOZLESME_SEVIYESI = 4;
+export const STOK_SOZLESME_SEVIYESI = 5;
+
+/**
+ * Uygulanmama nedeni `ortak_kod`'un seviyesi (sözleşme › Sürüm uyumu): kasa onu yalnız konuşulan seviye buna yetince yazar,
+ * altında bugünkü gibi `urun_yok` der. Uçların kabul ettiği en yüksek seviye de budur
+ */
+export const ORTAK_KOD_SEVIYESI = 5;
 
 /**
  * Denemenin devri (sözleşme › Denemenin devri): `uygulananlar` ve `gecis` uçları yalnız bu seviyeyle konuşulur
@@ -396,9 +403,9 @@ export function govdeCoz<T extends BildirimTuru>(tur: T, metin: string, subeId: 
   return { ok: false, hata: "invalid", field: String(i?.path[0] ?? "govde").slice(0, 40) };
 }
 
-/** Konuşulan seviye panelin bildiği bir seviye mi (1 … 4; duyurulan seviye düşürülse de) */
+/** Konuşulan seviye panelin bildiği bir seviye mi (1 … 5; duyurulan seviye düşürülse de) */
 export function seviyeGecerli(v: unknown): v is number {
-  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= Math.max(STOK_SOZLESME_SEVIYESI, DEVIR_SEVIYESI);
+  return typeof v === "number" && Number.isInteger(v) && v >= 1 && v <= Math.max(STOK_SOZLESME_SEVIYESI, ORTAK_KOD_SEVIYESI);
 }
 
 /** Sorgudaki seviye (`v`, liste ucu) */

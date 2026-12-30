@@ -587,6 +587,88 @@ describe("bölüm sayımında okutulduktan sonra tamamlanan belge, veritabanınd
     assert.equal(kasa.stok(depo, urun), 2, "sayım yazılmadı, stok zaten doğru");
   });
 
+  test("eksi stoklu ürünü baştan saydıran mal kabul geri çekilince ürün yeniden onaylanabilir; başka belge sayıma dokunmaz", async () => {
+    const depo = await depoAc();
+    const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(depo), [[urun, 2, k1], [urun, 2, k2], [duran, 1, k1]], 1);
+    await uygulanan(transfer(depo, null), [[urun, 6]], 5);
+    const id = await sayimAc(depo, [k1]);
+    await okut(id, [[duran, 1, 10, k1]]);
+    await bitir(id, 12);
+    const sonuc = async () => (await ekran(id, { bulunamayan: "sifirla" })).satirlar.find((x) => x.urunId === urun)?.sonuc;
+    const gelen = await belgesi(malKabul(depo), [[urun, 4]], 20);
+    await assert.rejects(onayla(id, { bulunamayan: "sifirla" }), /rakamlar yenilendi/);
+    assert.equal((await sonuc())?.durum, "yeniden");
+    // İlgisiz belgenin geri çekilmesi rakamlara dokunmaz
+    const once = (await belgeOku(id)).surum;
+    const baska = await belgesi(malKabul(depo), [[duran, 1]], 21);
+    await b.belgeyiGeriCek(kisi.mudur, baska, "Yanlış fiş", db);
+    assert.deepEqual([(await belgeOku(id)).surum, (await sonuc())?.durum], [once, "yeniden"]);
+    // Mal hiç gelmemiş: baştan saymak gerekmez, ilk onay geçer
+    await b.belgeyiGeriCek(kisi.mudur, gelen, "Yanlış fiş", db);
+    assert.deepEqual([(await sonuc())?.durum, (await sonuc())?.fark], ["tamam", 2]);
+    assert.ok((await belgeOku(id)).surum > once, "açık kalan onay ekranı eski rakamla onaylamaz");
+    await uygulat(id, { bulunamayan: "sifirla" });
+    assert.equal(kasa.stok(depo, urun), 0);
+  });
+
+  test("yanıtlanan belge geri çekilince ürün \"baştan sayın\"da kalmaz: eksiye düşen, bölümü tutmayan ve kasanın yanıtı eskiyen", async () => {
+    const durum = async (id: number, urun: number) => (await ekran(id, { bulunamayan: "sifirla" })).satirlar.find((x) => x.urunId === urun)?.sonuc?.durum;
+    for (const ne of ["eksi", "bolum", "kasa"] as const) {
+      const depo = await depoAc();
+      const [k1, k2] = [await bolumAc(depo), await bolumAc(depo)];
+      const [urun, duran] = [await urunAc(), await urunAc()];
+      const id = await sayimAc(depo, [k1, k2]);
+      await okut(id, [[urun, ne === "bolum" ? 5 : 2, 10, k1], [duran, 1, 10, k2]]);
+      await bitir(id, 12);
+      const gelen = await belgesi(malKabul(depo), ne === "bolum" ? [[urun, 3, k1], [urun, 2, k2]] : [[urun, 4, k1]], 20);
+      await yanitla(id, gelen, true);
+      assert.equal(await durum(id, urun), "yeniden", ne);
+      if (ne === "kasa") await uygulanan(malKabul(depo), [[duran, 1, k2]], 8);
+      await b.belgeyiGeriCek(kisi.mudur, gelen, "Yanlış fiş", db);
+      if (ne === "kasa") {
+        assert.equal((await belgeOku(id)).durum, "kasada", "kasa farkı yeniden hesaplar");
+        await kasa.sonuc(id);
+      }
+      assert.equal(await durum(id, urun), "tamam", ne);
+      await uygulat(id, { bulunamayan: "sifirla" });
+      assert.equal(kasa.stok(depo, urun), ne === "bolum" ? 5 : 2, ne);
+    }
+  });
+
+  test("mal kabul geri çekilirken sayım iptal edilir ya da geç okutma gelirse ikisi de yazılır, kilitlenme olmaz", async () => {
+    for (const ne of ["iptal", "okutma"] as const) {
+      const depo = await depoAc();
+      const [k1, k2, urun, duran] = [await bolumAc(depo), await bolumAc(depo), await urunAc(), await urunAc()];
+      await uygulanan(malKabul(depo), [[urun, 2, k1], [urun, 2, k2], [duran, 1, k1]], 1);
+      await uygulanan(transfer(depo, null), [[urun, 6]], 5);
+      const id = await sayimAc(depo, [k1]);
+      await okut(id, [[duran, 1, 10, k1]]);
+      await bitir(id, 12);
+      const gelen = await belgesi(malKabul(depo), [[urun, 4]], 20);
+      await assert.rejects(onayla(id, { bulunamayan: "sifirla" }), /rakamlar yenilendi/);
+      // Başka bir yazım şubenin sürüm kilidini tutarken ikisi de sıraya girer
+      let birak!: () => void;
+      const bekle = new Promise<void>((r) => (birak = r));
+      const tutan = db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(4601, hashtext(${SUBE}))`);
+        await bekle;
+      });
+      const sirada = () => new Promise((r) => setTimeout(r, 250));
+      await sirada();
+      const geri = b.belgeyiGeriCek(kisi.mudur, gelen, "Yanlış fiş", db);
+      await sirada();
+      const obur = ne === "iptal" ? b.belgeyiIptalEt(kisi.mudur, id, "Vazgeçildi", db) : okut(id, [[duran, 1, 11, k1]]);
+      await sirada();
+      birak();
+      const r = await Promise.allSettled([geri, obur, tutan]);
+      assert.deepEqual(r.map((x) => (x.status === "fulfilled" ? "ok" : String((x.reason as { cause?: unknown }).cause ?? x.reason))), ["ok", "ok", "ok"], ne);
+      assert.equal((await belgeOku(gelen)).durum, "geri_cekildi");
+      if (ne === "okutma") await b.belgeyiIptalEt(kisi.mudur, id, "Deneme bitti", db);
+    }
+  });
+
   test("depo: Bölümsüz'de kayıtlı mal sayımdan önce adıyla çıktı, sonra aynı bölüme mal geldi: çıkış sorulur, iki kez düşmez", async () => {
     for (const ikiBolum of [false, true]) {
       const depo = await depoAc();
