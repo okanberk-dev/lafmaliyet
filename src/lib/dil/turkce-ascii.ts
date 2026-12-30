@@ -18,8 +18,8 @@ ayarlama ayarlamak ayarlanabilir ayarlanacak ayarlanamayabilir ayarlar ayarlarda
 ayki ayla aylar aylara aylarda aylardaki aylardan az azalacak azalan azalt azaltmak azdan azsa bak bakabilir
 bakabilirsiniz bakacak bakar bakarken bakiye bakiyeleri bakiyenin bakiyenizi bakiyesi bakiyeye bakiyeyi bana
 banka bankada bankadaki bankadan bankalar bankaya banknot bara barda bardak bardan barkod barkoda barkodda
-barkoddan barkodla barkodlar barkodlu barkodsuz barkodu barkodun barkodunda barkodunu barkodunun bas basan
-basana basar basarsa basit basma basmada basmadan basmaz bayram bedava beden bedeni bej bekleme beklemede
+barkoddan barkodla barkodlar barkodlu barkodsuz barkodu barkodun barkoduna barkodunda barkodunu barkodunun bas
+basan basana basar basarsa basit basma basmada basmadan basmaz bayram bedava beden bedeni bej bekleme beklemede
 beklemeden beklemek beklemez beklemiyor beklenecek beklenen beklenenden beklenene beklenenle beklenenler
 beklenir bekleniyor beklenmeyen bekler beklerken beklesin beklet bekletildi bekletilecek bekletilir bekletilmez
 bekletiyor bekletme bekletmek bekletmez bekleyen bekleyene bekleyenler bekleyin bekleyip bekliyor bekliyorsa

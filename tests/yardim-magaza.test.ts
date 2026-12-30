@@ -21,6 +21,7 @@ import { MAGAZA_YARDIM_METINLERI, magazaYardimMetinleri, YARDIM_ADIMLARI, YARDIM
 import { turkceKalanlar } from "../src/lib/dil/terimler";
 import { TURKCE_ASCII } from "../src/lib/dil/turkce-ascii";
 import { onayKasaMetin } from "../src/lib/onaylar-kasa-metin";
+import { okutmaKabuguMetin } from "../src/lib/perakende/okutma-kabugu-metin";
 import { sayimDosyaMetinleri } from "../src/lib/perakende/sayim-dosya-metin";
 import { barkodMetinleri } from "../src/lib/barkod/metin";
 import { magazaKasaSorulari, magazaMudurIsleri } from "../src/app/panel/yardim/personel/magaza-kasa";
@@ -88,8 +89,8 @@ test("iki dil aynı içerik: boş metin yok, işaretler aynı sayıda, yollar ay
 
 /** Kasanın (AsilPOS) ekranındaki adlar; kasanın dil sözlüğünden (shared/dil), oradaki ad değişince elle güncellenir */
 const KASA_ADLARI: Readonly<Record<SubeDili, readonly string[]>> = {
-  tr: ["Kasa", "Açılış nakdi", "Günü aç", "Farkın nedeni", "Gün sonu (Z)", "Günü kapat", "Kasayı say", "Devredecek nakit", "Günü yeniden aç", "Harcama", "Teslim", "Kasaya giriş", "Kasayı devret", "Ödeme al", "Öbür renk ve ebatlar", "M-Pesa kodu", "İşlemler", "Beklet", "Bekleyen satışlar", "Geri çağır", "İade"],
-  en: ["Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
+  tr: ["Yönetim", "Ürünler", "Menüyü yenile", "Kasa", "Açılış nakdi", "Günü aç", "Farkın nedeni", "Gün sonu (Z)", "Günü kapat", "Kasayı say", "Devredecek nakit", "Günü yeniden aç", "Harcama", "Teslim", "Kasaya giriş", "Kasayı devret", "Ödeme al", "Öbür renk ve ebatlar", "M-Pesa kodu", "İşlemler", "Beklet", "Bekleyen satışlar", "Geri çağır", "İade"],
+  en: ["Admin", "Products", "Refresh products", "Till", "Opening cash", "Open the day", "Reason for the difference", "End of day (Z)", "Close day", "Count the till", "Carry-over cash", "Close the day", "Reopen the day", "Expense", "Cash drop", "Cash in", "Hand over till", "Take payment", "Other colours and sizes", "M-Pesa code", "Actions", "Hold sale", "Held sales", "Recall", "Return"],
 };
 /** Panelin, dil seçmeyen yöneticide mağazada da Türkçe olan ekranlarının düğmeleri: kaynakta aynen geçer */
 const TURKCE_EKRANLAR = ["app/panel/kontrol/kontrol-metin.ts", "app/panel/kullanicilar/users-client.tsx", "lib/onaylar-kasa-metin.ts", "app/panel/vardiya/vardiya-metin.ts"];
@@ -115,6 +116,7 @@ test("her koyu ad ekranda aynen var: mağaza ekranlarının metninde, kasada ya 
   for (const dil of DILLER) gez(sayimDosyaMetinleri(dil, "mal_kabul"), dil);
   // Bölümün adını sistem verir: hazır üç bölüm ve listenin altındaki düğme, ekrandaki işlevlerden
   for (const dil of DILLER) for (const ad of [1, 2, 3].map((n) => numaraliBolum(dil, n)).concat(bolumAdiMetinleri(dil).yeniEkle(numaraliBolum(dil, 4)))) adlar[dil].add(ad);
+  for (const dil of DILLER) gez(okutmaKabuguMetin(dil), dil);
   // Düğme olmayan metinler: arama sürerken görünen yazı düğme adı diye yazılmaz
   for (const dil of DILLER) adlar[dil].delete(urunMetinleri(dil).bul);
   const turkce = TURKCE_EKRANLAR.map((d) => readFileSync(join(KOK, d), "utf8")).join("\n");
