@@ -4103,6 +4103,8 @@ export async function kasaOkutmalariYaz(
 export async function kasaSahipliginiBirak(tx: Tx, subeId: string): Promise<number> {
   const [sube] = await tx.select({ businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, subeId));
   if (!sube || isTuruOf(sube.businessType) !== "perakende") return 0;
+  // Belgeleri birden kilitler: süren geri çekme ya da onay da iki belge tutar, ters sırada kilitlenmesin
+  await bildirimSirasi(tx, subeId);
   const t = s.magazaStokBelgeleri;
   const rows = await tx
     .update(t)

@@ -861,6 +861,24 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     assert.ok((await gecmisSonra(once)).every((g) => g.branchId !== "tuzla" || !/Stok/.test(g.action)));
   });
 
+  test("kasa bırakılırken geri çekme ya da bildirim sürüyorsa sırasını bekler: belgeler ters sırada kilitlenip biri hata almaz", async () => {
+    const { sql } = await import("drizzle-orm");
+    let bitti = false;
+    let birakma: Promise<unknown> = Promise.resolve();
+    await db.transaction(async (tx) => {
+      // Geri çekmenin tuttuğu sıra (şube → bildirim sırası → belgeler)
+      await b.bildirimSirasi(tx, "nairobi");
+      birakma = db.transaction((t) => b.kasaSahipliginiBirak(t, "nairobi")).then(() => void (bitti = true));
+      const bekleyen = async () => Number((await tx.execute<{ n: number }>(sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`))[0].n);
+      for (let i = 0; i < 100 && !bitti && !(await bekleyen()); i++) await new Promise((r) => setTimeout(r, 20));
+      assert.equal(bitti, false, "bırakma sırasını beklemeli");
+      // Beklerken hiçbir belgeyi tutmaz: geri çekmenin kilitleyeceği belge ve sayım boştadır
+      await tx.execute(sql`select id from magaza_stok_belgeleri where branch_id = 'nairobi' for update nowait`);
+    });
+    await birakma;
+    assert.equal(bitti, true);
+  });
+
   test("her bildirim imzanın şubesine yazar; tekrar ve hata günlüğe gövde ya da anahtar yazmaz", async () => {
     sinirlariSifirla();
     const satirlar: string[] = [];
