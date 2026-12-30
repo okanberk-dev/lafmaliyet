@@ -48,6 +48,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
   // ------------------------------------------------ Sitenin ucu ve faturayı okuyan model
   const site = new Map<string, SiteMenuItem>();
   let posts = 0;
+  let yanitBozuk = false;
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   async function fakeSite(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -61,6 +62,8 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
     if (req.isActive === undefined || req.isActive === cur.isActive) return json(200, { item: cur });
     const item = { ...cur, isActive: req.isActive, updatedAt: new Date(Date.now() + posts).toISOString() };
     site.set(req.id, item);
+    // Site yazdı ama yanıtı okunamadı: panelin kopyası eski kalır
+    if (yanitBozuk) return json(200, {});
     return json(200, { item });
   }
   /** Okumanın sonucu ve okunuş kipleri: model yerine geçer, kaydı gerçek tabloya yazar */
@@ -143,6 +146,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
     site.clear();
     okuma = { status: "ok" };
     okunan = [];
+    yanitBozuk = false;
     await db.insert(s.categories).values([{ name: "Kahveler", sortOrder: 1 }, { name: "Tatlılar", sortOrder: 2 }]);
   }
 
@@ -571,7 +575,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
     await siteUrunu(false, true)();
     const { kart: k } = await yap("urun_islemi", { is: "kapali_tut", urun: "Ice Latte" });
     assert.equal(k.undoable, false);
-    assert.match(k.undo, /Siparişler › Tükenenler/);
+    assert.match(k.undo, /Siparişler › Tükenenler › Tükendi işaretle/);
     assert.deepEqual(k.effects, ["site", "asilpos"]);
     assert.deepEqual((await tablolar()).tukendi, []);
     assert.notEqual((await geriAl(k)).status, "undone", "ürün zaten kapalıydı: sunucu da geri almaz");
@@ -623,8 +627,15 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
     assert.match(uyari(l), /M boyu var: ikisi tek kalem olur/);
     assert.equal(await kalemleri(), 1);
     const { kart: tek } = await yap("urun_ac", { ad: "Cortado", boy: "Tek", kategori: "Kahveler", fiyat: 90 });
-    assert.match(uyari(tek), /ayrı bir kalem/);
+    assert.match(uyari(tek), /L, M boyu var; bu ürün ondan ayrı bir kalem/);
     assert.doesNotMatch(uyari(tek), /tek kalem olur/);
+    assert.equal(await kalemleri(), 2);
+    await temizle();
+    await yap("urun_ac", { ad: "Cortado", boy: "L", kategori: "Kahveler", fiyat: 110 });
+    await yap("urun_ac", { ad: "Cortado", boy: "Tek", kategori: "Kahveler", fiyat: 90 });
+    const { kart: m } = await yap("urun_ac", { ad: "Cortado", boy: "M", kategori: "Kahveler", fiyat: 95 });
+    assert.match(uyari(m), /Aynı adın L boyu var: ikisi tek kalem olur/);
+    assert.match(uyari(m), /Aynı adın Tek boyu var; bu ürün ondan ayrı/);
     assert.equal(await kalemleri(), 2);
     await temizle();
     await siteUrunu(true)();
@@ -637,6 +648,27 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
     assert.deepEqual(await dogrula(), []);
     await db.update(s.saleItemBranches).set({ onMenu: false }).where(eq(s.saleItemBranches.saleItemId, yeni.saleItemId!));
     assert.equal((await dogrula()).length, 1, "şubenin menüsünde değilse fark");
+  });
+
+  test("yeni ürün: aynı adın kalemi menüden kaldırılmışsa kart açılmaz; kart açıkken kaldırılırsa yazılmaz", async () => {
+    await yap("urun_ac", { ad: "Cortado", boy: "L", kategori: "Kahveler", fiyat: 110 });
+    const g = { ad: "Cortado", boy: "M", kategori: "Kahveler", fiyat: 95 };
+    const k = await ac("urun_ac", g);
+    await db.update(s.saleItems).set({ menuRemovedAt: new Date(NOW) });
+    assert.notEqual((await onayla(k)).status, "done");
+    assert.match((await acilmaz("urun_ac", g)).message, /menüden kaldırılmış/);
+    assert.equal((await tablolar()).urun.length, 1);
+  });
+
+  test("kapalı tut: sitenin yanıtı okunamadıysa Geri al sunulmaz (panel yazdığını bilmiyor)", async () => {
+    await siteUrunu(true)();
+    const k = await ac("urun_islemi", { is: "kapali_tut", urun: "ice latte" });
+    yanitBozuk = true;
+    await onayla(k);
+    yanitBozuk = false;
+    assert.equal((await planSatiri(k.id)).undo, null);
+    assert.notEqual((await geriAl(k)).status, "undone");
+    assert.deepEqual((await tablolar()).site, [["ice-latte", false]]);
   });
 
   test("tahmini işareti: kart açıkken faturanın fiyatı yazıldıysa kesin fiyat tahmini işaretlenmez", async () => {

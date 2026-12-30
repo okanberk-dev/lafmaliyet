@@ -167,7 +167,7 @@ import { expenseBranch, type NameQuestion, optionHits, optionTexts, paraKartiKap
 import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
 import type { OpPreview, Plan, PreviewCtx } from "./types";
-import { kalemineGirer } from "./urun-okuma";
+import { girecegiKalem } from "./urun-okuma";
 
 /*
  * İşlemlerin önizlemesi (SALT OKUR; docs/ASISTAN-ISLEMLER.md § 2). Sohbet ucu yalnız bunu çağırır: kartı sunucu yazar
@@ -3759,18 +3759,18 @@ const urunAcArgs = z.object({
   copyFromId: z.number().int().positive().nullable(),
   branchId: z.string(),
 });
-const urunAcBefore = z.object({ kategori: z.string(), oburBoylar: z.array(z.string()), tekKalem: z.boolean(), kopya: z.string().nullable() });
+const urunAcBefore = z.object({ kategori: z.string(), oburBoylar: z.array(z.string()), kalem: z.object({ boylar: z.array(z.string()), kaldirilmis: z.boolean() }).nullable(), kopya: z.string().nullable() });
 
 /** Yeni ürünün kartının gördüğü: aynı adın boyları, kategorinin ve kopyalanacak ürünün adı (aynı ad ve boy varsa ya da biri silindiyse null) */
 async function urunAcHali(a: Pick<z.output<typeof urunAcArgs>, "name" | "size" | "categoryId" | "copyFromId">): Promise<z.output<typeof urunAcBefore> | null> {
-  const [ayni, tekKalem, [kategori], [kopya]] = await Promise.all([
+  const [ayni, kalem, [kategori], [kopya]] = await Promise.all([
     db().select({ size: s.products.size }).from(s.products).where(eq(s.products.name, a.name)).orderBy(asc(s.products.size)),
-    kalemineGirer(a.name, a.size),
+    girecegiKalem(a.name, a.size),
     db().select({ name: s.categories.name }).from(s.categories).where(eq(s.categories.id, a.categoryId)).limit(1),
     a.copyFromId ? db().select({ name: s.products.name, size: s.products.size }).from(s.products).where(eq(s.products.id, a.copyFromId)).limit(1) : Promise.resolve([]),
   ]);
   if (ayni.some((r) => r.size === a.size) || !kategori || (a.copyFromId && !kopya)) return null;
-  return { kategori: kategori.name, oburBoylar: ayni.map((r) => r.size), tekKalem, kopya: kopya ? `${kopya.name} ${kopya.size}` : null };
+  return { kategori: kategori.name, oburBoylar: ayni.map((r) => r.size), kalem, kopya: kopya ? `${kopya.name} ${kopya.size}` : null };
 }
 
 const productAdd: OpPreview<"urun_ac", z.output<typeof urunAcArgs>, z.output<typeof urunAcBefore>> = {
@@ -3795,6 +3795,11 @@ const productAdd: OpPreview<"urun_ac", z.output<typeof urunAcArgs>, z.output<typ
     if (ayni) throw new ToolInputError(`“${cleanName(ayni.name)}” ${ayni.size} zaten var; kart açılmadı. Fiyatı için urun_fiyati_degistir, pasifse Ürünler'den açılır.`);
     const args = { name: input.ad, size: input.boy, categoryId: kategori.id, price: input.fiyat, copyFromId: kopya?.id ?? null, branchId: sube.id };
     const once = (await urunAcHali(args))!;
+    // Yeni boy kaldırılmış kaleme girerdi: ürün açılır ama hiçbir menüde görünmezdi
+    // dil-sabit: model okur
+    if (once.kalem?.kaldirilmis) throw new ToolInputError(`“${cleanName(input.ad)}” menüden kaldırılmış; kart açılmadı. Önce Ürünler › ürün › Menüde kartından “Menüye geri koy”, sonra yeni boyu isteyin.`);
+    const tekKalemde = once.kalem?.boylar ?? [];
+    const ayri = once.oburBoylar.filter((b) => !tekKalemde.includes(b));
     const satir = kopya ? (await db().select({ id: s.recipeItems.id }).from(s.recipeItems).where(eq(s.recipeItems.productId, kopya.id))).length : 0;
     const ad = cleanName(productLabel({ name: input.ad, size: input.boy }));
     return {
@@ -3812,7 +3817,7 @@ const productAdd: OpPreview<"urun_ac", z.output<typeof urunAcArgs>, z.output<typ
         effects: ["maliyet"],
         undo: urunAc.geri,
         undoable: false,
-        warnings: [...(once.oburBoylar.length ? [(once.tekKalem ? urunAc.ayniKalem : urunAc.ayriKalem)(once.oburBoylar.join(", "), cleanName(sube.name))] : []), ...(satir ? [] : [urunAc.receteYok]), urunAc.site],
+        warnings: [...(tekKalemde.length ? [urunAc.ayniKalem(tekKalemde.join(", "), cleanName(sube.name))] : []), ...(ayri.length ? [urunAc.ayriKalem(ayri.join(", "))] : []), ...(satir ? [] : [urunAc.receteYok]), urunAc.site],
       },
       args,
       before: once,

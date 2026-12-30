@@ -24,27 +24,37 @@ export async function degilIsareti(productKey: string): Promise<string | null> {
   return (await ignoredProducts()).find((p) => p.productKey === productKey)?.at ?? null;
 }
 
-/** Bu ad ve boyla açılacak ürün aynı adın var olan kalemine girer mi (menü eşitlemesinin kendi kuralı); girmezse ayrı kalem açılır */
-export async function kalemineGirer(name: string, size: SaleRow["size"]): Promise<boolean> {
+/**
+ * Bu ad ve boyla açılacak ürünün gireceği var olan kalem (menü eşitlemesinin kendi kuralı): boyları ve menüden kaldırılmış mı.
+ * null: hiçbirine uymaz, ayrı kalem açılır
+ */
+export async function girecegiKalem(name: string, size: SaleRow["size"]): Promise<{ boylar: string[]; kaldirilmis: boolean } | null> {
   const db = getDb();
   const p = s.products;
   const ayni = await db.selectDistinct({ id: p.saleItemId }).from(p).where(eq(p.name, name));
   const ids = ayni.flatMap((r) => (r.id === null ? [] : [r.id]));
-  if (!ids.length) return false;
+  if (!ids.length) return null;
   const [kalemler, satirlar] = await Promise.all([
-    db.select({ id: s.saleItems.id, siteMenuId: s.saleItems.siteMenuId, archivedAt: s.saleItems.archivedAt }).from(s.saleItems).where(inArray(s.saleItems.id, ids)),
+    db.select({ id: s.saleItems.id, siteMenuId: s.saleItems.siteMenuId, archivedAt: s.saleItems.archivedAt, menuRemovedAt: s.saleItems.menuRemovedAt }).from(s.saleItems).where(inArray(s.saleItems.id, ids)).orderBy(s.saleItems.id),
     db.select({ id: p.id, name: p.name, size: p.size, siteMenuId: p.siteMenuId, siteMenuSlot: p.siteMenuSlot, saleItemId: p.saleItemId }).from(p).where(inArray(p.saleItemId, ids)),
   ]);
   const yeni: SaleRow = { id: 0, name, size, siteMenuId: null };
-  return kalemler.some((k) => fitsSaleItem(yeni, { id: k.id, siteMenuId: k.siteMenuId, archived: k.archivedAt !== null, rows: satirlar.filter((r) => r.saleItemId === k.id) }));
+  const satirlari = (id: number) => satirlar.filter((r) => r.saleItemId === id);
+  const kalem = kalemler.find((k) => fitsSaleItem(yeni, { id: k.id, siteMenuId: k.siteMenuId, archived: k.archivedAt !== null, rows: satirlari(k.id) }));
+  return kalem ? { boylar: satirlari(kalem.id).map((r) => r.size).sort(), kaldirilmis: kalem.menuRemovedAt !== null } : null;
 }
 
-/** Ürünün kalemi bu şubenin menüsünde mi */
+/** Ürünün kalemi bu şubenin menüsünde mi (menüden kaldırılmış kalem hiçbir şubede değildir) */
 export async function subeMenusunde(saleItemId: number | null, branchId: string): Promise<boolean> {
   if (saleItemId === null) return false;
   const b = s.saleItemBranches;
-  const [r] = await getDb().select({ onMenu: b.onMenu }).from(b).where(and(eq(b.saleItemId, saleItemId), eq(b.branchId, branchId))).limit(1);
-  return r?.onMenu ?? false;
+  const [r] = await getDb()
+    .select({ onMenu: b.onMenu, menuRemovedAt: s.saleItems.menuRemovedAt })
+    .from(b)
+    .innerJoin(s.saleItems, eq(s.saleItems.id, b.saleItemId))
+    .where(and(eq(b.saleItemId, saleItemId), eq(b.branchId, branchId)))
+    .limit(1);
+  return r !== undefined && r.onMenu && r.menuRemovedAt === null;
 }
 
 /** Fiyat önerisinin kararı ve hammaddesinin şimdiki fiyatı */

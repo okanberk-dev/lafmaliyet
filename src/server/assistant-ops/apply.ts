@@ -1132,8 +1132,10 @@ const keepSoldOut: OpApplier<{ siteMenuId: string }, { isActive: boolean }> = {
   async apply(args, before) {
     const r = await holdSoldOut({ siteMenuId: args.siteMenuId });
     if (notOk(r)) return r;
-    // Zaten kapalı olan üründe geri alınacak bir şey yok
-    return { ok: true, message: r.data.message, undo: before.isActive ? { updatedAt: (await kalemDurumu(args.siteMenuId))?.updatedAt ?? null } : null };
+    // Zaten kapalı olan üründe geri alınacak bir şey yok; panelin kopyası hâlâ "satışta" diyorsa (sitenin yanıtı okunamadı)
+    // Geri al hiçbir şey yazmadan "satışta" derdi
+    const now = before.isActive ? await kalemDurumu(args.siteMenuId) : null;
+    return { ok: true, message: r.data.message, undo: now && !now.isActive ? { updatedAt: now.updatedAt } : null };
   },
   async undo(args, _before, data, ctx) {
     const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
