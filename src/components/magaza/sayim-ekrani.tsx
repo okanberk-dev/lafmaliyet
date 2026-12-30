@@ -10,6 +10,7 @@ import type { KameraGorunumu, KameraSatiri } from "@/components/barkod/kamera-ok
 import { OkunamayanKod, OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { Badge } from "@/components/ui/badge";
+import { KodluSatir } from "@/components/panel/kapali-metni";
 import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
@@ -18,7 +19,7 @@ import { barkodMetinleri, okunamadiMetni } from "@/lib/barkod/metin";
 import type { IslemSonucu, Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
 import { adetPlani, okutmaTurlari, satiraYerlestir } from "@/lib/barkod/okutma-listesi";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
-import { barkodDuzeltmeMetinleri } from "@/lib/perakende/barkod-duzeltme-metin";
+import { barkodDuzeltmeMetinleri, yanitsizDuzeltme } from "@/lib/perakende/barkod-duzeltme-metin";
 import { yerinKonusu, type DuzeltmeKonusu } from "@/lib/perakende/duzeltme-konusu";
 import type { FisTuru } from "@/lib/perakende/mal-kabul";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
@@ -1037,7 +1038,8 @@ export function SayimEkrani({
 
   const redCumlesi = useHataMetni();
   const dm = barkodDuzeltmeMetinleri(dil);
-  const [duzeltmeHatasi, setDuzeltmeHatasi] = useState<string | null>(null);
+  /** `is`: hangi düzeltmenin geri alması */
+  const [duzeltmeHatasi, setDuzeltmeHatasi] = useState<{ metin: string; is: string } | null>(null);
   const [duzeltmeNotu, setDuzeltmeNotu] = useState<string | null>(null);
   const [geriAliniyor, duzeltmeyiAl] = useActionTransition();
   /** Yanıtı gelmeyen geri alma aynı kimlikle yinelenir (düzeltme → istek) */
@@ -1069,25 +1071,27 @@ export function SayimEkrani({
     void yenile();
   };
   const duzeltmeyiGeriAl = (d: DuzeltmeSatiri) => {
-    setDuzeltmeHatasi(null);
+    setDuzeltmeHatasi(yeniDeneme);
     setDuzeltmeNotu(null);
     duzeltmeyiAl(async () => {
       if (!(await hepsiniGonder().catch(() => false))) {
-        setDuzeltmeHatasi(dm.bekleyen);
+        setDuzeltmeHatasi(denemeHatasi({ metin: dm.bekleyen, is: d.id }, true));
         return;
       }
       const id = geriAlmaKimlikleri.current.get(d.id) ?? crypto.randomUUID();
       geriAlmaKimlikleri.current.set(d.id, id);
-      const r = await magazaBarkodDuzeltmesiniGeriAl(ilkBelge.id, { duzeltmeId: d.id, id }).catch(() => null);
+      const r = await eylemSonucu(() => magazaBarkodDuzeltmesiniGeriAl(ilkBelge.id, { duzeltmeId: d.id, id }), "kayit");
+      const kesin = "kesin" in r && r.kesin === true;
       const taze = await yenile();
       // Yanıt kayboldu ama düzeltme listeden kalktı: geri alınmış, yeniden denenecek bir şey yok
-      const yazilmis = !r?.kesin && taze !== undefined && !taze.duzeltmeler?.some((x) => x.id === d.id);
-      if (r?.ok && r.data.kaynak !== undefined) setDuzeltmeNotu(dm.liste.urunGeriAlindi(r.data.kaynak, r.data.adet));
+      const yazilmis = !kesin && taze !== undefined && !taze.duzeltmeler?.some((x) => x.id === d.id);
+      if (r.ok || yazilmis) setDuzeltmeHatasi(denemeOldu(d.id));
+      if (r.ok && r.data.kaynak !== undefined) setDuzeltmeNotu(dm.liste.urunGeriAlindi(r.data.kaynak, r.data.adet));
       else if (yazilmis && d.kaynak !== undefined) setDuzeltmeNotu(dm.liste.urunGeriAlindi(d.kaynak, d.adet));
-      else if (r?.ok) setDuzeltmeNotu(r.data.eslesen ? dm.liste.eslesti(r.data.kod, r.data.adet) : dm.liste.geriAlindi(r.data.kod, r.data.adet));
+      else if (r.ok) setDuzeltmeNotu(r.data.eslesen ? dm.liste.eslesti(r.data.kod, r.data.adet) : dm.liste.geriAlindi(r.data.kod, r.data.adet));
       else if (yazilmis) setDuzeltmeNotu((taze.bilinmeyenler.some((x) => x.barkod === d.kod) ? dm.liste.geriAlindi : dm.liste.eslesti)(d.kod, d.adet));
-      else setDuzeltmeHatasi(r?.kesin ? redCumlesi(r.error, dil) : dm.yanitYok);
-      if (r?.ok || r?.kesin || yazilmis) geriAlmaKimlikleri.current.delete(d.id);
+      else setDuzeltmeHatasi(denemeHatasi({ metin: yanitsizDuzeltme(r.error, dil) ?? redCumlesi(r.error, dil), is: d.id }));
+      if (r.ok || kesin || yazilmis) geriAlmaKimlikleri.current.delete(d.id);
     });
   };
 
@@ -1827,7 +1831,9 @@ export function SayimEkrani({
 
       {duzeltmeHatasi ? (
         <Uyari ton="bad" alert>
-          <span data-barkod-duzeltme-hatasi="">{duzeltmeHatasi}</span>
+          <span data-barkod-duzeltme-hatasi="">
+            <KodluSatir metin={duzeltmeHatasi.metin} />
+          </span>
         </Uyari>
       ) : null}
       {duzeltmeNotu ? (

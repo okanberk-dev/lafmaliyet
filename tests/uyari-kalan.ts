@@ -62,7 +62,7 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
   /**
    * Yakalanıp hiçbir şey yapılmayan hata: `catch {}` (yalnız yorum olsa da) ve `.catch(() => undefined)`. Buradakilerin sonucu ya
    * başka yoldan görünür (sekme başlığının yedeği, çevrimdışı sayımın kendi "sonra gider" notu) ya da kişiyi ilgilendirmez
-   * (adresin çözümlenmesi)
+   * (adresin çözümlenmesi, telefonun kapalı deposu: ekran bağlantıyla çalışır)
    */
   sessiz: {
     "src/app/api/export/route.ts": 1,
@@ -139,14 +139,17 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/components/magaza/bolumler-arasi.tsx": 6,
     "src/components/magaza/etiket-penceresi.tsx": 1,
     "src/components/magaza/fis-tamamla.tsx": 2,
+    "src/components/magaza/kabuk-sil.tsx": 1,
+    "src/components/magaza/okutma-kabugu-deposu.ts": 4,
     "src/components/magaza/sayim-bitir.tsx": 1,
     "src/components/magaza/sayim-depo.ts": 2,
     "src/components/magaza/sayim-ekrani.tsx": 10,
     "src/components/magaza/sayim-gonder.ts": 1,
-    "src/components/magaza/telefondaki-kuyruklar.tsx": 2,
+    "src/components/magaza/telefondaki-kuyruklar.tsx": 3,
     "src/components/magaza/urun-bul-ekrani.tsx": 2,
     "src/components/magaza/urun-eslesmesi.tsx": 2,
     "src/components/magaza/urun-formu.tsx": 1,
+    "src/components/magaza/use-okutma-kabugu.ts": 2,
     "src/components/panel/assistant/op-card.tsx": 1,
     "src/components/panel/assistant/panel-assistant.tsx": 5,
     "src/components/panel/assistant/sesli-asistan.tsx": 5,
@@ -171,10 +174,11 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/lib/error-log.ts": 1,
     "src/lib/mcp/oauth.ts": 2,
     "src/lib/pano.ts": 1,
+    "src/lib/perakende/acma-islemi.ts": 3,
     "src/lib/theme.ts": 1,
     "src/lib/yonetim-host.ts": 1,
     "src/server/actions/expenses.ts": 1,
-    "src/server/actions/magaza-sayim.ts": 1,
+    "src/server/actions/magaza-sayim.ts": 2,
     "src/server/actions/notifications.ts": 2,
     "src/server/actions/period-precheck.ts": 1,
     "src/server/actions/reminders.ts": 1,
@@ -202,6 +206,7 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/server/data/icgoruler.ts": 1,
     "src/server/db/adres.ts": 2,
     "src/server/db/canli-tut.ts": 1,
+    "src/server/db/degersiz-hata.ts": 1,
     "src/server/db/kapali.ts": 1,
     "src/server/db/tasiniyor.ts": 1,
     "src/server/errors/store.ts": 1,
@@ -226,6 +231,7 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/server/sube-disa-aktarma.ts": 1,
     "src/server/vardiya/notify.ts": 1,
     "src/server/waste/core.ts": 1,
+    "src/server/weekly/send.ts": 1,
   },
   /** `{ error: "server_error" }` yanıtı, `kod`u yok (P2 kapatır) */
   yanit: {

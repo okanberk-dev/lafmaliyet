@@ -140,9 +140,10 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
       if (seciliYeni !== null) {
         const b = await eylemSonucu(() => magazaBolumuEkle(sube, bolumDeposu, numaraliBolum(dil, seciliYeni)), "kayit");
         if (!b.ok) {
-          setBolumHata(depoBolumuHatasi(dil, b.error));
+          setBolumHata(denemeHatasi(depoBolumuHatasi(dil, b.error)));
           return;
         }
+        setBolumHata(null);
         bolumId = b.data.id;
       }
       const yinelenen = istek === islem.current && istek.no !== donen.current;
@@ -172,7 +173,7 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
     setHata(null);
     setKodluHata(belirsiz);
     setDepoHata(null);
-    setBolumHata(null);
+    setBolumHata(yeniDeneme);
     if (!uyariGecildi) setAyni(null);
     basla(() => ac(uyariGecildi));
   };

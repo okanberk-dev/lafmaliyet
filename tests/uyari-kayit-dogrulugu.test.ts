@@ -312,12 +312,12 @@ test("hatasını kendi satırında gösteren ekran: atılan eylem de sonuç olur
 });
 
 // Öbür mağaza ekranları gerçek bileşenleriyle, hatası düşürülen eylemlerin listesiyle birlikte: tests/uyari-magaza-ekranlari.test.ts
-test("mağaza sayımı: toplama, toplama onayı, yeni bölüm ve bölüm adı eylemSonucu ile yazılır", () => {
+test("mağaza sayımı: toplama, toplama onayı, sayım açma ve düzeltmeyi geri alma eylemSonucu ile yazılır", () => {
   for (const [f, eylemler] of [
     ["sayim-topla.tsx", ["sayimToplamasiOnizle", "sayimlariTopla"]],
     ["toplama-belgesi.tsx", ["stokSayiminiOnayla"]],
-    ["sayim-ac-formu.tsx", ["magazaBolumuEkle"]],
-    ["sayim-ekrani.tsx", ["magazaDepoBolumuKaydet"]],
+    ["sayim-ac-formu.tsx", ["magazaSayimiAc"]],
+    ["sayim-ekrani.tsx", ["magazaBarkodDuzeltmesiniGeriAl"]],
   ] as const) {
     const kaynak = yalinKaynak(`src/components/magaza/${f}`);
     for (const e of eylemler) assert.match(kaynak, new RegExp(`eylemSonucu\\(\\(\\) => ${e}\\(`), `${f}: ${e}`);

@@ -156,13 +156,14 @@ export function SayimAcFormu({
     if (kapsam === "kategori" && !secili.size) return setHata({ metin: m.kategoriSecin });
     if (kapsam === "bolum" && !sayilacaklar.length && !yeni.secili.length) return setHata({ metin: bm.ac.secin });
     basla(async () => {
+      // Seçimler sıralı gider: işaretleme sırası değişince aynı istek yeni numara almasın
       // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
       const depo = depolar.length && yerId !== null ? { depo: yerId } : {};
       const girdi =
         kapsam === "bolum"
           ? { kapsam: "bolum", ...(sayilacaklar.length ? { bolumler: sayilacaklar } : {}), ...(yeni.secili.length ? { yeni: artan(yeni.secili) } : {}), ...depo }
           : kapsam === "kategori"
-            ? { kapsam: "bolum", kategoriler: [...secili], ...depo }
+            ? { kapsam: "bolum", kategoriler: [...secili].sort(), ...depo }
             : { kapsam, acilis: acilisSecilebilir && acilis, ...depo };
       const istek = acmaIslemi(islem.current, girdi);
       islem.current = istek;

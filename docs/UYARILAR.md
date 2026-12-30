@@ -170,7 +170,7 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 - Düzey: hata (iş yapılmadı ya da ekran açılamadı)
 - Hata kaydına yazılır mı: hayır
 - Teknik nedeni: İstek düştü (tarayıcının ağ hatası) ya da yanıtı panel değil aradaki sunucu verdi (502, 413, web sayfalı 504); işin yapılıp yapılmadığı bilinmez
-- Koddaki yeri: `src/components/ui/action-error.ts`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
+- Koddaki yeri: `src/components/ui/action-error.ts`, `src/lib/perakende/barkod-duzeltme-metin.ts`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
 
 ### P-203 · Panel zamanında yanıt vermedi
 
