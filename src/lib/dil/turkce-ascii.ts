@@ -78,35 +78,35 @@ ekleyince ekleyip ekli ekran ekrana ekranda ekrandaki ekrandakinden ekrandan ekr
 eksiden eksik eksikle eksikler eksikleri eksikse eksiksiz eksikti eksisi eksiye ekstra ekstre ekstreler
 ekstresi ekte ekten el eldeki elden ele elektrik eline elinizde elinizdeki elle emin eminim emniyet engel
 engeli engelleme engellendi engellenirdi engelleri entegrasyonu envanter erdi erer erken ertele erteleme
-ertelemek ertelendi ertelenecek ertelenemez ertelenen erteleyin ertesi esas eski eskiler eskileri eskilerini
-eskisi eskisinden eskisine eskisini eskisinin eskiye et etiket etiketi etiketinde etiketini etiketiyle etiketle
-etiketler etiketleri etikette etkiledi etkilemez etkilenen etkilenmedi etkilenmez etkiler etkileyebilir
-etkileyen etkiliyor etkiliyorsa etkin etkinlik etkisi etkisine etkisini etkisizdir etkiyi etme etmedi etmek
-etmemek etmez etmezse etmiyor etti ettir ettiriyor ev evdeki evet eyl eylem eylemi eylemler eylemleri ezmez
-fark farkla farklar farkta fatura faturada faturadaki faturadan faturalar faturalara faturalarda faturalardaki
-faturalardan faturalarla faturaya faturayla fazla fazlaysa feneri fi filtre fincan fireden firenin fireyi firma
-firmaya fiyat fiyata fiyatla fiyatlar fiyatlara fiyatlarla fiyatta fiyattan fiziksel forma formda formdaki
-formlara formu formun formuna formunda formundan formuyla foto fotokopisi galeriden garson garsona gece geceler
-gecenin gecesi gecikebilir geciken gecikenler gecikince gecikti gel geldi geldiniz geldiyse gelebilir gelecek
-gelecekse gelecekte gelemez gelen gelene geleni gelenler gelenleri gelince gelip gelir gelirdi gelire geliri
-gelirse geliyor geliyorsa gelmeden gelmedi gelmediyse gelmeli gelmesi gelmeye gelmeyen gelmeyenler gelmez
-gelmezse gelmiyor gelse gelsin genel genelde geneli genelidir genelinde genelinden geneline genelinin
-genellikle gerek gereken gerekenden gerekenler gerekir gerekirse gerekiyor gerekiyordu gerekiyorsa gerekli
-gerekmez gerekmiyor gerekmiyorsa gerektiren gerektirir gerektirmeyen geri geriye getirebilirsiniz getiren
-getirildi getirilecek getirilen getirilir getirin getirip getirir getirmedi getirmez gezin gibi gibidir gidecek
-gidemedi gidemeyecek gidemez giden gidenden gidenler gider giderde giderdeki giderden gidere gideri giderildi
-giderin giderinde giderine giderini giderle giderler giderlerde giderlerdeki giderlerden giderlere giderleri
-giderlerin giderlerinden giderlerini giderlerle giderse gidince gidiyor gir girdi girdiklerini girdikten
-girdirin girdiyse girdiyseniz girebilir girebilirsiniz girecek giremez giren girene girenler girer girerse
-girerseniz girersiniz girildi girildiyse girilebilen girilebilenler girilebilir girilecek girilecekler
-girilemez girilen girilene girilenler girilenlerin girilince girilir girilirse giriliyor giriliyorsa girilmeden
-girilmedi girilmediyse girilmeli girilmeyen girilmeyenler girilmez girilmezse girilsin girin girince girintili
-girip giriyor girme girmeden girmedi girmek girmesi girmeye girmeyecek girmeyecekse girmeyen girmeyenler
-girmeyi girmeyin girmez girmiyor girsin git gitmeden gitmedi gitmeli gitmesin gitmeye gitmeyecek gitmez
-gitmezse gitmiyor gitti giyim gizle gizlemeyi gizlendi gizlenecek gizlenir gizleyebilirsiniz gizli grafik
-grafikte gram gri gruba grubu grubun grubuna grubunda grubundaki grubundakiler grubunu grubunun grup gruplamak
-gruplar gruplara grupta gruptaki gruptan gunluk haber hafta haftada haftadan haftaki haftalar haftalara
-haftalarda haftam haftaya haftayla hak haldeyken halka halkayla ham hammadde hammaddede hammaddeler
+ertelemek ertelendi ertelenecek ertelenemez ertelenen ertelenir erteleyin ertesi esas eski eskiler eskileri
+eskilerini eskisi eskisinden eskisine eskisini eskisinin eskiye et etiket etiketi etiketinde etiketini
+etiketiyle etiketle etiketler etiketleri etikette etkiledi etkilemez etkilenen etkilenmedi etkilenmez etkiler
+etkileyebilir etkileyen etkiliyor etkiliyorsa etkin etkinlik etkisi etkisine etkisini etkisizdir etkiyi etme
+etmedi etmek etmemek etmez etmezse etmiyor etti ettir ettiriyor ev evdeki evet eyl eylem eylemi eylemler
+eylemleri ezmez fark farkla farklar farkta fatura faturada faturadaki faturadan faturalar faturalara
+faturalarda faturalardaki faturalardan faturalarla faturaya faturayla fazla fazlaysa feneri fi filtre fincan
+fireden firenin fireyi firma firmaya fiyat fiyata fiyatla fiyatlar fiyatlara fiyatlarla fiyatta fiyattan
+fiziksel forma formda formdaki formlara formu formun formuna formunda formundan formuyla foto fotokopisi
+galeriden garson garsona gece geceler gecenin gecesi gecikebilir geciken gecikenler gecikince gecikti gel geldi
+geldiniz geldiyse gelebilir gelecek gelecekse gelecekte gelemez gelen gelene geleni gelenler gelenleri gelince
+gelip gelir gelirdi gelire geliri gelirse geliyor geliyorsa gelmeden gelmedi gelmediyse gelmeli gelmesi gelmeye
+gelmeyen gelmeyenler gelmez gelmezse gelmiyor gelse gelsin genel genelde geneli genelidir genelinde genelinden
+geneline genelinin genellikle gerek gereken gerekenden gerekenler gerekir gerekirse gerekiyor gerekiyordu
+gerekiyorsa gerekli gerekmez gerekmiyor gerekmiyorsa gerektiren gerektirir gerektirmeyen geri geriye
+getirebilirsiniz getiren getirildi getirilecek getirilen getirilir getirin getirip getirir getirmedi getirmez
+gezin gibi gibidir gidecek gidemedi gidemeyecek gidemez giden gidenden gidenler gider giderde giderdeki
+giderden gidere gideri giderildi giderin giderinde giderine giderini giderle giderler giderlerde giderlerdeki
+giderlerden giderlere giderleri giderlerin giderlerinden giderlerini giderlerle giderse gidince gidiyor gir
+girdi girdiklerini girdikten girdirin girdiyse girdiyseniz girebilir girebilirsiniz girecek giremez giren
+girene girenler girer girerse girerseniz girersiniz girildi girildiyse girilebilen girilebilenler girilebilir
+girilecek girilecekler girilemez girilen girilene girilenler girilenlerin girilince girilir girilirse giriliyor
+giriliyorsa girilmeden girilmedi girilmediyse girilmeli girilmeyen girilmeyenler girilmez girilmezse girilsin
+girin girince girintili girip giriyor girme girmeden girmedi girmek girmesi girmeye girmeyecek girmeyecekse
+girmeyen girmeyenler girmeyi girmeyin girmez girmiyor girsin git gitmeden gitmedi gitmeli gitmesin gitmeye
+gitmeyecek gitmez gitmezse gitmiyor gitti giyim gizle gizlemeyi gizlendi gizlenecek gizlenir gizleyebilirsiniz
+gizli grafik grafikte gram gri gruba grubu grubun grubuna grubunda grubundaki grubundakiler grubunu grubunun
+grup gruplamak gruplar gruplara grupta gruptaki gruptan gunluk haber hafta haftada haftadan haftaki haftalar
+haftalara haftalarda haftam haftaya haftayla hak haldeyken halka halkayla ham hammadde hammaddede hammaddeler
 hammaddelerde hammaddelere hammaddeleri hammaddelerin hammaddenin hammaddeye hane haneli hanelidir hanesi hangi
 hangileri hangilerinin hangisi hangisinde hangisine hangisinin harcama harcamada harcamalar harcamalara
 harcamalarda harcamaya harcanan hareket hareketi hareketinden hareketler hareketleri hareketlerinden
@@ -190,16 +190,16 @@ okutmak okutmalar okutmaya okuttu okutulacak okutulamayan okutulan okutulanlar o
 okutulduktan okutulduysa okutulmayan okutulmaz okutulunca okutulurken okutuluyor okutun okutup okuturken
 okutuyor okuyabilir okuyabiliyor okuyamaz okuyan okuyor okuyucu okuyucusu okuyucusuyla okuyucuyla okuyun okuyup
 olabilecek olabilir olabilirsiniz olacak olamaz olan olanlar olanlara olarak olay olaylar oldu olduysa olmadan
-olmayabilir olmayacak olmayan olmayanlar olmaz olmazsa olsa olsun olun olunan olunca olup olur olursa ona onay
-onaya onayda onaydan onayla onaylama onaylamadan onaylamak onaylanamaz onaylanan onaylanana onaylanmaz onaylar
-onaylarken onaylarsa onaylayabilir onaylayabilirsiniz onaylayacak onaylayamaz onaylayan oncesi ondan onlar
-onlara onlarda onleme onu onun onunkinin onunla operasyon orada oradaki oradan oradaysa oralarda oran orana
-oranda orandaki orandan oranla oranlanmaz oranlar oranlara oranlarla oraya orijinal ort orta ortada ortak
-ortalama ortalamalar ortalamaya ortalamayla ortam ortamda ortamdaki ortamdakinin ortanca otomatik oturum
-oturuma oturumda oturumlar oturumlardan oturumluk oturumu oturumun oturumunuz oysa ozeti paket paketi paketin
-paketinin pakette paleti panelde paneldeki panelden panele paneli panelin panelinde panelindeki panelinden
-paneline panelini panelinin panelinize panelinizi panelinki paneliyle panelle panellerde panoya para parametre
-parasut paraya parayla parlama parola parolada parolalar parolayla parti partiden partiler partilerle
+olmaktan olmayabilir olmayacak olmayan olmayanlar olmaz olmazsa olsa olsun olun olunan olunca olup olur olursa
+ona onay onaya onayda onaydan onayla onaylama onaylamadan onaylamak onaylanamaz onaylanan onaylanana onaylanmaz
+onaylar onaylarken onaylarsa onaylayabilir onaylayabilirsiniz onaylayacak onaylayamaz onaylayan onaylayarak
+oncesi ondan onlar onlara onlarda onleme onu onun onunkinin onunla operasyon orada oradaki oradan oradaysa
+oralarda oran orana oranda orandaki orandan oranla oranlanmaz oranlar oranlara oranlarla oraya orijinal ort
+orta ortada ortak ortalama ortalamalar ortalamaya ortalamayla ortam ortamda ortamdaki ortamdakinin ortanca
+otomatik oturum oturuma oturumda oturumlar oturumlardan oturumluk oturumu oturumun oturumunuz oysa ozeti paket
+paketi paketin paketinin pakette paleti panelde paneldeki panelden panele paneli panelin panelinde panelindeki
+panelinden paneline panelini panelinin panelinize panelinizi panelinki paneliyle panelle panellerde panoya para
+parametre parasut paraya parayla parlama parola parolada parolalar parolayla parti partiden partiler partilerle
 partisinden pasif pasife pasta patron patrona patronun paya payla paz pazar pazara pazartesi pazartesiden
 pencere pencerede penceredeki penceresi penceresinde penceresinden penceresine penceresinin pencereyi
 pencereyle perakende personel personelde personelden personele personeli personelin personeline personelini pik
@@ -256,11 +256,11 @@ toplamada toplamadaki toplamadan toplamaya toplamda toplamdaki toplamdan toplaml
 toplamlarda toplanabilecek toplanacak toplanamaz toplanan toplanmayanlar toplanmaz toplayabilirsiniz toplayan
 toplu topu transferde transferden transfere transferi transferin transferine transferini transferiyle
 transferle transferler transferleri tur turuncu tut tutacak tutar tutara tutarda tutardaki tutardan tutarla
-tutarlar tutarlarla tutarsa tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutturan tutulmadan tutulmaz tutulsun
-tutulur tutuluyor tutun tutup tutuyor ucu ucuz ucuza un una unda undan unki unun unutma unuttum unutulan
-unutulursa unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar uygulamaya
-uygulamayla uygulamaz uygulanabilir uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz uygular
-uygulayacak uygulayana uygun uyku uykuya uymuyor uyumaz uyumlu uyumsuz uyumu uyumunu uyuyor uzak uzakta
+tutarlar tutarlarla tutarsa tutmayacak tutmaz tutmuyor tutmuyorsa tuttu tutturan tutuldu tutulmadan tutulmaz
+tutulsun tutulur tutuluyor tutun tutup tutuyor ucu ucuz ucuza un una unda undan unki unun unutma unuttum
+unutulan unutulursa unvan urun uyan uyar uygula uygulama uygulamada uygulamadaki uygulamadan uygulamalar
+uygulamaya uygulamayla uygulamaz uygulanabilir uygulanacak uygulananlar uygulanmayacak uygulanmayan uygulanmaz
+uygular uygulayacak uygulayana uygun uyku uykuya uymuyor uyumaz uyumlu uyumsuz uyumu uyumunu uyuyor uzak uzakta
 uzaktaki uzaktan uzar uzat uzatma uzun uzunsa vade vadeden vadeli vadesi vadesinde vadesinden vadesiz vadeyi
 vakti var vardiya vardiyadaki vardiyalar vardiyalardan vardiyaya varken varsa ve ver verdi verdim verdiyseniz
 verebilir verecek veren veresiye vergi vergide vergilenir vergiler vergileri vergisi vergisinden vergisiyle

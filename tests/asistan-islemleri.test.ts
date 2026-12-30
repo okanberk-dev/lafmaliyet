@@ -55,7 +55,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 33);
+  assert.equal(OP_SPECS.length, 40);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -137,7 +137,7 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   for (const n of OP_NAMES) assert.doesNotMatch(n, /sil|kaldir|toplu|hepsi|delete|remove|bulk|parola|sifre/, n);
   // Uygulayıcının eylemleri: tam liste (yeni bir eylem eklenince bilerek güncellenir)
   assert.deepEqual(importedActions("src/server/assistant-ops/apply.ts"), {
-    cari: ["saveSupplierPayment"],
+    cari: ["dismissCashOut", "dismissLinkCandidate", "payDebt", "postponeSupplierDebt", "saveSupplierDebt", "saveSupplierPayment", "setSupplierDebtDueDate", "snoozeDebt"],
     // Faturası beklenen kasadan alım (T24): yazılan gideri silen undoCashOutInvoiceExpense ve dropCashOutInvoiceExpense yok
     "cash-out-invoices": ["dismissCashOutInvoices", "writeCashOutInvoiceExpense"],
     "cash-outs": ["saveCashOut"],

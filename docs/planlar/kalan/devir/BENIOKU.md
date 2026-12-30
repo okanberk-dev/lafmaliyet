@@ -20,8 +20,23 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 | T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi. Sırası bulgulardan sonra | kasa `uyarilar-acik-anlatsin` (PR 478), panel `uyarilar-ne-oldugunu-soylesin` (PR 672) | **İki dalda da kod bitti (28 Aralık akşamı), birleşmedi.** Kasa 0.137.0: asistanın cihaza numaralı göndermesi, P8, İ7–İ17 bitti; **kalan: para yollarının incelemesi altı bulgu verdi, biri kritik (hesap eksik parayla kapanıyor); kapanmadan birleşmez** ([kasa-odeme-bulgular.md](kasa-odeme-bulgular.md)), sonra gerçek Pavo'yla mağazada deneme; kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te. Panel: incelemeler bitti, denetimler yeşil; kalan bir küçük bulgu aynı dosyada. Bulgular dalı 0.193.0 ile girdi: bu dal ana dalı alır, sürümü 0.194.0 olur ve `sayim-onay-paneli.tsx` `belgeyiYanitla`, `eylemSonucu(() => stokSayimBelgesiniYanitla(…), "kayit")` ile sarılır (tarama testi yoksa düşer) | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
 | T42 | Kasa bilgisayarının adresi değişince kasa söyler, yeni karekodu gösterir, patronun telefonuna haber gider | kasa `adres-kendini-duzeltsin` | İlk dilim yazıldı, testleri ve ekranları tamam. Kalan: bağımsız inceleme, uyarı kodu (T38'den sonra), sürüm, PR. Sonraki dilimler dosyada (fiş yazıcısı, açık sayfanın kendini düzeltmesi) | [kasa-adres.md](kasa-adres.md) |
 | T43 | Veritabanının Neon'dan sahibin Coolify sunucusuna taşınması | araçlar panelde 0.189.0 ile | Araçlar ana dalda; **taşıma yapılmadı**. Günün sırası: [../../coolify-tasima.md](../../coolify-tasima.md), ayrıntısı | [tasima-gunu.md](tasima-gunu.md) |
-| T24 | Asistanın tedarikçi hesabı kartları (2. bölüm) | dal yok | Sözleşmesi hazır, kod yok | [asistan-cari-sozlesme.md](asistan-cari-sozlesme.md) |
 | T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); ajan 6 numaralı sayıma ve canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
+
+### 30 Aralık'ta durdurulanlar
+
+Sahip kalan kullanım payı için beş oturumu durdurdu. Kodları dallarında kayıtlı, PR'ları yok; 1 Ocak 2027 Cuma'dan sonra bu sırayla sürülür. Her birinde
+önce ana dal alınır, eksik denetimler koşulur, yazmamış bir ajan okur, sonra sürüm ve sürüm notu yazılır.
+
+| Sıra | İş | Depo, dal, son kayıt | Ne bitti, ne kaldı |
+| --- | --- | --- | --- |
+| 1 | Etiket işi yarıda durdurulursa ürün "Fiyatı değişenler"den düşüyor, rafta eski fiyatlı etiket kalıyor (`server/services/etiket-raf.ts` `rafaYaz`) | kasa `claude/serene-fermi-5fnj5n`, `0f80e92` | Bir test düşüyor. Bağımsız okuma ve sürüm yok |
+| 2 | Asistanın ürün, hammadde ve fiyat önerisi kartları (T25) | panel `asistan-urun-kartlari` | Önizlemeler yazıldı. Yazma, denetim, testler, belgeler kaldı: dalda `asistan-urun-devir.md` |
+| 3 | Sayımları topla'nın iki stok sınırı | panel `toplama-kalan-sinirlar`, `b5b6ead58` | Biri bitti. Öbürünün testi, iki test aynı depo adını kullandığı için düşüyor |
+| 4 | Kasayı serbest bırakmak ile mal kabulü geri çekmek aynı ana gelirse biri hata veriyor; kayıt bozulmuyor | panel `kasa-birakma-sirasi`, `5d04b8d29` | Düzeltme ve testi yazılı. Bağımsız okuma ve sürüm kaldı |
+| 5 | Seyrek açılan sekiz sayfanın ilk açılışı yavaş | panel `seyrek-sayfalar-hizli-acilir`, `098a41614` | Tip denetimi, tam test, docs/DEPLOY.md bölümü, bağımsız okuma ve sürüm kaldı |
+| 6 | Eski belgeler (T33) | panel `belgeler-guncel`, `b9be76d13` | `docs/KIYAS.md`, `docs/BUGUN.md`, KALANLAR'ın eski satırları ve `isler.md` temizliği kaldı |
+
+T38'in panel dalını (PR 672) 30 Aralık'tan beri "Barkod elle düzeltme" oturumu sürüyor.
 
 Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasörüdür; artık yoktur, gerekmez.
 

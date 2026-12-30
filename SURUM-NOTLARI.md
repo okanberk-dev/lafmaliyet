@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.204.0 (30 Aralık 2026)
+
+- Asistan artık tedarikçi hesabında da iş yapar; her biri onay kartıyla. "Kuzey Süt'ten bugün 1.200 liralık peynir aldık, faturası gelecek" deyince alımı hesaba yazar, "peyniri ödedik" deyince ödendi yapar. İkisinde de tutarı bir kez daha yazmanızı ister.
+- Faturasız alımın vadesini erteler ya da değiştirir, "faturası gelmedi" uyarısını 45 gün susturur, yanlış önerilen faturayı "bu ayrı bir alım" diye ayırır, tedarikçiyle ilgisi olmayan kasa satırını listeden çıkarır.
+- Tedarikçi ödemesinin kartı artık hangi borçların kapanacağını, hangisinin yarım kalacağını ve hesapta ne kadar kalacağını onaydan önce gösterir. Kart açıkken hesap değişirse hiçbir şey yazılmaz, yeni kart istenir.
+
 ## 0.203.1 (30 Aralık 2026)
 
 - Zayi & ikram'da "Tümü" ve tek gün seçiliyken AsilPOS'ta işaretlenen ikram ve zayi artık kafelerin bütün kasaları için, her biri kendi adıyla görünür. Önceden yalnız ilk kasanınki geliyordu.

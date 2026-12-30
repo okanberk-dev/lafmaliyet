@@ -104,6 +104,15 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   fatura_kontrol_edildi: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "invoices.ts:confirmInvoices", undo: "kart", money: false },
   kasadan_alim_gidere_yaz: { risk: "orta", scope: "sube", roles: ADMIN, action: "cash-out-invoices.ts:writeCashOutInvoiceExpense", undo: "ekran", money: true },
   kasadan_alim_listeden_cikar: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "cash-out-invoices.ts:dismissCashOutInvoices", undo: "kart", money: false },
+  // T24 2. bölüm: tedarikçinin hesabı. Borç ve ödeme kaydı yüksek risk; geri almaları silmek olurdu: yalnız ekrandan.
+  // Uyarının ertelenmesinin erken geri alması yok (panelde de)
+  tedarikci_borcu_ekle: { risk: "yuksek", scope: "isletme", roles: ADMIN, action: "cari.ts:saveSupplierDebt", undo: "ekran", money: true },
+  faturasiz_alim_odendi: { risk: "yuksek", scope: "isletme", roles: ADMIN, action: "cari.ts:payDebt", undo: "ekran", money: true },
+  faturasiz_alim_ertele: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "cari.ts:postponeSupplierDebt", undo: "kart", money: false },
+  faturasiz_alim_vadesi: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "cari.ts:setSupplierDebtDueDate", undo: "kart", money: false },
+  faturasiz_alim_bekle: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "cari.ts:snoozeDebt", undo: "ekran", money: false },
+  aday_fatura_ayri_alim: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "cari.ts:dismissLinkCandidate", undo: "kart", money: false },
+  kasa_satiri_ayri_tut: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "cari.ts:dismissCashOut", undo: "kart", money: false },
 };
 
 /** Rol bu işlemin kartını açıp onaylayabilir mi (sözleşmenin `roles`'u; personel ve tanınmayan rol hiçbirinde) */
