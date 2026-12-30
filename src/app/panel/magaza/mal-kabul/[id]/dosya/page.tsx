@@ -21,8 +21,7 @@ import { UserError } from "@/server/user-error";
 import { fisAltSatiri } from "../../../_fis/ortak";
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../../../sayim/kapi";
 
-/** Sayfanın sunucu eylemleri de bu sınırı alır (dosyadan açılış sayımının sınırı) */
-export const maxDuration = 60;
+// `maxDuration` bilerek yok (tests/sayfa-suresi.test.ts)
 
 /** Sekme başlığı şubenin dilinde ("Add from file" / "Dosyadan ekle") */
 export async function generateMetadata(): Promise<Metadata> {

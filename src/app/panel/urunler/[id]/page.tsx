@@ -52,8 +52,8 @@ import { RecipeEditor } from "./recipe-editor";
 
 export const metadata: Metadata = { title: "Reçete kartı" };
 // "Sitede aç ve bağla" ve "Siteye bağla" bu sayfanın sunucu eylemleriyle siteye birkaç kez gider (her biri en çok
-// 8 sn; bağlanırken şube fiyatı, geri alması ve yeniden okuma dahil en kötü durum ~50 sn, docs/SUBE.md)
-export const maxDuration = 60;
+// 8 sn; bağlanırken şube fiyatı, geri alması ve yeniden okuma dahil en kötü durum ~50 sn, docs/SUBE.md).
+// `maxDuration` bilerek yok (tests/sayfa-suresi.test.ts)
 
 export default function RecipePage({ params, searchParams }: PageProps<"/panel/urunler/[id]">) {
   return (

@@ -474,7 +474,7 @@ yazımı toplu değişikliğin `writeSalePrice`'ından geçer) ve `saveRecipe` (
 kullanır (sitede toplu uç yok): bağlı ürünler site kalemine göre gruplanır, bir kalemin M ve L satırı sırayla gider
 (öteki boyu güncelleyen yanıt eski fiyatı geri yazmasın), gruplar dörder dörder; site kapalı görünürse (ağ, zaman
 aşımı, kurulmamış bağlantı, imza reddi, 5xx) sıradakiler gönderilmez, 40 saniyeden sonra yeni ürün gönderilmez
-(sayfanın `maxDuration`'ı 60). Bağlı olmayanlar tek işlemde, önce danışma kilidi alınarak yazılır.
+(sayfanın ayrı süresi yoktur, docs/DEPLOY.md › Sayfanın süresi). Bağlı olmayanlar tek işlemde, önce danışma kilidi alınarak yazılır.
 
 ### Personel: Tükendi / Satışa aç
 

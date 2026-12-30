@@ -71,7 +71,7 @@ class StaleCopy extends UserError {}
 
 /**
  * Site aşamasında yeni kalem bu süreden sonra başlamaz (işin başından; yoldaki son istek en çok 8 sn sürer): panel
- * aşaması ve geri almanın eşitlemesiyle birlikte sayfanın 60 saniyelik süresinde biter
+ * aşaması ve geri almanın eşitlemesiyle birlikte 60 saniyenin altında biter
  */
 const DEADLINE_MS = 40_000;
 const SITE_CONCURRENCY = 4;

@@ -1871,8 +1871,8 @@ fiyatı geri alındı". Geri alma yazılamazsa ya da site okunamazsa ileti sited
 söyler, İşlem geçmişine "Bağlanmayan ürünün şube fiyatı sitede geri alınamadı" girer.
 
 **Süre:** her site isteği en çok 8 saniye. Tek ürünlü yolun en kötü durumu (kalem açma, liste, yazım, yeniden okuma,
-geri alma) ~50 saniye; ürün kartı ve Site menüsü sayfalarının `maxDuration`'ı 60 (sunucu eylemleri sayfanınkini
-kullanır).
+geri alma) ~50 saniye; ürün kartı ve Site menüsü sayfalarının ayrı süresi
+yoktur (docs/DEPLOY.md › Sayfanın süresi).
 
 Çekirdek `src/server/site-menu/link.ts` › `linkKeepingBranchPrices`, kurallar `src/server/site-menu/link-prices.ts` ve
 `src/lib/site-menu/link-prices.ts`. **Açık karar (sahibe sorulacak):** yeni, bağlı olmayan ürün iki şubeye birlikte

@@ -22,8 +22,7 @@ import { UserError } from "@/server/user-error";
 
 import { MagazaKapali, magazaKapisi, stokKisisiOf } from "../../kapi";
 
-/** Önizleme ve yükleme 3.500 satırda bir saniyenin altında; sayfanın sunucu eylemleri de bu sınırı alır (KP-21'in sınırı) */
-export const maxDuration = 60;
+// Önizleme ve yükleme 3.500 satırda bir saniyenin altında. `maxDuration` bilerek yok (tests/sayfa-suresi.test.ts)
 
 /** Sekme başlığı şubenin dilinde ("Load counts from a file" / "Dosyadan sayım yükle") */
 export async function generateMetadata(): Promise<Metadata> {

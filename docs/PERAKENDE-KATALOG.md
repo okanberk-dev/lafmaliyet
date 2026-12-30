@@ -813,7 +813,7 @@ Satırların grup grup gösterimi §10.16'da.
 | Rapor | 30 gün |
 | Ekranda | ilk 100 hata, ilk 50 uyarı, ilk 50 değişiklik, son 10 içe aktarma |
 
-Sayfa ve eylemleri 60 saniyelik süreyle çalışır (`maxDuration`).
+Sayfanın ayrı süresi yoktur (docs/DEPLOY.md › Sayfanın süresi).
 
 ### 10.11 Ölçüm
 

@@ -43,7 +43,7 @@ export async function saveKaraokeHours(input: z.input<typeof hoursSchema>): Prom
   });
 }
 
-/** Siteden geçmiş rezervasyonlar: en çok 45 sn (sayfanın süresi 60 sn); süre yetmezse kalanı "Devam et" ile */
+/** Siteden geçmiş rezervasyonlar: en çok 45 sn; süre yetmezse kalanı "Devam et" ile */
 export async function importKaraokeHistoryNow(): Promise<ActionResult<HistoryRun>> {
   return attempt(async () => {
     const me = await requireAdmin("sube");

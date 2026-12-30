@@ -61,8 +61,8 @@ import { HoursButton } from "./hours-dialog";
 import { MonthCompare, PointsPill } from "./month-compare";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => dolulukMetin(dil).karaokeDolulugu);
-// Geçmişi siteden alma bu sayfanın sunucu eylemiyle çalışır (en çok 45 sn, ay ay okur): eylemler sayfanın süresini kullanır
-export const maxDuration = 60;
+// Geçmişi siteden alma bu sayfanın sunucu eylemiyle çalışır (en çok 45 sn, ay ay okur; kendi sınırıyla biter).
+// `maxDuration` bilerek yok (tests/sayfa-suresi.test.ts)
 
 async function Header({ tabs }: { tabs?: ReactNode }) {
   const dil = await istekDili();

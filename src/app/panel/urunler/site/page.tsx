@@ -29,8 +29,8 @@ import { loadSiteLinks } from "@/server/site-menu/view";
 import { SiteMenuMatching, type MatchProduct } from "./site-menu-matching";
 
 export const metadata: Metadata = { title: "Site menüsü" };
-// "Siteyle eşitle" ve "Önerileri bağla" bu sayfanın sunucu eylemleriyle siteye gider (en çok 8 saniye)
-export const maxDuration = 60;
+// "Siteyle eşitle" ve "Önerileri bağla" bu sayfanın sunucu eylemleriyle siteye gider (en çok 8 saniye).
+// `maxDuration` bilerek yok (tests/sayfa-suresi.test.ts)
 
 const TITLE = "Site menüsü";
 

@@ -911,7 +911,6 @@ test("sayfa: yalnız açılış sayımı, yükleme yalnız sayım sürerken; sek
   const sayfa = read("src/app/panel/magaza/sayim/[id]/dosya/page.tsx");
   assert.doesNotMatch(sayfa, /export const metadata/, "sabit Türkçe başlık yok");
   assert.match(sayfa, /export async function generateMetadata[\s\S]*sayimDosyaSayfaBasligi\(/, "başlık şubenin dilinde");
-  assert.match(sayfa, /export const maxDuration = 60;/, "eylemlerin süre sınırı (KP-21)");
   assert.match(sayfa, /if \(!belge\.acilis\)[\s\S]*m\.acilisDegil/, "açılış sayımı değilse ekran yok");
   assert.match(sayfa, /acik=\{belge\.durum === "sayiliyor"\}/, "yükleme yalnız sayım sürerken");
   assert.match(sayfa, /<Suspense/, "Suspense içinde (cacheComponents)");
@@ -1059,7 +1058,6 @@ test("mal kabule dosyadan ekleme: yol, kapı ve bağlantı; sayımın ekranı ay
   const sayfa = read("src/app/panel/magaza/mal-kabul/[id]/dosya/page.tsx");
   assert.match(sayfa, /magazaKapisi\("stok\.say"\)/, "okutan ekler");
   assert.match(sayfa, /acik=\{belge\.okutmayaAcik\}/, "yalnız açık mal kabulde");
-  assert.match(sayfa, /export const maxDuration = 60;/);
   assert.match(read("src/components/magaza/sayim-ekrani.tsx"), /\{fis === "mal_kabul" && belge\.durum === "taslak" \? \(\s*<Link\s+href=\{malKabulDosyaYolu\(ilkBelge\.id\)\}/, "bağlantı yalnız açık mal kabulde");
   const eylem = read("src/server/actions/magaza-mal-kabul-dosya.ts");
   const adlar = [...eylem.matchAll(/^export async function (\w+)/gm)].map((x) => x[1]);

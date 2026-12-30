@@ -416,11 +416,10 @@ test("kapı: Ürünler eylemleri katalog.yonet, Ürün bul eylemleri stok.say il
     assert.match(iceGovde(ad), /^export async function \w+\([^\n]*\n  return tutucuyla\(async \(\) => \{\n    const me = await requireCan\("katalog\.yonet", "sube"\);/, ad);
   }
   assert.doesNotMatch(ice, /requireUser\(/);
-  // İndirme yazmaz (sayfayı yenilemez) ve dosyayı base64 döndürür; içe aktarma sayfası eylemlere 60 saniye verir
+  // İndirme yazmaz (sayfayı yenilemez) ve dosyayı base64 döndürür
   assert.doesNotMatch(iceGovde("magazaIceAktarmaDosyasi"), /yenile\(\)/, "indirme sayfayı yenilemez");
   assert.match(iceGovde("magazaIceAktarmaDosyasi"), /toString\("base64"\)/, "dosya base64 döner");
   const sayfa = read("src/app/panel/magaza/urunler/ice-aktar/page.tsx");
-  assert.match(sayfa, /^export const maxDuration = 60;$/m, "sayfanın eylemleri 60 saniye");
   assert.match(sayfa, /urunSayfaBasligi\(await selectedBranchRow\(\)\.catch\(\(\) => null\), "ice_aktar"\)/, "sekme başlığı şubenin dilinde");
   assert.match(sayfa, /iceAktarmaGecmisi\(k\.kisi, k\.sube\.id\)/, "geçmiş kapının kişisiyle");
   assert.match(sayfa, /\/\^\\d\{1,10\}\$\/\.test\(ham\)/, "?aktarma= yalnız rakam");

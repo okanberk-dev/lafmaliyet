@@ -31,8 +31,7 @@ import { OrdersSummary } from "./orders-summary";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => karaokeMetin(dil).karaoke);
 // "Şimdi eşitle" ve "Elle ekle" bu sayfanın sunucu eylemleriyle siteye gider (en çok 8 saniye), ardından siteden
-// yeniden çeker
-export const maxDuration = 30;
+// yeniden çeker. `maxDuration` bilerek yok (tests/sayfa-suresi.test.ts): ayrı süre, ilk açılışı soğuk başlangıca düşürüyordu (2,8 sn)
 
 /**
  * Başlık iki rolde: bağlam satırı rolün ağacından (yöneticide "Kafe"; personelde üst düzey ekran, satır yok); "Nasıl

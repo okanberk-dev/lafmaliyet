@@ -41,9 +41,8 @@ import { PriceHistory } from "./price-history";
 import { RecentPosMarks } from "./recent-marks";
 
 export const metadata: Metadata = { title: "Fiyatlar" };
-// Toplu değişiklik ve geri alması siteye bağlı ürünleri tek tek yazar (en çok 40 sn; batch.ts): bu sayfanın sunucu
-// eylemleri sayfanın süresini kullanır
-export const maxDuration = 60;
+// `maxDuration` bilerek yok (tests/sayfa-suresi.test.ts): toplu değişiklik ve geri alması siteye bağlı ürünleri tek tek yazar, kendi sınırıyla
+// (40 sn; batch.ts) biter
 
 const TITLE = "Fiyatlar";
 const DESCRIPTION = "Menü fiyatlarını toplu değiştirin; kasada değiştirdiklerinizi işaretleyin.";
