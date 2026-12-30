@@ -38,12 +38,10 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 
 ## 1. Tasks
 
-### T25 `asistan-urun-kartlari` (PANEL, large, risk medium)
-**Started:** branch `asistan-urun-kartlari`; state, decisions and what is left: [devir/asistan-urun-devir.md](devir/asistan-urun-devir.md) on that branch.
-**Files.** docs/ASISTAN-ISLEMLER.md § 2.1–2.2 (rows marked "henüz yok"), `src/lib/assistant/op-specs.ts`, `src/server/assistant-ops/*`.
-**Shape to copy (0.187.0, 0.204.0).** `cari-okuma.ts` / `odemeler.ts` read, `cari-kart-metin.ts` holds the texts, tests `asistan-cari-kartlari-db`, `asistan-odeme-kartlari*`. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 76 500 bytes).
-**Behaviour.** The missing product, ingredient, price-suggestion and invoice-link cards (`urun_kapali_tut`, `zam_uyarisini_kapat`, `urun_ac`, `kasaya_islendi`, `hammadde_*`, `fiyat_*`, `fatura_okut`, `parasut_hammadde_degil`) with the limits in the table. The remaining cards (:707-758) are a later part of the same shape: cash plan and fixed cost first, checklists and karaoke next, view cards last.
-**Tests first.** Per card: plan, stale confirmation, undo, other branch refused, delete branch unreachable, two people at once. No migration.
+### T25 second part `asistan-kalan-kartlar` (PANEL, large, risk medium)
+Supplier (0.204.0) and product, ingredient, price-suggestion (0.205.0) cards are live. Left: the rows marked "henüz yok" in docs/ASISTAN-ISLEMLER.md § 2.3 and later. Order: cash plan and fixed cost, stock and consistency, checklists and karaoke, view cards last.
+**Shape to copy.** `urun-okuma.ts` / `cari-okuma.ts` read, `urun-kart-metin.ts` holds the texts, tests `asistan-urun-kartlari-db`, `asistan-odeme-kartlari*`, `asistan-netlestirme-db` CASES. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 83 000 bytes).
+**Tests first.** Per card: plan, stale confirmation, undo, undo after a later change, other branch refused, two people at once. No migration.
 
 ### T33 `belgeler-guncel` (PANEL docs, medium, risk low)
 **Half done:** branch `belgeler-guncel` (`b9be76d13`). Left: `docs/KIYAS.md`, `docs/BUGUN.md`, the old lines of KALANLAR.md and the clean-up of this file.

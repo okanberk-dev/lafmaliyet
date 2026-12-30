@@ -86,6 +86,7 @@ export const kararHata = katalog("karar hataları", {
     urunMenudenKalkmis: "Bu ürün menüden kaldırılmış; sayfayı yenileyin",
     bagliUrununSubeleri:
       "Bu ürün laffogato.net menüsüne bağlı: şubeleri sitenin durumunu izler. Sitede ürünün şubesi kalıcı bilgi olunca (tasarım §8.1) buradan değiştirilecek; o güne dek değişmez.",
+    subeAcikDegil: "Bu şube açık bir şube değil; sayfayı yenileyin",
     sonSube: 'Ürün başka şubede satılmıyor; tamamen kaldırmak için "Menüden kaldır"ı kullanın.',
     urununSatiriYok: "Ürünün satırı yok; sayfayı yenileyin",
     yabanciMenuSubesi: (sube: string, para: string) =>
@@ -218,6 +219,7 @@ export const kararHata = katalog("karar hataları", {
     urunYok: "Product not found; refresh the page",
     urunMenudenKalkmis: "This product was removed from the menu; refresh the page",
     bagliUrununSubeleri: "This product is linked to the laffogato.net menu, so its branches follow the site and can’t be changed here yet.",
+    subeAcikDegil: "This branch isn’t open; refresh the page",
     sonSube: "The product isn’t sold in any other branch; remove it from the menu instead.",
     urununSatiriYok: "The product has no sizes; refresh the page",
     yabanciMenuSubesi: (sube, para) => `Products and prices can’t be added to this branch’s menu from here: product prices are kept in Turkish lira and the currency of ${sube} is ${para}.`,
