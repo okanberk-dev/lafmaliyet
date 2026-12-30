@@ -154,7 +154,7 @@ test("yanıtı kaybolan mal kabul aynı numarayla yinelenir; kendi açtığı be
   yanitKaybolur = true;
   await gonder(s);
   assert.deepEqual([acilan.length, ayniSoru, gidilen.length], [1, 1, 0]);
-  assert.match(formHatasi(s), /Belge açılamadı/);
+  assert.match(formHatasi(s), /kayıt yapılmış olabilir\. .+\(P-202\)$/);
   // Sunucu ilk isteği yazmıştı: aynı numaralı belge artık var
   [yanitKaybolur, ayniBelgeler] = [false, [{ id: 77 }]];
   await gonder(s);
