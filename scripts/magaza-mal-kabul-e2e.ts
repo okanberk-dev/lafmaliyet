@@ -21,6 +21,8 @@
  *    penceresinde uyarısı (engellemez); Türkçe ve İngilizce, 320, 390 ve 1280 px.
  * 8. Zayi perakende mağazada kapalı (kafenin "bu şubede kullanılmıyor" kartı, giriş formu yok), Tuzla'da açık.
  * 9. Düzen: 320 px ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
+ * 10. Yarım kalan açma: sunucu belgeyi yazar, yanıt telefona ulaşmaz; kişi formdan çıkıp dönünce, sayfayı yenileyince ya da
+ *     yanıt ikinci kez kaybolunca aynı bilgilerle yeniden açar: ilk belgesi gelir, ikinci belge açılmaz (320, 390, 1280 px).
  *
  *   createdb lm_malkabul_e2e
  *   DATABASE_URL=postgres://localhost/lm_malkabul_e2e npm run build        # göçler ve başlangıç verisi (yerel)
@@ -69,6 +71,14 @@ interface Oge {
   isVisible(): Promise<boolean>;
   evaluate<T>(f: (e: Element) => T): Promise<T>;
 }
+interface Yonlendirme {
+  request(): { method(): string };
+  /** İsteği sunucuya yollar, yanıtı sayfaya vermez */
+  fetch(): Promise<unknown>;
+  fulfill(o: { response: unknown }): Promise<void>;
+  abort(): Promise<void>;
+  continue(): Promise<void>;
+}
 interface Sayfa {
   goto(url: string, o?: Record<string, unknown>): Promise<unknown>;
   reload(o?: Record<string, unknown>): Promise<unknown>;
@@ -83,7 +93,7 @@ interface Sayfa {
   fill(s: string, v: string): Promise<void>;
   setViewportSize(o: { width: number; height: number }): Promise<void>;
   screenshot(o: Record<string, unknown>): Promise<unknown>;
-  route(desen: string, f: (r: { abort(): Promise<void>; continue(): Promise<void> }) => void): Promise<void>;
+  route(desen: string, f: (r: Yonlendirme) => void | Promise<void>): Promise<void>;
   unroute(desen: string): Promise<void>;
   on(olay: "pageerror", f: (e: Error) => void): void;
   $$(s: string): Promise<Oge[]>;
@@ -734,6 +744,59 @@ async function main() {
     denetle(!tuzlaMenu.some((h) => h?.startsWith("/panel/magaza")), "Tuzla'nın menüsünde mağaza ekranı yok");
     await tz.sayfa.goto(`${BASE}${MK_YOLU}`, { waitUntil: "networkidle" });
     denetle(/goods receipts are only for store branches|mal kabul yalnız mağaza şubesinde/i.test(await metinOf(tz.sayfa, "main")), "kafe şubesinde Mal kabul tek cümle");
+
+    // 10. Sunucu belgeyi yazdı, yanıt telefona ulaşmadı: aynı bilgilerle yeniden açınca ilk belge gelir
+    console.log("10. Yarım kalan açma");
+    const acilanlar = async (no: string) => (await sql<{ id: number }[]>`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE} AND kaynak_no = ${no}`).map((x) => x.id);
+    for (const [en, boy, donus] of [[320, 640, "çıkıp dönünce"], [390, 844, "sayfa yenilenince"], [1280, 900, "yanıt iki kez kaybolunca"]] as const) {
+      const no = `KOPAN-${en}`;
+      const y = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, personel, en === 1280 ? BILGISAYAR : TELEFON(en, boy));
+      let kes = true;
+      let kesilen = 0;
+      await y.sayfa.route(`**${MK_YOLU}/yeni**`, async (r) => {
+        if (!kes || r.request().method() !== "POST") return r.continue();
+        const response = await r.fetch();
+        // Belge henüz yoksa bu, belge numarasını soran istektir; o geçer
+        if (!(await acilanlar(no)).length) return r.fulfill({ response });
+        kesilen++;
+        return r.abort();
+      });
+      const formu = async () => {
+        await y.sayfa.goto(`${BASE}${MK_YOLU}`, { waitUntil: "networkidle" });
+        await y.sayfa.click("main [data-fis-yeni]");
+        await y.sayfa.waitForURL(/\/panel\/magaza\/mal-kabul\/yeni$/);
+      };
+      const yazVeAc = async () => {
+        await y.sayfa.waitForSelector("[data-fis-ac-formu]");
+        await y.sayfa.click("[data-fis-ac-formu] input[value='tedarikci']");
+        await y.sayfa.fill("[data-belge-no]", no);
+        await y.sayfa.fill("[data-tedarikci]", "Acme Textiles");
+        await y.sayfa.click("[data-fis-ac]");
+      };
+      const kesilince = async (kac: number) => {
+        await bekle(async () => kesilen >= kac, 15_000, `yanıt ${kac}. kez kesilmedi`);
+        // Kesilen yanıttan sonra düğme yeniden basılabilir olur
+        await y.sayfa.waitForSelector("[data-fis-ac]:not([disabled])", { timeout: 15_000 });
+      };
+      await formu();
+      await yazVeAc();
+      await kesilince(1);
+      denetle(/\/yeni$/.test(y.sayfa.url()) && (await acilanlar(no)).length === 1, `${en} px: yanıt gelmedi, form açık, belge sunucuda`);
+      await duzen(y.sayfa, `Yanıtı gelmeyen açma ${en} px`, en !== 1280);
+      if (en === 390) await y.sayfa.reload({ waitUntil: "networkidle" });
+      else await formu();
+      if (en === 1280) {
+        await yazVeAc();
+        await kesilince(2);
+        await formu();
+      }
+      kes = false;
+      await yazVeAc();
+      await y.sayfa.waitForURL(/\/panel\/magaza\/mal-kabul\/\d+$/, { timeout: 20_000 }).catch(() => {});
+      const belgeler = await acilanlar(no);
+      denetle(belgeler.length === 1 && y.sayfa.url().endsWith(`/${belgeler[0]}`), `${en} px, ${donus}: ilk belgesi geldi, ikinci belge yok (${belgeler.length} belge)`);
+      await y.baglam.close();
+    }
 
     for (const x of [p, k, m, mt, tz]) await x.baglam.close();
   } finally {

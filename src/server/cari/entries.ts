@@ -174,7 +174,7 @@ export async function readAccountItems(db: DB | Tx, cardId: number, termDays: nu
       .where(and(eq(s.supplierEntries.supplierId, cardId), eq(s.supplierEntries.kind, "borc")))
       .orderBy(asc(s.supplierEntries.id)),
   ]);
-  return accountItems(db, cardId, odeme ? invoices.map(takibiBaslamis) : invoices, debts, termDays);
+  return accountItems(db, cardId, odeme ? invoices.map((i) => takibiBaslamis(i)) : invoices, debts, termDays);
 }
 
 /** "En eski borçtan" dağıtımı: güçlü fatura adayı atlanır */

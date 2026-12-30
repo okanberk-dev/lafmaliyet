@@ -1,11 +1,11 @@
-# Kalanlar (28 Aralık 2026; §1 10 Aralık sabahı)
+# Kalanlar (30 Aralık 2026; §1 10 Aralık sabahı)
 
 Tek kalan-iş defteri bu dosyadır. Kullanıcı **"kalanlardan devam et"** derse hemen aşağıdaki **"BURADAN DEVAM"** bölümünü oku ve
 oradan başla. Mantıksız ya da yapılanla çelişen iş yapılmaz: [MANTIKSIZLAR.md](MANTIKSIZLAR.md)'ye yazılır
 (§2). Tarihçe burada tutulmaz: git geçmişinde ve `SURUM-NOTLARI.md`'dedir. Aşağıdaki bir satır "BURADAN DEVAM" ile çelişirse
 **"BURADAN DEVAM" geçerlidir**.
 
-## BURADAN DEVAM (29 Aralık 2026)
+## BURADAN DEVAM (30 Aralık 2026)
 
 **Yeni oturum (kullanıcı "kalanlardan devam et" dediğinde): yalnız bu bölümü okuyup sıradaki işten başla.**
 Yarım işlerin her şeyi [docs/planlar/kalan/devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)'dedir: kullanıcıya sormadan oradan sürdür. Aşağısı (§0 ve sonrası) başvuru içindir; bir işe gerekince ilgili başlığı aranır. İki depo var: bu depo ("panel", Asil yönetim paneli) ve `okanberk-dev/lafpos` ("kasa"; AsilPOS kasası ve Uzaktan). Kullanıcı
@@ -17,14 +17,14 @@ bilgisayarda açılabilir.
 <!-- durum -->
 | Ne | Nerede |
 | --- | --- |
-| Ana daldaki panel | 0.202.0 (asistanın tedarikçi hesabı kartları: borç yaz, ödendi, vade, bekle, ayrı alım, kasa satırını ayrı tut; ödeme kartı kapanacak borçları gösterir, göç yok; öncesi: 0.201.1, üç küçük açık kapandı: Zayi'de "Tümü" bütün kasaları gösterir, aynı ada düşen kartta fiyat ayrışmaz, veritabanı uyarısı 10 GB'a göre, göç yok; öncesi: 0.201.0, küçük düzeltmeler: el terminalinin sesi okutmanın sonucuna göre, toplu fiyattan sonra etiketin yolu, Kenya haftalık özetinin hatası Günlük işler'de, göç yok; öncesi: 0.200.0, kesinti sonrası: kasada bekleyen mal girişi 14 güne kadar kendi gününe yazılır, düşen sabah işi aynı gün yeniden yapılır, uzun kesintide eksik kalan karaoke günleri söylenir, hata kaydına kişisel bilgi geçmez, göç yok; öncesi: 0.199.0, kasaya inmemiş ürünü bekleyen belge ve sayım adıyla söyler; öncesi: 0.198.1, Sayımları topla'nın beş küçük açığı kapandı: geç tamamlanan çıkış kesin denmez, gereksiz soru sorulmaz, iptalde bölüm arşive döner, göç yok; öncesi: 0.198.0, bölüm sayımının onayı da okutulduktan sonra tamamlanan belgeyi sorar, Tamamla penceresi sayılmış malı söyler, göç yok; öncesi: 0.197.0, okutma sayfası bağlantı yokken de açılır ve yenilenir, göç yok; öncesi: 0.196.0, katalogda olan ama yanlış okutulmuş ürünün okutmaları, istenirse bir kısmı, doğru ürüne geçirilir, "Ürünü düzelt", göç yok; öncesi: 0.195.1, mağazanın küçük açıkları: yarım kalan açma ikinci belge açmaz, harfli kod kayıtlı barkodu silmez, transfer uyarısı bekleyen belgeleri düşer, göç 0166; öncesi: 0.195.0, yanlış okutulan barkod belgede doğru ürüne geçirilir, "Barkodu düzelt", göç 0165; öncesi: 0.194.0, Sayımları topla'da bölüm yazılmaz, listeden seçilir, göç yok; öncesi: 0.193.0, Kenya mağazasının yedi bulgusu: sayımdan sonra tamamlanan belge sorulur, sonradan eklenen barkod toplanır, noktalı stok kodu eşleşir, göç yok; öncesi: 0.192.0, sayımda ve depoya mal kabulde bölüm listeden seçilir, adı sistem verir, göç 0164; öncesi: 0.190.0, mağaza sayımları bölümlere ayrılır ve toplanır, göç 0163; öncesi: veritabanı taşımasının araçları, docs/planlar/coolify-tasima.md; öncesi: veritabanı bağlantısı işin ortasında koparsa istek asılı kalmaz, sürücü yaması, docs/DEPLOY.md; öncesi: iptal edilen Marina planı ve toplu fiyatın geri alınması; öncesi: ana şubenin ileri tarihli fiyatı panel kipindeki kasaya tam anında gider ve bağ kalkınca kaybolmaz; öncesi: tedarikçi sayfasının şube düğmeleri, Bugün şeridi, yardım sayfası; öncesi: veritabanı kapalıyken nedenini söyleyen ekran, asistanın hatırlatıcı, fatura vadesi, kategori ve kasadan alım kartları, yapay zekâ yokken fotoğrafı kodla okuma, bölüm sayımı, sayım sürerken öteki bölümler arasında taşıma, tam sayımda hareketi olan ürün, T03 korumaları, Yönetim konsolunun ve Ayarlar'ın İngilizcesi, telefon bildirimleri, dört yeni içgörü, asistanın hafızası, kasada mal girişi uyarısı ve bağsız ürünlerin maliyeti; göç 0162'ye kadar). **Canlıdaki** Ayarlar sayfasının en altında yazar |
+| Ana daldaki panel | 0.204.0 (asistanın tedarikçi hesabı kartları: borç yaz, ödendi, vade, bekle, ayrı alım, kasa satırını ayrı tut; ödeme kartı kapanacak borçları gösterir); öncesi: 0.203.1, üç küçük açık; 0.203.0, küçük düzeltmeler: el terminalinin sesi okutmanın sonucuna göre, toplu fiyattan sonra etiketin yolu; 0.202.1–0.202.4, mağaza sayımının ve okutmasının düzeltmeleri, göç 0167. Daha öncesi `SURUM-NOTLARI.md`'de. **Canlıdaki** Ayarlar sayfasının en altında yazar |
 | **Yayın düşerse** | Önce `https://ladmin.laffogato.net/api/health`: `db: down` ise neden kod değildir, derleme veritabanına bağlanamıyordur (27 Aralık'ta #659, #660 ve #662 böyle düştü; canlıda eski sürüm kalır, bozulmaz). Temiz iş yine ana dala gider (sahip, 27 Aralık 2026). Veritabanı dönünce yalnız **en son** yayın yenilenir: sıradaki birleştirme ya da Vercel'de "Redeploy"; hepsi birlikte çıkar. Kota ve plan sahibindir (docs/BILDIRIMLER.md › Panel kapalıyken dış izleme ve veritabanı kotası) |
-| Yayındaki kasa | 0.136.0 (#479, panel geri gelince bekleyen gün sonları hemen ve sırayla gider; öncesi: 0.135.1, #477, Windows kısayolu meşgulse kurulum yeniden dener; öncesi #476, platformun reddettiği paket aşaması kasadan yeniden denenir; #475, adresi değişen Pavo'yu kasa kendisi bulur; üçü de **mağazada denenecek**. Öncesi #474, işletme kendi logosunu yükler; göç 0045'e kadar) |
+| Yayındaki kasa | 0.141.2 (sayımda yazılamayan satır panele gerçek nedeniyle gider, panel 0.202.1 ister; öncesi: 0.141.1, #486, kısayol hatası günlükte Türkçe harfleriyle; 0.141.0, #484, kasanın ağ adresi değişince haber; 0.140.0, "Panelden belgeleri al" eksik ürünleri de getirir; 0.139.2 ve 0.139.3, ürünü kasada olmayan belge ya da sayım varken ürünler gün kapalıyken de kendiliğinden iner; 0.139.1, sayımda kasanın saati ve kodu iki üründe olan ürün; öncesi: 0.136.0, #479, panel geri gelince bekleyen gün sonları hemen ve sırayla gider; öncesi: 0.135.1, #477, Windows kısayolu meşgulse kurulum yeniden dener; öncesi #476, platformun reddettiği paket aşaması kasadan yeniden denenir; #475, adresi değişen Pavo'yu kasa kendisi bulur; üçü de **mağazada denenecek**. Öncesi #474, işletme kendi logosunu yükler; göç 0045'e kadar) |
 | Açık PR, yarım iş | **[docs/planlar/kalan/devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)**: 27–28 Aralık oturumundan kalan yarım işler (T38, T42, T43), dalları, bulguları, verilmiş kararlar ve sırası. Yeni oturum oradan başlar |
 | **Veritabanı** | 27 Aralık'ta Neon'un ücretsiz payı bitti, panel 10.40–18.56 arası kapalı kaldı; sahip Neon'u ücretli plana aldı. Veritabanı sahibin Coolify sunucusunda ayrı bir projeye taşınacak (sahip, 27 Aralık): araçları ana dalda, taşıma günü sırası docs/planlar/coolify-tasima.md; saati sahibe önceden söylenir. Panelin kendisi sonra oraya geçer. Eski veritabanı silinmez |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
 | **0.190.0 öncesine dönüş** | Açık bir "Sayımları topla" belgesi ya da mağaza bölüm sayımı varken dönülmez: önce kasada uygulatılır ya da iptal edilir; göç geri alınmaz (docs/MAGAZA-STOK.md › Önceki sürüme dönüş) |
-| Sıradaki iş | **önce [devir/magaza-bulgulari.md](docs/planlar/kalan/devir/magaza-bulgulari.md)** "Bitirmek için kalan" (0.193.0 ile yayında, ölçüldü; sahibe iki soru kaldı), sonra T38'in iki dalı ([devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)), [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) A8, sonra aşağıdaki tablo |
+| Sıradaki iş | Madame Coco'nun kod işleri bitti; kalan yalnız sahibin mağazada deneyecekleri ([devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) B). Sırada T38'in iki dalı ([devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)), [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) A8, sonra aşağıdaki tablo |
 <!-- /durum -->
 
 Önce bu tabloyu gerçekle karşılaştır: açık PR'lar (`gh api repos/okanberk-dev/lafmaliyet/pulls -q '.[].title'`, kasa için `lafpos`),
@@ -74,10 +74,11 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 1 | T25 | panel | Asistanın eksik ürün kartları (ödeme ve fatura kartları 0.187.0'da, tedarikçi hesabı 0.202.0'da) | KALAN |
+| 1 | T25 | panel | Asistanın eksik ürün, hammadde ve fiyat önerisi kartları. **Yarım:** dal `asistan-urun-kartlari` (kartların önizlemesi yazıldı; yazma, denetim ve testler kaldı) | Önce dalda `docs/planlar/kalan/devir/asistan-urun-devir.md` |
 | 2 | T33–T37 | panel | Eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 3 | – | panel | Asistanın sormadan iş yapması (`as1-8-kalici-izin-hafiza` dalının öbür yarısı). **Sahip karar verdi (29 Aralık): yapılacak, en son iş.** Dal birleştirilmez, bugünkü koda yeniden yazılır; göç yeni numarayla ve yalnız ekleme | Varsayılan kapalı; yalnız yönetici Ayarlar'dan açar; para hareketi, ücret ve stok kaydı yasak; en çok 90 gün; her işlem geri alınır ve zilde yazar |
 
-Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T18 (kasa #474), T19 (#652), T20 (0.188.0), T21 (#653), T22, T23, T24 (0.187.0, 0.202.0), T26, T27, T28 (#473), T29 (#471), T30 (kasa #476), T31 (0.201.0), T32 (0.197.0), T44 (0.194.0), T45 (0.196.0) ve İngilizcenin P1–P5 dilimleri.
+Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T18 (kasa #474), T19 (#652), T20 (0.188.0), T21 (#653), T22, T23, T24 (0.187.0, 0.204.0), T26, T27, T28 (#473), T29 (#471), T30 (kasa #476), T31 (0.203.0), T32 (0.197.0), T44 (0.194.0), T45 (0.196.0) ve İngilizcenin P1–P5 dilimleri.
 
 Küçük açıklar: zildeki "okunamadı" satırı kafe kaynağının
 adını verebilir; `docs/KIYAS.md` ve `docs/BUGUN.md` eski.
@@ -91,7 +92,7 @@ bırakıyordu.
 
 ### Mağazada denenecekler (sahip)
 
-En yenileri (panel 0.190.0, kasa 0.133.0–0.136.0) [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) B bölümündedir; önce onlar sorulur.
+En yenileri (panel 0.190.0–0.202.4, kasa 0.133.0–0.141.2) [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) B bölümündedir; önce onlar sorulur.
 
 - **Bölüm sayımında belge sorusu (panel 0.198.0, 6 numaralı sayım kapandıktan sonra, stoğu bilinen bir üründe):** Mağaza'dan depoya bir transfer aç, malı
   okut ve taşı ama tamamlama. Mağaza'nın bir bölümünü say, bitir, sonra transferi tamamla. Sayımın onayında "Bu mal, sayılan bölümlerden sayılmadan önce mi
@@ -114,6 +115,9 @@ En yenileri (panel 0.190.0, kasa 0.133.0–0.136.0) [devir/kontrol-listesi.md](d
 - **Bölümü listeden seçerek sayım (panel 0.192.0, 6 numaralı sayım kapandıktan sonra):** Sayım aç, yer olarak depoyu seç, "1. bölüm"ü işaretle, birkaç ürün okut, bitir,
   onayla; kasa uygulayınca yeni sayımda "2. bölüm"ü seç, aynı üründen de okut: Stok özeti iki bölümün toplamını yazmalı. "2. bölüm" yeniden sayılınca yalnız onun
   adedi değişmeli. El terminaliyle: bölüm listesi açıkken okutunca hata sesi çalmalı ve hiçbir şey yazılmamalı. Depoya mal kabulde de aynı liste çıkmalı.
+- **Teslimatı ürün ürün yanıtlama (panel 0.202.0, Sayımları topla ekranında, sayımdan sonra girilmiş bir mal kabul sorulursa):** soruyu yanıtlayın, altındaki
+  "Bütün ürünler için aynı değil mi?"ye basın. Rafına bakıp yanıtı farklı olan ürünü işaretleyin: önizlemede yalnız o ürünün toplamı değişmeli.
+  Yanıttan sonra bir sayımın işaretini kaldırın: o sayımda da bulunan ürün varsa adıyla yeniden sorulmalı. İşareti geri koyunca eski yanıtınız dönmeli.
 - **Sayımları topla (panel 0.194.0, 6 numaralı sayım uygulandıktan sonra):** eski sayımlar "1. bölüm", "2. bölüm" diye hazır gelmeli, bölüm yazılmadan listeden
   değişmeli; iki sayıma aynı bölüm seçilince "Aynı yer iki kez sayıldı" yazmalı ve önizlemede toplam değil yenisinin adedi durmalı (denedikten sonra geri seçin).
 - Tuzla'nın ileri tarihli fiyatı (panel 0.188.0): yalnız Kasa menüsü kaynağı "panel" olan şubede görünür; bugün öyle şube yoksa denenecek bir şey yok.
@@ -152,7 +156,7 @@ En yenileri (panel 0.190.0, kasa 0.133.0–0.136.0) [devir/kontrol-listesi.md](d
 Liste KALAN §3'te; küçük kümelerle, önerisiyle birlikte sorulur. Bekleyenler: kontrol listesi hatırlatmasının
 saatini Vercel'in zamanlayıcısı da başlatsın mı (`vercel.json`, yayın ayarı; bugün açık panel sekmesi, yedekte GitHub başlatır, GitHub
 saatlerce gecikebiliyor; kod üçüncü bir tetiğe hazır, hatırlatma yine bir kez gider),
-asistanın sormadan iş yapması (`as1-8-kalici-izin-hafiza` dalının öbür yarısı; hafıza yarısı 0.185.0'da), iki deponun `AGENTS.md`'sine eklenecek cümleler.
+iki deponun `AGENTS.md`'sine eklenecek cümleler.
 
 ## 0. Nasıl devam edilir
 
@@ -2175,7 +2179,6 @@ açılış sayımı da (#598, 0.129.0).
   katlaması ve kasanın eşanlamlıları, "Active / Inactive", stok kodunun sonundaki nokta, aramaya uyan kategori sayaçları, Türkçe
   sıra (docs/PERAKENDE-KATALOG.md §9.2). Eşanlamlı tablosu kasanın 0.92.0'ının kopyası: kasadaki değişince yeniden
   kopyalanır. Stok özeti ve sayım farklarının araması da aynı kuralla.
-- Kalan panel dilimleri: M-P4 … M-P11 içinden #598'in kapatmadıkları; her dilim başlamadan kodla doğrulanır.
 
 ## Sürekli stok: "Açılışa ekle" (16 Aralık 2026, 0.94.0, dal `stok-acilis-ekle`)
 
