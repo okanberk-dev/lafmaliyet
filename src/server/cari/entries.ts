@@ -465,9 +465,9 @@ export async function writeDebt(tx: Tx, me: Actor, card: Card, input: DebtWrite,
   if (input.id) {
     [cur] = await tx.select().from(s.supplierEntries).where(eq(s.supplierEntries.id, input.id)).for("update").limit(1);
     if (!cur || cur.kind !== "borc" || cur.supplierId !== card.id) throw new UserError(GONE);
-    if (cur.invoiceId !== null) throw new UserError("Faturaya bağlı; önce bağı kaldırın");
+    if (cur.invoiceId !== null) throw new UserError(dilli(kararHata, (m) => m.alimFaturayaBagli));
     const counted = await debtAllocated(tx, cur.id);
-    if (input.amount < counted - EPS) throw new UserError(`Bu alıma ${tl(counted, 2)} ödeme sayılmış; tutar bundan az olamaz`);
+    if (input.amount < counted - EPS) throw new UserError(ikiDilde((dil) => kararHata(dil).alimaSayilandanAz(bicim(dil).tl(counted, 2))));
   }
   const amount = round2(input.amount);
   const description = input.description.trim();
@@ -484,14 +484,14 @@ export async function writeDebt(tx: Tx, me: Actor, card: Card, input: DebtWrite,
   const [owned] = cur ? await tx.select().from(s.expenseEntries).where(eq(s.expenseEntries.supplierEntryId, cur.id)).for("update").limit(1) : [];
   let adopt: ExpenseRow | null = null;
   if (input.costMode === "mevcut") {
-    if (!input.adoptExpenseId) throw new UserError("Harcama kaydını seçin");
+    if (!input.adoptExpenseId) throw new UserError(dilli(kararHata, (m) => m.harcamaSecin));
     [adopt] = await tx.select().from(s.expenseEntries).where(eq(s.expenseEntries.id, input.adoptExpenseId)).for("update").limit(1);
-    if (!adopt) throw new UserError("Harcama kaydı bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
-    if (adopt.supplierEntryId !== null && adopt.supplierEntryId !== cur?.id) throw new UserError("Bu harcama kaydı başka bir borca bağlı");
-    if (adopt.cashOutId !== null) throw new UserError("Kasadan yazılan harcama peşin alımdır; borca bağlanamaz");
+    if (!adopt) throw new UserError(dilli(kararHata, (m) => m.harcamaGitmis));
+    if (adopt.supplierEntryId !== null && adopt.supplierEntryId !== cur?.id) throw new UserError(dilli(kararHata, (m) => m.harcamaBaskaBorcta));
+    if (adopt.cashOutId !== null) throw new UserError(dilli(kararHata, (m) => m.harcamaPesin));
     // AsilPOS'ta şirket kartıyla girilen harcama kartla ödenmiştir; tutarı ve günü kasanındır (card-expenses.ts)
-    if (adopt.asilposId !== null) throw new UserError("AsilPOS'ta şirket kartıyla girilen harcama ödenmiştir; borca bağlanamaz");
-    if (Math.abs(daysBetween(input.date, adopt.date)) > 31) throw new UserError("Harcama kaydı alım gününden en çok 31 gün uzakta olabilir");
+    if (adopt.asilposId !== null) throw new UserError(dilli(kararHata, (m) => m.harcamaKartla));
+    if (Math.abs(daysBetween(input.date, adopt.date)) > 31) throw new UserError(dilli(kararHata, (m) => m.harcamaUzak));
   }
 
   // Gider kaydının değişimleri (sıra önemli: borcun kaydı tekil, eskisi önce bırakılır)

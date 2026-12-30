@@ -180,7 +180,7 @@ export async function saveSupplierDebt(input: z.input<typeof debtSchema>) {
     await paraAcikOlmali("/panel/tedarikciler");
     for (const b of [d.expenseBranch, d.paid?.cashOut?.mode === "new" ? d.paid.cashOut.branchId : null]) if (b) await paraAcikOlmali("/panel/tedarikciler", b);
     const today = todayTR();
-    if (d.date > addDays(today, 1)) throw new UserError("Alım günü ileri bir tarih olamaz");
+    if (d.date > addDays(today, 1)) throw new UserError(dilli(kararHata, (m) => m.alimIleride));
     if (d.dueDate && d.dueDate < d.date) throw new UserError("Vade alım gününden önce olamaz");
     if (d.paid && d.paid.date > addDays(today, 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     // Gider kaydının şubesi formun seçtiği (docs/SUBE.md › Yazarken hangi şube); gönderim anındaki seçim değil

@@ -118,6 +118,7 @@ export function tekAlim<D extends CardDebt>(havuz: readonly D[], bul: { alim?: s
   // dil-sabit: model okur
   if (!hits.length) throw new ToolInputError(`Verilen bilgilerle uyan alım bulunamadı. Bu tedarikçinin uygun alımları: ${ozet(havuz)}.`);
   if (hits.length === 1) return hits[0];
+  // dil-sabit: model okur
   const found = `Uyan ${hits.length} alım var: ${ozet(hits)}.`;
   const texts = hits.map((d) => alimSecenegi(d, dil));
   if (new Set(texts).size === 1) throw new ToolInputError(`${found} Ne alındığı, günü ve tutarı aynı: asistan ayıramaz; kullanıcı Tedarikçiler ekranından seçer (/panel/tedarikciler).`);
