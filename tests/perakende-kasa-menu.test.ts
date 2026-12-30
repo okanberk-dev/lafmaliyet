@@ -358,7 +358,14 @@ test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı
     const k = read(f);
     return /\.(insert|update|delete)\((s\.perakendeUrunler|U)\)/.test(k) || /\b(insert into|update|delete from)\s+"?perakende_urunler\b/i.test(k);
   });
-  assert.deepEqual(yazanlar.sort(), ["src/server/perakende/ice-aktarma.ts", "src/server/perakende/katalog.ts"]);
+  assert.deepEqual(yazanlar.sort(), ["src/server/perakende/ice-aktarma.ts", "src/server/perakende/katalog.ts", "src/server/perakende/stok-kodu-duzeltme.ts"]);
+  // Stok kodunun noktasını temizleyen komut (docs/PERAKENDE-KATALOG.md §10.17): kod ve işaret aynı işlemde; yazım yoksa işaret yok
+  const nokta = read("src/server/perakende/stok-kodu-duzeltme.ts");
+  const kodlar = nokta.slice(nokta.indexOf("async function kodlariYaz("));
+  assert.ok(kodlar.indexOf("update perakende_urunler p") > 0 && kodlar.indexOf("update perakende_urunler p") < kodlar.indexOf("await touchBranchMenu(tx, [subeId], at);"), "kod temizliği");
+  assert.equal([...nokta.matchAll(/await touchBranchMenu\(/g)].length, 1);
+  assert.match(nokta, /if \(!plan\.duzeltilecek\.length\) throw new UserError\(DUZELTME_YOK\);\s*await kodlariYaz\(/);
+  assert.match(nokta, /if \(yazilacak\.length\) await kodlariYaz\(/);
   // Okuma: alış maliyeti ve KRA alanları seçilmez
   const okuma = read("src/server/perakende/kasa-menu.ts");
   assert.doesNotMatch(okuma, /alisMaliyeti|menseUlke|ambalajBirimi|miktarBirimi|siniflandirmaKodu|\.select\(\)/);

@@ -227,6 +227,11 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     await oturum(kisi.nairobiPersoneli);
     const r3 = await eylem.magazaSayimiAc("nairobi", { kapsam: "bolum", kategoriler: ["Bedroom"] });
     assert.deepEqual(r3, { ok: false, kod: "acik_sayim_var", metin: (r3 as { metin: string }).metin, acikId: sayim });
+    // Yeni bölümüyle açılan sayımın yanıtı kaybolup yeniden denendi: bölüm zaten açılmış, süren sayıma gidilir
+    const b = s.magazaDepoBolumleri;
+    const [bolum] = await db.insert(b).values({ branchId: "nairobi", ad: "Section 1" }).returning({ id: b.id });
+    assert.deepEqual(await eylem.magazaSayimiAc("nairobi", { kapsam: "bolum", yeni: [1] }), r3);
+    await db.delete(b).where(eq(b.id, bolum.id));
     // Personel başka şubede açamaz; tanınmayan alan reddedilir
     assert.equal((await eylem.magazaSayimiAc("mombasa", { kapsam: "tam" })).ok, false);
     assert.equal((await eylem.magazaSayimiAc("nairobi", { kapsam: "tam", beklenen: 3 })).ok, false);

@@ -133,7 +133,8 @@ bu haftanın özeti çarşamba sabahı gider ve satır bunu söyler (anahtar aç
 ## 4. Haftada en çok bir kez
 
 - Gönderimden hemen önce `notification_log`'a `haftalik:<ISO hafta>` satırı yazılır (`Gönderiliyor`); tekil anahtar
-  yarışı tek çalışmaya verir (iki tetikleme, elle çalıştırma).
+  yarışı tek çalışmaya verir (iki tetikleme, elle çalıştırma). Satır iletiler ve alıcıların dilleri hazırken yazılır
+  (`haftayiSahiplen`): ondan sonra gönderime kadar veritabanı okunmaz, okuma kesilirse satır hiç yazılmamış olur ve iş yeniden dener.
 - Başarılı gönderim satırı tamamlar ve haftayı `haftalik.gecmis`'e yazar: `db:reset` bildirim günlüğünü siler ama bu
   anahtarı silmez, aynı hafta ikinci kez gitmez.
 - Resend açıkça reddederse (`Yeniden denenecek: …`) ertesi uygun gün aynı satır yeniden alınır. Gönderim belirsizse

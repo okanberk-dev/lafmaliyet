@@ -112,16 +112,17 @@ describe("mağaza stok belgesi, incelemenin bulguları, veritabanında", { skip:
   const durum = (sube: string, belge: number, surum: number, neden: "urun_yok" | "onceki_belge" | "bicim" | "seviye" | "yeniden_hesap", sayi?: number) =>
     b.kasaDurumuYaz(sube, { belge, surum, kasa: KASA, neden, sayi }, db);
 
-  test("kasanın durumu: tekrar ölçüsü sürüm ve neden; geri çekme, iptal ve onay silir; yalnız kasaya giden belgeye yazılır, kasaya bağlamaz", async () => {
-    // Mal kabul tamamlanır, kasa "urun_yok" der; aynı nedenle başka sayı tekrar (ilk yazılan geçer); başka neden yerine geçer
+  test("kasanın durumu: tekrar ölçüsü sürüm, neden ve sayı; geri çekme, iptal ve onay silir; yalnız kasaya giden belgeye yazılır, kasaya bağlamaz", async () => {
+    // Mal kabul tamamlanır, kasa "urun_yok" der; aynı nedenin yeni sayısı yazılır, aynı sayı tekrar; başka neden yerine geçer
     const mk = await b.belgeAc(ana, "nairobi", { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "INV-1", tedarikciAdi: "Acme Textiles" }, db);
     await kasaRed(durum("nairobi", mk.id, mk.surum, "yeniden_hesap"), "belge_degisti"); // taslak kasaya gitmez
     await gonder("nairobi", mk.id, [olay({ barkod: "8680000000013", adet: 3 })]);
     const tamam = await b.belgeyiTamamla(ana, mk.id, db);
     assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "urun_yok", 5), { tekrar: false });
     assert.equal((await belgeOku(mk.id)).kasaKimligi, null, "durum bildirimi belgeyi kasaya bağlamaz");
-    assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "urun_yok", 1), { tekrar: true });
-    assert.deepEqual((await b.belgeGetir(ana, mk.id, db)).belge.kasaDurumu?.sayi, 5);
+    assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "urun_yok", 5), { tekrar: true });
+    assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "urun_yok", 1), { tekrar: false });
+    assert.deepEqual((await b.belgeGetir(ana, mk.id, db)).belge.kasaDurumu?.sayi, 1);
     assert.deepEqual(await durum("nairobi", mk.id, tamam.surum, "bicim"), { tekrar: false });
     assert.equal((await belgeOku(mk.id)).kasaDurumNeden, "bicim");
     // Geri çekme sürümü değiştirir: "Kasa bekliyor" kalkar; geri çekilmiş belgeye durum yazılmaz
@@ -300,6 +301,25 @@ describe("mağaza stok belgesi, incelemenin bulguları, veritabanında", { skip:
     await b.belgeyiGeriCek(ana, m.id, "Test bitti", db);
     await b.belgeyiIptalEt(ana, a.id, "Test bitti", db);
     await b.belgeyiIptalEt(ana, t.id, "Test bitti", db);
+  });
+
+  test("listenin sayıları detayınkidir: bilinmeyen barkod okutma değil kod sayar, adedi toplama girer; geri alınan ürün sayılmaz", async () => {
+    const sube = "malindi";
+    const okutmalar = () => {
+      const yanlis = olay({ barkod: "8680000000020" });
+      return [olay({ barkod: "8680000000013", adet: 4 }), olay({ barkod: "4444444444444", adet: 6 }), olay({ barkod: "4444444444444", adet: 1 }), olay({ barkod: "3333333333333", adet: 2 }), yanlis, olay({ barkod: "8680000000020", adet: -1, geriAlinan: yanlis.id })];
+    };
+    for (const [i, ac] of ([{ tur: "mal_kabul", kaynakTur: "duzeltme", not: "Deneme" }, { tur: "sayim", kapsam: "tam" }] as const).entries()) {
+      const m = await b.belgeAc(ana, sube, ac, db);
+      assert.deepEqual((await gonder(sube, m.id, okutmalar(), `telefon-liste-${i}`)).reddedilen, []);
+      const satir = (await b.belgeleriListele(ana, sube, {}, db)).belgeler.find((x) => x.id === m.id)!;
+      const { ozet } = await b.sayimDurumu(ana, m.id, sube, { turler: ["sayim", "mal_kabul"] }, db);
+      assert.deepEqual(ozet, { urun: 1, adet: 13, okutma: 4, bilinmeyen: 2 });
+      assert.deepEqual([satir.netUrun, satir.adet, satir.bilinmeyen, satir.bilinmeyenAdet], [ozet.urun, ozet.adet, ozet.bilinmeyen, 9], ac.tur);
+      await b.belgeyiIptalEt(ana, m.id, "Deneme bitti", db);
+      const iptal = (await b.belgeleriListele(ana, sube, {}, db)).belgeler.find((x) => x.id === m.id)!;
+      assert.deepEqual([iptal.netUrun, iptal.adet, iptal.bilinmeyen], [1, 13, 2], "iptal edilince de");
+    }
   });
 
   test("kapalı belgeye aynı cihazın yinelenen gönderimi işlem geçmişine bir satır; başka cihaz ayrı satır", async () => {

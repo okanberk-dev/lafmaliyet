@@ -92,11 +92,18 @@ export function urunKoduYaz(s: string | null | undefined): string | null {
 }
 
 /**
- * Stok kodunun ekrandaki yazımı: tedarikçi dosyasındaki kodun sonunda kalan nokta gösterilmez ("NV-BEJ-200." → "NV-BEJ-200").
- * Saklanan kod, form, dosya ve kasaya giden değer aynen kalır; noktasız yazılan kod aramada başıyla bulunur
+ * Stok kodunun sondaki noktasız yazımı ("NV-BEJ-200." → "NV-BEJ-200"). Tedarikçi stok kodunu madde kodu, renk kodu ve
+ * bedenden birleştirir; bedensiz üründe beden "." olduğundan kod nokta ile biter: nokta kodun parçası değildir. Yalnız sondaki
+ * nokta ve boşluk atılır; iç nokta ve öbür noktalama kalır, yalnız noktadan oluşan kod olduğu gibi döner. Arama, okutma, sayım
+ * dosyası ve içe aktarma iki yazımı aynı kod sayar; içe aktarma yeni ürünü bu haliyle yazar
  */
-export function skuGosterimi(sku: string): string {
+export function noktasizStokKodu(sku: string): string {
   return sku.replace(/[\s.]+$/, "") || sku;
+}
+
+/** Stok kodunun ekrandaki yazımı (`noktasizStokKodu`). Saklanan kod, form, indirilen dosya ve kasaya giden değer aynen kalır */
+export function skuGosterimi(sku: string): string {
+  return noktasizStokKodu(sku);
 }
 
 /** Serbest metnin saklanan hali (ad, nitelik): baştaki ve sondaki boşluk atılır, iç boşluklar teke iner (NFC) */

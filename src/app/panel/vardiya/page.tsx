@@ -25,8 +25,9 @@ import { ShiftGrid, type GridRow } from "./shift-grid";
 import { vardiyaMetin } from "./vardiya-metin";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => vardiyaMetin(dil).vardiya);
-// "Yazarak doldur" bu sayfanın sunucu eylemiyle çalışır (istek en çok 45 sn bekler; src/server/ai/run.ts AI_TIMEOUTS)
-export const maxDuration = 60;
+// `maxDuration` bilerek yok: kendi süresi olan sayfa öteki sayfaların işlev örneklerini paylaşmaz, seyrek açıldığı için ilk istek
+// soğuk başlangıca denk gelir (3 sn'yi buluyordu). "Yazarak doldur"un eylemi en çok 45 sn bekler (src/server/ai/run.ts AI_TIMEOUTS):
+// varsayılan 300 sn yeter
 
 /** Bir ekran bir ad: yönetici planı ayarlar, personel yalnız görür */
 const TITLE = (soz: typeof vardiyaMetin.tr) => ({ admin: soz.vardiyaAyarlama, staff: soz.vardiya } as const);

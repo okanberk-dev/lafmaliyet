@@ -42,8 +42,13 @@ export interface BolumSayimiMetinleri {
     tamNotu: string;
     buBolumuSay: string;
   };
-  /** Açık sayım varken yenisi istendi: hangi adım bekleniyor */
-  acikVar: Record<AcikSayimDurumu, string>;
+  /** Bölümde sayılan adet; null: bölüm sayılmadı */
+  bolumAdedi: (ad: string, adet: number | null) => string;
+  adetToplami: (adet: number) => string;
+  /** Açık sayım varken yenisi açılamaz: hangi adım bekleniyor. `sayim`: sayımın adı, kendi sayfasında `buSayim` */
+  acikVar: Record<AcikSayimDurumu, (sayim: string) => string>;
+  buSayim: string;
+  bolumAcarken: string;
   okut: {
     soru: string;
     soruAciklama: string;
@@ -86,7 +91,7 @@ export interface BolumSayimiMetinleri {
   };
   onay: {
     aciklama: string;
-    bolumDurumu: Record<"sayildi" | "bos" | "sayilmadi", string>;
+    bolumDurumu: Record<"bos" | "sayilmadi", string>;
     toplam: {
       yerlesen: string;
       fazla: string;
@@ -152,6 +157,7 @@ export interface BolumSayimiMetinleri {
       simdi: (n: number) => string;
       bulunamadi: (kayitli: number) => string;
       birakildi: (kayitli: number) => string;
+      cikmis: (n: number) => string;
       bolumsuzden: (n: number) => string;
       bolumsuzEksi: (n: number) => string;
       degismez: string;
@@ -194,18 +200,22 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
       hepsi: "Hepsini seç",
       hicbiri: "Seçimi kaldır",
       not: "Bugün sayacağınız bütün bölümleri işaretleyin; bu sayım kasaya işlenmeden yenisi açılamaz",
-      transfer: "Önce açık transferleri tamamlayın: raftan alınmış ama tamamlanmamış mal stoktan iki kez düşer",
+      transfer: "Önce açık transferleri tamamlayın: sayım onaylandıktan sonra tamamlanan transferin malı stoktan iki kez düşebilir",
       secin: "Sayılacak en az bir bölüm seçin",
       kapsam: { tam: "Deponun bütün rafları", kategori: "Bu kategorilerin bütün bölümleri", bolum: "Yalnız seçtiğiniz bölümler, öteki bölümler değişmez" },
       tamNotu: "Aynı ürün iki raftaysa ikisini de bu sayımda okutun; sonraki sayım bu yerdeki adedin yerine geçer",
       buBolumuSay: "Bu bölümü say",
     },
+    bolumAdedi: (ad, adet) => (adet === null ? `${ad}: sayılmadı` : `${ad}: ${tr(adet)} adet`),
+    adetToplami: (adet) => `Toplam: ${tr(adet)} adet`,
     acikVar: {
-      sayiliyor: "Yeni sayım açılamaz: bu sayım hâlâ sürüyor, önce bitirin",
-      kasada: "Yeni sayım açılamaz: bu sayımın farkı kasada hesaplanıyor",
-      incelemede: "Yeni sayım açılamaz: bu sayım yetkilinin onayını bekliyor",
-      onaylandi: "Yeni sayım açılamaz: bu sayım onaylandı, kasanın uygulaması bekleniyor",
+      sayiliyor: (sayim) => `Yeni sayım açılamaz: ${sayim} hâlâ sürüyor, önce bitirin`,
+      kasada: (sayim) => `Yeni sayım açılamaz: ${sayim} kasada, farkı hesaplanıyor`,
+      incelemede: (sayim) => `Yeni sayım açılamaz: ${sayim} yetkilinin onayını bekliyor`,
+      onaylandi: (sayim) => `Yeni sayım açılamaz: ${sayim} onaylandı, kasanın uygulaması bekleniyor`,
     },
+    buSayim: "bu sayım",
+    bolumAcarken: "Bölüm, yeni sayımı açarken seçilir",
     okut: {
       soru: "Hangi bölümü sayıyorsunuz?",
       soruAciklama: "Okuttuğunuz her ürün seçtiğiniz bölüme yazılır",
@@ -244,7 +254,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
     },
     onay: {
       aciklama: "Yalnız sayılan bölümler değişir. Bölümü yazılmamış ürün önce sayıldığı bölüme yerleşir, deponun toplamı ancak artan ya da eksik çıkan kadar değişir",
-      bolumDurumu: { sayildi: "sayıldı", bos: "boş", sayilmadi: "sayılmadı, değişmez" },
+      bolumDurumu: { bos: "boş", sayilmadi: "sayılmadı, değişmez" },
       toplam: {
         yerlesen: "Bölümsüz'den yerleşen",
         fazla: "Fazla çıkan",
@@ -304,6 +314,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         simdi: (n) => `sonraki giriş ve çıkışla ${tr(n)}`,
         bulunamadi: (k) => `kayıtlı ${tr(k)}, bulunamadı`,
         birakildi: (k) => `kayıtlı ${tr(k)}, olduğu gibi kalır`,
+        cikmis: (n) => `${tr(n)} adet sayılmadan önce çıkmış`,
         bolumsuzden: (n) => `Bölümsüz'den ${tr(n)} adet yerleşir`,
         bolumsuzEksi: (n) => `Bölümsüz'deki eksiden ${tr(n)} adet kapanır`,
         degismez: "depo toplamı değişmez",
@@ -349,18 +360,22 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
       hepsi: "Select all",
       hicbiri: "Clear selection",
       not: "Tick every section you'll count today; a new count can't start until the till has applied this one",
-      transfer: "Complete open transfers first: goods already taken off the shelf would be deducted twice",
+      transfer: "Complete open transfers first: goods on a transfer completed after the count is approved can be deducted twice",
       secin: "Choose at least one section to count",
       kapsam: { tam: "Every shelf in the stockroom", kategori: "Every section of these categories", bolum: "Only the sections you choose, the others don't change" },
       tamNotu: "If a product is on two shelves, scan both in this count; the next count replaces the quantity in this place",
       buBolumuSay: "Count this section",
     },
+    bolumAdedi: (ad, adet) => (adet === null ? `${ad}: not counted` : `${ad}: ${adetler(adet)}`),
+    adetToplami: (adet) => `Total: ${adetler(adet)}`,
     acikVar: {
-      sayiliyor: "You can't start a new count: this one is still going, finish it first",
-      kasada: "You can't start a new count: the till is working out the difference for this one",
-      incelemede: "You can't start a new count: this one is waiting for approval",
-      onaylandi: "You can't start a new count: this one is approved and waiting for the till to apply it",
+      sayiliyor: (sayim) => `You can't start a new count: ${sayim} is still going, finish it first`,
+      kasada: (sayim) => `You can't start a new count: the till is working out the difference for ${sayim}`,
+      incelemede: (sayim) => `You can't start a new count: ${sayim} is waiting for approval`,
+      onaylandi: (sayim) => `You can't start a new count: ${sayim} is approved and waiting for the till to apply it`,
     },
+    buSayim: "this one",
+    bolumAcarken: "You choose the section when you start the new count",
     okut: {
       soru: "Which section are you counting?",
       soruAciklama: "Every product you scan goes into the section you choose",
@@ -399,7 +414,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
     },
     onay: {
       aciklama: "Only the counted sections change. Stock without a section is first placed in the section where it was counted, so the stockroom total only changes by what is really extra or missing",
-      bolumDurumu: { sayildi: "counted", bos: "empty", sayilmadi: "not counted, no change" },
+      bolumDurumu: { bos: "empty", sayilmadi: "not counted, no change" },
       toplam: {
         yerlesen: "Placed from No section",
         fazla: "Extra",
@@ -459,6 +474,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         simdi: (n) => `${en(n)} after later movements`,
         bulunamadi: (k) => `on record ${en(k)}, not found`,
         birakildi: (k) => `on record ${en(k)}, stays as it is`,
+        cikmis: (n) => `${en(n)} left before the count`,
         bolumsuzden: (n) => `${adetler(n)} placed from No section`,
         bolumsuzEksi: (n) => `${adetler(n)} of the minus in No section closed`,
         degismez: "stockroom total doesn't change",

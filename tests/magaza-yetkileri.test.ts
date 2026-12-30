@@ -89,6 +89,8 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   stok: ["✓ değerle", "✓ değersiz", "✗", "✗"],
   bugun: ["✓ onay bekleyenlerle", "✓ onay bekleyenlerle", "✓ yalnız kendi işleri (kör)", "✗ kart yok"],
   "sayim-say": ["✓", "✓", "✓", "✗"],
+  // Yanlış okutulan barkodu düzeltme: elle adet düzeltmesinin yetkisi
+  "barkod-duzelt": ["✓", "✓", "✓", "✗"],
   acilis: ["✓", "✓", "✗", "✗"],
   "acilis-isareti": ["✓", "✗", "✗", "✗"],
   beklenen: ["✓", "✓", "✗", "✗"],
@@ -258,7 +260,7 @@ test("kaynak: her mağaza sayfası tablodaki ekran satırının yeteneğiyle kap
   }
 });
 
-const EYLEM_DOSYALARI = ["stok-belgesi", "magaza-sayim", "magaza-sayim-dosya", "magaza-mal-kabul-dosya", "magaza-urun", "magaza-ice-aktarma", "magaza-depo", "magaza-depo-bolumu", "bolum-sayimi", "magaza-sayim-topla"].map((d) => `src/server/actions/${d}.ts`);
+const EYLEM_DOSYALARI = ["stok-belgesi", "magaza-barkod-duzeltme", "magaza-sayim", "magaza-sayim-dosya", "magaza-mal-kabul-dosya", "magaza-urun", "magaza-ice-aktarma", "magaza-depo", "magaza-depo-bolumu", "bolum-sayimi", "magaza-sayim-topla"].map((d) => `src/server/actions/${d}.ts`);
 
 /** Sunucu eylemleri ve kapılarının yeteneği */
 function eylemKapilari(): Map<string, Capability> {

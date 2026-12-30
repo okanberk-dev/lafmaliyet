@@ -16,12 +16,13 @@ import type {
   AktarmaOzeti,
   DegisiklikSatiri,
   GeriAlmaOnizleme,
+  IceGruplar,
   IceSayilar,
   IceSorun,
 } from "@/lib/perakende/ice-aktarma";
 import { TEDARIKCI_BICIMLERI } from "@/lib/perakende/ice-aktarma-dokum";
 import { ICE_DOSYA_EN_COK } from "@/lib/perakende/ice-aktarma-dosya";
-import { alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
+import { alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, onaySayilari, sutunAdi } from "@/lib/perakende/ice-aktarma-metin";
 import { MAGAZA_ICE_AKTAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { anMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
@@ -39,11 +40,12 @@ import {
 
 import { useHataMetni } from "./hata-metni";
 import { Degisiklik } from "./ice-aktarma-degisiklik";
+import { IceAktarmaGruplari } from "./ice-aktarma-gruplar";
 import { genelMetin, Uyari } from "./sayim-bitir";
 
 /*
  * Ürünleri toplu içe aktarma ekranı (KP-21; docs/PERAKENDE-KATALOG.md §10): kataloğu indir → dosya seç → önizleme (sayaçlar,
- * uygulanmayacak satırlar, uyarılar, değişiklikler) → onay → uygula → sonuç ve geri alma; altta son içe aktarmalar. Kurallar ve
+ * satır grupları, uygulanmayacak satırlar, uyarılar, değişiklikler) → onay → uygula → sonuç ve geri alma; altta son içe aktarmalar. Kurallar ve
  * dosya yazımı sunucuda; dosyalar eylemden base64 gelir (bu bileşen dosya yazıcısını istemciye taşımaz). Metinler şubenin
  * dilinde, fiyatlar şubenin para biriminde. Uygulama ya da geri alma bitince sayfa `?aktarma=<id>` ile yenilenir ve ekran
  * sunucunun okuduğu durumla yeniden kurulur (sayfa `key` verir). Önizleme adresi sunucuya gitmeden yazar (`adresYaz`): bileşen
@@ -66,6 +68,7 @@ interface Gorunum {
   hatalar: IceSorun[];
   uyarilar: IceSorun[];
   degisiklikler: DegisiklikSatiri[];
+  gruplar: IceGruplar | null;
   oncekiUygulama: { at: string; kisi: string } | null;
   geriAlinabilir: boolean;
   raporVar: boolean;
@@ -82,6 +85,7 @@ const gorunumOf = (d: AktarmaDetayi): Gorunum => ({
   hatalar: d.hatalar,
   uyarilar: d.uyarilar,
   degisiklikler: d.degisiklikler,
+  gruplar: d.gruplar,
   oncekiUygulama: d.oncekiUygulama,
   geriAlinabilir: d.geriAlinabilir,
   raporVar: d.raporVar,
@@ -229,6 +233,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
       hatalar: d.hatalar,
       uyarilar: d.uyarilar,
       degisiklikler: d.degisiklikler,
+      gruplar: d.gruplar,
       oncekiUygulama: d.oncekiUygulama,
       geriAlinabilir: false,
       raporVar: true,
@@ -342,6 +347,29 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
 
   const s = gorunum?.sayilar;
   const uygulanacak = s ? s.yeni + s.guncel + s.arsivden : 0;
+  /** Grup seçilmemişken görünen listeler: uygulanmayacak satırlar, uyarılar, değişiklikler */
+  const listeler = gorunum && s ? (
+    <>
+      {gorunum.hatalar.length ? (
+        <SorunListesi baslik={m.hatalarBaslik} sorunlar={gorunum.hatalar} toplam={s.hatali} dil={dil} country={country} sayi={sayi} veri="hata" />
+      ) : null}
+      {gorunum.uyarilar.length ? (
+        <SorunListesi baslik={m.uyarilarBaslik} sorunlar={gorunum.uyarilar} toplam={s.uyarili} dil={dil} country={country} sayi={sayi} veri="uyari" />
+      ) : null}
+
+      {gorunum.degisiklikler.length ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-ink">{m.degisikliklerBaslik}</h3>
+          <ul className="flex flex-col gap-2">
+            {gorunum.degisiklikler.map((d) => (
+              <Degisiklik key={`${d.satir}-${d.urunId ?? "y"}`} d={d} dil={dil} currency={currency} country={country} yerel={yerel} sayi={sayi} />
+            ))}
+          </ul>
+          {uygulanacak > gorunum.degisiklikler.length ? <p className="text-xs text-ink-mute">{m.ilkler(sayi(gorunum.degisiklikler.length), sayi(uygulanacak))}</p> : null}
+        </div>
+      ) : null}
+    </>
+  ) : null;
 
   return (
     <div className="flex flex-col gap-4" data-ice-aktarma="">
@@ -477,24 +505,13 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
             </div>
           ) : null}
 
-          {gorunum.hatalar.length ? (
-            <SorunListesi baslik={m.hatalarBaslik} sorunlar={gorunum.hatalar} toplam={s.hatali} dil={dil} country={country} sayi={sayi} veri="hata" />
-          ) : null}
-          {gorunum.uyarilar.length ? (
-            <SorunListesi baslik={m.uyarilarBaslik} sorunlar={gorunum.uyarilar} toplam={s.uyarili} dil={dil} country={country} sayi={sayi} veri="uyari" />
-          ) : null}
-
-          {gorunum.degisiklikler.length ? (
-            <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold text-ink">{m.degisikliklerBaslik}</h3>
-              <ul className="flex flex-col gap-2">
-                {gorunum.degisiklikler.map((d) => (
-                  <Degisiklik key={`${d.satir}-${d.urunId ?? "y"}`} d={d} dil={dil} currency={currency} country={country} yerel={yerel} sayi={sayi} />
-                ))}
-              </ul>
-              {uygulanacak > gorunum.degisiklikler.length ? <p className="text-xs text-ink-mute">{m.ilkler(sayi(gorunum.degisiklikler.length), sayi(uygulanacak))}</p> : null}
-            </div>
-          ) : null}
+          {gorunum.gruplar ? (
+            <IceAktarmaGruplari key={`${gorunum.aktarmaId}-${gorunum.planOzeti}`} gruplar={gorunum.gruplar} sayilar={s} dil={dil} currency={currency} country={country} yerel={yerel} sayi={sayi}>
+              {listeler}
+            </IceAktarmaGruplari>
+          ) : (
+            listeler
+          )}
 
           {gorunum.raporVar ? (
             <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
@@ -569,15 +586,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
           }
         >
           <p className="text-sm text-ink" lang={dil} data-ice-onay-metni="">
-            {m.onay({
-              yeni: sayi(s.yeni),
-              guncel: sayi(s.guncel),
-              arsivden: sayi(s.arsivden),
-              h: sayi(s.hatali),
-              sifir: sayi(s.uyariKodlari.fiyat_sifir ?? 0),
-              sicrama: sayi(s.uyariKodlari.fiyat_sicrama ?? 0),
-              barkod: sayi(s.uyariKodlari.barkod_degisti ?? 0),
-            })}
+            {m.onay(onaySayilari(s, sayi))}
           </p>
         </Dialog>
       ) : null}

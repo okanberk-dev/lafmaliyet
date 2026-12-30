@@ -337,7 +337,11 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
       "yöneticinin sorgusu alış maliyetini okur",
     );
     const eksik = (BEKLENEN_BEJ - 2) * MALIYET.bej;
-    assert.deepEqual(yon.ozet.deger, { eksik, fazla: 0, net: -eksik, maliyetsiz: 1, sifirlanacak: BEKLENEN_PERDE * MALIYET.sayilmayan, sifirlanacakMaliyetsiz: 0 });
+    assert.deepEqual(yon.ozet.deger, { eksik, fazla: 0, net: -eksik, maliyetsiz: 1, sifirlanacak: BEKLENEN_PERDE * MALIYET.sayilmayan, sifirlanacakMaliyetsiz: 0, yonler: {
+      eksik: { urun: 1, adet: BEKLENEN_BEJ - 2, maliyetsizUrun: 0, maliyetsizAdet: 0 },
+      fazla: { urun: 1, adet: 1, maliyetsizUrun: 1, maliyetsizAdet: 1 },
+      sifirlanacak: { urun: 1, adet: BEKLENEN_PERDE, maliyetsizUrun: 0, maliyetsizAdet: 0 },
+    } });
     const d = new Map(yon.satirlar.map((x) => [x.ad, x.deger]));
     assert.deepEqual(Object.fromEntries(d), {
       "Curtain 50% Linen": { tur: "tutar", tutar: 0 },
@@ -399,7 +403,11 @@ describe("mağaza sayımının bitişi ve onayı, veritabanında", { skip: !SERV
       { belgeId: id, urunId: yastik, sayilan: 0, beklenen: 2, sayilmadi: true },
     ]);
     const yon = await b.farkListesi(kisi.ana, id, "kadikoy", {}, db);
-    assert.deepEqual(yon.ozet.deger, { eksik: 3 * 1_234_56, fazla: 3 * 45_50, net: 3 * 45_50 - 3 * 1_234_56, maliyetsiz: 0, sifirlanacak: 0, sifirlanacakMaliyetsiz: 1 });
+    assert.deepEqual(yon.ozet.deger, { eksik: 3 * 1_234_56, fazla: 3 * 45_50, net: 3 * 45_50 - 3 * 1_234_56, maliyetsiz: 0, sifirlanacak: 0, sifirlanacakMaliyetsiz: 1, yonler: {
+      eksik: { urun: 1, adet: 3, maliyetsizUrun: 0, maliyetsizAdet: 0 },
+      fazla: { urun: 1, adet: 3, maliyetsizUrun: 0, maliyetsizAdet: 0 },
+      sifirlanacak: { urun: 1, adet: 2, maliyetsizUrun: 1, maliyetsizAdet: 2 },
+    } });
     // Başka mağazanın müdürü bu belgeyi göremez
     await assert.rejects(b.farkListesi(kisi.mudur, id, "kadikoy", {}, db), /Belge bulunamadı|yalnız kendi şubenizde/);
     await db.delete(s.magazaStokBelgeSatirlari).where(eq(s.magazaStokBelgeSatirlari.belgeId, id));

@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, fieldControl } from "@/components/ui/form";
+import { barkodDuzeltmeMetinleri } from "@/lib/perakende/barkod-duzeltme-metin";
 import { bolumOnayBulgulari, onayEngeli, onayiHesapla, type BolumOnayCevaplari, type HesaplananSatir } from "@/lib/perakende/bolum-onayi";
 import { bolumSonucu, bolumToplamlari, BULUNAMAYAN_CEVAPLARI, bulunamayanBolumler, KALAN_CEVAPLARI, type BulunamayanCevabi, type HesapBolumu, type KalanCevabi } from "@/lib/perakende/bolum-sayimi";
 import type { BolumSayimiMetinleri } from "@/lib/perakende/bolum-sayimi-metin";
@@ -21,6 +22,7 @@ import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { isaretlerTamam, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
 import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
+import { kasayiBekleyen, yanitBekleyen } from "@/lib/perakende/sayim-belgeleri";
 import { sayimEylemHatasi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri, sayiYaz } from "@/lib/perakende/sayim-onay-metin";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
@@ -31,19 +33,21 @@ import { bolumSayimiBastanSay, bolumSayimiBolumleri, bolumSayimindanCikar } from
 import { stokSayiminiOnayla, stokSaymayaDevam } from "@/server/actions/stok-belgesi";
 import type { BolumOnayi, BolumOnaySatiri } from "@/server/perakende/bolum-sayimi";
 
+import { useBelgeSorulari } from "./belge-yaniti";
 import { DenemeUyarisi } from "./deneme-uyarisi";
-import { OnayNoktalariBlogu, type GorulenSatirlar } from "./onay-noktalari";
+import { BolumBelgeSorulari, OnayNoktalariBlogu, type GorulenSatirlar } from "./onay-noktalari";
 import { genelMetin, Uyari } from "./sayim-bitir";
 import { SayimEylemleri } from "./sayim-eylemleri";
 import { OncekiKayitNotu } from "./sayilmayan-notu";
 import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
 
 /*
- * Bölüm sayımının onayı (docs/MAGAZA-STOK.md › Bölüm sayımı › Onay; yalnız `stok.onay`, incelemede). Dört toplam, sırayla: baştan
- * sayılacaklar, "kayıtlı ama bulunamadı", bütün bölümler sayıldıysa Bölümsüz'de kalan, "başka bölümde de kayıtlı", her sayımın
+ * Bölüm sayımının onayı (docs/MAGAZA-STOK.md › Bölüm sayımı › Onay; yalnız `stok.onay`, incelemede). Önce ürünler okutulduktan sonra
+ * tamamlanan belgelerin soruları (yanıt her rakamı değiştirir, seçilince yazılır), sonra dört toplam, sırayla: baştan sayılacaklar, "kayıtlı ama bulunamadı", bütün bölümler sayıldıysa Bölümsüz'de kalan, "başka bölümde de kayıtlı", her sayımın
  * noktaları, ürünler. Hiçbir seçim hazır gelmez; seçimin deponun toplamına etkisi seçmeden önce yazar. Rakamları istemci sunucunun
  * onayıyla aynı kurallardan hesaplar (src/lib/perakende/bolum-onayi.ts), sunucu onayda yeniden hesaplar. Yanıtlar ve işaretler
- * belgenin sürümüne aittir; ürün çıkarmak sürümü değiştirse de yanıtlar kalır
+ * belgenin sürümüne aittir; ürün çıkarmak sürümü değiştirse de yanıtlar kalır, belgenin yanıtı ise altındaki rakamları değiştirdiği
+ * için öbür seçimler yeniden sorulur
  */
 
 const SATIR_BOYU = 50;
@@ -85,6 +89,7 @@ export function BolumOnayPaneli({
   const cevaplar = magaza ? MAGAZA_CEVAPLARI : BULUNAMAYAN_CEVAPLARI;
   const sm = bolumSayimiMetni(dil, magaza);
   const m = sm.onay;
+  const sayilanlar = onay.bolumler.filter((b) => b.adet !== null);
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [saklanan, setYanitlar] = useState<Yanitlar>(() => yanitsiz(surum));
@@ -130,7 +135,9 @@ export function BolumOnayPaneli({
   const girmeyenIsareti = isaretOf("disarida");
   const secilenler = yeniden.filter((x) => secilen.has(x.urunId)).map((x) => x.urunId);
   const bakildi = isaretlerTamam(gereken, isaretli);
-  const etkin = !engel && bakildi && !onay.hicbiriKasadaYok && !bekliyor;
+  const sorular = useBelgeSorulari({ belgeId, surum, dil, bekliyor, basla });
+  const belgeBekler = yanitBekleyen(onay.sonraki) ? "yanitlayin" : kasayiBekleyen(onay.sonraki) ? "kasayiBekleyin" : null;
+  const etkin = !belgeBekler && !engel && bakildi && !onay.hicbiriKasadaYok && !bekliyor;
 
   /** Seçeneğin deponun toplamına etkisi: yalnız bulunamayan malı olan ürünler */
   const etki = useMemo(() => {
@@ -253,18 +260,23 @@ export function BolumOnayPaneli({
         <p className="text-sm text-ink-mute">{m.aciklama}</p>
         <ul className="flex flex-wrap gap-1.5" data-onay-bolumleri="">
           {onay.bolumler.map((b) => {
-            const d = b.durum === "bos" || b.durum === "sayilmadi" ? b.durum : "sayildi";
+            const d = b.durum === "bos" || b.durum === "sayilmadi" ? b.durum : null;
             return (
               <li key={b.id} data-onay-bolumu={b.id} className="max-w-full">
                 <Badge tone={d === "sayilmadi" ? "gray" : "green"} className="rounded-2xl whitespace-normal">
                   <span className="[overflow-wrap:anywhere]">
-                    {b.ad}: {m.bolumDurumu[d]}
+                    {d ? `${b.ad}: ${m.bolumDurumu[d]}` : sm.bolumAdedi(b.ad, b.adet)}
                   </span>
                 </Badge>
               </li>
             );
           })}
         </ul>
+        {sayilanlar.length > 1 ? (
+          <p className="text-sm font-semibold text-ink tabular-nums" data-onay-toplami="">
+            {sm.adetToplami(sayilanlar.reduce((t, b) => t + (b.adet ?? 0), 0))}
+          </p>
+        ) : null}
       </div>
       {egitim ? <Uyari ton="warn">{om.egitimUyarisi}</Uyari> : null}
       {denemeUyari ? <DenemeUyarisi tur={denemeUyari} dil={dil} /> : null}
@@ -276,6 +288,7 @@ export function BolumOnayPaneli({
         </div>
       ) : null}
       {bilgi}
+      <BolumBelgeSorulari sonraki={onay.sonraki} sorular={sorular} dil={dil} yerel={yerel} />
 
       <dl className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 lg:grid-cols-4" data-bolum-toplamlari="">
         {cikis ? null : <Toplam ad={m.toplam.yerlesen} veri="yerlesen" t={toplam.yerlesen} deger={m.toplam.deger} yok={m.toplam.yok} />}
@@ -470,6 +483,16 @@ export function BolumOnayPaneli({
             </button>
           )}
         </div>
+        {suzgec === "bilinmeyen" && onay.bilinmeyenler.length ? (
+          <p className="text-sm text-ink-mute" data-barkod-duzelt-notu="">
+            {barkodDuzeltmeMetinleri(dil).sayimKapali(om.saymayaDevam)}
+          </p>
+        ) : null}
+        {suzgec !== "bilinmeyen" && suzulen.length ? (
+          <p className="text-sm text-ink-mute" data-barkod-duzelt-notu="urun">
+            {barkodDuzeltmeMetinleri(dil).urun.sayimKapali(om.saymayaDevam)}
+          </p>
+        ) : null}
         {suzgec === "bilinmeyen" ? (
           <ul className="flex flex-col divide-y divide-line" data-bilinmeyenler="">
             {onay.bilinmeyenler.map((x) => (
@@ -520,7 +543,11 @@ export function BolumOnayPaneli({
           <CheckCircle2 size={18} aria-hidden="true" />
           {om.onayla}
         </Button>
-        {onay.hicbiriKasadaYok ? null : engel ? (
+        {onay.hicbiriKasadaYok ? null : belgeBekler ? (
+          <p className="text-sm text-ink-mute" data-onay-engeli={belgeBekler}>
+            {onayNoktalariMetni[dil][belgeBekler]}
+          </p>
+        ) : engel ? (
           <p className="text-sm text-ink-mute" data-onay-engeli={engel.ne}>
             {m.engel[engel.ne]}
           </p>
@@ -696,5 +723,5 @@ function bolumCumlesi(b: HesapBolumu, m: BolumSayimiMetinleri["onay"], birak: bo
   if (b.sayilan !== null) return [m.satirlar.bolum(b.kayitli, b.sayilan), b.mal === b.sayilan ? null : m.satirlar.simdi(b.mal)].filter(Boolean).join(" · ");
   const eksik = b.kayitli > b.mal;
   const ilk = eksik ? (birak ? m.satirlar.birakildi(b.kayitli) : m.satirlar.bulunamadi(b.kayitli)) : null;
-  return [ilk, b.mal > 0 ? m.bulunamayan.gelen(b.mal) : null].filter(Boolean).join(" · ");
+  return [ilk, b.cikan ? m.satirlar.cikmis(b.cikan) : null, b.mal > 0 ? m.bulunamayan.gelen(b.mal) : null].filter(Boolean).join(" · ");
 }

@@ -495,7 +495,7 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     await red(b.belgeyiTamamla(kisi.nairobiPersoneli, mk.id, db), "Belgede okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin");
     const bilinmeyen = olay({ barkod: "1111111111111" });
     await gonder(kisi.nairobiPersoneli, mk.id, [olay({ barkod: "8680000000013", adet: 10 }), bilinmeyen]);
-    await red(b.belgeyiTamamla(kisi.nairobiPersoneli, mk.id, db), "Belgede bilinmeyen barkodlu okutma var (1): ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın");
+    await red(b.belgeyiTamamla(kisi.nairobiPersoneli, mk.id, db), "Belgede bilinmeyen barkodlu okutma var (1): ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın");
     await gonder(kisi.nairobiPersoneli, mk.id, [olay({ barkod: "1111111111111", adet: -1, geriAlinan: bilinmeyen.id })]);
     const arsiv = olay({ barkod: "8680000000044" });
     await gonder(kisi.nairobiPersoneli, mk.id, [arsiv]);
@@ -523,8 +523,8 @@ describe("mağaza stok belgesi, veritabanında", { skip: !SERVER_URL && "STOK_BE
     // Liste: türe ve açıklığa göre, beklenen yok
     const liste = await b.belgeleriListele(kisi.nairobiPersoneli, "nairobi", { tur: "cikis" }, db);
     assert.deepEqual(
-      liste.belgeler.map((x) => [x.id, x.durum, x.neden, x.okutma, x.urun]),
-      [[ck.id, "onaylandi", "hasar", 1, 1]],
+      liste.belgeler.map((x) => [x.id, x.durum, x.neden, x.netUrun, x.adet, x.bilinmeyen]),
+      [[ck.id, "onaylandi", "hasar", 1, 2, 0]],
     );
     assert.equal(JSON.stringify(liste).includes("beklenen"), false);
     const acik = await b.belgeleriListele(kisi.nairobiMuduru, "nairobi", { acik: true }, db);

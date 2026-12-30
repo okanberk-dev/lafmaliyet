@@ -1219,7 +1219,17 @@ gün adımda hata olur ("2026-11-22 süre yetmedi"; Ayarlar › Günlük işler)
 kalır. Davranış idempotenttir: ikinci çalışma rapor yazmaz, e-posta göndermez. Kasa zinciri bozulmaz: yeni gün eski
 günden önce yazıldığından devir denetimi (açılış ↔ önceki raporun devri, raporun notunda) eski günü görmemiş olabilir;
 aynı çalışmada bir gün yazıldıysa (ya da düzeltildiyse) ondan sonraki ve ondan önce işlenen günlerin (yalnız e-postası
-düşmüş dünkü gün de) raporu eskiden yeniye bir kez daha hesaplanır (devir değişmediyse hiçbir şey yazılmaz). Yöneticinin
+düşmüş dünkü gün de) raporu eskiden yeniye bir kez daha hesaplanır (devir değişmediyse hiçbir şey yazılmaz). Eksik gün gün
+içinde kasadan gelirse de (28 Aralık 2026) **ondan sonraki ilk raporun** açılışı ve notu yeni devirle kendiliğinden düzelir
+(`sonrakiDevriDuzelt`): günler sırasız gelince, aradaki gün yokken yazılan rapor daha eski bir günün devriyle karşılaştırılıp
+"açılış tutmuyor" diye not almış oluyordu. Yalnız hiç kimsenin dokunmadığı kendiliğinden rapor değişir (elle kaydedilen,
+onaylanan ya da düzeltilen rapora dokunulmaz), yeniden e-posta gitmez. Sabah işi de kişinin dokunduğu raporu, günün içeriği
+aynıysa yeniden yazmaz: yalnız notu yenilenir (kişi notu değiştirmediyse); gönderen, sürüm ve rakamlar kalır, işlem geçmişine
+bir satır düşer. O güne yeni içerik geldiyse aşağıdaki **Düzeltme** kuralı geçer.
+Aynı şubenin günleri aynı anda gelse de sırayla işlenir: süreç içinde sıra bağlantı almadan beklenir (`kasaSirasinda`), öbür
+sunucu örneklerine karşı danışma kilidi vardır. Bekleme ve raporun tek sorgusu en çok 20 sn sürer (`KASA_SIRASI_SINIRI_MS`): takılan
+tek gün o kasanın sonraki günlerini durdurmaz, sınırda düşen günü sabah işi tamamlar. Kilidi tutan işlem ikinci bir veritabanı bağlantısı istemez (okumalar işlemin
+kendi bağlantısından); yoksa bekleyen günler havuzu doldurur ve hepsi birbirini beklerdi (`tests/gun-sonu-havuz-db.test.ts`). Yöneticinin
 sildiği otomatik raporun günü sonradan düzeltme gelince de işlenmiş sayılır (rapor yeniden yazılmaz, gün her sabah öne
 geçmez).
 
@@ -1256,7 +1266,8 @@ geçmez).
   sayımla yeniden gönderince yazılır.
 - **Düzeltme:** AsilPOS aynı günü yeniden gönderirse yalnız elle değişmemiş alanlar güncellenir (kayıtlı değer son
   otomatik değere eşitse); personelin ya da yöneticinin düzelttiği alan ve Banka POS korunur. Önceki sürüm geçmişe
-  yazılır, işlem geçmişine "Kasa raporu güncellendi (AsilPOS otomatik)" düşer.
+  yazılır, işlem geçmişine "Kasa raporu güncellendi (AsilPOS otomatik)" düşer. Kişinin kaydettiği rapora yeni içerik gelirse de
+  böyledir: yeni sürümün göndereni "AsilPOS (otomatik)" olur, kişinin sürümü ve adı geçmişte kalır.
 - Rapor elle girildiyse (yönetici gün sonundan önce, sayımsız günde ya da AsilPOS göndermezken yedek yolla girdi; eski
   kayıtta personel) Z'sine, kasasına ve notuna dokunulmaz (AsilPOS'tan farklı yazılanları mevcut uzlaşma gösterir); **yalnız
   boş cihaz alanları dolar** (denetim 25 Kasım 2026, bulgu 6; `humanDeviceFill`): Banka POS boşsa Pavo'nun gün sonundan,
@@ -1673,6 +1684,35 @@ kopyaladı. Okuyan her yer `src/server/pos/tills.ts`'ten geçer (`loadPosTills`,
 - "Tümü"nün geçiş günü yalnız ana para birimindeki kasalardan okunur: yabancı para birimli şubenin günü kafelerin ay ekranını
   oynatmaz (`src/server/data/dataset.ts`).
 
+### Geçiş günü ve mağazanın stoğu
+
+Geçiş günü stoğu değiştirmez ve satışı durdurmaz: satış Mağaza'dan düşer, orada yoksa eksiye iner ([MAGAZA-STOK.md › Mağaza'da
+eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)). Stoğu açık mağazada onay penceresi (Şube işlemleri ve "Şubeyi AsilPOS'a
+geçir" sihirbazı) gün seçilirken bu yüzden uyarır; gün kaldırılırken uyarı yoktur:
+
+| Uyarı | Ne zaman | Açık onay |
+|---|---|---|
+| Mağaza'nın stoğu 0 | Kasanın son özetinde Mağaza'da stoğu olan ürün yok; özetin anı ve iç depodaki adet yazılır. Kasayı bekleyen belge varsa o yazılır (aşağıda) | ister |
+| Kasa stok durumunu henüz bildirmedi | Hiç özet yok | ister |
+| Sayım onay bekliyor | `incelemede` sayım var (zilin kuralı); numarasıyla | ister |
+| Kasa hâlâ deneme kipinde | Kasanın son bildirimi denemeden ([MAGAZA-STOK.md › Deneme sürerken uyarı](MAGAZA-STOK.md#deneme-sürerken-uyarı)): denemede kapanan günler panele gelmez | istemez |
+
+Açık onay kutusu işaretlenmeden Kaydet kapalıdır; gün yasaklanmaz, sunucu ayrıca denetlemez.
+
+- **Okunan özet:** kasanın gerçek özeti. Deneme özeti yalnız şubenin kayıtlı kasası denemedeyken ya da gerçek özet hiç yokken okunur; şubedeki
+  ikinci bir kasanın denemesi canlı kasanın stoğunun yerine geçmez.
+- **İç depolar kapalıysa** sayı, Stok özeti'ndeki gibi toplamladır: iç depodaki adet ayrılmaz, açılamayacak bir transfer istenmez.
+- **Kasayı bekleyen belge:** Mağaza'nın stoğu 0'ken Mağaza'ya tamamlanmış depo transferi ya da mal kabul, bitmiş ya da onaylanmış Mağaza sayımı
+  varsa pencere işi yeniden istemez; "Transfer #12 tamamlandı, kasanın uygulaması bekleniyor" der ve belgeyi yeni sekmede açar. Transferden sonra iç
+  depoda kalacak adet ayrıca yazılır. İç depoya giren belge (mal kabul ya da iç deponun sayımı) yeriyle yazılır: "Mal kabul #13 (Arka depo)
+  tamamlandı, kasanın uygulaması bekleniyor. Kasa uygulayınca iç depoda 50 adet olacak: satıştan önce depo transferiyle Mağaza'ya taşıyın." Farkı
+  hesaplanan iç depo sayımının adedi bilinmez, onaydan sonra transfer istenir. Stok hâlâ 0 olduğu için açık onay yine istenir. Kural Bugün ve Stok özeti'yle ortaktır ([MAGAZA-STOK.md › Mağaza'da
+  eksiye düşen ürün](MAGAZA-STOK.md#mağazada-eksiye-düşen-ürün)).
+
+Kafede ve stoğu kapalı mağazada uyarı da sorgu da yoktur. Kural `src/lib/asilpos/gecis-stok.ts`, okuyan
+`src/server/perakende/gecis-stok.ts`, çizen `src/components/sube-islemleri/gecis-stok.tsx`. Testler: `tests/gecis-stok.test.ts`,
+`tests/gecis-stok-db.test.ts` (`GECIS_STOK_TEST_DATABASE_URL`).
+
 ### Şubeler (çok şube, 27 Kasım 2026)
 
 Her fiziksel şubenin kendi AsilPOS kasası olabilir (sahibin kararı, 27 Kasım 2026). Kasa kütükten: Ayarlar › Şubeler'de
@@ -1820,6 +1860,8 @@ okunamayan 400) son başarılı gönderimden yeniyse kırmızı, değilse gri "�
   seçilmedi: AsilPOS günleri saklanıyor (deneme)." · "Geçiş günü 10 Kasım 2026 (4 gün sonra). O güne kadar
   kasa eski kasa." · "Kasa AsilPOS (10 Kasım'dan beri)." ve son gün sonu. Kırmızı yalnız geçiş günü seçili ama anahtar
   yokken ("AsilPOS günleri gelemez"). Anahtar 32 karakterden kısa ya da sitenin anahtarıyla aynıysa nedeni yazılır.
+- Mağazanın eski kasası olmadı (`isTuru`): kartı eski kasadan söz etmez, "Henüz kurulmadı." der, geçiş gününü beklerken "O güne kadar gelen günler deneme
+  sayılır." yazar.
 - Güne göre açık retler (kırmızı, her biri kendi kutusunda, en yeni gün önce) ve metni; 409'da, gün hâlâ reddeden Z ile
   kayıtlıysa **Bu günün AsilPOS kaydını sil**. Silinen gün "AsilPOS'tan Gönder bekleniyor" (turuncu) olur, AsilPOS'tan
   gelince kalkar. Güne bağlanamayan son ret ayrı kutuda. Telefonda kapalı özetin başına yazılır ("7 Kasım gönderimi
@@ -3598,7 +3640,8 @@ girdiyse satırda uyarır ([STOK-DEFTERI.md](STOK-DEFTERI.md) §10b). Seviye 2'y
 "faturaKalemleri": [ { "gun": "2026-12-27", "malzemeler": [57] }, { "gun": "2026-12-26", "malzemeler": [] } ]
 ```
 
-- Hep iki gün: panelin iş günü ve bir önceki gün, yeniden eskiye. Kasa yalnız bu günlere yazabilir. `malzemeler`: `items`'taki
+- Hep iki gün: panelin iş günü ve bir önceki gün, yeniden eskiye. Kasada yeni giriş yalnız bu günlere yazılır (daha eski gün
+  kasada bekleyip geç gelen giriştir; onun için uyarı yok). `malzemeler`: `items`'taki
   malzemelerden o gün deftere fatura kalemi girmiş olanların kimliği, artan ve tekil.
 - **Boş dizi "o gün fatura kalemi yok", alanın hiç olmaması "bilinmiyor" demektir**; ikisinde de uyarı çıkmaz.
 - Gün ve kimlikten başka hiçbir şey gitmez: tedarikçi, fatura numarası, miktar, tutar ve kalem sayısı yok. Uyarıyı kasada mal
@@ -3621,9 +3664,10 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
   "kalemler": [{ "malzeme": 12, "miktar": 2, "birim": "KG", "carpan": 1000 }], "tedarikci": "Toptancı", "not": "sabah teslim" }
 ```
 
-- `gun` kasanın iş günü ya da bir önceki gün (gece yarısını geçen açık gün); başkası 400 `field: "gun"`. Şubenin sürekli stoğu
-  açıksa açık dönemin başından önceki gün de 400. Gün şubenin mühürlenmiş stok dönemindeyse (yönetici dönemi bugün mühürlediyse
-  dünkü gün) 400 `field: "donem"`: o döneme kayıt yazılmaz; o dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı,
+- `gun` girişin ait olduğu iş günü: bugünden en çok **14 gün** geriye; ileri tarih ve daha eskisi 400 `field: "gun"`
+  (`posDayAccepted`; aşağıda **Geç gelen giriş**). Gün sayılmışsa, yani
+  şubenin mühürlenmiş stok dönemindeyse (yönetici dönemi bugün mühürlediyse dünkü gün) ya da açık dönemin başından önceyse,
+  14 günden eski olsa da 400 `field: "donem"`: o döneme kayıt yazılmaz; o dönemin sayımı o günkü hareketi zaten içerir (gelen mal sayıldı,
   çıkan mal sayımda yoktu), yeniden girilmez; hareket sayımdan sonra olduysa panelde bugünün tarihiyle girilir. Kasa her 400'ü
   kalıcı ret sayar (yeniden denemez) ve bu alana kendi metnini gösterir (sayılan mal yeniden girilmez, sonradan gelen panelden
   bugünün tarihiyle girilir).
@@ -3634,11 +3678,18 @@ Gövde (JSON, en çok 16 KB, bilinmeyen alan 400):
   ya da birim değiştikten sonra gelen yeniden denemesi de 200 `tekrar: true` alır, 400 değil. Boş `tedarikci`, `not`, `kisi` yok sayılır.
 - Sıra: 503 anahtar yok · 413 gövde büyük · 401 imza · 409 sorgudaki şube · 429 şube başına dakikada 12'den çok (`Retry-After: 60`) ·
   400 `{ error: "invalid", field }` · 409 gövdedeki `sube` anahtarınki değil · 200 `{ ok: true, kayit, tekrar }`.
+- **Geç gelen giriş** (28 Aralık 2026). Kasa bugüne ya da düne yazar; panel ya da internet kapalıyken giriş kasada bekler ve
+  kendi günüyle gelir. Önceden panel yalnız bugünü ve dünü alıyordu, iki günden uzun kesintide girişler kalıcı reddediliyordu.
+  Kasada değişiklik gerekmez. Geç giriş yöneticinin panelden aynı güne yazdığı giriş gibidir: aynı dönem denetimi (sayılmış,
+  mühürlü döneme yazılmaz), aynı değerleme (o günden önceki son alış fiyatı); defter, eldeki stok ve maliyet her okumada
+  yeniden hesaplandığı için kendiliğinden düzelir, kasa raporuna ve giden e-postalara girmez. İki günden geç gelen girişin işlem
+  geçmişi satırı kaç gün geciktiğini yazar; aynı malzeme aynı miktarla o günden bugüne **panelden de** girilmişse (mal girişi ya
+  da artı düzeltme) "iki kez sayılmış olabilir" der (kasanın notundan önce yazılır: uzun satır kesilirse not kısalır). Panelin bir kaydı yalnız bir geç girişle eşleşir (`paneldeAyni`). Giriş yine yazılır (iki ayrı teslim olabilir), fazlasını yönetici iptal eder.
 - Kabul edilen giriş `stock_entries`'e `source: "kasa"`, yazan "Kasa · <kişi>" ile düşer; işlem geçmişinde "Mal girişi" satırı
   şubesiyle. Panelde yönetici iptal edebilir. Gelir-gider ve sayım değişmez.
 
 Kod: sözleşme `src/lib/asilpos/stok-girisi.ts`, işleyici `src/server/asilpos/stok-girisi.ts`, ortak yazım çekirdeği
-`src/server/stok-girisi.ts` (panelin eylemiyle aynı denetimler); testler `tests/stok-girisi-kasa-db.test.ts`, aynı gün uyarısı
+`src/server/stok-girisi.ts` (panelin eylemiyle aynı denetimler); testler `tests/stok-girisi-kasa-db.test.ts`, geç gelen giriş `tests/kasa-gec-mal-girisi-db.test.ts`, aynı gün uyarısı
 `tests/kasa-fatura-uyarisi-db.test.ts` ve `tests/fatura-uyarisi-tek-kaynak-db.test.ts` (form, kart ve kasa ucu aynı yanıtı verir).
 
 ## Güvenlik ve KVKK

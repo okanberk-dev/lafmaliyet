@@ -71,15 +71,12 @@ describe("toplama ve bölüm sayımı, rastgele yerlerde", { skip: !SERVER_URL &
       stok: (yer, urun) => kasa.stok(yer, urun),
       tur: async (tut) => {
         const t = s.magazaStokBelgeleri;
-        const bekleyen = await db.select({ id: t.id, durum: t.durum, bitti: t.bittiAt }).from(t).where(and(eq(t.branchId, SUBE), inArray(t.durum, ["kasada", "onaylandi"]))).orderBy(asc(t.id));
+        const bekleyen = await db.select({ id: t.id, durum: t.durum }).from(t).where(and(eq(t.branchId, SUBE), inArray(t.durum, ["kasada", "onaylandi"]))).orderBy(asc(t.id));
         const haberler: (() => Promise<unknown>)[] = [];
         for (const x of bekleyen) {
           if (x.durum === "kasada") await kasa.sonuc(x.id);
           else {
-            const { c } = await kasa.cikti(x.id);
             const r = await kasa.uygula(x.id, tut ? { bildir: false } : {});
-            // "Sıfırla" denen sayılmayanlar sayımın bitişinde kapanır
-            if (r !== "yeniden_hesap") for (const [u, , , beklenen] of c.sifirla ?? []) kasa.oyna(c.depo ?? null, u, x.bitti!.getTime(), -beklenen);
             if (typeof r === "function") haberler.push(r);
           }
         }
@@ -130,5 +127,32 @@ describe("toplama ve bölüm sayımı, rastgele yerlerde", { skip: !SERVER_URL &
   test("depo: kesin denen tutar, doğru stok sorulmadan bozulmaz, hiçbir toplama asılı kalmaz", async () => {
     const say = await hepsi([1, 2, 3, 15], { alan: 3, depo: true });
     for (const k of ["kesin", "kesin değil", "toplama", "arşivlenen bölüm", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
+  // Mal sayım sürerken yer değiştirir, belgesi okutmadan ya da bitişten sonra tamamlanır; onaylayan gerçeği söyler
+  test("mağaza: belgesi geç tamamlanan mal yanıtlanınca doğru stok bozulmaz", async () => {
+    const say = await hepsi([1, 2, 3, 4, 5, 6], { alan: 3, gec: true });
+    for (const k of ["geç tamamlanan belge", "sorulan belge", "kesin", "toplama", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
+  test("depo: belgesi geç tamamlanan mal yanıtlanınca doğru stok bozulmaz", async () => {
+    const say = await hepsi([1, 2, 3, 4], { alan: 3, depo: true, gec: true });
+    for (const k of ["geç tamamlanan belge", "sorulan belge", "kesin", "toplama", "bölüm sayımı karşılaştırması"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
+  // Mal sayımdan önce raftan alınıp belgeye okutulur, belge sayımdan sonra tamamlanır: sayılanlardan mı çıktı, bilinmez. 7: ilk toplama
+  // azını yazdıktan sonra ikincisi "kesin" diyordu
+  test("sayımdan önce hazırlanıp sonra tamamlanan çıkış: kesin denen yine tutar", async () => {
+    const [magaza, depo] = [await hepsi([2, 4, 7], { alan: 3, hazir: true }), await hepsi([1, 2], { alan: 3, hazir: true, depo: true })];
+    const say = Object.fromEntries(Object.keys({ ...magaza, ...depo }).map((k) => [k, Math.min(magaza[k] ?? 0, depo[k] ?? 0)]));
+    for (const k of ["hazırlanıp sonra tamamlanan çıkış", "kesin", "kesin değil", "toplama"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
+  // Aynı teslimatın kimi ürünü sayılırken raftaydı, kimi sonra geldi: belgeye tek yanıt ikisinden birini bozardı. 135, 142: yeniden
+  // sayılan bölümün artışı o teslimattandı, "kesin" denip aradaki belgeli giriş bölümden sayılıyordu
+  test("mağaza: bir kısmı sayılmış teslimat ürün ürün yanıtlanınca doğru stok bozulmaz", async () => {
+    const say = await hepsi([1, 2, 3, 4, 135, 142], { alan: 3, karisik: true });
+    for (const k of ["ürün ürün yanıt", "kesin", "toplama"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
+  });
+  // Sonraki toplama öncekinin yanıtlarıyla başlar: hiçbir ürünün yanıtı kendiliğinden dönmez. 30: aradaki satış, artan bölümdendi
+  test("mağaza: önce sayımların bir kısmı toplanınca yanıtlar sonradan sorulan ürüne geçmez, işaretler kaybolmaz", async () => {
+    const say = await hepsi([1, 2, 30, 66], { alan: 3, karisik: true, parcali: true });
+    for (const k of ["parçalı toplama", "yeniden sorulan belge", "hazır gelen yanıt", "ürün ürün yanıt", "kesin"]) assert.ok(say[k] > 0, `${k}: ${JSON.stringify(say)}`);
   });
 });

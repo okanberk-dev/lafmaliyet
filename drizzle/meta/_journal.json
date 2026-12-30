@@ -1149,6 +1149,34 @@
       "when": 1798394476899,
       "tag": "0163_magaza_bolumleri",
       "breakpoints": true
+    },
+    {
+      "idx": 164,
+      "version": "7",
+      "when": 1798467388913,
+      "tag": "0164_bolum_numaralari",
+      "breakpoints": true
+    },
+    {
+      "idx": 165,
+      "version": "7",
+      "when": 1798529656920,
+      "tag": "0165_barkod_duzeltmeleri",
+      "breakpoints": true
+    },
+    {
+      "idx": 166,
+      "version": "7",
+      "when": 1798543115694,
+      "tag": "0166_belge_acma_islemi",
+      "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798566321383,
+      "tag": "0167_uygulanmama_nedeni_ortak_kod",
+      "breakpoints": true
     }
   ]
 }

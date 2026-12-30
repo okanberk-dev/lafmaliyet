@@ -76,8 +76,11 @@ export type KasaDurumNedeni = (typeof KASA_DURUM_NEDENLERI)[number];
 /** Onaylı sayımı yeniden kasaya düşüren nedenler (farkı yeniden hesaplanır, yetkili yeniden onaylar) */
 export const YENIDEN_HESAP_NEDENLERI = ["yeniden_hesap", "egitim_degisti"] as const satisfies readonly KasaDurumNedeni[];
 
-/** Kasanın uygulamadığı satırın nedeni: kasada karşılığı yok, kasada hizmet ürünü */
-export const UYGULANMAMA_NEDENLERI = ["urun_yok", "hizmet"] as const;
+/**
+ * Kasanın uygulamadığı satırın nedeni: kasada karşılığı yok; kasada hizmet ürünü; kodu iki panel ürününde olan tek kasa ürünü
+ * (sayımda birkaç satır aynı ürüne düştü ve farkı yazılamadı; seviye 5, src/lib/perakende/stok-kasa.ts `ORTAK_KOD_SEVIYESI`)
+ */
+export const UYGULANMAMA_NEDENLERI = ["urun_yok", "hizmet", "ortak_kod"] as const;
 
 /** Belgenin en çok satırı (sözleşme › Sınırlar: `satirlar` ve `sifirla` toplamı) */
 export const BELGE_SATIR_EN_COK = 12_000;
@@ -449,6 +452,9 @@ export const belgeAcmaSemasi = z.discriminatedUnion(
   { message: magazaHata.tr.belge.turSec },
 );
 export type BelgeAcmaGirdisi = z.input<typeof belgeAcmaSemasi>;
+
+/** Açma isteğinin işlem numarası (src/lib/perakende/acma-islemi.ts) */
+export const acmaIslemiSemasi = z.uuid({ message: magazaHata.tr.belge.bilgiGecersiz }).transform((v) => v.toLowerCase());
 export type BelgeAcma = z.output<typeof belgeAcmaSemasi>;
 
 /** Not zorunlu çıkış nedenleri (KP-49): diğer ve kayıp */
@@ -519,6 +525,8 @@ export const okutmaSemasi = z
      * null ile gelen `bolum` telefonda yeni yazılmış bölüm adıdır, numarası henüz yok: sunucu adıyla bulur ya da ekler
      */
     bolumId: z.custom<number>(bolumKimligiMi, { message: BOLUM_YOK }).nullable().optional(),
+    /** Telefonda listeden seçilip sayıma daha katılmamış kayıtlı bölüm: okutma bölümünü (`bolumId`) sayıma da katar. Kasa göndermez */
+    sayimaKat: z.literal(true).optional(),
     not: istegeBagliMetin("not", 200),
     zaman: isoAn("okutma"),
   }, { message: magazaHata.tr.belge.okutma.liste })
@@ -560,7 +568,8 @@ export type OkutmaGonderimi = z.output<typeof okutmaGonderimiSemasi>;
  * Ürün tanıtılınca (yeni ürün, barkod ya da birim değişikliği, içe aktarma) bekleyen okutmaların sonucu: ürüne bağlanan okutma,
  * belge ve ürün sayısı; `kapali` kapanmış (onaylandı, uygulandı) belgede kalıp stoğa girmeyen kodlar (`kapaliFazla`: listeye
  * sığmayanlar); `adetsiz` ürünü adetle satılmadığı (metre, kilo) için eşleşmeyip açık belgede bekleyen kodlar (yoksa alan
- * yok). Adet, beklenen ve stok yoktur (kör sayım)
+ * yok); `bekleyen` daha önce eşleşmişken barkodu ürününden kalktığı için yeniden bekleyen okutma sayısı (yoksa alan yok).
+ * Adet, beklenen ve stok yoktur (kör sayım)
  */
 export interface EslesmeSonucu {
   okutma: number;
@@ -568,8 +577,11 @@ export interface EslesmeSonucu {
   urun: number;
   kapali: { barkod: string; belgeId: number; tur: BelgeTuru }[];
   kapaliFazla: number;
+  /** Kapanmış belgelerden en az biri önceki sayımların toplamasında seçilebilen sayım; değilse alan yok */
+  toplanir?: true;
   adetsiz?: string[];
   adetsizFazla?: number;
+  bekleyen?: number;
 }
 
 /** Okutmanın normalleştirilmiş barkodu (katalogla eşleşen hal; kasanın `barkodYaz`'ı) */
@@ -587,5 +599,6 @@ export const OKUTMA_RED_NEDENLERI = {
   geri_alma_geri_alinmaz: magazaHata.tr.belge.red.geriAlmaGeri,
   barkod_uzun: magazaHata.tr.belge.red.barkodUzun(BARKOD_EN_COK),
   toplam_cok: magazaHata.tr.belge.red.toplamCok(SATIR_TOPLAM_EN_COK),
+  okutma_bolundu: magazaHata.tr.belge.red.bolundu,
 } as const;
 export type OkutmaRedNedeni = keyof typeof OKUTMA_RED_NEDENLERI;

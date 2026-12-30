@@ -10,6 +10,8 @@
  *   maliyeti girilmiş ürünlerde `miktar × alış maliyeti` (alt birimde, yuvarlanmış; kural src/lib/perakende/maliyet-tutari.ts,
  *   sayım onayının farkın değeriyle ortak). Maliyeti boş üründe değer yok ve toplamda
  *   "maliyeti girilmemiş N ürün" notu. Eksiye düşen ürün değere katılmaz (stoğun değeri eksi olamaz; ayrı sayılır).
+ *   Stokta ürün varken hiçbirinin maliyeti girilmemişse değer 0 değil, hesaplanamaz (`StokDegeri.hesaplanamaz`; kural
+ *   maliyet-tutari.ts `degerBilinmez`). Girilmiş 0 bilinen değerdir.
  * - Az kalan ürüne geçen eşikle (kendi eşiği, yoksa mağazanın varsayılanı; tek kural ./az-kalan.ts): her satır eşiğini taşır.
  * - Süzgeç (tümü, az kalan, tükenen, eksi) ve arama (./stok-ozeti-suz.ts), 50'lik sayfa sunucuda; istemciye yalnız sayfanın satırları gider.
  * - İndirilen liste aynı süzgeç ve aramayla, sayfasız (en çok `STOK_DOSYA_EN_COK` satır; dosya
@@ -18,12 +20,15 @@
  * Saf: veritabanına ve Next'e bağlı değil.
  */
 
+import type { BolumAdedi } from "./bolum-sayimi";
 import { azKalan, gecerliAzEsigi } from "./az-kalan";
 import { bolumSorgusu, type BolumPayi, type BolumSuzgeci } from "./depo-bolumu";
 import { yerSorgusu, type YerSecimi } from "./ic-depo";
 import type { UrunNiteligi } from "./katalog";
 import type { MagazaDagilimi } from "./magaza-bolumleri";
-import { maliyetGirilmis, maliyetTutari } from "./maliyet-tutari";
+import type { MagazaEksi } from "./magaza-eksi";
+import { bosYon, degerBilinmez, maliyetGirilmis, maliyetTutari, yoneEkle } from "./maliyet-tutari";
+import { adetleSayilir } from "./stok-belgesi";
 
 /** Ekranın süzgeçleri: tümü, az kalan (./az-kalan.ts), tükenen (miktar sıfır), eksiye düşen */
 export const STOK_SUZGECLERI = ["tumu", "az", "tukenen", "eksi"] as const;
@@ -127,6 +132,11 @@ export interface StokDegeri {
   maliyetsiz: number;
   /** Eksiye düşen ürün sayısı (değere girmedi) */
   eksi: number;
+  /**
+   * Yalnız stokta ürün varken hiçbirinin alış maliyeti girilmemişse: değer 0 değil, bilinmiyor. Stoktaki ürün sayısı ve adedi
+   * (metre ya da kg'lı ürün varsa null: adetle toplanmaz)
+   */
+  hesaplanamaz?: { urun: number; adet: number | null };
 }
 
 export interface StokOzetiHesabi {
@@ -156,8 +166,10 @@ export interface StokOzetiEkranVerisi {
   sayfaSayisi: number;
   satirlar: StokOzetiSatiri[];
   /** Son onaylı ya da uygulanmış (deneme kipinde değil) sayım: bitiş anı, kapsamı */
-  sonSayim: { id: number; an: string; bolum: boolean; /** Bölüm sayımı */ depoBolumu?: true } | null;
+  sonSayim: { id: number; an: string; bolum: boolean; /** Bölüm sayımında sayılan bölümler ve adetleri */ bolumler?: BolumAdedi[] } | null;
   acilisYapildi: boolean;
+  /** Gösterilen özette Mağaza'da eksiye düşen ürünler, hangi yer seçili olursa olsun (./magaza-eksi.ts); yoksa anahtar yok */
+  eksi?: MagazaEksi;
   /** Yalnız yöneticinin yanıtında anahtar var */
   deger?: StokDegeri;
   /**
@@ -182,6 +194,8 @@ export function stokOzetiHesapla(bakiyeler: readonly (readonly [number, number])
   const urunler = new Map(katalog.map((u) => [u.id, u] as const));
   const sayaclar: StokSayaclari = { urun: 0, kalan: 0, az: 0, tukenen: 0, eksi: 0, bilinmeyen: 0, arsiv: 0 };
   const deger: StokDegeri = { toplam: 0, maliyetsiz: 0, eksi: 0 };
+  const stokta = bosYon();
+  let adetli = true;
   const ozette = new Set<number>();
   const satirlar: StokOzetiSatiri[] = [];
   for (const [id, miktar] of bakiyeler) {
@@ -209,6 +223,10 @@ export function stokOzetiHesapla(bakiyeler: readonly (readonly [number, number])
     };
     if (secenek.deger) {
       const maliyet = u?.alisMaliyeti;
+      if (durum === "kalan") {
+        yoneEkle(stokta, miktar, maliyetGirilmis(maliyet));
+        adetli &&= adetleSayilir(satir.satisBirimi);
+      }
       if (durum === "eksi") {
         satir.deger = { tur: "eksi" };
         deger.eksi += 1;
@@ -224,6 +242,7 @@ export function stokOzetiHesapla(bakiyeler: readonly (readonly [number, number])
     }
     satirlar.push(satir);
   }
+  if (degerBilinmez(stokta)) deger.hesaplanamaz = { urun: stokta.urun, adet: adetli ? stokta.adet : null };
   const sirala = new Intl.Collator(secenek.yerel ?? "tr-TR", { sensitivity: "base", numeric: true });
   satirlar.sort((a, b) => (a.ad === null) !== (b.ad === null) ? (a.ad === null ? 1 : -1) : sirala.compare(a.ad ?? "", b.ad ?? "") || a.id - b.id);
   const ozetteOlmayan = katalog.filter((u) => !u.arsiv && !ozette.has(u.id)).length;

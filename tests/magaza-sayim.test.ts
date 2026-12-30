@@ -111,6 +111,12 @@ test("kuyruk: önden en çok 200 okutma; düzeltme tek başına ve önceki okutm
   const sonra2 = yanitiIsle(sonra, { sonuclar: [{ id: idOf(d), durum: "yazildi" }] }, 3);
   assert.deepEqual(partiKimlikleri(siradakiParti(sonra2)!), [idOf(o3)]);
   assert.equal(siradakiParti(bosKuyruk(7, 42)), null);
+  // Kamera listesinde değişen adedin geri alması ve eklemesi (aynı an) ayrı gönderime düşmez
+  const once = Array.from({ length: 199 }, () => okutma());
+  const an = { zaman: "2026-12-11T09:05:00.000Z" };
+  const [geri, yeni] = [okutma("8680000000013", -10, { ...an, geriAlinan: idOf(o1) }), okutma("8680000000013", 9, an)];
+  assert.deepEqual(partiKimlikleri(siradakiParti(kuyruk(...once, geri, yeni))!), once.map(idOf));
+  assert.deepEqual(partiKimlikleri(siradakiParti(kuyruk(...once.slice(1), geri, yeni))!), [...once.slice(1), geri, yeni].map(idOf));
   // Sıfıra düzeltmede yeni olay yok: yalnız geri alma
   const sifir = duzeltme(idOf(o1), 0);
   assert.deepEqual(partiKimlikleri(siradakiParti(kuyruk(sifir))!), [idOf(sifir)]);
@@ -219,6 +225,10 @@ test("olay: geçerli okutma sözleşmenin alanlarıyla geçer; tanınmayan alan 
   const r = olayDenetle({ id, barkod: "8680000000013", adet: 1, geriAlinan: null, bolum: "Raf 3", zaman, beklenen: 9, fiyat: 100 });
   assert.ok(r.ok);
   assert.deepEqual(r.olay, { id, barkod: "8680000000013", adet: 1, geriAlinan: null, bolum: "Raf 3", zaman });
+  const katilan = (sayimaKat: unknown) => olayDenetle({ id, barkod: "8680000000013", adet: 1, bolum: "Vitrin", bolumId: 7, sayimaKat, zaman });
+  const [evet, bozuk] = [katilan(true), katilan("evet")];
+  assert.ok(evet.ok && bozuk.ok, "bozuk işaret okutmayı düşürmez");
+  assert.deepEqual([evet.olay.sayimaKat, "sayimaKat" in bozuk.olay], [true, false]);
   const geri = olayDenetle({ id: uuid(), barkod: "8680000000013", adet: -1, geriAlinan: id, zaman });
   assert.ok(geri.ok, "geri alma: eksi adet, geri alınanla");
 });

@@ -195,7 +195,7 @@ test("catchingFormAction / actionErrorText: form önceki durumunda kalır, neden
     fd.set("email", "ayse@laffogato.net");
     fd.set("password", "gizli");
     assert.deepEqual(await login({}, fd), { email: "ayse@laffogato.net", error: UNREACHABLE_TEXT });
-    assert.match(read("src/app/giris/login-form.tsx"), /catchingFormAction\(loginAction, \(fd: FormData\) => \(\{ email: String\(fd\.get\("email"\) \?\? ""\) \}\)\)/);
+    assert.match(read("src/app/giris/login-form.tsx"), /catchingFormAction\(loginAction, \(fd: FormData\) => \(\{ email: String\(fd\.get\("email"\) \?\? ""\), step: undefined \}\)\)/);
     assert.equal(actionErrorText(new Error("beklenmedik")), "İşlem tamamlanamadı: bu ekranda bir sorun oldu. Sayfayı yenileyip yeniden deneyin. (P-901)");
     assert.throws(() => actionErrorText((() => { try { redirect("/giris"); } catch (e) { return e; } })()));
   } finally {

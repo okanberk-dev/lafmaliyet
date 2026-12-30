@@ -192,6 +192,13 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yetenek: ["stok.say"],
     eylemler: ["magazaSayimiAc", "stokBelgesiAc", "stokOkutmalariGonder", "stokAdetDuzelt", "stokSayiminiBitir"],
   },
+  {
+    id: "barkod-duzelt",
+    tur: "eylem",
+    ad: "Yanlış okutulan barkodu ya da ürünü açık belgede doğru ürüne geçir, düzeltmeyi geri al",
+    yetenek: ["stok.say"],
+    eylemler: ["magazaDuzeltmeUrunleri", "magazaDuzeltmeKaynagi", "magazaBarkodDuzeltmesiniOnizle", "magazaBarkoduDuzelt", "magazaBarkodDuzeltmesiniGeriAl"],
+  },
   { id: "acilis", tur: "eylem", ad: "Açılış sayımı aç, sayımı açılış sayımına çevir", yetenek: ["stok.onay"], eylemler: ["magazaSayimiAc", "stokSayiminiAcilisaCevir"] },
   { id: "acilis-isareti", tur: "eylem", ad: "Uygulanmış ilk tam sayımı açılış sayımı olarak işaretle", yetenek: ["stok.onay"], yalnizYonetici: true, eylemler: ["stokSayiminiAcilisIsaretle"] },
   { id: "beklenen", tur: "eylem", ad: "Beklenen miktar, fark listesi, kasanın bekleme nedeni", yetenek: ["stok.onay"], eylemler: ["stokBelgesiniGetir"] },
@@ -200,7 +207,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     tur: "eylem",
     ad: "Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek",
     yetenek: ["stok.onay"],
-    eylemler: ["stokSayiminiOnayla", "stokSaymayaDevam", "stokIptalOzeti", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
+    eylemler: ["stokSayiminiOnayla", "stokSayimBelgesiniYanitla", "stokSaymayaDevam", "stokIptalOzeti", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
   },
   {
     id: "dosyadan-acilis",
@@ -243,7 +250,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
   { id: "bolum-tasi", tur: "eylem", ad: "Stoğu deponun bölümleri arasında taşımak", yetenek: ["stok.say"], eylemler: ["magazaBolumTasi"], not: { personel: "açık sayımın kapsamındaki ürünü taşıyamaz" } },
   { id: "bolum-sayimi", tur: "eylem", ad: "Bölüm sayımına bölüm eklemek, bölümün bittiğini, boş olduğunu ya da sayılmadığını yazmak", yetenek: ["stok.say"], eylemler: ["bolumSayimiBolumleri", "bolumSayimiHicbirindeYok"], not: { personel: "kayıtlı adedi görmez" } },
   { id: "bolum-sayimi-onay", tur: "eylem", ad: "Bölüm sayımında ürünü baştan saydırmak, sayımdan çıkarmak", yetenek: ["stok.onay"], eylemler: ["bolumSayimiBastanSay", "bolumSayimindanCikar"] },
-  { id: "bolum-adi-ekle", tur: "eylem", ad: "Sayım açarken ve sayarken yeni bölüm adı eklemek", yetenek: ["stok.say"], eylemler: ["magazaBolumuEkle"], not: { personel: "adını değiştiremez, arşivleyemez" } },
+  { id: "bolum-adi-ekle", tur: "eylem", ad: "Sayımda ve depoya mal kabulde listeden yeni bölüm eklemek (adı sistem verir)", yetenek: ["stok.say"], eylemler: ["magazaBolumuEkle"], not: { personel: "adını değiştiremez, arşivleyemez" } },
   { id: "bolum-yonet", tur: "eylem", ad: "Mağaza ya da depo bölümü ekle, adını değiştir, arşivle, arşivden çıkar", yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumuKaydet", "magazaDepoBolumleriniEkle", "magazaDepoBolumuArsivle", "magazaDepoBolumuGeriAl"] },
   {
     id: "urun-yaz",

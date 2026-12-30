@@ -25,6 +25,12 @@ export function eslesmeMetinleri(e: EslesmeSonucu | null | undefined, dil: SubeD
         ? `${cogul(e.okutma, "waiting scan")} in ${cogul(e.belge, "document")} matched to ${buUrun ? "this product" : cogul(e.urun, "product")}.`
         : `Bekleyen ${s(e.okutma)} okutma ${s(e.belge)} belgede ${buUrun ? "bu ürüne" : `${s(e.urun)} ürüne`} eşleşti.`,
     );
+  if (e.bekleyen)
+    out.push(
+      en
+        ? `${cogul(e.bekleyen, "scan")} matched earlier lost ${e.bekleyen === 1 ? "its" : "their"} product and went back to waiting. If the old barcode or stock code is still in use, put it back on the product.`
+        : `Daha önce eşleşmiş ${s(e.bekleyen)} okutma ürününü yitirdi ve yeniden beklemeye döndü. Ürünün eski barkodu ya da stok kodu hâlâ kullanılıyorsa geri yazın.`,
+    );
   for (const x of e.kapali)
     out.push(
       en
@@ -32,6 +38,7 @@ export function eslesmeMetinleri(e: EslesmeSonucu | null | undefined, dil: SubeD
         : `${x.barkod} kodu #${x.belgeId} ${KAPALI_TR[x.tur]} okutulmuştu ama belge kapandığı için stoğa girmedi.`,
     );
   if (e.kapaliFazla) out.push(en ? `${cogul(e.kapaliFazla, "more code")} in closed documents didn't go into stock.` : `Kapanmış belgelerde kalan ${s(e.kapaliFazla)} kod daha stoğa girmedi.`);
+  if (e.toplanir) out.push(en ? "Units left in an approved count can be added to stock with “Add up counts” in the counts list." : "Onaylanmış sayımda kalan adetler, sayım listesindeki “Sayımları topla” ile stoğa alınabilir.");
   for (const kod of e.adetsiz ?? [])
     out.push(
       en

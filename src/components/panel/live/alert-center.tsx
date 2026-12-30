@@ -270,6 +270,8 @@ export function AlertCenter({ role, userId, branchScope = null }: { role: Role; 
     void registerServiceWorker();
     const onMessage = (e: MessageEvent) => {
       const msg = e.data as { type?: string; kind?: string; title?: string; body?: string; url?: string; ring?: boolean } | null;
+      // Dokunulan bildirimin ekranı (sw.js › notificationclick): mağaza sayfasını bildirim işçisi götüremez
+      if (msg?.type === "laf:git" && msg.url?.startsWith("/panel")) router.push(msg.url);
       if (msg?.type !== "laf:push") return;
       // Servis çalışanına yanıt: sesi bu sekme (seçilen hoparlörden) çalacaksa sistem bildirimi sessiz gösterilir
       const willRing =

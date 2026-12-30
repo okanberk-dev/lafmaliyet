@@ -363,6 +363,7 @@ async function main() {
     await p.sayfa.goto(`${BASE}${SAYIM_YOLU}`, { waitUntil: "networkidle" });
     await p.sayfa.getByRole("link", { name: "Start a count" }).first().click();
     await p.sayfa.waitForURL(/\/panel\/magaza\/sayim\/yeni$/);
+    await p.sayfa.click("[data-kapsam-secenegi='tam'] input");
     await p.sayfa.getByRole("button", { name: "Start count" }).click();
     await p.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge = Number(/(\d+)$/.exec(p.sayfa.url())![1]);
@@ -524,7 +525,7 @@ async function main() {
       `yöneticinin özeti: ${JSON.stringify(yOzet)}`,
     );
     const yNot = await metinOf(y.sayfa, "[data-fark-degeri]");
-    denetle(/today's purchase cost/.test(yNot) && /1 product has no purchase cost/.test(yNot), `not ve maliyetsiz ürün ("${yNot.slice(-140)}")`);
+    denetle(/today's purchase cost/.test(yNot) && yNot.includes(`1 product (${Math.abs((await farkOf(2))!).toLocaleString("en-KE")} units) has no purchase cost`), `not ve maliyetsiz ürün ("${yNot.slice(-140)}")`);
     const yTablo = await y.sayfa.evaluate(
       (ids) => ({
         sutun: [...document.querySelectorAll("[data-fark-tablosu] th")].map((x) => x.textContent ?? ""),
@@ -667,6 +668,7 @@ async function main() {
     // 6. Geri çekme: yeni sayım, Bitir (müdür), kasa sonucu, onay (sayılmayan yok: seçim sorulmaz), Geri çek (hazır neden)
     console.log("6. Geri çekme ve iptal");
     await mt.sayfa.goto(`${BASE}${SAYIM_YOLU}/yeni`, { waitUntil: "networkidle" });
+    await mt.sayfa.click("[data-kapsam-secenegi='tam'] input");
     await mt.sayfa.getByRole("button", { name: "Start count" }).click();
     await mt.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge2 = Number(/(\d+)$/.exec(mt.sayfa.url())![1]);
@@ -705,6 +707,7 @@ async function main() {
 
     // İptal: Sayımlar listesinden (satırın eylemi), sayılırken
     await mt.sayfa.goto(`${BASE}${SAYIM_YOLU}/yeni`, { waitUntil: "networkidle" });
+    await mt.sayfa.click("[data-kapsam-secenegi='tam'] input");
     await mt.sayfa.getByRole("button", { name: "Start count" }).click();
     await mt.sayfa.waitForURL(/\/panel\/magaza\/sayim\/\d+$/, { timeout: 20_000 });
     const belge3 = Number(/(\d+)$/.exec(mt.sayfa.url())![1]);

@@ -17,8 +17,12 @@
  *    "Applied in training".
  * 7. Geri çekme (onaylanmış mal kabul, hazır neden) ve listeden iptal (taslak çıkış; düğme "Cancel removal"). Şemanın izin
  *    verdiği en uzun boşluksuz belge numarası ve tedarikçi adı 320 px'te taşmaz, Tamamla tıklanır.
+ *    Kasanın "ürünü yok" diye beklettiği mal kabulde ürünün adı ve ne olacağı belgede ve listede, sonraki çıkışın Tamamla
+ *    penceresinde uyarısı (engellemez); Türkçe ve İngilizce, 320, 390 ve 1280 px.
  * 8. Zayi perakende mağazada kapalı (kafenin "bu şubede kullanılmıyor" kartı, giriş formu yok), Tuzla'da açık.
  * 9. Düzen: 320 px ve 1280 px'te yatay taşma yok, dokunmatik hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
+ * 10. Yarım kalan açma: sunucu belgeyi yazar, yanıt telefona ulaşmaz; kişi formdan çıkıp dönünce, sayfayı yenileyince ya da
+ *     yanıt ikinci kez kaybolunca aynı bilgilerle yeniden açar: ilk belgesi gelir, ikinci belge açılmaz (320, 390, 1280 px).
  *
  *   createdb lm_malkabul_e2e
  *   DATABASE_URL=postgres://localhost/lm_malkabul_e2e npm run build        # göçler ve başlangıç verisi (yerel)
@@ -67,6 +71,14 @@ interface Oge {
   isVisible(): Promise<boolean>;
   evaluate<T>(f: (e: Element) => T): Promise<T>;
 }
+interface Yonlendirme {
+  request(): { method(): string };
+  /** İsteği sunucuya yollar, yanıtı sayfaya vermez */
+  fetch(): Promise<unknown>;
+  fulfill(o: { response: unknown }): Promise<void>;
+  abort(): Promise<void>;
+  continue(): Promise<void>;
+}
 interface Sayfa {
   goto(url: string, o?: Record<string, unknown>): Promise<unknown>;
   reload(o?: Record<string, unknown>): Promise<unknown>;
@@ -79,8 +91,9 @@ interface Sayfa {
   getByRole(rol: string, o: Record<string, unknown>): { click(): Promise<void>; first(): { click(): Promise<void> } };
   keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; press(k: string): Promise<void> };
   fill(s: string, v: string): Promise<void>;
+  setViewportSize(o: { width: number; height: number }): Promise<void>;
   screenshot(o: Record<string, unknown>): Promise<unknown>;
-  route(desen: string, f: (r: { abort(): Promise<void>; continue(): Promise<void> }) => void): Promise<void>;
+  route(desen: string, f: (r: Yonlendirme) => void | Promise<void>): Promise<void>;
   unroute(desen: string): Promise<void>;
   on(olay: "pageerror", f: (e: Error) => void): void;
   $$(s: string): Promise<Oge[]>;
@@ -591,6 +604,57 @@ async function main() {
     await bekle(async () => (await belgeOku(mk3)).durum === "onaylandi", 20_000, "üçüncü mal kabul tamamlandı");
     if (await varMi(mt.sayfa, "[data-kasa-uyarisi-kapat]")) await mt.sayfa.click("[data-kasa-uyarisi-kapat]");
     await mt.sayfa.waitForSelector("[data-fis-belgesi][data-durum='onaylandi'] [data-eylem='geri_cek']", { timeout: 20_000 });
+
+    // Belgenin ürünü kasada yok: kasa bekletir; hangi ürün olduğu ve ne olacağı belgede, listede ve sonraki belgenin penceresinde
+    const eksik = `Cushion Cover Rust ${"x".repeat(60)}`;
+    await sql`UPDATE perakende_urunler SET ad = ${eksik} WHERE id = ${urun.get(barkodOf(10))!}`;
+    const ozetYaz = await kasa("/api/panel/pos/stok/ozet", { v: 1, sube: SUBE, kasa: KASA, anahtar: randomUUID(), egitim: false, an: new Date().toISOString(), neden: "gun_sonu", gun: null, bakiyeler: [[urun.get(barkodOf(1))!, 3]] });
+    const bekletti = await kasa("/api/panel/pos/stok/belge/durum", { v: 1, sube: SUBE, kasa: KASA, anahtar: randomUUID(), belge: mk3, surum: (await belgeOku(mk3)).surum, egitim: false, durum: "bekliyor", neden: "urun_yok", sayi: 1 });
+    denetle(ozetYaz.durum === 200 && bekletti.durum === 200, `kasa ürünü olmayan belgeyi bekletti (${ozetYaz.durum}, ${bekletti.durum} ${JSON.stringify(bekletti.govde)})`);
+    for (const dil of ["en", "tr"] as const) {
+      await sql`UPDATE users SET locale = ${dil} WHERE id = ${mudur.id}`;
+      for (const en of [320, 390, 1280]) {
+        await mt.sayfa.setViewportSize({ width: en, height: 800 });
+        await mt.sayfa.goto(`${BASE}${MK_YOLU}/${mk3}`, { waitUntil: "networkidle" });
+        const kart = await metinOf(mt.sayfa, "[data-kasada-yok='belge']");
+        denetle(
+          kart.includes(eksik) && (dil === "en" ? /1 product is not on the till.*by themselves, even while the day is closed.*Refresh products.*applied by itself/ : /1 ürün kasada yok.*kendiliğinden gelir, gün kapalıyken de.*Menüyü yenile.*kendiliğinden işlenir/).test(kart),
+          `${dil} ${en} px: kart ürünün adını ve ne olacağını yazar ("${kart.slice(0, 90)}")`,
+        );
+        await duzen(mt.sayfa, `Ürünü kasada olmayan belge ${dil} ${en} px`);
+        await ekran(mt.sayfa, `kasada-yok-belge-${dil}-${en}`);
+        await mt.sayfa.goto(`${BASE}${MK_YOLU}`, { waitUntil: "networkidle" });
+        denetle((await metinOf(mt.sayfa, `[data-fis-satiri="${mk3}"] [data-kasa-bekliyor]`)).includes(eksik), `${dil} ${en} px: liste satırı ürünün adını yazar`);
+        await duzen(mt.sayfa, `Mal kabul listesi, bekleyen belge ${dil} ${en} px`);
+        await ekran(mt.sayfa, `kasada-yok-liste-${dil}-${en}`);
+      }
+    }
+    // Aynı ürünle yeni belge: pencere önceden söyler, Tamamla açık kalır
+    await mt.sayfa.goto(`${BASE}${CIKIS_YOLU}/yeni`, { waitUntil: "networkidle" });
+    await mt.sayfa.click("[data-fis-ac-formu] input[value='ic_kullanim']");
+    await mt.sayfa.click("[data-fis-ac]");
+    await mt.sayfa.waitForURL(/\/panel\/magaza\/stok-cikisi\/\d+$/, { timeout: 20_000 });
+    const eksikli = mt.sayfa.url();
+    await mt.sayfa.waitForSelector("[data-sayim-ekrani][data-sozluk='hazir']", { timeout: 30_000 });
+    await birak(mt.sayfa);
+    await okut(mt.sayfa, barkodOf(10));
+    await bekle(async () => (await bekleyen(mt.sayfa)) === 0, 15_000, "eksik ürünün okutması").catch(() => {});
+    for (const dil of ["tr", "en"] as const) {
+      await sql`UPDATE users SET locale = ${dil} WHERE id = ${mudur.id}`;
+      for (const en of [1280, 390, 320]) {
+        await mt.sayfa.setViewportSize({ width: en, height: 640 });
+        await mt.sayfa.goto(eksikli, { waitUntil: "networkidle" });
+        await mt.sayfa.click("[data-fis-eylemleri-ekran] [data-fis-tamamla]");
+        await mt.sayfa.waitForSelector("[data-tamamla-ozeti]", { timeout: 15_000 });
+        const uyari = await metinOf(mt.sayfa, "dialog[open] [data-kasada-yok='tamamla']");
+        denetle(uyari.includes(eksik) && (dil === "en" ? /You can still complete/ : /Tamamlayabilirsiniz/).test(uyari), `${dil} ${en} px: Tamamla kasada olmayan ürünü önceden söyler ("${uyari.slice(0, 90)}")`);
+        denetle(await mt.sayfa.evaluate(() => !document.querySelector<HTMLButtonElement>("[data-tamamla-onay]")!.disabled), `${dil} ${en} px: Tamamla açık`);
+        await duzen(mt.sayfa, `Tamamla penceresi, kasada olmayan ürün ${dil} ${en} px`);
+        await ekran(mt.sayfa, `kasada-yok-tamamla-${dil}-${en}`);
+      }
+    }
+    await mt.sayfa.goto(`${BASE}${MK_YOLU}/${mk3}`, { waitUntil: "networkidle" });
+
     await mt.sayfa.click("[data-eylem='geri_cek']");
     await mt.sayfa.waitForSelector("[data-neden]");
     await duzen(mt.sayfa, "Geri çek penceresi 320 px");
@@ -680,6 +744,59 @@ async function main() {
     denetle(!tuzlaMenu.some((h) => h?.startsWith("/panel/magaza")), "Tuzla'nın menüsünde mağaza ekranı yok");
     await tz.sayfa.goto(`${BASE}${MK_YOLU}`, { waitUntil: "networkidle" });
     denetle(/goods receipts are only for store branches|mal kabul yalnız mağaza şubesinde/i.test(await metinOf(tz.sayfa, "main")), "kafe şubesinde Mal kabul tek cümle");
+
+    // 10. Sunucu belgeyi yazdı, yanıt telefona ulaşmadı: aynı bilgilerle yeniden açınca ilk belge gelir
+    console.log("10. Yarım kalan açma");
+    const acilanlar = async (no: string) => (await sql<{ id: number }[]>`SELECT id FROM magaza_stok_belgeleri WHERE branch_id = ${SUBE} AND kaynak_no = ${no}`).map((x) => x.id);
+    for (const [en, boy, donus] of [[320, 640, "çıkıp dönünce"], [390, 844, "sayfa yenilenince"], [1280, 900, "yanıt iki kez kaybolunca"]] as const) {
+      const no = `KOPAN-${en}`;
+      const y = await oturumlu(tarayici, imzala, session.SESSION_COOKIE, personel, en === 1280 ? BILGISAYAR : TELEFON(en, boy));
+      let kes = true;
+      let kesilen = 0;
+      await y.sayfa.route(`**${MK_YOLU}/yeni**`, async (r) => {
+        if (!kes || r.request().method() !== "POST") return r.continue();
+        const response = await r.fetch();
+        // Belge henüz yoksa bu, belge numarasını soran istektir; o geçer
+        if (!(await acilanlar(no)).length) return r.fulfill({ response });
+        kesilen++;
+        return r.abort();
+      });
+      const formu = async () => {
+        await y.sayfa.goto(`${BASE}${MK_YOLU}`, { waitUntil: "networkidle" });
+        await y.sayfa.click("main [data-fis-yeni]");
+        await y.sayfa.waitForURL(/\/panel\/magaza\/mal-kabul\/yeni$/);
+      };
+      const yazVeAc = async () => {
+        await y.sayfa.waitForSelector("[data-fis-ac-formu]");
+        await y.sayfa.click("[data-fis-ac-formu] input[value='tedarikci']");
+        await y.sayfa.fill("[data-belge-no]", no);
+        await y.sayfa.fill("[data-tedarikci]", "Acme Textiles");
+        await y.sayfa.click("[data-fis-ac]");
+      };
+      const kesilince = async (kac: number) => {
+        await bekle(async () => kesilen >= kac, 15_000, `yanıt ${kac}. kez kesilmedi`);
+        // Kesilen yanıttan sonra düğme yeniden basılabilir olur
+        await y.sayfa.waitForSelector("[data-fis-ac]:not([disabled])", { timeout: 15_000 });
+      };
+      await formu();
+      await yazVeAc();
+      await kesilince(1);
+      denetle(/\/yeni$/.test(y.sayfa.url()) && (await acilanlar(no)).length === 1, `${en} px: yanıt gelmedi, form açık, belge sunucuda`);
+      await duzen(y.sayfa, `Yanıtı gelmeyen açma ${en} px`, en !== 1280);
+      if (en === 390) await y.sayfa.reload({ waitUntil: "networkidle" });
+      else await formu();
+      if (en === 1280) {
+        await yazVeAc();
+        await kesilince(2);
+        await formu();
+      }
+      kes = false;
+      await yazVeAc();
+      await y.sayfa.waitForURL(/\/panel\/magaza\/mal-kabul\/\d+$/, { timeout: 20_000 }).catch(() => {});
+      const belgeler = await acilanlar(no);
+      denetle(belgeler.length === 1 && y.sayfa.url().endsWith(`/${belgeler[0]}`), `${en} px, ${donus}: ilk belgesi geldi, ikinci belge yok (${belgeler.length} belge)`);
+      await y.baglam.close();
+    }
 
     for (const x of [p, k, m, mt, tz]) await x.baglam.close();
   } finally {

@@ -121,6 +121,40 @@ async function weekRow(weekId: string, key = `${WEEKLY_LOG_PREFIX}${weekId}`): P
 }
 
 const asClaim = (r: LogRow | null) => (r ? { ok: r.ok, error: r.error, sentAt: r.sentAt.toISOString() } : null);
+/**
+ * Haftanın kaydını gönderimden hemen önce sahiplenir: ilk deneme ekler, açıkça reddedilmiş denemeyi yeniden dener. undefined:
+ * başka çalışma kazandı. İleti kurulduktan sonra çağrılır (dileGoreGonder › sahiplen): kayıttan sonra gönderime kadar veritabanı
+ * okunmaz, araya giren kesinti haftayı "Gönderiliyor"da bırakmaz. Yazılıp yanıtı kaybolan kayıt geri bırakılır (hiçbir şey gitmedi)
+ */
+async function haftayiSahiplen(state: "free" | "retry", key: string, kayit: { subject: string; to: readonly string[]; branchId?: string }): Promise<number | undefined> {
+  const db = getDb();
+  const log = s.notificationLog;
+  const sentAt = new Date();
+  const recipients = kayit.to.join(", ");
+  try {
+    const [r] =
+      state === "free"
+        ? await db
+            .insert(log)
+            .values({ key, subject: kayit.subject, recipients, ok: false, error: CLAIM_SENDING, sentAt, ...(kayit.branchId ? { branchId: kayit.branchId } : {}) })
+            .onConflictDoNothing()
+            .returning({ id: log.id })
+        : await db
+            .update(log)
+            .set({ subject: kayit.subject, recipients, error: CLAIM_SENDING, sentAt })
+            .where(and(eq(log.key, key), eq(log.ok, false), like(log.error, `${CLAIM_RETRY}%`)))
+            .returning({ id: log.id });
+    return r?.id;
+  } catch (e) {
+    await db
+      .update(log)
+      .set({ error: CLAIM_RETRY })
+      .where(and(eq(log.key, key), eq(log.ok, false), eq(log.error, CLAIM_SENDING), eq(log.sentAt, sentAt)))
+      .catch(() => {});
+    throw e;
+  }
+}
+
 /** Kayda yazılan hata kısalır (sütun metin; ekranda tek satır) */
 const cut = (v: string) => (v.length > 300 ? `${v.slice(0, 299)}…` : v);
 
@@ -168,33 +202,19 @@ async function runFirmWeekly(now: Date, o: { deadlineAt: number }): Promise<Week
   // Gönderime yetecek süre kalmadıysa yazmadan bırakılır: yarın yeniden (yarıda kesilen gönderim belirsiz kalırdı)
   if (o.deadlineAt - Date.now() < 1_500) return { status: "late", weekday: week.weekday };
 
-  // Haftanın kaydı: ilk deneme ekler, açıkça reddedilmiş denemeyi yeniden dener; satır dönmezse başka çalışma kazandı
   const db = getDb();
   const key = `${WEEKLY_LOG_PREFIX}${week.id}`;
-  const claimed =
-    state === "free"
-      ? await db
-          .insert(s.notificationLog)
-          .values({ key, subject, recipients: to.join(", "), ok: false, error: CLAIM_SENDING })
-          .onConflictDoNothing()
-          .returning({ id: s.notificationLog.id })
-      : await db
-          .update(s.notificationLog)
-          .set({ subject, recipients: to.join(", "), error: CLAIM_SENDING, sentAt: new Date() })
-          .where(and(eq(s.notificationLog.key, key), eq(s.notificationLog.ok, false), like(s.notificationLog.error, `${CLAIM_RETRY}%`)))
-          .returning({ id: s.notificationLog.id });
-  const id = claimed[0]?.id;
-  if (id === undefined) return { status: "skip", weekday: week.weekday };
-
+  let id: number | undefined;
   // Resend'in tekil anahtarı 24 saat yaşar ve aynı anahtarla farklı içerik 409 alır; ertesi günün denemesi pencerenin
   // erken ucunda 24 saatten önce gelebilir (e-postanın tarihi de değişir): anahtar günü de taşır. Haftada tek gönderimi
   // yukarıdaki kayıt sağlar.
   // Diller ayrı gönderilir: biri reddedilirse ertesi gün yalnız almamış olan dil denenir (işaretin anahtarı günü taşımaz)
   const { res } = await dileGoreGonder(
     db,
-    { from: resolveFrom(notify.from), to, hesapsiz: "tr", ileti, idempotencyKey: `haftalik-${week.id}-${week.weekday}`, isaretAnahtari: `haftalik-${week.id}`, belirsizGitmisSayilir: true },
+    { from: resolveFrom(notify.from), to, hesapsiz: "tr", ileti, idempotencyKey: `haftalik-${week.id}-${week.weekday}`, isaretAnahtari: `haftalik-${week.id}`, belirsizGitmisSayilir: true, sahiplen: async () => (id = await haftayiSahiplen(state, key, { subject, to })) !== undefined },
     { timeoutMs: Math.max(1, Math.min(WEEKLY_SEND_MS, o.deadlineAt - Date.now() - 300)), attempts: 1, deadlineAt: o.deadlineAt - 300 },
   );
+  if (id === undefined) return { status: "skip", weekday: week.weekday };
   if (!res.ok) {
     const msg = sendFailureText(res);
     if (res.uncertain) console.error("[haftalik] gönderim belirsiz:", res.error);
@@ -261,25 +281,13 @@ async function sendForeignWeekly(now: Date, week: ReturnType<typeof weekInfo>, s
   const { subject } = tr;
   if (deadlineAt - Date.now() < 1_500) return;
   const db = getDb();
-  const claimed =
-    state === "free"
-      ? await db
-          .insert(s.notificationLog)
-          .values({ key, subject, recipients: to.join(", "), ok: false, error: CLAIM_SENDING, branchId: sube.id })
-          .onConflictDoNothing()
-          .returning({ id: s.notificationLog.id })
-      : await db
-          .update(s.notificationLog)
-          .set({ subject, recipients: to.join(", "), error: CLAIM_SENDING, sentAt: new Date() })
-          .where(and(eq(s.notificationLog.key, key), eq(s.notificationLog.ok, false), like(s.notificationLog.error, `${CLAIM_RETRY}%`)))
-          .returning({ id: s.notificationLog.id });
-  const id = claimed[0]?.id;
-  if (id === undefined) return;
+  let id: number | undefined;
   const { res } = await dileGoreGonder(
     db,
-    { from: markaliGonderen(resolveFrom(notify.from), marka), to, hesapsiz: "tr", ileti, idempotencyKey: `haftalik-${week.id}-${sube.id}-${week.weekday}`, isaretAnahtari: `haftalik-${week.id}-${sube.id}`, belirsizGitmisSayilir: true, branchId: sube.id },
+    { from: markaliGonderen(resolveFrom(notify.from), marka), to, hesapsiz: "tr", ileti, idempotencyKey: `haftalik-${week.id}-${sube.id}-${week.weekday}`, isaretAnahtari: `haftalik-${week.id}-${sube.id}`, belirsizGitmisSayilir: true, branchId: sube.id, sahiplen: async () => (id = await haftayiSahiplen(state, key, { subject, to, branchId: sube.id })) !== undefined },
     { timeoutMs: Math.max(1, Math.min(WEEKLY_SEND_MS, deadlineAt - Date.now() - 300)), attempts: 1, deadlineAt: deadlineAt - 300 },
   );
+  if (id === undefined) return;
   if (!res.ok) {
     const msg = sendFailureText(res);
     if (res.uncertain) console.error("[haftalik]", sube.id, "gönderim belirsiz:", res.error);

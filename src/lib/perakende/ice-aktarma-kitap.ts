@@ -18,9 +18,9 @@ import { fileSlug } from "../documents";
 import type { SubeDili } from "../sube-tipi";
 
 import { URUN_AZ_ESIGI_EN_AZ, URUN_AZ_ESIGI_EN_COK } from "./az-kalan";
-import { SUTUN, sutunBasligi, type IceAlan, type IceRapor, type IceSayilar, type IceSorun } from "./ice-aktarma";
+import { SATIR_ISARETLERI, SUTUN, sutunBasligi, type IceAlan, type IceRapor, type IceSayilar, type IceSorun } from "./ice-aktarma";
 import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK, ICE_SUTUN_EN_COK } from "./ice-aktarma-dosya";
-import { alanDegeriMetni, alanEtiketi, iceSorunMetni, iceYerel, sutunAdi } from "./ice-aktarma-metin";
+import { alanDegeriMetni, alanEtiketi, iceAktarmaMetinleri, iceSorunMetni, iceYerel, sutunAdi } from "./ice-aktarma-metin";
 import type { KatalogSatiri } from "./ice-aktarma-plan";
 import { ALT_BIRIM, gs1SaglamaHanesi, NITELIK_EN_COK, nitelikAnahtari, SATIS_BIRIMI_ADLARI, satisBirimiMi } from "./katalog";
 import { gecerliKdvKodu, kdvGorunumu, kraAlanlariVar, magazaVergisi } from "./vergi";
@@ -115,6 +115,11 @@ interface KitapMetinleri {
   degisiklikler: string;
   uygulanmayanlar: string;
   uyarilar: string;
+  /** İşaretli satırlar sayfası (tekrar eden, geçersiz barkod, fiyatsız, kategorisiz) */
+  gruplar: string;
+  sonuc: string;
+  isaretli: string;
+  birlesen: string;
   nitelikOneki: string;
   varsayilanNitelikler: [string, string];
   panelNoNotu: string;
@@ -147,6 +152,10 @@ const TR_KITAP: KitapMetinleri = {
   degisiklikler: "Değişiklikler",
   uygulanmayanlar: "Uygulanmayanlar",
   uyarilar: "Uyarılar",
+  gruplar: "Gruplar",
+  sonuc: "Sonuç",
+  isaretli: "Evet",
+  birlesen: "Aynı ürünün satırıyla birleşen (Satır sayısının dışında)",
   nitelikOneki: "Nitelik",
   varsayilanNitelikler: ["Renk", "Ebat"],
   panelNoNotu: "Değiştirmeyin: satırı ürüne bağlar",
@@ -175,7 +184,7 @@ const TR_KITAP: KitapMetinleri = {
   },
   alanSayisi: (alan) => `Değişen alan: ${alan}`,
   uyariSayisi: (kod) => `Uyarı: ${kod}`,
-  uyariAdi: { barkod_saglama: "sağlama hanesi tutmuyor", sifir_farki: "baştaki sıfırlar farklı", fiyat_sifir: "fiyat 0", fiyat_sicrama: "fiyat yarıdan fazla değişiyor", barkod_degisti: "barkod değişiyor", dokum_eski_fatura: "en yeni faturanın fiyatı alındı" },
+  uyariAdi: { barkod_saglama: "sağlama hanesi tutmuyor", barkod_rakam_degil: "barkod numarası değil (harf ya da işaret)", barkod_hane: "barkodun hane sayısı tutmuyor", sifir_farki: "baştaki sıfırlar farklı", fiyat_sifir: "fiyat 0", fiyat_sicrama: "fiyat yarıdan fazla değişiyor", barkod_degisti: "barkod değişiyor", barkod_korundu: "barkod yerine kod: kayıtlı barkod kaldı", barkod_devralindi: "barkod arşivdeki kopyadan geçiyor", arsivden_ikiz: "aynı stok kodlu iki ürün satışa dönüyor", dokum_eski_fatura: "en yeni faturanın fiyatı alındı" },
   dosyaNotlari: "Dosya hakkında",
   ornek: "Örnek satır",
   talimat: (o) => [
@@ -209,6 +218,10 @@ const EN_KITAP: KitapMetinleri = {
   degisiklikler: "Changes",
   uygulanmayanlar: "Not applied",
   uyarilar: "Warnings",
+  gruplar: "Groups",
+  sonuc: "Result",
+  isaretli: "Yes",
+  birlesen: "Merged into another row of the same product (not in Rows)",
   nitelikOneki: "Attribute",
   varsayilanNitelikler: ["Colour", "Size"],
   panelNoNotu: "Do not change: links the row to the product",
@@ -237,7 +250,7 @@ const EN_KITAP: KitapMetinleri = {
   },
   alanSayisi: (alan) => `Changed field: ${alan}`,
   uyariSayisi: (kod) => `Warning: ${kod}`,
-  uyariAdi: { barkod_saglama: "check digit does not match", sifir_farki: "leading zeros differ", fiyat_sifir: "price is 0", fiyat_sicrama: "price changes by more than half", barkod_degisti: "barcode changes", dokum_eski_fatura: "newest invoice price used" },
+  uyariAdi: { barkod_saglama: "check digit does not match", barkod_rakam_degil: "not a barcode number (letters or symbols)", barkod_hane: "wrong number of digits in the barcode", sifir_farki: "leading zeros differ", fiyat_sifir: "price is 0", fiyat_sicrama: "price changes by more than half", barkod_degisti: "barcode changes", barkod_korundu: "code instead of a barcode: saved barcode kept", barkod_devralindi: "barcode moves from an archived copy", arsivden_ikiz: "two products with the same SKU go back on sale", dokum_eski_fatura: "newest invoice price used" },
   dosyaNotlari: "About the file",
   ornek: "Example row",
   talimat: (o) => [
@@ -576,7 +589,8 @@ export interface TamRaporSecenekleri extends RaporKitabiSecenekleri {
 /**
  * Tam rapor: "Summary" (sayılar, alan ve uyarı kırılımı, dosya notları), "Changes" (ürün başına bir satır: Row, Action, Panel ID,
  * SKU, Barcode, Name, Changes; "Price: 1,990 KES → 2,190 KES; Category: (empty) → Bedroom > Sheets"), "Not applied" ve "Warnings"
- * (Row, Column, Value, Reason). Maliyet görmeyende alış maliyeti hiçbir sayfaya girmez
+ * (Row, Column, Value, Reason). İşaretleri tutan raporda ayrıca "Groups": tekrar eden, geçersiz barkodlu, fiyatsız ve
+ * kategorisiz satırlar, işaret başına bir sütunla (süzülebilir). Maliyet görmeyende alış maliyeti hiçbir sayfaya girmez
  */
 export function raporKitabi(rapor: IceRapor, sayilar: IceSayilar, o: TamRaporSecenekleri): ExcelJS.Workbook {
   const m = kitapMetinleri(o.dil);
@@ -600,6 +614,9 @@ export function raporKitabi(rapor: IceRapor, sayilar: IceSayilar, o: TamRaporSec
     [k.dosyadaOlmayan, sayilar.dosyadaOlmayan],
     [k.temizlenen, sayilar.temizlenen],
   );
+  const im = iceAktarmaMetinleri(o.dil);
+  if (rapor.birlesen) ozet.push([m.birlesen, rapor.birlesen]);
+  if (rapor.isaretliler) for (const i of SATIR_ISARETLERI) ozet.push([im.isaret[i], rapor.isaretliler.filter((x) => x.isaretler.includes(i)).length]);
   for (const [alan, n] of Object.entries(sayilar.alanlar ?? {})) {
     if (!n || (!o.maliyet && alan === "alisMaliyeti")) continue;
     ozet.push([m.alanSayisi(alanEtiketi(alan, o.dil, o.country)), n]);
@@ -680,6 +697,37 @@ export function raporKitabi(rapor: IceRapor, sayilar: IceSayilar, o: TamRaporSec
     });
     sayfaBitir(ws, 4, liste.length + 1);
     ws.getColumn(4).width = GENISLIK_EN_COK * 2;
+  }
+
+  // İşaretli satırlar: işaret başına bir sütun
+  if (rapor.isaretliler) {
+    const ws = wb.addWorksheet(m.gruplar, { views: [{ state: "frozen", ySplit: 1 }] });
+    for (const i of [3, 4]) ws.getColumn(i).numFmt = "@";
+    const son = 5 + SATIR_ISARETLERI.length + 1;
+    baslikSatiri(ws, [
+      m.satir,
+      m.sonuc,
+      sablonBasligi("sku", o.dil, o.currency, o.country),
+      sablonBasligi("barkod", o.dil, o.currency, o.country),
+      sablonBasligi("ad", o.dil, o.currency, o.country),
+      ...SATIR_ISARETLERI.map((i) => im.isaret[i]),
+      m.neden,
+    ]);
+    rapor.isaretliler.forEach((x, n) => {
+      const r = ws.getRow(n + 2);
+      r.getCell(1).value = x.satir;
+      r.getCell(2).value = im.satirDurumu[x.durum];
+      if (x.sku) r.getCell(3).value = metin(x.sku);
+      if (x.barkod) r.getCell(4).value = metin(x.barkod);
+      if (x.ad) r.getCell(5).value = metin(x.ad);
+      SATIR_ISARETLERI.forEach((i, j) => {
+        if (x.isaretler.includes(i)) r.getCell(6 + j).value = m.isaretli;
+      });
+      if (x.nedenler.length) r.getCell(son).value = metin(x.nedenler.map((s) => iceSorunMetni(s, o.dil, o.country)).join("; "));
+      for (const j of [3, 4]) r.getCell(j).numFmt = "@";
+    });
+    sayfaBitir(ws, son, rapor.isaretliler.length + 1);
+    ws.getColumn(son).width = GENISLIK_EN_COK * 2;
   }
   return wb;
 }

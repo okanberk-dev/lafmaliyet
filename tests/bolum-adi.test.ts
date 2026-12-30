@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { barkodaBenziyor, bolumAdiKarari, kodsuzAd, rafNotuOnerileriSec } from "../src/lib/perakende/bolum-adi";
+import { barkodaBenziyor, bolumAdiKarari, kodsuzAd } from "../src/lib/perakende/bolum-adi";
 import { adiylaBul } from "../src/lib/perakende/ic-depo";
 
 const KORIDOR = { id: 1, ad: "Koridor 1" };
@@ -80,10 +80,5 @@ describe("bölüm adının kararı", () => {
     assert.equal(karar("x".repeat(40)).durum, "yeni");
     for (const ad of ["Bölümsüz", "BÖLÜMSÜZ", "bolumsuz", "No section"]) assert.deepEqual(karar(ad), { durum: "hata", neden: "ayrilmis" }, ad);
     assert.deepEqual(karar("Raf\u0007A"), { durum: "hata", neden: "karakter" });
-  });
-
-  test("eski raf notlarından öneriler: bölümü olan, benzeyen, barkod olan ve yinelenen not önerilmez; en çok altı", () => {
-    assert.deepEqual(rafNotuOnerileriSec(["koridor 1", "R1", "Vitrin", "VİTRİN", "8690000000017", "Kasa arkası", "", "Üst raf"], L), ["Vitrin", "Üst raf"]);
-    assert.equal(rafNotuOnerileriSec(["A", "B", "C", "D", "E", "F", "G"], []).length, 6);
   });
 });

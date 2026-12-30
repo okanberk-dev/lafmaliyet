@@ -4,6 +4,7 @@
 // - yazılmadan düşen istek: soru kalır, yeniden denenir ya da "Bilmiyorum" denir;
 // - sorular da okunamazsa yazılmış olabileceği söylenir, "Bilmiyorum" önce sunucuya bakar; başka telefonun yanıtladığı soru da böyle kalkar;
 // - düzeltmenin yanıtı gelmezse seçim gösterilmez, yeniden yanıtlanana dek Tamamla kapalıdır.
+// Kasada olmayan ürünün kartı da burada: pencerede uyarır, engellemez (docs/MAGAZA-STOK.md › Ürünü kasaya inmemiş belge).
 // Sunucunun kuralları: tests/depo-bolumu-db.test.ts. Çalıştırma: npx tsx --test tests/fis-tamamla-ekran.test.ts
 
 import assert from "node:assert/strict";
@@ -12,9 +13,12 @@ import { join } from "node:path";
 import { before, beforeEach, test } from "node:test";
 
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import type { ComponentProps, Context, ReactElement, ReactNode } from "react";
+import { createElement, type ComponentProps, type Context, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 
+import type { SayilanYer } from "../src/server/perakende/stok-belgesi";
 import type { OkutmaBolumuSecimi } from "../src/lib/perakende/depo-bolumu";
+import type { KasadaYok } from "../src/lib/perakende/kasada-yok";
 
 import { sahne, yazi, type Sahne } from "./helpers/kanca-sahnesi";
 
@@ -23,6 +27,7 @@ type Ekran = typeof import("../src/components/magaza/fis-tamamla").FisTamamla;
 type Props = ComponentProps<Ekran>;
 type Oge = ReactElement<Record<string, unknown>>;
 let FisTamamla: Ekran;
+let KasadaYokKarti: typeof import("../src/components/magaza/kasada-yok").KasadaYokKarti;
 
 // ---- Sunucunun benzetimi: okutma → ürün ve bölüm (null: bölümsüz); her ürün iki bölümde duruyor
 const [A, B] = [1, 2];
@@ -33,6 +38,10 @@ let istekler: OkutmaBolumuSecimi[] = [];
 let ag: "yazildi" | "yazilmadi" | null = null;
 /** Pencerenin verisi okunamıyor */
 let onizlemeYok = false;
+/** Belge açıldıktan sonra aynı yerde sayılmış ürünler */
+let sayildi: SayilanYer[] | undefined;
+/** Kasada görünmeyen ürünler */
+let kasadaYok: KasadaYok | undefined;
 
 const kopuk = () => Promise.reject(new TypeError("Failed to fetch"));
 /** Yazıldığı bilinmeyen istek: "değiştirilemedi" denmez, yapılmış olabileceği ve kod yazar */
@@ -57,6 +66,8 @@ before(async () => {
               simdi: new Date().toISOString(),
               ozet: { urun: 1, adet: 1 },
               engeller: [],
+              ...(sayildi ? { sayildi } : {}),
+              ...(kasadaYok ? { kasadaYok } : {}),
               bolumSorulari: sorulanlar().map((urunId) => ({ urunId, ad: `Product ${urunId}`, adet: 1, bolumler: [{ id: A, ad: "Shelf A" }, { id: B, ad: "Shelf B" }] })),
             },
           },
@@ -80,10 +91,11 @@ before(async () => {
   sahte(src("components/magaza/sayim-depo.ts"), { cihazKimligi: () => "tel", depoAc: () => Promise.reject(new Error("yok")) });
   sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null, OkutanCihazlar: () => null, genelMetin: () => "Something went wrong" });
   ({ FisTamamla } = await import("../src/components/magaza/fis-tamamla"));
+  ({ KasadaYokKarti } = await import("../src/components/magaza/kasada-yok"));
 });
 beforeEach(() => {
   okutmalar = { o1: { urunId: 7, bolum: null } };
-  [tamamlanan, istekler, ag, onizlemeYok] = [[], [], null, false];
+  [tamamlanan, istekler, ag, onizlemeYok, sayildi, kasadaYok] = [[], [], null, false, undefined, undefined];
 });
 
 const otur = async () => {
@@ -93,7 +105,7 @@ const otur = async () => {
 /** Pencere ve içindeki soru bileşeni: soru bileşeni pencerenin verdiği prop'larla kendi sahnesinde çizilir */
 async function pencere() {
   const baglam = new Map<Context<unknown>, unknown>([[AppRouterContext as Context<unknown>, { refresh() {} }]]);
-  const s = sahne<Props>(FisTamamla, { tur: "cikis", belgeId: 5, surum: 1, sube: "nairobi", kisiId: 1, dil: "en" }, { baglam });
+  const s = sahne<Props>(FisTamamla, { tur: "cikis", belgeId: 5, surum: 1, sube: "nairobi", kisiId: 1, dil: "en", yetkili: false }, { baglam });
   let soru: Sahne<Record<string, unknown>> | null = null;
   const esle = () => {
     const el = s.bul((e) => "sorular" in e.props)[0];
@@ -121,6 +133,8 @@ async function pencere() {
     yanit: () => ogeler("data-bolum-yaniti").map((e) => e.props["data-bolum-yaniti"]),
     hata: () => (soru?.bul((e) => e.props.role === "alert") ?? []).map((e) => yazi(e)).join("|"),
     not: () => ogeler("data-bolum-sorulmuyor").map((e) => yazi(e)).join("|"),
+    kasadaYok: () => s.bul((e) => e.type === KasadaYokKarti).map((e) => e.props.veri),
+    sayildi: () => ogeler("data-sayildi-uyarisi").map((e) => [e.props["data-sayildi-uyarisi"], yazi(e)]),
     acikMi: () => !ogeler("data-tamamla-onay")[0].props.disabled,
   };
 }
@@ -208,3 +222,59 @@ for (const durum of ["yazildi", "yazilmadi"] as const)
       assert.deepEqual(istekler.at(-1), { okutmaIds: ["o1"] });
     }
   });
+
+test("belge açıldıktan sonra sayılan ürünler iki uçta ayrı söylenir, Tamamla açık kalır", async () => {
+  okutmalar = {};
+  sayildi = [
+    { yon: "cikis", yer: null, sayimlar: [6], urunler: ["Product 7"] },
+    { yon: "giris", yer: "Shelf store", sayimlar: [4, 5], urunler: ["Product 7", "Product 8"] },
+  ];
+  const p = await pencere();
+  const [cikis, giris] = p.sayildi();
+  assert.deepEqual([cikis[0], giris[0]], ["cikis", "giris"]);
+  assert.match(String(cikis[1]), /1 product on this document was counted.*: Count #6\).*takes them off stock twice/);
+  assert.match(String(giris[1]), /2 products on this document were counted.*\(Shelf store: Count #4, Count #5\).*adds them to stock twice.*Product 7.*Product 8/);
+  assert.equal(p.acikMi(), true);
+  await p.bas("data-tamamla-onay");
+  assert.equal(tamamlanan.length, 1);
+});
+
+test("kasada olmayan ürün önceden söylenir ama Tamamla açık kalır; ürün yoksa kart da yok", async () => {
+  okutmalar = {};
+  assert.equal((await pencere()).kasadaYok().length, 0);
+  kasadaYok = { sayi: 2, kesin: false, an: "2026-12-28T18:00:00.000Z", urunler: [{ urunId: 7, ad: "Bowl" }, { urunId: 8, ad: "Vase", neden: "fiyat_sifir" }] };
+  const p = await pencere();
+  assert.deepEqual(p.kasadaYok(), [kasadaYok]);
+  assert.equal(p.acikMi(), true);
+  await p.bas("data-tamamla-onay");
+  assert.equal(tamamlanan.length, 1);
+});
+
+test("kart: adlar, nedeni ve adımlar; uzun liste katlı, beklemekle çözülmeyende yenileme yönergesi yok", () => {
+  const ciz = (veri: KasadaYok, yer: "belge" | "tamamla", dil: "tr" | "en" = "en", yetkili = true) => renderToStaticMarkup(createElement(KasadaYokKarti, { veri, dil, yer, yetkili, an: "28 Dec 21:00" }));
+  const urunler = (n: number, neden?: "fiyat_sifir") => Array.from({ length: n }, (_, i) => ({ urunId: i + 1, ad: `Item ${i + 1}`, ...(neden ? { neden } : {}) }));
+  const belge = ciz({ sayi: 4, kesin: true, an: "x", urunler: urunler(3) }, "belge");
+  assert.match(belge, /data-kasa-bekliyor/);
+  assert.match(belge, /4 products are not on the till.*Item 1.*Item 3.*and 1 more product the till didn&#x27;t name.*28 Dec 21:00/);
+  assert.match(belge, /What happens next.*The products reach the till by themselves.*Refresh products.*applied by itself/);
+  assert.doesNotMatch(belge, /<details|What to do/);
+  assert.match(ciz({ sayi: 34, kesin: true, an: "x", urunler: urunler(34) }, "belge", "tr"), /<details>.*34 ürünü göster.*Item 34/);
+  const nedenli = ciz({ sayi: 1, kesin: true, an: "x", urunler: urunler(1, "fiyat_sifir") }, "belge");
+  assert.match(nedenli, /no price.*What to do.*correct it on the Products screen/);
+  assert.match(ciz({ sayi: 1, kesin: true, an: "x", urunler: urunler(1, "fiyat_sifir") }, "belge", "en", false), /tell the manager/);
+  // Uzun listede düzeltilecek ürün katlanmaz; öbürleri kendiliğinden gelir
+  const karisik = ciz({ sayi: 34, kesin: true, an: "x", urunler: [{ urunId: 99, ad: "Candle", neden: "fiyat_sifir" as const }, ...urunler(33)] }, "belge");
+  assert.match(karisik, /Candle.*no price.*<details>.*Show 33 more products.*Item 33.*<\/details>.*The other products reach the till by themselves/);
+  // Hiç stok bildirimi yok: adlar "kasaya gönderilmeyen"
+  const bildirimsiz = ciz({ sayi: 1, kesin: false, an: null, urunler: urunler(1, "fiyat_sifir") }, "belge");
+  assert.match(bildirimsiz, /Not sent to the till.*Item 1.*The other products reach/);
+  assert.doesNotMatch(bildirimsiz, /Not in the till/);
+  assert.doesNotMatch(nedenli, /by themselves|Refresh products/);
+  // Kasa sayıyı bildirdi, ad bilinmiyor: yine ne olacağı yazar
+  const adsiz = ciz({ sayi: 1, kesin: false, an: null, urunler: [] }, "belge");
+  assert.match(adsiz, /1 product is not on the till.*What happens next/);
+  assert.doesNotMatch(adsiz, /stock report/);
+  const pencerede = ciz({ sayi: 2, kesin: false, an: "x", urunler: urunler(2) }, "tamamla");
+  assert.match(pencerede, /You can still complete.*Not seen on the till/);
+  assert.doesNotMatch(pencerede, /data-kasa-bekliyor/);
+});

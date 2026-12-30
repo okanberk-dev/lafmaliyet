@@ -16,8 +16,8 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 
 | No | İş | Depo ve dal | Durum | Dosya |
 | --- | --- | --- | --- | --- |
-| T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi. **İlk iş bu** | kasa `uyarilar-acik-anlatsin` (PR 478), panel `uyarilar-ne-oldugunu-soylesin` (PR 672) | **Kasa:** para bulguları düzeltildi, düzeltmeyi yazanı görmemiş ajanın okuması **şart** (tahsilat, ikinci sepet); açık: asistanın cihaza numarasız göndermesi (`src/lib/kasa-asistan.ts:441`, önce bu), P8, İ7–İ17, düşen "ekran dili" taraması. **Panel:** ilk incelemenin bulguları düzeltildi; ikincinin 3 yüksek, 5 orta, 4 küçük bulgusu ve bir düşen test açık | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
-| T41 | Kesinti sonrası panel: kasaya doğru yanıt, geç gelen mal girişi, sabah işlerinin bir kez koşması | panel `kesinti-sonrasi-panel` | Yazıldı; stok ve para bulguları düzeltildi. **İkinci incelemenin 5 bulgusu açık; ilki düzelmeden birleşmez:** canlı derlemede kişisel bilgi (e-posta, parola özeti) hata günlüğüne geçebiliyor | [kesinti-panel.md](kesinti-panel.md) |
+| Bulgular | Kenya mağazasının yedi bulgusu (sayım, içe aktarma, kaçak raporu, geçiş günü). **0.193.0 ile yayında** | panel `magaza-sayim-ve-katalog-duzeltmeleri` (PR 677) | Ölçüldü (29 Aralık), küçük açıkları 0.195.1 ile kapandı. Kalan: sahibe iki soru ve bilinen sınırlar | [magaza-bulgulari.md](magaza-bulgulari.md) |
+| T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi. Sırası bulgulardan sonra | kasa `uyarilar-acik-anlatsin` (PR 478), panel `uyarilar-ne-oldugunu-soylesin` (PR 672) | **İki dalda da kod bitti (28 Aralık akşamı), birleşmedi.** Kasa 0.137.0: asistanın cihaza numaralı göndermesi, P8, İ7–İ17 bitti; **kalan: para yollarının incelemesi altı bulgu verdi, biri kritik (hesap eksik parayla kapanıyor); kapanmadan birleşmez** ([kasa-odeme-bulgular.md](kasa-odeme-bulgular.md)), sonra gerçek Pavo'yla mağazada deneme; kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te. Panel: incelemeler bitti, denetimler yeşil; kalan bir küçük bulgu aynı dosyada. Bulgular dalı 0.193.0 ile girdi: bu dal ana dalı alır, sürümü 0.194.0 olur ve `sayim-onay-paneli.tsx` `belgeyiYanitla`, `eylemSonucu(() => stokSayimBelgesiniYanitla(…), "kayit")` ile sarılır (tarama testi yoksa düşer) | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
 | T42 | Kasa bilgisayarının adresi değişince kasa söyler, yeni karekodu gösterir, patronun telefonuna haber gider | kasa `adres-kendini-duzeltsin` | İlk dilim yazıldı, testleri ve ekranları tamam. Kalan: bağımsız inceleme, uyarı kodu (T38'den sonra), sürüm, PR. Sonraki dilimler dosyada (fiş yazıcısı, açık sayfanın kendini düzeltmesi) | [kasa-adres.md](kasa-adres.md) |
 | T43 | Veritabanının Neon'dan sahibin Coolify sunucusuna taşınması | araçlar panelde 0.189.0 ile | Araçlar ana dalda; **taşıma yapılmadı**. Günün sırası: [../../coolify-tasima.md](../../coolify-tasima.md), ayrıntısı | [tasima-gunu.md](tasima-gunu.md) |
 | T31 | Panelin küçük metinleri | panel `panel-kucuk-duzeltmeler` | 1. madde (kafe adı) yazıldı, 2. madde (bulunamadı imi) yarım ve testi düşüyor; hiçbiri incelenmedi | [../isler.md](../isler.md) T31 |
@@ -40,7 +40,7 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
 ## T39: sahibin mağazada yapacakları
 
 1. 6 numaralı sayım hâlâ açıksa bitirir ve onaylar; sayılmayanlar için "Değiştirme"yi seçer, kasanın uygulamasını bekler.
-2. Panel › Mağaza › Sayım › "Sayımları topla" (yer: sayımların açıldığı yer, sahibin dediğine göre Depo): toplanacak sayımları işaretler, adlarını yazar ("1. bölüm", "2. bölüm"); iki kez sayılan yere aynı adı verir.
+2. Panel › Mağaza › Sayım › "Sayımları topla" (yer: sayımların açıldığı yer, sahibin dediğine göre Depo): toplanacak sayımları işaretler; bölümleri ("1. bölüm", "2. bölüm") hazır gelir, gerekirse listeden değiştirir; iki kez sayılan yere aynı bölümü seçer.
 3. Soruları yanıtlar, önizlemedeki toplam ve farka bakar, "Stoğu topla"ya bir kez basar. Kasa açıksa en geç 20 dakikada uygulanır; hemen istenirse kasada
    Yönetim › Stok › "Panelden belgeleri al" yarım dakika arayla iki kez.
 4. Birkaç ürünün rafını önizlemeyle karşılaştırır. Yanlış sayım varsa çıkarıp yeniden toplar; kasa uygulayana kadar iptal edebilir.
@@ -71,7 +71,10 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
 
 ## Küçük açıklar (tablodaki işlere eklenir)
 
-- Önceki mal girişi işinden: kasanın "gün" yanıtının metni hâlâ "panel yalnız bugünü ve dünü kabul eder" diyor (T41 birleşince T38'in kasa payıyla düzelir).
+- Kasanın "gün" yanıtının metni "panel yalnız bugünü ve dünü kabul eder" diyor; panel 0.200.0'dan beri 14 güne kadar kabul eder (T38'in kasa payıyla düzelir).
+- Aynı günün içinde kasadan tutarsız, panelden tutarlı mal girişi varsa değer geliş sırasına göre değişir (miktar aynı); eski davranış.
+- Kişinin başlattığı kasa raporu ve gider yazımları şube listesini işlem sürerken okuyabilir (`kayitParasi`'na `tx` verilmeyen yerler); sabah işi ve kasadan
+  gelen gün sonları 0.200.0 ile düzeldi, burada takılma görülmedi, denenmedi de.
 - Panelde iki kişi aynı anda iki ürüne aynı adı verirse biri reddedilir ama onun yeni fiyatı sitede kalmış olur.
 - Zayi sayfasında "Tümü" ve tek gün seçilince yalnız ilk kasa görünür. `DB_QUOTA_MB` varsayılanı (512) hâlâ ücretli plana geçmeyi önerir.
 - Kasada Windows'un kısayol günlüğünde Türkçe harfler bozuk yazılıyor.

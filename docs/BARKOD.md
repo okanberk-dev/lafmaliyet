@@ -12,8 +12,8 @@ Okuyucu yalnız iş türü perakende olan ve Barkodla satış, Sayım ya da Mal 
 etkindir. Kafe şubelerinde (Tuzla, Marina), "Tümü" görünümünde, online kanalda ve pasif şubede etkin değildir: kafenin
 hiçbir ekranı okuyucuyu yüklemez, tuşlar bugünkü gibi davranır. Bunu bir test denetler: okuyucuyu yalnız izin verilen
 mağaza ekranları yükleyebilir. İçerik güvenliği politikası (güvenlik başlıkları) okuyucu katmanıyla (KP-47a)
-değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen dokuz mağaza adresinin başlığına WebAssembly izni ekler
-(aşağıda Kamerayla okutma › Kameranın güvenlik başlığı). İzin şubeye değil adrese bağlıdır: bu dokuz adres kafe ya da
+değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen on mağaza adresinin başlığına WebAssembly izni ekler
+(aşağıda Kamerayla okutma › Kameranın güvenlik başlığı). İzin şubeye değil adrese bağlıdır: bu on adres kafe ya da
 "Tümü" seçiliyken de izinli başlığı alır, ama orada yalnız kapıyı gösterir (okuyucu ve kamera kodu yüklenmez). Kafelerin
 ve "Tümü"nün öbür bütün adreslerinin başlığı değişmedi.
 
@@ -155,8 +155,9 @@ deneyin" der.
 
 Okutmalar ve adet değişiklikleri önce telefona yazılır, sırayla gönderilir (sayımın bugünkü kuyruğu). Bağlantı yokken
 kamera çalışmayı sürdürür: pencerenin durum satırı "İnternet yok: okutmalar telefonda bekliyor" ya da "{n} okutma
-gönderilmeyi bekliyor" der, bekleyen satırlarda "Bekliyor" işareti görünür; bağlantı gelince aynı sırayla gider. Sayfa
-bağlantı yokken açılamaz ya da yenilenemez. Kameranın okuyucusu ilk açılışta iner, sonra tarayıcının önbelleğinden gelir.
+gönderilmeyi bekliyor" der, bekleyen satırlarda "Bekliyor" işareti görünür; bağlantı gelince aynı sırayla gider. Belge
+okutmaya açıkken telefonda bir kez açıldıysa okutma sayfası bağlantı yokken de açılır ve yenilenir, kamera da çalışır
+([MAGAZA-STOK.md](MAGAZA-STOK.md) §10 › Bağlantı yokken açılış). Kameranın okuyucusu ilk açılışta iner, sonra tarayıcının önbelleğinden gelir.
 
 ### Aynı kod, pil ve ısı
 
@@ -194,11 +195,11 @@ bağlantı yokken açılamaz ya da yenilenemez. Kameranın okuyucusu ilk açıl�
 ### Kameranın güvenlik başlığı
 
 - **Güvenlik başlığı:** WebAssembly'nin derlenmesi içerik güvenliği politikasında `script-src 'wasm-unsafe-eval'` ister.
-  Bu ek yalnız kamerayı açabilen dokuz mağaza sayfasının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; Ürünler, yeni
-  ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul; içe aktarma sayfası kamera açmaz); başka hiçbir
+  Bu ek yalnız kamerayı açabilen on mağaza sayfasının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; Ürünler, yeni
+  ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul ve bağlantı yokken açılan okutma sayfası; içe aktarma sayfası kamera açmaz); başka hiçbir
   yönerge değişmez ([DEPLOY.md](DEPLOY.md) › Güvenlik başlıkları). Kamera izni (`camera=(self)`) ve ekranın açık kalması
   (`screen-wake-lock`, başlıkta yasaklanmaz) bütün panelde aynıdır.
-  - **İzin adrese bağlıdır, şubeye değil:** başlık derlemede kurulur ve seçili şubeye bakmaz. Bu dokuz adres kafe ya da
+  - **İzin adrese bağlıdır, şubeye değil:** başlık derlemede kurulur ve seçili şubeye bakmaz. Bu on adres kafe ya da
     "Tümü" seçiliyken de izinli başlığı alır; orada yalnız kapı ("Bu şube kafe…") görünür, okuyucu ve WebAssembly
     yüklenmez. Şubeye göre başlık, politikanın her istekte şube çerezine göre kurulmasını isterdi (bugünkü derleme anı
     kurgusunu değiştirir; gerekmiyor).
@@ -210,7 +211,8 @@ bağlantı yokken açılamaz ya da yenilenemez. Kameranın okuyucusu ilk açıl�
     Kamera düğmesi o zaman sayfayı **bir kez yeniler** ("Sayfa yenileniyor, kamera birazdan açılır…"), pencere yeniden
     yüklenen sayfada kendiliğinden açılır ve **"Kamerayı başlat"** dokunuşunu bekler: tarayıcı yenilenen sayfada sesi
     ancak bir dokunuşla açar, dokunuş sesi ve kamerayı birlikte açar. Ürün formunda yenilemeden önce sorulur (yukarıda Tek
-    seferlik okutma). Tarayıcının kendi algılayıcısı olan telefonda (Android Chrome) yenileme olmaz.
+    seferlik okutma). Kamera ekranın bir penceresindeyse (Barkodu düzelt) yenilenen sayfada o pencere ve kendi kamerası
+    açılır, ekranınki açılmaz (`kameraYeri`). Tarayıcının kendi algılayıcısı olan telefonda (Android Chrome) yenileme olmaz.
 
 ### Kameranın kısıtları
 
@@ -559,7 +561,8 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
   (`okundu`, `okunamadi`, `susturuldu`, `reddedildi`, `uyari`, ya da `bekliyor` ve sözü). Kaynak `kamera`
   (`OkutmaKaynagi`).
 - `kamera-anahtar.ts`: mağaza ekranlarının ilk yüküne giren sabitler: `KAMERA_YENILE_ANAHTARI` (sessionStorage),
-  `KAMERA_TERCIH_ANAHTARI` (`laf:barkod-kamera:tercih`, localStorage), `KAMERA_ARAMA_EN_UZUN_MS` (10 000).
+  `KAMERA_TERCIH_ANAHTARI` (`laf:barkod-kamera:tercih`, localStorage), `KAMERA_ARAMA_EN_UZUN_MS` (10 000); yenileme
+  işaretinin değeri `kameraYeri(yol, pencere?)` ve pencereyi okuyan `kameraYeriOku`.
 - `yanit.ts`: ekranın okutmaya yanıtı `OkutmaYaniti` (`kabul` ad ve ayrıntıyla, `uyari` yazıldı ama dikkat, `ret`
   yazılmadı ya da bulunamadı, isteğe bağlı `eylemler`); `OkutDonusu` (yanıt, ret cümlesi, `null` ya da hiç) ve
   `yanitCoz` (cümle → `ret`, `null`/hiç → `kabul`): eski ekranlar değişmeden çalışır. El terminalinin yolu dönüşe bakmaz.
@@ -586,7 +589,7 @@ React katmanı `src/components/barkod/` altında (istemci):
   yerleşik ayarlayıcısıyla yazılır, ardından `input` (listede `change` da) olayı gönderilir; geri yazma `setRangeText`
   ile. Düzenlenebilir alanda geri alma `Selection.modify` + `execCommand("delete")`, geri yazma `execCommand("insertText")`
   (yalnız alan hâlâ odaktaysa).
-- `okutma-kutusu.tsx`: `<OkutmaKutusu dil onOkut onHata? tekrarSustur? ses? titresim? klavyesiz? odakta? autoFocus? />`.
+- `okutma-kutusu.tsx`: `<OkutmaKutusu dil onOkut onHata? tekrarSustur? ses? titresim? klavyesiz? odakta? autoFocus? pencerede? kameraYeri? ad? />`.
   `beforeinput` `insertText` (iptal edilemezse `input`'ta geri alınır; kutudaki elle metin ve seçim kalır), Enter ile elle
   giriş, `inputmode="none"`; klavye kipinde `siki`. Sayfanın içerik alanında (`main`) odak bir yerden kaçınca
   (`focusout`) ve parmak kalkınca, ayrıca pencere, panel araması, telefon menüsü ya da asistan kapanıp odağı geri verince (`PENCERE_KAPANDI`,
@@ -599,13 +602,14 @@ React katmanı `src/components/barkod/` altında (istemci):
   `onHata`, `tekrarSustur`, `ses`, `titresim`, `ad`); kutunun içindeyken kutunun işleyicisini (`onKod`) kullanır.
   `gorunum` (sürekli ya da tek seferlik, liste ve adetler ekrandan), `otomatik` (cihazın seçeneği açıksa sayfa açılınca
   ziyarette bir kez açar; ses kilitliyse `dokunusla`), `yenileme` (`{ onay, once }`: yenilemeden önce sor, taslağı
-  sakla). `KAMERA_YENILE_ANAHTARI` bu sayfanın yoluysa açılışta pencereyi açar (seçenekten önce gelir).
+  sakla), `yer` (düğme bir pencerenin içinde: pencerenin adı). `KAMERA_YENILE_ANAHTARI` bu sayfanın yolu ve bu düğmenin
+  yeriyse açılışta pencereyi açar (seçenekten önce gelir); aynı sayfanın başka yeriyse seçenek de açmaz.
 - `kamera-tercihi.ts`: "Bu cihazda kamerayla okut" seçeneğinin okunup yazılması (`kameraTercihi`, `kameraTercihiniYaz`;
   localStorage, hata verirse kapalı). İlk yüke girer, küçük kalır.
 - `kamera-okutma.tsx` (KP-47b): kamera penceresi (`<dialog>`, varsayılan dışa aktarım). Algılayıcıyı seçer (yerel
   `BarcodeDetector` ya da `import("barcode-detector/ponyfill")` + `prepareZXingModule` `locateFile` →
   `/barkod/zxing_reader-${ZXING_WASM_VERSION}.wasm`, `fireImmediately`); belgenin ilk yolu
-  (`performance.getEntriesByType("navigation")`) `wasmYoluMu` değilse `sessionStorage`'a yol yazıp `location.reload()`
+  (`performance.getEntriesByType("navigation")`) `wasmYoluMu` değilse `sessionStorage`'a yolu (`kameraYeri`) yazıp `location.reload()`
   (`yenileme.onay` ise önce `onay` durumu: "Yenile ve aç" / "Vazgeç"). `getUserMedia({ audio: false, video: { facingMode:
   { ideal: "environment" }, 1280 × 720 } })`; odak, fener ve yakınlık tek kısıt kümesinde (`izKisitlari`), akış yeniden
   açılınca yeniden uygulanır, kamera reddederse düğmesi kalkar. Döngü `setTimeout` ile, `mesgul` bayrağıyla tek
@@ -656,6 +660,9 @@ karşılaştırır. `barcode-detector` ve kamera penceresi yalnız dinamik içe 
 `kamera-dugmesi.tsx`); liste ve tuş takımını yalnız kamera penceresi içe aktarır.
 
 ### Tarayıcı denemesi (teknik)
+
+Playwright'ın `keyboard.type`'ı okuyucunun yerine geçmez: her tuşta sayfanın yanıtını bekler, yüklü makinede iki
+tuşun arası 100 ms'yi geçer ve kod bölünür. Gerçek okuyucunun damgası sayfayı beklemez: `scripts/okuyucu-tuslari.ts`.
 
 `npm run barkod:tarayici` (`scripts/barkod-tarayici.ts`): kanca ve kutu esbuild ile geçici bir HTML düzeneğine derlenir
 (uygulamaya rota eklenmez), Playwright'ın Chromium'unda CDP `Input.dispatchKeyEvent` (5 ms, 0 ms, 3 ms son eksiz, 50 ms,

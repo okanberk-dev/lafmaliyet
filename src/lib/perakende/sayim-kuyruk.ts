@@ -24,13 +24,19 @@ import { SAYIM_TOPLU_EN_COK, type SayimDuzeltmesi, type SayimOlayi, type SayimOl
 export const KUYRUK_SURUMU = 1;
 
 export type KuyrukOgesi =
-  | { tur: "okutma"; olay: SayimOlayi; eklendi: number }
+  | {
+      tur: "okutma";
+      olay: SayimOlayi;
+      eklendi: number;
+      /** Yalnız telefonda (gönderilmez): barkodu elle düzeltilmiş okutmanın geri alması bu ürünün toplamını azaltır */
+      urunId?: number;
+    }
   | {
       tur: "duzeltme";
       duzeltme: SayimDuzeltmesi;
       eklendi: number;
       /** Yalnız telefonda (gönderilmez): ekranda bekleyen etkiyi hesaplamak için düzeltilen okutmanın barkodu ve adedi */
-      yerel: { barkod: string | null; eskiAdet: number };
+      yerel: { barkod: string | null; eskiAdet: number; urunId?: number };
     };
 
 export interface ReddedilenOge {
@@ -192,14 +198,22 @@ export function kuyrugaEkle(k: KuyrukKaydi, oge: KuyrukOgesi): KuyrukKaydi {
 
 export type Parti = { tur: "okutma"; olaylar: SayimOlayi[] } | { tur: "duzeltme"; duzeltme: SayimDuzeltmesi };
 
-/** Sıradaki gönderim: baştaki düzeltme tek başına, yoksa baştan ilk düzeltmeye kadar en çok 200 okutma */
+/**
+ * Sıradaki gönderim: baştaki düzeltme tek başına, yoksa baştan ilk düzeltmeye kadar en çok 200 okutma. Kamera listesinde değişen
+ * adedin aynı anlı geri alması ve eklemesi sınıra denk gelirse birlikte sonraki gönderime kalır: sunucu onları birlikte değerlendirir
+ */
 export function siradakiParti(k: KuyrukKaydi, enCok = SAYIM_TOPLU_EN_COK): Parti | null {
   const ilk = k.bekleyen[0];
   if (!ilk) return null;
   if (ilk.tur === "duzeltme") return { tur: "duzeltme", duzeltme: ilk.duzeltme };
   const olaylar: SayimOlayi[] = [];
   for (const o of k.bekleyen) {
-    if (o.tur !== "okutma" || olaylar.length >= enCok) break;
+    if (o.tur !== "okutma") break;
+    if (olaylar.length >= enCok) {
+      const bas = olaylar.findIndex((x) => x.zaman === o.olay.zaman);
+      if (bas > 0) olaylar.length = bas;
+      break;
+    }
     olaylar.push(o.olay);
   }
   return { tur: "okutma", olaylar };
@@ -288,13 +302,16 @@ export function geriCekilme(deneme: number, rastgele = 0.5): number {
   return Math.round(taban * (0.75 + rastgele * 0.5));
 }
 
-/** Kuyruğun ekrandaki etkisi: bekleyen okutmaların ve düzeltmelerin anahtar başına toplamı (anahtar: ürün ya da barkod) */
-export function bekleyenEtkisi(bekleyen: readonly KuyrukOgesi[], anahtar: (barkod: string | null) => string): Map<string, number> {
+/**
+ * Kuyruğun ekrandaki etkisi: bekleyen okutmaların ve düzeltmelerin anahtar başına toplamı (anahtar: ürün ya da barkod). `urunId`:
+ * barkodu elle düzeltilmiş okutmanın ürünü; kodu başka ürünün ya da bilinmeyen olsa da onun toplamıdır
+ */
+export function bekleyenEtkisi(bekleyen: readonly KuyrukOgesi[], anahtar: (barkod: string | null, urunId?: number) => string): Map<string, number> {
   const out = new Map<string, number>();
   const ekle = (k: string, n: number) => out.set(k, (out.get(k) ?? 0) + n);
   for (const o of bekleyen) {
-    if (o.tur === "okutma") ekle(anahtar(o.olay.barkod), o.olay.adet);
-    else ekle(anahtar(o.yerel.barkod), o.duzeltme.yeniAdet - o.yerel.eskiAdet);
+    if (o.tur === "okutma") ekle(anahtar(o.olay.barkod, o.urunId), o.olay.adet);
+    else ekle(anahtar(o.yerel.barkod, o.yerel.urunId), o.duzeltme.yeniAdet - o.yerel.eskiAdet);
   }
   return out;
 }

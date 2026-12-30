@@ -91,6 +91,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let rn: typeof import("../src/server/perakende/raf-notlari");
   let ia: typeof import("../src/server/perakende/ice-aktarma");
   let sd: typeof import("../src/server/perakende/sayim-dosya");
+  let bd: typeof import("../src/server/perakende/barkod-duzeltme");
   let d: typeof import("../src/server/perakende/ic-depo");
   let bl: typeof import("../src/server/perakende/depo-bolumu");
   let bs: typeof import("../src/server/perakende/bolum-sayimi");
@@ -176,6 +177,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     rn = await import("../src/server/perakende/raf-notlari");
     ia = await import("../src/server/perakende/ice-aktarma");
     sd = await import("../src/server/perakende/sayim-dosya");
+    bd = await import("../src/server/perakende/barkod-duzeltme");
     d = await import("../src/server/perakende/ic-depo");
     bl = await import("../src/server/perakende/depo-bolumu");
     yb = await import("../src/server/perakende/yer-bolumleri");
@@ -258,6 +260,14 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     if (o.okut || o.tamamla) await b.okutmalariYaz(kisi.ana, id, gonderim());
     if (o.tamamla) await b.belgeyiTamamla(kisi.ana, id);
     return id;
+  };
+  /** Yöneticinin mal kabulünde katalogda olmayan kodla bir okutma ve onu "gri"ye geçirecek istek; `duzelt`: düzeltilmiş olarak */
+  const yanlisKod = async (duzelt = false) => {
+    const id = await tazeFis(MAL_KABUL);
+    await b.okutmalariYaz(kisi.ana, id, gonderim([olay("KOLI-YETKI")]));
+    const istek = { id: randomUUID(), kod: "KOLI-YETKI", urunId: urun.gri, okutma: 1, adet: 1 };
+    if (duzelt) await bd.barkoduDuzelt(kisi.ana, id, istek);
+    return { id, istek };
   };
   const yeniBarkod = () => `86811${String(barkodSayac++).padStart(7, "0")}`;
   const rev = async (id: number) => (await db.select({ rev: s.perakendeUrunler.rev }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.id, id)))[0].rev;
@@ -386,6 +396,15 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
         ret: { ...STOK(), baska: b.BELGE_YOK },
       },
       { ad: "sayimiBitir", yap: async (x) => b.sayimiBitir(x, await tazeSayim({ okut: true })), ret: { ...STOK(), baska: b.BELGE_YOK } },
+    ],
+    // Yanlış okutulan barkodu düzeltme: elle adet düzeltmesinin (adetDuzelt) kapısı
+    "barkod-duzelt": [
+      { ad: "duzeltmeUrunleri", yap: async (x) => bd.duzeltmeUrunleri(x, (await yanlisKod()).id, "Duvet"), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "duzeltmeKaynagi", yap: async (x) => bd.duzeltmeKaynagi(x, (await yanlisKod(true)).id, urun.bej), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "barkodDuzeltmesiniOnizle", yap: async (x) => yanlisKod().then(({ id, istek }) => bd.barkodDuzeltmesiniOnizle(x, id, istek)), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "barkoduDuzelt", yap: async (x) => yanlisKod().then(({ id, istek }) => bd.barkoduDuzelt(x, id, istek)), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "barkodDuzeltmesiniGeriAl", yap: async (x) => yanlisKod(true).then(({ id, istek }) => bd.barkodDuzeltmesiniGeriAl(x, id, { duzeltmeId: istek.id, id: randomUUID() })), ret: { ...STOK(), baska: b.BELGE_YOK } },
+      { ad: "duzeltmeleriOku", yap: async (x) => bd.duzeltmeleriOku(x, (await yanlisKod(true)).id), ret: { ...STOK(), baska: b.BELGE_YOK } },
     ],
     acilis: [
       {
@@ -1119,6 +1138,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       sayim: ["belgeleriListele", "belgeGetir", "sayimCihazlari"],
       "urun-bul": ["urunBul", "urunKarti"],
       "sayim-say": ["belgeAc (sayım)", "okutmalariYaz (sayım)", "adetDuzelt", "sayimiBitir"],
+      "barkod-duzelt": ["duzeltmeUrunleri", "duzeltmeKaynagi", "barkodDuzeltmesiniOnizle", "barkoduDuzelt", "barkodDuzeltmesiniGeriAl", "duzeltmeleriOku"],
       acilis: ["belgeAc (açılış sayımı)", "acilisaCevir"],
       "acilis-isareti": ["acilisOlarakIsaretle"],
       beklenen: ["farkListesi"],

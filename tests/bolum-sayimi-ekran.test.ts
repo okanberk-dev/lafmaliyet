@@ -86,6 +86,64 @@ test("bölüm sorusu yalnız sayılan bölümleri sunar; durum kartında bitirme
   assert.deepEqual([...yeniden.matchAll(/data-yeniden-urun="(\d+)"( data-tamam)?/g)].map((x) => [x[1], !!x[2]]), [["11", false], ["12", true], ["13", true]]);
 });
 
+test("onay paneli bölüm bölüm sayılan adedi ve toplamı yazar; boş ve sayılmayan bölüm kendi sözüyle", async () => {
+  const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+  const { BolumOnayPaneli } = await import("../src/components/magaza/bolum-onay-paneli");
+  const bolumler = [
+    { id: 1, ad: "1. bölüm", durum: "bitti", adet: 5 },
+    { id: 2, ad: "2. bölüm", durum: "bitti", adet: 4 },
+    { id: 3, ad: "3. bölüm", durum: "bos", adet: 0 },
+    { id: 4, ad: "4. bölüm", durum: "sayilmadi", adet: null },
+  ] as const;
+  const panel = (dil: "tr" | "en", kac: number) => {
+    const onay = { bolumler: bolumler.slice(0, kac), adlar: [], tamami: false, satirlar: [], degismeyen: 2, sigmayan: 0, eskiOkutma: 0, sonraki: [], onceki: [], bilinmeyenler: [], hicbiriKasadaYok: false, telefonlar: [], yolda: { transferler: [], malKabuller: [] } };
+    return ciz(createElement(AppRouterContext.Provider, { value: { refresh: () => {} } as never }, createElement(BolumOnayPaneli, { belgeId: 7, surum: 1, dil, yerel: "tr-TR", onay: onay as never, egitim: false, kasa: "destekliyor" })));
+  };
+  const sozler = (html: string) => [...html.matchAll(/data-onay-bolumu="\d"[^>]*(>.*?<)\/li>/g)].map((x) => [...x[1].matchAll(/>([^<]*)</g)].map((y) => y[1]).join(""));
+  assert.deepEqual(sozler(panel("tr", 4)), ["1. bölüm: 5 adet", "2. bölüm: 4 adet", "3. bölüm: boş", "4. bölüm: sayılmadı, değişmez"]);
+  assert.match(panel("tr", 4), /data-onay-toplami="">Toplam: 9 adet</);
+  assert.match(panel("en", 2), /data-onay-toplami="">Total: 9 pieces</);
+  assert.doesNotMatch(panel("tr", 1), /data-onay-toplami/, "tek bölümde toplam yinelenmez");
+});
+
+test("okutulduktan sonra tamamlanan belge toplamlardan önce sorulur; yanıtsızken ve kasa beklenirken Onayla kapalı", async () => {
+  const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
+  const { BolumOnayPaneli } = await import("../src/components/magaza/bolum-onay-paneli");
+  const belge = (x: object) => ({
+    id: 31, tur: "transfer", karsi: { yer: "Depo A" }, giris: false, tamamlandi: "2026-12-29T09:00:00.000Z", urun: 1, adet: 18, icinde: null, bekliyor: false, bolumde: true,
+    icindeyseDisarida: 0, disindaysaDisarida: 0, ornekler: [{ ad: "Havlu", sayilan: 30, adet: 18, icindeyse: 12, disindaysa: 30, degisebilir: false, sorulmayan: 0 }], ...x,
+  });
+  const panel = (dil: "tr" | "en", sonraki: object[]) => {
+    const satir = { urunId: 5, ad: "Havlu", barkod: null, sku: null, nitelik: "", sayilan: 30, cikarildi: false, kasadaYok: false, hesap: { an: 1, beklenen: 30, belgeToplami: 48, adli: 0, adsiz: false, adsizBastan: false, oteki: [], bolumler: [{ id: 1, ilk: 1, mal: 30, kayitli: 0, sayilan: 30 }], yer: { cikis: 0, giris: 0, gezildi: 1, durum: { acik: [], kitap: null, bolumler: [] } } } };
+    const onay = { bolumler: [{ id: 1, ad: "1. bölüm", durum: "bitti", adet: 30 }], adlar: [], tamami: false, satirlar: [satir], degismeyen: 0, sigmayan: 0, eskiOkutma: 0, sonraki, onceki: [], bilinmeyenler: [], hicbiriKasadaYok: false, telefonlar: [], yolda: { transferler: [], malKabuller: [] } };
+    return ciz(createElement(AppRouterContext.Provider, { value: { refresh: () => {} } as never }, createElement(BolumOnayPaneli, { belgeId: 7, surum: 1, dil, yerel: "tr-TR", onay: onay as never, egitim: false, kasa: "destekliyor" })));
+  };
+  const engel = (html: string) => /data-onay-engeli="([^"]+)"/.exec(html)?.[1] ?? null;
+  const kapali = (html: string) => /<button(?=[^>]*data-onayla)[^>]*\sdisabled/.test(html);
+  const yanitsiz = panel("tr", [belge({})]);
+  assert.ok(yanitsiz.indexOf('data-onay-kutusu="sonraki"') > 0 && yanitsiz.indexOf('data-onay-kutusu="sonraki"') < yanitsiz.indexOf("data-bolum-toplamlari"));
+  assert.deepEqual([...yanitsiz.matchAll(/data-belge-yaniti="([^"]+)"/g)].map((x) => x[1]), ["31:evet", "31:hayir"]);
+  assert.doesNotMatch(yanitsiz, /<input[^>]*type="radio"[^>]*checked/, "yanıt seçili gelmez");
+  // Çıkan mal sayılmayan bölümden de olabilir: sorulan, sayılan bölümlerden sayılmadan önce çıkıp çıkmadığıdır
+  assert.match(yanitsiz, /Bu mal, sayılan bölümlerden sayılmadan önce mi çıktı\?[\s\S]*Evet, sayılırken çıkmıştı[\s\S]*Hayır, sonra çıktı ya da sayılmayan bir yerdeydi/);
+  assert.match(yanitsiz, /Evet derseniz toplam 30, Hayır derseniz toplam 12 kalır/);
+  assert.match(panel("en", [belge({})]), /Did these goods leave the counted sections before we counted\?[\s\S]*Yes leaves 30 in total, No leaves 12 in total|Yes leaves 30 in total, No leaves 12 in total[\s\S]*Did these goods leave the counted sections before we counted\?/);
+  assert.match(panel("tr", [belge({ icinde: false })]), /<input[^>]*data-belge-yaniti="31:evet"[^>]*checked=""/);
+  const gelen = panel("tr", [belge({ tur: "mal_kabul", giris: true, disarida: { evet: 1, hayir: 0 } })]);
+  assert.match(gelen, /Bu mal sayılan adetlerin içinde mi\?[\s\S]*Evet, sayılırken buradaydı[\s\S]*Bu ürünü baştan saymanız gerekir[\s\S]*Hayır, sonra geldi ya da sayılmayan bir yere kondu/);
+  assert.match(panel("tr", [belge({ disarida: { evet: 0, hayir: 1 } })]), /Evet, sayılırken çıkmıştı<\/span><span[^>]*>Bu ürünü baştan saymanız gerekir/);
+  assert.deepEqual([engel(yanitsiz), kapali(yanitsiz)], ["yanitlayin", true]);
+  const kasada = panel("tr", [belge({ icinde: false, bekliyor: true })]);
+  assert.deepEqual([engel(kasada), kapali(kasada)], ["kasayiBekleyin", true]);
+  const yanitli = panel("tr", [belge({ icinde: false })]);
+  assert.notEqual(engel(yanitli), "yanitlayin");
+  assert.match(yanitsiz, /Önce bu belgeyi yanıtlayın/);
+  for (const x of [yanitli, kasada]) assert.doesNotMatch(x, /Önce bu belgeyi yanıtlayın/, "yanıtlanınca istenmez");
+  assert.match(yanitli, /Ürünler okutulduktan sonra tamamlanan belge</);
+  assert.match(panel("en", [belge({ icinde: false }), belge({ id: 32, icinde: true })]), /Documents completed after scanning</);
+  assert.doesNotMatch(panel("tr", []), /data-onay-kutusu="sonraki"/);
+});
+
 test("yeni metinler iki dilde: İngilizcede Türkçe harf yok, mağaza cümlesinin sonunda nokta yok", () => {
   const topla = (v: unknown): string[] =>
     typeof v === "string" ? [v] : typeof v === "function" ? [String((v as (...a: unknown[]) => unknown)(...Array.from({ length: Math.max(1, v.length) }, (_, i) => (i ? 2 : 3))))] : v && typeof v === "object" ? Object.values(v).flatMap(topla) : [];

@@ -26,8 +26,6 @@ export interface MagazaBolumleriMetinleri {
   /** Kuralın tek cümlesi */
   kural: string;
   bos: string;
-  /** Bölümü olmayan iç depo */
-  depoBos: string;
   ornek: string;
   /** Tam sayım açılırken: yerin yakın tarihli tam sayımı var */
   sonTam: (yer: string, gun: string, id: number) => string;
@@ -55,9 +53,8 @@ export const magazaBolumleriMetinleri = katalog<MagazaBolumleriMetinleri>("mağa
     duzenle: "Bölümleri düzenle",
     baslik: "Mağazanın bölümleri",
     aciklama: "Koridor, kasa arkası, vitrin: sayarken seçtiğiniz yerler. Adı burada değiştirin, her yerde yeni adıyla görünür",
-    kural: "Aynı adlı bölümü yeniden saymak yalnız o bölümün adedini değiştirir, yeni adlı bölüm toplama eklenir, saymadıklarınız olduğu gibi kalır",
+    kural: "Farklı bölümler toplanır. Aynı bölümü yeniden saymak yalnız o bölümün adedini değiştirir, saymadıklarınız olduğu gibi kalır",
     bos: "Bu mağazada henüz bölüm yok. Saydığınız yere bir ad verin: Koridor 1, Kasa arkası",
-    depoBos: "Bu depoda henüz bölüm yok. Saydığınız yere bir ad verin: Raf 1, Kapı yanı",
     ornek: "Koridor 1",
     sonTam: (yer, gun, id) => `${yer} ${gun} tarihinde tam sayıldı (#${id}): yeni tam sayım onun yerine geçer, toplanmaz. Bir kısmını sayacaksanız bölüm sayımını seçin`,
     bolumSayimina: "Bölüm sayımına geç",
@@ -80,9 +77,8 @@ export const magazaBolumleriMetinleri = katalog<MagazaBolumleriMetinleri>("mağa
     duzenle: "Edit sections",
     baslik: "Shop sections",
     aciklama: "Aisle, behind the till, window: the places you pick while counting. Rename a section here and it shows its new name everywhere",
-    kural: "Counting a section with the same name again only changes that section's amount, a section with a new name is added to the total, and what you do not count stays as it is",
+    kural: "Different sections are added up. Counting the same section again only changes that section's amount, and what you do not count stays as it is",
     bos: "This shop has no sections yet. Give the place you are counting a name: Aisle 1, Behind the till",
-    depoBos: "This stockroom has no sections yet. Give the place you are counting a name: Shelf 1, By the door",
     ornek: "Aisle 1",
     sonTam: (yer, gun, id) => `${yer} was counted in full on ${gun} (#${id}): a new full count replaces it, the two are not added up. To count only a part, choose a section count`,
     bolumSayimina: "Switch to a section count",

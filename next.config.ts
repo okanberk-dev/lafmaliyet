@@ -124,6 +124,8 @@ const nextConfig: NextConfig = {
       ...CSP_KURALLARI,
       { source: "/panel/:path*", headers: [PANEL_PERMISSIONS] },
       { source: "/panel", headers: [PANEL_PERMISSIONS] },
+      // Bağlantı yokken okutma belgesinin yerine açılır (src/lib/perakende/okutma-kabugu.ts)
+      { source: "/okutma-kabugu", headers: [PANEL_PERMISSIONS] },
     ];
   },
   async redirects() {

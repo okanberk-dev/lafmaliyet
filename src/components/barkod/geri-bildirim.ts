@@ -60,14 +60,19 @@ export function taninanOkutma(sonuc: IslemSonucu, taniyor?: (kod: string) => boo
   return { tur: "okundu", okutma: { kod, bicim: bicim ?? "diger", kaynak, zaman } };
 }
 
+/** Ekran hazır olmadan okunanlar, geldikleri sırayla; ekran hazırsa null */
+export type Bekletilen = { current: IslemSonucu[] | null };
+
 /**
  * İşleyicinin sonucunu bildirir: okunduysa bip ve onOkut, okunamadıysa pes ton ve onHata; susturulduysa hiçbir şey. `almaz`:
- * ekran şu an okutma yazmıyor (sayılan bölüm seçilmedi); okunan kodda pes ton çalar, onOkut nedenini ekrana yazar
+ * ekran şu an okutma yazmıyor (sayılan bölüm seçilmedi); okunan kodda pes ton çalar, onOkut nedenini ekrana yazar. `bekletilen`:
+ * ekran daha hazır değilse sonuç bildirilmez, ekranın sırasına girer (kanca ve kutu aynı sırayı paylaşır); ekran sonra verir
  */
 export function sonucuBildir(
   islem: IslemSonucu,
-  s: { onOkut: (okutma: Okutma) => void; onHata?: (hata: OkutmaHatasi) => void; taniyor?: (kod: string) => boolean; almaz?: () => boolean; ses?: boolean; titresim?: boolean },
+  s: { onOkut: (okutma: Okutma) => void; onHata?: (hata: OkutmaHatasi) => void; taniyor?: (kod: string) => boolean; almaz?: () => boolean; bekletilen?: Bekletilen; ses?: boolean; titresim?: boolean },
 ): void {
+  if (s.bekletilen?.current) return void s.bekletilen.current.push(islem);
   const sonuc = taninanOkutma(islem, s.taniyor);
   if (sonuc.tur === "susturuldu") return;
   okutmaGeriBildirimi(sonuc.tur === "okundu" && !s.almaz?.() ? "basari" : "hata", s);
@@ -119,7 +124,7 @@ export function kameraSonucunuBildir(islem: IslemSonucu, s: KameraBildirimi): Ka
   const sonuc = taninanOkutma(islem, s.taniyor);
   if (sonuc.tur !== "okundu") {
     // Okunmayan ya da susturulan okutmada ekran çağrılmaz
-    sonucuBildir(sonuc, { ...s, onOkut: () => {} });
+    sonucuBildir(sonuc, { ...s, bekletilen: undefined, onOkut: () => {} });
     return sonuc;
   }
   const { okutma } = sonuc;

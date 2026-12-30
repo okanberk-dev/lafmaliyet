@@ -23,7 +23,7 @@ import { bolumOnayBulgulari, onayEngeli, onayiHesapla, type BolumOnayCevaplari }
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { okutmaGonderimiSemasi } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
-import { bakilmisOnay } from "./helpers/bakilmis-onay";
+import { bakilmisOnay, bolumBelgeleriniYanitla } from "./helpers/bakilmis-onay";
 import { ZamanliKasa } from "./helpers/zamanli-kasa";
 
 const SERVER_URL = process.env.MAGAZA_BOLUM_SAYIMI_TEST_DATABASE_URL;
@@ -191,6 +191,7 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     return renderToStaticMarkup(createElement(AppRouterContext.Provider, { value: { refresh: () => {} } as never }, createElement(BolumOnayPaneli, { belgeId: id, surum: 1, dil, yerel: "tr-TR", onay: o, egitim: false, kasa: "destekliyor" as never })));
   };
   const onayla = async (id: number, c: BolumOnayCevaplari = {}) => {
+    await bolumBelgeleriniYanitla(bs, kisi.mudur, id, db);
     const { surum } = await belgeOku(id);
     const e = await ekran(id, c);
     return b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar: "degistirme", surum, bakilan: e.isaretler, bolum: c as Parameters<typeof b.sayimiOnayla>[2]["bolum"] }, db);
@@ -689,7 +690,7 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     assert.deepEqual([k1, k2, k3, k4].map((x) => l.get(x)!.an), [dk(2432).getTime(), null, null, dk(2432).getTime()]);
     await arsivle(k4, 2440);
     assert.equal((await oku()).get(k4)!.arsiv, true, "arşivdeki ad da gider: yazılınca geri önerilir");
-    const yanit = JSON.stringify([await yb.sayilacakBolumler(kisi.personel, SUBE, [], GUN, db), await yb.sayimBolumAdlari(kisi.personel, SUBE, null, "tr", db)]);
+    const yanit = JSON.stringify([await yb.sayilacakBolumler(kisi.personel, SUBE, [], GUN, db), await yb.bolumNumaralari(kisi.personel, SUBE, [], db)]);
     assert.doesNotMatch(yanit, /adet|miktar|urun|sayilan|beklenen/i, "kör sayım");
 
     // Yakında tam sayılmış yer: yalnız en yeni tam sayım, denemeninki ve iki haftadan eskisi değil
@@ -755,20 +756,58 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
     const { id: tam } = await b.belgeAc(kisi.personel, SUBE, { tur: "sayim", kapsam: "tam" }, db);
     const uc = await ekle(`Kasa ${++sira}`, tam);
     assert.equal((await belgeOku(tam)).sayimBolumleri, null, "tam sayım bölüm sayımına dönmez");
-    // Raf notu yazılan yer sonraki sayımda öneridir; adı bölüm olan önerilmez
-    await erkenAc(tam);
-    const [u] = await urunAc();
-    await okut(tam, [[u, 2]], 2600, { ad: "Üst raf 7" });
-    await okut(tam, [[u, 2]], 2601, { ad: uc.ad });
-    await bitir(tam, 2610);
-    await kasa.sonuc(tam);
-    await b.sayimiOnayla(kisi.mudur, tam, await bakilmisOnay(b, kisi.mudur, tam, "degistirme", db), db);
-    assert.equal(await kasa.uygula(tam), "uygulandi");
-    assert.deepEqual((await yb.sayimBolumAdlari(kisi.personel, SUBE, null, "tr", db)).oneriler.filter((x) => x === "Üst raf 7" || x === uc.ad), ["Üst raf 7"]);
-    assert.ok((await yb.bolumOnerileri(kisi.personel, SUBE, [], db)).magaza.includes("Üst raf 7"));
     // Aynı anda iki telefon: tek bölüm
     const l = await Promise.all([ekle("Merdiven altı"), ekle("MERDİVEN ALTI"), ekle(" merdiven  altı")]);
     assert.equal(new Set(l.map((x) => x.id)).size, 1);
+  });
+
+  test("sayımdan sonra tamamlanıp onayda yanıtlanan belge: sonraki bölüm sayımı belge sayımdan önce tamamlanmış gibi hesaplar", async () => {
+    const { sayimBelgesiniYanitla } = await import("../src/server/perakende/sayim-belgeleri");
+    let an = 0;
+    const olc = async (stok: number, sayilan: number, adet: number, icinde: boolean | null, bulunan: number, baskaBolum: boolean) => {
+      an += 100;
+      await temizle();
+      const [k1] = await bolumAc("Koridor", ...(baskaBolum ? ["Vitrin"] : []));
+      const [u] = await urunAc();
+      kasa.oyna(null, u, dk(an).getTime(), stok);
+      // Yanıtsız: belge sayımdan önce tamamlanmış
+      if (icinde === null) await mal([[u, adet]], an + 5);
+      const { id } = await b.belgeAc(kisi.mudur, SUBE, { tur: "sayim", kapsam: "tam" }, db);
+      await erkenAc(id);
+      await okut(id, [[u, sayilan, k1]], an + 10);
+      await bitir(id, an + 11);
+      await kasa.sonuc(id);
+      if (icinde !== null) {
+        const m = await malBelgesi([[u, adet]], an + 20);
+        assert.equal(await kasa.uygula(m), "uygulandi");
+        await sayimBelgesiniYanitla(kisi.mudur, id, { belge: m, icinde, surum: (await belgeOku(id)).surum }, db);
+      }
+      await b.sayimiOnayla(kisi.mudur, id, await bakilmisOnay(b, kisi.mudur, id, "degistirme", db), db);
+      assert.equal(await kasa.uygula(id), "uygulandi");
+      await bekle(u, [k1], [sayilan], sayilan, "sayımdan sonra");
+      const iki = await sayimAc([k1]);
+      await okut(iki, [[u, bulunan, k1]], an + 40);
+      await bitir(iki, an + 41);
+      await kasa.sonuc(iki);
+      const { satirlar } = await ekran(iki);
+      const x = satirlar.find((q) => q.urunId === u)!;
+      // Rakam soru sormadan aynı çıkar: belge ne eksiği açıklar ne fazlayı
+      await onayla(iki);
+      assert.equal(await kasa.uygula(iki), "uygulandi");
+      await bekle(u, [k1], [bulunan], bulunan, "bölüm sayımından sonra");
+      return [x.sonuc?.durum, x.sonuc?.fark, x.sonuc?.bolumsuzOnce, x.sonuc?.bolumsuzSonra, x.sonuc?.eksikSorulur];
+    };
+    for (const baska of [false, true])
+      for (const [stok, sayilan, adet, icinde] of [
+        [18, 30, -18, false],
+        [5, 20, 12, true],
+      ] as const)
+        for (const bulunan of [sayilan - 5, sayilan + 5]) {
+          const ad = `${adet}, ${bulunan} bulundu, ${baska ? "iki bölüm" : "tek bölüm"}`;
+          const once = await olc(stok, sayilan, adet, null, bulunan, baska);
+          assert.deepEqual(once.slice(0, 2), ["tamam", bulunan - sayilan], ad);
+          assert.deepEqual(await olc(stok, sayilan, adet, icinde, bulunan, baska), once, ad);
+        }
   });
 
   test("bitirirken okutulmayan bölüm uyarısı: hiç bölüm seçilmeden yapılan tam sayımda yok", async () => {

@@ -13,7 +13,7 @@ import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { acikSayim, acilisBekleniyor, acilisSecilebilir, beklenenGorur, sayimKategorileri } from "@/server/perakende/stok-belgesi";
-import { bolumOnerileri, sayilacakBolumler, sonTamSayimlar } from "@/server/perakende/yer-bolumleri";
+import { bolumNumaralari, sayilacakBolumler, sonTamSayimlar } from "@/server/perakende/yer-bolumleri";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
 import { sayimSayfaBasligi } from "@/server/magaza-basligi";
@@ -30,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * (`stok.onay`) ve şubede uygulanmış sayım yokken görünür; veri katmanı ayrıca denetler. Uygulanmış sayım yokken başka sayım
  * açan herkes uyarılır (onaylanınca açılış sayımı kapanır). Açık sayım varsa ona gider. Sayılan
  * yer yalnız İç depolar açık, kasa depoları biliyor ve etkin depo varken (depoSecenekleri boşsa yer sorulmaz: Mağaza). Bölüm sayımı
- * her yerde açılır, adı burada yazılabilir; `?depo=magaza|<kimlik>&bolum=`: bölümler sayfasındaki "Bu bölümü say"
+ * her yerde açılır, bölümün adını sistem verir; `?depo=magaza|<kimlik>&bolum=`: bölümler sayfasındaki "Bu bölümü say"
  */
 export default function SayimAcPage({ searchParams }: PageProps<"/panel/magaza/sayim/yeni">) {
   return (
@@ -58,14 +58,14 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const [yollar, acilis, bekleniyor, depolar] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id), acilisBekleniyor(kisi, k.sube.id), depoSecenekleri(kisi, k.sube.id)]);
   const depoIds = depolar.map((d) => d.id);
   const takvim = { yerel: k.yerel, saatDilimi: saatDilimiOf(k.sube.country), dil: k.dil };
-  const [bolumler, sonTam, oneriler] = await Promise.all([sayilacakBolumler(kisi, k.sube.id, depoIds, takvim), sonTamSayimlar(kisi, k.sube.id, depoIds, takvim), bolumOnerileri(kisi, k.sube.id, depoIds)]);
+  const [bolumler, sonTam, numaralar] = await Promise.all([sayilacakBolumler(kisi, k.sube.id, depoIds, takvim), sonTamSayimlar(kisi, k.sube.id, depoIds, takvim), bolumNumaralari(kisi, k.sube.id, depoIds)]);
   const [depo, bolum] = [kimlikOku(q.depo), kimlikOku(q.bolum)];
   const secim = bolum && (depo || q.depo === MAGAZA_ANAHTARI) ? { yer: depo, bolum } : null;
   return (
     <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={k.sube.name} />
-        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} bolumler={bolumler} sonTam={sonTam} oneriler={oneriler} duzenler={beklenenGorur(k.me.role)} okuyucu={k.okuyucu} secim={secim} />
+        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} bolumler={bolumler} sonTam={sonTam} numaralar={numaralar} duzenler={beklenenGorur(k.me.role)} secim={secim} />
       </div>
     </DilKoku>
   );

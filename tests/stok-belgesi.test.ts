@@ -390,6 +390,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // bölüm adları; eylemi açık belgede okutmanın bölümünü değiştirir
     "src/server/perakende/depo-bolumu.ts",
     "src/server/actions/magaza-depo-bolumu.ts",
+    // Yanlış okutulan barkodu düzeltme: açık belgede bilinmeyen barkodun okutmalarını seçilen ürüne geçirir (belgenin kapısı ve kilit
+    // sırası; belgenin durumuna ve sürümüne yazmaz: tests/barkod-duzeltme-db.test.ts)
+    "src/server/perakende/barkod-duzeltme.ts",
     // Bölüm sayımı: deponun yalnız seçilen bölümlerinin sayımı (belgenin satırları, bölüm durumları, onayın hesabı; veri
     // katmanının kilidi ve kapısıyla), eylemleri, okutma ekranı ve onay kartı; hepsi yalnız mağaza sayım sayfalarında
     "src/server/perakende/bolum-sayimi.ts",
@@ -416,6 +419,12 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // Azalan ürün haberi: yalnız kasanın gerçek özeti (stoğu açık mağaza, stok.onay; personelde ve kafede sorgu yok:
     // tests/az-kalan-haberi-db.test.ts); belgeye bakmaz
     "src/server/perakende/az-kalan-haberi.ts",
+    // Mağaza'da eksiye düşen ürünün uyarısı (Bugün'ün mağaza kartı): yalnız kasanın gerçek özeti (stoğu açık mağaza, stok.onay; personelde
+    // yok). Geçiş günü penceresinin stok uyarısı: özetin anı ve onay bekleyen sayımın kimliği (yalnız okur; kafede sorgu yok). İkisi ve Stok
+    // özeti uyarı çıkacakken kasayı bekleyen belgeleri de okur: türü, numarası ve Mağaza'ya ekleyeceği adet. Hepsi tests/gecis-stok-db.test.ts
+    "src/server/perakende/magaza-eksi.ts",
+    "src/server/perakende/gecis-stok.ts",
+    "src/server/perakende/bekleyen-belge.ts",
     // Silinen şubenin durum kayıtları: tabloyu okumaz; `kapsam` sütununun şube kimliği olmadığını adıyla yazar (kapsam kilidi)
     "src/server/sube-durumu.ts",
     // Kasa uçları (KP-46b): veri katmanının kasaya dönük okumaları ve özet, uçların imza ve gövde denetimi, altı imzalı uç
@@ -454,12 +463,17 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/components/magaza/acilis-uyarisi.tsx",
     "src/components/magaza/sayim-eylemleri.tsx",
     "src/components/magaza/sayim-onay-paneli.tsx",
+    // "Bu mal sayılan adetlerin içinde mi?" yanıtının eylemi: iki sayım onayı paneli ortak kullanır
+    "src/components/magaza/belge-yaniti.tsx",
     // Sayılmayan ürünün satırı ve unutulan okutma: yetkiliye başka sayımlardaki okutmaları ve kasanın son özetindeki stoğu okur
     // (yalnız okur; kapı stok.onay ve belgenin kendisi: tests/sayilmayan-satir-db.test.ts)
     "src/server/perakende/sayilmayan-satir.ts",
     // Onaylamadan önce bakılacaklar: onay bekleyen sayımın ürünlerinin önceki belgelerini okur (yalnız okur, kendi kapısı yok:
     // yalnız fark listesi ve onay çağırır, ikisi de stok.onay ister: tests/sayim-onay-uyarilari-db.test.ts)
     "src/server/perakende/onay-noktalari.ts",
+    // Sayımda okutulduktan sonra tamamlanan belgeler ve onaylayanın yanıtı: aynı yerin belgelerini okur, incelemedeki sayımın
+    // beklenen ve farkını yazar (kapı stok.onay ve belgenin kendisi: tests/sayim-belgeleri-db.test.ts)
+    "src/server/perakende/sayim-belgeleri.ts",
     // Dosyadan açılış sayımı (KP-48c): olayları mevcut çekirdekle yazar ve dosyanın olaylarını geri alır (yalnız stok.onay,
     // yalnız sayım sürerken; kafe şubesinde kapı belgeye inmez: tests/magaza-sayim-dosya-db.test.ts) ve eylemleri
     "src/server/perakende/sayim-dosya.ts",
@@ -532,6 +546,8 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "scripts/barkod-kamera-e2e.ts",
     // Depo bölümlerinin tarayıcı denemesi: kendi mağazaları
     "scripts/magaza-depo-bolumu-e2e.ts",
+    "scripts/magaza-barkod-duzeltme-e2e.ts",
+    "scripts/magaza-okutma-kabugu-e2e.ts",
     "scripts/magaza-bolum-ayirma-e2e.ts",
     // Kişinin dili denemeleri: kendi deneme mağazalarının belgelerini yazar ve sayfalarını açar (yerel veritabanı)
     "scripts/dil-e2e-ortak.ts",
@@ -561,6 +577,9 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     // stok çıkışı adetleri (yalnız okur; yalnız yönetici; çağıran sayfa yalnız seçili perakende şubede iner, kafede, "Tümü"de ve
     // online kanalda raporun kafe yolu bugünkü gibi: tests/kacak-magaza-db.test.ts)
     "src/server/perakende/kacak.ts",
+    // Belgenin kasada olmayan ürünleri: belgenin satırlarındaki ürünler ve kasanın son stok bildirimindeki kimlikler (yalnız okur;
+    // miktar dönmez). Yalnız stok belgesinin veri katmanı kapıdan sonra çağırır (tests/kasada-yok-db.test.ts)
+    "src/server/perakende/kasada-yok.ts",
     // Ürünün son bilinen yeri: uygulanmış sayımların okutmalarındaki raf notu ve bölüm (yalnız okur; belgeye yazmaz, miktar
     // okumaz). Ürün bul'un kartı ve kasanın menü kalemi, stoğu açık mağaza dışında okutmalara inmez (tests/raf-yeri-db.test.ts)
     "src/server/perakende/raf-yeri.ts",

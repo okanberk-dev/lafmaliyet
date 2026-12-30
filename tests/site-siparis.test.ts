@@ -554,8 +554,9 @@ test("aşama eylemi: oturum gerekir (personel de); önce doğrulama, ortak imzal
   assert.doesNotMatch(action, /integration_state|\.insert\(|\.update\(|site_orders"/);
   // KVKK: müşterinin adı ve satırlar ne günlüğe ne işlem geçmişine (kaydı sitenin olay kaydı tutar: panel:<ad>)
   assert.doesNotMatch(action, /firstName|\.lines|logActivity/);
-  // Sayfanın sunucu eylemleri siteye iki kez gidebilir (aşama + çekme): süre sınırı
-  assert.match(read("src/app/panel/siparisler/page.tsx"), /export const maxDuration = 30;/);
+  // Sayfanın sunucu eylemleri siteye iki kez gidebilir (aşama + çekme, en çok 16 sn). Sayfanın kendi süresi olmaz: sayfa öteki
+  // sayfaların işlev örneklerini paylaşmaz, seyrek açılınca soğuk başlardı. Hatırlatıcılar'ın haftalık özet gönderimi de öyle
+  for (const p of ["siparisler", "hatirlaticilar"]) assert.doesNotMatch(read(`src/app/panel/${p}/page.tsx`), /\bconst maxDuration\b/, p);
 });
 
 test("bar ekranı: tek dokunuş, onaysız; istekte kartın düğmeleri kapalı, çift dokunuş gönderilmez; sonra canlı veri", () => {

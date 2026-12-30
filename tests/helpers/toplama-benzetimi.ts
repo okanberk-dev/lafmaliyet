@@ -10,6 +10,8 @@ import { eq } from "drizzle-orm";
 
 import { bolumOnayBulgulari, onayiHesapla, type BolumOnayCevaplari } from "../../src/lib/perakende/bolum-onayi";
 import type { BulunamayanCevabi } from "../../src/lib/perakende/bolum-sayimi";
+import { yanitla, yeniSorulanlar, type EkranSecimi, type SorulanUrun, type ToplamaGirdisi } from "../../src/lib/perakende/sayim-topla";
+import { kasaninYaniti, kasayiBekleyen } from "../../src/lib/perakende/sayim-belgeleri";
 import type { DB } from "../../src/server/db";
 import * as s from "../../src/server/db/schema";
 import type { StokKisisi } from "../../src/server/perakende/stok-belgesi";
@@ -42,12 +44,22 @@ export interface BenzetimAyari {
   alan: number;
   /** Müşteri iadesi: satışla aynı aralıkta kasa ikisini tek rakam görür */
   iade?: true;
+  /** Bölüm sayımı sürerken yer değiştiren malın belgesi okutmadan ya da bitişten sonra tamamlanır; onaylayan soruya gerçeği söyler */
+  gec?: true;
+  /** Toplanacak sayımdan önce malı raftan alınıp belgeye okutulan stok çıkışı, sayım uygulandıktan sonra tamamlanır */
+  hazir?: true;
+  /** Bir belgenin kimi ürünü sayılırken raftaydı ya da eksik kalmıştı, kimi sonradan geldi: soru ürün ürün yanıtlanır (Mağaza) */
+  karisik?: true;
+  /** İlk toplama sayımların bir kısmıyla yapılır; sonrakiler, ekrandaki gibi, öncekinin yanıtlarıyla başlar */
+  parcali?: true;
   /** Toplamadan sonraki adım sayısı */
   adim: number;
 }
 
 const DK = 60_000;
 type Sayim = { id: number; alan: number; yanlis: boolean; ad: string };
+/** Yer değiştirmiş ama belgesi tamamlanmamış mal */
+type GecMal = { l: readonly [urun: number, adet: number][]; alan: number; icinde: boolean };
 
 /** Benzetim boyunca `new Date()` sanal saattir */
 export class SanalSaat {
@@ -78,11 +90,13 @@ export class Benzetim {
   /** Ürün → alan → rafta duran adet */
   private readonly raf = new Map<number, number[]>();
   private sayimlar: Sayim[] = [];
-  private readonly fisler = new Map<number, "yerine" | "gelen">();
+  /** Sorulabilecek belge → malı sayılanların içinde olan ürünleri */
+  private readonly fisler = new Map<number, ReadonlySet<number>>();
   /** Depoda bölümü söylenmemiş mal belgesi olan ürünler: depo sayımının eksiği Bölümsüz'den karşılaması bilinen sınırdır (docs/MAGAZA-STOK.md § 16 › Bölüm sayımı) */
   private readonly bolumsuzMal = new Set<number>();
   /** Kasanın henüz işlemediği mal belgeleri */
   private bekleyen: [urun: number, adet: number][] = [];
+  private geciken: GecMal[] = [];
   private readonly kapali = new Set<number>();
 
   constructor(
@@ -127,7 +141,7 @@ export class Benzetim {
   }
   /** Kasanın stoğu eksi raftaki; kasanın işlemediği belgeler işlenmiş sayılır */
   private sapma(u: number) {
-    return this.o.kasa.stok(this.a.yer, u) + this.bekleyen.reduce((x, y) => (y[0] === u ? x + y[1] : x), 0) - this.gercek(u);
+    return this.o.kasa.stok(this.a.yer, u) + [...this.bekleyen, ...this.geciken.flatMap((x) => x.l)].reduce((x, y) => (y[0] === u ? x + y[1] : x), 0) - this.gercek(u);
   }
   private sapmalar() {
     return new Map(this.a.urunler.map((u) => [u, this.sapma(u)]));
@@ -162,7 +176,7 @@ export class Benzetim {
     this.o.kasa.oyna(null, u, this.saat.an, -k);
     this.yazdi(`satış ${u} ${k} (${this.ad(i)})`);
   }
-  private async mal(l: readonly [urun: number, adet: number][], alan: number, o: { duzeltme?: "yerine" | "gelen" } = {}) {
+  private async mal(l: readonly [urun: number, adet: number][], alan: number, o: { duzeltme?: true; /** Malı zaten raftaydı: hepsi ya da bu ürünler */ raftaydi?: true | ReadonlySet<number> } = {}): Promise<number> {
     const { b, db, sube, kisi } = this.o;
     const depo = this.a.yer === null ? {} : { depo: this.a.yer };
     const giris = l[0][1] > 0;
@@ -174,13 +188,65 @@ export class Benzetim {
     this.gec(1);
     await b.belgeyiTamamla(kisi, id, db, null, null, l.map(([u]) => u));
     for (const [u, n] of l) {
-      if (o.duzeltme !== "yerine") this.raf.get(u)![alan] += n;
+      if (o.raftaydi !== true && !o.raftaydi?.has(u)) this.raf.get(u)![alan] += n;
       this.bekleyen.push([u, n]);
       if (this.a.yer !== null && !bolum) this.bolumsuzMal.add(u);
     }
-    if (o.duzeltme) this.fisler.set(id, o.duzeltme);
-    this.yazdi(`belge #${id} ${o.duzeltme ?? (giris ? "mal kabul" : "çıkış")} ${this.ad(alan)}${bolum ? " (bölümlü)" : ""}: ${l.map((x) => x.join(":")).join(" ")}`);
+    if (o.raftaydi && o.raftaydi !== true) this.fisler.set(id, o.raftaydi);
+    this.yazdi(`belge #${id} ${o.duzeltme ? "düzeltme" : giris ? "mal kabul" : "çıkış"}${o.raftaydi instanceof Set ? ` (raftaydı: ${[...o.raftaydi].join(" ") || "yok"})` : ""} ${this.ad(alan)}${bolum ? " (bölümlü)" : ""}${o.raftaydi === true ? " GEÇ" : ""}: ${l.map((x) => x.join(":")).join(" ")}`);
     if (this.olur(0.7)) await this.kasaTuru();
+    return id;
+  }
+  /** Mal yer değiştirir, belgesi sonra tamamlanacak. `gezilen`: sayımın gezdiği alanlar, `sayilan`: gezeceği alanlar da */
+  private kay(gezilen: ReadonlySet<number>, sayilan: readonly number[]) {
+    if (!this.a.gec || !this.olur(0.45)) return;
+    const alan = this.olur(0.75) ? this.sec(sayilan) : this.sec(this.acikAlan());
+    const giris = this.olur(0.5);
+    const dolu = this.a.urunler.filter((x) => this.raf.get(x)![alan] > 0);
+    if (!giris && !dolu.length) return;
+    const l = [...new Set(giris ? [this.sec(this.a.urunler), this.sec(this.a.urunler)] : [this.sec(dolu), this.sec(dolu)])].map((u): [number, number] => [u, giris ? 1 + this.n(5) : -(1 + this.n(this.raf.get(u)![alan]))]);
+    this.gec(0.3);
+    for (const [u, n] of l) this.raf.get(u)![alan] += n;
+    this.geciken.push({ l, alan, icinde: giris ? sayilan.includes(alan) && !gezilen.has(alan) : gezilen.has(alan) });
+    this.yazdi(`mal ${giris ? "geldi" : "çıktı"}, belgesi yok ${this.ad(alan)}: ${l.map((x) => x.join(":")).join(" ")}`);
+  }
+  /** Geciken belgeler tamamlanır; dönen: belge → malın sayılanların içinde olup olmadığı */
+  private async gecikenler(p: number, gercek: Map<number, boolean>) {
+    for (const x of [...this.geciken]) {
+      if (!this.olur(p)) continue;
+      this.gec(1);
+      const id = await this.mal(x.l, x.alan, { raftaydi: true });
+      this.geciken = this.geciken.filter((y) => y !== x);
+      gercek.set(id, x.icinde);
+      this.art("geç tamamlanan belge");
+    }
+  }
+  /** Malı raftan alınıp okutulmuş ama tamamlanmamış stok çıkışı; dönen işlev tamamlar */
+  private async hazirla(): Promise<() => Promise<void>> {
+    const { b, db, sube, kisi } = this.o;
+    const alan = this.sec(this.acikAlan());
+    const l = this.a.urunler.filter((u) => this.raf.get(u)![alan] > 0 && this.olur(0.5)).map((u): [number, number] => [u, -(1 + this.n(this.raf.get(u)![alan]))]);
+    if (!l.length) return async () => {};
+    const { id } = await b.belgeAc(kisi, sube, { tur: "cikis", neden: "hasar", not: "Kırık", ...(this.a.yer === null ? {} : { depo: this.a.yer }) }, db);
+    await this.acildi(id);
+    this.gec(1);
+    await this.okut(id, l.map(([u, n]) => ({ u, n: -n, an: this.saat.an })));
+    for (const [u, n] of l) this.raf.get(u)![alan] += n;
+    const mal: GecMal = { l, alan, icinde: false };
+    this.geciken.push(mal);
+    this.yazdi(`çıkış #${id} hazır ${this.ad(alan)}: ${l.map((x) => x.join(":")).join(" ")}`);
+    return async () => {
+      this.gec(1);
+      await b.belgeyiTamamla(kisi, id, db, null, null, l.map(([u]) => u));
+      this.geciken = this.geciken.filter((x) => x !== mal);
+      for (const [u, n] of l) {
+        this.bekleyen.push([u, n]);
+        if (this.a.yer !== null) this.bolumsuzMal.add(u);
+      }
+      this.yazdi(`çıkış #${id} tamamlandı`);
+      this.art("hazırlanıp sonra tamamlanan çıkış");
+      await this.kasaTuru();
+    };
   }
   private async olay() {
     this.gec(8);
@@ -193,12 +259,12 @@ export class Benzetim {
       this.o.kasa.oyna(null, u, this.saat.an, 1);
       return this.yazdi(`iade ${u} (${this.ad(alan)})`);
     }
-    if (z < 0.85) return this.mal([...new Set([u, this.sec(this.a.urunler)])].map((x): [number, number] => [x, 1 + this.n(5)]), alan);
+    if (z < 0.85) return void (await this.mal([...new Set([u, this.sec(this.a.urunler)])].map((x): [number, number] => [x, 1 + this.n(5)]), alan));
     const l = this.a.urunler.filter((x) => this.raf.get(x)![alan] > 0);
     if (!l.length) return;
     const c = this.sec(l);
     const k = this.raf.get(c)![alan];
-    return this.mal([[c, -(1 + this.n(k))]], alan);
+    await this.mal([[c, -(1 + this.n(k))]], alan);
   }
   private async olaylar(k: number) {
     for (let i = this.n(k + 1); i > 0; i--) await this.olay();
@@ -272,22 +338,39 @@ export class Benzetim {
     const { id } = await b.belgeAc(kisi, sube, { tur: "sayim", kapsam: "bolum", bolumler: [...idler.values()], ...yer }, db);
     await this.acildi(id);
     this.gec(1);
+    const gercek = new Map<number, boolean>();
+    const gezilen = new Set<number>();
+    this.kay(gezilen, alanlar);
     for (const x of alanlar) {
       const l = this.gez(x, idler.get(x));
+      gezilen.add(x);
       if (l.length) await this.okut(id, l);
       else await bs.sayimBolumleriniYaz(kisi, id, { durumlar: [{ id: idler.get(x)!, durum: "bos" }] }, db);
       this.yazdi(`bölüm sayımı #${id} ${this.ad(x)}: ${l.map((q) => `${q.u}:${q.n}`).join(" ")}`);
+      this.kay(gezilen, alanlar);
+      if (this.geciken.length) await this.gecikenler(0.3, gercek);
     }
     this.gec(1);
     await b.sayimiBitir(kisi, id, db);
+    if (this.geciken.length) await this.gecikenler(0.3, gercek);
     await this.kasaTuru();
+    await this.gecikenler(1, gercek);
     const once = this.sapmalar();
     const sorulan = new Set<number>();
     for (let i = 0; (await this.belge(id)).durum !== "uygulandi"; i++) {
-      if (i > 6) throw new Error(`#${id} uygulanmadı`);
-      const { durum, surum } = await this.belge(id);
-      if (durum === "incelemede") {
+      if (i > (this.a.gec ? 14 : 6)) throw new Error(`#${id} uygulanmadı`);
+      if ((await this.belge(id)).durum === "incelemede") {
+        await this.belgeleriYanitla(id, gercek);
+        if ((await this.belge(id)).durum !== "incelemede") {
+          await this.kasaTuru();
+          continue;
+        }
+        const { surum } = await this.belge(id);
         const o = (await bs.bolumOnayiOku(kisi, id, sube, db))!;
+        if (kasayiBekleyen(o.sonraki)) {
+          await this.kasaTuru();
+          continue;
+        }
         const bas = onayiHesapla(o.satirlar, {}, o.tamami);
         const yeniden = bas.filter((x) => x.sonuc?.durum === "yeniden").map((x) => x.urunId);
         if (yeniden.length) {
@@ -311,7 +394,13 @@ export class Benzetim {
         // "Başka bölümde de kayıtlı, toplamı artıyor": onaylayan ürün listesini işaretler
         for (const x of son) if (x.sonuc?.baskaYerde.length) sorulan.add(x.urunId);
         const { isaretler } = bolumOnayBulgulari(son, { onceki: new Map(o.onceki), telefonlar: o.telefonlar, yolda: o.yolda, bilinmeyenler: [] });
-        await b.sayimiOnayla(kisi, id, { sayilmayanlar: "degistirme", surum, bakilan: isaretler, bolum: c as Parameters<typeof b.sayimiOnayla>[2]["bolum"] }, db);
+        try {
+          await b.sayimiOnayla(kisi, id, { sayilmayanlar: "degistirme", surum, bakilan: isaretler, bolum: c as Parameters<typeof b.sayimiOnayla>[2]["bolum"] }, db);
+        } catch (e) {
+          // Satırlar yeni belgeyle yenilendi, sayım kasaya döndü ya da bulunmayan malın belgesi kasada: ekran yeniden okunur
+          if (!this.a.gec || !(e instanceof Error) || !/yenilendi|kasaya gitti|kasayı bekliyor|yeniden yükleyin/.test(e.message)) throw e;
+          this.art("onayı bekleten");
+        }
       }
       if (this.a.yer === null && this.olur(0.2)) this.sat(this.sec(this.a.urunler));
       await this.kasaTuru();
@@ -324,6 +413,24 @@ export class Benzetim {
       else {
         this.art("bölüm sayımında sorulmadan bozulan");
         this.hata(`bölüm sayımı #${id} doğru stoğu bozdu (${this.sapma(u)})`, u);
+      }
+    }
+  }
+  /** Onaylayan malın ne zaman yer değiştirdiğini bilir; bilinmeyen belge okutmadan sonra tamamlandığı gün işlemiştir */
+  private async belgeleriYanitla(id: number, gercek: ReadonlyMap<number, boolean>) {
+    const { bs, db, sube, kisi } = this.o;
+    const { sayimBelgesiniYanitla } = await import("../../src/server/perakende/sayim-belgeleri");
+    for (;;) {
+      const x = (await bs.bolumOnayiOku(kisi, id, sube, db))?.sonraki.find((q) => q.icinde === null);
+      if (!x) return;
+      this.art("sorulan belge");
+      const icinde = gercek.get(x.id) ?? kasaninYaniti(x.giris);
+      this.yazdi(`  belge #${x.id} içinde mi: ${icinde ? "evet" : "hayır"}`);
+      try {
+        await sayimBelgesiniYanitla(kisi, id, { belge: x.id, icinde, surum: (await this.belge(id)).surum }, db);
+      } catch (e) {
+        if (!(e instanceof Error) || !/kasaya gitti/.test(e.message)) throw e;
+        return;
       }
     }
   }
@@ -360,12 +467,60 @@ export class Benzetim {
 
   // ---------------------------------------------------------------- Toplama
 
-  private girdi(ayni: [number, number, "ayni" | "ayri"][], secilmeyen: [number, "gecerli" | "yoksay"][], fisler: [number, "yerine" | "gelen"][]) {
-    return { secilen: this.sayimlar.filter((x) => !x.yanlis).map((x) => ({ belge: x.id, ad: x.ad })), ayni, fisler, secilmeyen };
+  private girdi(ayni: [number, number, "ayni" | "ayri"][], secilmeyen: [number, "gecerli" | "yoksay"][], fisler: ToplamaGirdisi["fisler"]) {
+    return { secilen: this.secilir().map((x) => ({ belge: x.id, ad: x.ad })), ayni, fisler, secilmeyen };
+  }
+  /** Toplamaya seçilenler; null: hepsi */
+  private yalniz: ReadonlySet<number> | null = null;
+  private secilir = () => this.sayimlar.filter((x) => !x.yanlis && (this.yalniz?.has(x.id) ?? true));
+  /**
+   * Belgenin doğru yanıtı, ekrandaki gibi: önceki toplamadan hazır gelen durur, yanıt yalnız istenirse verilir. Ürünleri ayrılıyorsa
+   * belgeninki rastgele biri, ona uymayan ürünler işaretlenir
+   */
+  private fisYaniti(x: { belge: number; urunler: readonly SorulanUrun[] }, tasinan: ToplamaGirdisi["fisler"]): ToplamaGirdisi["fisler"][number] {
+    const urunler = x.urunler.map((u) => u.urunId);
+    const icinde = (u: number) => !!this.fisler.get(x.belge)?.has(u);
+    const uymayan = (f: ToplamaGirdisi["fisler"][number]) => urunler.filter((u) => ((f[1] === "yerine") !== !!f[2]?.includes(u)) !== icinde(u));
+    const eski = tasinan.find((f) => f[0] === x.belge);
+    if (eski && !yeniSorulanlar(eski, x.urunler).length) {
+      this.art("hazır gelen yanıt");
+      for (const u of uymayan(eski)) this.hata(`#${x.belge} yanıtı kendiliğinden döndü: ${JSON.stringify(eski)}`, u);
+      return eski;
+    }
+    if (eski) this.art("yeniden sorulan belge");
+    const [var_, yok] = [urunler.some(icinde), !urunler.every(icinde)];
+    if (var_ && yok) this.art("ürün ürün yanıt");
+    const yanit = var_ && (!yok || this.olur(0.5)) ? "yerine" : "gelen";
+    const bos: EkranSecimi = { secilen: [], bolumler: {}, ayni: [], fisler: eski ? [eski] : [], secilmeyen: [] };
+    const s = yanitla(bos, { soru: "fis", belge: x.belge, yanit, urunler: x.urunler });
+    return uymayan(s.fisler[0]).reduce((s, urun) => yanitla(s, { soru: "fisUrunu", belge: x.belge, urun }), s).fisler[0];
+  }
+  /** Sayımların bir kısmı toplanır: kalanı unutulmuş ya da henüz sayılmamış gibidir */
+  private async parcaliTopla() {
+    const l = this.sayimlar.filter((x) => !x.yanlis);
+    // Açılan bölümler sonraki toplamanın adlarıyla çakışmasın
+    for (const x of l) x.ad = this.ad(x.alan);
+    this.yalniz = new Set(l.filter(() => this.olur(0.6)).map((x) => x.id));
+    if (this.yalniz.size && this.yalniz.size < l.length) {
+      await this.kasaTuru();
+      const { o, g } = await this.onizle();
+      if (o.yazilacak) {
+        const { id } = await this.o.st.toplamayiYaz(this.o.kisi, this.o.sube, this.a.yer, g, o.oz, this.o.db);
+        this.yazdi(`parçalı toplama #${id}: ${[...this.yalniz].join(" ")} ${JSON.stringify(g.fisler)}`);
+        this.art("parçalı toplama");
+        if (this.olur(0.3)) await this.o.b.belgeyiIptalEt(this.o.kisi, id, "Eksik seçildi", this.o.db);
+        for (let i = 0; i < 8 && !["uygulandi", "iptal"].includes((await this.belge(id)).durum); i++) {
+          await this.o.kasa.tur();
+          this.gec(1);
+        }
+      }
+    }
+    this.yalniz = null;
   }
   /** Bütün soruların doğru yanıtıyla önizleme */
   private async onizle() {
     const alanOf = new Map(this.sayimlar.map((x) => [x.id, x.alan]));
+    const tasinan = (await this.o.st.toplamaEkrani(this.o.kisi, this.o.sube, this.a.yer, { ad: (n) => `${n}. bölüm`, dil: "tr" }, this.o.db)).baslangic.fisler;
     let g = this.girdi([], [], []);
     for (let i = 0; i < 6; i++) {
       const o = await this.o.st.toplamaOnizle(this.o.kisi, this.o.sube, this.a.yer, g, this.o.db);
@@ -376,9 +531,9 @@ export class Benzetim {
       }
       // Aynı alanın başka adla yazılmış sayımı sorulmadıysa kişi adını düzeltir
       let duzeldi = false;
-      for (const x of this.sayimlar) {
-        const son = this.sayimlar.findLast((q) => q.alan === x.alan && !q.yanlis)!;
-        if (x.yanlis || x.ad === son.ad || o.sorular.ayni.some((q) => q.eski === x.id && alanOf.get(q.yeni) === x.alan)) continue;
+      for (const x of this.secilir()) {
+        const son = this.secilir().findLast((q) => q.alan === x.alan)!;
+        if (x.ad === son.ad || o.sorular.ayni.some((q) => q.eski === x.id && alanOf.get(q.yeni) === x.alan)) continue;
         x.ad = son.ad;
         duzeldi = true;
       }
@@ -390,7 +545,7 @@ export class Benzetim {
       g = this.girdi(
         o.sorular.ayni.map((x) => [x.eski, x.yeni, alanOf.get(x.eski) === alanOf.get(x.yeni) ? "ayni" : "ayri"]),
         o.sorular.secilmeyen.map((x) => [x.belge, this.sayimlar.some((q) => q.id === x.belge && q.yanlis) ? "yoksay" : "gecerli"]),
-        o.sorular.fisler.map((x) => [x.belge, this.fisler.get(x.belge)!]),
+        o.sorular.fisler.map((x) => this.fisYaniti(x, tasinan)),
       );
     }
     throw new Error("sorular bitmedi");
@@ -408,9 +563,11 @@ export class Benzetim {
       const eksik = -once.get(x.urunId)!;
       this.art(x.grup === null ? "kesin" : "kesin değil");
       if (x.grup === null && x.fark !== eksik) this.hata(`önizleme kesin dedi, tutmuyor (yazacağı ${x.fark}, gereken ${eksik})`, x.urunId);
-      if (x.grup !== null && (eksik < x.fark || eksik > x.enCokFark)) {
+      // Sayım sürerken mal girip çıktıysa ekran üst sınır yazmaz; en az yine tutar
+      const ustunde = eksik > x.enCokFark && !x.nedenler.includes("sayimda_mal");
+      if (x.grup !== null && (eksik < x.fark || ustunde)) {
         this.art("aralığın dışında");
-        if (eksik > x.enCokFark || x.grup !== "ayni_yer") this.hata(`gerçek aralığın dışında (${x.fark}…${x.enCokFark}, gereken ${eksik}, ${x.nedenler.join(",")})`, x.urunId);
+        if (ustunde || x.grup !== "ayni_yer") this.hata(`gerçek aralığın dışında (${x.fark}…${x.enCokFark}, gereken ${eksik}, ${x.nedenler.join(",")})`, x.urunId);
       }
     }
     if (!o.yazilacak) {
@@ -490,6 +647,19 @@ export class Benzetim {
 
   // ---------------------------------------------------------------- Bir yerin hayatı
 
+  /**
+   * Teslimatın bir kısmı rafa konup sayılır (sayım sonra iptal edilir), kalanı sayımdan sonra açık bir rafa gider; belge en son
+   * tamamlanır. Dönen: sayım
+   */
+  private async karisikTeslimat(alan: number): Promise<number | null> {
+    const l = this.a.urunler.filter(() => this.olur(0.5)).map((u): [number, number] => [u, 1 + this.n(5)]);
+    const icinde = new Set(l.map(([u]) => u).filter(() => this.olur(0.5)));
+    for (const [u, n] of l) if (icinde.has(u)) this.raf.get(u)![alan] += n;
+    const id = await this.tamSay([alan], { iptal: true });
+    if (l.length) await this.mal(l, this.sec(this.acikAlan()), { raftaydi: icinde });
+    return id;
+  }
+
   async yasa() {
     const { alan, urunler } = this.a;
     for (const u of urunler) {
@@ -510,15 +680,23 @@ export class Benzetim {
         const y = await this.tamSay([x], { yanlis: true });
         if (y) this.sayimlar.push({ id: y, alan: x, yanlis: true, ad: "" });
       }
-      const id = await this.tamSay([x], this.olur(0.12) ? { iptal: true } : {});
+      const tamamla = this.a.hazir && this.olur(0.5) ? await this.hazirla() : null;
+      const id = this.a.karisik && this.olur(0.4) ? await this.karisikTeslimat(x) : await this.tamSay([x], this.olur(0.12) ? { iptal: true } : {});
+      await tamamla?.();
       if (id) this.sayimlar.push({ id, alan: x, yanlis: false, ad: this.olur(0.5) ? this.ad(x) : `${this.ad(x)} ${"xyzwqvk"[this.sayimlar.length % 7]}` });
       if (this.olur(0.12)) {
         // Sayımın ezdiği stoğun yerine düzeltme fişi; kimi zaman gerçekten gelen mal
         const u = this.sec(urunler);
-        await this.mal([[u, 1 + this.n(4)]], this.sec(this.acikAlan()), { duzeltme: this.olur(0.5) ? "yerine" : "gelen" });
+        const [adet, yeri, eksikti] = [1 + this.n(4), this.sec(this.acikAlan()), this.olur(0.5)];
+        await this.mal([[u, adet]], yeri, { duzeltme: true, raftaydi: new Set(eksikti ? [u] : []) });
+      }
+      if (this.a.karisik && this.olur(0.3)) {
+        const l = urunler.filter(() => this.olur(0.4)).map((u): [number, number] => [u, 1 + this.n(4)]);
+        if (l.length) await this.mal(l, this.sec(this.acikAlan()), { duzeltme: true, raftaydi: new Set(l.map(([u]) => u).filter(() => this.olur(0.5))) });
       }
     }
     await this.olaylar(3);
+    if (this.a.parcali) await this.parcaliTopla();
     await this.topla(this.olur(0.15) ? "iptal" : this.olur(0.15) ? "geri" : "duz");
     // Aynı alanın adı artık tek: sonraki toplamalar onunla
     for (const x of this.sayimlar) if (!x.yanlis) x.ad = this.ad(x.alan);

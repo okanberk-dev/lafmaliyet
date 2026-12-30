@@ -3,7 +3,9 @@
 // - soru yanıtlanınca okutma kutusu aynı kutu kalır (dinleyicileri ve odağı kaybolmaz), yalnız kamera düğmesi bekler;
 // - yalnız tek bölümle açılmış sayımın bölümü kendiliğinden seçilir; seçili bölüm sayımdan çıkınca ötekine geçilmez, sorulur;
 // - "Bitti" denen bölüm hemen bırakılır, sayfa yenilenince geri gelmez;
-// - geç gelen yanıt sonradan yapılan seçimi değiştirmez, yanıt beklerken bölüm seçilebilir.
+// - geç gelen yanıt sonradan yapılan seçimi değiştirmez, yanıt beklerken bölüm seçilebilir;
+// - bölüm adı yazılmaz: yeni bölümün adını sistem verir, bağlantı yokken de hemen seçilir ve okutma ona yazılır; iç depoya mal
+//   kabulde de.
 // Akışın tamamı gerçek tarayıcıda: scripts/magaza-bolum-sayimi-e2e.ts ve scripts/magaza-bolumleri-e2e.ts. Çalıştırma: npx tsx --test tests/bolum-sayimi-okutma-ekrani.test.ts
 
 import assert from "node:assert/strict";
@@ -12,8 +14,11 @@ import { join } from "node:path";
 import { before, beforeEach, test } from "node:test";
 
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { createContext, isValidElement, type ComponentProps, type Context, type ReactElement, type ReactNode } from "react";
+import { createContext, isValidElement, useEffect, type ComponentProps, type Context, type ReactElement, type ReactNode } from "react";
 
+import { sonucuBildir } from "../src/components/barkod/geri-bildirim";
+import { okunamadiMetni } from "../src/lib/barkod/metin";
+import type { IslemSonucu } from "../src/lib/barkod/okutma";
 import type { SayimBolumDurumu, SayilanBolumler } from "../src/lib/perakende/bolum-sayimi";
 
 import { sahne, sahteOrtam, yazi, type Sahne } from "./helpers/kanca-sahnesi";
@@ -31,16 +36,22 @@ let varsayilan: number | null = null;
 let gonderilen: unknown[] = [];
 /** Bölüm yazımının yanıtı bu söz tutulunca gelir */
 let yanitSozu: Promise<unknown> = Promise.resolve();
-let yazimSonucu: { ok: boolean; error?: string } = { ok: true };
+let yazimSonucu: { ok: boolean; error?: string; kesin?: true } = { ok: true };
 /** Okutmalar sunucuya ulaşmıyor */
 let agYok = false;
-/** Yeni bölüm adı: sunucuya sorulanlar, yanıtın sözü ve yanıt ("yok": bağlantı kesik) */
+/** Yeni bölüm: sunucuya sorulanlar, yanıtın sözü ve yanıt ("yok": bağlantı kesik) */
 let adlar: unknown[] = [];
 let adSozu: Promise<unknown> = Promise.resolve();
 let adSonucu: "ok" | "yok" | { ok: false; error: string; kesin: true } = "ok";
+/** Numarası sorulan ama adı sonradan değişmiş kayıtlı bölüm */
+let adiDegisen: number | null = null;
 const depo = new Map<string, unknown>();
 const yerel = new Map<string, string>();
-let okuyucu: { onOkut: (x: { kod: string }) => unknown };
+let okuyucu: { onOkut: (x: { kod: string }) => unknown; etkin: boolean; bekletilen?: unknown };
+/** Kutu ve okuyucu dinlemeye başlayınca (sayfa hazır olmadan okutulanlar o an gelir) */
+let dinleyince: () => void = () => {};
+/** Sözlüğün sunucudan yanıtı bu söz tutulunca gelir */
+let sozlukSozu: Promise<unknown> = Promise.resolve();
 const AD: Record<number, string> = { 1: "Shelf A", 2: "Shelf B", 3: "Shelf C" };
 
 const sayimVerisi = (): SayilanBolumler => ({
@@ -75,25 +86,32 @@ before(async () => {
         if (adSonucu === "yok") throw new TypeError("Failed to fetch");
         return adSonucu;
       }
+      if (adiDegisen !== null) {
+        sunucu.set(adiDegisen, "sayiliyor");
+        return { ok: true, data: { id: adiDegisen, ad: AD[adiDegisen], durum: "var" } };
+      }
       AD[9] = ad;
       sunucu.set(9, "sayiliyor");
       return { ok: true, data: { id: 9, ad, durum: "eklendi" } };
     },
-    magazaDepoBolumuKaydet: async (_s: string, _y: number | null, g: { id: number; ad: string }) => {
-      if (g.ad === "Shelf B") return { ok: false, error: "This store already has a section with this name" };
-      AD[g.id] = g.ad;
-      return { ok: true, data: g };
-    },
   });
   sahte(src("server/actions/stok-belgesi.ts"), {});
   sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
-  sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: typeof okuyucu) => void (okuyucu = o) });
+  sahte(src("components/barkod/use-barkod-okuyucu.ts"), {
+    useBarkodOkuyucu: (o: typeof okuyucu) => {
+      okuyucu = o;
+      useEffect(() => {
+        if (o.etkin) dinleyince();
+      }, [o.etkin]);
+    },
+  });
   sahte(src("components/magaza/sayim-depo.ts"), {
     cihazKimligi: () => "tel-0123456789abcdef0001",
     depoAc: async () => ({ oku: async (k: string) => depo.get(k), yaz: async (k: string, v: unknown) => void depo.set(k, v), degistir: async (k: string, fn: (v: unknown) => unknown) => (depo.set(k, fn(depo.get(k))), depo.get(k)) }),
   });
   sahte(src("components/magaza/sayim-gonder.ts"), {
     sayimIstegi: async (adres: string) => {
+      if (!adres.includes("belge=")) await sozlukSozu;
       if (agYok || !adres.includes("belge=")) return { ok: false, status: 503, headers: new Headers(), json: async () => ({}) };
       return { ok: true, status: 200, headers: new Headers(), json: async () => ({ belge: belge(), ozet: { urun: 0, adet: 0 }, urunler: [], bilinmeyenler: [], kapsamUrun: null, son: [], ...bolumluk() }) };
     },
@@ -107,10 +125,11 @@ beforeEach(() => {
     [1, "sayiliyor"],
     [2, "sayiliyor"],
   ]);
-  [adlar, adSozu, adSonucu] = [[], Promise.resolve(), "ok"];
-  AD[1] = "Shelf A";
+  [adlar, adSozu, adSonucu, adiDegisen] = [[], Promise.resolve(), "ok", null];
   yerel.clear();
   depo.clear();
+  dinleyince = () => {};
+  sozlukSozu = Promise.resolve();
 });
 
 const otur = async () => {
@@ -140,6 +159,9 @@ const yenidenOku = async (s: S) => {
 };
 const KIMLIK = "asilpos.sayim.bolum-id:31";
 const AN = "asilpos.sayim.son-okutma:31";
+
+/** Telefonun kuyruğundaki okutmaların bölümü */
+const bekleyenBolumler = () => [...depo.values()].flatMap((x) => ((x as { bekleyen?: { olay?: { bolumId?: number } }[] }).bekleyen ?? []).map((o) => o.olay?.bolumId));
 
 /** Kutunun ağaçtaki yeri: React aynı yerdeki aynı öğeyi korur */
 function yeri(n: ReactNode, yol = ""): string | null {
@@ -320,133 +342,403 @@ test("saklanan seçim: yarım saat içinde geri gelir, sayımdan çıkmış böl
   kapat();
 });
 
-// ---------------------------------------------------------------- Bölüm adı yazmak
+// ---------------------------------------------------------------- Yeni bölüm: adını sistem verir
 
-const YER: Partial<Props> = { yer: { depoId: null, adlar: [{ id: 1, ad: "Shelf A" }, { id: 2, ad: "Shelf B" }, { id: 7, ad: "Old corner", arsiv: true }], oneriler: ["Top shelf"] } };
-type Adlar = { hepsi: { id: number; ad: string; arsiv?: boolean }[]; oneriler: string[]; onAcik: (acik: boolean) => void; okutma?: string | null; onYeni: (ad: string) => string | null; onVar: (b: { id: number; ad: string }) => void; onDuzelt?: (id: number, ad: string) => Promise<string | null> };
-const adlariOf = (s: S) => s.bul((e) => !!e.props.adlar && "onSec" in e.props)[0].props.adlar as Adlar;
+/** Yerin arşivdeki ya da adı değişmiş "Section 1" ve "Section 2"si var: sıradaki 3 */
+const YER: Partial<Props> = { yer: { depoId: null, numaralar: { dolu: [1, 2], ayrilan: [] } } };
+type Yeni = { adlar: string[]; onSec: (ad: string) => void };
+const yeniOf = (s: S) => s.bul((e) => !!e.props.yeni && "onSec" in e.props)[0]?.props.yeni as Yeni;
 const kuyruk = () => [...depo.values()].flatMap((v) => ((v as { bekleyen?: Record<string, unknown>[] } | undefined)?.bekleyen ?? []).map((x) => (x.olay ?? x) as { barkod: string; bolum: string | null; bolumId?: number | null }));
 const okut = async (kod: string) => {
   okuyucu.onOkut({ kod });
   await otur();
 };
-const uyari = (s: S) => s.bul((e) => "data-sayim-uyari" in e.props).map((e) => yazi(e)).join();
 const notu = (s: S) => s.bul((e) => "data-bolum-notu" in e.props).map((e) => yazi(e)).join();
+/** Sayfada ve kamera penceresinde sayanın yazabileceği ya da düzeltebileceği bir bölüm adı */
+const adYazilir = (s: S) => s.bul((e) => "adlar" in e.props || "onKaydet" in e.props || "onDuzelt" in e.props || "data-yeni-bolum-formu" in e.props).length;
 
-test("yeni ad hemen seçilir, sonraki okutma ona yazılır: sunucu yanıt vermeden adıyla, verince numarasıyla", async () => {
+test("yeni bölüm hemen seçilir, sonraki okutma ona yazılır: sunucu yanıt vermeden adıyla, verince numarasıyla", async () => {
   let birak = () => {};
   adSozu = new Promise<void>((r) => (birak = r));
   agYok = true;
   const { s, kapat } = await ac(YER);
   assert.equal(secili(s), "soruyor");
-  assert.equal(adlariOf(s).onYeni("Aisle 9"), null);
+  assert.deepEqual([yeniOf(s).adlar, adYazilir(s)], [["Section 3"], 0], "tek düğme, sıradaki numara; ad yazılmaz");
+  yeniOf(s).onSec("Section 3");
   // Yanıt beklenmeden, aynı anda okutma gelir
   okuyucu.onOkut({ kod: "8690000000017" });
   await otur();
-  assert.deepEqual(kuyruk().map((x) => [x.barkod, x.bolum, x.bolumId]), [["8690000000017", "Aisle 9", null]]);
+  assert.deepEqual(kuyruk().map((x) => [x.barkod, x.bolum, x.bolumId]), [["8690000000017", "Section 3", null]]);
   assert.ok((secili(s) as number) < 0, "geçici kimlik");
-  assert.equal(secici(s)!.ad, "Aisle 9");
-  assert.deepEqual(adlar, [[null, "Aisle 9", 31]]);
+  assert.equal(secici(s)!.ad, "Section 3");
+  assert.deepEqual(yeniOf(s).adlar, ["Section 4"], "bekleyen numara yeniden önerilmez");
+  assert.deepEqual(adlar, [[null, "Section 3", 31]]);
   agYok = false;
   birak();
   await otur();
-  assert.equal(secili(s), 9, "numarası gelince aynı bölüm seçili kalır");
-  assert.equal(secici(s)!.ad, "Aisle 9");
-  assert.match(notu(s), /Aisle 9/);
+  assert.equal(secili(s), 9, "kimliği gelince aynı bölüm seçili kalır");
+  assert.match(notu(s), /“Section 3” added and selected/);
+  assert.deepEqual(yeniOf(s).adlar, ["Section 4"]);
   agYok = true;
   await okut("8690000000024");
-  assert.deepEqual(kuyruk().filter((x) => x.barkod === "8690000000024").map((x) => [x.bolum, x.bolumId]), [["Aisle 9", 9]]);
+  assert.deepEqual(kuyruk().filter((x) => x.barkod === "8690000000024").map((x) => [x.bolum, x.bolumId]), [["Section 3", 9]]);
   kapat();
 });
 
-test("ad alanı açıkken okutma yazılmaz, nedeni alanın içinde yazar (pencerenin arkasında değil); alan kapanınca yazılır", async () => {
+test("numarası verilmiş bölümün adı bu arada değişmişse o bölüm seçilir: ne okutma kaybolur ne ad yeniden sorulur", async () => {
+  adiDegisen = 3;
+  const { s, kapat } = await ac(YER);
+  yeniOf(s).onSec("Section 3");
+  await otur();
+  await otur();
+  assert.deepEqual([secili(s), secici(s)!.ad], [3, "Shelf C"]);
+  assert.equal(yerel.get("asilpos.sayim.yeni-bolum:31") ?? "[]", "[]", "bekleyen ad kalmaz");
+  agYok = true;
+  await okut("8690000000017");
+  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Shelf C", 3]]);
+  kapat();
+});
+
+test("bölüm seçilmeden okutma yazılmaz ve hata sesi çalar; önce bölüm seçilmesi söylenir", async () => {
   agYok = true;
   const { s, kapat } = await ac(YER);
+  assert.equal((okuyucu as unknown as { almaz: () => boolean }).almaz(), true);
+  await okut("8690000000017");
+  assert.deepEqual(kuyruk(), []);
+  assert.match(s.bul((e) => "data-sayim-uyari" in e.props).map((e) => yazi(e)).join(), /Not recorded: choose the section you're counting first/);
   soru(s)!.onSec(1);
   await otur();
-  adlariOf(s).onAcik(true);
-  assert.equal((okuyucu as unknown as { almaz: () => boolean }).almaz(), true, "hata tonu çalar");
-  await okut("8690000000017");
-  assert.deepEqual(kuyruk(), [], "eski bölüme de yazılmaz");
-  assert.match(adlariOf(s).okutma ?? "", /Not recorded: save the section name first, then scan again/);
-  assert.equal(uyari(s), "", "aynı cümle sayfada ikinci kez yazılmaz");
-  adlariOf(s).onAcik(false);
-  assert.equal(adlariOf(s).okutma ?? null, null, "alan yeniden açılınca eski uyarı durmaz");
-  adlariOf(s).onAcik(true);
-  (okuyucu as unknown as { onHata: (h: { kod: string; neden: string }) => void }).onHata({ kod: "8690000000018", neden: "saglama" });
-  assert.match(adlariOf(s).okutma ?? "", /Not recorded/, "okunamayan kod da alanda söylenir");
-  adlariOf(s).onAcik(false);
   await okut("8690000000017");
   assert.deepEqual(kuyruk().map((x) => x.bolumId), [1]);
   kapat();
 });
 
-test("bağlantı yokken: ad telefonda durur, sayfa yenilenince de seçilidir; reddedilen ad bırakılır ve söylenir", async () => {
+test("bölüm listesi açıkken okutma eski bölüme yazılmaz: hata sesi, nedeni listenin üstünde; kapanınca sürer", async () => {
+  agYok = true;
+  const { s, kapat } = await ac(YER);
+  soru(s)!.onSec(1);
+  await otur();
+  const liste = () => secici(s) as unknown as { onAcik: (acik: boolean) => void; uyari: string | null };
+  const almaz = () => (okuyucu as unknown as { almaz: () => boolean }).almaz();
+  liste().onAcik(true);
+  await otur();
+  assert.equal(almaz(), true);
+  await okut("8690000000017");
+  assert.deepEqual([kuyruk(), liste().uyari], [[], "Not recorded: choose the section first, then scan again"]);
+  liste().onAcik(false);
+  await otur();
+  assert.deepEqual([almaz(), secili(s)], [false, 1]);
+  await okut("8690000000017");
+  assert.deepEqual([kuyruk().map((x) => x.bolumId), liste().uyari], [[1], null]);
+
+  // "Bölüm ekle" penceresi ve kamera penceresinin listesi de aynı kuralda; biri kapanınca öbürü hâlâ açıksa okutma yazılmaz
+  (kart(s) as unknown as { onEkle: () => void }).onEkle();
+  await otur();
+  const pencere = () => s.tek((e) => "onKapat" in e.props && "hata" in e.props && "onSec" in e.props).props as unknown as ReturnType<typeof liste>;
+  const kameraListesi = () => (kutu(s).kameraGorunumu as { secim: { liste: (kapat: () => void) => Oge } }).secim.liste(() => {}).props as unknown as ReturnType<typeof liste>;
+  for (const acilan of [pencere, kameraListesi]) {
+    liste().onAcik(true);
+    acilan().onAcik(true);
+    liste().onAcik(false);
+    await otur();
+    await okut("8690000000024");
+    assert.deepEqual([almaz(), kuyruk().length, acilan().uyari], [true, 1, "Not recorded: choose the section first, then scan again"]);
+    acilan().onAcik(false);
+    await otur();
+    assert.equal(almaz(), false);
+  }
+  kapat();
+});
+
+test("ardı ardına iki yeni bölüm: ilkinin geç gelen yanıtı ikincisini ilkine çevirmez", async (t) => {
+  let birak = () => {};
+  const beklet = () => (adSozu = new Promise<void>((r) => (birak = r)));
+  beklet();
+  const { s, kapat } = await ac(YER);
+  yeniOf(s).onSec("Section 3");
+  await otur();
+  // Okutma bölümü yanıttan önce açtı, ekran kimliğini sunucudan yeniden okuyunca öğrendi
+  AD[9] = "Section 3";
+  sunucu.set(9, "sayiliyor");
+  const simdi = Date.now;
+  t.after(() => void (Date.now = simdi));
+  let gecen = 0;
+  const yenidenOkunur = async () => {
+    Date.now = () => simdi() + (gecen += 60_000);
+    document.dispatchEvent(new Event("visibilitychange"));
+    await otur();
+  };
+  await yenidenOkunur();
+  assert.equal(secili(s), 9);
+  birak();
+  await otur();
+  // İkinci bölümün yanıtı daha gelmeden ekran bir kez daha okunur
+  beklet();
+  yeniOf(s).onSec("Section 4");
+  await otur();
+  await yenidenOkunur();
+  assert.deepEqual([(secili(s) as number) < 0, secici(s)!.ad], [true, "Section 4"]);
+  agYok = true;
+  await okut("8690000000024");
+  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Section 4", null]]);
+  kapat();
+});
+
+test("bağlantı yokken: bölüm telefonda durur, sayfa yenilenince de seçilidir; reddedilen bölüm bırakılır ve söylenir", async () => {
   adSonucu = "yok";
   agYok = true;
   const ilk = await ac(YER);
-  adlariOf(ilk.s).onYeni("Aisle 9");
+  yeniOf(ilk.s).onSec("Section 3");
   await okut("8690000000017");
   assert.match(notu(ilk.s), /will be saved when the connection is back/);
   ilk.kapat();
   const { s, kapat } = await ac(YER);
-  assert.equal(secici(s)?.ad ?? "soruyor", "Aisle 9");
+  assert.equal(secici(s)?.ad ?? "soruyor", "Section 3");
+  assert.deepEqual(yeniOf(s).adlar, ["Section 4"]);
   await okut("8690000000024");
-  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Aisle 9", null], ["Aisle 9", null]]);
+  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Section 3", null], ["Section 3", null]]);
   kapat();
 
-  adSonucu = { ok: false, error: "This looks like a barcode. Enter the section name", kesin: true };
+  adSonucu = { ok: false, error: "The section was not found", kesin: true };
   agYok = false;
   const red = await ac(YER);
   await otur();
-  assert.equal(secili(red.s), "soruyor", "reddedilen ad seçili kalmaz");
+  assert.equal(secili(red.s), "soruyor", "reddedilen bölüm seçili kalmaz");
   assert.equal(yerel.get("asilpos.sayim.yeni-bolum:31") ?? "[]", "[]");
   red.kapat();
 });
 
-test("kayıtlı ad seçilir: sayımdaysa hemen, değilse adıyla katılır; adı düzeltmek yalnız yetkilide ve bekleyen okutma gittikten sonra", async () => {
+test("önceki sürümde yazılmış özel ad telefonda bekliyorsa bugünkü gibi sürer", async () => {
+  yerel.set("asilpos.sayim.yeni-bolum:31", JSON.stringify([{ id: -1, ad: "Till side" }]));
+  yerel.set(KIMLIK, "-1");
+  yerel.set(AN, String(Date.now()));
   agYok = true;
-  const { s, kapat } = await ac({ ...YER, yetkili: true });
-  assert.deepEqual(adlariOf(s).hepsi.map((b) => [b.id, !!b.arsiv]), [[1, false], [2, false], [7, true], [3, false]]);
-  assert.deepEqual(adlariOf(s).oneriler, ["Top shelf"]);
-  adlariOf(s).onVar({ id: 2, ad: "Shelf B" });
-  await otur();
-  assert.equal(secili(s), 2);
-  assert.match(notu(s), /already exists/);
+  const { s, kapat } = await ac(YER);
+  assert.equal(secici(s)!.ad, "Till side");
   await okut("8690000000017");
-  assert.match((await adlariOf(s).onDuzelt!(1, "Aisle 1"))!, /./, "okutmalar beklerken ad değişmez");
-  assert.equal(AD[1], "Shelf A");
+  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Till side", null]]);
+  assert.deepEqual(adlar[0], [null, "Till side", 31]);
   kapat();
-
-  agYok = false;
-  depo.clear();
-  const iki = await ac({ ...YER, yetkili: true });
-  assert.match((await adlariOf(iki.s).onDuzelt!(1, "Shelf B"))!, /already has a section/);
-  assert.equal(await adlariOf(iki.s).onDuzelt!(1, "Aisle 1"), null);
-  await otur();
-  assert.equal(adlariOf(iki.s).hepsi.find((b) => b.id === 1)!.ad, "Aisle 1");
-  iki.kapat();
-  const personel = await ac(YER);
-  assert.equal(adlariOf(personel.s).onDuzelt, undefined);
-  personel.kapat();
 });
 
-test("kamera penceresinin listesinde de ad yazılır: ad seçilince pencere kapanır, ad düzeltilmez", async () => {
+test("sayımda olmayan kayıtlı bölüm listeden seçilir ve sayıma katılır; adı yetkili de burada değiştiremez", async () => {
   agYok = true;
   const { s, kapat } = await ac({ ...YER, yetkili: true });
-  const g = kutu(s).kameraGorunumu as { secim: { liste: (kapat: () => void) => Oge } };
-  let kapandi = 0;
-  const adlar_ = g.secim.liste(() => void kapandi++).props.adlar as Adlar;
-  assert.equal(adlar_.onDuzelt, undefined);
-  assert.equal(adlar_.onYeni("Aisle 9"), null);
-  await otur();
-  assert.deepEqual([kapandi, secici(s)!.ad], [1, "Aisle 9"]);
+  assert.equal(adYazilir(s), 0);
+  assert.deepEqual((soru(s) as unknown as { eklenebilir: { id: number }[] }).eklenebilir.map((b) => b.id), [3]);
+  soru(s)!.onSec(3);
+  // Kimliği biliniyor: adla gitseydi, adı bu arada değişen bölümün yerine eski adıyla ikinci bir bölüm açılırdı
+  await okut("8690000000017");
+  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [["Shelf C", 3]]);
+  // Katma isteği gitmeden sayım başka telefondan bitirilebilir: bölümü okutmanın kendisi de sayıma katar
+  assert.equal((kuyruk()[0] as { sayimaKat?: true }).sayimaKat, true);
+  assert.deepEqual([gonderilen, adlar], [[{ ekle: [3] }], []]);
   kapat();
 });
 
-test("bölüm adı yalnız sayımda: yeri verilmeyen belgede liste bugünkü gibi", async () => {
+test("sayımda olmayan kayıtlı bölüm bağlantı yokken seçilir, bu arada adı değişir: aynı bölüm kalır", async () => {
+  yanitSozu = Promise.reject(new TypeError("Failed to fetch"));
+  yanitSozu.catch(() => {});
+  agYok = true;
+  const ilk = await ac(YER);
+  soru(ilk.s)!.onSec(3);
+  await okut("8690000000017");
+  assert.deepEqual([secici(ilk.s)!.ad, (secili(ilk.s) as number) < 0], ["Shelf C", true]);
+  assert.match(notu(ilk.s), /will be saved when the connection is back/);
+  ilk.kapat();
+
+  AD[3] = "Back wall";
+  try {
+    [yanitSozu, agYok] = [Promise.resolve(), false];
+    const { s, kapat } = await ac(YER);
+    await otur();
+    await otur();
+    assert.deepEqual([secili(s), secici(s)!.ad, adlar], [3, "Back wall", []], "adla yeni bölüm açılmaz");
+    assert.deepEqual(gonderilen.at(-1), { ekle: [3] });
+    kapat();
+  } finally {
+    AD[3] = "Shelf C";
+  }
+
+  // Bölüm artık sayıma alınamıyor (arşivlendi): seçim bırakılır, nedeni yazar, yeniden denenmez
+  sunucu.delete(3);
+  yazimSonucu = { ok: false, error: "Bu bölüm arşivde: başka bölüm seçin", kesin: true };
+  gonderilen = [];
+  const red = await ac(YER);
+  soru(red.s)!.onSec(3);
+  await otur();
+  await otur();
+  assert.equal(secili(red.s), "soruyor");
+  assert.equal(yerel.get("asilpos.sayim.yeni-bolum:31") ?? "[]", "[]");
+  assert.equal(gonderilen.length, 1);
+  red.kapat();
+});
+
+test("kamera penceresinin listesi sayfadakiyle aynı: yeni bölüm seçilince pencere kapanır, ad yazılmaz", async () => {
+  agYok = true;
+  const { s, kapat } = await ac({ ...YER, yetkili: true });
+  const g = kutu(s).kameraGorunumu as { secim: { secili: string; liste: (kapat: () => void) => Oge } };
+  let kapandi = 0;
+  const liste = g.secim.liste(() => void kapandi++).props;
+  assert.equal("adlar" in liste, false);
+  assert.deepEqual((liste.yeni as Yeni).adlar, ["Section 3"]);
+  (liste.yeni as Yeni).onSec("Section 3");
+  await otur();
+  assert.deepEqual([kapandi, secici(s)!.ad], [1, "Section 3"]);
+  kapat();
+});
+
+test("bölümü olmayan yerin tam sayımında ilk üç bölüm hazır: sayfadaki düğmede ve kamera penceresinde; seçilmeden okutma yine yazılır", async () => {
+  agYok = true;
+  const tam = { ...belge(), kapsam: "tam", bolumSayimi: undefined } as Props["belge"];
+  const { s, kapat } = await ac({ belge: tam, bolumler: undefined, yer: { depoId: 5, numaralar: { dolu: [], ayrilan: [] } } });
+  assert.deepEqual([yeniOf(s).adlar, secici(s)!.ad, adYazilir(s)], [["Section 1", "Section 2", "Section 3"], "No section", 0]);
+  const g = kutu(s).kameraGorunumu as { secim: { secili: string; liste: (kapat: () => void) => Oge } };
+  assert.deepEqual([g.secim.secili, (g.secim.liste(() => {}).props.yeni as Yeni).adlar.length], ["No section", 3]);
+  await okut("8690000000017");
+  assert.equal(kuyruk()[0].bolumId, undefined, "raf notlu sayım bugünkü gibi");
+  yeniOf(s).onSec("Section 2");
+  await okut("8690000000024");
+  assert.deepEqual(kuyruk().filter((x) => x.barkod === "8690000000024").map((x) => [x.bolum, x.bolumId]), [["Section 2", null]]);
+  assert.deepEqual([secici(s)!.ad, yeniOf(s).adlar], ["Section 2", ["Section 1"]]);
+  kapat();
+});
+
+test("bölümü olmayan depoya mal kabul: aynı seçici, hazır bölümler; seçilmeden okutma da yazılır, raf notu kutusu yok", async () => {
+  agYok = true;
+  const mal = { ...belge(), durum: "taslak", kapsam: "tam", bolumSayimi: undefined } as Props["belge"];
+  const { s, kapat } = await ac({ tur: "mal_kabul", belge: mal, bolumler: undefined, yer: { depoId: 5, numaralar: { dolu: [], ayrilan: [] } } });
+  assert.deepEqual([yeniOf(s).adlar, secici(s)!.ad, adYazilir(s)], [["Section 1", "Section 2", "Section 3"], "No section", 0]);
+  assert.equal(s.bul((e) => e.props.id === "raf-notu").length, 0);
+  await okut("8690000000017");
+  yeniOf(s).onSec("Section 1");
+  await okut("8690000000024");
+  assert.deepEqual(kuyruk().map((x) => [x.bolum, x.bolumId]), [[null, undefined], ["Section 1", null]]);
+  assert.deepEqual(adlar, [[5, "Section 1", 31]]);
+  kapat();
+});
+
+test("yeni bölüm yalnız yeri verilen belgede: çıkışta ve transferde liste bugünkü gibi", async () => {
   const { s, kapat } = await ac();
-  assert.equal(s.bul((e) => !!e.props.adlar).length, 0);
+  assert.equal(s.bul((e) => !!e.props.yeni).length, 0);
   assert.equal((soru(s) as unknown as { eklenebilir?: unknown }).eklenebilir, undefined);
   kapat();
 });
+
+// ---------------------------------------------------------------- Sayfa hazır olmadan okutulanlar
+
+const HAVLU = "8680000000013";
+const TEPSI = "8680000000044";
+/** Sağlaması tutmayan kod */
+const BOZUK = "8680000000091";
+/** İşleyiciden çıkan sonuçlar, okuyucunun ve okutma kutusunun ortak yolundan ekrana gelir */
+const gelir = (...kodlar: string[]) => {
+  for (const kod of kodlar) {
+    const o = { kod, kaynak: "metin" as const, zaman: 0, bicim: "ean_13" as const };
+    const x: IslemSonucu = kod === BOZUK ? { tur: "okunamadi", hata: { ...o, neden: "saglama" } } : { tur: "okundu", okutma: o };
+    sonucuBildir(x, okuyucu as Parameters<typeof sonucuBildir>[1]);
+  }
+};
+const bekleyenler = () => [...depo.values()].flatMap((x) => ((x as { bekleyen?: { olay?: { barkod: string; bolumId?: number } }[] }).bekleyen ?? []).map((o) => o.olay?.barkod));
+const RET = okunamadiMetni("saglama", "en");
+
+test("sayfa hazır olmadan okutulan, telefonda saklanan bölüme yazılır: çok bölümlü sayımda ret, mal kabulde varsayılan bölüm değil", async () => {
+  const mal: Partial<Props> = { tur: "mal_kabul", belge: { ...belge(), durum: "taslak", kapsam: "tam", bolumSayimi: undefined } as Props["belge"], bolumler: { ...bolumluk(), varsayilanBolum: 1 } };
+  for (const ek of [{}, mal]) {
+    agYok = true;
+    depo.clear();
+    yerel.set(KIMLIK, "2");
+    yerel.set(AN, String(Date.now()));
+    dinleyince = () => gelir(HAVLU);
+    const { s, kapat } = await ac(ek);
+    assert.equal(secili(s), 2);
+    assert.deepEqual(bekleyenBolumler(), [2]);
+    kapat();
+  }
+});
+
+test("okutma kutusunun kendi yolu (dize biçimi) da ekranın bekletme sırasından geçer", async () => {
+  const { s, kapat } = await ac();
+  const { value } = s.tek((e) => !!(e.props.value as { taniyor?: unknown } | undefined)?.taniyor).props as { value: { bekletilen: unknown } };
+  assert.ok(value.bekletilen);
+  assert.equal(value.bekletilen, okuyucu.bekletilen);
+  kapat();
+
+  const ortam = sahteOrtam();
+  const [alinan, bekletilen] = [[] as string[], { current: [] as IslemSonucu[] | null }];
+  type K = ComponentProps<typeof kutuModulu.OkutmaKutusu>;
+  const k = sahne<K>(
+    kutuModulu.OkutmaKutusu,
+    { dil: "en", onOkut: (o) => void alinan.push(o.kod) },
+    { baglam: new Map<Context<unknown>, unknown>([[kutuModulu.OkunamayanKod as Context<unknown>, { taniyor: () => false, onHata: () => {}, bekletilen }]]) },
+  );
+  const el = Object.assign(new EventTarget(), { value: "", closest: () => null });
+  (k.tek((e) => "data-barkod-kutusu" in e.props).props.ref as { current: unknown }).current = el;
+  k.ciz({ kamera: true });
+  const dize = (data: string) => el.dispatchEvent(Object.assign(new Event("beforeinput", { cancelable: true }), { data, inputType: "insertText" }));
+  dize(HAVLU);
+  dize(BOZUK);
+  assert.deepEqual([alinan, bekletilen.current?.map((x) => x.tur)], [[], ["okundu", "okunamadi"]]);
+  bekletilen.current = null;
+  dize(TEPSI);
+  assert.deepEqual(alinan, [TEPSI]);
+  k.kaldir();
+  ortam.kaldir();
+});
+
+test("sayfa hazır olmadan okutulan, sağlaması tutmayan ama katalogda olan barkod sözlük okununca sırasında yazılır", async () => {
+  agYok = true;
+  yerel.set(KIMLIK, "2");
+  yerel.set(AN, String(Date.now()));
+  depo.set("asilpos.sayim.sozluk:nairobi", { etag: "x", urunler: [[7, BOZUK, "Tray", "adet", "", 0]] });
+  dinleyince = () => gelir(HAVLU, BOZUK, TEPSI);
+  const { s, kapat } = await ac();
+  assert.deepEqual(bekleyenler(), [HAVLU, BOZUK, TEPSI]);
+  assert.ok(!yazi(s.agac).includes(RET));
+  kapat();
+});
+
+test("sözlük hiç gelmezse bekletilen okutmalar takılmaz; okunamayanın nedeni ardından gelen okutmayla silinmez", async (t) => {
+  const kur = globalThis.setTimeout;
+  t.mock.method(globalThis, "setTimeout", ((f: () => void, ms = 0) => kur(f, Math.min(ms, 60))) as typeof setTimeout);
+  agYok = true;
+  yerel.set(KIMLIK, "2");
+  yerel.set(AN, String(Date.now()));
+  sozlukSozu = new Promise(() => {});
+  dinleyince = () => gelir(HAVLU, BOZUK, TEPSI);
+  const { s, kapat } = await ac();
+  assert.deepEqual(bekleyenler(), [HAVLU], "okunan kod sözlüğü beklemez");
+  gelir(HAVLU);
+  await new Promise((r) => kur(r, 80));
+  await otur();
+  assert.deepEqual(bekleyenler(), [HAVLU, TEPSI, HAVLU]);
+  assert.ok(yazi(s.agac).includes(RET));
+  gelir(TEPSI);
+  await otur();
+  assert.deepEqual(bekleyenler(), [HAVLU, TEPSI, HAVLU, TEPSI], "sonraki okutma beklemez");
+  assert.ok(!yazi(s.agac).includes(RET));
+  kapat();
+});
+
+/** Sözlük gelmeden bozuk koddan sonra okutulan, kişi yer değiştirmeden önce okunduğu bölüme yazılır */
+for (const [ad, yap] of [
+  ["bölüm listesi açılınca", (s) => (secici(s) as unknown as { onAcik: (a: boolean) => void }).onAcik(true)],
+  ["başka bölüm seçilince", (s) => secici(s)!.onSec(1)],
+  ["bölüm bitirilince", (s) => kart(s).onDurum(2, "bitti")],
+  ["sayfadan çıkılınca", null],
+] as [string, ((s: S) => void) | null][])
+  test(`bekletilen okutma ${ad} kaybolmaz, okutulduğu bölüme yazılır`, async () => {
+    agYok = true;
+    yerel.set(KIMLIK, "2");
+    yerel.set(AN, String(Date.now()));
+    sozlukSozu = new Promise(() => {});
+    dinleyince = () => gelir(BOZUK, TEPSI);
+    const { s, kapat } = await ac();
+    assert.deepEqual(bekleyenler(), []);
+    if (yap) yap(s);
+    else kapat();
+    await otur();
+    assert.deepEqual(bekleyenler(), [TEPSI]);
+    assert.deepEqual(bekleyenBolumler(), [2]);
+    if (yap) kapat();
+  });

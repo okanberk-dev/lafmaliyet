@@ -1050,6 +1050,28 @@ test("kaynak: AsilPOS retlerinin zil satırı yalnız yönetici dalında, Sistem
   assert.match(read("src/lib/bell-failed.ts"), /asilpos: \{ group: "sistem",/);
 });
 
+test("AsilPOS kartı: mağazanın eski kasası olmadı; kurulmadı, bağlı ve geçiş bekliyor cümleleri ondan söz etmez", () => {
+  const magaza: AsilposCardInput = {
+    secretProblem: null, secretLegacy: false, isTuru: "perakende", switchDay: null, today: "2026-11-12",
+    state: { lastOk: null, lastError: null, rejections: {}, unverified: null }, lastDay: null, totalDays: 0, trialDays: 0, missing: [], rejectionDays: {},
+  };
+  const satirlar = (dil: "tr" | "en") =>
+    [asilposCardSummary({ ...magaza, secretProblem: "missing" }, dil), asilposCardSummary(magaza, dil), asilposCardSummary({ ...magaza, switchDay: "2026-11-16" }, dil)].map((x) => {
+      assert.ok(x.short.endsWith(x.headline));
+      return [x.tone, x.headline.replace(/\u00a0/g, " ")];
+    });
+  assert.deepEqual(satirlar("tr"), [
+    ["gray", "Henüz kurulmadı."],
+    ["green", "Bağlı · geçiş günü seçilmedi: henüz gün sonu gelmedi."],
+    ["blue", "Geçiş günü 16 Kasım 2026 (4 gün sonra). O güne kadar gelen günler deneme sayılır."],
+  ]);
+  assert.deepEqual(satirlar("en"), [
+    ["gray", "Not set up yet."],
+    ["green", "Connected · no switch-over day set: no end of day has arrived yet."],
+    ["blue", "Switch-over day 16 November 2026 (in 4 days). Until then the days that arrive count as a trial."],
+  ]);
+});
+
 test("Ayarlar kartı: sakin durumlar (kurulmadı / bağlı, deneme / geçiş bekliyor / kasa AsilPOS); kırmızı yalnız iki durumda", () => {
   const today = "2026-11-12";
   const none = { lastOk: null, lastError: null, rejections: {}, unverified: null };

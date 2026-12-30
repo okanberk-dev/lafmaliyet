@@ -33,6 +33,7 @@ import { SIGNATURE_HEADER, signedHeaders, TIMESTAMP_HEADER } from "../src/lib/ka
 import { KASA_STOK_METNI, STOK_SOZLESME_SEVIYESI } from "../src/lib/perakende/stok-kasa";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
+import { bakilmisOnay } from "./helpers/bakilmis-onay";
 
 const SERVER_URL = process.env.STOK_KASA_TEST_DATABASE_URL;
 const DB_NAME = `lm_stok_kasa_${process.pid}`;
@@ -254,7 +255,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     // Defter kapalı (stok=0): kapalı
     await baglanti("mombasa", "0");
     await b.kasaSonucuYaz("mombasa", { belge: sayim.id, surum: bit.surum, kasa: "KASA-mombasa-1", egitim: false, satirlar: [[urun.mombasa, 2, 0, 0]], sayilmayanlar: [], kasadaYok: [], disarida: 0 }, db);
-    assert.equal((await b.sayimiOnayla(kisi.ana, sayim.id, { sayilmayanlar: "degistirme" }, db)).kasaUyarisi, KASA_STOK_METNI.kapali);
+    assert.equal((await b.sayimiOnayla(kisi.ana, sayim.id, await bakilmisOnay(b, kisi.ana, sayim.id, "degistirme", db), db)).kasaUyarisi, KASA_STOK_METNI.kapali);
     // Destekliyor: uyarı yok
     await baglanti("mombasa", "1");
     const ck = await b.belgeAc(kisi.ana, "mombasa", { tur: "cikis", neden: "hasar" }, db);
@@ -350,7 +351,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     );
     // Sorgu denetimi
     for (const [ek, alan] of [
-      [{ v: "5" }, "v"],
+      [{ v: "6" }, "v"],
       [{ v: "x" }, "v"],
       [{ kasa: "kisa" }, "kasa"],
       [{ kasa: "KASA nairobi" }, "kasa"],
@@ -442,7 +443,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     // Gövde: bilinmeyen alan, seviye, şube, bozuk JSON, sınır
     for (const [g, alan] of [
       [{ ...govde, anahtar: anahtar(), tutar: 5 }, "tutar"],
-      [{ ...govde, anahtar: anahtar(), v: 5 }, "v"],
+      [{ ...govde, anahtar: anahtar(), v: 6 }, "v"],
       [{ ...govde, anahtar: anahtar(), sube: undefined }, "sube"],
       [{ ...govde, anahtar: "kisa" }, "anahtar"],
       [{ ...govde, anahtar: anahtar(), satirlar: [[urun.bej, 1.5, 0, 0]] }, "satirlar"],
@@ -465,7 +466,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     const buyuk = await iste("durum", "nairobi", { ham: JSON.stringify({ ...govde, anahtar: anahtar(), dolgu: "x".repeat(5000) }) });
     assert.deepEqual([buyuk.durum, buyuk.govde], [413, { error: "too_large" }]);
     // Onaylı sayım "eğitim değişti" ile yeni sürümle kasaya döner
-    await b.sayimiOnayla(kisi.nairobiMuduru, belge.sayim, { sayilmayanlar: "degistirme" }, db);
+    await b.sayimiOnayla(kisi.nairobiMuduru, belge.sayim, await bakilmisOnay(b, kisi.nairobiMuduru, belge.sayim, "degistirme", db), db);
     const onayli = await belgeOku(belge.sayim);
     const geri = await iste("durum", "nairobi", { govde: { ...govde, anahtar: anahtar(), belge: belge.sayim, surum: onayli.surum, neden: "egitim_degisti", sayi: null } });
     assert.deepEqual([geri.durum, geri.govde.tekrar], [200, false]);
@@ -478,7 +479,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     const x = await belgeOku(belge.sayim);
     const r = await iste("sonuc", "nairobi", { govde: { v: 1, sube: "nairobi", kasa: KASA_A, anahtar: anahtar(), belge: belge.sayim, surum: x.surum, egitim: true, satirlar: [[urun.bej, 3, -1, 0], [urun.gri, 1, 0, 0]], sayilmayanlar: [] } });
     assert.equal(r.durum, 200, JSON.stringify(r.govde));
-    await b.sayimiOnayla(kisi.nairobiMuduru, belge.sayim, { sayilmayanlar: "degistirme" }, db);
+    await b.sayimiOnayla(kisi.nairobiMuduru, belge.sayim, await bakilmisOnay(b, kisi.nairobiMuduru, belge.sayim, "degistirme", db), db);
     const l = await liste("nairobi", KASA_A);
     const sayim = (l.govde.belgeler as Record<string, unknown>[]).find((y) => y.id === belge.sayim)!;
     assert.deepEqual([sayim.durum, sayim.egitim, sayim.sayilmayanlar, typeof sayim.onaylandi, sayim.onaylayan], ["onaylandi", true, "degistirme", "string", "Wanjiru"]);

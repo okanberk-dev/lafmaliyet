@@ -4,10 +4,11 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { buttonClass } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
+import { barkodDuzeltmeMetinleri } from "@/lib/perakende/barkod-duzeltme-metin";
 import { skuGosterimi } from "@/lib/perakende/katalog";
 import { satirdakiFark, type SatirNotu } from "@/lib/perakende/sayilmayan-satir";
-import { FARK_SUZGECLERI, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
-import { degerYaz, onayMetinleri, sayiYaz, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { FARK_SUZGECLERI, penceredeMaliyetsizAdet, type FarkSuzgeci } from "@/lib/perakende/sayim-onay";
+import { degerYaz, farkDegeriniYaz, onayMetinleri, sayiYaz, type DegerMetni, type DegerParasi, type OnayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { farkYaz as isaretliYaz, sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
@@ -30,7 +31,7 @@ import { UrunEkleBaglantisi } from "./urun-ekle-baglantisi";
 
 export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, yerel = dil === "en" ? "en-GB" : "tr-TR" }: { liste: FarkListesiVerisi; dil: SubeDili; yol: string; para?: DegerParasi; urunEkle?: boolean; /** Sayılmayan satırların açıklamaları */ notlar?: ReadonlyMap<number, SatirNotu>; /** Tarihlerin biçimi */ yerel?: string }) {
   const om = onayMetinleri(dil);
-  const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para } : null;
+  const deger = liste.ozet.deger && para ? { ...liste.ozet.deger, para, metin: farkDegeriniYaz(liste.ozet.deger, para, om.deger) } : null;
   const tm = sayimToplaMetinleri(dil).belge;
   /** Farktan önceki sütunlar */
   const sutunlar: readonly { ad: string; deger: (x: FarkSatiri) => string }[] = liste.toplama
@@ -57,7 +58,7 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
   const sayfaSayisi = Math.max(1, Math.ceil(liste.toplam / liste.boy));
   const bas = liste.toplam ? (liste.sayfa - 1) * liste.boy + 1 : 0;
   const son = Math.min(liste.toplam, liste.sayfa * liste.boy);
-  const aciklama = om.suzgecAciklama[liste.suzgec];
+  const aciklama = liste.bilinmeyenHali ? om.bilinmeyenAciklama[liste.bilinmeyenHali] : om.suzgecAciklama[liste.suzgec];
   const suzgecler = FARK_SUZGECLERI.filter((x) => x === "hepsi" || x === liste.suzgec || (liste.sayilar[x] ?? 0) > 0);
 
   return (
@@ -74,14 +75,14 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
       {deger ? (
         <section className="flex flex-col gap-2" aria-label={om.deger.baslik} data-fark-degeri={deger.net}>
           <dl className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
-            <Kutu deger={degerYaz(deger.eksik, deger.para)} ad={om.deger.eksik} veri="eksik-deger" ton={deger.eksik > 0 ? "eksik" : "yok"} />
-            <Kutu deger={degerYaz(deger.fazla, deger.para)} ad={om.deger.fazla} veri="fazla-deger" ton={deger.fazla > 0 ? "fazla" : "yok"} />
-            <Kutu deger={degerYaz(deger.net, deger.para, true)} ad={om.deger.net} veri="net-deger" ton="yok" />
+            <Kutu deger={deger.metin.eksik} ad={om.deger.eksik} veri="eksik-deger" ton={deger.eksik > 0 ? "eksik" : "yok"} />
+            <Kutu deger={deger.metin.fazla} ad={om.deger.fazla} veri="fazla-deger" ton={deger.fazla > 0 ? "fazla" : "yok"} />
+            <Kutu deger={deger.metin.net} ad={om.deger.net} veri="net-deger" ton="yok" />
           </dl>
           <p className="text-sm text-ink-mute">{om.deger.not}</p>
           {deger.maliyetsiz > 0 ? (
             <p className="text-sm text-ink-soft" data-fark-maliyetsiz={deger.maliyetsiz}>
-              {om.deger.maliyetsiz(deger.maliyetsiz)}
+              {om.deger.maliyetsiz(deger.maliyetsiz, penceredeMaliyetsizAdet(deger, null))}
             </p>
           ) : null}
         </section>
@@ -105,7 +106,16 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
           </Link>
         ))}
       </nav>
-      {aciklama ? <p className="text-sm text-ink-mute">{aciklama}</p> : null}
+      {aciklama ? (
+        <p className="text-sm text-ink-mute" data-suzgec-aciklamasi={liste.bilinmeyenHali}>
+          {aciklama}
+        </p>
+      ) : null}
+      {liste.taninan ? (
+        <p className="text-sm font-medium text-ink" data-taninan-barkodlar={liste.taninan}>
+          {om.bilinmeyenTaninan(liste.taninan, liste.sayilar.bilinmeyen ?? 0)}
+        </p>
+      ) : null}
 
       <form action={yol} method="get" className="flex flex-wrap items-end gap-2" role="search" data-fark-arama="">
         {liste.suzgec !== "hepsi" ? <input type="hidden" name="suzgec" value={liste.suzgec} /> : null}
@@ -124,8 +134,20 @@ export function FarkListesi({ liste, dil, yol, para, urunEkle = false, notlar, y
         ) : null}
       </form>
 
+      {liste.suzgec !== "bilinmeyen" && liste.satirlar.length && liste.belge.durum === "incelemede" && !liste.toplama ? (
+        <p className="text-sm text-ink-mute" data-barkod-duzelt-notu="urun">
+          {barkodDuzeltmeMetinleri(dil).urun.sayimKapali(om.saymayaDevam)}
+        </p>
+      ) : null}
       {liste.suzgec === "bilinmeyen" ? (
-        <Bilinmeyenler liste={liste} om={om} s={s} ekleDili={urunEkle ? dil : null} />
+        <>
+          {liste.bilinmeyenler.length && liste.belge.durum === "incelemede" ? (
+            <p className="text-sm text-ink-mute" data-barkod-duzelt-notu="">
+              {barkodDuzeltmeMetinleri(dil).sayimKapali(om.saymayaDevam)}
+            </p>
+          ) : null}
+          <Bilinmeyenler liste={liste} om={om} s={s} ekleDili={urunEkle ? dil : null} />
+        </>
       ) : liste.satirlar.length === 0 ? (
         <p className="rounded-card bg-sunken px-4 py-6 text-center text-sm text-ink-mute">{liste.ara ? om.bosArama : om.bos}</p>
       ) : (
@@ -254,14 +276,15 @@ function satirDegeriYaz(x: FarkSatiri, para: DegerParasi, om: OnayMetinleri): st
 
 function UrunHucresi({ x, om, dil, not, yerel }: { x: FarkSatiri; om: OnayMetinleri; dil: SubeDili; not?: SatirNotu; yerel: string }) {
   const yazilmadi = !!x.toplama && x.karar === "ret";
+  const bolumler = x.toplama?.bolumler ?? x.bolumler ?? [];
   const alt = [x.nitelik, x.barkod ?? (x.sku ? skuGosterimi(x.sku) : null)].filter(Boolean).join(" · ");
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <span className="font-medium break-words text-ink">{x.ad}</span>
       {alt ? <span className="text-xs break-all text-ink-mute">{alt}</span> : null}
-      {x.toplama ? (
+      {bolumler.length ? (
         <span className="text-xs text-ink [overflow-wrap:anywhere]" data-satirin-bolumleri="">
-          {x.toplama.bolumler.map(([ad, n]) => `${ad}: ${sayiYaz(n, dil)}`).join(" · ")}
+          {bolumler.map(([ad, n]) => `${ad}: ${sayiYaz(n, dil)}`).join(" · ")}
         </span>
       ) : null}
       {yazilmadi || x.sayilmadi || x.ikiKez || x.kasadaYok || x.hareketGordu || x.kapsamDisi || x.uygulanmadi ? (
@@ -290,12 +313,13 @@ function Sayi({ ad, deger, ton = "yok" }: { ad: string; deger: string; ton?: Ton
   );
 }
 
-function Kutu({ deger, ad, veri, ton }: { deger: string; ad: string; veri: string; ton?: Ton }) {
+function Kutu({ deger: d, ad, veri, ton }: { deger: string | DegerMetni; ad: string; veri: string; ton?: Ton }) {
+  const { metin: deger, bilinmez } = typeof d === "string" ? { metin: d, bilinmez: false } : d;
   return (
     <div className="flex min-w-0 flex-col-reverse rounded-card bg-surface px-3 py-2.5 ring-1 ring-line" data-ozet={veri}>
       <dt className="text-xs break-words text-ink-mute">{ad}</dt>
-      {/* Ton yalnız değer kutularında (yönetici); adet kutuları bugünkü sınıfla */}
-      <dd className={ton ? cn("text-xl font-semibold tabular-nums [overflow-wrap:anywhere]", ton === "yok" ? "text-ink" : tonSinifi(ton)) : "text-xl font-semibold text-ink tabular-nums"}>{deger}</dd>
+      {/* Ton yalnız değer kutularında (yönetici); adet kutuları bugünkü sınıfla. "hesaplanamadı" rakam değildir: küçük yazılır */}
+      <dd className={bilinmez ? "text-sm font-medium text-ink-soft" : ton ? cn("text-xl font-semibold tabular-nums [overflow-wrap:anywhere]", ton === "yok" ? "text-ink" : tonSinifi(ton)) : "text-xl font-semibold text-ink tabular-nums"}>{deger}</dd>
     </div>
   );
 }
@@ -307,11 +331,18 @@ function Bilinmeyenler({ liste, om, s, ekleDili }: { liste: FarkListesiVerisi; o
     <ul className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl bg-surface ring-1 ring-line" data-bilinmeyenler="">
       {liste.bilinmeyenler.map((x) => (
         <li key={x.barkod} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm">
-          <span className="min-w-0 flex-1 font-medium break-all text-ink">{x.barkod}</span>
+          <span className="min-w-0 flex-1 basis-40">
+            <span className="block font-medium break-all text-ink">{x.barkod}</span>
+            {x.urun ? (
+              <span className="block text-[13px] text-ink-soft [overflow-wrap:anywhere]" data-artik-urunlerde="">
+                {om.bilinmeyenUrunu(x.urun.ad, x.urun.arsiv, x.urun.adetsiz)}
+              </span>
+            ) : null}
+          </span>
           <span className="shrink-0 text-ink-mute tabular-nums">
             {om.sayilan}: {s(x.sayilan)} · {om.okutma}: {s(x.okutma)}
           </span>
-          {ekleDili ? <UrunEkleBaglantisi barkod={x.barkod} dil={ekleDili} /> : null}
+          {ekleDili && !x.urun ? <UrunEkleBaglantisi barkod={x.barkod} dil={ekleDili} /> : null}
         </li>
       ))}
     </ul>

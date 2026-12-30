@@ -1,0 +1,1 @@
+ALTER TABLE "magaza_depo_bolumleri" ADD COLUMN "eski_numaralar" integer[];

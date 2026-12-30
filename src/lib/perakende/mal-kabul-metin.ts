@@ -93,7 +93,7 @@ export interface FisMetinleri {
   uygulandi: string;
   urunAdet: (urun: number, adet: number) => string;
   okutmaYok: string;
-  bilinmeyenVar: Sayi;
+  bilinmeyenVar: (kod: number, adet: number) => string;
   urunler: string;
   urun: string;
   nitelik: string;
@@ -135,13 +135,15 @@ export interface FisMetinleri {
   /** Transfer açılırken etkin depo yokken */
   depoYok: string;
   depolaraGit: string;
-  /** Tamamla penceresi (yalnız yetkili): kaynakta kasanın son bildirdiğinden fazlası aktarılıyor; engel değil */
-  kaynakUyarisi: (n: number, an: string) => string;
+  /** Tamamla penceresi (yalnız yetkili): kaynakta kasanın son bildirdiğinden fazlası aktarılıyor; engel değil. `bekleyen`: bilinen adede kasanın uygulamadığı belgeler de girdi */
+  kaynakUyarisi: (n: number, an: string, bekleyen?: boolean) => string;
   /** Uyarının altındaki katlı ürün listesi */
   kaynakUrunleri: (n: number) => string;
   kaynakUyarisiSatiri: (aktarilan: number, bilinen: number) => string;
   /** Aynı uyarının personele gideni: ürün, sayı ve miktar yok (kör sayım) */
   kaynagaBak: string;
+  /** Tamamla penceresi: belgenin `n` ürünü, belge açıldıktan sonra aynı yerde sayıldı. `sayimlar`: "Sayım #6, Sayım #7" */
+  sayildi: { cumle: (n: number, yer: string, sayimlar: string, yon: "giris" | "cikis") => string; oneri: string; urunler: (n: number) => string };
   /** Uygulanmış transfer geri çekilemez: düzeltmesi ters yönde transferdir (sayım ya da stok çıkışı toplamı bozardı) */
   transferUygulandi: string;
   /** Uygulanmış transferde raf notlarını malla birlikte taşımak (yalnız yetkili) */
@@ -357,7 +359,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     uygulandi: "Kasa uyguladı",
     urunAdet: (u, a) => `${tr(u)} ürün, ${tr(a)} adet`,
     okutmaYok: "Henüz okutma yok",
-    bilinmeyenVar: (n) => `${tr(n)} bilinmeyen barkod`,
+    bilinmeyenVar: (n, a) => `${tr(n)} bilinmeyen barkod (${tr(a)} adet)`,
     urunler: "Ürünler",
     urun: "Ürün",
     nitelik: "Nitelik",
@@ -367,18 +369,18 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     okutma: (n) => `${tr(n)} okutma`,
     uygulanmayanlar: "Kasanın uygulamadığı satırlar",
     dahaFazla: (n) => `ve ${tr(n)} ürün daha`,
-    uygulanmadi: { urun_yok: "Kasada karşılığı yok", hizmet: "Hizmet ürünü: stoğu tutulmaz" },
+    uygulanmadi: { urun_yok: "Kasada karşılığı yok", hizmet: "Hizmet ürünü: stoğu tutulmaz", ortak_kod: "Kasada başka bir ürünle aynı" },
     durumBaslik: "Durum",
     tamamla: "Tamamla",
     tamamlaniyor: "Tamamlanıyor…",
     ozet: (u, a) => `${tr(u)} ürün, toplam ${tr(a)} adet`,
     engelBaslik: "Tamamlanamaz",
     arsivde: "Arşivde: Tamamla'yı durdurur",
-    engelBarkod: (n) => `${tr(n)} barkod katalogda yok: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutması kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`,
+    engelBarkod: (n) => `${tr(n)} barkod katalogda yok: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutması kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın`,
     engel: (e) => {
       switch (e.kod) {
         case "bilinmeyen":
-          return `${tr(e.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`;
+          return `${tr(e.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın`;
         case "bos":
           return "Henüz okutulmuş ürün yok: önce okutun ya da belgeyi iptal edin";
         case "cok_satir":
@@ -401,7 +403,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kaynakHedef: (k, h) => `${k} → ${h}`,
     depoYok: "Önce Depolar'dan bir depo açın",
     depolaraGit: "Depolar'a git",
-    kaynakUyarisi: (n, an) => `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine göre; transfer yine de tamamlanabilir`,
+    kaynakUyarisi: (n, an, bekleyen) =>
+      `Kaynakta bilinen adetten fazlası aktarılıyor (${tr(n)} ürün). Kasanın ${an} tarihli bildirimine${bekleyen ? " ve henüz uygulamadığı belgelere" : ""} göre; transfer yine de tamamlanabilir`,
     kaynakUrunleri: (n) => `${tr(n)} ürünü göster`,
     kaynakUyarisiSatiri: (a, b) => `aktarılan ${tr(a)} · bilinen ${tr(b)}`,
     transferUygulandi: "Kasa uyguladı: geri çekilemez. Malı geri taşımak için ters yönde yeni bir transfer açın",
@@ -413,6 +416,12 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
       tasi: "Taşı",
       tasindi: (n) => `${tr(n)} ürünün raf notu taşındı`,
     },
+    sayildi: {
+      cumle: (n, yer, sayimlar, yon) =>
+        `Belgedeki ${tr(n)} ürün, belge açıldıktan sonra sayıldı (${yer}: ${sayimlar}). ${yon === "giris" ? "Mal sayılırken oradaydıysa tamamlayınca stoğa iki kez girer" : "Mal sayılmadan önce oradan alındıysa tamamlayınca stoktan iki kez düşer"}.`,
+      oneri: "Öyleyse tamamladıktan sonra bu ürünleri orada yeniden sayın. Değilse tamamlayabilirsiniz.",
+      urunler: (n) => `${tr(n)} ürünü göster`,
+    },
     kaynagaBak: "Tamamlamadan önce kaynağı kontrol edin: okuttuklarınız gerçekten aldığınız yerden mi, adetleri doğru mu? Doğruysa transferi tamamlayabilirsiniz",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.tr[tur];
@@ -420,7 +429,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "belge_degisti":
           return "Belge değişti, yeniden yükleyin";
         case "bilinmeyen":
-          return `${tr(h.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa ya da ürün adetle satılmıyorsa (metre, kilo) geri alın`;
+          return `${tr(h.sayi)} okutma katalogda olmayan barkodla: ürünü kataloğa ekleyin ya da barkodunu tanıtın, okutma kendiliğinden eşleşir; yanlış okutulduysa “Barkodu düzelt” ile doğru ürüne geçirin; ürün adetle satılmıyorsa (metre, kilo) geri alın`;
         case "arsiv":
           return `Arşivdeki ürün var (${h.ad}): ürünü arşivden geri alın ya da okutmayı geri alın`;
         case "bos":
@@ -460,6 +469,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "karar_yok":
         case "sifirla_olmaz":
         case "bakilmadi":
+        case "belge_yaniti":
+        case "belge_kasada":
         case "hareket_degisti":
         case "acilis_olmaz":
         case "acilis_duze_dondu":
@@ -664,7 +675,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     uygulandi: "Applied by the till",
     urunAdet: (u, a) => `${cogul(u, "product", "products")}, ${cogul(a, "unit", "units")}`,
     okutmaYok: "No scans yet",
-    bilinmeyenVar: (n) => cogul(n, "unknown barcode", "unknown barcodes"),
+    bilinmeyenVar: (n, a) => `${cogul(n, "unknown barcode", "unknown barcodes")} (${cogul(a, "unit", "units")})`,
     urunler: "Products",
     urun: "Product",
     nitelik: "Details",
@@ -674,18 +685,18 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     okutma: (n) => cogul(n, "scan", "scans"),
     uygulanmayanlar: "Lines the till didn't apply",
     dahaFazla: (n) => `and ${cogul(n, "more product", "more products")}`,
-    uygulanmadi: { urun_yok: "Not on the till", hizmet: "Service item: no stock kept" },
+    uygulanmadi: { urun_yok: "Not on the till", hizmet: "Service item: no stock kept", ortak_kod: "Same as another product on the till" },
     durumBaslik: "Status",
     tamamla: "Complete",
     tamamlaniyor: "Completing…",
     ozet: (u, a) => `${cogul(u, "product", "products")}, ${cogul(a, "unit", "units")} in total`,
     engelBaslik: "Can't be completed",
     arsivde: "Archived: blocks Complete",
-    engelBarkod: (n) => `${cogul(n, "barcode isn't", "barcodes aren't")} in the catalogue: add the product or give it the barcode and its scans are matched automatically; undo them if scanned by mistake or the product isn't sold by the piece (metre, kilo)`,
+    engelBarkod: (n) => `${cogul(n, "barcode isn't", "barcodes aren't")} in the catalogue: add the product or give it the barcode and its scans are matched automatically; if the wrong barcode was scanned, use “Correct barcode” to move them to the right product; undo them if the product isn't sold by the piece (metre, kilo)`,
     engel: (e) => {
       switch (e.kod) {
         case "bilinmeyen":
-          return `${cogul(e.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; undo it if it was scanned by mistake or the product isn't sold by the piece (metre, kilo)`;
+          return `${cogul(e.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; if the wrong barcode was scanned, use “Correct barcode” to move it to the right product; undo it if the product isn't sold by the piece (metre, kilo)`;
         case "bos":
           return "Nothing has been scanned yet: scan first, or cancel the document";
         case "cok_satir":
@@ -708,8 +719,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     kaynakHedef: (k, h) => `${k} → ${h}`,
     depoYok: "Open a stockroom in Stockrooms first",
     depolaraGit: "Go to Stockrooms",
-    kaynakUyarisi: (n, an) =>
-      `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}; you can still complete the transfer`,
+    kaynakUyarisi: (n, an, bekleyen) =>
+      `More than the last known quantity at the source is being moved (${cogul(n, "product", "products")}). Based on the till's report from ${an}${bekleyen ? " and the documents it hasn't applied yet" : ""}; you can still complete the transfer`,
     kaynakUrunleri: (n) => `Show ${cogul(n, "product", "products")}`,
     kaynakUyarisiSatiri: (a, b) => `moving ${en(a)} · known ${en(b)}`,
     transferUygulandi: "The till applied it: it can't be withdrawn. To move the stock back, start a new transfer in the opposite direction",
@@ -721,6 +732,12 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
       tasi: "Move",
       tasindi: (n) => `Shelf notes moved for ${cogul(n, "product", "products")}`,
     },
+    sayildi: {
+      cumle: (n, yer, sayimlar, yon) =>
+        `${cogul(n, "product", "products")} on this document ${n === 1 ? "was" : "were"} counted after it was opened (${yer}: ${sayimlar}). ${yon === "giris" ? "If the goods were already there when they were counted, completing adds them to stock twice" : "If the goods had already been taken from there before the count, completing takes them off stock twice"}.`,
+      oneri: "If so, count these products there again after you complete. If not, you can complete.",
+      urunler: (n) => `Show ${cogul(n, "product", "products")}`,
+    },
     kaynagaBak: "Check the source before you complete: did the items you scanned really come from there, and are the quantities right? If so, you can complete the transfer",
     hata: (h, tur) => {
       const ad = FIS_TURU_ADI.en[tur];
@@ -728,7 +745,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "belge_degisti":
           return "The document has changed: reload the page";
         case "bilinmeyen":
-          return `${cogul(h.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; undo it if it was scanned by mistake or the product isn't sold by the piece (metre, kilo)`;
+          return `${cogul(h.sayi, "scan has", "scans have")} a barcode that isn't in the catalogue: add the product or give it this barcode and the scan is matched automatically; if the wrong barcode was scanned, use “Correct barcode” to move it to the right product; undo it if the product isn't sold by the piece (metre, kilo)`;
         case "arsiv":
           return `An archived product is included (${h.ad}): restore it from the archive or undo the scan`;
         case "bos":
@@ -768,6 +785,8 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
         case "karar_yok":
         case "sifirla_olmaz":
         case "bakilmadi":
+        case "belge_yaniti":
+        case "belge_kasada":
         case "hareket_degisti":
         case "acilis_olmaz":
         case "acilis_duze_dondu":

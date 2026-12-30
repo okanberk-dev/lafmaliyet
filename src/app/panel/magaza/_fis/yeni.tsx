@@ -19,6 +19,7 @@ import { ulkeOf } from "@/lib/sube-tipi";
 import { bolumSecenekleri } from "@/server/perakende/depo-bolumu";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { kasaStokDestegi } from "@/server/perakende/stok-belgesi";
+import { bolumNumaralari } from "@/server/perakende/yer-bolumleri";
 
 import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/kapi";
 
@@ -26,7 +27,7 @@ import { depoKapisi, MagazaKapali, magazaKapisi, stokKisisiOf } from "../sayim/k
  * Mal kabul ya da stok çıkışı aç (KP-49): mal kabulde kaynak, belge numarası, tedarikçi ve not; çıkışta neden ve not. Açmak
  * `stok.say` (personel de açar); çıkışı yalnız yetkili tamamlar. Aynı anda birden çok açık fiş olabilir (sayımdan farklı).
  * Çıkışta "Numune" yalnız kasanın son bildirdiği sözleşme seviyesi 2 ve üstüyse sunulur (S-14). Yer seçimi (giriş ya da çıkış
- * yeri) yalnız İç depolar açık, kasa depoları biliyor (seviye 3) ve etkin depo varken çizilir; yoksa form bugünkü gibi. Seçilen deponun bölümü varsa isteğe bağlı varsayılan bölüm. Depo
+ * yeri) yalnız İç depolar açık, kasa depoları biliyor (seviye 3) ve etkin depo varken çizilir; yoksa form bugünkü gibi. Seçilen deponun bölümü varsa isteğe bağlı varsayılan bölüm; mal kabulde bölümü olmayan depoda da hazır bölümler seçilir. Depo
  * transferi (Nereden, Nereye) ayrıca İç depolar açıkken; kasa eskiyse form yerine kasanın cümlesi, depo yoksa "önce depo açın".
  * `sorgu`: transferin adresindeki hedef depo ve bölüm (`?hedefDepo=&bolum=`), form bağlantıyla her gelişte onlarla açılır
  */
@@ -52,7 +53,11 @@ async function Icerik({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<str
       </>
     );
   const [kasa, depolar] = await Promise.all([kasaStokDestegi(k.sube.id), depoSecenekleri(stokKisisiOf(k.me), k.sube.id)]);
-  const bolumler = await bolumSecenekleri(stokKisisiOf(k.me), k.sube.id, depolar.map((d) => d.id));
+  const depoIds = depolar.map((d) => d.id);
+  const [bolumler, numaralar] = await Promise.all([
+    bolumSecenekleri(stokKisisiOf(k.me), k.sube.id, depoIds),
+    tur === "mal_kabul" && depoIds.length ? bolumNumaralari(stokKisisiOf(k.me), k.sube.id, depoIds) : undefined,
+  ]);
   const ilkHedef = depolar.find((d) => String(d.id) === q?.hedefDepo);
   const ilkBolum = ilkHedef && bolumler[ilkHedef.id]?.find((b) => String(b.id) === q?.bolum);
   const baslik = <PageHeader title={tm.yeni} path={yol} role={k.me.role} dil={k.dil} description={k.sube.name} />;
@@ -80,7 +85,7 @@ async function Icerik({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<str
     );
   }
   const form = (
-    <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} ilkHedef={ilkHedef?.id} ilkBolum={ilkBolum?.id} />
+    <FisAcFormu tur={tur} sube={k.sube.id} kisiId={k.me.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} numaralar={numaralar} ilkHedef={ilkHedef?.id} ilkBolum={ilkBolum?.id} />
   );
   return (
     <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>

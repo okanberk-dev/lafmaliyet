@@ -187,7 +187,7 @@ const BOLUMLUK = { bolumler: [{ id: 1, ad: "Raf A", arsiv: false, urun: 2, adet:
 const cihazlar = (ek: object = {}) => () => ({ ok: true, data: { belge: { surum: 3, durum: "sayiliyor" }, cihazlar: [], kasa: "destekliyor", simdi: "2026-12-28T09:00:00.000Z", ...ek } });
 const bitirAc = async (dil: SubeDili, ek: object = {}) => {
   sunucu.cevap.stokSayimCihazlari = cihazlar(ek);
-  const s = ac(m.bitir.SayimBitir, { belgeId: 31, surum: 3, sube: "s", kisiId: 1, dil });
+  const s = ac(m.bitir.SayimBitir, { belgeId: 31, surum: 3, sube: "s", kisiId: 1, yetkili: true, dil });
   await bas(s, "data-sayim-bitir");
   return s;
 };
@@ -246,7 +246,7 @@ const pencereli = async <P extends object>(s: Sahne<P>, ac: string, onay: string
 };
 const fisTamamlaAc = async (dil: SubeDili, bolumSorulari: object[] = []) => {
   sunucu.cevap.stokTamamlamaOnizlemesi = () => ({ ok: true, data: { belge: { surum: 3, durum: "taslak" }, cihazlar: [], kasa: { durum: "destekliyor" }, simdi: new Date().toISOString(), ozet: { urun: 1, adet: 1 }, engeller: [], bolumSorulari } });
-  const s = ac(m.fisTamamla.FisTamamla, { tur: "cikis", belgeId: 31, surum: 3, sube: "s", kisiId: 1, dil });
+  const s = ac(m.fisTamamla.FisTamamla, { tur: "cikis", belgeId: 31, surum: 3, sube: "s", kisiId: 1, yetkili: true, dil });
   await bas(s, "data-fis-tamamla");
   return s;
 };
@@ -337,7 +337,7 @@ const EKRANLAR: [ad: string, eylem: string, yap: (dil: SubeDili) => Promise<stri
     return hatasi(s);
   }],
   ["belge aç", "stokBelgesiAc", async (dil) => {
-    const s = ac(m.fisAc.FisAcFormu, { tur: "transfer", sube: "s", dil, ulke: "KE", numune: false, depolar: [{ id: 4, ad: "Depo" }] });
+    const s = ac(m.fisAc.FisAcFormu, { tur: "transfer", sube: "s", kisiId: 1, dil, ulke: "KE", numune: false, depolar: [{ id: 4, ad: "Depo" }] });
     await formuGonder(s);
     return hatasi(s);
   }],
@@ -440,7 +440,7 @@ test("ürün dosyası uygulanırken yanıt gelmedi: ardından düşen dosya indi
 
 // ---------------------------------------------------------------- Belge açma
 
-const fisAcForm = (dil: SubeDili, tur: "transfer" | "mal_kabul") => ac(m.fisAc.FisAcFormu, { tur, sube: "s", dil, ulke: "KE", numune: false, depolar: tur === "transfer" ? [{ id: 4, ad: "Depo" }] : [] });
+const fisAcForm = (dil: SubeDili, tur: "transfer" | "mal_kabul") => ac(m.fisAc.FisAcFormu, { tur, sube: "s", kisiId: 1, dil, ulke: "KE", numune: false, depolar: tur === "transfer" ? [{ id: 4, ad: "Depo" }] : [] });
 const listeNotu = <P extends object>(s: Sahne<P>) => s.bul((e) => "data-listeye-bakin" in e.props);
 
 test("belge aç: sonuç belirsizken önce listeye bakması söylenir; form değişse de uyarı ve liste bağlantısı durur", async () => {

@@ -23,6 +23,7 @@ import { BOLUM_ACIK_BELGE, BOLUM_ARSIVDE, BOLUM_YOK } from "../src/lib/perakende
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { gerekenIsaretler } from "../src/lib/perakende/onay-noktalari";
 import * as s from "../src/server/db/schema";
+import { bolumBelgeleriniYanitla } from "./helpers/bakilmis-onay";
 import { A, B, ORNEKLER, rastgele } from "./helpers/bolum-dunyasi";
 import { ZamanliKasa } from "./helpers/zamanli-kasa";
 
@@ -172,7 +173,7 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
   };
   const bitir = (id: number) => b.sayimiBitir(kisi.personel, id, db);
   const bosDe = (id: number, ...bolumler: number[]) => bs.sayimBolumleriniYaz(kisi.personel, id, { durumlar: bolumler.map((x) => ({ id: x, durum: "bos" as const })) }, db);
-  /** Onay ekranını okuyup yanıtlayan ve bütün kutuları işaretleyen yetkili */
+  /** Onay ekranını okuyup yanıtlayan ve bütün kutuları işaretleyen yetkili; belge sorusuna kasanın yanıtını verir (tests/bolum-sayimi-belgeleri-db.test.ts) */
   const ekran = async (id: number, c: BolumOnayCevaplari = {}) => {
     const o = (await bs.bolumOnayiOku(kisi.mudur, id, SUBE, db))!;
     assert.ok(o, "onay ekranı açık");
@@ -181,6 +182,7 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     return { o, satirlar, engel: onayEngeli(satirlar, c, o.tamami), ...bolumOnayBulgulari(satirlar, { onceki: new Map(o.onceki), telefonlar: o.telefonlar, yolda: o.yolda, bilinmeyenler }) };
   };
   const onayla = async (id: number, c: BolumOnayCevaplari = {}, bakilan?: string[]) => {
+    await bolumBelgeleriniYanitla(bs, kisi.mudur, id, db);
     const { surum } = await belgeOku(id);
     const e = await ekran(id, c);
     return b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar: "degistirme", surum, bakilan: bakilan ?? e.isaretler, bolum: c as Parameters<typeof b.sayimiOnayla>[2]["bolum"] }, db);
@@ -460,7 +462,7 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
     await db.transaction(async (tx) => {
       const belgeler = await b.acikBelgeleriKilitle(tx, SUBE);
       await tx.update(s.perakendeUrunler).set({ barkod: "7770000000017" }).where(eq(s.perakendeUrunler.id, urun));
-      await b.tanitilanBarkodlariBagla(tx, kisi.mudur, SUBE, belgeler, ["7770000000017"]);
+      await b.tanitilanBarkodlariBagla(tx, kisi.mudur, SUBE, belgeler, [{ barkod: "7770000000017" }]);
     });
     assert.equal((await belgeOku(id)).durum, "kasada");
     assert.equal((await satirlarOku(id))[0].sayilan, 5 + 2 + 3);
@@ -774,8 +776,6 @@ describe("bölüm sayımı, veritabanında", { skip: !SERVER_URL && "BOLUM_SAYIM
           const { noktalar } = await onayNoktalariOku(db, await belgeOku(id), (await satirlarOku(id)) as Parameters<typeof onayNoktalariOku>[2], []);
           await b.sayimiOnayla(kisi.mudur, id, { sayilmayanlar: "sifirla", surum: (await belgeOku(id)).surum, bakilan: gerekenIsaretler(noktalar, "sifirla") }, db);
         } else await onayla(id, { bulunamayan: "sifirla", kalan: "eksik" });
-        const { c } = await kasa.cikti(id);
-        for (const [u] of c.sifirla ?? []) kasa.oyna(depo.id, u, Date.parse(c.onaylandi!), -kasa.stok(depo.id, u));
         assert.equal(await kasa.uygula(id), "uygulandi");
         sonuclar.push(urunler.map((u) => kasa.stok(depo.id, u)));
         assert.deepEqual(sonuclar.at(-1), urunler.map((u) => l.filter((x) => x[0] === u).reduce((a, x) => a + x[1], 0)), `tohum ${tohum}: raflardaki adet`);

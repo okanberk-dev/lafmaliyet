@@ -65,11 +65,6 @@ Small independent corrections in one PR:
    count box must never lose what was typed, so there it should ask, not empty.
 **Tests first.** One per point. No migration.
 
-### T32 `cevrimdisi-okutma-kabugu` (PANEL, large, risk medium)
-**Files.** `public/sw.js`, the scan pages. Today: events are already safe offline, but the page cannot be opened or reloaded without a connection (service worker precache of the page, the camera chunk and the 0.9 MB WASM is missing).
-**Behaviour.** The scan page opens and reloads without a connection; scans were already safe. Only that shell and its camera files are stored, no page with data, no answer of a signed-in request. A new release replaces the shell.
-**Tests first.** Offline reload keeps the queue; sign-out clears it; an old shell against a new server; CSP test. No migration.
-
 ### T33 `belgeler-guncel` (PANEL docs, medium, risk low)
 Correct every line of "Stale notes" below, print the day-close guide again with `scripts/gun-sonu-rehberi.ts` (step 7 changed with kasa PR 347), then `npm run asistan:bilgi`. No version, no code. Correct from the code, not from another document.
 
