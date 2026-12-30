@@ -16,7 +16,7 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
 
 1. **Sayımları toplama (ilk bu):** adımlar [BENIOKU.md](BENIOKU.md) "T39"da. Sonra birkaç ürünün rafı ekranla karşılaştırılır. "Stoğu topla"ya yalnız sahip basar; ajan 6 numaralı
    sayıma ve canlı stoğa dokunmaz.
-2. **Kasa sürümü:** her kasada Yönetim › Ayarlar ve yedek › Sürüm ve güncelleme 0.141.2 ya da sonrasını yazıyor mu.
+2. **Kasa sürümü:** her kasada Yönetim › Ayarlar ve yedek › Sürüm ve güncelleme 0.143.0 ya da sonrasını yazıyor mu.
 3. **Bekleyen gün sonları (kasa 0.136.0):** panel kapalı kalıp açılırsa gün sonları kısa sürede ve en eskiden başlayarak gitti mi; "Gönder" seçilen günü hemen yolladı mı; patronun
    telefonuna haber geldi mi. Paneli denemek için kapatmak gerekmez, bir kesinti olursa bakılır.
 4. **Paket platformunun reddettiği aşama (kasa 0.135.0):** siparişin kartında neden yazıyor mu, "Yeniden dene" çalışıyor mu.
@@ -30,4 +30,10 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
 10. **Sayımda yeni ürün (kasa 0.139.3):** sayım sürerken eklenen ürün okutulup sayım bitirilince "kasada yok" denmeden fark geliyor mu.
 11. **Hemen okutma (panel 0.202.3):** el terminalinde sayım ya da mal kabul sayfasını açar açmaz okutun: satır bir kez ve doğru bölümde gelmeli.
 12. **Yarım kalan açma (panel 0.202.4):** mal kabul açarken bağlantı kesilirse formdan çıkıp aynı bilgilerle yeniden açın: ilk belge gelmeli, ikinci belge açılmamalı.
-13. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+13. **Cihazda ödeme sürerken bağlantı (kasa 0.142.0, gerçek Pavo):** sepeti gönderip kablosuz ağı kesin, cihazda ödeyin, ağı açıp bir kez dokunun: ödeme ekranında "Ödeme alındı"
+    yazmalı, cihaza ikinci sepet düşmemeli.
+14. **İptal edilen sepetin ödenmesi (kasa 0.142.0, gerçek Pavo):** gönderilen sepeti kasada iptal edip, cihaz izin verirse yine ödeyin: ödeme adisyona yazılamazsa kasa ekranlarında K-301
+    kutusu cihazın aldığı tutarla çıkmalı. Sonra "Başka yoldan aldım" ile yazıp fişi cihazda iptal edin: ödeme geri alınmalı, adisyon yeniden açılmalı.
+15. **Kasanın ağ adresi (kasa 0.141.0):** modemden kasaya başka adres verdirin: iki dakikada sarı satır çıkmalı, karekodu okutan tablette kasa açılmalı.
+16. **Ağdaki fiş yazıcısı (kasa 0.143.0):** yazıcıyı kapatıp kartlı ödeme alın: nüshanın basılamadığı yazmalı, yazıcı açılınca nüsha kendiliğinden bir kez çıkmalı.
+17. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
