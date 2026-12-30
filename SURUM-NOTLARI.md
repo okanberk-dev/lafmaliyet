@@ -9,6 +9,22 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Mal kabul, stok çıkışı ya da transfer açarken bağlantı koparsa, formdan çıkıp geri dönseniz ya da sayfayı yenileseniz de aynı bilgilerle yeniden açınca ilk belgeniz gelir; ikinci boş belge açılmaz.
 - Bir mal kabul yüzünden "baştan sayın" denen ürün, o mal kabul geri çekilince baştan sayılmadan onaylanır.
 
+## 0.202.3 (30 Aralık 2026)
+
+- Sayım, mal kabul, stok çıkışı ve transferde sayfa açılır açılmaz okutulan barkod artık kaybolmaz: ekran hazır olana dek bekler, sonra sırasıyla ve bir kez yazılır.
+- O sırada bölüm değiştirirseniz ya da sayfadan çıkarsanız bekleyen okutma, okuttuğunuz bölüme yazılır.
+- Telefonun deposu kısıtlıyken art arda okutulan barkodlar birbirinin yerine geçmez.
+
+## 0.202.2 (30 Aralık 2026)
+
+- Mağazanın Yardım sayfası son yenilikleri iki dilde anlatır: yanlış okutulan ürünü ve barkodu düzeltmek, internet yokken okutmak, sayımları toplamak, onayda sorulan mal kabul, stok çıkışı ve transfer soruları, ürünü henüz kasada olmayan belge.
+- Yeni soru: "Yanlış ürünü okuttum" ("I scanned the wrong product").
+
+## 0.202.1 (30 Aralık 2026)
+
+- Kasadaki tek ürün iki ürünün kodunu taşıdığı için sayımın bir satırı uygulanmadıysa belge artık gerçek nedeni yazar: "Uygulanmadı: kasada başka bir ürünle aynı". Uygulanmayan süzgeci ne yapılacağını söyler: kasadaki ürünün barkoduna ve stok koduna bakıp yanlışı düzeltin, iki ürünü yeniden sayın.
+- Bu yazının çıkması için mağaza kasasının da yeni sürüme geçmesi gerekir; o zamana dek satırda "kasada karşılığı yok" yazar.
+
 ## 0.202.0 (30 Aralık 2026)
 
 - Sayımları topla: sayımdan sonra girilen teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa artık ürün ürün yanıtlayabilirsiniz. Soruyu yanıtlayınca altında ürünlerin listesi açılır, kaç geldiği ve kaç sayıldığı yazar; yanıtı farklı olanları işaretlersiniz. Böylece aynı mal iki kez eklenmez, sayılmayan rafa konan mal da eksik kalmaz.

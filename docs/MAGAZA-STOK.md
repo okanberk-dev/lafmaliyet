@@ -461,7 +461,7 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   - Kasanın yeni özeti kalan bütün anları düşürür. Depodaki miktarı sıfırlanan ürünün anı durur: silinmiş çift eski bildirimle geri gelmez.
   - **Bildirim bu yüzden hiç reddedilmez:** kasanın yanıtı aynıdır; anların okunması ya da yazılması aksarsa bakiye eskisi gibi
     işlenir, günlüğe satır düşer.
-- **Denemenin devri** (sözleşme seviyesi 4, `DEVIR_SEVIYESI`; bağlantı yanıtı 4 der, `STOK_SOZLESME_SEVIYESI`). Veri katmanı
+- **Denemenin devri** (sözleşme seviyesi 4, `DEVIR_SEVIYESI`). Veri katmanı
   `src/server/perakende/stok-devir.ts`, arşivin biçimi `stok-kasa-cikti.ts` `arsivCikti`. `gecisiIsle` şubeyi ve ilgili bütün
   belgeleri kimlik sırasıyla kilitler; kasanın öbür bildirimleri bekler. Aynı mesaj yeniden, ters sırada, parça parça ya da
   iki istekle birden gelse de sonuç aynıdır: belge bir kez gerçek olur, ürünün düzeltmesini yalnız anı daha yeni mesaj korur
@@ -471,9 +471,12 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   **Bölümler:** gerçek olan depo belgesi aynı işlemde bölümlerine ayrılır (§16 › Depo bölümleri, "Deneme bitince"); ayrımdaki
   hata devri geri almaz. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`), `tests/devir-bolumleri-db.test.ts`
   (`DEVIR_BOLUMLERI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
+- **Ortak kod** (sözleşme seviyesi 5, `ORTAK_KOD_SEVIYESI`; bağlantı yanıtı 5 der, `STOK_SOZLESME_SEVIYESI`): kodu iki panel ürününde
+  olan kasa ürününün farkı yazılamazsa satırları "Uygulanmadı: kasada başka bir ürünle aynı" der (göç 0167 denetimi genişletir).
+  Eski kasa `urun_yok` göndermeyi sürdürür, saklanmış satırlar değişmez. Duyuru 4'e indirilebilir; uçlar 5'i kabul etmeyi sürdürür.
 - **Seviye duyurusunu geri almak:** `STOK_SOZLESME_SEVIYESI` 3 yazılıp yayımlanır, başka değişiklik gerekmez: testler duyurulan seviyeyi
-  bu sabitten alır, sözleşme metni uçların kabul ettiği en yüksek seviyeyi (4) söylemeyi sürdürür. Yeni yazılan test de 4'ü elle yazmaz
-  (`STOK_SOZLESME_SEVIYESI`, `devirSeviyesinde`). Kasa sonraki bağlantı
+  bu sabitten alır, sözleşme metni uçların kabul ettiği en yüksek seviyeyi (5) söylemeyi sürdürür. Yeni yazılan test de seviyeyi elle
+  yazmaz (`STOK_SOZLESME_SEVIYESI`, `devirSeviyesinde`). Kasa sonraki bağlantı
   yanıtında seviye 3 konuşur; liste aynı biçimdedir. Uçlar 4 numaralı gövdeyi kabul etmeyi sürdürür (`seviyeGecerli`): kasanın
   bekleyen bildirimleri yazılır, `gecis` kasada 4 yeniden duyurulana kadar bekler. Hiçbir belge silinmez, gerçek olmuş belge gerçek
   kalır.
@@ -613,6 +616,15 @@ payla) yeniden denenir; 401'de bekler; 400, 404 ve 413'te parti "gönderilemeyen
 daha denenmez. Bağlantı gelince, sekme öne gelince ve her okutmada boşaltma yeniden başlar. Sayfa yenilense, sunucu yeni sürüme
 geçse de kuyruk telefonda kalır ve açılışta gönderilir. Aynı kuyruğu başka sekme boşalttıysa (bu sekmenin bildiği bekleyen
 depoda yok: `baskaSekmeIsledi`) ekran toplamları sunucudan yeniden okur.
+
+**Sayfa hazır olmadan okutulan kaybolmaz:** kutu sunucunun HTML'iyle hemen görünür, ekran betikler inince dinlemeye başlar.
+Aradaki tuşları ve dize biçimindeki metni `<head>`deki küçük betik (`src/lib/perakende/erken-okutma.ts`; yalnız okutma
+belgesinin adresinde) tutar, ekran saklanan bölümü ve rafı geri getirince sırayla ve birer kez yazar; kabukta da böyledir. Bu
+sırada kutuya basılan karakter, silme ve Enter ile okutmanın son eki (Enter, Tab) yalnız o betiğindir: kutunun ya da React'in
+dinleyicisi de görürse okutma iki kez sayılır. Sağlaması tutmayan kod katalogda olabilir: sözlük okunana kadar, en çok 3 saniye
+bekler, arkasındakiler de sırasını; kişi o arada bölüm listesini açar, bölüm değiştirir, bölümü bitirir ya da sayfadan çıkarsa
+bekleyenler önce okutuldukları bölüme yazılır (sekme kapanırsa ya da sayfa yenilenirse yazılmaz). Başka belgeye geçilince tutulanlar
+atılır. Sayfa hazır olmadan raf notuna dokunulmuşsa okutulan o kutuya yazılır, okutma sayılmaz.
 
 **Telefonda kalan öbür kuyruklar** (`TelefondakiKuyruklar`, `src/components/magaza/telefondaki-kuyruklar.tsx`): kayıt belgenin
 şubesini ve dilini de taşır (`sube`, `dil`; sonradan eklenen alanlar). Sayımlar listesi ve sayım ekranı telefondaki bütün

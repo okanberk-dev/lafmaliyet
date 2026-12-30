@@ -76,8 +76,11 @@ export type KasaDurumNedeni = (typeof KASA_DURUM_NEDENLERI)[number];
 /** Onaylı sayımı yeniden kasaya düşüren nedenler (farkı yeniden hesaplanır, yetkili yeniden onaylar) */
 export const YENIDEN_HESAP_NEDENLERI = ["yeniden_hesap", "egitim_degisti"] as const satisfies readonly KasaDurumNedeni[];
 
-/** Kasanın uygulamadığı satırın nedeni: kasada karşılığı yok, kasada hizmet ürünü */
-export const UYGULANMAMA_NEDENLERI = ["urun_yok", "hizmet"] as const;
+/**
+ * Kasanın uygulamadığı satırın nedeni: kasada karşılığı yok; kasada hizmet ürünü; kodu iki panel ürününde olan tek kasa ürünü
+ * (sayımda birkaç satır aynı ürüne düştü ve farkı yazılamadı; seviye 5, src/lib/perakende/stok-kasa.ts `ORTAK_KOD_SEVIYESI`)
+ */
+export const UYGULANMAMA_NEDENLERI = ["urun_yok", "hizmet", "ortak_kod"] as const;
 
 /** Belgenin en çok satırı (sözleşme › Sınırlar: `satirlar` ve `sifirla` toplamı) */
 export const BELGE_SATIR_EN_COK = 12_000;

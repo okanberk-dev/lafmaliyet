@@ -661,6 +661,9 @@ karşılaştırır. `barcode-detector` ve kamera penceresi yalnız dinamik içe 
 
 ### Tarayıcı denemesi (teknik)
 
+Playwright'ın `keyboard.type`'ı okuyucunun yerine geçmez: her tuşta sayfanın yanıtını bekler, yüklü makinede iki
+tuşun arası 100 ms'yi geçer ve kod bölünür. Gerçek okuyucunun damgası sayfayı beklemez: `scripts/okuyucu-tuslari.ts`.
+
 `npm run barkod:tarayici` (`scripts/barkod-tarayici.ts`): kanca ve kutu esbuild ile geçici bir HTML düzeneğine derlenir
 (uygulamaya rota eklenmez), Playwright'ın Chromium'unda CDP `Input.dispatchKeyEvent` (5 ms, 0 ms, 3 ms son eksiz, 50 ms,
 90–120 ms insan) ve `Input.insertText` (DataWedge dize biçimi, önünde keyCode 229) ile denenir; ikinci tur Android
