@@ -854,6 +854,7 @@ const supplierPayment: OpPreview<"tedarikci_odemesi_ekle", z.output<typeof suppl
   async preview(input, ctx) {
     const { m, e, dil, tl, dayText } = yazi(ctx.dil);
     if (input.tarih > latestDay(ctx)) throw new ToolInputError("Ödeme günü ileri bir tarih olamaz.");
+    // dil-sabit: model okur
     const card = await tedarikciKarti(input.tedarikci, dil, "İlk ödeme kartı açar; bunu Tedarikçiler › tedarikçi › Ödeme ekle'den kullanıcı yapar");
     const dagitim = input.dagitim === "otomatik" ? await odemeDagitimi(card.id, input.tutar, dil) : null;
     const sameDay = await db()
@@ -3259,6 +3260,7 @@ const supplierDebt: OpPreview<"tedarikci_borcu_ekle", z.output<typeof borcArgs>,
     }
     const neAlindi = plainText(input.neAlindi);
     if (!neAlindi) throw new ToolInputError("Ne alındığı boş olamaz.");
+    // dil-sabit: model okur
     const card = await tedarikciKarti(input.tedarikci, dil, "İlk borç kartı açar; bunu Tedarikçiler › tedarikçi › Borç ekle'den kullanıcı yapar");
     const sube = gidere ? expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:tedarikci_borcu_ekle", dil) : null;
     const cat = gidere ? pickCategory(await activeCategories(), input.kategori!, dil) : null;
@@ -3322,13 +3324,14 @@ const supplierDebt: OpPreview<"tedarikci_borcu_ekle", z.output<typeof borcArgs>,
 type AlimBul = { tedarikci: string; alim?: string; alimGunu?: string; tutar?: number };
 type BagsizAlim = Awaited<ReturnType<typeof bagsizAlimlar>>[number];
 
-/** Alımı bulmadan önce tedarikçi: kartı olmayanın hesabında alım da yoktur */
+/** Alımı bulmadan önce tedarikçi: kartı olmayanın hesabında alım da yoktur. dil-sabit-blok: model okur */
 const alimTedarikcisi = (input: AlimBul, dil: Dil) => tedarikciKarti(input.tedarikci, dil, "Hesabında faturasız alım da yoktur; ad doğru mu kontrol edin");
 
 /** Ödenmemiş tek faturasız alım (Ödemeler'de ve Tedarikçiler'de açık görünen) */
 async function acikAlim(input: AlimBul, dil: Dil) {
   const card = await alimTedarikcisi(input, dil);
   const havuz = (await bagsizAlimlar(card.id)).filter((d) => d.kalan > EPS);
+  // dil-sabit: model okur
   return { card: (await kartOku(card.id))!, d: tekAlim(havuz, input, dil, "Bu tedarikçinin ödenmemiş faturasız alımı bulunamadı (ödenmiş ya da faturasına bağlanmış olabilir; ödenmemiş fatura için fatura_odendi).") };
 }
 
@@ -3476,6 +3479,7 @@ const debtSnooze: OpPreview<"faturasiz_alim_bekle", z.output<typeof bekleArgs>, 
     const { m, e, dil, tl, dateTR, dayText } = yazi(ctx.dil);
     const { bekle, etiket: et } = cariKartMetin(dil);
     const card = await alimTedarikcisi(input, dil);
+    // dil-sabit: model okur
     const d = tekAlim(lateDebts(await bagsizAlimlar(card.id), latestDay(ctx)), input, dil, "Bu tedarikçide gelmeyen fatura uyarısı yok (faturası gelecek alım 45 gün sonra uyarır).");
     const until = addDays(latestDay(ctx), DEBT_INVOICE_WAIT_DAYS);
     const { supplierId, date, amount, description, invoiceId, remindAfter } = alimHaliOf(d, d.kalan);
@@ -3519,13 +3523,14 @@ const candidateDismiss: OpPreview<"aday_fatura_ayri_alim", z.output<typeof ayriA
     const kartinAdaylari = adaylar(await loadCariIndex(), card.id);
     const faturalar = new Map((await faturaKimlikleri(kartinAdaylari.map((c) => c.invoiceId))).map((f) => [f.id, f]));
     const no = foldName(input.faturaNo);
-    const adi = (id: number) => (faturalar.has(id) ? invoiceLabel(faturalar.get(id)!) : "");
+    const adi = (id: number) => (faturalar.has(id) ? invoiceLabel(faturalar.get(id)!, "tr") : "");
     const uyan = kartinAdaylari.filter((c) => foldName(adi(c.invoiceId)) === no);
     if (!uyan.length) {
       const adlar = [...new Set(kartinAdaylari.map((c) => cleanName(adi(c.invoiceId), 40)))];
       throw new ToolInputError(`“${cleanName(input.faturaNo, 60)}” bu tedarikçinin bir alımına aday gösterilen fatura değil. ${adlar.length ? `Aday faturalar: ${adlar.slice(0, 6).join(", ")}.` : "Şu an aday fatura yok."}`);
     }
     const kimlikler = new Set(uyan.flatMap((c) => c.debtIds));
+    // dil-sabit: model okur
     const d = tekAlim((await bagsizAlimlar(card.id)).filter((x) => kimlikler.has(x.id)), input, dil, "Bu faturanın aday gösterildiği alım bulunamadı.");
     const aday = uyan.find((c) => c.debtIds.includes(d.id))!;
     if (aday.debtIds.length > 1) throw new ToolInputError("Bu aday fatura birden çok alımı karşılıyor; kullanıcı Tedarikçiler ekranından ayırır (/panel/tedarikciler).");

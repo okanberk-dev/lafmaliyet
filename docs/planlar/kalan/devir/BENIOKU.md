@@ -22,6 +22,22 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 | T43 | Veritabanının Neon'dan sahibin Coolify sunucusuna taşınması | araçlar panelde 0.189.0 ile | Araçlar ana dalda; **taşıma yapılmadı**. Günün sırası: [../../coolify-tasima.md](../../coolify-tasima.md), ayrıntısı | [tasima-gunu.md](tasima-gunu.md) |
 | T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); ajan 6 numaralı sayıma ve canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
 
+### 30 Aralık'ta durdurulanlar
+
+Sahip kalan kullanım payı için beş oturumu durdurdu. Kodları dallarında kayıtlı, PR'ları yok; 1 Ocak 2027 Cuma'dan sonra bu sırayla sürülür. Her birinde
+önce ana dal alınır, eksik denetimler koşulur, yazmamış bir ajan okur, sonra sürüm ve sürüm notu yazılır.
+
+| Sıra | İş | Depo, dal, son kayıt | Ne bitti, ne kaldı |
+| --- | --- | --- | --- |
+| 1 | Etiket işi yarıda durdurulursa ürün "Fiyatı değişenler"den düşüyor, rafta eski fiyatlı etiket kalıyor (`server/services/etiket-raf.ts` `rafaYaz`) | kasa `claude/serene-fermi-5fnj5n`, `0f80e92` | Bir test düşüyor. Bağımsız okuma ve sürüm yok |
+| 2 | Asistanın ürün, hammadde ve fiyat önerisi kartları (T25) | panel `asistan-urun-kartlari` | Önizlemeler yazıldı. Yazma, denetim, testler, belgeler kaldı: dalda `asistan-urun-devir.md` |
+| 3 | Sayımları topla'nın iki stok sınırı | panel `toplama-kalan-sinirlar`, `b5b6ead58` | Biri bitti. Öbürünün testi, iki test aynı depo adını kullandığı için düşüyor |
+| 4 | Kasayı serbest bırakmak ile mal kabulü geri çekmek aynı ana gelirse biri hata veriyor; kayıt bozulmuyor | panel `kasa-birakma-sirasi`, `5d04b8d29` | Düzeltme ve testi yazılı. Bağımsız okuma ve sürüm kaldı |
+| 5 | Seyrek açılan sekiz sayfanın ilk açılışı yavaş | panel `seyrek-sayfalar-hizli-acilir`, `098a41614` | Tip denetimi, tam test, docs/DEPLOY.md bölümü, bağımsız okuma ve sürüm kaldı |
+| 6 | Eski belgeler (T33) | panel `belgeler-guncel`, `b9be76d13` | `docs/KIYAS.md`, `docs/BUGUN.md`, KALANLAR'ın eski satırları ve `isler.md` temizliği kaldı |
+
+T38'in panel dalını (PR 672) 30 Aralık'tan beri "Barkod elle düzeltme" oturumu sürüyor.
+
 Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasörüdür; artık yoktur, gerekmez.
 
 ## Sahibin 27–28 Aralık'ta söyledikleri
