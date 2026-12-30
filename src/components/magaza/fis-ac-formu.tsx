@@ -112,7 +112,7 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
   /** Önceki denemede belge açılmış olabilir. Form değişince de durur: silinseydi ikinci belge habersiz açılırdı */
   const belirsiz = yeniDeneme(kodluHata);
 
-  const ac = async (uyariGecildi: boolean): Promise<void> => {
+  const ac = async (uyariGecildi: boolean, duranUyari = belirsiz !== null): Promise<void> => {
     const eksik =
       tur === "mal_kabul" ? fisFormEksigi({ tur, kaynakTur: kaynak, kaynakNo: no, tedarikciAdi: tedarikci, not }) : tur === "cikis" ? fisFormEksigi({ tur, neden, not }) : null;
     if (eksik) {
@@ -158,7 +158,7 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
         setKodluHata(null);
       }
       // Açık formda yineleyen o belgeyi hiç görmedi: bu arada başkası okuttuysa da ona gider
-      if (r.ok && r.data.kullanildi && !yinelenen) return ac(false);
+      if (r.ok && r.data.kullanildi && !yinelenen) return ac(false, false);
       if (r.ok) router.push(belgeYolu(tur, r.data.id));
       else {
         const dk = depoHataKodu(r.error);
@@ -169,7 +169,7 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
         else setHata(fisAcmaHatasi(r.error));
       }
     } catch {
-      if (!belirsiz) setHata("genel");
+      if (!duranUyari) setHata("genel");
     }
   };
 

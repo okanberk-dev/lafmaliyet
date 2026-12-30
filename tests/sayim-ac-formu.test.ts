@@ -33,7 +33,7 @@ const gidilen: string[] = [];
 const islemler: (string | undefined)[] = [];
 let yanitKaybolur = false;
 let yenilenen = 0;
-let acmaSonucu: { ok: false; kod: string; metin: string } | null = null;
+let acmaSonucu: { ok: false; kod: string; metin?: string; acikId?: number } | null = null;
 const cihaz = new Map<string, string>();
 
 const bolum = (id: number, ad: string, an: number | null = null, arsiv?: true): SayilacakBolum => ({ id, ad, an, gun: an === null ? null : "24 Dec", ...(arsiv ? { arsiv } : {}) });
@@ -328,4 +328,17 @@ test("yanıtı gelmeyen açmanın uyarısı seçim boşaltılınca silinmez, say
   yanitKaybolur = false;
   await gonder(s);
   assert.deepEqual([gidilen, hataYazisi(s)], [["/panel/magaza/sayim/77"], ""]);
+});
+
+test("yanıtı gelmeyen açmadan sonra açık sayıma götürülen, forma dönünce eski uyarıyı görmez", async () => {
+  const s = ac();
+  numaraSec(s, 1);
+  yanitKaybolur = true;
+  await gonder(s);
+  assert.match(hataYazisi(s), /\(P-202\)/);
+  s.geriDon();
+  yanitKaybolur = false;
+  acmaSonucu = { ok: false, kod: "acik_sayim_var", acikId: 12 };
+  await gonder(s);
+  assert.deepEqual([gidilen.length, hataYazisi(s)], [1, ""]);
 });

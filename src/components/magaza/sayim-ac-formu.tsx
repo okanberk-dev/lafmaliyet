@@ -180,8 +180,10 @@ export function SayimAcFormu({
         if (kapsam === "bolum") for (const id of [...(r.bolumler ?? sayilacaklar)].reverse()) sonBolumuYaz(sube, id);
         router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
       } else if ("error" in r) dustu(depoBolumuHatasi(dil, r.error));
-      else if (r.kod === "acik_sayim_var" && r.acikId) router.push(acikSayimYolu(r.acikId));
-      else if (r.kod === "bolum_bu_arada") {
+      else if (r.kod === "acik_sayim_var" && r.acikId) {
+        setHata(null);
+        router.push(acikSayimYolu(r.acikId));
+      } else if (r.kod === "bolum_bu_arada") {
         // Seçilen numara artık başkasının saydığı bölüm olabilir: güncel listeden yeniden seçilir
         yeniYaz(YENI_YOK);
         dustu(depoBolumuHatasi(dil, r.metin));

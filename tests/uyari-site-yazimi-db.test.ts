@@ -12,7 +12,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -114,6 +114,9 @@ describe("Önce siteye yazan eylemin uyarısı: veritabanında, sahte siteyle", 
     // Aynı satıra o anda başkası da yazıyormuş gibi: 299 lira yazılınca veritabanı kilit çakışması bildirir
     await db.execute(sql`create function uyari_kilit() returns trigger language plpgsql as $$ begin if new.price = 299 then raise exception 'deadlock detected' using errcode = '40P01'; end if; return new; end $$`);
     await db.execute(sql`create trigger uyari_kilit before update on products for each row execute function uyari_kilit()`);
+    // Kart yazılırken bağlantı tam kayıt onaylanırken kopmuş gibi: sonucu bilinmez
+    await db.execute(sql`create function uyari_kopma() returns trigger language plpgsql as $$ begin raise exception 'connection failure' using errcode = '08006'; end $$`);
+    await db.execute(sql`create constraint trigger uyari_kopma after update on products deferrable initially deferred for each row when (new.name = 'Latte Kopan') execute function uyari_kopma()`);
     const { syncSiteMenu } = await import("../src/server/site-menu/sync");
     assert.equal((await syncSiteMenu("manual")).status, "ok");
   });
@@ -163,10 +166,19 @@ describe("Önce siteye yazan eylemin uyarısı: veritabanında, sahte siteyle", 
     assert.equal(metin, "Yeni fiyat kaydedildi, öbür değişiklikler kaydedilmedi; sayfayı yenileyip yeniden deneyin (P-303)");
   });
 
+  test("reçete kaydı: fiyat yazıldı, kartın kalanının sonucu bilinmiyor; 'kaydedilmedi' denmez, geçmişe de yazılmaz", async () => {
+    const girdi = { ...(await kart(ids.bagli, "Latte Kopan", "M", 247)), categoryId: ids.kategori };
+    const metin = await iletisi(() => urunler.saveRecipe(girdi));
+    assert.equal(await paneldeki(ids.bagli), 247);
+    assert.match(metin, /^Yeni fiyat kaydedildi; öbür değişiklikler de kaydedilmiş olabilir\. Sayfayı yenileyip bakın, sonra yeniden deneyin \(P-\d{3}(, kayıt \d+)?\)$/);
+    const [son] = await db.select({ d: s.activityLog.detail }).from(s.activityLog).orderBy(desc(s.activityLog.id)).limit(1);
+    assert.match(son.d!, /247.+öbür değişiklikleri kaydedilmemiş olabilir$/);
+  });
+
   test("ürün fiyatı: site kabul etti, panelde kilit çakıştı", async () => {
     const metin = await iletisi(() => urunler.updateProductPrice(ids.bagli, 299));
     assert.equal(kalem.priceMinor, 29_900);
-    assert.equal(await paneldeki(ids.bagli), 245);
+    assert.equal(await paneldeki(ids.bagli), 247);
     assert.match(metin, /\(P-304, kayıt \d+\)$/);
     assert.doesNotMatch(metin, KESIN);
     assert.match(metin, BELKI);

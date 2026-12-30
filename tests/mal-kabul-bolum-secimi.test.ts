@@ -32,6 +32,8 @@ const gidilen: string[] = [];
 const islemler: (string | undefined)[] = [];
 let ekleHatasi: string | null = null;
 let ayniSoru = 0;
+/** Kaçıncı aynı belge numarası sorusunda bağlantı kopar; 0 hiç */
+let kopanSoru = 0;
 let yanitKaybolur = false;
 /** `kural`: sunucu reddetti, hiçbir şey yazılmadı; `belirsiz`: yazılıp yazılmadığı bilinmiyor */
 let sunucuHatasi: "kural" | "belirsiz" | null = null;
@@ -46,7 +48,10 @@ before(async () => {
   const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
   sahte(require.resolve("server-only"), {});
   sahte(src("server/actions/stok-belgesi.ts"), {
-    stokAyniBelgeNo: async (_s: string, _no: string, _haric?: number | null, no?: string) => (ayniSoru++, { ok: true, data: ayniBelgeler.filter((b) => !b.islem || b.islem !== no) }),
+    stokAyniBelgeNo: async (_s: string, _no: string, _haric?: number | null, no?: string) => {
+      if (++ayniSoru === kopanSoru) throw new TypeError("Failed to fetch");
+      return { ok: true, data: ayniBelgeler.filter((b) => !b.islem || b.islem !== no) };
+    },
     stokBelgesiAc: async (_s: string, g: Record<string, unknown>, no?: string) => {
       acilan.push(g);
       islemler.push(no);
@@ -62,7 +67,7 @@ before(async () => {
 });
 beforeEach(() => {
   [acilan, eklenen, gidilen, islemler].forEach((l) => (l.length = 0));
-  [ekleHatasi, ayniSoru, yanitKaybolur, sunucuHatasi, ayniBelgeler, kullanilan] = [null, 0, false, null, [], ""];
+  [ekleHatasi, ayniSoru, kopanSoru, yanitKaybolur, sunucuHatasi, ayniBelgeler, kullanilan] = [null, 0, 0, false, null, [], ""];
   telefon.clear();
 });
 
@@ -255,6 +260,19 @@ test("ilk belge okutulmuş, bitirilmiş ya da iptal edilmişse yinelenen istek y
   await gonder(s);
   assert.deepEqual([islemler.length, gidilen.length], [2, 0], "kullanılmış belge listededir: yenisi sorulmadan açılmaz");
   assert.match(s.bul((e) => "data-ayni-belge-no" in e.props).map((e) => yazi(e)).join(), /#77/);
+});
+
+test("ilk belge kullanılmışsa yenisini açarken bağlantı koparsa söylenir: form sessiz kalmaz", async () => {
+  yanitKaybolur = true;
+  const s = ac();
+  fatura(s, "F-1");
+  await gonder(s);
+  assert.match(formHatasi(s), /\(P-202\)$/);
+  s.geriDon();
+  [yanitKaybolur, kullanilan, kopanSoru] = [false, islemler[0]!, 3];
+  await gonder(s);
+  assert.deepEqual([ayniSoru, islemler.length, gidilen.length], [3, 2, 0]);
+  assert.match(formHatasi(s), /Belge açılamadı/);
 });
 
 test("açık formda yineleyen, ilk belgesini bu arada başkası okuttuysa da ona gider: boş ikinci belge açılmaz", async () => {
