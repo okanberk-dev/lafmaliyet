@@ -4,6 +4,29 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.202.3 (30 Aralık 2026)
+
+- Sayım, mal kabul, stok çıkışı ve transferde sayfa açılır açılmaz okutulan barkod artık kaybolmaz: ekran hazır olana dek bekler, sonra sırasıyla ve bir kez yazılır.
+- O sırada bölüm değiştirirseniz ya da sayfadan çıkarsanız bekleyen okutma, okuttuğunuz bölüme yazılır.
+- Telefonun deposu kısıtlıyken art arda okutulan barkodlar birbirinin yerine geçmez.
+
+## 0.202.2 (30 Aralık 2026)
+
+- Mağazanın Yardım sayfası son yenilikleri iki dilde anlatır: yanlış okutulan ürünü ve barkodu düzeltmek, internet yokken okutmak, sayımları toplamak, onayda sorulan mal kabul, stok çıkışı ve transfer soruları, ürünü henüz kasada olmayan belge.
+- Yeni soru: "Yanlış ürünü okuttum" ("I scanned the wrong product").
+
+## 0.202.1 (30 Aralık 2026)
+
+- Kasadaki tek ürün iki ürünün kodunu taşıdığı için sayımın bir satırı uygulanmadıysa belge artık gerçek nedeni yazar: "Uygulanmadı: kasada başka bir ürünle aynı". Uygulanmayan süzgeci ne yapılacağını söyler: kasadaki ürünün barkoduna ve stok koduna bakıp yanlışı düzeltin, iki ürünü yeniden sayın.
+- Bu yazının çıkması için mağaza kasasının da yeni sürüme geçmesi gerekir; o zamana dek satırda "kasada karşılığı yok" yazar.
+
+## 0.202.0 (30 Aralık 2026)
+
+- Sayımları topla: sayımdan sonra girilen teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa artık ürün ürün yanıtlayabilirsiniz. Soruyu yanıtlayınca altında ürünlerin listesi açılır, kaç geldiği ve kaç sayıldığı yazar; yanıtı farklı olanları işaretlersiniz. Böylece aynı mal iki kez eklenmez, sayılmayan rafa konan mal da eksik kalmaz.
+- Sayımları topla: bir teslimata verdiğiniz yanıt başka ürüne ya da başka sayımlara kendiliğinden geçmez. Listeye yeni ürün girer ya da sayım ekleyip çıkarırsanız ürün adıyla yeniden sorulur; siz yanıtlamadan stok yazılmaz.
+- Sayımları topla: sayımı onaylarken ekranda gösterilmeyen ürün (sayılırken kasada ya da panelde kaydı yoktu) artık başka ürüne verdiğiniz yanıtı almaz, burada ayrıca sorulur. Önceden yeni gelen malı stoğa hiç yazılmayabiliyordu.
+- Sayımları topla: iki kez sayılan bir bölümün artışı başka bir teslimattan da gelmiş olabiliyorsa ürün artık "kesin" sayılmaz, en az ve en çok kaç olabileceği yazar.
+
 ## 0.200.0 (29 Aralık 2026)
 
 - Panel ya da internet kapalıyken kasada bekleyen mal girişleri artık 14 güne kadar kendi gününe yazılır. Aynı mal panelden de girilmişse işlem geçmişi "iki kez sayılmış olabilir" der.

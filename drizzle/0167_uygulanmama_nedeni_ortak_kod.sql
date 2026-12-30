@@ -1,0 +1,4 @@
+-- Kasanın uygulamadığı satırın nedenine `ortak_kod` eklenir (docs/MAGAZA-STOK-SOZLESME.md › Sürüm uyumu, seviye 5). Denetim aynı
+-- listeye bir değer eklenerek yeniden kurulur (0148'in kalıbı); hiçbir kayda dokunulmaz. Geri dönüş: eski kod bu değeri yazmaz.
+ALTER TABLE "magaza_stok_belge_satirlari" DROP CONSTRAINT "magaza_stok_belge_satirlari_uygulanmadi_ck";--> statement-breakpoint
+ALTER TABLE "magaza_stok_belge_satirlari" ADD CONSTRAINT "magaza_stok_belge_satirlari_uygulanmadi_ck" CHECK ("magaza_stok_belge_satirlari"."uygulanmadi" is null or "magaza_stok_belge_satirlari"."uygulanmadi" in ('urun_yok', 'hizmet', 'ortak_kod'));

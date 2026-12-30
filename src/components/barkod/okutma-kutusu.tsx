@@ -13,7 +13,7 @@ import { OkutmaIsleyici, type IslemSonucu, type Okutma, type OkutmaHatasi, type 
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 
-import { kameraSonucunuBildir, sonucuBildir, type KameraOkutDonusu } from "./geri-bildirim";
+import { kameraSonucunuBildir, sonucuBildir, type Bekletilen, type KameraOkutDonusu } from "./geri-bildirim";
 import { KameraDugmesi } from "./kamera-dugmesi";
 import type { KameraGorunumu } from "./kamera-okutma";
 import { kutuyuBosalt } from "./kutu-deger";
@@ -48,9 +48,9 @@ import { kutuyuBosalt } from "./kutu-deger";
 /**
  * Okunamayan koda ekranın tutumu (altındaki okutma kutuları için): `taniyor` kataloğun bildiği kodu okutma saydırır
  * (geri-bildirim.ts › taninanOkutma), `onHata` öbürlerinin nedenini ekrana yazdırır, `almaz` ekran okutma yazmazken hata sesi
- * çaldırır. Verilmeyen ekranda kutu eskisi gibi
+ * çaldırır, `bekletilen` ekran hazır olana kadar okutmayı biriktirir. Verilmeyen ekranda kutu eskisi gibi
  */
-export const OkunamayanKod = createContext<{ taniyor: (kod: string) => boolean; onHata: (hata: OkutmaHatasi) => void; almaz?: () => boolean } | null>(null);
+export const OkunamayanKod = createContext<{ taniyor: (kod: string) => boolean; onHata: (hata: OkutmaHatasi) => void; almaz?: () => boolean; bekletilen?: Bekletilen } | null>(null);
 
 export interface OkutmaKutusuProps {
   /** Metinlerin dili (şubenin dili) */
@@ -161,9 +161,10 @@ export function OkutmaKutusu({
   const onHata = kutununHatasi ?? okunamayan?.onHata;
   const taniyor = okunamayan?.taniyor;
   const almaz = okunamayan?.almaz;
-  const geriCagir = useRef({ onOkut, onHata, taniyor, almaz, ses, titresim, tekrarSustur, elle, odakta, disabled, dil });
+  const bekletilen = okunamayan?.bekletilen;
+  const geriCagir = useRef({ onOkut, onHata, taniyor, almaz, bekletilen, ses, titresim, tekrarSustur, elle, odakta, disabled, dil });
   useEffect(() => {
-    geriCagir.current = { onOkut, onHata, taniyor, almaz, ses, titresim, tekrarSustur, elle, odakta, disabled, dil };
+    geriCagir.current = { onOkut, onHata, taniyor, almaz, bekletilen, ses, titresim, tekrarSustur, elle, odakta, disabled, dil };
   });
   /** Kutunun işleyicisi: elle, dize biçimi ve kamera aynı susturma hafızasını paylaşır */
   const isleyiciRef = useRef<OkutmaIsleyici | null>(null);
