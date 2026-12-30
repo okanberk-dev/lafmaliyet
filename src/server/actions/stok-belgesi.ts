@@ -30,7 +30,7 @@ import {
   tamamlamaOnizlemesi,
 } from "@/server/perakende/stok-belgesi";
 
-import { attempt } from "./util";
+import { attempt, kesinSonuc } from "./util";
 
 /**
  * Mağaza stok belgesinin sunucu eylemleri (KP-46a; docs/MAGAZA-STOK.md): ince sarmalayıcı. Kapı burada `requireCan` (sayan
@@ -53,7 +53,7 @@ const zSubeId = z.string({ message: magazaHata.tr.ortak.subeSecin }).min(1, { me
 export async function stokBelgesiAc(subeId: string, girdi: unknown, islem?: string) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb(), islem));
+    return kesinSonuc(() => belgeAc(me, zSubeId.parse(subeId), girdi as Parameters<typeof belgeAc>[2], getDb(), islem));
   });
 }
 
@@ -229,9 +229,9 @@ export async function stokTamamlamaOnizlemesi(belgeId: number, subeId: string) {
 }
 
 /** Aynı belge numarasıyla açılmış öbür mal kabuller (uyarı; engellemez). `haric`: açık belgenin kendisi */
-export async function stokAyniBelgeNo(subeId: string, no: string, haric?: number | null) {
+export async function stokAyniBelgeNo(subeId: string, no: string, haric?: number | null, islem?: string) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.say", "sube");
-    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string({ message: magazaHata.tr.belge.alan.belgeNo.metin }).max(200, { message: magazaHata.tr.belge.alan.belgeNo.uzun(200) }).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric)));
+    return attempt(() => ayniBelgeNoluMalKabuller(me, zSubeId.parse(subeId), z.string({ message: magazaHata.tr.belge.alan.belgeNo.metin }).max(200, { message: magazaHata.tr.belge.alan.belgeNo.uzun(200) }).parse(no), getDb(), haric == null ? undefined : zBelgeId.parse(haric), islem));
   });
 }

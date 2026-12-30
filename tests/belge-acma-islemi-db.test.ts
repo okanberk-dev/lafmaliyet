@@ -3,6 +3,7 @@
 //   bölümlü bölüm sayımı; ikinci belge, ikinci bölüm ve ikinci işlem geçmişi satırı yok;
 // - aynı anda gelen iki istek de tek belge açar;
 // - başka numara ve numarasız istek (eski sekme) bugünkü gibi yeni belge açar;
+// - dönen belge kullanılmışsa söylenir (form yenisini açar); aynı belge numarası sorusu isteğin kendi belgesini saymaz;
 // - numara başkasının ya da başka türün belgesini vermez; bozuk numara reddedilir;
 // - göç yalnız ekleme: eski belgeler aynen durur, numarasız kalır; numara şubede tekildir.
 //
@@ -139,6 +140,28 @@ describe("belge açma isteğinin numarası, veritabanında", { skip: !SERVER_URL
     const ikinci = await b.belgeAc(kisi.personel, "nairobi", MAL_KABUL, db, islem);
     assert.deepEqual([ikinci.id, ikinci.durum], [ilk.id, "iptal"]);
     assert.equal((await say()).belge, 1);
+  });
+
+  test("dönen belgenin kullanıldığı söylenir (okutulmuş, bitirilmiş, iptal): form yenisini açar; el değmemişse söylenmez", async () => {
+    const islem = randomUUID();
+    const ac = () => b.belgeAc(kisi.personel, "nairobi", MAL_KABUL, db, islem);
+    const { id } = await ac();
+    assert.equal("kullanildi" in (await ac()), false);
+    await b.okutmalariYaz(kisi.personel, id, { cihaz: "telefon-otieno-1", cihazAdi: "Zebra 1", gonderim: new Date().toISOString(), olaylar: [{ id: randomUUID(), zaman: new Date().toISOString(), adet: 1, barkod: "8690000000017" }] }, db);
+    assert.deepEqual([(await ac()).id, (await ac()).kullanildi], [id, true]);
+    const iptal = randomUUID();
+    const ikinci = await b.belgeAc(kisi.personel, "nairobi", MAL_KABUL, db, iptal);
+    await b.belgeyiIptalEt(kisi.mudur, ikinci.id, "Yanlış açıldı", db);
+    assert.equal((await b.belgeAc(kisi.personel, "nairobi", MAL_KABUL, db, iptal)).kullanildi, true);
+  });
+
+  test("aynı belge numarası sorusu isteğin kendi açtığı belgeyi saymaz; başkasınınkini ve başka numarayla açılanı sayar", async () => {
+    const islem = randomUUID();
+    const benim = await b.belgeAc(kisi.personel, "nairobi", MAL_KABUL, db, islem);
+    const sor = async (kim: Kisi, no?: string | null) => (await b.ayniBelgeNoluMalKabuller(kim, "nairobi", "F-1", db, undefined, no)).map((x) => x.id);
+    assert.deepEqual([await sor(kisi.personel, islem), await sor(kisi.personel, randomUUID()), await sor(kisi.personel), await sor(kisi.oteki, islem)], [[], [benim.id], [benim.id], [benim.id]]);
+    const baska = await b.belgeAc(kisi.oteki, "nairobi", MAL_KABUL, db, randomUUID());
+    assert.deepEqual(await sor(kisi.personel, islem), [baska.id]);
   });
 
   test("aynı anda gelen aynı numaralı istekler tek belge açar (çift dokunma, birincisi sürerken yineleme)", async () => {
