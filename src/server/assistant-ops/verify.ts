@@ -35,7 +35,7 @@ import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ham
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import type { OpVerifier } from "./types";
-import { degilIsareti, oneriKaydi, zamKaydi } from "./urun-okuma";
+import { degilIsareti, oneriKaydi, subeMenusunde, zamKaydi } from "./urun-okuma";
 
 /*
  * Doğrulama (SALT OKUR; docs/ASISTAN-ISLEMLER.md › Doğrulama; docs/planlar/asistan-2.md § 4.5): yazımdan sonra kartın söylediği
@@ -632,13 +632,14 @@ const cashOutApart: OpVerifier<{ cashOutId: number }, unknown> = async (args, _b
 
 // ---------------------------------------------------------------- Ürün, hammadde ve fiyat önerisi (T25)
 
-const keepSoldOut: OpVerifier<{ siteMenuId: string }, unknown> = async (args, _before, ctx) => {
+const keepSoldOut: OpVerifier<{ siteMenuId: string }, { isActive: boolean }> = async (args, before, ctx) => {
   const { m, o, e, diff, missing } = yazi(ctx.dil);
   const { kapali } = urunKartMetin(ctx.dil ?? "tr");
   const now = await kalemDurumu(args.siteMenuId);
   if (!now) return missing(m.siteKalemi);
   if (now.isActive) await siteYanitiOkundu(args.siteMenuId, false);
-  return diff(e.durum, now.isActive ? o.tukendi.satista : o.tukendi.tukendi, kapali.durum, !now.isActive && now.isaret === null);
+  const diffs = diff(e.durum, now.isActive ? o.tukendi.satista : o.tukendi.tukendi, kapali.durum, !now.isActive && now.isaret === null);
+  return before.isActive ? { diffs, undo: { updatedAt: now.updatedAt } } : diffs;
 };
 
 const priceAlertClose: OpVerifier<{ productId: number }, { cost: number }> = async (args, before, ctx) => {
@@ -647,7 +648,7 @@ const priceAlertClose: OpVerifier<{ productId: number }, { cost: number }> = asy
   return { diffs: same(urunKartMetin(ctx.dil ?? "tr").etiket.zam, now !== null && near(now.cost, before.cost)), undo: { at: now?.at ?? null } };
 };
 
-const productAdd: OpVerifier<{ name: string; size: string; categoryId: number; price: number; copyFromId: number | null }, unknown> = async (args, _before, ctx) => {
+const productAdd: OpVerifier<{ name: string; size: string; categoryId: number; price: number; copyFromId: number | null; branchId: string }, unknown> = async (args, _before, ctx) => {
   const { e, tl, diff, text, same, missing } = yazi(ctx.dil);
   const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
   const [r] = ctx.made ? await db().select().from(s.products).where(eq(s.products.id, ctx.made)).limit(1) : [];
@@ -659,6 +660,7 @@ const productAdd: OpVerifier<{ name: string; size: string; categoryId: number; p
     ...diff(e.boylar, r.size, args.size),
     ...same(e.kategori, r.categoryId === args.categoryId),
     ...diff(e.satisFiyati, tl(r.price, 2), tl(args.price, 2), near(r.price, args.price)),
+    ...same(et.satis, await subeMenusunde(r.saleItemId, args.branchId)),
     ...same(et.recete, recete),
   ];
 };

@@ -9,7 +9,7 @@ import { creditRoom, dueOf, invoiceLabel } from "@/lib/cari/account";
 import { linkTolerance } from "@/lib/cari/match";
 import { CARI_METHODS, EPS, isPartiallyPaid, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
 import { countFactor, countUnitsFor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
-import { COMMISSION_CATEGORY, groupVatRate, PACKAGING_CATEGORY } from "@/lib/constants";
+import { COMMISSION_CATEGORY, groupVatRate, PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
 import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
@@ -87,7 +87,7 @@ import { loadModel } from "@/server/data/dataset";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { type HoldRow, loadPriceHolds, staleHold } from "@/server/data/price-holds";
 import { loadCountGroups, loadIngredientCategories } from "@/server/ingredient-lists";
-import { ignoredProducts } from "@/server/parasut/sync";
+import { unlinkedProducts } from "@/server/parasut/sync";
 import { currentSnapshot } from "@/server/data/recipe-snapshot";
 import { ayniAlimSayisi, ayniDagitim, readAccountItems } from "@/server/cari/entries";
 import { kasaCheck } from "@/server/cari/kasa";
@@ -167,6 +167,7 @@ import { expenseBranch, type NameQuestion, optionHits, optionTexts, paraKartiKap
 import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
 import type { OpPreview, Plan, PreviewCtx } from "./types";
+import { kalemineGirer } from "./urun-okuma";
 
 /*
  * İşlemlerin önizlemesi (SALT OKUR; docs/ASISTAN-ISLEMLER.md § 2). Sohbet ucu yalnız bunu çağırır: kartı sunucu yazar
@@ -3661,11 +3662,11 @@ function paraKapili<N extends OpName>(name: N, op: OpPreview<N, unknown, unknown
 const kapaliArgs = z.object({ siteMenuId: z.string().regex(SITE_MENU_ID) });
 const kapaliBefore = z.object({ isActive: z.boolean(), isaret: z.string().nullable() });
 
-/** Site kaleminin satış durumu ve varsa "personel açabilir" işaretinin anı */
-export async function kalemDurumu(siteMenuId: string): Promise<z.output<typeof kapaliBefore> | null> {
+/** Site kaleminin satış durumu, varsa "personel açabilir" işaretinin anı ve kalemin sitedeki son değişikliği */
+export async function kalemDurumu(siteMenuId: string): Promise<(z.output<typeof kapaliBefore> & { updatedAt: string }) | null> {
   const [snap, isaret] = await Promise.all([readSiteSnapshot(), soldOutNoteFor(siteMenuId)]);
   const item = snap.items.find((i) => i.id === siteMenuId);
-  return item ? { isActive: item.isActive, isaret: isaret?.at ?? null } : null;
+  return item ? { isActive: item.isActive, isaret: isaret?.at ?? null, updatedAt: item.updatedAt } : null;
 }
 
 const keepSoldOut: OpPreview<"urun_kapali_tut", z.output<typeof kapaliArgs>, z.output<typeof kapaliBefore>> = {
@@ -3687,13 +3688,13 @@ const keepSoldOut: OpPreview<"urun_kapali_tut", z.output<typeof kapaliArgs>, z.o
           { label: e.durum, from: once.isActive ? m.tukendi.satista : m.tukendi.tukendi, to: kapali.durum },
           { label: e.boylar, to: sizes.filter((x) => x !== TEK_BOY).join(", ") || m.tekBoy },
         ],
-        effects: ["site"],
+        effects: ["site", "asilpos"],
         undo: once.isActive ? kapali.geri : kapali.geriElle,
         undoable: once.isActive,
         warnings: [kapali.uyari],
       },
       args: { siteMenuId },
-      before: once,
+      before: { isActive: once.isActive, isaret: once.isaret },
       branch: null,
     };
   },
@@ -3758,17 +3759,18 @@ const urunAcArgs = z.object({
   copyFromId: z.number().int().positive().nullable(),
   branchId: z.string(),
 });
-const urunAcBefore = z.object({ kategori: z.string(), oburBoylar: z.array(z.string()), kopya: z.string().nullable() });
+const urunAcBefore = z.object({ kategori: z.string(), oburBoylar: z.array(z.string()), tekKalem: z.boolean(), kopya: z.string().nullable() });
 
 /** Yeni ürünün kartının gördüğü: aynı adın boyları, kategorinin ve kopyalanacak ürünün adı (aynı ad ve boy varsa ya da biri silindiyse null) */
 async function urunAcHali(a: Pick<z.output<typeof urunAcArgs>, "name" | "size" | "categoryId" | "copyFromId">): Promise<z.output<typeof urunAcBefore> | null> {
-  const [ayni, [kategori], [kopya]] = await Promise.all([
+  const [ayni, tekKalem, [kategori], [kopya]] = await Promise.all([
     db().select({ size: s.products.size }).from(s.products).where(eq(s.products.name, a.name)).orderBy(asc(s.products.size)),
+    kalemineGirer(a.name, a.size),
     db().select({ name: s.categories.name }).from(s.categories).where(eq(s.categories.id, a.categoryId)).limit(1),
     a.copyFromId ? db().select({ name: s.products.name, size: s.products.size }).from(s.products).where(eq(s.products.id, a.copyFromId)).limit(1) : Promise.resolve([]),
   ]);
   if (ayni.some((r) => r.size === a.size) || !kategori || (a.copyFromId && !kopya)) return null;
-  return { kategori: kategori.name, oburBoylar: ayni.map((r) => r.size), kopya: kopya ? `${kopya.name} ${kopya.size}` : null };
+  return { kategori: kategori.name, oburBoylar: ayni.map((r) => r.size), tekKalem, kopya: kopya ? `${kopya.name} ${kopya.size}` : null };
 }
 
 const productAdd: OpPreview<"urun_ac", z.output<typeof urunAcArgs>, z.output<typeof urunAcBefore>> = {
@@ -3810,7 +3812,7 @@ const productAdd: OpPreview<"urun_ac", z.output<typeof urunAcArgs>, z.output<typ
         effects: ["maliyet"],
         undo: urunAc.geri,
         undoable: false,
-        warnings: [...(once.oburBoylar.length ? [urunAc.ayniKalem(once.oburBoylar.join(", "), cleanName(sube.name))] : []), ...(satir ? [] : [urunAc.receteYok]), urunAc.site],
+        warnings: [...(once.oburBoylar.length ? [(once.tekKalem ? urunAc.ayniKalem : urunAc.ayriKalem)(once.oburBoylar.join(", "), cleanName(sube.name))] : []), ...(satir ? [] : [urunAc.receteYok]), urunAc.site],
       },
       args,
       before: once,
@@ -3823,7 +3825,10 @@ const productAdd: OpPreview<"urun_ac", z.output<typeof urunAcArgs>, z.output<typ
   },
 };
 
-/** Hammaddenin kartların gördüğü hâli. `updatedAt` da: kart açıkken herhangi bir alanı değişen hammaddeye yazılmaz */
+/**
+ * Hammaddenin kartların gördüğü hâli. `updatedAt` da: kart açıkken herhangi bir alanı değişen hammaddeye yazılmaz. Fiyat ayrıca:
+ * faturanın fiyatını yazan eşitleme `updatedAt`'e dokunmaz
+ */
 export const hammaddeHali = z.object({
   name: z.string(),
   category: z.string(),
@@ -3833,6 +3838,8 @@ export const hammaddeHali = z.object({
   note: z.string().nullable(),
   isEstimate: z.boolean(),
   active: z.boolean(),
+  packagePrice: z.number(),
+  packageSize: z.number(),
   updatedAt: z.string(),
 });
 export type HammaddeHali = z.output<typeof hammaddeHali>;
@@ -3850,6 +3857,8 @@ export const hammaddeHaliOf = (r: typeof s.ingredients.$inferSelect): HammaddeHa
   note: r.note,
   isEstimate: r.isEstimate,
   active: r.active,
+  packagePrice: r.packagePrice,
+  packageSize: r.packageSize,
   updatedAt: r.updatedAt.toISOString(),
 });
 async function hammaddeBayat(id: number, before: HammaddeHali, dil: Dil): Promise<string | null> {
@@ -4021,9 +4030,11 @@ const ingredientAdd: OpPreview<"hammadde_ac", z.output<typeof hammaddeAcArgs>, z
     if (input.sayimGrubu && !input.sayimda) throw new ToolInputError("Sayım grubu yalnız sayıma giren hammaddede yazılır (sayimda: true).");
     const [kategoriler, gruplar, model] = await Promise.all([loadIngredientCategories(db()), loadCountGroups(db()), loadModel()]);
     const kategori = await listedekiAd(kategoriler, input.kategori, "kategori", dil);
-    const grup = input.sayimGrubu ? await listedekiAd(gruplar, input.sayimGrubu, "sayimGrubu", dil) : null;
+    // Ambalajın grubu ve KDV'si ekrandaki öneriyle aynı: grup söylenmediyse ambalaj grubu, ambalaj oranı
+    const ambalajGrubu = kategori.key === PACKAGING_CATEGORY ? PACKAGING_COUNT_GROUP : null; // dil-sabit: kayıttaki anahtar
+    const grup = input.sayimGrubu ? await listedekiAd(gruplar, input.sayimGrubu, "sayimGrubu", dil) : input.sayimda ? (gruplar.find((g) => g.active && g.key === ambalajGrubu) ?? null) : null;
     const countUnit = input.sayimda ? countUnitsFor(input.birim)[0] : null;
-    const vatRate = groupVatRate(model.settings, grup?.key ?? null);
+    const vatRate = groupVatRate(model.settings, grup?.key ?? ambalajGrubu);
     const ad = cleanName(input.ad);
     return {
       card: {
@@ -4081,6 +4092,7 @@ const oneriHali = z.object({
   packageSize: z.number(),
   simdiFiyat: z.number(),
   simdiPaket: z.number(),
+  birim: z.string(),
   tahmini: z.boolean(),
 });
 type OneriHali = z.output<typeof oneriHali>;
@@ -4091,6 +4103,7 @@ const oneriHaliOf = (r: HoldRow): OneriHali => ({
   packageSize: r.packageSize,
   simdiFiyat: r.ingredient.packagePrice,
   simdiPaket: r.ingredient.packageSize,
+  birim: r.ingredient.unit,
   tahmini: r.ingredient.isEstimate,
 });
 
@@ -4208,7 +4221,7 @@ const holdReopen: OpPreview<"fiyat_kararini_geri_al", z.output<typeof onayArgs>,
   args: onayArgs,
   before: oneriHali,
   async preview(input, ctx) {
-    const { m, e, dil, dayText } = yazi(ctx.dil);
+    const { m, e, dil, dayText, yesNo } = yazi(ctx.dil);
     const { oneri, etiket: et } = urunKartMetin(dil);
     const r = await oneriBul(input, "verilen", dil);
     const ad = cleanName(r.ingredient.name);
@@ -4223,6 +4236,8 @@ const holdReopen: OpPreview<"fiyat_kararini_geri_al", z.output<typeof onayArgs>,
         lines: [
           { label: et.karar, from: onayli ? oneri.onaylandi : oneri.reddedildi, to: oneri.bekler },
           ...(eskisi === null ? [] : [{ label: e.birimFiyat, from: bulkPrice(birimFiyati(r.ingredient.packagePrice, r.ingredient.packageSize), r.ingredient.unit), to: bulkPrice(eskisi, r.ingredient.unit) }]),
+          ...(onayli && r.prevIsEstimate !== r.ingredient.isEstimate ? [{ label: e.tahmini, from: yesNo(r.ingredient.isEstimate), to: yesNo(r.prevIsEstimate) }] : []),
+          ...(!onayli && r.stoppedUpdates ? [{ label: et.guncelleme, from: oneri.kapali, to: oneri.acilir }] : []),
           { label: et.fatura, to: oneriFaturasi(r, dil) },
         ],
         effects: onayli ? ["maliyet", "stok"] : ["stok"],
@@ -4274,15 +4289,13 @@ const holdRead: OpPreview<"fatura_okut", z.output<typeof okutArgs>, OneriHali> =
 const degilArgs = z.object({ productKey: z.string().min(1).max(600), productName: z.string().min(1).max(300) });
 const degilBefore = z.object({});
 
-/** Faturalarda gelen, hammaddeye bağlı olmayan ve "hammadde değil" denmemiş Paraşüt ürünleri */
+/**
+ * Paraşüt sayfasının bekleyen ürünleri, ekranın kendi listesinden (bütün şubeler). Ekranda beklemeyen kaleme kart açılmaz:
+ * nedensiz işaret tedarikçinin "hep hammadde değil" kuralını ezer, giderin kategorisini değiştirirdi
+ */
 async function bekleyenParasutUrunleri(): Promise<{ productKey: string; productName: string }[]> {
-  const [kalemler, baglar, degiller] = await Promise.all([
-    db().selectDistinct({ productKey: s.parasutBillLines.productKey, productName: s.parasutBillLines.productName }).from(s.parasutBillLines).where(isNotNull(s.parasutBillLines.productKey)),
-    db().select({ productKey: s.parasutProductLinks.productKey }).from(s.parasutProductLinks),
-    ignoredProducts(),
-  ]);
-  const cikan = new Set([...baglar.map((b) => b.productKey), ...degiller.map((d) => d.productKey)]);
-  return [...new Map(kalemler.filter((k) => k.productKey && !cikan.has(k.productKey)).map((k) => [k.productKey!, { productKey: k.productKey!, productName: k.productName }])).values()].sort((a, b) => (a.productKey < b.productKey ? -1 : 1));
+  const { items } = await unlinkedProducts(Number.MAX_SAFE_INTEGER, ALL_BRANCHES, true);
+  return items.map(({ productKey, productName }) => ({ productKey, productName })).sort((a, b) => (a.productKey < b.productKey ? -1 : 1));
 }
 
 const productIgnore: OpPreview<"parasut_hammadde_degil", z.output<typeof degilArgs>, z.output<typeof degilBefore>> = {

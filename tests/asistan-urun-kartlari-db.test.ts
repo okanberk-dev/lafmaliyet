@@ -22,6 +22,7 @@ import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import * as s from "../src/server/db/schema";
+import { supplierMatchKey } from "../src/app/panel/faturalar/rules";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -267,11 +268,15 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
     await oneri({ status: "approved", decidedByName: "Ali", decidedAt: gunOnce(1) });
     await db.update(s.ingredients).set({ packagePrice: 720, packageSize: 12_000, isEstimate: false }).where(eq(s.ingredients.id, 1));
   };
+  /** Eşitleme faturanın fiyatını yazdı: kayıtta yalnız fiyat ve işaret değişir, satırın anı aynı kalır */
+  const faturaFiyati = () => db.update(s.ingredients).set({ packagePrice: 55, isEstimate: false }).where(eq(s.ingredients.id, 1));
   /** Hammaddeye bağlı olmayan fatura kalemi */
   const bekleyenKalem = async () => {
     const [f] = await db.insert(s.invoices).values({ date: "2026-12-15", supplier: "Kuzey Temizlik", invoiceNo: "KT-7", category: GOODS_CATEGORIES[0], amount: 300, payable: 300, unpaid: true }).returning();
     await db.insert(s.parasutBillLines).values({ invoiceId: f.id, externalId: "kalem-t", productKey: "p:deterjan", productName: "Bulaşık Deterjanı", quantity: 2, netTotal: 300, unitPrice: 150 });
   };
+  /** "Bu tedarikçiden gelen hep hammadde değil" kuralı: kalemi ekranda beklemez */
+  const tedarikciKurali = (ad: string) => durumYaz("parasut.supplierIgnore", [{ supplierKey: supplierMatchKey(ad), supplierName: ad, reason: "sarf", at: gunOnce(3).toISOString(), by: "Ali" }]);
   const satirlari = (k: OpCard) => k.lines.map((l) => duz(`${l.label}: ${lineText(l)}`));
 
   // ------------------------------------------------ ortak kurallar
@@ -301,6 +306,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
   const ONERI_BAYAT: Vaka["bayat"] = [
     ["karara bağlandı", oneriYaz({ status: "rejected", decidedAt: gunOnce(0) })],
     ["hammaddenin fiyatı", hammaddeYaz({ packagePrice: 55 })],
+    ["hammaddenin birimi", () => db.update(s.ingredients).set({ unit: "adet" }).where(eq(s.ingredients.id, 1))],
     ["çarpan değişti", baglantiYaz({ factor: 1_000 })],
     ["bağlantı kalktı", () => db.delete(s.parasutProductLinks)],
   ];
@@ -313,7 +319,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
       baslik: "Ice Latte kapalı tutulacak",
       satirlar: ["Durum: Satışta → Kapalı; satışa yalnız yönetici açar", "Boylar: M, L"],
       bayat: [["kapandı", siteyeYaz(false)]],
-      sonradan: [["yeniden açılıp personelce kapatıldı", () => personelKapatti()]],
+      sonradan: [["yeniden açılıp personelce kapatıldı", () => personelKapatti()], ["başka yönetici açıp yeniden kapattı", siteyeYaz(false)]],
       zatenEski: siteyeYaz(true),
       gecmis: /kapalı tut/i,
       en: /^Ice Latte will be kept off sale$/,
@@ -356,7 +362,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
       baslik: "Süt · tahmini işareti kalkacak",
       satirlar: ["Tahmini: Evet → Hayır", "Paket fiyatı: 40,00 ₺"],
       bayat: HAMMADDE_BAYAT,
-      sonradan: [["fiyat", hammaddeYaz({ packagePrice: 44 })], ["işaret", hammaddeYaz({ isEstimate: true, note: "x" })]],
+      sonradan: [["fiyat", hammaddeYaz({ packagePrice: 44 })], ["faturanın fiyatı", faturaFiyati], ["işaret", hammaddeYaz({ isEstimate: true, note: "x" })]],
       gecmis: /Hammadde tahmini işareti kaldırıldı/,
       en: /^Süt/,
     },
@@ -433,7 +439,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
       arac: "fiyat_onerisi_islemi",
       girdi: { is: "karari_geri_al", ...ONERI },
       baslik: "Süt · fiyat kararı geri alınacak",
-      satirlar: ["Karar: Onaylandı → Yeniden onay bekler", "Birim fiyat: 60,00 ₺/L → 40,00 ₺/L", "Fatura: Kuzey Süt · KS-104 · 15.12.2026"],
+      satirlar: ["Karar: Onaylandı → Yeniden onay bekler", "Birim fiyat: 60,00 ₺/L → 40,00 ₺/L", "Tahmini: Hayır → Evet", "Fatura: Kuzey Süt · KS-104 · 15.12.2026"],
       bayat: [["yeniden karara bağlandı", oneriYaz({ decidedAt: gunOnce(0) })], ["hammaddenin fiyatı", hammaddeYaz({ packagePrice: 800 })]],
       sonradan: null,
       gecmis: /Fiyat kararı geri alındı/,
@@ -459,7 +465,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
       bayat: [["bağlandı", async () => {
         await hammadde();
         await db.insert(s.parasutProductLinks).values({ productKey: "p:deterjan", productName: "Bulaşık Deterjanı", ingredientId: 1, factor: 1 });
-      }]],
+      }], ["tedarikçisi hammadde değil denildi", () => tedarikciKurali("Kuzey Temizlik")]],
       sonradan: [["yeniden işaretlendi", () => durumYaz("parasut.productIgnore", [{ productKey: "p:deterjan", productName: "Bulaşık Deterjanı", at: "2026-12-18T09:30:00.000Z", by: "Ayşe" }])]],
       zatenEski: () => durumYaz("parasut.productIgnore", []),
       gecmis: /Paraşüt ürünü hammadde değil/,
@@ -565,7 +571,11 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
     await siteUrunu(false, true)();
     const { kart: k } = await yap("urun_islemi", { is: "kapali_tut", urun: "Ice Latte" });
     assert.equal(k.undoable, false);
+    assert.match(k.undo, /Siparişler › Tükenenler/);
+    assert.deepEqual(k.effects, ["site", "asilpos"]);
     assert.deepEqual((await tablolar()).tukendi, []);
+    assert.notEqual((await geriAl(k)).status, "undone", "ürün zaten kapalıydı: sunucu da geri almaz");
+    assert.deepEqual((await tablolar()).site, [["ice-latte", false]]);
     assert.match((await acilmaz("urun_islemi", { is: "kapali_tut", urun: "Ice Latte" })).message, /zaten kapalı tutuluyor/);
   });
 
@@ -603,6 +613,64 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
     assert.deepEqual([p.name, p.size, p.price, p.siteMenuId, p.active], ["Cortado", "Tek", 95, null, true]);
     assert.match((await acilmaz("urun_ac", { ad: "cortado", boy: "Tek", kategori: "Kahveler", fiyat: 99 })).message, /zaten var/);
     assert.ok((await acilmaz("urun_ac", { ad: "Mocha", boy: "Tek", kategori: "Olmayan", fiyat: 99 })).message);
+  });
+
+  test("yeni ürün: öbür boy varsa tek kalem mi ayrı kalem mi olacağını kart doğru söyler; doğrulama şubenin menüsüne de bakar", async () => {
+    const kalemleri = async () => new Set((await db.select({ k: s.products.saleItemId }).from(s.products)).map((r) => r.k)).size;
+    const uyari = (k: OpCard) => k.warnings.filter((w) => /Aynı ad/.test(w)).join();
+    await yap("urun_ac", { ad: "Cortado", boy: "M", kategori: "Kahveler", fiyat: 95 });
+    const { kart: l } = await yap("urun_ac", { ad: "Cortado", boy: "L", kategori: "Kahveler", fiyat: 110 });
+    assert.match(uyari(l), /M boyu var: ikisi tek kalem olur/);
+    assert.equal(await kalemleri(), 1);
+    const { kart: tek } = await yap("urun_ac", { ad: "Cortado", boy: "Tek", kategori: "Kahveler", fiyat: 90 });
+    assert.match(uyari(tek), /ayrı bir kalem/);
+    assert.doesNotMatch(uyari(tek), /tek kalem olur/);
+    assert.equal(await kalemleri(), 2);
+    await temizle();
+    await siteUrunu(true)();
+    await db.delete(s.products).where(eq(s.products.size, "M"));
+    const { kart: site } = await yap("urun_ac", { ad: "Ice Latte", boy: "M", kategori: "Kahveler", fiyat: 180 });
+    assert.match(uyari(site), /ayrı bir kalem/);
+    const { VERIFIERS } = await import("../src/server/assistant-ops/verify");
+    const [yeni] = await db.select().from(s.products).where(eq(s.products.size, "M"));
+    const dogrula = () => (VERIFIERS.urun_ac as unknown as (a: unknown, b: unknown, c: unknown) => Promise<unknown[]>)({ name: "Ice Latte", size: "M", categoryId: 1, price: 180, copyFromId: null, branchId: "tuzla" }, null, { made: yeni.id, dil: "tr" });
+    assert.deepEqual(await dogrula(), []);
+    await db.update(s.saleItemBranches).set({ onMenu: false }).where(eq(s.saleItemBranches.saleItemId, yeni.saleItemId!));
+    assert.equal((await dogrula()).length, 1, "şubenin menüsünde değilse fark");
+  });
+
+  test("tahmini işareti: kart açıkken faturanın fiyatı yazıldıysa kesin fiyat tahmini işaretlenmez", async () => {
+    await hammadde();
+    const k = await ac("hammadde_islemi", { is: "tahmini", hammadde: "süt", tahmini: true });
+    await faturaFiyati();
+    assert.notEqual((await onayla(k)).status, "done");
+    assert.deepEqual((await tablolar()).hammadde.map((r) => [r.packagePrice, r.isEstimate]), [[55, false]]);
+  });
+
+  test("yeni ambalaj malzemesi: ekrandaki gibi ambalaj grubu ve ambalajın KDV'si; başka grup verilirse o", async () => {
+    const g = { kategori: "Ambalaj", birim: "adet", paketIcerigi: 50, paketFiyati: 100, tahmini: false };
+    const { kart: k } = await yap("hammadde_ac", { ...g, ad: "Karton Bardak", sayimda: true });
+    assert.ok(satirlari(k).includes("KDV: %20"), satirlari(k).join());
+    await yap("hammadde_ac", { ...g, ad: "Kapak", sayimda: false });
+    assert.deepEqual((await tablolar()).hammadde.map((r) => [r.vatRate, r.countGroup]), [[0.2, "AMBALAJ MALZEMELERİ"], [0.2, null]]);
+  });
+
+  test("fiyat kararını geri al: reddin kapattığı fiyat güncellemesinin yeniden açılacağı kartta yazar", async () => {
+    await oneri();
+    await yap("fiyat_onerisi_islemi", { is: "reddet", hammadde: "süt", guncellemeKapansin: true });
+    const { kart: k } = await yap("fiyat_onerisi_islemi", { is: "karari_geri_al", hammadde: "süt" });
+    assert.deepEqual(satirlari(k), ["Karar: Reddedildi → Yeniden onay bekler", "Bu üründen fiyat güncellemesi: Kapalı → Yeniden açılır", "Fatura: Kuzey Süt · KS-104 · 15.12.2026"]);
+    assert.equal((await tablolar()).bag[0].updatePrice, true);
+  });
+
+  test("hammadde değil: ekranda beklemeyen kaleme kart açılmaz (tedarikçi kuralı, hammadde olmayan fatura kategorisi)", async () => {
+    await bekleyenKalem();
+    await tedarikciKurali("Kuzey Temizlik");
+    await acilmaz("parasut_hammadde_degil", { urun: "bulaşık deterjanı" });
+    await temizle();
+    await bekleyenKalem();
+    await db.update(s.invoices).set({ category: "Kira" });
+    await acilmaz("parasut_hammadde_degil", { urun: "bulaşık deterjanı" });
   });
 
   test("fatura okut: okunan kipi doğru; okunuyor ve okunamadı başarı sayılmaz", async () => {

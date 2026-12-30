@@ -1125,17 +1125,22 @@ const cashOutApart: OpApplier<{ cashOutId: number }, KasaSatiriHali> = {
 
 // ---------------------------------------------------------------- Ürün, hammadde ve fiyat önerisi (T25)
 
+/** Kalemin kartın yazımından sonraki anı: sonradan başkasının kapattığı ürünü Geri al açmaz */
+const kalemAni = z.object({ updatedAt: z.string().nullable() });
+
 const keepSoldOut: OpApplier<{ siteMenuId: string }, { isActive: boolean }> = {
-  async apply(args) {
+  async apply(args, before) {
     const r = await holdSoldOut({ siteMenuId: args.siteMenuId });
-    return notOk(r) ? r : { ok: true, message: r.data.message, undo: {} };
+    if (notOk(r)) return r;
+    // Zaten kapalı olan üründe geri alınacak bir şey yok
+    return { ok: true, message: r.data.message, undo: before.isActive ? { updatedAt: (await kalemDurumu(args.siteMenuId))?.updatedAt ?? null } : null };
   },
-  async undo(args, _before, _data, ctx) {
+  async undo(args, _before, data, ctx) {
     const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
     const now = await kalemDurumu(args.siteMenuId);
     if (now?.isActive) return { ok: true, message: m.yenidenSatista };
     // Sonradan açılıp personelce kapatılan ürünün işareti vardır: o kapatma kartın değildir
-    if (!now || now.isaret !== null) return fail(m.satisDegismis);
+    if (!now || now.isaret !== null || now.updatedAt !== kalemAni.parse(data).updatedAt) return fail(m.satisDegismis);
     const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: false });
     if (notOk(r)) return r;
     return r.data.changed ? { ok: true, message: r.data.message || m.yenidenSatista } : fail(r.data.message || m.satisDegismis);
@@ -1175,6 +1180,11 @@ const productAdd: OpApplier<UrunAcArgs, unknown> = {
 /** Hammaddenin kartın yazımından sonraki anı: sonradan herhangi bir alanı değişen hammaddeye Geri al dokunmaz */
 const hammaddeGoruntu = z.object({ updatedAt: z.string().nullable() });
 const hammaddeAni = async (id: number) => ({ updatedAt: (await hammaddeKaydi(id))?.updatedAt.toISOString() ?? null });
+/** Tahmini işareti fiyatındır: işaretlenen fiyat sonradan değiştiyse (faturanın fiyatı satırın anını değiştirmez) geri alınmaz */
+const ayniFiyat = async (id: number, before: HammaddeHali) => {
+  const r = await hammaddeKaydi(id);
+  return r !== null && r.packagePrice === before.packagePrice && r.packageSize === before.packageSize;
+};
 const hammaddeBizim = async (id: number, data: unknown) => {
   const { updatedAt } = hammaddeGoruntu.parse(data);
   return updatedAt !== null && (await hammaddeAni(id)).updatedAt === updatedAt;
@@ -1188,7 +1198,7 @@ const ingredientEstimate: OpApplier<{ ingredientId: number; isEstimate: boolean 
   },
   async undo(args, before, data, ctx) {
     const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
-    if (!(await hammaddeBizim(args.ingredientId, data))) return fail(m.hammaddeDegismis);
+    if (!(await hammaddeBizim(args.ingredientId, data)) || !(await ayniFiyat(args.ingredientId, before))) return fail(m.hammaddeDegismis);
     const r = await setIngredientEstimate(args.ingredientId, before.isEstimate);
     return notOk(r) ? r : { ok: true, message: m.geriAlindi };
   },
