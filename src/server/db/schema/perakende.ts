@@ -644,7 +644,7 @@ export const magazaStokBelgeSatirlari = pgTable(
     hareketGordu: boolean("hareket_gordu"),
     /** Yetkilinin satır kararı (KP-48b): boş = onay; `ret` satırı onaya girmez */
     karar: text("karar"),
-    /** Kasanın uygulamadığı satır: `urun_yok` ya da `hizmet` */
+    /** Kasanın uygulamadığı satır: `urun_yok`, `hizmet` ya da (seviye 5) `ortak_kod` */
     uygulanmadi: text("uygulanmadi"),
     /**
      * Bölüm sayımının girdileri (docs/MAGAZA-STOK.md › Bölüm sayımı): hesabın anı, kasanın o andaki beklediği, bölüm başına
@@ -659,7 +659,7 @@ export const magazaStokBelgeSatirlari = pgTable(
     index("magaza_stok_belge_satirlari_urun_idx").on(t.urunId),
     check("magaza_stok_belge_satirlari_sayilan_ck", sql`${t.sayilan} >= 0`),
     check("magaza_stok_belge_satirlari_karar_ck", sql`${t.karar} is null or ${t.karar} in ('onay', 'ret')`),
-    check("magaza_stok_belge_satirlari_uygulanmadi_ck", sql`${t.uygulanmadi} is null or ${t.uygulanmadi} in ('urun_yok', 'hizmet')`),
+    check("magaza_stok_belge_satirlari_uygulanmadi_ck", sql`${t.uygulanmadi} is null or ${t.uygulanmadi} in ('urun_yok', 'hizmet', 'ortak_kod')`),
   ],
 );
 

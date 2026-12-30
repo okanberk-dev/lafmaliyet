@@ -351,7 +351,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     );
     // Sorgu denetimi
     for (const [ek, alan] of [
-      [{ v: "5" }, "v"],
+      [{ v: "6" }, "v"],
       [{ v: "x" }, "v"],
       [{ kasa: "kisa" }, "kasa"],
       [{ kasa: "KASA nairobi" }, "kasa"],
@@ -443,7 +443,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     // Gövde: bilinmeyen alan, seviye, şube, bozuk JSON, sınır
     for (const [g, alan] of [
       [{ ...govde, anahtar: anahtar(), tutar: 5 }, "tutar"],
-      [{ ...govde, anahtar: anahtar(), v: 5 }, "v"],
+      [{ ...govde, anahtar: anahtar(), v: 6 }, "v"],
       [{ ...govde, anahtar: anahtar(), sube: undefined }, "sube"],
       [{ ...govde, anahtar: "kisa" }, "anahtar"],
       [{ ...govde, anahtar: anahtar(), satirlar: [[urun.bej, 1.5, 0, 0]] }, "satirlar"],
