@@ -83,18 +83,23 @@ class IdbDepo implements Depo {
   }
 }
 
+function yerelOku(anahtar: string): unknown {
+  try {
+    const v = localStorage.getItem(anahtar);
+    return v == null ? undefined : JSON.parse(v);
+  } catch {
+    return undefined;
+  }
+}
+
 class YerelDepo implements Depo {
   async oku(anahtar: string): Promise<unknown> {
-    try {
-      const v = localStorage.getItem(anahtar);
-      return v == null ? undefined : JSON.parse(v);
-    } catch {
-      return undefined;
-    }
+    return yerelOku(anahtar);
   }
 
+  // Okuma ile yazma arasında beklenmez: aynı anda gelen iki okutma birbirini ezmesin
   async degistir<T>(anahtar: string, fn: (eski: unknown) => T): Promise<T> {
-    const yeni = fn(await this.oku(anahtar));
+    const yeni = fn(yerelOku(anahtar));
     localStorage.setItem(anahtar, JSON.stringify(yeni));
     return yeni;
   }

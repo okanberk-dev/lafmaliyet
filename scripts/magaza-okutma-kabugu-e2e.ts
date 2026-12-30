@@ -11,6 +11,9 @@
  * 4. Bağlantı yokken oturum kapatılmış: bağlantı gelince düğme girişe götürür, depo silinir, bekleyen okutma telefonda kalır ve
  *    yeniden girilince yazılır. Mal kabulde dosyadan eklenmiş satır var: "yeniden okutmayın" uyarısı kabukta da durur. Bağlantı yokken
  *    basılan Çıkış çıkamaz ve sayfa açılmayı sürdürür; profil menüsündeki gerçek çıkış depoyu siler, sonra bağlantısız açılmaz.
+ * 5. Sayfa göründü ama betikleri daha inmedi ya da çalışmadı (ilk açılış, yenileme, kabuk): o arada okutulan kaybolmaz, bir kez
+ *    yazılır; okuyucunun iki biçimiyle (tuş olayları ve dize), Enter ve Tab son ekiyle, bir düğmeye dokunulmuşken ve sağlaması tutmayan
+ *    ama katalogda olan kodla da.
  *
  *   createdb lm_kabuk_e2e
  *   DATABASE_URL=postgres://localhost/lm_kabuk_e2e npx tsx scripts/predeploy.ts
@@ -33,6 +36,7 @@ import { KABUK_DEPOSU, KABUK_YOLU } from "../src/lib/perakende/okutma-kabugu";
 import { okutmaKabuguMetin } from "../src/lib/perakende/okutma-kabugu-metin";
 import { DOSYA_CIHAZ_ONEKI } from "../src/lib/perakende/sayim-onay";
 import { yalnizBuAdres } from "../src/server/db/adres";
+import { metinleOkut, tuslaOkut } from "./okuyucu-tuslari";
 import { sahteKamera } from "./sahte-kamera";
 import { isLocalDbUrl } from "./test-db";
 
@@ -59,7 +63,8 @@ interface Sayfa {
   waitForSelector(s: string, o?: Record<string, unknown>): Promise<unknown>;
   waitForURL(f: (u: URL) => boolean, o?: Record<string, unknown>): Promise<void>;
   click(s: string, o?: Record<string, unknown>): Promise<void>;
-  keyboard: { type(t: string, o?: { delay?: number }): Promise<void>; press(k: string): Promise<void> };
+  context(): { newCDPSession(s: Sayfa): Promise<{ send(yontem: string, parametre?: Record<string, unknown>): Promise<unknown> }> };
+  route(yol: string, f: (r: { continue(): Promise<void> }) => unknown): Promise<void>;
   screenshot(o: Record<string, unknown>): Promise<unknown>;
   addInitScript(s: string): Promise<void>;
   on(olay: "pageerror", f: (e: Error) => void): void;
@@ -128,6 +133,8 @@ const depo = (s: Sayfa) =>
       boyut += metin.size;
       if (yol.startsWith("/__okutma/")) kayitlar += await metin.text();
     }
+    // Sorunun kendisi, tam o sırada silinen depoyu boş olarak yeniden açar
+    if (!yollar.length) return null;
     return { yollar, boyut, kayitlar };
   }, KABUK_DEPOSU);
 
@@ -219,10 +226,7 @@ async function main() {
     await s.addInitScript(`var __name = (f) => f; window.__yerelKalsin = false; (${sahteKamera.toString()})();`);
     return { s, baglam };
   };
-  const okuyucu = async (s: Sayfa, kod: string) => {
-    await s.keyboard.type(kod, { delay: 5 });
-    await s.keyboard.press("Enter");
-  };
+  const okuyucu = tuslaOkut;
   const bekleyen = (s: Sayfa) => s.evaluate(() => document.querySelector("[data-kuyruk]")?.getAttribute("data-bekleyen"));
   const HAZIR = "[data-sayim-ekrani][data-sozluk='hazir']";
   /** Bağlantı varken açılır, kabuk telefona inene kadar beklenir */
@@ -411,6 +415,68 @@ async function main() {
       await bekle(async () => (await depo(s)) === null, "çıkış depoyu silmedi");
       await baglam.setOffline(true);
       denetle(await acilmaz(s, yol), "çıkıştan sonra okutma sayfası bağlantı yokken açılmıyor");
+      await baglam.close();
+    }
+
+    if (kosulur(5)) {
+      console.log("5. Sayfa hazır olmadan okutma (390 px)");
+      const kutuDegeri = (s: Sayfa) => s.evaluate(() => document.querySelector<HTMLInputElement>("[data-barkod-kutusu]")?.value);
+      // Sağlaması tutmayan stok kodu: sözlük okununca tanınır
+      const BOZUK = "8680000000091";
+      await k.urunOlustur(yonetici, m.id, { ad: "Bath Mat", sku: BOZUK, fiyat: 1_000_00, nitelikler: [] });
+      for (const [ad, okuyan, sonek] of [["tuşla", tuslaOkut, "Enter"], ["tuşla", tuslaOkut, "Tab"], ["dizeyle", metinleOkut, "Enter"], ["dizeyle", metinleOkut, "Tab"]] as const) {
+        const okut = (s: Sayfa, kod: string) => okuyan(s, kod, sonek);
+        const belge = await malKabul(m, `INV-5-${ad}-${sonek}`);
+        const { s, baglam } = await oturumlu(m.personel, 390, "en");
+        const yol = `/panel/magaza/mal-kabul/${belge}`;
+        let birak = () => {};
+        const tut = new Promise<void>((r) => (birak = r));
+        await s.route("**/_next/static/**/*.js", async (r) => {
+          await tut;
+          await r.continue();
+        });
+        await s.goto(`${BASE}${yol}`, { waitUntil: "commit" });
+        await s.waitForSelector("[data-barkod-kutusu]", { state: "visible", timeout: 30_000 });
+        await okut(s, HAVLU);
+        await okut(s, HAVLU);
+        await s.click("[data-sayim-ekrani] button:not([disabled])");
+        await okut(s, TEPSI);
+        await okut(s, BOZUK);
+        birak();
+        await s.waitForSelector(HAZIR, { timeout: 30_000 });
+        await bekle(async () => (await satir(belge)).n >= 4, "betikler inmeden okutulan yazılmadı").catch(() => {});
+        await okut(s, TEPSI);
+        await bekle(async () => (await satir(belge)).n >= 5, "betikler inince okutulan yazılmadı").catch(() => {});
+        const yazilan = (await sql<{ barkod: string }[]>`SELECT barkod FROM magaza_stok_okutmalari WHERE belge_id = ${belge} ORDER BY barkod`).map((x) => x.barkod);
+        denetle(yazilan.join() === [HAVLU, HAVLU, TEPSI, TEPSI, BOZUK].join(), `ilk açılışta betikler inmeden ${ad} (${sonek}) okutulan dört okutma da bir kez yazıldı (${yazilan.join(", ")})`);
+        denetle((await kutuDegeri(s)) === "", "kutuda barkod kalmadı");
+        await baglam.close();
+      }
+
+      // Telefonun hızında: betikler hazır, sayfa daha dinlemiyor
+      const belge = await malKabul(m, "INV-5");
+      const kabuktaki = await malKabul(m, "INV-5-kabuk");
+      const { s, baglam } = await oturumlu(m.personel, 390, "en");
+      await ac(s, `/panel/magaza/mal-kabul/${kabuktaki}`);
+      await ac(s, `/panel/magaza/mal-kabul/${belge}`);
+      await (await s.context().newCDPSession(s)).send("Emulation.setCPUThrottlingRate", { rate: 6 });
+      await s.reload({ waitUntil: "commit" });
+      await s.waitForSelector("[data-barkod-kutusu]", { state: "visible", timeout: 30_000 });
+      await okuyucu(s, HAVLU);
+      await bekle(async () => (await satir(belge)).n >= 1, "yenilenen sayfada hemen okutulan yazılmadı").catch(() => {});
+      denetle((await satir(belge)).n === 1, `yenilenen sayfada hemen okutulan bir kez yazıldı (${(await satir(belge)).n})`);
+      await baglam.setOffline(true);
+      await s.goto(`${BASE}/panel/magaza/mal-kabul/${kabuktaki}`, { waitUntil: "commit" });
+      await s.waitForSelector("[data-okutma-kabugu]", { state: "visible", timeout: 30_000 });
+      await okuyucu(s, HAVLU);
+      await okuyucu(s, TEPSI);
+      await kabukta(s);
+      await bekle(async () => (await bekleyen(s)) === "2", "kabuk açılırken okutulan kuyruğa girmedi").catch(() => {});
+      denetle((await bekleyen(s)) === "2", `kabuk açılırken okutulan iki okutma telefonda bekliyor (${await bekleyen(s)})`);
+      await baglam.setOffline(false);
+      await bekle(async () => (await satir(kabuktaki)).n >= 2, "bağlantı gelince yazılmadı").catch(() => {});
+      const son = await satir(kabuktaki);
+      denetle(son.n === 2 && son.adet === 2 && (await kutuDegeri(s)) === "", `bağlantı gelince ikisi de bir kez yazıldı, kutu boş (${son.n})`);
       await baglam.close();
     }
   } finally {

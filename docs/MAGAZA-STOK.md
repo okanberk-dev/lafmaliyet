@@ -461,7 +461,7 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   - Kasanın yeni özeti kalan bütün anları düşürür. Depodaki miktarı sıfırlanan ürünün anı durur: silinmiş çift eski bildirimle geri gelmez.
   - **Bildirim bu yüzden hiç reddedilmez:** kasanın yanıtı aynıdır; anların okunması ya da yazılması aksarsa bakiye eskisi gibi
     işlenir, günlüğe satır düşer.
-- **Denemenin devri** (sözleşme seviyesi 4, `DEVIR_SEVIYESI`; bağlantı yanıtı 4 der, `STOK_SOZLESME_SEVIYESI`). Veri katmanı
+- **Denemenin devri** (sözleşme seviyesi 4, `DEVIR_SEVIYESI`). Veri katmanı
   `src/server/perakende/stok-devir.ts`, arşivin biçimi `stok-kasa-cikti.ts` `arsivCikti`. `gecisiIsle` şubeyi ve ilgili bütün
   belgeleri kimlik sırasıyla kilitler; kasanın öbür bildirimleri bekler. Aynı mesaj yeniden, ters sırada, parça parça ya da
   iki istekle birden gelse de sonuç aynıdır: belge bir kez gerçek olur, ürünün düzeltmesini yalnız anı daha yeni mesaj korur
@@ -471,9 +471,12 @@ katı: sözleşmede olmayan alan `invalid`; imleç; seviye; sınırlar).
   **Bölümler:** gerçek olan depo belgesi aynı işlemde bölümlerine ayrılır (§16 › Depo bölümleri, "Deneme bitince"); ayrımdaki
   hata devri geri almaz. Testler `tests/deneme-devri-db.test.ts` (`DENEME_DEVRI_TEST_DATABASE_URL`), `tests/devir-bolumleri-db.test.ts`
   (`DEVIR_BOLUMLERI_TEST_DATABASE_URL`) ve `tests/stok-kasa.test.ts`.
+- **Ortak kod** (sözleşme seviyesi 5, `ORTAK_KOD_SEVIYESI`; bağlantı yanıtı 5 der, `STOK_SOZLESME_SEVIYESI`): kodu iki panel ürününde
+  olan kasa ürününün farkı yazılamazsa satırları "Uygulanmadı: kasada başka bir ürünle aynı" der (göç 0167 denetimi genişletir).
+  Eski kasa `urun_yok` göndermeyi sürdürür, saklanmış satırlar değişmez. Duyuru 4'e indirilebilir; uçlar 5'i kabul etmeyi sürdürür.
 - **Seviye duyurusunu geri almak:** `STOK_SOZLESME_SEVIYESI` 3 yazılıp yayımlanır, başka değişiklik gerekmez: testler duyurulan seviyeyi
-  bu sabitten alır, sözleşme metni uçların kabul ettiği en yüksek seviyeyi (4) söylemeyi sürdürür. Yeni yazılan test de 4'ü elle yazmaz
-  (`STOK_SOZLESME_SEVIYESI`, `devirSeviyesinde`). Kasa sonraki bağlantı
+  bu sabitten alır, sözleşme metni uçların kabul ettiği en yüksek seviyeyi (5) söylemeyi sürdürür. Yeni yazılan test de seviyeyi elle
+  yazmaz (`STOK_SOZLESME_SEVIYESI`, `devirSeviyesinde`). Kasa sonraki bağlantı
   yanıtında seviye 3 konuşur; liste aynı biçimdedir. Uçlar 4 numaralı gövdeyi kabul etmeyi sürdürür (`seviyeGecerli`): kasanın
   bekleyen bildirimleri yazılır, `gecis` kasada 4 yeniden duyurulana kadar bekler. Hiçbir belge silinmez, gerçek olmuş belge gerçek
   kalır.
@@ -613,6 +616,15 @@ payla) yeniden denenir; 401'de bekler; 400, 404 ve 413'te parti "gönderilemeyen
 daha denenmez. Bağlantı gelince, sekme öne gelince ve her okutmada boşaltma yeniden başlar. Sayfa yenilense, sunucu yeni sürüme
 geçse de kuyruk telefonda kalır ve açılışta gönderilir. Aynı kuyruğu başka sekme boşalttıysa (bu sekmenin bildiği bekleyen
 depoda yok: `baskaSekmeIsledi`) ekran toplamları sunucudan yeniden okur.
+
+**Sayfa hazır olmadan okutulan kaybolmaz:** kutu sunucunun HTML'iyle hemen görünür, ekran betikler inince dinlemeye başlar.
+Aradaki tuşları ve dize biçimindeki metni `<head>`deki küçük betik (`src/lib/perakende/erken-okutma.ts`; yalnız okutma
+belgesinin adresinde) tutar, ekran saklanan bölümü ve rafı geri getirince sırayla ve birer kez yazar; kabukta da böyledir. Bu
+sırada kutuya basılan karakter, silme ve Enter ile okutmanın son eki (Enter, Tab) yalnız o betiğindir: kutunun ya da React'in
+dinleyicisi de görürse okutma iki kez sayılır. Sağlaması tutmayan kod katalogda olabilir: sözlük okunana kadar, en çok 3 saniye
+bekler, arkasındakiler de sırasını; kişi o arada bölüm listesini açar, bölüm değiştirir, bölümü bitirir ya da sayfadan çıkarsa
+bekleyenler önce okutuldukları bölüme yazılır (sekme kapanırsa ya da sayfa yenilenirse yazılmaz). Başka belgeye geçilince tutulanlar
+atılır. Sayfa hazır olmadan raf notuna dokunulmuşsa okutulan o kutuya yazılır, okutma sayılmaz.
 
 **Telefonda kalan öbür kuyruklar** (`TelefondakiKuyruklar`, `src/components/magaza/telefondaki-kuyruklar.tsx`): kayıt belgenin
 şubesini ve dilini de taşır (`sube`, `dil`; sonradan eklenen alanlar). Sayımlar listesi ve sayım ekranı telefondaki bütün
@@ -941,10 +953,11 @@ düşer: 18 adet depoya gitmiş, 30 sayılmış, sonuç 12. Belge sayılırken d
   varsa Sıfırla onu bekler. Bölüm sayımında "Sıfırla" yoktur; bulunamayanın kuralı §16'dadır.
 - **Bölüm sayımında da sorulur** (0.198.0): kurallar aynıdır, rakam yerin toplamıdır, yanıt bölümün malını da değiştirir. Çıkan malın sorusu
   orada başkadır, çünkü mal sayılmayan bir bölümden de çıkmış olabilir. Ayrıntısı §16 › Bölüm sayımı › Okutulduktan sonra tamamlanan belge.
-- **Kalan sınırlar** (ikisi de kasanın sürümünü ister, seyrek):
-  - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa kasa sayımı her onayda yeniden hesaplatır. Ürünün kodu
-    düzeltilince geçer.
-  - Kasanın saati belge ile sayımın yanıtı arasında geri ya da ileri alınırsa belgenin "sayımdan önce mi" bilgisi yanlış olabilir.
+- **Eski iki sınır kasa 0.139.1 ile kapandı** (daha eski kasada sürer):
+  - Kasadaki tek ürün panelde iki ayrı ürünün barkoduyla stok kodunu taşıyorsa sayım yine onaylanır; yalnız farkı yazılamayan ürünün
+    satırları uygulanmaz ve ürünün kodu düzeltilip yeniden sayılır. Nedeni ("kasada başka bir ürünle aynı") panel 0.202.1 ve kasa 0.141.2 yazar.
+  - Kasanın saati belge ile sayımın yanıtı arasında değişse de belgenin "sayımdan önce mi" bilgisi doğru kalır; çok seyrek kalan hâller
+    kasanın `docs/KALANLAR.md`'sindedir.
 - **Sayım onaylandıktan sonra tamamlanan belge** sorulmaz: kasa malı o anda girmiş ya da çıkmış sayar. **Tamamla penceresi uyarır**
   (`sayilanYerler`, `src/server/perakende/stok-belgesi.ts`): belge açıldıktan sonra ürünleri aynı yerde sayıldıysa ve sayım onaylandıysa kaç
   ürün olduğunu, yeri ve sayımın numarasını yazar; sayılırken mal oradaydıysa tamamlayınca iki kez gireceğini (çıkış ucunda iki kez
@@ -1088,10 +1101,14 @@ tek açık sayım kuralı ikinciyi zaten durduruyor ama kişiyi kendi açtığı
 - Sunucu o numarayla açılmış belge varsa yenisini açmaz, onu döndürür (`acilmisBelge`); işlem geçmişine ikinci "açıldı" satırı düşmez. Aynı anda gelen iki
   istek numaranın kilidinde sıraya girer, veritabanında da şube ve numara tekildir. Yeni bölümle açılan sayımda ("Bölüm 3") bölüm de ikinci kez açılmaz.
 - Numara kişiye ve belgenin türüne bağlıdır: başkasının ya da başka türün numarası "bilgi geçersiz" ile reddedilir. Numarasız istek (eski sekme) eskisi gibi açar.
-- Yinelenen istekte "Bu numarayla belge var" uyarısı sorulmaz: bulunan belge ilk isteğin açtığı olabilir.
+- Mal belgesinde ve transferde yanıtı gelmeyen istek telefonda bir gün saklanır (şube, kişi ve tür başına en son bir tanesi): formdan çıkılıp
+  dönülse, sayfa yenilense ya da uygulama kapansa da aynı bilgilerle yineleyen kişi ilk belgesini bulur. Belge gelince ya da kural reddedince
+  silinir; sonucu belirsiz hatada (`kesinSonuc`) kalır. Telefon kayda izin vermiyorsa numara yalnız açık formda durur. Sayım formu
+  saklamaz: açık sayım tektir, ikinci istek açık sayımı söyler.
+- Formdan çıkıp dönenin mal belgesi bu arada okutulmuş, bitirilmiş ya da iptal edilmişse sunucu bunu söyler (`kullanildi`): kişi onu
+  bulmuştur, form yeni numarayla baştan başlar ve yeni belge açılır. Açık formda yineleyen ise ilk belgeyi görmemiştir, hep ona gider.
+- "Bu numarayla belge var" uyarısı isteğin kendi açtığı belgeyi saymaz, başkasınınkini sayar. Açık formda yinelenen istekte bir daha sorulmaz.
 - Yeni seçilen bölüm adıyla karşılaştırılır: kaybolan istek "1. bölüm"ü kaydettiyse yenilenen listeden seçilince de istek aynıdır.
-- Sınır: numara açık formda durur. Formdan çıkılınca (geri dönülse ve kutular dolu gelse de) ya da sayfa yenilenince istek yenidir: o arada listeden bitirilen
-  ya da iptal edilen ilk belge geri gelmez. Açılmış belge listede görünür; mal kabulde "Bu numarayla belge var" yine sorulur.
 
 Testler: `tests/acma-islemi.test.ts`, `tests/belge-acma-islemi-db.test.ts`, formlar `tests/mal-kabul-bolum-secimi.test.ts` ve `tests/sayim-ac-formu.test.ts`.
 
@@ -2218,6 +2235,10 @@ sunucu da reddeder. Yanıt hemen yazılır; alttaki rakamlar onunla değiştiği
 - Kasa ürünü eksi bilirken, sayılanların içinde olmayan bir giriş bölüm gezildikten sonra işlendiyse (sayım sürerken de, "Hayır" denmiş
   olsa da) eksi o girişin olabilir. Sayım eksiyi kapatsaydı giriş malı ikinci kez eklerdi: ürün baştan sayılır (`gecGelen`), yeniden
   okutulunca onaylanır. Böyle bir giriş yoksa eksi eskisi gibi kapanır.
+- Bir belge yüzünden (yukarıdaki eksi, ya da "Evet" yanıtı) "baştan sayın" denen ürün, o belge geri çekilince baştan sayılmadan onaylanabilir:
+  rakamlar geri çekerken yenilenir, kasanın yanıtı da eskidiyse sayım kasaya döner (`geriCekileniSayimdanCikar`; sayım, belgenin sürüm
+  kilidinden önce kilitlenir). Kasaya dönen sayımda öbür belgelerin sorusu yeniden sorulur. Takılmayan üründe rakama onay bakar ve değiştiğini söyler. Sınır: belge geri çekilmez de kasa o ürünün satırını
+  yazmazsa ürün baştan sayılır ya da "Saymaya devam" denip sayım yeniden bitirilir.
 - Bölümü yazılmadan önce çıkmış mal, boş bulunan bölümün kaydını da boşaltır (`cikan`; satırda "2 adet sayılmadan önce çıkmış").
   Bölümü yazılarak çıkan mal Bölümsüz'de kayıtlıysa Bölümsüz'den düşer, başka bölümün eksiğini açıklamaz.
 - Sayılandan ve sonradan gelenden çoğu, adıyla ya da bölümü yazılmadan, sonra çıktıysa Bölümsüz'de kalan "eksik say" diye sorulmaz: çıkan odur, iki kez düşerdi.
@@ -2491,11 +2512,23 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   sayımda bulunan; uygulanmış sayımda kasanın yazmadığı) sayımdan sonra mal kabulle ya da transferle bu yere girdiyse, giren mal sayılan malın kendisi
   olabilir. "Evet, sayılan adetlerin içinde" denirse ikinci kez eklenmez, "Hayır, sayımdan sonra geldi" denirse sayılanın üstünedir. Yanıt, belgenin soruyu
   doğuran sayımda ve sonraki sayımlarda bulunan ürünlerine geçer; yalnız daha önceki sayımda bulunan ürünün malı sonra gelmiş olabilir, ona dokunulmaz ve sorunun
-  sayısına girmez. Sayımın onayında o belgeye verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: belgeye "sayılanın içinde değil" denmiş sayımda
-  bulunmak ürünü sorunun kapsamına sokmaz. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
+  sayısına girmez. Sayımın onayında o ürüne verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: "sayılanın içinde değil" denmiş sayımda
+  bulunmak ürünü sorunun kapsamına sokmaz. Onayın sorusunun göstermediği ürün (o sayımda kasada olmayan, kodu sonradan tanınan, bulunmayan) başka
+  ürüne verilen yanıtı almaz (0.202.0): ilk ikisi burada sorulur, bulunmayanın malı sayımdan sonra gelmiş sayılır. Bulunmayan ürün
+  o sayımda kasada eksideyse malı belgesi girilmeden gelip satılmıştır: belgenin "Evet"i onu da kapsar. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
   toplanmaz. Aynı belgenin toplanan, sayılmış başka ürünü varsa belge onun için sorulur ve yalnız o sayılır (yeni ürünlü teslimat).
-  **Sınır:** belge başına tek soru sorulur. Aynı belgenin
-  malının bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa iki yanıt da bazı ürünlerde tutmaz; o rafları yeniden sayın.
+  **Ürün ürün yanıt (0.202.0):** yanıt bütün belgenindir, ama teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konmuş olabilir. Belge
+  yanıtlanınca altında ürünlerinin listesi açılır (kaç geldi, kaç sayıldı; geleninden az sayılan önce) ve yanıtı ayrılan ürünler işaretlenir:
+  "Evet" denmiş belgede sayımdan sonra gelenler, "Hayır" denmişte sayılanın içinde olanlar. Belgenin yanıtı değişince işaretler silinir. Rakamı yalnız
+  sorulan ürünün işareti değiştirir. İşaretler belgede (`cevaplar.istisna`) durur, o an sorulmayan ürününki de: sayım listeden çıkarılıp geri
+  alınınca ürün belgenin yanıtına dönmez. Düzeltme girişinde de vardır.
+  **Yanıt, verildiği ürünlerin ve sayımlarındır:** "mal sayılırken burada mıydı" sorusunun yanıtı hangi sayımların seçildiğine bağlıdır. Yanıtla
+  birlikte o an sorulan ürünler, bulundukları sayımlar ve adetleri de saklanır (`cevaplar.sorulan`). Listeye sonradan ürün girer ya da ürünün
+  bulunduğu sayımlardan biri eklenip çıkarılırsa belge ürünün adıyla yeniden sorulur, yanıtlanmadan toplanmaz; aynı yanıt verilince öbür
+  ürünlerin işaretleri durur, sorusu değişenin işareti kalkar. 0.202.0'dan önce verilmiş yanıtın ürünleri bilinmediğinden belge bir kez yeniden sorulur.
+  **Artışı belirsiz bölüm (0.202.0):** aynı bölüm yeniden sayıldı ve adedi arttıysa, artış "Evet" denen maldan da aradaki başka belgeli girişten de
+  gelmiş olabilir. Azı yazılır, ürün "kesin değil" diye en azı ve en çoğuyla listelenir.
+  **Sınır:** tek ürünün kendi adedi iki rafa bölündüyse (10'un 4'ü sayılan, 6'sı sayılmayan rafta) iki yanıt da tutmaz; o rafı yeniden sayın.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
 
 **Sonradan eklenen barkod.** Sayımda ürünsüz okutulmuş barkodun ürünü sayımdan sonra kataloğa eklendiyse adedi, okutulduğu sayımın bölümüne katılır
@@ -2508,7 +2541,7 @@ dışındaki ve aynı yerin eski sayımında kalan kod bu sayılara girmez.
 
 **Yazılacak yer** önizlemenin en üstünde adıyla yazar ("Yazılacak yer: Mağaza"): yalnız o yerin stoğu değişir. Arada başka yere giden ya da oradan gelen
 transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan sonra tamamlanan belgeye onayda verilen yanıt (§11) toplamada da geçer:
-"sayımdan önce" denen belge o sayımdan önce tamamlanmış gibi hesaplanır. Belge geri çekildiyse ya da kasa ürünü yazmadıysa yanıtı sayılmaz.
+"sayımdan önce" denen belge o sayımdan önce tamamlanmış gibi hesaplanır (gelen malda yalnız onayda sorulan ürün için, çıkan malda belgenin tamamı için). Belge geri çekildiyse ya da kasa ürünü yazmadıysa yanıtı sayılmaz.
 
 **Tamamlanmamış mal kabul ya da transfer.** Bu yere mal getiren açık belgede, sayılıp kasaya hiç yazılmamış ürün de okutulduysa önizleme bunu yazar:
 önce o belgeyi tamamlayın. Tamamlanınca yukarıdaki soru çıkar; önce toplanırsa aynı mal ikinci kez girebilir. Uyarır, engellemez.

@@ -85,7 +85,7 @@ async function Icerik({ tur, sorgu }: { tur: FisTuru; sorgu?: Promise<Record<str
     );
   }
   const form = (
-    <FisAcFormu tur={tur} sube={k.sube.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} numaralar={numaralar} ilkHedef={ilkHedef?.id} ilkBolum={ilkBolum?.id} />
+    <FisAcFormu tur={tur} sube={k.sube.id} kisiId={k.me.id} dil={k.dil} ulke={ulkeOf(k.sube.country).kod} numune={tur === "cikis" && numuneSeviyede(kasa.seviye)} depolar={depolar} bolumler={bolumler} numaralar={numaralar} ilkHedef={ilkHedef?.id} ilkBolum={ilkBolum?.id} />
   );
   return (
     <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
