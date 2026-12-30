@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.206.0 (30 Aralık 2026)
+
+- Asistan artık ürünlerde ve hammaddelerde de iş yapar; her biri onay kartıyla. "Limonlu keki kapalı tut", "yeni ürün aç: filtre kahve, orta boy, 120 lira", "vanilya şurubunu pasif yap", "karton bardağın paketi 50'lik oldu" ya da "yeni hammadde ekle" demeniz yeter. Ürünün zam uyarısını da kapatır.
+- Faturadan gelen fiyat önerisini onaylar, reddeder, son kararı geri alır; öneri bekleyen faturayı bir kez daha okutur. Paraşüt'ten gelen ama hammadde olmayan kalemi "bu hammadde değil" diye bekleyenlerden çıkarır.
+- Kart açıkken ürün, hammadde ya da öneri başka yerde değişirse hiçbir şey yazılmaz, asistan bugünkü hâlini gösterir. Geri al, kaydı sizden sonra başkası değiştirdiyse onun değişikliğine dokunmaz.
+- Hammadde ve fiyat önerisi uyarıları paneli İngilizce kullananlara artık İngilizce çıkar.
+
 ## 0.205.0 (30 Aralık 2026)
 
 - Bir iş yapılamayınca çıkan uyarıların çoğu artık ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapacağınızı yazar. Sonunda kısa bir kod (ör. P-101), gerekiyorsa bir kayıt numarası vardır; "Kopyala"ya dokununca geliştiriciye göndereceğiniz metin hazır olur. Metinde ad, tutar ve parola yoktur, uyarının çıktığı ekran ve saat vardır.

@@ -7,6 +7,7 @@ import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
+import { urunKartMetin } from "@/lib/assistant/urun-kart-metin";
 import { EPS, round2 } from "@/lib/cari/balance";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
@@ -30,10 +31,11 @@ import { readSiteSnapshot } from "@/server/site-menu/sync";
 
 import { cariAlimOku, kasaSatiriAyri, yazilanDagitim } from "./cari-okuma";
 import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
-import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, ingredientPrice, personCells, productPrice, recipeRequestState } from "./preview";
+import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, hammaddeKaydi, ingredientPrice, kalemDurumu, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import type { OpVerifier } from "./types";
+import { degilIsareti, oneriKaydi, subeMenusunde, zamKaydi } from "./urun-okuma";
 
 /*
  * Doğrulama (SALT OKUR; docs/ASISTAN-ISLEMLER.md › Doğrulama; docs/planlar/asistan-2.md § 4.5): yazımdan sonra kartın söylediği
@@ -84,17 +86,23 @@ async function money(branchId: string | null | undefined, dil: Dil): Promise<(n:
 
 // ---------------------------------------------------------------- Tükendi / satışa aç
 
+/**
+ * Site yazdı ama yanıtı okunamadı (push.ts applyPushed): kopya eski kalır, panelin satırı yazılmıştır. Bu fark değil,
+ * doğrulanamayan yazımdır
+ */
+async function siteYanitiOkundu(siteMenuId: string, satista: boolean): Promise<void> {
+  const rows = await db().select({ showOnMenu: s.products.showOnMenu }).from(s.products).where(and(eq(s.products.siteMenuId, siteMenuId), eq(s.products.active, true)));
+  // dil-sabit: sunucu kaydı
+  if (rows.some((r) => r.showOnMenu === satista)) throw new Error("site yanıtı okunamadı");
+}
+
 const soldOut: OpVerifier<{ siteMenuId: string; soldOut: boolean }, unknown> = async (args, _before, ctx) => {
   const { m, o, e, diff, missing } = yazi(ctx.dil);
   const item = (await readSiteSnapshot()).items.find((i) => i.id === args.siteMenuId);
   if (!item) return missing(m.siteKalemi);
   const state = (active: boolean) => (active ? o.tukendi.satista : o.tukendi.tukendi);
   if (item.isActive === !args.soldOut) return [];
-  // Site yazdı ama yanıtı okunamadı (push.ts applyPushed): kopya eski kalır, panelin satırı yazılmıştır. Bu fark değil,
-  // doğrulanamayan yazımdır
-  const rows = await db().select({ showOnMenu: s.products.showOnMenu }).from(s.products).where(and(eq(s.products.siteMenuId, args.siteMenuId), eq(s.products.active, true)));
-  // dil-sabit: sunucu kaydı
-  if (rows.some((r) => r.showOnMenu === !args.soldOut)) throw new Error("site yanıtı okunamadı");
+  await siteYanitiOkundu(args.siteMenuId, !args.soldOut);
   return { diffs: diff(e.durum, state(item.isActive), state(!args.soldOut)), undo: { soldOut: args.soldOut, isActive: item.isActive } };
 };
 
@@ -622,6 +630,137 @@ const cashOutApart: OpVerifier<{ cashOutId: number }, unknown> = async (args, _b
   return same(cariKartMetin(ctx.dil ?? "tr").etiket.hesap, await kasaSatiriAyri(args.cashOutId));
 };
 
+// ---------------------------------------------------------------- Ürün, hammadde ve fiyat önerisi (T25)
+
+const keepSoldOut: OpVerifier<{ siteMenuId: string }, { isActive: boolean }> = async (args, before, ctx) => {
+  const { m, o, e, diff, missing } = yazi(ctx.dil);
+  const { kapali } = urunKartMetin(ctx.dil ?? "tr");
+  const now = await kalemDurumu(args.siteMenuId);
+  if (!now) return missing(m.siteKalemi);
+  if (now.isActive) await siteYanitiOkundu(args.siteMenuId, false);
+  const diffs = diff(e.durum, now.isActive ? o.tukendi.satista : o.tukendi.tukendi, kapali.durum, !now.isActive && now.isaret === null);
+  return before.isActive ? { diffs, undo: { updatedAt: now.updatedAt } } : diffs;
+};
+
+const priceAlertClose: OpVerifier<{ productId: number }, { cost: number }> = async (args, before, ctx) => {
+  const { same } = yazi(ctx.dil);
+  const now = await zamKaydi(args.productId);
+  return { diffs: same(urunKartMetin(ctx.dil ?? "tr").etiket.zam, now !== null && near(now.cost, before.cost)), undo: { at: now?.at ?? null } };
+};
+
+const productAdd: OpVerifier<{ name: string; size: string; categoryId: number; price: number; copyFromId: number | null; branchId: string }, unknown> = async (args, _before, ctx) => {
+  const { e, tl, diff, text, same, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
+  const [r] = ctx.made ? await db().select().from(s.products).where(eq(s.products.id, ctx.made)).limit(1) : [];
+  if (!r) return missing(fark.urun);
+  const satir = async (id: number) => (await db().select({ i: s.recipeItems.ingredientId, q: s.recipeItems.qty }).from(s.recipeItems).where(eq(s.recipeItems.productId, id)).orderBy(s.recipeItems.ingredientId, s.recipeItems.qty)).map((x) => `${x.i}:${x.q}`).join();
+  const recete = args.copyFromId === null ? true : (await satir(r.id)) === (await satir(args.copyFromId));
+  return [
+    ...text(et.ad, r.name, args.name),
+    ...diff(e.boylar, r.size, args.size),
+    ...same(e.kategori, r.categoryId === args.categoryId),
+    ...diff(e.satisFiyati, tl(r.price, 2), tl(args.price, 2), near(r.price, args.price)),
+    ...same(et.satis, await subeMenusunde(r.saleItemId, args.branchId)),
+    ...same(et.recete, recete),
+  ];
+};
+
+/** Geri al'ın baktığı an, okunan satırınki: kart farkı gösterdiyse Geri al o değerden döner */
+const okunanAn = (r: { updatedAt: Date }) => ({ updatedAt: r.updatedAt.toISOString() });
+
+const ingredientEstimate: OpVerifier<{ ingredientId: number; isEstimate: boolean }, unknown> = async (args, _before, ctx) => {
+  const { e, diff, yesNo, missing } = yazi(ctx.dil);
+  const now = await hammaddeKaydi(args.ingredientId);
+  return now ? { diffs: diff(e.tahmini, yesNo(now.isEstimate), yesNo(args.isEstimate)), undo: okunanAn(now) } : missing(urunKartMetin(ctx.dil ?? "tr").fark.hammadde);
+};
+
+const ingredientActive: OpVerifier<{ ingredientId: number; active: boolean }, unknown> = async (args, _before, ctx) => {
+  const { diff, yesNo, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
+  const now = await hammaddeKaydi(args.ingredientId);
+  return now ? { diffs: diff(et.aktif, yesNo(now.active), yesNo(args.active)), undo: okunanAn(now) } : missing(fark.hammadde);
+};
+
+/** Hammaddenin kartta yazılan alanları kayıttakiyle aynı mı (kategori ve sayım grubu anahtarla karşılaştırılır, adı gösterilmez) */
+function hammaddeFarki(now: typeof s.ingredients.$inferSelect, beklenen: { name?: string; category?: string; supplier?: string | null; packageDesc?: string | null; countGroup?: string | null; note?: string | null }, dil: Dil | undefined): string[] {
+  const { e, text, same } = yazi(dil);
+  const { etiket: et } = urunKartMetin(dil ?? "tr");
+  return [
+    ...(beklenen.name === undefined ? [] : text(et.ad, now.name, beklenen.name)),
+    ...(beklenen.category === undefined ? [] : same(e.kategori, now.category === beklenen.category)),
+    ...(beklenen.supplier === undefined ? [] : text(e.tedarikci, now.supplier, beklenen.supplier)),
+    ...(beklenen.packageDesc === undefined ? [] : text(et.paketAciklamasi, now.packageDesc, beklenen.packageDesc)),
+    ...(beklenen.countGroup === undefined ? [] : same(et.sayimGrubu, now.countGroup === beklenen.countGroup)),
+    ...(beklenen.note === undefined ? [] : text(e.not, now.note, beklenen.note)),
+  ];
+}
+
+const ingredientEdit: OpVerifier<{ ingredientId: number; yeni: Parameters<typeof hammaddeFarki>[1] }, unknown> = async (args, _before, ctx) => {
+  const now = await hammaddeKaydi(args.ingredientId);
+  return now ? { diffs: hammaddeFarki(now, args.yeni, ctx.dil), undo: okunanAn(now) } : yazi(ctx.dil).missing(urunKartMetin(ctx.dil ?? "tr").fark.hammadde);
+};
+
+const ingredientAdd: OpVerifier<{ name: string; category: string; supplier: string | null; packageDesc: string | null; countGroup: string | null; packagePrice: number; packageSize: number; unit: string; vatRate: number; isEstimate: boolean; countUnit: string | null }, unknown> = async (args, _before, ctx) => {
+  const { e, tl, num, diff, same, yesNo, miktar, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
+  const now = ctx.made ? await hammaddeKaydi(ctx.made) : null;
+  if (!now) return missing(fark.hammadde);
+  return [
+    ...hammaddeFarki(now, args, ctx.dil),
+    ...diff(e.paketFiyati, tl(now.packagePrice, 2), tl(args.packagePrice, 2), near(now.packagePrice, args.packagePrice)),
+    ...diff(e.paket, miktar(now.packageSize, now.unit), miktar(args.packageSize, args.unit), now.packageSize === args.packageSize && now.unit === args.unit),
+    ...diff(e.tahmini, yesNo(now.isEstimate), yesNo(args.isEstimate)),
+    ...diff(et.kdv, `%${num(now.vatRate * 100, 2)}`, `%${num(args.vatRate * 100, 2)}`),
+    ...same(et.sayimda, now.countUnit === args.countUnit),
+  ];
+};
+
+const holdApprove: OpVerifier<{ holdId: number }, { packagePrice: number; packageSize: number }> = async (args, before, ctx) => {
+  const { e, tl, miktar, diff, same, yesNo, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
+  const now = await oneriKaydi(args.holdId);
+  if (!now) return missing(fark.oneri);
+  const diffs = [
+    ...same(et.karar, now.status === "approved"),
+    ...diff(e.paketFiyati, tl(now.packagePrice, 2), tl(before.packagePrice, 2), near(now.packagePrice, before.packagePrice)),
+    ...diff(e.paket, miktar(now.packageSize, now.unit), miktar(before.packageSize, now.unit)),
+    ...diff(e.tahmini, yesNo(now.isEstimate), yesNo(false)),
+  ];
+  return { diffs, undo: { at: now.decidedAt } };
+};
+
+const holdReject: OpVerifier<{ holdId: number; ingredientId: number; stopUpdates: boolean }, { simdiFiyat: number }> = async (args, before, ctx) => {
+  const { e, tl, diff, same, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
+  const now = await oneriKaydi(args.holdId);
+  if (!now) return missing(fark.oneri);
+  const [bag] = await db().select({ acik: s.parasutProductLinks.updatePrice }).from(s.parasutProductLinks).where(eq(s.parasutProductLinks.productKey, now.productKey)).limit(1);
+  const diffs = [
+    ...same(et.karar, now.status === "rejected"),
+    ...diff(e.paketFiyati, tl(now.packagePrice, 2), tl(before.simdiFiyat, 2), near(now.packagePrice, before.simdiFiyat)),
+    ...same(et.guncelleme, bag?.acik === !args.stopUpdates),
+  ];
+  return { diffs, undo: { at: now.decidedAt } };
+};
+
+const holdReopen: OpVerifier<{ holdId: number }, unknown> = async (args, _before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { fark, etiket: et } = urunKartMetin(ctx.dil ?? "tr");
+  const now = await oneriKaydi(args.holdId);
+  return now ? same(et.karar, now.status === "pending") : missing(fark.oneri);
+};
+
+const holdRead: OpVerifier<{ invoiceId: number; productKey: string }, unknown> = async (args, _before, ctx) => {
+  const r = s.invoiceReadings;
+  const [now] = await db().select({ status: r.status }).from(r).where(and(eq(r.invoiceId, args.invoiceId), eq(r.productKey, args.productKey))).limit(1);
+  return now?.status === "ok" ? [] : yazi(ctx.dil).missing(urunKartMetin(ctx.dil ?? "tr").fark.okuma);
+};
+
+const productIgnore: OpVerifier<{ productKey: string }, unknown> = async (args, _before, ctx) => {
+  const at = await degilIsareti(args.productKey);
+  return { diffs: yazi(ctx.dil).same(urunKartMetin(ctx.dil ?? "tr").etiket.bekleyen, at !== null), undo: { at } };
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -663,4 +802,16 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   faturasiz_alim_bekle: debtSnooze,
   aday_fatura_ayri_alim: candidateDismiss,
   kasa_satiri_ayri_tut: cashOutApart,
+  urun_kapali_tut: keepSoldOut,
+  zam_uyarisini_kapat: priceAlertClose,
+  urun_ac: productAdd,
+  hammadde_tahmini: ingredientEstimate,
+  hammadde_aktiflik: ingredientActive,
+  hammadde_bilgisi_duzenle: ingredientEdit,
+  hammadde_ac: ingredientAdd,
+  fiyat_onerisini_onayla: holdApprove,
+  fiyat_onerisini_reddet: holdReject,
+  fiyat_kararini_geri_al: holdReopen,
+  fatura_okut: holdRead,
+  parasut_hammadde_degil: productIgnore,
 };

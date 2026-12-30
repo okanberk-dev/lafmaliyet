@@ -99,6 +99,24 @@ export const kararHata = katalog("karar hataları", {
       `“${ad}” adıyla gelen ${adet} fatura daha vergi ${adet > 1 ? "nolarıyla" : "nosuyla"} ${kartlar.map((k) => `“${k}”`).join(", ")} ${kartlar.length > 1 ? "tedarikçilerinde" : "tedarikçisinde"} duruyor; ` +
       `${is === "cari" ? "bu tedarikçiye borç ya da ödeme girilse" : "bu tedarikçi listeden kaldırılsa"} ${adet > 1 ? "onlar" : "o"} da buraya geçerdi. Buradaki ${buradaki > 1 ? "faturaların" : "faturanın"} tedarikçi adını Faturalar'dan doğru firmanın adıyla değiştirin.`,
     malzemeBulunamadi: "Malzeme bulunamadı",
+    malzemeDegisti: "Hammadde bu arada değişti; hiçbir şey yazılmadı. Sayfayı yenileyin.",
+    malzemeVar: (ad: string) => `“${ad}” adında bir malzeme zaten var`,
+    sayimBirimi: (birim: string, olanlar: readonly string[], secilen: string) => `“${birim}” birimli malzeme ${olanlar.join(" ya da ")} olarak sayılır (seçilen: ${secilen})`,
+    onaylayip: "Onaylayıp yeniden kaydedin.",
+    onceOnaylar: "önce Onaylar'da onaylayın ya da reddedin",
+
+    // Onay bekleyen fiyatlar (actions/price-holds.ts, data/price-holds.ts)
+    oneriGecersiz: "Bu fiyat önerisi artık geçerli değil; sayfayı yenileyin.",
+    oneriYenisiVar: "Bu hammadde için yeni bir fiyat önerisi var; önce onu karara bağlayın.",
+    oneriBaglanti: "Paraşüt bağlantısı değişti; bu öneri geçersiz oldu.",
+    oneriKalemYok: "Faturadaki kalem artık yok (fatura kafe dışına taşınmış olabilir); bu öneri geçersiz oldu.",
+    oneriYeniFatura: (tedarikci: string, gun: string) => `Bu hammaddenin daha yeni bir faturası var (${tedarikci} ${gun}); bu öneri geçersiz oldu.`,
+    hammaddeYok: "Hammadde bulunamadı; sayfayı yenileyin.",
+    kararGeriAlinmaz: "Bu karar artık geri alınamaz; sayfayı yenileyin.",
+    kararEski: (gun: number) => `Karar ${gun} günden eski; geri alınamaz. Hammaddeler'den elle düzeltin.`,
+    kararYeniFatura: (tedarikci: string, gun: string, yol: "onay" | "kapali" | "yok") =>
+      `Bu karardan sonra daha yeni bir fatura geldi (${tedarikci} ${gun}); geri alınamaz.${yol === "onay" ? " Hammaddeler'den elle düzeltin." : yol === "kapali" ? " Kapatılan fiyat güncellemesini Paraşüt sayfasından açabilirsiniz." : ""}`,
+    kararFiyatDegisti: "Fiyat sonradan değişti; geri alınamaz. Hammaddeler'den elle düzeltin.",
     suVeBuz: "Su ve buz maliyetsiz sayılır; fiyat yazmak için fiyat kaynağını Fatura / elle yapın",
     urunBulunamadi: "Ürün bulunamadı",
     kategoriDolu: "Bu kategoride ürün var; önce ürünleri başka kategoriye taşıyın",
@@ -212,6 +230,23 @@ export const kararHata = katalog("karar hataları", {
       `${adet} more ${adet > 1 ? "invoices" : "invoice"} in the name “${ad}” ${adet > 1 ? "sit" : "sits"} under ${kartlar.map((k) => `“${k}”`).join(", ")} by tax number; ` +
       `if ${is === "cari" ? "a debt or payment were entered for this supplier" : "this supplier were removed from the list"}, ${adet > 1 ? "they" : "it"} would move here too. In Invoices, change the supplier name on the ${buradaki > 1 ? "invoices" : "invoice"} here to the right company’s name.`,
     malzemeBulunamadi: "Ingredient not found",
+    malzemeDegisti: "The ingredient changed in the meantime; nothing was saved. Refresh the page.",
+    malzemeVar: (ad) => `There is already an ingredient called “${ad}”`,
+    sayimBirimi: (birim, olanlar, secilen) => `An ingredient in “${birim}” is counted in ${olanlar.join(" or ")} (chosen: ${secilen})`,
+    onaylayip: "Confirm and save again.",
+    onceOnaylar: "approve or decline it under Approvals first",
+
+    oneriGecersiz: "This price suggestion is no longer valid; refresh the page.",
+    oneriYenisiVar: "There is a new price suggestion for this ingredient; decide on that one first.",
+    oneriBaglanti: "The Paraşüt link changed; this suggestion is no longer valid.",
+    oneriKalemYok: "The invoice line is gone (the invoice may have been moved out of the café); this suggestion is no longer valid.",
+    oneriYeniFatura: (tedarikci, gun) => `There is a newer invoice for this ingredient (${tedarikci} ${gun}); this suggestion is no longer valid.`,
+    hammaddeYok: "Ingredient not found; refresh the page.",
+    kararGeriAlinmaz: "This decision can no longer be undone; refresh the page.",
+    kararEski: (gun) => `The decision is older than ${gun === 1 ? "1 day" : `${gun} days`} and can’t be undone. Correct it under Ingredients.`,
+    kararYeniFatura: (tedarikci, gun, yol) =>
+      `A newer invoice arrived after this decision (${tedarikci} ${gun}); it can’t be undone.${yol === "onay" ? " Correct it under Ingredients." : yol === "kapali" ? " You can turn price updates back on from the Paraşüt page." : ""}`,
+    kararFiyatDegisti: "The price changed afterwards; it can’t be undone. Correct it under Ingredients.",
     suVeBuz: "Water and ice count as free of cost; to enter a price, set the price source to Invoice / manual",
     urunBulunamadi: "Product not found",
     kategoriDolu: "There are products in this category; move them to another category first",

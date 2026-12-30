@@ -167,6 +167,18 @@ export const CIKTI_PARA_SINIFI = {
   "islem:faturasiz_alim_bekle": para("gelmeyen fatura uyarısı kartı", "islem", undefined, true),
   "islem:aday_fatura_ayri_alim": para("aday fatura kartı", "islem", undefined, true),
   "islem:kasa_satiri_ayri_tut": para("kasa satırını ayrı tutma kartı", "islem", "Tedarikçi hesabı yalnız Türk lirası; satırın şubesiyle kapı"),
+  "islem:urun_kapali_tut": parasiz("ürünü kapalı tutma kartı", "islem"),
+  "islem:zam_uyarisini_kapat": para("zam uyarısı kartı", "islem", "Fiyat ve maliyet: ürün kataloğu Türkiye'nin (Türk lirası)"),
+  "islem:urun_ac": para("yeni ürün kartı", "islem", "Menü ve fiyat Türkiye'nin"),
+  "islem:hammadde_tahmini": para("hammadde kartı", "islem", "Hammadde kataloğu işletme geneli (Türk lirası)", true),
+  "islem:hammadde_aktiflik": para("hammadde kartı", "islem", "Hammadde kataloğu işletme geneli (Türk lirası)", true),
+  "islem:hammadde_bilgisi_duzenle": para("hammadde kartı", "islem", "Hammadde kataloğu işletme geneli (Türk lirası)", true),
+  "islem:hammadde_ac": para("yeni hammadde kartı", "islem", "Hammadde kataloğu işletme geneli (Türk lirası)", true),
+  "islem:fiyat_onerisini_onayla": para("fiyat önerisi kartı", "islem", "Hammadde fiyatı işletme geneli (Türk lirası)", true),
+  "islem:fiyat_onerisini_reddet": para("fiyat önerisi kartı", "islem", "Hammadde fiyatı işletme geneli (Türk lirası)", true),
+  "islem:fiyat_kararini_geri_al": para("fiyat önerisi kartı", "islem", "Hammadde fiyatı işletme geneli (Türk lirası)", true),
+  "islem:fatura_okut": para("fatura okuma kartı", "islem", "Hammadde fiyatı işletme geneli (Türk lirası)", true),
+  "islem:parasut_hammadde_degil": para("Paraşüt ürünü kartı", "islem", "Fatura Türk lirasıdır", true),
   "islem:aylik_ayar_degistir": para("ay bazlı ayar kartı", "islem", "Ayın net kârı (Türk lirası, Tümü); ayarlar işletme geneli", true),
 
   // ---- Belge döndüren uçlar (src/app/api)

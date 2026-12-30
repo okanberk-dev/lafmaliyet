@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { validateExpression } from "@/lib/calc/expr";
+import type { Dil } from "@/lib/dil";
 import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { tl } from "@/lib/format";
 import { kararHata } from "@/lib/karar-hata-metin";
@@ -164,8 +165,9 @@ export async function createProduct(input: z.input<typeof productSchema> & { cop
       // şubenin menüsüne girer ya da var olan kaleme katılır (kalemi ve şubelerin sayacını kilitler)
       await lockMenu(tx);
       await lockNewProducts(tx);
-      const pending = pendingProposalIssue(data.name, [data.size], await pendingNewProposalRows(tx, scope, "adsiz"), "önce Onaylar'da onaylayın ya da reddedin");
-      if (pending) throw new UserError(pending);
+      const bekleyen = await pendingNewProposalRows(tx, scope, "adsiz");
+      const pending = (dil: Dil) => pendingProposalIssue(data.name, [data.size], bekleyen, kararHata(dil).onceOnaylar, dil);
+      if (pending("tr")) throw new UserError(ikiDilde((dil) => pending(dil) ?? ""));
       // Alanı göndermeyen istemcide (Ürünü kopyala, eski sürüm) var olan kaleme giren boy kalemin üyeliğini devralır
       const legacy = input.branches === undefined || input.branches === null;
       return insertProduct(tx, data, { copyFromId, changedBy: me.name, changedById: me.id, branches: chosen.branches, inheritIfJoined: legacy });

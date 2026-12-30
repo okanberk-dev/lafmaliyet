@@ -8,6 +8,7 @@ import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
+import { urunKartMetin } from "@/lib/assistant/urun-kart-metin";
 import { shiftMonth } from "@/lib/calc/engine";
 import { type CariMethod, EPS } from "@/lib/cari/balance";
 import type { Dil } from "@/lib/dil";
@@ -22,12 +23,14 @@ import { dismissCashOutInvoices, writeCashOutInvoiceExpense } from "@/server/act
 import { saveCashOut } from "@/server/actions/cash-outs";
 import { endStaff, hireStaff, restoreStaffPay, setStaffPay } from "@/server/actions/costs";
 import { saveExpenseEntry } from "@/server/actions/expenses";
-import { setIngredientEstimate, updateIngredientPrice } from "@/server/actions/ingredients";
+import { saveIngredient, setIngredientActive, setIngredientEstimate, updateIngredientPrice } from "@/server/actions/ingredients";
+import { readHoldInvoice } from "@/server/actions/invoice-readings";
 import { confirmInvoices, restoreInvoicePayment, setInvoiceCategory, setInvoicePayment } from "@/server/actions/invoices";
 import { logActivity } from "@/server/actions/log";
-import { setSoldOut } from "@/server/actions/menu-status";
-import { saveProductLink } from "@/server/actions/parasut";
-import { updateProductPrice } from "@/server/actions/products";
+import { holdSoldOut, setSoldOut } from "@/server/actions/menu-status";
+import { ignoreProduct, saveProductLink, unignoreProduct } from "@/server/actions/parasut";
+import { approvePriceHold, rejectPriceHold, undoPriceHold } from "@/server/actions/price-holds";
+import { acknowledgePriceAlert, createProduct, updateProductPrice } from "@/server/actions/products";
 import { proposeRecipeChanges, withdrawRecipeChange } from "@/server/actions/recipe-requests";
 import {
   addFixedExpenseReminder,
@@ -52,10 +55,11 @@ import { getDb, schema as s } from "@/server/db";
 import type { BeklenenDagitim } from "@/server/cari/entries";
 import { ayniKasaSatiri, bekleyenKasaSatirlari, type CariAlimHali, cariAlimOku, kasaSatiriAyri, kasaSatiriBagli, type KasaSatiriHali, kasaSatiriOku } from "./cari-okuma";
 import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali, faturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHali, hatirlaticiOku, kasaSatiri, kategoriReddi } from "./odemeler";
-import { countedQty, createdRecipeRequestId, createdReminderId, ingredientPrice, invoicePaymentState, kapaliAyaGider, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
+import { countedQty, createdRecipeRequestId, createdReminderId, type HammaddeHali, hammaddeKaydi, ingredientPrice, invoicePaymentState, kalemDurumu, kapaliAyaGider, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import type { ApplyResult, OpApplier, UndoResult } from "./types";
+import { degilIsareti, oneriKaydi, zamKaydi } from "./urun-okuma";
 
 /*
  * İşlemlerin uygulanması (docs/ASISTAN-ISLEMLER.md § 2): her uyarlayıcı mevcut sunucu eylemini AYNI doğrulama ve
@@ -1119,6 +1123,229 @@ const cashOutApart: OpApplier<{ cashOutId: number }, KasaSatiriHali> = {
   },
 };
 
+// ---------------------------------------------------------------- Ürün, hammadde ve fiyat önerisi (T25)
+
+/** Kalemin kartın yazımından sonraki anı: sonradan başkasının kapattığı ürünü Geri al açmaz */
+const kalemAni = z.object({ updatedAt: z.string().nullable() });
+
+const keepSoldOut: OpApplier<{ siteMenuId: string }, { isActive: boolean }> = {
+  async apply(args, before) {
+    const r = await holdSoldOut({ siteMenuId: args.siteMenuId });
+    if (notOk(r)) return r;
+    // Zaten kapalı olan üründe geri alınacak bir şey yok; panelin kopyası hâlâ "satışta" diyorsa (sitenin yanıtı okunamadı)
+    // Geri al hiçbir şey yazmadan "satışta" derdi
+    const now = before.isActive ? await kalemDurumu(args.siteMenuId) : null;
+    return { ok: true, message: r.data.message, undo: now && !now.isActive ? { updatedAt: now.updatedAt } : null };
+  },
+  async undo(args, _before, data, ctx) {
+    const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
+    const now = await kalemDurumu(args.siteMenuId);
+    if (now?.isActive) return { ok: true, message: m.yenidenSatista };
+    // Sonradan açılıp personelce kapatılan ürünün işareti vardır: o kapatma kartın değildir
+    if (!now || now.isaret !== null || now.updatedAt !== kalemAni.parse(data).updatedAt) return fail(m.satisDegismis);
+    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: false });
+    if (notOk(r)) return r;
+    return r.data.changed ? { ok: true, message: r.data.message || m.yenidenSatista } : fail(r.data.message || m.satisDegismis);
+  },
+};
+
+/** Kartın kendi kaydının anı: Geri al yalnız o kayıt hâlâ duruyorsa siler */
+const kayitAni = z.object({ at: z.string().nullable() });
+
+const priceAlertClose: OpApplier<{ productId: number }, unknown> = {
+  async apply(args, _before, ctx) {
+    const r = await acknowledgePriceAlert(args.productId);
+    if (notOk(r)) return r;
+    return { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.zamKapandi, undo: { at: (await zamKaydi(args.productId))?.at ?? null } };
+  },
+  async undo(args, _before, data, ctx) {
+    const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
+    const now = await zamKaydi(args.productId);
+    if (!now) return { ok: true, message: m.zamAcildi };
+    if (now.at !== kayitAni.parse(data).at) return fail(m.zamDegismis);
+    const r = await acknowledgePriceAlert(args.productId, true);
+    return notOk(r) ? r : { ok: true, message: m.zamAcildi };
+  },
+};
+
+type UrunAcArgs = { name: string; size: "M" | "L" | "Tek"; categoryId: number; price: number; copyFromId: number | null; branchId: string };
+
+const productAdd: OpApplier<UrunAcArgs, unknown> = {
+  async apply(args, _before, ctx) {
+    const { branchId, ...urun } = args;
+    const r = await createProduct({ ...urun, branches: [branchId] });
+    if (notOk(r)) return r;
+    return { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.urunAcildi(args.name), undo: null, made: { id: r.data.id } };
+  },
+};
+
+/** Hammaddenin kartın yazımından sonraki anı: sonradan herhangi bir alanı değişen hammaddeye Geri al dokunmaz */
+const hammaddeGoruntu = z.object({ updatedAt: z.string().nullable() });
+const hammaddeAni = async (id: number) => ({ updatedAt: (await hammaddeKaydi(id))?.updatedAt.toISOString() ?? null });
+/** Tahmini işareti fiyatındır: işaretlenen fiyat sonradan değiştiyse (faturanın fiyatı satırın anını değiştirmez) geri alınmaz */
+const ayniFiyat = async (id: number, before: HammaddeHali) => {
+  const r = await hammaddeKaydi(id);
+  return r !== null && r.packagePrice === before.packagePrice && r.packageSize === before.packageSize;
+};
+const hammaddeBizim = async (id: number, data: unknown) => {
+  const { updatedAt } = hammaddeGoruntu.parse(data);
+  return updatedAt !== null && (await hammaddeAni(id)).updatedAt === updatedAt;
+};
+
+const ingredientEstimate: OpApplier<{ ingredientId: number; isEstimate: boolean }, HammaddeHali> = {
+  async apply(args, _before, ctx) {
+    const r = await setIngredientEstimate(args.ingredientId, args.isEstimate);
+    if (notOk(r)) return r;
+    return { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.tahmini(args.isEstimate), undo: await hammaddeAni(args.ingredientId) };
+  },
+  async undo(args, before, data, ctx) {
+    const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
+    if (!(await hammaddeBizim(args.ingredientId, data)) || !(await ayniFiyat(args.ingredientId, before))) return fail(m.hammaddeDegismis);
+    const r = await setIngredientEstimate(args.ingredientId, before.isEstimate);
+    return notOk(r) ? r : { ok: true, message: m.geriAlindi };
+  },
+};
+
+const ingredientActive: OpApplier<{ ingredientId: number; active: boolean }, HammaddeHali> = {
+  async apply(args, _before, ctx) {
+    const r = await setIngredientActive(args.ingredientId, args.active);
+    if (notOk(r)) return r;
+    return { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.aktif(args.active), undo: await hammaddeAni(args.ingredientId) };
+  },
+  async undo(args, before, data, ctx) {
+    const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
+    if (!(await hammaddeBizim(args.ingredientId, data))) return fail(m.hammaddeDegismis);
+    const r = await setIngredientActive(args.ingredientId, before.active);
+    return notOk(r) ? r : { ok: true, message: m.geriAlindi };
+  },
+};
+
+type BilgiAlanlari = Pick<HammaddeHali, "name" | "category" | "supplier" | "packageDesc" | "countGroup" | "note">;
+
+/**
+ * Hammaddenin yalnız `yeni` alanlarını yazar: eylem satırı bütün hâlinde yazdığı için öbür alanlar kayıttaki değerleriyle
+ * gider. `gorulen`: satır o andan sonra değiştiyse eylem kilit altında reddeder, arada yazılan fiyat ezilmez
+ */
+async function bilgiYaz(id: number, yeni: Partial<BilgiAlanlari>, gorulen: string): Promise<ActionResult<unknown> | null> {
+  const r = await hammaddeKaydi(id);
+  if (!r || r.updatedAt.toISOString() !== gorulen) return null;
+  return saveIngredient({
+    id,
+    name: r.name,
+    category: r.category,
+    supplier: r.supplier,
+    packageDesc: r.packageDesc,
+    packagePrice: r.packagePrice,
+    packageSize: r.packageSize,
+    base: { packagePrice: r.packagePrice, packageSize: r.packageSize },
+    unit: r.unit,
+    vatRate: r.vatRate,
+    note: r.note,
+    isEstimate: r.isEstimate,
+    priceSource: r.priceSource,
+    countUnit: r.countUnit,
+    countGroup: r.countGroup,
+    active: r.active,
+    gorulen,
+    ...yeni,
+  });
+}
+
+const ingredientEdit: OpApplier<{ ingredientId: number; yeni: Partial<BilgiAlanlari> }, HammaddeHali> = {
+  async apply(args, before, ctx) {
+    const m = urunKartMetin(ctx.dil ?? "tr");
+    const r = await bilgiYaz(args.ingredientId, args.yeni, before.updatedAt);
+    if (!r) return fail(m.hammadde.degisti);
+    if (notOk(r)) return r;
+    return { ok: true, message: m.sonuc.bilgi, undo: await hammaddeAni(args.ingredientId) };
+  },
+  async undo(args, before, data, ctx) {
+    const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
+    const { updatedAt } = hammaddeGoruntu.parse(data);
+    const eski = Object.fromEntries((Object.keys(args.yeni) as (keyof BilgiAlanlari)[]).map((k) => [k, before[k]])) as Partial<BilgiAlanlari>;
+    const r = updatedAt === null ? null : await bilgiYaz(args.ingredientId, eski, updatedAt);
+    if (!r) return fail(m.hammaddeDegismis);
+    return notOk(r) ? r : { ok: true, message: m.geriAlindi };
+  },
+};
+
+type HammaddeAcArgs = Omit<Parameters<typeof saveIngredient>[0], "id" | "priceSource" | "note" | "active" | "gorulen" | "base">;
+
+const ingredientAdd: OpApplier<HammaddeAcArgs, unknown> = {
+  async apply(args, _before, ctx) {
+    const r = await saveIngredient({ ...args, id: null, priceSource: "manual", note: null, active: true });
+    if (notOk(r)) return r;
+    return { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.hammaddeAcildi(args.name), undo: null, made: { id: r.data.id } };
+  },
+};
+
+type KararArgs = { holdId: number; ingredientId: number };
+
+const kararAni = async (holdId: number) => ({ at: (await oneriKaydi(holdId))?.decidedAt ?? null });
+
+/** Kararı geri alır: yalnız karar kartın kendi kararıysa; fiyat ve yeni fatura denetimleri eylemindir (undoPriceHold) */
+async function kararGeri(args: KararArgs, data: unknown, dil: Dil | undefined): Promise<UndoResult> {
+  const m = urunKartMetin(dil ?? "tr").sonuc;
+  const now = await oneriKaydi(args.holdId);
+  if (now?.status === "pending") return { ok: true, message: m.kararGeri };
+  if (!now || now.decidedAt === null || now.decidedAt !== kayitAni.parse(data).at) return fail(m.kararDegismis);
+  const r = await undoPriceHold(args.holdId);
+  return notOk(r) ? r : { ok: true, message: m.kararGeri };
+}
+
+const holdApprove: OpApplier<KararArgs, unknown> = {
+  async apply(args, _before, ctx) {
+    const r = await approvePriceHold(args.holdId);
+    return notOk(r) ? r : { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.onaylandi(r.data.name), undo: await kararAni(args.holdId) };
+  },
+  async undo(args, _before, data, ctx) {
+    return kararGeri(args, data, ctx.dil);
+  },
+};
+
+const holdReject: OpApplier<KararArgs & { stopUpdates: boolean; note: string | null }, unknown> = {
+  async apply(args, _before, ctx) {
+    const r = await rejectPriceHold({ id: args.holdId, stopUpdates: args.stopUpdates, note: args.note });
+    return notOk(r) ? r : { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.reddedildi(r.data.name), undo: await kararAni(args.holdId) };
+  },
+  async undo(args, _before, data, ctx) {
+    return kararGeri(args, data, ctx.dil);
+  },
+};
+
+const holdReopen: OpApplier<KararArgs, unknown> = {
+  async apply(args, _before, ctx) {
+    const r = await undoPriceHold(args.holdId);
+    return notOk(r) ? r : { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.kararGeri, undo: null };
+  },
+};
+
+const holdRead: OpApplier<KararArgs & { yeniden: boolean }, unknown> = {
+  async apply(args, _before, ctx) {
+    const r = await readHoldInvoice({ id: args.holdId, mode: args.yeniden ? "force" : "manual" });
+    if (notOk(r)) return r;
+    // ok: true başarı değil: okunuyor ya da okunamadı da böyle döner
+    const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
+    if (r.data.status === "ok") return { ok: true, message: m.okundu, undo: null };
+    return fail(r.data.status === "busy" ? m.okunuyor : m.okunamadi(r.data.message));
+  },
+};
+
+const productIgnore: OpApplier<{ productKey: string; productName: string }, unknown> = {
+  async apply(args, _before, ctx) {
+    const r = await ignoreProduct({ productKey: args.productKey, productName: args.productName });
+    return notOk(r) ? r : { ok: true, message: urunKartMetin(ctx.dil ?? "tr").sonuc.hammaddeDegil, undo: { at: await degilIsareti(args.productKey) } };
+  },
+  async undo(args, _before, data, ctx) {
+    const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
+    const now = await degilIsareti(args.productKey);
+    if (now === null) return { ok: true, message: m.bekleyende };
+    if (now !== kayitAni.parse(data).at) return fail(m.isaretDegismis);
+    const r = await unignoreProduct(args.productKey);
+    return notOk(r) ? r : { ok: true, message: m.bekleyende };
+  },
+};
+
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   urun_tukendi_yap: soldOut as OpApplier<never, never>,
   urun_satisa_ac: soldOut as OpApplier<never, never>,
@@ -1160,6 +1387,18 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   faturasiz_alim_bekle: debtSnooze as OpApplier<never, never>,
   aday_fatura_ayri_alim: candidateDismiss as OpApplier<never, never>,
   kasa_satiri_ayri_tut: cashOutApart as OpApplier<never, never>,
+  urun_kapali_tut: keepSoldOut as OpApplier<never, never>,
+  zam_uyarisini_kapat: priceAlertClose as OpApplier<never, never>,
+  urun_ac: productAdd as OpApplier<never, never>,
+  hammadde_tahmini: ingredientEstimate as OpApplier<never, never>,
+  hammadde_aktiflik: ingredientActive as OpApplier<never, never>,
+  hammadde_bilgisi_duzenle: ingredientEdit as OpApplier<never, never>,
+  hammadde_ac: ingredientAdd as OpApplier<never, never>,
+  fiyat_onerisini_onayla: holdApprove as OpApplier<never, never>,
+  fiyat_onerisini_reddet: holdReject as OpApplier<never, never>,
+  fiyat_kararini_geri_al: holdReopen as OpApplier<never, never>,
+  fatura_okut: holdRead as OpApplier<never, never>,
+  parasut_hammadde_degil: productIgnore as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

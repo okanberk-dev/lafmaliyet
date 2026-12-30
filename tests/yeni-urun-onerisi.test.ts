@@ -197,7 +197,7 @@ test("bekleyen öneri: Ürünler › Yeni ürün, öneri onayı ve Panelde aç v
   const products = read("src/server/actions/products.ts");
   const create = products.slice(products.indexOf("export async function createProduct"), products.indexOf("const recipeSchema"));
   // P3 (Ş-E4): yeni ürün şubenin menüsüne girer, kasanın menü işaretini kilitler: önce menü kilidi (kilit sırası tek yönlü)
-  const order = ["await lockMenu(tx);", "await lockNewProducts(tx);", "pendingProposalIssue(data.name, [data.size], await pendingNewProposalRows(tx, scope, \"adsiz\"),", "return insertProduct(tx, data,"];
+  const order = ["await lockMenu(tx);", "await lockNewProducts(tx);", "await pendingNewProposalRows(tx, scope, \"adsiz\");", "pendingProposalIssue(data.name, [data.size], bekleyen,", "return insertProduct(tx, data,"];
   for (let i = 1; i < order.length; i++) assert.ok(create.indexOf(order[i - 1]) >= 0 && create.indexOf(order[i - 1]) < create.indexOf(order[i]), `${order[i - 1]} → ${order[i]}`);
   const link = read("src/server/site-menu/link.ts");
   const fromSite = link.slice(link.indexOf("export async function createLinkedProducts"));

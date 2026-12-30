@@ -330,7 +330,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Stok değerini 1000 kat bozabilir, sayım listesini değiştirir.",
     path: "/panel/hammaddeler",
     steps: ["Hammaddeler › satır › Düzenle.", "Birimi ya da sayım birimini seçin › Kaydet."],
-    instead: "Hammaddenin paket fiyatını asistan onay kartıyla değiştirebilir (hammadde_fiyati_degistir).",
+    instead: "Hammaddenin paket fiyatını (hammadde_fiyati_degistir), adını, kategorisini, tedarikçisini, notunu, tahmini işaretini ve aktifliğini (hammadde_islemi) asistan onay kartıyla değiştirebilir; yeni hammaddeyi de açabilir (hammadde_ac).",
     actions: ["saveIngredient"],
   },
   {
@@ -341,7 +341,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Ağır ve geniş etkili, önizlenemez; fiyatları kendiliğinden değiştirebilir.",
     path: "/panel/parasut",
     steps: ["Paraşüt › Şimdi eşitle.", "Kategori kuralları ya da Ürün → hammadde bağlantıları bölümünde değiştirin."],
-    instead: "Tek bir Paraşüt ürününü hammaddeye asistan onay kartıyla bağlayabilir (parasut_urun_bagla).",
+    instead: "Tek bir Paraşüt ürününü asistan onay kartıyla hammaddeye bağlayabilir (parasut_urun_bagla) ya da hammadde değil diye işaretleyebilir (parasut_hammadde_degil).",
     actions: ["runParasutSync", "readParasutLines", "saveCategoryRule", "saveProductLinks", "deleteProductLink"],
   },
   {

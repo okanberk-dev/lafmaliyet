@@ -25,6 +25,7 @@ import { onizlemeMetin } from "./onizleme-metin";
 import { isOpName, type OpName } from "./op-specs";
 import { CONFIRM_AMOUNTS_MAX, confirmAmountsOf, type OpCard, type OpEffect, type OpPlanStepCard, type OpVerify } from "./ops";
 import type { PlanRun, PlanUndo } from "./plan-steps";
+import { urunKartMetin } from "./urun-kart-metin";
 
 /** Planın kartının sunucunun yazdığı kısmı (kimlik, süre, araç ve not sonra eklenir) */
 export type PlanCardBody = Omit<OpCard, "id" | "expiresAt" | "note" | "tool">;
@@ -37,6 +38,9 @@ const adimlar = (indexes: readonly number[]) => [...indexes].sort((a, b) => a - 
 
 /** "1., 2. ve 4. adım" / "steps 1, 2 and 4" */
 export const stepList = (indexes: readonly number[], dil: Dil = "tr"): string => kartMetin(dil).plan.adimlar(adimlar(indexes));
+
+/** Yeni kaydın adı, büyük küçük harf ve kenar boşluğu dışında */
+const plainName = (v: unknown) => String(v).trim().toLocaleLowerCase("tr");
 
 /** Planın kısa kimliği (kartta ve işlem geçmişinde "plan #…") */
 export const planShortId = (id: string) => id.replace(/-/g, "").slice(0, 8);
@@ -108,6 +112,7 @@ export function stepKeys(name: OpName, args: unknown): string[] {
   switch (name) {
     case "urun_tukendi_yap":
     case "urun_satisa_ac":
+    case "urun_kapali_tut":
       return [`menu:${String(a.siteMenuId)}`];
     case "parasut_urun_bagla":
       return [`parasut:${String(a.productKey)}`, ...(a.updatePrice === true ? [`hammadde:${String(a.ingredientId)}`] : [])];
@@ -136,9 +141,25 @@ export function stepKeys(name: OpName, args: unknown): string[] {
     case "faturasiz_alim_bekle":
     case "aday_fatura_ayri_alim":
       return [`borc:${String(a.debtId)}`];
+    // Öneriyi karara bağlayan kart hammaddenin fiyatını da yazar (`ingredientId`)
     case "hammadde_fiyati_degistir":
+    case "hammadde_tahmini":
+    case "hammadde_aktiflik":
+    case "hammadde_bilgisi_duzenle":
+    case "fiyat_onerisini_onayla":
+    case "fiyat_onerisini_reddet":
+    case "fiyat_kararini_geri_al":
+    case "fatura_okut":
       return [`hammadde:${String(a.ingredientId)}`];
+    case "parasut_hammadde_degil":
+      return [`parasut:${String(a.productKey)}`];
+    // Aynı ad ve boy ikinci kez açılmaz: iki adım birbirini göremezdi
+    case "urun_ac":
+      return [`yeni-urun:${plainName(a.name)}:${String(a.size)}`];
+    case "hammadde_ac":
+      return [`yeni-hammadde:${plainName(a.name)}`];
     case "urun_fiyati_degistir":
+    case "zam_uyarisini_kapat":
       return [`urun:${String(a.productId)}`];
     case "vardiya_hucre_yaz":
     case "vardiya_hafta_yaz":
@@ -231,7 +252,7 @@ export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, applie
 }
 
 /** Kartla geri alınmayan işlemlerin ekrandaki yolu (önizlemenin `undoable: false` kartında yazdığı; preview.ts) */
-const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr, c: typeof cariKartMetin.tr) => string>> = {
+const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr, c: typeof cariKartMetin.tr, u: typeof urunKartMetin.tr) => string>> = {
   parasut_urun_bagla: (m) => m.bagla.geriElle,
   tedarikci_odemesi_ekle: (m) => m.tedarikci.geri,
   kasadan_cikan_ekle: (m) => m.kasa.geri,
@@ -249,10 +270,16 @@ const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof o
   faturasiz_alim_ertele: (_m, _o, c) => c.vade.geriElle,
   faturasiz_alim_vadesi: (_m, _o, c) => c.vade.geriElle,
   faturasiz_alim_bekle: (_m, _o, c) => c.bekle.geri,
+  // Zaten kapalı üründe (satıştaki üründe kartın Geri al'ı vardır)
+  urun_kapali_tut: (_m, _o, _c, u) => u.kapali.geriElle,
+  urun_ac: (_m, _o, _c, u) => u.urunAc.geri,
+  hammadde_ac: (_m, _o, _c, u) => u.hammadde.geriAc,
+  fiyat_kararini_geri_al: (_m, _o, _c, u) => u.oneri.geriElle,
+  fatura_okut: (_m, _o, _c, u) => u.oneri.okutGeri,
 };
 
 /** İşlemin elle geri alma yolu istenen dilde; bilinmiyorsa boş */
-export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil), cariKartMetin(dil)) ?? "") : "");
+export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil), cariKartMetin(dil), urunKartMetin(dil)) ?? "") : "");
 
 /**
  * Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer. `dil`: basanın dili, `kartin`:
