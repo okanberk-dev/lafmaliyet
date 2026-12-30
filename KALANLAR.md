@@ -20,7 +20,7 @@ bilgisayarda açılabilir.
 | Ana daldaki panel | 0.204.0 (asistanın tedarikçi hesabı kartları: borç yaz, ödendi, vade, bekle, ayrı alım, kasa satırını ayrı tut; ödeme kartı kapanacak borçları gösterir); öncesi: 0.203.1, üç küçük açık; 0.203.0, küçük düzeltmeler: el terminalinin sesi okutmanın sonucuna göre, toplu fiyattan sonra etiketin yolu; 0.202.1–0.202.4, mağaza sayımının ve okutmasının düzeltmeleri, göç 0167. Daha öncesi `SURUM-NOTLARI.md`'de. **Canlıdaki** Ayarlar sayfasının en altında yazar |
 | **Yayın düşerse** | Önce `https://ladmin.laffogato.net/api/health`: `db: down` ise neden kod değildir, derleme veritabanına bağlanamıyordur (27 Aralık'ta #659, #660 ve #662 böyle düştü; canlıda eski sürüm kalır, bozulmaz). Temiz iş yine ana dala gider (sahip, 27 Aralık 2026). Veritabanı dönünce yalnız **en son** yayın yenilenir: sıradaki birleştirme ya da Vercel'de "Redeploy"; hepsi birlikte çıkar. Kota ve plan sahibindir (docs/BILDIRIMLER.md › Panel kapalıyken dış izleme ve veritabanı kotası) |
 | Yayındaki kasa | 0.141.2 (sayımda yazılamayan satır panele gerçek nedeniyle gider, panel 0.202.1 ister; öncesi: 0.141.1, #486, kısayol hatası günlükte Türkçe harfleriyle; 0.141.0, #484, kasanın ağ adresi değişince haber; 0.140.0, "Panelden belgeleri al" eksik ürünleri de getirir; 0.139.2 ve 0.139.3, ürünü kasada olmayan belge ya da sayım varken ürünler gün kapalıyken de kendiliğinden iner; 0.139.1, sayımda kasanın saati ve kodu iki üründe olan ürün; öncesi: 0.136.0, #479, panel geri gelince bekleyen gün sonları hemen ve sırayla gider; öncesi: 0.135.1, #477, Windows kısayolu meşgulse kurulum yeniden dener; öncesi #476, platformun reddettiği paket aşaması kasadan yeniden denenir; #475, adresi değişen Pavo'yu kasa kendisi bulur; üçü de **mağazada denenecek**. Öncesi #474, işletme kendi logosunu yükler; göç 0045'e kadar) |
-| Açık PR, yarım iş | **[docs/planlar/kalan/devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)**: 27–28 Aralık oturumundan kalan yarım işler (T38, T42, T43), dalları, bulguları, verilmiş kararlar ve sırası. Yeni oturum oradan başlar |
+| Açık PR, yarım iş | Panel uyarıları (T38): dal `uyarilar-ne-oldugunu-soylesin`, PR 672, ayrı oturum sürüyor. Yarım, PR'ı olmayan altı dal (biri kasada) aşağıdaki tabloda: 1–6; **1 Ocak 2027 Cuma'dan sonra** sürülür, T25 pay kalırsa önce. Gerisi **[docs/planlar/kalan/devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md)**: 27–28 Aralık oturumundan kalan yarım işler (T38, T42, T43), dalları, bulguları, verilmiş kararlar ve sırası. Yeni oturum oradan başlar |
 | **Veritabanı** | 27 Aralık'ta Neon'un ücretsiz payı bitti, panel 10.40–18.56 arası kapalı kaldı; sahip Neon'u ücretli plana aldı. Veritabanı sahibin Coolify sunucusunda ayrı bir projeye taşınacak (sahip, 27 Aralık): araçları ana dalda, taşıma günü sırası docs/planlar/coolify-tasima.md; saati sahibe önceden söylenir. Panelin kendisi sonra oraya geçer. Eski veritabanı silinmez |
 | **Paneli önceki sürüme döndürme** | Mağazada **bölüm sayımı** açıkken, kasadayken, onay beklerken ya da onaylanıp uygulanmamışken panel 0.178.0'dan öncesine döndürülmez: önce sayım bitirilip kasada uygulatılır ya da iptal edilir (docs/MAGAZA-STOK.md §16 › Bölüm sayımı › Sürüm) |
 | **0.190.0 öncesine dönüş** | Açık bir "Sayımları topla" belgesi ya da mağaza bölüm sayımı varken dönülmez: önce kasada uygulatılır ya da iptal edilir; göç geri alınmaz (docs/MAGAZA-STOK.md › Önceki sürüme dönüş) |
@@ -74,9 +74,14 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 1 | T25 | panel | Asistanın eksik ürün, hammadde ve fiyat önerisi kartları. **Yarım:** dal `asistan-urun-kartlari` (kartların önizlemesi yazıldı; yazma, denetim ve testler kaldı) | Önce dalda `docs/planlar/kalan/devir/asistan-urun-devir.md` |
-| 2 | T33–T37 | panel | Eski belgeler, asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
-| 3 | – | panel | Asistanın sormadan iş yapması (`as1-8-kalici-izin-hafiza` dalının öbür yarısı). **Sahip karar verdi (29 Aralık): yapılacak, en son iş.** Dal birleştirilmez, bugünkü koda yeniden yazılır; göç yeni numarayla ve yalnız ekleme | Varsayılan kapalı; yalnız yönetici Ayarlar'dan açar; para hareketi, ücret ve stok kaydı yasak; en çok 90 gün; her işlem geri alınır ve zilde yazar |
+| 1 | – | kasa | **Önce bu:** etiket işi yarıda durdurulursa ürün "Fiyatı değişenler"den düşüyor, rafta eski fiyatlı etiket kalıyor. **Yarım:** kasa dalı `claude/serene-fermi-5fnj5n` (`0f80e92`), bir test düşüyor; bağımsız okuma ve sürüm yok | `server/services/etiket-raf.ts` `rafaYaz`; [devir/BENIOKU.md](docs/planlar/kalan/devir/BENIOKU.md) › 30 Aralık'ta durdurulanlar |
+| 2 | T25 | panel | Asistanın eksik ürün, hammadde ve fiyat önerisi kartları. **Yarım:** dal `asistan-urun-kartlari` (kartların önizlemesi yazıldı; yazma, denetim ve testler kaldı) | Önce dalda `docs/planlar/kalan/devir/asistan-urun-devir.md` |
+| 3 | – | panel | Sayımları topla'nın iki stok sınırı. **Yarım:** dal `toplama-kalan-sinirlar` (`b5b6ead58`), biri bitti, öbürünün testi düşüyor | Aynı yer |
+| 4 | – | panel | Kasayı serbest bırakmak ile mal kabulü geri çekmek aynı ana gelirse biri hata veriyor (kayıt bozulmuyor). **Yarım:** dal `kasa-birakma-sirasi` (`5d04b8d29`), düzeltme ve testi yazılı | Bağımsız okuma ve sürüm kaldı |
+| 5 | – | panel | Seyrek açılan sekiz sayfanın ilk açılışı yavaş. **Yarım:** dal `seyrek-sayfalar-hizli-acilir` (`098a41614`) | Tip denetimi, tam test, docs/DEPLOY.md bölümü, bağımsız okuma ve sürüm kaldı |
+| 6 | T33 | panel | Eski belgelerin güncellenmesi. **Yarım:** dal `belgeler-guncel` (`b9be76d13`) | Kalan: `docs/KIYAS.md`, `docs/BUGUN.md`, bu dosyanın eski satırları ve `isler.md` temizliği |
+| 7 | T34–T37 | panel | Asistan soru seti, iç temizlik, kırılgan testler, sınırlı yöneticiye asistan | KALAN. T36 en son, açık PR yokken |
+| 8 | – | panel | Asistanın sormadan iş yapması (`as1-8-kalici-izin-hafiza` dalının öbür yarısı). **Sahip karar verdi (29 Aralık): yapılacak, en son iş.** Dal birleştirilmez, bugünkü koda yeniden yazılır; göç yeni numarayla ve yalnız ekleme | Varsayılan kapalı; yalnız yönetici Ayarlar'dan açar; para hareketi, ücret ve stok kaydı yasak; en çok 90 gün; her işlem geri alınır ve zilde yazar |
 
 Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T18 (kasa #474), T19 (#652), T20 (0.188.0), T21 (#653), T22, T23, T24 (0.187.0, 0.204.0), T26, T27, T28 (#473), T29 (#471), T30 (kasa #476), T31 (0.203.0), T32 (0.197.0), T44 (0.194.0), T45 (0.196.0) ve İngilizcenin P1–P5 dilimleri.
 
@@ -92,11 +97,16 @@ bırakıyordu.
 
 ### Mağazada denenecekler (sahip)
 
-En yenileri (panel 0.190.0–0.202.4, kasa 0.133.0–0.141.2) [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) B bölümündedir; önce onlar sorulur.
+En yenileri (panel 0.190.0–0.204.0, kasa 0.133.0–0.141.2) [devir/kontrol-listesi.md](docs/planlar/kalan/devir/kontrol-listesi.md) B bölümündedir; önce onlar sorulur.
 
 - **Bölüm sayımında belge sorusu (panel 0.198.0, 6 numaralı sayım kapandıktan sonra, stoğu bilinen bir üründe):** Mağaza'dan depoya bir transfer aç, malı
   okut ve taşı ama tamamlama. Mağaza'nın bir bölümünü say, bitir, sonra transferi tamamla. Sayımın onayında "Bu mal, sayılan bölümlerden sayılmadan önce mi
   çıktı?" en üstte çıkmalı, Onayla kapalı olmalı; "Evet" deyince ürünün toplamı raftaki adet kalmalı. Onayladıktan sonra Stok özeti raftaki adedi yazmalı.
+- **Okutmanın sesi (panel 0.203.0):** el terminalinde katalogda olmayan bir barkod okut: kalın hata sesi gelmeli. Kayıtlı ürünü okutunca tiz bip.
+- **Toplu fiyattan sonra etiket (panel 0.203.0):** iki üründe toplu fiyat değiştir: sonuçta "A4 etiket PDF'i" düğmesi çıkmalı, yalnız o ikisini basmalı.
+- **Asistanın tedarikçi kartları (panel 0.204.0, ana işletmede):** asistana "... tedarikçisinden bugün ... liralık mal aldık, faturası gelecek" yaz:
+  kart açılmalı, tutarı bir kez daha sormalı, onaydan sonra Tedarikçiler'de o alım görünmeli. Borcu olan tedarikçiye ödeme yazdırınca kart kapanacak
+  borçları tek tek göstermeli.
 - **Kesinti sonrası (panel 0.200.0):** bir kasayı internetten çıkar, küçük bir mal girişi yap, iki gün sonra bağla: giriş panelde kendi gününde durmalı.
   Yayından sonraki sabah tek sabah e-postası ve tek hatırlatıcı bildirimi gelmeli, Ayarlar › Günlük işler tek ve olağan bir çalışma göstermeli.
 - **Unutulmuş belge (panel 0.198.0):** bir mal kabul aç, malı okut, tamamlama; malı say ve sayımı onayla. Mal kabulde Tamamla'ya basınca pencere ürünün
