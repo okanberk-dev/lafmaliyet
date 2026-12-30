@@ -99,6 +99,7 @@ export const kararHata = katalog("karar hataları", {
       `“${ad}” adıyla gelen ${adet} fatura daha vergi ${adet > 1 ? "nolarıyla" : "nosuyla"} ${kartlar.map((k) => `“${k}”`).join(", ")} ${kartlar.length > 1 ? "tedarikçilerinde" : "tedarikçisinde"} duruyor; ` +
       `${is === "cari" ? "bu tedarikçiye borç ya da ödeme girilse" : "bu tedarikçi listeden kaldırılsa"} ${adet > 1 ? "onlar" : "o"} da buraya geçerdi. Buradaki ${buradaki > 1 ? "faturaların" : "faturanın"} tedarikçi adını Faturalar'dan doğru firmanın adıyla değiştirin.`,
     malzemeBulunamadi: "Malzeme bulunamadı",
+    malzemeDegisti: "Hammadde bu arada değişti; hiçbir şey yazılmadı. Sayfayı yenileyin.",
     suVeBuz: "Su ve buz maliyetsiz sayılır; fiyat yazmak için fiyat kaynağını Fatura / elle yapın",
     urunBulunamadi: "Ürün bulunamadı",
     kategoriDolu: "Bu kategoride ürün var; önce ürünleri başka kategoriye taşıyın",
@@ -212,6 +213,7 @@ export const kararHata = katalog("karar hataları", {
       `${adet} more ${adet > 1 ? "invoices" : "invoice"} in the name “${ad}” ${adet > 1 ? "sit" : "sits"} under ${kartlar.map((k) => `“${k}”`).join(", ")} by tax number; ` +
       `if ${is === "cari" ? "a debt or payment were entered for this supplier" : "this supplier were removed from the list"}, ${adet > 1 ? "they" : "it"} would move here too. In Invoices, change the supplier name on the ${buradaki > 1 ? "invoices" : "invoice"} here to the right company’s name.`,
     malzemeBulunamadi: "Ingredient not found",
+    malzemeDegisti: "The ingredient changed in the meantime; nothing was saved. Refresh the page.",
     suVeBuz: "Water and ice count as free of cost; to enter a price, set the price source to Invoice / manual",
     urunBulunamadi: "Product not found",
     kategoriDolu: "There are products in this category; move them to another category first",

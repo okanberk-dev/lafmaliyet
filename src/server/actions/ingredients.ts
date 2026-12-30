@@ -45,6 +45,11 @@ const ingredientSchema = z.object({
   active: z.boolean(),
   /** Ölçü ailesi değişen birim (gr / ml ↔ adet / dilim) onaylandı (src/lib/ingredient-unit.ts; bulgu 41) */
   confirmUnit: z.boolean().optional(),
+  /**
+   * Çağıranın gördüğü satırın `updatedAt`'i (asistanın kartı): satır o arada değiştiyse hiçbir alan yazılmaz. Pencere
+   * göndermez; onda değiştirilmemiş fiyat alanını `base` korur
+   */
+  gorulen: z.iso.datetime().optional(),
 });
 
 /** İşlem geçmişinde: sayım kaleminin tahmini düzeltildi (recordIngredientPrice "start") */
@@ -87,14 +92,17 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
         .where(data.id ? and(eq(s.ingredients.name, data.name), ne(s.ingredients.id, data.id)) : eq(s.ingredients.name, data.name));
       if (dup) throw new UserError(`“${data.name}” adında bir malzeme zaten var`);
       if (data.id) {
-        const [before] = await tx.select().from(s.ingredients).where(eq(s.ingredients.id, data.id));
+        const satir = tx.select().from(s.ingredients).where(eq(s.ingredients.id, data.id));
+        const [before] = await (data.gorulen ? satir.for("update") : satir);
         if (!before) throw new UserError(dilli(kararHata, (m) => m.malzemeBulunamadi));
+        if (data.gorulen && before.updatedAt.toISOString() !== data.gorulen) throw new UserError(dilli(kararHata, (m) => m.malzemeDegisti));
         if (before.active && !data.active) {
           const refusal = passiveRefusal(before.name, (await activeProductsUsing(tx, [data.id])).get(data.id) ?? []);
           if (refusal) throw new UserError(refusal);
         }
-        const { id: _omit, base, confirmUnit, categoryNew: _new, ...rest } = data;
+        const { id: _omit, base, confirmUnit, categoryNew: _new, gorulen: _gorulen, ...rest } = data;
         void _omit;
+        void _gorulen;
         void _new;
         // Birim değişince eski birimle yazılmış Paraşüt çarpanı, kritik eşik ve son zayi kayıtları söylenir; ölçü ailesi
         // değişiyorsa (gr / ml ↔ adet / dilim) onaysız kaydedilmez (bulgu 41)
@@ -143,8 +151,9 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
         return data.id;
       }
       const [{ m }] = await tx.select({ m: max(s.ingredients.sortOrder) }).from(s.ingredients);
-      const { id: _omit, base: _base, confirmUnit: _confirm, categoryNew: _new, ...rest } = data;
+      const { id: _omit, base: _base, confirmUnit: _confirm, categoryNew: _new, gorulen: _gorulen, ...rest } = data;
       void _omit;
+      void _gorulen;
       void _base;
       void _confirm;
       void _new;
