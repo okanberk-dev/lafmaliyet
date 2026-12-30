@@ -83,20 +83,23 @@ const bulunmayanGelen = (acik: readonly AcikHareket[], gezildi: number) =>
 
 /**
  * Bir sayım: bulunanlar bölümlere yazılır, farkı açık hareketler karşılar. Belirsizlikte toplamın en azı çıkar (her satış bir kez
- * düşülür, gelen mal sonraki sayımın içindedir); `cok` olabilecek en çoğunu verir
+ * düşülür, gelen mal sonraki sayımın içindedir); `cok` olabilecek en çoğunu verir. `sonradan`: belgesi sonra girilen, sayılanların
+ * içindeki mal. Bölümün artışı o olabilir: aradaki belgeli giriş o zaman başka yerdedir, aradaki satış da bu bölümden yapılmıştır
  */
-export function yerAdimi(once: YerDurumu, p: Pencere, b: Bulunan, cok = false): { bolumler: YerDurumu["bolumler"]; acik: AcikHareket[]; yerlesen: number; eksik: number } {
+export function yerAdimi(once: YerDurumu, p: Pencere, b: Bulunan, cok = false, sonradan = 0): { bolumler: YerDurumu["bolumler"]; acik: AcikHareket[]; yerlesen: number; eksik: number } {
   const icerde = b.icinde ?? 0;
   let acik = acikHareketler(once, icerde ? { ...p, beklenen: p.beklenen - icerde, giris: p.giris - icerde } : p);
   const eski = new Map(once.bolumler.map((x) => [x[0], x]));
   const yeni = b.sayilan.filter(([id]) => !eski.has(id));
   const fark = topla(b.sayilan.map(([id, n]) => n - (eski.get(id)?.[1] ?? 0))) - icerde;
   const oncekiAn = Math.min(...b.sayilan.map(([id]) => eski.get(id)?.[2] ?? -Infinity));
+  // Eski maldaki değişim: en çoğu, bulunanın olabildiğince çoğu sonradan belgelenen malsa çıkar
+  const eskisi = cok ? fark - Math.min(sonradan, topla(b.sayilan.map((x) => x[1]))) : fark;
   let yerlesen = 0;
-  if (fark > 0) yerlesen = kapat(acik, 1, cok ? Math.max(0, fark - topla(yeni.map((x) => x[1]))) : fark);
-  if (fark < 0) {
+  if (eskisi > 0) yerlesen = kapat(acik, 1, cok ? Math.max(0, eskisi - topla(yeni.map((x) => x[1]))) : eskisi);
+  if (eskisi < 0) {
     if (cok) acik.reverse();
-    yerlesen = -kapat(acik, -1, -fark, (an) => an > oncekiAn);
+    yerlesen = -kapat(acik, -1, -eskisi, (an) => an > oncekiAn);
     if (cok) acik.reverse();
   }
   // Çıkışların açıklamadığı eksik. Birkaç bölüm sayılırken satılan ürününki o satış olabilir: düşülmez, satış gelince kapanır
@@ -190,6 +193,8 @@ export interface SayimOlayi extends Pencere {
   fark: number;
   /** Önceki sayımdan bu yana, sayımın yerine elle girildiği söylenen düzeltme (giriş sayılmaz) */
   duzeltme: number;
+  /** Bu sayımdan sonra girilip sayılanların içinde olduğu söylenen mal */
+  sonradan?: number;
   /**
    * Bölümlerde bulunan. Seçilen sayım ürünü bulmadıysa bölümü 0'dır: yer gezildi, ürün orada yoktu; arada satılan son parçaların
    * oradan olabileceği yalnız böyle bilinir. Null: yalnız kasanın rakamı (yok sayılan sayım, önceki toplama; aynı ada yapılan
@@ -233,7 +238,7 @@ function yurut(olaylar: readonly SayimOlayi[], cok: boolean, arsivler: readonly 
       p.giris = p.cikis = 0;
       secildi = true;
     }
-    const r = o.bulunan ? yerAdimi(once, p, o.bulunan, cok) : { bolumler: once.bolumler, acik: acikHareketler(once, p) };
+    const r = o.bulunan ? yerAdimi(once, p, o.bulunan, cok, o.sonradan) : { bolumler: once.bolumler, acik: acikHareketler(once, p) };
     d = { kitap: o.beklenen + o.fark, bolumler: r.bolumler, acik: r.acik };
   }
   return d && arsivler.slice(arsiv).reduce(arsivle, d);
