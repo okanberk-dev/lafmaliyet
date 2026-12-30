@@ -11,7 +11,7 @@ Hiçbirinde veritabanı göçü YOK (yeni veri `integration_state` JSON'ında ve
 **Durum (28 Kasım 2026):** P-B1 **bitti** (dal `asil-yonetici-sube-ekleme`; yeni sayfa Ayarlar › Şube ekleme,
 `/panel/sube-ekleme`; docs/ROLLER.md › Asıl yönetici, docs/SUBE.md › Şube ekleme). P-B2 **bitti** (dal
 `kasa-acilis-uclari`; üç uç, kasa kaydı, ilk personel, "Kasayı serbest bırak"; tam sözleşme docs/ASILPOS.md › Kasa
-açılışı). K5 sırada.
+açılışı). K5 kasa deposunda yayında.
 
 **Değişiklik (sahibin kararı, [istek-28-kasim.md](istek-28-kasim.md) › C):** kasadan **devralma kalktı**. Kasası kurulu
 şube kasada seçilemez; listede "Kurulu: değiştirmek için ladmin" notuyla görünür. Aşağıdaki P-B2 `bagla`'nın `devral`

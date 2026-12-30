@@ -52,8 +52,8 @@ Yapay zekâ taranmış siyah-beyaz görüntüyü okuyor. Asıl fotoğraf da sakl
 da bir süre iki sonuç karşılaştırılsın. Gerçek (adları / tutarları gizlenmiş) 20–30 Z ve fiş fotoğrafından regresyon seti
 (sahip fotoğrafları verince); istemler canlı modelle denenir (`FOTO_EVAL=1`), 24 Kasım'ın gerçek Z fotoğrafı değerlendirmeye
 eklenir. Yazarkasa (banka POS) Z'sinin canlı değerlendirmesi ve doldurma kapısı ([okc-z.md](okc-z.md) § 17). Banka POS Z'sinin
-ÖZET bölümündeki "Toplam KDV" okunmadı ("fotoğrafta yok"), fiş yanlışlıkla "farklı" çıktı: kodla okuma + istem örnekleri +
-regresyon seti (27 Kasım gözlemi; düzeldiği doğrulanmadı).
+ÖZET bölümündeki "Toplam KDV" okunmadı ("fotoğrafta yok"), fiş yanlışlıkla "farklı" çıktı (27 Kasım gözlemi): istem ve kodla okuma
+artık bu satırı tanıyor (`src/lib/photo-read/prompts.ts`, `tests/okc-ozet-kdv.test.ts`); gerçek fotoğrafla canlı modelde denenmedi.
 
 ### Sonra (değer düşük ya da büyük iş)
 

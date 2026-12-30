@@ -8,7 +8,7 @@ sınanır. Sahibin isteği (§ 6.4 madde 19): "sistem hızlı ve güvenli olsun"
 - **Canlı veri:** Vercel Observability, proje `lafmaliyet`, Production, **27 Kasım 00:00 – 4 Aralık 09:00 (UTC)**, sunucu
   işlevlerinin süresi (`function_duration_ms`: isteğin sunucuda geçen süresi; ağ ve tarayıcı hariç), rota başına p50 (ortanca)
   ve p95, istek sayısı (27 Kasım – 4 Aralık). Salt okunur sorgu; değer ya da kişisel veri okunmadı.
-- **Yorum:** p95'in hemen her rotada 1–1,5 sn olması büyük ölçüde **soğuk başlangıçtır** (Hobby planında işlev bir süre
+- **Yorum:** p95'in hemen her rotada 1–1,5 sn olması büyük ölçüde **soğuk başlangıçtır** (ölçüm Hobby planında yapıldı, 5 Aralık 2026'dan beri plan Pro: [DEPLOY.md](../DEPLOY.md) § 8; işlev bir süre
   çağrılmayınca kapanır; ilk istek modülleri yeniden yükler). Rotaya özgü yavaşlık **p50**'de görünür. Önem = sayı × p50.
 - **Tekrar:** aynı sorgu (Vercel MCP `create_observability_query`, metrik `vercel.function_invocation.function_duration_ms`,
   `groupBy: ["route"]`, `aggregation: "p50"` / `"p95"`) ya da Vercel › Observability › Functions.

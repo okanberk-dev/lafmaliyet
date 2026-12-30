@@ -152,8 +152,8 @@ sayfasına ilk personeli ve "Kasayı serbest bırak"ı ekliyor.
    çözümü ve kasa açılışının e-posta ve parolalı uçları değişmedi. Test: `tests/ladmin-ayirma-db.test.ts`
    (`LADMIN_AYIRMA_TEST_DATABASE_URL`). K-C bununla bitti.
 5. **Kasa (ayrı depo):** panel adresi olarak konsol adresinin reddi; açılış akışının metinleri (kasa K5 PR'ıyla).
-6. **Sonra, ayrı iş:** Merkez'in lisans ve güncelleme ekranlarını konsolda tek ekrana almak; yeni cihaz e-postasında
-   adresin adı; konsolda "Oturumlar" bölümü.
+6. **Sonra, ayrı iş:** Merkez'in lisans ve güncelleme ekranlarını konsolda tek ekrana almak **bitti** (Lisans ve güncelleme);
+   kalan: yeni cihaz e-postasında adresin adı, konsolda "Oturumlar" bölümü (bugün Hesabım'a yönlendirir).
 
 ## Yeni yüz (10 Aralık 2026)
 
@@ -223,7 +223,7 @@ güncelleme'de "Şimdi güncelle" ikincil (sayfanın ana eylemi Merkez'i aç); g
   `src/lib/sube-sihirbazi.ts` `SIHIRBAZ_ADIMLARI`, çift gönderim koruması `tests/sihirbaz-cift-dokunus.test.ts`).
 - **Kural:** sihirbaz var olan eylemi çağırır, yeni eylem ve yeni yetki açmaz; onay ve parola soruları eylemdeki gibi.
 
-En çok kazandıracak sihirbazlar ve çağıracakları bugünkü eylemler:
+Beşi de yapıldı (`src/app/yonetim/(konsol)/sihirbaz/`); çağırdıkları eylemler:
 
 | Sihirbaz | Adımlar | Eylemler |
 |---|---|---|

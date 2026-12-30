@@ -387,11 +387,11 @@ aynı, başka yer ve şube, sorgu sayısı, sıra ve sayfalar, iptal penceresi, 
 rastgele geçmişler, deneme, yetki, eski sekme ve aynı anda iki onay; gerçek işlevler ve stok tutan benzetim kasası
 `tests/helpers/sayim-kasasi.ts` ile).
 
-## 8. Sıradakiler
+## 8. Gelenler
 
 Sayım onayı bildirimi (mağaza belgeleri: "onay bekliyor") geldi: zil ve telefon bildirimi [BILDIRIMLER.md › Mağaza
 belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-14-aralık-2026). KP-24b (farkın para değeri sayım onayında,
-yalnız yöneticide) geldi: §11 › Fark listesi. Kasada KP-17 (iade). KP-24a (Stok özeti ekranı) geldi: §15. KP-49 (mal kabul ve
+yalnız yöneticide) geldi: §11 › Fark listesi. Kasada KP-17 (iade ve değişim) geldi. KP-24a (Stok özeti ekranı) geldi: §15. KP-49 (mal kabul ve
 stok çıkışı ekranları) geldi: §12. KP-48c (dosyadan açılış sayımı) geldi: §13. KP-56 (rol tablosu) geldi: §14; sahibin
 yanıtını bekleyen sorular orada (müdür ürün ve fiyat yönetsin mi, kasiyer stok adedini görsün mü).
 

@@ -9,7 +9,7 @@ Sahibin sözleri (1 Aralık 2026):
 Karar (09:50): **bağımsız işletmeye ayrı panel ve ayrı veritabanı** (model A); **franchise L'Affogato'nun panelinde
 şube** olabilir, franchise sahibi yalnız kendi şubesini görür, şube siteli de sitesiz de olabilir (model B).
 
-Yalnız tasarımdır; **kod değişmedi**. Koda bakılarak yazıldı: panel (bu depo) main `65401114` (#256), kasa
+Tasarım belgesidir (1 Aralık 2026); sonradan gelen parçalar satırlarında yazar. Koda bakılarak yazıldı: panel (bu depo) main `65401114` (#256), kasa
 (`okanberk-dev/lafpos`) main `2e60c2b` (#245, AsilPOS 0.4.0), site (`okanberk-dev/laffogato`) main `7dc1f3a5` (#324).
 "Panel", "kasa" (Uzaktan dahil: aynı depo, `api/` ve `src/pages/kontrol/`), "site" diye anılır; yollar o depoya göredir.
 Var olan tasarımın üstüne kurulur: [kasa-menu-panelden.md](kasa-menu-panelden.md) §10 (satılan sitesiz şube, Ş-E8, Ş-E9),
@@ -117,7 +117,7 @@ satılan şube), **Ayrı panel** (model A, bağımsız işletme). "Bugün" kodda
 | # | Ne | Kod yolu | Sitesiz şubede bugün → olmalı | Ayrı panelde bugün → olmalı |
 | --- | --- | --- | --- | --- |
 | U-1 | Tek kafe, tek sahip | `api/uzaktan.ts` (`ASILPOS_CLOUD_SECRET`, `ASILPOS_UZAKTAN_PAROLA`, Redis öneki `REDIS_ONEKI`), `api/_kafe.ts` (şube anahtarı `ASILPOS_CLOUD_SECRET_<ŞUBE>`) | ✓ Şube kendi anahtarıyla ayrılabilir (kaynakları öbür kasaya kapalı) | Kiracı başına ayrı Uzaktan projesi ve Redis (§3.1, A1) |
-| U-2 | Üye ve davet | `api/_kontrol.ts` › `UyeKaydi` (rol var, **şube kapsamı yok**) | Franchise sahibi davet edilirse **bütün şubeleri görür** → üyeye şube kapsamı (DS-6) | Kiracının kendi Uzaktan'ı: bütün şubeler zaten onun ✓ |
+| U-2 | Üye ve davet | `api/_kontrol.ts` › `UyeKaydi` (rol ve şube kapsamı var; tasarım günü kapsam yoktu) | ✓ Üyeye şube kapsamı geldi (DS-6'nın bu parçası) | Kiracının kendi Uzaktan'ı: bütün şubeler zaten onun ✓ |
 | U-3 | Merkez: dükkânlar, lisans, güncelleme gönderme | `api/_merkez.ts`, `shared/lisans.ts` (14 gün deneme, aktif/pasif, 7 gün uyarı, çevrimdışı kasa durmaz) | ✓ | Merkez kiracının Uzaktan'ında olursa lisansı kiracı yönetir → Merkez bizimkinde, kiracı anahtarıyla kayıt (DS-11) |
 | U-4 | Menü sekmesi metinleri | `src/pages/kontrol/MenuDuzeni.tsx` ("Uygulamada ve webde görünmeyen, kasada açılmış ürünler", "Yalnız bu kasada satılır; uygulamada ve webde görünmez", "Kasada yalnız siteden gelen ürünler var"), `src/pages/kontrol/MenuSekmesi.tsx` ("Sitede satışta değil", ana şube notu), `src/pages/kontrol/yardimci.ts` | **Site sözü geçiyor** → kasanın özeti site bağını söyler, metin ona göre (DS-2) | Aynı |
 | U-5 | Uzaktan'dan görsel | `shared/kontrol.ts` (`urun.gorsel` yalnız `https://laffogato.net/...`) | Görsel verilemez → panelin deposu (K6, Ş-E10) | Aynı |

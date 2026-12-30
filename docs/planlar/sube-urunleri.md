@@ -83,16 +83,16 @@ Koddaki dayanaklar:
 
 | # | Eksik | Nerede | Boyut |
 | --- | --- | --- | --- |
-| E1 | Kurulum site bağını yalnız L'Affogato'nun iki şubesine (`tuzla`, `marina`) vermeli; satılan şubede kapalı doğar, arayüzde açma anahtarı yok | panel | küçük |
+| E1 | Kurulum site bağını yalnız L'Affogato'nun iki şubesine (`tuzla`, `marina`) vermeli; satılan şubede kapalı doğar, arayüzde açma anahtarı yok | panel | bitti |
 | E2 | Panelin sitede açtığı kalem yalnız kendi şubesinde açık doğmalı (bugün: ana şube; site #305 ile yapıldı) | site | bitti |
 | E3 | Sitede şubenin menüsü: kalemin hangi şubelerde satıldığı kalıcı bir bilgi olmalı (bugün yalnız geçici "Tükendi" var). Uygulama, web, masa QR'ı, kasa ve panel onu okur; kasada "Tükenenler" listesi öteki şubenin ürünüyle dolmaz | site (göç), kasa, panel | orta |
-| E4 | Panelde "hangi şubede satılacak": Yeni üründe şube seçimi (Tuzla, Marina ya da ikisi); Marina'nın ürünü panelden siteye Marina için açılır ve Marina kasasına gider; ürün listesi ve fiyat şube kapsamıyla | panel, site | orta |
+| E4 | Panelde "hangi şubede satılacak": Yeni üründe şube seçimi (Tuzla, Marina ya da ikisi); Marina'nın ürünü panelden siteye Marina için açılır ve Marina kasasına gider; ürün listesi ve fiyat şube kapsamıyla | panel, site | bitti |
 | E5 | Müşteri yüzünde şube (yalnız uygulama; 7. söz): konumdan kendiliğinden ve elle şube seçimi, seçilen şubenin menüsü ve fiyatı; web menüsü Tuzla'nın kalır (uygulama ayrı depo, mağaza sürümü gerekir) | site, uygulama | orta |
 | E6 | Garson çağırma iki şubede kapatılır: sitede tek anahtar (sahip tek dokunuşla kapatabilir); panelde iki şubenin "Garson çağır" özelliği; kasada çağrı zili görünmez | site ayarı, panel | küçük |
 | E7 | Marina'da masa QR siparişi: masa kartlarını Marina kasası basar, sipariş Marina kasasına düşer (21 Kasım'dan beri var); müşteriye Marina'nın menüsü ve fiyatı (E3) | site, kasa | E3'e bağlı |
 | E8 | Satılan (sitesiz) şube için panelden kasaya ürün ve fiyat: panel → Uzaktan bulutu → kasa, var olan komutlarla; panelde her şube yalnız kendi ürününü görür | panel, Uzaktan bulutu, kasa | büyük |
 | E9 | Ekranlarda ve belgelerde "site" ve "uygulama" yalnız L'Affogato'nun şubelerinde görünür | üç depo | küçük, her adımda |
-| E10 | Telefondan (Uzaktan › Menü) eklenen ürüne fotoğraf: Ürün ekle ve Düzenle'de fotoğraf alanı. Kasada `urun.gorsel` komutu var, düğmesi yok ve yalnız sitenin adresini kabul ediyor; görselin siteden bağımsız duracağı yer (satılan şubede de çalışmalı) tasarımda | kasa, Uzaktan bulutu, panel | orta |
+| E10 | Telefondan (Uzaktan › Menü) eklenen ürüne fotoğraf: Ürün ekle ve Düzenle'de fotoğraf alanı. Kasada `urun.gorsel` komutu var, düğmesi yok ve yalnız sitenin adresini kabul ediyor; görselin siteden bağımsız duracağı yer (satılan şubede de çalışmalı) tasarımda | kasa, Uzaktan bulutu, panel | bitti |
 | E11 | Telefondan ve kasadan eklenen ürün her yere bağlı: panelde de açılır (kimlikle eşleşir, adla değil); Tuzla'da siteye ve uygulamaya da; Marina'da uygulamaya ve QR menüye; satılan şubede yalnız panele | kasa, Uzaktan bulutu, panel, site | büyük |
 
 ## 4. Sıra

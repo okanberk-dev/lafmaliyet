@@ -288,6 +288,8 @@ oynamadı, Komisyonlar aynı, hata kaydında yeni hata yok). Panelde göçlü ya
 
 ### 5.1 MK4-b1: görünen metinler (sürüm: üçüncü hane)
 
+**Yapıldı (#275, 2 Aralık 2026).** Aşağısı o günün tarifidir.
+
 Kapsam: envanter §1 ve §2'deki bütün satırlar. İş sırası: (1) kasa adı değişmezini tek yerde yeni adla tanımla (öneri: `"Eski kasa"`; ~25 dosya, tür ve etiket
 birlikte değişir); (2) ekranlar; (3) Kasa gün görünümü; (4) dışa aktarım, asistan, belgeler.
 

@@ -9,7 +9,7 @@
 > kaynağının değişmesi (Faz 2) ve fiş toplama (Faz 3). Aşağıdaki metin tarihî kayıttır.
 
 Grup: **modpos** · Dallar: `claude/modpos-api-faz1` (Faz 1), `claude/modpos-api-faz2` (Faz 2) · Taban: `origin/main` @
-1947c7c ("Dalga 12: Vergi bölümü (#68)"). Durum: plan; uygulanmadı. **Bekliyor (30 Eki 2026):** sahip ModPOS API
+1947c7c ("Dalga 12: Vergi bölümü (#68)"). Durum: **geçersiz.** Eski kasanın bağlantısı #76 ile yazıldı, iki şube AsilPOS'a geçince kaldırıldı ([arsiv/MODPOS-API.md](../arsiv/MODPOS-API.md)). Planın yazıldığı gün (30 Eki 2026): sahip ModPOS API
 kitapçığını verince başlanır; o güne kadar Faz 1 de yapılmaz. Başlarken taban `origin/main`'e, migration numarası son
 migration'a göre yeniden bakılır. **Revizyon 2 (29 Eki 2026):** eleştiri R1–R20
 koda bakılarak işlendi; kararlar Ek A'da. Bir migration (Faz 1, adı `modpos_api`: `npm run db:generate -- --name

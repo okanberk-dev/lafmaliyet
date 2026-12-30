@@ -431,7 +431,7 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     Kenya kasasının KDV'li harcaması silinip geri alınır); kilit `tests/sube-tipi-db.test.ts` (ömrü dolmuş taslak
     kilitlemez, 23 saatlik taslak kilitler).
   - **Bilerek kalanlar:** ülke kilidiyle yazım arasındaki pencere (kayıt yazan her yolun şube satırını kilitlemesi
-    gerekir); kurulu kasada iş türü kilidi (para kapısı değil); KP-51'in (b) bilgi kartı.
+    gerekir); kurulu kasada iş türü kilidi (para kapısı değil).
 - **Kasanın günü (P12, 0.93.0).** Kabul kapısı (`GUN_KABUL_PARA_BIRIMLERI`, `src/lib/asilpos/day.ts`) şube açılabilen para
   birimlerinin kendisidir (`SUBE_ACILABILIR_PARA_BIRIMLERI`; aynı dizi, ayrı liste yok). Ana para birimi olmayan her şube
   aynı yoldan geçer; ayrım şubenin para biriminden ve ülkesinden, Kenya sabiti yok, para dönüşümü yok, göç yok.

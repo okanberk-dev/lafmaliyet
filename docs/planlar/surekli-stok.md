@@ -1,6 +1,7 @@
 # Sürekli stok: sayımdan sonra reçeteye göre FIFO düşüş, faturalarla giriş (ST1 tasarımı)
 
-> **Durum (1 Aralık 2026): tasarım, kod yok.** Bu belge keşfi (bugün ne var), tasarımı ve aşamalı PR planını yazar.
+> **Durum:** 1 Aralık 2026'da tasarım olarak yazıldı; ST1-1'den ST1-5'e, ST1-7 ve ST1-6'nın 6-1, 6-2, 6-3a, 6-3b dilimleri
+> yayında (aşağıda). Açık olan: 6-4 (Stok farkı), 6-5 (mutabakat kartı), 6-6 ve ST1-6b. Belge keşfi, tasarımı ve PR planını yazar.
 > Sıra (PLAN 8b): tasarım hemen; PR'lar EX1 ölçümünden (EX1 PR 2) sonra, AI1 ve AS1'den önce. EX1 PR 2 (#258) 1 Aralık'ta
 > birleşti: ST1-1 başlayabilir. Bu PR'da kod, göç ve rakam değişmedi.
 >
@@ -777,7 +778,7 @@ ve "kaç gün" alanı olmadığını** denetler (K9). Sayım formunda beklenen m
 | ST1-2 | **Satış düşüşü**: satış × satış günündeki reçete, fire, zayi / ikram / iptal, online; bekleyen satış | M | ST1-1 | Saf testler 1–4 (§5.7'nin üç reçete kuralı dahil); `recipe_items`'a yazan yolların hepsinin sürüm yazdığı yeniden denetlenmiş; Marina çapraz denetimi (test 10) |
 | ST1-3 | **Fatura girişi**: kalem → parti, iade, şubesi değişen fatura, geç fatura kuralı, Bekleyenler | M | ST1-2 | Partiler stok değerlemesiyle aynı süzgeç (ortak SQL); bekleyen türlerinin her biri testli |
 | ST1-4 | **Faturasız giriş**: `stock_entries`, Mal girişi (panel, telefon), Transfer, Düzeltme, kip ayarı, elle faturaya bağlama; kasa uçları (panel tarafı) | M | ST1-3 | Tekrar güvenli; personel tutar yazamaz; transfer toplamı korur; uçlar imzalı ve yalnız ekleme |
-| ST1-4k | Kasa ve Uzaktan'da Mal girişi ekranı ([İkisi], kasa deposu) | M | ST1-4, sahip onayı | Eski panelle sessiz gizlenir; kasa CI |
+| ST1-4k | **Kasada yapıldı; Uzaktan'da yok.** Kasa ve Uzaktan'da Mal girişi ekranı ([İkisi], kasa deposu) | M | ST1-4, sahip onayı | Eski panelle sessiz gizlenir; kasa CI |
 | ST1-5 | **Ekranlar ve uyarılar**: Eldeki stok tam liste, hareket geçmişi, asgari seviye bütün şubelerde, Bugün / Genel bakış kartı, zil ve sabah e-postası | M | ST1-3 (ST1-4 ile paralel olabilir) | Roller tablosu (§11.6) testli; personelin yanıtında miktar ve "kaç gün" yok (K9); telefon e2e |
 | ST1-6 | **Sayım farkı ve mühür**: kesinleşme, günlük işte mühür, yeniden mühürle, Stok farkı raporu, mutabakat kartı | L | ST1-5 | Saf testler 6–7; mühür tek işlem ve tekrar güvenli; kör sayım |
 | ST1-6b | Tahmini stok ve Kaçak raporu defteri okur (paralel ay sonrası) | S | ST1-6, Aralık 2026 sonu sayımı, ana oturumun karşılaştırması | İki rapor Aralık'ta aynı ya da farklar açıklanmış |
@@ -809,7 +810,7 @@ görünüm kuralı sayfalarla tek işlevde (`src/lib/stok-defteri/gorunum.ts`). 
 | 6-1 | Kesinleşme kuralı; mühür çekirdeği (sayım farkı, özet, yeni açılış); mühür ve açılış dondurma (tek işlem, tekrar güvenli); `sealStockLedger` eylemi (düğmesiz); testler | M | ST1-5 | Yok | Evet (stok değeri) |
 | 6-2 | **Yapıldı (0.51.0; aşağıda).** Günlük işte kesinleşme adımı (açılışı dondur + mühür, şube başına, `otomatik`; iş sağlığı satırı); Eldeki stok'ta **Dönemi mühürle** düğmesi ve onay penceresi; mühürlü dönemin notu | S–M | 6-1 | Yok | Evet (kendiliğinden yazım) |
 | 6-3a | **Yapıldı (0.54.0; aşağıda).** Koruma: mühürlü dönemi koruyan tetik (`stock_ledger_moves` yalnız ekleme, mühürlü satırın özeti ve sonraki dönemin açılışı yalnız yeniden mühür geçişiyle), boş `stock_ledger_reseals`; sayım yazımının mühürle yarışı (paylaşımlı kilit, mührün sayım damgası); açılışın değer denetimi; açık soru 1; Stok sayımı uyarısı. Para hesabı yok | S–M | 6-1 | Evet (tetik, yalnız ekleme) | Evet (kilit, göç) |
-| 6-3b | **PR açık, inceleme bekliyor (0.55.0; aşağıda).** **Yeniden mühürle** ve "Sayım mühürden sonra değişti" kartı (§10.1); mührün girdi fotoğrafı (göç 0122); 6-3a'dan kalan sıkılaştırmalar | M | 6-3a | Evet (tetik, fotoğraf) | Evet (stok değeri) |
+| 6-3b | **Yapıldı (0.55.0; aşağıda).** **Yeniden mühürle** ve "Sayım mühürden sonra değişti" kartı (§10.1); mührün girdi fotoğrafı (göç 0122); 6-3a'dan kalan sıkılaştırmalar | M | 6-3a | Evet (tetik, fotoğraf) | Evet (stok değeri) |
 | 6-4 | Raporlar › **Stok farkı** (§10.3; mühürlü dönem özetten, açık dönem geçici) ve Stok sayımı'nda "Beklenenle karşılaştır" (§11.4); personel sızıntı taraması | M | 6-1 (6-2 ile paralel) | Yok | Evet (K9, roller) |
 | 6-5 | **Mutabakat kartı** (§12.2) ve mühürlü dönem seçicisi, kayıttan hareket geçmişi (§11.2) | M | 6-4 | Yok | Evet (Gelir-gider okunur) |
 | 6-6 | Geç faturanın mühürlü döneme göre bilgi satırı (§8.3) | S | 6-1 | Yok | Evet |
@@ -908,11 +909,11 @@ panelin yayınını durdurmaz ama dilim 2b'den önce yapılır:
      Stok farkı ve 6-5'in mutabakat raporu "Transfer (giden)"i `kinds.transfer_cikis − transferDiff` olarak, transfer değerleme
      farkını ayrı satırda gösterir (`kinds.transfer_cikis` farkı da içerir). Dilim 6-3'e açık soru aşağıda.
 
-5. **Kasanın `donem` iletisi** (ikinci bağımsız inceleme, 5 Aralık 2026; kasa deposunda, sahibin onayıyla; dilim 2b'den önce):
-   panel mühürlü döneme tarihli kasa stok girişine 400 `field: "donem"` döner; kasa bugün "…girişi kabul etmedi (alan: donem)"
-   gösterip kaydı kalıcı reddeder ve personele ne yapacağını söylemez. Kasaya bu alan için metin gerekir; anlamı madde 2'deki
+5. **Kasanın `donem` iletisi** (ikinci bağımsız inceleme, 5 Aralık 2026; kasa deposunda) **yapıldı** (kasa `shared/stok-girisi.ts`):
+   panel mühürlü döneme tarihli kasa stok girişine 400 `field: "donem"` döner; kasa önceden yalnız "…girişi kabul etmedi (alan: donem)"
+   gösteriyordu, şimdi ne yapılacağını söyler. Anlamı madde 2'deki
    giriş ve düzeltme metniyle aynı (o dönemin sayımı o günkü hareketi zaten içerir, yeniden girilmez; hareket sayımdan sonra
-   olduysa bugünün tarihiyle girilir). Panel tarafı değişmez. **Henüz yapılmadı.**
+   olduysa bugünün tarihiyle girilir). Panel tarafı değişmedi.
 
 **Dilim 6-2 yapıldı (5 Aralık 2026, sürüm 0.51.0; göç yok).** Birleştirme koşulu: madde 5 (kasanın `donem` metni) iki şubenin
 kasasında kurulu ve bağımsız inceleme.

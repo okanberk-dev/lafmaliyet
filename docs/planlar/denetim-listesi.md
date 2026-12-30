@@ -45,8 +45,7 @@ Birleştirme kuralları:
 ### Dalga 10: personel yetkileri (dal `claude/dalga-10-personel`, origin'de; plan `docs/planlar/personel-yetki.md` o dalda)
 
 Kaynak: p3-personel-yetki (24 Eki 06:55: "Personele de verilmesini önerdiğin yerleri ver ama ... bizden onay illa
-geçsin, bazıları geçmesine gerek yok; onların kararını da sen ver"). Durum: devam ediyor; dal @ 46fb67e (2.5 ve 2.2
-bitti, 2.8 sürüyor).
+geçsin, bazıları geçmesine gerek yok; onların kararını da sen ver"). Durum: bitti (#30, #32).
 
 - Dal origin'de (25 Eki, @46fb67e); her madde bitince push edilir (D-04).
 - Migration `0038_personel_yetki` main'deki `0038_cari_hareket` ile çakışıyor: R2 ile yeniden üretilip `0039` olmalı;
@@ -62,7 +61,7 @@ bitti, 2.8 sürüyor).
 ### Dalga 12: vergi bölümü (plan `docs/planlar/vergi.md`, notlar `docs/planlar/vergi-notlar.md`)
 
 Kaynak: p3-vergi (24 Eki 21:21: "Köşeye bir vergi kısmı aç; gelir-gider, kurumlar vergisi, damga falan hepsini
-Türkiye'ye göre hesaplasın ama dikkatli yap"). Durum: devam ediyor; main'de vergi ekranı ya da kodu yok.
+Türkiye'ye göre hesaplasın ama dikkatli yap"). Durum: bitti (#68, 29 Ekim), sonra sahibin isteğiyle kaldırıldı (#171, 27 Kasım; [arsiv/VERGI.md](../arsiv/VERGI.md)).
 
 - Her oran kaynaklı, her tutar "tahmini" diye açıkça yazılı; saf hesap testleri elle hesaplanmış örneklerle (geçici
   vergi, kurumlar, damga, KDV mahsubu).
@@ -74,7 +73,7 @@ Türkiye'ye göre hesaplasın ama dikkatli yap"). Durum: devam ediyor; main'de v
 
 Kaynak: p1-30 + p3-okc-z (22 Eki 15:50: "z raporu fotoğraf ile de yüklensin ve sistem tanısın ... dolduramadığını da
 personel doldursun"; 24 Eki 22:21: "Kasa raporu kısmında ModPOS'u ayrı ve banka POS Z raporunu ayrı ekliyoruz ... Z
-raporunu fotoğraftan yanlış okuyor, doğru okusun"). Durum: devam ediyor; **önem: yüksek** (sahibin "hatalı anladığın"
+raporunu fotoğraftan yanlış okuyor, doğru okusun"). Durum: bitti (#33, #35); **önem: yüksek** (sahibin "hatalı anladığın"
 dediği tür: istek yanlış anlaşılmıştı).
 
 - Bugünkü hata: main'deki "Kart" bölümü belgeyi banka POS gün sonu fişi sanıyor (`src/app/panel/kasa/cash-form.tsx:83`,

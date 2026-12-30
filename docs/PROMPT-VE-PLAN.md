@@ -297,12 +297,11 @@ yanlış sonuç verdiği durumlarda devreye girer. Hesaplar `src/lib/calc/insigh
   Masaüstü, tablet ve telefon (375 px) genişliklerinde hiçbir sayfa yatay taşmıyor.
 - `npm run build`: production derlemesi temiz. Panel sayfaları statik iskelet + akışlı içerik (Partial Prerender).
 
-## 8. Geliştirme önerileri (ileride)
+## 8. Geliştirme önerileri
 
-- Eski kasa raporu API'si varsa satışların günlük otomatik çekilmesi.
-- Stok seviyesi düşünce sipariş hatırlatması (sayım + reçete tüketimi ile tahmin).
-- Gün sonu kasa raporu (nakit / kart / yemek kartı) ve kart oranının her ay gerçek değerle güncellenmesi.
-- Birden fazla şube (Tuzla dışında) için şube alanı.
+Bu belgenin ilk önerilerinin dördü de yapıldı: günlük satış AsilPOS'un gün sonuyla gelir ([ASILPOS.md](ASILPOS.md)); azalan
+malzeme uyarısı ([STOK-TAHMINI.md](STOK-TAHMINI.md), [STOK-DEFTERI.md](STOK-DEFTERI.md)); gün sonu kasa raporu
+([KASA-RAPORU.md](KASA-RAPORU.md)); şubeler ([SUBE.md](SUBE.md)). Yeni işler [KALANLAR.md](../KALANLAR.md)'dedir.
 
 ---
 

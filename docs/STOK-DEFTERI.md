@@ -10,7 +10,7 @@ günündeki reçeteyle** (fire payı dahil), zayi, ikram, hazırlanıp iptal edi
 stoktan en eski partiden düşer. **Faturalar stoğa kendiliğinden girer:** şubenin faturalarında hammaddeye bağlı her kalem,
 faturanın gününde ve kendi birim maliyetiyle yeni parti olur; iade faturası stoktan düşer. Girmeyen kalem ve faturalar
 **Bekleyen girişler**'de nedeniyle durur, çözülünce kendi gününe girer. Eldeki stok = başlangıç + giren − düşen. Faturası
-olmayan alım (nakit, market, kalemsiz elle girilmiş fatura) stoğa girmez; mal girişi sonraki adımda eklenecek, o zamana dek
+olmayan alım (nakit, market, kalemsiz elle girilmiş fatura) stoğa kendiliğinden girmez; **Mal girişi** ile yazılır (§10a), yazılmazsa
 o kalemlerde eldeki miktar olduğundan düşük, eksi de görünebilir.
 
 **Stok paketi 1 (2 Aralık 2026, sürüm 0.11.0).** Eldeki stok'ta her malzemenin yanında **ortalama maliyet** (eldeki
@@ -34,9 +34,8 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
 - **Yönetici:** başlatır, durdurur, eldeki stoğu (malzeme, başlangıç, giren, düşen, eldeki miktar, ortalama maliyet, son giriş, birim,
   değer), bekleyen girişleri ve satışları ve malzemenin hareket geçmişini görür; **Geçmiş dönem** düğmesiyle iki tam sayım arası raporu
   (`/panel/sayim/gecmis-donem`, §10) açar.
-- **Personel ve müdür:** bu sürümde ekran yalnız "yalnız yöneticide" der, hiçbir miktar ya da tutar gönderilmez.
-  Personelin miktarsız görünümü (yalnız "yeterli / azaldı / bitti") sonraki adımda gelir; sayım kör kalır (personel
-  defterin beklediği miktarı hiçbir ekranda görmez).
+- **Personel ve müdür:** yalnız biten ve azalan malzemelerin adını ve durumunu görür (§10c); hiçbir miktar ya da tutar
+  gönderilmez. Sayım kör kalır (personel defterin beklediği miktarı hiçbir ekranda görmez).
 
 ## 2. Başlatma
 
@@ -139,8 +138,8 @@ Tasarım ve sonraki adımlar: [planlar/surekli-stok.md](planlar/surekli-stok.md)
   yazar. Başlangıç sonrası tarihli ama geç düşen fatura kendi gününe girer.
 - **Elle girilmiş fatura ile çift sayım:** kalemi olmayan elle girilmiş mal alışı faturası stoğa girmez (Bekleyen girişler'de
   "Elle girilmiş fatura"). Paraşüt aynı faturayı bağlayınca kayıt aynı kalır (kopya açılmaz), kalemleri gelir ve fatura **bir
-  kez** girer; kalemler her eşitlemede silinip yeniden yazılsa da çift sayılmaz. Faturaya bağlı mal girişi sonraki adımda
-  (Mal girişi) gelecek; o zaman faturasının kalemleri gelen mal girişi yok sayılır (`supersedeManual`, saf kural testli).
+  kez** girer; kalemler her eşitlemede silinip yeniden yazılsa da çift sayılmaz. Faturaya bağlı mal girişinde
+  (Mal girişi, §10b) faturanın kalemleri gelince o giriş yok sayılır (`supersedeManual`, saf kural testli).
 - **Kaynak:** hareket geçmişinde satır "Fatura · tedarikçi · No …" yazar ve Faturalar'ın o ay ve tedarikçi süzgecine bağlanır.
 - Tutarı eksi ya da sayı olmayan kalem girmez; ekran sayısını yazar. Su ve buz faturasızdır, izlenmez.
 
@@ -661,8 +660,8 @@ girişleri neler?". Asistan Eldeki stok ve Mal girişi ekranlarının **aynı he
 
 - **Kim neyi görür:** ekrandaki kuralın aynısı. Yönetici eldeki miktarı, değeri, asgari seviyeyi, bekleyenleri, dönemi ve mührü
   görür; mal girişlerinde tutarı da. Müdür ve personel yalnız biten ve azalan malzemenin adını ve durumunu görür (miktar, asgari
-  seviye ve TL yok); mal girişi listesinde tutar ve karşı şube yok; dönem ve mühür bilgisi yok. Panel asistanı bugün yalnız
-  yöneticiye açık; kural müdür ve personel için de asistanın içinde hazır.
+  seviye ve TL yok); mal girişi listesinde tutar ve karşı şube yok; dönem ve mühür bilgisi yok. Panel asistanı
+  yöneticiye ve şubesi olan müdüre açıktır; personele kapalıdır (kural onun için de asistanın içinde hazır).
 - **Şube:** her yanıt tek şubenin; Tuzla ve Marina birleştirilmez. "Tümü" seçiliyse asistan hangi şubeyi sorduğunuzu sorar. Müdür
   ve personel başka şubenin stoğunu soramaz.
 - **Mal girişi kartı:** yönetici "Marina'ya 2 kg espresso geldi" derse asistan onay kartı hazırlar; **Onayla**'ya basılmadan hiçbir

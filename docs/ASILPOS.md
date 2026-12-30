@@ -1369,8 +1369,8 @@ atsın"; `src/server/asilpos/foto.ts`, kurallar `src/lib/asilpos/foto.ts`):
     halka AsilPOS'un kör günüyse onun devri (sayılan − teslim) personele gitmez: açılış önerilmez, "… raporunun devri"
     satırı yok, sunucu açılış ↔ devir farkını sormaz (hata metni farkı söylerdi; `staffBlindOn`). Yönetici onayda
     devirle karşılaştırır.
-    AsilPOS sayımı rapordan sonra değiştirirse yöneticiye ayrı bir uyarı ve "Personel kasa farkını görsün" şube ayarı
-    henüz yok.
+    Gün kapandıktan sonra kasa yeniden sayılırsa gün sonu e-postası yeniden gider, konusunda "kasa sayıldı" yazar.
+    "Personel kasa farkını görsün" şube ayarı yoktur.
 - Otomatik raporlu AsilPOS gününde personelin "Kaldırılmasını iste" düğmesi ve isteği fotoğrafın okuma farkına bakmaz
   (fark fotoğraf ↔ AsilPOS karşılaştırmasıdır, yalnız yöneticinin; düğmenin kaybolması farkı ele verirdi). Yöneticinin
   onayı farka yine bakar (`readingBlocksRemoval`).
@@ -2196,10 +2196,10 @@ Trendyol bilgileri şube başına kalır (her restoranın kendi anahtarı).
   açık (15:42)", "Kasa aldı · platform bilgileri kabul etmedi; değerleri kontrol edin (15:42)", "Kasa henüz almadı: en geç
   10 dakikada alır, sonucu bir sonraki sorusunda bildirir; kasa programı güncel değilse güncellemeden sonra". Karta değer
   de değerlerin özeti de gitmez: cümle sunucuda hazırlanır (`kasaRaporuSatiri`).
-- **Kasa programı güncellenince alır.** Kasa tarafı ayrı PR'dır (AsilPOS deposu, dal `platform-anahtari-panelden`). O
-  sürüm kasaya kurulana dek kasa `platform` bölümünü okumaz, rapor göndermez ve bilgileri bugünkü gibi AsilPOS Uzaktan'dan
-  çeker; kart o sürede "Kasa henüz almadı" der. Bilgiler panele önceden girilebilir: kasa güncellenince ilk sorusunda alır.
-- **Eski sürümlerle uyum.** Eski kasa (bugün canlıdaki) yanıtın yalnız `ok`, `surum`, `baglanti` alanlarını okur
+- **Kasa programı güncellenince alır.** Kasa tarafı yayındadır (AsilPOS deposu, `server/sync/platform-anahtar.ts`). Eski
+  sürümde kalan kasa `platform` bölümünü okumaz, rapor göndermez ve bilgileri AsilPOS Uzaktan'dan çeker; kart o sürede
+  "Kasa henüz almadı" der. Bilgiler panele önceden girilebilir: kasa güncellenince ilk sorusunda alır.
+- **Eski sürümlerle uyum.** Eski kasa yanıtın yalnız `ok`, `surum`, `baglanti` alanlarını okur
   (`server/sync/baglanti-dagitim.ts` › `dagitimFarki`): `platform` ve `otomatik` onu etkilemez; rapor göndermediği için
   hiçbir şey yazılmaz. Eski panel bilinmeyen sorgu alanlarını okumaz (yalnız `sube` ve `uygulanan`); imza sorgunun tamamını
   kapsar ve kasa imzayı gönderdiği adresle attığı için yeni alanlı istek eski panelde de doğrulanır. `otomatik` alanını
@@ -2855,8 +2855,8 @@ menüyü buradan alır.
   (`lockMenu`: toplu değişiklik, sitenin çekmesi, bağlama ve siteye giden yazım zaten alıyordu; bağsız ürünün fiyatı,
   reçete kaydı, ürün silme ve kategoriler de alır). Fiyat yazımı ürün satırını, satış kalemini ve şubelerin sayaç
   satırlarını kilitler; kilit olmasa tek ürünlü yazımla çok ürünlü yazım bu satırları ters sırada isteyip kilitlenebilirdi
-  (Postgres birini düşürür, kullanıcı "İşlem tamamlanamadı" görürdü). Yeni ürün açan yollar (Yeni ürün, öneri onayı)
-  kilidi almaz: yeni satırı kimse beklemez, bağsız kalemin şubesi yoktur; şube üyeliği gelince (P3) yeniden bakılır.
+  (Postgres birini düşürür, kullanıcı "İşlem tamamlanamadı" görürdü). Yeni ürün
+  (`createProduct`) de kilidi alır: yeni satır şubenin menüsüne girer ya da var olan kaleme katılır.
 - **Kendini onarma:** her istekte içeriğin özeti (kip, kategoriler, bütün kalemler) saklananla karşılaştırılır. Sayaç ve
   fiyat anı aynıyken özet farklıysa bir yazım yolu işareti unutmuştur: sayaç o anda artar, günlüğe
   `[asilpos menu] sube=… içerik işaret oynamadan değişmiş` uyarısı düşer. Yazım saklanan özeti boşaltır, fiyat anı geçince
@@ -3622,7 +3622,7 @@ gerçek tam sayımı açılış sayımı olarak işaretleyebilir ([MAGAZA-STOK.m
 4 Aralık 2026. Faturası panele gelmeyen şubede (Marina; ileride dışarıya satılan işletmeler) personel teslim aldığı malı
 kasadan stoğa yazar; panelde aynı iş Stok sayımı › Mal girişi'ndedir ([STOK-DEFTERI.md](STOK-DEFTERI.md) §10a). İki uç da
 yalnız şubenin kasa anahtarıyla imzalıdır (öteki AsilPOS uçlarıyla aynı imza), oturumla açılmaz, önbelleğe alınmaz. **Eski kasa
-bu uçları çağırmaz; hiçbir eski alan ya da yol değişmedi.** Kasa tarafı (pencere ve kuyruk) kasa deposunda ayrı iştir.
+bu uçları çağırmaz; hiçbir eski alan ya da yol değişmedi.** Kasa tarafı (Yönetim › Mal girişi ve kuyruğu) kasa deposunda yayındadır.
 
 ### Malzeme listesi: `GET /api/panel/pos/stok/malzemeler?sube=<şube>`
 

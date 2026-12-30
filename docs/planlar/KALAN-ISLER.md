@@ -1,6 +1,6 @@
 # Kalan işler (26 Ekim 2026, `main` @ `ea0df09` itibarıyla)
 
-> **Tarihçe (4 Aralık 2026):** bu belge 26 Ekim 2026 durumunu anlatır; içeriği güncellenmez. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
+> **Tarihçe (4 Aralık 2026):** bu belge 26 Ekim 2026 durumunu anlatır; içeriği güncellenmez. O günden sonra: B01–B20'nin hepsi 26–28 Ekim'de birleşti (#40–#65), iki kafe de 29 Kasım'dan beri AsilPOS'ta (ModPOS bağlantısı ve soruları kapandı), Tuzla'nın yanında Marina ve Kenya şubeleri var. Güncel durum, sıra ve kurallar [KALANLAR.md](../../KALANLAR.md)'de; sadeleştirme envanteri [SADELESTIRME.md](SADELESTIRME.md) › B.
 
 Bu klasör, panel için hazırlanan uygulama planlarını ve kalan işlerin durumunu tutar. Yeni bir oturum işe buradan
 başlar. Planlar İngilizce yazıldı; arayüz metinleri Türkçedir ve planlarda birebir verilir.

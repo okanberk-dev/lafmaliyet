@@ -1,6 +1,7 @@
 # Tasarım: yeni şube kurulum sihirbazı (KS1)
 
-5 Aralık 2026. Yalnız tasarımdır; **kod değişmedi**. Kodu ön koşul bekliyor: ilk kiracı ya da franchise belli olunca
+5 Aralık 2026'nın tasarımıdır. Şube açma sihirbazının kendisi 8 Aralık'ta KP-42 ile geldi ([SUBE.md](../SUBE.md) › Yeni şube: sihirbaz);
+burada anlatılan kiracı ve franchise payının kodu yok, ön koşul bekliyor: ilk kiracı ya da franchise belli olunca
 (KALANLAR.md › Ön koşul bekleyenler, DS1 soruları; [disariya-satis.md](disariya-satis.md) §7). Koda bakılarak yazıldı:
 Asil yönetim paneli (bu depo) main `5dd1d199` (#383), kasa deposu (AsilPOS, Uzaktan ve Merkez) main `a8b4c5f` (#292).
 "Panel" ve "kasa" diye anılır; yollar o depoya göredir. Sır değeri yoktur. Koddan ya da belgeden okunamayan her şey

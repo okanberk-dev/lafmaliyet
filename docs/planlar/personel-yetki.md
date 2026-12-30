@@ -1,6 +1,6 @@
 # Dalga 10: Personele açılan yetkiler (onaylı ve onaysız)
 
-Grup: `personel-yetki`. Tarih: 24 Ekim 2026. Durum: plan, henüz uygulanmadı.
+Grup: `personel-yetki`. Tarih: 24 Ekim 2026. Durum: uygulandı (Dalga 10, #30 ve #32); belge planın kendisidir.
 
 Sahibin isteği (olduğu gibi): *"Personele de verilmesini önerdiğin yerleri ver ama yöneticiden onay illa geçsin; bence bazıları geçmesine gerek yok, onların kararını da sen ver."*
 
@@ -1655,7 +1655,7 @@ Yedek, tabloları `information_schema` üzerinden kendiliğinden alır. `migrati
 | `parola-sifirlama-istegi` | Kullanıcı yönetimi. E-posta açıkken kendi kendine sıfırlama zaten var; onaydan sonra bağlantıyı yine yönetici iletir, yani akış aynı kalır. |
 | `tahmin-personel-sayisi` | Personele açılamaz: sayı tahmini cironun kişi başı 10.000 ₺'ye bölünmesinden çıkar, ciro bandını sızdırır ve bir kadro kararıdır. Personel "Yoğun" seviyesini zaten görüyor. |
 | `fis-harcama-onayi` | Açma değil daraltma ve sahibin açık kararını (CRITIQUE2 soru 5) tersine çevirir. Sahibe ayrı soru olarak sorulmalı. |
-| `karaoke-sayac-silme-daralt` | Açma değil daraltma, bu dalganın konusu değil. **Ama gerçek bir açık:** personel panelden açılan sayacı onaysız siler. Önerilen sertleştirme: ilk 10 dakika serbest, sonrası silme isteği (`staff_requests`'e yeni tür). Dalga 10'dan sonra ayrı PR. 2.9'un kanıt denetimi silme kaydını İşlem geçmişinden zaten görür. |
+| `karaoke-sayac-silme-daralt` | Açma değil daraltma, bu dalganın konusu değil. **Ama gerçek bir açık:** personel panelden açılan sayacı onaysız siler. Önerilen sertleştirme: ilk 10 dakika serbest, sonrası silme isteği (`staff_requests`'e yeni tür). **Yapıldı** (#65: 10 dakikadan sonra "karaoke-sil" isteği). 2.9'un kanıt denetimi silme kaydını İşlem geçmişinden zaten görür. |
 | `adminstepup-q1-aday-degil` | Aday değil. Tek sonucu: Onayla / Reddet parola sormaz (§0.4). |
 
 ### 5.2 Sıralamada kalanlar (10 sınırı; kararı hazır, sonra açılabilir)
