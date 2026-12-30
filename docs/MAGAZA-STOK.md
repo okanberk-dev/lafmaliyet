@@ -617,6 +617,15 @@ daha denenmez. Bağlantı gelince, sekme öne gelince ve her okutmada boşaltma 
 geçse de kuyruk telefonda kalır ve açılışta gönderilir. Aynı kuyruğu başka sekme boşalttıysa (bu sekmenin bildiği bekleyen
 depoda yok: `baskaSekmeIsledi`) ekran toplamları sunucudan yeniden okur.
 
+**Sayfa hazır olmadan okutulan kaybolmaz:** kutu sunucunun HTML'iyle hemen görünür, ekran betikler inince dinlemeye başlar.
+Aradaki tuşları ve dize biçimindeki metni `<head>`deki küçük betik (`src/lib/perakende/erken-okutma.ts`; yalnız okutma
+belgesinin adresinde) tutar, ekran saklanan bölümü ve rafı geri getirince sırayla ve birer kez yazar; kabukta da böyledir. Bu
+sırada kutuya basılan karakter, silme ve Enter ile okutmanın son eki (Enter, Tab) yalnız o betiğindir: kutunun ya da React'in
+dinleyicisi de görürse okutma iki kez sayılır. Sağlaması tutmayan kod katalogda olabilir: sözlük okunana kadar, en çok 3 saniye
+bekler, arkasındakiler de sırasını; kişi o arada bölüm listesini açar, bölüm değiştirir, bölümü bitirir ya da sayfadan çıkarsa
+bekleyenler önce okutuldukları bölüme yazılır (sekme kapanırsa ya da sayfa yenilenirse yazılmaz). Başka belgeye geçilince tutulanlar
+atılır. Sayfa hazır olmadan raf notuna dokunulmuşsa okutulan o kutuya yazılır, okutma sayılmaz.
+
 **Telefonda kalan öbür kuyruklar** (`TelefondakiKuyruklar`, `src/components/magaza/telefondaki-kuyruklar.tsx`): kayıt belgenin
 şubesini ve dilini de taşır (`sube`, `dil`; sonradan eklenen alanlar). Sayımlar listesi ve sayım ekranı telefondaki bütün
 `asilpos.sayim.kuyruk:*` kayıtlarını tarar:
