@@ -44,6 +44,7 @@ import { yalnizAsilYonetici } from "../src/lib/asil-yonetici";
 import { ASILPOS_GROUP, BRANCH_IDENTITY_GROUP } from "../src/lib/branch-settings/groups";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { signedHeaders } from "../src/lib/karaoke/signature";
+import { STOK_SOZLESME_SEVIYESI } from "../src/lib/perakende/stok-kasa";
 import { SUBE_ACILABILIR_PARA_BIRIMLERI, yeniSubeOzellikleri } from "../src/lib/sube-tipi";
 import * as s from "../src/server/db/schema";
 import { kapiyiKapat } from "./helpers/para-kapisi";
@@ -333,7 +334,7 @@ describe("şube tipi ve profili, veritabanında", { skip: !SERVER_URL && "SUBE_T
       assert.equal(nb.status, 200, nb.text);
       assert.deepEqual(nb.body.profil, n.profil);
       assert.deepEqual(Object.keys(nb.body).slice(-2), ["profil", "stok"]);
-      assert.deepEqual(nb.body.stok, { isaret: "0", v: 4 });
+      assert.deepEqual(nb.body.stok, { isaret: "0", v: STOK_SOZLESME_SEVIYESI });
       assert.deepEqual(nb.body.ozellikler, { garson: false }, "bugünkü ozellikler nesnesi aynen");
     });
 

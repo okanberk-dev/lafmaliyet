@@ -1170,6 +1170,13 @@
       "when": 1798543115694,
       "tag": "0166_belge_acma_islemi",
       "breakpoints": true
+    },
+    {
+      "idx": 167,
+      "version": "7",
+      "when": 1798566321383,
+      "tag": "0167_uygulanmama_nedeni_ortak_kod",
+      "breakpoints": true
     }
   ]
 }

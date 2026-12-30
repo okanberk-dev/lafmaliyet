@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.202.1 (30 Aralık 2026)
+
+- Kasadaki tek ürün iki ürünün kodunu taşıdığı için sayımın bir satırı uygulanmadıysa belge artık gerçek nedeni yazar: "Uygulanmadı: kasada başka bir ürünle aynı". Uygulanmayan süzgeci ne yapılacağını söyler: kasadaki ürünün barkoduna ve stok koduna bakıp yanlışı düzeltin, iki ürünü yeniden sayın.
+- Bu yazının çıkması için mağaza kasasının da yeni sürüme geçmesi gerekir; o zamana dek satırda "kasada karşılığı yok" yazar.
+
 ## 0.202.0 (30 Aralık 2026)
 
 - Sayımları topla: sayımdan sonra girilen teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa artık ürün ürün yanıtlayabilirsiniz. Soruyu yanıtlayınca altında ürünlerin listesi açılır, kaç geldiği ve kaç sayıldığı yazar; yanıtı farklı olanları işaretlersiniz. Böylece aynı mal iki kez eklenmez, sayılmayan rafa konan mal da eksik kalmaz.
