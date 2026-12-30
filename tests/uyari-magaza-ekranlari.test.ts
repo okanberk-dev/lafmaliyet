@@ -511,6 +511,12 @@ test("belge aç: sonuç belirsizken önce listeye bakması söylenir; form deği
     await formuGonder(s);
     assert.match(hatasi(s), /\(P-202\)$/, "hiç gitmeyen deneme ilk belgenin sonucu değildir");
     assert.equal(listeNotu(s).length, 1);
+    // Belge açıldı: Next formu saklar, dönen kişi eski uyarıyı görmez
+    navigator.onLine = true;
+    sunucu.cevap.stokBelgesiAc = () => ({ ok: true, data: { id: 41 } });
+    await formuGonder(s);
+    assert.equal(s.bul((e) => e.props.role === "alert" || (turAdi(e) === "Uyari" && e.props.alert === true)).length, 0);
+    assert.equal(listeNotu(s).length, 0);
     kapat();
   }
   kur("tr");
@@ -618,6 +624,13 @@ test("düzeltmeyi geri al: yanıt kaybolur ve düzeltme listede durursa yeniden 
   cevrimdisiYap("magazaBarkodDuzeltmesiniGeriAl");
   await geriAl(s);
   assert.match(hatasi(s), /\(P-202\)$/);
+  // Liste ancak sonraki yenilemede okundu ve düzeltme orada yok: "yeniden deneyin" diyecek satır kalmadı
+  navigator.onLine = true;
+  okuma = { duzeltmeler: [{ ...DUZELTME, id: "d2" }] };
+  yanitsiz("magazaBarkodDuzeltmesiniGeriAl");
+  await cagir(() => (s.tek((e) => "duzeltmeler" in e.props).props.eylem as (d: unknown) => Oge)({ ...DUZELTME, id: "d2" }), "öbürünü geri al");
+  assert.match(hatasi(s), /\(P-202\)$/, "öbürünün kendi satırı");
+  okuma = { duzeltmeler: [DUZELTME] };
   // Listeden kalktıysa geri alınmıştır: uyarı kalkar
   navigator.onLine = true;
   okuma = { duzeltmeler: [] };

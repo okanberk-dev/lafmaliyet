@@ -113,6 +113,8 @@ export function SayimAcFormu({
   const sonlar = useSonBolumler(sube);
   /** `is`: isteğin numarası (aynı seçimle yinelenen açma aynı numaradır) */
   const [hata, setHata] = useState<{ metin: string; is?: string } | null>(null);
+  /** Seçim eksik: yanıtı gelmemiş açmanın satırının yerine geçmez */
+  const [eksik, setEksik] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
   /** Yanıtı gelmemiş açma isteği. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği yenidir, eski sayımı getirmez */
   const islem = useRef<AcmaIslemi | null>(null);
@@ -142,7 +144,8 @@ export function SayimAcFormu({
   const gorunenBolumler = q ? yerinBolumleri.filter((b) => adAnahtari(b.ad).includes(q)) : yerinBolumleri;
   const kapsamSec = (k: FormKapsami) => {
     setKapsam(k);
-    setHata(null);
+    setHata(yeniDeneme);
+    setEksik(null);
   };
   const bolumDegistir = (id: number) =>
     setSeciliBolumler((eski) => {
@@ -153,8 +156,9 @@ export function SayimAcFormu({
 
   const gonder = () => {
     setHata(yeniDeneme);
-    if (kapsam === "kategori" && !secili.size) return setHata({ metin: m.kategoriSecin });
-    if (kapsam === "bolum" && !sayilacaklar.length && !yeni.secili.length) return setHata({ metin: bm.ac.secin });
+    const bos = kapsam === "kategori" && !secili.size ? m.kategoriSecin : kapsam === "bolum" && !sayilacaklar.length && !yeni.secili.length ? bm.ac.secin : null;
+    setEksik(bos);
+    if (bos) return;
     basla(async () => {
       // Seçimler sıralı gider: işaretleme sırası değişince aynı istek yeni numara almasın
       // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
@@ -171,6 +175,8 @@ export function SayimAcFormu({
       const dustu = (metin: string) => setHata(denemeHatasi({ metin, is: istek.no }));
       if (r.ok) {
         islem.current = null;
+        // Next formu saklar: dönen kişi açılmış sayımın uyarısını görmesin
+        setHata(null);
         if (kapsam === "bolum") for (const id of [...(r.bolumler ?? sayilacaklar)].reverse()) sonBolumuYaz(sube, id);
         router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
       } else if ("error" in r) dustu(depoBolumuHatasi(dil, r.error));
@@ -218,7 +224,8 @@ export function SayimAcFormu({
           onChange={(e) => {
             setSayilanYer(e.target.value);
             setAra("");
-            setHata(null);
+            setHata(yeniDeneme);
+            setEksik(null);
           }}
           className={cn(fieldControl, "h-11")}
           data-yer-secimi="sayim-yer"
@@ -388,6 +395,11 @@ export function SayimAcFormu({
       {hata ? (
         <p role="alert" className="text-sm text-bad">
           <KodluSatir metin={hata.metin} />
+        </p>
+      ) : null}
+      {eksik ? (
+        <p role="alert" className="text-sm text-bad">
+          {eksik}
         </p>
       ) : null}
       <div>

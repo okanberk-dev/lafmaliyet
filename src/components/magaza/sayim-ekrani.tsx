@@ -1044,6 +1044,8 @@ export function SayimEkrani({
   const [geriAliniyor, duzeltmeyiAl] = useActionTransition();
   /** Yanıtı gelmeyen geri alma aynı kimlikle yinelenir (düzeltme → istek) */
   const geriAlmaKimlikleri = useRef(new Map<string, string>());
+  /** Sonucu belirsiz satır, düzeltmesi listede durdukça: kalktıysa geri alınmıştır, yeniden denenecek bir şey yok */
+  const gorunenDuzeltmeHatasi = duzeltmeHatasi && yeniDeneme(duzeltmeHatasi) && !duzeltmeler.some((x) => x.id === duzeltmeHatasi.is) ? null : duzeltmeHatasi;
   const duzeltmeAc = useCallback((konu: DuzeltmeKonusu) => {
     setDuzeltmeHatasi(null);
     setDuzeltmeNotu(null);
@@ -1829,10 +1831,10 @@ export function SayimEkrani({
         />
       ) : null}
 
-      {duzeltmeHatasi ? (
+      {gorunenDuzeltmeHatasi ? (
         <Uyari ton="bad" alert>
           <span data-barkod-duzeltme-hatasi="">
-            <KodluSatir metin={duzeltmeHatasi.metin} />
+            <KodluSatir metin={gorunenDuzeltmeHatasi.metin} />
           </span>
         </Uyari>
       ) : null}

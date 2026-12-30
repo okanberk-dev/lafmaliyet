@@ -314,3 +314,18 @@ test("işaretleme sırası isteği değiştirmez: yanıtı kaybolan kategori say
   assert.deepEqual(acilan.map((x) => (x as { kategoriler: string[] }).kategoriler), [["A", "B"], ["A", "B"]]);
   assert.equal(islemler[1], islemler[0]);
 });
+
+test("yanıtı gelmeyen açmanın uyarısı seçim boşaltılınca silinmez, sayım açılınca formda kalmaz", async () => {
+  const s = ac();
+  numaraSec(s, 1);
+  yanitKaybolur = true;
+  await gonder(s);
+  numaraSec(s, 1);
+  await gonder(s);
+  assert.match(hataYazisi(s), /it may have been saved.+\(P-202\)/);
+  assert.match(hataYazisi(s), /Choose at least one section to count/);
+  numaraSec(s, 1);
+  yanitKaybolur = false;
+  await gonder(s);
+  assert.deepEqual([gidilen, hataYazisi(s)], [["/panel/magaza/sayim/77"], ""]);
+});

@@ -152,7 +152,11 @@ export function FisAcFormu({ tur, sube, kisiId, dil, ulke, numune, depolar = [],
       const r = await eylemSonucu(() => stokBelgesiAc(sube, girdi(bolumId), istek.no), "kayit");
       // Kesin olmayan hatada belge açılmış olabilir: numara saklı kalır
       if (r.ok || ("kesin" in r && r.kesin)) saklanan.sil(istek.no);
-      if (r.ok) islem.current = null;
+      if (r.ok) {
+        islem.current = null;
+        // Next formu saklar: dönen kişi açılmış belgenin uyarısını görmesin
+        setKodluHata(null);
+      }
       // Açık formda yineleyen o belgeyi hiç görmedi: bu arada başkası okuttuysa da ona gider
       if (r.ok && r.data.kullanildi && !yinelenen) return ac(false);
       if (r.ok) router.push(belgeYolu(tur, r.data.id));

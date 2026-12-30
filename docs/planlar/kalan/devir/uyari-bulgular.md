@@ -285,11 +285,3 @@ GitHub checks on the last interim commits (28 Dec 2026, 07:12 UTC):
 
 - Panel branch, commit 9a75410f, "Tip · Lint · Test · Derleme": one failing test, "kodsuz uyarı listesi güncel: artmaz; azalınca liste de küçülür". The stored list of messages without a code does not match the code any more; if the number fell, regenerate the list, if it rose, give the new message a code.
 - Till branch, commit 980a4a07, "e2e (mağaza)": only "perakende · ekran dili · giriş" and "· kabuk" fail (locator.waitFor, 8 s). The 403 and the 500 of the earlier commit are gone. Cause not read yet.
-
-## Panel: count opening form (open, small)
-
-- `src/components/magaza/sayim-ac-formu.tsx`, `dustu` inside `gonder`: a section count is opened with one section ticked and a new name still in the name box. The section is added, the answer to opening the count is lost, and the line says "yapılmış olabilir (P-202)". Trying again offline turns it into "Kaydedilmedi (P-201)", although the count may already be open.
-- Cause: the new section moves to the front of the recently used ones, so the retry sends the same sections in another order. The line is tied to `JSON.stringify(girdi)`, which depends on that order, and the retry counts as another job.
-- Harm: only the sentence. The server refuses a second open count.
-- Proposal: sort the section (and category) ids in the text used for `is`; keep the order sent to the server, `sonBolumuYaz` needs it. Add a test with one ticked section plus a new name.
-- Not fixed here on purpose: the form belongs to the session that adds choosing sections from a list.
