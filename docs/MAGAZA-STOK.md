@@ -2499,11 +2499,23 @@ taşınan, belgesi sonra girilen mal) ve iki sayım arasında aynı ürünün he
   sayımda bulunan; uygulanmış sayımda kasanın yazmadığı) sayımdan sonra mal kabulle ya da transferle bu yere girdiyse, giren mal sayılan malın kendisi
   olabilir. "Evet, sayılan adetlerin içinde" denirse ikinci kez eklenmez, "Hayır, sayımdan sonra geldi" denirse sayılanın üstünedir. Yanıt, belgenin soruyu
   doğuran sayımda ve sonraki sayımlarda bulunan ürünlerine geçer; yalnız daha önceki sayımda bulunan ürünün malı sonra gelmiş olabilir, ona dokunulmaz ve sorunun
-  sayısına girmez. Sayımın onayında o belgeye verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: belgeye "sayılanın içinde değil" denmiş sayımda
-  bulunmak ürünü sorunun kapsamına sokmaz. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
+  sayısına girmez. Sayımın onayında o ürüne verilmiş yanıt (§11) burada da geçerlidir, yeniden sorulmaz: "sayılanın içinde değil" denmiş sayımda
+  bulunmak ürünü sorunun kapsamına sokmaz. Onayın sorusunun göstermediği ürün (o sayımda kasada olmayan, kodu sonradan tanınan, bulunmayan) başka
+  ürüne verilen yanıtı almaz (0.202.0): ilk ikisi burada sorulur, bulunmayanın malı sayımdan sonra gelmiş sayılır. Bulunmayan ürün
+  o sayımda kasada eksideyse malı belgesi girilmeden gelip satılmıştır: belgenin "Evet"i onu da kapsar. Kasanın, ürünün sayıldığı son sayımda da tanımadığı ürünün malı sorulmaz: ürün iki yanıtta da
   toplanmaz. Aynı belgenin toplanan, sayılmış başka ürünü varsa belge onun için sorulur ve yalnız o sayılır (yeni ürünlü teslimat).
-  **Sınır:** belge başına tek soru sorulur. Aynı belgenin
-  malının bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa iki yanıt da bazı ürünlerde tutmaz; o rafları yeniden sayın.
+  **Ürün ürün yanıt (0.202.0):** yanıt bütün belgenindir, ama teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konmuş olabilir. Belge
+  yanıtlanınca altında ürünlerinin listesi açılır (kaç geldi, kaç sayıldı; geleninden az sayılan önce) ve yanıtı ayrılan ürünler işaretlenir:
+  "Evet" denmiş belgede sayımdan sonra gelenler, "Hayır" denmişte sayılanın içinde olanlar. Belgenin yanıtı değişince işaretler silinir. Rakamı yalnız
+  sorulan ürünün işareti değiştirir. İşaretler belgede (`cevaplar.istisna`) durur, o an sorulmayan ürününki de: sayım listeden çıkarılıp geri
+  alınınca ürün belgenin yanıtına dönmez. Düzeltme girişinde de vardır.
+  **Yanıt, verildiği ürünlerin ve sayımlarındır:** "mal sayılırken burada mıydı" sorusunun yanıtı hangi sayımların seçildiğine bağlıdır. Yanıtla
+  birlikte o an sorulan ürünler, bulundukları sayımlar ve adetleri de saklanır (`cevaplar.sorulan`). Listeye sonradan ürün girer ya da ürünün
+  bulunduğu sayımlardan biri eklenip çıkarılırsa belge ürünün adıyla yeniden sorulur, yanıtlanmadan toplanmaz; aynı yanıt verilince öbür
+  ürünlerin işaretleri durur, sorusu değişenin işareti kalkar. 0.202.0'dan önce verilmiş yanıtın ürünleri bilinmediğinden belge bir kez yeniden sorulur.
+  **Artışı belirsiz bölüm (0.202.0):** aynı bölüm yeniden sayıldı ve adedi arttıysa, artış "Evet" denen maldan da aradaki başka belgeli girişten de
+  gelmiş olabilir. Azı yazılır, ürün "kesin değil" diye en azı ve en çoğuyla listelenir.
+  **Sınır:** tek ürünün kendi adedi iki rafa bölündüyse (10'un 4'ü sayılan, 6'sı sayılmayan rafta) iki yanıt da tutmaz; o rafı yeniden sayın.
 - **Seçilmeyen sayım:** ilk seçilenden sonraki uygulanmış bir sayım seçilmediyse geçerli mi (ürünleri toplanmaz) yanlış mı (yok sayılır).
 
 **Sonradan eklenen barkod.** Sayımda ürünsüz okutulmuş barkodun ürünü sayımdan sonra kataloğa eklendiyse adedi, okutulduğu sayımın bölümüne katılır
@@ -2516,7 +2528,7 @@ dışındaki ve aynı yerin eski sayımında kalan kod bu sayılara girmez.
 
 **Yazılacak yer** önizlemenin en üstünde adıyla yazar ("Yazılacak yer: Mağaza"): yalnız o yerin stoğu değişir. Arada başka yere giden ya da oradan gelen
 transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan sonra tamamlanan belgeye onayda verilen yanıt (§11) toplamada da geçer:
-"sayımdan önce" denen belge o sayımdan önce tamamlanmış gibi hesaplanır. Belge geri çekildiyse ya da kasa ürünü yazmadıysa yanıtı sayılmaz.
+"sayımdan önce" denen belge o sayımdan önce tamamlanmış gibi hesaplanır (gelen malda yalnız onayda sorulan ürün için, çıkan malda belgenin tamamı için). Belge geri çekildiyse ya da kasa ürünü yazmadıysa yanıtı sayılmaz.
 
 **Tamamlanmamış mal kabul ya da transfer.** Bu yere mal getiren açık belgede, sayılıp kasaya hiç yazılmamış ürün de okutulduysa önizleme bunu yazar:
 önce o belgeyi tamamlayın. Tamamlanınca yukarıdaki soru çıkar; önce toplanırsa aynı mal ikinci kez girebilir. Uyarır, engellemez.

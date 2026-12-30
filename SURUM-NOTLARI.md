@@ -4,10 +4,17 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
-## 0.200.4 (30 Aralık 2026)
+## 0.202.4 (30 Aralık 2026)
 
 - Mal kabul, stok çıkışı ya da transfer açarken bağlantı koparsa, formdan çıkıp geri dönseniz ya da sayfayı yenileseniz de aynı bilgilerle yeniden açınca ilk belgeniz gelir; ikinci boş belge açılmaz.
 - Bir mal kabul yüzünden "baştan sayın" denen ürün, o mal kabul geri çekilince baştan sayılmadan onaylanır.
+
+## 0.202.0 (30 Aralık 2026)
+
+- Sayımları topla: sayımdan sonra girilen teslimatın bir kısmı sayılmış, bir kısmı sayılmamış rafa konduysa artık ürün ürün yanıtlayabilirsiniz. Soruyu yanıtlayınca altında ürünlerin listesi açılır, kaç geldiği ve kaç sayıldığı yazar; yanıtı farklı olanları işaretlersiniz. Böylece aynı mal iki kez eklenmez, sayılmayan rafa konan mal da eksik kalmaz.
+- Sayımları topla: bir teslimata verdiğiniz yanıt başka ürüne ya da başka sayımlara kendiliğinden geçmez. Listeye yeni ürün girer ya da sayım ekleyip çıkarırsanız ürün adıyla yeniden sorulur; siz yanıtlamadan stok yazılmaz.
+- Sayımları topla: sayımı onaylarken ekranda gösterilmeyen ürün (sayılırken kasada ya da panelde kaydı yoktu) artık başka ürüne verdiğiniz yanıtı almaz, burada ayrıca sorulur. Önceden yeni gelen malı stoğa hiç yazılmayabiliyordu.
+- Sayımları topla: iki kez sayılan bir bölümün artışı başka bir teslimattan da gelmiş olabiliyorsa ürün artık "kesin" sayılmaz, en az ve en çok kaç olabileceği yazar.
 
 ## 0.200.0 (29 Aralık 2026)
 
