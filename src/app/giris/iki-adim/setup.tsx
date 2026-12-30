@@ -55,7 +55,8 @@ export function TwoFactorSetup({ userId, email, enabled, next, marka = "laffogat
       try {
         await fn();
       } catch (e) {
-        setError(actionErrorText(e));
+        // Yanıtı kaybolan onay yapılmış olabilir (iki adım açılmış, kurtarma kodları görülmemiş): "yenileyip bakın"
+        setError(actionErrorText(e, "kayit"));
       }
     });
 

@@ -812,7 +812,7 @@ function NewPrice({ p, onOverride, className }: { p: PreviewRow; onOverride: (ro
       return;
     }
     const v = parseNumberTR(text);
-    if (v === null || v < 0) return void toast.error("Geçerli bir fiyat girin (ör. 185 ya da 185,50)");
+    if (v === null || v < 0) return void toast.error("Geçerli bir fiyat girin (ör. 185 ya da 185,50)"); // uyari-kodsuz: form
     onOverride(p, Math.round(v * 100) / 100);
   };
   return (

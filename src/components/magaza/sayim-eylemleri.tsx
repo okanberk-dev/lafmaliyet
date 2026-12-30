@@ -6,13 +6,14 @@ import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { fieldControl } from "@/components/ui/form";
 import { sayimEylemHatasi, sayimEylemleriOf, type SayimEylemHatasi, type YetkiliEylem as Eylem } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { stokBelgesiniGeriCek, stokBelgesiniIptalEt, stokIptalOzeti, stokSaymayaDevam } from "@/server/actions/stok-belgesi";
 import type { OkutmaOzeti } from "@/lib/perakende/sayilmayan-satir";
@@ -54,23 +55,19 @@ export function SayimEylemleri({ belgeId, surum, durum, dil, yer = "ekran", yaln
   const yap = () => {
     if (!acik) return;
     const e = acik;
-    setHata(null);
+    setHata(yeniDeneme);
     if (e !== "devam" && neden.trim().length < 3) {
       setHata({ kod: "neden_kisa" });
       return;
     }
     basla(async () => {
-      try {
-        const r = e === "devam" ? await stokSaymayaDevam(belgeId, surum) : e === "iptal" ? await stokBelgesiniIptalEt(belgeId, neden.trim(), surum) : await stokBelgesiniGeriCek(belgeId, neden.trim(), surum);
-        if (!r.ok) {
-          setHata(sayimEylemHatasi(r.error));
-          return;
-        }
-        setAcik(null);
-        router.refresh();
-      } catch {
-        setHata({ kod: "genel", metin: "" });
+      const r = await eylemSonucu(() => (e === "devam" ? stokSaymayaDevam(belgeId, surum) : e === "iptal" ? stokBelgesiniIptalEt(belgeId, neden.trim(), surum) : stokBelgesiniGeriCek(belgeId, neden.trim(), surum)), "kayit");
+      if (!r.ok) {
+        setHata(denemeHatasi(sayimEylemHatasi(r.error)));
+        return;
       }
+      setAcik(null);
+      router.refresh();
     });
   };
 

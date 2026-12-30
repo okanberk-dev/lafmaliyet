@@ -3,8 +3,8 @@
 // Silme eylemleri önce sorar ("kategoride ürün var"), sonra siler. Soruyla silme arasında başka biri kayıt eklerse silmeyi
 // veritabanının bağı durdurur ve kişi "Bu kayıt başka yerlerde kullanıldığı için silinemez" görür. O hatanın kodu sürüme
 // bağlıdır: ON DELETE RESTRICT'li bağda Postgres 17 ve öncesi 23503 (foreign_key_violation), 18 ve sonrası 23001
-// (restrict_violation) verir; ON DELETE NO ACTION'da hepsi 23503. Tanınmayan kod "İşlem tamamlanamadı. Lütfen tekrar
-// deneyin." der ve hata kaydına düşer. Test kod uydurmaz: koştuğu sunucunun gerçek hatasını eylemden geçirir, sunucu
+// (restrict_violation) verir; ON DELETE NO ACTION'da hepsi 23503. Tanınmayan kod "İşlem
+// tamamlanamadı: panelin içinde bir sorun oldu" (P-900) der ve hata kaydına düşer. Test kod uydurmaz: koştuğu sunucunun gerçek hatasını eylemden geçirir, sunucu
 // yükseltilince de aynı iletiyi ister.
 //
 // KULLANILAN_KAYIT_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını açar, sonunda siler.
@@ -26,7 +26,7 @@ import { sqlState } from "./helpers/lock-race";
 
 const SERVER_URL = process.env.KULLANILAN_KAYIT_TEST_DATABASE_URL;
 const DB_NAME = `lm_kullanilan_kayit_${process.pid}`;
-const KULLANILIYOR = { ok: false, error: "Bu kayıt başka yerlerde kullanıldığı için silinemez" };
+const KULLANILIYOR = { ok: false, error: "Bu kayıt başka yerlerde kullanıldığı için silinemez (P-302)", kod: "P-302" };
 
 describe("başka kayıtlarda kullanılan satır silinmez", { skip: !SERVER_URL && "KULLANILAN_KAYIT_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;

@@ -228,12 +228,12 @@ export function SupplierCardDialog({
     setTried(true);
     if (!f.name.trim()) {
       wizard.reveal("s-name");
-      return toast.error("Tedarikçi adını yazın");
+      return toast.error("Tedarikçi adını yazın"); // uyari-kodsuz: form
     }
     const problem = fieldProblem(["s-iban", "s-tax", "s-email", "s-term"]);
     if (problem) {
       wizard.reveal(problem.id);
-      return toast.error(problem.text);
+      return toast.error(problem.text); // uyari-kodsuz: form
     }
     setBusy(true);
     keepScroll();

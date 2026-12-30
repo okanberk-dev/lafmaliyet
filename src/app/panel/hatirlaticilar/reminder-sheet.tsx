@@ -379,7 +379,7 @@ function FormSheet({
 
   const submit = () => {
     if (invalid) return;
-    if (showBranch && !branchId) return void toast.error(cozHata(BRANCH_REQUIRED, dil));
+    if (showBranch && !branchId) return void toast.error(cozHata(BRANCH_REQUIRED, dil)); // uyari-kodsuz: form
     start(async () => {
       const r = await saveReminder({
         id: reminder?.id ?? null,

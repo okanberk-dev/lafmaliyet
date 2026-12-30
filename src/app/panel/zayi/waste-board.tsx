@@ -179,12 +179,12 @@ export function WasteBoard({
   function submit() {
     // Miktar alanındaki Enter düğmenin kilidini atlar (denetim UI-01): kayıt sürerken ikinci gönderim yok
     if (sending.current || pending) return;
-    if (!picked) return void toast.error(m.onceSecin(itemLabel.toLocaleLowerCase(dil)));
+    if (!picked) return void toast.error(m.onceSecin(itemLabel.toLocaleLowerCase(dil))); // uyari-kodsuz: form
     const n = miktarOku(qty, birim);
-    if (belirsizMi(n)) return void (toast.error(belirsizSozu(qty, dil)), document.getElementById("zi-miktar")?.focus());
-    if (n === null || n <= 0) return void (toast.error(m.miktariYazinOr1), document.getElementById("zi-miktar")?.focus());
-    if (late && message.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-aciklama")?.focus());
-    if (!branchId) return void (setBranchTried(true), toast.error(branchRequired(dil)), document.getElementById("zi-sube")?.focus());
+    if (belirsizMi(n)) return void (toast.error(belirsizSozu(qty, dil)), document.getElementById("zi-miktar")?.focus()); // uyari-kodsuz: form
+    if (n === null || n <= 0) return void (toast.error(m.miktariYazinOr1), document.getElementById("zi-miktar")?.focus()); // uyari-kodsuz: form
+    if (late && message.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-aciklama")?.focus()); // uyari-kodsuz: form
+    if (!branchId) return void (setBranchTried(true), toast.error(branchRequired(dil)), document.getElementById("zi-sube")?.focus()); // uyari-kodsuz: form
     const input = {
       branchId,
       date,
@@ -225,7 +225,7 @@ export function WasteBoard({
 
   function askDelete() {
     if (!asking) return;
-    if (askReason.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-sil-neden")?.focus());
+    if (askReason.trim().length < 3) return void (toast.error(T.messageShort), document.getElementById("zi-sil-neden")?.focus()); // uyari-kodsuz: form
     const target = asking;
     start(async () => {
       const res = await requestWasteDelete({ id: target.id, message: askReason.trim(), clientKey: crypto.randomUUID() });

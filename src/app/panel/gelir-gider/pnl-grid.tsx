@@ -37,6 +37,7 @@ import {
   cleanNote,
   defaultMonth,
   enterProblem,
+  hucreKarti,
   hucreSayisi,
   MONTH_NOTE_MAX,
   noteSaveEffect,
@@ -291,7 +292,7 @@ function EditableCell({
             const t = text.trim();
             const { deger: v, hata, belirsiz } = hucreSayisi(t, dil);
             if (hata) {
-              toast.error(belirsiz ? soz.kaydedilmedi(hata) : soz.gecersizKaydedilmedi);
+              toast.error(belirsiz ? soz.kaydedilmedi(hata) : soz.gecersizKaydedilmedi); // uyari-kodsuz: form
               setEditing(false);
               return;
             }
@@ -301,7 +302,7 @@ function EditableCell({
             }
             const problem = validate?.(v) ?? null;
             if (problem) {
-              toast.error(soz.kaydedilmedi(problem));
+              toast.error(soz.kaydedilmedi(problem)); // uyari-kodsuz: form
               setEditing(false);
               return;
             }
@@ -310,7 +311,7 @@ function EditableCell({
               await onSave(v);
             } catch (e) {
               // Ağ kesildi ya da panel güncellendi (E-51): kaydedilmediği söylenir, hücre eski değerine döner
-              toastUnreachable(e, "pnl-cell");
+              toastUnreachable(e);
             } finally {
               setBusy(false);
               setEditing(false);
@@ -330,7 +331,7 @@ function EditableCell({
               // Kabul edilmeyen değerde hücrede kalınır, yazılan kaybolmaz (düzeltin ya da Esc)
               const problem = text.trim() === startText.trim() ? null : enterProblem(text, validate, dil);
               if (problem) {
-                toast.error(problem, { id: "pnl-cell-error" });
+                toast.error(problem, { id: "pnl-cell-error" }); // uyari-kodsuz: form
                 input.select();
                 return;
               }
@@ -467,16 +468,18 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
 
   async function run(nextAmount: number | null, nextNote: string | null | undefined, done: string) {
     setBusy(true);
+    const kart = `pnl-note-${target.month}-${target.rowKey}`;
     let res: Awaited<ReturnType<typeof setPnlCell>>;
     try {
       res = await setPnlCell(target.month, target.rowKey, nextAmount, nextNote);
     } catch (e) {
       // Pencere ve yazılanlar yerinde kalır, yeniden denenir (E-51)
-      return toastUnreachable(e, "pnl-note");
+      return toastUnreachable(e, kart);
     } finally {
       setBusy(false);
     }
     if (!res.ok) return toast.error(res.error);
+    toast.dismiss(kart);
     toast.success(done);
     onClose();
   }
@@ -507,7 +510,7 @@ function CellNoteDialog({ target, onClose }: { target: NoteTarget; onClose: () =
             disabled={busy}
             onClick={() => {
               const { deger: keep, hata: okunmadi, belirsiz: ikiTurlu } = hucreSayisi(acilis, dil);
-              if (ikiTurlu) return void toast.error(okunmadi);
+              if (ikiTurlu) return void toast.error(okunmadi); // uyari-kodsuz: form
               if (keep === null) return void run(null, undefined, soz.notSilindiBuyuk);
               void run(keep, null, soz.notSilindiBuyuk);
             }}
@@ -602,15 +605,17 @@ function MonthNoteDialog({
 
   async function run(next: string | null) {
     setBusy(true);
+    const kart = `pnl-month-note-${branchId ?? ""}-${month}`;
     let res: Awaited<ReturnType<typeof setMonthNote>>;
     try {
       res = await setMonthNote(month, next, branchId);
     } catch (e) {
-      return toastUnreachable(e, "pnl-month-note");
+      return toastUnreachable(e, kart);
     } finally {
       setBusy(false);
     }
     if (!res.ok) return toast.error(res.error);
+    toast.dismiss(kart);
     toast.success(next ? soz.ayNotuKaydedildi : soz.ayNotuSilindi);
     onClose();
   }
@@ -851,12 +856,13 @@ export function PnlGrid({
             : await setPnlCell(month, rowKey, amount, plan.action === "save" ? plan.note : undefined);
       return res.ok ? null : res.error;
     } catch (e) {
-      return actionErrorText(e);
+      return actionErrorText(e, "kayit");
     }
   }
 
   async function save(month: string, key: string, v: number | null, hadNote?: boolean, kasa?: boolean): Promise<void> {
     let res: Awaited<ReturnType<typeof setPnlCell>>;
+    const kart = hucreKarti(month, key, writeBranch);
     try {
       res =
         key === "revenue"
@@ -865,13 +871,14 @@ export function PnlGrid({
             ? await setMonthField(month, "openDays", v, writeBranch)
             : await setPnlCell(month, key, v);
     } catch (e) {
-      // Hücre eski değerine döner; yazılanın kaydedilmediği söylenir (E-51)
-      return toastUnreachable(e, "pnl-cell");
+      // Hücre eski değerine döner; kaydedilip kaydedilmediği bilinmiyorsa yenileyip bakması söylenir (E-51)
+      return toastUnreachable(e, kart);
     }
     if (!res.ok) {
       toast.error(res.error);
       return;
     }
+    toast.dismiss(kart);
     // Elle yazılan ciro / açık gün boşaltılınca kasa raporlarının değeri geri gelir
     if (v === null && kasa) toast.success(key === "revenue" ? soz.ciroKasaya : soz.gunKasaya);
     // Boşaltılan hücrenin notu da silinir: sessizce kaybolmasın

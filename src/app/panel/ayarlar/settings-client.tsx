@@ -191,7 +191,7 @@ export function SettingsForm({
       const err = problem(f);
       if (err) {
         revealSettingsField(sectionOf(f.key), `s-${f.key}`);
-        return void toast.error(m.alanHatasi(alanSozu(f, dil).ad, err));
+        return void toast.error(m.alanHatasi(alanSozu(f, dil).ad, err)); // uyari-kodsuz: form
       }
       out[f.key] = parseField(vals[f.key], f.kind, dil);
     }
@@ -630,7 +630,7 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
     const empty = rows.find((r) => !r.name.trim());
     if (empty) {
       focusRow(empty.key);
-      return void toast.error(m.bosAd, { description: m.bosAdNe });
+      return void toast.error(m.bosAd, { description: m.bosAdNe }); // uyari-kodsuz: form
     }
     // Ad veritabanında tekil; "Tatlılar" / "tatlilar" gibi ikinci yazımı kayıttan önce yakala
     const seen = new Set<string>();
@@ -645,7 +645,7 @@ export function CategoriesEditor({ categories }: { categories: Category[] }) {
     }
     if (dup) {
       focusRow(dup.key);
-      return void toast.error(m.ikiKez(dup.name.trim()), { description: m.ikiKezNe });
+      return void toast.error(m.ikiKez(dup.name.trim()), { description: m.ikiKezNe }); // uyari-kodsuz: form
     }
     setBusy(true);
     const res = await tryAction(() => saveCategories(rows.map((r) => ({ id: r.id || null, name: r.name }))));

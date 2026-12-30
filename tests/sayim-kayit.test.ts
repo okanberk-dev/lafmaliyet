@@ -139,11 +139,13 @@ test("taslak: temizlenen form bu açılışta yazılan taslağı siler; bant yal
 
 test("panel güncellemesi 'bağlantı yok' değil 'Yenile' diye bildirilir; yarım kayıtta sayımın kaydedildiği söylenir", () => {
   const form = read("src/app/panel/sayim/stock-form.tsx");
-  assert.match(form, /\} catch \(e\) \{\s+unstable_rethrow\(e\);[\s\S]{0,200}if \(unstable_isUnrecognizedActionError\(e\)\) \{\s+\/\/[^\n]*\n\s+toast\.error\("Panel güncellendi; sayfayı yenileyip yeniden deneyin\.",/);
-  assert.match(form, /step\.counts \? "Sayım kaydedildi; ek kalemler kaydedilemedi" : "Kaydedilemedi: bağlantı yok gibi"/);
-  assert.match(form, /if \(!res\.ok\) return void toast\.error\(res\.error, \{ duration: 12_000 \}\);\s+step\.counts = true;/);
+  // Bildirimin metni ve düğmesi: src/app/panel/sayim/kayit-hatasi.ts (davranışı tests/uyari-kayit-dogrulugu.test.ts)
+  assert.match(form, /\} catch \(e\) \{\s+const \{ error, secenek \} = sayimKayitHatasi\(e, adim, soz\.form, \{ yenile: \(\) => window\.location\.reload\(\), yeniden: \(\) => void saveRef\.current\(true\) \}\);\s+toast\.error\(error, secenek\);/);
+  assert.match(form, /if \(!res\.ok\) return void toast\.error\(res\.error, \{ duration: 12_000 \}\);\s+adim\.sayim = true;/);
+  // İki isteğin ikisi de yola çıkmadan bağlantıya bakar: "Kaydedilmedi" yalnız istek hiç gitmediyse yazar
+  assert.equal(form.match(/adim\.gitmedi = cevrimdisi\(\);/g)?.length, 2);
   for (const f of ["src/app/panel/sayim/add-item.tsx", "src/app/panel/receteler/ingredient-picker.tsx"]) {
-    assert.match(read(f), /unstable_isUnrecognizedActionError|toastUnreachable/, f);
+    assert.match(read(f), /form\.setError\(actionErrorText\(e, "oku", oncesinde && cevrimdisi\(\)\)\);/, f);
   }
 });
 

@@ -681,7 +681,7 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
       const [kat] = await db.insert(s.categories).values({ name: `Geçici ${tag}`, sortOrder: 99 }).returning();
       yazinca = () => db.delete(s.categories).where(eq(s.categories.id, kat.id));
       const b = await actions.saveRecipe(card("tira", { price: 215, showOnMenu: false, categoryId: kat.id, seenPrice: 210, seenActive: true, seenShowOnMenu: false }));
-      assert.equal(!b.ok && b.error, "Yeni fiyat kaydedildi, öbür değişiklikler kaydedilmedi; sayfayı yenileyip yeniden deneyin");
+      assert.equal(!b.ok && b.error, "Yeni fiyat kaydedildi, öbür değişiklikler kaydedilmedi; sayfayı yenileyip yeniden deneyin (P-303)");
       assert.equal((await productRow(prod.tira)).price, 215);
     } finally {
       yazinca = null;

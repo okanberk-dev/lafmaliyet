@@ -6,10 +6,12 @@
  * oluşup hata ekranına kodla gelen hata (digest) zaten sunucu kancasıyla kayıtlı: yinelenmez.
  *
  * Gönderim hiçbir zaman fırlatmaz (hata dinleyicisinde fırlatılan hata yeniden "error" olayı olur; döngü olmasın).
- * Bu modül tarayıcıda her sayfaya yüklenir: içe aktarması yalnız tür (src/lib/error-log.ts'in düzenli ifadeleri sunucuda).
+ * Bu modül tarayıcıda her sayfaya yüklenir: src/lib/error-log.ts'ten yalnız tür alınır (düzenli ifadeleri sunucuda).
  */
 
 import type { ClientErrorBody, ClientKind } from "./error-log";
+import { uyariDigesti, yeniKayitNo } from "./uyari/kayit-no";
+import type { UyariKodu } from "./uyari/uyari-metin";
 
 export const CLIENT_ERROR_PATH = "/api/hata";
 /** Sayfa yüklemesi başına en çok */
@@ -49,13 +51,25 @@ export function shouldSend(state: { keys: Set<string>; count: number }, body: Cl
 }
 
 const state = { keys: new Set<string>(), count: 0 };
+/** Hata ekranında gösterilen kayıt numaraları (kod ve iletiye göre): aynı hata bir kez gönderilir, numarası da aynı kalır */
+const numaralar = new Map<string, string>();
 
-/** Hatayı gönderir (yalnız panelde); beklenmez, fırlatmaz */
-export function reportClientError(kind: ClientKind, err: unknown): void {
+/**
+ * Hatayı gönderir (yalnız panelde); beklenmez, fırlatmaz. `kod`: hata ekranının uyarı kodu (docs/UYARILAR.md); verilirse
+ * kayda `P-901.483920` biçiminde yazılır ve numarası döner. Gönderilmeyen hatada null: ekran o zaman numara yazmaz
+ */
+export function reportClientError(kind: ClientKind, err: unknown, kod?: UyariKodu): string | null {
   try {
-    if (typeof window === "undefined" || !window.location.pathname.startsWith("/panel")) return;
+    if (typeof window === "undefined" || !window.location.pathname.startsWith("/panel")) return null;
     const body = clientErrorBody(kind, err, window.location.pathname);
-    if (!body || !shouldSend(state, body)) return;
+    if (!body) return null;
+    const anahtar = kod ? `${kod}|${body.name ?? ""}|${body.message}` : null;
+    if (!shouldSend(state, body)) return (anahtar && numaralar.get(anahtar)) || null;
+    const no = kod ? yeniKayitNo() : null;
+    if (kod && no && anahtar) {
+      body.digest = uyariDigesti(kod, no);
+      numaralar.set(anahtar, no);
+    }
     void fetch(CLIENT_ERROR_PATH, {
       method: "POST",
       body: JSON.stringify(body),
@@ -64,8 +78,10 @@ export function reportClientError(kind: ClientKind, err: unknown): void {
       // Sayfa kapanırken de gitsin (gövde 64 KB'ın çok altında)
       keepalive: true,
     }).catch(() => {});
+    return no;
   } catch {
     // gönderim hiçbir zaman hata üretmez
+    return null;
   }
 }
 

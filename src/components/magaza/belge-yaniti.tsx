@@ -3,10 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 
+import { eylemSonucu } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { sayimEylemHatasi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { stokSayimBelgesiniYanitla } from "@/server/actions/stok-belgesi";
 
 import { genelMetin, Uyari } from "./sayim-bitir";
@@ -29,21 +31,19 @@ export function useBelgeSorulari({ belgeId, surum, dil, bekliyor, basla }: { bel
   const om = onayMetinleri(dil);
   const router = useRouter();
   const [yazilan, setYazilan] = useState<{ surum: number; belge: number; icinde: boolean } | null>(null);
-  const [hata, setHata] = useState<{ belge: number; hata: SayimEylemHatasi } | null>(null);
+  const [hata, setHata] = useState<(SayimEylemHatasi & { is: string; belge: number }) | null>(null);
   const yanitla = (belge: number, icinde: boolean) => {
-    setHata(null);
+    setHata(yeniDeneme);
     setYazilan({ surum, belge, icinde });
     basla(async () => {
-      try {
-        const r = await stokSayimBelgesiniYanitla(belgeId, { belge, icinde, surum });
-        if (r.ok) {
-          router.refresh();
-          return;
-        }
-        setHata({ belge, hata: sayimEylemHatasi(r.error) });
-      } catch {
-        setHata({ belge, hata: { kod: "genel", metin: "" } });
+      const r = await eylemSonucu(() => stokSayimBelgesiniYanitla(belgeId, { belge, icinde, surum }), "kayit");
+      if (r.ok) {
+        // Yenilenen sayfa bütün yanıtların bugünkü hâlini gösterir
+        setHata(null);
+        router.refresh();
+        return;
       }
+      setHata(denemeHatasi({ ...sayimEylemHatasi(r.error), belge, is: String(belge) }));
       setYazilan(null);
     });
   };
@@ -57,7 +57,7 @@ export function useBelgeSorulari({ belgeId, surum, dil, bekliyor, basla }: { bel
           uyari: (
             <div className="flex flex-col items-start gap-2" data-soru-hatasi={hata.belge}>
               <Uyari ton="bad" alert>
-                {hata.hata.kod === "genel" && !hata.hata.metin ? genelMetin(dil) : om.hata(hata.hata)}
+                {hata.kod === "genel" && !hata.metin ? genelMetin(dil) : om.hata(hata)}
               </Uyari>
               <Button variant="primary" size="lg" onClick={() => window.location.reload()}>
                 {om.yenidenYukle}

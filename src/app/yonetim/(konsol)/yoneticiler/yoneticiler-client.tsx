@@ -501,7 +501,7 @@ function YoneticiPenceresi({
 
   function adEposta(e: FormEvent) {
     e.preventDefault();
-    if (adEpostaHata) return void toast.error(adEpostaHata);
+    if (adEpostaHata) return void toast.error(adEpostaHata); // uyari-kodsuz: form
     if (adEpostaDegisti) onDuzenle({ u, name: adTemiz, email: epostaTemiz });
   }
   const davetli = u.invite !== "none";
@@ -511,7 +511,7 @@ function YoneticiPenceresi({
   function al(e: FormEvent) {
     e.preventDefault();
     if (!rol) return;
-    if (subeGerekli && !sube) return void toast.error(k.sube.mudurunkini);
+    if (subeGerekli && !sube) return void toast.error(k.sube.mudurunkini); // uyari-kodsuz: form
     onSoru({ tur: "al", u, role: rol, branchId: sube || null });
   }
 

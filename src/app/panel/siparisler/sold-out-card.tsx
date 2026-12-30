@@ -25,6 +25,15 @@ import { siteNameDiffers, soldOutHits } from "./sold-out-search";
 const ROW_LOCK_MS = 1_500;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/** Bildirimin kimliği ürünün ve işindir: bir işin reddi, ötekinin "yapılmış olabilir" kartının arkasında kalmaz */
+type Is = "kapat" | "ac" | "tut";
+const kart = (id: string, is: Is) => `tukendi-${id}-${is}`;
+/** İş oldu: üçü de ürünün aynı durumunu yazar, öteki ikisinin kartı kapanır. Dönen: işin kendi kartı */
+const oldu = (id: string, is: Is): string => {
+  for (const x of ["kapat", "ac", "tut"] as const) if (x !== is) toast.dismiss(kart(id, x));
+  return kart(id, is);
+};
+
 /**
  * Siparişler ekranının "Tükenenler" kartı (dalga 10 §2.1; docs/SITE-MENU.md › Personel: Tükendi / Satışa aç; 22 Kasım
  * 2026'da Karaoke ekranından buraya taşındı: tükenen ürün uygulama siparişinin işi, karaokenin değil). Biten ürün
@@ -90,6 +99,7 @@ export function SoldOutCard({
   /** Tek dokunuş: Tükendi (soldOut) ya da Satışa aç; sonuç bildirimle, Tükendi'nin "Geri al"ıyla */
   function toggle(entry: Pick<SoldOutEntry, "id" | "name">, soldOut: boolean) {
     if (busy || locked.has(entry.id)) return;
+    const is: Is = soldOut ? "kapat" : "ac";
     setBusy(entry.id);
     run(async () => {
       try {
@@ -98,19 +108,20 @@ export function SoldOutCard({
         if (wait > 0) await sleep(wait);
         const res = await setSoldOut({ siteMenuId: entry.id, soldOut });
         if (!res.ok) {
-          toast.error(res.error, { id: `tukendi-${entry.id}` });
+          toast.error(res.error, { id: kart(entry.id, is) });
           return;
         }
         lastToggle.current.set(entry.id, Date.now());
         lockRow(entry.id);
-        if (!res.data.changed) toast(res.data.message, { id: `tukendi-${entry.id}` });
+        const id = oldu(entry.id, is);
+        if (!res.data.changed) toast(res.data.message, { id });
         else if (soldOut) {
           toast.success(res.data.message, {
-            id: `tukendi-${entry.id}`,
+            id,
             description: m.laffogatoNetUygulamaVe,
             action: { label: m.geriAl, onClick: () => toggle(entry, false) },
           });
-        } else toast.success(res.data.message, { id: `tukendi-${entry.id}` });
+        } else toast.success(res.data.message, { id });
       } finally {
         setBusy(null);
       }
@@ -123,8 +134,8 @@ export function SoldOutCard({
     run(async () => {
       try {
         const res = await holdSoldOut({ siteMenuId: entry.id });
-        if (!res.ok) toast.error(res.error, { id: `tukendi-${entry.id}` });
-        else toast.success(res.data.message, { id: `tukendi-${entry.id}` });
+        if (!res.ok) toast.error(res.error, { id: kart(entry.id, "tut") });
+        else toast.success(res.data.message, { id: oldu(entry.id, "tut") });
       } finally {
         setBusy(null);
       }

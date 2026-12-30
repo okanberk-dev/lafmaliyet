@@ -438,7 +438,7 @@ function PurchaseCell({ month, row, className, id }: { month: string; row: Row; 
           const v = alinanOku(t, row.unit, dil);
           const hata = alinanHatasi(t, row.unit, dil, soz.yalnizcaSayi);
           if (hata) {
-            toast.error(soz.gecerliMiktarGirin(row.name), { description: hata });
+            toast.error(soz.gecerliMiktarGirin(row.name), { description: hata }); // uyari-kodsuz: form
             return setValue(saved);
           }
           if (v === row.purchased) return;
@@ -1126,7 +1126,7 @@ function PurchaseDialog({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (finalQty === null || qtyInvalid) return toast.error(soz.miktarGirin, { description: soz.yalnizcaSayi });
+    if (finalQty === null || qtyInvalid) return toast.error(soz.miktarGirin, { description: soz.yalnizcaSayi }); // uyari-kodsuz: form
     setBusy(true);
     const res = await tryAction(() => setPurchaseQty(month, id, finalQty, note));
     setBusy(false);
@@ -1598,7 +1598,7 @@ function FindingDialog({
   async function submit(e?: FormEvent) {
     e?.preventDefault();
     if (saving.current) return;
-    if (!canSave) return toast.error(title.trim() ? soz.bolumAdiniYazin : soz.baslikYazin);
+    if (!canSave) return toast.error(title.trim() ? soz.bolumAdiniYazin : soz.baslikYazin); // uyari-kodsuz: form
     saving.current = true;
     setBusy(true);
     const res = await tryAction(() => saveFinding({ id: item?.id ?? null, section, title, detail, clientKey: item ? null : clientKey }), { maybeSaved: !item });

@@ -37,6 +37,8 @@ import { slipPng } from "./helpers/fis-gorsel";
 import { seedBranches } from "./helpers/subeler";
 
 const SERVER_URL = process.env.TASINIYOR_TEST_DATABASE_URL;
+/** Eylemin yanıtı: cümle ve uyarı kodu (docs/UYARILAR.md) */
+const EYLEMDE = { ok: false, error: `${tasiniyorMetin.tr.ileti} (P-112)`, kod: "P-112" };
 const DB_NAME = `lm_tasima_donuk_${process.pid}`;
 const BASE = "https://panel.deneme.test";
 const SITE = "https://site.deneme.test";
@@ -358,7 +360,7 @@ describe("taşınırken salt okunur veritabanı", { skip: !SERVER_URL && "TASINI
   test("donukken eylem ve giriş cümleyi söyler; oturum okunur, hata tarayıcıya tanınan kodla gider", async () => {
     const { attempt } = await import("../src/server/actions/util");
     const yaz = () => db().insert(s.categories).values({ name: "Yeni", sortOrder: 9 });
-    assert.deepEqual(await sessiz(() => attempt(async () => void (await yaz()))), { ok: false, error: tasiniyorMetin.tr.ileti });
+    assert.deepEqual(await sessiz(() => attempt(async () => void (await yaz()))), EYLEMDE);
     // İşlem içinde de; hatanın kodu en dıştaki nesnede (Next yalnız ona bakar)
     for (const is of [yaz, () => db().transaction(async (tx) => void (await tx.insert(s.categories).values({ name: "Yeni", sortOrder: 9 }))), () => db().execute(sql`update users set name = name`)]) {
       await assert.rejects(async () => void (await is()), (e: Error & { digest?: string }) => e.digest === TASINIYOR_KODU);
@@ -396,7 +398,7 @@ describe("taşınırken salt okunur veritabanı", { skip: !SERVER_URL && "TASINI
     const { callSite } = await import("../src/server/site-menu/sync");
     const { attempt } = await import("../src/server/actions/util");
     for (const yol of ["/api/panel/menu", "/api/panel/menu/items"]) {
-      assert.deepEqual(await sessiz(() => attempt(() => callSite(SITE_ANAHTARI, yol, { method: "POST", body: "{}" }))), { ok: false, error: tasiniyorMetin.tr.ileti }, yol);
+      assert.deepEqual(await sessiz(() => attempt(() => callSite(SITE_ANAHTARI, yol, { method: "POST", body: "{}" }))), EYLEMDE, yol);
     }
     assert.deepEqual(disari, []);
     // Okuma sürer

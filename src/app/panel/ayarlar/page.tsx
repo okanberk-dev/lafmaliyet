@@ -87,18 +87,21 @@ export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => a
 // Sayfanın sunucu eylemleri (site eşitlemeleri, yedek) 60 sn'ye kadar bekleyebilir
 export const maxDuration = 60;
 
-export default function SettingsPage() {
+/** Hata kaydının araması (`?kod=`; errors-card.tsx). Sorguyu yalnız o kart okur: öteki kartlar beklemez */
+type Arama = Promise<{ kod?: string | string[] }>;
+
+export default function SettingsPage({ searchParams }: { searchParams?: Arama } = {}) {
   return (
     <Suspense fallback={<SettingsSkeleton />}>
       <DilKoku>
-        <DilliSayfa />
+        <DilliSayfa arama={searchParams} />
       </DilKoku>
     </Suspense>
   );
 }
 
 /** Başlık kişinin dilinde: içerik okunurken de görünür. Sayfanın kartları dili yukarıdaki kökten alır */
-async function DilliSayfa() {
+async function DilliSayfa({ arama }: { arama?: Arama }) {
   const dil = await istekDili();
   const m = ayarlarMetin(dil).sayfa;
   const baslik = <PageHeader title={m.baslik} path="/panel/ayarlar" description={m.aciklama} more={m.ayrinti} dil={dil} />;
@@ -109,7 +112,7 @@ async function DilliSayfa() {
       </Suspense>
       <Suspense fallback={<SettingsSkeleton />}>
         <EkranKapisi path="/panel/ayarlar" ek={<GecisGunuYolu />}>
-          <SettingsContent dil={dil} />
+          <SettingsContent dil={dil} arama={arama} />
         </EkranKapisi>
       </Suspense>
     </>
@@ -572,7 +575,7 @@ async function SubeAyarlari({ me, dil }: { me: CurrentUser; dil: Dil }) {
 /** Şubelerle sınırlı yöneticide Yedek bölümünün adı */
 const disaAktarAdi = (dil: Dil) => ({ yedek: ayarlarMetin(dil).disaAktar.baslik });
 
-async function SettingsContent({ dil }: { dil: Dil }) {
+async function SettingsContent({ dil, arama }: { dil: Dil; arama?: Arama }) {
   const me = await requireAdmin("sube");
   // Şubelerle sınırlı yönetici: işletme geneli bölümler yalnız bütün Türk lirası şubeleri onunsa; sistem bölümleri hiç
   const sinirli = kapsamliMi(me);
@@ -683,7 +686,7 @@ async function SettingsContent({ dil }: { dil: Dil }) {
       {sinirli ? null : (
         <CardSlot>
           <JobsCard dil={dil} />
-          <ErrorLogCard dil={dil} />
+          <ErrorLogCard dil={dil} arama={arama} />
         </CardSlot>
       )}
       <SiteLinksCard dil={dil} />
