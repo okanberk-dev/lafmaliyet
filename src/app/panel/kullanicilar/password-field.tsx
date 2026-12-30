@@ -8,36 +8,13 @@ import { useMetin } from "@/components/dil/dil-saglayici";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/form";
 import { PasswordInput } from "@/components/ui/password-input";
+import { panoyaKopyala } from "@/lib/pano";
 
 import { generatePassword } from "./access";
 import { erisimMetin } from "./erisim-metin";
 
-/** Panoya kopyalar; eski tarayıcıda ve güvenli olmayan bağlamda gizli metin alanıyla */
-export async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // aşağıdaki yönteme düş
-  }
-  try {
-    const area = document.createElement("textarea");
-    area.value = text;
-    area.setAttribute("readonly", "");
-    area.style.position = "fixed";
-    area.style.opacity = "0";
-    // Açık <dialog> içindeyken seçim yalnızca pencerenin içinde çalışır
-    (document.querySelector("dialog[open]") ?? document.body).appendChild(area);
-    area.select();
-    const ok = document.execCommand("copy");
-    area.remove();
-    return ok;
-  } catch {
-    return false;
-  }
-}
+/** Panoya kopyalar; eski tarayıcıda ve güvenli olmayan bağlamda gizli metin alanıyla (src/lib/pano.ts) */
+export const copyText = panoyaKopyala;
 
 /**
  * "Kopyalandı" geri bildirimi 1,8 saniye görünen kopyala düğmesi durumu. `quiet`: başarı bildirimi (toast) çıkmaz;

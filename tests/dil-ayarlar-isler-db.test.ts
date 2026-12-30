@@ -205,7 +205,7 @@ describe("Ayarlar'ın iş, hata, yedek ve geçmiş eylemleri okuyanın dilinde",
       assert.equal(kenya("claude").soru, "Asking Claude about the panel");
       // Aranan sözcükler düğmelerin adlarını da bulur
       assert.match(en("yedek").arama, /Settings[\s\S]*Backup[\s\S]*Download backup[\s\S]*Export \(\.xlsx\)/);
-      assert.match(en("hata-kaydi").arama, /Error log[\s\S]*Error code[\s\S]*Resolve/);
+      assert.match(en("hata-kaydi").arama, /Not saved[\s\S]*Copy[\s\S]*Error log[\s\S]*Resolve/);
       assert.match(en("sube-ekleme").arama, /Branches and tills[\s\S]*Branch page[\s\S]*Admins[\s\S]*This is done in the Management console/);
       assert.match(en("claude").arama, /My account[\s\S]*Connected apps/);
     });
@@ -213,7 +213,7 @@ describe("Ayarlar'ın iş, hata, yedek ve geçmiş eylemleri okuyanın dilinde",
     test("dil seçmemiş yöneticide panel Türkçe: cevap mağazanın dilinde, düğme ve ekran adı Türkçesiyle, ayraçta İngilizcesi", async () => {
       const soru = await yardim(null);
       assert.match(soru("hata-kaydi").html, /<strong [^>]*lang="tr"[^>]*>Hata kaydı<\/strong> \(Error log\)/);
-      assert.match(soru("hata-kaydi").html, /<strong [^>]*lang="tr"[^>]*>Bir şeyler ters gitti<\/strong> \(Something went wrong\)/);
+      assert.match(soru("hata-kaydi").html, /<strong [^>]*lang="tr"[^>]*>Kopyala<\/strong> \(Copy\)/);
       assert.match(soru("yedek").html, /<strong [^>]*lang="tr"[^>]*>Yedeği indir<\/strong> \(Download backup\)/);
       assert.match(soru("sube-ekleme").html, /<strong [^>]*lang="tr"[^>]*>Şubeler ve kasalar<\/strong> \(Branches and tills\)/);
       for (const id of KIMLIKLER) {

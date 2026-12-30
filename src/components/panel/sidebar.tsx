@@ -19,6 +19,7 @@ import { markaCereziMetni } from "@/lib/marka-cerez";
 import { markaMetin } from "@/lib/marka-metin";
 import { menuOzellikleri } from "@/lib/perakende/magaza-yetkileri";
 import { homeFor } from "@/lib/roles";
+import { uyariBaglami } from "@/lib/uyari/baglam";
 import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { cn } from "@/lib/utils";
 import { loadPanelNotifications, type PanelNotification } from "@/server/actions/notifications";
@@ -125,6 +126,10 @@ export function Sidebar({
       delete document.documentElement.dataset.marka;
     };
   }, [markaVar]);
+
+  // Uyarının "Kopyala" metnindeki rol ve şube satırı (src/lib/uyari/baglam.ts); şubenin adı yalnız tek şube seçiliyken
+  const uyariSubesi = branch?.branches.find((b) => b.id === branch.scope)?.name ?? null;
+  useEffect(() => uyariBaglami(user.role, uyariSubesi), [user.role, uyariSubesi]);
 
   // yönetici-kapsamı: sube menü kapsamAgaci ve canOpenFor ile süzülür
   const isAdmin = user.role === "admin";

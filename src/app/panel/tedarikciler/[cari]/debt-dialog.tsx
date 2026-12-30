@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { ExpenseBranchField, type ExpenseBranchChoice } from "@/components/panel/expense-branch-field";
-import { toastUnreachable, useActionTransition } from "@/components/ui/action-error";
+import { adim, adimHatasi, toastUnreachable, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select, Textarea } from "@/components/ui/form";
@@ -255,42 +255,54 @@ export function DebtDialog({
       const months = d.effects.map((e) => e.month);
       const prev = edit;
       const cardTarget = { cardId: d.cardId };
+      /** Geçmiş ayın onayı burada sorulmaz; önceki adım yapıldıysa bildirim onu da söyler */
+      const gecmisAy = (once: string | null) => {
+        adimHatasi("Geri almak geçmiş ayı değiştiriyor; kaydı Hesap hareketleri'nden düzeltin.", once);
+        return false;
+      };
+      // Geri alma birkaç eylemdir; biri düşerse öncekiler geri gelmez, bildirim ne yapıldığını söyler (adim). true: hepsi bitti
       const undo = d.created
         ? async () => {
             // Ödendi ile açılan ödeme önce silinir (borç ödemesiz silinir); "Ayrı alım" denen kasa satırları geri döner
-            if (d.paymentId) {
-              const p = await deleteSupplierEntry({ id: d.paymentId });
-              if (!p.ok) return p;
-            }
-            const res = await deleteSupplierEntry({ id: d.id, confirmPast: months });
-            if (res.ok) for (const id of d.apart) await dismissCashOut({ cashOutId: id, undo: true });
-            return res;
+            const { paymentId } = d;
+            if (paymentId && !(await adim(() => deleteSupplierEntry({ id: paymentId })))) return false;
+            const once = paymentId ? "Ödeme silindi, borç silinirken sorun çıktı" : null;
+            const borc = await adim(() => deleteSupplierEntry({ id: d.id, confirmPast: months }), once);
+            if (!borc) return false;
+            if (borc.data.needs === "past") return gecmisAy(once);
+            for (const id of d.apart) if (!(await adim(() => dismissCashOut({ cashOutId: id, undo: true }), "Borç silindi, kasa satırı geri alınırken sorun çıktı"))) return false;
+            return true;
           }
         : prev
           ? async () => {
               // Bu düzeltmede hesaptaki paradan sayılan önce ödemeden çıkar (para hesaba döner)
-              if (d.creditAllocationIds.length) {
-                const x = await removeAllocations({ allocationIds: d.creditAllocationIds });
-                if (!x.ok) return x;
-              }
-              return saveSupplierDebt({
-                target: cardTarget,
-                id: prev.id,
-                date: prev.date,
-                amount: prev.amount,
-                description: prev.description ?? description.trim(),
-                costMode: prev.costMode,
-                categoryId: prev.costMode === "gider" ? prev.categoryId : null,
-                // Gider kaydının şubesi de yerine döner
-                expenseBranch: prev.costMode === "gider" ? (prev.expenseBranch ?? null) : null,
-                adoptExpenseId: prev.costMode === "mevcut" ? prev.adoptedExpenseId : null,
-                dueDate: prev.dueDate,
-                note: prev.note,
-                photoId: prev.photoId,
-                applyCredit: false,
-                paid: null,
-                confirmPast: [...new Set([...months, prev.date.slice(0, 7), date.slice(0, 7)])].filter((m) => m < today.slice(0, 7)),
-              });
+              const sayilan = d.creditAllocationIds;
+              if (sayilan.length && !(await adim(() => removeAllocations({ allocationIds: sayilan })))) return false;
+              const once = sayilan.length ? "Sayılan para hesaba döndü, borç eski hâline dönerken sorun çıktı" : null;
+              const eski = await adim(
+                () =>
+                  saveSupplierDebt({
+                    target: cardTarget,
+                    id: prev.id,
+                    date: prev.date,
+                    amount: prev.amount,
+                    description: prev.description ?? description.trim(),
+                    costMode: prev.costMode,
+                    categoryId: prev.costMode === "gider" ? prev.categoryId : null,
+                    // Gider kaydının şubesi de yerine döner
+                    expenseBranch: prev.costMode === "gider" ? (prev.expenseBranch ?? null) : null,
+                    adoptExpenseId: prev.costMode === "mevcut" ? prev.adoptedExpenseId : null,
+                    dueDate: prev.dueDate,
+                    note: prev.note,
+                    photoId: prev.photoId,
+                    applyCredit: false,
+                    paid: null,
+                    confirmPast: [...new Set([...months, prev.date.slice(0, 7), date.slice(0, 7)])].filter((m) => m < today.slice(0, 7)),
+                  }),
+                once,
+              );
+              if (!eski) return false;
+              return eski.data.needs === "past" ? gecmisAy(once) : true;
             }
           : null;
       toast.success(d.created ? "Borç eklendi" : "Borç düzeltildi", {
@@ -301,14 +313,7 @@ export function DebtDialog({
               action: {
                 label: "Geri al",
                 onClick: async () => {
-                  try {
-                    const u = await undo();
-                    if (!u.ok) return void toast.error(u.error);
-                    if (u.data && "needs" in u.data && u.data.needs === "past") return void toast.error("Geri almak geçmiş ayı değiştiriyor; kaydı Hesap hareketleri'nden düzeltin.");
-                    toast.success(d.created ? "Borç silindi" : "Borç eski hâline döndü");
-                  } catch (e) {
-                    toastUnreachable(e);
-                  }
+                  if (await undo()) toast.success(d.created ? "Borç silindi" : "Borç eski hâline döndü");
                 },
               },
             }

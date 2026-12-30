@@ -1,6 +1,7 @@
 import "server-only";
 
 import { signedRequest } from "@/lib/karaoke/signature";
+import { isaretle } from "@/server/db/yazim-izi";
 
 /**
  * laffogato.net ile panelin bütün bağlantısının ortak parçası: paylaşılan anahtar, sitenin adresi ve imzalı istek.
@@ -25,9 +26,11 @@ export function siteUrl(env: Readonly<Record<string, string | undefined>> = proc
 
 /**
  * Siteye imzalı istek: 8 saniyede yanıt yoksa TimeoutError fırlatır, önbelleğe alınmaz. Gövdeli istekte imzalanan
- * metin gönderilen metnin kendisidir (aynı dize).
+ * metin gönderilen metnin kendisidir (aynı dize). POST eylemin yazım izine geçer (src/server/db/yazim-izi.ts): site kabul
+ * ettikten sonra panelin kaydı düşerse uyarı "Kaydedilmedi" demez. Site reddettiyse de geçer; bu yalnız fazladan dikkattir.
  */
 export function signedSiteFetch(secret: string, url: URL, init: { method?: "GET" | "POST"; body?: string } = {}): Promise<Response> {
   const req = signedRequest(secret, init.method ?? "GET", url, init.body ?? "");
+  if (init.method === "POST") isaretle();
   return fetch(url, { ...req, signal: AbortSignal.timeout(SITE_TIMEOUT_MS), cache: "no-store" });
 }

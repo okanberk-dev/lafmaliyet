@@ -6,6 +6,8 @@
  */
 
 import { katalog } from "../dil/katalog";
+import type { SubeDili } from "../sube-tipi";
+import { kodlu, uyariOku } from "../uyari/cumle";
 
 export interface BarkodDuzeltmeMetinleri {
   dugme: string;
@@ -28,7 +30,6 @@ export interface BarkodDuzeltmeMetinleri {
   onayla: string;
   yaziliyor: string;
   bekleyen: string;
-  baglanti: string;
   /** Sonuç bilinmiyor: aynı düğme aynı isteği yineler */
   yanitYok: string;
   duzeldi: (adet: number, urun: string) => string;
@@ -102,7 +103,6 @@ export const barkodDuzeltmeMetinleri = katalog<BarkodDuzeltmeMetinleri>("barkod 
     onayla: "Bu ürüne geçir",
     yaziliyor: "Düzeltiliyor…",
     bekleyen: "Önce bu telefonda bekleyen okutmalar gitmeli: bağlantıyı kontrol edip yeniden deneyin",
-    baglanti: "Bağlantı yok: yeniden deneyin",
     yanitYok: "Yanıt gelmedi. Yeniden deneyin: aynı düzeltme iki kez yapılmaz",
     duzeldi: (adet, urun) => `${tr(adet)} adet “${urun}” ürününe geçti`,
     geriAlinmis: (kisi) => `Bu düzeltme yapılmıştı, sonra ${kisi} geri aldı`,
@@ -161,7 +161,6 @@ export const barkodDuzeltmeMetinleri = katalog<BarkodDuzeltmeMetinleri>("barkod 
     onayla: "Move to this product",
     yaziliyor: "Correcting…",
     bekleyen: "The scans waiting on this phone have to be sent first: check the connection and try again",
-    baglanti: "No connection: try again",
     yanitYok: "No reply. Try again: the same correction is never made twice",
     duzeldi: (adet, urun) => `${units(adet)} moved to “${urun}”`,
     geriAlinmis: (kisi) => `This correction was made and then undone by ${kisi}`,
@@ -201,3 +200,6 @@ export const barkodDuzeltmeMetinleri = katalog<BarkodDuzeltmeMetinleri>("barkod 
     sayimKapali: (dugme) => `If the wrong barcode was scanned, tap “${dugme}” first, then use “Correct barcode” on the count screen to move it to the right product`,
   },
 });
+
+/** Yanıtı gelmeyen düzeltmenin cümlesi: aynı kimlikle yinelendiği için genel "yenileyip bakın" yerine yeniden denemesi söylenir. Öteki hatalarda null */
+export const yanitsizDuzeltme = (metin: string, dil: SubeDili): string | null => (uyariOku(metin)?.kod === "P-202" ? kodlu(barkodDuzeltmeMetinleri(dil).yanitYok, "P-202", null, dil) : null);

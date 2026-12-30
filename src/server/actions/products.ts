@@ -16,6 +16,7 @@ import { LINK_CHANGED_TEXT, priceMovedText, priceRefusedText, seenPriceDecision 
 import { isStaleFailure } from "@/lib/site-menu/push";
 import { panelIsActive } from "@/lib/site-menu/slot";
 import { keepSeen } from "@/lib/site-menu/sold-out";
+import { kodlu } from "@/lib/uyari/cumle";
 import { BRANCH_ID_MAX, tillBranches } from "@/lib/branches";
 import { resolveNewProductBranches } from "@/lib/menu/branches";
 import { requireAdmin } from "@/server/auth/dal";
@@ -31,7 +32,6 @@ import { productHistoryCounts } from "@/server/data/product-history";
 import { lockNewProducts, pendingNewProposalRows } from "@/server/data/recipe-requests";
 import { loadTillScope } from "@/server/data/till-scope";
 import { getDb, schema as s } from "@/server/db";
-import { reportActionError } from "@/server/errors/action";
 import { recordPriceChange } from "@/server/prices/record";
 import { PriceChangedError, writePushedSale, writeSalePrice } from "@/server/prices/write";
 import { applyPushed, pushSaleChange } from "@/server/site-menu/push";
@@ -39,7 +39,7 @@ import { keepLoneLPrices, retireEmptySaleItems, syncSaleItems, touchCategoryMenu
 import { lockMenu, SITE_ACTOR } from "@/server/site-menu/sync";
 
 import { logActivity } from "./log";
-import { attempt, UserError, zMoney, zOptText, zText } from "./util";
+import { attempt, beklenmeyenHata, UserError, zMoney, zOptText, zText } from "./util";
 
 const zSize = z.enum(["M", "L", "Tek"], { message: "Boy seçin" });
 
@@ -402,20 +402,23 @@ export async function saveRecipe(input: z.input<typeof recipeSchema>) {
         return null;
       });
       if (!yazilan) throw e;
+      const neden = kartNedeni(e);
+      // attempt'in genel sözü ("yapılmış olabilir") neyin kaydedildiğini söylemezdi; kod, numara ve hata kaydı yine aynı
+      const hata = neden === null ? beklenmeyenHata(e) : null;
+      // Bağlantı tam onayda koptuysa kart yazılmış olabilir: "kaydedilmedi" denmez
+      const kesin = hata?.kesinYazilmadi ?? true;
       const ne = push.price ? (push.visibility ? "Yeni fiyat ve menü durumu" : "Yeni fiyat") : "Menü durumu";
       await logActivity(
         me,
         push.price ? "Satış fiyatı" : "Menü durumu",
-        `${before.name} ${before.size}: ${[push.price ? `${tl(before.price)} → ${tl(yazilan.price)}` : null, push.visibility ? (panelIsActive(yazilan) ? "Satışta" : "Tükendi") : null].filter(Boolean).join(", ")} (sitede de) · kartın öbür değişiklikleri kaydedilmedi`,
+        `${before.name} ${before.size}: ${[push.price ? `${tl(before.price)} → ${tl(yazilan.price)}` : null, push.visibility ? (panelIsActive(yazilan) ? "Satışta" : "Tükendi") : null].filter(Boolean).join(", ")} (sitede de) · kartın öbür değişiklikleri ${kesin ? "kaydedilmedi" : "kaydedilmemiş olabilir"}`,
       );
       refresh();
-      const neden = kartNedeni(e);
-      if (neden === null) {
-        // Beklenmeyen hata günlüğe ve hata kaydına yine düşer (attempt'in genel sözü "hiçbir şey kaydedilmedi" sandırırdı)
-        console.error(e);
-        reportActionError(e);
-      }
-      throw new UserError(`${ne} kaydedildi, öbür değişiklikler kaydedilmedi${neden === null ? "; sayfayı yenileyip yeniden deneyin" : `: ${neden}`}`);
+      if (!hata) throw new UserError(`${ne} kaydedildi, öbür değişiklikler kaydedilmedi: ${neden}`);
+      const cumle = kesin
+        ? `${ne} kaydedildi, öbür değişiklikler kaydedilmedi; sayfayı yenileyip yeniden deneyin`
+        : `${ne} kaydedildi; öbür değişiklikler de kaydedilmiş olabilir. Sayfayı yenileyip bakın, sonra yeniden deneyin`;
+      throw new UserError(kodlu(cumle, hata.kod, hata.kayit, "tr"));
     });
     const site = push.kind === "pushed" ? { price: push.price, visibility: push.visibility } : null;
     /** Dokunulmayan fiyat kart açıldıktan sonra başka yerde değişmişti: o korundu (bildirim söyler) */

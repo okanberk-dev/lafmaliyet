@@ -24,6 +24,7 @@ import { loadLossSummary } from "@/server/data/kayip-onleme";
 import { loadBranchCompare } from "@/server/data/sube-karsilastirma";
 import { istekDili, magazaDili } from "@/server/dil";
 import { paraKapaliHatasi, sayfaIsYeri, seciliSubeTipi } from "@/server/ekran-tipi";
+import { dosyaHatasi, dosyaUcu } from "@/server/errors/dosya";
 import { seciliPara } from "@/server/para";
 import { magazaKacakOku } from "@/server/perakende/kacak";
 
@@ -37,7 +38,7 @@ import { iscilikDosyasi, kacakDosyasi, karsilastirmaDosyasi, kayipDosyasi, magaz
  * gelir, burada hesap yapılmaz. Yetki ekranınki: Raporlar yöneticinin; müdür yalnız İşçilik / ciro'yu alır, kendi şubesiyle,
  * işçiliğin tutarı ve günlük görünümü olmadan (yükleyici vermez). Şubenin para biriminde kapalı rapor dosya olarak da kapalıdır
  */
-export const GET = kapsamliRota(async function GET(request: NextRequest) {
+export const GET = kapsamliRota(dosyaUcu("rapor", async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   // yönetici-kapsamı: sube şube kişinin görebildiği kütükten seçilir (gorunurSubeler), "Tümü" kişinin şubeleridir (adresKapsami)
   const kapsamKapali = kapsamKapisi(user, "sube");
@@ -91,10 +92,9 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
       });
     });
   } catch (e) {
-    console.error(`[rapor dosyası] ${rapor} hazırlanamadı`, e);
-    return metin(m.raporHazirlanamadi, 500);
+    return dosyaHatasi(e, "rapor", request, dil);
   }
-});
+}));
 
 /** Raporun tabloları, içindeki şubeler ve dosya adının dönemi; bu seçimde rapor yoksa null (ekranda "şube seçin", "sayım yok") */
 type Icerik = { dosya: RaporDosyasi; subeler: string[]; ek: string[] } | null;

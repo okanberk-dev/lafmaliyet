@@ -5,12 +5,13 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { OkutmaKutusu } from "@/components/barkod/okutma-kutusu";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
-import { useActionTransition } from "@/components/ui/action-error";
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { fieldControl } from "@/components/ui/form";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
-import { barkodDuzeltmeMetinleri } from "@/lib/perakende/barkod-duzeltme-metin";
+import { barkodDuzeltmeMetinleri, yanitsizDuzeltme } from "@/lib/perakende/barkod-duzeltme-metin";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { konununYeri, type DuzeltmeKonusu } from "@/lib/perakende/duzeltme-konusu";
 import { magazaHata } from "@/lib/perakende/hata-metin";
@@ -19,6 +20,7 @@ import { SATIR_TOPLAM_EN_COK } from "@/lib/perakende/stok-belgesi";
 import { ADLA_EN_AZ } from "@/lib/perakende/urun-ekrani";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { magazaBarkodDuzeltmesiniOnizle, magazaBarkoduDuzelt, magazaDuzeltmeKaynagi, magazaDuzeltmeUrunleri } from "@/server/actions/magaza-barkod-duzeltme";
 import type { DuzeltmeAramasi, DuzeltmeKaynagi, DuzeltmeOnizlemesi, DuzeltmeSonucu, DuzeltmeUrunu } from "@/server/perakende/barkod-duzeltme";
@@ -110,8 +112,8 @@ export function BarkodDuzeltPenceresi({
     const s = secimi(guncel.current.adet, guncel.current.bolumId);
     if ("hata" in s) return s;
     if (!(await bekleyenleriGonder().catch(() => false))) return { hata: m.bekleyen };
-    const r = await magazaBarkodDuzeltmesiniOnizle(belgeId, { ...s, urunId }).catch(() => null);
-    return !r ? { hata: m.baglanti } : r.ok ? { onizleme: r.data } : { hata: hataMetni(r.error, dil) };
+    const r = await eylemSonucu(() => magazaBarkodDuzeltmesiniOnizle(belgeId, { ...s, urunId }), "oku");
+    return r.ok ? { onizleme: r.data } : { hata: hataMetni(r.error, dil) };
   };
   /** Arama ya da seçim: yalnız son isteğin yanıtı yazılır. Yanıtını kameraya da döndürür */
   const sor = async (is: (guncelMi: () => boolean) => Promise<string | null>): Promise<string | null> => {
@@ -122,7 +124,8 @@ export function BarkodDuzeltPenceresi({
     setHata(null);
     setOnizleme(null);
     setAraniyor(true);
-    const neden = await is(guncelMi).catch(() => m.baglanti);
+    const r = await eylemSonucu(async () => ({ ok: true as const, neden: await is(guncelMi) }), "oku");
+    const neden = r.ok ? r.neden : hataMetni(r.error, dil);
     if (guncelMi()) {
       setAraniyor(false);
       setHata(neden);
@@ -198,22 +201,19 @@ export function BarkodDuzeltPenceresi({
   const onayla = () => {
     if (!onizleme || "hata" in secim) return;
     const { urun, okutma, adet: gecen } = onizleme;
-    setHata(null);
+    setHata(yeniDeneme);
     yaz(async () => {
       const id = (kimlik.current ??= crypto.randomUUID());
       const istegi = "kod" in secim ? { ...secim, okutma } : { ...secim, kaynakAdet: onizleme.kaynak?.once ?? 0 };
-      const r = await magazaBarkoduDuzelt(belgeId, { ...istegi, id, urunId: urun.id, adet: gecen }).catch(() => null);
-      if (r?.ok) {
+      const r = await eylemSonucu(() => magazaBarkoduDuzelt(belgeId, { ...istegi, id, urunId: urun.id, adet: gecen }), "kayit");
+      if (r.ok) {
         onDuzeldi(r.data, urun);
         return;
       }
-      if (!r?.kesin) {
-        setHata(m.yanitYok);
-        return;
-      }
+      setHata(denemeHatasi(yanitsizDuzeltme(r.error, dil) ?? hataMetni(r.error, dil)));
+      if (!("kesin" in r && r.kesin)) return;
       kimlik.current = null;
-      setHata(hataMetni(r.error, dil));
-      const [y, k] = await Promise.all([onizle(urun.id), kaynakUrunId === null ? null : magazaDuzeltmeKaynagi(belgeId, kaynakUrunId).catch(() => null)]);
+      const [y, k] = await Promise.all([onizle(urun.id), kaynakUrunId === null ? null : eylemSonucu(() => magazaDuzeltmeKaynagi(belgeId, kaynakUrunId), "oku")]);
       setOnizleme("onizleme" in y ? y.onizleme : null);
       if (k?.ok) setKaynak(k.data);
     });
@@ -308,7 +308,9 @@ export function BarkodDuzeltPenceresi({
           ) : null}
           {hata ? (
             <Uyari ton="bad" alert>
-              <span data-barkod-duzelt-hata="">{hata}</span>
+              <span data-barkod-duzelt-hata="">
+                <KodluSatir metin={hata} />
+              </span>
             </Uyari>
           ) : null}
           {hata && kaynakUrunId !== null && !kaynak && !hedef ? (
