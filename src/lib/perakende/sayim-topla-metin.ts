@@ -76,7 +76,7 @@ export interface SayimToplaMetinleri {
     /** Listede neyin işaretleneceği; `icinde`: belgenin yanıtı "Evet" */
     isaretle: (icinde: boolean, duzeltme: boolean) => string;
     geldiSayildi: (adet: number, sayilan: number) => string;
-    secilmeyen: (id: number, urun: number) => string;
+    secilmeyen: (id: number, urun: number, silindi: boolean) => string;
     gecerli: string;
     yoksay: string;
   };
@@ -198,6 +198,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         bolum: "Bölüm sayımı: bölümleri zaten kayıtlı",
         toplama: "Önceki toplama",
         bolumlu: "Bölümleriyle sayıldı: bölümleri zaten kayıtlı",
+        silindi: "Silindi",
       },
       liste: "Başka bir sayımın bölümünü seçerseniz aynı yer iki kez sayılmış olur: toplanmaz, yenisi geçerli olur",
       ayniYer: (l, belge) => `Aynı yer ${l.length > 2 ? l.length : "iki"} kez sayıldı: toplanmaz, ${belge === l.at(-1) ? `sayım ${numaralar("tr", l.slice(0, -1))} yerine bu geçerli` : `sayım #${l.at(-1)} geçerli`}`,
@@ -223,7 +224,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
           ? `${duzeltme ? "Yeni gelen" : "Sayımdan sonra gelen ya da sayılmayan bir rafa konan"} ürünleri işaretleyin: gelen adet sayılanın üstüne eklenir`
           : `${duzeltme ? "Sayımda eksik kalan" : "Sayılan adetlerin içinde olan"} ürünleri işaretleyin: gelen adet bir daha eklenmez`,
       geldiSayildi: (adet, sayilan) => `${tr(adet)} geldi, ${tr(sayilan)} sayıldı`,
-      secilmeyen: (id, n) => `Sayım #${id} seçilmedi ama ${tr(n)} ürünün stoğunu sonradan değiştirdi`,
+      secilmeyen: (id, n, silindi) => (silindi ? `Silinen Sayım #${id}, ${tr(n)} ürünün stoğunu sonradan değiştirmişti` : `Sayım #${id} seçilmedi ama ${tr(n)} ürünün stoğunu sonradan değiştirdi`),
       gecerli: "Geçerli kalsın: ürünleri toplanmaz",
       yoksay: "Yanlıştı: yok say",
     },
@@ -369,6 +370,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         bolum: "Section count: its sections are already saved",
         toplama: "Earlier total",
         bolumlu: "Counted with sections: its sections are already saved",
+        silindi: "Deleted",
       },
       liste: "If you choose another count's section, the same place was counted twice: they aren't added, the later one is used",
       ayniYer: (l, belge) =>
@@ -395,7 +397,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
           ? `Mark the products that ${duzeltme ? "are new stock" : "arrived after the count or went to a shelf that wasn't counted"}: the received quantity is added to the counted one`
           : `Mark the products that ${duzeltme ? "the count had missed" : "are in the counted quantities"}: the received quantity isn't added again`,
       geldiSayildi: (adet, sayilan) => `${en(adet)} received, ${en(sayilan)} counted`,
-      secilmeyen: (id, n) => `Count #${id} isn't chosen, but it changed the stock of ${urunler(n)} afterwards`,
+      secilmeyen: (id, n, silindi) => (silindi ? `Deleted count #${id} had changed the stock of ${urunler(n)} afterwards` : `Count #${id} isn't chosen, but it changed the stock of ${urunler(n)} afterwards`),
       gecerli: "Keep it: don't add up its products",
       yoksay: "It was wrong: ignore it",
     },

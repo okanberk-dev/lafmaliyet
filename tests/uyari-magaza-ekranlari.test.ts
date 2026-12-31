@@ -45,6 +45,7 @@ type M = {
   bolumOnay: typeof import("../src/components/magaza/bolum-onay-paneli");
   onay: typeof import("../src/components/magaza/sayim-onay-paneli");
   eylem: typeof import("../src/components/magaza/sayim-eylemleri");
+  sil: typeof import("../src/components/magaza/sayim-sil");
   rafNotu: typeof import("../src/components/magaza/sayim-raf-notu");
   rafNotlari: typeof import("../src/components/magaza/raf-notu-listesi");
   fisEylem: typeof import("../src/components/magaza/fis-eylemleri");
@@ -80,7 +81,7 @@ before(async () => {
   sahte(src("server/actions/bolum-sayimi.ts"), eylemler("bolumSayimiBolumleri", "bolumSayimiHicbirindeYok", "bolumSayimindanCikar", "bolumSayimiBastanSay"));
   sahte(
     src("server/actions/stok-belgesi.ts"),
-    eylemler("stokSayimCihazlari", "stokSayiminiBitir", "stokSaymayaDevam", "stokSayiminiOnayla", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek", "stokIptalOzeti", "stokTamamlamaOnizlemesi", "stokBelgesiniTamamla", "stokSayiminiAcilisaCevir", "stokSayiminiAcilisIsaretle", "stokBelgesiAc", "stokAyniBelgeNo", "stokSayimBelgesiniYanitla"),
+    eylemler("stokSayimCihazlari", "stokSayiminiBitir", "stokSaymayaDevam", "stokSayiminiOnayla", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek", "stokIptalOzeti", "stokTamamlamaOnizlemesi", "stokBelgesiniTamamla", "stokSayiminiAcilisaCevir", "stokSayiminiAcilisIsaretle", "stokBelgesiAc", "stokAyniBelgeNo", "stokSayimBelgesiniYanitla", "stokSayiminiSil", "stokSayiminiGeriAl"),
   );
   sahte(src("server/actions/magaza-sayim.ts"), eylemler("magazaSayimiAc"));
   sahte(src("server/actions/magaza-barkod-duzeltme.ts"), eylemler("magazaDuzeltmeUrunleri", "magazaDuzeltmeKaynagi", "magazaBarkodDuzeltmesiniOnizle", "magazaBarkoduDuzelt", "magazaBarkodDuzeltmesiniGeriAl"));
@@ -105,6 +106,7 @@ before(async () => {
     bolumOnay: await import("../src/components/magaza/bolum-onay-paneli"),
     onay: await import("../src/components/magaza/sayim-onay-paneli"),
     eylem: await import("../src/components/magaza/sayim-eylemleri"),
+    sil: await import("../src/components/magaza/sayim-sil"),
     rafNotu: await import("../src/components/magaza/sayim-raf-notu"),
     rafNotlari: await import("../src/components/magaza/raf-notu-listesi"),
     fisEylem: await import("../src/components/magaza/fis-eylemleri"),
@@ -381,6 +383,17 @@ const EKRANLAR: [ad: string, eylem: string, yap: (dil: SubeDili) => Promise<stri
   ["saymaya devam", "stokSaymayaDevam", (dil) => eylemiYap(ac(m.eylem.SayimEylemleri, { belgeId: 31, surum: 3, durum: "incelemede", dil }), "devam")],
   ["sayımı iptal et", "stokBelgesiniIptalEt", (dil) => eylemiYap(ac(m.eylem.SayimEylemleri, { belgeId: 31, surum: 3, durum: "incelemede", dil }), "iptal")],
   ["sayımı geri çek", "stokBelgesiniGeriCek", (dil) => eylemiYap(ac(m.eylem.SayimEylemleri, { belgeId: 31, surum: 3, durum: "onaylandi", dil }), "geri_cek")],
+  ["sayımı sil", "stokSayiminiSil", async (dil) => {
+    const s = ac(m.sil.SayimSil, { belgeId: 31, uygulandi: true, dil });
+    await bas(s, "data-sayim-sil");
+    await bas(s, "data-sayim-sil-onay");
+    return hatasi(s);
+  }],
+  ["silinen sayımı geri al", "stokSayiminiGeriAl", async (dil) => {
+    const s = ac(m.sil.SayimGeriAl, { belgeId: 31, dil });
+    await bas(s, "data-sayim-geri-al");
+    return hatasi(s);
+  }],
   ["açılış sayımına çevir", "stokSayiminiAcilisaCevir", async (dil) => {
     const s = ac(m.acilis.AcilisUyarisi, { belgeId: 31, surum: 3, dil, cevrilebilir: true });
     await bas(s, "data-acilisa-cevir");

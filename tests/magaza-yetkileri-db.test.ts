@@ -29,6 +29,7 @@ import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branch
 import { BOLUM_YETKI_YOK } from "../src/lib/perakende/depo-bolumu";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
 import { DEPO_YETKI_YOK } from "../src/lib/perakende/ic-depo";
+import { yalnizAsilYonetici } from "../src/lib/asil-yonetici";
 import { BUGUN_YOLU, izinli, MAGAZA_KISILERI, MAGAZA_YETKI_TABLOSU, PERSONEL_SUBESI_KAPALI, SUBESIZ_YENI_HESAP, subesizKalamazMetni, type MagazaKisisi } from "../src/lib/perakende/magaza-yetkileri";
 import { can, type Capability } from "../src/lib/roles";
 import * as s from "../src/server/db/schema";
@@ -91,6 +92,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
   let rn: typeof import("../src/server/perakende/raf-notlari");
   let ia: typeof import("../src/server/perakende/ice-aktarma");
   let sd: typeof import("../src/server/perakende/sayim-dosya");
+  let sl: typeof import("../src/server/perakende/sayim-silme");
   let bd: typeof import("../src/server/perakende/barkod-duzeltme");
   let d: typeof import("../src/server/perakende/ic-depo");
   let bl: typeof import("../src/server/perakende/depo-bolumu");
@@ -177,6 +179,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     rn = await import("../src/server/perakende/raf-notlari");
     ia = await import("../src/server/perakende/ice-aktarma");
     sd = await import("../src/server/perakende/sayim-dosya");
+    sl = await import("../src/server/perakende/sayim-silme");
     bd = await import("../src/server/perakende/barkod-duzeltme");
     d = await import("../src/server/perakende/ic-depo");
     bl = await import("../src/server/perakende/depo-bolumu");
@@ -250,6 +253,13 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     const { id } = await b.belgeAc(kisi.ana, "nairobi", { tur: "sayim", kapsam: "tam", ...(o.acilis ? { acilis: true } : {}) });
     if (o.okut || o.bitir) await b.okutmalariYaz(kisi.ana, id, gonderim());
     if (o.bitir) await b.sayimiBitir(kisi.ana, id);
+    return id;
+  };
+  /** İptal edilmiş sayım; `silinmis`: asıl yönetici silmiş */
+  const bitenSayim = async (silinmis = false) => {
+    const id = await tazeSayim();
+    await b.belgeyiIptalEt(kisi.ana, id, IPTAL);
+    if (silinmis) await sl.sayimiSil(kisi.ana, id);
     return id;
   };
   const MAL_KABUL = { tur: "mal_kabul" as const, kaynakTur: "tedarikci" as const, kaynakNo: "INV-0056", tedarikciAdi: "Acme" };
@@ -434,6 +444,12 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       { ad: "saymayaDevam", yap: async (x) => b.saymayaDevam(x, await tazeSayim({ bitir: true })), ret: { personel: b.STOK_ONAY_YOK, subesiz: b.STOK_SUBESIZ, baska: b.BELGE_YOK } },
       { ad: "belgeyiIptalEt", yap: async (x) => b.belgeyiIptalEt(x, await tazeSayim(), IPTAL), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK } },
       { ad: "belgeyiGeriCek", yap: async (x) => b.belgeyiGeriCek(x, await tazeFis(MAL_KABUL, { tamamla: true }), IPTAL), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK } },
+    ],
+    // ✓ hücre asıl yöneticidir (kisi.ana); öteki yöneticinin reddi tests/sayim-silme-db.test.ts'te
+    "sayim-sil": [
+      { ad: "sayimiSil", yap: async (x) => sl.sayimiSil(x, await bitenSayim()), ret: { mudur: yalnizAsilYonetici("sayimSilme"), ...STOK(b.STOK_ONAY_YOK), baska: yalnizAsilYonetici("sayimSilme") } },
+      { ad: "sayimiGeriAl", yap: async (x) => sl.sayimiGeriAl(x, await bitenSayim(true)), ret: { mudur: yalnizAsilYonetici("sayimSilme"), ...STOK(b.STOK_ONAY_YOK), baska: yalnizAsilYonetici("sayimSilme") } },
+      { ad: "silinenSayimlar", yap: (x) => sl.silinenSayimlar(x, "nairobi"), ret: { mudur: yalnizAsilYonetici("sayimSilme"), ...STOK(b.STOK_ONAY_YOK), baska: yalnizAsilYonetici("sayimSilme") } },
     ],
     "dosyadan-acilis": [
       { ad: "sayimDosyalari", yap: async (x) => sd.sayimDosyalari(x, "nairobi", await tazeSayim({ acilis: true })), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.STOK_BASKA_SUBE } },
@@ -1143,6 +1159,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "acilis-isareti": ["acilisOlarakIsaretle"],
       beklenen: ["farkListesi"],
       onay: ["sayimiOnayla", "saymayaDevam", "belgeyiIptalEt", "belgeyiGeriCek"],
+      "sayim-sil": ["sayimiSil", "sayimiGeriAl", "silinenSayimlar"],
       "dosyadan-acilis": ["sayimDosyalari", "sayimDosyasiOnizle"],
       "mal-kabul-yaz": ["belgeAc (mal kabul)", "okutmalariYaz (mal kabul)", "belgeyiTamamla (mal kabul)", "tamamlamaOnizlemesi", "ayniBelgeNoluMalKabuller", "malKabulDosyalari", "malKabulDosyasiOnizle"],
       "cikis-yaz": ["belgeAc (çıkış)", "okutmalariYaz (çıkış)"],

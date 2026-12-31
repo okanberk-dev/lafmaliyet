@@ -361,6 +361,8 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/stok-belgesi.ts#stokIptalOzeti": "sube",
   "src/server/actions/stok-belgesi.ts#stokBelgesiniIptalEt": "sube",
   "src/server/actions/stok-belgesi.ts#stokBelgesiniGeriCek": "sube",
+  "src/server/actions/stok-belgesi.ts#stokSayiminiSil": "sube",
+  "src/server/actions/stok-belgesi.ts#stokSayiminiGeriAl": "sube",
   "src/server/actions/stok-belgesi.ts#stokBelgeleriniListele": "sube",
   "src/server/actions/stok-belgesi.ts#stokBelgesiniGetir": "sube",
   "src/server/actions/stok-belgesi.ts#stokSayimCihazlari": "sube",

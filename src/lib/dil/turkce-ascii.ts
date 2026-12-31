@@ -4,7 +4,7 @@
 export const TURKCE_ASCII: ReadonlySet<string> = new Set(
   `
 abonelik acele acil ada aday adda adedi adedin adedine adedini adedinin adediyle adet adetiyle adetle adetler
-adetleri adetlerin adetleriyle adetten adisyon adisyona adisyonda adisyondaki adisyondan adisyonlar
+adetleri adetlerin adetlerini adetleriyle adetten adisyon adisyona adisyonda adisyondaki adisyondan adisyonlar
 adisyonlarda adisyonlardan adisyonu adisyonun adisyonunu adla adlar adlarla adres adrese adresi adresin
 adresinde adresinden adresine adresini adresinizi adresle adresler adreslere adresleri adreslerin adreslerine
 adreslerinin adresli adreste adresten afiyet aidat aileye ait aittir ajan aktar aktarma aktarmada aktarmadan

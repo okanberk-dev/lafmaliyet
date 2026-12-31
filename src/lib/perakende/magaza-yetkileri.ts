@@ -209,6 +209,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yetenek: ["stok.onay"],
     eylemler: ["stokSayiminiOnayla", "stokSayimBelgesiniYanitla", "stokSaymayaDevam", "stokIptalOzeti", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
   },
+  { id: "sayim-sil", tur: "eylem", ad: "Biten sayımı sil, 30 gün içinde geri al", yetenek: ["stok.onay"], yalnizYonetici: true, eylemler: ["stokSayiminiSil", "stokSayiminiGeriAl"], not: { yonetici: "yalnız asıl yönetici" } },
   {
     id: "dosyadan-acilis",
     tur: "eylem",
