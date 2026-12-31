@@ -100,6 +100,13 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: "2026-11-22" }, updatedBy: "test" });
     const buAy = todayTR().slice(0, 7);
     await db.insert(s.stockCounts).values([-2, -1].map((n) => ({ month: shiftMonth(buAy, n), ingredientId: kakao.id, qty: 900, branchId: "tuzla" })));
+    // Kontrol listesi: gün boyu açık, bir maddesi kaldırılmış (§ 2.8)
+    const [liste] = await db.insert(s.checklistTemplates).values({ name: "Morning", branchId: "tuzla", opensAt: "08:00", dueAt: "20:00", activeFrom: new Date("2026-12-01T06:00:00Z") }).returning();
+    await db.insert(s.checklistItems).values([
+      { templateId: liste.id, label: "Milk fridge", type: "number", unit: "°C", min: 1, max: 5, sortOrder: 1 },
+      { templateId: liste.id, label: "Floor swept", sortOrder: 2 },
+      { templateId: liste.id, label: "Old scale", sortOrder: 3, active: false },
+    ]);
     await db.insert(s.staff).values({ branchId: "tuzla", name: "Dana Kay", netSalary: 28_000, startMonth: "2026-01", sortOrder: 1 });
   });
 
@@ -169,6 +176,24 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     ["bulgu_yaz", { baslik: "Till gap", ayrinti: "Second week" }],
     ["bulgu_yaz", { bulgu: "Till gap", bolum: "Kasa", ayrinti: "Third week" }],
     ["bulgu_cozuldu", { bulgu: "Till gap", cozuldu: true }],
+    // Kontrol listeleri, karaoke sayacı ve kişisel hatırlatıcı (T25, § 2.8)
+    ["kontrol_maddesi_yanitla", { madde: "Milk fridge", deger: 4 }],
+    ["kontrol_maddesi_yanitla", { madde: "Milk fridge", deger: 9, aciklama: "Door left open" }],
+    ["kontrol_maddesi_yanitla", { madde: "Floor swept", durum: "sorun", aciklama: "Spill by the door" }],
+    ["kontrol_listesi_ac", { ad: "Evening", acilis: "19:00", bitis: "23:00", gunler: [1, 5], sube: "bütün şubeler" }],
+    ["kontrol_listesi_duzenle", { liste: "Morning", bitis: "19:30", personel: false, gunler: [1, 2, 3, 4, 5, 6] }],
+    ["kontrol_maddesi_kaydet", { liste: "Morning", ad: "Ice maker", tur: "olcum", birim: "°C", enCok: -2, bolum: "Cold" }],
+    ["kontrol_maddesi_kaydet", { liste: "Morning", madde: "Floor swept", ipucu: "Under the bar too", zorunlu: false }],
+    ["kontrol_maddesi_tasi", { liste: "Morning", madde: "Milk fridge", yon: "asagi" }],
+    ["kontrol_maddesi_geri_ekle", { liste: "Morning", madde: "Old scale" }],
+    ["kontrol_listesi_etkinlik", { liste: "Morning", etkin: false }],
+    ["karaoke_sayaci_baslat", { sure: 60, kisi: 5 }],
+    ["karaoke_uzat", { sure: 15 }],
+    ["karaoke_bitir", {}],
+    ["hatirlaticim_kaydet", { baslik: "Call the plumber", tarih: addDays(todayTR(), 4), saat: "10:00", tekrar: "aylik", aciklama: "Sink leaks" }],
+    ["hatirlaticim_kaydet", { hatirlatici: "Call the plumber", tarih: addDays(todayTR(), 5), ses: "yok" }],
+    ["hatirlaticim_ertele", { hatirlatici: "Call the plumber", kadar: "gun" }],
+    ["hatirlaticim_tamamla", { hatirlatici: "Call the plumber" }],
   ];
 
   for (const [i, [ad, girdi]] of ISLER.entries())

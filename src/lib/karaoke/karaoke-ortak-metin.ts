@@ -201,6 +201,9 @@ export const karaokeOrtakMetin = katalog("karaoke ortak", {
     siteIcinEksikYanit: (month: string | number) => `Site ${month} için eksik yanıt verdi`,
     // karaoke/timer.ts
     oturumBulunamadi: "Oturum bulunamadı",
+    /** Asistanın kartı: yazarken bakılır */
+    kartDegisti: "Karaoke oturumu bu arada değişti; kartı yeniden isteyin.",
+    odaDolu: "Odada bu arada bir oturum başladı; önce onu bitirin ya da uzatın.",
     adAlani: "ad",
     telefonAlani: "telefon",
     ePostaAlani: "e-posta",
@@ -408,6 +411,8 @@ export const karaokeOrtakMetin = katalog("karaoke ortak", {
     siteninYanitiOkunamadi: "The website’s answer couldn’t be read",
     siteIcinEksikYanit: (month) => `The website gave an incomplete answer for ${month}`,
     oturumBulunamadi: "The session wasn’t found",
+    kartDegisti: "The karaoke session changed in the meantime; ask for the card again.",
+    odaDolu: "A session started in the room in the meantime; end it or extend it first.",
     adAlani: "name",
     telefonAlani: "phone",
     ePostaAlani: "email",

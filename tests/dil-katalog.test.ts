@@ -248,6 +248,9 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "giderHata.degisikligiGeriAlindiOAydan()",
   "giderKartMetin.gider.itibaren()",
   "giderKartMetin.bitir.uyari()",
+  // Değişken kontrol maddesinin adı
+  "gunlukKartMetin.yanit.foto()",
+  "gunlukKartMetin.madde.tasiBaslik()",
   "ayDegeriMetin.geriyeDonmezAyindaSurum()",
   // Ayın adı ya da günlerin aralığı
   "aySonuKartMetin.zararBaslik()",

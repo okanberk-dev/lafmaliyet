@@ -35,6 +35,7 @@ Böyle bir iş çıkınca yapılmaz: buraya bir satır eklenir; mantıklı bir k
 | Silinenler'deki şubeyi 30 gün dolunca kendiliğinden kalıcı silmek | Canlı veriyi geri alınamaz biçimde kendiliğinden silen gece işi olurdu; sahibin kuralı geri alınamayan canlı veri silmeyi sahibin kendi onayına bağlıyor | 30 gün dolunca Silinenler "kalıcı silinebilir" der; kalıcı silmeyi asıl yönetici şubenin adını yazarak yapar (dolmadan da aynı onayla) | 17 Ara 2026 |
 | Asıl yöneticinin e-postasını ekrandan değiştirilebilir yapmak | Asıl yönetici yetkisi o adrese bağlı (`LADMIN_ANA_ADMIN`): ekrandan değişince yetki düşer, adres de başka hesaba verilemez; kilit bir güvenlik çapası | Kilit kaldı; ekran nedenini söyler, yol docs/DEPLOY.md'de (betikle hesabın adresi, sonra Vercel'de değişken ve yeniden yayın) | 17 Ara 2026 |
 | Asistana "eski kasaya işlendi" kartı yapmak (`kasaya_islendi`) | O işaret AsilPOS'un yerini aldığı eski kasanın işi; fiyatın eski kasada gerçekten değiştiğini asistan göremez, yalnız söyleneni yazardı | Yapılmadı; işaret isteyen Ürünler sayfasından koyar, AsilPOS'ta fiyat zaten kendiliğinden gider | 30 Ara 2026 |
+| Asistana özel gün (bayram, etkinlik) kaydetme kartı yapmak (`ozel_gun_kaydet`) | Özel günler ekranı 4 Aralık 2026'da kaldırıldı; kayıt Bugün'de ve zilde görünür ama onu düzeltecek ya da silecek ekran yok, asistan da silmez: kartın açtığı yanlış not kalırdı | Yapılmadı; kapalı gün Kasa ekranından işaretlenir | 31 Ara 2026 |
 
 ## 2. Mantıksızdı, şöyle yapıldı
 

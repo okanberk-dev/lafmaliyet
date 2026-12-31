@@ -44,7 +44,7 @@ import { addExtraMinutes, MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
 import { pushNoShow } from "@/server/karaoke/no-show-push";
 import { cancelKaraokeReminder, findDeskExternalId, scheduleKaraokeReminder } from "@/server/karaoke/reminders";
 import { ensureKaraokeFresh, syncKaraoke } from "@/server/karaoke/sync";
-import { endKaraokeCore, markNoShowCore, proposeKaraokeDelete, removeKaraokeTimerCore, reopenKaraokeCore, reviewKaraokeDeleteCore, undoNoShowCore } from "@/server/karaoke/timer";
+import { endKaraokeCore, markNoShowCore, proposeKaraokeDelete, removeKaraokeTimerCore, reopenKaraokeCore, reviewKaraokeDeleteCore, runningInRoom, undoNoShowCore } from "@/server/karaoke/timer";
 import { pushDecision, pushNewRequest } from "@/server/staff-requests/push";
 
 import { logActivity } from "./log";
@@ -78,7 +78,12 @@ const timerSchema = z.object({
   guests: z.number().int().min(1).max(100).nullish(),
   /** Çakışma soruldu, personel "yine de" dedi */
   force: z.boolean().optional(),
+  /** Asistanın kartı (docs/ASISTAN-ISLEMLER.md § 2.8): odada bu arada oturum başladıysa sayaç açılmaz. Ekran göndermez */
+  tek: z.literal(true).optional(),
 });
+
+/** Asistanın kartının gördüğü oturum; değiştiyse yazılmaz. Ekran göndermez */
+const zGorulen = z.object({ startsAt: z.string(), endsAt: z.string(), extraMinutes: z.number().int(), endedAt: z.string().nullable() }).optional();
 
 /** Çakışma denetiminden önce kopya en çok bu kadar eski olabilir; daha eskiyse site sorulur */
 const CONFLICT_FRESH_MS = 3 * 60_000;
@@ -148,21 +153,26 @@ export async function startKaraokeTimer(input: z.input<typeof timerSchema>): Pro
       const conflict = await siteConflict({ start: now.getTime(), end: now.getTime() + data.minutes * 60_000 }, "start");
       if (conflict) return { conflict };
     }
-    const db = getDb();
-    const [row] = await db
-      .insert(s.karaokeSessions)
-      .values({
-        source: "panel",
-        date: trClock(now.getTime()).date,
-        startsAt: now,
-        endsAt: new Date(now.getTime() + data.minutes * 60_000),
-        guests: data.guests ?? null,
-        customerName: data.label,
-        status: "confirmed",
-        paymentStatus: "none",
-        createdBy: me.name,
-      })
-      .returning({ id: s.karaokeSessions.id });
+    const [row] = await getDb().transaction(async (tx) => {
+      if (data.tek) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext('karaoke_sessions'))`);
+        if ((await runningInRoom(tx, 0, now)).length) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.odaDolu));
+      }
+      return tx
+        .insert(s.karaokeSessions)
+        .values({
+          source: "panel",
+          date: trClock(now.getTime()).date,
+          startsAt: now,
+          endsAt: new Date(now.getTime() + data.minutes * 60_000),
+          guests: data.guests ?? null,
+          customerName: data.label,
+          status: "confirmed",
+          paymentStatus: "none",
+          createdBy: me.name,
+        })
+        .returning({ id: s.karaokeSessions.id });
+    });
     await bumpKaraokeVersion();
     await logActivity(
       me,
@@ -182,7 +192,7 @@ export async function startKaraokeTimer(input: z.input<typeof timerSchema>): Pro
 export async function extendKaraokeSession(
   id: number,
   minutes: number,
-  opts: { force?: boolean } = {},
+  opts: { force?: boolean; gorulen?: z.input<typeof zGorulen> } = {},
 ): Promise<ActionResult<{ extraMinutes: number; conflict?: undefined } | { extraMinutes?: undefined; conflict: OverlapConflict }>> {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
@@ -190,6 +200,7 @@ export async function extendKaraokeSession(
     const sid = zId.parse(id);
     const add = z.number().int().min(5).max(240).parse(minutes);
     const force = z.boolean().optional().parse(opts?.force);
+    const gorulen = zGorulen.parse(opts?.gorulen);
     const db = getDb();
     const [row] = await db.select().from(s.karaokeSessions).where(eq(s.karaokeSessions.id, sid)).limit(1);
     if (!row) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.oturumBulunamadiSayfayiYenileyin));
@@ -202,7 +213,8 @@ export async function extendKaraokeSession(
       const conflict = await siteConflict(extensionWindow(toSessionDTO(row, { admin: false }), add), "extend", row.id);
       if (conflict) return { conflict };
     }
-    const done = await addExtraMinutes(db, sid, add);
+    const done = await addExtraMinutes(db, sid, add, new Date(), gorulen);
+    if (!done && gorulen) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.kartDegisti));
     if (!done) {
       // Arada silindi, iptal edildi, "Gelmedi" işaretlendi ya da başka bir cihazın uzatmasıyla 12 saati geçti
       const [cur] = await db.select().from(s.karaokeSessions).where(eq(s.karaokeSessions.id, sid)).limit(1);
@@ -222,12 +234,12 @@ export async function extendKaraokeSession(
  * Bitir: süre dolunca "haber verdim" (alarm susar) ya da erken bitirme. Alarm başka cihazda susturulduysa da bir
  * sonraki kontrolde orada da susar. Zaten bitmişse bir şey yapmaz. İşlem geçmişine planlanan bitişle yazılır (E-65).
  */
-export async function endKaraokeSession(id: number) {
+export async function endKaraokeSession(id: number, gorulen?: z.input<typeof zGorulen>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
-    const row = await endKaraokeCore(getDb(), me, sid);
+    const row = await endKaraokeCore(getDb(), me, sid, new Date(), zGorulen.parse(gorulen));
     if (row) refresh();
     return null;
   });
@@ -237,12 +249,12 @@ export async function endKaraokeSession(id: number) {
  * "Bitti"yi geri al (yanlışlıkla bitirildi): iptal edilmiş ya da süresi dolmuş oturum açılmaz; kimin bitirdiği işlem
  * geçmişine yazılır (E-65)
  */
-export async function reopenKaraokeSession(id: number) {
+export async function reopenKaraokeSession(id: number, gorulen?: z.input<typeof zGorulen>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
     await assertKaraokeBranch(me);
     const sid = zId.parse(id);
-    await reopenKaraokeCore(getDb(), me, sid);
+    await reopenKaraokeCore(getDb(), me, sid, new Date(), zGorulen.parse(gorulen));
     refresh();
     return null;
   });

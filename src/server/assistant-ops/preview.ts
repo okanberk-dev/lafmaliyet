@@ -169,6 +169,7 @@ import { hammaddeBul, hatirlaticiSubesi, kapaliAy, latestDay, monthOf, NO_CHANGE
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
 import { expenseBranch, isletmeGeneliMi, type NameQuestion, optionHits, optionTexts, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
 import { STOK_VE_TUTARLILIK } from "./stok-onizleme";
+import { GUNLUK_ISLER } from "./gunluk-onizleme";
 import { faturaSubesiOku, zFaturaSubesi } from "./stok-okuma";
 import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
@@ -4436,6 +4437,8 @@ const ONIZLEMELER: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   ...NAKIT_VE_GIDER,
   // Kritik eşik, "Alım yok (0)" ve bulgular (T25, § 2.7)
   ...STOK_VE_TUTARLILIK,
+  // Kontrol listeleri, karaoke sayacı ve kişisel hatırlatıcı (T25, § 2.8)
+  ...GUNLUK_ISLER,
 };
 
 /** İşlem adı → önizleme (her işlem: kendi bağımsız değişken ve önceki değer şemasıyla), para kapısından geçerek */

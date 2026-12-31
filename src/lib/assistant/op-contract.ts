@@ -143,6 +143,21 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   alim_yok_isaretle: { risk: "orta", scope: "isletme", roles: ADMIN, action: "consistency.ts:setNoPurchase", undo: "kart", money: false },
   bulgu_yaz: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "consistency.ts:saveFinding", undo: "kart", money: false },
   bulgu_cozuldu: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "consistency.ts:setFindingResolved", undo: "kart", money: false },
+  // T25, § 2.8: kontrol listeleri, karaoke sayacı, kişisel hatırlatıcı. Müdür ekranda yaptığını yapar; liste düzenlemek yöneticinin.
+  // Yeni maddenin ve ilk yanıtı sorun olan maddenin geri alması ekrandan
+  kontrol_maddesi_yanitla: { risk: "orta", scope: "sube", roles: MANAGER, action: "checklists.ts:answerChecklistItem", undo: "kart", money: false },
+  kontrol_listesi_ac: { risk: "orta", scope: "sube", roles: ADMIN, action: "checklists.ts:createChecklistTemplate", undo: "kart", money: false },
+  kontrol_listesi_duzenle: { risk: "orta", scope: "sube", roles: ADMIN, action: "checklists.ts:updateChecklistTemplate", undo: "kart", money: false },
+  kontrol_listesi_etkinlik: { risk: "orta", scope: "sube", roles: ADMIN, action: "checklists.ts:setChecklistTemplateActive", undo: "kart", money: false },
+  kontrol_maddesi_kaydet: { risk: "orta", scope: "sube", roles: ADMIN, action: "checklists.ts:saveChecklistItem", undo: "kart", money: false },
+  kontrol_maddesi_tasi: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "checklists.ts:moveChecklistItem", undo: "kart", money: false },
+  kontrol_maddesi_geri_ekle: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "checklists.ts:setChecklistItemActive", undo: "ekran", money: false },
+  karaoke_sayaci_baslat: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "karaoke.ts:startKaraokeTimer", undo: "kart", money: false },
+  karaoke_uzat: { risk: "orta", scope: "sube", roles: MANAGER, action: "karaoke.ts:extendKaraokeSession", undo: "ekran", money: false },
+  karaoke_bitir: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "karaoke.ts:endKaraokeSession", undo: "kart", money: false },
+  hatirlaticim_kaydet: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "user-reminders.ts:saveUserReminder", undo: "kart", money: false },
+  hatirlaticim_tamamla: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "user-reminders.ts:completeUserReminder", undo: "kart", money: false },
+  hatirlaticim_ertele: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "user-reminders.ts:postponeUserReminder", undo: "kart", money: false },
 };
 
 /** Rol bu işlemin kartını açıp onaylayabilir mi (sözleşmenin `roles`'u; personel ve tanınmayan rol hiçbirinde) */

@@ -137,6 +137,19 @@ export async function senaryoTohumu(db: DB): Promise<Tohum> {
   await db.insert(s.cashReports).values({ date: "2026-12-16", branchId: "tuzla", zNo: "0101", receipts: 40, zTotal: 6000, cash: 2000, card: 4000, openingCash: 500, countedCash: 2500, submittedByName: "Ayşe", emailStatus: "failed" });
   await saveCashSettings({ emailEnabled: true, recipients: ["kasa@ornek.test"] }, "tuzla");
 
+  // Kontrol listeleri, süresi dolmuş karaoke oturumu ve kişisel hatırlatıcılar (§ 2.8)
+  const [acilis] = await db.insert(s.checklistTemplates).values({ name: "Açılış", branchId: "tuzla", opensAt: "08:00", dueAt: "20:00", activeFrom: once(10) }).returning();
+  await db.insert(s.checklistItems).values([
+    { templateId: acilis.id, label: "Süt dolabı", type: "number", section: "Soğuk", unit: "°C", min: 1, max: 5, sortOrder: 1 },
+    { templateId: acilis.id, label: "Meyve dolabı", type: "number", section: "Soğuk", unit: "°C", min: 1, max: 5, sortOrder: 2 },
+    { templateId: acilis.id, label: "Zemin silindi", sortOrder: 3 },
+    { templateId: acilis.id, label: "Eski terazi", active: false, sortOrder: 4 },
+  ]);
+  const saatte = (saat: string) => new Date(`${SENARYO_GUNU}T${saat}:00+03:00`);
+  await db.insert(s.karaokeSessions).values({ source: "panel", date: SENARYO_GUNU, startsAt: saatte("10:30"), endsAt: saatte("11:50"), customerName: "Misafir" });
+  const kisisel = (userId: number, title: string) => ({ userId, title, dueDate: "2026-12-22", dueTime: "10:00", anchorDate: "2026-12-22", anchorTime: "10:00", repeat: "monthly" as const });
+  await db.insert(s.userReminders).values([kisisel(kisi.admin, "Fırın bakımı"), kisisel(kisi.manager, "Filtre değişimi")]);
+
   // Kasım 2026 kapalı; sitenin menü anlık görüntüsü
   await db.insert(s.integrationState).values([
     { key: "donem.kapali", value: { months: { "2026-11": { at: once(5).toISOString(), by: "Ali" } } } },

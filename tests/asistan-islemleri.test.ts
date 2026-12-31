@@ -55,7 +55,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 66);
+  assert.equal(OP_SPECS.length, 79);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -144,6 +144,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     // Nakit planı, ay kaydı, gider ve kasa e-postası (T25 2. bölüm); kaydı silen deleteFixedExpense ve deleteInvestment yok
     "cash-plan": ["saveCashBalance", "saveCashPlanExcluded"],
     "cash-report": ["resendCashReportEmail"],
+    // Kontrol listeleri (T25, § 2.8): listeyi silen deleteChecklistTemplate yok
+    checklists: ["answerChecklistItem", "createChecklistTemplate", "moveChecklistItem", "saveChecklistItem", "setChecklistItemActive", "setChecklistTemplateActive", "updateChecklistTemplate"],
     commission: ["saveChannelMonth"],
     // Alım yok ve bulgular (T25 3. bölüm); bulguyu silen deleteFinding ve alımı elle yazan setPurchaseQty yok
     consistency: ["saveFinding", "setFindingResolved", "setNoPurchase"],
@@ -153,6 +155,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     ingredients: ["saveIngredient", "setIngredientActive", "setIngredientEstimate", "updateIngredientPrice"],
     "invoice-readings": ["readHoldInvoice"],
     invoices: ["confirmInvoices", "restoreInvoicePayment", "setInvoiceBranch", "setInvoiceCategory", "setInvoicePayment"],
+    // Sayaç (T25): siteye yazan addDeskKaraoke, gelmedi ve silme yok
+    karaoke: ["endKaraokeSession", "extendKaraokeSession", "reopenKaraokeSession", "startKaraokeTimer"],
     log: ["logActivity"],
     "menu-status": ["holdSoldOut", "setSoldOut"],
     parasut: ["ignoreProduct", "saveProductLink", "unignoreProduct"],
@@ -169,6 +173,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     stock: ["saveStockCounts"],
     "stock-estimate": ["saveStockThreshold"],
     "stok-girisi": ["addStockEntries"],
+    // Kişinin kendi hatırlatıcısı (T25): silen deleteUserReminder yok
+    "user-reminders": ["completeUserReminder", "postponeUserReminder", "restoreUserReminder", "saveUserReminder"],
     vardiya: ["saveShiftWeekAction"],
     waste: ["addWasteEntry"],
   });
@@ -198,6 +204,10 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   // sunucunun denetlediği plandan: tests/asistan-fis.test.ts)
   assert.match(apply, /cashOut: null,/);
   assert.match(apply, /photoId: null,/);
+  // Sayaç çakışmayı zorlamaz; madde yalnız geri eklenir; kişisel hatırlatıcı başkasına kurulmaz
+  assert.doesNotMatch(apply, /\bforce:|forUserId/);
+  assert.match(apply, /setChecklistItemActive\(args\.id, true, before\)/);
+  assert.equal((apply.match(/\bsetChecklistItemActive\(/g) ?? []).length, 1);
   // Kişisel sırlar ve öteki ayarlar araç listesinde yok
   for (const bad of ["saveParasutSettings", "savePayrollSettings", "saveStockValuationStart", "saveCalcRuleVersion", "createAccessLink", "prepareBackupDownload", "changePasswordAction", "saveStaff", "saveRecipe", "saveInvoice("]) {
     for (const f of readdirSync(join(ROOT, dir))) assert.equal(code(`${dir}/${f}`).includes(bad), false, `${f}: ${bad}`);
@@ -213,7 +223,7 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
 
 test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın sunucu eyleminde", () => {
   // Plan tarafı (sohbet ucunun çağırdıkları) eylem içe aktarmaz
-  for (const f of ["plan.ts", "preview.ts", "gider-onizleme.ts", "gider-okuma.ts", "stok-onizleme.ts", "stok-okuma.ts", "onizleme-ortak.ts", "store.ts", "resolve.ts", "types.ts"]) {
+  for (const f of ["plan.ts", "preview.ts", "gider-onizleme.ts", "gider-okuma.ts", "stok-onizleme.ts", "stok-okuma.ts", "gunluk-onizleme.ts", "gunluk-okuma.ts", "onizleme-ortak.ts", "store.ts", "resolve.ts", "types.ts"]) {
     const src = read(`src/server/assistant-ops/${f}`);
     assert.doesNotMatch(src, /from "@\/server\/actions\/(?!util")/, f);
     assert.doesNotMatch(src, /from "\.\/(apply|confirm)"/, f);

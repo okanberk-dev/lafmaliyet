@@ -564,6 +564,21 @@ export interface WriteDeps {
   photos: boolean;
   /** Fotoğrafı yanıta bağlar, aynı işlemde (src/server/storage/photos.ts keepPhoto) */
   linkPhoto(photoId: number, until: Date, tx: Tx): Promise<void>;
+  /**
+   * Asistanın kartı (docs/ASISTAN-ISLEMLER.md § 2.8). `gorulen`: kartın gördüğü madde ve yanıt; kayıt kilitliyken ondan
+   * farklıysa yazılmaz. `geri`: kişi kendi kartını geri alıyor; önceki yanıt kimin ve hangi anın yanıtıysa öyle döner
+   */
+  kart?: { gorulen: GorulenYanit; geri?: true };
+}
+
+export interface GorulenYanit {
+  madde: Pick<ChecklistItemSnap, "label" | "type" | "unit" | "min" | "max">;
+  yanit: Pick<AnswerContent, "status" | "value" | "textValue" | "note"> | null;
+}
+
+function gorulenMi(g: GorulenYanit, item: ChecklistItemSnap, prev: AnswerContent | null): boolean {
+  const madde = item.label === g.madde.label && item.type === g.madde.type && item.unit === g.madde.unit && item.min === g.madde.min && item.max === g.madde.max;
+  return madde && (prev && g.yanit ? sameAnswer({ ...prev, photoId: null }, { ...g.yanit, photoId: null }) : prev === null && g.yanit === null);
 }
 
 interface Me {
@@ -675,6 +690,7 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
       .where(and(eq(a.runId, run.id), eq(a.itemId, item.id)))
       .limit(1);
     const prev = prevRow ? answerLite(prevRow) : null;
+    if (deps.kart && !gorulenMi(deps.kart.gorulen, item, prev)) throw new ChecklistError(dilli(listeMetin, (m) => m.yanitDegisti), 409);
     const runRef = { id: run.id, name: run.name, date: run.date, branchId: run.branchId };
 
     // Yeni hâl
@@ -735,6 +751,9 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
         changed = true;
       }
     } else if (!prev || !sameAnswer(prev, next)) {
+      // Geri al: yanlış işaret silinir, önceki yanıt sahibiyle ve saatiyle döner; kartın yazdığı sorunsa sürümlerde kalır
+      const eski = deps.kart?.geri && prev && prevRow!.answeredBy === me.id ? prev.history.at(-1) : undefined;
+      const donen = eski && sameAnswer({ ...eski, photoId: null }, next) ? eski : null;
       const values = {
         status: next.status,
         value: next.value,
@@ -742,10 +761,10 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
         note: next.note,
         photoId: next.photoId,
         photoAt: next.photoAt,
-        history: nextVersions(prev, next),
-        answeredBy: me.id,
-        answeredByName: me.name,
-        answeredAt: now,
+        history: donen && prev!.status === "ok" ? prev!.history.slice(0, -1) : nextVersions(prev, next),
+        answeredBy: donen ? null : me.id,
+        answeredByName: donen?.by ?? me.name,
+        answeredAt: donen ? new Date(donen.at) : now,
       };
       const [row] = prev
         ? await tx.update(a).set(values).where(eq(a.id, prev.id)).returning()

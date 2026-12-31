@@ -12,7 +12,7 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 66 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 79 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
 `harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`,
 `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18), `sayim_miktari`, `aylik_ayar_degistir` (§ 1.19),
@@ -23,9 +23,11 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 `hammadde_bilgisi_duzenle`, `hammadde_ac`, `fiyat_onerisini_onayla`, `fiyat_onerisini_reddet`, `fiyat_kararini_geri_al`, `fatura_okut`,
 `parasut_hammadde_degil` (§ 2.2), `nakit_bakiye`, `nakit_tahmin_kalemi`, `hakedis_ay_kaydi`, `gelir_gider_hucresi`, `ay_notu`, `sabit_gider_kaydet`,
 `sabit_gider_bitir`, `yatirim_kaydi`, `kasa_epostasini_yeniden_gonder` (§ 2.6), `kritik_stok_esigi`, `faturanin_geldigi_sube`,
-`alim_yok_isaretle`, `bulgu_yaz`, `bulgu_cozuldu` (§ 2.7). Otuz beşi modelin araç listesinde on bir gruplu araçtadır: `hatirlatici_islemi`,
+`alim_yok_isaretle`, `bulgu_yaz`, `bulgu_cozuldu` (§ 2.7), `kontrol_maddesi_yanitla`, `kontrol_listesi_ac`, `kontrol_listesi_duzenle`,
+`kontrol_listesi_etkinlik`, `kontrol_maddesi_kaydet`, `kontrol_maddesi_tasi`, `kontrol_maddesi_geri_ekle`, `karaoke_sayaci_baslat`, `karaoke_uzat`,
+`karaoke_bitir`, `hatirlaticim_kaydet`, `hatirlaticim_tamamla`, `hatirlaticim_ertele` (§ 2.8). Kırk yedisi modelin araç listesinde on dört gruplu araçtadır: `hatirlatici_islemi`,
 `fatura_islemi`, `kasa_satiri_islemi`, `faturasiz_alim_islemi`, `urun_islemi`, `hammadde_islemi`, `fiyat_onerisi_islemi`, `nakit_plani_islemi`,
-`ay_islemi`, `giderler_islemi`, `bulgu_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
+`ay_islemi`, `giderler_islemi`, `bulgu_islemi`, `kontrol_listesi_islemi`, `karaoke_islemi`, `hatirlaticim_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
 `stok_donemi`, `stok_hareketleri`. Bir de kişinin tercihini hafızasına yazan `hafiza_ekle` (§ 1.21): panelin verisine dokunmadığı
@@ -48,6 +50,7 @@ Doğrulanan dayanaklar:
 | Var olan hatırlatıcı, fatura ve kasadan alım kartlarının okuyucuları ve metinleri (§ 2.4, salt okur) | `src/server/assistant-ops/odemeler.ts`, `src/lib/assistant/odeme-kart-metin.ts` |
 | Nakit planı, ay kaydı, sabit gider, yatırım ve kasa e-postası kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.6, salt okur) | `src/server/assistant-ops/gider-okuma.ts`, `gider-onizleme.ts`, `src/lib/assistant/gider-kart-metin.ts` |
 | Kritik eşik, faturanın şubesi, alım yok ve bulgu kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.7, salt okur; faturanınki `preview.ts`'te) | `src/server/assistant-ops/stok-okuma.ts`, `stok-onizleme.ts`, `src/lib/assistant/stok-kart-metin.ts` |
+| Kontrol listesi, karaoke ve kişisel hatırlatıcı kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.8, salt okur) | `src/server/assistant-ops/gunluk-okuma.ts`, `gunluk-onizleme.ts`, `src/lib/assistant/gunluk-kart-metin.ts` |
 | Önizlemelerin ortak yardımcıları (metin, tarih, para, şube, kapalı ay, hammadde bulma) | `src/server/assistant-ops/onizleme-ortak.ts` |
 | Sabit gider kaydının karşılaştırılan biçimi (§ 2.6, saf) | `src/lib/sabit-gider-kaydi.ts` |
 | İşlem sözleşmesinin üst bilgisi (risk, kapsam, roller, eylem, geri alma, para etkisi) ve para etkisinin yazımı (§ 1.14) | `src/lib/assistant/op-contract.ts` |
@@ -559,8 +562,10 @@ değişmez). Var olan kartların davranışı ve yöneticinin kartları değişm
   menünün ortasında "Asistan"; sondaki Zayi çekmecede ve Bugün'ün satırında kalır). Müdüre açılan işlemler tek tek seçildi:
   rolünün ekranda zaten yaptığı, şubeye özgü ve tutar yazmayan işler, sözleşmenin `roles`'unda (`op-contract.ts` › `MANAGER`):
   `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt` (`vardiya.yaz`), `zayi_ikram_ekle`
-  ve `sayim_miktari` (`kayit.yaz`). Öteki bütün işlemler (fiyat, ödeme, kasadan çıkan, harcama, personel, ayar, reçete,
-  hatırlatıcı, Tükendi…) yalnız yöneticinin: `requireAdmin` isteyen eylem müdürde zaten düşerdi, müdürün listesinde hiç yok.
+  ve `sayim_miktari` (`kayit.yaz`). § 2.8 ile ekranda zaten yaptığı günlük işler de: `kontrol_maddesi_yanitla`, `karaoke_sayaci_baslat`,
+  `karaoke_uzat`, `karaoke_bitir` (`kayit.yaz`) ve kendi kişisel hatırlatıcısı: `hatirlaticim_kaydet`, `hatirlaticim_tamamla`,
+  `hatirlaticim_ertele`. Listeyi ve maddelerini düzenlemek yöneticinin. Öteki bütün işlemler (fiyat, ödeme, kasadan çıkan, harcama,
+  personel, ayar, reçete, ödeme hatırlatıcısı, Tükendi…) yalnız yöneticinin: `requireAdmin` isteyen eylem müdürde zaten düşerdi, müdürün listesinde hiç yok.
   - **Şube kilidi:** önizlemede kapsam ve şube kütüğü müdürün şubesine daralır (`plan.ts` › `roleContext`): başka şubenin
     adı verilse de bulunamaz, "Tümü" seçiliyken şube sorulmaz (kart kendi şubesinde açılır). Kartın şubesi yine denetlenir;
     onayda ve Geri al'da `confirm.ts` müdürün işlemini ve şubesini oturumdan yeniden denetler (şubesi arada değiştiyse ya da
@@ -721,16 +726,19 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 | `ay_islemi` | `hakedis`, `hucre`, `not` | hakedis_ay_kaydi, gelir_gider_hucresi, ay_notu |
 | `giderler_islemi` | `sabit_gider`, `sabit_gider_bitir`, `yatirim` | sabit_gider_kaydet, sabit_gider_bitir, yatirim_kaydi |
 | `bulgu_islemi` | `yaz`, `durum` | bulgu_yaz, bulgu_cozuldu |
+| `kontrol_listesi_islemi` | `ac`, `duzenle`, `etkinlik`, `madde`, `tasi`, `geri_ekle` | kontrol_listesi_ac, kontrol_listesi_duzenle, kontrol_listesi_etkinlik, kontrol_maddesi_kaydet, kontrol_maddesi_tasi, kontrol_maddesi_geri_ekle |
+| `karaoke_islemi` | `baslat`, `uzat`, `bitir` | karaoke_sayaci_baslat, karaoke_uzat, karaoke_bitir |
+| `hatirlaticim_islemi` | `kaydet`, `tamamla`, `ertele` | hatirlaticim_kaydet, hatirlaticim_tamamla, hatirlaticim_ertele |
 
 - **Grup yalnız araç listesindedir.** Sunucu `is` değerini ilk adımda karta çevirir (`islemeCevir`, `plan.ts`); rol, şema, önizleme,
   bayatlık, uygulama, doğrulama, Geri al, `assistant_ops.tool`, para listesi ve işlem geçmişi kartın kendi adıyladır. Çok adımlı
   planda da öyle.
 - **Kartın bilmediği alan hatadır, yok sayılmaz:** "kapat" deyip süre de veren model isteği yanlış anlamıştır; alanların listesiyle
   döner. Eksik alan kartın kendi şemasından döner.
-- Araç ancak içindeki **her** kart role açıksa listelenir (müdürün listesi değişmedi). Yüksek riskli, çift onaylı kart gruba girmez.
-- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 72 araç ve yaklaşık 89 KB (gruplar olmasa 96 araç;
-  T24'ten önce 53 araç ve 65 KB). Tavan § 2.6'nın dokuz kartıyla 83 000'den 88 000, § 2.7'nin beş kartıyla 89 500 bayta çıktı: beşin üçü var
-  olan araçlara `is` değeri oldu, bulgular (alanları hiçbir gruba uymaz) kendi aracını aldı. Strict kümesi (§ 6, 11. not) değişmedi.
+- Araç ancak içindeki **her** kart role açıksa listelenir (müdürde yalnız `karaoke_islemi` ve `hatirlaticim_islemi`). Yüksek riskli, çift onaylı kart gruba girmez.
+- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 76 araç ve yaklaşık 95 KB (gruplar olmasa 109 araç;
+  T24'ten önce 53 araç ve 65 KB). Tavan § 2.6'nın dokuz kartıyla 83 000'den 88 000, § 2.7'nin beş kartıyla 89 500, § 2.8'in on üç kartıyla 95 000 bayta çıktı: § 2.7'de beşin üçü var
+  olan araçlara `is` değeri oldu, bulgular (alanları hiçbir gruba uymaz) kendi aracını aldı; § 2.8'de on üç kart dört araç. Strict kümesi (§ 6, 11. not) değişmedi.
   Yeni kart eklenirken bu tavan bilerek yükseltilir; 96 000 baytı aşacaksa önce açıklamalar kısaltılır.
 
 ### 1.23 Değerlendirme kümesi
@@ -887,20 +895,20 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
-| `kontrol_maddesi_yanitla` (henüz yok) | checklists.ts:answerChecklistItem | Tek madde. **Fotoğraflı maddelerde (type 'photo') yasak**: değişiklik eski fotoğrafı kalıcı siler. Değer ve durumu kullanıcı söyler, asistan uydurmaz. "Hepsini Tamam yap" yasak. Aralık dışı ölçümde not zorunlu. | Liste, gün, madde, eski → yeni yanıt (Tamam, Sorun + not, değer) | op:'clear' ya da önceki yanıt | HACCP kaydı |
-| `kontrol_listesi_ac` (henüz yok) | checklists.ts:createChecklistTemplate | templateSchema | Ad, saatler, günler, şube, personel izni | kontrol_listesi_etkinlik (false) | Yok |
-| `kontrol_listesi_duzenle` (henüz yok) | checklists.ts:updateChecklistTemplate | Tam nesne, birleştirilir | Alan alan eski → yeni | Eski değerlerle aynı eylem | Yok |
-| `kontrol_listesi_etkinlik` (henüz yok) | checklists.ts:setChecklistTemplateActive | (id, bool) | Liste | Ters değer | Yok |
-| `kontrol_maddesi_kaydet` (henüz yok) | checklists.ts:saveChecklistItem | Tam nesne | Madde alanları eski → yeni, "değişiklik başlamış listeye değil sonrakilere yansır" | Eski değerlerle aynı eylem | Yok |
-| `kontrol_maddesi_tasi` (henüz yok) | checklists.ts:moveChecklistItem | (id, 'up' ya da 'down') | Madde ve yeni sırası | Ters yön | Yok |
-| `kontrol_maddesi_geri_ekle` (henüz yok) | checklists.ts:setChecklistItemActive | Yalnız (id, true) | "Listenin sonuna eklenir" | Kaldırmak (rehber) | Yok |
-| `ozel_gun_kaydet` (henüz yok) | special-days.ts:saveSpecialDay | kind ≠ 'kapali'. Kapalı olan bir günü düzenlemek de yok. Düzenlemede tam nesne. | Tür, başlık, tarihler, etki, not | Düzenleme: eski değerler. Ekleme: silmek (kullanıcı). | Yok |
-| `karaoke_sayaci_baslat` (henüz yok) | karaoke.ts:startKaraokeTimer | force **hiç verilmez**. `{conflict}` dönerse kart çakışmayı gösterir, rehbere döner. | Süre, kişi, etiket | karaoke_bitir | Yok (siteye yazmaz) |
-| `karaoke_uzat` (henüz yok) | karaoke.ts:extendKaraokeSession | force yok | Oturum, eklenecek dakika, "süre geri kısaltılamaz" | Yalnız erken bitirme | Yok |
-| `karaoke_bitir` (henüz yok) | karaoke.ts:endKaraokeSession | (id) | Oturum | karaoke_yeniden_ac (reopenKaraokeSession) | Yok |
-| `hatirlaticim_kaydet` (henüz yok) | user-reminders.ts:saveUserReminder | **Yalnız kendine**: forUserId yok. Düzenlemede tam nesne ("tamamlanan yeniden açılır" uyarısı). | Başlık, tarih, saat, tekrar, ses | Eski değerler ya da hatirlaticim_tamamla | Kişinin push hatırlatması |
-| `hatirlaticim_tamamla` (henüz yok) | user-reminders.ts:completeUserReminder | (id) | Sıradaki tarih | restoreUserReminder(id, prev) | Yok |
-| `hatirlaticim_ertele` (henüz yok) | user-reminders.ts:postponeUserReminder | (id, 'hour' ya da 'day') | Yeni zaman | restoreUserReminder(id, prev) | Yok |
+| `kontrol_maddesi_yanitla` (**var**) | checklists.ts:answerChecklistItem | Bugünün listesinde tek madde (gün yeni güne 05.30'da geçer). **Fotoğraflı maddelerde (type 'photo') yasak**: değişiklik eski fotoğrafı kalıcı siler. Değer ve durumu kullanıcı söyler, asistan uydurmaz. "Hepsini Tamam yap" yasak; bir planda bir listeden tek madde. Sorunda ve aralık dışı ölçümde not zorunlu. Müdür kendi şubesinde. | **Şube, liste, madde, olması gereken aralık, yanıt eski → yeni, not** (eski not yalnız kartta, modele gitmez); "yalnız gerçekten baktıysanız onaylayın" | Önceki yanıt, yazanı ve saatiyle; önceki yoksa op:'clear'. İlk yanıtı sorun olan madde geri alınmaz (sorun kaydı silinmez), kart söyler | HACCP kaydı |
+| `kontrol_listesi_ac` (**var**) | checklists.ts:createChecklistTemplate | templateSchema; şube ya da açıkça söylenen "bütün şubeler" ("Tümü"de sorulur), aynı ad reddedilir | **Ad, şube, saatler, günler, personel izni, açıklama**; "liste maddesiz açılır" | Liste silinmez, kapatılır (setChecklistTemplateActive) | Yok |
+| `kontrol_listesi_duzenle` (**var**) | checklists.ts:updateChecklistTemplate | Tam nesne, birleştirilir; açık / kapalı bu kartta değişmez | **Alan alan eski → yeni** | Eski değerler ve listenin eski anları (etkinlik, personele açılış) aynı eylemle | Yok |
+| `kontrol_listesi_etkinlik` (**var**) | checklists.ts:setChecklistTemplateActive | (id, bool) | **Liste, durum eski → yeni**; kapanınca Bugün'de ve bildirimlerde görünmediği | Ters değer, listenin eski anlarıyla: geçmişteki "yapılmadı"lar kaybolmaz | Yok |
+| `kontrol_maddesi_kaydet` (**var**) | checklists.ts:saveChecklistItem | Tam nesne; birim ve sınırlar yalnız ölçümde; bir listede en çok 80 madde, 40 fotoğraflı. Bu bölümde aynı adlı madde varken ikincisi açılmaz | **Madde alanları eski → yeni**, "değişiklik başlamış listeye değil sonrakilere yansır" | Düzenlemede eski değerlerle aynı eylem; yeni madde ekrandan kaldırılır | Yok |
+| `kontrol_maddesi_tasi` (**var**) | checklists.ts:moveChecklistItem | (id, 'up' ya da 'down'); kartın gördüğü bölüm sırası değiştiyse yazılmaz | **Bölüm, madde, bölümdeki sırası eski → yeni** | Ters yön, sıra hâlâ kartın bıraktığıysa | Yok |
+| `kontrol_maddesi_geri_ekle` (**var**) | checklists.ts:setChecklistItemActive | Yalnız (id, true) | "Listenin sonuna eklenir" | Kaldırmak (rehber) | Yok |
+| `ozel_gun_kaydet` (yapılmayacak: özel günlerin ekranı kalktı, kaydı düzeltecek ve silecek yer yok; MANTIKSIZLAR.md) | special-days.ts:saveSpecialDay | kind ≠ 'kapali'. Kapalı olan bir günü düzenlemek de yok. Düzenlemede tam nesne. | Tür, başlık, tarihler, etki, not | Düzenleme: eski değerler. Ekleme: silmek (kullanıcı). | Yok |
+| `karaoke_sayaci_baslat` (**var**) | karaoke.ts:startKaraokeTimer | force **hiç verilmez**: sitedeki rezervasyon, kapatılmış saat ya da odada süren oturum kartı durdurur, Karaoke ekranına yollar. Karaokenin açık olmadığı şubede açılmaz. Müdür kendi şubesinde. | **Süre, kişi, etiket**; süre onayla başlar. Misafirin adı hiçbir karta ve modele gitmez, oturum saat aralığıyla söylenir | Sayaç silinmez, bitirilir (endKaraokeSession) | Yok (siteye yazmaz) |
+| `karaoke_uzat` (**var**) | karaoke.ts:extendKaraokeSession | force yok; toplam uzatma en çok 12 saat; birden çok oturum sürüyorsa başlangıç saati sorulur | **Oturum, bitiş eski → yeni**, "süre geri kısaltılamaz" | Yalnız erken bitirme (ekrandan) | Yok |
+| `karaoke_bitir` (**var**) | karaoke.ts:endKaraokeSession | (id); süren ya da süresi dolmuş oturum | **Oturum, durum eski → yeni** | reopenKaraokeSession, süresi dolmadıysa; dolmuşsa kart söyler | Yok |
+| `hatirlaticim_kaydet` (**var**) | user-reminders.ts:saveUserReminder | **Yalnız kendine**: forUserId yok, başkasının kaydı aranmaz ve adı söylenmez. Düzenlemede tam nesne ("tamamlanan yeniden açılır" uyarısı). Geçmiş güne kurulmaz; aynı başlık ve günle ikincisi açılmaz. | **Başlık, zaman, tekrar (serinin günüyle), ses, not** (kayıtlı not yalnız kartta) | Eski değerler; yeni hatırlatıcı silinmez, tamamlandı işaretlenir | Kişinin push hatırlatması |
+| `hatirlaticim_tamamla` (**var**) | user-reminders.ts:completeUserReminder | (id); onayda kartta yazan zaman yazılır | **Başlık, zaman eski → sıradaki** (tekrarı yoksa "kapanır") | restoreUserReminder, kayıt hâlâ kartın yazdığıysa | Yok |
+| `hatirlaticim_ertele` (**var**) | user-reminders.ts:postponeUserReminder | (id, 'hour' ya da 'day'); saatsiz hatırlatıcı saatle ertelenmez. Dakika geçse de kartta yazan zaman yazılır | **Başlık, zaman eski → yeni** | restoreUserReminder, kayıt hâlâ kartın yazdığıysa | Yok |
 
 ### 2.9 Görünüm ve tazeleme (hafif kart)
 
@@ -1243,11 +1251,15 @@ listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yin
     (`gorulen`; ekran göndermez) ve satır kilidi altında karşılaştırılır. Kritik eşik sayım birimiyle birlikte karşılaştırılır: birim
     değişince aynı sayı başka miktardır. Alım yok kartı Tutarlılık'ın "Tümü" görünümünün satırına bakar (`tutarlilikSatiri`), çünkü elle
     alım işletme genelinindir; Geri al yalnız kendi yazdığı 0'ı siler. Bulgunun bölümü Türkçe saklanır, okuyanın dilinde gösterilir.
+21. **Kontrol listeleri, karaoke, kişisel hatırlatıcı (§ 2.8).** Kartın gördüğü kayıt eylemlere yine ayrı ve isteğe bağlı bir alanla gider
+    (ekran göndermez) ve satır kilidi altında karşılaştırılır. Geri al'da önceki yanıt kendi yazanı ve saatiyle, listenin etkinlik ve personele
+    açılış anları eski hâliyle döner: ekrandan ters işlem yapmak bunları yeniden yazardı. Müdürün kişisel hatırlatıcısının şubesi yoktur; kart
+    yine kendi şubesine bağlı saklanır (`ownBranch`). `sayaci_baslat`ta süren oturum denetimi yalnız kart yolunda oda kilidiyle yapılır.
 
 ## 7) Karar bekleyenler
 
 - **Kişisel hatırlatıcılar** (`user-reminders`) bilerek işlem geçmişine yazmıyor; sahibin "işlem geçmişine yaz" kuralıyla
-  çelişiyor. Öneri: asistan yolunda yalnız `assistant_ops` kaydı. Araçlar **henüz yok**.
+  çelişiyor. Kartları (§ 2.8) da yazmıyor: asistan yolunda yalnız `assistant_ops` kaydı var, onu da yalnız kişi görür.
 - **Personelin istekleri**: asistan ileride personele açılırsa en güvenli "uygula" adayları (hiçbir şey yazmaz, onaya
   gider). Şimdilik asistan yönetici ve şubesinde müdür (§ 1.19); personele kapalı.
 

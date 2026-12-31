@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
+import { gunlukKartMetin } from "@/lib/assistant/gunluk-kart-metin";
 import { stokKartMetin } from "@/lib/assistant/stok-kart-metin";
 import { NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
@@ -37,6 +38,23 @@ import { readSiteSnapshot } from "@/server/site-menu/sync";
 
 import { cariAlimOku, kasaSatiriAyri, yazilanDagitim } from "./cari-okuma";
 import { ayNotuOku, type BakiyeHali, bakiyeHali, giderOku, type Hakedis, hakedisOku, type Hucre, hucreOku, kasaEpostasi, tahminDisi, type Yatirim, yatirimOku, zHakedis, zYatirim } from "./gider-okuma";
+import {
+  bolumSirasi,
+  type GunMaddesi,
+  gunMaddesiOku,
+  type Hatirlaticim,
+  hatirlaticimOku,
+  type Liste,
+  type ListeKaydi,
+  listeOku,
+  type Madde,
+  maddeOku,
+  type Seans,
+  seansOku,
+  tasinmisSira,
+  type YanitIsi,
+  yeniYanit,
+} from "./gunluk-okuma";
 import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, hammaddeKaydi, ingredientPrice, kalemDurumu, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
@@ -883,6 +901,126 @@ const findingResolve: OpVerifier<{ id: number; cozuldu: boolean }, unknown> = as
   return { diffs: same(etiket.durum, now.resolved === args.cozuldu), undo: { yazilan: now } };
 };
 
+// ---------------------------------------------------------------- Kontrol listeleri, karaoke, kişisel hatırlatıcı (T25, § 2.8)
+
+const checklistAnswer: OpVerifier<YanitIsi & { templateId: number; day: string; branchId: string; itemId: number }, GunMaddesi> = async (args, before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { fark } = gunlukKartMetin(ctx.dil ?? "tr");
+  const now = await gunMaddesiOku(args.templateId, args.day, args.branchId, args.itemId);
+  if (!now?.yanit) return missing(fark.yanit);
+  return { diffs: same(fark.yanit, JSON.stringify(now.yanit) === JSON.stringify(yeniYanit(args, before.madde))), undo: ctx.undo ? { yazilan: now } : null };
+};
+
+/** Listenin beklenenden farklı alanları, kartın etiketleriyle */
+function listeFarki(now: Liste, beklenen: Liste, dil: Dil | undefined): string[] {
+  const { text, same, e } = yazi(dil);
+  const { etiket: et } = gunlukKartMetin(dil ?? "tr");
+  return [
+    ...text(et.ad, now.name, beklenen.name),
+    ...text(et.aciklama, now.description, beklenen.description),
+    ...text(et.saatler, `${now.opensAt} – ${now.dueAt}`, `${beklenen.opensAt} – ${beklenen.dueAt}`),
+    ...same(et.gunler, now.weekdays.join() === beklenen.weekdays.join()),
+    ...same(et.personel, now.staffAllowed === beklenen.staffAllowed),
+    ...same(et.durum, now.active === beklenen.active),
+    ...same(e.sube, now.branchId === beklenen.branchId),
+  ];
+}
+
+const checklistSave: OpVerifier<Liste & { id?: number }, unknown> = async (args, _before, ctx) => {
+  const { missing } = yazi(ctx.dil);
+  const id = args.id ?? ctx.made;
+  const now = id === null ? null : await listeOku(id);
+  return now ? { diffs: listeFarki(now, args, ctx.dil), undo: { yazilan: now, id } } : missing(gunlukKartMetin(ctx.dil ?? "tr").fark.liste);
+};
+
+const checklistActivity: OpVerifier<{ id: number; etkin: boolean }, ListeKaydi> = async (args, before, ctx) => {
+  const { missing } = yazi(ctx.dil);
+  const now = await listeOku(args.id);
+  return now ? { diffs: listeFarki(now, { ...before, active: args.etkin }, ctx.dil), undo: { yazilan: now } } : missing(gunlukKartMetin(ctx.dil ?? "tr").fark.liste);
+};
+
+const checklistItem: OpVerifier<Omit<Madde, "active"> & { id: number | null }, unknown> = async (args, _before, ctx) => {
+  const { text, same, missing, num } = yazi(ctx.dil);
+  const { etiket: et, fark } = gunlukKartMetin(ctx.dil ?? "tr");
+  const id = args.id ?? ctx.made;
+  const now = id === null ? null : await maddeOku(id);
+  if (!now?.active) return missing(fark.madde);
+  const aralik = (i: Pick<Madde, "min" | "max" | "unit">) => `${[i.min, i.max].map((n) => (n === null ? "" : num(n, 2))).join("–")} ${i.unit ?? ""}`;
+  const diffs = [
+    ...text(et.madde, now.label, args.label),
+    ...text(et.bolum, now.section, args.section),
+    ...text(et.ipucu, now.hint, args.hint),
+    ...same(et.tur, now.type === args.type),
+    ...same(et.zorunlu, now.required === args.required),
+    ...text(et.aralik, aralik(now), aralik(args)),
+  ];
+  return { diffs, undo: ctx.undo ? { yazilan: now } : null };
+};
+
+const checklistMove: OpVerifier<{ id: number; yukari: boolean }, { sira: number[] }> = async (args, before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { fark } = gunlukKartMetin(ctx.dil ?? "tr");
+  const now = await bolumSirasi(args.id);
+  return now ? { diffs: same(fark.sira, now.join() === tasinmisSira(before.sira, args.id, args.yukari).join()), undo: { yazilan: now } } : missing(fark.madde);
+};
+
+const checklistItemBack: OpVerifier<{ id: number }, unknown> = async (args, _before, ctx) => {
+  const { missing } = yazi(ctx.dil);
+  return (await maddeOku(args.id))?.active ? [] : missing(gunlukKartMetin(ctx.dil ?? "tr").fark.madde);
+};
+
+const karaokeStart: OpVerifier<{ dakika: number }, unknown> = async (args, _before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { etiket: et, fark } = gunlukKartMetin(ctx.dil ?? "tr");
+  const now = ctx.made === null ? null : await seansOku(ctx.made);
+  if (!now) return missing(fark.oturum);
+  const dakika = (Date.parse(now.endsAt) - Date.parse(now.startsAt)) / 60_000 + now.extraMinutes;
+  return { diffs: [...same(et.sure, dakika === args.dakika), ...same(et.durum, now.endedAt === null)], undo: { yazilan: now, id: ctx.made } };
+};
+
+const karaokeExtend: OpVerifier<{ id: number; dakika: number }, Seans> = async (args, before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { etiket: et, fark } = gunlukKartMetin(ctx.dil ?? "tr");
+  const now = await seansOku(args.id);
+  return now ? same(et.bitis, now.extraMinutes === before.extraMinutes + args.dakika && now.endedAt === null) : missing(fark.oturum);
+};
+
+const karaokeEnd: OpVerifier<{ id: number }, unknown> = async (args, _before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { etiket: et, fark } = gunlukKartMetin(ctx.dil ?? "tr");
+  const now = await seansOku(args.id);
+  return now ? { diffs: same(et.durum, now.endedAt !== null), undo: ctx.undo ? { yazilan: now } : null } : missing(fark.oturum);
+};
+
+const kisiselSave: OpVerifier<Pick<Hatirlaticim, "title" | "note" | "dueDate" | "dueTime" | "repeat" | "sound"> & { id: number | null; userId: number }, unknown> = async (args, _before, ctx) => {
+  const { text, day, same, missing } = yazi(ctx.dil);
+  const { etiket: et, fark } = gunlukKartMetin(ctx.dil ?? "tr");
+  const id = args.id ?? ctx.made;
+  const now = id === null ? null : await hatirlaticimOku(id, args.userId);
+  if (!now) return missing(fark.hatirlatici);
+  const diffs = [
+    ...text(et.baslik, now.title, args.title),
+    ...same(et.kisiselNot, now.note === args.note),
+    ...day(et.zaman, now.dueDate, args.dueDate),
+    ...text(et.zaman, now.dueTime, args.dueTime),
+    ...same(et.tekrar, now.repeat === args.repeat),
+    ...same(et.ses, now.sound === args.sound),
+    ...same(et.durum, now.active),
+  ];
+  return { diffs, undo: { yazilan: now, id } };
+};
+
+/** Tamamlandı ve ertele: kartta yazan zaman; tekrarı yoksa kapanmış */
+const kisiselMoved: OpVerifier<{ id: number; userId: number; hedef: Pick<Hatirlaticim, "dueDate" | "dueTime"> | null }, unknown> = async (args, _before, ctx) => {
+  const { text, day, same, missing } = yazi(ctx.dil);
+  const { etiket: et, fark } = gunlukKartMetin(ctx.dil ?? "tr");
+  const now = await hatirlaticimOku(args.id, args.userId);
+  if (!now) return missing(fark.hatirlatici);
+  const { hedef } = args;
+  const diffs = hedef ? [...day(et.zaman, now.dueDate, hedef.dueDate), ...text(et.zaman, now.dueTime, hedef.dueTime), ...same(et.durum, now.active)] : same(et.durum, !now.active);
+  return { diffs, undo: { yazilan: now } };
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -950,4 +1088,17 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   alim_yok_isaretle: noPurchase,
   bulgu_yaz: findingSave,
   bulgu_cozuldu: findingResolve,
+  kontrol_maddesi_yanitla: checklistAnswer,
+  kontrol_listesi_ac: checklistSave,
+  kontrol_listesi_duzenle: checklistSave,
+  kontrol_listesi_etkinlik: checklistActivity,
+  kontrol_maddesi_kaydet: checklistItem,
+  kontrol_maddesi_tasi: checklistMove,
+  kontrol_maddesi_geri_ekle: checklistItemBack,
+  karaoke_sayaci_baslat: karaokeStart,
+  karaoke_uzat: karaokeExtend,
+  karaoke_bitir: karaokeEnd,
+  hatirlaticim_kaydet: kisiselSave,
+  hatirlaticim_tamamla: kisiselMoved,
+  hatirlaticim_ertele: kisiselMoved,
 };

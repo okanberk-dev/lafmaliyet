@@ -121,12 +121,13 @@ export async function firstChecklistDay() {
  * personel mağaza ve yurt dışı şubesine yazmaz (KP-56 kural b): listeleme süzer, adresle açılan başka şubenin listesini de
  * burası reddeder.
  */
-export async function writeChecklistAnswer(me: CurrentUser, input: store.AnswerInput & { branch?: string | null }, now: Date) {
+export async function writeChecklistAnswer(me: CurrentUser, input: store.AnswerInput & { branch?: string | null }, now: Date, kart?: store.WriteDeps["kart"]) {
   const g = await gorunurSubeler();
   const { branch, ...answer } = input;
   return store.writeAnswer(getDb(), { ...adminActor(me), lock: g.kilit, gizli: g.gizli, kapsam: me, runBranch: await runBranchPick(branch, g) }, answer as store.AnswerInput, now, {
     photos: photoStorage().available,
     linkPhoto: (id, until, tx) => keepPhoto(id, until, tx),
+    kart,
   });
 }
 

@@ -143,6 +143,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Kayıt o kişinin olur; atayan onu sonradan göremez ve silemez.",
     path: "/panel/hatirlaticilarim",
     steps: ["Hatırlatıcılarım › Ekle.", "“Kime” alanından kişiyi seçin, başlığı ve günü yazın › Kaydet."],
+    instead: "Kullanıcının kendi hatırlatıcısını asistan onay kartıyla kurabilir, erteleyebilir ya da tamamlayabilir (hatirlaticim_islemi).",
     actions: ["saveUserReminder(forUserId)"],
   },
   // ---------------------------------------------------------------- Ödeme, tedarikçi, fatura
@@ -309,6 +310,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Ekranda adı “Kaldır”; silme gibi algılanır.",
     path: "/panel/kontrol/duzenle",
     steps: ["Kontrol listeleri › Düzenle › listeyi açın.", "Madde › Kaldır."],
+    instead: "Madde eklemeyi, düzeltmeyi, sırasını değiştirmeyi ve kaldırılmış maddeyi geri eklemeyi asistan onay kartıyla yapabilir (kontrol_listesi_islemi).",
     actions: ["setChecklistItemActive(false)"],
   },
   // ---------------------------------------------------------------- Hammadde, Paraşüt, stok
@@ -463,6 +465,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Halka açık site takvimine yazar, misafirin kişisel verisi, misafire e-posta gider.",
     path: "/panel/karaoke",
     steps: ["Karaoke › Elle ekle.", "Günü, saati ve kişi sayısını girin › Kaydet."],
+    instead: "Rezervasyonsuz grubun sayacını asistan onay kartıyla başlatabilir; süren oturumu uzatabilir ya da bitirebilir (karaoke_islemi).",
     actions: ["addDeskKaraoke", "removeDeskKaraoke"],
   },
   {
