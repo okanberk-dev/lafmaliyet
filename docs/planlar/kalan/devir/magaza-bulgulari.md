@@ -33,10 +33,11 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 ## Bilinen sınırlar, ayrı işler
 
 - "Sayımları topla": tek ürünün gelen adedi hem sayılmış hem sayılmamış rafa bölündüyse iki yanıt da tutmaz, o raf yeniden sayılır. Belgenin ürünleri 0.202.0'dan beri tek tek yanıtlanır (docs/MAGAZA-STOK.md §16).
-- "Sayımları topla": sayımın onayında stok çıkışına ya da giden transfere verilen yanıt, onayda gösterilmeyen (kasada olmayan, kodu sonradan tanınan) ürüne de geçer; gelen malda
-  0.202.0'dan beri geçmez. O ürün aslında sayımdan sonra çıktıysa toplam çıkan kadar fazla yazılır; bölümü yeniden saymak düzeltir. Çok seyrek: hem kasada kaydı olmayan hem çıkışı sayımdan sonra tamamlanan ürün gerekir.
 - "Sayımları topla": belgesi girilmeden gelip satılan, sayımda bulunmayan (kasada eksi) ürünün malı, onay o belgeyi hiç sormadıysa ya da "Hayır" dendiyse sayımdan sonra gelmiş
-  sayılır: önceki bölümde duran adet, eksi kalan kadar fazla yazılabilir. Ürün "kesin değil" diye listelenir; o bölümü yeniden saymak düzeltir.
+  sayılır: önceki bölümde duran adet, eksi kalan kadar fazla yazılabilir. Ürün "kesin değil" diye listelenir; o bölümü yeniden saymak düzeltir. 31 Aralık 2026'da denenen çözüm (o malı
+  sayımdan önce de sayan ikinci hesap) bağımsız okumada geri çevrildi, ana dala girmedi: sonraki bütün malları düşüyor (doğrusu 29 iken 9), bölüm sayımının "Hayır"ını dinlemiyor,
+  gösterilen en çok doğrunun altına iniyor, kasanın daha uygulamadığı mal kabulde önizleme ile onay ayrı rakam veriyordu. Yeniden denenirse: mal yalnız eksi açıklanana kadar öne
+  alınır, "Hayır" geçerli kalır, geç çıkış hesabı iki varsayımdan da yapılır, uygulanmamış belge bekletir.
 - Bölüm sayımı: belgede sayılmayan bir bölüme yazılıp aslında sayılan bölüme konan mal, orada aynı kadar kayıp varsa sorulmaz ve kaybı örter; bölüm sayılınca
   düzelir. Bilerek böyle, her mal kabulde gereksiz soru çıkmasın diye (docs/MAGAZA-STOK.md §16 › Bilinen sınırlar).
 - Dosyada barkod yerine yalnız rakamdan oluşan sorunlu bir numara (hane sayısı ya da son hanesi tutmuyor) varsa kayıtlı geçerli barkodun yerine yine yazılır, önizleme söyler:

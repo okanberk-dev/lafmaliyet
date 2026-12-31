@@ -2553,6 +2553,10 @@ gidilmez; bölüm sayımının "Hayır"ı malın sayılmayan yerde olduğunu da 
 aradaki bir sayımın hemen ardında çıktı); rakamlar ayrıysa azı yazılır, çoğu gösterilir, ürün kesin denmeyenler arasındadır. Belge sayımdan sonra hazırlandıysa ya da bölümler sonradan yeniden sayılıp rakam
 belli olduysa kesindir.
 
+**Onayda görünmeyen ürünün çıkışı (0.206.1).** Sayımın onayında "çoktan çıkmıştı" denen belgenin yanıtı, orada görünmeyen ürüne de
+(o sayımda kasada olmayan, kodu sonradan tanınan) geçer, ama onaylayan o ürünü görmedi: malı sayımdan sonra da çıkmış olabilir. İki hesap
+yapılır, azı yazılır, ürün "kesin değil" diye en çoğuyla listelenir. Onayda görünen ürünün yanıtı kesindir.
+
 **Hangisi olduğu bilinemeyen çıkış.** Bir ürünün iki sayımı arasında hem gelen hem çıkan mal "sayılanların dışında" denmişse çıkanın hangisinden
 olduğu bilinmez: rakam kesin denmez, en azı yazılır. Kasanın o sayımda yazdığı düzeltme değişmez.
 
