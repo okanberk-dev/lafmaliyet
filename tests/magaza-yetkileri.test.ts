@@ -606,7 +606,7 @@ test("kural b, şube sorusu: kasa, vardiya ve stok sayfalarının \"Hangi şuben
   for (const yol of ["/panel/sayim/eldeki", "/panel/sayim/gecmis-donem", "/panel/sayim/mal-girisi", "/panel/sayim/tahmini"])
     assert.equal(screenFeatureOn(yol, branchFeatures(izmir), izmir, izmir.currency), false, `${yol} mağazada kapalı`);
   assert.match(read("src/server/data/stock-estimate.ts"), /const \[scope, kutuk\] = await Promise\.all\(\[currentBranchScope\(\), listBranches\(db\)\]\);\n\s+const branches = await gorunurKutuk\(kutuk\);\n/);
-  assert.match(read("src/server/branch-scope.ts"), /export async function gorunurKutuk\(branches: readonly BranchRow\[\]\): Promise<readonly BranchRow\[\]> \{\n\s+return seciciSubeleri\(branches, await requestUser\(\), await lockedBranch\(branches\)\);/);
+  assert.match(read("src/server/branch-scope.ts"), /export async function gorunurKutuk\(branches: readonly BranchRow\[\]\): Promise<readonly BranchRow\[\]> \{\n\s+return seciciSubeleri\(branches, \(await kapsamliKisi\(\)\) \?\? \(await requestUser\(\)\), await lockedBranch\(branches\)\);/);
   // Seçici bileşenine dokunulmaz: listeyi sayfa verir
   assert.doesNotMatch(read("src/components/panel/branch-chooser.tsx"), /seciciSubeleri|gorunurSubeler/);
 });

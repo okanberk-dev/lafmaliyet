@@ -127,7 +127,7 @@ test("(b) kapı bağlı: tutar taşıyan her araç ve kart kendi kaydının adı
   assert.match(read("src/app/api/muhasebe/paket/route.ts"), /yabanciKapsamKapali\("dosya:\/api\/muhasebe\/paket", scope, branches, dil\)/);
   assert.match(read("src/server/muhasebe/paket.ts"), /yabanciKapsamKapali\("dosya:\/api\/muhasebe\/paket", scope, branches\)/);
   // Sesli asistanın kendi araçları: aracın çözdüğü şube ikinci kez sorulur (kapının adayları çözücüden ayrışsa da)
-  assert.match(read("src/server/asistan-ses/ek-okuyucular.ts"), /yabanciKapsamKapali\(sesCiktisi\(arac\), picked\.scope, branches\)/);
+  assert.match(read("src/server/asistan-ses/ek-okuyucular.ts"), /const hedef = kiskac\(picked\.scope\);[\s\S]*yabanciKapsamKapali\(sesCiktisi\(arac\), hedef, branches\)/);
   assert.match(read("src/server/asistan-ses/ek-araclar.ts"), /d\.kapsamla\(\(args as \{ sube\?: string \}\)\.sube, \(\) => t\.run\(args, ctx\), t\.name\)/);
   // Sabah özeti: Türk lirası grupları ana para birimindeki kasalarla, yabancı kasanın alıcısı o şubenin ayrı e-postasını
   // alır (PN09; tests/ozet-yabanci-para.test.ts)
