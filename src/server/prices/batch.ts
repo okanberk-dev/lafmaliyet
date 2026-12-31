@@ -20,7 +20,7 @@ import { writeSalePrice } from "./write";
  * 2. Bağlılar site kalemine göre gruplu: bir kalemin M ve L satırı sırayla gider (öteki boyu güncelleyen yanıt eski
  *    L fiyatını geri yazmasın), gruplar dörder dörder.
  * 3. Devre kesici: site kapalıysa (ağ, zaman aşımı, imza, 5xx) sıradakiler gönderilmez, yoldakiler biter. 40 saniyeden
- *    sonra yeni ürün gönderilmez (sayfanın maxDuration'ı 60). Sıra, devre kesici ve süre saf runSiteGroups'ta
+ *    sonra yeni ürün gönderilmez. Sıra, devre kesici ve süre saf runSiteGroups'ta
  *    (src/lib/prices/bulk.ts; testi sahte yazımla).
  */
 

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.209.1 (31 Aralık 2026)
+
+- Karaoke, Karaoke doluluğu, Fiyatlar, Site menüsü, ürün kartı ve mağazanın dosyadan yükleme sayfaları uzun süre açılmamışken ilk açılışta daha az bekletir.
+
 ## 0.209.0 (31 Aralık 2026)
 
 - Mağazada bölümler tek yerde: mağazanın bölümleriyle depoların bölümleri artık Stok menüsündeki "Bölümler" sayfasında. Üstten mağazayı ya da depoyu seçin; sayfa o yeri üç boyutlu gösterir, her bölüm bir raf, raftaki koliler adedi. Rafa ya da adına dokununca bölüm seçilir: son sayımı, adedi, sayma, taşıma, ad değiştirme ve içindeki ürünler yanında açılır. Görünümü yana sürükleyerek çevirir, düğmelerle yakınlaştırırsınız. Raflar adlarının sırasıyla dizilir, gerçek yerlerini göstermez. Eski bağlantılar yeni sayfaya gider.
