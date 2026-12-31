@@ -60,7 +60,7 @@ describe("asistanın değerlendirme kümesi: veritabanında", { skip: !SERVER_UR
     const url = new URL(SERVER_URL!);
     url.pathname = `/${DB_NAME}`;
     // Sahte anahtar: modele istek gitseydi fetch reddederdi
-    Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: randomBytes(32).toString("hex"), KARAOKE_SYNC_SECRET: randomBytes(32).toString("hex"), LAFFOGATO_URL: SITE, ADMIN_2FA_OPTIONAL: "1", ANTHROPIC_API_KEY: "sahte-test-anahtari" });
+    Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: randomBytes(32).toString("hex"), KARAOKE_SYNC_SECRET: randomBytes(32).toString("hex"), LAFFOGATO_URL: SITE, ADMIN_2FA_OPTIONAL: "1", ANTHROPIC_API_KEY: "sahte-test-anahtari", RESEND_API_KEY: "sahte-test-anahtari" });
     delete process.env.ASISTAN_KAPALI;
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const adres = new URL(input instanceof Request ? input.url : String(input));

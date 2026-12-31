@@ -1013,8 +1013,8 @@ test("kayıtlı durum: eski devreden KDV ve kaldırılan tahminlerin anahtarlar�
   assert.match(read("src/app/panel/hatirlaticilar/nakit/estimates-sheet.tsx"), /const keys = \[\.\.\.excluded\.filter\(\(k\) => !shown\.has\(k\)\), \.\.\.off\];/);
   // Bakiye ve tahmin ayarı kaydı durumun tamamını değiştirmeden yazar (vatCarry yerinde kalır)
   const actions = read("src/server/actions/cash-plan.ts");
-  assert.match(actions, /await updateState\(\(st\) => \(\{ \.\.\.st, balance: rounded,/);
-  assert.match(actions, /await updateState\(\(st\) => \(\{ \.\.\.st, excluded \}\)\);/);
+  assert.match(actions, /await updateState\(\(st\) => \{[^}]*return \{ \.\.\.st, balance: rounded,/);
+  assert.match(actions, /await updateState\(\(st\) => \{[^}]*return \{ \.\.\.st, excluded \};/);
   assert.doesNotMatch(actions, /saveVatCarry|forgetVatPayment|vat-paid/);
   // Kayıttaki "kdv" ve "vergi" plana bir şey yapmaz
   const p = buildCashPlan(input({ excluded: st.excluded, months: monthsWith() }));

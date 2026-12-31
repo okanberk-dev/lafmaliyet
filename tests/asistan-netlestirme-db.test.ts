@@ -57,6 +57,8 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   async function fakeSite(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
+    // Kasa raporunun e-postası: ileti gitmez, sağlayıcı kabul etti sayılır
+    if (url.hostname === "api.resend.com") return json(200, { id: "ileti" });
     if (url.origin !== SITE) return realFetch(input, init);
     if ((init?.method ?? "GET") === "GET") return json(200, { version: 1, now: new Date().toISOString(), items: [...site.values()] });
     posts++;
@@ -80,6 +82,7 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       AUTH_SECRET: "asistan-netlestirme-testi-icin-en-az-otuz-iki-karakterlik-anahtar",
       KARAOKE_SYNC_SECRET: "asistan-netlestirme-testi-site-anahtari-0123456789",
       LAFFOGATO_URL: SITE,
+      RESEND_API_KEY: "sahte-test-anahtari",
     });
     globalThis.fetch = fakeSite as typeof fetch;
     const require = createRequire(import.meta.url);
@@ -473,6 +476,11 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     }
   };
   const GIDER = SEED_CATEGORIES.filter((c) => c.role === "gider");
+  /** Kapalı olmayan üç geçmiş ay ve kasa raporunun üç günü */
+  const AYLAR = ["2026-03", "2026-04", "2026-05"];
+  const RAPORLAR = ["2026-03-10", "2026-03-11", "2026-03-12"];
+  const nakitYaz = (value: unknown) => db.insert(s.integrationState).values({ key: "cashflow.plan", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  const sabitGider = (ad: string) => db.insert(s.fixedExpenses).values(name3(ad).map((name) => ({ name, section: "genel" as const, period: "aylik" as const, amount: 500, startMonth: "2026-01", branchId: "tuzla" })));
 
   const CASES: Record<OpName, Case> = {
     urun_tukendi_yap: {
@@ -895,6 +903,72 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       tamper: () => db.update(s.integrationState).set({ value: [] }).where(eq(s.integrationState.key, "parasut.productIgnore")),
       diff: /^Bekleyenler/,
       undo: true,
+    },
+    nakit_bakiye: {
+      setup: () => nakitYaz({ balance: 5_000, balanceDate: "2026-12-01", balanceBy: "Ali", excluded: [] }),
+      input: (i) => ({ tutar: 1_000 * (i + 1) }),
+      tamper: () => db.update(s.integrationState).set({ value: sql`jsonb_set(value, '{balance}', '7')` }).where(eq(s.integrationState.key, "cashflow.plan")),
+      diff: /^Bakiye: okunan 7,00\s₺, beklenen 2\.000,00\s₺$/,
+      undo: true,
+    },
+    nakit_tahmin_kalemi: {
+      setup: () => sabitGider("Tahminli"),
+      input: (i) => ({ kalem: name3("Tahminli")[i], katilsin: false }),
+      tamper: () => db.update(s.integrationState).set({ value: sql`jsonb_set(value, '{excluded}', '[]')` }).where(eq(s.integrationState.key, "cashflow.plan")),
+      diff: /^Nakit planı tahmini/,
+      undo: true,
+    },
+    hakedis_ay_kaydi: {
+      setup: () => db.insert(s.commissionMonths).values(AYLAR.map((month) => ({ channel: "multinet", month, sales: 900 }))),
+      input: (i) => ({ kanal: "multinet", ay: AYLAR[i], satis: 1_100 }),
+      tamper: () => db.update(s.commissionMonths).set({ sales: 11 }).where(eq(s.commissionMonths.month, AYLAR[1])),
+      diff: /^Hakediş kaydı/,
+      undo: true,
+    },
+    gelir_gider_hucresi: {
+      setup: () => db.insert(s.pnlEntries).values(AYLAR.map((month) => ({ month, rowKey: "manual:su", amount: 300 }))),
+      input: (i) => ({ ay: AYLAR[i], satir: "su", tutar: 320 }),
+      tamper: () => db.update(s.pnlEntries).set({ amount: 32 }).where(eq(s.pnlEntries.month, AYLAR[1])),
+      diff: /^Gelir-gider tutarı: okunan 32,00\s₺, beklenen 320,00\s₺$/,
+      undo: true,
+    },
+    ay_notu: {
+      setup: () => db.insert(s.months).values(AYLAR.map((month) => ({ month, branchId: "tuzla", note: "eski" }))),
+      input: (i) => ({ ay: AYLAR[i], aciklama: "kapalıydık" }),
+      tamper: () => db.update(s.months).set({ note: "başka" }).where(eq(s.months.month, AYLAR[1])),
+      diff: /^Not: okunan “başka”, beklenen “kapalıydık”$/,
+      undo: true,
+    },
+    sabit_gider_kaydet: {
+      setup: () => sabitGider("Aidat"),
+      input: (i) => ({ kayit: name3("Aidat")[i], tutar: 510 }),
+      tamper: () => db.update(s.fixedExpenses).set({ note: "başka" }).where(eq(s.fixedExpenses.name, name3("Aidat")[1])),
+      diff: /^Not: okunan “başka”/,
+      undo: true,
+    },
+    sabit_gider_bitir: {
+      setup: () => sabitGider("Abonelik"),
+      input: (i) => ({ kayit: name3("Abonelik")[i], ay: "2026-12" }),
+      tamper: () => db.update(s.fixedExpenses).set({ endMonth: "2027-02" }).where(eq(s.fixedExpenses.name, name3("Abonelik")[1])),
+      diff: /^Sayıldığı son ay: okunan Şubat 2027, beklenen Aralık 2026$/,
+      undo: true,
+    },
+    yatirim_kaydi: {
+      setup: () => db.insert(s.investments).values(name3("Vitrin").map((name) => ({ name, amount: 700, date: "2026-10", branchId: "tuzla" }))),
+      input: (i) => ({ kayit: name3("Vitrin")[i], tutar: 750 }),
+      tamper: () => db.update(s.investments).set({ amount: 75 }).where(eq(s.investments.name, name3("Vitrin")[1])),
+      diff: /^Yatırım/,
+      undo: true,
+    },
+    kasa_epostasini_yeniden_gonder: {
+      setup: async () => {
+        await db.insert(s.cashReports).values(RAPORLAR.map((date) => ({ date, branchId: "tuzla", zNo: "1", receipts: 1, zTotal: 100, cash: 100, card: 0, openingCash: 0, countedCash: 100, submittedByName: "Ayşe", emailStatus: "failed" as const })));
+        await (await import("../src/server/data/cash-reports")).saveCashSettings({ emailEnabled: true, recipients: ["kasa@ornek.test"] }, "tuzla");
+      },
+      input: (i) => ({ gun: RAPORLAR[i] }),
+      tamper: () => db.update(s.cashReports).set({ emailStatus: "failed" }).where(eq(s.cashReports.date, RAPORLAR[1])),
+      diff: /^E-posta/,
+      undo: false,
     },
   };
 

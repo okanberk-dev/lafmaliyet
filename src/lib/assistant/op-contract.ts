@@ -126,6 +126,17 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   fiyat_kararini_geri_al: { risk: "orta", scope: "isletme", roles: ADMIN, action: "price-holds.ts:undoPriceHold", undo: "ekran", money: false },
   fatura_okut: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "invoice-readings.ts:readHoldInvoice", undo: "ekran", money: false },
   parasut_hammadde_degil: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "parasut.ts:ignoreProduct", undo: "kart", money: false },
+  // T25 2. bölüm: nakit planı, ay kayıtları, sabit gider, yatırım, kasa e-postası. Hiçbiri para çıkışı yazmaz. Boş yere ilk kez
+  // yazılan kayıtta (bakiye, hücre, not, hakediş, yeni gider, yeni yatırım) geri alma silmek olurdu: o kartta yalnız ekrandan
+  nakit_bakiye: { risk: "orta", scope: "isletme", roles: ADMIN, action: "cash-plan.ts:saveCashBalance", undo: "kart", money: false },
+  nakit_tahmin_kalemi: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "cash-plan.ts:saveCashPlanExcluded", undo: "kart", money: false },
+  hakedis_ay_kaydi: { risk: "orta", scope: "isletme", roles: ADMIN, action: "commission.ts:saveChannelMonth", undo: "kart", money: false },
+  gelir_gider_hucresi: { risk: "orta", scope: "isletme", roles: ADMIN, action: "pnl.ts:setPnlCell", undo: "kart", money: true },
+  ay_notu: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "pnl.ts:setMonthNote", undo: "kart", money: false },
+  sabit_gider_kaydet: { risk: "orta", scope: "sube", roles: ADMIN, action: "costs.ts:saveFixedExpense", undo: "kart", money: true },
+  sabit_gider_bitir: { risk: "orta", scope: "sube", roles: ADMIN, action: "costs.ts:endFixedExpense", undo: "kart", money: false },
+  yatirim_kaydi: { risk: "orta", scope: "sube", roles: ADMIN, action: "costs.ts:saveInvestment", undo: "kart", money: false },
+  kasa_epostasini_yeniden_gonder: { risk: "orta", scope: "sube", roles: ADMIN, action: "cash-report.ts:resendCashReportEmail", undo: "ekran", money: false },
 };
 
 /** Rol bu işlemin kartını açıp onaylayabilir mi (sözleşmenin `roles`'u; personel ve tanınmayan rol hiçbirinde) */

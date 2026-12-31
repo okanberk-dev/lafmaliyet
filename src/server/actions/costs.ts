@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq, gt, inArray, lt, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lt, ne, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -8,6 +8,7 @@ import { WITHHOLDING_OPTIONS, WITHHOLDINGS } from "@/lib/bordro/stopaj";
 import { BRANCH_REQUIRED, costBranchDefault, EXPENSE_SHARED, yabanciParaKapsami } from "@/lib/branches";
 import { activeFromRange, currentMonthTR, inRange, mealCardCarry, planVersionChange, shiftMonth } from "@/lib/calc/engine";
 import { resolveMonths, tillMonths } from "@/lib/cash-month";
+import { foldName } from "@/lib/cash-plan";
 import { businessDate } from "@/lib/cash-report";
 import { FIXED_VAT_RATES } from "@/lib/constants";
 import { fixedChoicesLog } from "@/lib/fixed-expense-choices";
@@ -15,6 +16,7 @@ import { monthLabel, tl } from "@/lib/format"; // dil-sabit: işlem geçmişi T�
 import { KESIRSIZ_TUTAR, kesirAsar } from "@/lib/para";
 import { YABANCI_GIDER_ALANI, yabanciParada } from "@/lib/yabanci-rapor";
 import { addDays } from "@/lib/reminders";
+import { ayniGiderKaydi, giderKaydi, zGiderKaydi, type GiderKaydi } from "@/lib/sabit-gider-kaydi";
 import { linkConflict, PERSON_REF_PATTERN, type LinkRow } from "@/lib/staff-link";
 import { changedPayMonths, payAt, payOf, payTimelineChange, samePay, sameTimeline, timelineOf, type PayTimeline } from "@/lib/staff-pay";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
@@ -942,6 +944,25 @@ const fixedSchema = z.object({
   branchId: z.string().max(24).nullable().optional(),
 });
 
+/**
+ * Yalnız asistanın kartı gönderir (ekran göndermez). `gorulen`: kartın gördüğü kayıt, satır kilidi altında karşılaştırılır;
+ * `tek`: yeni kayıt, aynısı bu arada açıldıysa ikincisi açılmaz
+ */
+const zGiderKarti = z.object({ gorulen: zGiderKaydi.optional(), tek: z.literal(true).optional() }).optional();
+
+/** Kilitlenmiş satırın kaydı, sürümleriyle */
+async function kilitliGider(tx: Tx, id: number): Promise<{ row: typeof s.fixedExpenses.$inferSelect; kayit: GiderKaydi }> {
+  const [row] = await tx.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id)).for("update");
+  if (!row) throw new UserError(dilli(giderHata, (m) => m.giderBulunamadiSayfayiYenileyin));
+  return { row, kayit: giderKaydi(row, await tx.select().from(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.fixedExpenseId, id))) };
+}
+
+/** Kalemin kapalı bir ayın hesabını değiştirecek değişikliği (bölüm, bitiş ayı) yazılmaz; yalnız asistanın kartında */
+async function kapaliAyDegismez(tx: Tx, degisir: (month: string) => boolean): Promise<void> {
+  const aylar = (await closedMonthsLocked(tx)).filter(degisir);
+  if (aylar.length) throw new UserError(ikiDilde((dil) => giderHata(dil).kapaliAyDegisir(spanText(aylar, dil))));
+}
+
 /** Günlüğün stopaj notu: " · stopaj: Serbest meslek makbuzu", kaldırılınca " · stopaj yok"; verilmediyse boş */
 function withholdingLog(w: z.infer<typeof fixedSchema>["taxWithholding"]): string {
   if (w === undefined) return "";
@@ -953,12 +974,13 @@ function withholdingLog(w: z.infer<typeof fixedSchema>["taxWithholding"]): strin
  * geçmiş aylar eski tutarla kalır. `effectiveFrom: "YYYY-MM"` başka bir ay, `"all"` bütün ayları düzeltir
  * (tabanı yeniden yazar, değişiklik geçmişini siler). Ad, bölüm ve not her zaman bütün aylar için değişir.
  */
-export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
+export async function saveFixedExpense(input: z.input<typeof fixedSchema>, kart?: z.input<typeof zGiderKarti>) {
   return attempt(async () => {
     const dil = await istekDili();
     const soz = giderHata(dil);
     const me = await requireAdmin("sube");
     const { id, active, effectiveFrom, startMonth: startInput, officialAmount, officialBasis, landlordType, prorate, branchId: branchInput, ...data } = fixedSchema.parse(input);
+    const { gorulen, tek } = zGiderKarti.parse(kart) ?? {};
     // Şubelerle sınırlı yönetici: kalem onun şubelerinden birinin; yazılacağı şube de (işletme geneli yalnız bütün Türk lirası
     // şubeleri onunsa)
     await kapsamKayitlariKapisi(getDb(), s.fixedExpenses, [id], me);
@@ -1000,6 +1022,8 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
       reminders: FollowResult;
       /** İşlem geçmişinin kart seçimleri notu (grup, kira stopajı kalemi; değiştiyse) */
       choices: string;
+      /** Kartın yazdığı kayıt (Geri al bununla karşılaştırır); ekranda yok */
+      kayit?: GiderKaydi;
     };
     const noReminders: Result["reminders"] = { updated: [], manual: [], later: [] };
     const result = await db.transaction(async (tx): Promise<Result> => {
@@ -1009,6 +1033,14 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
       let fromMonth: string | null = null;
       let previous: Result["previous"] = null;
       if (!id) {
+        if (tek) {
+          await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`sabit-gider:${foldName(data.name)}`}))`);
+          // para-kapsamı: yalnız ad, şube ve bitiş ayı okunur; tutar okunmaz
+          const acik = await tx.select({ name: s.fixedExpenses.name, branchId: s.fixedExpenses.branchId, endMonth: s.fixedExpenses.endMonth }).from(s.fixedExpenses);
+          if (acik.some((r) => foldName(r.name) === foldName(data.name) && r.branchId === (branchId ?? null) && activeFromRange(r.endMonth, cur))) {
+            throw new UserError(dilli(giderHata, (m) => m.sabitGiderVar(data.name)));
+          }
+        }
         // para-kapsamı: yeni kalemin sıra numarası, tutar okunmaz
         const all = await tx.select({ o: s.fixedExpenses.sortOrder }).from(s.fixedExpenses);
         const startMonth = startInput !== undefined ? startInput : eff === "all" ? null : eff;
@@ -1028,6 +1060,11 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
           })
           .returning({ id: s.fixedExpenses.id });
         return { id: row.id, mode: "base", fromMonth: startMonth, previous: null, reminders: noReminders, choices: fixedChoicesLog(null, data) };
+      }
+      if (gorulen) {
+        const simdi = await kilitliGider(tx, id);
+        if (!ayniGiderKaydi(simdi.kayit, gorulen)) throw new UserError(dilli(giderHata, (m) => m.sabitGiderDegisti));
+        if (simdi.row.section !== data.section) await kapaliAyDegismez(tx, (m) => inRange(simdi.row, m));
       }
       const [before] = await tx.select().from(s.fixedExpenses).where(eq(s.fixedExpenses.id, id));
       if (!before) throw new UserError(dilli(giderHata, (m) => m.giderBulunamadiSayfayiYenileyin));
@@ -1112,7 +1149,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
         ? noReminders
         : // para-ağacı: hatırlatıcılar (Ödemeler) işletme geneli Türk lirası; yabancı şubenin kalemi buraya girmez (üstteki koşul)
           await followFixedReminders(tx, before, versions, { ...before, ...set });
-      return { id, mode, fromMonth, previous, reminders, choices: fixedChoicesLog(before, { ...before, ...set }) };
+      return { id, mode, fromMonth, previous, reminders, choices: fixedChoicesLog(before, { ...before, ...set }), ...(gorulen ? { kayit: (await kilitliGider(tx, id)).kayit } : {}) };
     });
     const { mode, fromMonth } = result;
     const prevAmount = result.previous?.amount;
@@ -1137,15 +1174,54 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>) {
     );
     refresh();
     // Kimlik döner: istemci yeni ya da düzenlenen satırı listede vurgulayabilsin
-    return { id: result.id, mode, fromMonth, message };
+    return { id: result.id, mode, fromMonth, message, reminders: result.reminders.updated.length, ...(result.kayit ? { kayit: result.kayit } : {}) };
+  });
+}
+
+const giderGeriSchema = z.object({ id: z.number().int().positive(), beklenen: zGiderKaydi, eski: zGiderKaydi });
+
+/**
+ * Asistanın sabit gider kartının Geri al'ı (ekran çağırmaz): kalem kartın yazdığı gibiyse (`beklenen`) adı, bölümü, notu,
+ * tutarı ve değişiklik geçmişi önceki hâline (`eski`) döner, izleyen hatırlatıcılar da. Bu arada değiştiyse dokunulmaz.
+ * Başlangıç ve bitiş ayı, şube ve kiraya özgü alanlar yazılmaz: kart onları değiştirmez
+ */
+export async function restoreFixedExpense(input: z.input<typeof giderGeriSchema>) {
+  return attempt(async () => {
+    const dil = await istekDili();
+    const me = await requireAdmin("sube");
+    const { id, beklenen, eski } = giderGeriSchema.parse(input);
+    await kapsamKayitlariKapisi(getDb(), s.fixedExpenses, [id], me);
+    const para = await ayniParaKaydi(beklenen.branchId);
+    if ([eski, ...eski.surumler].some((x) => x.amount < 0 || kesirAsar(x.amount, para))) throw new UserError(KESIRSIZ_TUTAR);
+    const reminders = await getDb().transaction(async (tx) => {
+      const { row, kayit } = await kilitliGider(tx, id);
+      if (!ayniGiderKaydi(kayit, beklenen)) throw new UserError(dilli(giderHata, (m) => m.sabitGiderDegisti));
+      if (row.section !== eski.section) await kapaliAyDegismez(tx, (m) => inRange(row, m));
+      const surumler = await tx.select().from(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.fixedExpenseId, id)).orderBy(asc(s.fixedExpenseVersions.fromMonth));
+      const set = { name: eski.name, section: eski.section, note: eski.note, period: eski.period, amount: eski.amount };
+      await tx.update(s.fixedExpenses).set(set).where(eq(s.fixedExpenses.id, id));
+      await tx.delete(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.fixedExpenseId, id));
+      if (eski.surumler.length) await tx.insert(s.fixedExpenseVersions).values(eski.surumler.map((v) => ({ fixedExpenseId: id, ...v })));
+      if (yabanciParada(para.birim)) return null;
+      // para-ağacı: hatırlatıcılar (Ödemeler) işletme geneli Türk lirası; yabancı şubenin kalemi buraya girmez (üstteki koşul)
+      return followFixedReminders(tx, row, surumler, { ...row, ...set });
+    });
+    for (const u of reminders?.updated ?? []) {
+      await logActivity(me, "Hatırlatıcı tutarı sabit gidere uydu", `${u.title}: ${para.tl(u.from)} → ${u.to === null ? "tutar yazılmaz (Giderler'i izler)" : para.tl(u.to)}`);
+    }
+    await logActivity(me, "Sabit gider değişikliği geri alındı", eski.name);
+    refresh();
+    // para-ağacı: hatırlatıcı cümlesi Ödemeler'in Türk lirası tutarıyla; yabancı şubenin kaleminde hatırlatıcı yok
+    return { message: [giderHata(dil).sabitGiderGeriAlindi, reminders ? fixedReminderMessage(reminders, dil) : null].filter(Boolean).join(" ") };
   });
 }
 
 /**
  * Sabit giderin son geçerli ayını girer (o aydan sonra hesaba girmez, önceki aylar korunur).
- * null = bitiş ayını kaldır (yeniden başlat).
+ * null = bitiş ayını kaldır (yeniden başlat). `gorulen`: asistanın kartı gördüğü ayları verir (ekran vermez); bu arada
+ * değiştiyse ya da kapalı bir ayın hesabı değişecekse yazılmaz.
  */
-export async function endFixedExpense(id: number, lastMonth: string | null) {
+export async function endFixedExpense(id: number, lastMonth: string | null, gorulen?: { startMonth: string | null; endMonth: string | null }) {
   return attempt(async () => {
     const dil = await istekDili();
     const soz = giderHata(dil);
@@ -1163,7 +1239,16 @@ export async function endFixedExpense(id: number, lastMonth: string | null) {
     if (last && row.startMonth && last < row.startMonth) {
       throw new UserError(ikiDilde((dil) => giderHata(dil).bitisAyiBaslangicAyindan(ortakBicim(dil).monthLabel(row.startMonth ?? ""))));
     }
-    await db.update(s.fixedExpenses).set({ endMonth: last, active: activeFromRange(last, cur) }).where(eq(s.fixedExpenses.id, fid));
+    const gordu = z.object({ startMonth: zMonth.nullable(), endMonth: zMonth.nullable() }).optional().parse(gorulen);
+    const yaz = (x: Pick<typeof db, "update">) => x.update(s.fixedExpenses).set({ endMonth: last, active: activeFromRange(last, cur) }).where(eq(s.fixedExpenses.id, fid));
+    if (gordu) {
+      await db.transaction(async (tx) => {
+        const { row: simdi } = await kilitliGider(tx, fid);
+        if (simdi.endMonth !== gordu.endMonth || simdi.startMonth !== gordu.startMonth) throw new UserError(dilli(giderHata, (m) => m.sabitGiderDegisti));
+        await kapaliAyDegismez(tx, (m) => inRange(simdi, m) !== inRange({ startMonth: simdi.startMonth, endMonth: last }, m));
+        await yaz(tx);
+      });
+    } else await yaz(db);
     const overridesAfter = last
       ? (
           await db
@@ -1267,10 +1352,16 @@ const investmentSchema = z.object({
   branchId: z.string().max(24).nullable().optional(),
 });
 
-export async function saveInvestment(input: z.input<typeof investmentSchema>) {
+/** Yalnız asistanın kartı gönderir (zGiderKarti gibi): düzeltmede kartın gördüğü kayıt, yenide aynısının ikinci kez açılmaması */
+const zYatirimKarti = z
+  .object({ gorulen: z.object({ name: z.string(), amount: z.number(), date: z.string().nullable(), note: z.string().nullable(), branchId: z.string().nullable() }).optional(), tek: z.literal(true).optional() })
+  .optional();
+
+export async function saveInvestment(input: z.input<typeof investmentSchema>, kart?: z.input<typeof zYatirimKarti>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const { id, branchId: branchInput, ...data } = investmentSchema.parse(input);
+    const { gorulen, tek } = zYatirimKarti.parse(kart) ?? {};
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.investments, [id], me);
     kapsamYazimKapisi(giderSubesi(branchInput), me);
@@ -1287,9 +1378,23 @@ export async function saveInvestment(input: z.input<typeof investmentSchema>) {
       id
         ? x.update(s.investments).set({ ...data, ...branchSet }).where(eq(s.investments.id, id)).returning({ id: s.investments.id, branchId: s.investments.branchId })
         : x.insert(s.investments).values({ ...data, ...branchSet }).returning({ id: s.investments.id, branchId: s.investments.branchId });
-    const [row] = branchId
+    const denetle = async (tx: Tx) => {
+      if (gorulen && id) {
+        const [v] = await tx.select().from(s.investments).where(eq(s.investments.id, id)).for("update");
+        const ayni = v && v.name === gorulen.name && same(v.amount, gorulen.amount) && v.date === gorulen.date && v.note === gorulen.note && v.branchId === gorulen.branchId;
+        if (!ayni) throw new UserError(dilli(giderHata, (m) => m.yatirimDegisti));
+      }
+      if (tek && !id) {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`yatirim:${foldName(data.name)}`}))`);
+        // para-kapsamı: aynı şubede aynı kayıt var mı; tutar yalnız karşılaştırılır, toplanmaz
+        const kayitli = await tx.select().from(s.investments).where(eq(s.investments.amount, data.amount));
+        if (kayitli.some((v) => foldName(v.name) === foldName(data.name) && v.date === data.date && v.branchId === (branchId ?? null))) throw new UserError(dilli(giderHata, (m) => m.yatirimVar(data.name)));
+      }
+    };
+    const [row] = branchId || gorulen || tek
       ? await db.transaction(async (tx) => {
           await paraKaydiKilidi(tx, para.birim, branchId);
+          await denetle(tx);
           return yazim(tx);
         })
       : await yazim(db);

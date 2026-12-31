@@ -39,8 +39,8 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 ## 1. Tasks
 
 ### T25 second part `asistan-kalan-kartlar` (PANEL, large, risk medium)
-Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are live. Left: the rows marked "henüz yok" in docs/ASISTAN-ISLEMLER.md § 2.3 and later. Order: cash plan and fixed cost, stock and consistency, checklists and karaoke, view cards last.
-**Shape to copy.** `urun-okuma.ts` / `cari-okuma.ts` read, `urun-kart-metin.ts` holds the texts, tests `asistan-urun-kartlari-db`, `asistan-odeme-kartlari*`, `asistan-netlestirme-db` CASES. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 83 000 bytes).
+Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are live. The nine § 2.6 cards (cash plan, month records, fixed cost, investment, till-report email) are written on this branch. Left: the rows still marked "henüz yok" in docs/ASISTAN-ISLEMLER.md § 2. Order: stock and consistency, checklists and karaoke, view cards last.
+**Shape to copy.** `urun-okuma.ts` / `cari-okuma.ts` read, `urun-kart-metin.ts` holds the texts, tests `asistan-urun-kartlari-db`, `asistan-odeme-kartlari*`, `asistan-netlestirme-db` CASES. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 88 000 bytes).
 **Tests first.** Per card: plan, stale confirmation, undo, undo after a later change, other branch refused, two people at once. No migration.
 
 ### T33 `belgeler-guncel` (PANEL docs, medium, risk low)
