@@ -8,6 +8,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Mağazada bir kasa serbest bırakılırken aynı anda mal kabul geri çekilir, belge onaylanır, ürün kaydedilir ya da kasa belge listesini alırsa işlemlerden biri artık hata vermez; sırayla yapılır. Kayıtlar eskiden de bozulmuyordu.
 
+## 0.206.1 (31 Aralık 2026)
+
+- "Sayımları topla": sayım onaylanırken "bu mal çoktan çıkmıştı" denen belgede kodu sonradan tanınan, o ekranda görünmeyen bir ürün de varsa stoğu artık fazla yazılmaz. Malın sayımdan önce mi sonra mı çıktığı bilinmediği için az olan adet yazılır; ürün "kesin değil" diye en çoğuyla gösterilir.
+
 ## 0.206.0 (30 Aralık 2026)
 
 - Asistan artık ürünlerde ve hammaddelerde de iş yapar; her biri onay kartıyla. "Limonlu keki kapalı tut", "yeni ürün aç: filtre kahve, orta boy, 120 lira", "vanilya şurubunu pasif yap", "karton bardağın paketi 50'lik oldu" ya da "yeni hammadde ekle" demeniz yeter. Ürünün zam uyarısını da kapatır.
