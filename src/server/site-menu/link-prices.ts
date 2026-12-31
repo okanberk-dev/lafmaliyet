@@ -512,7 +512,7 @@ const instants = (rows: readonly { effectiveFrom: string }[]) => rows.map((r) =>
 const rowSig = (r: { effectiveFrom: string; priceMinor: number | null; priceMinorL: number }) => `${Date.parse(r.effectiveFrom)}:${r.priceMinor}:${r.priceMinorL}`;
 
 /**
- * Kalem kalem yazımın süresi: bundan sonra yeni kaleme başlanmaz. Sayfaların `maxDuration`'ı 60 sn; her site isteği en çok
+ * Kalem kalem yazımın süresi: bundan sonra yeni kaleme başlanmaz. Her site isteği en çok
  * 8 sn, yazımdan sonra liste yeniden okunur ve gerekirse geri alınır (docs/SUBE.md › Hangi şubede satılacak: bağlanırken fiyat, ya hepsi ya hiç)
  */
 const WRITE_BUDGET_MS = 12_000;
