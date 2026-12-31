@@ -28,6 +28,7 @@ import { useHataMetni } from "./hata-metni";
 import { dusenOdagiKoy } from "./odak";
 import { Uyari } from "./sayim-bitir";
 import { eklendiyiBirak, eslesmeyiBirak } from "./urun-eslesmesi";
+import { urunTaslagiVar } from "./urun-taslagi";
 
 /*
  * Ürünün formu (KP-23): yeni ürün ve düzenleme. Bütün katalog alanları; KRA alanları yalnız Kenya'da, katlanır bölümde
@@ -169,6 +170,9 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
   const oneriYazdi = useRef(false);
   /** Kişi nitelik satırı ekledi ya da kaldırdı (açılışta ve geri gelen kamera taslağında odak oynamaz) */
   const nitelikDegisti = useRef(false);
+  /** Kaydedilmemiş değişiklik var (urun-taslagi.ts); kayıttan sonra form baştan kurulur */
+  const [yazildi, setYazildi] = useState(false);
+  useEffect(() => (yazildi ? urunTaslagiVar() : undefined), [yazildi]);
   const nitelikEkleDugmesi = useRef<HTMLButtonElement>(null);
   const sonNitelikAdi = useRef<HTMLInputElement>(null);
   // Kaldırılan satırda ya da son satırla kalkan "Ekle"de kalan odak: "Ekle"ye, o yoksa yeni satırın adına
@@ -191,7 +195,7 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
   /** Okutulan kod (okuyucu ya da kamera) Barkod alanına yazılır ve söylenir; kayıt yapılmaz */
   const barkodaYaz = (kod: string) => {
     setBarkod(kod);
-    setKaydedildi(false);
+    degisti();
     setOkutmaBilgisi({ metin: m.okutmaBarkoda(kod), hata: false });
     barkodKutusu.current?.focus();
   };
@@ -247,6 +251,7 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
         return;
       }
       if (!alanlar) return;
+      setYazildi(true);
       const a = alanlar;
       const yazi = (k: string, set: (v: string) => void) => {
         const v = a[k];
@@ -312,7 +317,10 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
       data-barkod-yok=""
     />
   );
-  const degisti = () => setKaydedildi(false);
+  const degisti = () => {
+    setKaydedildi(false);
+    setYazildi(true);
+  };
   // Formun açıldığı fiyat (alandaki yazımıyla): ondan ucuz bir fiyat yazıldıysa ve liste fiyatı boşsa eski fiyat önerilir.
   // Satış birimi de değiştiyse önerilmez: eski fiyat başka birimin fiyatıdır
   const eskiAlan = fiyatAlani(urun?.fiyat, kesir);
@@ -393,6 +401,7 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
       setRev(r.rev);
       setEsikOnce(yeniEsik);
       oneriYazdi.current = false;
+      setYazildi(false);
       setKaydedildi(true);
       router.refresh();
     } finally {

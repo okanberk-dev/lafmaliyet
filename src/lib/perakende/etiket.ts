@@ -406,8 +406,13 @@ export function satirlaraBol(metin: string, enCok: number, satir: number, en: (m
     if (en(kalan) <= enCok) return [...out, kalan];
     if (out.length === satir - 1) return [...out, ortadanKisalt(kalan, enCok, en)];
     const harfler = [...kalan];
-    let n = harfler.length - 1;
-    while (n > 1 && en(harfler.slice(0, n).join("")) > enCok) n--;
+    // Satıra sığan en uzun baş (en az bir harf). Uzadıkça genişler: ikiye bölerek aranır (özet binlerce ürünü her boyda böler)
+    let n = 1;
+    for (let ust = harfler.length - 1; n < ust; ) {
+      const orta = Math.ceil((n + ust) / 2);
+      if (en(harfler.slice(0, orta).join("")) <= enCok) n = orta;
+      else ust = orta - 1;
+    }
     // Satırın sonu sözcüğün ortasındaysa önceki boşluğa dön; satırda boşluk yoksa harften böl
     let kes = n;
     if (harfler[n] !== " ") {
@@ -565,7 +570,10 @@ function ustYazilar(e: Etiket, boy: EtiketBoyu, olc: Olcer): { yazilar: (Yazi | 
   const birimEni = (b: number) => (birim ? b * BIRIM_ARASI + olc(birim, false, b * BIRIM_ORANI) : 0);
   const fiyatEniOf = (b: number) => olc(fiyat, true, b) + birimEni(b);
   // Eski fiyat aynı satırdaysa en küçük yazısının yeri satış fiyatından ayrılır
-  const eski = e.eskiFiyat ? etiketMetni(e.eskiFiyat) : "";
+  const eskiYazisi = e.eskiFiyat ? etiketMetni(e.eskiFiyat) : "";
+  // Dar ruloda ikisine yer yoksa yalnız satış fiyatı yazar: eskisi onu kendinden küçük bırakmaz
+  const eskiSigar = a4Mu(boy) || (d.fiyat.boy * (adEni - d.eski.ara - olc(eskiYazisi, false, d.eski.enAz))) / Math.max(1, fiyatEniOf(d.fiyat.boy)) >= d.eski.enAz / ESKI_ORANI;
+  const eski = eskiSigar ? eskiYazisi : "";
   const yanda = !!eski && d.eski.y === null;
   const fiyatYeri = birim ? d.fiyat.birimliEn : d.fiyat.en;
   const fiyatEnCok = yanda ? Math.min(fiyatYeri, adEni - d.eski.ara - olc(eski, false, d.eski.enAz)) : fiyatYeri;

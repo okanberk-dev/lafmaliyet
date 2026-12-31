@@ -38,7 +38,7 @@ async function Icerik() {
     return (
       <>
         <PageHeader title={etiketMetinleri(k.dil).sayfa.baslik} path={MAGAZA_ETIKET_YOLU} role={k.me.role} dil={k.dil} />
-        <UrunKapali dil={k.dil} neden={k.neden} />
+        <UrunKapali dil={k.dil} neden={k.neden} baslik={etiketMetinleri(k.dil).sayfa.baslik} />
       </>
     );
   const m = etiketMetinleri(k.b.dil).sayfa;
@@ -47,7 +47,7 @@ async function Icerik() {
     <DilKoku dil={k.b.dil} saatDilimi={k.b.saatDilimi}>
       <div lang={k.b.dil} className="max-w-2xl">
         <PageHeader title={m.baslik} path={MAGAZA_ETIKET_YOLU} role={k.me.role} dil={k.b.dil} description={acik ? m.aciklama : undefined} />
-        {acik ? <EtiketListesi subeId={k.sube.id} kisiId={k.me.id} b={k.b} okuyucu={k.okuyucu} /> : <EmptyState icon={<Printer size={22} aria-hidden="true" />} title={m.baslik} description={m.kapali} />}
+        {acik ? <EtiketListesi key={`${k.sube.id}:${k.me.id}`} subeId={k.sube.id} kisiId={k.me.id} b={k.b} okuyucu={k.okuyucu} /> : <EmptyState icon={<Printer size={22} aria-hidden="true" />} title={m.baslik} description={m.kapali} />}
       </div>
     </DilKoku>
   );

@@ -23,6 +23,7 @@ import type { AdlaBulunanlar } from "@/server/perakende/urun-bul";
 
 import { EtiketDugmesi } from "./etiket-penceresi";
 import { useHataMetni } from "./hata-metni";
+import { dusenOdagiKoy } from "./odak";
 import { Uyari } from "./sayim-bitir";
 import { SonucListesi } from "./urun-bul-ekrani";
 import type { Bicim } from "./urun-parcalari";
@@ -42,10 +43,17 @@ export function EtiketListesi({ subeId, kisiId, b, okuyucu }: { subeId: string; 
   const [liste, setListe] = useState<readonly EtiketSatiri[]>([]);
   /** Yanıtı sonra gelen okutma güncel listeye eklensin */
   const guncel = useRef<readonly EtiketSatiri[]>([]);
+  const cikarildi = useRef(false);
   const [haber, setHaber] = useState<{ iyi: boolean; metin: string } | null>(null);
   const [bekleyen, setBekleyen] = useState(0);
   const [ad, setAd] = useState("");
   const [sonuclar, setSonuclar] = useState<(AdlaBulunanlar & { q: string }) | null>(null);
+  const listeBasligi = useRef<HTMLHeadingElement>(null);
+  // Çıkarılan satırın ve kalkan "Listeyi boşalt"ın odağı listenin başlığına döner
+  useEffect(() => {
+    if (cikarildi.current) dusenOdagiKoy(listeBasligi.current);
+    cikarildi.current = false;
+  }, [liste.length]);
 
   const yaz = (l: readonly EtiketSatiri[]) => {
     guncel.current = l;
@@ -116,10 +124,14 @@ export function EtiketListesi({ subeId, kisiId, b, okuyucu }: { subeId: string; 
     }
   };
 
-  /** Etiket penceresi açıkken okutulan listeye girmez: pencere açıldığı andaki listeyi basar */
-  const okuyucudan = (kod: string) => (kod.trim() && !document.querySelector("[data-etiket-penceresi]") ? okut(kod) : undefined);
+  // Etiket penceresi açıkken okutulan listeye girmez, pencerenindir (pencere-okuyucusu.ts): o, açıldığı andaki listeyi basar
+  const okuyucudan = (kod: string) => (kod.trim() ? okut(kod) : undefined);
   useBarkodOkuyucu({ etkin: okuyucu, onOkut: (o) => okuyucudan(o.kod), onHata: (h) => okuyucudan(h.kod), tekrarSustur: false });
 
+  const cikar = (kalir: (x: EtiketSatiri) => boolean) => {
+    cikarildi.current = true;
+    yaz(guncel.current.filter(kalir));
+  };
   const kopyaYaz = (id: number, kopya: number | null) => yaz(guncel.current.map((x) => (x.id === id ? { ...x, kopya: kopya === null ? null : Math.min(Math.max(kopya, 1), KOPYA_EN_COK) } : x)));
   const toplam = liste.reduce((n, x) => n + (x.kopya ?? 0), 0);
   const eksik = liste.some((x) => x.kopya === null);
@@ -180,11 +192,11 @@ export function EtiketListesi({ subeId, kisiId, b, okuyucu }: { subeId: string; 
 
       <section className="flex flex-col gap-3" aria-labelledby="etiket-liste-basligi">
         <div className="flex min-h-11 items-center justify-between gap-3">
-          <h2 id="etiket-liste-basligi" className="text-base font-semibold text-ink">
+          <h2 id="etiket-liste-basligi" ref={listeBasligi} tabIndex={-1} className="text-base font-semibold text-ink outline-none">
             {m.sayfa.liste}
           </h2>
           {liste.length ? (
-            <Button variant="ghost" size="lg" onClick={() => (yaz([]), setHaber(null))} data-etiket-bosalt="">
+            <Button variant="ghost" size="lg" onClick={() => (cikar(() => false), setHaber(null))} data-etiket-bosalt="">
               {m.sayfa.bosalt}
             </Button>
           ) : null}
@@ -222,7 +234,7 @@ export function EtiketListesi({ subeId, kisiId, b, okuyucu }: { subeId: string; 
                     <Button variant="secondary" size="icon" onClick={() => kopyaYaz(x.id, (x.kopya ?? 0) + 1)} disabled={(x.kopya ?? 0) >= KOPYA_EN_COK} aria-label={m.sayfa.artir}>
                       <Plus size={18} aria-hidden="true" />
                     </Button>
-                    <Button variant="ghost" size="icon" onClick={() => yaz(guncel.current.filter((y) => y.id !== x.id))} aria-label={m.sayfa.cikar([x.ad, x.nitelik].filter(Boolean).join(" "))} data-etiket-cikar={x.id}>
+                    <Button variant="ghost" size="icon" onClick={() => cikar((y) => y.id !== x.id)} aria-label={m.sayfa.cikar([x.ad, x.nitelik].filter(Boolean).join(" "))} data-etiket-cikar={x.id}>
                       <X size={18} aria-hidden="true" />
                     </Button>
                   </div>

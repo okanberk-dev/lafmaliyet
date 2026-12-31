@@ -33,6 +33,8 @@ const IZIN_LISTESI: readonly string[] = [
   "src/components/magaza/urun-bul-ekrani.tsx",
   // Etiketler (KP-52): okutulan ürün etiketi basılacaklar listesine girer
   "src/components/magaza/etiket-listesi.tsx",
+  // Etiket penceresi: açıkken okutulan kod altta kalan sayfaya gitmez, pencerede yazar (basılan ilk etiket denenir)
+  "src/components/magaza/etiket-penceresi.tsx",
   // Ürün formu (yeni ve düzenleme): formdayken okutulan kod Barkod alanına gider, odaktaki kutuya yazılıp formu kaydetmez
   "src/components/magaza/urun-formu.tsx",
   // Uygulanmış sayımda raf notu düzeltme: pencere açıkken okutulan kod raf kutusuna yazılmaz

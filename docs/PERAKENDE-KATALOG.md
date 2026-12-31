@@ -585,8 +585,9 @@ zaman yazar: "Kasa yeni fiyatı ürünleri yenileyince alır; etiketi ondan önc
 
 **Etiket yazıcısının rulosu** (31 Aralık 2026): 40 × 30, 50 × 30, 58 × 40 ve 60 × 40 mm; rulo bunlardan biri değilse "Kendi
 ölçünüz"e en 30-104, boy 25-100 mm (tam milimetre) yazılır. PDF'in her sayfası bir etikettir ve sayfanın ölçüsü etiketinkidir;
-"ilk boş etiket" sorulmaz. Yazılar A4'ünkilerden kalın ve büyüktür, çubukların genişliği 203 nokta/inç yazıcının tam noktasıdır
-(4, 3 ya da 2 nokta; en incesi 0,25 mm): çubuklar o çözünürlükte de okunur (`tests/etiket-rulo.test.ts`). Bilgisayara bağlı her
+"ilk boş etiket" sorulmaz. Ad ve nitelik 6 puntonun altına inmez, dar ruloda eski fiyata yer
+kalmazsa yalnız satış fiyatı yazar; çubukların genişliği 203 nokta/inç yazıcının tam noktasıdır
+(3 ya da 2 nokta; en incesi 0,25 mm): çubuklar o çözünürlükte de okunur (`tests/etiket-rulo.test.ts`). Bilgisayara bağlı her
 etiket yazıcısı sürücüsüyle basar; yazdırırken kâğıt boyu olarak rulonun ölçüsü seçilir, ölçek %100. Kasaya bağlı yazıcı kasadan
 basar (Yönetim › Etiket).
 
@@ -594,6 +595,9 @@ basar (Yönetim › Etiket).
 kurallarla çizer (örnek: basılacak ilk ürün; `etiket-onizleme.tsx`). Ürün başına 1-100 kopya, A4'te ilk boş etiketin sırası (yarım
 kalan kâğıt), bir dosyada en çok 5.000 etiket. Tarayıcı yalnız son basılan boyu hatırlar (şube başına, `etiket-hafizasi.ts`): yazıcıdaki
 rulo her gün aynıdır. Öbür seçimler sunucuda ve tarayıcıda saklanmaz. Yazdırma ölçeği %100 olmalı; PDF yazdırma penceresinden ölçeklenmeden açılmayı ister.
+Pencere açıkken barkod okuyucu pencerenindir (`pencere-okuyucusu.ts`): basılan ilk etiket okutulunca okunan kod orada yazar, kod
+sayfaya gitmez. Ürünün kendi sayfasında formda kaydedilmemiş değişiklik varsa pencere bunların etikete girmediğini yazar ve
+mağaza içi kod vermez (kod verilince sayfa yenilenir, yazılanlar silinirdi).
 
 **Barkodun simgesi** (`barkodCizimi`): 13 hane EAN-13, 12 hane UPC-A, 8 hane EAN-8; UPC-E numarası ve başka her kod Code 128
 (kodun kendisi). Çizgi genişliği yazıcının tam noktasıdır (600 nokta/inçte 8, 7 ya da 6 nokta; en incesi 0,25 mm), sığan en

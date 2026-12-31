@@ -2,8 +2,9 @@
 
 import { Loader2, Printer } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
+import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
 import { eylemSonucu } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -39,6 +40,7 @@ import { EtiketOnizleme } from "./etiket-onizleme";
 import { useHataMetni } from "./hata-metni";
 import { dusenOdagiKoy } from "./odak";
 import { genelMetin, Uyari } from "./sayim-bitir";
+import { urunTaslagiAcik } from "./urun-taslagi";
 
 /*
  * "Etiket bas" düğmesi ve penceresi (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): Ürünler'de seçilenler ya da süzgecin tamamı,
@@ -46,7 +48,8 @@ import { genelMetin, Uyari } from "./sayim-bitir";
  * etiket yazıcısının rulosu (hazır ya da mağazanın yazdığı ölçü), ürün başına kopya, A4'te yarım sayfada ilk boş etiket; altında etiketin görünüşü, etiket ve sayfa sayısı. Barkodu
  * çizilemeyen ürünler nedeniyle, adı bu boya sığmayanlar sığdığı boyla yazar, barkodsuzlara buradan mağaza içi kod verilir (25'erli partilerle). Sayfa hesabı PDF'in
  * kullandığı saf kuralla (src/lib/perakende/etiket.ts). İndirimde ürün varsa eski fiyatı üstü çizili yazma seçeneği çıkar (kapalı başlar); kasanın yeni
- * fiyatı ne zaman aldığı her zaman yazar. Bu tarayıcıda yalnız boy hatırlanır (etiket-hafizasi.ts), öbür seçimler saklanmaz. Metinler ekranın dilinde (kişinin seçimi, yoksa şubenin); basılan etiket şubenin dilinde
+ * fiyatı ne zaman aldığı her zaman yazar. Bu tarayıcıda yalnız boy hatırlanır (etiket-hafizasi.ts), öbür seçimler saklanmaz. Metinler ekranın dilinde (kişinin seçimi, yoksa şubenin); basılan etiket şubenin dilinde.
+ * Pencere açıkken okutulan kod sayfaya gitmez, burada yazar: basılan ilk etiket böyle denenir
  */
 
 export interface EtiketDugmesiProps {
@@ -61,6 +64,8 @@ export interface EtiketDugmesiProps {
 export function EtiketDugmesi({ hedef, ad, birincil = false, ...p }: EtiketDugmesiProps & { birincil?: boolean }) {
   // Pencere açıldığı andaki hedefle çalışır (kapanınca sökülür: her açılış temiz durumla başlar)
   const [acik, setAcik] = useState<EtiketHedefi | null>(null);
+  // Next, geri dönülen sayfayı gizleyip saklar: açık kalan pencere öbür sayfayı dokunulmaz yapardı
+  useLayoutEffect(() => () => setAcik(null), []);
   return (
     <>
       <Button variant={birincil ? "primary" : "secondary"} size="lg" onClick={() => setAcik(hedef)} data-etiket-ac="">
@@ -83,6 +88,13 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
   const router = useRouter();
   const sayi = (n: number) => n.toLocaleString(yerel);
   const [ozet, setOzet] = useState<EtiketOzeti | null>(null);
+  /** Özetin sığmayanlarına baktığı kendi ölçüsü */
+  const [ozetBoyu, setOzetBoyu] = useState<RuloBoyu | null>(null);
+  const [okunamadi, setOkunamadi] = useState(false);
+  const okumaHatasi = useRef<string | null>(null);
+  /** Altta kalan ürün formunda kaydedilmemiş değişiklik: etikete girmez, kod verilirse silinirdi */
+  const [taslak] = useState(urunTaslagiAcik);
+  const [okunan, setOkunan] = useState<{ kod: string; iyi: boolean } | null>(null);
   const [okuma, setOkuma] = useState(0);
   const [ilkBoy] = useState<EtiketBoyu>(() => sonEtiketBoyu(subeId) ?? "orta");
   const ilkKendi = !a4Mu(ilkBoy) && !(RULO_BOYLARI as readonly string[]).includes(ilkBoy) ? ruloOlcusu(ilkBoy) : null;
@@ -120,18 +132,40 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
     oncekiIs.current = bekliyor;
   }, [bekliyor]);
 
+  // Okuyucu bu pencerenindir: kod sayfaya gitmez (Ürünler başka sayfaya geçer, ürün formu kodu Barkod alanına yazardı)
+  useBarkodOkuyucu({
+    etkin: true,
+    pencere: true,
+    tekrarSustur: false,
+    onOkut: (o) => {
+      setOkunan({ kod: o.kod, iyi: true });
+      return { tur: "kabul" };
+    },
+    onHata: (h) => setOkunan({ kod: h.kod.trim(), iyi: false }),
+  });
+
   useEffect(() => {
     let birakildi = false;
+    // Kod verilirken bağlantı koptuysa bu okuma da düşer: "kod verilmiş olabilir" satırını değiştirmez
+    const dustu = (metin: string) => {
+      okumaHatasi.current = metin;
+      setOkunamadi(true);
+      setHata(denemeHatasi(metin, true));
+    };
     void (async () => {
       try {
         const r = await magazaEtiketOzeti(subeId, hedef, ...(bakilan ? [bakilan] : []));
         if (birakildi) return;
-        if (r.ok) setOzet(r.ozet);
-        else setHata(denemeHatasi(hataMetni(r.metin, dil), true));
+        if (!r.ok) return dustu(hataMetni(r.metin, dil));
+        const onceki = okumaHatasi.current;
+        okumaHatasi.current = null;
+        setOzet(r.ozet);
+        setOzetBoyu(bakilan);
+        setOkunamadi(false);
+        setHata((h) => (h === onceki ? null : h));
       } catch (e) {
         unstable_rethrow(e);
-        // Kod verilirken bağlantı koptuysa bu okuma da düşer: "kod verilmiş olabilir" satırını değiştirmez
-        if (!birakildi) setHata(denemeHatasi(genelMetin(dil), true));
+        if (!birakildi) dustu(genelMetin(dil));
       }
     })();
     return () => {
@@ -148,7 +182,9 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
   const adetKadar = (listeden || kabulKadar) && ozet?.adet != null;
   const etiketSayisi = !ozet ? 0 : adetKadar ? (ozet.adet ?? 0) : ozet.urun * (kopyaSayisi ?? 0);
   const cok = etiketSayisi > ETIKET_EN_COK;
-  const hazir = !!ozet && !!boy && (adetKadar || kopyaSayisi !== null) && ilk !== null && etiketSayisi > 0 && !cok;
+  /** Yeni yazılan ölçüye sığmayanlar daha okunmadı: uyarısı çıkmadan basılmaz */
+  const olcuOkunuyor = !!kendiBoy && ozetBoyu !== kendiBoy;
+  const hazir = !!ozet && !!boy && !olcuOkunuyor && (adetKadar || kopyaSayisi !== null) && ilk !== null && etiketSayisi > 0 && !cok;
 
   const sorunlar = (ozet?.sorunlar ?? []).map((s) => ({ ...s, neden: boy ? cizilmemeNedeni(s.barkod, boy) : null }));
   const barkodsuz = sorunlar.filter((s) => s.neden === "yok");
@@ -256,6 +292,11 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
             {m.yukleniyor}
           </p>
         ) : null}
+        {taslak ? (
+          <div data-etiket-taslak="">
+            <Uyari ton="warn">{barkodsuz.length ? m.taslakKodsuz : m.taslak}</Uyari>
+          </div>
+        ) : null}
         {ozet?.arsiv ? <p className="text-sm text-ink-mute">{m.arsiv(sayi(ozet.arsiv))}</p> : null}
         {ozet?.satisDisi ? (
           <p className="text-sm text-ink-mute" data-etiket-satis-disi={ozet.satisDisi}>
@@ -350,6 +391,12 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
             {rulo ? m.ruloOnizleme(sayi(etiketSayisi)) : m.onizleme(sayi(etiketSayisi), sayi(sayfaSayisi(etiketSayisi, boy, ilk ?? 1)))}
           </p>
         ) : null}
+        {ozet && olcuOkunuyor && !okunamadi ? (
+          <p className="flex items-center gap-2 text-sm text-ink-soft" role="status">
+            <Loader2 size={16} className="animate-spin" aria-hidden="true" />
+            {m.yukleniyor}
+          </p>
+        ) : null}
         {cok ? <Uyari ton="warn">{m.cokEtiket(sayi(ETIKET_EN_COK))}</Uyari> : null}
 
         {kod ? (
@@ -376,7 +423,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
             <Liste baslik={m.barkodsuz(sayi(barkodsuz.length))} satirlar={barkodsuz.map(satir)} dahaVar={(n) => m.dahaVar(sayi(n))} />
             <p className="text-xs text-ink-mute">{m.kodIpucu}</p>
             <div>
-              <Button ref={kodDugmesi} variant="secondary" size="lg" className="h-auto min-h-11 max-w-full py-2 text-left whitespace-normal" onClick={kodVer} disabled={!!bekliyor} data-kod-ver="">
+              <Button ref={kodDugmesi} variant="secondary" size="lg" className="h-auto min-h-11 max-w-full py-2 text-left whitespace-normal" onClick={kodVer} disabled={!!bekliyor || taslak} data-kod-ver="">
                 {m.kodVer(sayi(barkodsuz.length))}
               </Button>
             </div>
@@ -389,7 +436,7 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
         ) : null}
         {kisalan.length ? (
           <div data-etiket-kisalan={kisalan.length}>
-            <Liste baslik={m.kisalan(sayi(kisalan.length))} satirlar={kisalan.map((s) => ({ ...satir(s), ek: siganBoylar(s) ? m.sigan(siganBoylar(s)) : m.sigmaz }))} dahaVar={(n) => m.dahaVar(sayi(n))} />
+            <Liste baslik={m.kisalan(sayi(kisalan.length))} satirlar={kisalan.map((s) => ({ ...satir(s), ek: siganBoylar(s) ? m.sigan(siganBoylar(s)) : rulo ? m.ruloSigmaz : m.a4Sigmaz }))} dahaVar={(n) => m.dahaVar(sayi(n))} />
           </div>
         ) : null}
         {karakterli.length ? (
@@ -407,10 +454,24 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
         <p className="text-xs text-ink-mute" data-etiket-yazicisi="">
           {m.yazici}
         </p>
+        <div aria-live="polite">
+          {okunan ? (
+            <p className={cn("text-sm font-medium break-all", okunan.iyi ? "text-ink" : "text-bad")} data-etiket-okunan={okunan.iyi ? "iyi" : "kotu"}>
+              {okunan.iyi ? m.okundu(okunan.kod) : m.okunamadi(okunan.kod)}
+            </p>
+          ) : null}
+        </div>
         {hata ? (
           <Uyari ton="bad" alert>
             {hata}
           </Uyari>
+        ) : null}
+        {okunamadi && !bekliyor ? (
+          <div>
+            <Button variant="secondary" size="lg" onClick={() => setOkuma((n) => n + 1)} data-etiket-yeniden="">
+              {m.yeniden}
+            </Button>
+          </div>
         ) : null}
         {indi ? (
           <p className="text-sm font-medium text-ink" role="status" data-etiket-indi="">

@@ -65,9 +65,9 @@ test("sayfa: ruloda her etiket kendi sayfası, ölçüsü etiketin ölçüsü; A
   assert.deepEqual(sayfaOlcusu("raf"), { en: 210, boy: 297 });
 });
 
-test("düzen: her ölçüde yazılar etiketin içinde, birbirine ve çubuklara binmez, 6 puntonun altına yalnız sığmayan fiyat iner", () => {
+test("düzen: her ölçüde yazılar etiketin içinde, birbirine ve çubuklara binmez, satış fiyatı eskisinden küçük kalmaz", () => {
   const kutu = (x: Cizgi) => (x.tur === "yazi" ? { sol: x.x, sag: x.x + yaziEni(x.metin, x.kalin, x.boy), ust: x.y - x.boy * 0.73, alt: x.y + x.boy * 0.21 } : { sol: x.x, sag: x.x + x.en, ust: x.y, alt: x.y + x.boy });
-  const ornekler: Partial<Etiket>[] = [{}, { nitelik: "" }, { fiyat: "124,500 KES", birim: "/ metre" }, { fiyat: "12,500 KES", eskiFiyat: "14,900 KES", yuzde: 16 }, { fiyat: "12.500,00 ₺", eskiFiyat: "114.900,00 ₺", yuzde: 89 }, { barkod: "MC-0123" }];
+  const ornekler: Partial<Etiket>[] = [{}, { nitelik: "" }, { fiyat: "124,500 KES", birim: "/ metre" }, { fiyat: "12,500 KES", eskiFiyat: "14,900 KES", yuzde: 16 }, { fiyat: "12.500,00 ₺", eskiFiyat: "114.900,00 ₺", yuzde: 89 }, { fiyat: "12,500 KES", birim: "/ metre", eskiFiyat: "14,900 KES", yuzde: 16 }, { barkod: "MC-0123" }];
   for (const boy of OLCULER) {
     const o = ruloOlcusu(boy)!;
     for (const x of ornekler) {
@@ -75,6 +75,9 @@ test("düzen: her ölçüde yazılar etiketin içinde, birbirine ve çubuklara b
         const e = etiket({ ad: "Örgü Yastık ".repeat(n).trim(), nitelik: "Kırık Beyaz Çizgili · 200x220 cm", ...x });
         const c = etiketYerlesimi(e, boy, yaziEni);
         const ne = `${boy} ${JSON.stringify(x)} ${n}`;
+        const [satis, eski] = [e.fiyat, e.eskiFiyat].map((f) => c.find((p) => p.tur === "yazi" && p.metin === f) as Extract<Cizgi, { tur: "yazi" }> | undefined);
+        assert.ok(satis, `${ne}: satış fiyatı hep yazar`);
+        if (eski) assert.ok(eski.boy < satis.boy && eski.boy >= 6 - 1e-9, `${ne}: eski ${eski.boy}, satış ${satis.boy}`);
         for (const p of c) {
           const a = kutu(p);
           assert.ok(a.sol >= 0 && a.sag <= mm(o.en) + 0.01 && a.ust >= 0 && a.alt <= mm(o.boy) + 0.01, `${ne}: etiketin içinde ${JSON.stringify(p)}`);

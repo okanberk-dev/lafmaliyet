@@ -4,6 +4,7 @@
 // Çalıştırma: npx tsx --test tests/magaza-etiket-penceresi.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 
@@ -14,6 +15,7 @@ import type { EtiketOzeti } from "../src/server/perakende/etiket";
 import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
 
 const require = createRequire(import.meta.url);
+let ozetDuser = false;
 const stub = (id: string, exports: unknown) => {
   const p = require.resolve(id);
   require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
@@ -23,7 +25,7 @@ let topluSonuc: unknown;
 let kodYaniti: unknown = { ok: false, kod: "genel", metin: "" };
 stub("server-only", {});
 stub("next/navigation", { ...require("next/navigation"), useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/panel/magaza/urunler" });
-stub("../src/server/actions/magaza-urun", { magazaEtiketOzeti: async () => ({ ok: true, ozet }), magazaIciKodlariVer: async () => kodYaniti, magazaTopluOnizle: async () => ({ ok: true, onizleme: { toplam: 3, degisecek: 2, atlanan: {}, satirlar: [], sozcukIci: 0, kuralHatasi: null, hedef: [[1, 1], [2, 1]] } }), magazaTopluUygula: async () => ({ ok: true, sonuc: topluSonuc }) });
+stub("../src/server/actions/magaza-urun", { magazaEtiketOzeti: async () => (ozetDuser ? { ok: false, metin: "Ürünler okunamadı" } : { ok: true, ozet }), magazaIciKodlariVer: async () => kodYaniti, magazaTopluOnizle: async () => ({ ok: true, onizleme: { toplam: 3, degisecek: 2, atlanan: {}, satirlar: [], sozcukIci: 0, kuralHatasi: null, hedef: [[1, 1], [2, 1]] } }), magazaTopluUygula: async () => ({ ok: true, sonuc: topluSonuc }) });
 
 test("eski fiyat seçeneği yalnız indirimde ürün varsa, sayısıyla ve kapalı gelir; istek yalnız seçilince taşır; kasa uyarısı hep yazar", async () => {
   const { EtiketDugmesi } = await import("../src/components/magaza/etiket-penceresi");
@@ -34,6 +36,8 @@ test("eski fiyat seçeneği yalnız indirimde ürün varsa, sayısıyla ve kapal
     govdeler.push(JSON.parse(o.body));
     return Response.json({ metin: "x" }, { status: 400 });
   }) as unknown as typeof fetch;
+  // Açık kalan pencere okuyucuyu tutar
+  const acilan: { kaldir(): void }[] = [];
   try {
     for (const [dil, yerel, indirimli, secenek, uyari] of [
       ["tr", "tr-TR", 38, "Eski fiyatı üstü çizili yaz|38 ürün indirimde", "Kasa yeni fiyatı ürünleri yenileyince alır; etiketi ondan önce rafa koymayın"],
@@ -46,6 +50,7 @@ test("eski fiyat seçeneği yalnız indirimde ürün varsa, sayısıyla ve kapal
       dugme.ciz({ subeId: "ornek", dil, yerel, hedef: { ids: [1, 2] } });
       const p = dugme.tek((e) => turAdi(e) === "EtiketPenceresi", "pencere");
       const pencere = sahne(p.type as (x: object) => ReactNode, p.props);
+      acilan.push(pencere);
       await pencere.bekle();
       pencere.ciz(p.props);
       assert.equal(yazi(pencere.tek((e) => e.props["data-etiket-kasa-uyarisi"] !== undefined, "uyarı")), uyari);
@@ -72,6 +77,7 @@ test("eski fiyat seçeneği yalnız indirimde ürün varsa, sayısıyla ve kapal
       assert.equal(govdeler[once + 1].indirim, true);
     }
   } finally {
+    for (const x of acilan) x.kaldir();
     globalThis.fetch = eskiFetch;
     ortam.kaldir();
   }
@@ -120,8 +126,17 @@ test("rulo boyu, kendi ölçüsü ve liste: hangi alan çıkar, istek ne taşır
     x.yaz("data-etiket-kendi-en", "45");
     x.yaz("data-etiket-kendi-boy", "15");
     assert.deepEqual([x.altDugme().disabled, x.pencere.bul((e) => turAdi(e) === "Field" && !!e.props.error).length], [true, 1]);
+    // Yeni ölçüye sığmayanlar okunmadan basılmaz; okunamazsa yeniden okutulur, okununca hata kalkar
+    ozetDuser = true;
     x.yaz("data-etiket-kendi-boy", "35");
-    assert.equal(x.altDugme().disabled, false);
+    assert.equal(x.altDugme().disabled, true, "ölçünün uyarısı daha gelmedi");
+    await new Promise((r) => setTimeout(r, 450));
+    await x.pencere.bekle();
+    assert.deepEqual([x.altDugme().disabled, x.var("data-etiket-yeniden"), x.pencere.bul((e) => turAdi(e) === "Uyari" && e.props.ton === "bad").length], [true, 1, 1]);
+    ozetDuser = false;
+    (x.pencere.tek((e) => e.props["data-etiket-yeniden"] !== undefined).props.onClick as () => void)();
+    await x.pencere.bekle();
+    assert.deepEqual([x.altDugme().disabled, x.var("data-etiket-yeniden"), x.pencere.bul((e) => turAdi(e) === "Uyari" && e.props.ton === "bad").length], [false, 0, 0]);
     x.altDugme().onClick();
     await x.pencere.bekle();
     assert.equal(govdeler.at(-1)!.boy, "45x35");
@@ -143,6 +158,92 @@ test("rulo boyu, kendi ölçüsü ve liste: hangi alan çıkar, istek ne taşır
     globalThis.fetch = eskiFetch;
     ortam.kaldir();
   }
+});
+
+test("pencere açıkken okuyucu onundur: sayfanın okuyucusu dinlemez, okutulan kod pencerede yazar; kapanınca sayfaya döner", async () => {
+  const { useBarkodOkuyucu } = await import("../src/components/barkod/use-barkod-okuyucu");
+  const { EtiketDugmesi } = await import("../src/components/magaza/etiket-penceresi");
+  const ortam = sahteOrtam();
+  // Odakta kutu yok; okuyucu yine de kutunun türüne bakar
+  const g = globalThis as Record<string, unknown>;
+  const OGELER = ["Element", "HTMLElement", "HTMLInputElement", "HTMLTextAreaElement", "HTMLSelectElement"];
+  const eskiler = OGELER.map((ad) => g[ad]);
+  for (const ad of OGELER) g[ad] = class {};
+  const sayfada: string[] = [];
+  const Sayfa = () => {
+    useBarkodOkuyucu({ etkin: true, onOkut: (o) => void sayfada.push(o.kod), ses: false, titresim: false, tekrarSustur: false });
+    return null;
+  };
+  let t = 1000;
+  const okut = async (kod: string) => {
+    t += 1000;
+    for (const key of [...kod, "Enter"]) {
+      const e = Object.assign(new Event("keydown", { cancelable: true }), { key, keyCode: key === "Enter" ? 13 : key.charCodeAt(0) });
+      Object.defineProperty(e, "timeStamp", { value: (t += 5) });
+      ortam.window.dispatchEvent(e);
+    }
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  try {
+    ozet = { urun: 1, arsiv: 0, fiyatsiz: [], satisDisi: 0, indirimli: 0, adet: null, sorunlar: [], ornek: null };
+    const sayfa = sahne(Sayfa, {});
+    await okut("8680000000013");
+    assert.deepEqual(sayfada, ["8680000000013"]);
+
+    const dugme = sahne(EtiketDugmesi, { subeId: "ornek", dil: "tr", yerel: "tr-TR", hedef: { ids: [1] } });
+    (dugme.tek((e) => e.props["data-etiket-ac"] !== undefined).props.onClick as () => void)();
+    const p = dugme.tek((e) => turAdi(e) === "EtiketPenceresi", "pencere");
+    const pencere = sahne(p.type as (x: object) => ReactNode, p.props);
+    await pencere.bekle();
+    await okut("8680000000020");
+    const okunan = () => pencere.tek((e) => e.props["data-etiket-okunan"] !== undefined, "okunan");
+    assert.deepEqual([sayfada.length, okunan().props["data-etiket-okunan"], yazi(okunan())], [1, "iyi", "Okuyucu okudu: 8680000000020"]);
+    await okut("8680000000021");
+    assert.deepEqual([sayfada.length, okunan().props["data-etiket-okunan"]], [1, "kotu"], "sağlaması tutmayan kod yanlış okunmuştur");
+
+    pencere.kaldir();
+    await okut("8680000000037");
+    assert.deepEqual(sayfada, ["8680000000013", "8680000000037"]);
+    // Sayfa gizlenince (geri dönülünce) pencere açık kalmaz
+    dugme.geriDon();
+    assert.deepEqual(dugme.bul((e) => turAdi(e) === "EtiketPenceresi"), []);
+    sayfa.kaldir();
+  } finally {
+    OGELER.forEach((ad, i) => (g[ad] = eskiler[i]));
+    ortam.kaldir();
+  }
+});
+
+test("ürün formunda kaydedilmemiş değişiklik varken: etikete girmediği yazar, kod verilmez (sayfa yenilenip formu silerdi)", async () => {
+  const { EtiketDugmesi } = await import("../src/components/magaza/etiket-penceresi");
+  const { urunTaslagiVar, urunTaslagiAcik } = await import("../src/components/magaza/urun-taslagi");
+  const ortam = sahteOrtam();
+  try {
+    ozet = { urun: 1, arsiv: 0, fiyatsiz: [], satisDisi: 0, indirimli: 0, adet: null, sorunlar: [{ id: 1, ad: "Sample shirt", nitelik: "", barkod: null, karakter: false, kisalan: [] }], ornek: null };
+    const ac = async () => {
+      const dugme = sahne(EtiketDugmesi, { subeId: "ornek", dil: "tr", yerel: "tr-TR", hedef: { ids: [1] } });
+      (dugme.tek((e) => e.props["data-etiket-ac"] !== undefined).props.onClick as () => void)();
+      const p = dugme.tek((e) => turAdi(e) === "EtiketPenceresi", "pencere");
+      const pencere = sahne(p.type as (x: object) => ReactNode, p.props);
+      await pencere.bekle();
+      const r = [pencere.bul((e) => e.props["data-etiket-taslak"] !== undefined).length, pencere.tek((e) => e.props["data-kod-ver"] !== undefined).props.disabled];
+      pencere.kaldir();
+      return r;
+    };
+    assert.deepEqual(await ac(), [0, false]);
+    const birak = urunTaslagiVar();
+    assert.deepEqual(await ac(), [1, true]);
+    birak();
+    birak();
+    assert.equal(urunTaslagiAcik(), false);
+    assert.deepEqual(await ac(), [0, false]);
+  } finally {
+    ortam.kaldir();
+  }
+});
+
+test("Etiketler: şube değişince liste o şubeninkidir (bileşen şubeyle ve kişiyle baştan kurulur)", () => {
+  assert.match(readFileSync("src/app/panel/magaza/etiket/page.tsx", "utf8"), /<EtiketListesi key=\{`\$\{k\.sube\.id\}:\$\{k\.me\.id\}`\}/);
 });
 
 test("düşen odak: kod verilirken ilerlemeye ve sonucuna, hiç kod verilmediyse düğmeye; PDF'ten sonra indirme düğmesine", async () => {
@@ -194,6 +295,7 @@ test("düşen odak: kod verilirken ilerlemeye ve sonucuna, hiç kod verilmediyse
     indir.props.onClick();
     await pencere.bekle();
     assert.equal(document.activeElement, indirKutusu);
+    pencere.kaldir();
   } finally {
     globalThis.fetch = eskiFetch;
     ortam.kaldir();

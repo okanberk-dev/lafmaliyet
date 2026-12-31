@@ -580,7 +580,7 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
 
 React katmanı `src/components/barkod/` altında (istemci):
 
-- `use-barkod-okuyucu.ts`: `useBarkodOkuyucu({ etkin, onOkut, onHata?, tekrarSustur?, ses?, titresim? })`. Pencerede,
+- `use-barkod-okuyucu.ts`: `useBarkodOkuyucu({ etkin, onOkut, onHata?, tekrarSustur?, pencere?, ses?, titresim? })`. Pencerede,
   yakalama aşamasında keydown dinler; `etkin` false iken dinleyici kurmaz. Yutulan olayda `preventDefault` ve
   `stopImmediatePropagation`. Her karakterden önce odaktaki kutunun değeri ve seçimi saklanır; okutmada dizinin ilk
   karakterinin anlığına dönülür. Sessizlik zamanlayıcısı `sessizlikZamani`na (işlenme saati) kurulur. Pencerede yakalama
