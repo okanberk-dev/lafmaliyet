@@ -173,6 +173,7 @@ const subeOzeti = (sube: string, rows: readonly CashOutRead[]) => ({ sube, ...ci
 export function kasadanCikanlar(deps: IsletmeToolDeps): AssistantTool<typeof kasadanCikanlarInput> {
   return {
     name: "kasadan_cikanlar",
+    kapsam: "sube",
     title: "Gün içinde kasadan çıkanlar",
     label: "Kasadan çıkanlar",
     description:
@@ -349,6 +350,7 @@ function isletmeKomisyonu(report: CommissionReport, ay: string) {
 export function komisyonKanallari(deps: IsletmeToolDeps): AssistantTool<typeof komisyonKanallariInput> {
   return {
     name: "komisyon_kanallari",
+    kapsam: "isletme",
     title: "Komisyon ve hakediş, kanal kanal",
     label: "Komisyon ve hakediş",
     description:
@@ -424,6 +426,7 @@ const kiyasSatiri = (r: KiyasRow, tekGun: boolean) => ({
 export function gunlukCiroKiyas(deps: IsletmeToolDeps): AssistantTool<typeof gunlukCiroKiyasInput> {
   return {
     name: "gunluk_ciro_kiyas",
+    kapsam: "sube",
     title: "Gün gün ciro ve kıyas",
     label: "Günlük ciro ve kıyas",
     description:
@@ -503,6 +506,7 @@ export const bugununIcgoruleriInput = z.object({ sube: zSube }).strict();
 export function bugununIcgoruleri(deps: IsletmeToolDeps): AssistantTool<typeof bugununIcgoruleriInput> {
   return {
     name: "bugunun_icgoruleri",
+    kapsam: "isletme",
     title: "Bugünün içgörüleri",
     label: "Bugünün içgörüleri",
     description:

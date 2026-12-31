@@ -1,6 +1,7 @@
 // yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import type { z } from "zod";
 
+import type { AracKapsami } from "@/lib/assistant/arac-kapsami";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, branchScopeLabel } from "@/lib/branches";
@@ -78,6 +79,8 @@ export interface SesAracBaglami {
 /** Sarılan araç: mevcut tanım (src/server/ai/assistant/read-tools.ts ya da src/server/mcp/tools.ts) */
 export interface SesAraci {
   name: string;
+  /** Şube kapsamı (sarılan aracınki; aracAcik); ElevenLabs tanımına gitmez */
+  kapsam: AracKapsami;
   title: string;
   label?: string;
   description: string;

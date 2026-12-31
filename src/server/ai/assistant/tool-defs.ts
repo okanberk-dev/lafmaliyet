@@ -71,6 +71,8 @@ export interface AssistantToolDeps {
 /** Panelin belgelerinde arama (docs/*.md'den derlenmiş bilgi tabanı; src/lib/assistant/knowledge.ts) */
 export const panelRehberi: AssistantTool<typeof panelRehberiInput> = {
   name: "panel_rehberi",
+  // Belgelerin metni bütün şubelerin adını taşır
+  kapsam: "kapali",
   title: "Panel rehberi: ekranlar ve nasıl yapılır",
   label: TOOL_LABELS.panel_rehberi,
   description:
@@ -91,6 +93,7 @@ export const panelRehberi: AssistantTool<typeof panelRehberiInput> = {
 export function parasutBekleyenler(deps: AssistantToolDeps): AssistantTool<typeof parasutBekleyenlerInput> {
   return {
     name: "parasut_bekleyenler",
+    kapsam: "isletme",
     title: "Paraşüt: hammaddeye bağlanmayı bekleyen ürünler",
     label: TOOL_LABELS.parasut_bekleyenler,
     description:

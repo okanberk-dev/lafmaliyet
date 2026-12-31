@@ -5,6 +5,7 @@ import "server-only";
 import type { z } from "zod";
 
 import { asilposIkramCheck } from "@/lib/asilpos/ikram";
+import type { AracKapsami } from "@/lib/assistant/arac-kapsami";
 import { ALL_BRANCHES, branchScopeLabel, KARAOKE_ELSEWHERE, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
@@ -68,6 +69,8 @@ export interface ToolContext {
 
 export interface ToolDef<S extends z.ZodType = z.ZodType> {
   name: string;
+  /** Şube kapsamı: şubelerle sınırlı yöneticinin kapısı (aracAcik); modele gitmez */
+  kapsam: AracKapsami;
   title: string;
   description: string;
   inputSchema: S;
@@ -163,6 +166,7 @@ const COMPANY_WIDE = "Firma geneli";
 export const TOOLS = [
   tool({
     name: "ay_ozeti",
+    kapsam: "sube",
     title: "Ay özeti: ciro, gider, kâr",
     description:
       "Bir ayın cirosu, giderleri ve kârı (Gelir-gider ile aynı hesap), reçeteye göre brüt kâr, süren ayın ay sonu tahmini ve başabaş. `yil` verilirse yılın ayları tek tek. Örnek: 'Ekim nasıl gidiyor?', 'Bu yıl hangi ay zarar ettik?'" +
@@ -195,6 +199,7 @@ export const TOOLS = [
   }),
   tool({
     name: "urun_karliligi",
+    kapsam: "isletme",
     title: "Ürün kârlılığı ve menü sınıfı",
     description:
       "Ürünlerin birim maliyeti, birim kârı, marjı, satış adedi, toplam kârı ve menü mühendisliği sınıfı (Yıldız, Beygir, Bilmece, Zayıf). Sıralama: toplam_kar, birim_kar, marj, adet, zarar (en az kâr bırakan önce). Hammadde zamlarının götürdüğü kâr için zam_etkisi'ni kullan. Örnek: 'En az kazandıran 5 ürün?', 'Latte M'nin maliyeti ne?'" +
@@ -208,6 +213,7 @@ export const TOOLS = [
   }),
   tool({
     name: "zam_etkisi",
+    kapsam: "isletme",
     title: "Hammadde zamlarının etkisi",
     description:
       "Bir tarihten bu yana fiyatı artan hammaddeler ve bunların ürünlerden ayda kaç lira kâr götürdüğü, etkilenen ürünler ve önerilen fiyatlar (Ürünler › Hammadde zamları ile aynı hesap). Örnek: 'Ekimde en çok kâr kaybettiren 5 ürün?', 'Süt zammı bize ayda ne kadara patlıyor?'" +
@@ -230,6 +236,7 @@ export const TOOLS = [
   }),
   tool({
     name: "tedarikci_ozeti",
+    kapsam: "isletme",
     title: "Tedarikçi: faturalar ve ödemeler",
     description:
       "Bir tedarikçinin (ya da bütün tedarikçilerin) dönemdeki faturaları, ödendi işaretli tutar, kalan borç, geciken ve vadesi yaklaşanlar; faturasız borçlar, hesapta sayılmamış ödeme, net bakiye ve son ödemeler. Ödemeler panelde elle girilir; banka bağlı değil. Örnek: 'Bu yıl Kaldi'ye ne ödedik?', 'En çok kime borcumuz var?'" +
@@ -256,6 +263,7 @@ export const TOOLS = [
   }),
   tool({
     name: "odemeler",
+    kapsam: "sube",
     title: "Ödenmemiş ve yaklaşan ödemeler",
     description:
       "Ödemeler ekranındaki liste: geciken, bu hafta, bu ay ve 45 gün içindeki fatura, faturasız borç (cari) ve hatırlatıcı ödemeleri; istenirse 6 haftalık nakit planının haftalık özeti. Örnek: 'Bu hafta ne ödeyeceğiz?', 'Geciken ödeme var mı?'" +
@@ -297,6 +305,7 @@ export const TOOLS = [
   }),
   tool({
     name: "kasa_raporlari",
+    kapsam: "sube",
     title: "Gün sonu kasa raporları",
     description:
       "Tarih aralığındaki gün sonu raporları: Z toplamı, nakit, kart, yemek kartı, Z'deki online (platformlar), kasa farkı (eksik / fazla) ve raporu girilmemiş günler. En çok 92 gün. Örnek: 'Geçen hafta kasa tuttu mu?', 'Ekimde toplam kart ne?'" +
@@ -320,6 +329,7 @@ export const TOOLS = [
   }),
   tool({
     name: "ara",
+    kapsam: "isletme",
     title: "Ürün, hammadde, tedarikçi ara",
     description: "Ürün, hammadde ve tedarikçi adlarında arar; ad, tür ve panel bağlantısı döner (tutar yok). Örnek: 'Latte hangi boylarda var?', 'Süt adlı hammaddeler hangileri?'" + DESCRIPTION_TAIL,
     inputSchema: araInput,
@@ -327,6 +337,7 @@ export const TOOLS = [
   }),
   tool({
     name: "zayi_ikram",
+    kapsam: "sube",
     title: "Zayi ve ikram",
     description:
       "Zayi & ikram ekranı. `ay`: ayın kayıt sayısı, malzeme maliyeti, ikramın menü değeri, kasanın ödenmez tutarı ve en çok giden kalemler. `gun`: o günün kayıtları, AsilPOS'un ikram, ödenmez ve zayi satırları ve Z'deki ödenmez tutarıyla karşılaştırma. Örnek: 'Bu ay ne kadar zayi verdik?'." +
@@ -354,6 +365,7 @@ export const TOOLS = [
   }),
   tool({
     name: "karaoke_ozeti",
+    kapsam: "sube",
     title: "Karaoke ay özeti",
     description:
       "Karaoke ekranının ay kartı ve Doluluk: ayın rezervasyon sayısı, saati, tutarı, iptalleri ve gelmeyenleri (misafiri gelmeyen rezervasyon sayıya ve saate girmez, sitede ödediği ücret tutarda kalır), rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali ve kaç gün önceden ayrıldığı. Yalnız ayın toplamları: misafir adı ve tek tek rezervasyon yok. Örnek: 'Bu ay karaoke nasıl gidiyor?'." +
@@ -377,6 +389,7 @@ export const TOOLS = [
   }),
   tool({
     name: "hammadde_fiyat_gecmisi",
+    kapsam: "isletme",
     title: "Hammadde fiyat geçmişi",
     description:
       "Hammaddeler ekranının fiyat geçmişi. `hammadde` verilirse o hammaddenin en çok 31 günlük fiyat kayıtları (birim ve paket fiyatı, önceki kayda göre değişim), bugünkü fiyatı, aralıktan önceki son fiyatı ve ilk kaydı (daha eskisi için aralığı geriye al); verilmezse son 30 günde fiyatı en az %5 artan ve düşen hammaddeler. Örnek: 'Süt en son ne zaman zamlandı?'. Zamların kâra etkisi için zam_etkisi." +

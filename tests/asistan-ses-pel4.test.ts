@@ -145,7 +145,7 @@ function okuyucular(rol: Role, w: Dunya): EkOkuyucular {
 }
 
 /** Claude bağlantısının araçlarının sahtesi (yalnız ad ve şema; çalışmaz) */
-const mcpTool = (name: string, inputSchema: z.ZodType): ToolDef => ({ name, title: name, description: `${name} açıklaması`, inputSchema, run: async () => ({}) });
+const mcpTool = (name: string, inputSchema: z.ZodType): ToolDef => ({ name, kapsam: "sube", title: name, description: `${name} açıklaması`, inputSchema, run: async () => ({}) });
 const SAHTE_MCP = [mcpTool("ay_ozeti", ayOzetiInput), mcpTool("urun_karliligi", urunKarliligiInput), mcpTool("zam_etkisi", zamEtkisiInput), mcpTool("kasa_raporlari", kasaRaporlariInput), mcpTool("ara", araInput)];
 const tumAraclar = () => sesAraclari(new Proxy({}, { get: () => () => ({}) }) as never, SAHTE_MCP);
 

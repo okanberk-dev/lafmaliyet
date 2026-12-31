@@ -11,6 +11,7 @@
 
 import { z } from "zod";
 
+import { kartlarinKapsami } from "@/lib/assistant/arac-kapsami";
 import { QuestionError } from "@/lib/assistant/ask";
 import { guideLink, guidesFor, searchGuides } from "@/lib/assistant/guides";
 import { moneyLines, OP_META, opAllowed, personalMoneyNote, signedPara, type OpRole } from "@/lib/assistant/op-contract";
@@ -141,6 +142,8 @@ async function withCardSlot(c: OpToolContext, open: () => Promise<OpCard>): Prom
 export function planTool(deps: Required<Pick<OpToolDeps, "planSteps">>): AssistantTool {
   return {
     name: PLAN_SPEC.name,
+    // Adımların her biri ayrı denetlenmeden sınırlı yöneticiye açılmaz
+    kapsam: "kapali",
     title: PLAN_SPEC.title,
     label: PLAN_SPEC.label,
     description: PLAN_SPEC.description + OP_TAIL,
@@ -172,6 +175,8 @@ export function opTools(deps: OpToolDeps, role: OpRole = "admin"): AssistantTool
     .filter((a) => a.kartlar.every((k) => opAllowed(k, role)))
     .map((a) => ({
       name: a.name,
+      // Elle yazılmaz: kartların çağırdığı eylemlerin sınıfı
+      kapsam: kartlarinKapsami(a.kartlar),
       title: a.title,
       label: a.label,
       // Şemaları kısa olduğu için hammadde fiyatı kartını strict kümesinden çıkarırlardı; o kartın girdisi daha önemli
@@ -205,6 +210,8 @@ export interface GuideToolDeps {
  */
 export const islemRehberiFor = (deps: GuideToolDeps = {}): AssistantTool<typeof islemRehberiInput> => ({
   name: "islem_rehberi",
+  // Rehberler bütün şubelerin adını taşır, bağlantılar kapalı ekranlara da gider
+  kapsam: "kapali",
   title: "İşlem rehberi: asistanın yapmadığı işler",
   label: "İşlem rehberi",
   description:

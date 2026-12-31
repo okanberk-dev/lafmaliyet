@@ -344,8 +344,8 @@ test("oturum ucu: kişi başı hız sınırı 429", async () => {
 
 // ---------------------------------------------------------------- Araç kapısının ikinci kilidi
 
-const ARAC: SesAraci = { name: "ara", title: "Ara", description: "x", inputSchema: z.object({ metin: z.string() }).strict(), run: async () => ({}) };
-const VARDIYA: SesAraci = { name: "vardiya", title: "Vardiya", description: "x", inputSchema: z.object({}).strict(), run: async () => ({}) };
+const ARAC: SesAraci = { name: "ara", kapsam: "isletme", title: "Ara", description: "x", inputSchema: z.object({ metin: z.string() }).strict(), run: async () => ({}) };
+const VARDIYA: SesAraci = { name: "vardiya", kapsam: "sube", title: "Vardiya", description: "x", inputSchema: z.object({}).strict(), run: async () => ({}) };
 
 function kapiDunyasi(ayar: AsistanSesAyari): { deps: AracDeps; calisan: number; uyarilar: string[] } {
   const w = { calisan: 0, uyarilar: [] as string[], deps: undefined as unknown as AracDeps };
@@ -1363,7 +1363,7 @@ test("kurulum SDK katmanı (PEL-5): yetim araç araması adıyla (search) ve say
 
 test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar taşıyan araç çalışmaz, kapalı metin döner; para dışı araç çalışır", async () => {
   const KE = { id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 4, country: "KE", currency: "KES" } as BranchRow;
-  const AY: SesAraci = { name: "urun_karliligi", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const AY: SesAraci = { name: "urun_karliligi", kapsam: "isletme", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
   const w = kapiDunyasi(ROLLU);
   w.deps = { ...w.deps, subeler: async () => [...SUBELER, KE], araclar: () => [ARAC, VARDIYA, AY] };
   const kapali = { kapsam: "Nairobi", kapali: "Nairobi başka para birimiyle (KES) çalışıyor; ürün kârlılığı henüz bu para biriminde verilmiyor." };
@@ -1380,7 +1380,7 @@ test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar ta�
   assert.equal((await aracIstegi(aracIstek(1, ["dogu"], {}), "urun_karliligi", w.deps)).status, 200);
   assert.equal(w.calisan, 2);
   // Şubenin para biriminde verilen araç (PN08: ay özeti "hazir") Nairobi'de çalışır
-  const AY_OZETI: SesAraci = { name: "ay_ozeti", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const AY_OZETI: SesAraci = { name: "ay_ozeti", kapsam: "sube", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
   w.deps = { ...w.deps, araclar: () => [ARAC, VARDIYA, AY, AY_OZETI] };
   assert.equal(paraKapisiHedefi("ay_ozeti", "nairobi", undefined, [...SUBELER, KE]), null);
   assert.equal((await aracIstegi(aracIstek(1, ["nairobi"], {}), "ay_ozeti", w.deps)).status, 200);
@@ -1388,7 +1388,7 @@ test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar ta�
 });
 
 test("kapı para birimi (P6): \"hepsi\" kapsamında şube adı aracın çözücüsüyle ayrışsa da (büyük harf, kimlik ile ad farklı, başıyla) para aracı yabancı şubede çalışmaz", async () => {
-  const AY: SesAraci = { name: "urun_karliligi", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const AY: SesAraci = { name: "urun_karliligi", kapsam: "isletme", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
   for (const [ke, sorular] of [
     // Kimlik ile ad farklı: kullanıcı "Kenya'nın cirosu" der, ajan kimliği büyük ya da küçük harfle gönderir
     [{ id: "nairobi", name: "Nairobi Westlands" }, ["NAIROBI", "nairobi", "Nairobi Westlands", "nairobi westlands", "Nairobi"]],

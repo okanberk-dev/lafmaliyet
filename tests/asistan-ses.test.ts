@@ -65,7 +65,7 @@ const cagrilmaz = () => {
   throw new Error("okuyucu çağrılmamalı");
 };
 const sahteOkuyucular = new Proxy({}, { get: () => cagrilmaz }) as ReadToolDeps;
-const mcpTool = (name: string, inputSchema: z.ZodType): ToolDef => ({ name, title: name, description: `${name} açıklaması`, inputSchema, run: async () => ({}) });
+const mcpTool = (name: string, inputSchema: z.ZodType): ToolDef => ({ name, kapsam: "sube", title: name, description: `${name} açıklaması`, inputSchema, run: async () => ({}) });
 const SAHTE_MCP = [
   mcpTool("ay_ozeti", ayOzetiInput),
   mcpTool("urun_karliligi", urunKarliligiInput),

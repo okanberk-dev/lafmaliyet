@@ -382,6 +382,7 @@ function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkra
 export function gunSonu(deps: ReadToolDeps): AssistantTool<typeof gunSonuInput> {
   return {
     name: "gun_sonu",
+    kapsam: "sube",
     title: "AsilPOS gün sonu",
     label: "Gün sonu",
     description:
@@ -462,6 +463,7 @@ export const gunlukSatislarInput = z
 export function gunlukSatislar(deps: ReadToolDeps): AssistantTool<typeof gunlukSatislarInput> {
   return {
     name: "gunluk_satislar",
+    kapsam: "sube",
     title: "AsilPOS günlük ürün satışları",
     label: "Günlük satışlar",
     description:
@@ -563,6 +565,7 @@ export const asilposDurumuInput = z.object({}).strict();
 export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposDurumuInput> {
   return {
     name: "asilpos_durumu",
+    kapsam: "sube",
     title: "AsilPOS bağlantı durumu",
     label: "AsilPOS durumu",
     description:
@@ -662,6 +665,7 @@ export const menuDurumuInput = z.object({}).strict();
 export function menuDurumu(deps: ReadToolDeps): AssistantTool<typeof menuDurumuInput> {
   return {
     name: "menu_durumu",
+    kapsam: "sube",
     title: "Menü durumu: Tükendi ve kasaya işlenecek fiyatlar",
     label: "Menü durumu",
     description:
@@ -718,6 +722,7 @@ const cellText = (c: ShiftCell | null) => (!c ? "—" : c.kind === "off" ? "İzi
 export function vardiya(deps: ReadToolDeps): AssistantTool<typeof vardiyaInput> {
   return {
     name: "vardiya",
+    kapsam: "sube",
     title: "Vardiya: kim çalışıyor",
     label: "Vardiya",
     description:
@@ -773,6 +778,7 @@ const taskOut = (t: TaskRead) => ({ is: clip(t.title, 120), durum: t.badge ?? t.
 export function bugunOzeti(deps: ReadToolDeps): AssistantTool<typeof bugunOzetiInput> {
   return {
     name: "bugun_ozeti",
+    kapsam: "sube",
     title: "Bugün ekranının özeti",
     label: "Bugün",
     description:
@@ -817,6 +823,7 @@ const GROUP_LABEL: Record<string, string> = {
 export function bekleyenIsler(deps: ReadToolDeps): AssistantTool<typeof bekleyenIslerInput> {
   return {
     name: "bekleyen_isler",
+    kapsam: "sube",
     title: "Bekleyen işler ve hatırlatmalar",
     label: "Bekleyen işler",
     description:
@@ -887,6 +894,7 @@ function stockLine(l: StockEstimateLine, detail: boolean) {
 export function stokTahmini(deps: ReadToolDeps): AssistantTool<typeof stokTahminiInput> {
   return {
     name: "stok_tahmini",
+    kapsam: "sube",
     title: "Tahmini stok",
     label: "Stok tahmini",
     description:

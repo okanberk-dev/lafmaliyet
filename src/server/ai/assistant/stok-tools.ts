@@ -192,6 +192,7 @@ function magazaAzYaniti(branch: BranchRow, liste: MagazaAzListesi, args: z.infer
 export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumuInput> {
   return {
     name: "stok_durumu",
+    kapsam: "sube",
     title: "Eldeki stok",
     label: "Eldeki stok",
     description:
@@ -274,6 +275,7 @@ export const stokDonemiInput = z.object({ sube: zSube }).strict();
 export function stokDonemi(deps: StockToolDeps): AssistantTool<typeof stokDonemiInput> {
   return {
     name: "stok_donemi",
+    kapsam: "sube",
     title: "Stok dönemi ve mühür",
     label: "Stok dönemi",
     description:
@@ -343,6 +345,7 @@ const entryKindText = (r: StockEntryListRow) => (r.transfer ? (r.transfer.dir ==
 export function stokHareketleri(deps: StockToolDeps): AssistantTool<typeof stokHareketleriInput> {
   return {
     name: "stok_hareketleri",
+    kapsam: "sube",
     title: "Son mal girişleri ve transferler",
     label: "Mal girişleri",
     description:

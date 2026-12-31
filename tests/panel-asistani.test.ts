@@ -93,6 +93,7 @@ const MCP_SCHEMAS: Record<string, z.ZodType> = {
 const MCP_NAMES = [...read("src/server/mcp/tools.ts").matchAll(/^\s{4}name: "([a-z_]+)",$/gm)].map((m) => m[1]);
 const fakeMcp = MCP_NAMES.map((name) => ({
   name,
+  kapsam: "sube" as const,
   title: name,
   description: `${name} açıklaması.${TOOL_TAIL}`,
   inputSchema: MCP_SCHEMAS[name],
@@ -317,9 +318,9 @@ test("araç: zod hatası, aracın uyarısı, beklenmeyen hata, süre ve bilinmey
   const opts = { ctx, onError: (name: string) => errors.push(name) };
   const tools: AssistantTool[] = [
     ...TOOLS,
-    { name: "kizgin", title: "Kızgın", label: "Kızgın", description: "x", inputSchema: z.object({}).strict(), run: async () => Promise.reject(new Error("veritabanı: parola=gizli")) },
-    { name: "uyarici", title: "Uyarıcı", label: "Uyarıcı", description: "x", inputSchema: z.object({}).strict(), run: async () => Promise.reject(new ToolInputError("Tarih aralığı en çok 92 gün olabilir")) },
-    { name: "yavas", title: "Yavaş", label: "Yavaş araç", description: "x", inputSchema: z.object({}).strict(), run: () => new Promise(() => {}) },
+    { name: "kizgin", kapsam: "sube", title: "Kızgın", label: "Kızgın", description: "x", inputSchema: z.object({}).strict(), run: async () => Promise.reject(new Error("veritabanı: parola=gizli")) },
+    { name: "uyarici", kapsam: "sube", title: "Uyarıcı", label: "Uyarıcı", description: "x", inputSchema: z.object({}).strict(), run: async () => Promise.reject(new ToolInputError("Tarih aralığı en çok 92 gün olabilir")) },
+    { name: "yavas", kapsam: "sube", title: "Yavaş", label: "Yavaş araç", description: "x", inputSchema: z.object({}).strict(), run: () => new Promise(() => {}) },
   ];
   const bad = await runToolUse(tools, { id: "t1", name: "urun_karliligi", input: { limit: 500, siralama: "rastgele" } }, opts);
   assert.equal(bad.is_error, true);
@@ -640,6 +641,7 @@ test("uç: müdür (AS1-6) kendi kurulumuyla: kurulum soranı alır, istem ve ar
   const ctxUsers: unknown[] = [];
   const probe = {
     name: "yoklama",
+    kapsam: "sube" as const,
     title: "Yoklama",
     label: "Yoklama",
     description: "Yoklama aracı",

@@ -46,6 +46,7 @@ export const NOT_OWN_KEY =
 export function hafizaTool(deps: MemoryToolDeps): AssistantTool {
   return {
     name: HAFIZA_TOOL,
+    kapsam: "kendi",
     title: "Hafızaya yaz (kullanıcının tercihi)",
     label: "Hafıza",
     description:
