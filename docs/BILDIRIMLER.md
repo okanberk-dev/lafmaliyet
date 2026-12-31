@@ -324,9 +324,13 @@ yalnız Vercel günlüğündedir. Aynı gün **Bugünküleri şimdi gönder** ay
 Resend ikinci kez göndermez.
 
 **Bölüm sınırı** (`src/server/notify/digest.ts` › `BOLUM_SINIRI_MS`, 8 sn): sabah işinde faturalar, zamlar ve günlük
-işlerin sorunları yan yana okunur ve her biri en çok 8 saniye beklenir. Yanıt vermeyen ya da hata veren bölüm o
-e-postaya girmez, öbür bölümler zamanında gider; giremeyen bölümün kalemleri gitmiş sayılmaz (tekil anahtarı
-yazılmaz), sonraki gönderimde söylenir. Elle gönderimde bölüm sınırı yoktur.
+işlerin sorunları yan yana okunur ve her biri en çok 8 saniye beklenir; süresi dolan bölümün sorguları veritabanında
+da durdurulur, öbürlerinin bağlantısını tutmaz (`src/server/db/retry.ts` › `sureliSorgular`; ek kutularda da). Yanıt
+vermeyen ya da hata veren bölüm o e-postaya girmez, öbür bölümler zamanında gider; giremeyen bölümün kalemleri gitmiş
+sayılmaz (tekil anahtarı yazılmaz), sonraki gönderimde söylenir. Ayarlar › Günlük işler hangi bölümün girmediğini
+yazar. Okunabilen bölümlerde haber yoksa "haber yok" denmez: adım hatalı sayılır ve gün içinde yeniden denenir (Sabah
+işi yarım kaldıysa). Veritabanına hiç ulaşılamadıysa adım baştan denenir. Elle gönderimde bölüm sınırı yoktur, okunamayan
+fatura bölümü hata olarak görünür.
 
 ### Personel belgeleri ve ek kutular
 

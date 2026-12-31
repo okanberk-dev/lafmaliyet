@@ -129,6 +129,8 @@ export interface NewProductEnv {
    */
   branches: { id: string; name: string }[];
   defaultBranches: string[];
+  /** Seçili kapsamda site öğeleri görünür (siteScopeVisible); sitesiz şube seçiliyken bildirimde site sözü yok (DS-1) */
+  siteVisible: boolean;
 }
 
 export interface RecentItem {
@@ -188,9 +190,10 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
       if (!res.ok) return void toast.error(res.error);
       if (res.data.conflict) return setConflict({ item, current: res.data.current });
       setConflict(null);
+      const alerjenBak = res.data.alerjenBak && env.siteVisible;
       toast.success(m.recetesiGuncellendi(item.productName, boyAdi(item.size, dil)), {
-        description: [m.onerisiOnaylandi(item.requestedByName), res.data.alerjenBak ? m.alerjenBak : null].filter(Boolean).join(" "),
-        ...(res.data.alerjenBak ? { duration: 12_000 } : {}),
+        description: [m.onerisiOnaylandi(item.requestedByName), alerjenBak ? m.alerjenBak : null].filter(Boolean).join(" "),
+        ...(alerjenBak ? { duration: 12_000 } : {}),
       });
     });
   }

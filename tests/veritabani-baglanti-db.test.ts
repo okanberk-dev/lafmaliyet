@@ -22,7 +22,7 @@ import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
 import { createDb, type DB } from "../src/server/db";
-import { AUTH_TIMEOUT, connectionErrorCode } from "../src/server/db/retry";
+import { AUTH_TIMEOUT, connectionErrorCode, sureliSorgular } from "../src/server/db/retry";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.BAGLANTI_TEST_DATABASE_URL;
@@ -618,5 +618,45 @@ describe("Neon'un kimlik doğrulama zaman aşımı: gerçek postgres.js, drizzle
     assert.deepEqual([run.job, run.status], ["parasut", "running"]);
     assert.equal(proxy.stats.refused, 3);
     assert.equal(warnings.filter((w) => w.includes("(AUTH_TIMEOUT)")).length, 3, warnings.join("\n"));
+  });
+
+  test("süreli okuma: süresi dolunca takılan ve sırada bekleyen sorgular kesilir, havuz boşalır; dışarıdaki sorguya dokunulmaz", async () => {
+    const adres = Object.assign(new URL(SERVER_URL!), { pathname: `/${DB_NAME}` }).href;
+    const havuz = createDb(adres, 3);
+    const kilit = postgres(adres, { max: 1 });
+    let birak = () => {};
+    let tut!: () => void;
+    const tutuldu = new Promise<void>((r) => (tut = r));
+    const kilitli = kilit.begin(async (t) => {
+      await t.unsafe("LOCK TABLE integration_state IN ACCESS EXCLUSIVE MODE");
+      tut();
+      await new Promise<void>((r) => (birak = r));
+    });
+    try {
+      await tutuldu;
+      const kod = (e: unknown) => ((e as { cause?: { code?: string } }).cause ?? (e as { code?: string })).code;
+      let gec: Promise<unknown> = Promise.resolve();
+      const basi = Date.now();
+      const sonuclar = await sureliSorgular(400, async () => {
+        // Süre dolduktan sonra başlatılan sorgu hiç gönderilmez
+        gec = new Promise((r) => setTimeout(r, 600)).then(() => havuz.select().from(s.branches));
+        gec.catch(() => {});
+        return Promise.allSettled(Array.from({ length: 7 }, () => havuz.select().from(s.integrationState)));
+      });
+      assert.ok(Date.now() - basi < 2_000, `${Date.now() - basi} ms`);
+      assert.deepEqual(sonuclar.map((r) => (r.status === "rejected" ? kod(r.reason) : r.status)), Array(7).fill("57014"));
+      await assert.rejects(gec, (e) => kod(e) === "57014");
+      const disarida = havuz.select({ n: count() }).from(s.integrationState);
+      const oku = disarida.then((r) => r[0].n);
+      assert.equal(await sureliSorgular(5_000, async () => (await havuz.execute<{ bir: number }>(sql`select 1 as bir`))[0].bir), 1, "havuzda yer var");
+      await sureliSorgular(100, () => havuz.select().from(s.integrationState)).catch(() => {});
+      birak();
+      await kilitli;
+      assert.equal(typeof (await oku), "number", "süresi olmayan sorgu kilidin bitmesini bekler");
+    } finally {
+      birak();
+      await kilitli.catch(() => {});
+      await Promise.all([kilit.end(), (havuz as unknown as { $client: { end(): Promise<void> } }).$client.end()]);
+    }
   });
 });

@@ -452,7 +452,7 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     assert.deepEqual(["BİRİNCİ", "İKİNCİ", "ÜÇÜNCÜ"].map(iceren), [1, 1, 1]);
   });
 
-  test("fatura ve zam bölümü takılınca sabah e-postası onsuz ve zamanında gider; fatura sonraki gönderimde söylenir", async () => {
+  test("üç bölüm birden takılınca sabah e-postası onsuz ve zamanında gider; fatura sonraki gönderimde söylenir", async () => {
     await faturaSabahi();
     await fatura("BİRİNCİ");
     await odeme("Kira");
@@ -462,7 +462,7 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     let birak = () => {};
     const tutuldu = new Promise<void>((tut) => {
       void kilit.begin(async (t) => {
-        await t.unsafe("LOCK TABLE ingredients, invoice_categories IN ACCESS EXCLUSIVE MODE");
+        await t.unsafe("LOCK TABLE ingredients, invoice_categories, job_runs IN ACCESS EXCLUSIVE MODE");
         tut();
         await new Promise<void>((r) => (birak = r));
       });
@@ -470,15 +470,41 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     await tutuldu;
     const basi = Date.now();
     try {
-      assert.equal((await gonder()).status, "sent");
+      const r = await gonder();
+      // Süre, kilit bırakılmadan: takılan sorgular havuzun bağlantılarını tutmaz
+      assert.ok(Date.now() - basi < BOLUM_SINIRI_MS * 1.75, `bölümler yan yana beklenir: ${Date.now() - basi} ms`);
+      assert.deepEqual([r.status, "eksik" in r ? r.eksik?.toSorted() : null], ["sent", ["faturalar", "günlük işler", "zamlar"]]);
     } finally {
       birak();
       await kilit.end();
     }
-    assert.ok(Date.now() - basi < BOLUM_SINIRI_MS * 2.5, `bölümler yan yana beklenir: ${Date.now() - basi} ms`);
     assert.deepEqual([iceren("Kira"), iceren("BİRİNCİ")], [1, 0]);
     assert.equal((await gonder()).status, "sent");
     assert.deepEqual([iceren("Kira"), iceren("BİRİNCİ")], [1, 1], "okunamayan bölüm gitmiş sayılmaz");
+  });
+
+  test("fatura bölümü hata verince öbür haberler gider; başka haber yoksa 'haber yok' değil hata yazılır", async () => {
+    await faturaSabahi();
+    await fatura("BİRİNCİ");
+    const { runReminderDigest } = await import("../src/server/notify/digest");
+    const { digestStep } = await import("../src/lib/job-health");
+    const gonder = () => runReminderDigest("cron", { syncedToday: true, sendDeadlineAt: Date.now() + 47_000 });
+    await db.execute(sql`ALTER TABLE invoice_categories RENAME TO invoice_categories_yok`);
+    try {
+      const bos = await gonder();
+      assert.deepEqual([bos.status, giden.length], ["error", 0]);
+      assert.match(digestStep(bos).error ?? "", /okunamayan bölüm var: faturalar/);
+      await odeme("Kira");
+      const r = await gonder();
+      assert.deepEqual([r.status, iceren("Kira"), iceren("BİRİNCİ")], ["sent", 1, 0]);
+      assert.match(digestStep(r).note ?? "", /e-postaya girmedi, sonrakinde söylenir: faturalar/);
+      assert.equal(digestStep(r).code, "sent");
+      await assert.rejects(runReminderDigest("manual"), "elle gönderimde hata gösterilir");
+    } finally {
+      await db.execute(sql`ALTER TABLE invoice_categories_yok RENAME TO invoice_categories`);
+    }
+    assert.equal((await gonder()).status, "sent");
+    assert.deepEqual([iceren("Kira"), iceren("BİRİNCİ")], [1, 1]);
   });
 
   test("faturalar: önce bir dile giden, sonra gidip gitmediği bilinmeyen: üçüncü çalışma başkasını gönderse de ertesi sabah söylenir", async () => {

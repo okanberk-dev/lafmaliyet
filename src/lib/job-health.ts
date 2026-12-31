@@ -221,7 +221,8 @@ export type StepResult = { code: string; error?: string | null; note?: string | 
  * etkin bir adres görünürken "adres yok" denmesin. `paraAtlandi` (P6, PN09): adreslerin hepsi para birimi Türk lirası
  * olmayan şubeye bağlıyken nedeni o yazılır, aynı gerekçeyle; o şubenin kendi özeti gittiyse de (`sent`) Türk lirası
  * şubelerinin haberi kimseye gitmemiştir, adım sorunlu sayılır. `epostasiz` (PN09-eksik): hiçbir e-postaya girmeyen ödeme
- * kalemlerinin notu (şubesi Ödemeler'i kapalı yabancı para birimli kasa); adımın bilgi notudur, sonucu değiştirmez.
+ * kalemlerinin notu (şubesi Ödemeler'i kapalı yabancı para birimli kasa); adımın bilgi notudur, sonucu değiştirmez. `eksik`:
+ * okunamadığı için e-postaya girmeyen bölümler; e-posta gittiyse o da nottur. dil-sabit-blok: kayda yazılır
  */
 export function digestStep(r: {
   status: "sent" | "skipped" | "error";
@@ -231,9 +232,11 @@ export function digestStep(r: {
   partialError?: string;
   paraAtlandi?: number;
   epostasiz?: string;
+  eksik?: string[];
 }): StepResult {
   const step = digestStepCode(r);
-  return r.epostasiz ? { ...step, note: r.epostasiz } : step;
+  const note = [r.epostasiz, r.status === "sent" && r.eksik?.length ? `okunamayan bölüm e-postaya girmedi, sonrakinde söylenir: ${r.eksik.join(", ")}` : null].filter(Boolean).join(" · ");
+  return note ? { ...step, note } : step;
 }
 
 /** dil-sabit-blok: kayda yazılan ileti (bütün adımların iletileri de); ekranda olduğu gibi gösterilir */
