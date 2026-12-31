@@ -99,7 +99,7 @@ before(async () => {
   const src = (p: string) => join(__dirname, "..", "src", p);
   const sahte = (yol: string, exports: unknown) => void (require.cache[yol] = { id: yol, filename: yol, loaded: true, exports } as unknown as NodeJS.Module);
   sahte(require.resolve("server-only"), {});
-  sahte(require.resolve("next/navigation"), { useRouter: () => ({ refresh: () => {}, push: () => {} }) });
+  sahte(require.resolve("next/navigation"), { useRouter: () => ({ refresh: () => {}, push: () => {} }), unstable_rethrow: () => {} });
   sahte(src("server/actions/magaza-depo-bolumu.ts"), {
     magazaBolumdekiler: async (_s: string, _d: number, yer: number | null, u?: number) => (await listeKapisi, { ok: true, data: { ...liste(yer), ...(u && duzeltilen ? { urun: duzeltilen } : {}) } }),
     magazaBolumTasi: tasi,
@@ -125,12 +125,13 @@ before(async () => {
   sahte(src("components/barkod/okutma-kutusu.tsx"), { OkutmaKutusu: () => null, OkunamayanKod: createContext(null) });
   sahte(src("components/barkod/use-barkod-okuyucu.ts"), { useBarkodOkuyucu: (o: BarkodOkuyucuSecenekleri) => void (okuyucu = o) });
   sahte(src("components/magaza/sayim-bitir.tsx"), { Uyari: () => null });
-  Object.defineProperty(globalThis, "document", { configurable: true, value: { body: GOVDE, get activeElement() { return odaktaki; } } });
   Object.defineProperty(globalThis, "localStorage", { configurable: true, value: { getItem: (k: string) => cihaz.get(k) ?? null, setItem: (k: string, v: string) => void cihaz.set(k, v), removeItem: (k: string) => void cihaz.delete(k) } });
   ({ BolumlerArasi: Ekran } = await import("../src/components/magaza/bolumler-arasi"));
   ({ sonucuBildir } = await import("../src/components/barkod/geri-bildirim"));
   ({ CokYerliUrun } = await import("../src/components/magaza/cok-yerli-urun"));
   ({ BolumTopluEkle: TopluEkle } = await import("../src/components/magaza/bolum-toplu-ekle"));
+  // Modüller yüklendikten sonra: bildirim bileşeni sahte sayfaya stil yazmaya kalkmasın
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { body: GOVDE, get activeElement() { return odaktaki; } } });
 });
 after(() => {
   Reflect.deleteProperty(globalThis, "document");
@@ -371,7 +372,7 @@ test("sunucuda aranan ürün taşıma başladıktan sonra bulunursa seçime girm
     const [b, t] = [kapi(), kapi()];
     [bulKapisi, tasimaKapisi] = [b.soz, t.soz];
     // Listedeki barkodun denk yazılışı: ekranda bulunmaz, sunucuya sorulur
-    const y = yol === "kamera" ? okut("kod-02") : (assert.equal(await oku("kod-02"), "okut"), null);
+    const y = yol === "kamera" ? okut("kod-02") : (assert.equal(await oku("kod-02"), "", "ses yanıtı bekler"), null);
     await otur();
     await bas(s, "data-tasi");
     sesler = [];

@@ -475,9 +475,9 @@ Kural `hazirEkranBulgulari` ile denetlenir: hazır ekran biçimi seçimden (`sec
     (`fotografParasi`, `src/server/photo-read/read.ts`): kasa fotoğrafında kasanın satırı (önceki Z'nin şubesi de; sorgu
     sayısı değişmedi), fişte kişinin şubesi (`kayitParasi`) ya da seçili şube (`seciliPara`; Panel asistanının yüklemesinde ekranın
     şubesi, aşağıda PN10 › Fiş fotoğrafı), kütük isteğin belleğinden.
-    Kalanlar: sayı biçimi kuralı (binlik ".", ondalık ",") Türkiye fişinindir; fişin "alışılmadık büyük tutar" eşiği
-    (`LARGE_RECEIPT`, 20.000) ve "KDV toplamın %20'sinden fazla" denetimi Türkiye'nindir (yabancı şubede eşik para biriminden
-    bağımsız aynı sayı). Sohbete eklenen fişin okunuşu (`src/server/assistant-ops/receipt.ts`) PN10'dan sonra şubenin
+    Fişin "alışılmadık büyük tutar" eşiği (`LARGE_RECEIPT`) para birimine göredir: Türk lirasında 20.000, Kenya şilininde
+    60.000; tabloda olmayan para biriminde uyarı çıkmaz. Kalanlar: sayı biçimi kuralı (binlik ".", ondalık ",") Türkiye
+    fişinindir; "KDV toplamın %20'sinden fazla" denetimi Türkiye'nindir. Sohbete eklenen fişin okunuşu (`src/server/assistant-ops/receipt.ts`) PN10'dan sonra şubenin
     parasında (aşağıda PN10 › Fiş fotoğrafı).
     (2) Sesli okunuş (`paraOkunur`) ana para birimi dışındaki tanınan para biriminde işaretin yerine adını
     `PARA_BIRIMI_GRUP_ADI`'ndan (`paraBirimiAdi`) okur; kodda para birimi sabiti yok. (3) "120 ₺ fazla / 30 ₺ az" yardımcısı

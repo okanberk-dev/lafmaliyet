@@ -151,6 +151,8 @@ const debtSchema = z.object({
    * düzeltmede kaydın şubesi kalır
    */
   expenseBranch: zFormBranch,
+  /** Yalnız asistanın onay kartı: kart açılırken aynı gün ve tutarda kaç alım vardı; kilit altında tutmazsa yazılmaz */
+  ayniAlim: z.number().int().min(0).optional(),
   /** Kasa denetiminin seçimi (K15): pencerenin gördüğü satırlar ve ne yapılacağı */
   kasaChoice: z
     .discriminatedUnion("action", [
@@ -178,7 +180,7 @@ export async function saveSupplierDebt(input: z.input<typeof debtSchema>) {
     await paraAcikOlmali("/panel/tedarikciler");
     for (const b of [d.expenseBranch, d.paid?.cashOut?.mode === "new" ? d.paid.cashOut.branchId : null]) if (b) await paraAcikOlmali("/panel/tedarikciler", b);
     const today = todayTR();
-    if (d.date > addDays(today, 1)) throw new UserError("Alım günü ileri bir tarih olamaz");
+    if (d.date > addDays(today, 1)) throw new UserError(dilli(kararHata, (m) => m.alimIleride));
     if (d.dueDate && d.dueDate < d.date) throw new UserError("Vade alım gününden önce olamaz");
     if (d.paid && d.paid.date > addDays(today, 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     // Gider kaydının şubesi formun seçtiği (docs/SUBE.md › Yazarken hangi şube); gönderim anındaki seçim değil
@@ -267,15 +269,22 @@ const paymentSchema = z.object({
   photoId: zId.nullable(),
 });
 
+const beklenenDagitimSchema = z.object({
+  satirlar: z.array(z.object({ tur: z.enum(["invoice", "debt"]), id: zId, tutar: z.number() })).max(2_000),
+  hesapta: z.number(),
+});
+
 /**
  * Ödeme ekle / Ödemeyi düzenle (§3.2): hesaba, kısmi, toptan, elden ya da kasadan. Yeni ödeme en eski borçtan,
  * seçilen kalemlere ya da hiçbir kaleme sayılır ("Hesapta beklesin"); kalan hesapta durur. İlk ödemede panel takibi
  * başlar (K4).
+ * `beklenen` yalnız asistanın onay kartından gelir: kartın gösterdiği dağıtım kilit altında tutmazsa yazılmaz.
  */
-export async function saveSupplierPayment(input: z.input<typeof paymentSchema>) {
+export async function saveSupplierPayment(input: z.input<typeof paymentSchema>, beklenen?: z.input<typeof beklenenDagitimSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const p = paymentSchema.parse(input);
+    const bek = beklenenDagitimSchema.optional().parse(beklenen);
     await kasaSatiriKapisi(me, [p.cashOut]);
     // İşletme geneli kayıt Türk lirasıdır (P3; src/lib/ekran-para.ts): para birimi Türk lirası olmayan şube seçiliyken ya
     // da kayıt öyle bir şubeye bağlanırken yazılmaz
@@ -284,7 +293,7 @@ export async function saveSupplierPayment(input: z.input<typeof paymentSchema>) 
     if (p.date > addDays(todayTR(), 1)) throw new UserError("Ödeme günü ileri bir tarih olamaz");
     const { card, created, written } = await getDb().transaction(async (tx) => {
       const { card, created } = await ensureCard(tx, p.target as CardTarget);
-      const written: PaymentResult = await writePayment(tx, me, card, { ...p, note: p.note }, await termDaysOf(card));
+      const written: PaymentResult = await writePayment(tx, me, card, { ...p, note: p.note }, await termDaysOf(card), bek);
       return { card, created, written };
     });
     const detail = [card.name, dateTR(p.date), written.prev && Math.abs(written.prev.amount - p.amount) >= 0.005 ? `${tl(written.prev.amount, 2)} → ${tl(p.amount, 2)}` : tl(p.amount, 2), methodText(p.method, card)];
@@ -598,20 +607,24 @@ export async function snoozeDebt(input: { debtId: number }) {
 
 // ---------------------------------------------------------------- Ödemeler'deki cari kalem
 
+const beklenenSchema = z.object({ kalan: z.number(), hesaptan: z.number(), sekil: methodSchema });
+
 /**
  * Ödemeler'de faturasız alımın "Ödendi"si: hesaptaki para önce sayılır, kalan için bugünkü tarihle kartın ödeme
  * şekliyle ödeme kaydı açılır ("Nakit" kasa dışı elden). Geri almak için ödeme ve sayılan dağıtımlar döner.
+ * `beklenen` yalnız asistanın onay kartından gelir: kartın gösterdiği hesap kilit altında tutmazsa yazılmaz.
  */
-export async function payDebt(debtId: number) {
+export async function payDebt(debtId: number, beklenen?: z.input<typeof beklenenSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const id = zId.parse(debtId);
+    const bek = beklenenSchema.optional().parse(beklenen);
     const { card, r } = await getDb().transaction(async (tx) => {
       const [peek] = await tx.select({ supplierId: s.supplierEntries.supplierId }).from(s.supplierEntries).where(eq(s.supplierEntries.id, id)).limit(1);
       if (!peek) throw new UserError(dilli(kararHata, (m) => m.alimSilinmis));
       const card = await lockCard(tx, peek.supplierId);
       const method = methodFromCard(card.paymentMethod);
-      return { card, r: await payDebtTx(tx, me, card, id, method, await termDaysOf(card)) };
+      return { card, r: await payDebtTx(tx, me, card, id, method, await termDaysOf(card), bek) };
     });
     const method = r.payment ? methodText(methodFromCard(card.paymentMethod), card) : null;
     await logActivity(me, "Faturasız alım ödendi", [card.name, r.label, tl(r.amount, 2), r.credited > EPS ? `hesaptaki ${tl(r.credited, 2)} sayıldı` : "", method ?? ""].filter(Boolean).join(" · "));

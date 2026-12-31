@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
-import { useActionTransition } from "@/components/ui/action-error";
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { fieldControl, Select } from "@/components/ui/form";
@@ -14,6 +15,7 @@ import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { BOLUM_EN_COK } from "@/lib/perakende/stok-belgesi";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { magazaSayimRafNotlari, magazaSayimRafNotunuDegistir } from "@/server/actions/magaza-urun";
 import type { SayimRafNotlari } from "@/server/perakende/raf-notlari";
@@ -54,6 +56,7 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
   }, [veri]);
 
   const sec = (raf: string) => {
+    setHata(null);
     setEski(raf);
     setSecili(new Set((raftakiler.get(raf) ?? []).map((x) => x.urunId)));
   };
@@ -76,17 +79,13 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
     });
   };
   const degistir = () => {
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
-      try {
-        const r = await magazaSayimRafNotunuDegistir(belgeId, { eski, yeni, urunIds: [...secili] });
-        if (!r.ok) return setHata(hataMetni(r.metin, dil));
-        setBilgi(m.degisti(r.urun));
-        setAcik(false);
-        router.refresh();
-      } catch {
-        setHata(genelMetin(dil));
-      }
+      const r = await eylemSonucu(() => magazaSayimRafNotunuDegistir(belgeId, { eski, yeni, urunIds: [...secili] }), "kayit");
+      if (!r.ok) return setHata(denemeHatasi(hataMetni("metin" in r ? r.metin : r.error, dil)));
+      setBilgi(m.degisti(r.urun));
+      setAcik(false);
+      router.refresh();
     });
   };
 
@@ -123,7 +122,9 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
           <div className="flex flex-col gap-4 pb-2" lang={dil}>
             {hata ? (
               <Uyari ton="bad" alert>
-                <span data-raf-notu-hatasi="">{hata}</span>
+                <span data-raf-notu-hatasi="">
+                  <KodluSatir metin={hata} />
+                </span>
               </Uyari>
             ) : null}
             {veri && !veri.raflar.length ? <p className="text-sm text-ink-mute">{m.yok}</p> : null}
@@ -156,7 +157,7 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
                       maxLength={BOLUM_EN_COK}
                       autoComplete="off"
                       enterKeyHint="done"
-                      onChange={(e) => setYeni(e.target.value)}
+                      onChange={(e) => (setYeni(e.target.value), setHata(null))}
                       onKeyDown={(e) => {
                         if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
                         e.preventDefault();
@@ -172,7 +173,7 @@ export function SayimRafNotu({ belgeId, dil, okuyucu }: { belgeId: number; dil: 
                     key={eski}
                     urunler={raftakiler.get(eski) ?? []}
                     secili={secili}
-                    onSecim={setSecili}
+                    onSecim={(s) => (setSecili(s), setHata(null))}
                     dil={dil}
                     not={(x) => (x.raflar.length > RAF_EN_COK ? <span className="text-xs text-ink-mute">{um.rafListesi.fazla(RAF_EN_COK)}</span> : null)}
                   />

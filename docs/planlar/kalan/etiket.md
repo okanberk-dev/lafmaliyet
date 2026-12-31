@@ -53,10 +53,6 @@ drawer (`MenuAdmin.tsx`).
 
 **Goods receipt source (K6):** `stock_moves` with `type = 'mal_kabul'`, or `transfer` with `qty > 0` and `location_id` null, and `ref` = the panel document id. Quantity is **1 per product**, with the panel's own choice "Kabul edilen adet kadar bas / Print as many as were received", off by default. Above 100 the row says it was limited to 100. Metre and kg products stay at 1. Needs `magazaStok` too, otherwise the source is hidden.
 
-### P2 (PANEL, part of T31)
-
-**P2. Pointing to the label printer**. After a bulk price operation in `toplu-islem.tsx`, below `kasayaSuresi`: "Etiket yazıcısı için: kasada Yönetim › Etiket › İndirimdekiler / For the label printer: on the till, Admin › Labels › Discounted" (K5 changes the last word to "Fiyatı değişenler / Prices changed"). Beside it a button named for what it is: "A4 etiket PDF'i / A4 label PDF". The same line in the label dialog, whose button stays "PDF'i indir".
-
 # Background
 
 ### 4.2 Layout rules

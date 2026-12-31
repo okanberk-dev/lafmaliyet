@@ -167,6 +167,7 @@ export function UrunListesi({ subeId, b, kesir, urunler, toplam, suzgec, kategor
           vergi={vergi}
           azVarsayilan={azVarsayilan}
           ilkTur={pencere.tur}
+          etiket={etiket}
           onUygulandi={() => setSecili(new Set())}
         />
       ) : null}

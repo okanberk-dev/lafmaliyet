@@ -60,13 +60,16 @@ export interface AdaySayim {
   toplama: boolean;
   /** Tam ya da kategori sayımı ama okutmaları bölümlü: bölümleri zaten var */
   bolumlu: boolean;
+  /** Asıl yönetici sildi: listede görünmez, seçilmez. Kasada uygulandıysa stoktaki etkisi hesapta kalır */
+  silindi?: boolean;
 }
 
-export type SecilmezNedeni = "sayiliyor" | "kasada" | "incelemede" | "onaylandi" | "deneme" | "yanitsiz" | "bolum" | "toplama" | "bolumlu";
+export type SecilmezNedeni = "sayiliyor" | "kasada" | "incelemede" | "onaylandi" | "deneme" | "yanitsiz" | "bolum" | "toplama" | "bolumlu" | "silindi";
 export type SayimSecimi = { secilir: true; stoksuz: boolean; kategori: boolean } | { secilir: false; neden: SecilmezNedeni };
 
 /** Açık sayım önce kendi yolunda biter; kasanın yanıtı olmayan sayımın o anki stoğu bilinmez */
 export function sayimSecilir(x: Omit<AdaySayim, "id">): SayimSecimi {
+  if (x.silindi) return { secilir: false, neden: "silindi" };
   if (x.durum === "sayiliyor" || x.durum === "kasada" || x.durum === "incelemede" || x.durum === "onaylandi") return { secilir: false, neden: x.durum };
   if (x.toplama) return { secilir: false, neden: "toplama" };
   if (x.bolumSayimi) return { secilir: false, neden: "bolum" };

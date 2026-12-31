@@ -22,6 +22,8 @@ export const MAGAZA_STOK_CIKISI_YOLU = "/panel/magaza/stok-cikisi";
 /** Ürünler (katalog.yonet) ve Ürün bul (katalog.yonet ya da stok.say; KP-23) */
 export const MAGAZA_URUNLER_YOLU = "/panel/magaza/urunler";
 export const MAGAZA_URUN_BUL_YOLU = "/panel/magaza/urun-bul";
+/** Etiketler (KP-52; katalog.yonet): yalnız Raf ve ürün etiketi özelliği açıkken */
+export const MAGAZA_ETIKET_YOLU = "/panel/magaza/etiket";
 /** Ürünleri toplu içe aktarma (KP-21; katalog.yonet): menüye ve palete girmez, Ürünler'in başlığından açılır */
 export const MAGAZA_ICE_AKTAR_YOLU = "/panel/magaza/urunler/ice-aktar";
 /** Stok özeti (KP-24a; stok.onay): kasanın son bildirdiği kalan, tükenen ve eksiye düşen; para değeri yalnız yöneticide */
@@ -35,7 +37,7 @@ export const MAGAZA_DEPOLAR_YOLU = "/panel/magaza/depolar";
 export const MAGAZA_DEPO_TRANSFERI_YOLU = "/panel/magaza/depo-transferi";
 /** Bölümler arası taşıma (stok.say): menüde ve palette yok; depo transferi, Ürün bul, Stok özeti ve deponun bölümlerinden açılır */
 export const MAGAZA_BOLUMLER_ARASI_YOLU = "/panel/magaza/bolumler-arasi";
-/** Mağaza'nın bölümleri (stok.onay): menüde ve palette yok, sayım listesinden ve Sayım aç formundan açılır */
+/** Bölümler (stok.onay): Mağaza'nın ve iç depoların bölümleri tek ekranda, üç boyutlu görünümle; yer `?yer=<depo>` */
 export const MAGAZA_BOLUMLER_YOLU = "/panel/magaza/bolumler";
 
 /**
@@ -66,14 +68,13 @@ export function acikSayimYolu(id: number): string {
   return `${MAGAZA_SAYIM_YOLU}/${id}?yeni=1`;
 }
 
-/** Deponun bölümleri (stok.onay): menüde ve palette yok, Depolar listesinden açılır */
-export function depoYolu(id: number): string {
-  return `${MAGAZA_DEPOLAR_YOLU}/${id}`;
-}
-
-/** Yerin bölümlerini düzenleme sayfası; `yer` null: Mağaza */
-export function bolumlerYolu(yer: number | null): string {
-  return yer === null ? MAGAZA_BOLUMLER_YOLU : depoYolu(yer);
+/** Bölümler ekranı, yerin (null: Mağaza); `bolum` seçili açılır ("yok": bölümü olmayan mal) */
+export function bolumlerYolu(yer: number | null, bolum?: number | "yok"): string {
+  const u = new URLSearchParams();
+  if (yer !== null) u.set("yer", String(yer));
+  if (bolum !== undefined) u.set("bolum", String(bolum));
+  const q = u.toString();
+  return q ? `${MAGAZA_BOLUMLER_YOLU}?${q}` : MAGAZA_BOLUMLER_YOLU;
 }
 
 /** Hedefi (depo ve bölümü) dolu depo transferi formu: ürün satış alanındaysa bölümler arası taşımadan açılır */
@@ -132,4 +133,10 @@ export function depoEkraniMi(href: string): boolean {
 /** Depo ekranı seçili kapsamda açık mı: mağaza ekranı açık ve İç depolar özelliği açık */
 export function depoEkraniAcik(features: readonly BranchFeature[] | null | undefined, tip: SubeTipi | null | undefined): boolean {
   return magazaEkraniAcik(features, tip) && !!features?.includes("icdepo");
+}
+
+/** Mağaza ekranı, istediği özellikle birlikte seçili kapsamda açık mı: depo ekranları İç depolar'ı, Etiketler etiket özelliğini ister */
+export function magazaEkraniGorunur(href: string, features: readonly BranchFeature[] | null | undefined, tip: SubeTipi | null | undefined): boolean {
+  if (depoEkraniMi(href)) return depoEkraniAcik(features, tip);
+  return magazaEkraniAcik(features, tip) && (href.split(/[?#]/)[0] !== MAGAZA_ETIKET_YOLU || !!features?.includes("etiket"));
 }

@@ -211,8 +211,8 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
         if (b === null && "agac" in genel) for (const x of SUBELER) if (genel.agac.includes(`IZ-${x}`)) gorulen.add(`${x} ${yol}`);
       }
     assert.deepEqual(izFarki, [], "kayıtlar aynı");
-    // Yalnız asıl yöneticinin işi olan düğme ve bağlantılar (konsol adresi, kasa anahtarı, kendi e-postasının kilidi)
-    assert.deepEqual([...farkli].sort(), ["/panel/ayarlar", "/panel/hesap", "/panel/kullanicilar", "/panel/sube-ekleme", "/panel/subeler", "/panel/subeler/[id]"]);
+    // Yalnız asıl yöneticinin işi olan düğme ve bağlantılar (konsol adresi, kasa anahtarı, kendi e-postasının kilidi, sayımı silme)
+    assert.deepEqual([...farkli].sort(), ["/panel/ayarlar", "/panel/hesap", "/panel/kullanicilar", "/panel/magaza/sayim", "/panel/sube-ekleme", "/panel/subeler", "/panel/subeler/[id]"]);
     assert.deepEqual([...gecisFarki].sort(), ["/panel/kasa", "/panel/satislar"], "yalnız mağazada; kafelerde ve Tümü'de iki yöneticinin sayfası aynı");
     for (const b of SUBELER) for (const yol of ["/panel/kullanicilar", "/panel/onaylar", "/panel/ayarlar", "/panel/personel/belgeler"]) assert.ok(gorulen.has(`${b} ${yol}`), `${b} ${yol}`);
   });

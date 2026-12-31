@@ -893,7 +893,7 @@ yerinde "Asil yönetim paneli" yazar, gönderen adı "Asil Panel" olur (`src/lib
 
 | E-posta | Marka kimden | Hangileri |
 | --- | --- | --- |
-| Bir şubeyi anlatan | **anlattığı şubeden**, alıcı kim olursa olsun (yönetici, hesabı olmayan adres) | gün sonu, gün sonu fotoğrafı, Pavo karşılaştırması, kasa raporu ve denemesi, çalışanların gün sonu, şube kurulumu, şubenin kendi sabah ve haftalık özeti |
+| Bir şubeyi anlatan | **anlattığı şubeden**, alıcı kim olursa olsun (yönetici, hesabı olmayan adres) | gün sonu, gün sonu fotoğrafı, Pavo karşılaştırması, kasa raporu ve denemesi, çalışanların gün sonu, şube kurulumu, kasa açılışı ve kasayı serbest bırakma, şubenin kendi sabah ve haftalık özeti |
 | Kişiye giden | **kişinin kilitli olduğu şubeden** | davet, yenilenen bağlantı, hoş geldin, yeni parola, "Parolamı unuttum", vardiya değişikliği, kontrol listesi hatırlatması, müdürün yeni cihaz uyarısı ("Giriş bilgileri"nin WhatsApp mesajı da) |
 | Birden çok şubeyi kapsayan | kafelerin (L'Affogato); yalnız kapsamdaki şubelerin **hepsi** mağaza ya da yurt dışıysa markasız | işletme geneli sabah ve haftalık özet, sistem uyarısı, birkaç şubeye bağlı adresin özeti |
 

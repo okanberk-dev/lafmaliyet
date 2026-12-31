@@ -4,6 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 import { InfoTip } from "./info-tip";
+import { KodluMetin } from "./kodlu-metin";
 
 /**
  * Kitin alanı (DESIGN.md §5.2): beyaz, ince halkalı tam hap, 40px. Odakta 2px mor halka, hatada kırmızı halka (Field
@@ -94,7 +95,7 @@ export function Field({
       {/* Hatanın kimliği `${htmlFor}-hata`: alan `aria-describedby` ile ona bağlanabilir (ekran okuyucu hatayı alanla okur) */}
       {error ? (
         <p id={htmlFor ? `${htmlFor}-hata` : undefined} className="text-xs text-bad">
-          {error}
+          {typeof error === "string" ? <KodluMetin metin={error} /> : error}
         </p>
       ) : hint ? (
         <div className="text-xs text-ink-mute">{hint}</div>

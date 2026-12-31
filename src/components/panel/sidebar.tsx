@@ -15,9 +15,11 @@ import { PencereKapaninca } from "@/components/ui/pencere-kapandi";
 import { BRANCH_FEATURE_IDS, featureInScope, kapsaminIsYeri, kapsamParaBirimi, kapsamSubeTipi } from "@/lib/branch-features";
 import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ALERTS_REFRESH_EVENT } from "@/lib/live-poll";
+import { markaCereziMetni } from "@/lib/marka-cerez";
 import { markaMetin } from "@/lib/marka-metin";
 import { menuOzellikleri } from "@/lib/perakende/magaza-yetkileri";
 import { homeFor } from "@/lib/roles";
+import { uyariBaglami } from "@/lib/uyari/baglam";
 import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import { cn } from "@/lib/utils";
 import { loadPanelNotifications, type PanelNotification } from "@/server/actions/notifications";
@@ -112,15 +114,22 @@ export function Sidebar({
   // Çekmeceyi açan düğme (alt menüdeki "Tümü" ya da personelin üst çubuktaki düğmesi): kapanınca odak ona döner
   const openerRef = useRef<HTMLElement | null>(null);
 
-  // Kök hata sayfası (global-error.tsx) kabuğun yerine çizilir ve hesabı bilmez: markayı <html>'den okur
+  // Kök hata sayfası (global-error.tsx) kabuğun yerine çizilir ve hesabı bilmez: markayı <html>'den okur. Çerez aynası önceden
+  // çizilen "Sayfa bulunamadı" ekranı için (src/lib/marka-cerez.ts); başka hesabın bıraktığı kalmaz
   const markaVar = marka !== null;
   useEffect(() => {
+    const cerez = markaCereziMetni(document.cookie ?? "", markaVar, globalThis.location?.protocol === "https:");
+    if (cerez) document.cookie = cerez;
     if (!markaVar) return;
     document.documentElement.dataset.marka = "asil";
     return () => {
       delete document.documentElement.dataset.marka;
     };
   }, [markaVar]);
+
+  // Uyarının "Kopyala" metnindeki rol ve şube satırı (src/lib/uyari/baglam.ts); şubenin adı yalnız tek şube seçiliyken
+  const uyariSubesi = branch?.branches.find((b) => b.id === branch.scope)?.name ?? null;
+  useEffect(() => uyariBaglami(user.role, uyariSubesi), [user.role, uyariSubesi]);
 
   // yönetici-kapsamı: sube menü kapsamAgaci ve canOpenFor ile süzülür
   const isAdmin = user.role === "admin";

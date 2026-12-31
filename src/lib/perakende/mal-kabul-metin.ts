@@ -79,6 +79,8 @@ export interface FisMetinleri {
   ayniBelgeNo: (no: string, belgeler: string) => string;
   ayniBelgeNoAciklama: string;
   yineDeAc: string;
+  /** Açma isteğinin yanıtı gelmedi: listenin bağlantısı */
+  listeyeBakin: string;
   vazgec: string;
   // Liste ve belge
   belgeNoSatiri: (no: string) => string;
@@ -345,6 +347,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     ayniBelgeNo: (no, belgeler) => `${no} numarasıyla bu mağazada başka mal kabul var: ${belgeler}`,
     ayniBelgeNoAciklama: "Aynı faturanın iki kez girilmediğinden emin olun. Kolileri ayrı gelen fatura için yine de açabilirsiniz.",
     yineDeAc: "Yine de aç",
+    listeyeBakin: "Yeniden denemeden önce listeye bakın: belge açılmış olabilir",
     vazgec: "Vazgeç",
     belgeNoSatiri: (no) => `Belge no: ${no}`,
     tedarikciSatiri: (ad) => `Tedarikçi: ${ad}`,
@@ -660,6 +663,7 @@ export const FIS_METINLERI: Katalog<FisMetinleri> = katalog<FisMetinleri>("mal k
     ayniBelgeNo: (no, belgeler) => `This store already has a goods receipt with number ${no}: ${belgeler}`,
     ayniBelgeNoAciklama: "Make sure the same invoice isn't entered twice. If the boxes of one invoice arrived separately, you can still start it.",
     yineDeAc: "Start anyway",
+    listeyeBakin: "Check the list before you try again: the document may already be there",
     vazgec: "Cancel",
     belgeNoSatiri: (no) => `Document no: ${no}`,
     tedarikciSatiri: (ad) => `Supplier: ${ad}`,

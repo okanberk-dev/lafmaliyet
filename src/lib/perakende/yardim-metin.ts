@@ -19,6 +19,7 @@ import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK, ICE_GERI_ALMA_GUN } from "./ice-a
 import { NITELIK_EN_COK } from "./katalog";
 import {
   MAGAZA_BOLUMLER_ARASI_YOLU,
+  MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_ICE_AKTAR_YOLU,
@@ -27,6 +28,7 @@ import {
   MAGAZA_STOK_CIKISI_YOLU,
   MAGAZA_STOK_YOLU,
   MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_ETIKET_YOLU,
   MAGAZA_URUNLER_YOLU,
 } from "./magaza-ekranlari";
 import { SAYIM_DOSYA_SATIR_EN_COK } from "./sayim-dosya";
@@ -79,9 +81,11 @@ export const YARDIM_EKRANLARI = [
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_STOK_CIKISI_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
+  MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_URUNLER_YOLU,
   MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_ETIKET_YOLU,
   MAGAZA_ICE_AKTAR_YOLU,
   MAGAZA_STOK_YOLU,
 ] as const;
@@ -108,6 +112,7 @@ export type SoruKimligi =
   | "sayim-bitir"
   | "magaza-bolumleri"
   | "magaza-bolum-adlari"
+  | "bolumler"
   | "sayim-topla"
   | "mal-kabul"
   | "mal-kabul-dosya"
@@ -118,6 +123,7 @@ export type SoruKimligi =
   | "sayim-onay"
   | "istek-onay"
   | "raf-notlari"
+  | "sayim-sil"
   | "belge-durumu"
   | "cikis-tamamla"
   | "stok-ozeti"
@@ -132,6 +138,7 @@ export type SoruKimligi =
   | "cesitler"
   | "toplu-fiyat"
   | "etiket"
+  | "etiket-boyu"
   | "kdv-kenya"
   | "kdv-turkiye"
   | "ice-aktar"
@@ -193,8 +200,10 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "acilis-sayimi", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
       { id: "sayim-dosya", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-onay", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
+      { id: "bolumler", kime: "yetkili", ekran: MAGAZA_BOLUMLER_YOLU, bag: [MAGAZA_BOLUMLER_YOLU] },
       { id: "magaza-bolum-adlari", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-topla", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "sayim-sil", kime: "yonetici", ekran: MAGAZA_SAYIM_YOLU },
       { id: "raf-notlari", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "istek-onay", kime: "yetkili", ekran: "/panel/onaylar", bag: ["/panel/onaylar"] },
       { id: "cikis-tamamla", kime: "yetkili", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
@@ -212,7 +221,8 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "urunler", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, bag: [MAGAZA_URUNLER_YOLU] },
       { id: "cesitler", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU },
       { id: "toplu-fiyat", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, bag: [MAGAZA_URUNLER_YOLU] },
-      { id: "etiket", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ozellik: "etiket", bag: [MAGAZA_URUNLER_YOLU] },
+      { id: "etiket", kime: "yetkili", ekran: MAGAZA_ETIKET_YOLU, ozellik: "etiket", bag: [MAGAZA_ETIKET_YOLU, MAGAZA_URUNLER_YOLU] },
+      { id: "etiket-boyu", kime: "yetkili", ekran: MAGAZA_ETIKET_YOLU, ozellik: "etiket" },
       { id: "kdv-kenya", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ulke: "KE", bag: [MAGAZA_URUNLER_YOLU] },
       { id: "kdv-turkiye", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ulke: "TR", bag: [MAGAZA_URUNLER_YOLU] },
       { id: "ice-aktar", kime: "yetkili", ekran: MAGAZA_ICE_AKTAR_YOLU, bag: [MAGAZA_ICE_AKTAR_YOLU] },
@@ -472,13 +482,21 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Sayımı onaylamak",
         c: "Fark hazır olunca {yol:/panel/magaza/sayim} ekranında **İncele ve onayla**. Önce **Fark olan** ve **İki kez sayılmış olabilir** süzgeçlerine bakın, gerekirse **Saymaya devam** ile yeniden okutturun. Okutulduktan sonra tamamlanan mal kabul, stok çıkışı ya da transfer varsa “Bu mal sayılan adetlerin içinde mi?” diye sorulur; her yanıtın yanında kaç adet kalacağı yazar. Sayılmayan ürünler için seçim zorunludur: **Değiştirme** stoklarını korur, **Sıfırla** sıfıra indirir. **Onayla** stoğu kasada değiştirir; kasa uygulayana dek **Geri çek** açıktır. Farkın para değerini yalnız yönetici görür.",
       },
+      bolumler: {
+        s: "Rafları üç boyutlu görmek ve bölüm seçmek",
+        c: "{yol:/panel/magaza/bolumler} ekranında mağazanın ve depoların bölümleri birlikte durur: üstten yeri seçin, görünümde bir rafa ya da adına dokunun. Yanında (telefonda altında) o bölümün son sayımı, adedi, **Bu bölümü say**, **Adını değiştir** ve **İçindeki ürünler** açılır. Koliler adedi gösterir: en dolu bölümün rafı tam doludur. Yerdeki palet, bölümü belli olmayan maldır. Yana sürükleyince görünüm döner, düğmelerle yakınlaşır. Rafların yeri adlarının sırasıyla dizilir, mağazadaki gerçek yeri değildir.",
+      },
       "magaza-bolum-adlari": {
         s: "Mağazanın bölümleri: adlar ve onay",
-        c: "Adı {yol:/panel/magaza/sayim} ekranındaki **Bölümler**'den değiştirin (1. bölüm yerine Koridor 1): sayılanlar yerinde kalır, yeni ad her yerde görünür. Kullanılmayan bölümü orada **Arşivle**; stok değişmez. Onayda yalnız sayılan bölümler değişir ve mağazanın toplamı bölümlerin toplamıdır: son sayımdan bu yana satılan ve gelen mal hesaba katılır. Satışın açıklamadığı eksik için **Eksik say**, **Başka yerde olabilir, toplam değişmesin** ya da **Bu bölümün eski adedi kalsın** deyin. Satış bölümünü söylemez: satılan üründe kaç adedin bölümünün bilinmediği yazar, bölüm yeniden sayılınca düzelir. Hiçbir bölümde bulunmayan ürünün kalan ya da eksiye düşmüş stoğu, bölümler tek tek sayılınca sıfırlanmaz: bütün bölümleri tek sayımda sayın ya da tam sayımın onayında **Sıfırla** deyin.",
+        c: "Adı {yol:/panel/magaza/bolumler} ekranından değiştirin (1. bölüm yerine Koridor 1): sayılanlar yerinde kalır, yeni ad her yerde görünür. Kullanılmayan bölümü orada **Arşivle**; stok değişmez. Onayda yalnız sayılan bölümler değişir ve mağazanın toplamı bölümlerin toplamıdır: son sayımdan bu yana satılan ve gelen mal hesaba katılır. Satışın açıklamadığı eksik için **Eksik say**, **Başka yerde olabilir, toplam değişmesin** ya da **Bu bölümün eski adedi kalsın** deyin. Satış bölümünü söylemez: satılan üründe kaç adedin bölümünün bilinmediği yazar, bölüm yeniden sayılınca düzelir. Hiçbir bölümde bulunmayan ürünün kalan ya da eksiye düşmüş stoğu, bölümler tek tek sayılınca sıfırlanmaz: bütün bölümleri tek sayımda sayın ya da tam sayımın onayında **Sıfırla** deyin.",
       },
       "sayim-topla": {
         s: "Ayrı ayrı yapılmış tam sayımları toplamak",
         c: "Kasa iki tam sayımdan yalnız sonuncusunu bilir. {yol:/panel/magaza/sayim} ekranında **Sayımları topla**'ya basın: aynı yerin sayımları işaretli gelir, her biri bir bölüm olur. Bölüm listeden seçilir. Bir yeri iki kez saydıysanız iki sayıma aynı bölümü seçin ya da **Aynı yer: yenisi geçerli** deyin. Önizlemede toplam ve fark yazar; **Stoğu topla** deyince kasa uygular. Arada satılan düşülmüştür. Sonradan gelen ya da çıkan mal sorulur; yanıtı farklı olan ürünleri altındaki listede işaretleyin. Kesin olmayanlar listelenir. Yeniden toplamak stoğu artırmaz. Kasa uygulayana dek **İptal et** ya da **Geri çek** açıktır; sonra yanlış sayımı çıkarıp yeniden toplayın ya da o bölümü sayın. Belgede **Yazılmadı** varsa ya da toplama kendiliğinden kapandıysa nedenini okuyup yeniden toplayın.",
+      },
+      "sayim-sil": {
+        s: "Sayımı silmek ve geri almak",
+        c: "Yalnız asıl yönetici yapar. {yol:/panel/magaza/sayim} ekranında biten sayımın yanında **Sil**'e basın. Süren sayımı önce iptal edin, kasayı bekleyeni önce geri çekin. Silinen sayım listeden ve **Sayımları topla**'dan kalkar; 30 gün boyunca listenin altındaki **Silinenler**'den **Geri al** ile döner. Silmek stoğu değiştirmez: kasanın o sayımla yazdığı adetler yerinde kalır. Stok yanlışsa yeni sayım açın. Adetleri **Sayımları topla** ile stoğa yazılmış sayım silinmez: önce orada işaretini kaldırıp yeniden toplayın.",
       },
       "raf-notlari": {
         s: "Raf notlarını toplu düzeltmek ya da transferden sonra taşımak",
@@ -522,7 +540,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "depo-bolumleri": {
         s: "Depoyu raflara, bölümlere ayırmak",
-        c: "{yol:/panel/magaza/depolar} ekranında deponun **Bölümler** bağlantısını açıp adları yazın; çok raf için **Birden çok bölüm ekle**. Depoda duran malı bölümün **Ürün yerleştir** düğmesiyle ya da **Sayımda yazılan raflar**'dan yerleştirin: toplam stok değişmez. İlk gün sırası: önce açılış sayımında yalnız satış alanında duranı sayın; sonra her depoyu, önce bölümü seçerek sayın; sayım bitmeden o depodan mal çıkarmayın. Depodaki malı satış alanıyla birlikte saydıysanız yeniden saymayın, iki kat olur: depo transferiyle bölümüne taşıyın. Sonraki mal, mal kabulde bölümüne okutulur. Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfırlanır; onaydan önce panel bunları yazar. Ürün bul ve Stok özeti ürünün hangi bölümde kaç adet olduğunu gösterir.",
+        c: "{yol:/panel/magaza/bolumler} ekranında üstten depoyu seçip adları yazın; çok raf için **Birden çok bölüm ekle**. Depoda duran malı bölümün **Ürün yerleştir** düğmesiyle ya da **Sayımda yazılan raflar**'dan yerleştirin: toplam stok değişmez. İlk gün sırası: önce açılış sayımında yalnız satış alanında duranı sayın; sonra her depoyu, önce bölümü seçerek sayın; sayım bitmeden o depodan mal çıkarmayın. Depodaki malı satış alanıyla birlikte saydıysanız yeniden saymayın, iki kat olur: depo transferiyle bölümüne taşıyın. Sonraki mal, mal kabulde bölümüne okutulur. Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfırlanır; onaydan önce panel bunları yazar. Ürün bul ve Stok özeti ürünün hangi bölümde kaç adet olduğunu gösterir.",
       },
       kacak: {
         s: "Kaybolan ürünün raporu",
@@ -542,7 +560,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       etiket: {
         s: "Raf ve ürün etiketi basmak",
-        c: "{yol:/panel/magaza/urunler} ekranında ürünleri seçin (seçmezseniz listedekilerin hepsi) ve **Etiket bas**'a basın. **Etiket boyu** ile **Ürün başına kopya**'yı seçin; yarım kalan kâğıtta **İlk boş etiket**'i yazın. **PDF'i indir**, A4 etiket kâğıdına %100 ölçekle basın, önce düz kâğıtta deneyin. Barkodu olmayan ürünler pencerede yazar: altındaki düğme onlara mağaza içi kod verir, kasa ve telefon bu kodu okur. Fiyatı 0 olan ürünün etiketi basılmaz. Tamamlanan mal kabulün sayfasında da **Etiket bas** vardır; orada **Kabul edilen adet kadar bas** seçilebilir. İndirimdeki ürünlerde **Eski fiyatı üstü çizili yaz** çıkar; eski fiyat, liste fiyatıdır. Fiyat değişince etiketi yeniden basın; kasa ürünleri yenilemeden rafa koymayın.",
+        c: "{yol:/panel/magaza/etiket} ekranında ürünleri okutun ya da adıyla bulun, kaç etiket istediğinizi yazıp basın. Çok ürün için {yol:/panel/magaza/urunler} ekranında ürünleri seçin (seçmezseniz listedekilerin hepsi) ve **Etiket bas**'a basın; ürünün kendi sayfasında ve tamamlanan mal kabulde de vardır, mal kabulde **Kabul edilen adet kadar bas** seçilebilir. Barkodu olmayan ürünler pencerede yazar: altındaki düğme onlara mağaza içi kod verir, kasa ve telefon bu kodu okur. Fiyatı 0 olan ürünün etiketi basılmaz. İndirimdeki ürünlerde **Eski fiyatı üstü çizili yaz** çıkar; eski fiyat, liste fiyatıdır. Fiyat değişince etiketi yeniden basın; kasa ürünleri yenilemeden rafa koymayın.",
+      },
+      "etiket-boyu": {
+        s: "Etiketin boyu ve etiket yazıcısının rulosu",
+        c: "**Etiket boyu**'nda A4 etiket kâğıdını ya da etiket yazıcınızın rulosunu seçin; rulonuz listede yoksa **Kendi ölçünüz**'e enini ve boyunu milimetre yazın. **Ürün başına kopya**'yı yazın; yarım kalan A4 kâğıdında **İlk boş etiket**'i yazın. **PDF'i indir**'e basın ve %100 ölçekle yazdırın. Ruloda yazıcı penceresinde kâğıt boyu olarak rulonun ölçüsünü seçin. Önce düz kâğıda ya da tek etikete basıp barkodunu okutun.",
       },
       "kdv-kenya": {
         s: "Mağazanın KDV'si",
@@ -616,9 +638,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       [MAGAZA_MAL_KABUL_YOLU]: "Mal kabul",
       [MAGAZA_STOK_CIKISI_YOLU]: "Stok çıkışı",
       [MAGAZA_DEPO_TRANSFERI_YOLU]: "Depo transferi",
+      [MAGAZA_BOLUMLER_YOLU]: "Bölümler",
       [MAGAZA_DEPOLAR_YOLU]: "Depolar",
       [MAGAZA_URUNLER_YOLU]: "Ürünler",
       [MAGAZA_URUN_BUL_YOLU]: "Ürün bul",
+      [MAGAZA_ETIKET_YOLU]: "Etiketler",
       [MAGAZA_ICE_AKTAR_YOLU]: "Ürünleri içe aktar",
       [MAGAZA_STOK_YOLU]: "Stok özeti",
     },
@@ -791,13 +815,21 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Approving a count",
         c: "When the difference is ready open **Stock count** and press **Review and approve**. Look at **With a difference** and **May be counted twice** first; if something looks wrong, **Reopen count** and have it scanned again. If a goods receipt, stock removal or transfer was completed after the scanning you are asked “Are these goods included in the counted figures?”; each answer shows how many will be left. You must choose what happens to products that weren't counted: **Keep** leaves their stock, **Set to zero** clears it. **Approve** changes stock at the till; **Withdraw** works until the till applies it. Only administrators see the value of the difference.",
       },
+      bolumler: {
+        s: "Seeing the shelves in 3D and picking a section",
+        c: "**Sections** shows the sections of the shop and the stockrooms together: choose the place at the top, then tap a shelf or its name in the view. Its last count, amount, **Count this section**, **Rename** and **Products inside** open next to it (below it on a phone). Boxes show the amount: the fullest section has a full shelf. The pallet on the floor is stock with no known section. Drag sideways to turn the view and use the buttons to zoom. Shelves are laid out in the order of their names, not where they stand in the shop.",
+      },
       "magaza-bolum-adlari": {
         s: "Shop sections: names and approval",
-        c: "Rename a section under **Sections** in **Stock count** (Section 1 to Aisle 1): what was counted stays in it and the new name shows everywhere. **Archive** unused sections there; stock does not change. Approval only changes the counted sections; the shop total is the sum of its sections, with sales and receipts since the last count taken into account. For a shortage sales don't explain choose **Count as missing**, **May be somewhere else, keep the total** or **Keep the old amount of this section**. A sale does not name a section, so a sold product shows how many pieces left from an unknown one until it is counted again. Leftover or negative stock of a product found in no section only clears when you count all sections in one count or choose **Set to zero** in a full count.",
+        c: "Rename a section in **Sections** (Section 1 to Aisle 1): what was counted stays in it and the new name shows everywhere. **Archive** unused sections there; stock does not change. Approval only changes the counted sections; the shop total is the sum of its sections, with sales and receipts since the last count taken into account. For a shortage sales don't explain choose **Count as missing**, **May be somewhere else, keep the total** or **Keep the old amount of this section**. A sale does not name a section, so a sold product shows how many pieces left from an unknown one until it is counted again. Leftover or negative stock of a product found in no section only clears when you count all sections in one count or choose **Set to zero** in a full count.",
       },
       "sayim-topla": {
         s: "Adding up full counts that were made separately",
         c: "The till keeps only the last full count. In **Stock count** press **Add up counts**: counts of the same place are ticked and each becomes a section you pick. If you counted a place twice, pick the same section for both or **Same place: use the later one**. The preview shows the difference; press **Add up stock** and the till applies it. Sales in between are taken off. You are asked about goods that came or went later; in the list below the answer, tick products that differ. Uncertain figures are listed. Repeating it doesn't raise stock. **Cancel count** or **Withdraw** works until the till applies it; later, leave out the wrong count and add up again, or count that section. If a product says **Not written** or the total closed by itself, read why and add up again.",
+      },
+      "sayim-sil": {
+        s: "Deleting a count and bringing it back",
+        c: "Only the primary admin can do this. In **Stock count**, press **Delete** next to a finished count. Cancel a count that is still open first, and withdraw one that is waiting for the till. A deleted count leaves the list and **Add up counts**; for 30 days you can press **Bring back** in **Deleted counts** below the list. Deleting doesn't change stock: the quantities the till wrote from that count stay. If stock is wrong, start a new count. A count whose quantities went into stock through **Add up counts** can't be deleted: clear it there and add up again first.",
       },
       "raf-notlari": {
         s: "Correct shelf notes in bulk, or move them after a transfer",
@@ -841,7 +873,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "depo-bolumleri": {
         s: "Splitting the stockroom into shelves and sections",
-        c: "In **Stockrooms**, open the stockroom's **Sections** link and type the names; for many shelves use **Add several sections**. Place stock already there with the section's **Place products**, or from **Shelves typed in counts**: the total stays the same. Order for the first day: count only the shop floor in the opening count; then count each stockroom, section by section, and take nothing out until the count is finished. If you already counted stockroom goods with the shop floor, don't count them again, that would double them: use a stock transfer. Scan later goods into their section when received. A product counted in one section is set to zero in the sections where you didn't scan it; the panel lists these before approval. Find product and Stock summary show how many are in which section.",
+        c: "In **Sections**, choose the stockroom at the top and type the names; for many shelves use **Add several sections**. Place stock already there with the section's **Place products**, or from **Shelves typed in counts**: the total stays the same. Order for the first day: count only the shop floor in the opening count; then count each stockroom, section by section, and take nothing out until the count is finished. If you already counted stockroom goods with the shop floor, don't count them again, that would double them: use a stock transfer. Scan later goods into their section when received. A product counted in one section is set to zero in the sections where you didn't scan it; the panel lists these before approval. Find product and Stock summary show how many are in which section.",
       },
       kacak: {
         s: "The report on missing stock",
@@ -861,7 +893,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       etiket: {
         s: "Printing shelf and product labels",
-        c: "In **Products** select the items (select none to print the whole list) and press **Print labels**. Choose the **Label size** and **Copies per product**; on a half-used sheet enter the **First empty label**. Press **Download the PDF** and print it on A4 label sheets at 100% scale, trying it on plain paper first. Products without a barcode are listed in the window: the button below gives them an in-store code the till and phones can scan. A product with a price of 0 gets no label. A completed goods receipt has **Print labels** too, and there you can choose **Print as many as were received**. Discounted products offer **Show the old price struck through**: that is the list price. When a price changes, print the label again, and don't shelve it before the till refreshes its products.",
+        c: "On the {yol:/panel/magaza/etiket} screen scan products or find them by name, enter how many labels you need and print. For many products, on the {yol:/panel/magaza/urunler} screen select the items (select none to print the whole list) and press **Print labels**; a product's own page and a completed goods receipt have it too, and on the receipt you can choose **Print as many as were received**. Products without a barcode are listed in the window: the button below gives them an in-store code the till and phones can scan. A product with a price of 0 gets no label. Discounted products offer **Show the old price struck through**: that is the list price. When a price changes, print the label again, and don't shelve it before the till refreshes its products.",
+      },
+      "etiket-boyu": {
+        s: "Label size and the roll in the label printer",
+        c: "Under **Label size** choose an A4 label sheet or the roll in your label printer; if your roll isn't listed, enter its width and height in millimetres in **Your own size**. Enter the **Copies per product**; on a half-used A4 sheet enter the **First empty label**. Press **Download the PDF** and print at 100% scale. For a roll, choose the roll's size as the paper size in the print window. Try plain paper or a single label first and scan its barcode.",
       },
       "kdv-kenya": {
         s: "Choosing the store's VAT",
@@ -935,9 +971,11 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       [MAGAZA_MAL_KABUL_YOLU]: "Goods receipt",
       [MAGAZA_STOK_CIKISI_YOLU]: "Stock removal",
       [MAGAZA_DEPO_TRANSFERI_YOLU]: "Stock transfer",
+      [MAGAZA_BOLUMLER_YOLU]: "Sections",
       [MAGAZA_DEPOLAR_YOLU]: "Stockrooms",
       [MAGAZA_URUNLER_YOLU]: "Products",
       [MAGAZA_URUN_BUL_YOLU]: "Find product",
+      [MAGAZA_ETIKET_YOLU]: "Labels",
       [MAGAZA_ICE_AKTAR_YOLU]: "Import products",
       [MAGAZA_STOK_YOLU]: "Stock summary",
     },

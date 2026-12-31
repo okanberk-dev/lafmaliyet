@@ -357,7 +357,7 @@ test("kaynak (denetim 21 Kasım #1): kapalı günün Z no ve açılış sürekli
   // Şube formun kasası: okuyucu kasanın şubesini (currentPhysicalBranch, currentTillBranch'in okuması) bir kez okur, istemin
   // para birimi ve önceki Z aynı satırdan (fotografParasi; kasa fotoğrafında hep kasanın satırı)
   const parasi = photo.slice(photo.indexOf("async function fotografParasi"), photo.indexOf("export async function readPhotoFor"));
-  assert.match(parasi, /if \(kind !== "fis" \|\| tekrarKasasi\) \{\n\s+const kasa = await currentPhysicalBranch\(\);\n\s+return \{ para: subeParasi\(kasa\), kasa \};/);
+  assert.match(parasi, /if \(kind !== "fis" \|\| tekrarKasasi\) \{\n\s+const kasa = await currentPhysicalBranch\(\);\n\s+return \{ para: subeParasi\(kasa\), marka: epostaMarkasi\(kasa\), kasa \};/);
   assert.match(photo, /const \[prevZNo, run\] = await Promise\.all\(\[previousZNo\(input\.day, okunan\.kasa!\.id\)/);
 });
 

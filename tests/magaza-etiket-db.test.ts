@@ -17,7 +17,7 @@ import postgres from "postgres";
 
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { gs1Tutar } from "../src/lib/gs1";
-import type { EtiketIstegi } from "../src/lib/perakende/etiket";
+import type { EtiketIstegi, RuloBoyu } from "../src/lib/perakende/etiket";
 import * as s from "../src/server/db/schema";
 
 const SERVER_URL = process.env.MAGAZA_ETIKET_TEST_DATABASE_URL;
@@ -202,7 +202,7 @@ describe("etiket, veritabanında", { skip: !SERVER_URL && "MAGAZA_ETIKET_TEST_DA
       { etiket: { ad: "NEVRESİM Takımı", nitelik: "Beige · 200x220", fiyat: "1,250 KES", birim: "", barkod: "4006381333931" }, kopya: 3 },
     ]);
     const o = await e.etiketOzeti(ana, sube, { ids: [a, c, ars] }, db);
-    assert.deepEqual({ ...o, sorunlar: o.sorunlar.map((x) => x.id) }, { urun: 2, arsiv: 1, satisDisi: 0, indirimli: 0, fiyatsiz: [], adet: null, sorunlar: [c] });
+    assert.deepEqual({ ...o, sorunlar: o.sorunlar.map((x) => x.id) }, { urun: 2, arsiv: 1, satisDisi: 0, indirimli: 0, fiyatsiz: [], adet: null, sorunlar: [c], ornek: { olagan: v.etiketler[0].etiket, indirimli: null } });
     const tr = await magaza({ country: "TR", currency: "TRY", locale: "tr" });
     await urun(tr, "Kupa", null, { fiyat: 1_250_50 });
     const t = await e.etiketVerisi(ana, tr, istek({ suzgec: {} }), db);
@@ -229,6 +229,8 @@ describe("etiket, veritabanında", { skip: !SERVER_URL && "MAGAZA_ETIKET_TEST_DA
     assert.ok(!("yuzde" in acik.get("Tepsi")!), "%1'in altındaki indirimin yüzdesi yazmaz");
     const o = await e.etiketOzeti(ana, sube, hedef, db);
     assert.deepEqual([o.urun, o.indirimli], [4, 2]);
+    // Pencerenin örneği: olağan görünüş basılacak ilk ürün, indirimlisi ilk indirimli ürün; ikisi de basılanla aynı
+    assert.deepEqual([o.ornek!.olagan, o.ornek!.indirimli], [[...kapali.values()][0], [...acik.values()].find((x) => x.eskiFiyat)]);
   });
 
   test("adı ya da niteliği etikete sığmayan ürün özette hangi boylarda kısaldığıyla yazar; sığan yazmaz", async () => {
@@ -239,7 +241,31 @@ describe("etiket, veritabanında", { skip: !SERVER_URL && "MAGAZA_ETIKET_TEST_DA
     const tek = await urun(sube, `${uzunAd} Single`, "8680000000013", { nitelikler });
     const cift = await urun(sube, `${uzunAd} Double`, "2000000000015", { nitelikler });
     const o = await e.etiketOzeti(ana, sube, { suzgec: {} }, db);
-    assert.deepEqual(o.sorunlar.map((x) => [x.id, x.kisalan]).sort(), [[tek, ["kucuk"]], [cift, ["kucuk"]]]);
+    assert.deepEqual(o.sorunlar.map((x) => [x.id, x.kisalan]).sort(), [[tek, ["kucuk", "40x30", "50x30"]], [cift, ["kucuk", "40x30", "50x30"]]]);
+  });
+
+  test("rulo ve kendi ölçüsü: sığmayan ad ve kod bakılan ölçüde ölçülür; Etiketler'in listesi her üründen yanında yazan kadar basar, sırasıyla", async () => {
+    const [sube, obur] = [await magaza(), await magaza()];
+    const a = await urun(sube, "Kupa", "4006381333931");
+    const uzun = await urun(sube, "Example Ranforce Printed Reversible Duvet Cover Set With Fitted Sheet And Two Pillowcases Double", "8680000000013");
+    const c = await urun(sube, "Tabak", "8680000000020");
+    const yabanci = await urun(obur, "Öbür mağazanın", "8680000000037");
+    const hedef = { kalemler: [{ id: uzun, kopya: 1 }, { id: a, kopya: 12 }, { id: yabanci, kopya: 5 }] };
+    const sorun = async (boy?: RuloBoyu) => (await e.etiketOzeti(ana, sube, hedef, db, boy)).sorunlar.find((x) => x.id === uzun)?.kisalan ?? [];
+    assert.ok((await sorun()).includes("40x30"));
+    assert.ok(!(await sorun()).includes("30x25") && (await sorun("30x25")).includes("30x25"), "kendi ölçünüz yalnız bakılınca ölçülür");
+    assert.ok(!(await sorun("104x100")).includes("104x100"), "geniş ruloda sığar");
+    const o = await e.etiketOzeti(ana, sube, hedef, db);
+    assert.deepEqual([o.urun, o.adet], [2, 13], "başka şubenin ürünü sayılmaz");
+    for (const boy of ["50x30", "45x35", "raf"] as const) {
+      const v = await e.etiketVerisi(ana, sube, istek(hedef, { boy, kopya: "adet" }), db);
+      assert.deepEqual(v.etiketler.map((x) => [x.etiket.barkod, x.kopya]), [["8680000000013", 1], ["4006381333931", 12]], boy);
+    }
+    // Listede sonradan arşive alınan ürün basılmaz ve sayılır
+    await k.urunArsivle(ana, sube, a, true, db);
+    const s2 = await e.etiketOzeti(ana, sube, hedef, db);
+    assert.deepEqual([s2.urun, s2.arsiv, s2.adet], [1, 1, 1]);
+    assert.ok(c);
   });
 
   test("mal kabulden: fişin ürünleri, istenirse kabul edilen adet kadar; başka şubenin fişi bulunmaz; sınır", async () => {

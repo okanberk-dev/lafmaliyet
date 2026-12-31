@@ -122,7 +122,7 @@ export function ListEditor<T extends NamedItem, R extends ListRow<T>, L extends 
       const issue = nameIssue(r.name) ?? (seen.has(f) ? repeated(r.name.trim()) : null);
       if (issue) {
         focusRow(r.id);
-        return void toast.error(issue);
+        return void toast.error(issue); // uyari-kodsuz: form
       }
       seen.add(f);
     }

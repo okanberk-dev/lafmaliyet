@@ -12,7 +12,7 @@ geçen bölüm budur: ayrı bir "Sistem" bölümü yerine adı ne gösterdiğini
 | Kaynak (ekranda) | Nereden | Ne zaman |
 |------------------|---------|----------|
 | **Sunucu** | Next'in hata kancası (`src/instrumentation.ts` › `onRequestError`) | sayfa, API yolu, sunucu eylemi ya da ara katmanda yakalanmayan her hata. Next'in kendi sinyalleri (yönlendirme, 404, dinamik oluşturma) ve kullanıcının sayfadan çıkmasıyla kesilen bağlantı yazılmaz |
-| **İşlem** | `attempt()` (`src/server/actions/util.ts`) | kaydet gibi bir düğmenin "İşlem tamamlanamadı" dediği beklenmeyen hata. Doğrulama hatası, `UserError` ve bilinen veritabanı kısıtları (aynı ad, kullanılan kayıt) yazılmaz: bunlar kullanıcıya zaten okunur bir ileti verir. Sayfa, eylemin çağrıldığı ekranın yolu (Referer) |
+| **İşlem** | `attempt()` (`src/server/actions/util.ts`) | kaydet gibi bir düğmenin kodlu ve kayıt numaralı uyarı verdiği hata (P-900, P-109…P-111, P-304; [UYARILAR.md](UYARILAR.md)). Doğrulama hatası, `UserError` ve bilinen veritabanı kısıtları (aynı ad, kullanılan ya da silinmiş kayıt; P-301…P-303) yazılmaz: bunlar kullanıcıya zaten okunur bir ileti verir. İndirme uçlarının 500 yanıtı da buraya yazılır (P-401; `src/server/errors/dosya.ts`). Sayfa, eylemin çağrıldığı ekranın yolu (Referer) |
 | **Tarayıcı** | `src/instrumentation-client.ts` (yakalanmayan hata ve söz) ve hata ekranı (`src/components/panel/error-view.tsx`) → `/api/hata` | yalnız `/panel`'de (oturum açık). Bağlantı kopması ("Failed to fetch", "Load failed"), tarayıcı eklentisinin hatası ve çapraz köken "Script error." gönderilmez. Sunucuda oluşup hata ekranına kodla gelen hata yinelenmez (sunucu kancası yazdı) |
 | **CSP** | ihlal raporları (`/api/csp-rapor`) | güvenlik politikasının engellediği (Report-Only'de engelleyeceği) kaynak; § 6. Tarayıcı eklentisinin ihlali (`chrome-extension://` …) yalnız günlüğe düşer, kayda girmez |
 
@@ -37,13 +37,20 @@ kesmez; e-postanın konusu nedendir; aynı sorgunun farklı nedenleri ayrı sat�
 ## 2. Ekran
 
 - Üstte güvenlik politikasının (CSP) kararı (§ 6), altında **açık satırlar** son görülüşe göre (en çok 50): kaynak
-  rozeti (Sunucu ve İşlem kırmızı, Tarayıcı turuncu, CSP gri), kaç kez, son ve ilk görülüş, yol, **hata kodu**;
+  rozeti (Sunucu ve İşlem kırmızı, Tarayıcı turuncu, CSP gri), kaç kez, son ve ilk görülüş, yol, **uyarının kodu**;
   **Ayrıntı**'da uzun iletinin tamamı (listede üç satıra kısalır), adı, yeri (Sayfa / API yolu / Sunucu eylemi,
   tarayıcı ailesi, CSP kaynağı) ve yığının ilk satırları.
-- **Hata kodu**, kullanıcının "Bir şeyler ters gitti" ekranında gördüğü koddur (Next'in `digest`'i). Next kodu
-  iletiden ve yığından üretir: aynı satırın kodu her yayında ve iletideki sayı değişince değişir. Bu yüzden satır
-  **son beş görülüşün kodunu** tutar (yeni önce) ve açıkta gösterir: biri yakın zamanda gördüğü kodu söyleyince satır
-  sayfada aranarak bulunur. Daha eski bir kod bulunmazsa satır ileti ve saatle aranır.
+- **Uyarının kodu** satırın kodudur (`P-900 · kayıt 483920, 114207`; anlamları [UYARILAR.md](UYARILAR.md)). Ayrı sütun yoktur,
+  `digest`'ten okunur (`src/lib/uyari/hata-satiri.ts`): işlem hatasında panelin yazdığı `P-900.483920`, hata ekranında
+  Next'in ürettiği sayı (P-900), kapalı veritabanında `<sınıf>-<sayı>` (P-101…P-108), tarayıcı hatasında `P-901.<sayı>`.
+  CSP satırının kodu yoktur. Kayıt numarası her olayda yenidir; satır **son beş görülüşün numarasını** tutar (yeni önce).
+- **Arama** (`?kod=`): uyarıda yazan kod ("P-900", "p900", "P 900", telefonun uzun tiresiyle "P–900"), kayıt numarası (bölünmüşü
+  de: "483 920") ya da "Kopyala"nın yapıştırılan metni.
+  Kodun anlamı ve ne yapılacağı üstte, satırlar altta; **çözülmüş satırlar da** gelir. Numara satırdan düştüyse (beşten çok
+  görülmüş) aynı kodlu satırlar gösterilir, saatine bakılır. Kasanın kodunda (K, U) kasanın kaydına yönlendirir. Tablo yalnız
+  arama gönderilince baştan sona okunur (en çok 2.000 satır).
+- **Satırın Kopyala'sı** kodun sabit başlığını, son numarayı, hatanın ekranını ve son görüldüğü anı kopyalar; hatanın iletisi
+  kopyalanmaz (içinde ad, tutar ya da adres olabilir).
 - **"Panel veritabanına ulaşamıyor" ekranı.** Hata veritabanı bağlantısındansa kod `<sınıf>-<sayı>` biçimindedir (ör.
   `kota-3120459876`): bağlantıyı açan katman (`src/server/db/kapali.ts` › `kapaliIsaretle`) `digest`'i Next'ten önce yazar,
   Next var olan `digest`'i olduğu gibi tarayıcıya geçirir. Canlıda tarayıcıya hatadan yalnız bu kod gider; ekran nedeni
@@ -56,8 +63,8 @@ kesmez; e-postanın konusu nedendir; aynı sorgunun farklı nedenleri ayrı sat�
   sağlık ucunu sorar (`/api/health?taze=1`: 20 saniyeden eski önbellek yanıtı verilmez); veritabanı açıldıysa sayfayı bir
   kez yeniden ister. Sayfanın kendisi kapalı veritabanına karşı yeniden çizilmez (uç Yönetim konsolunun adresinde yoktur,
   orada sayfa denenir). "Tekrar dene" düğmesi beklemeden dener.
-- **Panel taşınırken** (kod `tasiniyor-25006`) veritabanı kapalı değil, salt okunurdur: ekran "Panel şu an yeni sunucusuna
-  taşınıyor; birkaç dakika sonra yeniden deneyin" der, kota ya da kapalı demez, yukarıdaki gibi kendiliğinden de dener
+- **Panel taşınırken** (kod `tasiniyor-25006`, ekranda P-112) veritabanı kapalı değil, salt okunurdur: ekran "Panel şu an yeni
+  sunucusuna taşınıyor; birkaç dakika sonra yeniden deneyin" der, kota ya da kapalı demez, yukarıdaki gibi kendiliğinden de dener
   (`src/server/db/tasiniyor.ts`; [planlar/coolify-tasima.md](planlar/coolify-tasima.md) § 3).
 - **Çözüldü** satırı açık listeden çıkarır; **Hepsi çözüldü** bütün açık satırları. Hata yeniden görülürse satır
   kendiliğinden yeniden açılır, sayısı sürer. İşlem geçmişine "Hata kaydı" olarak düşer.

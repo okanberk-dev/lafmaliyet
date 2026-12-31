@@ -4,10 +4,12 @@ import { Archive, ArchiveRestore, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { eylemSonucu } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { magazaUrunuArsivle } from "@/server/actions/magaza-urun";
 
 import { useHataMetni } from "./hata-metni";
@@ -25,18 +27,17 @@ export function UrunArsivDugmesi({ subeId, id, rev, arsivde, dil }: { subeId: st
 
   const yap = async () => {
     setBekliyor(true);
-    setHata(null);
+    setHata(yeniDeneme);
     try {
-      const r = await magazaUrunuArsivle(subeId, id, !arsivde, rev);
+      const r = await eylemSonucu(() => magazaUrunuArsivle(subeId, id, !arsivde, rev), "kayit");
       if (!r.ok) {
-        setHata({ metin: r.kod === "degisti" ? m.degisti : hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
+        const degisti = "kod" in r && r.kod === "degisti";
+        setHata(denemeHatasi({ metin: degisti ? m.degisti : hataMetni("metin" in r ? r.metin : r.error, dil), degisti }));
         return;
       }
       eslesmeyiBirak(id, r.eslesme);
       setAcik(false);
       router.refresh();
-    } catch {
-      setHata({ metin: m.hataGenel, degisti: false });
     } finally {
       setBekliyor(false);
     }

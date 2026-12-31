@@ -20,7 +20,7 @@
  *    yeniden önizlenip atlanarak yüklenir.
  * 8. Ağ ve disk (320 px): önizlemeden sonra diskte değişen dosya yine yüklenir (baytlar seçilince belleğe alınır); yüklemeden
  *    sonra liste isteği düşerse sonuç yerinde ve odakta kalır, listede ikincil not ve "Refresh the list"; geri alma isteği
- *    düşerse pencere kapanır, "Couldn't undo…" görünür alanda ve odakta, hiçbir şey geri alınmaz; yeniden denenince geri alınır.
+ *    düşerse pencere kapanır, "it may have been saved… (P-202)" görünür alanda ve odakta, hiçbir şey geri alınmaz; yeniden denenince geri alınır.
  *    Sonra sayım başka yerden kapanır: "Load" kapalı yanıtı alır, önizlemede dosya seçme düğmesi ve atla kutusu kalkar.
  * 9. Düzen: 320, 768 ve 1280 px'te yatay taşma yok; dokunmatikte hedefler en az 44 px; İngilizce şubede Türkçe harf yok.
  *
@@ -645,7 +645,7 @@ async function main() {
     await y.sayfa.click("[data-dosya-listeyi-yenile]");
     await bekle(async () => (await listeSayisi()) === onceki + 1 && !(await varMi(y.sayfa, "[data-dosya-liste-bayat]")), 15_000, "liste yenilenmedi").catch(() => {});
     denetle((await listeSayisi()) === onceki + 1 && !(await varMi(y.sayfa, "[data-dosya-liste-bayat]")), `"Refresh the list": yeni dosya listede, not kalktı (${await listeSayisi()})`);
-    // 8c. Geri alma isteği düşer: pencere kapanır, "Couldn't undo" görünür alanda ve odakta, hiçbir şey geri alınmaz
+    // 8c. Geri alma isteği düşer: pencere kapanır, yapılmış olabileceği ve kod görünür alanda ve odakta; istek gitmedi, hiçbir şey geri alınmaz
     const cihaz13 = (await sql<{ c: string }[]>`SELECT min(cihaz) AS c FROM magaza_stok_okutmalari WHERE belge_id = ${belge} AND cihaz_adi = 'aisle-13.xlsx'`)[0].c;
     const geriDugmesi = `[data-dosya-geri-al='${cihaz13}']`;
     await y.sayfa.click(geriDugmesi);
@@ -661,7 +661,7 @@ async function main() {
       return { metin: k.textContent ?? "", pencere: !!document.querySelector("dialog[open]"), gorunur: r.top >= 0 && r.bottom <= window.innerHeight, odak: k.contains(document.activeElement), ustte: !!ust && k.contains(ust) };
     });
     denetle(
-      /Couldn't undo\. Check the connection and try again\./.test(g8.metin) && !g8.pencere && g8.gorunur && g8.odak && g8.ustte,
+      /it may have been saved\. .+\(P-202\)/.test(g8.metin) && !g8.pencere && g8.gorunur && g8.odak && g8.ustte,
       `geri alma isteği düştü: pencere kapandı, hata görünür alanda, odakta ve üstte (${JSON.stringify(g8)})`,
     );
     denetle((await dosyaOlaylari("aisle-13.xlsx")) === 2, "düşen geri alma hiçbir şey geri almadı");

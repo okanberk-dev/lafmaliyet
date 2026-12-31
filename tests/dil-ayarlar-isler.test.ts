@@ -176,9 +176,9 @@ describe("Ayarlar › Günlük işler, Hata kaydı, Yedek, Veritabanı, İşlem 
 
   test("Hata kaydı: kaynaklar, görülüş, karar ve sayılar; hatanın kendi metni olduğu gibi", () => {
     const k = kart("hatalar, her kaynaktan");
-    varMi(k, "Error log", "Server", "Action", "Browser", "CSP", "× 1,250", "last seen today 09:20", "last seen yesterday 09:30", "last seen 16 Nov 09:30", "first seen 22 Nov 09:30", "error code ab12, cd34", "Details", "Name:", "Where:", "Cannot read properties of undefined", "page /panel/faturalar");
+    varMi(k, "Error log", "Server", "Action", "Browser", "CSP", "× 1,250", "last seen today 09:20", "last seen yesterday 09:30", "last seen 16 Nov 09:30", "first seen 22 Nov 09:30", "code ab12, cd34", "Details", "Name:", "Where:", "Cannot read properties of undefined", "page /panel/faturalar");
     // Düğmenin söylediği söz, eylemin dönen iletisiyle aynı
-    varMi(k, "an error where a button said “Couldn’t complete this”");
+    varMi(k, "an error where a button said “Couldn’t finish” or “This took too long”");
     varMi(k, "Page error · Chrome · Android", "Error screen · Chrome · Android", "Blocked · source /panel/kasa", "Report-Only", "Resolve", "Mark all as resolved (260)", "in the last 24 hours");
     varMi(k, "Showing the 8 open lines seen most recently (260 in total).", "12 resolved lines are hidden; a line opens again if the same error comes back.");
     varMi(kart("hatalar, boş"), "No open errors", "Security policy: collecting evidence (2/7 days)");
@@ -189,6 +189,27 @@ describe("Ayarlar › Günlük işler, Hata kaydı, Yedek, Veritabanı, İşlem 
     varMi(kart("hatalar, zorunlu: temiz"), "The security policy is on; no open blocks");
     varMi(kart("hatalar, sınır doldu"), "Daily limit reached (25 Nov): 50 different server errors that day; the rest were only counted");
     varMi(kart("hatalar, okunamadı"), "The error log couldn’t be read; refresh the page");
+  });
+
+  test("Hata kaydı araması: kodun anlamı ve satırları (çözülmüş olan da), satırın Kopyala'sı; bulunamayanda ne olduğu", () => {
+    varMi(kart("hatalar, her kaynaktan"), "The code or record number shown on the alert", "Search");
+    assert.ok(!kart("hatalar, boş").includes("The code or record number"), "kayıt boşken arama kutusu yok");
+    const kod = kart("hatalar, arama: kod");
+    varMi(kod, "P-900 · Something the panel doesn’t recognise failed", "2 lines found, including resolved ones", "code P-900 · record 483920, 114207", "P-900 · record 2801426190", "Resolved", "Copy", "Clear search");
+    assert.ok(!kod.includes("P-101 ·") && !kod.includes("lines are hidden") && !kod.includes("Security policy"), kod);
+    varMi(kart("hatalar, arama: numara"), "1 line found", "P-101 · record 2871234567", "page /panel/faturalar");
+    varMi(kart("hatalar, arama: satırdan düşmüş numara"), "That number isn’t on a line", "P-900 · record 483920, 114207");
+    varMi(kart("hatalar, arama: satır yok"), "P-110 · This took too long and was stopped", "No line in the error log matches this search", "Lines are kept for 30 days");
+    varMi(kart("hatalar, arama: yalnız numara, satır yok"), "No line in the error log matches this search");
+    varMi(kart("hatalar, arama: kasanın kodu"), "K-301 is a till code, not a panel code", "On the till, look in Admin › Error log.");
+    varMi(kart("hatalar, arama: tanınmayan kod"), "P-999 isn’t known in this version");
+    varMi(kart("hatalar, arama: anlaşılmayan"), "Couldn’t find a code or a record number in that", "(P-900, record 483920)");
+    varMi(kart("hatalar, arama: okunamadı"), "The error log couldn’t be read; refresh the page");
+    for (const dil of DILLER) {
+      const html = cizim[dil]["hatalar, arama: anlaşılmayan"];
+      assert.ok(!html.includes("<b>closed") && html.includes("&lt;b&gt;"), "adresten gelen metin yalnız kutuda, düz yazı");
+      assert.match(cizim[dil]["hatalar, arama: kod"], /<form role="search"[^>]* action="\/panel\/ayarlar#hatalar"/);
+    }
   });
 
   test("Veritabanı: doluluk, eşikler ve uyarı", () => {

@@ -60,6 +60,7 @@ Aynı tarayıcıyı sırayla kullananların dili birbirine geçmez. Kişinin dil
 | --- | --- | --- |
 | `DIL_CEREZI` | Bu cihazın giriş sayfasının dili; yalnız TR \| EN düğmesi yazar | yalnız girişten önceki sayfalar |
 | `OTURUM_DILI_CEREZI` | Oturumdaki kişinin dilinin aynası, yalnız İngilizceyken vardır; çıkışta ve oturum bitince silinir | boyamadan önce `<html lang>`'ı ve yükleme iskeletinin adını düzelten betik; içeriği okunamayan bildirimde `public/sw.js` |
+| `MARKA_CEREZI` (`src/lib/marka-cerez.ts`) | Mağazaya bağlı hesabın işareti, dilin aynası gibi yazılır ve silinir (Panelin adı) | "Sayfa bulunamadı" ekranı |
 | `DIL_ONERI_CEREZI` | "Bu hesapta … kullanılsın mı?" sorusu, 10 dakika | girişten sonraki ilk sayfa |
 
 Ayna girişte yazılır: kişinin seçimi, yoksa şubesinin dili (`girisDilKisisi`, `src/server/auth/dal.ts`); Türkçe görende çerez oluşmaz.
@@ -165,7 +166,9 @@ kutusu Türkçe yazımı okur. `sayiOku` iki türlü okunan yazıda sayı değil
 ile sarılır, tutarları da Türkçe yazılır. Cihazda duran taslak yazıldığı dili taşır; başka dildeki formda o dilde okunur, formun dilinde yazılır
 (`src/lib/dil/taslak-sayi.ts`). Dil form açıkken değişirse kutudaki yazım yazıldığı dilde okunur, yeni dilde yazılır
 (`useYazimDili`, `src/components/dil/yazim-dili.ts`): sayı ve taslak değişmez. Ayarlar'da iki türlü okunan noktalı tutar ("1.250") boşalır
-ve yeniden sorulur, boşu da kaydedilen kutuda kayıtlı değere döner; yüzde ve virgüllü ondalık ("0,35") olduğu gibi kalır (`fields.ts` ›
+ve yeniden sorulur. Öbür kutularda yazılan kaybolmaz: İngilizcede iki türlü okunan yazım Türkçeye geçince soru işaretiyle kalır
+("1.250?"), kutu hangisi olduğunu sorar, geri dönünce işaret kalkar (`sayisizYazim`). Ayarlar'da boşu da kaydedilen kutu
+kayıtlı değere döner; yüzde ve virgüllü ondalık ("0,35") olduğu gibi kalır (`fields.ts` ›
 `yazimiCevir`). Tutar, miktar ya da ölçüm kutusu olan her form bunu
 çağırır; `tests/dil-form-acikken.test.ts` listede olmayan yeni kullanımı yakalar.
 
@@ -234,10 +237,18 @@ e-postadaki gibi panelin adını görür.
 | Ana sayfa bağlantısı, menüde olmayan adresin başlığı, kök hata sayfasının sekme adı | şubenin ya da panelin adı |
 | Davet ve parola yenileme sayfası, iki adımlı kurulum | panelin adı; kafenin sitesine bağlantı yok |
 | Kurtarma kodları dosyası, doğrulama uygulamasındaki ad | panelin adı |
+| "Sayfa bulunamadı" ekranı | panelin işareti, kafenin menüsüne düğme yok; misafirde bugünkü sayfa |
+| Asistanın, fatura, fiş ve ürün eşleştirme okumasının yapay zekâ istemi (seçili ya da kaydın şubesi) | kafenin adı ve şehri yok |
+| Kasa açılışı ve kasayı serbest bırakma e-postası (kasanın şubesi) | panelin adı |
+| Şubenin muhasebe paketi | panelin adı; işletme genelinin paketi aynı |
+| Tedarikçi sayfasından kopyalanan ekstre, sayfa yalnız mağazanın kayıtlarını gösterirken | mağazanın fişteki adı |
 | Vardiya planının ve kontrol listelerinin PDF'i | kafenin adı ve logosu yok |
 | Yabancı para birimli şubenin dışa aktarma dosyası (sınırlı yönetici indirince) | panelin adı |
 
-Metinleri `src/lib/marka-metin.ts`'te. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı, panelin dışındaki adresin "Sayfa bulunamadı" ekranı) hesabı izleyemez;
+Metinleri `src/lib/marka-metin.ts`'te. "Sayfa bulunamadı" ekranı önceden çizilidir ve hesabı sunucuya sormaz: kabuk
+mağaza hesabında bir işaret çerezi tutar (`src/lib/marka-cerez.ts`), çıkışta ve oturum bitince silinir; boyamadan önceki betik işareti ona göre
+seçer, misafirin sayfası önbellekten gelmeye devam eder. Claude bağlantısının metinleri işletmenin adıyla kalır: bağlanabilen yalnız işletmenin
+bütününü gören yöneticidir. Hesap bilinmeden çizilen yerler (giriş formu, tanınmayan bağlantı) hesabı izleyemez;
 sekmenin ve telefona kurulan uygulamanın adı ve açıklaması herkeste panelin adıdır. İçeriği okunamayan bildirim de panelin adıyla gelir, oturumdaki kişinin dilinde; dil
 okunamazsa başlık "AsilPOS"tur, metin yazılmaz. Kapsama yeni yer girerse testi `tests/hesap-markasi.test.ts`.
 
@@ -300,6 +311,7 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Sayım (mağaza) | Stock count | Mal kabul | Goods receipt |
 | Stok çıkışı | Stock removal | Depo transferi | Stock transfer |
 | Ürün bul | Find product | Kaçak raporu | Leakage report |
+| Etiketler | Labels | Etiket bas | Print labels |
 | Onaylar | Approvals | Onayla / Reddet | Approve / Reject |
 | Zayi & ikram | Waste & comps | Siparişler | Orders |
 | Genel bakış | Overview | Bugün | Today |
@@ -593,8 +605,8 @@ tamamının çevrilmiş olmasını ister. Bir yol eklenince `tests/dil-magaza-yo
 | `/panel/raporlar/iscilik` (yalnız Türk lirası şubesi) | Müdür | `dil-gunluk` (#615) |
 | `/panel/magaza/urun-bul`, `/panel/magaza/sayim`, `/panel/magaza/mal-kabul`, `/panel/magaza/stok-cikisi`, `/panel/magaza/depo-transferi` (yeni, belge ve dosya sayfalarıyla) | İkisi | `dil-magaza` (#614) |
 | `/panel/magaza/bolumler-arasi` | İkisi | `bolumler-arasi-tasima` (#627) |
-| `/panel/magaza/bolumler` | Müdür | `sayimlari-bolumlere-topla` |
-| `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `/panel/magaza/stok`, `/panel/magaza/depolar`, `/panel/magaza/depolar/[id]` | Müdür | `dil-magaza` (#614) |
+| `/panel/magaza/bolumler` | Müdür | `bolumler-tek-sayfa` |
+| `/panel/magaza/urunler` (ürün, yeni, içe aktarma), `/panel/magaza/etiket`, `/panel/magaza/stok`, `/panel/magaza/depolar` | Müdür | `dil-magaza` (#614) |
 
 Listede Türkçe kalan yol yoktur (0.146.0'dan beri). Kafeye özel ekranlar (Siparişler, Karaoke, Zayi & ikram, Reçete defteri,
 Stok sayımı) mağazada kapalıdır; adresleri "Bu şubede kullanılmıyor" kartını gösterir, başlığı da kartla aynı ad ve dildedir (Mağazanın sözü). Kafede müdürün ve personelin açabildiği tek

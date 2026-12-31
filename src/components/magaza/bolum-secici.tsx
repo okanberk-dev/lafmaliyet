@@ -3,6 +3,7 @@
 import { AlertTriangle, Check, ChevronDown, Loader2, MapPin, Plus } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
 
+import { KodluSatir } from "@/components/panel/kapali-metni";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { fieldControl } from "@/components/ui/form";
@@ -356,7 +357,7 @@ export function BolumTasi({
           </p>
         ) : hata ? (
           <p role="alert" className="rounded-card bg-bad-soft px-4 py-3" data-bolum-tasi-hatasi="">
-            {hata}
+            <KodluSatir metin={hata} />
           </p>
         ) : null}
       </div>

@@ -1350,10 +1350,10 @@ export function FixedDialog({
     if (!f.name.trim()) return nameRef.current?.focus();
     if (amountError || amount === null) return amountRef.current?.focus();
     // Kuruşsuz para biriminde (KES) küsurat yazılmaz (eylem de reddeder); Türk lirasında hep false
-    if (kesirAsar(amount, para)) return void (toast.error(cozHata(KESIRSIZ_TUTAR, dil)), amountRef.current?.focus());
+    if (kesirAsar(amount, para)) return void (toast.error(cozHata(KESIRSIZ_TUTAR, dil)), amountRef.current?.focus()); // uyari-kodsuz: form
     if (officialError) return;
     // Şube sorulan formda şube seçilmeden kaydedilmez (sessizce işletme geneline yazılmaz)
-    if (branches.options.length > 1 && !f.branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById(`${formId}-b`)?.focus());
+    if (branches.options.length > 1 && !f.branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById(`${formId}-b`)?.focus()); // uyari-kodsuz: form
     setBusy(true);
     const res = await tryAction(() =>
       saveFixedExpense({
@@ -2011,8 +2011,8 @@ export function InvestmentDialog({
     setTried(true);
     if (!name.trim()) return nameRef.current?.focus();
     if (amountError || parsed === null) return amountRef.current?.focus();
-    if (kesirAsar(parsed, para)) return void (toast.error(cozHata(KESIRSIZ_TUTAR, dil)), amountRef.current?.focus());
-    if (branches.options.length > 1 && !branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById(`${formId}-b`)?.focus());
+    if (kesirAsar(parsed, para)) return void (toast.error(cozHata(KESIRSIZ_TUTAR, dil)), amountRef.current?.focus()); // uyari-kodsuz: form
+    if (branches.options.length > 1 && !branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById(`${formId}-b`)?.focus()); // uyari-kodsuz: form
     setBusy(true);
     // Tek şube açıkken şube sorulmaz: düzenlemede yatırımın şubesi kalır, yenisi seçili (tek etkin fiziksel) şube
     const branchPart = branches.options.length > 1 ? { branchId: branch } : {};

@@ -268,14 +268,14 @@ export function MonthlyExpenses({
 
   const save = (d: EntryDraft, done: () => void) => {
     const amount = tutarOku(d.amount);
-    if (!d.categoryId) return void toast.error(soz.kategoriSecin);
-    if (belirsizMi(amount)) return void toast.error(belirsizSozu(d.amount, dil));
-    if (amount === null || !amount) return void toast.error(soz.tutariYazinOr12);
+    if (!d.categoryId) return void toast.error(soz.kategoriSecin); // uyari-kodsuz: form
+    if (belirsizMi(amount)) return void toast.error(belirsizSozu(d.amount, dil)); // uyari-kodsuz: form
+    if (amount === null || !amount) return void toast.error(soz.tutariYazinOr12); // uyari-kodsuz: form
     // Kuruşsuz para biriminde (KES) küsurat yazılmaz (eylem de reddeder); Türk lirasında hep false
-    if (kesirAsar(amount, para)) return void toast.error(cozHata(KESIRSIZ_TUTAR, dil));
-    if (!d.date) return void toast.error(soz.tarihSecin);
+    if (kesirAsar(amount, para)) return void toast.error(cozHata(KESIRSIZ_TUTAR, dil)); // uyari-kodsuz: form
+    if (!d.date) return void toast.error(soz.tarihSecin); // uyari-kodsuz: form
     // yönetici-kapsamı: muaf form denetimi (sunucu kapsamı denetler)
-    if (branches.ask && !d.branchId) return void toast.error(cozHata(BRANCH_REQUIRED, dil));
+    if (branches.ask && !d.branchId) return void toast.error(cozHata(BRANCH_REQUIRED, dil)); // uyari-kodsuz: form
     if (!d.date.startsWith(month) && !d.id) toast.message(soz.tarihAyindaOAyin(monthLabel(d.date.slice(0, 7))));
     start(async () => {
       const r = await saveExpenseEntry({

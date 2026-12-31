@@ -14,6 +14,13 @@ export const CELL_NOTE_MAX = 500;
 export const MONTH_NOTE_MAX = 1000;
 
 /**
+ * Hücrenin kendi bildiriminin kimliği: başka hücrenin sonucu değiştirmez, aynı kaydın başarısı kapatır. Ciro ve açık gün
+ * seçili şubeye yazılır (setMonthField), öteki satırlar şubesizdir
+ */
+export const hucreKarti = (month: string, key: string, sube: string | null): string =>
+  `pnl-cell-${key === "revenue" || key === "openDays" ? (sube ?? "") : ""}-${month}-${key}`;
+
+/**
  * Açık gün: tam sayı, 0 ile ayın gün sayısı arası. Sabit giderler açık gün ÷ ayın gün sayısı oranıyla bölünür;
  * gün sayısından büyük bir değer kira, personel gibi giderleri %100'ün üzerine çıkarırdı.
  */

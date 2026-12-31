@@ -964,16 +964,13 @@ test("ekran: önizlemede ilk 200 satır ve 'Show more'; atla kutusu işaretlenme
   }
 });
 
-test("ekran: geri alma pencereyi atılan hatada da kapatır, cümlesi geri almanın; yazımdan sonraki okuma düşerse başarı kalır, listede ikincil not", () => {
+test("ekran: geri alma pencereyi atılan hatada da kapatır, yazan işin yanıtı gelmediyse yapılmış olabilir; yazımdan sonraki okuma düşerse başarı kalır, listede ikincil not", () => {
   const k = read("src/components/magaza/sayim-dosyasi.tsx");
   const en = sayimDosyaMetinleri("en").ekran;
-  const tr = sayimDosyaMetinleri("tr").ekran;
   // Pencere (showModal) açıkken dışı tepkisizdir: hata kutusu arkada kalır. İstek atsa da pencere kapanır
   assert.match(k, /try \{\s*r = malKabul \? await magazaMalKabulDosyasiniGeriAl\([^)]*\) : await magazaSayimDosyasiniGeriAl\([^)]*\);\s*\} finally \{[^}]*setGeri\(null\);\s*\}/, "pencere finally ile kapanır");
-  assert.match(k, /is === "geri" \? m\.geriAlinamadi : m\.hata\.genel/, "geri almanın atılan hatası kendi cümlesiyle");
-  assert.equal(en.geriAlinamadi, "Couldn't undo. Check the connection and try again.", "EN cümlesi");
-  assert.equal(tr.geriAlinamadi, "Geri alınamadı. Bağlantıyı denetleyip yeniden deneyin.", "TR cümlesi");
-  assert.doesNotMatch(en.geriAlinamadi, /load/i, "yükleme fiili yok");
+  // Yanıtı gelmeyen yükleme ve geri alma yapılmış olabilir, önizleme hiçbir şey yazmaz (ekrandaki cümleler: uyari-magaza-ekranlari.test.ts)
+  assert.match(k, /actionErrorText\(e, tur === "yukle" \|\| tur === "geri" \? "kayit" : "oku", gitmedi\)/, "atılan hata: yazan iş belirsiz, okuyan iş yalnız neden");
   // Liste yenilemesi kendi hatasını yutar: genel hata kurmaz, ikincil not kurar
   const liste = k.slice(k.indexOf("const listeyiYenile = async () => {"), k.indexOf("/** Şablon:"));
   assert.ok(liste.length > 50, "listeyiYenile bulundu");

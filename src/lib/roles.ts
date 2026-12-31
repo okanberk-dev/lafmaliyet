@@ -300,11 +300,11 @@ export const MANAGER_EXTRA_PATHS = ["/panel/onaylar", "/panel/raporlar/iscilik"]
 export const MAGAZA_PATHS = ["/panel/magaza"] as const;
 
 /**
- * Mağazanın Ürünler ekranı (KP-23; katalog.yonet), Stok özeti (KP-24a; stok.onay), Depolar ve Mağaza'nın bölümleri (stok.onay): yönetici ve müdür;
- * personel Ürün bul'u ve Depo transferi'ni açar, Ürünler'i, Stok özeti'ni, Depolar'ı ve bölümler sayfasını açmaz (kör sayım; proxy kendi ana
+ * Mağazanın Ürünler ekranı (KP-23; katalog.yonet), Stok özeti (KP-24a; stok.onay), Depolar ve Bölümler (stok.onay), Etiketler (katalog.yonet): yönetici ve müdür;
+ * personel Ürün bul'u ve Depo transferi'ni açar, Ürünler'i, Stok özeti'ni, Depolar'ı, Bölümler'i ve Etiketler'i açmaz (kör sayım; proxy kendi ana
  * ekranına götürür, sayfa da `requireCan` ister)
  */
-export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler", "/panel/magaza/stok", "/panel/magaza/depolar", "/panel/magaza/bolumler"] as const;
+export const MAGAZA_YONETIM_PATHS = ["/panel/magaza/urunler", "/panel/magaza/stok", "/panel/magaza/depolar", "/panel/magaza/bolumler", "/panel/magaza/etiket"] as const;
 
 /** Personel yolunun altında müdüre de kapalı olanlar (ADMIN_ONLY_PATHS'ten Teslim defteri müdüre açık) */
 export const MANAGER_CLOSED_PATHS = ["/panel/karaoke/doluluk", "/panel/kontrol/duzenle"] as const;
@@ -357,6 +357,7 @@ function under(pathname: string, base: string): boolean {
  *   artık sayfadır, yönlenmez; eski `?kaldirildi=vergi` notu kalktı (eski bağlantıda not çıkmaz).
  * - Kâr & ödemeler › Mutabakat (banka ve tedarikçi ekstresi, POS hakediş) ve sekmeleri (28 Kasım 2026, sahibin isteği;
  *   yüklenen ekstreler silinmedi): Kâr & ödemeler'in ana ekranı Gelir-gider, kısa notla (`?kaldirildi=mutabakat`).
+ * - Satış tahmini (Kasım 2026'da kaldırıldı): ana ekran.
  * - Kafe › Özel günler (4 Aralık 2026, L5; satırlar silinmedi): Kasa raporu'nun kapalı günler bölümü (`#kapali-gunler`:
  *   yönetici ve müdürde İleri tarihli kapalı günler, personelde Kapalı gün bildirimlerim). Her rol Kasa raporu'nu açar;
  *   sayfa da (src/app/panel/ozel-gunler/page.tsx) aynı yere yönlendirir.
@@ -370,6 +371,7 @@ export const RETIRED_PATHS: readonly { path: string; target: string }[] = [
   { path: "/panel/vergi/demirbas", target: "/panel/vergi" },
   { path: "/panel/vergi/kurallar", target: "/panel/vergi" },
   { path: "/panel/mutabakat", target: "/panel/gelir-gider?kaldirildi=mutabakat" },
+  { path: "/panel/tahmin", target: "/panel" },
   { path: "/panel/ozel-gunler", target: "/panel/kasa#kapali-gunler" },
   { path: "/panel/muhasebe", target: "/panel/ayarlar#muhasebe" },
 ];

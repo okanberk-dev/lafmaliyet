@@ -1,13 +1,14 @@
 import fontkit from "@pdf-lib/fontkit";
 import { beginText, endText, fill, PDFDocument, PDFHexString, PDFName, PrintScaling, popGraphicsState, pushGraphicsState, rectangle, setFillingGrayscaleColor, setFontAndSize, setTextMatrix, showText, type PDFFont, type PDFOperator } from "pdf-lib";
 
-import { A4_MM, etiketinYeri, etiketYerlesimi, mm, sayfaSayisi, type Cizgi, type Etiket, type EtiketBoyu } from "@/lib/perakende/etiket";
+import { a4Mu, etiketinYeri, etiketYerlesimi, mm, sayfaOlcusu, sayfaSayisi, type Cizgi, type Etiket, type EtiketBoyu } from "@/lib/perakende/etiket";
 import { yaziEni } from "@/lib/perakende/etiket-yazi";
 
 import { loadFonts } from "../vardiya/pdf";
 
 /**
- * Etiket PDF'i (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): A4 dikey, etiket kâğıdının ölçüsünde. Yerleşim saf kuraldan
+ * Etiket PDF'i (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): A4 etiket kâğıdı ya da etiket yazıcısının
+ * rulosu (her sayfa bir etiket, sayfanın ölçüsü etiketinki). Yerleşim saf kuraldan
  * (src/lib/perakende/etiket.ts etiketYerlesimi); burada yalnız çizilir. Yazı tipi vardiya PDF'inin Türkçe alt kümesi (Inter).
  * Çubuklar vektör, tek renk siyah (yalnız indirim yüzdesi siyah zeminde beyaz). "server-only" yok: tests/magaza-etiket.test.ts doğrudan çizdirir. Dosya saklanmaz.
  *
@@ -51,13 +52,17 @@ export async function etiketPdf(g: EtiketPdfGirdisi): Promise<Uint8Array> {
   doc.setModificationDate(g.an);
   doc.setLanguage(g.dil === "en" ? "en" : "tr-TR");
   // Yazdırma penceresi sayfayı küçültmeden açılsın: ölçü kayarsa yazı etiketin dışına taşar
-  doc.catalog.getOrCreateViewerPreferences().setPrintScaling(PrintScaling.None);
+  const tercih = doc.catalog.getOrCreateViewerPreferences();
+  tercih.setPrintScaling(PrintScaling.None);
+  // Ruloda yazdırma penceresi kâğıdı sayfanın ölçüsünden seçsin
+  if (!a4Mu(g.boy)) tercih.setPickTrayByPDFSize(true);
 
   const kodla = { normal: kodlayici(normal), kalin: kodlayici(kalin) };
   const N = PDFName.of("N");
   const K = PDFName.of("K");
-  const W = mm(A4_MM.en);
-  const H = mm(A4_MM.boy);
+  const olcu = sayfaOlcusu(g.boy);
+  const W = mm(olcu.en);
+  const H = mm(olcu.boy);
   const toplam = g.etiketler.reduce((t, x) => t + x.kopya, 0);
   const sayfalar: PDFOperator[][] = Array.from({ length: sayfaSayisi(toplam, g.boy, g.baslangic) }, () => []);
 

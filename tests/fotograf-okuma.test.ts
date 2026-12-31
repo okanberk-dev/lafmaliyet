@@ -38,6 +38,7 @@ import {
 } from "../src/lib/photo-read/kasa";
 import { expenseDateFor, normalizeReceipt, receiptToStore, type ReceiptContext } from "../src/lib/photo-read/receipt";
 import { KasaPosRaw, KasaZRaw, ReceiptRaw, type KasaPos, type KasaZ, type Receipt } from "../src/lib/photo-read/schemas";
+import { paraBicimi } from "../src/lib/format";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 
 /** Boşlukları (₺ önündeki bölünmez boşluk dahil) düz boşluğa çevirir */
@@ -559,6 +560,9 @@ test("fiş: kartla ödenmiş, fatura, tekrar, tarih, kategori listede değil, tu
   big.total = { text: "*25.000,00", value: 25000, confidence: "high" };
   big.items = [];
   assert.ok(normalizeReceipt(big, ctx(), ANA_PARA_BICIMI).checks.some((x) => plain(x.text) === "Tutar alışılmadık büyük (25.000 ₺); fişle karşılaştırın."));
+  // Sınır para birimine göre: 25.000 şilin olağan bir alıştır, 65.000 değil; tanınmayan parada sınır bilinmez, uyarılmaz
+  const buyukMu = (tutar: number, para: string) => normalizeReceipt({ ...big, total: { text: String(tutar), value: tutar, confidence: "high" } }, ctx(), paraBicimi(para)).checks.some((x) => x.text.startsWith("Tutar alışılmadık büyük"));
+  assert.deepEqual([buyukMu(20_000, "TRY"), buyukMu(20_001, "TRY"), buyukMu(25_000, "KES"), buyukMu(60_000, "KES"), buyukMu(65_000, "KES"), buyukMu(9_000_000, "XXX")], [false, true, false, false, true, false]);
   const z = clone(FIS);
   z.documentType = "z_report";
   assert.equal(normalizeReceipt(z, ctx(), ANA_PARA_BICIMI).error, "Bu bir Z raporu, kasadan ödenen bir fiş değil.");

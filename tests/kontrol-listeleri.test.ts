@@ -768,11 +768,9 @@ test("kaynak: fotoğraf yolu köken, giriş, depo ve yanıt aynı istekte; deği
 test("kaynak: doldurma ekranı eylem atılırsa (ağ kesik, panel güncellendi) hata ekranına düşmez: işaret geri döner, bildirim çıkar", () => {
   const src = read("src/app/panel/kontrol/[id]/run-form.tsx");
   const submit = src.slice(src.indexOf("const submit: Submit"), src.indexOf("const onUploaded"));
-  assert.match(submit, /try \{\s*res = await answerChecklistItem\(/);
-  assert.match(submit, /catch \(e\) \{\s*unreachable\(e\);\s*resolve\(false\);\s*return;/);
-  // Eski sürümün eylemi (panel güncellendi) "Yenile" önerir, gerisi bağlantı hatası
-  assert.match(src, /if \(unstable_isUnrecognizedActionError\(e\)\) \{/);
-  assert.match(src, /action: \{ label: "Yenile", onClick: \(\) => window\.location\.reload\(\) \}/);
+  // Metinler ortak (tests/uyari-ekran.test.ts): internet yoksa "Kaydedilmedi", yanıt gelmediyse "yapılmış olabilir", eski sekmede "Yenile"
+  assert.match(submit, /const res = await tryAction\(\(\) => answerChecklistItem\(.+\), \{ id: kart \}\);\s*if \(!res\) \{\s*resolve\(false\);\s*return;/);
+  assert.doesNotMatch(src, /Kaydedilemedi|bağlantı kurulamadı|unstable_isUnrecognizedActionError/);
   // Bütün işaretler (Tamam, Sorun var, ölçüm, kısa not, fotoğrafın notu) bu tek yoldan gider
   assert.equal(src.match(/answerChecklistItem\(/g)?.length, 1);
   assert.match(read("src/app/panel/kontrol/[id]/photo-item.tsx"), /await submit\(item, \{ op: "note"/);

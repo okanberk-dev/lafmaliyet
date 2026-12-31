@@ -213,7 +213,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `ANTHROPIC_API_KEY` | (isteğe bağlı, **yalnız Production**) Fotoğraftan okuma (Claude): kasa raporunda Z raporu, banka POS fişi ve kasadan çıkan fişler. Yoksa fotoğraf yine eklenir, rakamlar elle yazılır; AsilPOS gününün gün sonu fotoğrafı (Pavo'nun detaylı Z'si) anahtarsız da kodla (OCR) okunur, öteki fotoğraflar okunmaz. Aynı anahtar Vardiya'daki **Yazarak doldur**u da çalıştırır ([VARDIYA.md](VARDIYA.md) › Yazarak doldurma); yoksa kutular elle doldurulur. Ayrıntı [FOTOGRAF.md](FOTOGRAF.md) |
 | `BLOB_READ_WRITE_TOKEN` | (isteğe bağlı, **yalnız Production**) Fotoğraf deposu: Vercel › Storage › Blob, erişim **Private**, bölge Frankfurt (fra1). Depoyu projeye bağlayınca kendiliğinden eklenir (yeni bağlantı anahtar yerine `BLOB_STORE_ID` verirse o da yeter). Yoksa fotoğraf düğmeleri görünmez ([FOTOGRAF.md](FOTOGRAF.md)) |
 | `PHOTO_DIR` | (yalnız yerel, isteğe bağlı) Fotoğrafların yerel klasörü; yoksa `.data/photos` |
-| `DB_QUOTA_MB` | (isteğe bağlı) Haber verilecek veritabanı boyutu, MB: sabah işi boyutu buna göre ölçer, %70 ve %90'da zil ve e-postayla uyarır. Yoksa Neon'da 512 (eski ücretsiz planın sınırı; veritabanı 27 Aralık 2026'dan beri ücretli Launch planında olduğu için istediğiniz boyutu yazın), yeni adresle (aşağıda) 10240 (ör. 10 GB için `10240`). [YEDEK.md](YEDEK.md) § 14 |
+| `DB_QUOTA_MB` | (isteğe bağlı) Haber verilecek veritabanı boyutu, MB: sabah işi boyutu buna göre ölçer, %70 ve %90'da zil ve e-postayla uyarır. Yoksa 10240 (10 GB). [YEDEK.md](YEDEK.md) § 14 |
 | `BACKUP_DIR` | (yalnız yerel, isteğe bağlı) Otomatik günlük yedeklerin yerel klasörü; yoksa `.data/backups`. Canlıda yedekler fotoğraflarla aynı özel Blob deposunda (`yedek/haftalik/`); depo bağlı değilse otomatik yedek kapalı ([YEDEK.md](YEDEK.md) § 13) |
 | `MCP_DISABLED` | (isteğe bağlı) `1` ise Claude bağlantısı kapalı (bütün uçlar 404, verilmiş anahtarlar çalışmaz). Önizlemelerde zaten kapalı ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md)) |
 | `MCP_ALLOW_LOCALHOST` | (isteğe bağlı) `1` ise Claude Code / MCP Inspector'ın localhost dönüş adresine canlıda da izin verilir; varsayılan kapalı |
@@ -401,11 +401,11 @@ yanıtları kendi başlığını taşır: fotoğrafın `default-src 'none'; sand
 - **Tek sayfa eki: kamerayla barkod okutma** (KP-47b; [BARKOD.md](BARKOD.md) › Kamerayla okutma): tarayıcının kendi
   barkod algılayıcısı olmayan telefon ve bilgisayarda (iPhone Safari, masaüstü Linux ve Windows Chrome) okuyucu
   WebAssembly'dir; panelin kendi kökeninden iner (`public/barkod/`, CDN yok) ve derlenmesi `script-src`'de
-  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen on mağaza sayfasının başlığındadır (sayım, mal kabul,
-  stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul, Ürünler, yeni ürün ve ürün sayfası, bağlantı yokken açılan okutma sayfası `/okutma-kabugu`; içe aktarma sayfası değil; `src/lib/csp.ts` ›
+  `'wasm-unsafe-eval'` ister. Bu ek **yalnız** kamerayı açabilen on bir mağaza sayfasının başlığındadır (sayım, mal kabul,
+  stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul, Etiketler, Ürünler, yeni ürün ve ürün sayfası, bağlantı yokken açılan okutma sayfası `/okutma-kabugu`; içe aktarma sayfası değil; `src/lib/csp.ts` ›
   `WASM_YOLLARI`); başka hiçbir yönerge değişmez (`'unsafe-eval'`, `blob:`, başka köken yok). Öbür bütün adreslerin
   başlığı önceki gibidir; iki kipte de `tests/csp.test.ts` bütün sayfa
-  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu on adres
+  yollarını Next'in eşleyicisiyle dener. İzin **adrese** bağlıdır, şubeye değil (başlık derlemede kurulur): bu on bir adres
   kafe (Tuzla, Marina) ya da "Tümü" seçiliyken de izinli başlığı alır, orada yalnız kapıyı gösterir ve kod yüklemez.
   İzin **belgeye** de bağlıdır (başlık belgeyle gelir, Next'in yumuşak geçişi belgeyi değiştirmez): mağaza sayfasında
   açılan belgede, oradan yumuşak geçişle gidilen öbür ekranlarda da (kafelerinkiler dahil) sekme yenilenene dek sürer;

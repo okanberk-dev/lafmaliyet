@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
 
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox, fieldControl } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
@@ -18,6 +18,7 @@ import { sayiYaz } from "@/lib/perakende/sayim-onay-metin";
 import { ayniYer, birakilanNumara, bolumleriTazele, bolumSec, bolumSecenekleri, ekranGirdisi, ilkSecim, yanitla, yeniSorulanlar, type AyniYerdekiler, type EkranSecimi, type EkranYaniti, type SecilenBolum, type SupheGrubu, type ToplanmamaNedeni } from "@/lib/perakende/sayim-topla";
 import { farkYaz, sayimToplaMetinleri, type SayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { sayimlariTopla, sayimToplamasiOnizle } from "@/server/actions/magaza-sayim-topla";
 import type { OnizlemeSatiri, ToplamaEkrani, ToplamaOnizlemesi, ToplamaSayimSatiri, Toplanmayan } from "@/server/perakende/sayim-topla";
@@ -52,7 +53,7 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
   const anahtar = useMemo(() => JSON.stringify(ekranGirdisi(secim)), [secim]);
   const [hesap, setHesap] = useState<Hesap | null>(() => (ilk && !ilk.listeEski ? { anahtar, veri: ilk } : null));
   /** Önizlemenin hatası; o seçime aittir */
-  const [hata, setHata] = useState<{ anahtar: string; metin: string | null; listeEski?: true } | null>(null);
+  const [hata, setHata] = useState<{ anahtar: string; metin: string } | { anahtar: string; listeEski: true } | null>(null);
   const [onayHatasi, setOnayHatasi] = useState<string | null>(null);
   const [toplaniyor, basla] = useActionTransition();
   /** Ürünler art arda işaretlenir: önizleme sonuncusundan sonra bir kez istenir */
@@ -68,11 +69,11 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
     if (!bekliyor) return;
     let birak = false;
     const z = setTimeout(async () => {
-      const r = await sayimToplamasiOnizle(sube, yer, JSON.parse(anahtar)).catch(() => null);
+      const r = await eylemSonucu(() => sayimToplamasiOnizle(sube, yer, JSON.parse(anahtar)), "oku");
       if (birak) return;
-      if (r?.ok && !r.data.listeEski) return setHesap({ anahtar, veri: r.data });
-      if (!r?.ok) return setHata({ anahtar, metin: r?.error ?? null });
-      setHata({ anahtar, metin: null, listeEski: true });
+      if (r.ok && !r.data.listeEski) return setHesap({ anahtar, veri: r.data });
+      if (!r.ok) return setHata({ anahtar, metin: r.error });
+      setHata({ anahtar, listeEski: true });
       // Yenilenen listede seçim değişir, önizleme yeniden istenir
       router.refresh();
     }, bekleme);
@@ -92,14 +93,14 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
   const yanit = (y: EkranYaniti) => degistir((s) => yanitla(s, y), y.soru === "fisUrunu" ? ISARET_BEKLEMESI : 0);
   const topla = () => {
     if (!hesap || !guncel || toplaniyor) return;
-    setOnayHatasi(null);
+    setOnayHatasi(yeniDeneme);
     basla(async () => {
-      const r = await sayimlariTopla(sube, yer, JSON.parse(anahtar), hesap.veri.oz).catch(() => null);
-      if (r?.ok) {
+      const r = await eylemSonucu(() => sayimlariTopla(sube, yer, JSON.parse(anahtar), hesap.veri.oz), "kayit");
+      if (r.ok) {
         router.push(`${MAGAZA_SAYIM_YOLU}/${r.data.id}`);
         return;
       }
-      setOnayHatasi(r ? hataMetni(r.error, dil) : m.onay.hata);
+      setOnayHatasi(denemeHatasi(hataMetni(r.error, dil)));
       // Önizleme eskimiş ya da başka biri sayım açmış olabilir
       setHesap(null);
       router.refresh();
@@ -131,7 +132,7 @@ export function SayimTopla({ sube, yer, yerAdi, dil, yerel, okuyucu, ekran, ilk 
           {hatali ? (
             <div className="flex flex-col items-start gap-2" data-onizleme-hatasi="">
               <Uyari ton="bad" alert>
-                {hata.listeEski ? m.onizleme.listeEski : hata.metin ? hataMetni(hata.metin, dil) : m.onizleme.gelmedi}
+                {"listeEski" in hata ? m.onizleme.listeEski : hataMetni(hata.metin, dil)}
               </Uyari>
               <Button variant="secondary" size="lg" onClick={() => setHata(null)}>
                 {m.onizleme.yenidenDene}
@@ -303,7 +304,7 @@ function Sorular({ v, secim, m, dil, yerel, yanit }: { v: ToplamaOnizlemesi; sec
         <Soru
           key={`s${x.belge}`}
           kim={`secilmeyen-${x.belge}`}
-          soru={m.soru.secilmeyen(x.belge, x.urun)}
+          soru={m.soru.secilmeyen(x.belge, x.urun, !!x.silindi)}
           secili={secim.secilmeyen.find((y) => y[0] === x.belge)?.[1]}
           secenekler={[["gecerli", m.soru.gecerli], ["yoksay", m.soru.yoksay]]}
           onSec={(c) => yanit({ soru: "secilmeyen", belge: x.belge, yanit: c })}

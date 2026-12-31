@@ -5,6 +5,7 @@ import { and, count, desc, eq, inArray, ne } from "drizzle-orm";
 import { asilposPhotoCheck, type AsilposPhotoReport } from "@/lib/asilpos/foto";
 import { deviceCompareReport } from "@/lib/asilpos/gun-sonu";
 import { isAsilposDay } from "@/lib/asilpos/switch";
+import { epostaMarkasiOf } from "@/lib/eposta-marka";
 import { cheapReadingProblems, runAsilposRead, type AsilposReadResult, type ReadStep } from "@/lib/photo-read/asilpos-read";
 import { OCR_MODEL } from "@/lib/photo-read/models";
 import { slipWithZTraces, type AsilposOkcDevice } from "@/lib/photo-read/okc";
@@ -13,6 +14,7 @@ import { OKC_SHORT_TASK, OKC_TASK, systemFor } from "@/lib/photo-read/prompts";
 import { KasaOkcRaw, type KasaOkc } from "@/lib/photo-read/schemas";
 import { aiConfigured, extractImage, loadAiSettings, type AiResult } from "@/server/ai/claude";
 import { OKC_EFFORT, OKC_MAX_TOKENS, type AiClient, type AiImageType, type AiTimeouts } from "@/server/ai/run";
+import { currentBranches } from "@/server/branch-scope";
 import { schema as s, type DB } from "@/server/db";
 import { kayitParasi } from "@/server/para";
 import { dayPhotoIds, asilposDayDevice } from "@/server/asilpos/foto";
@@ -127,9 +129,11 @@ export async function readAsilposDayPhoto(
   const device = await asilposDayDevice(db, day, branchId);
   if (!device) return null;
   const [settings, report, para] = await Promise.all([loadAiSettings(), compareReport(db, day, branchId, device), kayitParasi(branchId)]);
+  // Kütük biçimin okuduğu bellekten (kayitParasi)
+  const marka = epostaMarkasiOf(await currentBranches(), branchId);
   const { cheap, strong } = settings.photoModels;
   const image = { bytes: input.bytes, mediaType: input.contentType };
-  const base = { feature: "kasa-okc" as const, userId, photoId, image, system: systemFor(para), schema: KasaOkcRaw, maxTokens: OKC_MAX_TOKENS, ...(o.client ? { client: o.client } : {}) };
+  const base = { feature: "kasa-okc" as const, userId, photoId, image, system: systemFor(para, marka), schema: KasaOkcRaw, maxTokens: OKC_MAX_TOKENS, ...(o.client ? { client: o.client } : {}) };
   // Okuyan model: istenen; sunucu tarafı yedek model yanıt verdiyse o (ai_calls.served_model)
   const step = (res: AiResult<KasaOkc>, model: string): ReadStep => (res.ok ? { ok: true, data: res.data, model: res.fallback ? res.servedModel : model } : { ok: false, code: res.code, message: res.message });
   const differs = (raw: KasaOkc) => {

@@ -220,7 +220,7 @@ export const guvenlikEpostaMetin = katalog("güvenlik e-postaları", {
 export const kasaAcilisEpostaMetin = katalog("kasa açılışı e-postası", {
   tr: {
     ustSatir: "Kasa açılışı",
-    altNot: "Bu e-posta L'Affogato yönetim panelinden gönderildi.",
+    altNot: (panel: string) => `Bu e-posta ${panel}inden gönderildi.`,
     baglandiKonu: (sube: string) => `${sube} kasası yeni bir bilgisayara bağlandı`,
     baglandi: (sube: string, zaman: string, kim: string) => `${sube} şubesinin kasası ${zaman} tarihinde ${kim} hesabıyla Asil yönetim paneline bağlandı.`,
     kimlik: (kasa: string | null) => (kasa ? `Kasa kimliği: ${kasa}` : "Kasa kimliği bildirilmedi."),
@@ -232,7 +232,7 @@ export const kasaAcilisEpostaMetin = katalog("kasa açılışı e-postası", {
   },
   en: {
     ustSatir: "Till connection",
-    altNot: "This email was sent from the L’Affogato admin panel.",
+    altNot: (panel) => `This email was sent from the ${panel}.`,
     baglandiKonu: (sube) => `The ${sube} till was connected to a new computer`,
     baglandi: (sube, zaman, kim) => `The till of the ${sube} branch was connected to the Asil admin panel with the account ${kim} on ${zaman}.`,
     kimlik: (kasa) => (kasa ? `Till ID: ${kasa}` : "The till didn’t report its ID."),

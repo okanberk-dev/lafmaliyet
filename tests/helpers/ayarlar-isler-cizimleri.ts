@@ -13,6 +13,7 @@ import type { JobHealth, JobRunLite, JobState } from "../../src/lib/job-health";
 import type { Dil } from "../../src/lib/dil";
 import type { DbQuotaState } from "../../src/lib/db-quota";
 import type { LastBackup } from "../../src/lib/backup/format";
+import { aramaSonucu, type HataAramasi } from "../../src/lib/uyari/hata-satiri";
 
 import { sahteOrtam } from "./kanca-sahnesi";
 import { dildeCiz } from "./kullanici-cizimleri";
@@ -35,6 +36,7 @@ type Kota = { usage: { bytes: number; quotaMb: number; pct: number } | null; sta
 /** Kartların okuduğu veri: çizimden önce konur; null: okunamadı */
 let isler: Isler | null = null;
 let hatalar: Hatalar | null = null;
+let arananSatirlar: ErrorRow[] | null = null;
 let kota: Kota = { usage: null, state: null };
 
 const okunur = <T>(v: T | null): T => {
@@ -72,7 +74,11 @@ function gecisTaklidi(): void {
 export function islerTaklitleri(): void {
   koy("server-only", {});
   koy("../../src/server/jobs/alerts", { loadJobsOverview: async () => okunur(isler) });
-  koy("../../src/server/errors/store", { loadErrorLog: async () => okunur(hatalar) });
+  koy("../../src/server/errors/store", {
+    loadErrorLog: async () => okunur(hatalar),
+    // Gerçek arama (src/lib/uyari/hata-satiri.ts), satırlar uydurma; satır yoksa okunamadı
+    searchErrorLog: async (a: HataAramasi) => aramaSonucu(okunur(arananSatirlar), a),
+  });
   koy("../../src/server/db-quota/state", { loadDbUsage: async () => okunur(kota.usage), readDbQuotaState: async () => okunur(kota.state) });
   eylemTaklidi("../../src/server/actions/backup", ["prepareBackupDownload", "prepareStoredBackupDownload"]);
   eylemTaklidi("../../src/server/actions/error-log", ["resolveErrorEntry", "resolveAllErrorEntries"]);
@@ -169,6 +175,27 @@ async function hataDurumlari(): Promise<Record<string, Hatalar | null>> {
     [`${zorunlu}ihlal`]: kayit([csp({ level: "error", count: 5 })]),
     [`${zorunlu}ihlal ve sınır`]: kayit([csp({ level: "error", count: 5 }), sinir("csp")]),
     [`${zorunlu}sınır`]: kayit([sinir("csp")]),
+  };
+}
+
+/** Kod araması: adresteki `?kod=` → kart; satırların biri çözülmüş, birinin numarası beşten eski */
+async function aramaDurumlari(): Promise<Record<string, { kod: string; satirlar: ErrorRow[] | null }>> {
+  const satirlar = [
+    hata({ source: "action", path: "/panel/kasa", digests: ["P-900.483920", "P-900.114207"], count: 7 }),
+    hata({ digests: ["2801426190"], resolvedAt: new Date(NOW - GUN), lastSeen: new Date(NOW - 2 * GUN) }),
+    hata({ digests: ["kota-2871234567"], path: "/panel/urunler/latte" }),
+    hata({ source: "client", digests: ["P-901.550011"] }),
+  ];
+  return {
+    kod: { kod: "p 900", satirlar },
+    numara: { kod: "2871234567", satirlar },
+    "satırdan düşmüş numara": { kod: "P-900.999999", satirlar },
+    "satır yok": { kod: "P-110", satirlar },
+    "yalnız numara, satır yok": { kod: "999999", satirlar },
+    "kasanın kodu": { kod: "K-301", satirlar },
+    "tanınmayan kod": { kod: "P-999", satirlar },
+    anlaşılmayan: { kod: "till <b>closed</b>", satirlar },
+    okunamadı: { kod: "P-900", satirlar: null },
   };
 }
 
@@ -289,6 +316,13 @@ export async function sunucuKartlari(): Promise<Record<string, (dil: Dil) => Pro
         if (eski === undefined) delete process.env.CSP_ENFORCE;
         else process.env.CSP_ENFORCE = eski;
       }
+    };
+  const AramaKarti = ErrorLogCard as unknown as FunctionComponent<{ dil: Dil; arama: Promise<{ kod: string }> }>;
+  for (const [ad, v] of Object.entries(await aramaDurumlari()))
+    out[`hatalar, arama: ${ad}`] = async (dil) => {
+      hatalar = kayit([hata()], { openCount: 60, resolvedCount: 3 });
+      arananSatirlar = v.satirlar;
+      return dildeCiz(dil, (await coz(createElement(AramaKarti, { dil, arama: Promise.resolve({ kod: v.kod }) }))) as never, { yol: YOL });
     };
   for (const [ad, v] of Object.entries(KOTA_DURUMLARI)) out[`veritabanı, ${ad}`] = (dil) => ((kota = v), ciz(dil, DatabaseCard));
   return out;
