@@ -18,6 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { hasFeature } from "@/lib/branch-features";
+import { magazaHata } from "@/lib/perakende/hata-metin";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU, sayimToplaYolu } from "@/lib/perakende/magaza-ekranlari";
 import { sayimDurumSozu } from "@/lib/perakende/mal-kabul-metin";
@@ -30,7 +31,7 @@ import { sayimSilmeMetinleri } from "@/lib/perakende/sayim-silme-metin";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import { ACIK_SAYIM_DURUMLARI, type AcikSayimDurumu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
-import { silinenSayimlar, type SilinenSayim } from "@/server/perakende/sayim-silme";
+import { silinenSayimlar, silmeEngelleri, type SilinenSayim, type SilmeEngeli } from "@/server/perakende/sayim-silme";
 import { gecUygulananToplamalar, toplanabilirYerler } from "@/server/perakende/sayim-topla";
 import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
 import { magazaBolumuVar } from "@/server/perakende/yer-bolumleri";
@@ -84,7 +85,7 @@ async function Icerik() {
   const kisi = stokKisisiOf(k.me);
   const yetkili = beklenenGorur(k.me.role);
   const asil = isAnaAdmin(k.me);
-  const [{ belgeler }, bolumlu, yerler, gecler, silinenler] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id), yetkili ? toplanabilirYerler(getDb(), k.sube.id) : [], yetkili ? gecUygulananToplamalar(getDb(), k.sube.id) : [], asil ? silinenSayimlar(kisi, k.sube.id) : []]);
+  const [{ belgeler }, bolumlu, yerler, gecler, silinenler, engeller] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id), yetkili ? toplanabilirYerler(getDb(), k.sube.id) : [], yetkili ? gecUygulananToplamalar(getDb(), k.sube.id) : [], asil ? silinenSayimlar(kisi, k.sube.id) : [], asil ? silmeEngelleri(kisi, k.sube.id) : null]);
   const toplanir = yerler.some((y) => y === null || hasFeature(k.sube, "icdepo"));
   const tm = sayimToplaMetinleri(k.dil);
   const acik = belgeler.find((b) => (ACIK_SAYIM_DURUMLARI as readonly string[]).includes(b.durum));
@@ -186,7 +187,7 @@ async function Icerik() {
                   </div>
                   <ChevronRight size={18} className="shrink-0 text-ink-mute" aria-hidden="true" />
                 </Link>
-                <SatirEylemleri b={b} yetkili={yetkili} asil={asil} sube={k.sube.id} kisiId={k.me.id} dil={k.dil} />
+                <SatirEylemleri b={b} yetkili={yetkili} asil={asil} engel={engeller?.get(b.id)} sube={k.sube.id} kisiId={k.me.id} dil={k.dil} />
               </li>
             ))}
           </ul>
@@ -198,7 +199,7 @@ async function Icerik() {
 }
 
 /** Satırın eylemleri (bağlantının dışında: düğme bağlantının içinde olmaz) */
-function SatirEylemleri({ b, yetkili, asil, sube, kisiId, dil }: { b: BelgeOzeti; yetkili: boolean; asil: boolean; sube: string; kisiId: number; dil: SubeDili }) {
+function SatirEylemleri({ b, yetkili, asil, engel, sube, kisiId, dil }: { b: BelgeOzeti; yetkili: boolean; asil: boolean; engel?: SilmeEngeli; sube: string; kisiId: number; dil: SubeDili }) {
   const om = onayMetinleri(dil);
   const bitir = b.durum === "sayiliyor";
   const incele = yetkili && b.durum === "incelemede";
@@ -216,7 +217,7 @@ function SatirEylemleri({ b, yetkili, asil, sube, kisiId, dil }: { b: BelgeOzeti
       ) : null}
       {eylemler ? <SayimEylemleri belgeId={b.id} surum={b.surum} durum={b.durum} dil={dil} yer="liste" toplama={!!b.toplanan} /> : null}
       {uygulandi ? <span className="text-xs text-ink-mute">{om.geriCekilemez}</span> : null}
-      {silinir ? <SayimSil belgeId={b.id} uygulandi={uygulandi} dil={dil} /> : null}
+      {silinir ? <SayimSil belgeId={b.id} uygulandi={uygulandi} engel={engel && magazaHata[dil].belge.silme[engel.neden](engel.toplama)} dil={dil} /> : null}
     </div>
   );
 }

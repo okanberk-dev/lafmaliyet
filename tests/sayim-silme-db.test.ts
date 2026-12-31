@@ -173,8 +173,8 @@ describe("sayım silme, veritabanında", { skip: !SERVER_URL && "SAYIM_SILME_TES
     assert.deepEqual(await listedekiler(), [cekilen, iptal, uygulanan]);
 
     await oturum(kisi.asil);
-    for (const id of [uygulanan, iptal, cekilen]) {
-      const r = await eylem.stokSayiminiSil(id);
+    for (const [id, yazildi] of [[uygulanan, true], [iptal, false], [cekilen, false]] as const) {
+      const r = await eylem.stokSayiminiSil(id, yazildi);
       assert.deepEqual(r, { ok: true, data: { id } });
     }
     assert.deepEqual(await listedekiler(), []);
@@ -192,7 +192,7 @@ describe("sayım silme, veritabanında", { skip: !SERVER_URL && "SAYIM_SILME_TES
 
     // İkinci "Sil" ve ikinci "Geri al" bir şey yazmaz
     const an = (await belgeOku(uygulanan)).silindiAt;
-    assert.ok((await eylem.stokSayiminiSil(uygulanan)).ok);
+    assert.ok((await eylem.stokSayiminiSil(uygulanan, true)).ok);
     assert.deepEqual((await belgeOku(uygulanan)).silindiAt, an);
     for (const id of [uygulanan, iptal, cekilen, cekilen]) assert.deepEqual(await eylem.stokSayiminiGeriAl(id), { ok: true, data: { id } });
     assert.deepEqual(await iz(), once);
@@ -217,7 +217,7 @@ describe("sayım silme, veritabanında", { skip: !SERVER_URL && "SAYIM_SILME_TES
     // Müdürün mağazası İngilizce
     for (const [k, error] of [[kisi.yonetici, YALNIZ_ASIL], [kisi.mudur, "Only the primary admin can do this: delete a count or bring back a deleted one"]] as const) {
       await oturum(k);
-      assert.deepEqual(await eylem.stokSayiminiSil(id), { ok: false, error }, k.name);
+      assert.deepEqual(await eylem.stokSayiminiSil(id, true), { ok: false, error }, k.name);
       assert.deepEqual(await eylem.stokSayiminiGeriAl(id), { ok: false, error }, k.name);
       await red(sl.silinenSayimlar(k, SUBE, db), YALNIZ_ASIL);
     }
@@ -236,7 +236,7 @@ describe("sayım silme, veritabanında", { skip: !SERVER_URL && "SAYIM_SILME_TES
     const [havlu] = await urunAc();
     for (const son of ["sayiliyor", "kasada", "incelemede"] as const) {
       const id = await say([[havlu, 5]], 10, son);
-      await red(sl.sayimiSil(kisi.asil, id, db), H.silme.suren(id));
+      await red(sl.sayimiSil(kisi.asil, id, db), H.silme.bitmedi(id));
       await b.belgeyiIptalEt(kisi.mudur, id, "Test", db);
       assert.deepEqual(await sl.sayimiSil(kisi.asil, id, db), { id });
     }
@@ -256,7 +256,7 @@ describe("sayım silme, veritabanında", { skip: !SERVER_URL && "SAYIM_SILME_TES
     const iki = await say([[havlu, 4]], 100);
     const uc = await say([[havlu, 1]], 200, "iptal");
     const id = await topla([[ilk, "1. bölüm"], [iki, "2. bölüm"]]);
-    await red(sl.sayimiSil(kisi.asil, ilk, db), H.silme.toplamada(id));
+    await red(sl.sayimiSil(kisi.asil, ilk, db), H.silme.suren(id));
     await b.belgeyiIptalEt(kisi.mudur, id, "Yanlış", db);
 
     await sl.sayimiSil(kisi.asil, uc, db);
@@ -271,6 +271,73 @@ describe("sayım silme, veritabanında", { skip: !SERVER_URL && "SAYIM_SILME_TES
     await sl.sayimiSil(kisi.asil, id, db);
     const e = await ekran();
     assert.deepEqual([e.onceki, e.sayimlar.map((x) => [x.id, x.ad])], [null, [[ilk, "1. bölüm"], [iki, "2. bölüm"], [uc, "3. bölüm"]]]);
+  });
+
+  /** Toplamayı kasa uygular */
+  const toplaUygula = async (l: readonly (readonly [belge: number, ad: string])[]) => {
+    const id = await topla(l);
+    await kasa.sonuc(id);
+    assert.equal(await kasa.uygula(id), "uygulandi");
+    await kasa.ozet();
+    return id;
+  };
+
+  test("stoğa yazılmış son toplamadaki sayım silinmez: sonraki toplama mallarını sessizce stoktan düşürürdü; işareti kaldırılıp yeniden toplanınca silinir", async () => {
+    const [havlu] = await urunAc();
+    const ilk = await say([[havlu, 5]], 10);
+    const iki = await say([[havlu, 7]], 100, "iptal");
+    const t1 = await toplaUygula([[ilk, "1. bölüm"], [iki, "2. bölüm"]]);
+    assert.equal(kasa.stok(null, havlu), 12);
+    assert.deepEqual([...(await sl.silmeEngelleri(kisi.asil, SUBE, db))].sort((x, y) => x[0] - y[0]), [[ilk, { neden: "yazilan", toplama: t1 }], [iki, { neden: "yazilan", toplama: t1 }]]);
+    for (const x of [ilk, iki]) await red(sl.sayimiSil(kisi.asil, x, db), H.silme.yazilan(t1));
+    // Toplama silinse de stoktaki yeri durur: sayımları yine silinmez
+    await sl.sayimiSil(kisi.asil, t1, db);
+    await red(sl.sayimiSil(kisi.asil, iki, db), H.silme.yazilan(t1));
+
+    const t2 = await toplaUygula([[ilk, "1. bölüm"]]);
+    assert.equal(kasa.stok(null, havlu), 5);
+    await red(sl.sayimiSil(kisi.asil, ilk, db), H.silme.yazilan(t2));
+    await sl.sayimiSil(kisi.asil, iki, db);
+    assert.deepEqual([(await silinenler()).sort((x, y) => x - y), kasa.stok(null, havlu)], [[iki, t1], 5]);
+  });
+
+  test("onay penceresinin gördüğü durum değiştiyse silinmez: \"stoğa yazılmamıştı\" diye onaylanan sayımı kasa meğer uygulamış", async () => {
+    const [havlu] = await urunAc();
+    const id = await say([[havlu, 5]], 10, "onaylandi");
+    const haber = (await kasa.uygula(id, { bildir: false })) as () => Promise<unknown>;
+    await b.belgeyiGeriCek(kisi.mudur, id, "Yanlış", db);
+    await haber();
+    await oturum(kisi.asil);
+    assert.deepEqual(await eylem.stokSayiminiSil(id, false), { ok: false, error: H.silme.durumDegisti });
+    assert.equal((await belgeOku(id)).silindiAt, null);
+    assert.equal((await eylem.stokSayiminiSil(id, true)).ok, true);
+  });
+
+  test("silinen uygulanmış sayım toplamada sorulurken silindiği yazar", async () => {
+    const [havlu] = await urunAc();
+    const ilk = await say([[havlu, 5]], 10);
+    const iki = await say([[havlu, 4]], 100);
+    const uc = await say([[havlu, 3]], 200, "iptal");
+    await kasa.ozet();
+    const sorulan = async () => (await st.toplamaOnizle(kisi.mudur, SUBE, null, { secilen: [{ belge: ilk, ad: "1. bölüm" }, { belge: uc, ad: "3. bölüm" }] }, db)).sorular.secilmeyen;
+    assert.deepEqual(await sorulan(), [{ belge: iki, urun: 1 }]);
+    await sl.sayimiSil(kisi.asil, iki, db);
+    assert.deepEqual(await sorulan(), [{ belge: iki, urun: 1, silindi: true }]);
+  });
+
+  test("kapalı şubede sayım silinmez ama silinmiş olan geri alınır: 30 gün işlemeyi sürdürür", async () => {
+    const [havlu] = await urunAc();
+    const ilk = await say([[havlu, 5]], 10);
+    const iki = await say([[havlu, 4]], 100);
+    await sl.sayimiSil(kisi.asil, ilk, db);
+    await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, SUBE));
+    try {
+      await assert.rejects(sl.sayimiSil(kisi.asil, iki, db), /Kapalı şubede/);
+      await sl.sayimiGeriAl(kisi.asil, ilk, db);
+      assert.deepEqual([await silinenler(), (await belgeOku(ilk)).silindiAt], [[], null]);
+    } finally {
+      await db.update(s.branches).set({ active: true }).where(eq(s.branches.id, SUBE));
+    }
   });
 
   test("silinince toplanacak sayım tek kalıyorsa \"Sayımları topla\" çıkmaz", async () => {
@@ -290,7 +357,10 @@ describe("sayım silme, veritabanında", { skip: !SERVER_URL && "SAYIM_SILME_TES
     const onizle = () => st.toplamaOnizle(kisi.mudur, SUBE, null, { secilen: [{ belge: ilk, ad: "1. bölüm" }] }, db);
     const once = await onizle();
     await sl.sayimiSil(kisi.asil, iki, db);
-    assert.deepEqual(await onizle(), once);
+    const { sorular, ...sonra } = await onizle();
+    const { sorular: eskiSorular, ...onceki } = once;
+    assert.deepEqual(sonra, onceki);
+    assert.deepEqual(sorular.secilmeyen, eskiSorular.secilmeyen.map((x) => ({ ...x, silindi: true })));
   });
 
   test("silinen iptal sayımın okutmaları sonraki sayımda sorulmaz; uygulanan sayımın notu kalır", async () => {

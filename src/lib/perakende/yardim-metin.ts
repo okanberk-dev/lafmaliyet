@@ -484,7 +484,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "sayim-sil": {
         s: "Sayımı silmek ve geri almak",
-        c: "Yalnız asıl yönetici yapar. {yol:/panel/magaza/sayim} ekranında biten sayımın yanında **Sil**'e basın. Süren sayımı önce iptal edin, kasayı bekleyeni önce geri çekin. Silinen sayım listeden ve **Sayımları topla**'dan kalkar; 30 gün boyunca listenin altındaki **Silinenler**'den **Geri al** ile döner. Silmek stoğu değiştirmez: kasanın o sayımla yazdığı adetler yerinde kalır. Stok yanlışsa yeni sayım açın.",
+        c: "Yalnız asıl yönetici yapar. {yol:/panel/magaza/sayim} ekranında biten sayımın yanında **Sil**'e basın. Süren sayımı önce iptal edin, kasayı bekleyeni önce geri çekin. Silinen sayım listeden ve **Sayımları topla**'dan kalkar; 30 gün boyunca listenin altındaki **Silinenler**'den **Geri al** ile döner. Silmek stoğu değiştirmez: kasanın o sayımla yazdığı adetler yerinde kalır. Stok yanlışsa yeni sayım açın. Adetleri **Sayımları topla** ile stoğa yazılmış sayım silinmez: önce orada işaretini kaldırıp yeniden toplayın.",
       },
       "raf-notlari": {
         s: "Raf notlarını toplu düzeltmek ya da transferden sonra taşımak",
@@ -807,7 +807,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "sayim-sil": {
         s: "Deleting a count and bringing it back",
-        c: "Only the primary admin can do this. In **Stock count**, press **Delete** next to a finished count. Cancel a count that is still open first, and withdraw one that is waiting for the till. A deleted count leaves the list and **Add up counts**; for 30 days you can press **Bring back** in **Deleted counts** below the list. Deleting doesn't change stock: the quantities the till wrote from that count stay. If stock is wrong, start a new count.",
+        c: "Only the primary admin can do this. In **Stock count**, press **Delete** next to a finished count. Cancel a count that is still open first, and withdraw one that is waiting for the till. A deleted count leaves the list and **Add up counts**; for 30 days you can press **Bring back** in **Deleted counts** below the list. Deleting doesn't change stock: the quantities the till wrote from that count stay. If stock is wrong, start a new count. A count whose quantities went into stock through **Add up counts** can't be deleted: clear it there and add up again first.",
       },
       "raf-notlari": {
         s: "Correct shelf notes in bulk, or move them after a transfer",

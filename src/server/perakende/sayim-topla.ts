@@ -278,7 +278,7 @@ interface Plan {
   /** Toplanan ürünler; stoğu değişmeyenler de */
   urunler: ToplananUrun[];
   toplanmayan: { urunId: number; neden: ToplanmamaNedeni; belge?: number }[];
-  sorular: { ayni: AyniYer[]; fisler: FisSorusu[]; secilmeyen: { belge: number; urun: number }[] };
+  sorular: { ayni: AyniYer[]; fisler: FisSorusu[]; secilmeyen: { belge: number; urun: number; /** Asıl yönetici sildi: listede yok, stoktaki etkisi sorulur */ silindi?: true }[] };
   yanitsiz: number;
   surumler: [belge: number, surum: number][];
   sayimlar: Map<number, SayimKaydi>;
@@ -526,7 +526,7 @@ async function planKur(
       const r = satirOf.get(id)?.get(x.id);
       if (r && secilmeyenTutar(x, r)) urun++;
     }
-    return urun ? [{ belge: x.id, urun }] : [];
+    return urun ? [{ belge: x.id, urun, ...(sayimlar.get(x.id)!.silindi ? { silindi: true as const } : {}) }] : [];
   });
   const ilkAn = sayimlar.get(ilk)?.bas ?? 0;
   // Stoğa hiç girmemiş adet (sayılırken ürünü olmayan barkod, iptal edilen sayım) sonra mal kabulle girildiyse kasa onu bilir, sayım

@@ -76,7 +76,7 @@ export interface SayimToplaMetinleri {
     /** Listede neyin işaretleneceği; `icinde`: belgenin yanıtı "Evet" */
     isaretle: (icinde: boolean, duzeltme: boolean) => string;
     geldiSayildi: (adet: number, sayilan: number) => string;
-    secilmeyen: (id: number, urun: number) => string;
+    secilmeyen: (id: number, urun: number, silindi: boolean) => string;
     gecerli: string;
     yoksay: string;
   };
@@ -224,7 +224,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
           ? `${duzeltme ? "Yeni gelen" : "Sayımdan sonra gelen ya da sayılmayan bir rafa konan"} ürünleri işaretleyin: gelen adet sayılanın üstüne eklenir`
           : `${duzeltme ? "Sayımda eksik kalan" : "Sayılan adetlerin içinde olan"} ürünleri işaretleyin: gelen adet bir daha eklenmez`,
       geldiSayildi: (adet, sayilan) => `${tr(adet)} geldi, ${tr(sayilan)} sayıldı`,
-      secilmeyen: (id, n) => `Sayım #${id} seçilmedi ama ${tr(n)} ürünün stoğunu sonradan değiştirdi`,
+      secilmeyen: (id, n, silindi) => (silindi ? `Silinen Sayım #${id}, ${tr(n)} ürünün stoğunu sonradan değiştirmişti` : `Sayım #${id} seçilmedi ama ${tr(n)} ürünün stoğunu sonradan değiştirdi`),
       gecerli: "Geçerli kalsın: ürünleri toplanmaz",
       yoksay: "Yanlıştı: yok say",
     },
@@ -397,7 +397,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
           ? `Mark the products that ${duzeltme ? "are new stock" : "arrived after the count or went to a shelf that wasn't counted"}: the received quantity is added to the counted one`
           : `Mark the products that ${duzeltme ? "the count had missed" : "are in the counted quantities"}: the received quantity isn't added again`,
       geldiSayildi: (adet, sayilan) => `${en(adet)} received, ${en(sayilan)} counted`,
-      secilmeyen: (id, n) => `Count #${id} isn't chosen, but it changed the stock of ${urunler(n)} afterwards`,
+      secilmeyen: (id, n, silindi) => (silindi ? `Deleted count #${id} had changed the stock of ${urunler(n)} afterwards` : `Count #${id} isn't chosen, but it changed the stock of ${urunler(n)} afterwards`),
       gecerli: "Keep it: don't add up its products",
       yoksay: "It was wrong: ignore it",
     },

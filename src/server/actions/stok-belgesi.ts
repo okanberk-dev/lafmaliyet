@@ -182,11 +182,11 @@ export async function stokBelgesiniGeriCek(belgeId: number, neden: string, surum
   });
 }
 
-/** Biten sayımı sil: yalnız asıl yönetici (veri katmanı denetler), 30 gün içinde geri alınır, stok değişmez */
-export async function stokSayiminiSil(belgeId: number) {
+/** Biten sayımı sil: yalnız asıl yönetici (veri katmanı denetler), 30 gün içinde geri alınır, stok değişmez. `uygulandi`: onay penceresinin yazdığı */
+export async function stokSayiminiSil(belgeId: number, uygulandi: boolean) {
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
-    return attempt(() => sayimiSil(me, zBelgeId.parse(belgeId), getDb()));
+    return attempt(() => sayimiSil(me, zBelgeId.parse(belgeId), getDb(), z.boolean().parse(uygulandi)));
   });
 }
 

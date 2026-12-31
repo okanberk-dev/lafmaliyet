@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, sql } from "drizzle-orm";
 
 import { isAnaAdmin, yalnizAsilYonetici } from "@/lib/asil-yonetici";
 import { magazaHata } from "@/lib/perakende/hata-metin";
@@ -32,18 +32,42 @@ const sayimMi = (b: Belge): Belge => {
   return b;
 };
 
-/** Bu sayımı toplayan, kasada bitmemiş toplama: onayı eski sayımları yeniden okur */
-async function surenToplama(db: Exec, b: Belge): Promise<number | null> {
-  const t = s.magazaStokBelgeleri;
-  const acik = await db
-    .select()
-    .from(t)
-    .where(and(eq(t.branchId, b.branchId), eq(t.tur, "sayim"), inArray(t.durum, [...ACIK_SAYIM_DURUMLARI])));
-  return acik.find((x) => toplamaMi(x) && x.sayimBolumleri.toplanan.some((y) => y.belge === b.id))?.id ?? null;
+/** Sayımın silinmesini engelleyen toplama: süren, ya da adetlerini stoğa yazmış olan */
+export interface SilmeEngeli {
+  neden: "suren" | "yazilan";
+  toplama: number;
 }
 
-/** Biten sayımı Silinenler'e taşır; zaten silinmişse bir şey yazmaz. Kilit sırası toplamanınki: şube, bildirim sırası, belge */
-export async function sayimiSil(kisi: StokKisisi, belgeId: number, db: DB = getDb()): Promise<{ id: number }> {
+/**
+ * Toplanan sayımlar, sayım başına. Sürenin onayı eski sayımları yeniden okur. Yerinin stoğa yazılmış son toplamasındaki sayım
+ * silinseydi sonraki toplama onu bulamaz, mallarını sormadan stoktan düşürürdü; toplamanın kendisi silinmişse de. Denemedeki
+ * toplama da sayılır: deneme bitince gerçek stok olur
+ */
+async function engelleriOku(db: Exec, subeId: string): Promise<Map<number, SilmeEngeli>> {
+  const t = s.magazaStokBelgeleri;
+  const rows = await db
+    .select()
+    .from(t)
+    .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), inArray(t.durum, [...ACIK_SAYIM_DURUMLARI, "uygulandi"]), sql`${t.sayimBolumleri}->'toplanan' is not null`))
+    .orderBy(asc(t.id));
+  const suren = rows.filter((x) => x.durum !== "uygulandi");
+  const sonYazilan = new Map(rows.filter((x) => x.durum === "uygulandi").map((x) => [x.depoId, x])).values();
+  const out = new Map<number, SilmeEngeli>();
+  for (const [neden, l] of [["yazilan", [...sonYazilan]], ["suren", suren]] as const) for (const x of l) if (toplamaMi(x)) for (const y of x.sayimBolumleri.toplanan) out.set(y.belge, { neden, toplama: x.id });
+  return out;
+}
+
+/** Sayımlar sayfasının "Sil" penceresi: silinemeyen sayımda nedeni yazar */
+export async function silmeEngelleri(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<Map<number, SilmeEngeli>> {
+  await asilKapisi(db, kisi);
+  return engelleriOku(db, (await subeKapisi(db, kisi, subeId, false)).id);
+}
+
+/**
+ * Biten sayımı Silinenler'e taşır; zaten silinmişse bir şey yazmaz. Kilit sırası toplamanınki: şube, bildirim sırası, belge.
+ * `uygulandi`: onay penceresi sayımı stoğa yazılmış mı gösterdi; kasanın haberi araya girdiyse silinmez, kişi yeniden bakar
+ */
+export async function sayimiSil(kisi: StokKisisi, belgeId: number, db: DB = getDb(), uygulandi?: boolean): Promise<{ id: number }> {
   await asilKapisi(db, kisi);
   const { belge } = await belgeKapisi(db, kisi, belgeId, true);
   return db.transaction(async (tx) => {
@@ -51,21 +75,22 @@ export async function sayimiSil(kisi: StokKisisi, belgeId: number, db: DB = getD
     await bildirimSirasi(tx, belge.branchId);
     const b = sayimMi(await belgeKilitle(tx, belge.id, belge.branchId));
     if (b.silindiAt) return { id: b.id };
-    if (!sayimSilinebilir(b.durum)) throw new UserError((b.durum === "onaylandi" ? H.silme.onayli : H.silme.suren)(b.id));
-    const toplama = await surenToplama(tx, b);
-    if (toplama !== null) throw new UserError(H.silme.toplamada(toplama));
+    if (!sayimSilinebilir(b.durum)) throw new UserError((b.durum === "onaylandi" ? H.silme.onayli : H.silme.bitmedi)(b.id));
+    if (uygulandi !== undefined && uygulandi !== (b.durum === "uygulandi")) throw new UserError(H.silme.durumDegisti);
+    const engel = (await engelleriOku(tx, b.branchId)).get(b.id);
+    if (engel) throw new UserError(H.silme[engel.neden](engel.toplama));
     await tx.update(s.magazaStokBelgeleri).set({ silindiAt: new Date(), silenId: kisi.id, silenAdi: kisi.name }).where(eq(s.magazaStokBelgeleri.id, b.id));
     await gecmiseYaz(tx, kisi, b.branchId, "Stok sayımı silindi", `${belgeEtiketi(b)}: stok değişmedi, ${SILINENLER_GUN} gün içinde geri alınabilir`);
     return { id: b.id };
   });
 }
 
-/** Silinen sayımı listeye döndürür; silinmemişse bir şey yazmaz. Süresi dolan dönmez */
+/** Silinen sayımı listeye döndürür; silinmemişse bir şey yazmaz. Süresi dolan dönmez. Şube kapalıyken de döner: süre işler */
 export async function sayimiGeriAl(kisi: StokKisisi, belgeId: number, db: DB = getDb()): Promise<{ id: number }> {
   await asilKapisi(db, kisi);
-  const { belge } = await belgeKapisi(db, kisi, belgeId, true);
+  const { belge } = await belgeKapisi(db, kisi, belgeId, false);
   return db.transaction(async (tx) => {
-    await subeKilitle(tx, belge.branchId);
+    await tx.select({ id: s.branches.id }).from(s.branches).where(eq(s.branches.id, belge.branchId)).for("share");
     await bildirimSirasi(tx, belge.branchId);
     const b = sayimMi(await belgeKilitle(tx, belge.id, belge.branchId));
     if (!b.silindiAt) return { id: b.id };
