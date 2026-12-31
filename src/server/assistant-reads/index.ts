@@ -14,7 +14,8 @@ import { combineTillPos } from "@/lib/prices/pos";
 import { productLabel } from "@/lib/waste";
 import { stockLedgerAudience } from "@/lib/stok-defteri/gorunum";
 import { ekranParadaAcik } from "@/lib/ekran-para";
-import { ekranTipteAcik } from "@/lib/sube-tipi";
+import { ToolInputError } from "@/lib/mcp/answers/common";
+import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 import { komisyonOkumasi, type IsletmeToolDeps } from "@/server/ai/assistant/isletme-tools";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
@@ -22,6 +23,7 @@ import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
 import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
 import { can } from "@/lib/roles";
+import { kisiselCikis } from "@/lib/assistant/kisisel-kalem";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { areaScope, currentBranches, currentBranchScope, sharedShownFor, staffBranchLock, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -45,13 +47,14 @@ import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { loadDueReminders } from "@/server/data/user-reminders";
 import { istekDili } from "@/server/dil";
-import { kiskac } from "@/server/kapsam-kosulu";
+import { kapsamKaydiKapisi, kapsamliKisiOf, kiskac } from "@/server/kapsam-kosulu";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 import { getDb, schema as s } from "@/server/db";
 import { loadAsilposCard } from "@/server/asilpos/status";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { magazaAzListesi } from "@/server/perakende/az-kalan-haberi";
+import { kisiselElek } from "@/server/personel-adlari";
 import { loadShiftWeek, shiftsOn, todayShifts } from "@/server/vardiya/store";
 
 /*
@@ -60,7 +63,8 @@ import { loadShiftWeek, shiftsOn, todayShifts } from "@/server/vardiya/store";
  * işlevidir (tests/asistan-okuma.test.ts izin listesiyle denetler). AsilPOS'un yazıcıları (src/server/asilpos/gun-sonu.ts,
  * ingest.ts, status.ts'in handlePosDay / noteUnverified) içe aktarılmaz. Serbest metinler (ikram ve iptal gerekçesi,
  * vardiya ve hatırlatıcı notu) burada atılır: asistanın aracına hiç gelmez. Okumalar uçta seçili şubeyle
- * (withBranchScope) çalışır; şubeyi parametre alan okuyuculara şube açıkça verilir. Sürekli stok okuyucuları (ST1-7)
+ * (withBranchScope) çalışır; şubeyi parametre alan okuyuculara şube açıkça verilir ve okuyucu şubelerle sınırlı yöneticide
+ * kimliği kendisi de sınar (`kapsamKaydiKapisi`: araç yanlış kimlik verse de öbür şube okunmaz). Sürekli stok okuyucuları (ST1-7)
  * Eldeki stok ve Mal girişi sayfalarının okuyucularıdır; kim neyi görür sayfanın işlevinden ve oturumdaki gerçek rolden.
  */
 
@@ -81,14 +85,17 @@ type ReadUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
  * Bugün ekranının özeti verilen kişi için (rol denetimi çağıranda: panel asistanında yalnız yönetici; ElevenLabs
  * asistanında kapı, src/server/asistan-ses). Okumalar uçta seçili ya da verilen şubeyle (withBranchScope).
  * `ses` (yalnız ElevenLabs asistanı; src/lib/kisisel-ucret.ts): Ödemeler satırı yalnız sayı; kasa raporu notu, kontrol
- * listesi sorunlarının metni ve kasadan çıkanların özeti yok. Panel asistanı vermez: çıktısı aynı.
+ * listesi sorunlarının metni ve kasadan çıkanların özeti yok. Panel asistanı vermez: çıktısı aynı; şubelerle sınırlı
+ * yöneticide kendiliğinden dar.
  * Sayfayla aynı (P8): tutarlar okumanın kapsamının para biriminde, kapalı ekrana giden satır düşer (acikIsler), mağazada
  * "Bugün kafede" yok (bugunKartlari; vardiya satırı orada mağaza kartında)
  */
 export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): ReturnType<ReadToolDeps["today"]> {
   const [data, shifts, tip, birim, para] = await Promise.all([loadToday(user), safe(todayShifts()), seciliSubeTipi(), seciliParaBirimi(), seciliPara()]);
-  const facts = opts.ses ? sesGunOlgulari(data.facts) : data.facts;
-  const tasks = acikIsler(opts.ses ? dayTasks(facts, para).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, para), tip, birim);
+  // Şubelerle sınırlı yöneticide de dar: ödeme başlığı ve tutarı bir çalışanın ücreti olabilir (docs/ROLLER.md)
+  const dar = opts.ses || kapsamliMi(user);
+  const facts = dar ? sesGunOlgulari(data.facts) : data.facts;
+  const tasks = acikIsler(dar ? dayTasks(facts, para).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, para), tip, birim);
   const kart = bugunKartlari(tip, birim);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
@@ -164,11 +171,16 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   },
   switchDays: () => loadSwitchDays(),
   dayEnd: async (date, branchId) => {
+    kapsamKaydiKapisi(branchId);
     const [end, ikram] = await Promise.all([loadAsilposDayEnd(date, branchId), loadDayAsilposIkram(date, getDb(), branchId)]);
     return { end, ikram: ikramRead(ikram) };
   },
-  zTotals: (dates, branchId) => loadAsilposZTotals(dates, branchId),
+  zTotals: async (dates, branchId) => {
+    kapsamKaydiKapisi(branchId);
+    return loadAsilposZTotals(dates, branchId);
+  },
   dailySales: async (from, to, branchId) => {
+    kapsamKaydiKapisi(branchId);
     const db = getDb();
     const sube = (await currentBranches()).find((b) => b.id === branchId);
     const [rows, products, legacy] = await Promise.all([
@@ -186,8 +198,14 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   },
   // Kimliği verilen kasanın bölümü (çok şube): hangi kasaların okunacağını araç seçer ("Tümü"de ana para birimindeki her
   // AsilPOS kasası ayrı; src/server/ai/assistant/read-tools.ts asilpos_durumu)
-  asilposCard: (branchId) => loadAsilposCard(undefined, branchId),
+  asilposCard: async (branchId) => {
+    kapsamKaydiKapisi(branchId);
+    return loadAsilposCard(undefined, branchId);
+  },
   menu: async () => {
+    // Şubelerle sınırlı yöneticide Tükenenler'in ekranının kuralı: kafesi olmayanın (mağaza) sorusuna ortak menü açılmaz
+    const ekran = tipliEkran("/panel/siparisler");
+    if (ekran && kapsamliKisiOf() && !ekranTipteAcik(ekran.href, await seciliSubeTipi())) throw new ToolInputError(tipKapaliMetni(ekran, await istekDili()).baslik);
     // Seçimin kasaları (şube kapsamı A3): tek şubede onunki, "Tümü"de birden çok kasa açıkken toplam ve kasa başına
     const [soldOut, tills] = await Promise.all([loadSoldOut(), posPendingSummaries()]);
     const pos = combineTillPos(tills);
@@ -197,8 +215,12 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
       pos: { count: pos.count, oldest: pos.oldest ? pos.oldest.toISOString() : null, kasa: pos.kasa, byBranch: pos.byBranch },
     };
   },
-  shiftsOn: async (date, branchId) => (await shiftsOn(getDb(), branchId, date)).map((x) => ({ name: x.name, startMin: x.startMin, endMin: x.endMin })),
+  shiftsOn: async (date, branchId) => {
+    kapsamKaydiKapisi(branchId);
+    return (await shiftsOn(getDb(), branchId, date)).map((x) => ({ name: x.name, startMin: x.startMin, endMin: x.endMin }));
+  },
   shiftWeek: async (branch, monday) => {
+    kapsamKaydiKapisi(branch.id);
     const w = await loadShiftWeek(getDb(), branch, monday, { roster: false });
     // Hücrenin notu (serbest metin) atılır
     return {
@@ -220,7 +242,10 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
     if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("Bekleyen işler yalnız yöneticiye");
     return pendingFor(user, loadPanelNotifications);
   },
-  stock: (branchId) => loadStockEstimate(branchId),
+  stock: async (branchId) => {
+    kapsamKaydiKapisi(branchId);
+    return loadStockEstimate(branchId);
+  },
   // Sürekli stok (ST1-7; src/server/ai/assistant/stok-tools.ts): soranın düzeyi ve şube kilidi OTURUMDAN (gerçek rol,
   // stockLedgerAudience: Eldeki stok ve Mal girişi sayfalarının kuralı); veri sayfaların okuyucularından
   stockAccess: async () => {
@@ -230,15 +255,27 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
     return { audience: stockLedgerAudience(user.role), lock, scope, branches, magazaStogu: can(user.role, "stok.onay") };
   },
   // Stok özeti'nin az kalan süzgeciyle aynı liste (kapıyı araç koyar: stok.onay ve şubenin kilidi)
-  magazaAzKalan: (branchId) => magazaAzListesi(getDb(), branchId),
+  magazaAzKalan: async (branchId) => {
+    kapsamKaydiKapisi(branchId);
+    return magazaAzListesi(getDb(), branchId);
+  },
   // Eldeki stok'un okuyucusu; mühür durumu yalnız yöneticinin dönem sorusunda (sayfanın kendisi gibi)
-  ledger: (branchId, opts) => loadLedgerView(branchId, new Date(), { seal: opts.seal }),
+  ledger: async (branchId, opts) => {
+    kapsamKaydiKapisi(branchId);
+    return loadLedgerView(branchId, new Date(), { seal: opts.seal });
+  },
   // Mal girişi sayfasının Son kayıtlar listesi; tutar yalnız yöneticiye (withAmount)
-  recentEntries: (branchId, opts) => loadRecentEntries(branchId, { withAmount: opts.withAmount, limit: opts.limit }),
+  recentEntries: async (branchId, opts) => {
+    kapsamKaydiKapisi(branchId);
+    return loadRecentEntries(branchId, { withAmount: opts.withAmount, limit: opts.limit });
+  },
   // İşletme okumaları (src/server/ai/assistant/isletme-tools.ts). Kasa ekranının satırları; yer, açıklama, fiş no ve kişi atılır
   cashOuts: async (from, to, branchId) => {
     await tamYonetici();
-    return (await cashOutsBetween(from, to, branchId ?? undefined)).map((r) => ({
+    if (branchId !== null) kapsamKaydiKapisi(branchId);
+    // Şubelerle sınırlı yöneticide bir kişinin ücreti olabilecek satır toplamlardan önce düşer (kisisel-kalem.ts)
+    const elek = kapsamliKisiOf() ? await kisiselElek() : null;
+    return (await cashOutsBetween(from, to, branchId ?? undefined)).filter((r) => !elek || !kisiselCikis(r, elek.adlar, elek.personelKategorileri)).map((r) => ({
       id: r.id,
       date: r.date,
       kind: r.kind,
@@ -253,9 +290,12 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   // Faturalar'ın "Kasadan faturalı alımlar" listesi (aynı süzgeç); yalnız gün, şube ve tutar
   cashOutInvoices: async (branchId) => {
     await tamYonetici();
-    const [state, branches] = await Promise.all([loadCashOutInvoiceState(), listBranches()]);
+    if (branchId !== null) kapsamKaydiKapisi(branchId);
+    const [state, branches, elek] = await Promise.all([loadCashOutInvoiceState(), listBranches(), kapsamliKisiOf() ? kisiselElek() : null]);
     // Havuz bütün işletmenindir (kıskaçsız okunur): "Tümü" kişinin kendi şubelerine iner
-    return scopeCashOutInvoiceState(state, kiskac(branchId ?? ALL_BRANCHES), branches).pending.map((r) => ({ date: r.date, branchId: r.branchId, amount: r.amount }));
+    return scopeCashOutInvoiceState(state, kiskac(branchId ?? ALL_BRANCHES), branches)
+      .pending.filter((r) => !elek || !kisiselCikis({ ...r, kind: "harcama" }, elek.adlar, elek.personelKategorileri))
+      .map((r) => ({ date: r.date, branchId: r.branchId, amount: r.amount }));
   },
   // Komisyon & hakediş ekranının okuması ve kapıları (page.tsx): not, fatura no, tedarikçi ve kalem adı araca gelmez
   commission: async (branchId) => {

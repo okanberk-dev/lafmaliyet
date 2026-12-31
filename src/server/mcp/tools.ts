@@ -4,6 +4,7 @@ import type { z } from "zod";
 
 import { asilposIkramCheck } from "@/lib/asilpos/ikram";
 import type { AracKapsami } from "@/lib/assistant/arac-kapsami";
+import { kisiselOdeme } from "@/lib/assistant/kisisel-kalem";
 import { branchScopeLabel, kapsamKasalari, KARAOKE_ELSEWHERE, mcpBranchScope, type BranchRow, type BranchScope, tumuMu } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
@@ -11,7 +12,7 @@ import { latestSalesMonth } from "@/lib/calc/insights";
 import { PRICE_ALERT_DAYS } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
 import { cashReportSummary, type CashTillLike } from "@/lib/mcp/answers/cash";
-import { checkRange, temizSubeler, ToolInputError } from "@/lib/mcp/answers/common";
+import { checkRange, IsletmeGeneliRet, SubeYokHatasi, temizSubeler, ToolInputError } from "@/lib/mcp/answers/common";
 import { degisenHammaddeler, eslesenHammaddeler, hammaddeBul, hammaddeGecmisi } from "@/lib/mcp/answers/fiyat-gecmisi";
 import { karaokeAyi } from "@/lib/mcp/answers/karaoke";
 import { monthSummary, yearSummary } from "@/lib/mcp/answers/month";
@@ -42,10 +43,11 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadSearchIndex } from "@/server/data/search";
 import { loadSupplierLedger } from "@/server/data/suppliers";
 import { dayWaste, wasteEntriesBetween } from "@/server/data/waste";
-import { kiskac } from "@/server/kapsam-kosulu";
+import { kapsamliKisiOf, kiskac } from "@/server/kapsam-kosulu";
 import { loadMonthStats } from "@/server/karaoke/board";
 import { loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { loadUpcoming } from "@/server/notify/digest";
+import { kisiselElek } from "@/server/personel-adlari";
 
 /*
  * Claude bağlantısının araçları (docs/CLAUDE-BAGLANTISI.md): her biri panelin okuyucusundan veriyi alır, saf yanıt
@@ -123,7 +125,7 @@ async function scoped(
   const [kutuk, lock, current] = await Promise.all([listBranches(), staffBranchLock(), currentBranchScope()]);
   const branches = temizSubeler(kutuk);
   const picked = raw === undefined ? { scope: current } : mcpBranchScope(raw, branches);
-  if ("error" in picked) throw new ToolInputError(picked.error);
+  if ("error" in picked) throw new SubeYokHatasi(picked.error);
   // "hepsi" şubelerle sınırlı yöneticide kendi şubeleridir (kıskaç); öbür hesapta seçimin kendisi
   const scope: BranchScope = kiskac(picked.scope);
   if (lock !== null && scope !== lock) throw new ToolInputError(`Hesabınız ${branchScopeLabel(lock, branches)} şubesinde; başka şubenin verisi okunamaz`);
@@ -274,9 +276,14 @@ export const TOOLS = [
         // Ödemeler ve faturalar alanı (şube ayrımı parça 4): şube kipinde şubenin ve işletme genelinin hatırlatıcıları ve
         // faturaları, faturasız borçlar `isletmeGeneli`nde; firma kipinde bütün şubelerin. Nakit planı kendi alanıyla
         withAreaView("odemeler", gorunum, async () => {
+          // Şubelerle sınırlı yönetici: firmanın görünümü ve nakit planı (bütün işletmenin kasası) kapalı; bir kişinin ücretini
+          // gösterebilecek kalem toplamlardan önce düşer, işletme geneli bloğu yok
+          const elek = kapsamliKisiOf() ? await kisiselElek() : null;
+          if (elek && (args.nakitPlani || gorunum === "firma")) throw new IsletmeGeneliRet("Bu bilgi yalnız bütün şubeleri gören yöneticiye açıktır.");
           // şube-ayrımı: alan.odemeler
           const payArea = await areaScope("odemeler");
           const up = await loadUpcoming(undefined, { branch: payArea });
+          const items = elek ? up.items.filter((i) => !kisiselOdeme(i, elek.adlar)) : up.items;
           const plan = args.nakitPlani
             ? await withAreaView("nakit", gorunum, async () => {
                 // şube-ayrımı: alan.nakit
@@ -290,14 +297,14 @@ export const TOOLS = [
             : null;
           const parts = [{ area: "odemeler" as const, mode: modeOfScope(payArea) }, ...(plan ? [{ area: "nakit" as const, mode: modeOfScope(plan.area) }] : [])];
           const shared =
-            tumuMu(payArea)
+            tumuMu(payArea) || elek
               ? null
               : up.sharedShown
                 ? sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null)
                 : sharedPaymentsAnswer([], up.unassigned, null, { hidden: up.sharedHidden });
           return {
             kapsam: areaKapsam(label, scope, parts),
-            ...upcomingPayments({ today: up.today, items: up.items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx),
+            ...upcomingPayments({ today: up.today, items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx),
             ...(shared ? { isletmeGeneli: shared } : {}),
           };
         }),

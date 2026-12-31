@@ -4,8 +4,9 @@
  * tests/asistan-arac-kapsami.test.ts). İşlem kartınınki elle yazılmaz: kartın çağırdığı eylemin KAPSAMLI_EYLEMLER'deki
  * sınıfından gelir, kaydı olmayan eylem `kapali`. `kapsam` hiçbir modele gitmez.
  *
- * Asistan şubelerle sınırlı yöneticiye bugün KAPALIDIR (uçlar onu baştan reddeder); `aracAcik` açıldığında hem araç listesi
- * kurulurken hem araç çalıştırılırken sorulacak tek kapıdır.
+ * Asistan şubelerle sınırlı yöneticiye bugün KAPALIDIR (uçlar onu baştan reddeder). `aracAcik` tek kuraldır: yazılı asistanda hem
+ * araç listesi kurulurken hem araç çalıştırılırken sorulur (src/server/ai/arac-kapisi.ts); Claude bağlantısı ve sesli kanal ona
+ * açılırken aynı kapıdan geçecek.
  */
 
 import { KAPSAMLI_EYLEMLER, kapsamliMi, yuzeyAcik, type KapsamKisisi, type YuzeySinifi } from "@/lib/yonetici-kapsami";

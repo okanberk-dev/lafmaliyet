@@ -754,12 +754,16 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/waste": ["productLabel"],
     // Şubelerle sınırlı yöneticiye okuyucular kapalı (docs/ROLLER.md › Şubelerle sınırlı yönetici)
     "@/lib/yonetici-kapsami": ["kapsamliMi"],
+    // Ona bir kişinin ücretini gösterebilecek satır toplamdan önce düşer; menü ekranı kapalıysa aynı ret (saf)
+    "@/lib/assistant/kisisel-kalem": ["kisiselCikis"],
+    "@/lib/mcp/answers/common": ["ToolInputError"],
+    "@/server/personel-adlari": ["kisiselElek"],
     // İşletme okumaları (0.169.0): sayfaların okuyucuları, yalnız okur
     "@/server/ai/assistant/isletme-tools": ["IsletmeToolDeps", "komisyonOkumasi"],
     // İçgörü cümlesine giren ürün ve şube adını temizler (saf metin işlevi)
     "@/lib/mcp/oauth": ["cleanName"],
     "@/lib/branch-features": ["featureInScope", "kapsamSubeTipi"],
-    "@/lib/sube-tipi": ["ekranTipteAcik"],
+    "@/lib/sube-tipi": ["ekranTipteAcik", "tipKapaliMetni", "tipliEkran"],
     "@/lib/ekran-para": ["ekranParadaAcik"],
     "@/lib/yabanci-rapor": ["yabanciParada"],
     "@/server/data/commission": ["loadCommissionReports"],
@@ -782,8 +786,8 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/auth/dal": ["getCurrentUser"],
     "@/server/branch-scope": ["areaScope", "currentBranchScope", "currentBranches", "sharedShownFor", "staffBranchLock", "withBranchScope"],
     "@/server/branches": ["listBranches"],
-    // "Tümü"nü kişinin şubelerine indirir (saf, okuma yok)
-    "@/server/kapsam-kosulu": ["kiskac"],
+    // "Tümü"nü kişinin şubelerine indirir; kimliği verilen şubeyi okumadan önce sınar (saf, okuma yok)
+    "@/server/kapsam-kosulu": ["kapsamKaydiKapisi", "kapsamliKisiOf", "kiskac"],
     "@/server/data/daily-sales": ["dailyBranchSalesFrom", "legacyPosKeys"],
     "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],
     "@/server/data/asilpos-day-end": ["loadAsilposDayEnd", "loadAsilposZTotals"],

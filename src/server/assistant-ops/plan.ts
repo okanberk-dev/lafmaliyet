@@ -12,6 +12,7 @@ import type { BranchRow, BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { listBranches } from "@/server/branches";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import { PREVIEWS } from "./preview";
 import { createPlan, createStepPlan } from "./store";
@@ -61,11 +62,13 @@ async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: B
 /**
  * Müdürün kartında tutar yok (AS1-6; docs/ROLLER.md › Müdür: maaş, işçilik tutarı ve part-time'ın günlük ücreti ona
  * kapalı): Para etkisi ve kişiye bağlı satır düşer. Önizleme müdürde zaten hesaplamaz (NO_WAGES); bu ikinci kat. Yöneticinin
- * kartı aynı nesne (bayt bayt değişmez)
+ * kartı aynı nesne (bayt bayt değişmez). Şubelerle sınırlı yöneticide kişiye bağlı satır ve kişiye bağlı Para etkisi düşer
  */
-function forRole<C extends Pick<OpCard, "money" | "lines">>(role: OpRole, card: C): C {
+function forRole<C extends Pick<OpCard, "money" | "lines">>(role: OpRole, card: C, name: OpName): C {
+  const sinirli = kapsamliKisiOf() !== null;
   // yönetici-kapsamı: muaf müdürün kartında tutar yok
-  return role === "admin" ? card : { ...card, money: [], lines: card.lines.filter((l) => !l.personal) };
+  if (role === "admin" && !sinirli) return card;
+  return { ...card, money: sinirli && !OP_META[name].moneyPersonal ? card.money : [], lines: card.lines.filter((l) => !l.personal) };
 }
 
 /** Müdürün kartı yalnız kendi şubesinin: önizlemenin şubesi başka (ya da işletme geneli) ise ret */
@@ -115,7 +118,7 @@ export async function planOp(
   const preview = PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<{ card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null }> };
   const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
   ownBranch(me, previewed.branch);
-  const shown = forRole(rc.role, previewed.card);
+  const shown = forRole(rc.role, previewed.card, name);
   const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil) } };
   doubleConfirm(name, plan.card, dil);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
@@ -192,7 +195,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     try {
       const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
       ownBranch(me, b.branch);
-      built.push({ ...b, card: forRole(rc.role, b.card) });
+      built.push({ ...b, card: forRole(rc.role, b.card, st.name) });
       doubleConfirm(st.name, built[i].card, dil);
     } catch (e) {
       throw stepError(e, i + 1, st.name);

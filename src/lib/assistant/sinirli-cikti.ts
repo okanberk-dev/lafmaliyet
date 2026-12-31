@@ -1,0 +1,140 @@
+/*
+ * Şubelerle sınırlı yöneticinin asistanında araç çıktısının daraltılması (T37; docs/ROLLER.md), saf. Kapı (src/server/ai/arac-kapisi.ts)
+ * aracı çalıştırdıktan sonra uygular. Kural tek: asistan ona bir kişinin ücretini hiçbir yoldan söylemez; ücretin geri hesaplanabildiği
+ * toplam da (toplam gider, kâr, kasadan çıkan) verilmez. Ses kanalının dar biçimleri (src/lib/kisisel-ucret.ts) uyduğu yerde aynen
+ * kullanılır.
+ *
+ * TABLODA OLMAYAN ARAÇ KAPALIDIR: listeye (arac-kapsami.ts › SINIRLI_ARACLAR) giren her okuyucu burada da karar ister. Yalnız sesli
+ * kanalın okuyucuları henüz yok (o kanal sınırlı yöneticiye açılırken yazılır).
+ */
+
+import { sesGunSonu } from "@/lib/kisisel-ucret";
+import { pctNum } from "@/lib/mcp/answers/common";
+import { acikAdres, type KapsamKisisi } from "@/lib/yonetici-kapsami";
+
+import { KISISEL_CIKIS_NOTU, KISISEL_ODEME_NOTU } from "./kisisel-kalem";
+
+type Cikti = Record<string, unknown>;
+type Daralt = (out: Cikti) => Cikti | null;
+
+const aynen: Daralt = (out) => out;
+const nesne = (v: unknown): Cikti | null => (v && typeof v === "object" && !Array.isArray(v) ? (v as Cikti) : null);
+const sayi = (v: unknown): number | null => (typeof v === "number" ? v : null);
+const haric = (o: Cikti, ...alanlar: string[]): Cikti => Object.fromEntries(Object.entries(o).filter(([k]) => !alanlar.includes(k)));
+
+export const AY_NOTU = "Ay özetinde bu hesaba yalnız ciro ve mal maliyeti verilir; gider, kâr ve personel tutarları burada yoktur, ekranı Gelir-gider.";
+export const KASA_NOTU = "Gün içinde kasadan çıkan ve teslim edilen tutarların toplamı burada yoktur; kasadan çıkanlar için kasadan_cikanlar.";
+export const ESKI_KASA_NOTU = "Bu şube eski kasada: gün gün ürün satışı yalnız AsilPOS'tan gelir.";
+export const ISLER_NOTU = "Bekleyen işler bu hesaba yalnız başlık başlık sayıdır; satırları panelin zilinde, hatırlatıcılar Bugün ekranında.";
+
+/** Ayın ya da yılın özeti: yalnız ciro ve mal maliyeti (izinli alanlar; tanınmayan biçim kapalı) */
+const ayOzeti: Daralt = (o) => {
+  const bas = o.kapsam === undefined ? {} : { kapsam: o.kapsam };
+  if (Array.isArray(o.aylar)) {
+    const t = nesne(o.toplam);
+    return {
+      ...bas,
+      yil: o.yil,
+      ...(o.paraBirimi === undefined ? {} : { paraBirimi: o.paraBirimi }),
+      aylar: o.aylar.map((a: Cikti) => ({ ay: a.ay, ayAdi: a.ayAdi, ciroKdvHaric: sayi(a.ciroKdvHaric) })),
+      toplam: { ciroKdvHaric: sayi(t?.ciroKdvHaric) },
+      not: AY_NOTU,
+      panelAdresi: o.panelAdresi,
+    };
+  }
+  if (!("gerceklesen" in o)) return null;
+  const g = nesne(o.gerceklesen);
+  const ciro = sayi(g?.toplamCiroKdvHaric ?? g?.ciroKdvHaric);
+  const mal = sayi(g?.malMaliyeti);
+  return {
+    ...bas,
+    ay: o.ay,
+    ayAdi: o.ayAdi,
+    durum: o.durum,
+    ...(o.paraBirimi === undefined ? {} : { paraBirimi: o.paraBirimi }),
+    acikGun: o.acikGun,
+    ciroKdvDahil: sayi(g?.ciroKdvDahil),
+    ciroKdvHaric: ciro,
+    malMaliyeti: mal,
+    malMaliyetiOraniYuzde: mal !== null && ciro ? pctNum(mal / ciro) : null,
+    not: AY_NOTU,
+    panelAdresi: o.gelirGiderAdresi,
+  };
+};
+
+const bekleyenIsler: Daralt = (o) => {
+  const basliklar = Array.isArray(o.basliklar) ? (o.basliklar as Cikti[]) : [];
+  const hatirlaticilar = Array.isArray(o.hatirlaticilarim) ? (o.hatirlaticilarim as Cikti[]) : [];
+  return {
+    toplam: o.toplam,
+    ...(o.toplam === o.gosterilen ? {} : { sayilan: o.gosterilen }),
+    basliklar: basliklar.map((b) => ({ baslik: b.baslik, adet: Array.isArray(b.satirlar) ? b.satirlar.length : 0 })),
+    hatirlaticilarim: { adet: hatirlaticilar.length, saatler: hatirlaticilar.flatMap((h) => (typeof h.saat === "string" ? [h.saat] : [])).sort() },
+    not: ISLER_NOTU,
+    panelAdresi: o.panelAdresi,
+  };
+};
+
+/** Reddedilen günün onarımı şubelerle sınırlı yöneticiye kapalı bir işi (günün kaydını silmek) anlatır */
+const kartinRetleri = (k: Cikti): Cikti => (Array.isArray(k.retler) ? { ...k, retler: (k.retler as Cikti[]).map((r) => haric(r, "onarim")) } : k);
+
+export const DARALTMALAR: Readonly<Record<string, Daralt>> = {
+  // Onay kartları: kartı ve modele giden özeti kartın kendi kuralı daraltır (src/server/assistant-ops/plan.ts › forRole)
+  zayi_ikram_ekle: aynen,
+  sayim_miktari: aynen,
+  mal_girisi_ekle: aynen,
+  vardiya_hucre_yaz: aynen,
+  vardiya_hafta_yaz: aynen,
+  vardiya_hafta_kopyala: aynen,
+  vardiya_gun_bosalt: aynen,
+  kasadan_cikan_ekle: aynen,
+  harcama_ekle: aynen,
+  // Okumalar
+  ay_ozeti: ayOzeti,
+  // Kişisel kalemler okurken, toplamlardan önce düşer (kisisel-kalem.ts); düşen kalem olsun olmasın aynı not
+  odemeler: (o) => ({ ...o, not: KISISEL_ODEME_NOTU }),
+  kasadan_cikanlar: (o) => ({ ...o, not: [o.not, KISISEL_CIKIS_NOTU].filter(Boolean).join(" ") }),
+  // Kasadan çıkanın toplamı, gösterilen satırlarla farkından kişisel satırı söylerdi
+  kasa_raporlari: (o) => {
+    const t = nesne(o.toplam);
+    return t ? { ...o, toplam: haric(t, "gunIcindeCikan", "teslimEdilen"), not: KASA_NOTU } : null;
+  },
+  gun_sonu: (o) => sesGunSonu(o),
+  // Ödemeler satırı yalnız sayı (src/server/assistant-reads › todayFor)
+  bugun_ozeti: aynen,
+  bekleyen_isler: bekleyenIsler,
+  asilpos_durumu: (o) => (Array.isArray(o.kasalar) ? { ...kartinRetleri(o), kasalar: (o.kasalar as Cikti[]).map(kartinRetleri) } : kartinRetleri(o)),
+  // Ortak menüyü başka şubenin çalışanı da kapatmış olabilir: adı yazılmaz
+  menu_durumu: (o) => (Array.isArray(o.tukendi) ? { ...o, tukendi: (o.tukendi as Cikti[]).map((x) => haric(x, "kapatan")) } : null),
+  zayi_ikram: aynen,
+  karaoke_ozeti: aynen,
+  // Eski kasadaki şubenin notu ona kapalı bir araca (urun_karliligi) gönderir
+  gunluk_satislar: (o) => (o.satislar === null ? { ...o, not: ESKI_KASA_NOTU } : o),
+  vardiya: aynen,
+  stok_tahmini: aynen,
+  stok_durumu: aynen,
+  stok_donemi: aynen,
+  stok_hareketleri: aynen,
+  gunluk_ciro_kiyas: aynen,
+};
+
+/** Aracın sınırlı yöneticiye giden çıktısı; tabloda yoksa ya da biçimi tanınmıyorsa null (araç kapalı). Şubenin kapalı metni aynen */
+export function sinirliCikti(arac: string, out: Cikti): Cikti | null {
+  if (!Object.hasOwn(DARALTMALAR, arac)) return null;
+  if (typeof out.kapali === "string" && Object.keys(out).every((k) => k === "kapsam" || k === "kapali")) return out;
+  return DARALTMALAR[arac](out);
+}
+
+/** Çıktının içindeki panel adreslerinden kişiye kapalı ekranınkiler düşer (alanı yazılmaz). `base`: adreslerin başı (Claude bağlantısında tam adres) */
+export function acikAdresler(v: unknown, kisi: KapsamKisisi, base = ""): unknown {
+  if (Array.isArray(v)) return v.map((x) => acikAdresler(x, kisi, base)).filter((x) => x !== undefined);
+  if (typeof v === "string") {
+    const yol = base && v.startsWith(base) ? v.slice(base.length) : v;
+    return /^\/panel(?=[/?#]|$)\S*$/.test(yol) && acikAdres(kisi, yol) === null ? undefined : v;
+  }
+  if (!nesne(v)) return v;
+  return Object.fromEntries(Object.entries(v as Cikti).flatMap(([k, x]) => {
+    const y = acikAdresler(x, kisi, base);
+    return y === undefined && x !== undefined ? [] : [[k, y]];
+  }));
+}

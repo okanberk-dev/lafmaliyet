@@ -415,7 +415,9 @@ sorusundan önce uygulanır.
   `tutucuyla`, uçlar `kapsamliRota` ile sarılır. Tutucusuz bağlamda sınırlı yöneticinin oturumu yoktur; kütük ya da oturum
   okunamazsa kapsam "Tümü"ye düşmez, istek hata verir. Çerezsiz istekte kişi yalnız tutucudadır; kapsam önce oradan okunur.
 - Asistan sınırlı yöneticiye kapalıdır. Her aracı yine de `kapsam` taşır (kartınki eyleminin kaydından gelir, kayıtsızı
-  kapalı); açılacağı gün tek kapı `aracAcik` (`src/lib/assistant/arac-kapsami.ts`) olacak.
+  kapalı); tek kapı `aracAcik` (`src/lib/assistant/arac-kapsami.ts`), yazılı asistanda liste kurulurken ve araç çalışırken
+  sorulur (`src/server/ai/arac-kapisi.ts`). Kapının çıktısı ona bir çalışanın ücretini ve onu veren toplamı (gider, kâr)
+  taşımaz (`src/lib/assistant/sinirli-cikti.ts`); tabloda kararı olmayan araç kapalıdır.
 - Merkezi şube koşulları verilen kapsamı kişinin şubeleriyle kesiştirir. "Tümü" bir **küme belirteci**dir, `hepsi` değil:
   karşılaştırma `tumuMu`, `kapsamIcerir` ve `kumeIdleri` ile yapılır, `=== ALL_BRANCHES` ile değil.
 - Sorguda şubesiyle süzülmeyen satır (Onaylar'ın bekleyen kasa istekleri, AsilPOS'un gün sonları) okunur okunmaz `satirGorunur` ile

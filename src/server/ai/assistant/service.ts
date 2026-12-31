@@ -14,10 +14,12 @@ import { memoryBlockFor } from "@/server/asistan-hafiza";
 import { withBranchScope } from "@/server/branch-scope";
 import { istekDili } from "@/server/dil";
 import { ekranKapsami } from "@/server/ekran-kapsami";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { sameOrigin } from "@/server/same-origin";
 
 import { assistantClient, assistantStatus, finishAssistantCall, startAssistantCall } from "../claude";
 import type { AssistantDeps } from "./handler";
+import { acikAraclar } from "../arac-kapisi";
 import { contextBlock, sistemIstemi } from "./prompt";
 import { ASSISTANT_TOOLS, MANAGER_TOOLS } from "./tools";
 
@@ -66,10 +68,12 @@ export const liveAssistantDeps: AssistantDeps = {
       // Yanıt soranın dilinde; bilgi tabanı ve araç sonuçları Türkçe (docs/ASISTAN.md › Yanıtın dili). Mağazanın müdüründe
       // istem kafeyi anmaz (docs/DIL.md › Panelin adı)
       system: sistemIstemi(manager ? "manager" : "admin", dil, hesapMarkasiOf(branch.branches, { branchId: me?.branchId })),
-      tools: manager ? MANAGER_TOOLS : ASSISTANT_TOOLS,
+      // Şubelerle sınırlı yöneticide yalnız ona açık araçlar (öbür hesaplarda listenin kendisi)
+      tools: acikAraclar(manager ? MANAGER_TOOLS : ASSISTANT_TOOLS),
       toolCtx: { base: "", now },
       context: contextBlock({ today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.label }),
-      memory: await hafiza,
+      // Hafıza kartı ve hafıza okuması şubelerle sınırlı yöneticiye kapalı: notu, hesabı sınırlanmadan önce yazılmış olabilir
+      memory: kapsamliKisiOf() ? null : await hafiza,
       scoped: (fn) => withBranchScope(branch.scope, fn),
     };
   },

@@ -25,7 +25,7 @@ import { clearedText, isUnverifiedAfterOk, ASILPOS_RESEND_HINT, asilposCardSumma
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { earliestSwitchDay, switchDayFor, type SwitchDays } from "@/lib/pos/tills";
 import { STOCK_ESTIMATE_OTHER_BRANCH } from "@/lib/stock-estimate";
-import { checkRange, cleanName, foldName, r2, r2n, spanDays, ToolInputError } from "@/lib/mcp/answers/common";
+import { checkRange, cleanName, foldName, r2, r2n, spanDays, SubeYokHatasi, ToolInputError } from "@/lib/mcp/answers/common";
 import { zGun, zLimit } from "@/lib/mcp/schemas";
 import { addDays } from "@/lib/reminders";
 import { daysLeftText, stockQty, STOCK_ESTIMATE_PATH, type StockEstimateLine, type StockEstimate } from "@/lib/stock-estimate";
@@ -228,7 +228,7 @@ export function readBranches(raw: string | undefined, scope: string, rows: reado
   const list = tumuListesi(rows, tumu);
   if (raw) {
     const hit = findPhysical(raw, rows);
-    if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Şubeler: ${all.map((b) => b.name).join(", ")}.`);
+    if (!hit) throw new SubeYokHatasi(`Şube bulunamadı: “${cleanName(raw, 40)}”. Şubeler: ${all.map((b) => b.name).join(", ")}.`);
     return [hit];
   }
   const channel = selectedChannel(scope, rows);

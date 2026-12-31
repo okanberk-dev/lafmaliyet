@@ -26,7 +26,7 @@ import { ALL_BRANCHES, selectedChannel, tillBranches, toplamaSubeleri, type Bran
 import { kapaliYanit, yabanciKapsamKapali } from "@/lib/cikti-para";
 import { dateTimeTR, monthLabel, num } from "@/lib/format";
 import { countGroupName } from "@/lib/ingredient-lists";
-import { cleanName, foldName, r2, ToolInputError } from "@/lib/mcp/answers/common";
+import { cleanName, foldName, r2, SubeYokHatasi, ToolInputError } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
 import type { NamedList } from "@/lib/named-list";
 import type { MagazaAzListesi } from "@/lib/az-kalan-haberi";
@@ -110,7 +110,7 @@ export function stockBranch(access: StockAccess, raw: string | undefined): Branc
   const all = raw !== undefined && ["tumu", "hepsi", "tum subeler", "butun subeler", "ikisi", ALL_BRANCHES].includes(foldName(raw));
   if (raw && !all) {
     const hit = find(raw);
-    if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Stok tutulan şubeler: ${tills.map((b) => b.name).join(", ")}.`);
+    if (!hit) throw new SubeYokHatasi(`Şube bulunamadı: “${cleanName(raw, 40)}”. Stok tutulan şubeler: ${tills.map((b) => b.name).join(", ")}.`);
     return hit;
   }
   const chosen = all ? undefined : tills.find((b) => b.id === access.scope);

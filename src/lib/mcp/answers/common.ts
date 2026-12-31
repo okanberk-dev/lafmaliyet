@@ -22,6 +22,15 @@ export const temizSubeler = <B extends { name: string }>(rows: readonly B[]): B[
 /** Kullanıcıya olduğu gibi söylenecek girdi sorunu (ör. tarih aralığı çok uzun); araç isError ile döner */
 export class ToolInputError extends Error {}
 
+/**
+ * Sorulan şube okunabilen şubeler arasında yok. Şubelerle sınırlı yöneticide metin tektir (başka şubenin adıyla var olmayan ad aynı
+ * yanıtı alır; src/server/ai/arac-kapisi.ts); öbür hesaplarda iletinin kendisi
+ */
+export class SubeYokHatasi extends ToolInputError {}
+
+/** Bütün işletmenin rakamı istendi; soran şubelerle sınırlı yönetici. Metni kapı soranın dilinde verir (arac-kapisi.ts) */
+export class IsletmeGeneliRet extends ToolInputError {}
+
 /** Tutar: 2 ondalık */
 export const r2 = kurus;
 export const r2n = (v: number | null | undefined): number | null => (v === null || v === undefined || !Number.isFinite(v) ? null : r2(v));

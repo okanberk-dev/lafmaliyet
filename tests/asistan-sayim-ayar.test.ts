@@ -175,7 +175,9 @@ test("kaynak: müdür planda kendi şubesine daralır, kartı tutarsız; onay ve
   assert.match(plan, /return \{ scope: own\[0\]\.id, branches: own, role: "manager" \};/);
   assert.equal((plan.match(/ownBranch\(me, /g) ?? []).length, 2, "tek kart ve planın her adımı");
   assert.equal((plan.match(/forRole\(rc\.role, /g) ?? []).length, 2);
-  assert.match(plan, /role === "admin" \? card : \{ \.\.\.card, money: \[\], lines: card\.lines\.filter\(\(l\) => !l\.personal\) \}/);
+  // Şubelerle sınırlı yöneticide de kişisel satır yok (T37); müdürde tutar hiç yok
+  assert.match(plan, /if \(role === "admin" && !sinirli\) return card;/);
+  assert.match(plan, /return \{ \.\.\.card, money: sinirli && !OP_META\[name\]\.moneyPersonal \? card\.money : \[\], lines: card\.lines\.filter\(\(l\) => !l\.personal\) \};/);
   const confirm = code("src/server/assistant-ops/confirm.ts");
   assert.equal((confirm.match(/if \(!mayUse\(me\)\) return refused\(m\.yalnizYonetici\);/g) ?? []).length, 4, "onay, vazgeç, oku, geri al");
   assert.equal((confirm.match(/opRefusal\(me, /g) ?? []).length, 4, "tek kart ve plan; onay ve Geri al");
@@ -186,7 +188,7 @@ test("kaynak: müdür planda kendi şubesine daralır, kartı tutarsız; onay ve
   assert.equal((preview.match(/ctx\.role !== "manager"\);/g) ?? []).length, 3, "üç toplu vardiya kartı");
   // Uç: müdürün istemi ve araçları kurulumdan; fiş fotoğrafı yalnız yöneticide
   const service = code("src/server/ai/assistant/service.ts");
-  assert.match(service, /tools: manager \? MANAGER_TOOLS : ASSISTANT_TOOLS,/);
+  assert.match(service, /acikAraclar\(manager \? MANAGER_TOOLS : ASSISTANT_TOOLS\)/);
   assert.match(service, /system: sistemIstemi\(manager \? "manager" : "admin"/);
   const handler = code("src/server/ai/assistant/handler.ts");
   assert.match(handler, /if \(parsed\.data\.photo && me\.role !== "admin"\) return json\(400,/);

@@ -57,6 +57,12 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
     // Yabancı para birimli şubeye fatura ve hatırlatıcı yazılamaz (P3): tohumun mağaza kayıtları "Tümü"nün kıyasını bozar
     await k.db.delete(s.invoices).where(inArray(s.invoices.branchId, ["nairobi", "mombasa"]));
     await k.db.delete(s.reminders).where(inArray(s.reminders.branchId, ["nairobi", "mombasa"]));
+    // Tohumun personel ve hesap adları ("IZ-tuzla personel") bütün izli kayıtlarla söz paylaşır; asistan sınırlı yöneticide çalışanın
+    // adını taşıyan ödemeyi eler (src/lib/assistant/kisisel-kalem.ts): burada gerçek kişi adı
+    for (const [i, b] of SUBELER.entries()) {
+      await k.db.update(s.staff).set({ name: `Nermin Kaya${i}` }).where(eq(s.staff.branchId, b));
+      await k.db.update(s.users).set({ name: `Selin Korkmaz${i}` }).where(eq(s.users.branchId, b));
+    }
     // İşletme geneli kayıtlar: yalnız bütün Türk lirası şubeleri onun olan görür
     await k.db.insert(s.reminders).values({ title: `${ORTAK} ödeme`, amount: 70, dueDate: addDays(k.bugun, 1), anchorDate: addDays(k.bugun, 1), repeat: "monthly" });
     await k.db.insert(s.fixedExpenses).values({ name: `${ORTAK} sabit`, section: "genel", amount: 25, sortOrder: 90 });
@@ -308,7 +314,8 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
     const gorulen: Record<string, unknown>[] = [];
     // Asistan sınırlı yöneticiye açılmış olsaydı: gerçek uç ve gerçek kapsam, yalnız kişi denetimi ve model sahte
     const okuyanArac = {
-      name: "kapsam_oku",
+      // Kapının tablosunda kararı olan bir ad: çıktısı aynen geçer (src/lib/assistant/sinirli-cikti.ts)
+      name: "zayi_ikram",
       label: "Kapsam",
       kapsam: "sube" as const,
       description: "x",
@@ -332,7 +339,7 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
         setup: async (page, me) => ({
           ...(await liveAssistantDeps.setup(page, me)),
           tools: [okuyanArac as never],
-          client: { beta: { messages: { stream: () => scriptedStream(tur++ === 0 ? scriptedMessage({ content: [{ type: "tool_use", id: "t1", name: "kapsam_oku", input: {} }] as never, stop_reason: "tool_use" }) : scriptedMessage({ content: [{ type: "text", text: "Tamam", citations: null }], stop_reason: "end_turn" })) } } } as never,
+          client: { beta: { messages: { stream: () => scriptedStream(tur++ === 0 ? scriptedMessage({ content: [{ type: "tool_use", id: "t1", name: "zayi_ikram", input: {} }] as never, stop_reason: "tool_use" }) : scriptedMessage({ content: [{ type: "text", text: "Tamam", citations: null }], stop_reason: "end_turn" })) } } } as never,
         }),
       }),
     );

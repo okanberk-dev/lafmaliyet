@@ -74,7 +74,9 @@ test("araçlar yalnız izinli okuyucuları çağırır; hiçbiri yazmaz, eşitle
     "@/server/data/search": ["loadSearchIndex"],
     "@/server/data/suppliers": ["loadSupplierLedger"],
     // "hepsi" seçimi çağıranın gördüğü şubelere iner (sınırlı yönetici; saf, okuma yok)
-    "@/server/kapsam-kosulu": ["kiskac"],
+    "@/server/kapsam-kosulu": ["kapsamliKisiOf", "kiskac"],
+    // odemeler: sınırlı yöneticinin yanıtında çalışanın adını taşıyan kalemi elemek için (adlar metne girmez)
+    "@/server/personel-adlari": ["kisiselElek"],
     // karaoke_ozeti: ayın toplamları ve doluluk (oturumun adı ve notu bu okuyuculardan araca gelmez)
     "@/server/karaoke/board": ["loadMonthStats"],
     "@/server/karaoke/occupancy": ["loadOccupancySessions", "readKaraokeHours"],

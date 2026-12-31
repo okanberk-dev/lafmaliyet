@@ -23,6 +23,8 @@ import { fitOutput, ToolInputError } from "@/lib/mcp/answers/common";
 import { claudeToolSchema, schemaComplexity } from "@/lib/photo-read/claude-schema";
 import type { ToolContext as McpToolContext, ToolDef } from "@/server/mcp/tools";
 
+import { aracCalistir, aracReddi } from "../arac-kapisi";
+
 /** Aracın bağlamı: MCP'ninki + bu çağrının iptal sinyali (süre sınırı ya da Durdur) */
 export interface ToolContext extends McpToolContext {
   signal?: AbortSignal;
@@ -155,11 +157,14 @@ export interface ToolRunOptions {
 export async function runToolUse(tools: readonly AssistantTool[], use: ToolUseLike, opts: ToolRunOptions): Promise<Anthropic.Beta.BetaToolResultBlockParam> {
   const fail = (content: string): Anthropic.Beta.BetaToolResultBlockParam => ({ type: "tool_result", tool_use_id: use.id, is_error: true, content });
   const tool = findTool(tools, use.name);
+  // Şubelerle sınırlı yöneticinin kapısı: girdiye bakılmadan (öbür hesaplarda null)
+  const ret = aracReddi(tool, opts.ctx);
+  if (ret) return fail(ret);
   if (!tool) return fail(`Böyle bir araç yok: ${use.name}. Kullanılabilen araçlar: ${tools.map((t) => t.name).join(", ")}.`);
   const parsed = tool.inputSchema.safeParse(use.input ?? {});
   if (!parsed.success) return fail(`Girdi geçersiz (${tool.name}): ${issuesText(parsed.error)}`);
   try {
-    const out = await withLimit((signal) => tool.run(parsed.data, { ...opts.ctx, signal } as ToolContext), opts.timeoutMs ?? TOOL_TIMEOUT_MS, opts.signal);
+    const out = await withLimit((signal) => aracCalistir(tool, parsed.data, { ...opts.ctx, signal } as ToolContext), opts.timeoutMs ?? TOOL_TIMEOUT_MS, opts.signal);
     return { type: "tool_result", tool_use_id: use.id, content: fitOutput(out, opts.maxChars ?? TOOL_OUTPUT_MAX) };
   } catch (e) {
     if (e instanceof ToolInputError) return fail(e.message);
