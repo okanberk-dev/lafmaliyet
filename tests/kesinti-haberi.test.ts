@@ -98,6 +98,19 @@ test("gitmeyen ve gidip gitmediği belli olmayan e-posta sonraki soruda aynı an
   assert.equal(new Set(giden.map((g) => g.idempotencyKey)).size, 1, "ikinci e-posta anahtardan ötürü çıkmaz");
 });
 
+test("önceki deneme sessizce gitmiş, nedeni sonra değişmiş: sağlayıcı anahtarı geri çevirir, o gün yeniden sorulmaz", async () => {
+  yanit = { ok: false, error: "anahtar başka içerikle kullanıldı", uncertain: true, anahtarKullanildi: true };
+  assert.equal(await m.kesintiHaberi({}, io), "gitti");
+  assert.equal(await m.kesintiHaberi({}, io), "bugun-gitti");
+  assert.equal(giden.length, 1);
+});
+
+test("nedeni kendi bağlantısıyla sorar: paylaşılan havuz bekliyor olsa da kapalı adres hemen anlaşılır", async () => {
+  const basla = Date.now();
+  assert.equal(await m.kendiBaglantisiylaSor("postgres://u:p@127.0.0.1:1/yok"), "adres");
+  assert.ok(Date.now() - basla < m.BAKMA_SINIRI_MS / 2, `${Date.now() - basla} ms`);
+});
+
 test("bağlantıyı alıp yanıt vermeyen veritabanı sınırda \"yanıt yok\" sayılır; açıksa null, kapalıysa nedeni", async () => {
   const kapali = () => Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
   assert.equal(await m.simdikiSinif(() => new Promise(() => {}), 20), "yanit_yok");

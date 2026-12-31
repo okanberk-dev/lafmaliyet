@@ -355,7 +355,14 @@ test("siparişlerde Yenile: panelden yanıt gelmezse nedeni ve kodu, panel redde
   // Aradaki sunucunun hatası ve ağın giriş sayfası da panelin yanıtı değildir
   for (const y of [() => new Response("Bad Gateway", { status: 502 }), () => new Response("<html>Wi-Fi</html>", { status: 200, headers: { "content-type": "text/html" } })]) assert.deepEqual(await yenileBildirimleri(y), [ag]);
   assert.deepEqual(await yenileBildirimleri(() => Response.json({ error: "Giriş gerekli" }, { status: 401 })), ["Giriş gerekli"]);
+  // Panelin kendi hatası ve süre sınırı internete baktırmaz
+  const panelden = async (status: number) => (await yenileBildirimleri(() => new Response("<html>hata</html>", { status, headers: { "content-type": "text/html" } })))[0];
+  assert.match(await panelden(500), /panelin içinde bir sorun oldu.*\(P-900\)$/);
+  assert.match(await panelden(504), /zamanında yanıt vermedi.*\(P-203\)$/);
+  // Uyarılar üst üste yığılmaz (tek kimlik); liste yenilenince kalkar
+  assert.ok(cagrilar("toast.error").every((a) => (a[1] as { id?: string }).id === "siparis-yenile"));
   assert.deepEqual(await yenileBildirimleri(() => Response.json({ status: "ok" })), []);
+  assert.deepEqual(cagrilar("toast.dismiss"), [["siparis-yenile"]]);
 });
 
 const masaSiparisi = { orderNo: 41, stage: "paid", fulfillment: "table", scheduledFor: null, paidAt: "2026-11-21T11:55:00.000Z" } as unknown as SiteOrder;

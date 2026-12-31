@@ -9,7 +9,7 @@ import { KAPALI_KODLARI } from "@/lib/uyari/siniflandir";
 import { uyariMetin } from "@/lib/uyari/uyari-metin";
 import type { KapaliSinifi } from "@/lib/veritabani-kapali";
 import { appUrl } from "@/server/auth/tokens";
-import { getDb } from "@/server/db";
+import { createDb } from "@/server/db";
 import { baglantiSinifi } from "@/server/db/kapali";
 
 import { emailLayout } from "./digest-template";
@@ -22,8 +22,8 @@ import { resolveFrom, sendEmail } from "./resend";
  * sorusu ve sabah işi veritabanına ulaşamayınca başlatır.
  *
  * Günde en çok bir e-posta: süreç o gün gönderdiğini bilir, başka süreç de aynı gün anahtarıyla (`idempotencyKey`) ikincisini çıkaramaz.
- * Gidip gitmediği belli olmayan gönderim gitmiş sayılmaz: sonraki soru yeniden dener, anahtar aynı olduğu için ikinci e-posta çıkmaz
- * (nedeni değiştiyse Resend 409 ile geri çevirir). Kısa kopma haber değildir: biraz bekleyip yeniden bakar
+ * Gidip gitmediği belli olmayan gönderim gitmiş sayılmaz: sonraki soru yeniden dener, anahtar aynı olduğu için ikinci e-posta çıkmaz.
+ * Nedeni değiştiği için sağlayıcı anahtarı geri çevirirse o günün haberi çıkmıştır. Kısa kopma haber değildir: biraz bekleyip yeniden bakar
  */
 export const YENIDEN_BAKMA_MS = 30_000;
 /** Bağlantıyı alıp yanıt vermeyen veritabanı bu kadar beklenir; sabah işinin göndermeye süresi kalsın */
@@ -53,9 +53,22 @@ export async function simdikiSinif(sor: () => Promise<unknown>, sinirMs = BAKMA_
   return Promise.race([soru, sinir]).finally(() => clearTimeout(t));
 }
 
+/**
+ * Kendi bağlantısıyla sorar: paylaşılan havuz o sırada düşen denemeler arasında bekliyor olabilir; sınır dolar, asıl neden (ör. adres)
+ * "yanıt yok" diye yazılırdı, yeni açılan veritabanı da kapalı sanılırdı
+ */
+export async function kendiBaglantisiylaSor(url?: string): Promise<KapaliSinifi | null> {
+  let db: ReturnType<typeof createDb> | undefined;
+  try {
+    return await simdikiSinif(() => (db = createDb(url, 1)).execute(sql`select 1`));
+  } finally {
+    void db?.$client.end({ timeout: 0 }).catch(() => {});
+  }
+}
+
 const gercekIo: KesintiIo = {
   bekle: (ms) => new Promise((r) => setTimeout(r, ms)),
-  sinif: () => simdikiSinif(() => getDb().execute(sql`select 1`)),
+  sinif: () => kendiBaglantisiylaSor(),
   gonder: sendEmail,
   simdi: () => new Date(),
 };
@@ -88,7 +101,7 @@ export async function kesintiHaberi(o: { bekleMs?: number; sonAn?: number } = {}
     if (sinif === null) return "acildi";
     const gun = trClock(io.simdi()).day;
     const r = await io.gonder({ from: resolveFrom(), to: [kime], ...kesintiEpostasi(sinif, gun), idempotencyKey: `panel-kesinti-${gun}` }, { deadlineAt: o.sonAn });
-    if (!r.ok) {
+    if (!r.ok && !r.anahtarKullanildi) {
       console.error("[kesinti] haber gitmedi:", r.error);
       return "gitmedi";
     }

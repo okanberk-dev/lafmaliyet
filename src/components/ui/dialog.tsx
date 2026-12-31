@@ -3,7 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
-import { useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
+import { pencereAcildi, siraylaYenidenAc, useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { useKitMetni } from "@/components/ui/kit-dili";
 import { pencereKapandi } from "@/components/ui/pencere-kapandi";
 import { cn } from "@/lib/utils";
@@ -17,31 +17,6 @@ const DISMISS_SPEED = 0.6; // px/ms
 function springBack(el: HTMLElement) {
   el.style.transition = "transform 0.28s cubic-bezier(0.16, 1, 0.3, 1)";
   el.style.transform = "";
-}
-
-/*
- * Tarayıcının kendiliğinden kapattığı pencerelerin yeniden açılması. Chrome, arada dokunma olmadan üst üste açılmış
- * pencereleri tek Esc ile birlikte kapatabilir (ör. bir pencere ve içindeki onay). Sayfa hâlâ açık istiyorsa
- * pencereler İLK AÇILIŞ SIRASIYLA yeniden açılır: onay, ait olduğu pencerenin arkasında kalmaz.
- */
-let openCounter = 0;
-const openOrder = new WeakMap<HTMLDialogElement, number>();
-const reopenQueue = new Map<HTMLDialogElement, () => void>();
-let reopenTimer: ReturnType<typeof setTimeout> | null = null;
-
-function markOpened(el: HTMLDialogElement) {
-  openOrder.set(el, ++openCounter);
-}
-
-function queueReopen(el: HTMLDialogElement, reopen: () => void) {
-  reopenQueue.set(el, reopen);
-  if (reopenTimer) return;
-  reopenTimer = setTimeout(() => {
-    reopenTimer = null;
-    const items = [...reopenQueue].sort(([a], [b]) => (openOrder.get(a) ?? 0) - (openOrder.get(b) ?? 0));
-    reopenQueue.clear();
-    for (const [, reopen] of items) reopen();
-  }, 0);
 }
 
 /**
@@ -85,7 +60,7 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   // Arka plana tıklama yalnızca basış da arka planda başladıysa kapatır (alandan dışarı sürüklenen seçim kapatmasın)
   const downOnBackdrop = useRef(false);
-  const gizlendi = useGizlenenPencere(ref);
+  const gizlendi = useGizlenenPencere(ref, open);
   // Pencereyi açan öğe (çoğunlukla bir düğme) ve pencerenin şu an açık olup olmadığı
   const opener = useRef<HTMLElement | null>(null);
   const shown = useRef(false);
@@ -102,13 +77,13 @@ export function Dialog({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) {
+    if (open && !el.open && !gizlendi.current) {
       opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
       // Önceki açılışta aşağı çekilip kapatıldıysa sayfa yerine dönsün
       el.style.removeProperty("transform");
       el.style.removeProperty("transition");
       el.showModal();
-      markOpened(el);
+      pencereAcildi(el);
       shown.current = true;
       // showModal'dan sonra odak: önce [data-autofocus], yoksa ilk alan. Dokunmatik ekranda klavye açan bir alana
       // kendiliğinden odaklanılmaz: ekran klavyesi açılıp formun yarısını örtmesin (alana dokununca açılır). Tek
@@ -130,7 +105,7 @@ export function Dialog({
       shown.current = false;
       pencereKapandi();
     }
-  }, [open]);
+  }, [open, gizlendi]);
 
   // Sayfalar pencereyi çoğunlukla koşullu bağlar ({editing ? <XDialog/> : null}). Açık bir <dialog> DOM'dan
   // sökülünce tarayıcı odağı açan düğmeye geri vermez, body'ye düşer; sökülme gerçekleşince odak elle geri verilir.
@@ -205,13 +180,14 @@ export function Dialog({
       // close ve cancel React ağacında üst bileşenlere de ulaşır: içteki bir pencerenin (ör. ConfirmDialog) olayı
       // bu pencereyi kapatmasın
       onClose={(e) => {
-        if (e.target !== e.currentTarget || gizlendi.current) return;
+        // Sayfa gizlenince kapatılan pencerenin olayı: hâlâ gizli ya da pencere çoktan geri açıldı
+        if (e.target !== e.currentTarget || gizlendi.current || e.currentTarget.open) return;
         shown.current = false;
         onClose();
         const el = ref.current;
         if (!el) return;
-        queueReopen(el, () => {
-          if (wantOpen.current && el.isConnected && !el.open) {
+        siraylaYenidenAc(el, () => {
+          if (wantOpen.current && el.isConnected && !el.open && !gizlendi.current) {
             el.showModal();
             shown.current = true;
           }

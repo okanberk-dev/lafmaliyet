@@ -5,7 +5,7 @@ import { motion, useDragControls } from "motion/react";
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { useMetin } from "@/components/dil/dil-saglayici";
-import { useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
+import { pencereAcildi, useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { cn } from "@/lib/utils";
 
 import { odemelerMetin } from "./odemeler-metin";
@@ -65,7 +65,7 @@ export function Sheet({
 }) {
   const m = useMetin(odemelerMetin);
   const ref = useRef<HTMLDialogElement>(null);
-  const gizlendi = useGizlenenPencere(ref);
+  const gizlendi = useGizlenenPencere(ref, open);
   const panel = useRef<HTMLDivElement>(null);
   const downOnBackdrop = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
@@ -77,9 +77,10 @@ export function Sheet({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) {
+    if (open && !el.open && !gizlendi.current) {
       opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
       el.showModal();
+      pencereAcildi(el);
       shown.current = true;
       requestAnimationFrame(() => {
         const explicit = el.querySelector<HTMLElement>("[data-autofocus]");
@@ -90,7 +91,7 @@ export function Sheet({
     }
     if (!open && el.open) el.close();
     if (!open) shown.current = false;
-  }, [open]);
+  }, [open, gizlendi]);
 
   // Koşullu bağlanan pencere sökülünce odak açan düğmeye geri verilir (ui/dialog ile aynı)
   useEffect(() => {
@@ -115,7 +116,7 @@ export function Sheet({
       aria-label={label}
       aria-labelledby={label ? undefined : titleId}
       onClose={() => {
-        if (gizlendi.current) return;
+        if (gizlendi.current || ref.current?.open) return;
         shown.current = false;
         onClose();
       }}

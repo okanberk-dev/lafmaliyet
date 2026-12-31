@@ -6,7 +6,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
 import { Button, buttonClass } from "@/components/ui/button";
-import { useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
+import { pencereAcildi, useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { useCalmMotion } from "@/components/ui/motion";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -128,7 +128,7 @@ export function FilterSheet({
   unit: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const gizlendi = useGizlenenPencere(ref);
+  const gizlendi = useGizlenenPencere(ref, open);
   const titleId = useId();
   const reduce = useCalmMotion();
   const drag = useDragControls();
@@ -138,25 +138,26 @@ export function FilterSheet({
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (open && !el.open) {
+    if (open && !el.open && !gizlendi.current) {
       const active = document.activeElement;
       opener.current =
         active instanceof HTMLElement && active !== document.body ? active : document.querySelector<HTMLElement>("[data-filter-sheet-trigger]");
       el.showModal();
+      pencereAcildi(el);
     }
     if (!open && el.open) {
       el.close();
       const back = opener.current;
       if (back?.isConnected && back.offsetParent !== null) back.focus({ preventScroll: true });
     }
-  }, [open]);
+  }, [open, gizlendi]);
 
   return (
     <dialog
       ref={ref}
       aria-labelledby={titleId}
       onClose={() => {
-        if (!gizlendi.current) onClose();
+        if (!gizlendi.current && !ref.current?.open) onClose();
       }}
       onCancel={(e) => {
         e.preventDefault();

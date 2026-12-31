@@ -31,6 +31,7 @@ import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import type { Role } from "@/lib/constants";
+import { cozHata } from "@/lib/dil/hata";
 import { trClock } from "@/lib/karaoke/session";
 import type { LiveOrders } from "@/lib/live";
 import { pushCovers } from "@/lib/live-poll";
@@ -80,7 +81,10 @@ async function siparisleriCek(maxAgeMs: number): Promise<{ status: "red"; error:
       cache: "no-store",
       credentials: "same-origin",
     });
-    // Aradaki sunucunun yanıtı (502, 504, ağın giriş sayfası): panelden yanıt gelmedi
+    // Panelin kendi hatası (kaydı sunucuda, numarası yanıtta yok), barındırmanın süre sınırı ve aradaki sunucunun yanıtı (502, ağın
+    // giriş sayfası) ayrı söylenir: interneti çalışan kişi internetine baktırılmaz
+    if (res.status === 500) throw Object.assign(new Error("HTTP 500"), { digest: "HTTP 500" });
+    if (res.status === 504) throw new Error("Gateway Timeout");
     if (res.status >= 500 || !res.headers.get("content-type")?.includes("json")) throw new Error("An unexpected response was received from the server.");
     return res.ok ? await res.json() : { status: "red", error: ((await res.json()) as { error: string }).error };
   } finally {
@@ -158,6 +162,9 @@ export function useOrdersFeed(role: Role, serverNow: number) {
   return { data, list, calls, now, prefs };
 }
 
+/** "Yenile"nin uyarısı: art arda basınca yığılmaz, liste yenilenince kalkar */
+const YENILE_UYARISI = "siparis-yenile";
+
 /**
  * "Yenile": siteyi hemen yeniden çektirir (art arda basılsa da sunucu en çok on saniyede bir sorar). Panel yanıt
  * vermezse (ağ yok, sunucu hata verdi) de söylenir: liste eski kalır, kişi yenilendiğini sanmasın (denetim SB-05)
@@ -168,13 +175,15 @@ function useManualPull(role: Role) {
   const [pulling, setPulling] = useState(false);
   const manual = useCallback(async () => {
     setPulling(true);
-    const r = await tryAction(() => siparisleriCek(0), { offline: UNREACHABLE_TEXT });
+    const r = await tryAction(() => siparisleriCek(0), { id: YENILE_UYARISI, offline: UNREACHABLE_TEXT });
     setPulling(false);
     if (!r) return;
-    if (r.status === "red") toast.error(r.error);
+    const id = YENILE_UYARISI;
+    if (r.status === "red") toast.error(cozHata(r.error, dil), { id });
     // yönetici-kapsamı: muaf yalnız metin
-    else if (r.status === "error") toast.error(m.laffogatoNetEUlasilamadi, { description: role === "admin" ? r.error && siteHatasi(r.error, dil) : m.sorunSurerseYoneticiyeHaber });
-    else if (r.status === "off") toast.error(m.laffogatoNetBaglantisiKurulmamis);
+    else if (r.status === "error") toast.error(m.laffogatoNetEUlasilamadi, { id, description: role === "admin" ? r.error && siteHatasi(r.error, dil) : m.sorunSurerseYoneticiyeHaber });
+    else if (r.status === "off") toast.error(m.laffogatoNetBaglantisiKurulmamis, { id });
+    else toast.dismiss(id);
   }, [m, dil, role]);
   return { pulling, manual };
 }
