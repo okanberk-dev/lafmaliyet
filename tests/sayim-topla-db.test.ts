@@ -1270,7 +1270,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     ["kodu sonradan tanınan", "8690000004499"],
   ] as const)
     test(`onayda 'çoktan çıkmıştı' denen belgenin orada gösterilmeyen ürünü sayımdan sonra çıkmış olabilir, en azı yazılır: ${ad}`, async () => {
-      const { id: depo } = await (await import("../src/server/perakende/ic-depo")).depoKaydet(kisi.mudur, SUBE, { ad: "Arka depo" }, db);
+      const { id: depo } = await (await import("../src/server/perakende/ic-depo")).depoKaydet(kisi.mudur, SUBE, { ad: kod ? "Çıkış deposu 2" : "Çıkış deposu 1" }, db);
       const [q] = await urunAc(1, { createdAt: dk(-100) });
       kasa.oyna(null, q, dk(1).getTime(), 5);
       let p = kod ? 0 : (await urunAc(1, { createdAt: dk(-100) }))[0];
