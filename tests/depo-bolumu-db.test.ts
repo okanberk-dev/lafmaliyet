@@ -297,6 +297,26 @@ describe("deponun bölümleri, veritabanında", { skip: !SERVER_URL && "DEPO_BOL
     await db.update(s.branches).set({ features: MAGAZA.features }).where(eq(s.branches.id, "mombasa"));
   });
 
+  test("Bölümler ekranının yerleri: Mağaza her zaman ilk, depolar ada göre; sayı arşivdeki bölümü saymaz; İç depolar kapalıyken yalnız Mağaza", async () => {
+    const yb = await import("../src/server/perakende/yer-bolumleri");
+    const yerler = async (kim: Kisi, sube: string) => (await yb.bolumYerleri(kim, sube, db)).map((x) => [x.id, x.ad, x.arsiv, x.bolum]);
+    const nairobi = [[null, null, false, 0], [depo.arka, "Arka depo", false, 3], [depo.ust, "Üst kat", false, 1], [depo.bos, "Yan depo", false, 0], [depo.ilk, "Zemin depo", false, 0]];
+    const sirali = (l: unknown[][]) => [l[0], ...l.slice(1).sort((x, y2) => Number(x[0]) - Number(y2[0]))];
+    assert.deepEqual(sirali(await yerler(kisi.mudur, "nairobi")), sirali(nairobi));
+    await red(yb.bolumYerleri(kisi.personel, "nairobi", db), /yetki|yalnız/i);
+    await red(yb.bolumYerleri(kisi.mombasaMuduru, "nairobi", db), /kendi şubenizde/);
+    // Mombasa'da eklenen dolapların yarısı arşivde
+    const etkin = (await y.depoBolumleriniListele(kisi.ana, "mombasa", depo.mombasa, db)).bolumler.filter((x) => !x.arsiv).length;
+    assert.deepEqual(await yerler(kisi.ana, "mombasa"), [[null, null, false, 0], [depo.mombasa, "Arka depo", false, etkin]]);
+    await db.update(s.branches).set({ features: STOKLU }).where(eq(s.branches.id, "mombasa"));
+    assert.deepEqual(await yerler(kisi.ana, "mombasa"), [[null, null, false, 0]]);
+    await db.update(s.branches).set({ features: MAGAZA.features }).where(eq(s.branches.id, "mombasa"));
+    // Arşivdeki depo işaretiyle gelir: ekran onu yalnız kendisi açıkken gösterir
+    await db.update(s.magazaDepolari).set({ arsivlendiAt: new Date() }).where(eq(s.magazaDepolari.id, depo.mombasa));
+    assert.equal((await yb.bolumYerleri(kisi.ana, "mombasa", db))[1].arsiv, true);
+    await db.update(s.magazaDepolari).set({ arsivlendiAt: null }).where(eq(s.magazaDepolari.id, depo.mombasa));
+  });
+
   // ---------------------------------------------------------------- Okutmanın bölümü
 
   test("okutmanın bölümü: seçilen, söylenmemiş, null, tanınmayan; geri alma ve elle düzeltme bölümü taşır; yanıtta ad ve bu belgenin adedi", async () => {

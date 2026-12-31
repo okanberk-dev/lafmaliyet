@@ -115,7 +115,6 @@ const adetler = (n: number) => `${en(n)} ${n === 1 ? "piece" : "pieces"}`;
 export interface DepoBolumuMetinleri {
   hata: Record<DepoBolumuHataKodu, string>;
   baslik: string;
-  aciklama: string;
   ekle: string;
   ad: string;
   adYerTutucu: string;
@@ -356,7 +355,6 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       dagilim_yok: BOLUM_DAGILIM_YOK,
     },
     baslik: "Bölümler",
-    aciklama: "Depodaki raf, dolap gibi yerler. Stok bölümlere ayrılır, deponun toplamı değişmez",
     ekle: "Bölüm ekle",
     ad: "Bölüm adı",
     adYerTutucu: "Örn. Raf A1",
@@ -593,7 +591,6 @@ export const depoBolumuMetinleri = katalog<DepoBolumuMetinleri>("depo bölümü"
       dagilim_yok: magazaHata.en.depoBolumu.dagilimYok,
     },
     baslik: "Sections",
-    aciklama: "Shelves, racks and other places in the stockroom. Stock is split over them; the stockroom total doesn't change",
     ekle: "Add section",
     ad: "Section name",
     adYerTutucu: "e.g. Shelf A1",

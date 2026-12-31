@@ -12,7 +12,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { tasimaAdresi, tasimaAdresiOku, tasimaBaslangici } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
-import { depoYolu, MAGAZA_BOLUMLER_ARASI_YOLU, MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { bolumlerYolu, MAGAZA_BOLUMLER_ARASI_YOLU, MAGAZA_DEPO_TRANSFERI_YOLU, MAGAZA_DEPOLAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { can } from "@/lib/roles";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
@@ -58,7 +58,7 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
   const verilen = adres.depo === undefined ? undefined : depo;
   const urun = verilen && adres.urun !== undefined ? await urununBolumleri(kisi, k.sube.id, verilen.id, adres.urun) : null;
   const ilk = depo && adres.kaynak !== undefined ? await bolumdekiler(kisi, k.sube.id, depo.id, adres.kaynak) : null;
-  const geri = verilen && yetkili ? { yol: depoYolu(verilen.id), ad: `${verilen.ad}: ${m.baslik}` } : { yol: MAGAZA_DEPO_TRANSFERI_YOLU, ad: m.tasima.transfer };
+  const geri = verilen && yetkili ? { yol: bolumlerYolu(verilen.id), ad: `${verilen.ad}: ${m.baslik}` } : { yol: MAGAZA_DEPO_TRANSFERI_YOLU, ad: m.tasima.transfer };
   return (
     <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="max-w-3xl">

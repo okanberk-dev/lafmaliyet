@@ -44,6 +44,7 @@ import {
   type BarkodCizimi,
   type Cizgi,
   type Etiket,
+  type A4Boyu,
   type EtiketBoyu,
   type Olcer,
 } from "../src/lib/perakende/etiket";
@@ -129,7 +130,7 @@ test("çizgiler: modül en az 0,25 mm, EAN-13'te sessiz alan solda 11, sağda 7 
 });
 
 /** Etiketi 600 nokta/inç resme çizer (yalnız çubuklar; yazı çubuklara değmediği ayrı denetlenir) ve kameranın okuyucusuyla okur */
-async function oku(e: Etiket, boy: EtiketBoyu) {
+async function oku(e: Etiket, boy: A4Boyu) {
   const k = ETIKET_KAGITLARI[boy];
   const px = (v: number) => Math.round(v / 0.12);
   const [w, h] = [px(mm(k.en)), px(mm(k.boy))];
@@ -409,7 +410,7 @@ test("indirim kapalıyken dosya bayt bayt eskisi: indirim etiketinden önceki s�
     { etiket: etiket({ ad: "Örgü Yastık Çift Kişilik Pamuklu Uzun Ad", nitelik: "Kırık Beyaz Çizgili · 200x220 cm", fiyat: "1.250,50 ₺", birim: "/ metre", barkod: "MC-0123" }), kopya: 3 },
     { etiket: etiket({ ad: "Kupa", nitelik: "", fiyat: "12,500 KES", barkod: null }), kopya: 1 },
   ];
-  const sabit: Record<EtiketBoyu, string> = {
+  const sabit: Record<A4Boyu, string> = {
     kucuk: "4f0230160a807d4c7a48ca3dccdbe7c0a2c35901bc74a6a53596011cf8004dc6",
     orta: "f17870f9c5df48deef16f968ce43123972c9a2b8ed21d50047547a47307a377d",
     raf: "aa67541ff33e6f35574d1367f2211d3a38be77bf443aefd54908a29cae653a56",
@@ -629,10 +630,12 @@ test("özellik 'var' oldu; kasaya giden profil yalnız kimlikleri taşır, durum
   }
 });
 
-test("uç ve pencere: kapılar, köken denetimi, yazı tipinin pakete girmesi; seçim hiçbir yerde saklanmaz", () => {
+test("uç ve pencere: kapılar, köken denetimi, yazı tipinin pakete girmesi; pencere yalnız boyu hatırlar", () => {
   const uc = read("src/app/api/magaza/etiket/route.ts");
   for (const x of [/kapsamKapisi\(me, "sube"\)/, /can\(me\.role, "katalog\.yonet"\)/, /sameOrigin\(request\)/, /private, no-store/]) assert.match(uc, x);
   assert.match(read("next.config.ts"), /"\/api\/magaza\/etiket": \["\.\/src\/server\/vardiya\/fonts\/\*\.ttf"\]/);
   assert.doesNotMatch(read("src/components/magaza/etiket-penceresi.tsx"), /localStorage|sessionStorage|document\.cookie/);
-  for (const p of ["src/app/panel/magaza/urunler/page.tsx", "src/app/panel/magaza/_fis/belge.tsx"]) assert.match(read(p), /hasFeature\(k\.sube, "etiket"\)/, p);
+  for (const p of ["src/app/panel/magaza/urunler/page.tsx", "src/app/panel/magaza/_fis/belge.tsx", "src/app/panel/magaza/urunler/[id]/page.tsx", "src/app/panel/magaza/etiket/page.tsx"]) assert.match(read(p), /hasFeature\(k\.sube, "etiket"\)/, p);
+  // Tarayıcıda yalnız boy hatırlanır, basılacak ürünler sekmenin listesinde (docs/PERAKENDE-KATALOG.md §9.10)
+  assert.deepEqual(read("src/lib/perakende/etiket-hafizasi.ts").match(/setItem\(.*\)/g), ["setItem(anahtar(subeId), boy)"]);
 });

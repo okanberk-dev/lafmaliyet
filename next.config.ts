@@ -137,6 +137,8 @@ const nextConfig: NextConfig = {
         destination: `https://${PANEL_HOST}/:path`,
         permanent: true,
       },
+      // Deponun bölümleri artık tek Bölümler ekranında (docs/MAGAZA-STOK.md › Depo görünümü): eski adres oraya gider
+      { source: "/panel/magaza/depolar/:id(\\d+)", destination: "/panel/magaza/bolumler?yer=:id", permanent: false },
       // Panel adresindeki /yonetim: yalnız ortamda YONETIM_URL açıkça tanımlıysa konsolun adresine (src/lib/yonetim-host.ts).
       // Derlemede okunur: değişken değişince yeniden deploy (docs/DEPLOY.md › Yönetim konsolu alan adı)
       ...panelYonetimYonlendirmesi(PANEL_HOST, process.env),

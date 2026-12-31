@@ -145,7 +145,7 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "menu:Katalog[urunler,fiyatlar,magaza-urunler,magaza-urun-bul]",
     // Mağazanın Sayım'ı (KP-48a), Mal kabul'ü ve Stok çıkışı (KP-49) Stok grubunda; kafenin Zayi'si perakendede kapalı (KP-49).
     // Stok özeti (KP-24a) yönetici ve müdürde (stok.onay)
-    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok]",
+    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok,magaza-bolumler]",
     "satis:Satış[satislar,analiz]",
     "alis:Alış & gider[faturalar,tedarikciler,giderler]",
     "finans:Kâr & ödemeler[gelir-gider,hatirlaticilar]",
@@ -163,7 +163,7 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
     "vardiya:Vardiya ayarlama",
     "kontrol:Kontrol listeleri",
     "menu:Katalog[magaza-urunler,magaza-urun-bul]",
-    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok]",
+    "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok,magaza-bolumler]",
     "raporlar:İşçilik / ciro",
     "hatirlaticilarim:Hatırlatıcılarım",
     "yardim-personel:Yardım",
@@ -194,8 +194,8 @@ test("perakende KE: beklenen menü ağacı ve alt menü", () => {
   }
   // Kaçak raporu (PN13) mağazada mağazanın sayımlarıyla, şubenin para biriminde: paletde var
   assert.equal(palette.includes("/panel/raporlar/kacak"), true, "palette var: Kaçak raporu");
-  // Mağaza ekranları (KP-48a, KP-49, KP-24a, KP-23) paletin sonunda: Sayım, Mal kabul, Stok çıkışı, Stok özeti, Ürünler, Ürün bul
-  assert.deepEqual(palette.slice(-6), ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/urunler", "/panel/magaza/urun-bul"]);
+  // Mağaza ekranları (KP-48a, KP-49, KP-24a, KP-23) paletin sonunda: Sayım, Mal kabul, Stok çıkışı, Stok özeti, Bölümler, Ürünler, Ürün bul
+  assert.deepEqual(palette.slice(-7), ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/bolumler", "/panel/magaza/urunler", "/panel/magaza/urun-bul"]);
   for (const href of ["/panel", "/panel/bugun", "/panel/kasa", "/panel/satislar", "/panel/giderler", "/panel/faturalar", "/panel/vardiya", "/panel/kontrol", "/panel/kullanicilar", "/panel/subeler", "/panel/personel/belgeler", "/panel/personel/avans", "/panel/urunler"]) {
     assert.equal(palette.includes(href), true, `palette var: ${href}`);
   }
@@ -214,16 +214,17 @@ test("perakende: İç depolar açıkken Stok grubunda Depo transferi (herkes) ve
   const tip = kapsamSubeTipi("nairobi", branches);
   const f = menuOf("nairobi", branches, "admin").features;
   const stok = (role: (typeof ROLES)[number]) => short(navTreeFor(role, f, tip)).find((x) => x.startsWith("stok:"));
-  assert.equal(stok("admin"), "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-depo-transferi,magaza-stok,magaza-depolar]");
-  assert.equal(stok("manager"), "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-depo-transferi,magaza-stok,magaza-depolar]");
+  assert.equal(stok("admin"), "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-depo-transferi,magaza-stok,magaza-bolumler,magaza-depolar]");
+  assert.equal(stok("manager"), "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-depo-transferi,magaza-stok,magaza-bolumler,magaza-depolar]");
   assert.equal(stok("staff"), "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-depo-transferi]");
   // Palet: mağaza ekranlarının arasında, menünün sırasıyla
-  assert.deepEqual(menuOf("nairobi", branches, "admin").palette.slice(-8), [
+  assert.deepEqual(menuOf("nairobi", branches, "admin").palette.slice(-9), [
     "/panel/magaza/sayim",
     "/panel/magaza/mal-kabul",
     "/panel/magaza/stok-cikisi",
     "/panel/magaza/depo-transferi",
     "/panel/magaza/stok",
+    "/panel/magaza/bolumler",
     "/panel/magaza/depolar",
     "/panel/magaza/urunler",
     "/panel/magaza/urun-bul",
@@ -239,6 +240,9 @@ test("perakende: İç depolar açıkken Stok grubunda Depo transferi (herkes) ve
     assert.equal(screenFeatureOn(href, ["stok", "icdepo"], { businessType: "kafe", country: "TR" }), false, `${href}: kafe`);
     assert.equal(screenFeatureOn(href, ["stok", "icdepo"], null), false, `${href}: Tümü`);
   }
+  // Etiketler (KP-52): etiket özelliğiyle, yönetici ve müdürde
+  assert.equal(screenFeatureOn("/panel/magaza/etiket", ["stok", "etiket"], tip), true);
+  for (const [f, t] of [[["stok"], tip], [["etiket"], tip], [["stok", "etiket"], { businessType: "kafe", country: "TR" }], [["stok", "etiket"], null]] as const) assert.equal(screenFeatureOn("/panel/magaza/etiket", [...f], t), false, JSON.stringify([f, t]));
   // Öbür mağaza ekranları icdepo'ya bağlı değil
   for (const href of ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/urun-bul", "/panel/magaza/bolumler", "/panel/magaza/sayim/topla"]) assert.equal(screenFeatureOn(href, ["stok"], tip), true, href);
   assert.equal(screenFeatureOn("/panel/magaza/bolumler", ["stok"], { businessType: "kafe", country: "TR" }), false, "Mağaza'nın bölümleri kafede yok");

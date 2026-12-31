@@ -278,6 +278,15 @@ export const magazaHata = katalog("mağaza hataları", {
       turYok: "Bilinmeyen belge türü",
       turSec: "Belge türünü seçin: sayım, mal kabul, stok çıkışı ya da depo transferi",
       kapali: "Belge okutmaya kapalı (onaylandı, uygulandı ya da iptal edildi): bu okutmalar yazılmadı",
+      silme: {
+        bitmedi: (id: number) => `Sayım #${id} sürüyor: önce iptal edin, sonra silin`,
+        onayli: (id: number) => `Sayım #${id} kasayı bekliyor: önce geri çekin, sonra silin`,
+        suren: (id: number) => `Bu sayım süren #${id} numaralı toplamada: önce onu bitirin ya da iptal edin, kasayı bekliyorsa geri çekin`,
+        yazilan: (id: number) => `Bu sayımın adetlerini #${id} numaralı toplama stoğa yazdı. Silmek için önce Sayımları topla'da işaretini kaldırıp yeniden toplayın: adetleri stoktan çıkar`,
+        durumDegisti: "Bu sayımın durumu değişti: yeniden bakın",
+        silinmis: "Bu sayım silindi: önce geri alın",
+        sureDoldu: (gun: number) => `Bu sayım ${gun} günden uzun süre önce silindi: artık geri alınamaz`,
+      },
       bolumSayimi: {
         kapsam: "Sayımın kapsamını seçin: kategoriler ya da bölümler",
         enCok: (n: number) => `Bir sayımda en çok ${n} bölüm`,
@@ -693,6 +702,15 @@ export const magazaHata = katalog("mağaza hataları", {
       turYok: "Unknown document type",
       turSec: "Choose the document type: stock count, goods receipt, stock removal or stock transfer",
       kapali: "The document is closed to scanning (approved, applied or cancelled): these scans weren't added",
+      silme: {
+        bitmedi: (id) => `Count #${id} is still open: cancel it first, then delete it`,
+        onayli: (id) => `Count #${id} is waiting for the till: withdraw it first, then delete it`,
+        suren: (id) => `This count is part of the open total #${id}: finish or cancel that first, or withdraw it if it is waiting for the till`,
+        yazilan: (id) => `Total #${id} wrote this count's quantities to stock. To delete the count, first clear it in Add up counts and add up again: its quantities then leave stock`,
+        durumDegisti: "This count's status has changed: check it again",
+        silinmis: "This count was deleted: bring it back first",
+        sureDoldu: (gun) => `This count was deleted more than ${gun} days ago: it can't be brought back`,
+      },
       bolumSayimi: {
         kapsam: "Choose what to count: categories or sections",
         enCok: (n) => `A count can have at most ${n} sections`,

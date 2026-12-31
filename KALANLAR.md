@@ -102,7 +102,9 @@ En yenileri (panel 0.190.0–0.208.0, kasa 0.133.0–0.143.1) [devir/kontrol-lis
   okut ve taşı ama tamamlama. Mağaza'nın bir bölümünü say, bitir, sonra transferi tamamla. Sayımın onayında "Bu mal, sayılan bölümlerden sayılmadan önce mi
   çıktı?" en üstte çıkmalı, Onayla kapalı olmalı; "Evet" deyince ürünün toplamı raftaki adet kalmalı. Onayladıktan sonra Stok özeti raftaki adedi yazmalı.
 - **Okutmanın sesi (panel 0.203.0):** el terminalinde katalogda olmayan bir barkod okut: kalın hata sesi gelmeli. Kayıtlı ürünü okutunca tiz bip.
-- **Toplu fiyattan sonra etiket (panel 0.203.0):** iki üründe toplu fiyat değiştir: sonuçta "A4 etiket PDF'i" düğmesi çıkmalı, yalnız o ikisini basmalı.
+- **Toplu fiyattan sonra etiket (panel 0.203.0):** iki üründe toplu fiyat değiştir: sonuçta "Etiket PDF'i" düğmesi çıkmalı, yalnız o ikisini basmalı.
+- **Etiket yazıcısının rulosu (panel 0.208.0, mağazada denenecek):** bilgisayara bağlı etiket yazıcısında Katalog › Etiketler'den bir ürünü okut, "Etiket boyu"nda
+  yazıcıdaki rulonun ölçüsünü seç (listede yoksa "Kendi ölçünüz"), PDF'i %100 ölçekle bas: yazılar etiketin içinde kalmalı, barkodu kasanın okuyucusu okumalı.
 - **Asistanın tedarikçi kartları (panel 0.204.0, ana işletmede):** asistana "... tedarikçisinden bugün ... liralık mal aldık, faturası gelecek" yaz:
   kart açılmalı, tutarı bir kez daha sormalı, onaydan sonra Tedarikçiler'de o alım görünmeli. Borcu olan tedarikçiye ödeme yazdırınca kart kapanacak
   borçları tek tek göstermeli.
@@ -646,7 +648,7 @@ derleme, personel sızıntı). `tests/canli-yoklama.test.ts` yalnız Node 24'te 
   belge türünde de bir kez sayılır (testli).
 - Raf ve ürün etiketi (KP-52, 0.139.0) `docs/PERAKENDE-KATALOG.md` §9.10: Ürünler'den ya da mal kabulden A4 PDF, üç boy;
   barkodsuz ürüne mağaza içi kod. Kalan: mağazanın kendi yazıcısı ve etiket kâğıdıyla deneme baskısı (üç boy, kasadaki
-  okuyucuyla okutma). Rulo etiket yazıcısı istenirse ayrı iş.
+  okuyucuyla okutma). Rulo boyları, kendi ölçünüz ve Etiketler sayfası panelin 0.208.0'ında geldi; gerçek yazıcıda denenmedi.
 
 **Sıradaki:** yukarıdakiler bitince dalga 4'ün kalanları. Panel: `kontrol-hatirlatma-bildirimi`, `raporlar-disa-aktar`, `mudur-onay-haberi`, `yonetici-telefon-bildirimleri` (para),
 `icgoru-gider-sicramasi`, `karaoke-gelmedi` (para), `mudur-ekibe-hatirlatici`; asistan `as1-8-kalici-izin-hafiza`,

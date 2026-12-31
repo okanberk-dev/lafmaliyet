@@ -12,7 +12,7 @@ import { EmptyState } from "@/components/ui/misc";
 import { DEPO_AD_EN_COK, DEPO_EN_COK, DEPO_KOD_EN_COK, DEPO_NOT_EN_COK } from "@/lib/perakende/ic-depo";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { depoHataKodu, icDepoMetinleri, type DepoHataKodu } from "@/lib/perakende/ic-depo-metin";
-import { depoYolu } from "@/lib/perakende/magaza-ekranlari";
+import { bolumlerYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
 import { magazaDepoArsivle, magazaDepoGeriAl, magazaDepoKaydet } from "@/server/actions/magaza-depo";
@@ -196,7 +196,7 @@ export function DepoListesi({ sube, dil, depolar }: { sube: string; dil: SubeDil
                     </p>
                   </div>
                   <div className="flex max-w-full min-w-0 flex-wrap gap-2">
-                    <ButtonLink href={depoYolu(d.id)} variant="secondary" size="sm" data-depo-bolumleri={d.bolum}>
+                    <ButtonLink href={bolumlerYolu(d.id)} variant="secondary" size="sm" data-depo-bolumleri={d.bolum}>
                       <LayoutGrid size={14} aria-hidden="true" />
                       {depoBolumuMetinleri(dil).baglanti(d.bolum)}
                     </ButtonLink>

@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, sql } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
-import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, etiketKisalir, etiketYuzdesi, indirimdeMi, KOD_PARTISI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketBoyu, type EtiketHedefi, type EtiketIstegi, type KullanilanSiralar } from "@/lib/perakende/etiket";
+import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, etiketKisalir, etiketYuzdesi, indirimdeMi, KOD_PARTISI, RULO_BOYLARI, sonrakiMagazaIci, yazilabilir, type Etiket, type EtiketBoyu, type EtiketHedefi, type EtiketIstegi, type KullanilanSiralar, type RuloBoyu } from "@/lib/perakende/etiket";
 import { etiketBirimi } from "@/lib/perakende/etiket-metin";
 import { yaziEni } from "@/lib/perakende/etiket-yazi";
 import { magazaHata } from "@/lib/perakende/hata-metin";
@@ -37,7 +37,8 @@ async function etiketKapisi(db: DB, kisi: KatalogKisisi, subeId: string, yazim: 
 }
 
 /**
- * Hedefin etiketi basılacak ürünleri (ad sırasında) ve mal kabulde ürün başına kabul edilen adet. Arşivdekiler ve fiyatı 0
+ * Hedefin etiketi basılacak ürünleri (ad sırasında) ve hedefin ürün başına adedi: mal kabulde kabul edilen, Etiketler
+ * sayfasının listesinde yazılan kopya; öbür hedeflerde null. Arşivdekiler ve fiyatı 0
  * olanlar basılmaz, ayrı döner: 0 geçerli bir fiyat değil, kasa da o ürünü almaz (src/lib/perakende/kasa-menu.ts)
  */
 async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, hedef: EtiketHedefi): Promise<{ urunler: Satir[]; fiyatsiz: Satir[]; arsiv: number; adet: Map<number, number> | null }> {
@@ -49,6 +50,9 @@ async function hedefUrunleri(db: DB, kisi: KatalogKisisi, sube: KatalogSubesi, h
     if (b.durum === "iptal") throw new UserError(ETIKET_URUN_YOK);
     adet = new Map((await belgeGetir(kisi, b.id, db)).satirlar.filter((x) => x.sayilan > 0).map((x) => [x.urunId, Math.ceil(x.sayilan)]));
     if (!adet.size) throw new UserError(ETIKET_URUN_YOK);
+    secim = { ids: [...adet.keys()] };
+  } else if ("kalemler" in hedef) {
+    adet = new Map(hedef.kalemler.map((x) => [x.id, x.kopya]));
     secim = { ids: [...adet.keys()] };
   } else secim = hedef as TopluSecim;
   let satirlar: Satir[];
@@ -101,26 +105,30 @@ export interface EtiketOzeti {
   satisDisi: number;
   /** Basılacakların indirimde olanları: eski fiyatı üstü çizili yazılabilir */
   indirimli: number;
-  /** Mal kabulden açıldıysa kabul edilen toplam adet; öbür hedeflerde null */
+  /** Hedefin toplam adedi: mal kabulde kabul edilen, listede yazılan kopyalar; öbür hedeflerde null */
   adet: number | null;
   /** Hangi boyda neden çizilemediğini ekran aynı kuralla hesaplar (cizilmemeNedeni) */
   sorunlar: EtiketSorunu[];
+  /** Önizlemenin etiketleri: ilk ürününki ve (varsa) indirimdeki ilk ürünün eski fiyatlısı; ekran PDF'in yerleşimiyle çizer */
+  ornek: { olagan: Etiket; indirimli: Etiket | null } | null;
 }
 
 const toplami = (m: Iterable<number>) => [...m].reduce((t, x) => t + x, 0);
 
-/** Etiket penceresinin özeti (yazım yok) */
-export async function etiketOzeti(kisi: KatalogKisisi, subeId: string, hedef: EtiketHedefi, db: DB = getDb()): Promise<EtiketOzeti> {
+/** Etiket penceresinin özeti (yazım yok). `kendi`: mağazanın yazdığı rulo boyu; sığmayanlar o boy için de bakılır */
+export async function etiketOzeti(kisi: KatalogKisisi, subeId: string, hedef: EtiketHedefi, db: DB = getDb(), kendi: RuloBoyu | null = null): Promise<EtiketOzeti> {
   const sube = await etiketKapisi(db, kisi, subeId, false);
   const { urunler, fiyatsiz, arsiv, adet } = await hedefUrunleri(db, kisi, sube, hedef);
   const sorunlar: EtiketSorunu[] = [];
+  const boylar = [...new Set<EtiketBoyu>([...ETIKET_BOYLARI, ...RULO_BOYLARI, ...(kendi ? [kendi] : [])])];
   for (const u of urunler) {
     const etiket = urunEtiketi(u, sube);
     const { nitelik } = etiket;
     const karakter = !yazilabilir(u.ad) || !yazilabilir(nitelik);
-    const kisalan = ETIKET_BOYLARI.filter((b) => etiketKisalir(etiket, b, yaziEni));
-    if (karakter || kisalan.length || ETIKET_BOYLARI.some((b) => cizilmemeNedeni(u.barkod, b) !== null)) sorunlar.push({ id: u.id, ad: u.ad, nitelik, barkod: u.barkod, karakter, kisalan });
+    const kisalan = boylar.filter((b) => etiketKisalir(etiket, b, yaziEni));
+    if (karakter || kisalan.length || boylar.some((b) => cizilmemeNedeni(u.barkod, b) !== null)) sorunlar.push({ id: u.id, ad: u.ad, nitelik, barkod: u.barkod, karakter, kisalan });
   }
+  const indirimli = urunler.find(indirimdeMi);
   return {
     urun: urunler.length,
     arsiv,
@@ -129,6 +137,7 @@ export async function etiketOzeti(kisi: KatalogKisisi, subeId: string, hedef: Et
     indirimli: urunler.filter(indirimdeMi).length,
     adet: adet ? toplami(urunler.map((u) => adet.get(u.id) ?? 0)) : null,
     sorunlar,
+    ornek: urunler.length ? { olagan: urunEtiketi(urunler[0], sube), indirimli: indirimli ? urunEtiketi(indirimli, sube, true) : null } : null,
   };
 }
 

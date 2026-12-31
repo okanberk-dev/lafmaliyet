@@ -30,6 +30,7 @@ import {
   MicVocal,
   Package,
   PackageMinus,
+  Printer,
   PackagePlus,
   Percent,
   Plug,
@@ -56,19 +57,18 @@ import { canOpenFor, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 import type { Role } from "@/lib/constants";
 import { anaParaBiriminde, ekranParadaAcik } from "@/lib/ekran-para";
 import {
-  depoEkraniAcik,
-  depoEkraniMi,
   MAGAZA_BOLUMLER_ARASI_YOLU,
   MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
+  MAGAZA_ETIKET_YOLU,
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_SAYIM_YOLU,
   MAGAZA_STOK_CIKISI_YOLU,
   MAGAZA_STOK_YOLU,
   MAGAZA_URUN_BUL_YOLU,
   MAGAZA_URUNLER_YOLU,
-  magazaEkraniAcik,
+  magazaEkraniGorunur,
   magazaEkraniMi,
 } from "@/lib/perakende/magaza-ekranlari";
 import type { Dil } from "@/lib/dil";
@@ -436,6 +436,7 @@ export const NAV_TREE: NavNode[] = [
       // "Tümü"de yok. Ürünler katalog.yonet (yönetici, müdür), Ürün bul katalog.yonet ya da stok.say (personel de)
       { id: "magaza-urunler", label: E.urunler, href: MAGAZA_URUNLER_YOLU, roles: ["admin", "manager"] },
       { id: "magaza-urun-bul", label: E.urunBul, href: MAGAZA_URUN_BUL_YOLU, roles: ["admin", "manager", "staff"] },
+      { id: "magaza-etiket", label: E.etiketler, href: MAGAZA_ETIKET_YOLU, roles: ["admin", "manager"] },
     ],
   },
   {
@@ -449,8 +450,7 @@ export const NAV_TREE: NavNode[] = [
       { id: "tutarlilik", label: E.tutarlilik, href: "/panel/tutarlilik", roles: ["admin"] },
       // Mağazanın sayımı (KP-48a): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
       // "Tümü"de yok, Stok sekmelerine de girmez (treeTabs)
-      // Mağaza'nın bölümleri menüde yok, sayım listesinden açılır: Sayım seçili görünür
-      { id: "magaza-sayim", label: E.sayim, href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"], match: [MAGAZA_BOLUMLER_YOLU] },
+      { id: "magaza-sayim", label: E.sayim, href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
       // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bunlar ve Stok özeti
       { id: "magaza-mal-kabul", label: E.malKabul, href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
       { id: "magaza-stok-cikisi", label: E.stokCikisi, href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
@@ -465,6 +465,8 @@ export const NAV_TREE: NavNode[] = [
       },
       // Stok özeti (KP-24a): kasanın son bildirdiği stok; stok.onay (yönetici, müdür), personel açmaz (kör sayım)
       { id: "magaza-stok", label: E.stokOzeti, href: MAGAZA_STOK_YOLU, roles: ["admin", "manager"] },
+      // Bölümler: Mağaza'nın ve depoların bölümleri, üç boyutlu görünümle; İç depolar kapalıyken de açık (Mağaza'nınkiler)
+      { id: "magaza-bolumler", label: E.bolumler, href: MAGAZA_BOLUMLER_YOLU, roles: ["admin", "manager"] },
       { id: "magaza-depolar", label: E.depolar, href: MAGAZA_DEPOLAR_YOLU, roles: ["admin", "manager"] },
     ],
   },
@@ -614,8 +616,8 @@ export const FEATURE_SCREENS: readonly { href: string; any: readonly BranchFeatu
  */
 export function screenFeatureOn(href: string, on?: readonly BranchFeature[], tip?: SubeTipi | null, para?: string | null): boolean {
   // Mağaza ekranları (KP-48a) yalnız tek perakende şubesinde, stok açıkken; tip ya da özellik verilmezse (Tümü, Yardım,
-  // asistanın listesi) yok. Depolar ve Depo transferi ayrıca İç depolar özelliğini ister
-  if (magazaEkraniMi(href)) return (depoEkraniMi(href) ? depoEkraniAcik(on, tip) : magazaEkraniAcik(on, tip)) && ekranParadaAcik(href, para, tip);
+  // asistanın listesi) yok. Depolar ve Depo transferi ayrıca İç depolar, Etiketler etiket özelliğini ister
+  if (magazaEkraniMi(href)) return magazaEkraniGorunur(href, on, tip) && ekranParadaAcik(href, para, tip);
   if (!ekranTipteAcik(href, tip)) return false;
   // Tip para biriminin sınıfına da girer (KP-56): Bugün yabancı para birimli mağazada parasız, açık
   if (!ekranParadaAcik(href, para, tip)) return false;
@@ -867,10 +869,12 @@ export const MAGAZA_PALETI: readonly NavItem[] = [
   { href: MAGAZA_DEPO_TRANSFERI_YOLU, label: E.depoTransferi, icon: ArrowLeftRight, roles: ["admin", "manager", "staff"], keywords: "mağaza depo transferi aktar taşı arka depo raf" },
   // Stok özeti (KP-24a): yalnız stok.onay
   { href: MAGAZA_STOK_YOLU, label: E.stokOzeti, icon: Boxes, roles: ["admin", "manager"], keywords: "mağaza stok özeti kalan tükenen eksi bakiye son sayım değer" },
+  { href: MAGAZA_BOLUMLER_YOLU, label: E.bolumler, icon: LayoutGrid, roles: ["admin", "manager"], keywords: "mağaza bölümler raf koridor depo bölümü 3d üç boyutlu görünüm plan" },
   { href: MAGAZA_DEPOLAR_YOLU, label: E.depolar, icon: Warehouse, roles: ["admin", "manager"], keywords: "mağaza depolar iç depo arka depo yer arşiv" },
   // Ürünler ve Ürün bul (KP-23)
   { href: MAGAZA_URUNLER_YOLU, label: E.urunler, icon: Tags, roles: ["admin", "manager"], keywords: "mağaza katalog ürün fiyat indirim barkod kategori vergi kodu toplu" },
   { href: MAGAZA_URUN_BUL_YOLU, label: E.urunBul, icon: ScanSearch, roles: ["admin", "manager", "staff"], keywords: "mağaza ürün bul fiyat stok renk ebat çeşit barkod okut raf" },
+  { href: MAGAZA_ETIKET_YOLU, label: E.etiketler, icon: Printer, roles: ["admin", "manager"], keywords: "mağaza etiket bas yazdır raf etiketi ürün etiketi barkod rulo a4 fiyat" },
 ];
 
 /** Komut paletinin ekranları: menü grupları, alt satır ve (kapı açıksa) mağaza ekranları, bu sırayla */
@@ -995,11 +999,13 @@ const SHORT_TITLES: Record<string, string> = {
   [MAGAZA_STOK_CIKISI_YOLU]: E.stokCikisi,
   [MAGAZA_STOK_YOLU]: E.stokOzeti,
   // İç depolar ve depo transferi
+  [MAGAZA_BOLUMLER_YOLU]: E.bolumler,
   [MAGAZA_DEPOLAR_YOLU]: E.depolar,
   [MAGAZA_DEPO_TRANSFERI_YOLU]: E.depoTransferi,
   // Mağazanın Ürünler ve Ürün bul ekranları (KP-23)
   [MAGAZA_URUNLER_YOLU]: E.urunler,
   [MAGAZA_URUN_BUL_YOLU]: E.urunBul,
+  [MAGAZA_ETIKET_YOLU]: E.etiketler,
   // Stok sayımı'nın alt ekranı (yalnız Marina; docs/STOK-TAHMINI.md)
   "/panel/sayim/tahmini": E.tahminiStok,
   "/panel/tutarlilik": E.tutarlilik,

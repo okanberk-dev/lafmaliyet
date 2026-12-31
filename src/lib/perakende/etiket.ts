@@ -1,5 +1,5 @@
 /**
- * Raf ve ürün etiketinin saf kuralları (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): A4 etiket kâğıtlarının ölçüleri, barkodun
+ * Raf ve ürün etiketinin saf kuralları (KP-52; docs/PERAKENDE-KATALOG.md › Etiket): etiket kâğıtlarının ölçüleri (A4 ve rulo), barkodun
  * hangi simgeyle çizileceği ve çizgileri, mağaza içi kod, etiketin içindeki yerleşim ve sayfalara dağılımı. PDF'i
  * src/server/perakende/etiket-pdf.ts bu yerleşimden çizer; ekran (src/components/magaza/etiket-penceresi.tsx) aynı kuralla
  * sayfa sayısını ve çizilemeyen barkodları önceden söyler.
@@ -15,8 +15,38 @@ import { gs1SaglamaHanesi, gs1Tutar, upcEKarsiligi } from "../gs1";
 
 // ---------------------------------------------------------------- Kâğıtlar
 
+/** A4 etiket kâğıtları */
 export const ETIKET_BOYLARI = ["kucuk", "orta", "raf"] as const;
-export type EtiketBoyu = (typeof ETIKET_BOYLARI)[number];
+export type A4Boyu = (typeof ETIKET_BOYLARI)[number];
+/** Etiket yazıcısının rulosu, genişlik x yükseklik (mm): hazır boylardan biri ya da mağazanın yazdığı ("70x50"); `ruloOlcusu` denetler */
+export type RuloBoyu = `${number}x${number}`;
+export type EtiketBoyu = A4Boyu | RuloBoyu;
+
+/** Hazır rulo boyları ve kendi yazılan boyun sınırları (mm, tam sayı): kasanın etiket yazıcısınınkilerle aynı */
+export const RULO_BOYLARI = ["40x30", "50x30", "58x40", "60x40"] as const satisfies readonly RuloBoyu[];
+export const RULO_SINIRI = { enEnAz: 30, enEnCok: 104, boyEnAz: 25, boyEnCok: 100 } as const;
+
+/** Rulo boyunun ölçüsü (mm); A4 boyuysa, okunamıyorsa ya da sınırın dışındaysa null */
+export function ruloOlcusu(boy: unknown): { en: number; boy: number } | null {
+  const m = typeof boy === "string" ? /^([1-9]\d{1,2})x([1-9]\d{1,2})$/.exec(boy) : null;
+  if (!m) return null;
+  const [en, yukseklik] = [Number(m[1]), Number(m[2])];
+  const { enEnAz, enEnCok, boyEnAz, boyEnCok } = RULO_SINIRI;
+  return en >= enEnAz && en <= enEnCok && yukseklik >= boyEnAz && yukseklik <= boyEnCok ? { en, boy: yukseklik } : null;
+}
+
+/** İki kutuya yazılan ölçü: uygunsa boy, değilse hangi kutunun hatalı olduğu */
+export function ruloYazimi(yazilan: { en: string; boy: string }): { boy: RuloBoyu | null; hatali: { en: boolean; boy: boolean } } {
+  const [en, boy] = [yazilan.en.trim(), yazilan.boy.trim()];
+  return { boy: ruloOlcusu(`${en}x${boy}`) ? (`${en}x${boy}` as RuloBoyu) : null, hatali: { en: !ruloOlcusu(`${en}x50`), boy: !ruloOlcusu(`50x${boy}`) } };
+}
+
+export const a4Mu = (boy: EtiketBoyu): boy is A4Boyu => (ETIKET_BOYLARI as readonly string[]).includes(boy);
+
+/** İstemciden ya da tarayıcının hafızasından gelen boy; tanınmıyorsa null */
+export function etiketBoyuOku(v: unknown): EtiketBoyu | null {
+  return ETIKET_BOYLARI.find((b) => b === v) ?? (ruloOlcusu(v) ? (v as RuloBoyu) : null);
+}
 
 /** Etiket kâğıdı (mm): A4'te sütun × satır, ilk etiketin sol üst köşesi ve iki etiket arası adım */
 export interface EtiketKagidi {
@@ -31,13 +61,28 @@ export interface EtiketKagidi {
 }
 
 /** Yaygın üç A4 kâğıdı: 65'li (ürün), 21'li (ürün ve küçük raf), 14'lü (raf) */
-export const ETIKET_KAGITLARI: Readonly<Record<EtiketBoyu, EtiketKagidi>> = {
+export const ETIKET_KAGITLARI: Readonly<Record<A4Boyu, EtiketKagidi>> = {
   kucuk: { en: 38.1, boy: 21.2, sutun: 5, satir: 13, sol: 4.72, ust: 10.7, adimX: 40.64, adimY: 21.2 },
   orta: { en: 63.5, boy: 38.1, sutun: 3, satir: 7, sol: 7.21, ust: 15.15, adimX: 66.04, adimY: 38.1 },
   raf: { en: 99.1, boy: 38.1, sutun: 2, satir: 7, sol: 4.65, ust: 15.15, adimX: 101.6, adimY: 38.1 },
 };
 
 export const A4_MM = { en: 210, boy: 297 } as const;
+
+/** Boyun kâğıdı; ruloda her etiket kendi sayfasıdır */
+export function etiketKagidi(boy: EtiketBoyu): EtiketKagidi {
+  if (a4Mu(boy)) return ETIKET_KAGITLARI[boy];
+  const o = ruloOlcusu(boy);
+  // dil-sabit: iç denetim; ekrana çıkmaz (boy `etiketBoyuOku`dan geçer)
+  if (!o) throw new Error("Etiket boyu geçersiz");
+  return { ...o, sutun: 1, satir: 1, sol: 0, ust: 0, adimX: o.en, adimY: o.boy };
+}
+
+/** PDF sayfasının ölçüsü (mm): A4 ya da rulodaki etiketin kendisi */
+export function sayfaOlcusu(boy: EtiketBoyu): { en: number; boy: number } {
+  return a4Mu(boy) ? A4_MM : { en: etiketKagidi(boy).en, boy: etiketKagidi(boy).boy };
+}
+
 /** Milimetreden puntoya */
 export const mm = (v: number) => (v * 72) / 25.4;
 
@@ -49,7 +94,7 @@ export const ETIKET_EN_COK = 5000;
 export const KOPYA_EN_COK = 100;
 
 export function sayfadaEtiket(boy: EtiketBoyu): number {
-  const k = ETIKET_KAGITLARI[boy];
+  const k = etiketKagidi(boy);
   return k.sutun * k.satir;
 }
 
@@ -60,7 +105,7 @@ export function sayfaSayisi(etiket: number, boy: EtiketBoyu, baslangic = 1): num
 
 /** Sıradaki etiketin sayfası ve sol üst köşesi (punto; y sayfanın üstünden) */
 export function etiketinYeri(sira: number, boy: EtiketBoyu, baslangic = 1): { sayfa: number; x: number; y: number } {
-  const k = ETIKET_KAGITLARI[boy];
+  const k = etiketKagidi(boy);
   const n = sira + baslangic - 1;
   const goz = n % (k.sutun * k.satir);
   return { sayfa: Math.floor(n / (k.sutun * k.satir)), x: mm(k.sol + (goz % k.sutun) * k.adimX), y: mm(k.ust + Math.floor(goz / k.sutun) * k.adimY) };
@@ -68,12 +113,19 @@ export function etiketinYeri(sira: number, boy: EtiketBoyu, baslangic = 1): { sa
 
 // ---------------------------------------------------------------- İstek
 
-export type EtiketHedefi = { ids: number[] } | { suzgec: { arama?: string; kategori?: string; durum?: string } } | { belge: number };
+export type EtiketHedefi = { ids: number[] } | { suzgec: { arama?: string; kategori?: string; durum?: string } } | { belge: number } | { kalemler: EtiketKalemi[] };
+/** Etiketler sayfasının listesindeki ürün ve kopyası */
+export interface EtiketKalemi {
+  id: number;
+  kopya: number;
+}
+/** Etiketler sayfasının listesinde en çok bu kadar ürün: fazlası Ürünler'den süzülerek basılır */
+export const KALEM_EN_COK = 200;
 
 export interface EtiketIstegi {
   hedef: EtiketHedefi;
   boy: EtiketBoyu;
-  /** Ürün başına kopya; `adet`: mal kabuldeki adet kadar (yalnız `belge` hedefinde) */
+  /** Ürün başına kopya; `adet`: hedefin kendi adedi kadar (mal kabuldeki adet, listede ürünün yanına yazılan kopya) */
   kopya: number | "adet";
   /** İlk etiketin sayfadaki sırası (yarım kalan kâğıt) */
   baslangic: number;
@@ -86,10 +138,19 @@ const tamSayi = (v: unknown, enCok: number): v is number => typeof v === "number
 /** İstemciden gelen hedef; biçimi tutmazsa null */
 export function etiketHedefiOku(v: unknown): EtiketHedefi | null {
   if (!v || typeof v !== "object") return null;
-  const x = v as { ids?: unknown; suzgec?: unknown; belge?: unknown };
+  const x = v as { ids?: unknown; suzgec?: unknown; belge?: unknown; kalemler?: unknown };
   if (Array.isArray(x.ids)) {
     const ids = x.ids.filter((n): n is number => tamSayi(n, 2_147_483_647));
     return ids.length ? { ids } : null;
+  }
+  if (x.kalemler !== undefined) {
+    if (!Array.isArray(x.kalemler) || !x.kalemler.length || x.kalemler.length > KALEM_EN_COK) return null;
+    const kalemler = new Map<number, number>();
+    for (const k of x.kalemler as ({ id?: unknown; kopya?: unknown } | null)[]) {
+      if (!tamSayi(k?.id, 2_147_483_647) || !tamSayi(k?.kopya, KOPYA_EN_COK) || kalemler.has(k.id as number)) return null;
+      kalemler.set(k.id as number, k.kopya as number);
+    }
+    return { kalemler: [...kalemler].map(([id, kopya]) => ({ id, kopya })) };
   }
   if (x.belge !== undefined) return tamSayi(x.belge, 2_147_483_647) ? { belge: x.belge } : null;
   if (!x.suzgec || typeof x.suzgec !== "object") return null;
@@ -103,9 +164,9 @@ export function etiketIstegiOku(v: unknown): EtiketIstegi | null {
   if (!v || typeof v !== "object") return null;
   const x = v as { hedef?: unknown; boy?: unknown; kopya?: unknown; baslangic?: unknown; indirim?: unknown };
   const hedef = etiketHedefiOku(x.hedef);
-  const boy = ETIKET_BOYLARI.find((b) => b === x.boy);
+  const boy = etiketBoyuOku(x.boy);
   if (!hedef || !boy) return null;
-  if (x.kopya === "adet" ? !("belge" in hedef) : !tamSayi(x.kopya, KOPYA_EN_COK)) return null;
+  if (x.kopya === "adet" ? !("belge" in hedef || "kalemler" in hedef) : "kalemler" in hedef || !tamSayi(x.kopya, KOPYA_EN_COK)) return null;
   if (!tamSayi(x.baslangic, sayfadaEtiket(boy))) return null;
   if (x.indirim !== undefined && typeof x.indirim !== "boolean") return null;
   return { hedef, boy, kopya: x.kopya as number | "adet", baslangic: x.baslangic, ...(x.indirim ? { indirim: true as const } : {}) };
@@ -256,11 +317,13 @@ const upcEMi = (kod: string) => kod.length === 8 && upcEKarsiligi(kod) !== null;
 
 /** Çizginin (modülün) genişlikleri, punto: 600 nokta/inç yazıcının tam noktaları (0,34, 0,30 ve 0,25 mm); sığanın en büyüğü seçilir */
 const MODUL_GENISLIKLERI = [0.96, 0.84, 0.72] as const;
+/** Etiket yazıcısında (203 nokta/inç, milimetrede 8 nokta) tam 3 ve 2 nokta: 0,375 ve 0,25 mm. 300 nokta/inçte 0,25 mm 3 noktadır */
+const RULO_MODULLERI = [mm(0.375), mm(0.25)] as const;
 
 /** Barkodun etiketteki modül genişliği (sessiz alanlarıyla sığan en büyük); en ince çizgiyle de sığmıyorsa null */
 export function modulGenisligi(c: BarkodCizimi, boy: EtiketBoyu): number | null {
   const n = c.moduller.length + c.sessiz[0] + c.sessiz[1];
-  return MODUL_GENISLIKLERI.find((g) => n * g <= DUZEN[boy].barkod.en) ?? null;
+  return (a4Mu(boy) ? MODUL_GENISLIKLERI : RULO_MODULLERI).find((g) => n * g <= duzenOf(boy).barkod.en + 1e-6) ?? null;
 }
 
 /** Barkodun bu etikette çizilmeme nedeni; çiziliyorsa null */
@@ -343,8 +406,13 @@ export function satirlaraBol(metin: string, enCok: number, satir: number, en: (m
     if (en(kalan) <= enCok) return [...out, kalan];
     if (out.length === satir - 1) return [...out, ortadanKisalt(kalan, enCok, en)];
     const harfler = [...kalan];
-    let n = harfler.length - 1;
-    while (n > 1 && en(harfler.slice(0, n).join("")) > enCok) n--;
+    // Satıra sığan en uzun baş (en az bir harf). Uzadıkça genişler: ikiye bölerek aranır (özet binlerce ürünü her boyda böler)
+    let n = 1;
+    for (let ust = harfler.length - 1; n < ust; ) {
+      const orta = Math.ceil((n + ust) / 2);
+      if (en(harfler.slice(0, orta).join("")) <= enCok) n = orta;
+      else ust = orta - 1;
+    }
     // Satırın sonu sözcüğün ortasındaysa önceki boşluğa dön; satırda boşluk yoksa harften böl
     let kes = n;
     if (harfler[n] !== " ") {
@@ -399,7 +467,7 @@ interface Duzen {
   barkod: { x: number; y: number; en: number; boy: number; yazi: number };
 }
 
-const DUZEN: Readonly<Record<EtiketBoyu, Duzen>> = {
+const DUZEN: Readonly<Record<A4Boyu, Duzen>> = {
   kucuk: {
     kenar: 4,
     ad: { boy: 6, enAz: 5, aralik: 6.8, satir: 2 },
@@ -429,13 +497,52 @@ const DUZEN: Readonly<Record<EtiketBoyu, Duzen>> = {
   },
 };
 
+const arasinda = (v: number, enAz: number, enCok: number) => Math.min(enCok, Math.max(enAz, v));
+
+/**
+ * Rulodaki etiketin düzeni ölçüsünden: üstte ad, altında nitelik, sonra büyük fiyat, en altta barkod ve haneleri. Yazılar etiketin
+ * ölçüsüyle büyür ve 6 puntonun altına inmez (etiket yazıcısı küçüğünü okunaksız basar); barkodun alanı iki yandan yarım
+ * milimetre dışında etiketin tamamıdır (30 mm'lik ruloya EAN-13 sessiz alanıyla sığsın)
+ */
+function ruloDuzeni(boy: RuloBoyu): Duzen {
+  const k = etiketKagidi(boy);
+  const [en, yukseklik] = [mm(k.en), mm(k.boy)];
+  const kenar = mm(1.5);
+  const ic = en - 2 * kenar;
+  const hane = arasinda(Math.min(yukseklik * 0.065, en * 0.06), 6, 9);
+  const cubuk = arasinda(yukseklik * 0.26, mm(6.5), mm(20));
+  const cubukY = yukseklik - mm(1.2) - hane * 0.95 - cubuk;
+  const fiyat = arasinda(yukseklik * 0.165, 11, 40);
+  // Virgülün kuyruğu (yazının 0,21'i) çubuklara değmez
+  const fiyatY = cubukY - fiyat * 0.21 - mm(0.4);
+  const nitelik = arasinda(Math.min(yukseklik * 0.075, en * 0.055), 6, 12);
+  const nitelikY = fiyatY - fiyat * HARF_BOYU - nitelik * 0.21 - mm(0.7);
+  const ad = arasinda(Math.min(yukseklik * 0.095, en * 0.085), 7, 16);
+  const aralik = ad * 1.17;
+  // Adın satırları niteliğin üstünde kalan yere: ilk satırın tabanı kenar + 0,9 yazı, son satırın kuyruğu 0,21 yazı
+  const yer = nitelikY - nitelik * 0.95 - kenar - ad * 1.11;
+  return {
+    kenar,
+    ad: { boy: ad, enAz: Math.max(6, ad * 0.7), aralik, satir: arasinda(1 + Math.floor(yer / aralik), 1, 4) },
+    nitelik: { boy: nitelik, y: nitelikY },
+    sik: null,
+    fiyat: { boy: fiyat, y: fiyatY, en: ic, birimliEn: ic, sag: false },
+    eski: { boy: fiyat * 0.6, enAz: 6, y: null, ara: mm(1.5), yuzde: Math.max(6, fiyat * 0.5) },
+    barkod: { x: mm(0.5), y: cubukY, en: en - mm(1), boy: cubuk, yazi: hane },
+  };
+}
+
+const duzenOf = (boy: EtiketBoyu): Duzen => (a4Mu(boy) ? DUZEN[boy] : ruloDuzeni(boy));
+
 /** Birimin yazısı fiyatınkinin bu kadarı; araları fiyatın yazısının dörtte biri */
 const BIRIM_ORANI = 0.65;
 const BIRIM_ARASI = 0.25;
 
 /** 600 nokta/inç yazıcının noktası (punto): çubuklar tam noktadan başlar */
 const NOKTA = 0.12;
-const noktaya = (v: number) => Math.round(v / NOKTA) * NOKTA;
+/** 203 nokta/inç etiket yazıcısının noktası (punto) */
+const RULO_NOKTASI = mm(0.125);
+const noktaya = (v: number, nokta: number) => Math.round(v / nokta) * nokta;
 
 /** Adın yazısı sığana dek bu adımla küçülür (punto) */
 const AD_ADIMI = 0.5;
@@ -450,8 +557,8 @@ const ESKI_ORANI = 0.7;
 
 /** Barkodun üstündeki yazılar (fiyat, birim, eski fiyat, ad, nitelik) ve adın ya da niteliğin "…" ile kısalıp kısalmadığı */
 function ustYazilar(e: Etiket, boy: EtiketBoyu, olc: Olcer): { yazilar: (Yazi | Dolgu)[]; kisaldi: boolean } {
-  const d = DUZEN[boy];
-  const enTam = mm(ETIKET_KAGITLARI[boy].en);
+  const d = duzenOf(boy);
+  const enTam = mm(etiketKagidi(boy).en);
   const yazilar: (Yazi | Dolgu)[] = [];
   const adEni = enTam - 2 * d.kenar;
   const yaz = (metin: string, x: number, y: number, buyukluk: number, kalin = false) => {
@@ -463,7 +570,10 @@ function ustYazilar(e: Etiket, boy: EtiketBoyu, olc: Olcer): { yazilar: (Yazi | 
   const birimEni = (b: number) => (birim ? b * BIRIM_ARASI + olc(birim, false, b * BIRIM_ORANI) : 0);
   const fiyatEniOf = (b: number) => olc(fiyat, true, b) + birimEni(b);
   // Eski fiyat aynı satırdaysa en küçük yazısının yeri satış fiyatından ayrılır
-  const eski = e.eskiFiyat ? etiketMetni(e.eskiFiyat) : "";
+  const eskiYazisi = e.eskiFiyat ? etiketMetni(e.eskiFiyat) : "";
+  // Dar ruloda ikisine yer yoksa yalnız satış fiyatı yazar: eskisi onu kendinden küçük bırakmaz
+  const eskiSigar = a4Mu(boy) || (d.fiyat.boy * (adEni - d.eski.ara - olc(eskiYazisi, false, d.eski.enAz))) / Math.max(1, fiyatEniOf(d.fiyat.boy)) >= d.eski.enAz / ESKI_ORANI;
+  const eski = eskiSigar ? eskiYazisi : "";
   const yanda = !!eski && d.eski.y === null;
   const fiyatYeri = birim ? d.fiyat.birimliEn : d.fiyat.en;
   const fiyatEnCok = yanda ? Math.min(fiyatYeri, adEni - d.eski.ara - olc(eski, false, d.eski.enAz)) : fiyatYeri;
@@ -527,7 +637,7 @@ export function etiketKisalir(e: Etiket, boy: EtiketBoyu, olc: Olcer): boolean {
  * noktasına oturur. Çizilemeyen barkodun yerinde kod yalnız yazıyla durur
  */
 export function etiketYerlesimi(e: Etiket, boy: EtiketBoyu, olc: Olcer, kose = 0): Cizgi[] {
-  const d = DUZEN[boy];
+  const d = duzenOf(boy);
   const out: Cizgi[] = ustYazilar(e, boy, olc).yazilar;
   if (!e.barkod) return out;
   const b = d.barkod;
@@ -541,7 +651,7 @@ export function etiketYerlesimi(e: Etiket, boy: EtiketBoyu, olc: Olcer, kose = 0
     return out;
   }
   const toplam = (c.moduller.length + c.sessiz[0] + c.sessiz[1]) * modul;
-  const x0 = noktaya(kose + b.x + (b.en - toplam) / 2 + c.sessiz[0] * modul) - kose;
+  const x0 = noktaya(kose + b.x + (b.en - toplam) / 2 + c.sessiz[0] * modul, a4Mu(boy) ? NOKTA : RULO_NOKTASI) - kose;
   const eanMi = c.simge === "ean_13" || c.simge === "ean_8";
   const orta = c.moduller.length / 2;
   for (const m of c.moduller.matchAll(/1+/g)) {

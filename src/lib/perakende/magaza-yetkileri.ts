@@ -29,6 +29,7 @@ import {
   MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
+  MAGAZA_ETIKET_YOLU,
   MAGAZA_ICE_AKTAR_YOLU,
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_SAYIM_YOLU,
@@ -162,6 +163,8 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yetenek: ["stok.say"],
     eylemler: ["magazaUrunBul", "magazaUrunKarti", "magazaUrunAdlaBul"],
   },
+  // KP-52: yalnız Raf ve ürün etiketi özelliği açıkken; ürünü Ürün bul'un eylemleriyle arar
+  { id: "etiketler", tur: "ekran", ad: "Etiketler: okut ya da bul, kaç etiket, bas", yol: MAGAZA_ETIKET_YOLU, yetenek: ["katalog.yonet"] },
   {
     // KP-24a: kasanın son stok özeti (kalan, tükenen, eksiye düşen, son sayım); para değeri yalnız yöneticide ("deger" satırı)
     id: "stok",
@@ -172,9 +175,9 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { yonetici: "değerle", mudur: "değersiz" },
   },
   { id: "depolar", tur: "ekran", ad: "Depolar: liste, yeni depo, arşiv", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepolariListele"] },
-  { id: "magaza-bolumleri", tur: "ekran", ad: "Mağazanın bölümleri: liste, son sayım, ürün ve adet", yol: MAGAZA_BOLUMLER_YOLU, yetenek: ["stok.onay"] },
+  { id: "magaza-bolumleri", tur: "ekran", ad: "Bölümler: üç boyutlu görünüm; mağazanın bölümleri, son sayım, ürün ve adet", yol: MAGAZA_BOLUMLER_YOLU, yetenek: ["stok.onay"] },
   { id: "sayim-topla", tur: "ekran", ad: "Önceki sayımları toplama: bölümler ve toplam, stoğu toplama getirmek", yol: sayimToplaYolu(), yetenek: ["stok.onay"], eylemler: ["sayimToplamasiOnizle", "sayimlariTopla"] },
-  { id: "depo-bolumleri", tur: "ekran", ad: "Deponun bölümleri: liste, ürün ve adet", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumleriListele"] },
+  { id: "depo-bolumleri", tur: "ekran", ad: "Bölümler: deponun bölümleri, ürün ve adet", yol: MAGAZA_BOLUMLER_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumleriListele"] },
   {
     // Karar 5: mağazanın Bugün'ü (src/app/panel/bugun/today-magaza.tsx; yabancı para birimli mağazada da açık, parasız)
     id: "bugun",
@@ -209,6 +212,7 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yetenek: ["stok.onay"],
     eylemler: ["stokSayiminiOnayla", "stokSayimBelgesiniYanitla", "stokSaymayaDevam", "stokIptalOzeti", "stokBelgesiniIptalEt", "stokBelgesiniGeriCek"],
   },
+  { id: "sayim-sil", tur: "eylem", ad: "Biten sayımı sil, 30 gün içinde geri al", yetenek: ["stok.onay"], yalnizYonetici: true, eylemler: ["stokSayiminiSil", "stokSayiminiGeriAl"], not: { yonetici: "yalnız asıl yönetici" } },
   {
     id: "dosyadan-acilis",
     tur: "eylem",

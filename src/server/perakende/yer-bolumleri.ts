@@ -159,6 +159,30 @@ export async function magazaBolumleriniListele(kisi: StokKisisi, subeId: string,
   };
 }
 
+/** Bölümler ekranının yerleri: Mağaza (id ve ad null), sonra depolar ada göre; `bolum` arşivde olmayan bölüm sayısı */
+export interface BolumYeri {
+  id: Yer;
+  ad: string | null;
+  arsiv: boolean;
+  bolum: number;
+}
+
+/**
+ * Bölümler ekranında seçilecek yerler (`stok.onay`): Mağaza her zaman, depolar yalnız İç depolar açıkken. Arşivdeki depo ekranda
+ * yalnız kendisi açıkken görünür
+ */
+export async function bolumYerleri(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<BolumYeri[]> {
+  kisiKapisi(kisi, "stok.onay");
+  const sube = await subeKapisi(db, kisi, subeId, false);
+  const [t, d] = [s.magazaDepoBolumleri, s.magazaDepolari];
+  const [sayilar, depolar] = await Promise.all([
+    db.select({ depoId: t.depoId, n: sql<number>`count(*)::int` }).from(t).where(and(eq(t.branchId, sube.id), isNull(t.arsivlendiAt))).groupBy(t.depoId),
+    hasFeature(sube, "icdepo") ? db.select({ id: d.id, ad: d.ad, arsivlendiAt: d.arsivlendiAt }).from(d).where(eq(d.branchId, sube.id)).orderBy(sql`lower(${d.ad})`, d.id) : [],
+  ]);
+  const say = new Map(sayilar.map((x) => [x.depoId, x.n]));
+  return [{ id: null, ad: null, arsiv: false, bolum: say.get(null) ?? 0 }, ...depolar.map((x) => ({ id: x.id, ad: x.ad, arsiv: x.arsivlendiAt !== null, bolum: say.get(x.id) ?? 0 }))];
+}
+
 /** Mağaza'nın bölümü var mı, arşivdekiler dahil (`stok.onay`): sayım listesinin "Bölümler" bağlantısı */
 export async function magazaBolumuVar(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<boolean> {
   kisiKapisi(kisi, "stok.onay");

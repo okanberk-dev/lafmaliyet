@@ -21,7 +21,8 @@ kapsam (`tam` ya da `bolum` ve kategori yolları, ya da yerin seçilen bölümle
 sayılmayanlar kararı (`degistirme`, `sifirla`); mal kabulde kaynak (`ithalat`, `tedarikci`, `duzeltme`), belge numarası,
 tedarikçi adı; çıkışta neden (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `numune`, `diger`; `numune` göç 0144'ten); not; kasanın alanları (kasa
 kimliği, eğitim kipi, listenin son verildiği an, son "bekliyor" bildirimi, dışarıda kalan, sonucun ve uygulamanın anı, tekrar
-anahtarları); açma isteğinin numarası (`acma_islemi`, göç 0166, yalnız ekleme; §12 › Açma isteğinin numarası); kim ve ne zaman (açan,
+anahtarları); açma isteğinin numarası (`acma_islemi`, göç 0166, yalnız ekleme; §12 › Açma isteğinin numarası); asıl yöneticinin sildiği sayımda silinme anı ve silen (`silindi_at`, `silen_id`,
+`silen_adi`, göç 0168, yalnız ekleme; §11 › Sayımı silme); kim ve ne zaman (açan,
 bitiren, onaylayan ve adı, iptal eden ve nedeni, geri çeken ve nedeni). Kısıtlar türe göre durumu ve alanları sınırlar. **Şubede tek açık sayım:** `(branch_id)` üzerinde kısmi tekil dizin (`tur = 'sayim' and durum in
 ('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`). Onaylı ama kasada uygulanmamış sayım da şubeyi tutar; geri çekilince
 bırakır.
@@ -319,7 +320,8 @@ Her yazım tek işlem: şubenin satırı `for share` ile okunup iş türü, aç�
 kilidiyle yarışmasın), belge satırı `for update` ile kilitlenir (eşzamanlı iki onay ya da onay ile okutma sırayla işler,
 ikincisi birincinin sonucunu görür), sürüm en son alınır, işlem geçmişi aynı işlemde yazılır. İşlem geçmişi (şubenin): "Sayım
 açıldı", "Mal kabul açıldı", "Stok çıkışı açıldı", "Stok sayımı bitirildi", "Mal kabul tamamlandı", "Stok çıkışı tamamlandı",
-"Stok sayımına devam edildi", "Stok sayımı açılış sayımına çevrildi", "Stok sayımı onaylandı", "Stok belgesi iptal edildi", "Stok belgesi geri çekildi", "Stok
+"Stok sayımına devam edildi", "Stok sayımı açılış sayımına çevrildi", "Stok sayımı onaylandı", "Stok belgesi iptal edildi", "Stok belgesi geri çekildi",
+"Stok sayımı silindi", "Silinen sayım geri alındı", "Stok
 sayımına geç okutma geldi", "Stok sayımı yeniden okutmaya açıldı", "Kapalı stok belgesine okutma geldi", "Okutmanın anı
 belgeden önceydi", "Bekleyen okutmalar ürüne eşleşti", "Eşleşen okutmalar yeniden bekliyor"; kasanınkiler "AsilPOS" adıyla.
 
@@ -1033,6 +1035,39 @@ sayılmayan bilgisi taşımaz (`sayimSonrasi` yetkili alanını yalnız `stok.on
 **Geçmiş** işlem kaydından (bitir, onay, iptal, geri çekme; onay satırı fark özetini yazar). "Onay bekliyor" bildirimi
 (sayım onayı bildirimi): kasa farkı yazınca zilde ve yetkilinin telefonunda ([BILDIRIMLER.md › Mağaza belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-14-aralık-2026)).
 
+### Sayımı silme (31 Aralık 2026)
+
+Sahibin kararı. Asıl yönetici (docs/ROLLER.md › Asıl yönetici) biten sayımı Sayımlar sayfasındaki satırından siler, `SILINENLER_GUN`
+(30) gün içinde listenin altındaki **Silinenler**'den geri alır. Kod `src/server/perakende/sayim-silme.ts` (`sayimiSil`, `sayimiGeriAl`,
+`silinenSayimlar`), kurallar `src/lib/perakende/sayim-silme.ts`, düğmeler `src/components/magaza/sayim-sil.tsx`.
+
+- **Kim:** yalnız asıl yönetici; hesabın bugünkü rolü, adresi ve açıklığı veritabanından okunur. Öteki yönetici, müdür ve personel ne
+  düğmeyi görür ne eylemden geçer. İş geri alınabildiği ve mağaza ekranlarında olduğu için panel oturumuyla yapılır, Yönetim konsolu
+  istenmez.
+- **Hangi sayım:** uygulandı, iptal ya da geri çekildi. Süren sayım önce iptal edilir, kasayı bekleyen önce geri çekilir. Mal kabul,
+  çıkış ve transfer silinmez (veritabanı kısıtı da böyle).
+- **Toplanan sayım** (`engelleriOku`): süren "Sayımları topla"daki sayım toplama bitene dek silinmez. Yerinin stoğa yazılmış **son**
+  toplamasındaki sayım da silinmez, toplamanın kendisi silinmiş olsa bile: sonraki toplama onu bulamaz, mallarını sormadan stoktan
+  düşürürdü. Pencere nedenini ve yolunu yazar: Sayımları topla'da işareti kaldırılıp yeniden toplanınca (adetleri o zaman, görülerek
+  stoktan çıkar) silinir. Denemede yazılan toplama da böyledir: deneme bitince gerçek stok olur.
+- **Pencerenin gördüğü durum** eylemle gider (`uygulandi`): "stoğa yazılmamıştı" diye onaylanırken kasanın geç "uygulandı" haberi
+  gelmişse silinmez, pencere yeni durumu yazar.
+- **Yazılan yalnız işarettir** (`silindi_at`, silen). Okutmalar, satırlar, durum, sürüm ve stok değişmez; kasa hiçbir şey görmez. Geri
+  alınca satır öncekiyle bayt bayt aynıdır. Satırı silen yol yoktur: 30 gün dolunca sayım ekrandan kalkar ve geri alınmaz, kaydı
+  veritabanında durur.
+- **Silinen sayım** listede, "Sayımları topla"da (seçim, önceki toplama, toplanacak yer) ve öbür sayımların unutulan okutma ve "başka
+  sayımda" notlarında yoktur. Sayfası bağlantısıyla ve Silinenler'den açılır, üstünde silindiği yazar; açılış sayımı olarak işaretlenmez.
+- **Kasanın uyguladığı sayım** silinse de stok hesaplarında, toplamada ve kayıp raporunda sayılır: kasa o farkı gerçekten yazdı. Onay
+  penceresi bunu söyler; yanlış stok yeni sayımla düzelir. "Başka sayımda" notu da bu yüzden kalır. Toplama ekranında stoğu
+  sonradan değiştiren sayım olarak sorulursa "Silinen Sayım #…" yazar. Denemede uygulanıp silinen sayım deneme bitince gerçek stok
+  olur ama silinmiş kalır.
+- **Geri alma** şube kapalıyken de çalışır, çünkü 30 gün işlemeyi sürdürür; silmek için şube açık olmalıdır.
+- **Geç gelen "uygulandı":** geri çekilip silinen sayımı kasa önceden uygulamışsa (`kasaUygulandiYaz`, denemenin devri `gecisiIsle`)
+  silinme işareti kalkar, sayım listeye döner, geçmişe "Silinen sayım geri geldi" yazılır.
+- **Yarış:** kilit sırası toplamanınki (şube, bildirim sırası, belge): aynı anda basılan "Sil" ile "Topla"dan yalnız biri olur.
+- **Önceki sürüme dönüş:** 0.207.0'dan öncesi işareti bilmez, silinen sayımlar listede yeniden görünür; kayıp olmaz.
+- **Testler:** `tests/sayim-silme-db.test.ts` (`SAYIM_SILME_TEST_DATABASE_URL`); hata cümleleri `tests/uyari-magaza-ekranlari.test.ts`.
+
 ### Ölçüm
 
 12.000 sayılan ve 3.000 sayılmayan ürün, 24.300 okutma (yerel Postgres, `farkListesi`, 7 koşunun ortancası): hepsi 1. sayfa
@@ -1443,11 +1478,12 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Ürünler: liste, yeni ürün, ürün ve geçmişi | ✓ alış maliyetiyle | ✓ alış maliyetsiz | ✗ | ✗ | S13: müdür kendi mağazasının ürününü yönetsin mi (bugün evet) |
 | E Ürünleri içe aktar | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ | S13: müdür maliyetsiz içe aktarsın mı (bugün evet) |
 | E Ürün bul | ✓ | ✓ | ✓ | ✗ |  |
+| E Etiketler: okut ya da bul, kaç etiket, bas | ✓ | ✓ | ✗ | ✗ |  |
 | E Stok özeti: kalan, tükenen, eksiye düşen, son sayım | ✓ değerle | ✓ değersiz | ✗ | ✗ |  |
 | E Depolar: liste, yeni depo, arşiv | ✓ | ✓ | ✗ | ✗ |  |
-| E Mağazanın bölümleri: liste, son sayım, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
+| E Bölümler: üç boyutlu görünüm; mağazanın bölümleri, son sayım, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
 | E Önceki sayımları toplama: bölümler ve toplam, stoğu toplama getirmek | ✓ | ✓ | ✗ | ✗ |  |
-| E Deponun bölümleri: liste, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
+| E Bölümler: deponun bölümleri, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |
 | E Bugün: mağaza kartı (süren sayım, taslak mal kabul; onay bekleyen sayım ve stok çıkışı, az kalan ürünler) | ✓ onay bekleyenlerle | ✓ onay bekleyenlerle | ✓ yalnız kendi işleri (kör) | ✗ kart yok |  |
 | A Sayım aç (tam, kategori, bölüm), okut, elle adet, sayımı bitir | ✓ | ✓ | ✓ | ✗ |  |
 | A Yanlış okutulan barkodu ya da ürünü açık belgede doğru ürüne geçir, düzeltmeyi geri al | ✓ | ✓ | ✓ | ✗ |  |
@@ -1455,6 +1491,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Uygulanmış ilk tam sayımı açılış sayımı olarak işaretle | ✓ | ✗ | ✗ | ✗ |  |
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
 | A Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek | ✓ | ✓ | ✗ | ✗ |  |
+| A Biten sayımı sil, 30 gün içinde geri al | ✓ yalnız asıl yönetici | ✗ | ✗ | ✗ |  |
 | A Açılış sayımını dosyadan yükle, geri al | ✓ | ✓ | ✗ | ✗ |  |
 | A Mal kabul aç, okut, dosyadan ekle ve geri al, tamamla | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışı aç, okut | ✓ | ✓ | ✓ | ✗ |  |
@@ -1944,7 +1981,7 @@ gizli, özellik kapalıyken ve dağılım bilinmezken seçim yok); `tests/magaza
 
 ### Depo bölümleri (24 Aralık 2026)
 
-**Sahibe kısa özet.** Deponun içindeki raf, dolap gibi yerler adıyla açılır (Depolar › **Bölümler**). Mal kabul, stok çıkışı, depo
+**Sahibe kısa özet.** Deponun içindeki raf, dolap gibi yerler adıyla açılır (**Bölümler** ekranında üstten depo seçilir). Mal kabul, stok çıkışı, depo
 transferi ve depo sayımında okuturken bölüm seçilir; seçim sayfada ve kamera penceresinde her zaman görünür. Ürün bul ve Stok
 özeti ürünün hangi bölümde kaç adet olduğunu yazar. Deponun toplamı kasadan gelir ve hiç değişmez: bölümler onu yalnız ayırır.
 Bölüm açılmamış depoda ve kafelerde hiçbir şey değişmez.
@@ -2133,8 +2170,8 @@ yukarıdakilerdir; aşağıdakilerin hiçbiri belge, okutma, sayım ya da kasaya
   yazmaz, yalnız sayım sürdüğü söylenir (bu depoda gizlenen ürün olmasa da aynı). Depo sayımdayken not ve sayım süzgeci çıkmaz.
 
 **Kod:** saf kurallar `src/lib/perakende/depo-bolumu.ts`, metinler `depo-bolumu-metin.ts`, tabloların tek yazarı
-`src/server/perakende/depo-bolumu.ts`, eylemler `src/server/actions/magaza-depo-bolumu.ts`; ekran `/panel/magaza/depolar/[id]`
-(menüde yok, Depolar'dan açılır), ortak seçici `src/components/magaza/bolum-secici.tsx`, taşıma
+`src/server/perakende/depo-bolumu.ts`, eylemler `src/server/actions/magaza-depo-bolumu.ts`; ekran `/panel/magaza/bolumler?yer=<depo>`
+(aşağıda "Depo görünümü"), ortak seçici `src/components/magaza/bolum-secici.tsx`, taşıma
 `src/components/magaza/bolumler-arasi.tsx`. Hızlı ayırma: `src/lib/perakende/bolum-yerlesim.ts` (saf), `bolum-toplu-ekle.tsx`,
 `bolum-notlari.tsx`, `cok-yerli-urun.tsx`, `bolum-gecmisi.tsx`. Kilit sırası: şube → belge → depo → ad
 kilidi → ürünün yeri (`rafKilidi`) → özet → sürüm. Bölümler kasa sözleşmesinde yoktur: kasanın uçları bölümlü ve bölümsüz belgede bayt bayt aynıdır.
@@ -2430,8 +2467,8 @@ say", "Başka yerde olabilir, toplam değişmesin" ya da "Bu bölümün eski ade
 bölümde bulunmayan mal ayrıca sorulur.
 
 **Ekranlar.** `/panel/magaza/bolumler` (`stok.onay`): bölümler, son sayımın günü, ürün ve adet, ad değiştirme, "Bu bölümü say", arşiv; altta bölümü
-bilinmeyen çıkış ve henüz sayılmayan mal. Menüde yoktur: Sayım listesindeki **Bölümler** düğmesinden (mağazanın bölümü olunca çıkar) ve sayım açarken
-**Bölümleri düzenle** ile açılır. Stok özeti'nde yer Mağaza iken ya da İç depolar kapalıyken Bölüm süzgeci, Ürün bul'da ve ürünün sayfasında dağılım vardır.
+bilinmeyen çıkış ve henüz sayılmayan mal. Stok menüsündedir (aşağıda "Depo görünümü"); Sayım listesindeki **Bölümler** düğmesinden (mağazanın bölümü
+olunca çıkar) ve sayım açarken **Bölümleri düzenle** ile de açılır. Stok özeti'nde yer Mağaza iken ya da İç depolar kapalıyken Bölüm süzgeci, Ürün bul'da ve ürünün sayfasında dağılım vardır.
 
 **Yakın tarihli tam sayım.** Bir yer son 14 günde tam sayıldıysa yeni **tam** sayım açılırken onun yerine geçeceği ve toplanmayacağı tek cümleyle
 yazar, bölüm sayımına geçiş önerilir. Engel değildir; kategori ve bölüm sayımında görünmez.
@@ -2454,6 +2491,28 @@ Kod: `src/lib/perakende/{yer-toplami,magaza-bolumleri,sayim-acma}.ts`, `src/serv
 `src/app/panel/magaza/bolumler/page.tsx`. Testler: `tests/yer-toplami.test.ts` (tarifteki örnekler; tohumlu rastgele mağazalar), `tests/magaza-bolumleri.test.ts`,
 `tests/magaza-bolum-sayimi-db.test.ts` (kasanın gerçek kuralıyla açılıştan uygulamaya), `tests/magaza-bolumleri-goc-db.test.ts`; tarayıcıda
 `scripts/magaza-bolumleri-e2e.ts` (İç depolar kapalı mağaza, bölümü olmayan iç depo ve oraya mal kabul; 320, 390 ve 1280 piksel, iki dil, açık ve koyu).
+
+### Depo görünümü: tek Bölümler ekranı (31 Aralık 2026)
+
+**Sahibe kısa özet.** Mağazanın bölümleri ile depoların bölümleri iki ayrı ekrandaydı; artık Stok menüsünde tek **Bölümler** ekranı var. Üstten yer seçilir
+(Mağaza ve depolar, yanında bölüm sayısı), altında o yerin üç boyutlu görünümü durur: her bölüm bir raf, raftaki koliler adedi. Rafa ya da adına
+dokununca bölüm seçilir; yanında (telefonda altında) son sayımı, adedi, sayma, taşıma, ad değiştirme, arşivleme ve "İçindeki ürünler" açılır.
+
+- **Adres:** `/panel/magaza/bolumler`, depo için `?yer=<depo>`, seçili açmak için `&bolum=<bölüm>` (`yok`: bölümü olmayan mal). Seçim adrese yazılır ve adresten okunur: sayfa
+  yenilenince ve geri dönünce durur, menüden gelince seçim yoktur. Eski `/panel/magaza/depolar/<depo>` buraya yönlenir (`next.config.ts`). Depolar ekranı depoların kendisi için kalır (ad, kod, arşiv); "Bölümler
+  (n)" bağlantısı bu ekranı o depoyla açar. Ekran menüde olduğu için geri bağlantısı yoktur.
+- **Kapı:** `stok.onay`. Mağaza'nın bölümleri İç depolar özelliği istemez; depo ister. Arşivdeki depo yalnız kendisi açıkken üst sırada görünür.
+- **Koliler:** en dolu bölüm tam doludur (12 koli), ötekiler ona göre; malı olan bölümde en az bir koli durur, stoksuz bölümün rafı boştur. Yerdeki palet bölümü
+  olmayan maldır: depoda Bölümsüz, Mağaza'da henüz bir bölümde sayılmayan. Paletin yığını rafların ölçüsünü değiştirmez.
+- **Yer:** raflar adlarının sırasıyla kendiliğinden dizilir; mağazadaki gerçek yeri göstermez ve bir yere kaydedilmez (göç yok).
+- **Kullanım:** yana sürükleyince döner, dikey kaydırma sayfanındır; düğmelerle döner, seçili rafa yakınlaşır, başa alınır. Klavyede Tab görünüme bir kez girer,
+  ok tuşları raflar arasında gezer (yakınken görünüm odağın arkasından gider), Enter seçer. Adlar üst üste binmez: 16 rafa dek sığmayan ad yukarı kaldırılır,
+  fazlasında yakınlaşınca görünür; tamamı her zaman alttaki listededir. İki parmakla yakınlaştırma sayfanındır. Hareketi azalt açıksa geçişler anidir.
+- **Liste:** altta eskisi gibi durur; ada dokununca bölüm yukarıda açılır, listede yeri "Yukarıda açık" yazar.
+
+Kod: hesap `src/lib/perakende/depo-maketi.ts` (saf: yerleşim, kamera, çizim sırası, etiketler), metinler `depo-maketi-metin.ts`, çizim
+`src/components/magaza/depo-maketi.tsx` (SVG; üç boyut kütüphanesi yok), ekran `depo-bolumleri.tsx`, yerler `bolumYerleri` (`yer-bolumleri.ts`). 36 bölümden sonra
+koliler, 80'den sonra raflar sadeleşir. Testler: `tests/depo-maketi.test.ts`, `tests/depo-maketi-ekran.test.ts`.
 
 ### Önceki sayımları toplama (27 Aralık 2026)
 
