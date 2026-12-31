@@ -304,7 +304,7 @@ function Sorular({ v, secim, m, dil, yerel, yanit }: { v: ToplamaOnizlemesi; sec
         <Soru
           key={`s${x.belge}`}
           kim={`secilmeyen-${x.belge}`}
-          soru={m.soru.secilmeyen(x.belge, x.urun)}
+          soru={m.soru.secilmeyen(x.belge, x.urun, !!x.silindi)}
           secili={secim.secilmeyen.find((y) => y[0] === x.belge)?.[1]}
           secenekler={[["gecerli", m.soru.gecerli], ["yoksay", m.soru.yoksay]]}
           onSec={(c) => yanit({ soru: "secilmeyen", belge: x.belge, yanit: c })}

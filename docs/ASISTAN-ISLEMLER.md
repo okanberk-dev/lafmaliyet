@@ -1002,6 +1002,7 @@ bolumSayimiBolumleri, bolumSayimiHicbirindeYok, bolumSayimiBastanSay ve bolumSay
 yeni bölüm adının magazaBolumuEkle'si (Mağaza'da ve depoda); önceki sayımları toplamanın sayimToplamasiOnizle ve sayimlariTopla'sı.
 Yanlış okutulan barkodu ve ürünü düzeltmenin (29 Aralık 2026) magazaDuzeltmeUrunleri, magazaDuzeltmeKaynagi,
 magazaBarkodDuzeltmesiniOnizle, magazaBarkoduDuzelt ve magazaBarkodDuzeltmesiniGeriAl'ı.
+Biten sayımı silmenin ve geri almanın (31 Aralık 2026, yalnız asıl yönetici) stokSayiminiSil ve stokSayiminiGeriAl'ı.
 Asistan bunları da kullanmaz.
 
 **Mağazanın ürün ekranları (KP-23; tablonun dışında):** Ürünler'in kayıt, arşiv, okutma ve toplu işlem eylemleri

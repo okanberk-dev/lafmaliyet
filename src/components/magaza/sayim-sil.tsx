@@ -24,8 +24,8 @@ import { Uyari } from "./sayim-bitir";
  * Silinenler'de "Geri al". Düğmeyi yalnız asıl yöneticiye sayfa koyar, sunucu yeniden denetler
  */
 
-/** Biten sayımın "Sil" düğmesi, onay penceresiyle: stoğun değişmediği ve ne kadar süre geri alınabildiği yazar */
-export function SayimSil({ belgeId, uygulandi, dil }: { belgeId: number; /** Kasa uyguladı: farkı stokta kalır */ uygulandi: boolean; dil: SubeDili }) {
+/** Biten sayımın "Sil" düğmesi, onay penceresiyle: stoğun değişmediği ve ne kadar süre geri alınabildiği yazar. `engel`: silinemiyorsa nedeni, onay düğmesi çıkmaz */
+export function SayimSil({ belgeId, uygulandi, engel, dil }: { belgeId: number; /** Kasa uyguladı: farkı stokta kalır */ uygulandi: boolean; engel?: string; dil: SubeDili }) {
   const m = sayimSilmeMetinleri(dil);
   const om = onayMetinleri(dil);
   const ad = sayimMetinleri(dil).belgeAdi(belgeId);
@@ -38,8 +38,13 @@ export function SayimSil({ belgeId, uygulandi, dil }: { belgeId: number; /** Kas
   const sil = () => {
     setHata(yeniDeneme);
     basla(async () => {
-      const r = await eylemSonucu(() => stokSayiminiSil(belgeId), "kayit");
-      if (!r.ok) return void setHata(denemeHatasi(hataMetni(r.error, dil)));
+      const r = await eylemSonucu(() => stokSayiminiSil(belgeId, uygulandi), "kayit");
+      if (!r.ok) {
+        setHata(denemeHatasi(hataMetni(r.error, dil)));
+        // Durumu değişmiş olabilir: pencere yeni durumu yazsın
+        router.refresh();
+        return;
+      }
       setAcik(false);
       toast.success(m.silindi(ad));
       router.refresh();
@@ -55,24 +60,32 @@ export function SayimSil({ belgeId, uygulandi, dil }: { belgeId: number; /** Kas
       <Dialog
         open={acik}
         onClose={() => !bekliyor && setAcik(false)}
-        title={m.baslik(ad)}
+        title={engel ? m.silinmez(ad) : m.baslik(ad)}
         closeLabel={om.kapat}
         size="sm"
         footer={
           <>
             <Button variant="ghost" size="lg" onClick={() => setAcik(false)} disabled={bekliyor} data-autofocus="">
-              {om.vazgec}
+              {engel ? om.kapat : om.vazgec}
             </Button>
-            <Button variant="danger" size="lg" onClick={sil} disabled={bekliyor} data-sayim-sil-onay="">
-              {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
-              {m.sil}
-            </Button>
+            {engel ? null : (
+              <Button variant="danger" size="lg" onClick={sil} disabled={bekliyor} data-sayim-sil-onay="">
+                {bekliyor ? <Loader2 size={18} className="animate-spin" aria-hidden="true" /> : null}
+                {m.sil}
+              </Button>
+            )}
           </>
         }
       >
         <div className="flex flex-col gap-3 text-sm text-ink" lang={dil}>
-          <p>{uygulandi ? m.uygulandi : m.uygulanmadi}</p>
-          <p className="text-ink-mute">{m.sure(SILINENLER_GUN)}</p>
+          {engel ? (
+            <p data-sayim-sil-engeli="">{engel}</p>
+          ) : (
+            <>
+              <p>{uygulandi ? m.uygulandi : m.uygulanmadi}</p>
+              <p className="text-ink-mute">{m.sure(SILINENLER_GUN)}</p>
+            </>
+          )}
           {hata ? (
             <Uyari ton="bad" alert>
               {hata}

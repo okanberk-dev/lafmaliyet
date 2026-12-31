@@ -12,6 +12,8 @@ export const sayimSilmeMetinleri = katalog("sayım silme", {
     sil: "Sil",
     silEtiket: (belge: string) => `${belge}: sil`,
     baslik: (belge: string) => `${belge} silinsin mi?`,
+    /** Adetleri bir toplamada olan sayımda; nedeni hata-metin.ts `silme` */
+    silinmez: (belge: string) => `${belge} şimdi silinemez`,
     /** Kasanın uyguladığı sayımda: silmek stoğu geri çevirmez */
     uygulandi: "Stok ve kayıp raporu değişmez: kasanın bu sayımla yazdığı adetler yerinde kalır. Stok yanlışsa yeni sayım açın.",
     uygulanmadi: "Bu sayım stoğa yazılmamıştı, stok değişmez. Sayılan adetler artık toplanmaz.",
@@ -31,6 +33,7 @@ export const sayimSilmeMetinleri = katalog("sayım silme", {
     sil: "Delete",
     silEtiket: (belge) => `${belge}: delete`,
     baslik: (belge) => `Delete ${belge}?`,
+    silinmez: (belge) => `${belge} can't be deleted now`,
     uygulandi: "Stock and the loss report don't change: the quantities the till wrote from this count stay. If stock is wrong, start a new count.",
     uygulanmadi: "This count was never written to stock, so stock doesn't change. Its quantities can no longer be added up.",
     sure: (gun) => `The count leaves the list. You can bring it back from Deleted counts at the bottom of this page within ${gun} days.`,

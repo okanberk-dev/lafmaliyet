@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.207.0 (31 Aralık 2026)
 
-- Mağaza sayımlarını silme: en üst yönetici, Sayımlar sayfasında biten (uygulanan, iptal edilen ya da geri çekilen) sayımı silebilir. Silinen sayım listeden ve "Sayımları topla"dan kalkar, 30 gün boyunca sayfanın altındaki Silinenler'den geri alınır. Silmek stoğu değiştirmez: kasanın o sayımla yazdığı adetler yerinde kalır. Başka kimse silemez ve düğmeyi görmez.
+- Mağaza sayımlarını silme: en üst yönetici, Sayımlar sayfasında biten (uygulanan, iptal edilen ya da geri çekilen) sayımı silebilir. Silinen sayım listeden ve "Sayımları topla"dan kalkar, 30 gün boyunca sayfanın altındaki Silinenler'den geri alınır. Silmek stoğu değiştirmez: kasanın o sayımla yazdığı adetler yerinde kalır. Adetleri "Sayımları topla" ile stoğa yazılmış sayım silinmez; pencere nedenini ve yolunu yazar. Başka kimse silemez ve düğmeyi görmez.
 
 ## 0.206.3 (31 Aralık 2026)
 

@@ -407,6 +407,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Önceki sayımları toplama: üründen kimlik, ad, nitelik, barkod, birim ve ortak kodlu öbür kalem (fiyat ve maliyet yok);
     // kapı stok.onay (tests/sayim-topla-db.test.ts). Eylemi ve sayfası yalnız bu veri katmanını çağırır
     "src/server/perakende/sayim-topla.ts",
+    // Biten sayımı silme ve geri alma: toplamaya girip girmediğini okur
+    "src/server/perakende/sayim-silme.ts",
     "src/server/actions/magaza-sayim-topla.ts",
     "src/app/panel/magaza/sayim/topla/page.tsx",
     // Ekranı ve belgenin kartı yalnız türlerini okur, yalnız stok.onay'a çizilir

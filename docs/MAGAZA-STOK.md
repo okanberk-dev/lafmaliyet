@@ -1044,15 +1044,24 @@ Sahibin kararı. Asıl yönetici (docs/ROLLER.md › Asıl yönetici) biten say�
 - **Kim:** yalnız asıl yönetici; hesabın bugünkü rolü, adresi ve açıklığı veritabanından okunur. Öteki yönetici, müdür ve personel ne
   düğmeyi görür ne eylemden geçer. İş geri alınabildiği ve mağaza ekranlarında olduğu için panel oturumuyla yapılır, Yönetim konsolu
   istenmez.
-- **Hangi sayım:** uygulandı, iptal ya da geri çekildi. Süren sayım önce iptal edilir, kasayı bekleyen önce geri çekilir; süren
-  "Sayımları topla"da kullanılan sayım toplama bitene dek silinmez. Mal kabul, çıkış ve transfer silinmez (veritabanı kısıtı da böyle).
+- **Hangi sayım:** uygulandı, iptal ya da geri çekildi. Süren sayım önce iptal edilir, kasayı bekleyen önce geri çekilir. Mal kabul,
+  çıkış ve transfer silinmez (veritabanı kısıtı da böyle).
+- **Toplanan sayım** (`engelleriOku`): süren "Sayımları topla"daki sayım toplama bitene dek silinmez. Yerinin stoğa yazılmış **son**
+  toplamasındaki sayım da silinmez, toplamanın kendisi silinmiş olsa bile: sonraki toplama onu bulamaz, mallarını sormadan stoktan
+  düşürürdü. Pencere nedenini ve yolunu yazar: Sayımları topla'da işareti kaldırılıp yeniden toplanınca (adetleri o zaman, görülerek
+  stoktan çıkar) silinir. Denemede yazılan toplama da böyledir: deneme bitince gerçek stok olur.
+- **Pencerenin gördüğü durum** eylemle gider (`uygulandi`): "stoğa yazılmamıştı" diye onaylanırken kasanın geç "uygulandı" haberi
+  gelmişse silinmez, pencere yeni durumu yazar.
 - **Yazılan yalnız işarettir** (`silindi_at`, silen). Okutmalar, satırlar, durum, sürüm ve stok değişmez; kasa hiçbir şey görmez. Geri
   alınca satır öncekiyle bayt bayt aynıdır. Satırı silen yol yoktur: 30 gün dolunca sayım ekrandan kalkar ve geri alınmaz, kaydı
   veritabanında durur.
 - **Silinen sayım** listede, "Sayımları topla"da (seçim, önceki toplama, toplanacak yer) ve öbür sayımların unutulan okutma ve "başka
   sayımda" notlarında yoktur. Sayfası bağlantısıyla ve Silinenler'den açılır, üstünde silindiği yazar; açılış sayımı olarak işaretlenmez.
 - **Kasanın uyguladığı sayım** silinse de stok hesaplarında, toplamada ve kayıp raporunda sayılır: kasa o farkı gerçekten yazdı. Onay
-  penceresi bunu söyler; yanlış stok yeni sayımla düzelir. "Başka sayımda" notu da bu yüzden kalır.
+  penceresi bunu söyler; yanlış stok yeni sayımla düzelir. "Başka sayımda" notu da bu yüzden kalır. Toplama ekranında stoğu
+  sonradan değiştiren sayım olarak sorulursa "Silinen Sayım #…" yazar. Denemede uygulanıp silinen sayım deneme bitince gerçek stok
+  olur ama silinmiş kalır.
+- **Geri alma** şube kapalıyken de çalışır, çünkü 30 gün işlemeyi sürdürür; silmek için şube açık olmalıdır.
 - **Geç gelen "uygulandı":** geri çekilip silinen sayımı kasa önceden uygulamışsa (`kasaUygulandiYaz`, denemenin devri `gecisiIsle`)
   silinme işareti kalkar, sayım listeye döner, geçmişe "Silinen sayım geri geldi" yazılır.
 - **Yarış:** kilit sırası toplamanınki (şube, bildirim sırası, belge): aynı anda basılan "Sil" ile "Topla"dan yalnız biri olur.

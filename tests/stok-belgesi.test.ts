@@ -587,6 +587,10 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/perakende/raf-kaydi.ts",
     // Uygulanmış belgenin raf notlarıyla toplu iş (yetkili): belgeyi ve satırlarının ürünlerini okur, yazdığı yalnız yukarıdakiyle
     "src/server/perakende/raf-notlari.ts",
+    // Biten sayımı silme ve geri alma: yalnız asıl yönetici, yalnız silinme işaretini yazar; miktar okumaz ve döndürmez. Ekranı
+    // yalnız eylemin adıyla kalıba uyar (tests/sayim-silme-db.test.ts)
+    "src/server/perakende/sayim-silme.ts",
+    "src/components/magaza/sayim-sil.tsx",
   ]);
   const dokunur = (f: string) => belgeyeDokunur(f.split("\\").join("/"), read(f));
   const bulunan = [...kaynaklar("src"), ...kaynaklar("scripts")].map((f) => f.split("\\").join("/")).filter(dokunur);
