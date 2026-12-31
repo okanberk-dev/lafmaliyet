@@ -480,17 +480,17 @@ export function RecipeEditor({
   async function save(override?: { active: boolean }) {
     if (saving) return;
     const activeValue = override?.active ?? active;
-    if (!name.trim()) return toast.error("Ürün adını girin");
+    if (!name.trim()) return toast.error("Ürün adını girin"); // uyari-kodsuz: form
     const badIdx = lines.findIndex((l) => l.error);
     if (badIdx >= 0) {
       const bad = lines[badIdx];
       document.getElementById(`${uid}-qty${badIdx}`)?.focus();
       return toast.error(`${badIdx + 1}. satır${bad.ing ? ` (${bad.ing.name})` : ""}: ${bad.error}`);
     }
-    if (lines.some((l) => !l.row.ingredientId)) return toast.error("Boş malzeme satırlarını doldurun ya da silin");
+    if (lines.some((l) => !l.row.ingredientId)) return toast.error("Boş malzeme satırlarını doldurun ya da silin"); // uyari-kodsuz: form
     if (parseNumberTR(price) === null || priceNum < 0) {
       document.getElementById("r-price")?.focus();
-      return toast.error("Satış fiyatını girin (ör. 185 ya da 185,50)");
+      return toast.error("Satış fiyatını girin (ör. 185 ya da 185,50)"); // uyari-kodsuz: form
     }
     if (fireInput.error) {
       document.getElementById("r-fire")?.focus();
@@ -529,12 +529,13 @@ export function RecipeEditor({
       });
     } catch (e) {
       // Ağ koptu ya da panel güncellendi: yazılanlar yerinde kalır, düğme kilitli kalmaz
-      toastUnreachable(e, "recete-kaydet");
+      toastUnreachable(e, `recete-kaydet-${product.id}`);
       return;
     } finally {
       setSaving(false);
     }
     if (!res.ok) return toast.error(res.error);
+    toast.dismiss(`recete-kaydet-${product.id}`);
     // Siteye bağlı üründe yazılan değerler sitenin yanıtından: fiyat kuruşa yuvarlı, "Tükendi" QR menüden kaldırır
     const saved = res.data;
     setSeen({ price: saved.price, active: saved.active, showOnMenu: saved.showOnMenu });
@@ -628,12 +629,13 @@ export function RecipeEditor({
     try {
       res = await deleteProduct(product.id);
     } catch (e) {
-      toastUnreachable(e, "recete-sil");
+      toastUnreachable(e, `recete-sil-${product.id}`);
       return;
     } finally {
       setDeleting(false);
     }
     if (!res.ok) return toast.error(res.error);
+    toast.dismiss(`recete-sil-${product.id}`);
     toast.success(`${product.name} · ${product.size} silindi`);
     router.push(listHref(readListQuery(), month));
   }

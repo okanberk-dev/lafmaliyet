@@ -33,7 +33,7 @@ const gidilen: string[] = [];
 const islemler: (string | undefined)[] = [];
 let yanitKaybolur = false;
 let yenilenen = 0;
-let acmaSonucu: { ok: false; kod: string; metin: string } | null = null;
+let acmaSonucu: { ok: false; kod: string; metin?: string; acikId?: number } | null = null;
 const cihaz = new Map<string, string>();
 
 const bolum = (id: number, ad: string, an: number | null = null, arsiv?: true): SayilacakBolum => ({ id, ad, an, gun: an === null ? null : "24 Dec", ...(arsiv ? { arsiv } : {}) });
@@ -276,7 +276,7 @@ test("yanıtı kaybolan açma aynı seçimle aynı numarayla yinelenir; seçim d
   numaraSec(s, 1);
   yanitKaybolur = true;
   await gonder(s);
-  assert.deepEqual([gidilen, hataYazisi(s)], [[], "Couldn't start the count. Try again."]);
+  assert.deepEqual([gidilen, hataYazisi(s)], [[], "No answer from the panel; it may have been saved. Reload and check before trying again. (P-202)"]);
   await gonder(s);
   assert.match(islemler[0]!, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   assert.equal(islemler[1], islemler[0]);
@@ -298,4 +298,47 @@ test("formdan çıkıp dönen kişi yeni sayım açar: eski numara taşınmaz", 
   await gonder(s);
   assert.deepEqual(acilan[1], acilan[0]);
   assert.notEqual(islemler[1], islemler[0]);
+});
+
+test("işaretleme sırası isteği değiştirmez: yanıtı kaybolan kategori sayımı başka sırayla işaretlenince de aynı numarayla gider", async () => {
+  const s = ac({ kategoriler: [{ yol: "A", ad: "A", derinlik: 0, urun: 1 }, { yol: "B", ad: "B", derinlik: 0, urun: 1 }] });
+  kapsamSec(s, "kategori");
+  const isaret = (yol: string) => (s.bul((e) => e.type === "input" && e.props.type === "checkbox")[yol === "A" ? 0 : 1].props.onChange as () => void)();
+  isaret("A");
+  isaret("B");
+  yanitKaybolur = true;
+  await gonder(s);
+  isaret("A");
+  isaret("A");
+  await gonder(s);
+  assert.deepEqual(acilan.map((x) => (x as { kategoriler: string[] }).kategoriler), [["A", "B"], ["A", "B"]]);
+  assert.equal(islemler[1], islemler[0]);
+});
+
+test("yanıtı gelmeyen açmanın uyarısı seçim boşaltılınca silinmez, sayım açılınca formda kalmaz", async () => {
+  const s = ac();
+  numaraSec(s, 1);
+  yanitKaybolur = true;
+  await gonder(s);
+  numaraSec(s, 1);
+  await gonder(s);
+  assert.match(hataYazisi(s), /it may have been saved.+\(P-202\)/);
+  assert.match(hataYazisi(s), /Choose at least one section to count/);
+  numaraSec(s, 1);
+  yanitKaybolur = false;
+  await gonder(s);
+  assert.deepEqual([gidilen, hataYazisi(s)], [["/panel/magaza/sayim/77"], ""]);
+});
+
+test("yanıtı gelmeyen açmadan sonra açık sayıma götürülen, forma dönünce eski uyarıyı görmez", async () => {
+  const s = ac();
+  numaraSec(s, 1);
+  yanitKaybolur = true;
+  await gonder(s);
+  assert.match(hataYazisi(s), /\(P-202\)/);
+  s.geriDon();
+  yanitKaybolur = false;
+  acmaSonucu = { ok: false, kod: "acik_sayim_var", acikId: 12 };
+  await gonder(s);
+  assert.deepEqual([gidilen.length, hataYazisi(s)], [1, ""]);
 });

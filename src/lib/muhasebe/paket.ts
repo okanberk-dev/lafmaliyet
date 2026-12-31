@@ -5,8 +5,10 @@
 
 import ExcelJS from "exceljs";
 
+import { DOSYA_ONEKI } from "../../app/api/export/dosya-oneki";
 import { cellWidth, excelDate, HEADER_ARGB, TOTAL_ARGB } from "../../app/api/export/workbook";
 import { monthTitle } from "../closed-period";
+import { MARKA_ADI, type EpostaMarkasi } from "../eposta-marka";
 import { dateTimeTR, tl } from "../format";
 import { ayToplam } from "../money";
 
@@ -125,6 +127,8 @@ export interface PackageData {
    * `BRANCH_PACKAGE_VAT_NOTE` (KDV beyanı firma geneli; sahibin açıklaması 27 Kasım 2026). Verilmezse bütün şubelerin paketi
    */
   branchFile?: boolean;
+  /** Paketin kapsamının markası (src/lib/kapsam-markasi.ts): mağazanın paketinde kafenin adı yok; verilmezse kafelerin adı */
+  marka?: EpostaMarkasi;
   createdAt: Date;
   /** Dönem kapanışı: ay kapalıysa kim ve ne zaman */
   closed: { at: string; by: string } | null;
@@ -202,7 +206,7 @@ export function packageSummary(d: PackageData): PackageSummary {
 
 /** Dosyanın adı: laffogato-muhasebe-2026-10.xlsx */
 /** Dosyanın adı; şubenin paketinde şube kimliğiyle biter ("laffogato-muhasebe-2026-10-marina.xlsx"; şube ayrımı parça 6) */
-export const packageFileName = (month: string, branch: string | null = null) => `laffogato-muhasebe-${month}${branch ? `-${branch.replace(/[^a-z0-9-]/gi, "")}` : ""}.xlsx`;
+export const packageFileName = (month: string, branch: string | null = null, marka: EpostaMarkasi = "laffogato") => `${DOSYA_ONEKI[marka]}-muhasebe-${month}${branch ? `-${branch.replace(/[^a-z0-9-]/gi, "")}` : ""}.xlsx`;
 
 // ---------------------------------------------------------------------------- Çalışma kitabı
 
@@ -279,7 +283,9 @@ export const BRANCH_PACKAGE_VAT_NOTE = "KDV beyanı firma geneli: beyan için b�
  */
 export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "L'Affogato Panel";
+  // Çalışma kitabının dosyasıyla aynı kural (src/app/api/export/workbook.ts): mağazanın dosyasında kafenin adı yok
+  const isletme = MARKA_ADI[d.marka ?? "laffogato"];
+  wb.creator = d.marka === "asil" ? isletme : `${isletme} Panel`;
   wb.created = d.createdAt;
   const title = monthTitle(d.month);
   const s = packageSummary(d);
@@ -293,7 +299,7 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
     { key: "b", width: 22 },
     { key: "c", width: 60 },
   ];
-  const h1 = ov.addRow([`L'Affogato · Muhasebe paketi · ${title}`]);
+  const h1 = ov.addRow([`${isletme} · Muhasebe paketi · ${title}`]);
   h1.font = { bold: true, size: 16, color: { argb: HEADER_ARGB } };
   ov.addRow([`Oluşturulma: ${dateTimeTR(d.createdAt)} · Kapsam: ${d.scope}`]).font = MUTED;
   ov.addRow([d.closed ? `Dönem panelde kapalı (${d.closed.by}, ${dateTimeTR(d.closed.at)}): sonradan gelen kayıtlar bu rakamları değiştirmez.` : "Dönem panelde henüz kapatılmadı: sonradan girilen kayıtlar rakamları değiştirebilir."]).font = MUTED;
@@ -487,7 +493,7 @@ export function buildPackageWorkbook(d: PackageData): ExcelJS.Workbook {
   finish(fix, fixCols, d.fixed.length, { monthly: s.fixedMonthly }, "Bu ay sabit gider kalemi yok");
 
   for (const ws of wb.worksheets) {
-    ws.headerFooter.oddHeader = `&L&BL'Affogato&B&C${ws.name}&R${title}`;
+    ws.headerFooter.oddHeader = `&L&B${isletme}&B&C${ws.name}&R${title}`;
     ws.headerFooter.oddFooter = `&LOluşturulma: ${dateTimeTR(d.createdAt)}&RSayfa &P / &N`;
   }
   return wb;

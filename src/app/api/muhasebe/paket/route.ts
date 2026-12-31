@@ -12,6 +12,7 @@ import { kapsamliRota } from "@/server/auth/istek-tutucusu";
 import { withBranchScope, adresKapsami } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { istekDili } from "@/server/dil";
+import { dosyaHatasi, dosyaUcu } from "@/server/errors/dosya";
 import { PaketKapali, packageFile } from "@/server/muhasebe/paket";
 
 /**
@@ -20,7 +21,7 @@ import { PaketKapali, packageFile } from "@/server/muhasebe/paket";
  * geçen ay (iş gününe göre). `?sube=` verilirse (şube seçiliyken ekranın indirme bağlantısı) o şubenin paketi (şube
  * ayrımı parça 6), verilmezse bütün şubeler.
  */
-export const GET = kapsamliRota(async function GET(request: NextRequest) {
+export const GET = kapsamliRota(dosyaUcu("paket", async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   // yönetici-kapsamı: sube kişinin şubeleri (adresKapsami); şubesiz kayıt yalnız işletme geneli onunsa (kıskaç)
   const kapsamKapali = kapsamKapisi(user, "sube");
@@ -50,13 +51,9 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
     });
   } catch (e) {
     if (e instanceof PaketKapali) return kapaliDosya(yabanciKapsamKapali("dosya:/api/muhasebe/paket", scope, await listBranches(), dil) ?? e.message);
-    console.error("[muhasebe] paket hazırlanamadı", e);
-    return new Response(ciktiHata(dil).paketHazirlanamadi, {
-      status: 500,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
+    return dosyaHatasi(e, "paket", request, dil);
   }
-});
+}));
 
 /**
  * Kapalı dosyanın yanıtı: 409 ve düz metin, dosya yok (açıklamalı bir .xlsx başarılı indirme sanılırdı; uçların öteki

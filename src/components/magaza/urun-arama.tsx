@@ -40,24 +40,28 @@ export function UrunArama({ subeId, dil, okuyucu, q, durum, kategori }: { subeId
   const [hata, setHata] = useState<string | null>(null);
   const kutu = useRef<HTMLInputElement>(null);
 
-  const ara = async (deger: string) => {
+  /** Barkodun ürününü açar, tek ürüne çıkmayan metni listede arar; yanıtı okuyucunun sesini seçer (yanit.ts) */
+  const ara = async (deger: string): Promise<OkutmaYaniti> => {
     const t = deger.trim();
     setHata(null);
     if (!t) {
       router.push(listeAdresi(MAGAZA_URUNLER_YOLU, { durum, kategori }));
-      return;
+      return { tur: "kabul" };
     }
     setBekliyor(true);
     try {
       const r = await magazaUrununuAc(subeId, t);
       if (r.ok && r.id != null) {
         router.push(urunYolu(r.id));
-        return;
+        return { tur: "kabul" };
       }
-      if (!r.ok) setHata(hataMetni(r.metin, dil));
+      const neden = r.ok ? null : hataMetni(r.metin, dil);
+      if (neden !== null) setHata(neden);
       router.push(listeAdresi(MAGAZA_URUNLER_YOLU, { q: t, durum, kategori }));
+      return { tur: "ret", metin: neden ?? m.bulunamadi };
     } catch {
       router.push(listeAdresi(MAGAZA_URUNLER_YOLU, { q: t, durum, kategori }));
+      return { tur: "ret", metin: bm.kameraAramaHatasi };
     } finally {
       setBekliyor(false);
     }
@@ -94,7 +98,7 @@ export function UrunArama({ subeId, dil, okuyucu, q, durum, kategori }: { subeId
     etkin: okuyucu,
     onOkut: (o) => {
       setMetin(o.kod);
-      void ara(o.kod);
+      return ara(o.kod);
     },
     tekrarSustur: false,
   });

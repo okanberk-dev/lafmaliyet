@@ -4,7 +4,7 @@ import { Building2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { tryAction, useActionTransition } from "@/components/ui/action-error";
+import { adim, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -38,9 +38,8 @@ export function UnassignedBox({ box, options }: { box: BoxData; options: { value
     start(async () => {
       let changed = 0;
       for (const g of groups) {
-        const r = await tryAction(() => setInvoiceBranch({ ids: g.ids, value: g.value, supplierDefault: g.supplierDefault }));
+        const r = await adim(() => setInvoiceBranch({ ids: g.ids, value: g.value, supplierDefault: g.supplierDefault }), changed ? `${num(changed)} faturanın şubesi seçildi, kalanında sorun çıktı` : null);
         if (!r) return;
-        if (!r.ok) return void toast.error(r.error);
         changed += r.data.changed;
       }
       toast.success(`${num(changed)} faturanın şubesi seçildi`);

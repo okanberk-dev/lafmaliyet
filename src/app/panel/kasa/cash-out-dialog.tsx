@@ -249,12 +249,12 @@ export function CashOutDialog({
   function save() {
     const okunan = tutarOku(draft.amount);
     const amount = sayiYa(okunan);
-    if (amount === null || amount <= 0) return void (toast.error(belirsizMi(okunan) ? belirsizSozu(draft.amount, dil) : m.cashOutDialog.tutariYazinOr412), document.getElementById("co-amount")?.focus());
-    if (kesirAsar(amount, para)) return void (toast.error(paraMetin(dil).kesirsizTutar), document.getElementById("co-amount")?.focus());
+    if (amount === null || amount <= 0) return void (toast.error(belirsizMi(okunan) ? belirsizSozu(draft.amount, dil) : m.cashOutDialog.tutariYazinOr412), document.getElementById("co-amount")?.focus()); // uyari-kodsuz: form
+    if (kesirAsar(amount, para)) return void (toast.error(paraMetin(dil).kesirsizTutar), document.getElementById("co-amount")?.focus()); // uyari-kodsuz: form
     const okunanKdv = draft.vat.trim() ? tutarOku(draft.vat) : null;
     const vat = sayiYa(okunanKdv);
-    if (draft.vat.trim() && (vat === null || vat < 0)) return void (toast.error(belirsizMi(okunanKdv) ? belirsizSozu(draft.vat, dil) : m.cashOutDialog.kdvTutarOlarakYazin), document.getElementById("co-vat")?.focus());
-    if (writes && !draft.categoryId) return void (toast.error(m.cashOutDialog.kategoriSecin), document.getElementById("co-cat")?.focus());
+    if (draft.vat.trim() && (vat === null || vat < 0)) return void (toast.error(belirsizMi(okunanKdv) ? belirsizSozu(draft.vat, dil) : m.cashOutDialog.kdvTutarOlarakYazin), document.getElementById("co-vat")?.focus()); // uyari-kodsuz: form
+    if (writes && !draft.categoryId) return void (toast.error(m.cashOutDialog.kategoriSecin), document.getElementById("co-cat")?.focus()); // uyari-kodsuz: form
     if (request) return send(amount, vat);
     start(async () => {
       const res = await saveCashOut({

@@ -397,7 +397,7 @@ function QuickTimer({ sessions, now }: { sessions: KaraokeSessionDTO[]; now: num
   const clash = valid ? overlapText(siteOverlaps({ start: now, end: endsAt }, sessions), now, dil) : null;
 
   function submit(force = false) {
-    if (!valid) return void toast.error(soz.sure5DakikaIle);
+    if (!valid) return void toast.error(soz.sure5DakikaIle); // uyari-kodsuz: form
     start(async () => {
       const res = await startKaraokeTimer({ minutes: Math.round(chosen), label: label.trim() || null, guests: guests ? Number(guests) : null, force });
       if (!res.ok) return void toast.error(res.error);
@@ -513,7 +513,7 @@ function SessionRow({ s, now, siteAdminBase, showDay = false, env }: { s: Karaok
   function ask() {
     const key = askKey;
     if (!key) return;
-    if (reason.trim().length < 3) return void (toast.error(cozHata(KARAOKE_REQUEST_TEXT.messageShort, dil)), document.getElementById(`ks-sil-neden-${s.id}`)?.focus());
+    if (reason.trim().length < 3) return void (toast.error(cozHata(KARAOKE_REQUEST_TEXT.messageShort, dil)), document.getElementById(`ks-sil-neden-${s.id}`)?.focus()); // uyari-kodsuz: form
     startAction(async () => {
       const res = await requestKaraokeTimerDelete({ id: s.id, message: reason.trim(), clientKey: key });
       if (!res.ok) return void toast.error(res.error);

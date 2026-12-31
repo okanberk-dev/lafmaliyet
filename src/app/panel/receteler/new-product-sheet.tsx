@@ -105,13 +105,13 @@ function NewProductSheet({ kit, product, initialCategory, onClose }: { kit: Prop
 
   async function submit() {
     if (busy) return;
-    if (issue) return void toast.error(issue);
+    if (issue) return void toast.error(issue); // uyari-kodsuz: form
     // Fiyat alanları reçetenin üstünde: önce onlar
     const badPrice = chosen.map((x) => ({ size: x, text: readProposedPrice(prices[x]).error })).find((p) => p.text);
     if (badPrice?.text) {
       setPriceError({ size: badPrice.size, text: badPrice.text });
       document.getElementById(priceId(badPrice.size))?.focus();
-      return void toast.error(chosen.length > 1 ? `${SIZE_LABELS[badPrice.size]}: ${badPrice.text}` : badPrice.text);
+      return void toast.error(chosen.length > 1 ? `${SIZE_LABELS[badPrice.size]}: ${badPrice.text}` : badPrice.text); // uyari-kodsuz: form
     }
     const bad = builds.find((b) => b.error);
     if (bad) {

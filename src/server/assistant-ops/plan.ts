@@ -127,7 +127,7 @@ export async function planOp(
 /** Kartın dili yalnız İngilizcede yazılır: Türkçe kartın kaydı ve ekrana gideni eskisiyle bayt bayt aynı */
 const cardDil = (dil: Dil): Pick<OpCard, "dil"> => (dil === "en" ? { dil } : {});
 
-type Built = { card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null; keys?: string[]; reads?: string[] };
+type Built = { card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null; keys?: string[]; touches?: string[]; reads?: string[] };
 const previewOf = (name: OpName) => PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<Built> };
 
 /** Adımın hatası planın hatası olur: hangi adım olduğu öne eklenir (soru seçenekleriyle kalır) */
@@ -199,7 +199,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
   const records = built.reduce((n, b, i) => n + stepRecords(steps[i].name, b.args, b.before), 0);
   const shape = checkPlan(built, { undoable: (b) => b.card.undoable }, records);
   if (shape) throw new ToolInputError(`${shape} Plan kartı açılmadı: sırayı değiştir ya da o işi ayrı kartla iste.`);
-  const keyed = steps.map((st, i) => ({ name: st.name, args: built[i].args, keys: built[i].keys, reads: built[i].reads }));
+  const keyed = steps.map((st, i) => ({ name: st.name, args: built[i].args, keys: built[i].keys, touches: built[i].touches, reads: built[i].reads }));
   const clash = planClash(keyed);
   if (clash) throw new ToolInputError(clashMessage(clash));
   if (ctx.signal?.aborted) throw new KartReddi(onizlemeMetin(dil).red.zaman);

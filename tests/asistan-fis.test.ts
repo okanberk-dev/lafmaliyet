@@ -188,23 +188,23 @@ test("kesirsiz parada küsuratlı toplam okumanın denetim metinlerine yuvarlan�
   const kes = paraBicimi("KES");
   const tutar = (value: number) => ({ text: String(value), value, confidence: "high" as const });
   const kalemler = [12_000, 8_000].map((v, i) => ({ name: `kalem ${i + 1}`, amount: tutar(v) }));
-  const kesirli = ham({ total: tutar(25_000.5), items: kalemler });
+  const kesirli = ham({ total: tutar(65_000.5), items: kalemler });
   const ke = metinler(normalizeReceipt(kesirli, ORTAM, kes));
   assert.ok(ke.includes("Kalemlerin toplamı fiş toplamını tutmuyor; toplamı fişle karşılaştırın."), JSON.stringify(ke));
   assert.ok(ke.includes("Tutar alışılmadık büyük; fişle karşılaştırın."), JSON.stringify(ke));
-  assert.doesNotMatch(ke.join("\n"), /25\.00[01]|KES/, "yuvarlanmış tutar hiçbir metinde yok");
+  assert.doesNotMatch(ke.join("\n"), /65\.00[01]|KES/, "yuvarlanmış tutar hiçbir metinde yok");
   // Kesirsiz parada tam sayı okunan toplam: tutar şubenin biçimiyle yazılır (değişmedi)
-  const tam = metinler(normalizeReceipt(ham({ total: tutar(25_000), items: kalemler }), ORTAM, kes));
-  assert.ok(tam.includes("Kalemlerin toplamı 20.000 KES, fiş toplamı 25.000 KES; toplamı fişle karşılaştırın."), JSON.stringify(tam));
-  assert.ok(tam.includes("Tutar alışılmadık büyük (25.000 KES); fişle karşılaştırın."), JSON.stringify(tam));
+  const tam = metinler(normalizeReceipt(ham({ total: tutar(65_000), items: kalemler }), ORTAM, kes));
+  assert.ok(tam.includes("Kalemlerin toplamı 20.000 KES, fiş toplamı 65.000 KES; toplamı fişle karşılaştırın."), JSON.stringify(tam));
+  assert.ok(tam.includes("Tutar alışılmadık büyük (65.000 KES); fişle karşılaştırın."), JSON.stringify(tam));
   // Kalemlerin toplamı küsuratlıysa da yuvarlanmaz
   const kalemKesir = metinler(normalizeReceipt(ham({ total: tutar(5_260), items: [{ name: "x", amount: tutar(4_999.5) }] }), ORTAM, kes));
   assert.ok(kalemKesir.includes("Kalemlerin toplamı fiş toplamını tutmuyor; toplamı fişle karşılaştırın."), JSON.stringify(kalemKesir));
   assert.doesNotMatch(kalemKesir.join("\n"), /5\.000|4\.999/);
   // Türk lirasında küsurat serbest: bugünkü metin, kuruşuyla
   const tr = metinler(normalizeReceipt(kesirli, ORTAM, ANA_PARA_BICIMI));
-  assert.ok(tr.includes("Kalemlerin toplamı 20.000 ₺, fiş toplamı 25.000,50 ₺; toplamı fişle karşılaştırın."), JSON.stringify(tr));
-  assert.ok(tr.includes("Tutar alışılmadık büyük (25.000,50 ₺); fişle karşılaştırın."), JSON.stringify(tr));
+  assert.ok(tr.includes("Kalemlerin toplamı 20.000 ₺, fiş toplamı 65.000,50 ₺; toplamı fişle karşılaştırın."), JSON.stringify(tr));
+  assert.ok(tr.includes("Tutar alışılmadık büyük (65.000,50 ₺); fişle karşılaştırın."), JSON.stringify(tr));
 });
 
 test("çip: para birimi okunamadıysa ya da tanınmıyorsa tutarın yerine çizgi; Türk lirası varsayılmaz", () => {

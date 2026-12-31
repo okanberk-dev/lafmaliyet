@@ -3,7 +3,8 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 
 import { sniffMime } from "@/lib/documents";
-import { autoReadAllowed, INVOICE_SYSTEM, invoiceTask, InvoiceReadingRaw, normalizeInvoiceReading, readingFits, type InvoiceReading, type ReadingUnit } from "@/lib/invoice-reading";
+import { epostaMarkasi, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { autoReadAllowed, invoiceSystem, invoiceTask, InvoiceReadingRaw, normalizeInvoiceReading, readingFits, type InvoiceReading, type ReadingUnit } from "@/lib/invoice-reading";
 import type { ReadingState } from "@/lib/photo-rules";
 import { AI_INVOICE_MODEL, extractDocument, invoiceAiStatus } from "@/server/ai/claude";
 import { aiErrorText } from "@/server/ai/run";
@@ -124,6 +125,17 @@ async function documentFor(invoiceId: number): Promise<{ ok: true; input: Parame
   }
 }
 
+/** İstemin markası: faturanın şubesinin; işletme geneli ve şubesi seçilmemiş faturada kafelerin (docs/DIL.md › Panelin adı) */
+async function faturaMarkasi(invoiceId: number): Promise<EpostaMarkasi> {
+  const [sube] = await getDb()
+    .select({ country: s.branches.country, businessType: s.branches.businessType })
+    .from(s.invoices)
+    .innerJoin(s.branches, eq(s.branches.id, s.invoices.branchId))
+    .where(eq(s.invoices.id, invoiceId))
+    .limit(1);
+  return epostaMarkasi(sube);
+}
+
 /**
  * Bir fatura kaleminin paket boyunu okur ve saklar. Kapılar fotoğraftakiyle aynı (anahtar, Ayarlar › Fotoğraftan
  * okuma, günlük sınır): kapalıyken belge de indirilmez, hiçbir şey saklanmaz. Okunamazsa neden saklanır (kendiliğinden
@@ -170,7 +182,7 @@ export async function readInvoiceLine(t: ReadTarget): Promise<ReadOutcome> {
     const res = await extractDocument({
       userId: t.userId,
       input: doc.input,
-      system: INVOICE_SYSTEM,
+      system: invoiceSystem(await faturaMarkasi(t.invoiceId)),
       task: invoiceTask({ name: t.line.name, description: t.line.description, quantity: t.line.quantity, lineUnit: t.line.unit, netTotal: t.line.netTotal, ingredient: t.ingredient.name, unit: t.ingredient.unit }),
       schema: InvoiceReadingRaw,
       totalMs: Math.min(45_000, left),

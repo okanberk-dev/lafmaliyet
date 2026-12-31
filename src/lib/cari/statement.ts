@@ -4,6 +4,7 @@
  * bakiye bugünkü Kalan borca eşittir (accountOf'un `balance`'ı; tests/cari-hesap.test.ts rastgele örneklerde sınar).
  */
 import { methodLabel, type PaymentMethod } from "../../app/panel/tedarikciler/logic";
+import { MARKA_ADI } from "../eposta-marka";
 import { dateTR, tl } from "../format";
 import { round2, METHOD_LABEL, type CariMethod } from "./balance";
 import { debtLabel, invoiceLabel, type AccountInvoice, type CariAllocation, type CariDebt, type CariPayment } from "./account";
@@ -188,8 +189,10 @@ const minus = (v: number) => `−${tl(v, 2)}`;
 
 /**
  * "Ekstreyi kopyala": tedarikçiye gönderilecek mutabakat metni. Gri (bağlanmış) satırlar yazılmaz; ödemeler eksiyle.
+ * `imza` hesabın sahibi: cari firmanındır, bu yüzden varsayılan işletmenin adı; ekran yalnız bir mağazanın kayıtlarını
+ * gösteriyorsa mağazanın adı (tedarikçi sayfası)
  */
-export function statementText(name: string, st: { opening: number | null; rows: readonly StatementRow[]; closing: number }, opts: { from: string; to: string }): string {
+export function statementText(name: string, st: { opening: number | null; rows: readonly StatementRow[]; closing: number }, opts: { from: string; to: string }, imza: string = MARKA_ADI.laffogato): string {
   const lines = [`${name} · hesap özeti (${dateTR(opts.from)} – ${dateTR(opts.to)})`, `Devreden bakiye: ${tl(st.opening ?? 0, 2)}`];
   for (const r of st.rows) {
     if (r.muted) continue;
@@ -205,7 +208,7 @@ export function statementText(name: string, st: { opening: number | null; rows: 
   }
   const c = st.closing;
   lines.push(`Bakiye: ${tl(Math.abs(c), 2)}${c > 0.005 ? " (borcumuz)" : c < -0.005 ? " (alacağımız)" : ""}`);
-  lines.push("L'Affogato");
+  lines.push(imza);
   return lines.join("\n");
 }
 

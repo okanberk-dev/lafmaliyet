@@ -1308,7 +1308,8 @@ telefonun, kasanın okutma davranışı değişmez.
 - Hata durumları: dosyanın baytları seçilince belleğe alınır, yükleme önizlenen baytları gönderir (dosya tablo programında
   düzeltilip diske kaydedilse de istek düşmez; düzeltilmiş dosya yeniden seçilip önizlenir); seçimle okuma arasında değişen ya
   da okunamayan dosyada "The file changed or can't be read: choose it again." ve dosya seçme düğmesi. Geri alma isteği yolda
-  düşerse pencere kapanır, "Couldn't undo. Check the connection and try again." görünür alana kayar ve odak onda. Yazımdan
+  düşerse pencere kapanır, uyarının kodlu cümlesi (yanıt gelmediyse "it may have been saved…", P-202) görünür alana kayar ve
+  odak onda; yüklemede de böyle. Yazımdan
   sonraki okuma (liste, geri almadan sonraki önizleme) düşerse başarı yerinde ve odakta kalır, genel hata kurulmaz: listede
   "This list couldn't be refreshed…" notu ve "Refresh the list" (önizleme okunamazsa eski önizleme kalkar). Sayım başka yerden
   kapanırsa (telefonda Bitir) yükleme "kapalı" yanıtı alır; dosya seçme düğmeleri ve atla kutusu kalkar.

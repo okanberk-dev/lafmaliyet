@@ -1,9 +1,8 @@
 "use client";
 
-import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 import { useId, useState, type ReactNode } from "react";
 
-import { kitMetin } from "@/components/ui/kit-metin";
+import { actionErrorText } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, NumberInput, Select } from "@/components/ui/form";
@@ -31,6 +30,7 @@ import { birimAdi } from "@/lib/dil/birim";
 import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { taslakMiktari, taslakSayisi } from "@/lib/dil/taslak-sayi";
+import { cevrimdisi } from "@/lib/uyari/siniflandir";
 import { sayimMetin } from "./metin";
 
 /** Paket içeriğinin açıklaması, malzemenin birimine göre */
@@ -304,7 +304,6 @@ export function AddCountItemDialog({
     sealedNote?: string | null;
   }) => void;
 }) {
-  const dil = useDil();
   const m = useMetin(sayimMetin);
   const form = useCountItemForm({ groups, defaultGroup, initialName });
   const [busy, setBusy] = useState(false);
@@ -318,14 +317,14 @@ export function AddCountItemDialog({
     if (!values) return;
     setBusy(true);
     form.setError(null);
+    const oncesinde = cevrimdisi();
     try {
       const res = await addCountItem({ month, branchId, ...values });
       if (!res.ok) return form.setError(res.error);
       onAdded(res.data);
     } catch (e) {
-      unstable_rethrow(e);
-      // Panel yeniden yayınlandıysa yeniden denemek hep düşer: sayfayı yenilemek gerekir
-      form.setError(unstable_isUnrecognizedActionError(e) ? kitMetin(dil).eylem.guncellendi : m.ekle.eklenemediBaglantiYokGibi);
+      // Yanıtsız kalan ekleme yazılmış olabilir; yeniden denemek ikinci kez eklemez
+      form.setError(actionErrorText(e, "oku", oncesinde && cevrimdisi()));
     } finally {
       setBusy(false);
     }

@@ -11,7 +11,7 @@
 
 import { createHash } from "node:crypto";
 
-import { and, count, desc, eq, gte, inArray, isNull, lt, notLike, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, isNull, lt, ne, notLike, sql } from "drizzle-orm";
 
 import {
   ALERT_TIMEOUT_MS,
@@ -39,6 +39,7 @@ import {
   type ErrorSource,
   type WriteGate,
 } from "@/lib/error-log";
+import { aramaSonucu, type HataAramasi } from "@/lib/uyari/hata-satiri";
 import { kapaliSinifi, type KapaliSinifi } from "@/lib/veritabani-kapali";
 import { capped } from "@/server/jobs/capped";
 import { getDb, type DB } from "@/server/db";
@@ -294,6 +295,17 @@ export async function loadErrorLog(db: DB = getDb()): Promise<ErrorLogView> {
     readErrorsSince(db),
   ]);
   return { open: open.map(toRow), openCount: counts[0]?.open ?? 0, resolvedCount: counts[0]?.resolved ?? 0, csp: csp.map(toRow), since };
+}
+
+/**
+ * Kod ya da kayıt numarasıyla arama (src/lib/uyari/hata-satiri.ts): çözülmüş satırlar da, son görülüşe göre yeni önce, en çok
+ * LIST_LIMIT. Yalnız arama kutusu gönderilince okunur; tablo MAX_ROWS satırı geçmez
+ */
+export async function searchErrorLog(arama: HataAramasi, db: DB = getDb()): Promise<{ satirlar: ErrorRow[]; yakin: boolean }> {
+  const t = s.errorLog;
+  const rows = await db.select().from(t).where(ne(t.source, "csp")).orderBy(desc(t.lastSeen), desc(t.id)).limit(MAX_ROWS);
+  const { satirlar, yakin } = aramaSonucu(rows.map(toRow), arama);
+  return { satirlar: satirlar.slice(0, LIST_LIMIT), yakin };
 }
 
 /** "Çözüldü": verilen satırlar ya da (ids yoksa) açık satırların hepsi; kaç satır */

@@ -375,7 +375,7 @@ export function MonthInfoForm({
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (invalid) return toast.error(daysError ?? cardError ?? m.tutarlariKontrol);
+    if (invalid) return toast.error(daysError ?? cardError ?? m.tutarlariKontrol); // uyari-kodsuz: form
     setBusy(true);
     keepScroll();
     const res = await tryAction(() => saveMonthInfo({ month, ...payloads, note, branchId }));
@@ -974,14 +974,14 @@ export function SalesTable({
     if (!results) return;
     setBulkOpen(false);
     const done = results.flatMap((r) => (r.ok ? [r.data] : []));
-    const failed = results.find((r) => !r.ok);
-    if (!done.length) return toast.error(failed && !failed.ok ? failed.error : "Öneriler uygulanamadı");
+    const [failed] = results.flatMap((r) => (r.ok ? [] : [r]));
+    if (!done.length) return void (failed && toast.error(failed.error));
     const applied = done.reduce((a, d) => a + d.applied, 0);
     const skipped = done.reduce((a, d) => a + d.skipped, 0);
     toast.success(`${num(applied)} öneri uygulandı`, {
       description: skipped ? `${num(skipped)} satır bu arada değişmiş, atlandı.` : "Bu adlar sonraki aylarda otomatik tanınacak.",
     });
-    if (failed && !failed.ok) toast.error(failed.error);
+    if (failed) toast.error(failed.error);
   }
 
   /** Eşleşme düğmesi + (varsa) tek tıkla uygulanan değnekli öneri */
@@ -1741,11 +1741,11 @@ export function LineDialog({
   async function submit(e: FormEvent) {
     e.preventDefault();
     setTried(true);
-    if (!posName.trim()) return toast.error("POS ürün adını girin");
-    if (isTotal) return toast.error("Toplam satırı ürün satırı olarak eklenmez (ciro iki kez sayılır)");
-    if (qtyNum === null || bad.revenue) return toast.error("Adet ve ciroyu kontrol edin");
-    if (kesirAsar(revNum, para)) return toast.error(KESIRSIZ_TUTAR);
-    if (!line.id && !branchId) return toast.error(BRANCH_REQUIRED);
+    if (!posName.trim()) return toast.error("POS ürün adını girin"); // uyari-kodsuz: form
+    if (isTotal) return toast.error("Toplam satırı ürün satırı olarak eklenmez (ciro iki kez sayılır)"); // uyari-kodsuz: form
+    if (qtyNum === null || bad.revenue) return toast.error("Adet ve ciroyu kontrol edin"); // uyari-kodsuz: form
+    if (kesirAsar(revNum, para)) return toast.error(KESIRSIZ_TUTAR); // uyari-kodsuz: form
+    if (!line.id && !branchId) return toast.error(BRANCH_REQUIRED); // uyari-kodsuz: form
     setBusy(true);
     keepScroll();
     // Yeni satırda yanıt yolda kaybolursa satır yazılmış olabilir: "Kaydedilemedi" denmez, yenileyip bakması söylenir

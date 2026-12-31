@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { acmaIslemi, type AcmaIslemi } from "@/lib/perakende/acma-islemi";
@@ -22,6 +23,7 @@ import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import type { KategoriDugumu } from "@/lib/perakende/sayim-sozluk";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, uyariOku, yeniDeneme } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { magazaSayimiAc } from "@/server/actions/magaza-sayim";
 
@@ -109,7 +111,10 @@ export function SayimAcFormu({
   const [yeniler, setYeniler] = useState<Readonly<Record<string, YeniNumaralar>>>({});
   const [ara, setAra] = useState("");
   const sonlar = useSonBolumler(sube);
-  const [hata, setHata] = useState<string | null>(null);
+  /** `is`: isteğin numarası (aynı seçimle yinelenen açma aynı numaradır) */
+  const [hata, setHata] = useState<{ metin: string; is?: string } | null>(null);
+  /** Seçim eksik: yanıtı gelmemiş açmanın satırının yerine geçmez */
+  const [eksik, setEksik] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
   /** Yanıtı gelmemiş açma isteği. Next gizlenen sayfanın durumunu saklar: dönen kişinin isteği yenidir, eski sayımı getirmez */
   const islem = useRef<AcmaIslemi | null>(null);
@@ -139,7 +144,8 @@ export function SayimAcFormu({
   const gorunenBolumler = q ? yerinBolumleri.filter((b) => adAnahtari(b.ad).includes(q)) : yerinBolumleri;
   const kapsamSec = (k: FormKapsami) => {
     setKapsam(k);
-    setHata(null);
+    setHata(yeniDeneme);
+    setEksik(null);
   };
   const bolumDegistir = (id: number) =>
     setSeciliBolumler((eski) => {
@@ -149,38 +155,42 @@ export function SayimAcFormu({
     });
 
   const gonder = () => {
-    setHata(null);
-    if (kapsam === "kategori" && !secili.size) return setHata(m.kategoriSecin);
-    if (kapsam === "bolum" && !sayilacaklar.length && !yeni.secili.length) return setHata(bm.ac.secin);
+    setHata(yeniDeneme);
+    const bos = kapsam === "kategori" && !secili.size ? m.kategoriSecin : kapsam === "bolum" && !sayilacaklar.length && !yeni.secili.length ? bm.ac.secin : null;
+    setEksik(bos);
+    if (bos) return;
     basla(async () => {
-      try {
-        // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
-        const depo = depolar.length && yerId !== null ? { depo: yerId } : {};
-        const girdi =
-          kapsam === "bolum"
-            ? { kapsam: "bolum", ...(sayilacaklar.length ? { bolumler: sayilacaklar } : {}), ...(yeni.secili.length ? { yeni: artan(yeni.secili) } : {}), ...depo }
-            : kapsam === "kategori"
-              ? { kapsam: "bolum", kategoriler: [...secili], ...depo }
-              : { kapsam, acilis: acilisSecilebilir && acilis, ...depo };
-        islem.current = acmaIslemi(islem.current, girdi);
-        const r = await magazaSayimiAc(sube, girdi, islem.current.no);
-        if (r.ok) islem.current = null;
-        if (r.ok) {
-          if (kapsam === "bolum") for (const id of [...(r.bolumler ?? sayilacaklar)].reverse()) sonBolumuYaz(sube, id);
-          router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
-        } else if (r.kod === "acik_sayim_var" && r.acikId) router.push(acikSayimYolu(r.acikId));
-        else if (r.kod === "bolum_bu_arada") {
-          // Seçilen numara artık başkasının saydığı bölüm olabilir: güncel listeden yeniden seçilir
-          yeniYaz(YENI_YOK);
-          setHata(depoBolumuHatasi(dil, r.metin));
-          router.refresh();
-        } else if (r.depo) setHata(icDepoMetinleri(dil).hata[r.depo]);
-        else if (kapsam === "bolum" && r.kod === "genel") setHata(depoBolumuHatasi(dil, r.metin));
-        else setHata(m.acmaHatasi[r.kod] ?? m.acmaHatasi.genel);
-      } catch {
-        // Bağlantı yok ya da sunucu yanıt vermedi: metin şubenin dilinde (genel bildirim Türkçe olurdu)
-        setHata(m.acmaHatasi.genel);
-      }
+      // Seçimler sıralı gider: işaretleme sırası değişince aynı istek yeni numara almasın
+      // Yer yalnız seçilmiş bir depoyken gider (deposuz sayım bugünküyle aynı); açılış sayımı yalnız Mağaza'da
+      const depo = depolar.length && yerId !== null ? { depo: yerId } : {};
+      const girdi =
+        kapsam === "bolum"
+          ? { kapsam: "bolum", ...(sayilacaklar.length ? { bolumler: sayilacaklar } : {}), ...(yeni.secili.length ? { yeni: artan(yeni.secili) } : {}), ...depo }
+          : kapsam === "kategori"
+            ? { kapsam: "bolum", kategoriler: [...secili].sort(), ...depo }
+            : { kapsam, acilis: acilisSecilebilir && acilis, ...depo };
+      const istek = acmaIslemi(islem.current, girdi);
+      islem.current = istek;
+      const r = await eylemSonucu(() => magazaSayimiAc(sube, girdi, istek.no), "kayit");
+      const dustu = (metin: string) => setHata(denemeHatasi({ metin, is: istek.no }));
+      if (r.ok) {
+        islem.current = null;
+        // Next formu saklar: dönen kişi açılmış sayımın uyarısını görmesin
+        setHata(null);
+        if (kapsam === "bolum") for (const id of [...(r.bolumler ?? sayilacaklar)].reverse()) sonBolumuYaz(sube, id);
+        router.push(`${MAGAZA_SAYIM_YOLU}/${r.id}`);
+      } else if ("error" in r) dustu(depoBolumuHatasi(dil, r.error));
+      else if (r.kod === "acik_sayim_var" && r.acikId) {
+        setHata(null);
+        router.push(acikSayimYolu(r.acikId));
+      } else if (r.kod === "bolum_bu_arada") {
+        // Seçilen numara artık başkasının saydığı bölüm olabilir: güncel listeden yeniden seçilir
+        yeniYaz(YENI_YOK);
+        dustu(depoBolumuHatasi(dil, r.metin));
+        router.refresh();
+      } else if (r.depo) dustu(icDepoMetinleri(dil).hata[r.depo]);
+      else if (r.kod === "genel" && (kapsam === "bolum" || uyariOku(r.metin))) dustu(depoBolumuHatasi(dil, r.metin));
+      else dustu(m.acmaHatasi[r.kod] ?? m.acmaHatasi.genel);
     });
   };
 
@@ -216,7 +226,8 @@ export function SayimAcFormu({
           onChange={(e) => {
             setSayilanYer(e.target.value);
             setAra("");
-            setHata(null);
+            setHata(yeniDeneme);
+            setEksik(null);
           }}
           className={cn(fieldControl, "h-11")}
           data-yer-secimi="sayim-yer"
@@ -385,7 +396,12 @@ export function SayimAcFormu({
       ) : null}
       {hata ? (
         <p role="alert" className="text-sm text-bad">
-          {hata}
+          <KodluSatir metin={hata.metin} />
+        </p>
+      ) : null}
+      {eksik ? (
+        <p role="alert" className="text-sm text-bad">
+          {eksik}
         </p>
       ) : null}
       <div>

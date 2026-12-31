@@ -1,5 +1,5 @@
 // Veritabanı kotası uyarısı (docs/YEDEK.md › Veritabanı kotası; src/lib/db-quota.ts): kota (DB_QUOTA_MB, varsayılan
-// 512), yüzde, %70 ve %90 eşiğinin ilk geçişi (eşik başına bir kez; altına inip yeniden geçerse yine), metinler, zil ve
+// 10 GB), yüzde, %70 ve %90 eşiğinin ilk geçişi (eşik başına bir kez; altına inip yeniden geçerse yine), metinler, zil ve
 // Genel bakış şeridi, sabah işinin adımı, e-postanın konusu. Saf; ölçüm, durum ve e-posta veritabanıyla
 // tests/yedek-kota-db.test.ts'te.
 // Çalıştırma: npx tsx --test tests/db-kota.test.ts
@@ -13,7 +13,6 @@ import {
   asDbQuotaState,
   DB_QUOTA_DEFAULT_MB,
   DB_QUOTA_HREF,
-  DB_QUOTA_YENI_MB,
   EMPTY_DB_QUOTA_STATE,
   QUOTA_REARM_POINTS,
   quotaAlert,
@@ -34,21 +33,11 @@ const MB = 1024 * 1024;
 const plain = (v: string) => v.replace(/[  ]/g, " ");
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 
-test("kota: DB_QUOTA_MB, yoksa ya da geçersizse 512 MB (Neon ücretsiz)", () => {
-  assert.equal(DB_QUOTA_DEFAULT_MB, 512);
-  assert.equal(quotaMb(undefined), 512);
-  assert.equal(quotaMb(""), 512);
-  assert.equal(quotaMb("  "), 512);
-  assert.equal(quotaMb("abc"), 512);
-  assert.equal(quotaMb("0"), 512);
-  assert.equal(quotaMb("-5"), 512);
-  assert.equal(quotaMb(" 10240 "), 10240);
+test("kota: DB_QUOTA_MB, yoksa ya da geçersizse 10 GB (veritabanı ücretli planda; eski ücretsiz planın 512 MB'ı sınır değil)", () => {
+  assert.equal(DB_QUOTA_DEFAULT_MB, 10_240);
+  for (const v of [undefined, "", "  ", "abc", "0", "-5"]) assert.equal(quotaMb(v), 10_240, String(v));
+  assert.equal(quotaMb(" 2048 "), 2048);
   assert.equal(quotaMb("1.5"), 1.5);
-  // Kendi sunucumuzdaki veritabanı: varsayılan 10 GB, yazılan kota yine geçer
-  assert.equal(DB_QUOTA_YENI_MB, 10_240);
-  assert.equal(quotaMb(undefined, DB_QUOTA_YENI_MB), 10_240);
-  assert.equal(quotaMb("abc", DB_QUOTA_YENI_MB), 10_240);
-  assert.equal(quotaMb("2048", DB_QUOTA_YENI_MB), 2048);
 });
 
 test("yüzde ve metinler", () => {
@@ -102,7 +91,7 @@ test("durum kaydı bozuk değeri yutar", () => {
     since: null,
     mailed: true,
     bytes: 0,
-    quotaMb: 512,
+    quotaMb: 10_240,
     checkedAt: null,
   });
   const s: DbQuotaState = { level: 90, since: "2026-11-26T05:00:00.000Z", mailed: false, bytes: 470 * MB, quotaMb: 512, checkedAt: "2026-11-26T05:00:00.000Z" };
@@ -162,7 +151,7 @@ test("sabah işinin adımı: yalnız eşik geçildiği gün ya da ölçüm hata 
 test("kaynakta: ölçüm pg_database_size; e-posta sistem uyarısı kabuğuyla, kendi konusu ve bağlantısıyla", () => {
   const state = read("src/server/db-quota/state.ts");
   assert.match(state, /pg_database_size\(current_database\(\)\)/);
-  assert.match(state, /kotaMb = \(\) => quotaMb\(process\.env\.DB_QUOTA_MB, veritabaniYeri\(\) === "yeni" \? DB_QUOTA_YENI_MB : DB_QUOTA_DEFAULT_MB\)/);
+  assert.match(state, /kotaMb = \(\) => quotaMb\(process\.env\.DB_QUOTA_MB\)/);
   const check = read("src/server/db-quota/check.ts");
   assert.match(check, /const mb = kotaMb\(\);/);
   assert.match(check, /sendSystemEmail\(items\("tr"\), now, DB_QUOTA_ABOUT, items\)/);

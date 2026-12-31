@@ -40,6 +40,16 @@ export function hesapMarkasiOf(branches: Parameters<typeof epostaMarkasiOf>[0], 
   return kisi.subeKapsami ? kapsaminMarkasi(branches, kisi.subeKapsami) : epostaMarkasiOf(branches, kisi.branchId);
 }
 
+/**
+ * Modelin İngilizce istemlerinde işletme: `tanim` işletmenin kim olduğu, `tur` metnin içindeki adı ("the café's own list").
+ * Mağazada ve yurt dışı şubesinde kafe de mağaza da olabilir: ikisini de söyler, ad ve şehir yazmaz. İstem yalnız markaya göre
+ * değişir (sabit önek önbelleğe yazılır); şubenin adı konmaz
+ */
+export const ISTEMDE_ISLETME: Record<EpostaMarkasi, { tanim: string; tur: string }> = {
+  laffogato: { tanim: "L'Affogato, a café in Istanbul", tur: "café" },
+  asil: { tanim: "a shop or café", tur: "business" },
+};
+
 /** Metnin başındaki işletme satırı ("L'Affogato · 21.12.2026") */
 export const MARKA_ADI: Record<EpostaMarkasi, string> = { laffogato: "L'Affogato", asil: "Asil yönetim paneli" };
 /** Aynı ad belgenin dilinde (aylık PDF, vardiya planı); kafelerin markası iki dilde aynı */

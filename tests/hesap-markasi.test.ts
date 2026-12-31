@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { before, test } from "node:test";
+import vm from "node:vm";
 
 import { PDFDocument } from "pdf-lib";
 import { createElement, type ReactElement, type ReactNode } from "react";
@@ -22,6 +23,7 @@ import { authMetin } from "../src/lib/auth-metin";
 import { buildMonthReport } from "../src/lib/checklist-month";
 import { OTURUM_DILI_CEREZI } from "../src/lib/dil/cerez";
 import { hesapMarkasiOf } from "../src/lib/eposta-marka";
+import { MARKA_CEREZI, MARKA_SCRIPT, markaCereziMetni } from "../src/lib/marka-cerez";
 import { markaMetin } from "../src/lib/marka-metin";
 import { TOTP_ISSUER_ASIL, otpauthUri } from "../src/server/auth/totp";
 import { renderChecklistMonthPdf } from "../src/server/checklists/month-pdf";
@@ -104,6 +106,32 @@ test("kapalı ekranın başlığı: kafeyi anan açıklama kalkar, öbür açık
   assert.equal(kafesizBaslik(null), null);
 });
 
+test("bulunamayan adres: mağaza hesabında panelin işareti, misafirde ve kafede bugünkü sayfa; sayfa önceden çizili kalır", () => {
+  /** Boyamadan önceki betiğin <html>'e yazdığı işaret */
+  const isaret = (cookie: string) => {
+    const document = { cookie, documentElement: { dataset: {} as Record<string, string> } };
+    vm.runInNewContext(MARKA_SCRIPT, { document });
+    return document.documentElement.dataset.marka;
+  };
+  assert.deepEqual(["", "baska=asil", `x${MARKA_CEREZI}=asil`, `${MARKA_CEREZI}=laffogato`, `${MARKA_CEREZI}=asilx`].map(isaret), [undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual([`${MARKA_CEREZI}=asil`, `a=1; ${MARKA_CEREZI}=asil; b=2`].map(isaret), ["asil", "asil"]);
+  // Kabuk yazar ve siler: kafede çerez hiç oluşmaz, eskisi kalmaz
+  assert.equal(markaCereziMetni("", false, true), null);
+  assert.equal(markaCereziMetni(`${MARKA_CEREZI}=asil`, true, true), null);
+  assert.match(markaCereziMetni("", true, true) ?? "", /^ladmin-oturum-marka=asil; Path=\/; Max-Age=\d+; SameSite=Lax; Secure$/);
+  assert.match(markaCereziMetni(`${MARKA_CEREZI}=asil`, false, false) ?? "", /^ladmin-oturum-marka=; Path=\/; Max-Age=0; SameSite=Lax$/);
+  const kok = (f: string) => readFileSync(join(__dirname, "..", f), "utf8");
+  // Sayfa oturumu, çerezi ve veritabanını okumaz (misafirde önbellekten gelir); iki işaret de çizilidir, biri gizlidir
+  const sayfa = kok("src/app/not-found.tsx");
+  assert.doesNotMatch(sayfa, /cookies|headers|server\/|async|"use client"/);
+  assert.match(sayfa, /<LafMark tone="green" className="h-14 w-auto in-data-\[marka=asil\]:hidden" \/>/);
+  assert.match(sayfa, /hidden [^"]*in-data-\[marka=asil\]:block/);
+  assert.match(kok("src/app/layout.tsx"), /__html: MARKA_SCRIPT/);
+  // Oturum bitince ve çıkışta silinir: ortak cihazda sonraki kişi misafirdir
+  assert.match(kok("src/proxy.ts"), /MARKA_CEREZI, ""/);
+  assert.match(kok("src/server/dil-cerez.ts"), /MARKA_CEREZI, ""/);
+});
+
 test("panelin kendi metinleri: iki dilde kafenin adı yok; kafelerin metinleri değişmedi", () => {
   for (const dil of ["tr", "en"] as const) {
     const m = markaMetin(dil);
@@ -111,7 +139,7 @@ test("panelin kendi metinleri: iki dilde kafenin adı yok; kafelerin metinleri d
     assert.ok(m.kodDosyasi("AAAA-BBBB").includes("\n\nAAAA-BBBB\n"));
   }
   assert.equal(kabukMetin.tr.anaSayfa, "L'Affogato, ana sayfa");
-  assert.equal(kitMetin.tr.adres.hataBasligi, "Bir şeyler ters gitti · L'Affogato");
+  assert.equal(kitMetin.tr.adres.hataBasligi, "Ekran açılamadı · L'Affogato");
   assert.equal(girisMetin.tr.davet.belirleyin, "L'Affogato paneli için parolanızı belirleyin");
   assert.equal(girisMetin.tr.kurulum.kodDosyasi("X"), "L'Affogato Panel kurtarma kodları\n(her kod bir kez kullanılır)\n\nX\n");
   assert.equal(hesapMetin.tr.kodlar.dosya("X"), girisMetin.tr.kurulum.kodDosyasi("X"));
@@ -178,6 +206,7 @@ test("kök hata sayfası markayı düşen sayfanın <html>'inden okur (kabuk yaz
   const GlobalError = (await import("../src/app/global-error")).default;
   const baslik = (marka?: string) => {
     const ortam = sahteOrtam(motorOrtami(zamanla()));
+    Object.assign(window, { location: { pathname: "/panel" } });
     Object.assign(document.documentElement, { lang: "en", dataset: marka ? { marka } : {} });
     try {
       const s = sahne(GlobalError, { error: new Error("x"), retry: () => {} });
@@ -186,7 +215,7 @@ test("kök hata sayfası markayı düşen sayfanın <html>'inden okur (kabuk yaz
       ortam.kaldir();
     }
   };
-  assert.deepEqual([baslik(), baslik("asil")], ["Something went wrong · L'Affogato", "Something went wrong · Asil admin panel"]);
+  assert.deepEqual([baslik(), baslik("asil")], ["Screen couldn’t open · L'Affogato", "Screen couldn’t open · Asil admin panel"]);
   assert.deepEqual([kabuk().isaret, kabuk({ ad: "Nairobi" }).isaret], [undefined, "asil"]);
 });
 

@@ -46,7 +46,7 @@ test("İngilizce istem: yanıt İngilizce, sayılar İngiliz yazımıyla, ekranl
 test("uç: istem soranın ekran dilinden (seçmeyende İngilizce mağazasının dili), rolünün istemi", async () => {
   const kaynak = readFileSync("src/server/ai/assistant/service.ts", "utf8");
   assert.match(kaynak, /const \[branch, dil\] = await Promise\.all\(\[ekranKapsami\(page\?\.branch\), istekDili\(\)\]\);/);
-  assert.match(kaynak, /system: sistemIstemi\(manager \? "manager" : "admin", dil\),/);
+  assert.match(kaynak, /system: sistemIstemi\(manager \? "manager" : "admin", dil, hesapMarkasiOf\(/);
   const p = require.resolve("server-only");
   require.cache[p] = { id: p, filename: p, loaded: true, exports: {} } as unknown as NodeJS.Module;
   const { istekDiliCoz } = await import("../src/lib/dil");

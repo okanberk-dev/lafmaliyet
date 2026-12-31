@@ -42,6 +42,7 @@ export function StatementPanel({
   payments,
   allocations,
   foreign,
+  imza,
   onAction,
 }: {
   name: string;
@@ -52,6 +53,8 @@ export function StatementPanel({
   allocations: readonly CariAllocation[];
   /** Başka kartların ödemelerinden bu tedarikçinin faturalarına sayılanlar */
   foreign: readonly ForeignCredit[];
+  /** Kopyalanan ekstrenin imzası: ekran yalnız bir mağazanın kayıtlarını gösteriyorsa mağazanın adı, yoksa işletmenin */
+  imza?: string;
   onAction: (a: StatementAction) => void;
 }) {
   const [range, setRange] = useState<Range>("uc-ay");
@@ -60,7 +63,7 @@ export function StatementPanel({
   const { copied, copy } = useCopied();
   const rows = st.rows;
   const closing = st.closing;
-  const text = () => statementText(name, st, { from: from ?? st.rows[0]?.date ?? today, to: today });
+  const text = () => statementText(name, st, { from: from ?? st.rows[0]?.date ?? today, to: today }, imza);
 
   const actions = (r: StatementRow, size?: string) => {
     if (r.ref.type === "debt") {

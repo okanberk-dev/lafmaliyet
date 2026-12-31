@@ -7,6 +7,7 @@ import { useSayfaDili } from "@/components/dil/dil-saglayici";
 import { ButtonLink } from "@/components/ui/button";
 import { kitMetin } from "@/components/ui/kit-metin";
 import type { Dil } from "@/lib/dil";
+import { markaCereziVar } from "@/lib/marka-cerez";
 import { markaMetin } from "@/lib/marka-metin";
 
 /** Sekmenin adı: önceden çizilen sayfanınki kök düzenin Türkçe adıdır, Türkçede ona dokunulmaz (null) */
@@ -26,6 +27,10 @@ export function Bulunamadi() {
       if (document.title === ad) document.title = onceki;
     };
   }, [dil]);
+  // Panelin içinden gelince (kayıt bulunamadı) kabuk kalkarken işaretini siler: yeniden yazılır
+  useEffect(() => {
+    if (markaCereziVar(document.cookie)) document.documentElement.dataset.marka = "asil";
+  }, []);
   return (
     <>
       <h1 className="font-display text-3xl font-bold tracking-tight text-balance text-ink">{m.yok}</h1>
@@ -34,7 +39,8 @@ export function Bulunamadi() {
         <ButtonLink href="/panel" variant="primary" size="lg">
           <ArrowLeft size={16} aria-hidden="true" /> {m.panele}
         </ButtonLink>
-        <ButtonLink href="/menu" variant="secondary" size="lg">
+        {/* Kafenin müşteri menüsü: mağazanın hesabında yok */}
+        <ButtonLink href="/menu" variant="secondary" size="lg" className="in-data-[marka=asil]:hidden">
           <BookOpen size={16} aria-hidden="true" /> {m.menuye}
         </ButtonLink>
       </div>

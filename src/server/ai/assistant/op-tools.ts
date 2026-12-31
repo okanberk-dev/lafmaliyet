@@ -174,7 +174,8 @@ export function opTools(deps: OpToolDeps, role: OpRole = "admin"): AssistantTool
       name: a.name,
       title: a.title,
       label: a.label,
-      strictFirst: true,
+      // Şeması kısa olduğu için hammadde fiyatı kartını strict kümesinden çıkarırdı; o kartın girdisi daha önemli
+      strictFirst: a.name !== "parasut_hammadde_degil",
       description: a.description + OP_TAIL,
       inputSchema: a.input,
       run: (args: unknown, ctx: ToolContext) => {
