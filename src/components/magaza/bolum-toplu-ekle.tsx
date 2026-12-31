@@ -4,6 +4,8 @@ import { ArrowLeftRight, ListPlus, Loader2, Plus, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
 
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu } from "@/components/ui/action-error";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { numaraliAdlar, yazilanAdlar } from "@/lib/perakende/bolum-yerlesim";
@@ -13,6 +15,7 @@ import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin
 import { MAGAZA_BOLUMLER_ARASI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { magazaDepoBolumleriniEkle } from "@/server/actions/magaza-depo-bolumu";
 
 /*
@@ -51,15 +54,18 @@ export function BolumTopluEkle({ sube, depo, dil, mevcut, okutma }: { sube: stri
     if (calisan.current || kapali) return;
     calisan.current = true;
     setGidiyor(true);
-    setHata(null);
+    setHata(yeniDeneme);
     setAcilan(null);
-    const r = await magazaDepoBolumleriniEkle(sube, depo, { adlar: yazilan.yeni }).catch(() => ({ ok: false as const, error: "" }));
-    calisan.current = false;
-    setGidiyor(false);
+    // Yönlendirme (oturum bitti) fırlatılır: düğme o zaman da açılır
+    const r = await eylemSonucu(() => magazaDepoBolumleriniEkle(sube, depo, { adlar: yazilan.yeni }), "kayit").finally(() => {
+      calisan.current = false;
+      setGidiyor(false);
+    });
     if (!r.ok) {
-      setHata(depoBolumuHatasi(dil, r.error));
+      setHata(denemeHatasi(depoBolumuHatasi(dil, r.error)));
       return;
     }
+    setHata(null);
     setMetin("");
     if (r.data.eklenen.length) setAcilan({ n: r.data.eklenen.length, ilk: r.data.eklenen[0].id });
     router.refresh();
@@ -163,7 +169,7 @@ export function BolumTopluEkle({ sube, depo, dil, mevcut, okutma }: { sube: stri
           {yazilan.yeni.length > bos ? <p className="text-sm text-bad">{m.sigmaz(bos)}</p> : null}
           {hata ? (
             <p role="alert" className="text-sm text-bad" data-toplu-hatasi="">
-              {hata}
+              <KodluSatir metin={hata} />
             </p>
           ) : null}
           <div className="flex flex-wrap gap-2">

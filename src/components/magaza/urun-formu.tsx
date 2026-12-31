@@ -1,11 +1,13 @@
 "use client";
 
 import { Check, ChevronDown, Loader2, Plus, RotateCw, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { KameraDugmesi } from "@/components/barkod/kamera-dugmesi";
 import { useBarkodOkuyucu } from "@/components/barkod/use-barkod-okuyucu";
+import { eylemSonucu } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select } from "@/components/ui/form";
 import { KAMERA_TASLAK_ANAHTARI, kameraTaslagiOku, kameraTaslagiYaz } from "@/lib/barkod/kamera-taslak";
@@ -14,10 +16,11 @@ import type { Okutma, OkutmaHatasi } from "@/lib/barkod/okutma";
 import type { OkutmaYaniti } from "@/lib/barkod/yanit";
 import { AZ_ESIGI_HATASI, azEsigiOku, URUN_AZ_ESIGI_EN_COK } from "@/lib/perakende/az-kalan";
 import { barkodBicimi, barkodYaz, NITELIK_EN_COK, SATIS_BIRIMLERI, type UrunNiteligi } from "@/lib/perakende/katalog";
-import { urunYolu } from "@/lib/perakende/magaza-ekranlari";
+import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { birimAdi, fiyatAlani, fiyatMetni, fiyatOku, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
 import type { KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, sonucuKesin, uyariOku, yeniDeneme } from "@/lib/uyari/cumle";
 import { magazaUrunuKaydet } from "@/server/actions/magaza-urun";
 import type { PerakendeUrunu } from "@/server/perakende/katalog";
 
@@ -154,6 +157,8 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
   const [rev, setRev] = useState(urun?.rev ?? null);
   const duzenleme = Boolean(urun);
   const [hata, setHata] = useState<{ metin: string; degisti?: boolean } | null>(null);
+  /** İstek gitmeden durduran alan: yanıtı gelmeyen kaydın satırından ayrı durur */
+  const [eksikAlan, setEksikAlan] = useState<string | null>(null);
   const kendiNotu = useState(false);
   const [kaydedildi, setKaydedildi] = kayitNotu ?? kendiNotu;
   const [bekliyor, setBekliyor] = useState(false);
@@ -334,15 +339,17 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
   };
 
   const kaydet = async () => {
-    setHata(null);
+    setHata(yeniDeneme);
     setKaydedildi(false);
+    setEksikAlan(null);
+    const eksik = (metin: string) => setEksikAlan(metin);
     const f = tutarAlani(fiyat, m.fiyat);
     const l = tutarAlani(liste, m.listeFiyati);
     const a = maliyet ? tutarAlani(alis, m.alisMaliyeti) : null;
-    for (const x of [f, l, a]) if (x && typeof x === "object") return setHata({ metin: x.hata });
-    if (!ad.trim() || f == null) return setHata({ metin: m.zorunlu });
+    for (const x of [f, l, a]) if (x && typeof x === "object") return eksik(x.hata);
+    if (!ad.trim() || f == null) return eksik(m.zorunlu);
     const yeniEsik = azEsigiOku(esik);
-    if (yeniEsik !== null && !(yeniEsik <= URUN_AZ_ESIGI_EN_COK)) return setHata({ metin: hataMetni(AZ_ESIGI_HATASI, dil) });
+    if (yeniEsik !== null && !(yeniEsik <= URUN_AZ_ESIGI_EN_COK)) return eksik(hataMetni(AZ_ESIGI_HATASI, dil));
     const alanlar: Record<string, unknown> = {
       ad,
       barkod: barkod.trim() || null,
@@ -369,11 +376,13 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
     if (esikDegisti) alanlar.azEsigi = yeniEsik;
     setBekliyor(true);
     try {
-      const r = await magazaUrunuKaydet(subeId, { id: urun?.id ?? null, rev, ...(esikDegisti ? { azEsigiOnce: esikOnce } : {}), alanlar });
+      const r = await eylemSonucu(() => magazaUrunuKaydet(subeId, { id: urun?.id ?? null, rev, ...(esikDegisti ? { azEsigiOnce: esikOnce } : {}), alanlar }), "kayit");
       if (!r.ok) {
-        setHata({ metin: r.kod === "degisti" ? m.degisti : hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
+        const degisti = "kod" in r && r.kod === "degisti";
+        setHata(denemeHatasi({ metin: degisti ? m.degisti : hataMetni("metin" in r ? r.metin : r.error, dil), degisti }));
         return;
       }
+      setHata(null);
       eslesmeyiBirak(r.id, r.eslesme);
       if (!urun) {
         if (fiyatOku(fiyat, kesir) !== 0) eklendiyiBirak(r.id);
@@ -386,8 +395,6 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
       oneriYazdi.current = false;
       setKaydedildi(true);
       router.refresh();
-    } catch {
-      setHata({ metin: m.hataGenel });
     } finally {
       setBekliyor(false);
     }
@@ -640,6 +647,17 @@ export function UrunFormu({ subeId, dil, currency, yerel, kesir, maliyet, urun, 
       {hata ? (
         <Uyari ton="bad" alert>
           {hata.metin}
+        </Uyari>
+      ) : null}
+      {/* Yeni ürünün yanıtı gelmedi: sayfayı yenilemek boş form getirir, ürün listede aranır */}
+      {!urun && hata && uyariOku(hata.metin) && !sonucuKesin(hata.metin) ? (
+        <Link href={MAGAZA_URUNLER_YOLU} className="inline-flex min-h-11 items-center self-start text-sm font-medium text-accent-ink underline underline-offset-2" data-listeye-bakin="">
+          {m.listeyeBakin}
+        </Link>
+      ) : null}
+      {eksikAlan ? (
+        <Uyari ton="bad" alert>
+          {eksikAlan}
         </Uyari>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">

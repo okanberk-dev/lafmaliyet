@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.206.3 (31 Aralık 2026)
+
+- Mağazada ürün, bölüm ve etiket ekranlarında kayıt sırasında bağlantı koparsa ekran artık yalnız "yeniden deneyin" demez: kaydın yapılıp yapılmadığını, bilinmiyorsa önce nereye bakacağınızı söyler ve kısa bir kod yazar. Toplu fiyat değişikliğinde yanıt gelmediyse uyarı yeni önizlemede de durur, yüzde ikinci kez uygulanmasın diye.
+
 ## 0.206.0 (30 Aralık 2026)
 
 - Asistan artık ürünlerde ve hammaddelerde de iş yapar; her biri onay kartıyla. "Limonlu keki kapalı tut", "yeni ürün aç: filtre kahve, orta boy, 120 lira", "vanilya şurubunu pasif yap", "karton bardağın paketi 50'lik oldu" ya da "yeni hammadde ekle" demeniz yeter. Ürünün zam uyarısını da kapatır.

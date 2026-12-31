@@ -13,7 +13,9 @@ import { createContext, createElement, type Context, type ReactElement } from "r
 import { renderToStaticMarkup } from "react-dom/server";
 import { toast } from "sonner";
 
+import { notYeri } from "../src/lib/perakende/bolum-yerlesim";
 import { KASA_STOK_METNI } from "../src/lib/perakende/stok-kasa";
+import { kdvGorunumu } from "../src/lib/perakende/vergi";
 import type { SubeDili } from "../src/lib/sube-tipi";
 import { htmlText } from "./helpers/html-metin";
 
@@ -32,7 +34,7 @@ const eylemler = (...adlar: string[]) => Object.fromEntries(adlar.map((ad) => [a
 let okuma: Record<string, unknown> = {};
 const kopuk = () => Promise.reject<Sonuc>(new TypeError("Failed to fetch"));
 /** Ret cümlesini `error` yerine kodla ve `metin`le döndüren eylemler */
-const METINLI = /^magaza(SayimiAc|SayimRafNotu|RafNotlariniTasi|SayimDosyasi|MalKabulDosyasi|IceAktarma)/;
+const METINLI = /^magaza(SayimiAc|SayimRafNotu|RafNotlariniTasi|SayimDosyasi|MalKabulDosyasi|IceAktarma|UrunuKaydet|UrunuArsivle|TopluUygula|IciKodlariVer)/;
 /** İş sunucuda yapıldı, yanıt yolda kayboldu */
 const yanitsiz = (ad: string) => (sunucu.cevap[ad] = () => (sunucu.yazilan.push(ad), kopuk()));
 const P101 = "Kaydedilmedi: panel veritabanına ulaşamıyor (aylık kullanım hakkı doldu). Önceki kayıtlarınız duruyor. (P-101)";
@@ -55,6 +57,13 @@ type M = {
   ice: typeof import("../src/components/magaza/ice-aktarma");
   soru: typeof import("../src/components/magaza/belge-yaniti");
   duzelt: typeof import("../src/components/magaza/barkod-duzelt-penceresi");
+  bolumler: typeof import("../src/components/magaza/depo-bolumleri");
+  topluBolum: typeof import("../src/components/magaza/bolum-toplu-ekle");
+  bolumNotlari: typeof import("../src/components/magaza/bolum-notlari");
+  etiket: typeof import("../src/components/magaza/etiket-penceresi");
+  toplu: typeof import("../src/components/magaza/toplu-islem");
+  arsiv: typeof import("../src/components/magaza/urun-arsiv");
+  urun: typeof import("../src/components/magaza/urun-formu");
   gecis: typeof import("../src/components/ui/action-error");
 };
 let m: M;
@@ -75,8 +84,8 @@ before(async () => {
   );
   sahte(src("server/actions/magaza-sayim.ts"), eylemler("magazaSayimiAc"));
   sahte(src("server/actions/magaza-barkod-duzeltme.ts"), eylemler("magazaDuzeltmeUrunleri", "magazaDuzeltmeKaynagi", "magazaBarkodDuzeltmesiniOnizle", "magazaBarkoduDuzelt", "magazaBarkodDuzeltmesiniGeriAl"));
-  sahte(src("server/actions/magaza-depo-bolumu.ts"), eylemler("magazaOkutmaBolumuDegistir", "magazaBolumuEkle", "magazaDepoBolumuKaydet"));
-  sahte(src("server/actions/magaza-urun.ts"), eylemler("magazaSayimRafNotlari", "magazaSayimRafNotunuDegistir", "magazaRafNotlari", "magazaRafNotlariniTasi"));
+  sahte(src("server/actions/magaza-depo-bolumu.ts"), eylemler("magazaOkutmaBolumuDegistir", "magazaBolumuEkle", "magazaDepoBolumuKaydet", "magazaDepoBolumleriniEkle", "magazaDepoBolumuArsivle", "magazaDepoBolumuGeriAl"));
+  sahte(src("server/actions/magaza-urun.ts"), eylemler("magazaSayimRafNotlari", "magazaSayimRafNotunuDegistir", "magazaRafNotlari", "magazaRafNotlariniTasi", "magazaUrunuKaydet", "magazaUrunuArsivle", "magazaTopluOnizle", "magazaTopluUygula", "magazaEtiketOzeti", "magazaIciKodlariVer"));
   sahte(src("server/actions/magaza-sayim-dosya.ts"), eylemler("magazaSayimDosyalari", "magazaSayimDosyasiniGeriAl", "magazaSayimDosyasiOnizle", "magazaSayimDosyasiYukle"));
   sahte(src("server/actions/magaza-mal-kabul-dosya.ts"), eylemler("magazaMalKabulDosyalari", "magazaMalKabulDosyasiniGeriAl", "magazaMalKabulDosyasiOnizle", "magazaMalKabulDosyasiYukle"));
   sahte(src("server/actions/magaza-ice-aktarma.ts"), eylemler("magazaIceAktarmaDosyasi", "magazaIceAktarmaOnizle", "magazaIceAktarmaYenidenOnizle", "magazaIceAktarmaUygula", "magazaIceAktarmaGeriAlOnizle", "magazaIceAktarmaGeriAl"));
@@ -108,6 +117,13 @@ before(async () => {
     ice: await import("../src/components/magaza/ice-aktarma"),
     soru: await import("../src/components/magaza/belge-yaniti"),
     duzelt: await import("../src/components/magaza/barkod-duzelt-penceresi"),
+    bolumler: await import("../src/components/magaza/depo-bolumleri"),
+    topluBolum: await import("../src/components/magaza/bolum-toplu-ekle"),
+    bolumNotlari: await import("../src/components/magaza/bolum-notlari"),
+    etiket: await import("../src/components/magaza/etiket-penceresi"),
+    toplu: await import("../src/components/magaza/toplu-islem"),
+    arsiv: await import("../src/components/magaza/urun-arsiv"),
+    urun: await import("../src/components/magaza/urun-formu"),
     gecis: await import("../src/components/ui/action-error"),
   };
 });
@@ -185,6 +201,10 @@ const hatasi = <P extends object>(s: Sahne<P>): string => {
   assert.equal(metinler.length, 1, `tek uyarı satırı: ${metinler.join(" | ")}`);
   return metinler[0];
 };
+/** Ekrandaki bütün kırmızı satırlar, sırayla */
+const hatalari = <P extends object>(s: Sahne<P>): string[] => s.bul((e) => (turAdi(e) === "Uyari" && e.props.alert === true) || (typeof e.type === "string" && e.props.role === "alert")).map(kopyalanir);
+/** Oturum bitti: eylem giriş sayfasına yönlendirir */
+const yonlendir = () => Promise.reject<Sonuc>(Object.assign(new Error("NEXT_REDIRECT"), { digest: "NEXT_REDIRECT;replace;/giris;307;" }));
 /** Ekranın içindeki bileşenin kendi sahnesi, ekranın o anki değerleriyle */
 const ic = <P extends object>(s: Sahne<P>, ...proplar: string[]) => {
   const e = s.tek((x) => typeof x.type === "function" && proplar.every((p) => p in x.props));
@@ -280,6 +300,41 @@ const yeniBolumluFis = async (dil: SubeDili) => {
   await cagir(s.bul((e) => "data-bolum-secimi" in e.props)[0], "bölüm", "onChange", yazilan("yeni-1"));
   return s;
 };
+const BOLUM_SATIRI = { id: 1, ad: "Raf A", arsiv: false, urun: 0, adet: 0 };
+const bolumlerAc = (dil: SubeDili) =>
+  ac(m.bolumler.DepoBolumleri, { sube: "s", dil, okuyucu: false, veri: { depo: { id: 4, arsiv: false }, bolumler: [BOLUM_SATIRI], bolumsuz: { urun: 0, adet: 0, eksi: 0 } } } as unknown as Parameters<typeof m.bolumler.DepoBolumleri>[0]);
+/** Ad kutusuna yazıp Enter */
+const bolumEkle = async (s: ReturnType<typeof bolumlerAc>, ad: string) => {
+  await cagir(s.bul((e) => "data-yeni-bolum" in e.props)[0], "yeni bölüm adı", "onChange", yazilan(ad));
+  await cagir(() => s.bul((e) => "data-bolum-ekle-formu" in e.props)[0], "bölüm ekle", "onSubmit", { preventDefault() {} });
+};
+const VERGI = kdvGorunumu("TR", "tr", null);
+const URUN_ORTAK = { subeId: "s", currency: "TRY", yerel: "tr-TR", kesir: 2, maliyet: false, kategoriOnerileri: [], vergi: VERGI, azVarsayilan: 5, okuyucu: false };
+const KAYITLI_URUN = { id: 5, subeId: "s", ad: "Yastık", barkod: null, sku: null, grupKodu: null, nitelikler: [], kategoriYolu: null, satisBirimi: "adet", fiyat: 15000, listeFiyati: null, vergiKodu: null, azEsigi: null, aktif: true, rev: 1 };
+const urunFormu = (dil: SubeDili, urun?: object) => ac(m.urun.UrunFormu, { ...URUN_ORTAK, dil, urun } as unknown as Parameters<typeof m.urun.UrunFormu>[0]);
+const yeniUrun = async (dil: SubeDili) => {
+  const s = urunFormu(dil);
+  await cagir(s.bul((e) => e.props["data-alan"] === "ad")[0], "ürün adı", "onChange", yazilan("Yastık"));
+  await cagir(s.bul((e) => e.props["data-alan"] === "fiyat")[0], "fiyat", "onChange", yazilan("150"));
+  await formuGonder(s);
+  return s;
+};
+const topluAc = async (dil: SubeDili) => {
+  sunucu.cevap.magazaTopluOnizle = () => ({ ok: true, onizleme: { toplam: 1, degisecek: 1, atlanan: {}, satirlar: [], hedef: [[5, 1]] } });
+  const s = ac(m.toplu.TopluIslem, { open: true, onClose() {}, subeId: "s", dil, yerel: "tr-TR", currency: "TRY", kesir: 2, hedef: { tur: "secim", ids: [5] }, vergi: VERGI, azVarsayilan: 5 } as unknown as Parameters<typeof m.toplu.TopluIslem>[0]);
+  await cagir(s.bul((e) => "data-toplu-deger" in e.props)[0], "değer", "onChange", yazilan("10"));
+  await bas(s, "data-toplu-onizle");
+  return s;
+};
+const etiketAc = async (dil: SubeDili) => {
+  sunucu.cevap.magazaEtiketOzeti = () => ({ ok: true, ozet: { urun: 1, arsiv: 0, fiyatsiz: [], satisDisi: 0, indirimli: 0, adet: null, sorunlar: [{ id: 5, ad: "Yastık", nitelik: "", barkod: null, kisalan: [], karakter: false }] } });
+  const d = ac(m.etiket.EtiketDugmesi, { subeId: "s", dil, yerel: "tr-TR", hedef: { ids: [5] } } as unknown as Parameters<typeof m.etiket.EtiketDugmesi>[0]);
+  await bas(d, "data-etiket-ac");
+  const s = ic(d, "hedef", "onClose");
+  await otur();
+  return s;
+};
+
 const EKRANLAR: [ad: string, eylem: string, yap: (dil: SubeDili) => Promise<string>][] = [
   ["sayımı bitir", "stokSayiminiBitir", async (dil) => {
     const s = await bitirAc(dil);
@@ -403,6 +458,64 @@ const EKRANLAR: [ad: string, eylem: string, yap: (dil: SubeDili) => Promise<stri
   ["ürün aktarmasını geri al", "magazaIceAktarmaGeriAl", (dil) => {
     sunucu.cevap.magazaIceAktarmaGeriAlOnizle = () => ({ ok: true, deger: { aktarmaId: 5, planOzeti: "g", geriDonen: 0, arsivlenen: 1, atlanan: { degisti: 0, cakisma: 0, stok: 0 }, atlananlar: [] } });
     return pencereli(iceAktarmaAc(dil, "uygulandi"), "data-ice-geri-al", "data-ice-geri-onay");
+  }],
+  ["bölüm ekle", "magazaDepoBolumuKaydet", async (dil) => {
+    const s = bolumlerAc(dil);
+    await bolumEkle(s, "Raf 9");
+    // Eklenemeyen bölüm listede adıyla durur
+    const oku = () => {
+      const metin = hatasi(s);
+      assert.match(metin, /^Raf 9: /);
+      return metin.slice("Raf 9: ".length);
+    };
+    const metin = oku();
+    son.oku = oku;
+    return metin;
+  }],
+  ["bölümün adını değiştir", "magazaDepoBolumuKaydet", async (dil) => {
+    const s = bolumlerAc(dil);
+    await bas(s, "data-bolum-duzenle");
+    await cagir(() => s.bul((e) => e.type === "form" && e.props["data-ad-yeri"] === 1)[0], "ad formu", "onSubmit", { preventDefault() {} });
+    return hatasi(s);
+  }],
+  ["bölümü arşivle", "magazaDepoBolumuArsivle", async (dil) => {
+    const s = bolumlerAc(dil);
+    await bas(s, "data-bolum-arsiv");
+    return hatasi(s);
+  }],
+  ["birkaç bölümü birden ekle", "magazaDepoBolumleriniEkle", async (dil) => {
+    const s = ac(m.topluBolum.BolumTopluEkle, { sube: "s", depo: 4, dil, mevcut: [], okutma: null });
+    await bas(s, "data-toplu-ac");
+    await cagir(s.bul((e) => "data-toplu-adlar" in e.props)[0], "adlar", "onChange", yazilan("Raf 1\nRaf 2"));
+    await formuGonder(s);
+    return hatasi(s);
+  }],
+  ["raf notundan bölüm aç", "magazaDepoBolumuKaydet", async (dil) => {
+    const s = ac(m.bolumNotlari.BolumNotlari, { sube: "s", depo: 4, dil, notlar: [{ yer: "r1", ad: "R1", urun: 2 }], bolumler: [] });
+    await bas(s, "data-nottan-bolum");
+    return hatasi(s);
+  }],
+  ["yeni ürün", "magazaUrunuKaydet", async (dil) => hatasi(await yeniUrun(dil))],
+  ["ürünü düzenle", "magazaUrunuKaydet", async (dil) => {
+    const s = urunFormu(dil, KAYITLI_URUN);
+    await formuGonder(s);
+    return hatasi(s);
+  }],
+  ["ürünü arşivle", "magazaUrunuArsivle", async (dil) => {
+    const s = ac(m.arsiv.UrunArsivDugmesi, { subeId: "s", id: 5, rev: 1, arsivde: false, dil });
+    await bas(s, "data-arsiv-dugmesi");
+    await bas(s, "data-arsiv-onay");
+    return hatasi(s);
+  }],
+  ["ürünlerde toplu işlem", "magazaTopluUygula", async (dil) => {
+    const s = await topluAc(dil);
+    await bas(s, "data-toplu-uygula");
+    return hatasi(s);
+  }],
+  ["barkodsuz ürünlere kod ver", "magazaIciKodlariVer", async (dil) => {
+    const s = await etiketAc(dil);
+    await bas(s, "data-kod-ver");
+    return hatasi(s);
   }],
   ...(["sayim", "mal_kabul"] as const).flatMap((tur): typeof EKRANLAR => {
     const b = tur === "sayim" ? "magazaSayimDosyasi" : "magazaMalKabulDosyasi";
@@ -801,28 +914,188 @@ test("belgede bölüm düzeltmesinin yanıtı kayboldu: 'yapılmış olabilir' s
   assert.match(hatasi(soru), /kayıt yapılmış olabilir\. .+\(P-202\)$/, "ilk istek yazılmış olabilir: 'Kaydedilmedi' denmez");
 });
 
+// ---------------------------------------------------------------- Ürün, bölüm ve etiket tanımı
+
+const urunListesi = <P extends object>(s: Sahne<P>) => s.bul((e) => "data-listeye-bakin" in e.props);
+
+test("yeni ürün: yanıt gelmediyse yeniden denemeden önce ürünlere bakması söylenir; hiç gitmediyse, reddedildiyse ya da ürün düzenleniyorsa söylenmez", async () => {
+  kur("tr");
+  yanitsiz("magazaUrunuKaydet");
+  let s = await yeniUrun("tr");
+  assert.equal(urunListesi(s)[0]?.props.href, "/panel/magaza/urunler");
+  // Eksik alanla yeniden basmak ilk isteğin sonucunu bildirmez
+  await cagir(s.bul((e) => e.props["data-alan"] === "fiyat")[0], "fiyat", "onChange", yazilan("1x"));
+  await formuGonder(s);
+  const [ilk, neden] = hatalari(s);
+  assert.match(ilk, /\(P-202\)$/);
+  assert.match(neden, /fiyat/i, "neden gitmediği de yazar");
+  assert.equal(urunListesi(s).length, 1);
+  // Sunucunun kodsuz reddi bugünkü durumdur: "bu barkod başka üründe" ilk isteğin yazdığı ürün olabilir
+  await cagir(s.bul((e) => e.props["data-alan"] === "fiyat")[0], "fiyat", "onChange", yazilan("150"));
+  sunucu.cevap.magazaUrunuKaydet = () => ({ ok: false, kod: "genel", metin: "Bu barkod başka bir üründe" });
+  await formuGonder(s);
+  assert.equal(hatasi(s), "Bu barkod başka bir üründe");
+  assert.equal(urunListesi(s).length, 0);
+  kapat();
+  kur("tr");
+  cevrimdisiYap("magazaUrunuKaydet");
+  assert.equal(urunListesi(await yeniUrun("tr")).length, 0, "istek gitmedi");
+  kapat();
+  kur("tr");
+  yanitsiz("magazaUrunuKaydet");
+  s = urunFormu("tr", KAYITLI_URUN);
+  await formuGonder(s);
+  assert.equal(urunListesi(s).length, 0, "düzenleme ikinci ürün açmaz");
+});
+
+test("toplu işlem: yanıt gelmediyse satır yeni önizlemede ve tür değişince de durur; iş yapılınca kalkar", async () => {
+  kur("tr");
+  const s = await topluAc("tr");
+  yanitsiz("magazaTopluUygula");
+  await bas(s, "data-toplu-uygula");
+  await cagir(s.bul((e) => "data-toplu-tur" in e.props)[0], "tür", "onChange", yazilan("yuzde"));
+  assert.match(hatasi(s), /kayıt yapılmış olabilir\. .+\(P-202\)$/, "zam ikinci kez uygulanmasın");
+  await bas(s, "data-toplu-onizle");
+  const [ilk, neden] = hatalari(s);
+  assert.match(ilk, /\(P-202\)$/);
+  assert.match(neden, /yüzde/i, "değer yazılmadı: önizleme istenmedi, nedeni yazar");
+  await cagir(s.bul((e) => "data-toplu-deger" in e.props)[0], "değer", "onChange", yazilan("10"));
+  await bas(s, "data-toplu-onizle");
+  assert.match(hatasi(s), /\(P-202\)$/);
+  sunucu.cevap.magazaTopluUygula = () => ({ ok: true, sonuc: { uygulanan: 1, atlanan: {}, degisenler: [] } });
+  await bas(s, "data-toplu-uygula");
+  assert.equal(s.bul((e) => turAdi(e) === "Uyari" && e.props.alert === true).length, 0);
+});
+
+test("toplu işlem: yanıtı gelmeyen uygulama yeniden basılınca ürünler değişmiş çıkarsa satır durur, yüzde ikinci kez uygulanmasın", async () => {
+  kur("tr");
+  const s = await topluAc("tr");
+  yanitsiz("magazaTopluUygula");
+  await bas(s, "data-toplu-uygula");
+  sunucu.cevap.magazaTopluUygula = () => ({ ok: true, sonuc: { uygulanan: 0, atlanan: { degisti: 1 }, degisenler: ["Yastık"] } });
+  await bas(s, "data-toplu-uygula");
+  assert.match(hatasi(s), /kayıt yapılmış olabilir\. .+\(P-202\)$/);
+  await bas(s, "data-toplu-onizle");
+  assert.match(hatasi(s), /\(P-202\)$/, "yeni önizlemede de");
+});
+
+test("oturum bittiyse yönlendirme geçer, bölüm ekleyen düğmeler kapalı kalmaz", async () => {
+  kur("tr");
+  sunucu.cevap.magazaDepoBolumuKaydet = sunucu.cevap.magazaDepoBolumleriniEkle = yonlendir;
+  // Tarayıcıda yönlendirme hatasını Next yakalar (app-router, unhandledrejection)
+  const dinleyenler = process.listeners("unhandledRejection");
+  const gecen: string[] = [];
+  process.removeAllListeners("unhandledRejection");
+  process.on("unhandledRejection", (e) => gecen.push((e as Error).message));
+  try {
+    const not = ac(m.bolumNotlari.BolumNotlari, { sube: "s", depo: 4, dil: "tr", notlar: [{ yer: notYeri("R1")!, ad: "R1", urun: 2 }], bolumler: [] });
+    await bas(not, "data-nottan-bolum");
+    assert.ok(!not.bul((e) => "data-nottan-bolum" in e.props)[0].props.disabled);
+    const toplu = ac(m.topluBolum.BolumTopluEkle, { sube: "s", depo: 4, dil: "tr", mevcut: [], okutma: null } as unknown as Parameters<typeof m.topluBolum.BolumTopluEkle>[0]);
+    await bas(toplu, "data-toplu-ac");
+    await cagir(toplu.bul((e) => "data-toplu-adlar" in e.props)[0], "adlar", "onChange", yazilan("Raf 1"));
+    await formuGonder(toplu);
+    assert.ok(toplu.bul((e) => e.props.type === "submit").every((e) => !e.props.disabled));
+    assert.deepEqual(gecen, ["NEXT_REDIRECT", "NEXT_REDIRECT"]);
+  } finally {
+    process.removeAllListeners("unhandledRejection");
+    for (const d of dinleyenler) process.on("unhandledRejection", d);
+  }
+});
+
+test("kod ver: istek hiç gitmediyse sayfa yenilenmez, 'Kaydedilmedi' satırı kalır", async () => {
+  kur("tr");
+  const s = await etiketAc("tr");
+  yenilendi = 0;
+  cevrimdisiYap("magazaIciKodlariVer");
+  sunucu.cevap.magazaEtiketOzeti = kopuk;
+  await bas(s, "data-kod-ver");
+  assert.match(hatasi(s), /\(P-201\)$/);
+  assert.equal(yenilendi, 0);
+});
+
+test("kod ver: bağlantı koptuysa ardından yenilenen özet de okunamaz, 'yapılmış olabilir' satırı yerinde kalır", async () => {
+  kur("tr");
+  const s = await etiketAc("tr");
+  yanitsiz("magazaIciKodlariVer");
+  sunucu.cevap.magazaEtiketOzeti = kopuk;
+  await bas(s, "data-kod-ver");
+  assert.match(hatasi(s), /kayıt yapılmış olabilir\. .+\(P-202\)$/);
+});
+
+test("bölümler: bir bölümün belirsiz satırı başka bölümde iş yapılınca silinmez; eklenemeyenler birbirinin satırını değiştirmez", async () => {
+  kur("tr");
+  const s = bolumlerAc("tr");
+  const satirlar = () => s.bul((e) => typeof e.type === "string" && e.props.role === "alert").map(kopyalanir);
+  yanitsiz("magazaDepoBolumuArsivle");
+  await bas(s, "data-bolum-arsiv");
+  await bolumEkle(s, "Raf 9");
+  assert.equal(satirlar().length, 1, "Raf A'nın satırı durur");
+  assert.match(satirlar()[0], /\(P-202\)$/);
+  await bas(s, "data-bolum-duzenle");
+  yanitsiz("magazaDepoBolumuKaydet");
+  await bolumEkle(s, "Raf 10");
+  cevrimdisiYap("magazaDepoBolumuKaydet");
+  await bolumEkle(s, "Raf 11");
+  const liste = s.bul((e) => "data-eklenemeyenler" in e.props)[0];
+  const metin = kopyalanir(liste);
+  assert.match(metin, /Raf 10: Panelden yanıt gelmedi; kayıt yapılmış olabilir/);
+  assert.match(metin, /Raf 11: Kaydedilmedi/);
+});
+
+test("bölümler: her bölümün satırı kendi yerinde; bir bölümün hatası ötekinin 'yapılmış olabilir' satırını silmez", async () => {
+  kur("tr");
+  const s = ac(m.bolumler.DepoBolumleri, { sube: "s", dil: "tr", okuyucu: false, veri: { depo: { id: 4, arsiv: false }, bolumler: [BOLUM_SATIRI, { ...BOLUM_SATIRI, id: 2, ad: "Raf B" }], bolumsuz: { urun: 0, adet: 0, eksi: 0 } } } as unknown as Parameters<typeof m.bolumler.DepoBolumleri>[0]);
+  const arsivle = (i: number) => cagir(s.bul((e) => "data-bolum-arsiv" in e.props)[i], "arşivle");
+  yanitsiz("magazaDepoBolumuArsivle");
+  await arsivle(0);
+  cevrimdisiYap("magazaDepoBolumuArsivle");
+  await arsivle(1);
+  const [a, b, ...gerisi] = hatalari(s);
+  assert.match(a, /\(P-202\)$/);
+  assert.match(b, /\(P-201\)$/);
+  assert.equal(gerisi.length, 0);
+  sunucu.cevap.magazaDepoBolumuArsivle = () => ({ ok: true, data: { ad: "Raf A" } });
+  await arsivle(0);
+  assert.equal(hatalari(s).length, 0, "yapılan işin satırı ve kesin 'Kaydedilmedi' kalkar");
+});
+
+test("raf notundan bölüm aç: yanıt gelmediyse liste yenilenir ve açılmış bölüm görününce satır kalkar; istek gitmediyse sayfa yenilenmez", async () => {
+  kur("tr");
+  const props = { sube: "s", depo: 4, dil: "tr" as const, notlar: [{ yer: notYeri("R1")!, ad: "R1", urun: 2 }], bolumler: [] as { id: number; ad: string; arsiv: boolean }[] };
+  yanitsiz("magazaDepoBolumuKaydet");
+  let s = ac(m.bolumNotlari.BolumNotlari, props);
+  await bas(s, "data-nottan-bolum");
+  assert.equal(yenilendi, 1);
+  s.ciz({ ...props, bolumler: [{ id: 8, ad: "R1", arsiv: false }] });
+  assert.equal(s.bul((e) => e.props.role === "alert").length, 0);
+  kapat();
+  kur("tr");
+  yenilendi = 0;
+  cevrimdisiYap("magazaDepoBolumuKaydet");
+  s = ac(m.bolumNotlari.BolumNotlari, props);
+  await bas(s, "data-nottan-bolum");
+  assert.match(hatasi(s), /\(P-201\)$/);
+  assert.equal(yenilendi, 0, "internet yokken yenilenen sayfa kaybolur");
+});
+
 // ---------------------------------------------------------------- Bütün mağaza ekranlarının kaynağı
 
 /**
  * Hatası okunmadan düşürülen eylemler ve nedenleri. Yeni bir yazma buraya düşerse test kırılır: `eylemSonucu` ile çağrılır,
- * dönen cümle gösterilir. "kalan": ürün ve bölüm tanımı ekranları, sayım ve belge ekranı değil; hâlâ genel cümle yazıyorlar
+ * dönen cümle gösterilir
  */
-const DUSEN: Record<string, "okuma" | "kendisi yeniden dener" | "kalan"> = {
+const DUSEN: Record<string, "okuma" | "kendisi yeniden dener"> = {
   // Bekleyen okutmaları gönderir; gidemeyen telefondaki kuyrukta kalır
   "barkod-duzelt-penceresi.tsx bekleyenleriGonder": "kendisi yeniden dener",
   "bolum-gecmisi.tsx magazaBolumTasimalari": "okuma",
   "bolum-gecmisi.tsx magazaBolumTasimasininUrunleri": "okuma",
-  "bolum-notlari.tsx magazaDepoBolumuKaydet": "kalan",
-  "bolum-toplu-ekle.tsx magazaDepoBolumleriniEkle": "kalan",
   "bolumler-arasi.tsx magazaTasimadaAra": "okuma",
   "bolumler-arasi.tsx magazaBolumdekiler": "okuma",
   // Aynı işlem numarasıyla bekler ve yeniden gider, iki kez yazılmaz
   "bolumler-arasi.tsx magazaBolumTasi": "kendisi yeniden dener",
   "bolumler-arasi.tsx magazaUrunBul": "okuma",
-  "depo-bolumleri.tsx is": "kalan",
-  "depo-bolumleri.tsx magazaDepoBolumuKaydet": "kalan",
   "etiket-penceresi.tsx magazaEtiketOzeti": "okuma",
-  "etiket-penceresi.tsx magazaIciKodlariVer": "kalan",
   "fis-ac-formu.tsx stokAyniBelgeNo": "okuma",
   // Bekleyen okutmaları gönderir; gidemeyen telefondaki kuyrukta kalır
   "fis-tamamla.tsx onAcilis": "kendisi yeniden dener",
@@ -843,12 +1116,9 @@ const DUSEN: Record<string, "okuma" | "kendisi yeniden dener" | "kalan"> = {
   "sayim-raf-notu.tsx magazaSayimRafNotlari": "okuma",
   "stok-ozeti-indir.tsx magazaStokOzetiDosyasi": "okuma",
   "toplu-islem.tsx magazaTopluOnizle": "okuma",
-  "toplu-islem.tsx magazaTopluUygula": "kalan",
   "urun-arama.tsx magazaUrununuAc": "okuma",
-  "urun-arsiv.tsx magazaUrunuArsivle": "kalan",
   "urun-bul-ekrani.tsx f": "okuma",
   "urun-bul-ekrani.tsx magazaUrunAdlaBul": "okuma",
-  "urun-formu.tsx magazaUrunuKaydet": "kalan",
 };
 
 test("tarama: hata cümle kuran işleve ulaşmadıysa okunmamıştır, eylem yardımcıyla ya da özellikle çağrılsa da görülür", () => {

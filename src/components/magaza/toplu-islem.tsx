@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
+import { eylemSonucu } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
@@ -14,6 +15,7 @@ import { ATLAMA_NEDENLERI, topluTurleri, type TopluDeger, type TopluTuru } from 
 import { fiyatMetni, fiyatOku, kdvBosSecenegi, urunMetinleri } from "@/lib/perakende/urun-metin";
 import { kdvKoduGosterimi, type KdvGorunumu } from "@/lib/perakende/vergi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { magazaTopluOnizle, magazaTopluUygula } from "@/server/actions/magaza-urun";
 import type { TopluOnizleme, TopluUygulama } from "@/server/perakende/katalog";
 
@@ -67,6 +69,8 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
   const [onizleme, setOnizleme] = useState<TopluOnizleme | null>(null);
   const [sonuc, setSonuc] = useState<TopluUygulama | null>(null);
   const [hata, setHata] = useState<string | null>(null);
+  /** Hiçbir şey yazmayan denemenin nedeni (değer, önizleme): yanıtı gelmeyen uygulamanın satırından ayrı durur */
+  const [eksik, setEksik] = useState<string | null>(null);
   const [bekliyor, setBekliyor] = useState<"onizle" | "uygula" | null>(null);
 
   /** Türün adı: Türkiye'de vergi kodu KDV oranıdır */
@@ -108,17 +112,20 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
     const k = islemKur();
     setSonuc(null);
     if ("hata" in k) {
-      setHata(k.hata);
+      setHata(yeniDeneme);
+      setEksik(k.hata);
       return;
     }
-    setHata(null);
+    setEksik(null);
+    // Yanıtı gelmeyen uygulamanın satırı yeni önizlemede de durur: yüzde ikinci kez uygulanmasın
+    setHata(yeniDeneme);
     setBekliyor("onizle");
     try {
       const r = await magazaTopluOnizle(subeId, secim, k.islem);
-      if (!r.ok) setHata(hataMetni(r.metin, dil));
+      if (!r.ok) setEksik(hataMetni(r.metin, dil));
       else setOnizleme(r.onizleme);
     } catch {
-      setHata(genelMetin(dil));
+      setEksik(genelMetin(dil));
     } finally {
       setBekliyor(null);
     }
@@ -128,18 +135,19 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
     const k = islemKur();
     if (!onizleme || "hata" in k) return;
     setBekliyor("uygula");
-    setHata(null);
+    setHata(yeniDeneme);
+    setEksik(null);
     try {
-      const r = await magazaTopluUygula(subeId, k.islem, onizleme.hedef);
-      if (!r.ok) setHata(hataMetni(r.metin, dil));
+      const r = await eylemSonucu(() => magazaTopluUygula(subeId, k.islem, onizleme.hedef), "kayit");
+      if (!r.ok) setHata(denemeHatasi(hataMetni("metin" in r ? r.metin : r.error, dil)));
       else {
+        // Ürünler önizlemeden sonra değiştiyse değiştiren, yanıtı gelmeyen ilk uygulama olabilir: satırı durur
+        setHata(r.sonuc.degisenler.length ? yeniDeneme : null);
         setSonuc(r.sonuc);
         setOnizleme(null);
         onUygulandi?.();
         router.refresh();
       }
-    } catch {
-      setHata(genelMetin(dil));
     } finally {
       setBekliyor(null);
     }
@@ -187,7 +195,8 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
               setDeger("");
               setOnizleme(null);
               setSonuc(null);
-              setHata(null);
+              setHata(yeniDeneme);
+              setEksik(null);
             }}
             data-toplu-tur=""
           >
@@ -272,6 +281,11 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
         {hata ? (
           <Uyari ton="bad" alert>
             {hata}
+          </Uyari>
+        ) : null}
+        {eksik ? (
+          <Uyari ton="bad" alert>
+            {eksik}
           </Uyari>
         ) : null}
         {sonuc ? (
