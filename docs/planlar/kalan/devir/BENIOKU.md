@@ -31,7 +31,6 @@ işleri 31 Aralık'ta sahibin sözüyle önden sürüldü: Sayımları topla'nı
 | Sıra | İş | Depo, dal, son kayıt | Ne bitti, ne kaldı |
 | --- | --- | --- | --- |
 | 1 | Etiket işi yarıda durdurulursa ürün "Fiyatı değişenler"den düşüyor, rafta eski fiyatlı etiket kalıyor (`server/services/etiket-raf.ts` `rafaYaz`) | kasa `claude/serene-fermi-5fnj5n`, `0f80e92` | Bir test düşüyor. Bağımsız okuma ve sürüm yok |
-| 3 | Kasayı serbest bırakmak ile mal kabulü geri çekmek aynı ana gelirse biri hata veriyor; kayıt bozulmuyor | panel `kasa-birakma-sirasi`, `5d04b8d29` | Düzeltme ve testi yazılı. Bağımsız okuma ve sürüm kaldı |
 | 4 | Seyrek açılan sekiz sayfanın ilk açılışı yavaş | panel `seyrek-sayfalar-hizli-acilir`, `098a41614` | Tip denetimi, tam test, docs/DEPLOY.md bölümü, bağımsız okuma ve sürüm kaldı |
 | 5 | Eski belgeler (T33) | panel `belgeler-guncel`, `b9be76d13` | `docs/KIYAS.md`, `docs/BUGUN.md`, KALANLAR'ın eski satırları ve `isler.md` temizliği kaldı |
 

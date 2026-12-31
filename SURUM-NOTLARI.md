@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.206.2 (31 Aralık 2026)
+
+- Mağazada bir kasa serbest bırakılırken aynı anda mal kabul geri çekilir, belge onaylanır, ürün kaydedilir ya da kasa belge listesini alırsa işlemlerden biri artık hata vermez; sırayla yapılır. Kayıtlar eskiden de bozulmuyordu.
+
 ## 0.206.1 (31 Aralık 2026)
 
 - "Sayımları topla": sayım onaylanırken "bu mal çoktan çıkmıştı" denen belgede kodu sonradan tanınan, o ekranda görünmeyen bir ürün de varsa stoğu artık fazla yazılmaz. Malın sayımdan önce mi sonra mı çıktığı bilinmediği için az olan adet yazılır; ürün "kesin değil" diye en çoğuyla gösterilir.
