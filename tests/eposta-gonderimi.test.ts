@@ -153,7 +153,7 @@ test("belirsiz gönderimin metni Türkçe ve 'gitmiş olabilir' der (ham hata ye
   assert.match(fail, /ok: false, error: failed(, branchId: [^}]+)? \}\)/);
   assert.match(digest, /\.\.\.\(error \? \{ partialError: error \} : \{\}\),/);
   // Hiçbir e-postaya girmeyen kalemin notu (PN09-eksik) sonuca `notlu` ile eklenir; hata yine sonucun kendisi
-  assert.match(digest, /if \(!recipients\) \{\s+if \(error\) return notlu\(\{ status: "error", error \}\);/);
+  assert.match(digest, /if \(!recipients\) \{\s+if \(error\) return notlu\(\{ status: "error", error, \.\.\.\(gecici \? \{ gecici: true as const \} : \{\}\) \}\);/);
   assert.doesNotMatch(fail, /error: res\.error/);
 });
 
