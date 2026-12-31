@@ -14,7 +14,7 @@ import { applyScenario, breakEvenOf, dashboard, expensePlanSub, requiredDailyRev
 import type { Dataset, ExpenseCategory, ExpenseEntry, Invoice, SalesLine } from "../src/lib/calc/types";
 import { FIXED_ESTIMATE_DESCRIPTION } from "../src/lib/constants";
 import { BASE_MONTH, CALC_VERSION_KEY, settingsAt, type SettingVersion } from "../src/lib/month-settings";
-import { buildCashPlan, EXCLUDABLE_KEY, fixedReminderDrifts, planInputFromModel, planNotes, reminderDriftText, type CashPlan, type CashPlanInput } from "../src/lib/cash-plan";
+import { buildCashPlan, EXCLUDABLE_KEY, fixedReminderDrifts, hatirlaticininGideri, planInputFromModel, planNotes, reminderDriftText, type CashPlan, type CashPlanInput } from "../src/lib/cash-plan";
 import { resolveMonth, tillMonths, type TillRow } from "../src/lib/cash-month";
 import { addDays, fixedReminderFollow, fixedReminderFollows, fixedReminderNextAmount, type ReminderRow } from "../src/lib/reminders";
 import type { SiteSalesMonth } from "../src/lib/site-sales/schema";
@@ -483,6 +483,23 @@ test("E-46 Ödemeler: hatırlatıcı tutarı bir yıl içindeki sürümle karş�
   // "Sabit giderlerden ekle" ile açılmış, tutarı sıradaki dönemin sürümü olan hatırlatıcı gideri izler: uyarı yok
   const follows = reminder({ id: 1, title: "Kira", amount: 192_000, dueDate: "2026-11-01", note: "Sabit giderlerden" });
   assert.deepEqual(fixedReminderDrifts([follows], fixed, versions, TODAY), []);
+});
+
+test("E-46: iki şubenin aynı adlı giderinde hatırlatıcı kendi şubesinin gideriyle karşılaştırılır, plan ikisini de bir kez sayar", () => {
+  const gider = (id: number, branchId: string | null, amount: number) => ({ id, name: "İnternet", branchId, period: "aylik" as const, amount, section: "faturalar" as const, vatRate: 0.2, startMonth: null, endMonth: null });
+  const fixed = [gider(1, "tuzla", 650), gider(2, "marina", 500)];
+  const rems = [
+    reminder({ id: 1, title: "İnternet", branchId: "tuzla", amount: 780, dueDate: "2026-11-05", note: "Sabit giderlerden" }),
+    reminder({ id: 2, title: "İnternet", branchId: "marina", amount: 600, dueDate: "2026-11-05", note: "Sabit giderlerden" }),
+  ];
+  assert.deepEqual(fixedReminderDrifts(rems, fixed, [], TODAY), []);
+  const ay = { payroll: { net: 0, sgk: 0, people: 0 }, fixed };
+  const plan = buildCashPlan(planInput({ months: { "2026-10": ay, "2026-11": ay, "2026-12": ay, "2027-01": ay }, fixedNames: fixed, reminders: rems }));
+  assert.deepEqual(plan.reminderDrift, []);
+  assert.ok(!plan.estimates.some((e) => e.key.startsWith("fixed:") && e.status !== "covered"), JSON.stringify(plan.estimates));
+  // Eşleşme: önce kendi şubesi (şubesizse işletme geneli), sonra en küçük kimlik; başka şubeninki hiç değil
+  const kimlik = (branchId: string | null, xs: readonly ReturnType<typeof gider>[]) => hatirlaticininGideri({ title: "internet", branchId }, xs)?.id;
+  assert.deepEqual([kimlik("marina", fixed), kimlik(null, fixed), kimlik(null, [...fixed, gider(3, null, 1)]), kimlik("marina", [fixed[0], gider(3, null, 1)]), kimlik("marina", [fixed[0]])], [2, 1, 3, 3, undefined]);
 });
 
 test("E-46: sabit gider değişince otomatik tutarlı hatırlatıcı yeni sürümü izler; elle yazılmışa dokunulmaz", () => {

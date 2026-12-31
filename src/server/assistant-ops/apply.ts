@@ -21,7 +21,7 @@ import { miktarBirimi } from "@/lib/dil/birim";
 import { cozHata } from "@/lib/dil/hata";
 import { durationLabel, sessionEnd, timeRange } from "@/lib/karaoke/session";
 import { type GiderKaydi, zGiderKaydi } from "@/lib/sabit-gider-kaydi";
-import { zDegisenHatirlatici } from "@/server/data/fixed-follow";
+import { geriHatirlaticilar } from "@/server/data/fixed-follow";
 import { valueAt, VERSION_KEY_INFO, versionValueText, type VersionKey } from "@/lib/month-settings";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { todayTR } from "@/lib/reminders";
@@ -1467,8 +1467,7 @@ const monthNote: OpApplier<{ month: string; branchId: string; note: string }, { 
 
 type GiderArgs = Pick<Parameters<typeof saveFixedExpense>[0], "id" | "name" | "section" | "period" | "amount" | "note"> & { month: string; branchId: string | null };
 
-/** `hatirlaticilar`: onayın tutarını değiştirdikleri; Geri al yalnız onları döndürür. Alanı olmayan eski kayıtta hiçbirine dokunulmaz */
-const giderGeri = z.object({ yazilan: zGiderKaydi, hatirlaticilar: z.array(zDegisenHatirlatici).default([]) });
+const giderGeri = z.object({ yazilan: zGiderKaydi, ...geriHatirlaticilar });
 
 /** Yalnız kartın gösterdiği alanlar gönderilir: KDV, stopaj, kira ve grup seçimleri verilmediği için değişmez */
 const fixedExpense: OpApplier<GiderArgs, { kayit: GiderKaydi | null }> = {
@@ -1480,11 +1479,11 @@ const fixedExpense: OpApplier<GiderArgs, { kayit: GiderKaydi | null }> = {
       return notOk(r) ? r : { ok: true, message: m.giderAcildi(args.name), undo: null, made: { id: r.data.id } };
     }
     const r = await saveFixedExpense({ ...alanlar, effectiveFrom: month }, { gorulen: before.kayit });
-    return notOk(r) ? r : { ok: true, message: m.gider(r.data.reminders > 0), undo: r.data.kayit ? { yazilan: r.data.kayit, hatirlaticilar: r.data.hatirlaticilar } : null };
+    return notOk(r) ? r : { ok: true, message: m.gider(r.data.reminders > 0), undo: r.data.kayit ? { yazilan: r.data.kayit, hatirlaticilar: r.data.hatirlaticilar, sonrakiler: r.data.sonrakiler } : null };
   },
   async undo(args, before, data) {
-    const { yazilan: beklenen, hatirlaticilar } = giderGeri.parse(data);
-    const r = await restoreFixedExpense({ id: args.id!, beklenen, eski: before.kayit!, hatirlaticilar });
+    const { yazilan: beklenen, ...hatirlaticilar } = giderGeri.parse(data);
+    const r = await restoreFixedExpense({ id: args.id!, beklenen, eski: before.kayit!, ...hatirlaticilar });
     return notOk(r) ? r : { ok: true, message: r.data.message };
   },
 };

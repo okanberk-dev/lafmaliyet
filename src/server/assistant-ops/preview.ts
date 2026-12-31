@@ -9,6 +9,7 @@ import { creditRoom, dueOf, invoiceLabel } from "@/lib/cari/account";
 import { linkTolerance } from "@/lib/cari/match";
 import { CARI_METHODS, EPS, isPartiallyPaid, openBalance, paidViaOf, round2, type BalanceInvoice, type CariMethod } from "@/lib/cari/balance";
 import { countFactor, countUnitsFor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
+import { personelKalemi } from "@/lib/calc/gider-artisi";
 import { COMMISSION_CATEGORY, groupVatRate, PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
 import { INVOICE_SHARED, invoiceBranchOptions } from "@/lib/invoice-branch";
@@ -164,6 +165,7 @@ import {
   odemePayi,
   tekAlim,
 } from "./cari-okuma";
+import { giderOku } from "./gider-okuma";
 import { NAKIT_VE_GIDER } from "./gider-onizleme";
 import { hammaddeBul, hatirlaticiSubesi, kapaliAy, latestDay, monthOf, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
@@ -2753,6 +2755,8 @@ const fixedReminder: OpPreview<"sabit_giderden_hatirlatici", z.output<typeof fix
     }, dil);
     paraKartiKapisi("islem:sabit_giderden_hatirlatici", f.branchId, ctx.branches);
     const gider = (await sabitGiderOku(f.id, input.ilkTarih))!;
+    // Personelin kaleminin (bölümü ya da grubu) tutarı modele gitmez
+    const kisisel = personelKalemi((await giderOku(f.id))!) ? { personal: true as const } : {};
     if (gider.endMonth && monthOf(input.ilkTarih) > gider.endMonth) throw new KartReddi(odemelerHata(dil).giderBitiyor(gider.name, monthLabel(gider.endMonth)));
     if (!gider.repeat) throw new KartReddi(odemelerHata(dil).gunlukGider);
     const { acik, kapali, baskaSubede } = await giderinHatirlaticilari(gider.name, gider.branchId);
@@ -2769,8 +2773,7 @@ const fixedReminder: OpPreview<"sabit_giderden_hatirlatici", z.output<typeof fix
         branch: hatirlaticiSubesi(gider, ctx, dil),
         day: dayText(input.ilkTarih),
         lines: [
-          // Maaş kaleminin tutarı modele gitmez (personel ücretleri gibi)
-          { label: e.tutar, to: gider.amount === null ? sabit.tutarsiz : tl(gider.amount, 2), ...(gider.kind === "maas" ? { personal: true as const } : {}) },
+          { label: e.tutar, to: gider.amount === null ? sabit.tutarsiz : tl(gider.amount, 2), ...kisisel },
           { label: e.tekrar, to: m.hatirlatici.tekrar[gider.repeat] },
           { label: et.ilkGun, to: dayText(input.ilkTarih) },
           { label: e.tur, to: m.hatirlatici.tur[gider.kind] },
