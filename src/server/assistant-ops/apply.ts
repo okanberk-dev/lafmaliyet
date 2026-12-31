@@ -55,7 +55,7 @@ import { getDb, schema as s } from "@/server/db";
 import type { BeklenenDagitim } from "@/server/cari/entries";
 import { ayniKasaSatiri, bekleyenKasaSatirlari, type CariAlimHali, cariAlimOku, kasaSatiriAyri, kasaSatiriBagli, type KasaSatiriHali, kasaSatiriOku } from "./cari-okuma";
 import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali, faturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHali, hatirlaticiOku, kasaSatiri, kategoriReddi } from "./odemeler";
-import { countedQty, createdRecipeRequestId, createdReminderId, type HammaddeHali, hammaddeKaydi, ingredientPrice, invoicePaymentState, kalemDurumu, kapaliAyaGider, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
+import { countedQty, createdRecipeRequestId, createdReminderId, type HammaddeHali, hammaddeKaydi, ingredientPrice, invoicePaymentState, kalemDurumu, kapaliAyaGider, kapaliAyaHarcama, kapanisDegisti, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import type { ApplyResult, OpApplier, UndoResult } from "./types";
@@ -347,12 +347,16 @@ type CashOutArgs = {
   docType: "fis" | "e_arsiv" | "fatura" | "yok";
   categoryId: number | null;
   toExpenses: boolean;
+  giderBekler?: true;
   receipt?: ReceiptArgs;
 };
 
 const cashOutAdd: OpApplier<CashOutArgs, Record<string, never>> = {
   async apply(args, _before, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").kasa;
+    // Eylem kapalı aya bakmaz: ay kartla düğme arasında kapandıysa (ya da açıldıysa) gider kartın söylediğinden başka yere düşerdi
+    const degisti = await kapanisDegisti(args, ctx.dil ?? "tr");
+    if (degisti) return fail(degisti);
     const r = await saveCashOut({
       id: null,
       date: args.date,
@@ -370,7 +374,8 @@ const cashOutAdd: OpApplier<CashOutArgs, Record<string, never>> = {
       branchId: args.branchId,
     });
     if (notOk(r)) return r;
-    return { ok: true, message: args.receipt ? (r.data.expenseId ? m.eklendiFisliGider : m.eklendiFisli) : r.data.expenseId ? m.eklendiGider : m.eklendi, undo: null, made: { id: r.data.id } };
+    const gider = !r.data.expenseId ? "yok" : args.giderBekler ? "bekler" : "yazildi";
+    return { ok: true, message: m.eklendi(Boolean(args.receipt), gider), undo: null, made: { id: r.data.id } };
   },
 };
 
@@ -381,6 +386,9 @@ type ExpenseArgs = { categoryId: number; date: string; amount: number; paymentMe
 const expenseAdd: OpApplier<ExpenseArgs, Record<string, never>> = {
   async apply(args, _before, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").harcama;
+    // Eylem kapalı aya bakmaz: ay kartla düğme arasında kapandıysa yazılan harcama hiçbir hesaba girmezdi
+    const kapali = await kapaliAyaHarcama(args.date, ctx.dil ?? "tr");
+    if (kapali) return fail(kapali);
     const r = await saveExpenseEntry({
       id: null,
       date: args.date,

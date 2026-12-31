@@ -962,6 +962,13 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       assert.ok(prev.lines.some((l) => l.label === "Giderin günü" && l.to === "31 Aralık Perşembe 2026 (fişin günü)"), JSON.stringify(prev.lines));
       assert.ok(prev.warnings.includes("Fişin tarihi 31.12.2026; kasa satırı 02.01.2027 gününe, Aylık harcamalar'daki gider 31.12.2026 gününe yazılır."), prev.warnings.join(" | "));
       assert.ok(prev.warnings.includes("Gider geçmiş aya (Aralık 2026) yazılır: o ayın kârı değişir."), prev.warnings.join(" | "));
+      // Fişin ayı kapalı: kasa satırı yine yazılır, gider karar bekler; kart ayın giderine eklenmiş gibi göstermez
+      await db.insert(s.integrationState).values({ key: "donem.kapali", value: JSON.stringify({ months: { "2026-12": { at: "2099-01-01T00:00:00.000Z", by: "Ali" } } }) });
+      const kapali = await open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "harcama", tutar: 80, yer: "Migros", belge: "fis", kategori: "Market", harcamalaraYaz: true, fisFotografi: p4 }, { now: jan2 });
+      await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+      assert.deepEqual([kapali.money?.map((m) => m.label), kapali.effects], [["Tuzla kasasındaki nakit"], ["kasa"]]);
+      assert.ok(kapali.warnings.includes("Aralık 2026 kapalı: gider hesaba girmez, Ayarlar › Dönem kapanışı'nda kararınızı bekler. Kasa satırı bugüne yazılır."), kapali.warnings.join(" | "));
+      assert.ok(!kapali.warnings.some((w) => /kârı değişir/.test(w)), kapali.warnings.join(" | "));
       // Aylık harcamalar'a yazılmıyorsa giderin günü ve geçmiş ay söylenmez; kasa satırı tek gün
       const p5 = await upload(users.ali, 70, { date: "2026-12-31", expiresAt: later });
       const kasaOnly = await open("kasadan_cikan_ekle", { sube: "Tuzla", tur: "harcama", tutar: 70, belge: "fis", harcamalaraYaz: false, fisFotografi: p5 }, { now: jan2 });

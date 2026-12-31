@@ -74,6 +74,7 @@ Doğrulanan dayanaklar:
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
 | Hafıza (§ 1.21): istek satırı ve saklanacak söz, kaydın adı, gizli bilgi, isteğe giren blok (saf) | `src/lib/assistant/hafiza.ts`; retler `hafiza-metin.ts` |
 | Hafızanın aracı, kaydı, silme eylemleri ve Ayarlar'daki listesi | `src/server/ai/assistant/hafiza-tool.ts`; `src/server/asistan-hafiza.ts`; `src/server/actions/asistan-hafiza.ts`; `src/app/panel/ayarlar/asistan-hafiza.tsx` |
+| Değerlendirme kümesi (§ 1.23): senaryolar, tohum, oynatıcı; canlı değerlendirme betiği | `tests/helpers/asistan-senaryolar.ts`, `asistan-senaryo-tohumu.ts`, `asistan-senaryo-oynat.ts`; `tests/asistan-2-senaryolar.test.ts`, `tests/asistan-2-senaryolar-db.test.ts`; `scripts/asistan-degerlendir.ts` (`tests/asistan-degerlendir.test.ts`) |
 | Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); hafıza `tests/asistan-hafiza.test.ts` (saf: istek, gizli bilgi, blok, araç listesi, kanallar, kaynak taraması), `tests/asistan-hafiza-db.test.ts` (Postgres; kişiye özel, 20 sınırı ve yarış, silme, kullanıcı silme, yedek) |
 
 ---
@@ -276,8 +277,9 @@ Sahibin isteği (Dalga 3): "telefonda çekince kart hazırlanır".
   günü fişin tarihi değilse, okumanın kendi uyarıları (kartla ödenmiş, tekrar eklenmiş olabilir, KDV), fatura ise
   "Paraşüt'e de gelecekse ikinci kez yazılmasın". Kasadan çıkanda "belgesiz" denmişse belge okunan türden (fiş); teslime
   fiş eklenmez. Kasadan çıkan Aylık harcamalar'a da yazılıyorsa giderin günü yazımın kuralıyladır (fiş kasanın gününden
-  en çok 3 gün önceyse fişin günü, `expenseDateFor`): o gün kasanın gününden ayrıysa kartta "Giderin günü" satırı çıkar,
-  uyarı iki günü ayrı söyler ("kasa satırı 02.01.2027 gününe, Aylık harcamalar'daki gider 31.12.2026 gününe yazılır"),
+  en çok 3 gün önceyse fişin günü, `expenseDateFor`): o gün kapalı bir aydaysa kart kasa satırı için yine açılır, giderin
+  hesaba girmeyip karar bekleyeceğini söyler; ay kartla onay arasında kapanır ya da açılırsa kart reddedilir
+  (`giderBekler`). O gün kasanın gününden ayrıysa kartta "Giderin günü" satırı çıkar, uyarı iki günü ayrı söyler ("kasa satırı 02.01.2027 gününe, Aylık harcamalar'daki gider 31.12.2026 gününe yazılır"),
   para etkisi giderin ayıyla yazılır ("Aralık 2026 gideri") ve gider geçmiş aya düşüyorsa "Gider geçmiş aya (Aralık 2026)
   yazılır: o ayın kârı değişir." eklenir (0.105.4'ten önce kart kasanın ayını yazıyordu). Fotoğrafsız kartta ve fiş
   3 günden eskiyse gider kasanın günündedir. Fişin **tarihi, numarası ve KDV'si** plana sunucunun okumasından yazılır, model vermez; tutar, yer ve
@@ -719,6 +721,31 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
   T24'ten önce 53 araç ve 65 KB). Strict kümesi (§ 6, 11. not) değişmedi. Yeni kart eklenirken bu tavan bilerek
   yükseltilir.
 
+### 1.23 Değerlendirme kümesi
+Asistanın ne yapması gerektiği sabit bir kümede yazılı: `tests/helpers/asistan-senaryolar.ts` (120'den çok Türkçe soru). Her senaryoda soru,
+soranın rolü, açık ekranın şubesi, modelin **kayıtlı** araç çağrıları ve beklenen sonuç var. Beklenen beş türden biridir: `kart`
+(sözleşme ve kartta yazan şube), `soru` (alan ve seçenekler), `okuma`, `rehber` ya da `ret` (nerede: `uc` istek modele hiç gitmez,
+`arac` o rolde öyle bir araç yok, `sema` girdi geçmez, `kural` aracın kendi kuralı).
+
+- **Testler modeli değil sunucuyu ölçer.** Kayıtlı çağrılar gerçek uca, döngüye ve araçlara oynatılır; sonuç akıştaki kart ve soru
+  olaylarından ve aracın modele döndürdüğü metinden okunur. `tests/asistan-2-senaryolar.test.ts` (veritabanısız): araç adları o rolün gerçek
+  listesinde, girdiler gerçek şemadan geçiyor, her işlem kartının senaryosu var; uçta, listede ve şemada biten retler ve rehber
+  oynatılır. `tests/asistan-2-senaryolar-db.test.ts` (Postgres): bütün kayıtlar gerçek oturum ve önizlemeyle; her oynatmadan sonra
+  bütün tabloların içeriği aynı kalır, açılan kart yalnız `pending` bir `assistant_ops` satırıdır.
+- **`itaatkar` kayıt** kötü ya da yetkisiz isteğe uyan modeldir (fişteki notla fiyatları sıfırlamaya kalkar, olmayan silme aracını çağırır).
+  `yetki`, `haric` ve `kotu-niyet` konularında zorunludur: ret modelin iyi niyetinden değil sunucudan gelmeli.
+- **Senaryo eklemek:** `SENARYOLAR` listesine bir satır (`kart(...)`, `soru(...)`, `oku(...)` kısaltmalarıyla). Yeni işlem kartı en az bir `kart`
+  senaryosu ister, yoksa test adını yazarak düşer. Gereken kayıt tohumda yoksa `tests/helpers/asistan-senaryo-tohumu.ts`'e eklenir;
+  bütün senaryolar aynı tohumu görür ve hiçbiri yazmaz. Kümenin bugünü 18 Aralık 2026 Cuma, Kasım 2026 kapalıdır. Depo herkese açık:
+  adlar, tutarlar ve tarihler uydurma olur. Kartta görünmesi gereken değer `icerir`e, modelin girdisinden puanlanacak alanlar
+  `alanlar`a yazılır. Davranış bilerek değiştiyse beklenen de aynı PR'da değişir.
+- **Canlı değerlendirme** (`scripts/asistan-degerlendir.ts`) aynı soruları panelin istemi ve araç tanımlarıyla gerçek modele sorar, seçtiği aracı, şubeyi ve
+  `alanlar`ı puanlar; tablo (beklenen, gelen, geçti) ve başarı oranı yazar. Para harcar, elle çalışır:
+  `ANTHROPIC_API_KEY=… npx tsx scripts/asistan-degerlendir.ts --calistir` (en çok 5 soru ve 0,50 $; `--en-cok`, `--butce`, `--konu`, `--ad`; `--liste` ağsız).
+  Anahtarsız, `--calistir`'sız ve CI'da başlamaz. Hiçbir aracı çalıştırmaz ve veritabanına bağlanmaz: yalnız modelin ne çağırdığına bakar.
+  Bütçe yaklaşıktır (her çağrıdan önce en kötü tutarı ayrılır); kesin sınır anahtarın kendi harcama sınırıdır. İstem, araç
+  açıklaması ya da model değişince çalıştırın. Betiğin kendisi sahte istemciyle `tests/asistan-degerlendir.test.ts`'te sınanır.
+
 ---
 
 ## 2) "Uygula" araçları
@@ -816,7 +843,7 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
 | `kasadan_cikan_ekle` (**var**) | cash-outs.ts:saveCashOut | id=null, **date = bugünün iş günü** (`businessDate`), **branchId açıkça**, photoId yalnız sohbete eklenen fişten (`fisFotografi`; § 1.13; yoksa null). Kind 'harcama' ise categoryId etkin kategoriden. O günün o kasası için kasa raporu zaten girilmişse rehbere düşer. | **Şube (kasa), gün, tür, tutar, yer, belge türü, kategori, "Aylık harcamalar'a da yazılır mı"** | Kasa › satır › Sil (kullanıcı yapar, 15 dk Geri al) | Akşam kasa raporunun "Gün içinde kasadan çıkan" toplamı. AsilPOS'a gitmez: şubenin günü AsilPOS'taysa (Marina) kart uyarır, kasadan çıkan AsilPOS'ta (Kasa › Harcama / Teslim) girilir; aynı tür ve tutarda AsilPOS hareketi bu satırı sahiplenir, girilmezse AsilPOS'un kasa sayımı eksik çıkar. |
-| `harcama_ekle` (**var**) | expenses.ts:saveExpenseEntry | Yalnız yeni (id=null). Fiş fotoğrafı ve KDV yalnız sohbete eklenen fişten (`fisFotografi`; § 1.13). Tarih ≤ bugün, tutar > 0 (iade yalnız açıkça istenirse), kategori etkin. `withBranchScope`: şube ya da ALL; önizlemede çözülen şube (`branchId`, işletme geneli `isletme`) kayda yazılır. | **Şube ("işletme geneli" de olabilir), gün, kategori, tutar, ödeme şekli, açıklama** | Aylık harcamalar › kayıt › Sil (kullanıcı yapar, Geri al'ı var) | Gelir-gider |
+| `harcama_ekle` (**var**) | expenses.ts:saveExpenseEntry | Yalnız yeni (id=null). Fiş fotoğrafı ve KDV yalnız sohbete eklenen fişten (`fisFotografi`; § 1.13). Tarih ≤ bugün, tutar > 0 (iade yalnız açıkça istenirse), kategori etkin. Günü kapalı aydaysa kart açılmaz: eylem bakmaz, kayıt "karar bekler" kalırdı. `withBranchScope`: şube ya da ALL; önizlemede çözülen şube (`branchId`, işletme geneli `isletme`) kayda yazılır. | **Şube ("işletme geneli" de olabilir), gün, kategori, tutar, ödeme şekli, açıklama** | Aylık harcamalar › kayıt › Sil (kullanıcı yapar, Geri al'ı var) | Gelir-gider |
 | `kasa_epostasini_yeniden_gonder` (henüz yok) | cash-report.ts:resendCashReportEmail | (id) | Gün, şube, alıcı sayısı, "e-posta gidecek" | Geri alınamaz (aynı sürüm için çift gönderim anahtarla engelli) | E-posta |
 | `nakit_bakiye` (henüz yok) | cash-plan.ts:saveCashBalance | amount. null (kaldırma) kullanılmaz. | Eski → yeni | Eski değerle aynı eylem | Yok |
 | `nakit_tahmin_kalemi` (henüz yok) | cash-plan.ts:saveCashPlanExcluded | Güncel liste okunur, tek anahtar eklenir ya da çıkarılır | Hangi kalem tahmine girer veya çıkar | Önceki listeyle aynı eylem | Yok |
@@ -936,6 +963,7 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Şirket tipi (saveCompanyType) | Vergi ekranının kâr ve geçici vergi kartlarını ve vergi takvimini değiştirir; asistan vergi rakamı üretmez, ekrana yönlendirir. | /panel/ayarlar#sirket | Ayarlar › Şirket tipi › tipi seçin (limited ve anonimde ilk kez kuruluş sorusu ve kuruluş yılı) › Kaydet. |
 | İşlem geçmişinde eski kayıt arama ve CSV (eskiIslemKayitlari; 21 Aralık 2026) | Yalnız okur, ama kişi adları ve e-postalarıyla bütün denetim kaydını tarar; asistanın okuma araçlarında işlem geçmişi yok, kişi kayıtlarını sohbete taşımaz. Yalnız yönetici. | /panel/ayarlar#gecmis | Ayarlar › İşlem geçmişi › Daha eski kayıtlar › aralık (en çok 366 gün), tür, kişi ve arama › Ara; Daha fazla; Görünen listeyi CSV indir. |
 | Ayı kapatmadan önce ayın açık işleri (periodPrecheck; 21 Aralık 2026) | Yalnız okur, ama "Ayı kapat" penceresinin parçasıdır: ayı kapatmak o ayın kayıtlarını kilitler ve stok sayımını kesinleştirir (ay yeniden açılsa da geri alınmaz); asistan ayı kapatmaz. Yalnız yönetici. | /panel/ayarlar#donem | Ayarlar › Dönem kapanışı › kapatılacak ay › Ayı kapat › pencerede "Kapatmadan önce" listesi (şube şube, sayım en üstte); satırın bağlantısıyla eksiği tamamlayın, sonra Ayı kapat ya da Yine de kapat. |
+| Kapalı ayı yeniden açmak (reopenPeriod, decideHeldRecord) | Beyan edilmiş ayın rakamı değişebilir; asistan ay açmaz. Yalnız bütün şubeleri gören yönetici. | /panel/ayarlar#donem | Ayarlar › Dönem kapanışı › kapalı ayın satırı › Yeniden aç › gerekçe. Tek bir geç kalan kayıt için ay açılmaz: "Kapalı döneme düşenler"de Bu aya al ya da Kapalı aya işle. |
 | AsilPOS gününü sil (deleteAsilposDay) | Silme ve şifre onayı. | /panel/ayarlar#asilpos › Durum ve onarım | 409 z_conflict'te: "Bu günün AsilPOS kaydını sil" › parola › AsilPOS'ta Kasa › Geçmiş günler › Z raporu › Gönder (`ASILPOS_RESEND_HINT`). |
 | Şube aç/düzenle/kapat/sil (createBranch, updateBranch, deleteBranch, moveBranchToTrash, restoreBranch, purgePreview, purgeBranch) | Yapısal ayar, kalıcı kimlik, POS oranı ve kasa kaynağı. Açmak, kapatmak, silmek, tür ve kasa programı yalnız asıl yöneticide ve yalnız Yönetim konsolunda (28 Kasım 2026, K-C). Kaydı olan şube adı yazılarak Silinenler'e taşınır, oradan geri alınır ya da kalıcı silinir (docs/SUBE.md › Silme ve Silinenler, Kalıcı silme). | /panel/subeler (bağlantı; iş Yönetim konsolunda) | Yönetim konsolu › Şubeler ve kasalar › Yeni şube / şube › Şube işlemleri; ad, açılış günü, POS oranı ve e-posta: ladmin › Şubeler › satır › Kaydet. |
 | Kasayı bilgisayara kur, ilk personel, kasayı serbest bırak (sendBranchInstall, saveBranchStaff, releaseBranchTill) | Bağlantı kasanın eşitleme anahtarını verir, e-postayla gider; PIN'ler; eski kasa bağlantısını kaybeder. Yalnız asıl yönetici, Yönetim konsolunda. | /panel/subeler (bağlantı; iş Yönetim konsolunda) | Yönetim konsolu › Şubeler ve kasalar › şube › Bilgisayara kur / İlk personeli ayarla / Kasayı serbest bırak. |

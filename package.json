@@ -79,7 +79,7 @@
       "esbuild": "^0.25.0"
     },
     "archiver-utils": {
-      "glob": "14.0.6"
+      "glob": "15.0.14"
     }
   },
   "engines": {

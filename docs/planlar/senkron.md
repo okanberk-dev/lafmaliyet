@@ -210,7 +210,7 @@ doğrulama turunda düzeltilen değerlerdir.
 
 ### 2.7 AsilPOS (kafenin kasası)
 
-AsilPOS 26 Ekim 2026'da birleşti; kafede henüz ModPOS kullanılıyor. Bütün bağlantılar varsayılan kapalı: anahtar yoksa
+AsilPOS 26 Ekim 2026'da birleşti; planın yazıldığı gün kafede ModPOS vardı (29 Kasım 2026'dan beri iki kafe de AsilPOS'ta). Bütün bağlantılar varsayılan kapalı: anahtar yoksa
 uçlar kapalıdır, panelde "AsilPOS'a geçiş günü" (`settings.lafposGecisGunu`) boşken AsilPOS'un gönderdiği hiçbir şey
 hesaba, ekrana, göreve ya da e-postaya girmez (sahibin 26 Ekim kararı; açılış sırası lafmaliyet `docs/ASILPOS.md` ›
 Açılış sırası). Anahtar sitede `LAFPOS_SYNC_SECRET`, panelde `ASILPOS_SYNC_SECRET` (karaokeninkinden ayrı), AsilPOS'ta `LAFFOGATO_SYNC_SECRET`

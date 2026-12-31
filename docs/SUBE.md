@@ -2159,7 +2159,7 @@ kural `sharedRecordsShown`, not metni `sharedRecordsNote` (`src/lib/branch-view.
 | Nakit planı | İşletme geneli satırı tutarsız ve adsız ("İşletme geneli ödemeler Tümü'de") | `loadAreaCashPlan`, `hideSharedFlow` |
 | Stok değeri (FIFO havuzu) | İşletme geneli faturanın partisi havuzda yok | `loadPurchaseLots`, `queryPurchaseLots` |
 | Komisyon | Katlı "İşletmenin raporu" yerine tek satır not | `komisyonlar/page.tsx` |
-| Kapalı aya düşen kayıtlar (zil) | Yalnız şubenin fatura ve harcaması | `heldCounts`, `loadHeldRecords` |
+| Kapalı aya düşen kayıtlar (zil) | Yalnız şubenin fatura ve harcaması; "Tümü"de kararın verildiği kutunun hepsi, yabancı para birimli şubeninkiler dahil (sayıdır, para toplamı değil) | `heldCounts`, `loadHeldRecords`, `loadHeldBox` |
 | Sabit giderler, yatırımlar, Aylık harcamalar, Gelir-gider | (parça 6'dan beri aynı) tutar ve kalem yok; yatırım yükleyicisi de | `loadInvestments` |
 | Ödemeler › "Sabit giderlerden ekle" adayları | İşletme geneli kalem aday değil (seçime değil kipe bakar) | `loadFixedForReminders` |
 
