@@ -1,7 +1,7 @@
 "use client";
 
 import { RotateCcw, RotateCw, Undo2, ZoomIn, ZoomOut, type LucideIcon } from "lucide-react";
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { memo, useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
 
 import { iconButtonClass } from "@/components/ui/button";
 import {
@@ -61,7 +61,7 @@ function Dugme({ ad, ikon: Ikon, onClick, kapali = false }: { ad: string; ikon: 
   );
 }
 
-export function DepoMaketi({ dil, yer, bolumler, secili, onSec }: { dil: SubeDili; yer: string; bolumler: readonly MaketBolumu[]; secili: number | "yok" | null; onSec: (id: number | "yok") => void }) {
+function Maket({ dil, yer, bolumler, secili, onSec }: { dil: SubeDili; yer: string; bolumler: readonly MaketBolumu[]; secili: number | "yok" | null; onSec: (id: number | "yok") => void }) {
   const m = depoMaketiMetinleri(dil);
   const cerceve = useRef<HTMLDivElement>(null);
   const [{ en, ekran }, setOlcu] = useState({ en: 720, ekran: 900 });
@@ -90,10 +90,11 @@ export function DepoMaketi({ dil, yer, bolumler, secili, onSec }: { dil: SubeDil
   const [odak, setOdak] = useState<Nokta | null>(null);
   const ortasi = (i: number): Nokta | null => (y.gozler[i] ? { x: y.gozler[i].x, y: RAF.boy / 2, z: y.gozler[i].z } : null);
   // Listeden seçilince ya da bölüm eklenince yakın görünüm seçili rafın üstünde kalır; maketten seçimde geçiş `sec`tedir
-  const [onceki, setOnceki] = useState({ secili, n: bolumler.length });
-  if (onceki.secili !== secili || onceki.n !== bolumler.length) {
-    setOnceki({ secili, n: bolumler.length });
-    if (sira >= 0 && (odakta !== sira || onceki.n !== bolumler.length)) {
+  const [onceki, setOnceki] = useState({ secili, sira, n: bolumler.length, sutun: y.sutun });
+  if (onceki.secili !== secili || onceki.sira !== sira || onceki.n !== bolumler.length || onceki.sutun !== y.sutun) {
+    setOnceki({ secili, sira, n: bolumler.length, sutun: y.sutun });
+    // Aynı bölüm yer değiştirdiyse (ad, yeni bölüm, telefonun dönmesi) görünüm arkasından gider
+    if (sira >= 0 && (odakta !== sira || onceki.secili === secili)) {
       setOdakta(sira);
       setOdak(ortasi(sira));
     }
@@ -131,13 +132,14 @@ export function DepoMaketi({ dil, yer, bolumler, secili, onSec }: { dil: SubeDil
   const yakinlas = (kat: number) => gec({ yakin: bakisiSinirla({ ...bakis, yakin: bakis.yakin * kat }).yakin }, sira >= 0 ? ortasi(sira) : odak);
 
   const basildi = (e: PointerEvent) => {
-    if (e.button !== 0) return;
+    // İkinci parmak çevirmez: yakınlaştırma hareketi sayfanındır
+    if (e.button !== 0 || !e.isPrimary) return;
     cancelAnimationFrame(kare.current);
     surukleme.current = { x: e.clientX, y: e.clientY, ilk: bakis, oynadi: false };
   };
   const oynadi = (e: PointerEvent<SVGSVGElement>) => {
     const s = surukleme.current;
-    if (!s || !(e.buttons & 1)) return;
+    if (!s || !e.isPrimary || !(e.buttons & 1)) return;
     const [dx, dy] = [e.clientX - s.x, e.clientY - s.y];
     if (!s.oynadi) {
       if (Math.hypot(dx, dy) < SURUKLEME_ESIGI) return;
@@ -161,13 +163,17 @@ export function DepoMaketi({ dil, yer, bolumler, secili, onSec }: { dil: SubeDil
   const tus = (e: KeyboardEvent<SVGGElement>, i: number) => {
     if (e.key === "Enter" || e.key === " ") {
       e.preventDefault();
-      return sec(i);
+      // Basılı tutulan tuş seçimi açıp kapatmaz
+      if (!e.repeat) sec(i);
+      return;
     }
     const yon = OKLAR[e.key];
     if (!yon) return;
     e.preventDefault();
     const k = komsuRaf(merkezler, i, yon);
     setOdakta(k);
+    // Yakınken odak ekranın dışına çıkmasın
+    if (bakis.yakin > 1) gec({}, ortasi(k));
     cerceve.current?.querySelector<SVGGElement>(`[data-maket-rafi="${bolumler[k].id}"]`)?.focus();
   };
   const tepe = (i: number, h: number) => kamera.yansit({ ...y.gozler[i], y: h });
@@ -259,3 +265,6 @@ export function DepoMaketi({ dil, yer, bolumler, secili, onSec }: { dil: SubeDil
     </div>
   );
 }
+
+/** Sayfada ad yazarken yeniden çizilmez */
+export const DepoMaketi = memo(Maket);

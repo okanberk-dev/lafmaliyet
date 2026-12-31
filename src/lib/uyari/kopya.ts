@@ -42,7 +42,6 @@ export const KIMLIKLI_YOLLAR: readonly string[] = [
   "/panel/kontrol/*",
   "/panel/kontrol/duzenle/*",
   "/panel/magaza/depo-transferi/*",
-  "/panel/magaza/depolar/*",
   "/panel/magaza/mal-kabul/*",
   "/panel/magaza/sayim/*",
   "/panel/magaza/stok-cikisi/*",

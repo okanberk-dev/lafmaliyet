@@ -296,7 +296,10 @@ export interface EtiketYeri {
 }
 
 export const ETIKET_BOYU = 22;
-const HARF = 7;
+/** 12 px yazıda harfin eni; geniş harfli ad kutusundan taşmaz */
+const harfEni = (h: string) => (/[MWmw@%]/.test(h) ? 10.5 : /\p{Lu}/u.test(h) ? 8.2 : 6.8);
+/** Bu kadar rafa dek yer bulamayan ad yukarı kaldırılır, rafına ipiyle bağlı kalır; kalabalıkta yazılmaz (yakınlaşınca çıkar) */
+const ETIKET_KALDIRILAN = 16;
 
 /** Etikette görünen ad: uzunu kısalır, tamamı seçilince ve ekran okuyucuda durur */
 export function etiketYazisi(ad: string, enCok = 16): string {
@@ -311,16 +314,19 @@ export function etiketYazisi(ad: string, enCok = 16): string {
 export function etiketYerleri(adaylar: readonly { sira: number; ad: string; tepe: Ekran }[], oncelik: readonly number[], ekran: { en: number; boy: number }): EtiketYeri[] {
   const out: EtiketYeri[] = [];
   const by = new Map(adaylar.map((a) => [a.sira, a]));
-  for (const sira of oncelik) {
+  const yaz = (sira: number, kat: number): boolean => {
     const a = by.get(sira);
-    if (!a || a.tepe.x < 0 || a.tepe.x > ekran.en || a.tepe.y < 0 || a.tepe.y > ekran.boy + ETIKET_BOYU) continue;
+    if (!a || a.tepe.x < 0 || a.tepe.x > ekran.en || a.tepe.y < 0 || a.tepe.y > ekran.boy + ETIKET_BOYU) return true;
     const yazi = etiketYazisi(a.ad);
-    const en = [...yazi].length * HARF + 16;
+    const en = r1([...yazi].reduce((n, h) => n + harfEni(h), 16));
     const x = r1(Math.min(ekran.en - en / 2 - 2, Math.max(en / 2 + 2, a.tepe.x)));
-    const y = r1(Math.max(ETIKET_BOYU / 2 + 2, a.tepe.y - ETIKET_BOYU / 2));
-    if (out.some((o) => Math.abs(o.x - x) < (o.en + en) / 2 + 3 && Math.abs(o.y - y) < ETIKET_BOYU + 2)) continue;
+    const y = r1(Math.max(ETIKET_BOYU / 2 + 2, a.tepe.y - ETIKET_BOYU / 2) - kat * (ETIKET_BOYU + 3));
+    if (y < ETIKET_BOYU / 2 + 2 || out.some((o) => Math.abs(o.x - x) < (o.en + en) / 2 + 3 && Math.abs(o.y - y) < ETIKET_BOYU + 2)) return false;
     out.push({ sira, x, y, en, yazi });
-  }
+    return true;
+  };
+  let kalan = [...oncelik];
+  for (let kat = 0; kat <= (adaylar.length <= ETIKET_KALDIRILAN ? 3 : 0); kat++) kalan = kalan.filter((sira) => !yaz(sira, kat));
   return out;
 }
 

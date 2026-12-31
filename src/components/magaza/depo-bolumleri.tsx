@@ -2,8 +2,8 @@
 
 import { Archive, ArchiveRestore, ArrowLeftRight, LayoutGrid, PackagePlus, Pencil, Plus, RotateCw, ScanBarcode, X } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { KodluSatir } from "@/components/panel/kapali-metni";
 import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
@@ -71,9 +71,11 @@ const denenecekler = (liste: EklenemeyenBolum[], ad: string): EklenemeyenBolum[]
 };
 
 /** Görünümde seçilen: bölüm, "yok" bölümü olmayan mal */
-export type BolumSecimi = number | "yok" | null;
+type BolumSecimi = number | "yok" | null;
+/** Adresteki `?bolum=`; tanınmayan kimlik ve arşivdeki bölüm seçili sayılmaz (`secili`) */
+const secimOku = (v: string | null | undefined): BolumSecimi => (v === "yok" ? "yok" : v && /^[1-9]\d{0,8}$/.test(v) ? Number(v) : null);
 
-export function DepoBolumleri({ sube, dil, okuyucu, veri, yer = "", secim = null }: { sube: string; dil: SubeDili; okuyucu: boolean; veri: DepoBolumleriVerisi; yer?: string; secim?: BolumSecimi }) {
+export function DepoBolumleri({ sube, dil, okuyucu, veri, yer = "" }: { sube: string; dil: SubeDili; okuyucu: boolean; veri: DepoBolumleriVerisi; yer?: string }) {
   const m = depoBolumuMetinleri(dil);
   const sm = bolumSayimiMetinleri(dil);
   const mb = magazaBolumleriMetinleri(dil);
@@ -98,26 +100,48 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri, yer = "", secim = null
   const dolu = veri.bolumler.length >= BOLUM_SAYISI_EN_COK;
   const { okutulan, temizle } = useAdOkutmasi(okuyucu);
   const kodAlinmadi = bolumAdiMetinleri(dil).kodAlinmadi;
-  const [istenen, setIstenen] = useState<BolumSecimi>(secim);
+  // Seçim adrestedir: geri dönünce, başka yere geçince ve menüden gelince adresteki açılır
+  const adresteki = secimOku(useSearchParams()?.get("bolum"));
+  const [istenen, setIstenen] = useState<BolumSecimi>(adresteki);
+  const [oncekiAdres, setOncekiAdres] = useState(adresteki);
+  if (oncekiAdres !== adresteki) {
+    setOncekiAdres(adresteki);
+    setIstenen(adresteki);
+  }
+  const ust = useRef<HTMLDivElement>(null);
   const kartim = useRef<HTMLElement>(null);
-  /** Yerdeki palet: depoda Bölümsüz, Mağaza'da henüz bir bölümde sayılmayan mal */
-  const palet: MaketBolumu | null = magaza
-    ? veri.acik && veri.acik.sayilmayan.adet > 0
-      ? { id: "yok", ad: mk.palet, ...veri.acik.sayilmayan }
-      : null
-    : veri.bolumsuz && veri.bolumsuz.adet > 0
-      ? { id: "yok", ad: m.bolumsuz, urun: veri.bolumsuz.urun, adet: veri.bolumsuz.adet }
-      : null;
-  const raflar: MaketBolumu[] = [...etkin.map((b) => ({ id: b.id, ad: b.ad, urun: b.urun, adet: b.adet })), ...(palet ? [palet] : [])];
+  const raflar = useMemo<MaketBolumu[]>(() => {
+    // Yerdeki palet: depoda Bölümsüz, Mağaza'da henüz bir bölümde sayılmayan mal
+    const yok = magaza ? veri.acik?.sayilmayan : veri.bolumsuz;
+    const adlar = magaza ? depoMaketiMetinleri(dil).palet : depoBolumuMetinleri(dil).bolumsuz;
+    return [
+      ...veri.bolumler.filter((b) => !b.arsiv).map((b) => ({ id: b.id, ad: b.ad, urun: b.urun, adet: b.adet })),
+      ...(yok && yok.adet > 0 ? [{ id: "yok" as const, ad: adlar, urun: yok.urun, adet: yok.adet }] : []),
+    ];
+  }, [veri, magaza, dil]);
   /** Bu arada arşivlenen bölüm seçili kalmaz */
   const secili = raflar.some((r) => r.id === istenen) ? istenen : null;
   const seciliBolum = etkin.find((b) => b.id === secili);
-  const sec = (id: BolumSecimi) => {
-    setIstenen(id);
-    window.history.replaceState(null, "", bolumlerYolu(depo, id ?? undefined));
-    if (id === null) return;
-    // Telefonda kart görünümün altındadır, listeden seçilince de yukarıda kalır: görünecek kadar kaydırılır
-    requestAnimationFrame(() => kartim.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+  const sec = useCallback(
+    (id: BolumSecimi) => {
+      setIstenen(id);
+      window.history.replaceState(null, "", bolumlerYolu(depo, id ?? undefined));
+      if (id === null) return;
+      // Telefonda kart görünümün altındadır, listeden seçilince de yukarıda kalır: görünecek kadar kaydırılır
+      requestAnimationFrame(() => kartim.current?.scrollIntoView({ block: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
+    },
+    [depo],
+  );
+  const raftanSec = useCallback((id: number | "yok") => sec(id === secili ? null : id), [sec, secili]);
+  /** Dokunulan düğme ekrandan kalkıyor: odak listeden seçince karta, kapatınca görünümdeki rafa geçer */
+  const listedenSec = (id: number) => {
+    sec(id);
+    requestAnimationFrame(() => kartim.current?.focus({ preventScroll: true }));
+  };
+  const kapat = () => {
+    const raf = secili;
+    sec(null);
+    requestAnimationFrame(() => ust.current?.querySelector<SVGGElement>(`[data-maket-rafi="${raf}"]`)?.focus({ preventScroll: true }));
   };
   const kodSatiri = (yer: string) =>
     okutulan === yer ? (
@@ -281,7 +305,7 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri, yer = "", secim = null
               {b.arsiv || b.id === secili ? (
                 <span className={cn("font-medium [overflow-wrap:anywhere]", b.arsiv ? "text-ink-mute" : "text-ink")}>{b.ad}</span>
               ) : (
-                <button type="button" onClick={() => sec(b.id)} title={mk.goster(b.ad)} className="-my-2 inline-flex min-h-11 cursor-pointer items-center text-left font-medium text-ink underline-offset-2 hover:underline" data-bolum-sec={b.id}>
+                <button type="button" onClick={() => listedenSec(b.id)} title={mk.goster(b.ad)} className="-my-2 inline-flex min-h-11 min-w-11 cursor-pointer items-center text-left font-medium text-ink underline-offset-2 hover:underline" data-bolum-sec={b.id}>
                   <span className="[overflow-wrap:anywhere]">{b.ad}</span>
                 </button>
               )}
@@ -369,10 +393,10 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri, yer = "", secim = null
   const listeSinifi = "divide-y divide-line overflow-hidden rounded-card bg-surface ring-1 ring-line";
 
   const kart = (icerik: ReactNode, icindekiler: string | null) => (
-    <section ref={kartim} aria-label={mk.secili} className="flex scroll-mt-20 scroll-mb-24 flex-col overflow-hidden rounded-card bg-surface ring-1 ring-line" data-secili-bolum={secili}>
+    <section ref={kartim} tabIndex={-1} aria-label={mk.secili} className="flex scroll-mt-20 scroll-mb-24 flex-col overflow-hidden rounded-card bg-surface ring-1 ring-line" data-secili-bolum={secili}>
       <div className="flex items-center gap-2 border-b border-line py-0.5 pr-1 pl-4">
         <h2 className="min-w-0 flex-1 text-[13px] font-medium text-ink-soft">{mk.secili}</h2>
-        <button type="button" className={cn(iconButtonClass(), "size-11")} aria-label={mk.secimiKaldir} title={mk.secimiKaldir} onClick={() => sec(null)} data-secimi-kaldir="">
+        <button type="button" className={cn(iconButtonClass(), "size-11")} aria-label={mk.secimiKaldir} title={mk.secimiKaldir} onClick={kapat} data-secimi-kaldir="">
           <X size={16} aria-hidden="true" />
         </button>
       </div>
@@ -395,8 +419,8 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri, yer = "", secim = null
   return (
     <div className="flex flex-col gap-4" onChange={temizle} data-bolumler-sayfasi="">
       {etkin.length ? (
-        <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
-          <DepoMaketi dil={dil} yer={yer} bolumler={raflar} secili={secili} onSec={(id) => sec(id === secili ? null : id)} />
+        <div ref={ust} className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_21rem]">
+          <DepoMaketi dil={dil} yer={yer} bolumler={raflar} secili={secili} onSec={raftanSec} />
           {seciliKart() ?? (
             <div className="rounded-card bg-surface px-4 py-3 ring-1 ring-line" data-bolum-secilmedi="">
               <p className="font-medium text-ink">{mk.secin}</p>

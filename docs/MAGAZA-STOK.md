@@ -2498,16 +2498,16 @@ Kod: `src/lib/perakende/{yer-toplami,magaza-bolumleri,sayim-acma}.ts`, `src/serv
 (Mağaza ve depolar, yanında bölüm sayısı), altında o yerin üç boyutlu görünümü durur: her bölüm bir raf, raftaki koliler adedi. Rafa ya da adına
 dokununca bölüm seçilir; yanında (telefonda altında) son sayımı, adedi, sayma, taşıma, ad değiştirme, arşivleme ve "İçindeki ürünler" açılır.
 
-- **Adres:** `/panel/magaza/bolumler`, depo için `?yer=<depo>`, seçili açmak için `&bolum=<bölüm>` (`yok`: bölümü olmayan mal). Seçim adrese yazılır, sayfa
-  yenilenince durur. Eski `/panel/magaza/depolar/<depo>` buraya yönlenir (`next.config.ts`). Depolar ekranı depoların kendisi için kalır (ad, kod, arşiv); "Bölümler
-  (n)" bağlantısı bu ekranı o depoyla açar.
+- **Adres:** `/panel/magaza/bolumler`, depo için `?yer=<depo>`, seçili açmak için `&bolum=<bölüm>` (`yok`: bölümü olmayan mal). Seçim adrese yazılır ve adresten okunur: sayfa
+  yenilenince ve geri dönünce durur, menüden gelince seçim yoktur. Eski `/panel/magaza/depolar/<depo>` buraya yönlenir (`next.config.ts`). Depolar ekranı depoların kendisi için kalır (ad, kod, arşiv); "Bölümler
+  (n)" bağlantısı bu ekranı o depoyla açar. Ekran menüde olduğu için geri bağlantısı yoktur.
 - **Kapı:** `stok.onay`. Mağaza'nın bölümleri İç depolar özelliği istemez; depo ister. Arşivdeki depo yalnız kendisi açıkken üst sırada görünür.
 - **Koliler:** en dolu bölüm tam doludur (12 koli), ötekiler ona göre; malı olan bölümde en az bir koli durur, stoksuz bölümün rafı boştur. Yerdeki palet bölümü
   olmayan maldır: depoda Bölümsüz, Mağaza'da henüz bir bölümde sayılmayan. Paletin yığını rafların ölçüsünü değiştirmez.
 - **Yer:** raflar adlarının sırasıyla kendiliğinden dizilir; mağazadaki gerçek yeri göstermez ve bir yere kaydedilmez (göç yok).
 - **Kullanım:** yana sürükleyince döner, dikey kaydırma sayfanındır; düğmelerle döner, seçili rafa yakınlaşır, başa alınır. Klavyede Tab görünüme bir kez girer,
-  ok tuşları raflar arasında gezer, Enter seçer. Adlar üst üste binmez: sığmayan ad yakınlaşınca görünür, tamamı her zaman alttaki listededir. Hareketi azalt
-  açıksa geçişler anidir.
+  ok tuşları raflar arasında gezer (yakınken görünüm odağın arkasından gider), Enter seçer. Adlar üst üste binmez: 16 rafa dek sığmayan ad yukarı kaldırılır,
+  fazlasında yakınlaşınca görünür; tamamı her zaman alttaki listededir. İki parmakla yakınlaştırma sayfanındır. Hareketi azalt açıksa geçişler anidir.
 - **Liste:** altta eskisi gibi durur; ada dokununca bölüm yukarıda açılır, listede yeri "Yukarıda açık" yazar.
 
 Kod: hesap `src/lib/perakende/depo-maketi.ts` (saf: yerleşim, kamera, çizim sırası, etiketler), metinler `depo-maketi-metin.ts`, çizim

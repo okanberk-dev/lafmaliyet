@@ -151,6 +151,13 @@ test("etiketler üst üste binmez, seçilininki hep yazılır, uzun ad kısalır
   }
   assert.equal(etiketYazisi("Arka deponun en uzun rafı"), "Arka deponun en…");
   assert.equal(etiketYazisi("Raf A1"), "Raf A1");
+  // Geniş harfli ad kutusundan taşmaz (Geist 12 px ölçüsüyle ~106 px)
+  const genis = etiketYerleri([{ sira: 0, ad: "MAMMOTH MOMS", tepe: { x: 200, y: 200 } }], [0], ekran)[0];
+  assert.ok(genis.en >= 118, `${genis.en}`);
+  // Az rafta üst üste düşen ad yukarı kaldırılır: hepsi yazılır; kalabalıkta yalnız sığanlar
+  const ust = (n: number) => etiketYerleri(Array.from({ length: n }, (_, sira) => ({ sira, ad: `Raf ${sira}`, tepe: { x: 200, y: 200 } })), Array.from({ length: n }, (_, i) => i), ekran);
+  assert.deepEqual(ust(4).map((e) => [e.sira, 200 - e.y]), [[0, 11], [1, 36], [2, 61], [3, 86]]);
+  assert.equal(ust(30).length, 1);
   assert.deepEqual(etiketYerleri([{ sira: 0, ad: "Raf", tepe: { x: -40, y: 20 } }], [0], ekran), [], "ekranın dışında kalan raf");
 });
 

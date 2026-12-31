@@ -672,6 +672,7 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
     "/panel/magaza/mal-kabul",
     "/panel/magaza/stok-cikisi",
     "/panel/magaza/stok",
+    "/panel/magaza/bolumler",
     "/panel/magaza/urunler",
     "/panel/magaza/urun-bul",
   ]);

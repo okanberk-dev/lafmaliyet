@@ -5,7 +5,7 @@ import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
 import { BolumNotlari } from "@/components/magaza/bolum-notlari";
-import { DepoBolumleri, type BolumSecimi } from "@/components/magaza/depo-bolumleri";
+import { DepoBolumleri } from "@/components/magaza/depo-bolumleri";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { rafNotlari } from "@/lib/perakende/bolum-yerlesim";
@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Bölümler (docs/MAGAZA-STOK.md › Depo görünümü): Mağaza'nın ve iç depoların bölümleri tek ekranda, üstte üç boyutlu görünüm.
- * `?yer=<depo>` (yoksa Mağaza), `?bolum=<bölüm|yok>` seçili açılır. Stok menüsünden, sayım listesinden ve Depolar'ın "Bölümler
+ * `?yer=<depo>` (yoksa Mağaza); `?bolum=<bölüm|yok>` seçili açılır (tarayıcıda okunur, DepoBolumleri). Stok menüsünden, sayım listesinden ve Depolar'ın "Bölümler
  * (n)" bağlantısından gelinir. Kapı `stok.onay`; depo için ayrıca İç depolar özelliği, Mağaza için gerekmez. Başka şubenin ya da
  * olmayan depo "bulunamadı"
  */
@@ -46,7 +46,6 @@ export default function BolumlerPage({ searchParams }: PageProps<"/panel/magaza/
 
 type Sorgu = Record<string, string | string[] | undefined>;
 const KIMLIK = /^[1-9]\d{0,8}$/;
-const secimOku = (v: Sorgu[string]): BolumSecimi => (v === "yok" ? "yok" : typeof v === "string" && KIMLIK.test(v) ? Number(v) : null);
 
 async function Icerik({ searchParams }: { searchParams: Promise<Sorgu> }) {
   const [kapi, q] = await Promise.all([magazaKapisi("stok.onay"), searchParams]);
@@ -65,7 +64,6 @@ async function Icerik({ searchParams }: { searchParams: Promise<Sorgu> }) {
   const adi = (y: BolumYeri) => y.ad ?? sayimMetinleri(k.dil).magaza;
   const yer = istenen === null ? yerler[0] : KIMLIK.test(istenen) ? yerler.find((y) => y.id === Number(istenen)) : undefined;
   const gorunen = yerler.filter((y) => !y.arsiv || y === yer);
-  const secim = secimOku(q.bolum);
   return (
     <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil} className="flex flex-col gap-4">
@@ -96,11 +94,10 @@ async function Icerik({ searchParams }: { searchParams: Promise<Sorgu> }) {
             dil={k.dil}
             okuyucu={k.okuyucu}
             yer={adi(yer)}
-            secim={secim}
             veri={{ depo: { id: null, arsiv: false }, bolumsuz: null, ...(await magazaBolumleriniListele(kisi, k.sube.id, { yerel: k.yerel, saatDilimi: saatDilimiOf(k.sube.country), dil: k.dil })) }}
           />
         ) : (
-          <Depo kisi={kisi} sube={k.sube.id} dil={k.dil} okuyucu={k.okuyucu} depo={yer.id} ad={adi(yer)} secim={secim} />
+          <Depo kisi={kisi} sube={k.sube.id} dil={k.dil} okuyucu={k.okuyucu} depo={yer.id} ad={adi(yer)} />
         )}
       </div>
     </DilKoku>
@@ -109,13 +106,13 @@ async function Icerik({ searchParams }: { searchParams: Promise<Sorgu> }) {
 
 type Kisi = ReturnType<typeof stokKisisiOf>;
 
-async function Depo({ kisi, sube, dil, okuyucu, depo, ad, secim }: { kisi: Kisi; sube: string; dil: SubeDili; okuyucu: boolean; depo: number; ad: string; secim: BolumSecimi }) {
+async function Depo({ kisi, sube, dil, okuyucu, depo, ad }: { kisi: Kisi; sube: string; dil: SubeDili; okuyucu: boolean; depo: number; ad: string }) {
   const veri = await depoBolumleriniListele(kisi, sube, depo);
   return (
     <>
-      <DepoBolumleri key={depo} sube={sube} dil={dil} okuyucu={okuyucu} yer={ad} secim={secim} veri={veri} />
+      <DepoBolumleri key={depo} sube={sube} dil={dil} okuyucu={okuyucu} yer={ad} veri={veri} />
       {!veri.depo.arsiv && veri.bolumsuz?.urun ? (
-        <Suspense fallback={null}>
+        <Suspense key={depo} fallback={null}>
           <Notlar kisi={kisi} sube={sube} dil={dil} veri={veri} />
         </Suspense>
       ) : null}

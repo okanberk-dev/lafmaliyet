@@ -991,7 +991,8 @@ async function main() {
       await depodaki(1);
       // Deponun sayfası eksi ürünü yeniden okusun diye listeden girilir
       await tikla(`a[href='${DEPOLAR}']`);
-      await tikla(`a[href='${BOLUMLER}?yer=${v.depo}']`);
+      // Depolar'ın bağlantısı: Bölümler'deki yer düğmesi aynı adrestedir
+      await tikla(`a[data-depo-bolumleri][href='${BOLUMLER}?yer=${v.depo}']`);
       await tikla("[data-eksi-urunler]");
     }
     await depodaki(0);
