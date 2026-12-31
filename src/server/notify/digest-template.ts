@@ -22,7 +22,7 @@ import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { boyAdi } from "@/lib/recipe-change";
 import { daysLeftLabel, longDateTR, monthShortTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import type { InvoiceBranchRef } from "@/lib/upcoming-scope";
-import { capped } from "@/server/jobs/capped";
+import { ayriBaglantiyla, okumaSuresiDoldu } from "@/server/db";
 
 export const APP_URL = (process.env.APP_URL?.trim() || "https://ladmin.laffogato.net").replace(/\/+$/, "");
 
@@ -349,26 +349,30 @@ export interface DigestExtrasResult {
   parts: string[];
   /** Kutuyu yeniden kurmanın verisi (kaynak verdiyse; birden çok şubeli grup için, mergeGroupExtras) */
   regroup?: Partial<Record<keyof DigestExtras, DigestRegroup>>;
+  /** Okunamayan haber kutuları (hata ya da süre), yalnız varsa: kutunun olmaması "haber yok" demek değildir */
+  okunamayan?: (keyof DigestExtras)[];
 }
 
 /** Bir kaynağın en çok bekletebileceği süre; aşan ya da hata veren kutu e-postaya girmez, e-postayı bozmaz */
 export const DIGEST_EXTRA_MS = 4_000;
 
 /**
- * Ek kutuları aynı anda yükler: her biri en çok `ms` (capped); hata veren ya da süresi dolan kaynak yok sayılır ve
- * günlüğe yazılır. Asla hata fırlatmaz. Aynı anahtarda listede önce gelen kaynağın kutusu geçer. Kaynak yoksa sonuç boş:
- * e-posta, konusu, tekil anahtarı ve günlük satırları kutusuz hâliyle birebir aynı kalır.
+ * Ek kutuları aynı anda yükler: her biri en çok `ms`, kendi bağlantısıyla (ayriBaglantiyla: takılan kutu ne ortak havuzu ne
+ * öbür kutuyu bekletir); hata veren ya da süresi dolan kaynak atlanır, günlüğe ve `okunamayan`'a yazılır. Asla hata fırlatmaz.
+ * Aynı anahtarda listede önce gelen kaynağın kutusu geçer. Kaynak yoksa sonuç boş: e-posta, konusu, tekil anahtarı ve günlük
+ * satırları kutusuz hâliyle birebir aynı kalır.
  */
 export async function collectDigestExtras(sources: readonly DigestExtraSource[], today: string, ctx: DigestExtraCtx, ms = DIGEST_EXTRA_MS): Promise<DigestExtrasResult> {
-  const TIMEOUT = Symbol("süre doldu");
+  const dusen = new Set<DigestExtraSource>();
   const loaded = await Promise.all(
     sources.map(async (src) => {
       try {
-        const r = await capped<DigestExtraLoad | null | typeof TIMEOUT>(Promise.resolve().then(() => src.load(today, ctx)), ms, TIMEOUT);
-        if (r === TIMEOUT) console.error(`Sabah e-postası ek kutusu (${src.key}): ${ms / 1000} sn içinde yüklenemedi`);
-        return r === TIMEOUT ? null : r;
+        // Bir bağlantı: şube e-postalarında kutular şube başına yeniden yüklenir, sunucunun bağlantı sınırına yaklaşılmasın
+        return await ayriBaglantiyla(ms, () => src.load(today, ctx), 1);
       } catch (e) {
-        console.error(`Sabah e-postası ek kutusu (${src.key})`, e);
+        if (okumaSuresiDoldu(e)) console.error(`Sabah e-postası ek kutusu (${src.key}): ${ms / 1000} sn içinde yüklenemedi`);
+        else console.error(`Sabah e-postası ek kutusu (${src.key})`, e);
+        if (src.news) dusen.add(src);
         return null;
       }
     }),
@@ -390,7 +394,8 @@ export async function collectDigestExtras(sources: readonly DigestExtraSource[],
     const part = r.box.subjectPart || r.box.title;
     if (isNews && part) parts.push(part);
   });
-  return { extras, news, logKeys: [...keys], parts, ...(regroup ? { regroup } : {}) };
+  const okunamayan = sources.filter((src) => dusen.has(src)).map((src) => src.key);
+  return { extras, news, logKeys: [...keys], parts, ...(regroup ? { regroup } : {}), ...(okunamayan.length ? { okunamayan } : {}) };
 }
 
 /**

@@ -910,7 +910,7 @@ const planGirdisi = <A extends string>(adlar: readonly [A, ...A[]]) =>
                 .trim()
                 .min(2, "Adımın girdisi boş")
                 .max(PLAN_STEP_INPUT_MAX, "Adımın girdisi çok uzun")
-                .describe('O işlem aracının girdisi, aracın kendi şemasıyla tek bir JSON nesnesi metni (ör. {"urun":"Latte","boy":"M","fiyat":90})'),
+                .describe('O işlem aracının girdisi, aracın kendi şemasıyla tek bir JSON nesnesi metni (ör. {"urun":"Latte","boy":"M","yeniFiyat":90})'),
             })
             .strict(),
         )

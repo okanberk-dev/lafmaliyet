@@ -118,8 +118,11 @@ const LATE_PAGES = 4;
  * tedarikçisiz, o da olmazsa ürünsüz istenir. Tedarikçi adı gelmeyen faturalar için /contacts/{id} okunur.
  */
 const INCLUDES = ["supplier,category,details,details.product,active_e_document", "supplier,category,details,details.product", "category,details,details.product", "category,details"];
-/** Tek fatura okumasında (yeniden denetim) belgelenmiş include'lar */
-const SHOW_INCLUDE = "category,details,details.product";
+/**
+ * Tek fatura okumasının (yeniden denetim) include'ları. Tedarikçi, geçici adla ("Paraşüt tedarikçisi") kalmış eski kaydın
+ * adını alması için: ilişkinin kimliği de yalnız include edilince gelir. Reddedilirse belgelenmiş olanlarla yeniden sorulur
+ */
+const SHOW_INCLUDES = ["supplier,category,details,details.product", "category,details,details.product"];
 /** E-belge bağı include edildi mi (yoksa iade faturasının e-fatura türü bilinmez: refundKindUnknown; PARASUT-IADE 1) */
 const readsEDocs = (include: string) => include.split(",").includes("active_e_document");
 /** Bir çalışmada türü tek okumayla tamamlanacak en fazla iade faturası; kalanı sonraki çalışmaya (yazılmaz) */
@@ -1217,6 +1220,7 @@ export async function syncParasut(
     // süredir denetlenmeyenler önce gelir; her gün başka faturalara sıra gelir. Tek bir faturanın hatası eşitlemeyi
     // bozmaz (kaydedilir, sonraki faturaya geçilir).
     let rechecked = 0;
+    let showSira = 0;
     if (reachedEnd && !partial) {
       const bySync = (a: Existing, b: Existing) => (a.syncedAt?.getTime() ?? 0) - (b.syncedAt?.getTime() ?? 0);
       const unseen = resume
@@ -1227,14 +1231,19 @@ export async function syncParasut(
         if (overBudget()) break;
         const externalId = e.externalId!;
         try {
-          // Tek fatura okumasında belgelenmiş include'lar istenir; tedarikçi adı önbellekten gelir
-          const res = await client.show<Record<string, unknown>>(`purchase_bills/${encodeURIComponent(externalId)}`, { include: SHOW_INCLUDE });
+          const oku = () => client.show<Record<string, unknown>>(`purchase_bills/${encodeURIComponent(externalId)}`, { include: SHOW_INCLUDES[showSira] });
+          const res = await oku().catch((err: unknown) => {
+            // Tedarikçi include'u reddedildi: kalan faturalar da belgelenmiş include'larla sorulur, ad önbellekten gelir
+            if (showSira || !(err instanceof ParasutError) || (err.status !== 400 && err.status !== 422)) throw err;
+            showSira = 1;
+            return oku();
+          });
           const d = billToDraft(res.data, (res as ShowResponse).included, ctx.ns);
           applyContacts([d], contacts);
           // Tek fatura okuması ürün bilgisiyle gelir; e-belge bağı yok (yeniden denetlenen fatura panelde kayıtlı: iade
           // faturasının türü okunmaz, kayıt eskisi gibi eşitlenir)
           ctx.noProducts = false;
-          ctx.eDocsRead = readsEDocs(SHOW_INCLUDE);
+          ctx.eDocsRead = readsEDocs(SHOW_INCLUDES[showSira]);
           await applyDraft(d, ctx);
         } catch (err) {
           if (err instanceof ParasutDeadlineError) break;

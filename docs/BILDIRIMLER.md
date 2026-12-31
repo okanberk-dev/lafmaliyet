@@ -323,6 +323,18 @@ işler'de "Resend yanıt vermedi; e-posta yine de gitmiş olabilir." diye görü
 yalnız Vercel günlüğündedir. Aynı gün **Bugünküleri şimdi gönder** aynı tekil anahtarla gider: ilk ileti ulaştıysa
 Resend ikinci kez göndermez.
 
+**Bölüm sınırı** (`src/server/notify/digest.ts` › `BOLUM_SINIRI_MS`, 8 sn): sabah işinde faturalar, zamlar ve günlük
+işlerin sorunları yan yana okunur ve her biri en çok 8 saniye beklenir; her bölüm kendi kısa ömürlü bağlantısıyla
+okur ve süresi dolunca o bağlantı kapanır, panelin ortak bağlantılarını tutmaz (`src/server/db/index.ts` ›
+`ayriBaglantiyla`). Ek kutuların her biri de kendi bağlantısıyla, en çok 4 saniye; okunamayan kutu aynı biçimde
+yazılır ("personel belgeleri"). Ortak havuzun sorgusu iptal edilmez: iptal bağlantıya gider, başka isteğin
+sorgusunu keser. Yanıt vermeyen ya da hata veren bölüm o e-postaya girmez, öbür bölümler zamanında gider; giremeyen
+bölümün kalemleri gitmiş sayılmaz (tekil anahtarı yazılmaz), sonraki gönderimde söylenir. Ayarlar › Günlük işler
+hangi bölümün girmediğini yazar. Okunabilen bölümlerde (yeni) haber yoksa "haber yok" ya da "zaten gönderildi"
+denmez: adım hatalı sayılır ve gün içinde yeniden denenir (Sabah işi yarım kaldıysa). Veritabanına hiç
+ulaşılamadıysa adım baştan denenir. Elle gönderimde bölüm sınırı yoktur, okunamayan fatura bölümü hata olarak
+görünür.
+
 ### Personel belgeleri ve ek kutular
 
 **Personel belgeleri** (yalnız yönetici; [PERSONEL-BELGE.md](PERSONEL-BELGE.md)): zilin **Uyarılar** başlığında süresi
@@ -712,6 +724,22 @@ veritabanı adı yanıta girmez (`src/server/db/kapali.ts`):
 | **ayar** | Adres tanımlı değil ya da okunamadı | Veritabanının adresini (`DATABASE_URL`) girip yeniden yayınlayın. `yer: yeni` ise mühürlü adres açılamıyordur (çoğu zaman `AUTH_SECRET` değişmiştir): [YEDEK.md](YEDEK.md) § 15 |
 | **yanit_yok** | Yanıt gelmedi ya da bağlantı koptu (bir kez yeniden denendikten sonra) | Çoğu zaman kendiliğinden geçer; sürerse veritabanı sağlayıcısının durum sayfasına bakın |
 | **baska** | Bunların dışında bir hata | O sırada açılan sayfanın hatası Vercel günlüğünde (Logs) |
+
+#### Veritabanı kapanınca haber
+
+Bildirimlerin alıcıları da veritabanında durduğu için panel kapalıyken hiçbir haber gidemezdi (27 Aralık 2026'da sekiz saat kapalı kaldı). 0.210.0'dan beri
+sahibe e-posta gider (`src/server/notify/kesinti-haberi.ts`):
+
+- **Adres** Vercel'deki `KESINTI_EPOSTA` değişkenindedir (yalnız canlı; depo herkese açık olduğu için adres burada yazmaz). Değişken boşsa ya da adres
+  değilse hiçbir şey gönderilmez. Gönderen `EMAIL_FROM`, o yoksa varsayılan; paneldeki gönderen ayarı da veritabanındadır, okunamaz.
+- **Ne başlatır:** yeni bir zamanlayıcı yok. Kasalar bağlantıyı 10 dakikada bir sorar; panel o soruda veritabanına ulaşamazsa, yanıttan sonra 30 saniye bekleyip
+  bir kez daha bakar, hâlâ kapalıysa gönderir. Kısa kopma haber olmaz. Hiçbir kasa açık değilse sabah işi (08:00) aynı şeyi yapar (15 saniye bekler).
+  Bağlantıyı alıp 10 saniyede yanıt vermeyen veritabanı da kapalı sayılır; giriş yapılıp hiçbir sorguya yanıt verilmeyen ender durumda haber gitmez.
+- **Günde en çok bir.** Aynı günün ikinci e-postasını günün anahtarı (`panel-kesinti-<gün>`) engeller, kaç kasa sorarsa sorsun. Kesinti ertesi güne sarkarsa o gün bir
+  kez daha gider. Gitmeyen, ya da gidip gitmediği belli olmayan e-posta sonraki soruda aynı anahtarla yeniden denenir: ikincisi çıkmaz. Panel açılınca ayrıca haber gitmez.
+- **İçeriği:** nedeni ve kodu (P-101…P-108, [UYARILAR.md](UYARILAR.md)), kasaların satışı sürdürdüğü, ne yapılacağı ve durumu gösteren bağlantı. Türkçedir: alıcının
+  dili de veritabanındadır. Sunucu adı, adres ya da parola yazmaz.
+- Panel yeni sunucusuna **taşınırken** veritabanı kapalı değil, salt okunurdur: haber gitmez.
 
 Açık ekranlar kapalı veritabanını boğmaz: hata ekranı yalnız öndeyken önce 30 saniye, sonra dakikada bir bu adresi sorar,
 yanıt düzelince sayfayı kendisi getirir ([HATA-KAYDI.md](HATA-KAYDI.md) § 2).

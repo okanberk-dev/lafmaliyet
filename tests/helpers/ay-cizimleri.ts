@@ -41,7 +41,7 @@ export function ayTaklitleri(): void {
   koy("../../src/server/db", { getDb: () => ({}) });
   koy("../../src/server/closed-period", {
     loadClosedPeriods: async () => donem.donemler,
-    loadHeldRecords: async () => donem.bekleyen,
+    loadHeldBox: async () => donem.bekleyen,
     periodCheckOf: async (_db: unknown, ay: string) => donem.bugun[ay],
   });
   koy("../../src/server/branch-backfill", { previewBackfill: async () => onizleme });

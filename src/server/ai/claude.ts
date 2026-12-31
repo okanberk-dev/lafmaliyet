@@ -105,10 +105,10 @@ export function aiConfigured(): boolean {
 
 let live: AiClient | null = null;
 
-/** Gerçek istemci: ANTHROPIC_API_KEY'i ortamdan okur (ilk okumada kurulur) */
+/** Gerçek istemci: ANTHROPIC_API_KEY'i ortamdan okur (ilk okumada kurulur). İzleme kaydı kapalı: fotoğraf ve soru başka yere yazılmaz */
 function liveClient(): AiClient {
   if (!live) {
-    const anthropic = new Anthropic();
+    const anthropic = new Anthropic({ openTelemetry: false });
     live = { beta: { messages: { create: (params, options) => anthropic.beta.messages.create(params, options) } } };
   }
   return live;
@@ -231,7 +231,7 @@ let liveAssistant: AssistantClient | null = null;
 export function assistantClient(): AssistantClient {
   if (replayEnabled()) return replayAssistantClient();
   if (!liveAssistant) {
-    const anthropic = new Anthropic();
+    const anthropic = new Anthropic({ openTelemetry: false });
     liveAssistant = { beta: { messages: { stream: (params, options) => anthropic.beta.messages.stream(params, options) } } };
   }
   return liveAssistant;

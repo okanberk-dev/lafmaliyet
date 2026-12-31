@@ -102,6 +102,9 @@ yazar. Aynı günün aynı raporunun iki metni birbirine benzemez.
 
 ## 3. Farklar
 
+Sonradan kapananlar: F12 (asistan metni), F13 (Tahmini stok ve Kaçak raporu şube başına, 3 Aralık), F14 (yedek ad kalktı), F15
+("AsilPOS kasalarının teslimleri").
+
 Dayanak sütunu: **K** kasıtlı ve kalmalı (donanım ya da gerçek şube farkı), **H** hata ya da bayat, **T** tekleştirilmeli
 (kasıtlı başlamış ama sahibin yeni kuralıyla çelişiyor).
 

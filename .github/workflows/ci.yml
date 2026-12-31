@@ -31,8 +31,8 @@ jobs:
     # Son koşular 14-15 dakika sürüyordu (28 Kasım 2026); sınıra takılan koşu yarıda iptal olur. Pay bırakıldı. 13 Aralık
     # 2026: ana dalda 21 dakika, mağaza dallarında 25'e dayandı (veritabanı testleri sırayla ~15 dk) ve sınırda iptal
     # oldu; sınır 40 dakika. 22 Aralık 2026: veritabanı testleri 27 dakika sürdü, derleme sınırda kesildi; o testler ayrı
-    # işe (veritabani, dört parça) geçti
-    timeout-minutes: 40
+    # işe (veritabani, dört parça) geçti. 1 Ocak 2027: testler çoğaldıkça sınıra yaklaşmasın diye 60 dakika
+    timeout-minutes: 60
     env:
       NEXT_TELEMETRY_DISABLED: "1"
       DATABASE_URL: postgres://ci:ci@localhost:5432/ci

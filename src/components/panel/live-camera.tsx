@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent }
 import { createRoot } from "react-dom/client";
 
 import { useDil } from "@/components/dil/dil-saglayici";
+import { pencereAcildi, useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { useKitMetni } from "@/components/ui/kit-dili";
 import { fitSize, type Quad } from "@/lib/scan/image";
 import { AutoCapture, LIVE_EDGE, liveHintText, LIVE_MIN_INTERVAL, nextLiveEdge, QuadSmoother, type LiveHint } from "@/lib/scan/live";
@@ -143,6 +144,7 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
   const ipucu = liveHintText(useDil());
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const gizlendi = useGizlenenPencere(dialogRef);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -187,13 +189,15 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
   // Pencere: yerel <dialog> üst katmanda (tarama ekranının da üstünde); Esc kapatır
   useLayoutEffect(() => {
     const el = dialogRef.current;
-    if (!el || el.open) return;
+    // Sayfaya dönünce kanca açar: alttaki pencereden sonra (gizlenen-pencere.ts)
+    if (!el || el.open || gizlendi.current) return;
     el.showModal();
+    pencereAcildi(el);
     el.focus({ preventScroll: true });
     const a = readAuto();
     autoRef.current = a;
     setAuto(a);
-  }, []);
+  }, [gizlendi]);
 
   useLayoutEffect(() => {
     const el = stageRef.current;
