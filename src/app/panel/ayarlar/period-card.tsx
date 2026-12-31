@@ -5,8 +5,10 @@ import { businessDate } from "@/lib/cash-report";
 import { checkDrift, closableMonths, closedMonths, heldSummary, monthTitle, sealRounding } from "@/lib/closed-period";
 import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
+import { paraDilde } from "@/lib/dil/ortak-bicim";
+import { paraBicimi } from "@/lib/format";
 import { kayitliAciklama, kayitliKategori } from "@/lib/harcama-kayit-metin";
-import { type HeldRecord, loadClosedPeriods, loadHeldRecords, periodCheckOf } from "@/server/closed-period";
+import { type HeldRecord, loadClosedPeriods, loadHeldBox, periodCheckOf } from "@/server/closed-period";
 import { getDb } from "@/server/db";
 
 import { donemMetin } from "./donem-metin";
@@ -20,6 +22,9 @@ const CHECKED_MONTHS = 12;
 const harcamaSozu = (h: HeldRecord, dil: Dil) =>
   h.kind === "expense" ? { title: h.title === donemMetin.tr.harcama ? donemMetin(dil).harcama : kayitliKategori(h.title, dil), detail: h.detail && kayitliAciklama(h.detail, dil) } : {};
 
+/** Yabancı para birimli şubenin harcaması: şubenin adı ve tutarı kendi parasıyla (öbür satırlar Türk lirası, panel yazar) */
+const yabanciSozu = (h: HeldRecord, dil: Dil) => (h.yabanci ? { sube: h.yabanci.sube, tutar: paraDilde(paraBicimi(h.yabanci.birim), dil).money(h.amount) } : {});
+
 /**
  * Ayarlar › Dönem kapanışı (docs/DONEM-KAPANISI.md): beyan edilmiş ayı kapatma, kapalı aylar (kim, ne zaman, kapanıştaki
  * sağlama ve bugün değiştiyse uyarı, yeniden aç) ve kapalı döneme düşen kayıtların kutusu (bu aya al / kapalı aya işle).
@@ -31,7 +36,7 @@ export async function ClosedPeriodCard({ dil = "tr" }: { dil?: Dil }) {
   const p = await loadClosedPeriods(db);
   const months = closedMonths(p);
   const [held, checks] = await Promise.all([
-    loadHeldRecords(db, p),
+    loadHeldBox(db, p),
     Promise.all(months.slice(0, CHECKED_MONTHS).map(async (m) => [m, await periodCheckOf(db, m, p, sealRounding(p.months[m]?.check))] as const)),
   ]);
   const now = new Map(checks);
@@ -64,7 +69,7 @@ export async function ClosedPeriodCard({ dil = "tr" }: { dil?: Dil }) {
           closed={closed}
           closable={closableMonths(businessDate(), p).map((m) => ({ month: m, title: monthTitle(m, dil) }))}
           heldText={heldText}
-          held={held.map((h) => ({ ...h, ...harcamaSozu(h, dil), monthTitle: monthTitle(h.month, dil), createdAt: tarihSaat(h.createdAt) }))}
+          held={held.map(({ yabanci, ...h }) => ({ ...h, ...harcamaSozu(h, dil), ...yabanciSozu({ ...h, yabanci }, dil), monthTitle: monthTitle(h.month, dil), createdAt: tarihSaat(h.createdAt) }))}
         />
       </CardContent>
     </SectionCard>

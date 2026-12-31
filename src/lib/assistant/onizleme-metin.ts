@@ -280,6 +280,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       geri: "Asistan geri almaz (silmek gerekir): Kasa › Kasadan çıkanlar › satır › Sil (bildirimde 15 dk Geri al).",
       gunDegisti: "İş günü değişti (05:00); kartı yeniden isteyin.",
       raporGirildi: "Bu arada günün kasa raporu girildi; satırı Kasa ekranından ekleyin.",
+      kapanisDegisti: (ay: string) => `${ay} bu arada kapatıldı ya da yeniden açıldı; kartı yeniden isteyin.`,
     },
     harcama: {
       sekil: { nakit: "Nakit", kart: "Kart", havale: "Havale / EFT", diger: "Diğer" },
@@ -696,6 +697,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       geri: "The assistant can’t undo this (it has to be deleted): Till › Cash-outs › row › Delete (Undo in the notification for 15 min).",
       gunDegisti: "The business day changed (05:00); ask for the card again.",
       raporGirildi: "The day’s cash report has been entered in the meantime; add the row on the Till screen.",
+      kapanisDegisti: (ay) => `${ay} was closed or reopened in the meantime; ask for the card again.`,
     },
     harcama: {
       sekil: { nakit: "Cash", kart: "Card", havale: "Bank transfer", diger: "Other" },

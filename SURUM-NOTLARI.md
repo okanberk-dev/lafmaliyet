@@ -7,7 +7,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.210.1 (1 Ocak 2027)
 
 - Asistan kapalı bir aya harcama kartı açmaz; harcamanın hesaba girmeyip kararınızı bekleyeceğini ve nereden yazılacağını söyler. Kasadan çıkanın fişi kapalı aydansa kart bunu yazar.
-- "Ayı yeniden aç" deyince asistan doğru ekranı gösterir; eskiden kapalı hatırlatıcıyı açmanın yolunu anlatıyordu.
+- "Ayı yeniden aç" ya da "Kasım'ı yeniden aç" deyince asistan doğru ekranı gösterir; eskiden kapalı hatırlatıcıyı açmanın yolunu anlatıyordu.
+- Yurt dışındaki mağazanın kapalı bir aya düşen harcaması Ayarlar › Dönem kapanışı'ndaki karar listesinde ve zilde artık görünür, tutarı kendi parasıyla yazılır; eskiden görünmediği için hesaba alınamıyordu.
 
 ## 0.209.1 (31 Aralık 2026)
 
