@@ -743,7 +743,7 @@ paralel sorgularıyla okunur; düşerse Ödemeler grubu sessizce boşalmaz, yeri
 satırı durur (okunmamış sayılmaz; gecikmiş ödeme rozeti bu okumada sayılamaz). Öbür bölümler de öyle (bulgu 88):
 hatırlatıcılar, reçete önerileri, onay istekleri (kasa, zayi, karaoke), bekleyen fiyat onayları, mağaza belgelerinin onayı, kasa, kontrol
 listeleri, faturalar, komisyon, günlük işlerin durumu, yeni cihazdan girişler, bildirim alıcıları, eski kasa anahtarı, fiyatı girilmemiş
-hammaddeler, kasada değişecek fiyatlar, tükenenler ve sayım okunamazsa sessizce boş görünmez: hata günlüğe yazılır
+hammaddeler, kasada değişecek fiyatlar, tükenenler, sayım ve asistanın kalıcı izinleri okunamazsa sessizce boş görünmez: hata günlüğe yazılır
 ve grubunda tek bir **"{Grup} yüklenemedi"** satırı durur ("Kasa yüklenemedi", "Kontrol listeleri yüklenemedi",
 "Onaylar yüklenemedi", personelde "İstekleriniz yüklenemedi", "Sistem uyarıları yüklenemedi"…). Aynı gruptan birden çok
 kaynak düşerse satır birdir, gövdesi okunamayanları sayar ("Reçete önerileri ve personel istekleri şu an okunamadı;
@@ -845,6 +845,22 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
   Durum ve onarım).
 - **Alttaki kısayollar** (Ödemeler, Hatırlatıcılar…) menüyle aynı kuralla süzülür: seçili şubede kapalı ekranın kısayolu yazılmaz.
 - **Haftalık özetin önizlemesi** giden e-postayla aynı markayı taşır: yabancı para birimli şubede de `epostaMarkasi(şube)`.
+
+## Asistanın kalıcı izinleri: zil ve sabah işi
+
+Yalnız izni veren asıl yöneticinin zilinde, Onaylar başlığında, izin başına bir satır; Ayarlar › Asistan'a götürür
+(`src/server/bell/asistan-izni.ts`; kuralları [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24). Son çalışması bugün ya da dün olan izinler:
+
+- **"Asistan yaptı: …"** (bilgi): geri alınınca ya da 24 saatlik Geri al süresi bitince düşer.
+- **"Asistan onayınızı bekliyor: …"** (uyarı): sınırı aşan ya da kapatma kararına dokunan iş. Kart onaylanınca, vazgeçilince ya da süresi dolunca düşer.
+- **"Asistan yapamadı: …"**, **"Asistanın işinin sonucu belirsiz: …"** (uyarı) ve **"Kalıcı izin kapandı: …"** (bilgi): nedeniyle.
+
+Yapılacak bir şey yoksa satır çıkmaz. E-posta ve telefon bildirimi gitmez.
+
+Ayarlar › Günlük işler'de sabah işinin adımı (`asistanIzni`) yalnız bir izin çalıştığı, kapandığı ya da
+çalışamadığı sabah yazılır: "Asistanın kalıcı izinleri çalıştı", "Asistanın kalıcı izinleri: hepsine süre yetmedi" (hata değil; gün içinde iş yeniden
+çalışırsa denenir) ya da "Asistanın kalıcı izinleri hata" (iş "Kısmen"). Site menüsünün eşitlemesinden sonra başlar; işin 40. saniyesinden sonra yeni izne
+başlanmaz. Tek bir iznin yapılamaması işin hatası değildir: izni verenin ziline düşer. Açık izin yoksa adım hiç görünmez.
 
 ## Uyarı sesleri yalnız bu bilgisayardan (22 Kasım 2026)
 

@@ -385,3 +385,16 @@ asistanın koyduğu kısa ad, sizin cümleniz (yazdığınız gibi) ve kaç kayd
   ([ASISTAN.md](ASISTAN.md) › Hafıza).
 - **Yalnız kendi kayıtlarınız:** başka bir yöneticinin listesi görünmez ve silinemez. Şubelerle sınırlı yöneticide kart yoktur (§ 13).
 - Silme işlem geçmişine yazılmaz (kişisel tercih, işletme kaydı değil).
+
+## 15. Asistanın kalıcı izinleri (kod `src/app/panel/ayarlar/asistan-izinleri.tsx`, `src/server/actions/asistan-izinleri.ts`; testler `tests/asistan-kalici-izin.test.ts`, `tests/asistan-kalici-izin-db.test.ts`)
+
+Ayarlar › Asistan kartının en altında (`#asistan`), **yalnız asıl yöneticide**. Başta liste boştur ve asistan kendiliğinden hiçbir şey
+yazmaz. Kuralları: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24.
+
+- **Yeni izin:** iş (haftanın vardiyasını önceki haftadan kopyalamak, ürünü Tükendi yapmak, ürünü satışa açmak), vardiyada hangi hafta ve şube,
+  üründe listeden ürün, haftanın günleri, vardiyada en çok kayıt (1–50) ve en çok para etkisi (₺), geçerlilik (7, 30, 60 ya da 90 gün).
+  Aynı anda en çok 10 açık izin; asistan kapalıyken yeni izin verilemez.
+- **Listede** her iznin işi, şubesi, günleri, sınırları, son günü ve son çalışmasının sonucu yazar (Yapıldı, Onayınızı bekliyor, Yapılacak bir
+  şey yok, Yapılamadı, Sonucu belirsiz). **Kartı aç** o çalışmanın kartını asistana getirir: Onayla, Vazgeç ve 24 saat içinde Geri al oradadır.
+- **Kapat** onay sorar; kapanan izin bir daha açılmaz, yenisi verilir. Son kapananlar nedeniyle listenin altındadır.
+- İzin vermek ve kapatmak işlem geçmişine yazılır.
