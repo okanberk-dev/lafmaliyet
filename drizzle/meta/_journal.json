@@ -1177,6 +1177,13 @@
       "when": 1798566321383,
       "tag": "0167_uygulanmama_nedeni_ortak_kod",
       "breakpoints": true
+    },
+    {
+      "idx": 168,
+      "version": "7",
+      "when": 1798733736231,
+      "tag": "0168_sayim_silinenler",
+      "breakpoints": true
     }
   ]
 }

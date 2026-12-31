@@ -301,6 +301,9 @@ export async function siradakiAn(tx: Tx, subeId: string): Promise<Date> {
   return new Date(Math.max(Date.now(), r?.son == null ? 0 : Math.round(Number(r.son)) + 1));
 }
 
+/** Silinmemiş sayımın sütunları: geri alma ve kasanın geç gelen "uygulandı"sı yazar */
+export const SILINMEDI = { silindiAt: null, silenId: null, silenAdi: null } as const;
+
 /** Belgenin satırı kilitli (aynı belgeye eşzamanlı iki yazım sırayla işler) */
 export async function belgeKilitle(tx: Tx, belgeId: number, subeId: string): Promise<Belge> {
   const [b] = await tx
@@ -2145,12 +2148,12 @@ export interface ListeSecenekleri {
   sayfaBoyu?: number;
 }
 
-/** Şubenin belgeleri (yeniden eskiye): başlık ve sayılar; beklenen ve fark yok */
+/** Şubenin belgeleri (yeniden eskiye), silinen sayımlar hariç: başlık ve sayılar; beklenen ve fark yok */
 export async function belgeleriListele(kisi: StokKisisi, subeId: string, secenek: ListeSecenekleri = {}, db: DB = getDb()): Promise<{ belgeler: BelgeOzeti[]; toplam: number }> {
   kisiKapisi(kisi, "stok.say");
   const sube = await subeKapisi(db, kisi, subeId, false);
   const t = s.magazaStokBelgeleri;
-  const kosul: (SQL | undefined)[] = [eq(t.branchId, sube.id)];
+  const kosul: (SQL | undefined)[] = [eq(t.branchId, sube.id), isNull(t.silindiAt)];
   if (secenek.tur !== undefined) {
     if (!(BELGE_TURLERI as readonly string[]).includes(secenek.tur)) throw new UserError(magazaHata.tr.belge.turYok);
     kosul.push(eq(t.tur, secenek.tur));
@@ -2468,7 +2471,7 @@ export async function acilisIsaretlenebilir(kisi: StokKisisi, belgeId: unknown, 
   // yönetici-kapsamı: sube şubesi aşağıdaki kapıda denetlenir; sınırlı yönetici de kendi mağazasının sayımını işaretler
   if (!isAdmin(kisi.role)) return false;
   const b = await sayimKapisi(db, kisi, belgeId, subeId);
-  return b.durum === "uygulandi" && !b.acilis && b.egitim !== true && (await acilisIsaretiHatasi(db, b)) === null;
+  return b.durum === "uygulandi" && !b.silindiAt && !b.acilis && b.egitim !== true && (await acilisIsaretiHatasi(db, b)) === null;
 }
 
 /**
@@ -2485,7 +2488,7 @@ export async function acilisOlarakIsaretle(kisi: StokKisisi, belgeId: number, db
     await subeKilitle(tx, belge.branchId);
     const b = await belgeKilitle(tx, belge.id, belge.branchId);
     if (!surumTutar(beklenenSurum, b.surum)) throw new UserError(BELGE_DEGISTI);
-    const hata = b.acilis ? magazaHata.tr.belge.acilis.zaten : await acilisIsaretiHatasi(tx, b);
+    const hata = b.silindiAt ? magazaHata.tr.belge.silme.silinmis : b.acilis ? magazaHata.tr.belge.acilis.zaten : await acilisIsaretiHatasi(tx, b);
     if (hata) throw new UserError(hata);
     const an = new Date();
     const kasaBildirimleri = { ...(b.kasaBildirimleri ?? {}), isaret: { surum: b.surum, anahtar: "yonetici", an: an.toISOString() } };
@@ -2842,6 +2845,8 @@ export interface SayimSonrasi {
   uygulandi: string | null;
   iptal: { an: string | null; neden: string | null } | null;
   geriCekme: { an: string | null; neden: string | null } | null;
+  /** Asıl yönetici sildi (`sayim-silme.ts`): sayfa yalnız bağlantısıyla açılır, silindiği yazar */
+  silindi?: { an: string; kim: string | null };
   /**
    * Yalnız `stok.onay` sahibinin yanıtında (kör sayım: sayanın yanıtında bu anahtar hiç yok): kasanın son "bekliyor" bildirimi,
    * eğitim kipi, denemede girildiyse gerçek stok olduğu an, kasanın stok desteği, uygulanmayan satır; önceki sayımların
@@ -2878,6 +2883,7 @@ export async function sayimSonrasi(kisi: StokKisisi, belgeId: unknown, subeId: s
     uygulandi: iso(b.uygulandiAt),
     iptal: b.iptalAt ? { an: iso(b.iptalAt), neden: b.iptalNedeni } : null,
     geriCekme: b.geriCekildiAt ? { an: iso(b.geriCekildiAt), neden: b.geriCekmeNedeni } : null,
+    ...(b.silindiAt ? { silindi: { an: b.silindiAt.toISOString(), kim: b.silenAdi } } : {}),
   };
   if (!beklenenGorur(kisi.role)) return sonuc;
   const sr = s.magazaStokBelgeSatirlari;
@@ -3903,7 +3909,8 @@ export async function kasaUygulandiYaz(
     const an = g.an instanceof Date && !Number.isNaN(g.an.getTime()) && g.an.getTime() <= simdi.getTime() ? g.an : simdi;
     await tx
       .update(s.magazaStokBelgeleri)
-      .set({ durum: gc.hedef, egitim: g.egitim, uygulandiAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "uygulandi", g), updatedAt: await siradakiAn(tx, subeId) })
+      // Silinen sayım meğer uygulanmış: stok değişti, listeye geri gelir
+      .set({ ...(b.silindiAt ? SILINMEDI : {}), durum: gc.hedef, egitim: g.egitim, uygulandiAt: an, kasaKimligi: b.kasaKimligi ?? g.kasa, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null, kasaBildirimleri: bildirimKaydi(b, "uygulandi", g), updatedAt: await siradakiAn(tx, subeId) })
       .where(eq(s.magazaStokBelgeleri.id, b.id));
     // Deneme stoğu bölümlere ayrılmaz. Bölümlerin yazımındaki hata belgeyi ve toplamı durdurmaz (kendi kayıt noktasında)
     if (!g.egitim) await bolumlereAyir(tx, KASA, b, g);
@@ -3911,6 +3918,7 @@ export async function kasaUygulandiYaz(
     if (g.depoBakiyeleri?.length) await ozeteDepoBakiyeIsle(tx, subeId, g.egitim, g.depoBakiyeleri, g.an);
     await gecmiseYaz(tx, KASA, subeId, g.egitim ? "Kasa stok belgesini eğitimde uyguladı" : "Kasa stok belgesini uyguladı", `${belgeEtiketi(b)}, sürüm ${g.surum}: ${g.uygulanan.length} satır uygulandı, ${g.uygulanmayan.length} uygulanmadı`);
     if (b.durum === "geri_cekildi") await gecmiseYaz(tx, KASA, subeId, "Geri çekme geç kaldı", `${belgeEtiketi(b)}: kasa geri çekmeden önce uygulamıştı; ${toplamaMi(b) && !g.egitim ? await gecUygulananiIsaretle(tx, b) : `düzeltme ${b.tur === "transfer" ? "ters yönde depo transferiyle" : "yeni sayımla ya da stok çıkışıyla"} yapılır`}`);
+    if (b.silindiAt) await gecmiseYaz(tx, KASA, subeId, "Silinen sayım geri geldi", `${belgeEtiketi(b)}: kasa onu geri çekilmeden önce uygulamış, stok değişti`);
     // Bölüm sayımının yeri okutmalarından değil, bölümlerin son halinden yazılır (`bolumSayimininYerleri`)
     if (b.tur === "sayim" && !b.sayimBolumleri) uygulananSayim.push(b.id);
     return { tekrar: false };

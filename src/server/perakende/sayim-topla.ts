@@ -123,7 +123,7 @@ async function sayimlariOku(db: Exec, subeId: string, yer: Yer): Promise<SayimKa
     select x.id, x.durum, x.kapsam, x.egitim, x.surum, x.acilis, x.kapsam_kategoriler kategoriler, x.kapsam_urunler, x.sayilmayanlar, x.sayim_bolumleri sb,
       ${ms(sql`x.sonuc_at`)} sonuc, ${ms(sql`x.onaylandi_at`)} onay, ${ms(sql`x.uygulandi_at`)} uygulandi, ${ms(sql`x.acildi_at`)} acildi, ${ms(sql`coalesce(x.iptal_at, x.geri_cekildi_at)`)} kapandi,
       ${ms(sql`coalesce(x.bitti_at, x.onaylandi_at, x.uygulandi_at, x.acildi_at)`)} bitti, ${ms(sql`r.bas`)} bas, r.urun::int urun, r.adet::int adet,
-      x.sayim_bolumleri is null and exists (select 1 from magaza_stok_okutmalari o where o.belge_id = x.id and o.bolum_id is not null and ${canli}) bolumlu
+      x.sayim_bolumleri is null and exists (select 1 from magaza_stok_okutmalari o where o.belge_id = x.id and o.bolum_id is not null and ${canli}) bolumlu, x.silindi_at is not null silindi
     from magaza_stok_belgeleri x left join lateral (
       select min(ilk_okutma) bas, count(*) filter (where sayilan > 0) urun, coalesce(sum(sayilan), 0) adet from magaza_stok_belge_satirlari where belge_id = x.id and not sayilmadi
     ) r on true
@@ -142,6 +142,7 @@ async function sayimlariOku(db: Exec, subeId: string, yer: Yer): Promise<SayimKa
       bolumSayimi: sb !== null,
       toplama: !!sb?.toplanan,
       bolumlu: r.bolumlu as boolean,
+      silindi: r.silindi as boolean,
       surum: r.surum as number,
       acilis: r.acilis as boolean,
       kategoriler: r.kategoriler as string[] | null,
@@ -167,7 +168,7 @@ export async function toplanabilirYerler(db: Exec, subeId: string): Promise<Yer[
   // Ucuz eleme: okutması bölümlü sayım seçilmez, tek tek yerin listesinde görünür
   const rows = (await db.execute(sql`
     select x.depo_id yer from magaza_stok_belgeleri x
-    where x.branch_id = ${subeId} and x.tur = 'sayim' and x.sayim_bolumleri is null and x.egitim is not true and x.durum in ('uygulandi', 'iptal', 'geri_cekildi') and (x.sonuc_at is not null or x.durum = 'uygulandi')
+    where x.branch_id = ${subeId} and x.tur = 'sayim' and x.silindi_at is null and x.sayim_bolumleri is null and x.egitim is not true and x.durum in ('uygulandi', 'iptal', 'geri_cekildi') and (x.sonuc_at is not null or x.durum = 'uygulandi')
       and not exists (select 1 from magaza_stok_okutmalari o where o.belge_id = x.id and o.bolum_id is not null and ${canli})
     group by 1 having count(*) > 1 order by 1 nulls first`)) as unknown as { yer: number | null }[];
   return rows.map((r) => r.yer);
@@ -899,7 +900,7 @@ export async function toplamaEkrani(kisi: StokKisisi, subeId: string, yer: Yer, 
     return { ...(taninan ? { taninan } : {}), ...(bekleyen ? { bekleyen } : {}) };
   };
   return {
-    sayimlar: hepsi.map((x) => ({
+    sayimlar: hepsi.filter((x) => !x.silindi).map((x) => ({
       id: x.id,
       an: new Date(x.bas).toISOString(),
       durum: x.durum,
@@ -917,8 +918,9 @@ export async function toplamaEkrani(kisi: StokKisisi, subeId: string, yer: Yer, 
       const son = x.arsiv ? undefined : hepsi.findLast((y) => y.bolumSayimi && !y.toplama && gercek(y) && y.sb?.bolumler.some((z) => z.id === x.id && z.durum !== "sayilmadi"));
       return { id: x.id, ad: x.ad, ...(x.arsiv ? { arsiv: true } : {}), ...(x.eskiNumaralar ? { eskiNumaralar: x.eskiNumaralar } : {}), ...(son ? { sonSayim: son.id } : {}) };
     }),
-    onceki: onceki?.id ?? null,
-    ...(onceki && !gercek(onceki) && onceki.id !== acik?.id ? { oncekiYazilmadi: true as const } : {}),
+    // Silinen toplamanın adları ve yanıtları yine kullanılır (bölümler ikinci kez açılmasın), kendisi yazılmaz
+    onceki: onceki && !onceki.silindi ? onceki.id : null,
+    ...(onceki && !onceki.silindi && !gercek(onceki) && onceki.id !== acik?.id ? { oncekiYazilmadi: true as const } : {}),
     ...(gec === undefined ? {} : { gec }),
     baslangic: cevaplarinGirdisi(onceki?.sb?.cevaplar),
     acik,

@@ -10,7 +10,7 @@ import type { DevirOncesi } from "@/server/db/schema/perakende";
 
 import { devriBolumlereAyir, type DevirBelgesi } from "./depo-bolumu";
 import { rafIsaretiniOynat } from "./raf-yeri";
-import { belgeEtiketi, gecmiseYaz, ilkGercekTamSayim, KASA, KasaBelgeHatasi, sayimiKasayaDondur, siradakiAn, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
+import { belgeEtiketi, gecmiseYaz, ilkGercekTamSayim, KASA, KasaBelgeHatasi, sayimiKasayaDondur, SILINMEDI, siradakiAn, subeninUrunleri, type Belge, type KasaBildirimKaydi, type Tx } from "./stok-belgesi";
 import { stokSubesi } from "./stok-kasa";
 import { arsivCikti, ciktiSatirlari } from "./stok-kasa-cikti";
 
@@ -157,6 +157,8 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
     const yazilacak: [number, number, number, number][] = [];
     const uygulanmayanlar: [number, number, string][] = [];
     const katilmayan: Belge[] = [];
+    /** Geri çekilip silinmişti, meğer uygulanmış: stoğu değiştirdi, listeye geri gelir */
+    const donenler: Belge[] = [];
     /** Gerçek olanlar ve bu devirde önceki bir parçayla gerçek olmuş belgeler */
     const devrin: (DevirBelgesi & { yeni: boolean })[] = [];
     for (const anilanBelge of yeniler) {
@@ -172,12 +174,15 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
       if (yeni && b.durum !== "uygulandi") for (const [u, neden] of l.uygulanmayan) uygulanmayanlar.push([b.id, u, neden]);
       if (yeni && b.durum !== "uygulandi" && b.tur === "sayim") uygulananSayimlar.push(b.id);
       if (yeni) sonuc.gercek++;
+      const doner = yeni && b.durum !== "uygulandi" && b.silindiAt !== null;
+      if (doner) donenler.push(b);
       if (yeni || (b.durum === "uygulandi" && b.gercekOlduAt?.getTime() === g.an.getTime())) devrin.push({ id: b.id, tur: b.tur, depoId: b.depoId, hedefDepoId: b.hedefDepoId, yeni });
       const eskiAn = kayit?.an ? Date.parse(kayit.an) : -Infinity;
       await tx
         .update(t)
         .set({
           ...(yeni ? { egitim: false, gercekOlduAt: g.an } : {}),
+          ...(doner ? SILINMEDI : {}),
           ...(yeni && b.durum !== "uygulandi" ? { durum: "uygulandi", uygulandiAt: l.an.getTime() <= simdi.getTime() ? l.an : simdi, kasaDurumNeden: null, kasaDurumSayi: null, kasaDurumAt: null } : {}),
           kasaKimligi: g.kasa,
           kasaBildirimleri: {
@@ -221,6 +226,7 @@ export async function gecisiIsle(subeId: string, g: GecisGovdesi, db: DB = getDb
         isaretsiz.length ? `açılış işareti kaldırıldı (daha eski tam sayım gerçek stok oldu): ${isaretsiz.map(belgeEtiketi).join(", ")}` : "",
         sonuc.dondu ? `${sonuc.dondu} sayım yeniden hesaplanmak üzere kasaya döndü` : "",
         katilmayan.length ? `kasada uygulandıktan sonra gelen okutmalar katılmadı: ${katilmayan.map(belgeEtiketi).join(", ")}` : "",
+        donenler.length ? `silinen sayım kasada uygulanmış, listeye geri geldi: ${donenler.map(belgeEtiketi).join(", ")}` : "",
       ].filter(Boolean);
       await gecmiseYaz(tx, KASA, subeId, GECIS_ADI[g.neden], parca.join(", "));
     }

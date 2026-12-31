@@ -118,6 +118,7 @@ export type SoruKimligi =
   | "sayim-onay"
   | "istek-onay"
   | "raf-notlari"
+  | "sayim-sil"
   | "belge-durumu"
   | "cikis-tamamla"
   | "stok-ozeti"
@@ -195,6 +196,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "sayim-onay", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
       { id: "magaza-bolum-adlari", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-topla", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
+      { id: "sayim-sil", kime: "yonetici", ekran: MAGAZA_SAYIM_YOLU },
       { id: "raf-notlari", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "istek-onay", kime: "yetkili", ekran: "/panel/onaylar", bag: ["/panel/onaylar"] },
       { id: "cikis-tamamla", kime: "yetkili", ekran: MAGAZA_STOK_CIKISI_YOLU, bag: [MAGAZA_STOK_CIKISI_YOLU] },
@@ -479,6 +481,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "sayim-topla": {
         s: "Ayrı ayrı yapılmış tam sayımları toplamak",
         c: "Kasa iki tam sayımdan yalnız sonuncusunu bilir. {yol:/panel/magaza/sayim} ekranında **Sayımları topla**'ya basın: aynı yerin sayımları işaretli gelir, her biri bir bölüm olur. Bölüm listeden seçilir. Bir yeri iki kez saydıysanız iki sayıma aynı bölümü seçin ya da **Aynı yer: yenisi geçerli** deyin. Önizlemede toplam ve fark yazar; **Stoğu topla** deyince kasa uygular. Arada satılan düşülmüştür. Sonradan gelen ya da çıkan mal sorulur; yanıtı farklı olan ürünleri altındaki listede işaretleyin. Kesin olmayanlar listelenir. Yeniden toplamak stoğu artırmaz. Kasa uygulayana dek **İptal et** ya da **Geri çek** açıktır; sonra yanlış sayımı çıkarıp yeniden toplayın ya da o bölümü sayın. Belgede **Yazılmadı** varsa ya da toplama kendiliğinden kapandıysa nedenini okuyup yeniden toplayın.",
+      },
+      "sayim-sil": {
+        s: "Sayımı silmek ve geri almak",
+        c: "Yalnız asıl yönetici yapar. {yol:/panel/magaza/sayim} ekranında biten sayımın yanında **Sil**'e basın. Süren sayımı önce iptal edin, kasayı bekleyeni önce geri çekin. Silinen sayım listeden ve **Sayımları topla**'dan kalkar; 30 gün boyunca listenin altındaki **Silinenler**'den **Geri al** ile döner. Silmek stoğu değiştirmez: kasanın o sayımla yazdığı adetler yerinde kalır. Stok yanlışsa yeni sayım açın.",
       },
       "raf-notlari": {
         s: "Raf notlarını toplu düzeltmek ya da transferden sonra taşımak",
@@ -798,6 +804,10 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       "sayim-topla": {
         s: "Adding up full counts that were made separately",
         c: "The till keeps only the last full count. In **Stock count** press **Add up counts**: counts of the same place are ticked and each becomes a section you pick. If you counted a place twice, pick the same section for both or **Same place: use the later one**. The preview shows the difference; press **Add up stock** and the till applies it. Sales in between are taken off. You are asked about goods that came or went later; in the list below the answer, tick products that differ. Uncertain figures are listed. Repeating it doesn't raise stock. **Cancel count** or **Withdraw** works until the till applies it; later, leave out the wrong count and add up again, or count that section. If a product says **Not written** or the total closed by itself, read why and add up again.",
+      },
+      "sayim-sil": {
+        s: "Deleting a count and bringing it back",
+        c: "Only the primary admin can do this. In **Stock count**, press **Delete** next to a finished count. Cancel a count that is still open first, and withdraw one that is waiting for the till. A deleted count leaves the list and **Add up counts**; for 30 days you can press **Bring back** in **Deleted counts** below the list. Deleting doesn't change stock: the quantities the till wrote from that count stay. If stock is wrong, start a new count.",
       },
       "raf-notlari": {
         s: "Correct shelf notes in bulk, or move them after a transfer",

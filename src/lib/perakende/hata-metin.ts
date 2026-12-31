@@ -278,6 +278,13 @@ export const magazaHata = katalog("mağaza hataları", {
       turYok: "Bilinmeyen belge türü",
       turSec: "Belge türünü seçin: sayım, mal kabul, stok çıkışı ya da depo transferi",
       kapali: "Belge okutmaya kapalı (onaylandı, uygulandı ya da iptal edildi): bu okutmalar yazılmadı",
+      silme: {
+        suren: (id: number) => `Sayım #${id} sürüyor: önce iptal edin, sonra silin`,
+        onayli: (id: number) => `Sayım #${id} kasayı bekliyor: önce geri çekin, sonra silin`,
+        toplamada: (id: number) => `Bu sayım süren #${id} numaralı toplamada: önce o bitsin ya da iptal edilsin`,
+        silinmis: "Bu sayım silindi: önce geri alın",
+        sureDoldu: (gun: number) => `Bu sayım ${gun} günden önce silinmiş: artık geri alınamaz`,
+      },
       bolumSayimi: {
         kapsam: "Sayımın kapsamını seçin: kategoriler ya da bölümler",
         enCok: (n: number) => `Bir sayımda en çok ${n} bölüm`,
@@ -693,6 +700,13 @@ export const magazaHata = katalog("mağaza hataları", {
       turYok: "Unknown document type",
       turSec: "Choose the document type: stock count, goods receipt, stock removal or stock transfer",
       kapali: "The document is closed to scanning (approved, applied or cancelled): these scans weren't added",
+      silme: {
+        suren: (id) => `Count #${id} is still open: cancel it first, then delete it`,
+        onayli: (id) => `Count #${id} is waiting for the till: withdraw it first, then delete it`,
+        toplamada: (id) => `This count is part of the open total #${id}: finish or cancel that first`,
+        silinmis: "This count was deleted: bring it back first",
+        sureDoldu: (gun) => `This count was deleted more than ${gun} days ago: it can't be brought back`,
+      },
       bolumSayimi: {
         kapsam: "Choose what to count: categories or sections",
         enCok: (n) => `A count can have at most ${n} sections`,

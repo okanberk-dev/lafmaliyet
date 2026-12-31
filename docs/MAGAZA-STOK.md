@@ -21,7 +21,8 @@ kapsam (`tam` ya da `bolum` ve kategori yolları, ya da yerin seçilen bölümle
 sayılmayanlar kararı (`degistirme`, `sifirla`); mal kabulde kaynak (`ithalat`, `tedarikci`, `duzeltme`), belge numarası,
 tedarikçi adı; çıkışta neden (`hasar`, `kayip`, `tedarikciye_iade`, `ic_kullanim`, `numune`, `diger`; `numune` göç 0144'ten); not; kasanın alanları (kasa
 kimliği, eğitim kipi, listenin son verildiği an, son "bekliyor" bildirimi, dışarıda kalan, sonucun ve uygulamanın anı, tekrar
-anahtarları); açma isteğinin numarası (`acma_islemi`, göç 0166, yalnız ekleme; §12 › Açma isteğinin numarası); kim ve ne zaman (açan,
+anahtarları); açma isteğinin numarası (`acma_islemi`, göç 0166, yalnız ekleme; §12 › Açma isteğinin numarası); asıl yöneticinin sildiği sayımda silinme anı ve silen (`silindi_at`, `silen_id`,
+`silen_adi`, göç 0168, yalnız ekleme; §11 › Sayımı silme); kim ve ne zaman (açan,
 bitiren, onaylayan ve adı, iptal eden ve nedeni, geri çeken ve nedeni). Kısıtlar türe göre durumu ve alanları sınırlar. **Şubede tek açık sayım:** `(branch_id)` üzerinde kısmi tekil dizin (`tur = 'sayim' and durum in
 ('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`). Onaylı ama kasada uygulanmamış sayım da şubeyi tutar; geri çekilince
 bırakır.
@@ -319,7 +320,8 @@ Her yazım tek işlem: şubenin satırı `for share` ile okunup iş türü, aç�
 kilidiyle yarışmasın), belge satırı `for update` ile kilitlenir (eşzamanlı iki onay ya da onay ile okutma sırayla işler,
 ikincisi birincinin sonucunu görür), sürüm en son alınır, işlem geçmişi aynı işlemde yazılır. İşlem geçmişi (şubenin): "Sayım
 açıldı", "Mal kabul açıldı", "Stok çıkışı açıldı", "Stok sayımı bitirildi", "Mal kabul tamamlandı", "Stok çıkışı tamamlandı",
-"Stok sayımına devam edildi", "Stok sayımı açılış sayımına çevrildi", "Stok sayımı onaylandı", "Stok belgesi iptal edildi", "Stok belgesi geri çekildi", "Stok
+"Stok sayımına devam edildi", "Stok sayımı açılış sayımına çevrildi", "Stok sayımı onaylandı", "Stok belgesi iptal edildi", "Stok belgesi geri çekildi",
+"Stok sayımı silindi", "Silinen sayım geri alındı", "Stok
 sayımına geç okutma geldi", "Stok sayımı yeniden okutmaya açıldı", "Kapalı stok belgesine okutma geldi", "Okutmanın anı
 belgeden önceydi", "Bekleyen okutmalar ürüne eşleşti", "Eşleşen okutmalar yeniden bekliyor"; kasanınkiler "AsilPOS" adıyla.
 
@@ -1033,6 +1035,30 @@ sayılmayan bilgisi taşımaz (`sayimSonrasi` yetkili alanını yalnız `stok.on
 **Geçmiş** işlem kaydından (bitir, onay, iptal, geri çekme; onay satırı fark özetini yazar). "Onay bekliyor" bildirimi
 (sayım onayı bildirimi): kasa farkı yazınca zilde ve yetkilinin telefonunda ([BILDIRIMLER.md › Mağaza belgeleri](BILDIRIMLER.md#mağaza-belgeleri-onay-bekliyor-14-aralık-2026)).
 
+### Sayımı silme (31 Aralık 2026)
+
+Sahibin kararı. Asıl yönetici (docs/ROLLER.md › Asıl yönetici) biten sayımı Sayımlar sayfasındaki satırından siler, `SILINENLER_GUN`
+(30) gün içinde listenin altındaki **Silinenler**'den geri alır. Kod `src/server/perakende/sayim-silme.ts` (`sayimiSil`, `sayimiGeriAl`,
+`silinenSayimlar`), kurallar `src/lib/perakende/sayim-silme.ts`, düğmeler `src/components/magaza/sayim-sil.tsx`.
+
+- **Kim:** yalnız asıl yönetici; hesabın bugünkü rolü, adresi ve açıklığı veritabanından okunur. Öteki yönetici, müdür ve personel ne
+  düğmeyi görür ne eylemden geçer. İş geri alınabildiği ve mağaza ekranlarında olduğu için panel oturumuyla yapılır, Yönetim konsolu
+  istenmez.
+- **Hangi sayım:** uygulandı, iptal ya da geri çekildi. Süren sayım önce iptal edilir, kasayı bekleyen önce geri çekilir; süren
+  "Sayımları topla"da kullanılan sayım toplama bitene dek silinmez. Mal kabul, çıkış ve transfer silinmez (veritabanı kısıtı da böyle).
+- **Yazılan yalnız işarettir** (`silindi_at`, silen). Okutmalar, satırlar, durum, sürüm ve stok değişmez; kasa hiçbir şey görmez. Geri
+  alınca satır öncekiyle bayt bayt aynıdır. Satırı silen yol yoktur: 30 gün dolunca sayım ekrandan kalkar ve geri alınmaz, kaydı
+  veritabanında durur.
+- **Silinen sayım** listede, "Sayımları topla"da (seçim, önceki toplama, toplanacak yer) ve öbür sayımların unutulan okutma ve "başka
+  sayımda" notlarında yoktur. Sayfası bağlantısıyla ve Silinenler'den açılır, üstünde silindiği yazar; açılış sayımı olarak işaretlenmez.
+- **Kasanın uyguladığı sayım** silinse de stok hesaplarında, toplamada ve kayıp raporunda sayılır: kasa o farkı gerçekten yazdı. Onay
+  penceresi bunu söyler; yanlış stok yeni sayımla düzelir. "Başka sayımda" notu da bu yüzden kalır.
+- **Geç gelen "uygulandı":** geri çekilip silinen sayımı kasa önceden uygulamışsa (`kasaUygulandiYaz`, denemenin devri `gecisiIsle`)
+  silinme işareti kalkar, sayım listeye döner, geçmişe "Silinen sayım geri geldi" yazılır.
+- **Yarış:** kilit sırası toplamanınki (şube, bildirim sırası, belge): aynı anda basılan "Sil" ile "Topla"dan yalnız biri olur.
+- **Önceki sürüme dönüş:** 0.207.0'dan öncesi işareti bilmez, silinen sayımlar listede yeniden görünür; kayıp olmaz.
+- **Testler:** `tests/sayim-silme-db.test.ts` (`SAYIM_SILME_TEST_DATABASE_URL`); hata cümleleri `tests/uyari-magaza-ekranlari.test.ts`.
+
 ### Ölçüm
 
 12.000 sayılan ve 3.000 sayılmayan ürün, 24.300 okutma (yerel Postgres, `farkListesi`, 7 koşunun ortancası): hepsi 1. sayfa
@@ -1455,6 +1481,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | A Uygulanmış ilk tam sayımı açılış sayımı olarak işaretle | ✓ | ✗ | ✗ | ✗ |  |
 | A Beklenen miktar, fark listesi, kasanın bekleme nedeni | ✓ | ✓ | ✗ | ✗ |  |
 | A Sayımı onayla (sayılmayanlar kararı), saymaya devam, iptal, geri çek | ✓ | ✓ | ✗ | ✗ |  |
+| A Biten sayımı sil, 30 gün içinde geri al | ✓ yalnız asıl yönetici | ✗ | ✗ | ✗ |  |
 | A Açılış sayımını dosyadan yükle, geri al | ✓ | ✓ | ✗ | ✗ |  |
 | A Mal kabul aç, okut, dosyadan ekle ve geri al, tamamla | ✓ | ✓ | ✓ | ✗ |  |
 | A Stok çıkışı aç, okut | ✓ | ✓ | ✓ | ✗ |  |

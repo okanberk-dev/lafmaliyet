@@ -185,6 +185,11 @@ konsol oturumunu (`getYonetimUser`) kabul eder; Asil yönetim panelinin (panel) 
 gelirse "Bu iş Yönetim konsolunda yapılır" (`KONSOLDA_YAPILIR`), öteki yönetici "Bu işlemi yalnız asıl yönetici yapar:
 …" alır; ikisinde de hiçbir şey yazılmaz ve ret parola sorusundan önce gelir.
 
+**Tek istisna: mağaza sayımını silmek ve geri almak** (sahibin kararı, 31 Aralık 2026; `stokSayiminiSil`, `stokSayiminiGeriAl`). Yine
+yalnız asıl yönetici, ama panel oturumuyla, Sayımlar sayfasında: mağaza ekranları konsolda yoktur, silinen sayım 30 gün içinde geri alınır,
+stok değişmez ve kaydı veritabanından gitmez. Denetim veri katmanındadır (`src/server/perakende/sayim-silme.ts` `asilKapisi`;
+[MAGAZA-STOK.md › Sayımı silme](MAGAZA-STOK.md#sayımı-silme-31-aralık-2026)).
+
 | İş | Eylem |
 | --- | --- |
 | Şube açmak | `createBranch` |

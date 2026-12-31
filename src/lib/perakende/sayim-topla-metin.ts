@@ -198,6 +198,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         bolum: "Bölüm sayımı: bölümleri zaten kayıtlı",
         toplama: "Önceki toplama",
         bolumlu: "Bölümleriyle sayıldı: bölümleri zaten kayıtlı",
+        silindi: "Silindi",
       },
       liste: "Başka bir sayımın bölümünü seçerseniz aynı yer iki kez sayılmış olur: toplanmaz, yenisi geçerli olur",
       ayniYer: (l, belge) => `Aynı yer ${l.length > 2 ? l.length : "iki"} kez sayıldı: toplanmaz, ${belge === l.at(-1) ? `sayım ${numaralar("tr", l.slice(0, -1))} yerine bu geçerli` : `sayım #${l.at(-1)} geçerli`}`,
@@ -369,6 +370,7 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         bolum: "Section count: its sections are already saved",
         toplama: "Earlier total",
         bolumlu: "Counted with sections: its sections are already saved",
+        silindi: "Deleted",
       },
       liste: "If you choose another count's section, the same place was counted twice: they aren't added, the later one is used",
       ayniYer: (l, belge) =>
