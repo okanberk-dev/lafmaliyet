@@ -154,7 +154,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     ["sabit_gider_bitir", { kayit: "Old line", ay: BU_AY }],
     ["yatirim_kaydi", { ad: "Display fridge", tutar: 7200, tarih: BU_AY, sube: "Tuzla" }],
     ["yatirim_kaydi", { kayit: "Display fridge", tutar: 7300 }],
-    ["kasa_epostasini_yeniden_gonder", { gun: addDays(todayTR(), -1) }],
+    ["kasa_epostasini_yeniden_gonder", { gun: addDays(businessDate(), -1) }],
   ];
 
   for (const [i, [ad, girdi]] of ISLER.entries())
