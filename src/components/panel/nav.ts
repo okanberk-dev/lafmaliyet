@@ -450,8 +450,7 @@ export const NAV_TREE: NavNode[] = [
       { id: "tutarlilik", label: E.tutarlilik, href: "/panel/tutarlilik", roles: ["admin"] },
       // Mağazanın sayımı (KP-48a): yalnız tek perakende şubesi seçiliyken ve stok açıkken (magazaEkraniAcik); kafede ve
       // "Tümü"de yok, Stok sekmelerine de girmez (treeTabs)
-      // Mağaza'nın bölümleri menüde yok, sayım listesinden açılır: Sayım seçili görünür
-      { id: "magaza-sayim", label: E.sayim, href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"], match: [MAGAZA_BOLUMLER_YOLU] },
+      { id: "magaza-sayim", label: E.sayim, href: MAGAZA_SAYIM_YOLU, roles: ["admin", "manager", "staff"] },
       // Mal kabul ve stok çıkışı (KP-49): sayımla aynı kapı; perakende şubede Zayi yok (tipte kapalı), Stok grubu bunlar ve Stok özeti
       { id: "magaza-mal-kabul", label: E.malKabul, href: MAGAZA_MAL_KABUL_YOLU, roles: ["admin", "manager", "staff"] },
       { id: "magaza-stok-cikisi", label: E.stokCikisi, href: MAGAZA_STOK_CIKISI_YOLU, roles: ["admin", "manager", "staff"] },
@@ -466,6 +465,8 @@ export const NAV_TREE: NavNode[] = [
       },
       // Stok özeti (KP-24a): kasanın son bildirdiği stok; stok.onay (yönetici, müdür), personel açmaz (kör sayım)
       { id: "magaza-stok", label: E.stokOzeti, href: MAGAZA_STOK_YOLU, roles: ["admin", "manager"] },
+      // Bölümler: Mağaza'nın ve depoların bölümleri, üç boyutlu görünümle; İç depolar kapalıyken de açık (Mağaza'nınkiler)
+      { id: "magaza-bolumler", label: E.bolumler, href: MAGAZA_BOLUMLER_YOLU, roles: ["admin", "manager"] },
       { id: "magaza-depolar", label: E.depolar, href: MAGAZA_DEPOLAR_YOLU, roles: ["admin", "manager"] },
     ],
   },
@@ -868,6 +869,7 @@ export const MAGAZA_PALETI: readonly NavItem[] = [
   { href: MAGAZA_DEPO_TRANSFERI_YOLU, label: E.depoTransferi, icon: ArrowLeftRight, roles: ["admin", "manager", "staff"], keywords: "mağaza depo transferi aktar taşı arka depo raf" },
   // Stok özeti (KP-24a): yalnız stok.onay
   { href: MAGAZA_STOK_YOLU, label: E.stokOzeti, icon: Boxes, roles: ["admin", "manager"], keywords: "mağaza stok özeti kalan tükenen eksi bakiye son sayım değer" },
+  { href: MAGAZA_BOLUMLER_YOLU, label: E.bolumler, icon: LayoutGrid, roles: ["admin", "manager"], keywords: "mağaza bölümler raf koridor depo bölümü 3d üç boyutlu görünüm plan" },
   { href: MAGAZA_DEPOLAR_YOLU, label: E.depolar, icon: Warehouse, roles: ["admin", "manager"], keywords: "mağaza depolar iç depo arka depo yer arşiv" },
   // Ürünler ve Ürün bul (KP-23)
   { href: MAGAZA_URUNLER_YOLU, label: E.urunler, icon: Tags, roles: ["admin", "manager"], keywords: "mağaza katalog ürün fiyat indirim barkod kategori vergi kodu toplu" },
@@ -997,6 +999,7 @@ const SHORT_TITLES: Record<string, string> = {
   [MAGAZA_STOK_CIKISI_YOLU]: E.stokCikisi,
   [MAGAZA_STOK_YOLU]: E.stokOzeti,
   // İç depolar ve depo transferi
+  [MAGAZA_BOLUMLER_YOLU]: E.bolumler,
   [MAGAZA_DEPOLAR_YOLU]: E.depolar,
   [MAGAZA_DEPO_TRANSFERI_YOLU]: E.depoTransferi,
   // Mağazanın Ürünler ve Ürün bul ekranları (KP-23)

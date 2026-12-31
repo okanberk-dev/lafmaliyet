@@ -21,8 +21,6 @@ export interface MagazaBolumleriMetinleri {
   sayilmayan: string;
   bolumler: string;
   duzenle: string;
-  baslik: string;
-  aciklama: string;
   /** Kuralın tek cümlesi */
   kural: string;
   bos: string;
@@ -51,8 +49,6 @@ export const magazaBolumleriMetinleri = katalog<MagazaBolumleriMetinleri>("mağa
     sayilmayan: "Henüz bir bölümde sayılmayan",
     bolumler: "Bölümler",
     duzenle: "Bölümleri düzenle",
-    baslik: "Mağazanın bölümleri",
-    aciklama: "Koridor, kasa arkası, vitrin: sayarken seçtiğiniz yerler. Adı burada değiştirin, her yerde yeni adıyla görünür",
     kural: "Farklı bölümler toplanır. Aynı bölümü yeniden saymak yalnız o bölümün adedini değiştirir, saymadıklarınız olduğu gibi kalır",
     bos: "Bu mağazada henüz bölüm yok. Saydığınız yere bir ad verin: Koridor 1, Kasa arkası",
     ornek: "Koridor 1",
@@ -75,8 +71,6 @@ export const magazaBolumleriMetinleri = katalog<MagazaBolumleriMetinleri>("mağa
     sayilmayan: "Not counted in any section yet",
     bolumler: "Sections",
     duzenle: "Edit sections",
-    baslik: "Shop sections",
-    aciklama: "Aisle, behind the till, window: the places you pick while counting. Rename a section here and it shows its new name everywhere",
     kural: "Different sections are added up. Counting the same section again only changes that section's amount, and what you do not count stays as it is",
     bos: "This shop has no sections yet. Give the place you are counting a name: Aisle 1, Behind the till",
     ornek: "Aisle 1",

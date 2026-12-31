@@ -130,7 +130,7 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
   async function sayfa(yol: string, adres: Record<string, string> = {}): Promise<string> {
     istemciKancalari(yol);
     const mod = (await import(`../src/app${yol}/page`)) as { default: unknown };
-    return ciz(createElement(mod.default as never, { searchParams: Promise.resolve(adres), params: Promise.resolve({ id: String(liste) }) } as never));
+    return ciz(createElement(mod.default as never, { searchParams: Promise.resolve(yol === "/panel/magaza/bolumler" && liste ? { ...adres, yer: String(liste) } : adres), params: Promise.resolve({ id: String(liste) }) } as never));
   }
 
   test("mağaza seçiliyken açık sayfaların hiçbirinde kafeye özgü söz yok, İngilizcede ve Türkçede", async () => {
@@ -244,7 +244,8 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
       ["/panel/magaza/depo-transferi/yeni", 0],
       ["/panel/magaza/depo-transferi/[id]", transfer],
       ["/panel/magaza/depolar", 0],
-      ["/panel/magaza/depolar/[id]", depo],
+      ["/panel/magaza/bolumler", 0],
+      ["/panel/magaza/bolumler", depo],
       ["/panel/magaza/bolumler-arasi", 0],
     ] as const;
     const { loadPanelNotifications } = await import("../src/server/actions/notifications");
@@ -314,7 +315,7 @@ describe("mağazanın ekranları okuyanın dilinde ve mağazanın sözüyle", { 
     await o.db.insert(s.magazaDepoBolumleri).values({ branchId: n, depoId: depo, ad: "A1" });
     for (const dil of ["en", "tr"] as const) {
       await dilSecmis(dil);
-      for (const [yol, id] of [["/panel/magaza/urunler", 0], ["/panel/magaza/urunler/[id]", urunler[0].id], ["/panel/magaza/stok", 0], ["/panel/magaza/depolar/[id]", depo], ["/panel/magaza/bolumler-arasi", 0], ["/panel/bugun", 0]] as const) {
+      for (const [yol, id] of [["/panel/magaza/urunler", 0], ["/panel/magaza/urunler/[id]", urunler[0].id], ["/panel/magaza/stok", 0], ["/panel/magaza/bolumler", depo], ["/panel/magaza/bolumler-arasi", 0], ["/panel/bugun", 0]] as const) {
         liste = id;
         const html = await sayfa(yol);
         if (yol.startsWith("/panel/magaza/urunler")) assert.ok(duz(html).includes(dil === "en" ? "Training stock" : "Deneme stoğu"), `${yol} ${dil}`);

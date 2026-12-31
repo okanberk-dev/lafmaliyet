@@ -13,7 +13,7 @@ import { icDepoMetinleri } from "../src/lib/perakende/ic-depo-metin";
 import { kacakMetin } from "../src/lib/perakende/kacak-metin";
 import {
   MAGAZA_DEPO_TRANSFERI_YOLU,
-  MAGAZA_DEPOLAR_YOLU, MAGAZA_ETIKET_YOLU,
+  MAGAZA_BOLUMLER_YOLU, MAGAZA_DEPOLAR_YOLU, MAGAZA_ETIKET_YOLU,
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_SAYIM_YOLU,
   MAGAZA_STOK_CIKISI_YOLU,
@@ -24,6 +24,7 @@ import {
 import { fisSayfaBasligi } from "../src/lib/perakende/mal-kabul-metin";
 import { magazaSatisMetinleri } from "../src/lib/perakende/satislar-metin";
 import { sayimSayfaBasligi } from "../src/lib/perakende/sayim-metin";
+import { depoMaketiMetinleri } from "../src/lib/perakende/depo-maketi-metin";
 import { stokOzetiSayfaBasligi } from "../src/lib/perakende/stok-ozeti-metin";
 import { urunSayfaBasligi } from "../src/lib/perakende/urun-metin";
 import { magazaYardimMetinleri } from "../src/lib/perakende/yardim-metin";
@@ -68,6 +69,7 @@ test("mağaza ekranının adı tek: menü, sayfanın başlığı ve Yardım iki 
       [MAGAZA_STOK_CIKISI_YOLU]: fisSayfaBasligi(sube, "cikis", "liste"),
       [MAGAZA_DEPO_TRANSFERI_YOLU]: fisSayfaBasligi(sube, "transfer", "liste"),
       [MAGAZA_DEPOLAR_YOLU]: icDepoMetinleri(dil).baslik,
+      [MAGAZA_BOLUMLER_YOLU]: depoMaketiMetinleri(dil).sayfa,
       [MAGAZA_URUNLER_YOLU]: urunSayfaBasligi(sube, "liste"),
       [MAGAZA_URUN_BUL_YOLU]: urunSayfaBasligi(sube, "bul"),
       [MAGAZA_ETIKET_YOLU]: etiketMetinleri(dil).sayfa.baslik,

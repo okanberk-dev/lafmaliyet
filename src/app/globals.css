@@ -1050,6 +1050,69 @@ body {
   }
 }
 
+/* Depo görünümü (src/components/magaza/depo-maketi.tsx): depo zemini, sarı göz çizgisi, çelik raf, kraft koli. Her parçanın üç
+   yüzü var: üst ışıkta, ön ve yan gölgede. Seçili raf marka turuncusudur */
+.depo-maketi {
+  --mk-zemin: #e4e6e2;
+  --mk-kalinlik: #c7ccc6;
+  --mk-duvar: #f6f7f4;
+  --mk-duvar-yan: #eceee9;
+  --mk-goz: #eeb04a;
+  --mk-direk: #4a544f;
+  --mk-kat-ust: #d3d8d3;
+  --mk-kat-on: #8e9994;
+  --mk-kat-yan: #727d78;
+  --mk-koli-ust: #f3d7a9;
+  --mk-koli-on: #dfb67a;
+  --mk-koli-yan: #c4965a;
+}
+html.dark .depo-maketi {
+  --mk-zemin: #1d2123;
+  --mk-kalinlik: #0a0c0d;
+  --mk-duvar: #121618;
+  --mk-duvar-yan: #0f1214;
+  --mk-goz: #8a6224;
+  --mk-direk: #8f9a94;
+  --mk-kat-ust: #59635e;
+  --mk-kat-on: #3d4541;
+  --mk-kat-yan: #2e3532;
+  --mk-koli-ust: #c79a5c;
+  --mk-koli-on: #9c7440;
+  --mk-koli-yan: #79582e;
+}
+.depo-maketi {
+  .zemin { fill: var(--mk-zemin); }
+  .kalinlik { fill: var(--mk-kalinlik); }
+  .duvar { fill: var(--mk-duvar); }
+  .duvar-yan { fill: var(--mk-duvar-yan); }
+  .duvar, .duvar-yan { stroke: var(--mk-kalinlik); stroke-width: 1; stroke-linejoin: round; }
+  .goz { fill: none; stroke: var(--mk-goz); stroke-width: 1.5; stroke-linejoin: round; }
+  .goz.secili { fill: var(--color-accent-soft); stroke: var(--color-accent); stroke-width: 2.5; }
+  .raf { cursor: pointer; outline: none; }
+  .alan { fill: transparent; stroke: transparent; stroke-width: 10; stroke-linejoin: round; }
+  .direk { fill: none; stroke: var(--mk-direk); stroke-width: 2.5; stroke-linecap: round; }
+  .kat-ust { fill: var(--mk-kat-ust); }
+  .kat-on { fill: var(--mk-kat-on); }
+  .kat-yan { fill: var(--mk-kat-yan); }
+  .koli-ust { fill: var(--mk-koli-ust); }
+  .koli-on { fill: var(--mk-koli-on); }
+  .koli-yan { fill: var(--mk-koli-yan); }
+  .raf.secili .direk { stroke: var(--color-accent); stroke-width: 3.5; }
+  .raf.secili .kat-on, .raf.secili .kat-yan { fill: var(--color-accent-hover); }
+  .raf:focus-visible .alan { fill: rgb(255 90 31 / 0.14); stroke: var(--color-accent); stroke-width: 2.5; }
+  .secili-iz { fill: none; stroke: var(--color-accent); stroke-width: 1.5; stroke-dasharray: 4 4; stroke-linejoin: round; pointer-events: none; }
+  .etiket { cursor: pointer; }
+  .etiket rect { fill: var(--color-surface); stroke: var(--color-line-strong); }
+  .etiket text { fill: var(--color-ink); font-size: 12px; font-weight: 600; }
+  .etiket .ip { fill: none; stroke: var(--mk-direk); stroke-width: 1; }
+  .etiket.secili rect { fill: var(--color-accent); stroke: var(--color-accent); }
+  .etiket.secili text { fill: var(--color-on-accent); }
+  .etiket.secili .ip { stroke: var(--color-accent); }
+}
+@media (hover: hover) {
+  .depo-maketi .raf:not(.secili):hover .direk { stroke: var(--color-accent); }
+}
+
 @media print {
   .no-print {
     display: none !important;

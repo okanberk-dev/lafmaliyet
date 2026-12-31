@@ -240,15 +240,13 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
     // Mağazanın sayımı (KP-48a): kör sayım, yalnız sayılan adet
     // Mal kabul ve stok çıkışı (KP-49): yalnız okutulan adet
     // İç depolar ve depo transferi: depo adları ve okutulan adet
-    // Bölümler arası taşıma: yalnız ürün ve adet
+    // Bölümler ve bölümler arası taşıma: yalnız ürün ve adet
     "/panel/magaza/bolumler",
     "/panel/magaza/bolumler-arasi",
     "/panel/magaza/depo-transferi",
     "/panel/magaza/depo-transferi/[id]",
     "/panel/magaza/depo-transferi/yeni",
     "/panel/magaza/depolar",
-    // Deponun bölümleri: yalnız ürün ve adet
-    "/panel/magaza/depolar/[id]",
     "/panel/magaza/mal-kabul",
     "/panel/magaza/mal-kabul/[id]",
     "/panel/magaza/mal-kabul/[id]/dosya",
@@ -615,7 +613,7 @@ test("menü: Kenya perakende (KES) seçiliyken yalnız parasız ekranlar; boş g
   // parasız (KP-56: para biçimleyen kartı çizilmez): ağacın başında
   // Stok özeti (KP-24a) hazır: yönetici ve müdürün Stok grubunda (stok.onay), personelde yok
   const stok = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi]";
-  const stokYetkili = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok]";
+  const stokYetkili = "stok:Stok[magaza-sayim,magaza-mal-kabul,magaza-stok-cikisi,magaza-stok,magaza-bolumler]";
   const katalog = "menu:Katalog[magaza-urunler,magaza-urun-bul]";
   // Kasa raporu (P8a) hazır: şubenin para biriminde, Bugün'ün ardında. Genel bakış, Satışlar ve Gelir-gider (P10a) hazır ve
   // tipe bağlı değil: yöneticinin ağacında yerlerinde; Satış ve Kâr & ödemeler grupları tek öğeyle doğrudan bağlantı.

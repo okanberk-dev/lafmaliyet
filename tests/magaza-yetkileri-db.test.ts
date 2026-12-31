@@ -554,7 +554,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
         ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.BELGE_YOK },
       },
     ],
-    "magaza-bolumleri": [{ ad: "magazaBolumleriniListele", yap: (x) => yb.magazaBolumleriniListele(x, "nairobi", { yerel: "tr-TR", saatDilimi: "Africa/Nairobi", dil: "tr" }), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.STOK_BASKA_SUBE } }],
+    "magaza-bolumleri": [{ ad: "magazaBolumleriniListele", yap: (x) => yb.magazaBolumleriniListele(x, "nairobi", { yerel: "tr-TR", saatDilimi: "Africa/Nairobi", dil: "tr" }), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.STOK_BASKA_SUBE } }, { ad: "bolumYerleri", yap: (x) => yb.bolumYerleri(x, "nairobi"), ret: { ...STOK(b.STOK_ONAY_YOK), baska: b.STOK_BASKA_SUBE } }],
     "bolum-adi-ekle": [
       { ad: "yeniBolumEkle", yap: (x) => yb.yeniBolumEkle(x, "nairobi", null, `Yetki koridoru ${++depoSayac}`), ret: { ...STOK(), baska: b.STOK_BASKA_SUBE } },
       {
@@ -1177,7 +1177,7 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
       "sayim-topla": ["toplamaEkrani", "toplamaOnizle", "toplamayiYaz"],
       "bolum-sayimi": ["sayimBolumleriniYaz", "yenidenYokYaz"],
       "bolum-sayimi-onay": ["urunleriBastanSay", "urunleriSayimdanCikar"],
-      "magaza-bolumleri": ["magazaBolumleriniListele"],
+      "magaza-bolumleri": ["magazaBolumleriniListele", "bolumYerleri"],
       "bolum-adi-ekle": ["yeniBolumEkle", "yeniBolumEkle (sayarken)"],
       "bolum-yonet": ["bolumKaydet (Mağaza)", "bolumKaydet", "bolumleriEkle", "bolumArsivle", "bolumGeriAl"],
       "bolum-sec": ["okutmalariYaz (bölümle)", "okutmaBolumuDegistir"],
