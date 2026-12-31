@@ -8,6 +8,7 @@ import { before, beforeEach, test } from "node:test";
 
 import { KESINTI_ADIMI, KESINTI_KODU, telafiDurumu, telafiZamani } from "../src/lib/gunluk-telafi";
 import { stepTexts, type JobRunLite } from "../src/lib/job-health";
+import { baglantiSinifi } from "../src/server/db/kapali";
 import { birDaha } from "../src/server/jobs/bir-daha";
 
 /** Kapalı veritabanının hatası (Neon'un kotası) ve sıradan sorgu hatası */
@@ -71,8 +72,9 @@ test("telafiyi zaten gelen istekler başlatır, yanıttan sonra; şubelerle sın
   assert.match(oku("canli"), /if \(!kapsamli && claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
   // Kasanın sorusunda imza denetiminden sonra
   assert.match(oku("panel/pos/baglanti"), /if \(!check\.ok[^\n]*return[\s\S]*if \(claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
-  // Veritabanı kapalıyken kasanın sorusu sahibe haberi başlatır (taşınırken değil: o zaman kapalı değil, salt okunur)
-  assert.match(oku("panel/pos/baglanti"), /const tasiniyor = tasiniyorYaniti\(e\);\s+if \(tasiniyor\) return tasiniyor;[\s\S]*?if \(baglantiSinifi\(e\) !== null\) after\(\(\) => kesintiHaberi\(\)\);/);
+  // Veritabanı kapalıyken kasanın sorusu sahibe haberi başlatır (taşınırken değil: salt okunur veritabanının hatası kesinti sınıfında değildir)
+  assert.match(oku("panel/pos/baglanti"), /if \(baglantiSinifi\(e\) !== null\) after\(\(\) => kesintiHaberi\(\)\);\s+return tasiniyorYaniti\(e\) \?\? /);
+  assert.equal(baglantiSinifi(Object.assign(new Error("cannot execute INSERT in a read-only transaction"), { code: "25006" })), null);
   assert.match(oku("cron/kontrol"), /if \(denied\) return denied;[\s\S]*if \(claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
 });
 
