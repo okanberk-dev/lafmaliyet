@@ -1008,6 +1008,12 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     sürüme bağlayınca ya da bırakınca override satırları, unzipper'ın `serverExternalPackages` girdisi ve test birlikte
     silinir.
 
+- **Bağımlılık açıkları (1 Ocak 2027): `npm audit` yine 0 açık.** 21 Aralık'tan sonra yayımlanan 14 uyarı kapandı. `glob`
+  override'ı `15.0.14` oldu (en küçük yamalı sürüm; Node 18'i bıraktı, `sync` aynı). Yalnız kilit dosyasında yükselenler:
+  `ws` 8.23.4 (dördü yüksek: bozuk çerçeveyle belleği ya da işlemciyi tüketme; panelde yalnız ElevenLabs kütüphanesinin
+  dışarıya açtığı ses bağlantısı kullanır, dışarıdan bağlantı kabul eden bir `ws` sunucusu yok), `minimatch`,
+  `@isaacs/nonrecursive-glob-match` ve geliştirme aracı `js-yaml`. Denetim aynı dosyada: `tests/bagimlilik-guvenlik.test.ts`.
+
   Yeni bir açık bilerek bırakılırsa gerekçesiyle buraya yazılır.
 - Veri yedeği: Neon'un otomatik nokta-zaman geri yüklemesi (point-in-time restore) küçük planlarda yalnız birkaç saat
   ya da gün geriye gider. Uzun süreli yedek: **Ayarlar › Yedek › Yedeği indir** (parolayla) paneldeki bütün veriyi tek
