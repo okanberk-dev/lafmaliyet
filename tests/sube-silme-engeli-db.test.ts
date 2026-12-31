@@ -1,4 +1,4 @@
-// Şube seçiliyken SİLME ENGELLERİ: gerçek Postgres'te (src/server/actions/costs.ts dataMonths).
+// Şube seçiliyken SİLME ENGELLERİ: gerçek Postgres'te (src/server/data/data-months.ts dataMonths).
 //
 // Engeller işletme genelidir: Marina seçiliyken Tuzla'da maaş hesabına girmiş personel ya da kâr/zarar hesabına
 // girmiş sabit gider SİLİNEMEMELİ. dataMonths şube seçimine göre süzülürse `past` boşalır, staffUsedMonths hiçbir

@@ -16,6 +16,7 @@ import { YABANCI_PNL_HUCRESI, YABANCI_SABIT_HUCRESI } from "@/lib/yabanci-rapor"
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { currentBranchScope, formBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { assertMonthOpen } from "@/server/closed-period";
 import { getDb, schema as s } from "@/server/db";
 import { kapsamKaydiKapisi, kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { kayitParasi, paraKaydiKilidi } from "@/server/para";
@@ -31,13 +32,17 @@ const zNote = z
   .nullable()
   .transform((v) => (v ? v : null));
 
+const zGorulenHucre = z.object({ amount: z.number().nullable(), note: z.string().nullable() }).optional();
+
 /**
  * Gelir-gider tablosunda bir hücreyi elle girer (amount null = hesaplanan değere dön / boşalt; not da silinir).
  * note: undefined = var olan notu koru, null ya da "" = notu sil, metin = notu yaz (hücrenin açıklaması).
  * Bitmiş (bitiş ayı geçmiş) ya da silinmiş sabit giderin satırına (`fixed:<id>`, `stopaj:<id>`) o ay kayıtlı değer yoksa
  * yeni tutar yazılmaz (fixed-expense-rules.ts; 23 Kasım 2026): kayıtlı değeri düzeltmek ve silmek serbest.
+ * `gorulen`: asistanın kartı gördüğü hücreyi verir (tutar null: boştu); bu arada değiştiyse ya da ay kapandıysa yazılmaz
+ * (ekran vermez).
  */
-export async function setPnlCell(month: string, rowKey: string, amount: number | null, note?: string | null) {
+export async function setPnlCell(month: string, rowKey: string, amount: number | null, note?: string | null, gorulen?: { amount: number | null; note: string | null }) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const m = zMonth.parse(month);
@@ -52,11 +57,12 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     // "Tümü"ye girerdi, şubede görünmezdi (docs/SUBE.md › Şube görünümünde maliyet)
     if (companyPnlKey(key) && !kapsamIcerir(await currentBranchScope(), null)) throw new UserError(dilli(gelirGiderKural, (m) => m.toplamSatiri));
     const n = note === undefined ? undefined : zNote.parse(note);
+    const gordu = zGorulenHucre.parse(gorulen);
     const db = getDb();
     const fixedId = fixedIdOfKey(key);
     // Yabancı para birimli şubenin sabit giderinin hücresi (`fixed:<id>`, `stopaj:<id>`) hiçbir kapsamda yazılmaz ve
     // silinmez (P10b): elle hücre şubesiz ve Türk lirasıdır, Tuzla ya da "Tümü" seçiliyken yazılan lira o şube seçiliyken
-    // şubenin para birimiyle sayılırdı (costs.ts dataMonths, Gelir-gider'in yabancı görünümü)
+    // şubenin para birimiyle sayılırdı (data-months.ts dataMonths, Gelir-gider'in yabancı görünümü)
     if (fixedId !== null) {
       const [sahibi] = await db.select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fixedId)).limit(1);
       if (sahibi?.branchId && yabanciParaKapsami(sahibi.branchId, await listBranches())) throw new UserError(YABANCI_SABIT_HUCRESI);
@@ -77,13 +83,18 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
       await db.delete(s.pnlEntries).where(and(eq(s.pnlEntries.month, m), eq(s.pnlEntries.rowKey, key)));
     } else {
       const v = zHucreTutari.parse(amount);
-      await db
-        .insert(s.pnlEntries)
-        .values({ month: m, rowKey: key, amount: v, note: n ?? null })
-        .onConflictDoUpdate({
-          target: [s.pnlEntries.month, s.pnlEntries.rowKey],
-          set: { amount: v, updatedAt: new Date(), ...(n !== undefined ? { note: n } : {}) },
+      const ekle = (x: Pick<typeof db, "insert">) => x.insert(s.pnlEntries).values({ month: m, rowKey: key, amount: v, note: n ?? null });
+      const ustuneYaz = { target: [s.pnlEntries.month, s.pnlEntries.rowKey], set: { amount: v, updatedAt: new Date(), ...(n !== undefined ? { note: n } : {}) } };
+      if (gordu) {
+        await db.transaction(async (tx) => {
+          await assertMonthOpen(tx, m);
+          const [simdi] = await tx.select({ amount: s.pnlEntries.amount, note: s.pnlEntries.note }).from(s.pnlEntries).where(and(eq(s.pnlEntries.month, m), eq(s.pnlEntries.rowKey, key))).for("update");
+          const ayni = (simdi?.amount ?? null) === gordu.amount && (simdi?.note ?? null) === gordu.note;
+          // Boş görülen hücreye bu arada başkası yazdıysa üstüne yazılmaz
+          const yazilan = ayni ? await (simdi ? ekle(tx).onConflictDoUpdate(ustuneYaz) : ekle(tx).onConflictDoNothing()).returning({ month: s.pnlEntries.month }) : [];
+          if (!yazilan.length) throw new UserError(dilli(gelirGiderKural, (m) => m.hucreDegisti));
         });
+      } else await ekle(db).onConflictDoUpdate(ustuneYaz);
     }
     await logActivity(
       me,
@@ -122,9 +133,10 @@ async function monthCellBranch(raw: unknown): Promise<string> {
  * Ayın notu (ör. "1-16 Ekim, ay bitince güncelleyin"); Satışlar ve Gelir-gider sayfası aynı alanı kullanır. Ay satırı
  * şube başınadır (anahtar ay + şube): not formun şubesinin satırına yazılır (monthCellBranch; Satışlar'daki saveMonthInfo
  * ile aynı kural). Şubesiz yazılsaydı sütunun varsayılanı Tuzla'yı ezerdi (denetim 21 Kasım #6); "Tümü"nde sessizce
- * Tuzla'ya inmesi de kalktı (24 Kasım şube kapsamı)
+ * Tuzla'ya inmesi de kalktı (24 Kasım şube kapsamı). `gorulen`: asistanın kartı gördüğü notu verir; bu arada değiştiyse ya
+ * da ay kapandıysa yazılmaz (ekran vermez)
  */
-export async function setMonthNote(month: string, note: string | null, branchId?: string | null) {
+export async function setMonthNote(month: string, note: string | null, branchId?: string | null, gorulen?: { note: string | null }) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const m = zMonth.parse(month);
@@ -136,10 +148,17 @@ export async function setMonthNote(month: string, note: string | null, branchId?
       .nullable()
       .transform((v) => (v ? v : null))
       .parse(note);
-    await getDb()
-      .insert(s.months)
-      .values({ month: m, branchId: sube, note: n })
-      .onConflictDoUpdate({ target: [s.months.month, s.months.branchId], set: { note: n, updatedAt: new Date() } });
+    const gordu = z.object({ note: z.string().nullable() }).optional().parse(gorulen);
+    const ekle = (x: Pick<ReturnType<typeof getDb>, "insert">) => x.insert(s.months).values({ month: m, branchId: sube, note: n });
+    const ustuneYaz = { target: [s.months.month, s.months.branchId], set: { note: n, updatedAt: new Date() } };
+    if (gordu) {
+      await getDb().transaction(async (tx) => {
+        await assertMonthOpen(tx, m);
+        const [simdi] = await tx.select({ note: s.months.note }).from(s.months).where(and(eq(s.months.month, m), eq(s.months.branchId, sube))).for("update");
+        const yazilan = (simdi?.note ?? null) === gordu.note ? await (simdi ? ekle(tx).onConflictDoUpdate(ustuneYaz) : ekle(tx).onConflictDoNothing()).returning({ month: s.months.month }) : [];
+        if (!yazilan.length) throw new UserError(dilli(gelirGiderKural, (m) => m.ayNotuDegisti));
+      });
+    } else await ekle(getDb()).onConflictDoUpdate(ustuneYaz);
     await logActivity(me, "Ay notu", `${monthLabel(m)} · ${await branchName(sube)}: ${n ?? "silindi"}`);
     refresh();
     return null;

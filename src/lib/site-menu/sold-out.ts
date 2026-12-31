@@ -349,7 +349,7 @@ export function soldOutBell(items: readonly SoldOutFact[], now: Date, dil: Dil =
       .join(",")}-${newest}`,
     kind: old || burst ? "warning" : "info",
     title: m.tukendi3(firstNames(staff)),
-    body: `Personel kapattı: ${staff.map((i) => `${i.by} ${soldOutWhen(i.at, now, dil)}`).join(" · ")}. Sitede, uygulamada ve QR menüde satışta değil.`,
+    body: m.personelKapatti(staff.map((i) => `${i.by} ${soldOutWhen(i.at, now, dil)}`).join(" · ")),
     href: "/panel/siparisler#tukenenler",
   };
 }

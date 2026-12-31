@@ -26,7 +26,8 @@ da harcama gelirse panelin o ayki rakamı beyandan ayrılırdı. Dönem kapanı�
   böylece yalnız kural değişti diye "Kapanıştan sonra değişti" uyarısı çıkmaz.
 - **Bekleyen kayıt:** belgenin tarihi kapalı aydaysa ve kayıt panelde kapanış anından sonra açıldıysa (`created_at`),
   karar verilene kadar bekler. Kapanıştan önce açılmış kayıt ayın rakamındadır. Anı okunamayan kayıt tutucu davranır
-  (bekler).
+  (bekler). Yabancı para birimli şubenin harcaması da bekler: kutuda ve "Tümü"nün zilinde şubesinin adı ve kendi parasıyla
+  görünür (`loadHeldBox`), Türk lirası toplamlarına ve ayın sağlamasına girmez.
 - **Kim:** yalnız bütün şubeleri gören yönetici. Kapanış ayı bütün şubeler için kilitlediği için şubelerle sınırlı yöneticiye
   ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)) kapalıdır; kapalı aya yazım kuralı ona da uygulanır.
 - **Karar** (`invoices.period_date`, `expense_entries.period_date`: kaydın hesaplarda sayıldığı gün):

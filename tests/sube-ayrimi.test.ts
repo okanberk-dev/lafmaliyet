@@ -80,7 +80,7 @@ const REGISTRY = new Map(COMPANY_WIDE_READS.map((r) => [r.id, r]));
 test("(a) tarama sağlam: bugünkü firma geneli okumalar bulunuyor", () => {
   const sites = companyReadSites();
   assert.ok(sites.length >= 30, `${sites.length} yer`);
-  assert.ok(sites.some((s) => s.file === "src/server/actions/costs.ts" && /withBranchScope\(ALL_BRANCHES/.test(s.text)));
+  assert.ok(sites.some((s) => s.file === "src/server/data/data-months.ts" && /withBranchScope\(ALL_BRANCHES/.test(s.text)));
   assert.ok(sites.some((s) => s.file === "src/server/data/cash-plan.ts" && /loadUpcoming\(undefined, \{ dil \}\)/.test(s.text)));
 });
 

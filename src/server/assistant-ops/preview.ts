@@ -14,7 +14,7 @@ import { businessDate } from "@/lib/cash-report";
 import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { bicim } from "@/lib/dil/bicim";
-import { birimAdi, miktarBirimi } from "@/lib/dil/birim";
+import { birimAdi } from "@/lib/dil/birim";
 import { cozHata } from "@/lib/dil/hata";
 import { paraDilde } from "@/lib/dil/ortak-bicim";
 import type { Dil } from "@/lib/dil";
@@ -64,7 +64,7 @@ import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { staffCountIssue } from "@/app/panel/sayim/logic";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
-import { addDays, isLastDayOfMonth, longDateTR, nextOccurrence, type PostponeBy, postponeDate, postponePlan, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
+import { addDays, isLastDayOfMonth, nextOccurrence, type PostponeBy, postponeDate, postponePlan, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { hatirlaticiTuru, SABLON, type TakvimTuru } from "@/lib/vergi/takvim";
 import { entryDayIssue, entryUnits, invoiceLineKey, sameDayInvoiceWarning } from "@/lib/stok-defteri/mal-girisi";
@@ -162,6 +162,8 @@ import {
   odemePayi,
   tekAlim,
 } from "./cari-okuma";
+import { NAKIT_VE_GIDER } from "./gider-onizleme";
+import { hatirlaticiSubesi, kapaliAy, latestDay, monthOf, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
 import { expenseBranch, type NameQuestion, optionHits, optionTexts, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
 import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
@@ -177,43 +179,7 @@ import { girecegiKalem } from "./urun-okuma";
 
 const db = () => getDb();
 
-const NO_CHANGE = (what: string) => new ToolInputError(`${what}; değişiklik yok, kart açılmadı.`);
-/**
- * Kartın yazısı ve biçimleri, kartın dilinde (docs/DIL.md › Onay kartları). Hangi kaydın seçildiği, `args` ve `before` bunu
- * okumaz: iki dilin kartı aynı işi yapar. `ToolInputError` ve `QuestionError`ın ilk metnini yalnız model okur ve Türkçedir;
- * kişiye de olduğu gibi gösterilebilen neden kataloğun metniyle `KartReddi`dir (ask.ts).
- */
-function yazi(dil: Dil = "tr") {
-  const m = onizlemeMetin(dil);
-  const f = bicim(dil);
-  return {
-    ...f,
-    dil,
-    m,
-    e: m.etiket,
-    dateTR: f.tarih,
-    yesNo: (v: boolean) => (v ? m.evet : m.hayir),
-    dayText: (date: string) => `${longDateTR(date, dil)} ${date.slice(0, 4)}`,
-    miktar: (n: number, unit: string) => miktarBirimi(f.num(n, 3), unit, dil),
-  };
-}
-/**
- * Kartın "bugün"ü İŞ GÜNÜDÜR (05:00'te döner; businessDate): gece 02:00'de istenen ödemenin, giderin ve kartın günü
- * dündür, kasa ve zayi gibi. "İleri tarih olamaz" sınırı takvim günüdür (latestDay): gece yarısından sonra takvim
- * tarihiyle yazılan ödeme ya da gider reddedilmez.
- */
-const today = (ctx: PreviewCtx) => businessDate(ctx.now);
-const latestDay = (ctx: PreviewCtx) => todayTR(ctx.now);
 const branchNames = (ctx: PreviewCtx) => ctx.branches.map((b) => b.name);
-/** Para etkisinin ayı: "2026-11" → etiket "Kasım 2026" (satırın kendisi ayı ayrıca taşır) */
-const monthOf = (date: string) => date.slice(0, 7);
-
-/**
- * Modelin yazdığı serbest metin, kartta görünen ve yazılan AYNI olsun diye temizlenir (kırpılmaz; uzunluk girdi
- * şemasında): denetim, sıfır genişlikli ve yön değiştiren karakterler ile satır sonları boşluğa. Boş kalırsa null
- */
-const plainText = (v: string | undefined | null): string | null => (v ? cleanName(v, Number.POSITIVE_INFINITY) || null : null);
-
 /**
  * Göreli gün hafta sınırında mı ("cuma" cuma günü ya da sonra söylendi): iki hafta da olabilirse kart yerine soru. Şube
  * sorusundan önce sorulur; yoksa "Tuzla" yanıtında kullanıcının söylediği gün kaybolurdu. `past`: geçmiş gün de yazılabilir mi;
@@ -515,9 +481,6 @@ export async function reminderState(id: number) {
   const [r] = await db().select({ dueDate: s.reminders.dueDate, active: s.reminders.active, amount: s.reminders.amount }).from(s.reminders).where(eq(s.reminders.id, id)).limit(1);
   return r ?? null;
 }
-
-/** Hatırlatıcının şubesinin adı ("İşletme geneli": şubesiz) */
-const hatirlaticiSubesi = (x: { branchId: string | null }, ctx: PreviewCtx, dil: Dil) => (x.branchId ? (ctx.branches.find((b) => b.id === x.branchId)?.name ?? x.branchId) : onizlemeMetin(dil).isletmeGeneli);
 
 /** Açık hatırlatıcı başlığıyla; aynı adlı ikisi şubesi ve günüyle sorulur */
 async function acikHatirlatici(name: string, ctx: PreviewCtx) {
@@ -1162,6 +1125,8 @@ const cashOutArgs = z.object({
   docType: z.enum(["fis", "e_arsiv", "fatura", "yok"]),
   categoryId: z.number().int().positive().nullable(),
   toExpenses: z.boolean(),
+  /** Kart "gider karar bekler" dediyse (giderin ayı kapalı); yoksa gider ayın rakamına sayılır demiştir */
+  giderBekler: z.literal(true).optional(),
   receipt: receiptArgs,
 });
 
@@ -1201,7 +1166,10 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     // Aylık harcamalar'daki giderin günü yazımınkiyle aynı kural (cash-outs/write.ts): fiş kasanın gününden en çok 3 gün
     // önceyse fişin günü. Kartın gider satırı o günün ayını söyler (2 Ocak'ta 31 Aralık fişi Aralık'ın gideridir)
     const expenseDay = receipt?.expenseDay ?? date;
-    const pastMonth = input.harcamalaraYaz && monthOf(expenseDay) < monthOf(date) ? [m.kasa.gecmisAy(monthLabel(monthOf(expenseDay)))] : [];
+    // Fişin ayı kapalıysa kasa satırı yine yazılır (para bugün çıktı), gider karar bekler: ayın rakamına eklenmiş gibi söylenmez
+    const bekler = input.harcamalaraYaz ? await kapaliAy(expenseDay, dil) : null;
+    const giderSayilir = input.harcamalaraYaz && !bekler;
+    const pastMonth = bekler ? [m.kasa.kapaliAy(bekler)] : input.harcamalaraYaz && monthOf(expenseDay) < monthOf(date) ? [m.kasa.gecmisAy(monthLabel(monthOf(expenseDay)))] : [];
     // Fotoğraflı satırın belgesi okunandan (belgesiz denmişse fiş): kasa formu da fişli satırı "Belgesiz" yazmaz
     const docType = receipt ? (input.belge === "yok" ? (receipt.docType ?? "fis") : input.belge) : input.belge;
     if (input.harcamalaraYaz && !input.kategori) {
@@ -1237,10 +1205,10 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
         branch: b.name,
         day: dayText(date),
         lines,
-        effects: input.harcamalaraYaz ? ["kasa", "gelirGider"] : ["kasa"],
+        effects: giderSayilir ? ["kasa", "gelirGider"] : ["kasa"],
         money: [
           { label: m.kasa.nakit(b.name), delta: -input.tutar, month: monthOf(date), ...paraBirimiAlani(para) },
-          ...(input.harcamalaraYaz ? [{ label: m.kasa.gideri(monthLabel(monthOf(expenseDay))), delta: input.tutar, month: monthOf(expenseDay), ...paraBirimiAlani(para) }] : []),
+          ...(giderSayilir ? [{ label: m.kasa.gideri(monthLabel(monthOf(expenseDay))), delta: input.tutar, month: monthOf(expenseDay), ...paraBirimiAlani(para) }] : []),
         ],
         undo: m.kasa.geri,
         undoable: false,
@@ -1257,6 +1225,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
         docType,
         categoryId: cat?.id ?? null,
         toExpenses: input.harcamalaraYaz,
+        ...(bekler ? { giderBekler: true as const } : {}),
         receipt: receipt?.args ?? null,
       },
       before: {},
@@ -1267,6 +1236,8 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     const { kasa: m } = onizlemeMetin(dil);
     if (businessDate(new Date()) !== args.date) return m.gunDegisti;
     if (await reportEntered(args.date, args.branchId)) return m.raporGirildi;
+    const ay = await kapanisDegisti(args, dil);
+    if (ay) return ay;
     return args.receipt ? chatReceiptStale(args.receipt.ownerId, args.receipt.photoId, dil) : null;
   },
 };
@@ -1290,6 +1261,8 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
   async preview(input, ctx) {
     const { m, e, dil, dayText, monthLabel } = yazi(ctx.dil);
     if (input.tarih > latestDay(ctx)) throw new KartReddi(m.harcama.ileri);
+    const kapali = await kapaliAyaHarcama(input.tarih, dil);
+    if (kapali) throw new KartReddi(kapali);
     const eb = expenseBranch(input.sube, ctx.scope, ctx.branches, "islem:harcama_ekle", dil);
     // Kaydın şubesinin para birimi (PN10; işletme geneli kayıt ana para biriminde): yazım da (saveExpenseEntry › ayniParaKaydi)
     const para = paraDilde(eb.branchId ? subeninParasi(ctx.branches, eb.branchId) : ANA_PARA_BICIMI, dil);
@@ -1336,6 +1309,8 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
   async stale(args, _before, dil = "tr") {
     const [c] = await db().select({ active: s.expenseCategories.active }).from(s.expenseCategories).where(eq(s.expenseCategories.id, args.categoryId)).limit(1);
     if (!c?.active) return onizlemeMetin(dil).harcama.kategoriYok;
+    const kapali = await kapaliAyaHarcama(args.date, dil);
+    if (kapali) return kapali;
     return args.receipt ? chatReceiptStale(args.receipt.ownerId, args.receipt.photoId, dil) : null;
   },
 };
@@ -1780,7 +1755,6 @@ const shiftDayClear: OpPreview<"vardiya_gun_bosalt", BatchArgs, BatchBefore> = {
 
 // ---------------------------------------------------------------- Personel (AS1-5)
 
-const zYm = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
 /**
  * Personel kartlarının "bu ay"ı: Türkiye saatiyle takvim ayı, Maaşlar ekranı ve dar eylemlerle (hireStaff, setStaffPay,
  * endStaff: currentMonthTR) aynı saat. İş gününün ayı değil: ayın 1'inde gece yarısından sonra kart bir önceki aya yazmaz
@@ -3126,13 +3100,29 @@ async function alimBayat(id: number, before: AlimBefore, dil: Dil): Promise<stri
 }
 
 /**
+ * Kasadan çıkanın gideri: kart "gider sayılır" derken ay kapandıysa (ya da "karar bekler" derken açıldıysa) neden yazılmaz,
+ * yoksa null. Bayatlık ve yazımdan hemen önce (apply.ts) sorulur; giderin günü yazımınkiyle aynı kuraldan
+ */
+export async function kapanisDegisti(args: { date: string; toExpenses: boolean; giderBekler?: true; receipt?: { receiptDate: string | null } | null }, dil: Dil): Promise<string | null> {
+  if (!args.toExpenses) return null;
+  const gun = expenseDateFor(args.date, args.receipt?.receiptDate ?? null);
+  return Boolean(await kapaliAy(gun, dil)) === Boolean(args.giderBekler) ? null : onizlemeMetin(dil).kasa.kapanisDegisti(bicim(dil).monthLabel(monthOf(gun)));
+}
+
+/**
  * Giderin günü kapalı aydaysa neden yazılmaz (yoksa null). Eylem ve kasanın yazım yolu kapalı aya bakmaz: kayıt "bekleyen"
  * olur, Ayarlar › Dönem kapanışı'nda karar verilene dek hiçbir hesaba girmez. Kart öyle bir kayıt açmaz; önizleme, bayatlık
  * ve yazımdan hemen önce (apply.ts) sorulur
  */
 export async function kapaliAyaGider(expenseDay: string, dil: Dil): Promise<string | null> {
-  const ay = monthOf(expenseDay);
-  return Object.hasOwn((await loadClosedPeriods(db())).months, ay) ? odemeKartMetin(dil).kasa.kapali(bicim(dil).monthLabel(ay)) : null;
+  const ay = await kapaliAy(expenseDay, dil);
+  return ay && odemeKartMetin(dil).kasa.kapali(ay);
+}
+
+/** Aynı kural Aylık harcamalar'ın kendi kaydında (harcama_ekle): kullanıcıyı o ekrana götürür */
+export async function kapaliAyaHarcama(day: string, dil: Dil): Promise<string | null> {
+  const ay = await kapaliAy(day, dil);
+  return ay && onizlemeMetin(dil).harcama.kapaliAy(ay);
 }
 
 const alimGiderArgs = z.object({ cashOutId: z.number().int().positive(), categoryId: z.number().int().positive(), amount: z.number(), expenseDay: z.string(), branchId: z.string() });
@@ -3777,7 +3767,7 @@ const productAdd: OpPreview<"urun_ac", z.output<typeof urunAcArgs>, z.output<typ
   args: urunAcArgs,
   before: urunAcBefore,
   async preview(input, ctx) {
-    const { m, e, dil, tl, dayText } = yazi(ctx.dil);
+    const { e, dil, tl, dayText } = yazi(ctx.dil);
     const { urunAc, etiket: et } = urunKartMetin(dil);
     const kategoriler = await db().select({ id: s.categories.id, name: s.categories.name }).from(s.categories).orderBy(asc(s.categories.sortOrder), asc(s.categories.name));
     const kategori = pickByName(kategoriler, input.kategori, (k) => k.name, "Ürün kategorisi", "Yeni kategori Ayarlar'dan açılır.", { field: "kategori", text: urunAc.hangiKategori }, dil);
@@ -4386,6 +4376,8 @@ const ONIZLEMELER: { [N in OpName]: OpPreview<N, unknown, unknown> } = {
   fiyat_kararini_geri_al: holdReopen as OpPreview<"fiyat_kararini_geri_al", unknown, unknown>,
   fatura_okut: holdRead as OpPreview<"fatura_okut", unknown, unknown>,
   parasut_hammadde_degil: productIgnore as OpPreview<"parasut_hammadde_degil", unknown, unknown>,
+  // Nakit planı, ay kayıtları, sabit gider, yatırım ve kasa e-postası (T25 2. bölüm)
+  ...NAKIT_VE_GIDER,
 };
 
 /** İşlem adı → önizleme (her işlem: kendi bağımsız değişken ve önceki değer şemasıyla), para kapısından geçerek */

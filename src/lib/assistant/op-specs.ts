@@ -11,6 +11,7 @@
 
 import { z } from "zod";
 
+import { CHANNEL_KEYS } from "@/lib/commission/channels";
 import { isCalendarDate } from "@/lib/reminders";
 
 import { PLAN_MAX_STEPS } from "./plan-steps";
@@ -42,6 +43,8 @@ const zReceiptPhoto = z
   .describe("Kullanıcının sohbete eklediği fiş fotoğrafının kimliği: yalnız mesajdaki <fis_fotografi fisFotografi=N> bloğundaki N; fotoğraf yoksa verme, uydurma");
 /** Ay (YYYY-AA) */
 const zMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Ay YYYY-AA olmalı");
+/** Yatırımın dönemi: ekran ay yazar, gün de olur */
+const zAyYaDaGun = z.string().refine((x) => zMonth.safeParse(x).success || zDay.safeParse(x).success, "Tarih YYYY-AA ya da YYYY-AA-GG olmalı");
 const zMoney = (what: string) => z.number({ message: `${what} sayı olmalı` }).finite().max(100_000_000, `${what} çok büyük`);
 
 /** Vardiya hücresinin metni (tek kişi ve toplu vardiya kartı aynı kural) */
@@ -96,6 +99,21 @@ const HAMMADDE_BILGI = {
 };
 /** Bekleyen ya da karara bağlanmış fiyat önerisini bulan alanlar; birden çok öneri uyarsa sunucu sorar */
 const ONERI_BUL = { hammadde: zHammadde, faturaNo: z.string().trim().min(1).max(60).optional().describe("Önerinin geldiği faturanın numarası") };
+
+/** Nakit planı, ay kaydı ve gider kartlarının ortak alanları (T25 2. bölüm) */
+const zEksiOlabilir = zMoney("Tutar").min(-100_000_000, "Tutar çok küçük");
+const zArti = zMoney("Tutar").positive("Tutar sıfırdan büyük olmalı");
+/** Kanalın ekstre satışı; üst sınır eylemin (commission.ts zTL) */
+const zEkstre = zMoney("Satış").min(0, "Satış eksi olamaz").max(10_000_000, "Satış çok büyük");
+const zAciklama = zKisa(1000);
+const zKayit = zName("Kayıt adı").describe("Var olan kaydın adı; yeni kayıtta verme");
+const zGiderSubesi = zKisa(40).describe("Şube adı ya da 'işletme geneli'");
+/** Gelir-gider'in elle yazılan satırları (constants.ts › MANUAL_PNL_ROWS, "manual:" öneki olmadan) */
+export const HUCRE_SATIRLARI = ["diger_mal", "personel_extra", "su", "dogalgaz", "ciro_kirasi", "sigorta", "harici", "diger"] as const;
+const zSatir = z.enum(HUCRE_SATIRLARI).describe("diger_mal: market, nakit alım; personel_extra: prim, mesai; harici: bakım, temizlik, kırtasiye");
+const zBolum = z.enum(["personel", "faturalar", "kira", "genel"]);
+const zDonem = z.enum(["aylik", "gunluk", "haftalik", "yillik"]);
+const zSonAy = zMonth.nullable();
 
 const zAdayFaturaNo = z.string().trim().min(1).max(60).describe("Aday faturanın numarası");
 
@@ -461,6 +479,31 @@ export const OP_INPUTS = {
   fiyat_kararini_geri_al: z.object({ ...ONERI_BUL, not: zNote }).strict(),
   fatura_okut: z.object({ ...ONERI_BUL, yeniden: z.boolean().optional().describe("Okunmuş fatura yeniden okunsun (yalnız kullanıcı isterse)"), not: zNote }).strict(),
   parasut_hammadde_degil: z.object({ urun: zName("Paraşüt ürün adı").describe("parasut_bekleyenler'deki kalem adı"), not: zNote }).strict(),
+  nakit_bakiye: z.object({ tutar: zEksiOlabilir, not: zNote }).strict(),
+  nakit_tahmin_kalemi: z.object({ kalem: zKisa(120), katilsin: z.boolean(), not: zNote }).strict(),
+  hakedis_ay_kaydi: z
+    .object({ kanal: z.enum(CHANNEL_KEYS), ay: zMonth, tutar: zArti.max(10_000_000, "Tutar çok büyük").optional(), gun: zDay.optional(), satis: zEkstre.optional(), aciklama: zKisa(200).optional(), not: zNote })
+    .strict(),
+  gelir_gider_hucresi: z.object({ ay: zMonth, satir: zSatir, tutar: zMoney("Tutar").min(0, "Eksi tutar kartla yazılmaz; Gelir-gider'den yazılır"), aciklama: zKisa(500).optional(), not: zNote }).strict(),
+  ay_notu: z.object({ ay: zMonth, aciklama: zAciklama, sube: zSube, not: zNote }).strict(),
+  sabit_gider_kaydet: z
+    .object({
+      kayit: zKayit.optional(),
+      ad: zName("Gider adı").max(120).optional(),
+      bolum: zBolum.optional(),
+      donem: zDonem.optional(),
+      tutar: zArti.optional(),
+      aciklama: zAciklama.optional(),
+      ay: zMonth.optional(),
+      sube: zGiderSubesi.optional(),
+      not: zNote,
+    })
+    .strict(),
+  sabit_gider_bitir: z.object({ kayit: zKayit, ay: zSonAy, sube: zGiderSubesi.optional(), not: zNote }).strict(),
+  yatirim_kaydi: z
+    .object({ kayit: zKayit.optional(), ad: zName("Yatırım adı").optional(), tutar: zArti.optional(), tarih: zAyYaDaGun.optional(), aciklama: zAciklama.optional(), sube: zGiderSubesi.optional(), not: zNote })
+    .strict(),
+  kasa_epostasini_yeniden_gonder: z.object({ gun: zDay, sube: zSube, not: zNote }).strict(),
 } as const;
 
 export type OpName = keyof typeof OP_INPUTS;
@@ -698,6 +741,20 @@ export const OP_SPECS: readonly OpSpec[] = [
     title: "Paraşüt ürününü hammadde değil diye işaretle",
     description: "Faturada gelen, hammaddeye bağlı olmayan ürünü bekleyenlerden çıkarır. Fatura ve gider değişmez.",
   },
+  { name: "nakit_bakiye", label: "Nakit planı kartı", title: "Nakit planının bakiyesini yaz", description: "Bugün bankada ve kasada olan paranın toplamını nakit planına yazar." },
+  { name: "nakit_tahmin_kalemi", label: "Nakit planı kartı", title: "Tahmin kalemini nakit planına kat ya da çıkar", description: "Nakit planının tahminlerinden birini açar ya da kapatır." },
+  { name: "hakedis_ay_kaydi", label: "Hakediş kartı", title: "Kanalın aylık hakedişini kaydet", description: "Yemek kartının ya da platformun o ayki hakedişini, ekstre satışını ya da notunu yazar." },
+  { name: "gelir_gider_hucresi", label: "Gelir-gider kartı", title: "Gelir-gider'e elle tutar yaz", description: "Gelir-gider'in elle yazılan bir satırına o ayın tutarını yazar." },
+  { name: "ay_notu", label: "Ay notu kartı", title: "Ayın notunu yaz", description: "Şubenin o ayki notunu yazar; eski notun yerine geçer." },
+  { name: "sabit_gider_kaydet", label: "Sabit gider kartı", title: "Sabit gider ekle ya da değiştir", description: "Yeni sabit gider açar ya da var olanın tutarını ve bilgilerini bir aydan itibaren değiştirir." },
+  { name: "sabit_gider_bitir", label: "Sabit gider kartı", title: "Sabit giderin bitiş ayını yaz", description: "Sabit giderin sayılacağı son ayı yazar ya da bitişini kaldırır." },
+  { name: "yatirim_kaydi", label: "Yatırım kartı", title: "Tek seferlik yatırımı kaydet", description: "Yeni yatırım yazar ya da var olanı düzeltir." },
+  {
+    name: "kasa_epostasini_yeniden_gonder",
+    label: "Kasa raporu e-postası kartı",
+    title: "Gitmeyen kasa raporu e-postasını yeniden gönder",
+    description: "Bir şubenin o günkü kasa raporunun gönderilemeyen e-postasını kayıtlı alıcılara yeniden gönderir.",
+  },
 ];
 
 export const OP_NAMES = OP_SPECS.map((s) => s.name);
@@ -842,6 +899,63 @@ export const OP_GRUPLARI = {
       .strict(),
     isler: { onayla: "fiyat_onerisini_onayla", reddet: "fiyat_onerisini_reddet", karari_geri_al: "fiyat_kararini_geri_al", faturayi_okut: "fatura_okut" },
   },
+  nakit_plani_islemi: {
+    title: "Nakit planının bakiyesi ya da tahmini",
+    label: "Nakit planı kartı",
+    description: "Nakit planının başladığı parayı yazar ya da bir tahmini plana katar, çıkarır.",
+    input: z
+      .object({
+        is: z.enum(["bakiye", "tahmin_kalemi"]).describe("bakiye: tutar ile; tahmin_kalemi: kalem ve katilsin ile"),
+        tutar: zEksiOlabilir.optional().describe("Bugün banka ve kasadaki toplam para; kullanıcı söylemediyse sor"),
+        kalem: zKisa(120).optional().describe("Tahminin adı (ör. Maaşlar)"),
+        katilsin: z.boolean().optional(),
+        not: zNote,
+      })
+      .strict(),
+    isler: { bakiye: "nakit_bakiye", tahmin_kalemi: "nakit_tahmin_kalemi" },
+  },
+  ay_islemi: {
+    title: "Ayın hakedişi, Gelir-gider tutarı ya da notu",
+    label: "Ay kaydı kartı",
+    description: "Bir ayın elle yazılan kaydını değiştirir. Tutar KDV hariçtir (hakediş: hesaba gelen; satis KDV dahil). Tek harcama için harcama_ekle; boşaltmak ekrandan.",
+    input: z
+      .object({
+        is: z.enum(["hakedis", "hucre", "not"]).describe("hakedis: kanal ile, gelen tutar ve gun ya da satis; hucre: satir ve tutar ile; not: aciklama ile"),
+        ay: zMonth,
+        kanal: z.enum(CHANNEL_KEYS).optional(),
+        satir: zSatir.optional(),
+        tutar: zMoney("Tutar").min(0, "Tutar eksi olamaz").optional(),
+        gun: zDay.optional().describe("Hakedişin geldiği gün"),
+        satis: zEkstre.optional().describe("Kanalın ekstresindeki satış"),
+        aciklama: zAciklama.optional(),
+        sube: zSube.describe("Yalnız not; verilmezse seçili şube"),
+        not: zNote,
+      })
+      .strict(),
+    isler: { hakedis: "hakedis_ay_kaydi", hucre: "gelir_gider_hucresi", not: "ay_notu" },
+  },
+  giderler_islemi: {
+    title: "Sabit gider ya da yatırım",
+    label: "Gider kartı",
+    description:
+      "Sabit gider (kira, internet gibi) ya da tek seferlik yatırım açar, düzeltir; sabit gideri bitirir. Tek seferlik harcama için harcama_ekle. Geçmiş ayların tutarı, resmi kira, stopaj ve silmek ekrandan.",
+    input: z
+      .object({
+        is: z.enum(["sabit_gider", "sabit_gider_bitir", "yatirim"]).describe("sabit_gider_bitir: ay sayılacağı son ay, null bitişi kaldırır"),
+        kayit: zKayit.optional(),
+        ad: zName("Ad").optional().describe("Yeni ad"),
+        bolum: zBolum.optional(),
+        donem: zDonem.optional(),
+        tutar: zArti.optional().describe("Sabit giderde KDV hariç"),
+        aciklama: zAciklama.optional(),
+        ay: zSonAy.optional().describe("sabit_gider: hangi aydan itibaren (varsayılan bu ay, geçmiş olmaz)"),
+        tarih: zAyYaDaGun.optional().describe("Yalnız yatirim; YYYY-AA, günü biliniyorsa YYYY-AA-GG"),
+        sube: zGiderSubesi.optional(),
+        not: zNote,
+      })
+      .strict(),
+    isler: { sabit_gider: "sabit_gider_kaydet", sabit_gider_bitir: "sabit_gider_bitir", yatirim: "yatirim_kaydi" },
+  },
 } as const satisfies Record<string, OpGrubu>;
 
 export type OpGrupAdi = keyof typeof OP_GRUPLARI;
@@ -910,7 +1024,7 @@ const planGirdisi = <A extends string>(adlar: readonly [A, ...A[]]) =>
                 .trim()
                 .min(2, "Adımın girdisi boş")
                 .max(PLAN_STEP_INPUT_MAX, "Adımın girdisi çok uzun")
-                .describe('O işlem aracının girdisi, aracın kendi şemasıyla tek bir JSON nesnesi metni (ör. {"urun":"Latte","boy":"M","fiyat":90})'),
+                .describe('O işlem aracının girdisi, aracın kendi şemasıyla tek bir JSON nesnesi metni (ör. {"urun":"Latte","boy":"M","yeniFiyat":90})'),
             })
             .strict(),
         )
@@ -934,5 +1048,5 @@ export const PLAN_SPEC = {
   label: "Çok adımlı plan kartı",
   title: "Birden çok işlemi tek kartta sırayla yap",
   description:
-    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; tek Onayla adımları sırayla uygular, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
+    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; tek Onayla adımları sırayla uygular, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
 } as const;

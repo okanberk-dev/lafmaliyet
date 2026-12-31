@@ -8,7 +8,7 @@ import { katalog } from "../../dil/katalog";
 
 export const pnlMotorMetin = katalog("gelir-gider motoru", {
   tr: {
-    // engine/model.ts, sabit-giderler.ts, duplicate-expense.ts
+    // engine/model-gelir-gider.ts, sabit-giderler.ts, duplicate-expense.ts
     komisyonu: (kanal: string | number) => `${kanal} komisyonu`,
     posKart: (sube: string | number, kart: string | number, oran: string | number, tutar: string | number) => `${sube}kart ${kart} × ${oran} = ${tutar}`,
     stopajIkiz: (gider: string | number) =>
@@ -17,7 +17,7 @@ export const pnlMotorMetin = katalog("gelir-gider motoru", {
     ikizFatura: (ad: string | number) => `faturası da var (${ad})`,
     ikizElle: (ad: string | number) => `Gelir-gider'e elle de yazıldı (${ad})`,
     ikizUyarisi: (parcalar: string | number) => `Bu ay ${parcalar}: iki kez sayılıyor olabilir. İkisi aynı ödemeyse birini silin ya da bu hücreye 0 yazın.`,
-    // engine/model.ts
+    // engine/model-gelir-gider.ts, model-gelir-gider-satirlari.ts
     subeSeciliDevir: (sube: string | number) => `${sube} seçili: stok devri işletme genelinde, şubeye bölünmez. Şubenin mal maliyeti satışından reçeteye göre.`,
     bilgiSubeFaturalari: "Bilgi: şubeye seçilmiş mal faturaları (İşletme geneli faturalar Tümü'de); mal maliyetine girmez (şubenin mal maliyeti reçeteden).",
     bilgiSubeVeGenelFaturalar: "Bilgi: şubenin ve İşletme geneli seçilmiş mal faturaları; mal maliyetine girmez (şubenin mal maliyeti reçeteden).",
@@ -134,7 +134,7 @@ export const pnlMotorMetin = katalog("gelir-gider motoru", {
     kartliOranAyar: (oran: string | number) => `Kartlı satış oranı ${oran} (Ayarlar; bu ay kasa raporu yok, yemek kartı payı ayrılamadı).`,
   },
   en: {
-    // engine/model.ts, sabit-giderler.ts, duplicate-expense.ts
+    // engine/model-gelir-gider.ts, sabit-giderler.ts, duplicate-expense.ts
     komisyonu: (kanal) => `${kanal} commission`,
     posKart: (sube, kart, oran, tutar) => `${sube}cards ${kart} × ${oran} = ${tutar}`,
     stopajIkiz: (gider) =>
@@ -143,7 +143,7 @@ export const pnlMotorMetin = katalog("gelir-gider motoru", {
     ikizFatura: (ad) => `also has an invoice (${ad})`,
     ikizElle: (ad) => `also typed into Income & expenses (${ad})`,
     ikizUyarisi: (parcalar) => `This month ${parcalar}: may be counted twice. If both are the same payment, delete one or enter 0 in this cell.`,
-    // engine/model.ts
+    // engine/model-gelir-gider.ts, model-gelir-gider-satirlari.ts
     subeSeciliDevir: (sube) => `${sube} selected: stock carried over belongs to the whole business and isn’t split between branches. The branch’s cost of goods is worked out by recipe from its sales.`,
     bilgiSubeFaturalari: "For information: goods invoices assigned to the branch (business-wide invoices are under All branches); not part of the cost of goods (the branch’s cost of goods comes from recipes).",
     bilgiSubeVeGenelFaturalar: "For information: goods invoices assigned to the branch and business-wide ones; not part of the cost of goods (the branch’s cost of goods comes from recipes).",

@@ -221,3 +221,9 @@ test("E-44: bileşim metni gün oranıyla ve parçalarının toplamı hücreyi t
   assert.equal(amounts.length, 3);
   assert.ok(Math.abs(amounts.reduce((a, b) => a + b, 0) - cell.value!) <= 2, `parçalar ${amounts.join(" + ")} ≈ ${cell.value}`);
 });
+
+test("Komisyon tedarikçileri Türkçe alfabeyle dizilir: Ç, İ ve Ş sona düşmez", () => {
+  const model = november({ invoices: ["Şok", "Zeta", "Çiçek", "Damla", "İyi", "Kaya"].map((ad) => invoice(ad, 10)) });
+  const adlar = model.pnlRowDefs(["2026-11"]).flatMap((d) => (d.key.startsWith("commission:") && d.key !== "commission:pos" ? [d.key.slice("commission:".length)] : []));
+  assert.deepEqual(adlar.filter((ad) => ["Şok", "Zeta", "Çiçek", "Damla", "İyi", "Kaya"].includes(ad)), ["Çiçek", "Damla", "İyi", "Kaya", "Şok", "Zeta"]);
+});

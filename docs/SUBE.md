@@ -586,7 +586,7 @@ Süzülmeyen: **bütünlük denetimleri**. "Bu ürünün satışı var mı, sili
 Eski kasa döneminden mi" sorusu da işletme genelidir. Ortak veriler (menü, reçete, hammadde, tedarikçi) hiç süzülmez.
 
 Bu kural **ekranlar kadar sunucu eylemleri için de** geçerli ve asıl yeri orası: arayüzün listeyi süzmesi engel
-sayılmaz, çünkü yetki ve bütünlük sunucuda denetlenir. `costs.ts` › `dataMonths` bu yüzden
+sayılmaz, çünkü yetki ve bütünlük sunucuda denetlenir. `data-months.ts` › `dataMonths` bu yüzden
 `withBranchScope(ALL_BRANCHES, …)` içinde okur: çıktısı personelin ve sabit giderin silme / değiştirme engeline
 gider (`staffUsedMonths`). Süzülü kaldığı sürece Marina seçiliyken Tuzla'da maaş hesabına girmiş kişi
 silinebiliyordu; `tests/sube-silme-engeli-db.test.ts` bunu gerçek veritabanında, `tests/subeler.test.ts` ise her
@@ -2159,7 +2159,7 @@ kural `sharedRecordsShown`, not metni `sharedRecordsNote` (`src/lib/branch-view.
 | Nakit planı | İşletme geneli satırı tutarsız ve adsız ("İşletme geneli ödemeler Tümü'de") | `loadAreaCashPlan`, `hideSharedFlow` |
 | Stok değeri (FIFO havuzu) | İşletme geneli faturanın partisi havuzda yok | `loadPurchaseLots`, `queryPurchaseLots` |
 | Komisyon | Katlı "İşletmenin raporu" yerine tek satır not | `komisyonlar/page.tsx` |
-| Kapalı aya düşen kayıtlar (zil) | Yalnız şubenin fatura ve harcaması | `heldCounts`, `loadHeldRecords` |
+| Kapalı aya düşen kayıtlar (zil) | Yalnız şubenin fatura ve harcaması; "Tümü"de kararın verildiği kutunun hepsi, yabancı para birimli şubeninkiler dahil (sayıdır, para toplamı değil) | `heldCounts`, `loadHeldRecords`, `loadHeldBox` |
 | Sabit giderler, yatırımlar, Aylık harcamalar, Gelir-gider | (parça 6'dan beri aynı) tutar ve kalem yok; yatırım yükleyicisi de | `loadInvestments` |
 | Ödemeler › "Sabit giderlerden ekle" adayları | İşletme geneli kalem aday değil (seçime değil kipe bakar) | `loadFixedForReminders` |
 

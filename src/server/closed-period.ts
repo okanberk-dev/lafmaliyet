@@ -14,7 +14,7 @@ import {
   type PeriodCheck,
   type PeriodRecord,
 } from "@/lib/closed-period";
-import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, silinmemisler, tumuMu, type BranchScope } from "@/lib/branches";
 import { currentBranches, paraBranchWhere, paraBranchWhereWithShared, paraKutugu } from "@/server/branch-scope";
 import { getDb, schema as s, type DB } from "@/server/db";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
@@ -181,7 +181,27 @@ export interface HeldRecord {
   createdAt: string;
   /** Paraşüt'ten mi, elle mi (faturada) */
   source: string | null;
+  /** Yabancı para birimli şubenin harcaması (yalnız loadHeldBox): şubenin adı ve para birimi; tutar onunla yazılır */
+  yabanci?: { sube: string; birim: string };
 }
+
+/**
+ * Kutunun bütün kayıtları (Ayarlar › Dönem kapanışı ve "Tümü"nün zili): `loadHeldRecords` ile yabancı para birimli şubelerin
+ * bekleyen harcamaları. "Tümü" para toplamıdır, o şubeleri dışarıda bırakır; kapanış ise bütün şubelerin kaydını bekletir ve
+ * karar yalnız bu kutuda verilir, orada görünmeyen harcama hiçbir hesaba giremezdi
+ */
+export async function loadHeldBox(db: Reader = getDb(), periods?: ClosedPeriods): Promise<HeldRecord[]> {
+  const p = periods ?? (await loadClosedPeriods(db));
+  if (!Object.keys(p.months).length) return [];
+  const yabancilar = silinmemisler(await currentBranches()).filter((b) => !anaParaSubesi(b));
+  const hepsi = await Promise.all([
+    loadHeldRecords(db, p),
+    ...yabancilar.map(async (b) => (await loadHeldRecords(db, p, b.id, false)).filter((h) => h.kind === "expense").map((h) => ({ ...h, yabanci: { sube: b.name, birim: b.currency! } }))),
+  ]);
+  return hepsi.flat().sort(sirala);
+}
+
+const sirala = (a: HeldRecord, b: HeldRecord) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id;
 
 /**
  * Bekleyen kayıtlar: kapalı aya tarihli, kapanıştan sonra açılmış, kararı olmayan faturalar ve harcamalar (eskiden
@@ -251,16 +271,16 @@ export async function loadHeldRecords(db: Reader = getDb(), periods?: ClosedPeri
       source: null,
     })),
   ];
-  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id);
+  return out.sort(sirala);
 }
 
 /**
  * Bekleyenlerin sayısı (zil, Bugün): kapalı ay yoksa sorgu yok. `scope` tek şubeyse o şubenin faturaları ve harcamaları;
  * işletme geneli olanlar yalnız `shared` (İşletme geneli kayıtlar alanı "Tutarla göster"; şube ayrımı 2) iken (Faturalar'ın
- * ve Harcamalar'ın süzgeci); "Tümü"de hepsi
+ * ve Harcamalar'ın süzgeci); "Tümü"de kutunun hepsi (yabancı para birimli şubeninkiler dahil: sayıdır, para toplamı değil)
  */
 export async function heldCounts(db: Reader = getDb(), scope: BranchScope = ALL_BRANCHES, shared = true): Promise<{ invoices: number; expenses: number }> {
-  const held = await loadHeldRecords(db, undefined, scope, shared);
+  const held = await (tumuMu(scope) ? loadHeldBox(db) : loadHeldRecords(db, undefined, scope, shared));
   return { invoices: held.filter((h) => h.kind === "invoice").length, expenses: held.filter((h) => h.kind === "expense").length };
 }
 

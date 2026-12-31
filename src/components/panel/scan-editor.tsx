@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, 
 import { createRoot } from "react-dom/client";
 
 import { Button } from "@/components/ui/button";
+import { pencereAcildi, useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { needsAiHint, SCAN_MODE_LIST, scanMaxEdge, scanStatusText, type ScanInfo, type ScanInfoMethod, scanModeLabel } from "@/lib/photo-scan";
@@ -129,6 +130,7 @@ export function ScanEditor({
   const soz = useMetin(taramaMetin);
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const gizlendi = useGizlenenPencere(dialogRef);
   const cameraRef = useRef<HTMLInputElement>(null);
   // Kamera neden açıldı: aynı parçayı yeniden çekmek ya da uzun fişin sonraki parçası
   const cameraFor = useRef<"again" | "next">("again");
@@ -180,10 +182,12 @@ export function ScanEditor({
   // (dokunmatikte Kapat düğmesi odak halkasıyla açılmasın; ekran okuyucu başlığı okur)
   useLayoutEffect(() => {
     const el = dialogRef.current;
-    if (!el || el.open) return;
+    // Sayfaya dönünce kanca açar: alttaki pencereden sonra (gizlenen-pencere.ts)
+    if (!el || el.open || gizlendi.current) return;
     el.showModal();
+    pencereAcildi(el);
     el.focus({ preventScroll: true });
-  }, []);
+  }, [gizlendi]);
 
   // Sahnenin ve sonuç alanının ölçüsü (fotoğrafın ve önizlemenin kutusu bundan)
   useLayoutEffect(() => {

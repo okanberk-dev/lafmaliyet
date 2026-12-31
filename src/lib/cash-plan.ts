@@ -87,6 +87,12 @@ export interface CashPlanState {
   vatCarry: { month: string; amount: number; date: string; by: string } | null;
 }
 
+/** Tahmine katılmayanların iki listesi aynı mı (sıraya bakmaz) */
+export const ayniKalemler = (a: readonly string[], b: readonly string[]): boolean => {
+  const [x, y] = [new Set(a), new Set(b)];
+  return x.size === y.size && [...x].every((k) => y.has(k));
+};
+
 /** Kayıtlı değeri okur: bozuk ya da eksik alanlar varsayılana düşer (silinmiş sabit giderin anahtarı yok sayılır) */
 export function parseCashPlanState(v: unknown): CashPlanState {
   const o = v && typeof v === "object" ? (v as Record<string, unknown>) : {};

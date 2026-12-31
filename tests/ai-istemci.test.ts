@@ -532,12 +532,12 @@ test("format olmadan okunan yanıt: çitli ya da cümleli JSON da okunur, şemad
 });
 
 test("400 / 401 / 402 günlük satırı: API'nin hata metni var; görsel, istem, görev ve yanıt gövdesinin JSON'u yok", async () => {
-  // SDK'nın canlıdaki hâli: gövde JSON, mesaj yok (APIError.message = "400 " + gövdenin JSON'u)
+  // SDK'nın canlıdaki hâli: gövde JSON (APIError.message = "400 " + API'nin metni + istek kimliği ve türü)
   const apiMessage = "output_config.format.schema: example reason from the API";
   const body = { type: "error", error: { type: "invalid_request_error", message: apiMessage }, request_id: "req_test400" };
   const err = Anthropic.APIError.generate(400, body, undefined, new Headers({ "request-id": "req_test400" }));
   assert.ok(err instanceof Anthropic.BadRequestError);
-  assert.match(err.message, /^400 \{"type":"error"/);
+  assert.equal(err.message, `400 ${apiMessage} (request_id: req_test400, type: invalid_request_error)`);
   // Ayırt edilebilir görsel: base64'ü günlükte aranır
   const bytes = new Uint8Array(3000).map((_, i) => (i * 37 + 11) % 256);
   const image = { bytes, mediaType: "image/jpeg" as const };
@@ -559,7 +559,7 @@ test("400 / 401 / 402 günlük satırı: API'nin hata metni var; görsel, istem,
   const auth = mapAiError(Anthropic.APIError.generate(401, { type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }, undefined, new Headers({ "request-id": "req_401" })));
   assert.equal(aiAlertLog("fis", { ...auth, code: "auth" }), "fis auth 401 req_401 · AuthenticationError 401: authentication_error: invalid x-api-key");
   const billing = mapAiError(Anthropic.APIError.generate(402, { type: "error", error: { type: "billing_error", message: "credit balance too low" } }, undefined, new Headers()));
-  assert.equal(aiAlertLog("fatura", billing), "fatura billing 402 - · APIError 402: billing_error: credit balance too low");
+  assert.equal(aiAlertLog("fatura", billing), "fatura billing 402 - · PaymentRequiredError 402: billing_error: credit balance too low");
   const long = mapAiError(Anthropic.APIError.generate(400, { type: "error", error: { type: "invalid_request_error", message: "x".repeat(1000) } }, undefined, new Headers()));
   assert.equal(long.detail.length, 300);
   const html = mapAiError(Anthropic.APIError.generate(400, undefined, "<html>Bad Request</html>", new Headers()));

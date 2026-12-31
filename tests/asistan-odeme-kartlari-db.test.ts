@@ -1186,6 +1186,47 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     assert.deepEqual(await tablolar(), once);
   });
 
+  test("harcama ekle: kapalı ayda kart açılmaz, onayla yazım arasında kapanan ayda yazılmaz; açık geçmiş ay uyarıyla yazılır", async () => {
+    const girdi = { kategori: "Market", tutar: 40, tarih: "2026-10-20", sube: "Tuzla" };
+    await ayKapat("2026-10");
+    const ret = (await acilmaz("harcama_ekle", girdi)).message;
+    assert.match(ret, /Ekim 2026 kapalı: yazılan harcama hesaba girmez, karar bekler\. Aylık harcamalar'dan yazıp/);
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    const kart = await ac("harcama_ekle", girdi);
+    assert.ok(kart.warnings.includes("Geçmiş ayın giderine yazılır: o ayın kârı değişir."), kart.warnings.join(" | "));
+    const once = await tablolar();
+    const out = await aradaBuOlurken("harcama_ekle", () => ayKapat("2026-10"), kart);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /Ekim 2026 kapalı/);
+    assert.deepEqual(await tablolar(), once);
+  });
+
+  test("kasadan çıkan, gidere de yazılan: ayın kapanışı kartla yazım arasında değişirse yazılmaz; kapalı ayda sonuç giderin nerede beklediğini söyler", async () => {
+    const girdi = { sube: "Tuzla", tur: "harcama", tutar: 80, yer: "Kırtasiye", belge: "fis", kategori: "Market", harcamalaraYaz: true };
+    const kapananAy = async (kart: OpCard, olay: () => Promise<unknown>) => {
+      const once = await tablolar();
+      const out = await aradaBuOlurken("kasadan_cikan_ekle", olay, kart);
+      assert.equal(out.status, "failed", out.message);
+      assert.match(out.message, /Aralık 2026.* kapatıldı ya da yeniden açıldı; kartı yeniden isteyin/);
+      assert.deepEqual(await tablolar(), once, "ne kasa satırı ne gider");
+    };
+    const ayAc = () => db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    // Açıkken açılan kart "gider sayılır" der, kapalıyken açılan "karar bekler"; ikisi de öbür hâlde yazmaz
+    await kapananAy(await ac("kasadan_cikan_ekle", girdi), () => ayKapat("2026-12"));
+    const bayat = await ac("kasadan_cikan_ekle", girdi);
+    await kapananAy(bayat, ayAc);
+    await ayAc();
+    const acikken = await ac("kasadan_cikan_ekle", girdi);
+    await ayKapat("2026-12");
+    assert.match((await onayla(acikken)).message, /kapatıldı ya da yeniden açıldı/, "bayatlık denetimi de söyler");
+
+    const { out } = await yap("kasadan_cikan_ekle", girdi);
+    assert.equal(out.message, "Kasadan çıkan eklendi; gideri Ayarlar › Dönem kapanışı'nda kararınızı bekliyor.");
+    assert.equal((await tablolar()).gider.length, 1);
+    const [en] = [await ac("kasadan_cikan_ekle", { ...girdi, tutar: 81 }, { dil: "en" })];
+    assert.equal((await onayla(en, { dil: "en" })).message, "Cash-out added; its expense is waiting for your decision in Settings › Period closing.");
+  });
+
   test("listeden çıkarma: iki kez sayılan satırda kart açılmaz; Geri al faturasına bağlanmış satırın bağını kesmez", async () => {
     // İki kez sayılan: gideri yazılmış, sonra faturası gelmiş (eylem bunu "Ayrı alım" diye kabul eder, kart etmez)
     const ikiKezSay = async (id: number) => {

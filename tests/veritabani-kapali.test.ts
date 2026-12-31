@@ -204,6 +204,9 @@ type EkranHatasi = Parameters<typeof ErrorView>[0]["error"];
 /** Hata ekranının çizimi (sayfanın dili `lang`); açık zamanlayıcıların aralıkları */
 function ciz(lang: "tr" | "en", error: EkranHatasi, { auto = false, bekliyor = false } = {}) {
   const z = zamanla();
+  // Saat durur: ilk denemenin süresi açılıştan beri geçeni düşer (yüklü makinede 29 999 ms çıkıyordu)
+  const an = Date.now();
+  const saat = mock.method(Date, "now", () => an);
   const ortam = sahteOrtam({ window: { ...z.alanlar }, document: { documentElement: { lang } } });
   try {
     const s = sahne(ErrorView, { error, retry: () => {}, auto });
@@ -215,6 +218,7 @@ function ciz(lang: "tr" | "en", error: EkranHatasi, { auto = false, bekliyor = f
     assert.equal(ortam.acik(), 0, "dinleyici kalmaz");
     return { html, sureler };
   } finally {
+    saat.mock.restore();
     ortam.kaldir();
   }
 }

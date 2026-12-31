@@ -49,8 +49,10 @@ export interface SendOptions {
  * `uncertain`: ileti Resend'e ulaşmış olabilir (deneme zaman aşımına uğradı, ağ hatası verdi ya da 409 aldı: aynı
  * anahtarlı istek işleniyor) ve sonraki bir yanıt bunu çürütmedi (429 ve 5xx çürütmez; öteki 4xx çürütür: o ileti ilk
  * seferde de reddedilirdi). Çağıran "gitmedi" sayıp başka bir anahtarla yeniden göndermemeli.
+ *
+ * `anahtarKullanildi`: bu anahtarla başka içerikli bir ileti daha önce kabul edilmiş (Resend `invalid_idempotent_request`).
  */
-export type SendResult = { ok: true; id: string | null } | { ok: false; error: string; uncertain?: true };
+export type SendResult = { ok: true; id: string | null } | { ok: false; error: string; uncertain?: true; anahtarKullanildi?: true };
 
 /** Belirsiz gönderimin ekrandaki metni: ham hata ("…aborted due to timeout") "gitmedi" diye okunur, oysa gitmiş olabilir */
 export const UNCERTAIN_SEND_TEXT = NEDEN.belirsiz;
@@ -119,7 +121,7 @@ export async function postEmail(apiKey: string, msg: EmailMessage, opts: SendOpt
   const attempts = Number.isFinite(opts.attempts) ? Math.max(1, Math.floor(opts.attempts!)) : SEND_DEFAULTS.attempts;
   const timeoutMs = Number.isFinite(opts.timeoutMs) ? opts.timeoutMs! : SEND_DEFAULTS.timeoutMs;
   const deadlineAt = Number.isFinite(opts.deadlineAt) ? opts.deadlineAt : undefined;
-  let failure: { ok: false; error: string } | null = null;
+  let failure: { ok: false; error: string; anahtarKullanildi?: true } | null = null;
   // Bir deneme iletiyi göndermiş olabilir mi (yukarıdaki `uncertain`)
   let maybeSent = false;
   // Yeniden denemeler aynı Idempotency-Key ile gider; Resend aynı iletiyi ikinci kez göndermez
@@ -155,7 +157,7 @@ export async function postEmail(apiKey: string, msg: EmailMessage, opts: SendOpt
       }
       if (res.status === 409) maybeSent = true;
       else if (!retryable(res.status)) maybeSent = false;
-      failure = { ok: false, error: resendErrorText(res.status, body) };
+      failure = { ok: false, error: resendErrorText(res.status, body), ...(res.status === 409 && body.includes('"invalid_idempotent_request"') ? { anahtarKullanildi: true as const } : {}) };
       // 409: aynı anahtarla önceki istek hâlâ işleniyor (zaman aşımından sonraki deneme) → biraz bekleyip yeniden sor
       if (!last && retryable(res.status)) continue;
       break;

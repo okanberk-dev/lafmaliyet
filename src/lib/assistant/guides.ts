@@ -128,7 +128,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     id: "hatirlatici-yeniden-ac",
     kind: "rehber",
     topic: "Kapalı tek seferlik hatırlatıcıyı yeniden açmak",
-    keywords: ["hatırlatıcıyı aç", "yeniden aç", "kapalı hatırlatıcı"],
+    keywords: ["hatırlatıcıyı aç", "hatırlatıcıyı yeniden aç", "kapalı hatırlatıcı", "ödemeyi yeniden aç"],
     why: "Ödendi kaydını kalıcı siler.",
     path: "/panel/hatirlaticilar",
     steps: ["Ödemeler › kapalı hatırlatıcılar listesini açın.", "Satır › Aç'a basın; ödendi kaydının silineceğini kontrol edin."],
@@ -401,7 +401,36 @@ export const OP_GUIDES: readonly OpGuide[] = [
       "Kategoriler için Aylık harcamalar › Kategoriler ya da Ayarlar › Ürün kategorileri.",
     ],
     actions: ["saveStaff", "saveExpenseCategory", "saveCategories", "convertFixedToMonthly"],
-    instead: "Tek kişinin işe girişini, ücret değişikliğini (bu aydan itibaren ya da yalnız bu ay) ve son çalıştığı ayı asistan onay kartıyla hazırlayabilir (personel_ise_giris, personel_ucret_degistir, personel_bitis_ayi); kategoriler ve sabit gider ekrandan.",
+    instead: "Tek kişinin işe girişini, ücret değişikliğini (bu aydan itibaren ya da yalnız bu ay) ve son çalıştığı ayı asistan onay kartıyla hazırlayabilir (personel_ise_giris, personel_ucret_degistir, personel_bitis_ayi); kategoriler ekrandan. Tek bir sabit gideri açar, bir aydan itibaren değiştirir ya da bitirir (giderler_islemi).",
+  },
+  {
+    id: "sabit-gider-gecmis",
+    kind: "rehber",
+    topic: "Sabit giderin geçmiş aylardaki tutarı, kiranın resmi tutarı ve ev sahibi türü",
+    keywords: ["sabit giderin geçmiş", "bütün aylar", "resmi kira", "ev sahibi türü"],
+    why: "Geçmiş ayların kârını ya da kira stopajını değiştirir.",
+    path: "/panel/giderler",
+    steps: [
+      "Sabit giderler › kalemin satırına tıklayın.",
+      "Tutarı yazın; Yeni tutar hangi aydan itibaren? sorusunda geçmiş ayı ya da Bütün aylar'ı seçin › Kaydet. Resmi kira ve ev sahibi türü aynı pencerededir.",
+      "Yanlış tutar değişikliği: Geçmiş › değişikliğin satırı › Geri al.",
+    ],
+    actions: ["saveFixedExpense(effectiveFrom geçmiş)"],
+    instead: "Bu aydan ya da ileri bir aydan itibaren tutarı, adı, bölümü, notu ve bitiş ayını asistan onay kartıyla yazabilir; yeni sabit gider ve yatırım da açar (giderler_islemi).",
+  },
+  {
+    id: "ay-kaydi-bosalt",
+    kind: "rehber",
+    topic: "Gelir-gider hücresini, hakedişi, ay notunu ya da nakit bakiyesini boşaltmak",
+    keywords: ["hücreyi boşalt", "hakedişi boşalt", "ay notunu sil", "nakit bakiyesini kaldır"],
+    why: "Boşaltmak kaydı siler; asistan kayıt silmez.",
+    path: "/panel/gelir-gider",
+    steps: [
+      "Gelir-gider › ay › satırın hücresi › tutarı boş bırakın › Kaydet.",
+      "Hakediş için Komisyon ve hakediş › kanal › ay; bakiye için Ödemeler › Nakit planı.",
+    ],
+    actions: ["setPnlCell(null)", "saveChannelMonth(boş)", "setMonthNote(null)", "saveCashBalance(null)"],
+    instead: "Yeni tutarı ya da notu asistan onay kartıyla yazabilir (ay_islemi; bakiye için nakit_plani_islemi).",
   },
   {
     id: "gider-duzelt",
@@ -411,7 +440,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Kasaya ya da cari borca bağlı kayıtta tutar başka ekrandan düzeltilir; geçmiş ayı değiştirir.",
     path: "/panel/harcamalar",
     steps: ["Aylık harcamalar › kaydı bulun › Düzenle.", "Tutarı ya da kategoriyi değiştirin › Kaydet."],
-    instead: "Yeni gider kaydını asistan onay kartıyla hazırlayabilir (harcama_ekle).",
+    instead: "Yeni gider kaydını asistan onay kartıyla hazırlayabilir (harcama_ekle); sabit gideri de değiştirebilir (giderler_islemi).",
     actions: ["saveExpenseEntry(id≠null)"],
   },
   // ---------------------------------------------------------------- Operasyon
@@ -544,6 +573,20 @@ export const OP_GUIDES: readonly OpGuide[] = [
       "Eksik kalmadıysa Ayı kapat; yine de kapatmak isterseniz Yine de kapat. Gerekirse ay Yeniden aç ile gerekçe yazılarak açılır.",
     ],
     actions: ["periodPrecheck"],
+  },
+  {
+    id: "ay-yeniden-ac",
+    kind: "rehber",
+    topic: "Kapalı ayı yeniden açmak (dönem kapanışı)",
+    keywords: ["ayı yeniden aç", "ayını yeniden aç", "dönemi yeniden aç", "ayını aç", "dönemi aç", "kapalı ay", "kapalı dönem"],
+    why: "Beyan edilmiş ayın rakamı değişebilir; asistan ay açmaz.",
+    path: "/panel/ayarlar#donem",
+    steps: [
+      "Ayarlar › Dönem kapanışı › kapalı ayın satırı › Yeniden aç (bütün şubeleri gören yönetici).",
+      "Gerekçeyi yazıp onaylayın. Karar bekleyen kayıtlar o aya girer, ayın kayıtları yeniden düzeltilebilir.",
+      "Yalnız bir geç kalan kayıt için ayı açmanız gerekmez: aynı karttaki “Kapalı döneme düşenler”de Bu aya al ya da Kapalı aya işle.",
+    ],
+    actions: ["reopenPeriod", "decideHeldRecord"],
   },
   {
     id: "asilpos-gunu-sil",
@@ -956,8 +999,14 @@ const words = (s: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w.length >= 3 && !STOP.has(w));
 
+/** Harf ve rakam dışı her şey tek boşluk, başta ve sonda birer boşluk: anahtar sözcük başında aranır */
+const duz = (s: string) => ` ${foldName(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ")} `;
+
+/** Ayın kendi adı "ayı" demektir: "Kasım'ı yeniden aç", "Kasım 2026'yı kapat" ayın rehberini bulur */
+const AY_ADI = / (?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:i|u)?(?: 20\d\d)?(?: (?:i|u|yi|yu))?(?= )/g;
+
 /**
- * Konuya göre en ilgili rehberler: anahtar sözcük birebir geçerse 3, konu ya da anahtar sözcüklerde geçen her sorgu
+ * Konuya göre en ilgili rehberler: anahtar sözcük sözcük başından geçerse 3 ("ayı yeniden aç", "faturayı yeniden aç"ta geçmez), konu ya da anahtar sözcüklerde geçen her sorgu
  * sözcüğü 1 (ilk 5 harfiyle: "silmek" "silme"yi bulur; her işte geçen fiiller sayılmaz). En iyinin yarısından az puan
  * alan düşer (gürültü); hiç eşleşme yoksa boş.
  */
@@ -965,12 +1014,13 @@ export function searchGuides(query: string, limit = 3, guides: readonly OpGuide[
   const q = foldName(query);
   const qWords = words(query);
   const qAll = q.split(/[^\p{L}\p{N}]+/u);
+  const metinler = [duz(query), duz(query).replace(AY_ADI, " ayi")];
   const scored = guides.map((g, order) => {
     let score = 0;
     for (const k of g.keywords) {
       const f = foldName(k);
       // Kısa anahtar ("lt", "kg", "sil") yalnız ayrı sözcük olarak: "düzelt"in içindeki "lt" saymaz
-      if (f.length < 4 ? qAll.includes(f) : q.includes(f)) score += 3;
+      if (f.length < 4 ? qAll.includes(f) : metinler.some((t) => t.includes(duz(k).trimEnd()))) score += 3;
     }
     const hay = words(`${g.topic} ${g.keywords.join(" ")}`);
     for (const w of qWords) {

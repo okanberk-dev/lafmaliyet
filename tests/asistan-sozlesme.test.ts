@@ -66,6 +66,9 @@ function serverActions(): string[] {
 }
 
 
+/** Önizlemelerin kaynağı: preview.ts ve ailesinin kendi dosyası (nakit planı, ay kaydı, gider) */
+const onizleme = () => ["preview.ts", "gider-onizleme.ts"].map((f) => read(`src/server/assistant-ops/${f}`)).join("\n");
+
 /** Müdüre açık işlemler (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19): tek tek seçildi; liste değişirse bu test de değişmeli */
 const MANAGER_OPS: readonly OpName[] = ["zayi_ikram_ekle", "vardiya_hucre_yaz", "vardiya_hafta_yaz", "vardiya_hafta_kopyala", "vardiya_gun_bosalt", "sayim_miktari"];
 
@@ -119,7 +122,7 @@ test("sözleşme: kartla geri alma yalnız uygulayıcının geri alması olan i�
     assert.match(apply, new RegExp(`\\b${fn}\\(`), `${n}: ${fn} çağrılmıyor`);
   }
   // Önizlemenin geri alma metni sözleşmeyle uyumlu: ekrandan geri alınan işlem kartta Geri al göstermez
-  const preview = read("src/server/assistant-ops/preview.ts");
+  const preview = onizleme();
   assert.equal((preview.match(/undoable: false/g) ?? []).length, OP_NAMES.filter((n) => OP_META[n].undo === "ekran").length);
 });
 
@@ -196,7 +199,7 @@ test("para etkisi: işaretli tutar ve bozuk kartta boş liste", () => {
   assert.deepEqual(moneyLines("x"), []);
   assert.deepEqual(moneyLines([{ label: "Kasım gideri", delta: 10 }, { label: 3, delta: 1 }, { label: "NaN", delta: Number.NaN }, null]), [{ label: "Kasım gideri", delta: 10 }]);
   // Para etkisi gösteren her işlemin önizlemesi kartına money yazar
-  const preview = read("src/server/assistant-ops/preview.ts");
+  const preview = onizleme();
   assert.equal((preview.match(/^ {8}money[,:]/gm) ?? []).length, OP_NAMES.filter((n) => OP_META[n].money).length);
 });
 

@@ -92,7 +92,7 @@ export const panelinKategorisi = (ad: string): boolean => KATEGORI_EN.has(ad);
 /** Harcama kategorisinin adı okuyanın dilinde: yalnız panelin açtığı ad, harfi harfine; kişinin yazdığı ya da değiştirdiği ad olduğu gibi */
 export const kayitliKategori = (ad: string, dil: Dil = "tr"): string => (dil === "en" ? (KATEGORI_EN.get(ad) ?? ad) : ad);
 
-/** Gelir-gider motorunun büyük harfli satır adından (src/lib/calc/engine/model.ts › expenseRows); panelin açtığı ad değilse null */
+/** Gelir-gider motorunun büyük harfli satır adından (src/lib/calc/engine/model-gelir-gider-satirlari.ts › expenseRows); panelin açtığı ad değilse null */
 export const kategoriSatiriEN = (satir: string): string | null => KATEGORI_SATIRI_EN.get(satir) ?? null;
 
 /** Kategori penceresinden kayda dönen ad: gösterilen ad değiştirilmediyse kayıttaki kalır, değiştirildiyse yazılan */

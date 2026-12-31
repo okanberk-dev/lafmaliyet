@@ -21,7 +21,8 @@ import { elleGeriYolu } from "../src/lib/assistant/plan-card";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
-import { addDays, todayTR } from "../src/lib/reminders";
+import { businessDate } from "../src/lib/cash-report";
+import { addDays, FIXED_REMINDER_NOTE, todayTR } from "../src/lib/reminders";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
 import { dalCapabilities } from "./helpers/dal-stub";
@@ -43,6 +44,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
   let confirm: typeof import("../src/server/assistant-ops/confirm");
   /** İsteği yapanın panel dili (kartın çağırdığı eylemler kendi iletisini bu dilde kurar) */
   let istek: Dil = "tr";
+  const realFetch = globalThis.fetch;
   const me = { id: 0, name: "Robin Admin", role: "admin" as const };
 
   before(async () => {
@@ -51,7 +53,9 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     await admin.unsafe(`CREATE DATABASE ${DB_NAME}`);
     const url = new URL(SERVER_URL!);
     url.pathname = `/${DB_NAME}`;
-    Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: "dil-kart-testi-icin-en-az-otuz-iki-karakterlik-anahtar" });
+    Object.assign(process.env, { DATABASE_URL: url.href, AUTH_SECRET: "dil-kart-testi-icin-en-az-otuz-iki-karakterlik-anahtar", RESEND_API_KEY: "sahte-test-anahtari" });
+    // Tek dış istek kasa raporunun e-postası: ileti gitmez, sağlayıcı kabul etti sayılır
+    globalThis.fetch = (async () => Response.json({ id: "ileti" })) as typeof fetch;
     const require = createRequire(import.meta.url);
     const stub = (id: string, exports: unknown) => {
       const p = require.resolve(id);
@@ -83,10 +87,19 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     await db.insert(s.invoices).values({ date: "2026-11-01", supplier: "Packaging Co", invoiceNo: "INV1", category: GOODS_CATEGORIES[2], amount: 5000, payable: 5000, unpaid: true });
     await db.insert(s.expenseCategories).values({ name: "Stationery", section: "genel" });
     await db.insert(s.reminders).values({ title: "Power bill", kind: "fatura", amount: 1250.5, dueDate: todayTR(), anchorDate: todayTR(), repeat: "monthly", branchId: "tuzla" });
+    await db.insert(s.fixedExpenses).values([
+      { name: "Internet line", section: "faturalar", amount: 1250.5, startMonth: "2026-01", branchId: "tuzla" },
+      { name: "Cleaning service", section: "genel", amount: 900, startMonth: "2026-01" },
+      { name: "Old line", section: "genel", amount: 300, startMonth: "2026-01", endMonth: "2026-09", active: false, branchId: "tuzla" },
+    ]);
+    await db.insert(s.reminders).values({ title: "Internet line", kind: "fatura", amount: 1500.6, dueDate: addDays(todayTR(), 3), anchorDate: addDays(todayTR(), 3), repeat: "monthly", note: FIXED_REMINDER_NOTE });
+    await db.insert(s.cashReports).values({ date: addDays(businessDate(), -1), branchId: "tuzla", zNo: "1", receipts: 1, zTotal: 100, cash: 100, card: 0, openingCash: 0, countedCash: 100, submittedByName: "Sam Reed", emailStatus: "failed" });
+    await (await import("../src/server/data/cash-reports")).saveCashSettings({ emailEnabled: true, recipients: ["till@ornek.com"] }, "tuzla");
     await db.insert(s.staff).values({ branchId: "tuzla", name: "Dana Kay", netSalary: 28_000, startMonth: "2026-01", sortOrder: 1 });
   });
 
   after(async () => {
+    globalThis.fetch = realFetch;
     await db?.$client.end();
     await admin?.unsafe(`DROP DATABASE IF EXISTS ${DB_NAME} WITH (FORCE)`);
     await admin?.end();
@@ -104,6 +117,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
 
   const pazartesi = weekStart(addDays(todayTR(), 7));
   const gun = (i: number) => addDays(pazartesi, i);
+  const BU_AY = todayTR().slice(0, 7);
   const ISLER: [OpName, unknown][] = [
     ["hammadde_fiyati_degistir", { hammadde: "whole milk", paketFiyati: 1250.5, not: "Yeni fatura fiyatı" }],
     ["urun_fiyati_degistir", { urun: "Mocha", boy: "M", yeniFiyat: 1200 }],
@@ -126,6 +140,21 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     ["recete_degisikligi_oner", { urun: "Mocha", boy: "M", hammadde: "Cocoa", miktar: 15 }],
     ["sayim_miktari", { sube: "Tuzla", hammadde: "Whole Milk", miktar: 12 }],
     ["aylik_ayar_degistir", { ayar: "fire_payi", deger: 4, kapsam: "bu_aydan_itibaren" }],
+    // Nakit planı, ay kayıtları, sabit gider, yatırım ve kasa e-postası (T25)
+    ["nakit_bakiye", { tutar: 12_500.75 }],
+    ["nakit_bakiye", { tutar: 14_000 }],
+    ["nakit_tahmin_kalemi", { kalem: "Cleaning service", katilsin: false }],
+    ["hakedis_ay_kaydi", { kanal: "multinet", ay: BU_AY, tutar: 4300, gun: todayTR(), satis: 5100 }],
+    ["gelir_gider_hucresi", { ay: BU_AY, satir: "su", tutar: 640.5, aciklama: "Meter reading" }],
+    ["gelir_gider_hucresi", { ay: BU_AY, satir: "su", tutar: 700 }],
+    ["ay_notu", { ay: BU_AY, aciklama: "Two days without power" }],
+    ["sabit_gider_kaydet", { kayit: "Internet line", tutar: 1450, ad: "Fibre line", ay: BU_AY }],
+    ["sabit_gider_kaydet", { ad: "Alarm", bolum: "genel", donem: "yillik", tutar: 2400, sube: "Tuzla" }],
+    ["sabit_gider_bitir", { kayit: "Old line", ay: null }],
+    ["sabit_gider_bitir", { kayit: "Old line", ay: BU_AY }],
+    ["yatirim_kaydi", { ad: "Display fridge", tutar: 7200, tarih: BU_AY, sube: "Tuzla" }],
+    ["yatirim_kaydi", { kayit: "Display fridge", tutar: 7300 }],
+    ["kasa_epostasini_yeniden_gonder", { gun: addDays(businessDate(), -1) }],
   ];
 
   for (const [i, [ad, girdi]] of ISLER.entries())

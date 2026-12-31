@@ -74,6 +74,9 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
 
   // ---------------------------------------------------------------- yardımcılar
 
+  /** "Geçmiş ay" kasanın iş gününe göredir (05:00'e kadar bir önceki gün): ayın ilk gecesi takvim günü yanıltır */
+  const isGunu = () => businessDate();
+
   async function card(name = "Sütaş", extra: Partial<typeof s.suppliers.$inferInsert> = {}) {
     const [c] = await db.insert(s.suppliers).values({ name, key: name.toLocaleLowerCase("tr-TR"), ...extra }).returning();
     return c;
@@ -282,7 +285,7 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
   test("Gideri zaten girildi: borcun Geri al'ı ve kip değişimi kaydın eski gününü ve tutarını geri yazar (geçmiş ay onayıyla)", async () => {
     const c = await card();
     const cat = await category();
-    const today = todayTR();
+    const today = isGunu();
     const lastMonthDay = addDays(`${today.slice(0, 7)}-01`, -1);
     const [e] = await db.insert(s.expenseEntries).values({ date: lastMonthDay, categoryId: cat.id, description: "Nakit malzeme alımı", amount: 900, paymentMethod: "nakit", createdBy: "Ayşe" }).returning();
     const past = [lastMonthDay.slice(0, 7)];
@@ -431,7 +434,7 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
 
   test("Kasa denetimi 'Ayrı alım': Teslim satırı işlenmemiş kalır (Kasadan seçilebilir), alışveriş satırı ayrı tutulur", async () => {
     const c = await card();
-    const today = todayTR();
+    const today = isGunu();
     const teslim = await cashOut({ amount: 2200, date: addDays(today, -1) });
     const shop = await cashOut({ amount: 300, kind: "harcama", date: today });
     const first = await addDebt(c.id, { amount: 1250, date: today });
@@ -640,7 +643,7 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
   test("K18: Ödemeye çevir'in geri alınması geçmiş ayın giderini onaysız yazmaz (Son ödenenler sorar, bildirimdeki Geri al çevirmenin onayıyla)", async () => {
     const c = await card();
     const cat = await category();
-    const today = todayTR();
+    const today = isGunu();
     const past = addDays(`${today.slice(0, 8)}01`, -3);
     const month = past.slice(0, 7);
     const convert = async (lineId: number, confirmPast: string[]) =>
@@ -692,7 +695,7 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
 
   test("Kasa denetimi 'Ayrı alım': aynı Teslim satırı yeni borcu 'Kasadan ödenmiş olabilir' diye sessize almaz (yalnız o borçta)", async () => {
     const c = await card();
-    const today = todayTR();
+    const today = isGunu();
     const teslim = await cashOut({ amount: 2200, date: today });
     const r = ok(
       await cari.saveSupplierDebt({
@@ -735,7 +738,7 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
 
   test("Kasa denetimi 'Ayrı alım': borç faturasına bağlanınca fatura da aynı Teslim satırıyla sessize alınmaz (sabah e-postası hatırlatır)", async () => {
     const c = await card();
-    const today = todayTR();
+    const today = isGunu();
     const teslim = await cashOut({ amount: 2200, date: today });
     const r = ok(
       await cari.saveSupplierDebt({
@@ -807,7 +810,7 @@ describe("cari eylemleri: veritabanında", { skip: !SERVER_URL && "CARI_TEST_DAT
   test("K18: silinen borcun Geri al'ı geçmiş ayın giderini silmenin onayıyla yazar, onaylanmamış ayı yazmaz; işlem geçmişine düşer", async () => {
     const c = await card();
     const cat = await category();
-    const today = todayTR();
+    const today = isGunu();
     const past = addDays(`${today.slice(0, 8)}01`, -3);
     const month = past.slice(0, 7);
     const lastLog = async () => (await db.select().from(s.activityLog).orderBy(asc(s.activityLog.id))).at(-1)!;
