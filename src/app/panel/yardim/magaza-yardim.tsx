@@ -97,6 +97,7 @@ const SORU_IKONU: Readonly<Record<SoruKimligi, LucideIcon>> = {
   sayim: ClipboardList,
   "magaza-bolumleri": LayoutGrid,
   "magaza-bolum-adlari": LayoutGrid,
+  bolumler: LayoutGrid,
   "sayim-topla": Sigma,
   "sayim-sil": Trash2,
   "sayim-bitir": ClipboardCheck,

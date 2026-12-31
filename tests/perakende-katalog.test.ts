@@ -382,7 +382,6 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // (fiyat ve maliyet yok). Sayfaları, bölümler arası taşımanın ekranı ve eylemleri yalnız bu veri katmanını çağırır
     "src/server/perakende/depo-bolumu.ts",
     "src/server/actions/magaza-depo-bolumu.ts",
-    "src/app/panel/magaza/depolar/[id]/page.tsx",
     "src/app/panel/magaza/bolumler-arasi/page.tsx",
     "src/components/magaza/bolumler-arasi.tsx",
     "src/components/magaza/bolum-gecmisi.tsx",

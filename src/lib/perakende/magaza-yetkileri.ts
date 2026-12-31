@@ -175,9 +175,9 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     not: { yonetici: "değerle", mudur: "değersiz" },
   },
   { id: "depolar", tur: "ekran", ad: "Depolar: liste, yeni depo, arşiv", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepolariListele"] },
-  { id: "magaza-bolumleri", tur: "ekran", ad: "Mağazanın bölümleri: liste, son sayım, ürün ve adet", yol: MAGAZA_BOLUMLER_YOLU, yetenek: ["stok.onay"] },
+  { id: "magaza-bolumleri", tur: "ekran", ad: "Bölümler: üç boyutlu görünüm; mağazanın bölümleri, son sayım, ürün ve adet", yol: MAGAZA_BOLUMLER_YOLU, yetenek: ["stok.onay"] },
   { id: "sayim-topla", tur: "ekran", ad: "Önceki sayımları toplama: bölümler ve toplam, stoğu toplama getirmek", yol: sayimToplaYolu(), yetenek: ["stok.onay"], eylemler: ["sayimToplamasiOnizle", "sayimlariTopla"] },
-  { id: "depo-bolumleri", tur: "ekran", ad: "Deponun bölümleri: liste, ürün ve adet", yol: MAGAZA_DEPOLAR_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumleriListele"] },
+  { id: "depo-bolumleri", tur: "ekran", ad: "Bölümler: deponun bölümleri, ürün ve adet", yol: MAGAZA_BOLUMLER_YOLU, yetenek: ["stok.onay"], eylemler: ["magazaDepoBolumleriListele"] },
   {
     // Karar 5: mağazanın Bugün'ü (src/app/panel/bugun/today-magaza.tsx; yabancı para birimli mağazada da açık, parasız)
     id: "bugun",

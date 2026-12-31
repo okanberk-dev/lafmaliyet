@@ -120,7 +120,7 @@ test("satırdan artırma: yeni ad numarası gelince numarayla, gelmeden adıyla 
 test("adresler: Mağaza'nın bölümü seçili sayım formu; Mağaza'nın bölümler sayfası depo ekranı değil", () => {
   assert.equal(bolumSayimiYolu(null, 12), "/panel/magaza/sayim/yeni?depo=magaza&bolum=12");
   assert.equal(bolumSayimiYolu(4, 12), "/panel/magaza/sayim/yeni?depo=4&bolum=12");
-  assert.deepEqual([bolumlerYolu(null), bolumlerYolu(4)], [MAGAZA_BOLUMLER_YOLU, "/panel/magaza/depolar/4"]);
+  assert.deepEqual([bolumlerYolu(null), bolumlerYolu(4), bolumlerYolu(null, 7), bolumlerYolu(4, "yok")], [MAGAZA_BOLUMLER_YOLU, "/panel/magaza/bolumler?yer=4", "/panel/magaza/bolumler?bolum=7", "/panel/magaza/bolumler?yer=4&bolum=yok"]);
   assert.equal(depoEkraniMi(MAGAZA_BOLUMLER_YOLU), false, "iç depoları kapalı mağazada da açılır");
 });
 

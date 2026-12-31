@@ -90,7 +90,6 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/app/panel/magaza/depo-transferi/[id]/page.tsx": 1,
     "src/app/panel/magaza/depo-transferi/page.tsx": 1,
     "src/app/panel/magaza/depo-transferi/yeni/page.tsx": 1,
-    "src/app/panel/magaza/depolar/[id]/page.tsx": 1,
     "src/app/panel/magaza/depolar/page.tsx": 1,
     "src/app/panel/magaza/etiket/page.tsx": 1,
     "src/app/panel/magaza/mal-kabul/[id]/dosya/page.tsx": 1,

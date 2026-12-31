@@ -19,6 +19,7 @@ import { ICE_AKTARMA_EN_COK, ICE_DOSYA_EN_COK, ICE_GERI_ALMA_GUN } from "./ice-a
 import { NITELIK_EN_COK } from "./katalog";
 import {
   MAGAZA_BOLUMLER_ARASI_YOLU,
+  MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_ICE_AKTAR_YOLU,
@@ -80,6 +81,7 @@ export const YARDIM_EKRANLARI = [
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_STOK_CIKISI_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
+  MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_URUNLER_YOLU,
   MAGAZA_URUN_BUL_YOLU,
@@ -110,6 +112,7 @@ export type SoruKimligi =
   | "sayim-bitir"
   | "magaza-bolumleri"
   | "magaza-bolum-adlari"
+  | "bolumler"
   | "sayim-topla"
   | "mal-kabul"
   | "mal-kabul-dosya"
@@ -197,6 +200,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "acilis-sayimi", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
       { id: "sayim-dosya", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-onay", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU, bag: [MAGAZA_SAYIM_YOLU] },
+      { id: "bolumler", kime: "yetkili", ekran: MAGAZA_BOLUMLER_YOLU, bag: [MAGAZA_BOLUMLER_YOLU] },
       { id: "magaza-bolum-adlari", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-topla", kime: "yetkili", ekran: MAGAZA_SAYIM_YOLU },
       { id: "sayim-sil", kime: "yonetici", ekran: MAGAZA_SAYIM_YOLU },
@@ -478,9 +482,13 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Sayımı onaylamak",
         c: "Fark hazır olunca {yol:/panel/magaza/sayim} ekranında **İncele ve onayla**. Önce **Fark olan** ve **İki kez sayılmış olabilir** süzgeçlerine bakın, gerekirse **Saymaya devam** ile yeniden okutturun. Okutulduktan sonra tamamlanan mal kabul, stok çıkışı ya da transfer varsa “Bu mal sayılan adetlerin içinde mi?” diye sorulur; her yanıtın yanında kaç adet kalacağı yazar. Sayılmayan ürünler için seçim zorunludur: **Değiştirme** stoklarını korur, **Sıfırla** sıfıra indirir. **Onayla** stoğu kasada değiştirir; kasa uygulayana dek **Geri çek** açıktır. Farkın para değerini yalnız yönetici görür.",
       },
+      bolumler: {
+        s: "Rafları üç boyutlu görmek ve bölüm seçmek",
+        c: "{yol:/panel/magaza/bolumler} ekranında mağazanın ve depoların bölümleri birlikte durur: üstten yeri seçin, görünümde bir rafa ya da adına dokunun. Yanında (telefonda altında) o bölümün son sayımı, adedi, **Bu bölümü say**, **Adını değiştir** ve **İçindeki ürünler** açılır. Koliler adedi gösterir: en dolu bölümün rafı tam doludur. Yerdeki palet, bölümü belli olmayan maldır. Yana sürükleyince görünüm döner, düğmelerle yakınlaşır. Rafların yeri adlarının sırasıyla dizilir, mağazadaki gerçek yeri değildir.",
+      },
       "magaza-bolum-adlari": {
         s: "Mağazanın bölümleri: adlar ve onay",
-        c: "Adı {yol:/panel/magaza/sayim} ekranındaki **Bölümler**'den değiştirin (1. bölüm yerine Koridor 1): sayılanlar yerinde kalır, yeni ad her yerde görünür. Kullanılmayan bölümü orada **Arşivle**; stok değişmez. Onayda yalnız sayılan bölümler değişir ve mağazanın toplamı bölümlerin toplamıdır: son sayımdan bu yana satılan ve gelen mal hesaba katılır. Satışın açıklamadığı eksik için **Eksik say**, **Başka yerde olabilir, toplam değişmesin** ya da **Bu bölümün eski adedi kalsın** deyin. Satış bölümünü söylemez: satılan üründe kaç adedin bölümünün bilinmediği yazar, bölüm yeniden sayılınca düzelir. Hiçbir bölümde bulunmayan ürünün kalan ya da eksiye düşmüş stoğu, bölümler tek tek sayılınca sıfırlanmaz: bütün bölümleri tek sayımda sayın ya da tam sayımın onayında **Sıfırla** deyin.",
+        c: "Adı {yol:/panel/magaza/bolumler} ekranından değiştirin (1. bölüm yerine Koridor 1): sayılanlar yerinde kalır, yeni ad her yerde görünür. Kullanılmayan bölümü orada **Arşivle**; stok değişmez. Onayda yalnız sayılan bölümler değişir ve mağazanın toplamı bölümlerin toplamıdır: son sayımdan bu yana satılan ve gelen mal hesaba katılır. Satışın açıklamadığı eksik için **Eksik say**, **Başka yerde olabilir, toplam değişmesin** ya da **Bu bölümün eski adedi kalsın** deyin. Satış bölümünü söylemez: satılan üründe kaç adedin bölümünün bilinmediği yazar, bölüm yeniden sayılınca düzelir. Hiçbir bölümde bulunmayan ürünün kalan ya da eksiye düşmüş stoğu, bölümler tek tek sayılınca sıfırlanmaz: bütün bölümleri tek sayımda sayın ya da tam sayımın onayında **Sıfırla** deyin.",
       },
       "sayim-topla": {
         s: "Ayrı ayrı yapılmış tam sayımları toplamak",
@@ -532,7 +540,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "depo-bolumleri": {
         s: "Depoyu raflara, bölümlere ayırmak",
-        c: "{yol:/panel/magaza/depolar} ekranında deponun **Bölümler** bağlantısını açıp adları yazın; çok raf için **Birden çok bölüm ekle**. Depoda duran malı bölümün **Ürün yerleştir** düğmesiyle ya da **Sayımda yazılan raflar**'dan yerleştirin: toplam stok değişmez. İlk gün sırası: önce açılış sayımında yalnız satış alanında duranı sayın; sonra her depoyu, önce bölümü seçerek sayın; sayım bitmeden o depodan mal çıkarmayın. Depodaki malı satış alanıyla birlikte saydıysanız yeniden saymayın, iki kat olur: depo transferiyle bölümüne taşıyın. Sonraki mal, mal kabulde bölümüne okutulur. Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfırlanır; onaydan önce panel bunları yazar. Ürün bul ve Stok özeti ürünün hangi bölümde kaç adet olduğunu gösterir.",
+        c: "{yol:/panel/magaza/bolumler} ekranında üstten depoyu seçip adları yazın; çok raf için **Birden çok bölüm ekle**. Depoda duran malı bölümün **Ürün yerleştir** düğmesiyle ya da **Sayımda yazılan raflar**'dan yerleştirin: toplam stok değişmez. İlk gün sırası: önce açılış sayımında yalnız satış alanında duranı sayın; sonra her depoyu, önce bölümü seçerek sayın; sayım bitmeden o depodan mal çıkarmayın. Depodaki malı satış alanıyla birlikte saydıysanız yeniden saymayın, iki kat olur: depo transferiyle bölümüne taşıyın. Sonraki mal, mal kabulde bölümüne okutulur. Bir bölümde saydığınız ürün, okutmadığınız bölümlerde sıfırlanır; onaydan önce panel bunları yazar. Ürün bul ve Stok özeti ürünün hangi bölümde kaç adet olduğunu gösterir.",
       },
       kacak: {
         s: "Kaybolan ürünün raporu",
@@ -630,6 +638,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       [MAGAZA_MAL_KABUL_YOLU]: "Mal kabul",
       [MAGAZA_STOK_CIKISI_YOLU]: "Stok çıkışı",
       [MAGAZA_DEPO_TRANSFERI_YOLU]: "Depo transferi",
+      [MAGAZA_BOLUMLER_YOLU]: "Bölümler",
       [MAGAZA_DEPOLAR_YOLU]: "Depolar",
       [MAGAZA_URUNLER_YOLU]: "Ürünler",
       [MAGAZA_URUN_BUL_YOLU]: "Ürün bul",
@@ -806,9 +815,13 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
         s: "Approving a count",
         c: "When the difference is ready open **Stock count** and press **Review and approve**. Look at **With a difference** and **May be counted twice** first; if something looks wrong, **Reopen count** and have it scanned again. If a goods receipt, stock removal or transfer was completed after the scanning you are asked “Are these goods included in the counted figures?”; each answer shows how many will be left. You must choose what happens to products that weren't counted: **Keep** leaves their stock, **Set to zero** clears it. **Approve** changes stock at the till; **Withdraw** works until the till applies it. Only administrators see the value of the difference.",
       },
+      bolumler: {
+        s: "Seeing the shelves in 3D and picking a section",
+        c: "**Sections** shows the sections of the shop and the stockrooms together: choose the place at the top, then tap a shelf or its name in the view. Its last count, amount, **Count this section**, **Rename** and **Products inside** open next to it (below it on a phone). Boxes show the amount: the fullest section has a full shelf. The pallet on the floor is stock with no known section. Drag sideways to turn the view and use the buttons to zoom. Shelves are laid out in the order of their names, not where they stand in the shop.",
+      },
       "magaza-bolum-adlari": {
         s: "Shop sections: names and approval",
-        c: "Rename a section under **Sections** in **Stock count** (Section 1 to Aisle 1): what was counted stays in it and the new name shows everywhere. **Archive** unused sections there; stock does not change. Approval only changes the counted sections; the shop total is the sum of its sections, with sales and receipts since the last count taken into account. For a shortage sales don't explain choose **Count as missing**, **May be somewhere else, keep the total** or **Keep the old amount of this section**. A sale does not name a section, so a sold product shows how many pieces left from an unknown one until it is counted again. Leftover or negative stock of a product found in no section only clears when you count all sections in one count or choose **Set to zero** in a full count.",
+        c: "Rename a section in **Sections** (Section 1 to Aisle 1): what was counted stays in it and the new name shows everywhere. **Archive** unused sections there; stock does not change. Approval only changes the counted sections; the shop total is the sum of its sections, with sales and receipts since the last count taken into account. For a shortage sales don't explain choose **Count as missing**, **May be somewhere else, keep the total** or **Keep the old amount of this section**. A sale does not name a section, so a sold product shows how many pieces left from an unknown one until it is counted again. Leftover or negative stock of a product found in no section only clears when you count all sections in one count or choose **Set to zero** in a full count.",
       },
       "sayim-topla": {
         s: "Adding up full counts that were made separately",
@@ -860,7 +873,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       "depo-bolumleri": {
         s: "Splitting the stockroom into shelves and sections",
-        c: "In **Stockrooms**, open the stockroom's **Sections** link and type the names; for many shelves use **Add several sections**. Place stock already there with the section's **Place products**, or from **Shelves typed in counts**: the total stays the same. Order for the first day: count only the shop floor in the opening count; then count each stockroom, section by section, and take nothing out until the count is finished. If you already counted stockroom goods with the shop floor, don't count them again, that would double them: use a stock transfer. Scan later goods into their section when received. A product counted in one section is set to zero in the sections where you didn't scan it; the panel lists these before approval. Find product and Stock summary show how many are in which section.",
+        c: "In **Sections**, choose the stockroom at the top and type the names; for many shelves use **Add several sections**. Place stock already there with the section's **Place products**, or from **Shelves typed in counts**: the total stays the same. Order for the first day: count only the shop floor in the opening count; then count each stockroom, section by section, and take nothing out until the count is finished. If you already counted stockroom goods with the shop floor, don't count them again, that would double them: use a stock transfer. Scan later goods into their section when received. A product counted in one section is set to zero in the sections where you didn't scan it; the panel lists these before approval. Find product and Stock summary show how many are in which section.",
       },
       kacak: {
         s: "The report on missing stock",
@@ -958,6 +971,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       [MAGAZA_MAL_KABUL_YOLU]: "Goods receipt",
       [MAGAZA_STOK_CIKISI_YOLU]: "Stock removal",
       [MAGAZA_DEPO_TRANSFERI_YOLU]: "Stock transfer",
+      [MAGAZA_BOLUMLER_YOLU]: "Sections",
       [MAGAZA_DEPOLAR_YOLU]: "Stockrooms",
       [MAGAZA_URUNLER_YOLU]: "Products",
       [MAGAZA_URUN_BUL_YOLU]: "Find product",

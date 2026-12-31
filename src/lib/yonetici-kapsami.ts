@@ -245,7 +245,6 @@ export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/magaza/depo-transferi/[id]": "sube",
   "/panel/magaza/depo-transferi": "sube",
   "/panel/magaza/depo-transferi/yeni": "sube",
-  "/panel/magaza/depolar/[id]": "sube",
   "/panel/magaza/depolar": "sube",
   "/panel/magaza/mal-kabul/[id]": "sube",
   "/panel/magaza/mal-kabul/[id]/dosya": "sube",
