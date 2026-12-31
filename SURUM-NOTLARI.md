@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.206.2 (31 Aralık 2026)
+
+- Mağazada bir kasa serbest bırakılırken aynı anda mal kabul geri çekilir, belge onaylanır, ürün kaydedilir ya da kasa belge listesini alırsa işlemlerden biri artık hata vermez; sırayla yapılır. Kayıtlar eskiden de bozulmuyordu.
+
 ## 0.206.0 (30 Aralık 2026)
 
 - Asistan artık ürünlerde ve hammaddelerde de iş yapar; her biri onay kartıyla. "Limonlu keki kapalı tut", "yeni ürün aç: filtre kahve, orta boy, 120 lira", "vanilya şurubunu pasif yap", "karton bardağın paketi 50'lik oldu" ya da "yeni hammadde ekle" demeniz yeter. Ürünün zam uyarısını da kapatır.

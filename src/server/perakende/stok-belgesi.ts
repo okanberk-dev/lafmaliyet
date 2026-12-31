@@ -4106,11 +4106,10 @@ export async function kasaSahipliginiBirak(tx: Tx, subeId: string): Promise<numb
   // Belgeleri birden kilitler: süren geri çekme ya da onay da iki belge tutar, ters sırada kilitlenmesin
   await bildirimSirasi(tx, subeId);
   const t = s.magazaStokBelgeleri;
-  const rows = await tx
-    .update(t)
-    .set({ kasaKimligi: null, updatedAt: new Date() })
-    .where(and(eq(t.branchId, subeId), sql`${t.kasaKimligi} is not null`, sql`${t.durum} not in ('uygulandi', 'iptal', 'geri_cekildi')`))
-    .returning({ id: t.id });
+  const kasadaki = and(eq(t.branchId, subeId), sql`${t.kasaKimligi} is not null`, sql`${t.durum} not in ('uygulandi', 'iptal', 'geri_cekildi')`);
+  // Bildirim sırasını almayanlar (kasanın belge listesi, ürün kaydı) belgeleri numara sırasıyla kilitler; `update`in sırası belirsizdir
+  await tx.select({ id: t.id }).from(t).where(kasadaki).orderBy(t.id).for("update");
+  const rows = await tx.update(t).set({ kasaKimligi: null, updatedAt: new Date() }).where(kasadaki).returning({ id: t.id });
   if (rows.length) await gecmiseYaz(tx, KASA, subeId, "Stok belgelerinin kasası bırakıldı", `${rows.length} belge yeni kasaya açıldı (kasa serbest bırakıldı)`);
   return rows.length;
 }
