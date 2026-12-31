@@ -1075,6 +1075,18 @@ yazıldı. Panelin davranışı plana bağlı değil: sınır gevşese de aynı 
   dağıtıma** (Instant Rollback Pro'da canlı alana bağlanmış her dağıtıma döner, silinmemişse; Hobby'de yalnız hemen
   öncekine dönerdi, § 7).
 
+### Sayfanın süresi
+
+Vercel, `export const maxDuration` yazan sayfayı ayrı bir işlev olarak yayınlar. O işlev öbür sayfaların sıcak örneğini paylaşmaz: sayfa seyrek
+açılıyorsa ilk istek soğuk başlangıca denk gelir (canlıda 2–3 saniye; paylaşan sayfalar bir saniyenin altında).
+
+- **Panel sayfası kendi süresini yazmaz.** Süre yazılmayınca projenin varsayılanı geçerlidir (300 saniye; 31 Aralık 2026'da canlı ayardan okundu), sunucu eylemleri de onu kullanır. Uzun
+  süren eylem kendi sınırıyla biter: site yazımı 40, karaoke geçmişi 45, vardiya planını okuma 45 saniye.
+- **Beş sayfa süresini korur** (60 saniye): Ayarlar, Paraşüt, Hammaddeler, Eldeki sayımı ve tedarikçinin hesabı. Orada başlayan iş kesilmeye göre
+  hesap yapar ("bundan eski iş yarıda kalmıştır"); süre uzarsa iki iş üst üste binebilir.
+- Listeyi `tests/sayfa-suresi.test.ts` korur: yeni sayfaya süre yazılırsa ya da listedeki sayfadan süre kalkarsa test düşer. API uçları bu kurala
+  girmez, her birinin süresi kendi işine göredir.
+
 ## 9. Taşıma paketi ve anahtarlar (L8, 4 Aralık 2026)
 
 Panelin Vercel'den kendi sunucusuna (ya da başka bir barındırmaya) taşınması için gerekenler tek yerde: ortam
