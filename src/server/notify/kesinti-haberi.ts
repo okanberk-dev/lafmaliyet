@@ -21,10 +21,13 @@ import { resolveFrom, sendEmail } from "./resend";
  * ortamdan (`KESINTI_EPOSTA`) okunur, yoksa hiçbir şey yapılmaz. Kendi zamanlayıcısı yok: kasanın 10 dakikada bir gelen bağlantı
  * sorusu ve sabah işi veritabanına ulaşamayınca başlatır.
  *
- * Günde en çok bir e-posta: süreç o gün gönderdiğini bilir, başka süreç de aynı gün anahtarıyla (`idempotencyKey`) ikincisini çıkaramaz
- * (nedeni değiştiyse Resend aynı anahtarı 409 ile geri çevirir; gitmiş sayılır). Kısa kopma haber değildir: biraz bekleyip yeniden bakar
+ * Günde en çok bir e-posta: süreç o gün gönderdiğini bilir, başka süreç de aynı gün anahtarıyla (`idempotencyKey`) ikincisini çıkaramaz.
+ * Gidip gitmediği belli olmayan gönderim gitmiş sayılmaz: sonraki soru yeniden dener, anahtar aynı olduğu için ikinci e-posta çıkmaz
+ * (nedeni değiştiyse Resend 409 ile geri çevirir). Kısa kopma haber değildir: biraz bekleyip yeniden bakar
  */
 export const YENIDEN_BAKMA_MS = 30_000;
+/** Bağlantıyı alıp yanıt vermeyen veritabanı bu kadar beklenir; sabah işinin göndermeye süresi kalsın */
+export const BAKMA_SINIRI_MS = 10_000;
 
 /** Sağlık ucunun yanıtında açık veritabanı (src/app/api/health/route.ts) */
 const ACIK = '"db":"up"';
@@ -39,16 +42,20 @@ interface KesintiIo {
   simdi: () => Date;
 }
 
+/** Veritabanı şimdi kapalıysa nedeni, açıksa null; sınırda yanıt gelmediyse "yanıt yok" */
+export async function simdikiSinif(sor: () => Promise<unknown>, sinirMs = BAKMA_SINIRI_MS): Promise<KapaliSinifi | null> {
+  const soru = (async () => sor())().then(
+    () => null,
+    (e: unknown) => baglantiSinifi(e),
+  );
+  let t: ReturnType<typeof setTimeout> | undefined;
+  const sinir = new Promise<KapaliSinifi>((r) => (t = setTimeout(() => r("yanit_yok"), sinirMs)));
+  return Promise.race([soru, sinir]).finally(() => clearTimeout(t));
+}
+
 const gercekIo: KesintiIo = {
   bekle: (ms) => new Promise((r) => setTimeout(r, ms)),
-  sinif: async () => {
-    try {
-      await getDb().execute(sql`select 1`);
-      return null;
-    } catch (e) {
-      return baglantiSinifi(e);
-    }
-  },
+  sinif: () => simdikiSinif(() => getDb().execute(sql`select 1`)),
   gonder: sendEmail,
   simdi: () => new Date(),
 };
@@ -81,7 +88,7 @@ export async function kesintiHaberi(o: { bekleMs?: number; sonAn?: number } = {}
     if (sinif === null) return "acildi";
     const gun = trClock(io.simdi()).day;
     const r = await io.gonder({ from: resolveFrom(), to: [kime], ...kesintiEpostasi(sinif, gun), idempotencyKey: `panel-kesinti-${gun}` }, { deadlineAt: o.sonAn });
-    if (!r.ok && !r.uncertain) {
+    if (!r.ok) {
       console.error("[kesinti] haber gitmedi:", r.error);
       return "gitmedi";
     }
@@ -98,10 +105,12 @@ export async function kesintiHaberi(o: { bekleMs?: number; sonAn?: number } = {}
 /** Metni: ne oldu, kasalar ne yapıyor, ne yapılır. Alıcının dili de veritabanında olduğu için Türkçedir */
 export function kesintiEpostasi(sinif: KapaliSinifi, gun = trClock(new Date()).day): { subject: string; html: string; text: string } {
   const kod = KAPALI_KODLARI[sinif];
-  const { baslik, neden } = uyariMetin("tr").kod[kod];
   const m = kesintiHaberiMetin("tr");
+  const { baslik } = uyariMetin("tr").kod[kod];
+  // Ekrandaki neden, bu iki sınıfta kişinin yarıda kalan işleminden söz eder; e-postayı okuyanın işlemi yoktur
+  const neden = sinif === "yanit_yok" || sinif === "baska" ? m.neden[sinif] : uyariMetin("tr").kod[kod].neden;
   const subject = `${baslik} (${kod})`;
-  const link = `${appUrl()}/api/health`;
+  const link = `${appUrl()}/api/health?taze=1`;
   const yap = `${m.neYapilir}: ${m.yap[sinif]}`;
   const p = (metin: string) => `<p style="margin:12px 0 0;font-family:${FONT};font-size:15px;line-height:22px;color:#3f3f46">${esc(metin)}</p>`;
   const html = emailLayout({

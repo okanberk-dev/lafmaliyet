@@ -130,7 +130,7 @@ de ekrandaki öteki işler (sayaç, uzatma) sıraya girmez.
   alınamıyor (son başarılı çekme 14:02). Yeni sipariş burada görünmeyebilir; sorun sürerse yöneticiye haber verin."
   **Yenile** düştüğünde personelin bildirimi de ayrıntı taşımaz ("laffogato.net'e ulaşılamadı" · "Sorun sürerse
   yöneticiye haber verin."). Panelin kendisine ulaşılamazsa (tabletin bağlantısı koptu, sunucu hata verdi) **Yenile**
-  sessiz kalmaz: "Panele ulaşılamadı; bağlantıyı kontrol edip tekrar deneyin." (denetim SB-05; liste eski kalır).
+  sessiz kalmaz: bildirim nedenini ve kodunu yazar (P-201…P-203; [UYARILAR.md](UYARILAR.md); denetim SB-05; liste eski kalır).
 - **Bağlantı kurulmadıysa** sayfanın başında tek gri kutu: yöneticiye "Site bağlantısı kurulmadı: uygulama siparişleri
   ve masa çağrıları gelmiyor" (Ayarlar bağlantısı, kurulum ayrıntısı "Ayrıntı"da), personele "Site bağlı değil: sipariş
   ve masa çağrısı buraya gelmez" · "Yöneticiye haber verin."; Yenile düğmesi çıkmaz, kartın gövdesi çizilmez.

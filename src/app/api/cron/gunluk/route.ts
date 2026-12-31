@@ -112,8 +112,8 @@ export async function GET(request: NextRequest) {
     });
   const runId = await startJobRun("gunluk");
   // İş başlarken veritabanı kapalıydı: sahibe haber (günde en çok bir e-posta; docs/BILDIRIMLER.md › Veritabanı kapanınca haber). Yanında sürer,
-  // öteki adımları bekletmez; en geç 50. saniyede biter
-  const haberP = runId === null && kesintiSayisi() !== kesintiBasi ? capped(kesintiHaberi({ bekleMs: 15_000, sonAn: jobStart + JOB_SEND_DEADLINE_MS }), BACKUP_CAP_MS, "gitmedi" as const) : null;
+  // öteki adımları bekletmez. Yanıt vermeyen veritabanında kaydın açılması 20 saniye sürer: beklemeden düşülür, yoksa göndermeye süre kalmaz
+  const haberP = runId === null && kesintiSayisi() !== kesintiBasi ? capped(kesintiHaberi({ bekleMs: Math.max(0, jobStart + 15_000 - Date.now()), sonAn: jobStart + JOB_SEND_DEADLINE_MS }), Math.max(0, jobStart + BACKUP_CAP_MS - Date.now()), "gitmedi" as const) : null;
   // Otomatik günlük yedek (bugünün dosyası depoda yoksa) ve veritabanı kotası: yalnız burada ve bir kez başlar
   // (extras() iki kez çalışabilir), öteki adımları bekletmez; ikisi de hata fırlatmaz
   const backupP = sinirli<AutoBackupResult>(

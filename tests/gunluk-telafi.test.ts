@@ -86,6 +86,8 @@ let dustu: Record<string, Error[]> = {};
 /** Hiç sonuçlanmayan adımlar (veritabanı yanıt vermiyor) */
 let asili: string[] = [];
 let kayitAcildi = true;
+/** Kaydın açılmasının sürdüğü (ms) */
+let kayitSuresi = 0;
 /** Kayıt açılırken veritabanı katmanından geçen hata */
 let kayitHatasi: (() => Error) | null = null;
 let sonuc: { id: number | null; outcome: { status: string; steps: Record<string, string>; message: string | null } } | null = null;
@@ -123,6 +125,7 @@ before(async () => {
   stub("../src/server/db", { getDb: () => ({}) });
   stub("../src/server/jobs/runs", {
     startJobRun: async () => {
+      if (kayitSuresi) await new Promise((r) => setTimeout(r, kayitSuresi));
       if (kayitAcildi) return 7;
       if (kayitHatasi) kapaliIsaretle(kayitHatasi());
       return null;
@@ -198,7 +201,16 @@ test("sabah işi: başlarken veritabanı kapalıysa sahibe haber başlar; başka
   await GUNLUK(iste());
   assert.equal(sayisi("kesintiHaberi"), 1);
   const { bekleMs, sonAn } = cagrilar.find((c) => c.ad === "kesintiHaberi")!.arg as { bekleMs: number; sonAn: number };
-  assert.ok(bekleMs + 10_000 <= sonAn - Date.now(), "beklemeden sonra göndermeye süre kalır");
+  assert.ok(bekleMs > 14_000 && bekleMs + 10_000 <= sonAn - Date.now(), "beklemeden sonra göndermeye süre kalır");
+  // Bağlantıyı alıp yanıt vermeyen veritabanında kaydın açılması uzun sürer: geçen süre beklemeden düşülür
+  cagrilar.length = 0;
+  kayitSuresi = 300;
+  await GUNLUK(iste());
+  const kisa = (cagrilar.find((c) => c.ad === "kesintiHaberi")!.arg as { bekleMs: number }).bekleMs;
+  assert.ok(kisa <= 14_700, `geçen süre düşülür: ${kisa}`);
+  kayitSuresi = 0;
+  cagrilar.length = 0;
+  await GUNLUK(iste());
   hepsiBirer();
   for (const hata of [siradan, null]) {
     cagrilar.length = 0;

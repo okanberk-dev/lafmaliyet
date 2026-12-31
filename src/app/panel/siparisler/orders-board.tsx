@@ -25,7 +25,7 @@ import { updatePrefs, usePrefs } from "@/components/panel/live/prefs";
 import { pushSupport, useDeviceTopics } from "@/components/panel/live/push-client";
 import { refreshLive, useLive } from "@/components/panel/live/store";
 import { useWakeLock } from "@/components/panel/live/wake-lock";
-import { useActionTransition } from "@/components/ui/action-error";
+import { tryAction, UNREACHABLE_TEXT, useActionTransition } from "@/components/ui/action-error";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -67,8 +67,11 @@ const FAST_REFRESH_MS = 20_000;
 
 const STAGE_TONE: Record<OrderStage, Tone> = { new: "amber", preparing: "blue", ready: "green" };
 
-/** Sitenin açık siparişlerini yeniden çektirir (uç sunucu eylemi değil: ekrandaki öteki eylemler sıraya girmez) */
-async function pullOrders(maxAgeMs: number): Promise<{ status: string; error?: string } | null> {
+/**
+ * Sitenin açık siparişlerini yeniden çektirir (uç sunucu eylemi değil: ekrandaki öteki eylemler sıraya girmez). Panel yanıt vermezse
+ * atar; attığı, yanıtsız kalan eyleminkiyle aynı sınıfa girer (src/lib/uyari/siniflandir.ts). Panelin reddi (`red`) kendi cümlesiyle döner
+ */
+async function siparisleriCek(maxAgeMs: number): Promise<{ status: "red"; error: string } | { status: "ok" | "off" | "error"; error?: string }> {
   try {
     const res = await fetch("/api/siparisler", {
       method: "POST",
@@ -77,11 +80,20 @@ async function pullOrders(maxAgeMs: number): Promise<{ status: string; error?: s
       cache: "no-store",
       credentials: "same-origin",
     });
-    return res.ok ? ((await res.json()) as { status: string; error?: string }) : null;
-  } catch {
-    return null;
+    // Aradaki sunucunun yanıtı (502, 504, ağın giriş sayfası): panelden yanıt gelmedi
+    if (res.status >= 500 || !res.headers.get("content-type")?.includes("json")) throw new Error("An unexpected response was received from the server.");
+    return res.ok ? await res.json() : { status: "red", error: ((await res.json()) as { error: string }).error };
   } finally {
     await refreshLive();
+  }
+}
+
+/** Kendiliğinden çekme: olmazsa liste son hâliyle kalır, ekran bunu kendi satırında söyler; bildirim çıkmaz */
+async function pullOrders(maxAgeMs: number): Promise<void> {
+  try {
+    await siparisleriCek(maxAgeMs);
+  } catch (e) {
+    console.warn(e);
   }
 }
 
@@ -156,9 +168,10 @@ function useManualPull(role: Role) {
   const [pulling, setPulling] = useState(false);
   const manual = useCallback(async () => {
     setPulling(true);
-    const r = await pullOrders(0);
+    const r = await tryAction(() => siparisleriCek(0), { offline: UNREACHABLE_TEXT });
     setPulling(false);
-    if (r === null) toast.error(m.paneleUlasilamadiBaglantiyiKontrol);
+    if (!r) return;
+    if (r.status === "red") toast.error(r.error);
     // yönetici-kapsamı: muaf yalnız metin
     else if (r.status === "error") toast.error(m.laffogatoNetEUlasilamadi, { description: role === "admin" ? r.error && siteHatasi(r.error, dil) : m.sorunSurerseYoneticiyeHaber });
     else if (r.status === "off") toast.error(m.laffogatoNetBaglantisiKurulmamis);
@@ -339,7 +352,6 @@ async function refreshAfterAction(): Promise<void> {
  * (geçiş başlamadan gelen ikinci dokunuş) gönderilmez. Sonuç bildirimle söylenir, ekran canlı uçtan yenilenir.
  */
 function useStageAction(o: SiteOrder) {
-  const m = useMetin(siparisMetin);
   const [pending, start] = useActionTransition();
   const [tapped, setTapped] = useState<StageAction | null>(null);
   const busy = useRef(false);
@@ -349,11 +361,10 @@ function useStageAction(o: SiteOrder) {
     setTapped(action);
     start(async () => {
       try {
-        const res = await advanceSiteOrder({ id: o.id, action, from: o.stage });
-        if (res.ok) toast.success(res.data.message, res.data.note ? { description: res.data.note } : undefined);
-        else toast.error(res.error);
-      } catch {
-        toast.error(m.paneleUlasilamadiBaglantiyiKontrol);
+        // Yanıt gelmediyse aşama değişmiş olabilir: bildirim bunu ve kodunu söyler, liste aşağıda tazelenir
+        const res = await tryAction(() => advanceSiteOrder({ id: o.id, action, from: o.stage }));
+        if (res?.ok) toast.success(res.data.message, res.data.note ? { description: res.data.note } : undefined);
+        else if (res) toast.error(res.error);
       } finally {
         await refreshAfterAction();
         busy.current = false;

@@ -432,7 +432,7 @@ test("küçük gri metin kart zemininde AA'yı geçer; personel ortam değişken
   assert.match(board, /description: role === "admin" \? r\.error && siteHatasi\(r\.error\) : "Sorun sürerse yöneticiye haber verin\."/);
   // Panel yanıt vermezse (ağ yok, 500) Yenile sessiz kalmaz (denetim SB-05); arka plandaki çekmeler bildirim göstermez
   const manual = board.slice(board.indexOf("function useManualPull"), board.indexOf("export function OrdersRefreshButton"));
-  assert.match(manual, /if \(r === null\) toast\.error\("Panele ulaşılamadı; bağlantıyı kontrol edip tekrar deneyin\."\);/);
+  assert.match(manual, /await tryAction\(\(\) => siparisleriCek\(0\), \{ offline: UNREACHABLE_TEXT \}\);/);
   assert.doesNotMatch(board.slice(board.indexOf("async function pullOrders"), board.indexOf("function useManualPull")), /toast\./);
   const actions = read("src/server/actions/karaoke.ts");
   const sync = actions.slice(actions.indexOf("export async function syncKaraokeNow"));

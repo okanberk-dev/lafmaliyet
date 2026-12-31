@@ -85,13 +85,31 @@ test("aynı anda soran iki kasa tek e-posta gönderir", async () => {
   assert.equal(giden.length, 1);
 });
 
-test("gitmeyen e-posta sonraki soruda yeniden denenir; gitmiş olabilen denenmez", async () => {
+test("gitmeyen ve gidip gitmediği belli olmayan e-posta sonraki soruda aynı anahtarla yeniden denenir", async () => {
   yanit = { ok: false, error: "anahtar geçersiz" };
   assert.equal(await m.kesintiHaberi({}, io), "gitmedi");
-  yanit = { ok: false, error: "süre doldu", uncertain: true };
+  // Ağ da kapalıysa sonuç belirsizdir: gitmiş sayılırsa o gün hiç haber çıkmazdı
+  yanit = { ok: false, error: "getaddrinfo ENOTFOUND", uncertain: true };
+  assert.equal(await m.kesintiHaberi({}, io), "gitmedi");
+  yanit = { ok: true, id: "1" };
   assert.equal(await m.kesintiHaberi({}, io), "gitti");
   assert.equal(await m.kesintiHaberi({}, io), "bugun-gitti");
-  assert.equal(giden.length, 2);
+  assert.equal(giden.length, 3);
+  assert.equal(new Set(giden.map((g) => g.idempotencyKey)).size, 1, "ikinci e-posta anahtardan ötürü çıkmaz");
+});
+
+test("bağlantıyı alıp yanıt vermeyen veritabanı sınırda \"yanıt yok\" sayılır; açıksa null, kapalıysa nedeni", async () => {
+  const kapali = () => Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+  assert.equal(await m.simdikiSinif(() => new Promise(() => {}), 20), "yanit_yok");
+  assert.equal(await m.simdikiSinif(async () => [1], 20), null);
+  assert.equal(await m.simdikiSinif(() => Promise.reject(kapali()), 20), "adres");
+  assert.equal(
+    await m.simdikiSinif(() => {
+      throw kapali();
+    }, 20),
+    "adres",
+    "eşzamanlı atan",
+  );
 });
 
 test("adres yoksa ya da adres değilse hiçbir şey sorulmaz ve gönderilmez", async () => {

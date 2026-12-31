@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, type ReactNode } from "react";
 
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
 import { Button, buttonClass } from "@/components/ui/button";
+import { useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { useCalmMotion } from "@/components/ui/motion";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -127,6 +128,7 @@ export function FilterSheet({
   unit: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const gizlendi = useGizlenenPencere(ref);
   const titleId = useId();
   const reduce = useCalmMotion();
   const drag = useDragControls();
@@ -153,7 +155,9 @@ export function FilterSheet({
     <dialog
       ref={ref}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        if (!gizlendi.current) onClose();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         onClose();

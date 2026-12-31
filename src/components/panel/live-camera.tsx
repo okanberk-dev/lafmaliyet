@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent }
 import { createRoot } from "react-dom/client";
 
 import { useDil } from "@/components/dil/dil-saglayici";
+import { useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { useKitMetni } from "@/components/ui/kit-dili";
 import { fitSize, type Quad } from "@/lib/scan/image";
 import { AutoCapture, LIVE_EDGE, liveHintText, LIVE_MIN_INTERVAL, nextLiveEdge, QuadSmoother, type LiveHint } from "@/lib/scan/live";
@@ -143,6 +144,7 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
   const ipucu = liveHintText(useDil());
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  useGizlenenPencere(dialogRef);
   const stageRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const galleryRef = useRef<HTMLInputElement>(null);

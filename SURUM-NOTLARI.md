@@ -8,6 +8,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Panel veritabanına ulaşamayıp açılmazsa sahibine e-posta gider: nedeni, kasaların satışı sürdürdüğü ve ne yapılacağı yazar. Kısa kopmada gitmez, günde en çok bir kez gider.
 - Süresi dolan ya da 30 gün içinde dolacak personel belgeleri yöneticinin zilinde yeniden görünür.
+- Açık bir pencerenin içinden başka sayfaya geçince yeni sayfa artık donmaz; pencere sayfaya dönünce yazdıklarınızla yeniden açılır.
+- Siparişlerde düğmeye bastığınızda panelden yanıt gelmezse uyarı nedenini ve kodunu yazar, aşamanın değişmiş olabileceğini söyler.
 - Mağazada zilin bir bölümü okunamazsa satır yalnız mağazanın bölümlerini yazar; mağaza belgelerinin okunamadığını söyleyen satır artık kaybolmaz.
 
 ## 0.209.1 (31 Aralık 2026)

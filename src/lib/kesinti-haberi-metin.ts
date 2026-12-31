@@ -9,6 +9,10 @@ export const kesintiHaberiMetin = katalog("veritabanı kesinti e-postası", {
   tr: {
     ustSatir: "Sistem uyarısı",
     kasalar: "Kasalar satışı sürdürüyor. Gün sonları ve stok kayıtları kasada bekliyor; panel açılınca kendiliğinden gelir.",
+    neden: {
+      yanit_yok: "Veritabanının sunucusuna bağlanılıyor ama yanıt gelmiyor.",
+      baska: "Veritabanı yeniden başlıyor ya da kısa süre bağlantı almıyor.",
+    },
     neYapilir: "Ne yapılır",
     yap: {
       kota: "Veritabanı hizmetinin planını yükseltin (Vercel › Storage › Settings) ya da yeni dönemi bekleyin. Kayıtlar silinmez.",
@@ -27,6 +31,10 @@ export const kesintiHaberiMetin = katalog("veritabanı kesinti e-postası", {
   en: {
     ustSatir: "System warning",
     kasalar: "The tills keep selling. Day ends and stock records wait at the till and arrive on their own once the panel is back.",
+    neden: {
+      yanit_yok: "The panel reaches the database server but gets no answer.",
+      baska: "The database is restarting or isn’t accepting connections for a short time.",
+    },
     neYapilir: "What to do",
     yap: {
       kota: "Upgrade the database plan (Vercel › Storage › Settings) or wait for the new period. No records are deleted.",

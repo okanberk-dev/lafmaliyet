@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ChangeEvent, 
 import { createRoot } from "react-dom/client";
 
 import { Button } from "@/components/ui/button";
+import { useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { Notice } from "@/components/ui/notice";
 import { Segmented } from "@/components/ui/segmented";
 import { needsAiHint, SCAN_MODE_LIST, scanMaxEdge, scanStatusText, type ScanInfo, type ScanInfoMethod, scanModeLabel } from "@/lib/photo-scan";
@@ -129,6 +130,7 @@ export function ScanEditor({
   const soz = useMetin(taramaMetin);
   const titleId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  useGizlenenPencere(dialogRef);
   const cameraRef = useRef<HTMLInputElement>(null);
   // Kamera neden açıldı: aynı parçayı yeniden çekmek ya da uzun fişin sonraki parçası
   const cameraFor = useRef<"again" | "next">("again");

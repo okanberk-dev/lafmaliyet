@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
+import { useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { useKitMetni } from "@/components/ui/kit-dili";
 import { pencereKapandi } from "@/components/ui/pencere-kapandi";
 import { cn } from "@/lib/utils";
@@ -84,6 +85,7 @@ export function Dialog({
   const ref = useRef<HTMLDialogElement>(null);
   // Arka plana tıklama yalnızca basış da arka planda başladıysa kapatır (alandan dışarı sürüklenen seçim kapatmasın)
   const downOnBackdrop = useRef(false);
+  const gizlendi = useGizlenenPencere(ref);
   // Pencereyi açan öğe (çoğunlukla bir düğme) ve pencerenin şu an açık olup olmadığı
   const opener = useRef<HTMLElement | null>(null);
   const shown = useRef(false);
@@ -203,7 +205,7 @@ export function Dialog({
       // close ve cancel React ağacında üst bileşenlere de ulaşır: içteki bir pencerenin (ör. ConfirmDialog) olayı
       // bu pencereyi kapatmasın
       onClose={(e) => {
-        if (e.target !== e.currentTarget) return;
+        if (e.target !== e.currentTarget || gizlendi.current) return;
         shown.current = false;
         onClose();
         const el = ref.current;

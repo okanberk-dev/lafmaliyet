@@ -5,6 +5,7 @@ import { motion, useDragControls } from "motion/react";
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
 
 import { useMetin } from "@/components/dil/dil-saglayici";
+import { useGizlenenPencere } from "@/components/ui/gizlenen-pencere";
 import { cn } from "@/lib/utils";
 
 import { odemelerMetin } from "./odemeler-metin";
@@ -64,6 +65,7 @@ export function Sheet({
 }) {
   const m = useMetin(odemelerMetin);
   const ref = useRef<HTMLDialogElement>(null);
+  const gizlendi = useGizlenenPencere(ref);
   const panel = useRef<HTMLDivElement>(null);
   const downOnBackdrop = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
@@ -113,6 +115,7 @@ export function Sheet({
       aria-label={label}
       aria-labelledby={label ? undefined : titleId}
       onClose={() => {
+        if (gizlendi.current) return;
         shown.current = false;
         onClose();
       }}

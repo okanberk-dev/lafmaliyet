@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { refreshLive } from "@/components/panel/live/store";
-import { useActionTransition } from "@/components/ui/action-error";
+import { tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
@@ -73,11 +73,9 @@ function CallCard({ call: c, now }: { call: SiteCall; now: number }) {
     setTapped(true);
     start(async () => {
       try {
-        const res = await ackTableCall({ id: c.id });
-        if (res.ok) toast.success(res.data.message, res.data.note ? { description: res.data.note } : undefined);
-        else toast.error(res.error);
-      } catch {
-        toast.error(m.paneleUlasilamadiBaglantiyiKontrol);
+        const res = await tryAction(() => ackTableCall({ id: c.id }));
+        if (res?.ok) toast.success(res.data.message, res.data.note ? { description: res.data.note } : undefined);
+        else if (res) toast.error(res.error);
       } finally {
         await refreshAfterAck();
         busy.current = false;

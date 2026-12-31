@@ -32,12 +32,13 @@ const require = createRequire(import.meta.url);
 let AlertCenter: typeof import("../src/components/panel/live/alert-center").AlertCenter;
 let DeviceAlerts: typeof import("../src/components/panel/live/device-alerts").DeviceAlerts;
 let useOrdersFeed: typeof import("../src/app/panel/siparisler/orders-board").useOrdersFeed;
+let OrdersRefreshButton: typeof import("../src/app/panel/siparisler/orders-board").OrdersRefreshButton;
 let ErrorView: typeof import("../src/components/panel/error-view").ErrorView;
 before(async () => {
   canliKur();
   ({ AlertCenter } = await import("../src/components/panel/live/alert-center"));
   ({ DeviceAlerts } = await import("../src/components/panel/live/device-alerts"));
-  ({ useOrdersFeed } = await import("../src/app/panel/siparisler/orders-board"));
+  ({ useOrdersFeed, OrdersRefreshButton } = await import("../src/app/panel/siparisler/orders-board"));
   ({ ErrorView } = await import("../src/components/panel/error-view"));
 });
 
@@ -299,7 +300,7 @@ function barEkrani(o: { push?: PushSupport; topics?: DeviceTopics | null; public
   const cekmeler: { url: string; govde: unknown }[] = [];
   g.fetch = (async (url: string, init?: RequestInit) => {
     cekmeler.push({ url, govde: JSON.parse(String(init?.body)) });
-    return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+    return Response.json({ status: "ok" });
   }) as typeof fetch;
   canliSifirla({ now: T0, liveNow: T0, push: o.push ?? "unsupported", topics: o.topics ?? null, data: canliVeri({ push: { publicKey: o.publicKey ?? null }, orders: siparisler(o.orders) }) });
   Object.assign(canli.prefs, o.prefs);
@@ -325,6 +326,38 @@ type LiveResponseOrders = NonNullable<ReturnType<typeof canliVeri>["orders"]>;
 function siparisler(o: Partial<LiveResponseOrders> = {}): LiveResponseOrders {
   return { configured: true, list: [], complete: true, skipped: 0, at: null, pulledAt: null, okAt: null, error: null, pingAt: null, changeAt: null, awaitingUntil: null, calls: [], ...o } as LiveResponseOrders;
 }
+/** "Yenile" düğmesine basılınca çıkan bildirimler; `yanit` panelin (ya da aradaki sunucunun) yanıtı */
+async function yenileBildirimleri(yanit: () => Response): Promise<string[]> {
+  const ortam = sahteOrtam({ ...motorOrtami(zamanla()), navigator: { userAgent: "Deneme" } });
+  const g = globalThis as { fetch: typeof fetch };
+  const eskiFetch = g.fetch;
+  g.fetch = (async () => yanit()) as typeof fetch;
+  canliSifirla({ now: T0, liveNow: T0, data: canliVeri({ orders: siparisler() }) });
+  const s = sahne(OrdersRefreshButton, { role: "staff" as const, configured: true });
+  try {
+    (s.agac as unknown as { props: { onClick: () => void } }).props.onClick();
+    await s.bekle();
+    return cagrilar("toast.error").map((a) => String(a[0]));
+  } finally {
+    s.kaldir();
+    ortam.kaldir();
+    g.fetch = eskiFetch;
+  }
+}
+
+test("siparişlerde Yenile: panelden yanıt gelmezse nedeni ve kodu, panel reddederse panelin cümlesi yazar", async () => {
+  const kopuk = () => {
+    throw new TypeError("Failed to fetch");
+  };
+  const [ag, ...fazla] = await yenileBildirimleri(kopuk);
+  assert.match(ag, /\(P-202\)$/);
+  assert.equal(fazla.length, 0, "tek bildirim");
+  // Aradaki sunucunun hatası ve ağın giriş sayfası da panelin yanıtı değildir
+  for (const y of [() => new Response("Bad Gateway", { status: 502 }), () => new Response("<html>Wi-Fi</html>", { status: 200, headers: { "content-type": "text/html" } })]) assert.deepEqual(await yenileBildirimleri(y), [ag]);
+  assert.deepEqual(await yenileBildirimleri(() => Response.json({ error: "Giriş gerekli" }, { status: 401 })), ["Giriş gerekli"]);
+  assert.deepEqual(await yenileBildirimleri(() => Response.json({ status: "ok" })), []);
+});
+
 const masaSiparisi = { orderNo: 41, stage: "paid", fulfillment: "table", scheduledFor: null, paidAt: "2026-11-21T11:55:00.000Z" } as unknown as SiteOrder;
 
 test("bildirim açık: bar ekranının 20 sn'lik döngüsü yalnız siparişe bakar; açık sipariş varken bildirim olsa da döner", async () => {

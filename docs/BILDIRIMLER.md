@@ -721,9 +721,10 @@ sahibe e-posta gider (`src/server/notify/kesinti-haberi.ts`):
 - **Adres** Vercel'deki `KESINTI_EPOSTA` değişkenindedir (yalnız canlı; depo herkese açık olduğu için adres burada yazmaz). Değişken boşsa ya da adres
   değilse hiçbir şey gönderilmez. Gönderen `EMAIL_FROM`, o yoksa varsayılan; paneldeki gönderen ayarı da veritabanındadır, okunamaz.
 - **Ne başlatır:** yeni bir zamanlayıcı yok. Kasalar bağlantıyı 10 dakikada bir sorar; panel o soruda veritabanına ulaşamazsa, yanıttan sonra 30 saniye bekleyip
-  bir kez daha bakar, hâlâ kapalıysa gönderir. Kısa kopma haber olmaz. Hiçbir kasa açık değilse sabah işi (08:00) aynı şeyi yapar.
+  bir kez daha bakar, hâlâ kapalıysa gönderir. Kısa kopma haber olmaz. Hiçbir kasa açık değilse sabah işi (08:00) aynı şeyi yapar (15 saniye bekler).
+  Bağlantıyı alıp 10 saniyede yanıt vermeyen veritabanı da kapalı sayılır; giriş yapılıp hiçbir sorguya yanıt verilmeyen ender durumda haber gitmez.
 - **Günde en çok bir.** Aynı günün ikinci e-postasını günün anahtarı (`panel-kesinti-<gün>`) engeller, kaç kasa sorarsa sorsun. Kesinti ertesi güne sarkarsa o gün bir
-  kez daha gider. Gitmeyen e-posta sonraki soruda yeniden denenir. Panel açılınca ayrıca haber gitmez.
+  kez daha gider. Gitmeyen, ya da gidip gitmediği belli olmayan e-posta sonraki soruda aynı anahtarla yeniden denenir: ikincisi çıkmaz. Panel açılınca ayrıca haber gitmez.
 - **İçeriği:** nedeni ve kodu (P-101…P-108, [UYARILAR.md](UYARILAR.md)), kasaların satışı sürdürdüğü, ne yapılacağı ve durumu gösteren bağlantı. Türkçedir: alıcının
   dili de veritabanındadır. Sunucu adı, adres ya da parola yazmaz.
 - Panel yeni sunucusuna **taşınırken** veritabanı kapalı değil, salt okunurdur: haber gitmez.
