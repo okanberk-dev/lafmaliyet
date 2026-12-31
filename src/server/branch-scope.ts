@@ -46,7 +46,6 @@ import {
   type KapsamKisisi,
 } from "@/lib/yonetici-kapsami";
 
-import type { CurrentUser } from "./auth/dal";
 import { istekKabi, requestUser } from "./auth/istek-kullanicisi";
 import { istekTutucusu } from "./auth/istek-tutucusu";
 import { listBranches, listBranchesTam } from "./branches";
@@ -90,9 +89,10 @@ export interface BranchScopeState {
  * yazmaları o şubededir; çerez ve `?sube=` yok sayılır. Şube pasife alındıysa ya da kişide şube yoksa null (serbest).
  */
 async function lockedBranch(branches: readonly BranchRow[]): Promise<string | null> {
-  const user = await requestUser();
   // Tek şubeli kapsam müdür gibi kilitli; şubesi etkindir (değilse oturumu açılmaz: kapsamliYoneticiSubesiz)
-  if (user && kapsamliMi(user)) return user.subeKapsami!.length === 1 ? user.subeKapsami![0] : null;
+  const kisi = await kapsamliKisi();
+  if (kisi) return kisi.subeKapsami!.length === 1 ? kisi.subeKapsami![0] : null;
+  const user = await requestUser();
   // yönetici-kapsamı: muaf müdür ve personelin kilidi; kapsamlı yönetici yukarıda
   if (!user || !(BRANCH_ROLES as readonly string[]).includes(user.role) || !user.branchId) return null;
   // Müdürün şubesi hep etkindir (değilse oturumu açılmaz: src/server/auth/dal.ts › managerWithoutBranch)
@@ -109,14 +109,23 @@ const managerLock = cache(async (): Promise<string | null> => {
   return user?.role === "manager" && user.branchId ? user.branchId : null;
 });
 
-/** İstekteki kapsamlı yönetici; başka hesapta ve istek dışında null (davranış bugünkü gibi) */
-export async function kapsamliKisi(): Promise<CurrentUser | null> {
+/** Kapsamın okunduğu kişi: rolü, şubeleri ve seçtiyse dili */
+type KapsamliKisi = KapsamKisisi & { locale?: SubeDili };
+
+/**
+ * İstekteki kapsamlı yönetici; başka hesapta ve istek dışında null (davranış bugünkü gibi). Önce isteğin tutucusu: çerezsiz
+ * istekte (Claude bağlantısı, sesli asistan) kişi yalnız oradadır, çerezli istekte oturum onu oraya yazmıştır. Yalnız çereze
+ * bakılsaydı çerezsiz istekte kapsam "hepsi" kalırdı
+ */
+export async function kapsamliKisi(): Promise<KapsamliKisi | null> {
+  const kisi = istekTutucusu()?.kisi;
+  if (kisi && kapsamliMi(kisi)) return kisi;
   const user = await requestUser();
   return user && kapsamliMi(user) ? user : null;
 }
 
 /** Ret metninin dili: kişinin seçimi; seçmemişse tek şubeli kapsamda o şubenin dili, çok şubelide (hepsi Türk lirası şubesi) Türkçe */
-function kapsamDili(kisi: KapsamKisisi & { locale?: SubeDili }, kutuk: readonly BranchRow[]): SubeDili {
+function kapsamDili(kisi: KapsamliKisi, kutuk: readonly BranchRow[]): SubeDili {
   return kisi.locale ?? subeDili(kisi.subeKapsami?.length === 1 ? kisi.subeKapsami[0] : null, kutuk);
 }
 
@@ -157,7 +166,7 @@ export interface GorunurSubeler {
    * Kapsamlı yönetici: kütük ve görünür şubeler yalnız onun şubeleri, `gizli` öbür şubelerin hepsi (izin listesinin
    * tümleyeni; yalnız sunucuda karşılaştırılır, istemciye verilmez). Ret metni şube adı ya da kimliği taşımaz
    */
-  kapsamli?: { kisi: CurrentUser; dil: SubeDili };
+  kapsamli?: { kisi: KapsamKisisi; dil: SubeDili };
 }
 
 /**
@@ -170,13 +179,14 @@ export interface GorunurSubeler {
 export async function gorunurSubeler(): Promise<GorunurSubeler> {
   const kutuk = await listBranches();
   const kilit = await lockedBranch(kutuk);
-  const kisi = await requestUser();
-  if (kisi && kapsamliMi(kisi)) {
+  const sinirli = await kapsamliKisi();
+  if (sinirli) {
     // yönetici-kapsamı: tam-kutuk izin listesinin tümleyeni: süzülmüş kütükten kurulsaydı ret listesi boş kalır, her şubeyi geçirirdi
     const tam = await listBranchesTam();
-    const S = kisi.subeKapsami!;
-    return { kutuk, subeler: acikKapsamSubeleri(S, kutuk), gizli: tam.filter((b) => !S.includes(b.id)).map((b) => b.id), kilit, kapsamli: { kisi, dil: kapsamDili(kisi, kutuk) } };
+    const S = sinirli.subeKapsami!;
+    return { kutuk, subeler: acikKapsamSubeleri(S, kutuk), gizli: tam.filter((b) => !S.includes(b.id)).map((b) => b.id), kilit, kapsamli: { kisi: sinirli, dil: kapsamDili(sinirli, kutuk) } };
   }
+  const kisi = await requestUser();
   return { kutuk, subeler: seciciSubeleri(kutuk, kisi, kilit), gizli: gorunmeyenSubeler(kutuk, kisi, kilit), kilit };
 }
 
@@ -186,7 +196,7 @@ export async function gorunurSubeler(): Promise<GorunurSubeler> {
  * işi) kütüğün kendisini alır
  */
 export async function gorunurKutuk(branches: readonly BranchRow[]): Promise<readonly BranchRow[]> {
-  return seciciSubeleri(branches, await requestUser(), await lockedBranch(branches));
+  return seciciSubeleri(branches, (await kapsamliKisi()) ?? (await requestUser()), await lockedBranch(branches));
 }
 
 /**

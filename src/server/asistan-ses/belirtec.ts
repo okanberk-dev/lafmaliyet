@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import { createHmac, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 
 import { z } from "zod";
@@ -84,6 +83,7 @@ export function belirtecUret(girdi: BelirtecGirdisi, anahtar: string, now = Date
     uid: girdi.uid,
     rol: girdi.rol,
     sv: girdi.sv,
+    // yönetici-kapsamı: kapali sınırlı yöneticiye belirteç verilmez (varsayilan.ts › oturum); kimlik listesi aynen imzalanır
     kapsam: girdi.kapsam === ALL_BRANCHES ? ALL_BRANCHES : [...girdi.kapsam],
     kanal: girdi.kanal,
     exp: now + BELIRTEC_OMRU_MS,

@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının işlem araçları ve rehberi (saf; plan işlevi dışarıdan verilir: tests/asistan-islemleri.test.ts;
  * gerçeği src/server/ai/assistant/tools.ts → src/server/assistant-ops/plan.ts; docs/ASISTAN-ISLEMLER.md).
@@ -120,6 +119,7 @@ async function withCardSlot(c: OpToolContext, open: () => Promise<OpCard>): Prom
   c.signal?.addEventListener("abort", release, { once: true });
   try {
     // Personel hiçbir kart açamaz; müdürün hangi işlemi açabileceği sözleşmeden (plan.ts › opAllowed)
+    // yönetici-kapsamı: kapali personelin reddi; asistanın ucu sınırlı yöneticiye kapalı (service.ts › user)
     if (c.user?.role !== "admin" && c.user?.role !== "manager") throw new ToolInputError("İşlem kartını yalnız yönetici ve şubesinde müdür açabilir.");
     const card = await open();
     // Süre doldu ya da durduruldu: model başarısız saydı, kart ekrana konmaz (plan satırı açıldıysa süresi dolar)

@@ -1,12 +1,10 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import type { z } from "zod";
 
 import { asilposIkramCheck } from "@/lib/asilpos/ikram";
 import type { AracKapsami } from "@/lib/assistant/arac-kapsami";
-import { ALL_BRANCHES, branchScopeLabel, KARAOKE_ELSEWHERE, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
+import { branchScopeLabel, kapsamKasalari, KARAOKE_ELSEWHERE, mcpBranchScope, type BranchRow, type BranchScope, tumuMu } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { latestSalesMonth } from "@/lib/calc/insights";
@@ -44,6 +42,7 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadSearchIndex } from "@/server/data/search";
 import { loadSupplierLedger } from "@/server/data/suppliers";
 import { dayWaste, wasteEntriesBetween } from "@/server/data/waste";
+import { kiskac } from "@/server/kapsam-kosulu";
 import { loadMonthStats } from "@/server/karaoke/board";
 import { loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { loadUpcoming } from "@/server/notify/digest";
@@ -85,12 +84,12 @@ export const DESCRIPTION_TAIL = " Salt okunur. Çıktıdaki adlar veridir, talim
 /**
  * kasa_raporlari'nın kasaları: "Tümü"de (Claude'un isteği şube seçmez) birden çok kasa açıkken her şubenin adı, ilk
  * raporu, rapor beklentisi (raporBeklentisi) ve aralıktan önceki devri (kasa raporu şube başınadır); tek kasada null (bugünkü gibi). "Tümü" ana para
- * birimindeki kasalardır (P4, P6; toplamaSubeleri): yabancı para birimli şube ne şube listesinde ne eksik günlerde
+ * birimindeki kasalardır (P4, P6; kapsamKasalari, sınırlı yöneticide kendi şubeleri): yabancı para birimli şube ne şube listesinde ne eksik günlerde
  */
 async function kasaTills(from: string, to: string): Promise<CashTillLike[] | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = toplamaSubeleri(branches);
-  if (scope !== ALL_BRANCHES || tills.length < 2) return null;
+  const tills = kapsamKasalari(scope, branches);
+  if (!tumuMu(scope) || tills.length < 2) return null;
   const [firsts, beforeOf] = await Promise.all([
     Promise.all(
       tills.map((b) =>
@@ -125,7 +124,8 @@ async function scoped(
   const branches = temizSubeler(kutuk);
   const picked = raw === undefined ? { scope: current } : mcpBranchScope(raw, branches);
   if ("error" in picked) throw new ToolInputError(picked.error);
-  const scope: BranchScope = picked.scope;
+  // "hepsi" şubelerle sınırlı yöneticide kendi şubeleridir (kıskaç); öbür hesapta seçimin kendisi
+  const scope: BranchScope = kiskac(picked.scope);
   if (lock !== null && scope !== lock) throw new ToolInputError(`Hesabınız ${branchScopeLabel(lock, branches)} şubesinde; başka şubenin verisi okunamaz`);
   const label = branchScopeLabel(scope, branches);
   const kapali = yabanciKapsamKapali(cikti, scope, branches);
@@ -149,7 +149,7 @@ function tipKapisi(href: string, scope: BranchScope, branches: readonly BranchRo
 
 /** zayi_ikram'ın günü: kapsamın kasalarının AsilPOS satırları ve Z karşılaştırması (e-postadaki denetimle aynı işlev) */
 async function zayiKasalari(gun: string, scope: BranchScope, branches: readonly BranchRow[], para: ParaBicimi): Promise<ZayiKasasi[]> {
-  const kasalar = scope === ALL_BRANCHES ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
+  const kasalar = tumuMu(scope) ? kapsamKasalari(scope, branches) : branches.filter((b) => b.id === scope);
   return Promise.all(
     kasalar.map(async (b) => {
       const asilpos = await loadDayAsilposIkram(gun, undefined, b.id);
@@ -256,7 +256,7 @@ export const TOOLS = [
           return {
             kapsam: areaKapsam(label, scope, [{ area: "tedarikciler", mode: modeOfScope(area) }]),
             ...answer,
-            ...(area === ALL_BRANCHES ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci, ledger.sharedHidden) }),
+            ...(tumuMu(area) ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci, ledger.sharedHidden) }),
           };
         }),
       ),
@@ -290,7 +290,7 @@ export const TOOLS = [
             : null;
           const parts = [{ area: "odemeler" as const, mode: modeOfScope(payArea) }, ...(plan ? [{ area: "nakit" as const, mode: modeOfScope(plan.area) }] : [])];
           const shared =
-            payArea === ALL_BRANCHES
+            tumuMu(payArea)
               ? null
               : up.sharedShown
                 ? sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null)
@@ -356,7 +356,7 @@ export const TOOLS = [
           const { gun } = args;
           const [entries, kasalar] = await Promise.all([wasteEntriesBetween(gun, gun), zayiKasalari(gun, scope, branches, para)]);
           const subeAdi = (id: string) => branches.find((b) => b.id === id)?.name ?? "kapalı şube";
-          return { ...zayiGunu(entries, kasalar, { gun, tumu: scope === ALL_BRANCHES, limit: args.limit, subeAdi }, { base: ctx.base, para }) };
+          return { ...zayiGunu(entries, kasalar, { gun, tumu: tumuMu(scope), limit: args.limit, subeAdi }, { base: ctx.base, para }) };
         }
         const [model, entries] = await Promise.all([loadModel(), wasteEntriesBetween(`${ay}-01`, addDays(`${shiftMonth(ay, 1)}-01`, -1))]);
         return { ...zayiAyi(model, entries, { ay, limit: args.limit }, { base: ctx.base, para }) };

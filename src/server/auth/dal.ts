@@ -148,7 +148,7 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   const satirlar = await kapsamSatirlari(u.id);
   if (kapsamliYoneticiSubesiz(hesap, satirlar)) return null;
   const kapsam = oturumKapsami(hesap, satirlar)!;
-  tutucu.kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme };
+  tutucu.kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme, ...(u.locale ? { locale: u.locale } : {}) };
   const kapsamDilleri = satirlar.filter((b) => kapsam.subeKapsami.includes(b.id)).map((b) => b.locale);
   return { ...temel, ...kapsam, ...evDiliCoz({ branchId, branchLocale: null, ekranlarTamam: false, kapsamDilleri }) };
 });

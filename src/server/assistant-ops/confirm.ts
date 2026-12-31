@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { unstable_rethrow } from "next/navigation";
 
 import { errorTag } from "@/lib/assistant/error-tag";
@@ -70,6 +68,7 @@ const refused = (message: string): OpOutcome => ({ status: "refused", message, u
 const soz = (dil: Dil) => sonucMetin(dil).onay;
 
 /** Kart düğmelerine kimler basabilir: yönetici ve şubesi olan müdür (AS1-6); personel hiçbir karta */
+// yönetici-kapsamı: kapali kart düğmelerinin eylemi sınırlı yöneticiyi geri çevirir (src/server/actions/assistant-ops.ts, sınıfsız kapı)
 const mayUse = (me: OpUser | null): me is OpUser => !!me && (me.role === "admin" || (me.role === "manager" && !!me.branchId));
 
 /**
@@ -78,6 +77,7 @@ const mayUse = (me: OpUser | null): me is OpUser => !!me && (me.role === "admin"
  */
 function opRefusal(me: OpUser, name: OpName, branch: string | null, dil: Dil): string | null {
   if (!canUse(name, me.role)) return me.role === "manager" ? soz(dil).mudurIslemi : soz(dil).yalnizYonetici;
+  // yönetici-kapsamı: kapali yukarıdaki gibi; yöneticide kartın şubesi burada sorulmaz
   if (me.role !== "admin" && branch !== me.branchId) return soz(dil).mudurSubesi;
   return null;
 }

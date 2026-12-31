@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { and, asc, eq, gte } from "drizzle-orm";
 import { z } from "zod";
 
@@ -38,6 +36,7 @@ import { loadSplitLines } from "@/server/data/invoice-split";
 import { loadTermDays } from "@/server/data/suppliers";
 import { getDb, schema as s } from "@/server/db";
 import { readInvoiceCategories } from "@/server/invoice-categories";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { PRICE_KEY } from "@/server/parasut/keys";
 import { UserError } from "@/server/user-error";
@@ -119,7 +118,8 @@ export async function planTahminEder(r: Pick<HatirlaticiHali, "title" | "kind" |
   const bu = (ad: string) => foldName(ad) === foldName(r.title);
   // para-kapsamı: küçük tablo, adla eşleşir; yabancı para birimli şubenin kalemi aşağıda düşer
   const giderler = await db().select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id));
-  const f = giderler.find((x) => (x.branchId === null || !yabanci.has(x.branchId)) && bu(x.name));
+  // yönetici-kapsamı: sube tablo süzülmeden okunur, öbür şubenin kalemi satirGorunur ile düşer
+  const f = giderler.find((x) => satirGorunur(x.branchId) && (x.branchId === null || !yabanci.has(x.branchId)) && bu(x.name));
   if (f) return f.amount > 0 && f.period !== "yillik" && (f.endMonth === null || f.endMonth >= ay);
   const girilen = await db()
     .selectDistinct({ ad: s.expenseCategories.name, bolum: s.expenseCategories.section })
@@ -158,7 +158,8 @@ export async function izlenenSabitGider(r: HatirlaticiHali, branches: readonly B
   const yabanci = new Set(tumuDisindakiSubeIdleri(branches));
   // para-kapsamı: küçük tablo, adla eşleşir; yabancı para birimli şubenin kalemi aşağıda düşer
   const kalemler = await db().select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id));
-  const f = kalemler.find((x) => (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
+  // yönetici-kapsamı: sube tablo süzülmeden okunur, öbür şubenin kalemi satirGorunur ile düşer
+  const f = kalemler.find((x) => satirGorunur(x.branchId) && (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
   if (!f) return null;
   const surumler = await sabitGiderSurumleri(f.id);
   const izlerMi = (h: HatirlaticiHali) => foldName(h.title) === foldName(f.name) && fixedReminderFollows(h, paidFixedRatesOf(f, Number(h.dueDate.slice(0, 4))), surumler);

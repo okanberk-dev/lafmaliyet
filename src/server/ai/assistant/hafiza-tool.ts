@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının hafıza aracı (docs/ASISTAN-ISLEMLER.md § 1.21; saf: kayıt dışarıdan verilir, tools.ts). Yalnız yöneticinin
  * listesinde, en sonda: önceki araçların baytları ve önbellek değişmez. Model kendiliğinden yazamaz, ne yazılacağını da
@@ -54,6 +53,7 @@ export function hafizaTool(deps: MemoryToolDeps): AssistantTool {
     inputSchema: hafizaEkleInput as z.ZodType,
     run: async (args: unknown, ctx: ToolContext) => {
       const c = ctx as OpToolContext;
+      // yönetici-kapsamı: kendi müdürün reddi; not kişinin kendisinin
       if (c.user?.role !== "admin") throw new ToolInputError("Hafıza yalnız yöneticinin asistanında var; hiçbir şey yazılmadı.");
       const last = c.turns?.at(-1);
       const onceki = c.turns?.at(-2);

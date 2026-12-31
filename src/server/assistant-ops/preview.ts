@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
@@ -11,7 +9,7 @@ import { CARI_METHODS, EPS, isPartiallyPaid, openBalance, paidViaOf, round2, typ
 import { countFactor, countUnitsFor, createModel, currentMonthTR, inRange, priceEconomics, priceProduct, shiftMonth } from "@/lib/calc/engine";
 import { COMMISSION_CATEGORY, groupVatRate, PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
-import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, kapsamIcerir, toplamaSubeleri, type BranchRow } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { bicim } from "@/lib/dil/bicim";
 import { birimAdi } from "@/lib/dil/birim";
@@ -2283,6 +2281,7 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
     const cur = thisMonth(ctx);
     const prevMonth = shiftMonth(cur, -1);
     const month = input.ay ?? cur;
+    // yönetici-kapsamı: sube sayımın ay kuralı rolden; şube kişinin kütüğünden (physicalBranch)
     const level = adminLevel(ctx.role ?? "admin");
     if (month > cur) throw new ToolInputError("İleri bir ayın sayımı girilmez. Kart açılmadı.");
     const monthIssue = staffCountIssue(level, month, ctx.now, "tr");
@@ -3574,7 +3573,7 @@ async function bekleyenKasaSatiri(input: { gun: string; yer?: string; tutar?: nu
   const { dil, tl, dateTR } = yazi(ctx.dil);
   const scope = input.sube ? physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:kasa_satiri_ayri_tut", dil).id : ctx.scope;
   const subeAdi = (id: string) => ctx.branches.find((b) => b.id === id)?.name ?? id;
-  let hits = bekleyenKasaSatirlari(await loadCariIndex()).filter((r) => r.date === input.gun && (scope === ALL_BRANCHES || r.branchId === scope));
+  let hits = bekleyenKasaSatirlari(await loadCariIndex()).filter((r) => r.date === input.gun && kapsamIcerir(scope, r.branchId));
   if (!hits.length) throw new ToolInputError(`${yazi("tr").dateTR(input.gun)} günü tedarikçi hesabına işlenmeyi bekleyen kasa satırı yok (liste Tedarikçiler'de, son 60 gün).`);
   if (input.yer) hits = hits.filter((r) => foldName(r.store ?? "").includes(foldName(input.yer!)));
   if (input.tutar !== undefined) hits = hits.filter((r) => Math.abs(r.amount - input.tutar!) < 0.01);

@@ -73,6 +73,8 @@ test("araçlar yalnız izinli okuyucuları çağırır; hiçbiri yazmaz, eşitle
     "@/server/data/price-alerts": ["loadPriceAlerts"],
     "@/server/data/search": ["loadSearchIndex"],
     "@/server/data/suppliers": ["loadSupplierLedger"],
+    // "hepsi" seçimi çağıranın gördüğü şubelere iner (sınırlı yönetici; saf, okuma yok)
+    "@/server/kapsam-kosulu": ["kiskac"],
     // karaoke_ozeti: ayın toplamları ve doluluk (oturumun adı ve notu bu okuyuculardan araca gelmez)
     "@/server/karaoke/board": ["loadMonthStats"],
     "@/server/karaoke/occupancy": ["loadOccupancySessions", "readKaraokeHours"],

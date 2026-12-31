@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { z } from "zod";
 
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";

@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { createHash } from "node:crypto";
 
 import { and, eq, like } from "drizzle-orm";

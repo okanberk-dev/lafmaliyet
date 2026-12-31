@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
@@ -53,6 +51,7 @@ export const OWN_BRANCH_ONLY: string = onizlemeMetin.tr.red.kendiSubesi;
  */
 async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: BranchScope; branches: BranchRow[]; role: OpRole }> {
   const branches = await listBranches();
+  // yönetici-kapsamı: sube kütük sınırlı yöneticide yalnız kendi şubeleri (listBranches), kapsam kıskaçlı
   if (me.role === "admin") return { scope, branches, role: "admin" };
   const own = me.role === "manager" && me.branchId ? branches.filter((b) => b.id === me.branchId && b.active) : [];
   if (!own.length) throw new ToolInputError(ROLE_REFUSAL);
@@ -65,11 +64,13 @@ async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: B
  * kartı aynı nesne (bayt bayt değişmez)
  */
 function forRole<C extends Pick<OpCard, "money" | "lines">>(role: OpRole, card: C): C {
+  // yönetici-kapsamı: muaf müdürün kartında tutar yok
   return role === "admin" ? card : { ...card, money: [], lines: card.lines.filter((l) => !l.personal) };
 }
 
 /** Müdürün kartı yalnız kendi şubesinin: önizlemenin şubesi başka (ya da işletme geneli) ise ret */
 function ownBranch(me: PlanUser, branch: string | null): void {
+  // yönetici-kapsamı: kapali yöneticide kartın şubesi burada sorulmaz; asistanın ucu sınırlı yöneticiye kapalı
   if (me.role !== "admin" && branch !== me.branchId) throw new ToolInputError(OWN_BRANCH_ONLY);
 }
 
@@ -100,6 +101,7 @@ export async function planOp(
   const { red } = onizlemeMetin(dil);
   // Rol araç listesi kurulurken de denetlenir (uç personele kapalı, müdüre yalnız kendi araçları); burada ikinci kez,
   // sözleşmenin roles'uyla (AS1-6)
+  // yönetici-kapsamı: muaf personelin reddi
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   const { name, input: girdi } = cevir(arac, raw);
   if (!opAllowed(name, me.role)) throw new KartReddi(red.rolBu);
@@ -149,6 +151,7 @@ function stepError(e: unknown, k: number, name: OpName): unknown {
  */
 export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; dil?: Dil }): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
+  // yönetici-kapsamı: muaf personelin reddi
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   // dil-sabit: girdinin şeması
   const parsed = PLAN_KAYDI.safeParse(raw);

@@ -744,7 +744,7 @@ export function branchLinkStep(o: {
 export function mcpBranchScope(raw: string, known: readonly BranchRow[]): { scope: BranchScope } | { error: string } {
   const fold = (v: string) => v.trim().toLocaleLowerCase("tr-TR");
   const want = fold(raw);
-  // yönetici-kapsamı: kapali Claude bağlantısı ve asistan kapsamlı yöneticiye kapalı
+  // yönetici-kapsamı: sube "hepsi"yi çağıran kıskaçtan geçirir (mcp/tools.ts › scoped, asistan-ses/ek-okuyucular.ts › kapsamla)
   if (want === ALL_BRANCHES || want === "tümü" || want === "tumu") return { scope: ALL_BRANCHES };
   const open = sortBranches(known.filter((b) => b.active));
   const hit = open.find((b) => b.id === want || fold(b.name) === want);

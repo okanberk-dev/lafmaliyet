@@ -413,7 +413,9 @@ sorusundan önce uygulanır.
   (`/panel/kapsam-disi`) gider, uç 403 döner. Açık yüzeylerin kaydı `KAPSAMLI_YUZEYLER` ve `KAPSAMLI_EYLEMLER`.
 - Kapsam oturumdan kurulur ve isteğin tutucusunda durur (`src/server/auth/istek-tutucusu.ts`): eylemler `attempt` ya da
   `tutucuyla`, uçlar `kapsamliRota` ile sarılır. Tutucusuz bağlamda sınırlı yöneticinin oturumu yoktur; kütük ya da oturum
-  okunamazsa kapsam "Tümü"ye düşmez, istek hata verir.
+  okunamazsa kapsam "Tümü"ye düşmez, istek hata verir. Çerezsiz istekte kişi yalnız tutucudadır; kapsam önce oradan okunur.
+- Asistan sınırlı yöneticiye kapalıdır. Her aracı yine de `kapsam` taşır (kartınki eyleminin kaydından gelir, kayıtsızı
+  kapalı); açılacağı gün tek kapı `aracAcik` (`src/lib/assistant/arac-kapsami.ts`) olacak.
 - Merkezi şube koşulları verilen kapsamı kişinin şubeleriyle kesiştirir. "Tümü" bir **küme belirteci**dir, `hepsi` değil:
   karşılaştırma `tumuMu`, `kapsamIcerir` ve `kumeIdleri` ile yapılır, `=== ALL_BRANCHES` ile değil.
 - Sorguda şubesiyle süzülmeyen satır (Onaylar'ın bekleyen kasa istekleri, AsilPOS'un gün sonları) okunur okunmaz `satirGorunur` ile

@@ -83,13 +83,14 @@ export function sinifliSayfalar(root: string): Record<string, string> {
 
 const METODLAR = ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"];
 /**
- * Oturumu doğrudan okuyan rota modülleri ve oturumu yardımcısında okuyan telefonla sayım uçları. Öbür yardımcıdan okuyanlar
- * (asistan, sesli asistan) oturumu kendi tutucusuyla okur ve kapsamlı yöneticiyi orada durdurur
+ * Oturumu doğrudan okuyan rota modülleri ve oturumu yardımcısında okuyan uçlar: telefonla sayım ve yazılı asistan (araçları
+ * akan yanıtın gövdesinde çalışır, tutucu orada da gerekir). Sesli asistan oturumu kendi tutucusuyla okur ve kapsamlı
+ * yöneticiyi orada durdurur
  */
 const OTURUM_OKUYAN = /from "@\/server\/auth\/dal"/;
 /** İsteğin dili oturumdaki kişiden okunur (src/server/dil.ts); `formIletisi` dili formdan alır */
 const DIL_OKUYAN = /\b(istekDili|iletiCevir|magazaDili|requestUser)\(/;
-const YARDIMCIDAN_OKUYAN = /from "@\/server\/perakende\/sayim-telefon"/;
+const YARDIMCIDAN_OKUYAN = /from "@\/server\/(?:perakende\/sayim-telefon|ai\/assistant\/service)"/;
 
 /** T11: oturum okuyan rotalarda sarılmamış işleyiciler ("dosya#METOD") */
 export function sarilmamisRotalar(root: string): string[] {

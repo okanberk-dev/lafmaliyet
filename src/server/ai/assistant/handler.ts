@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının ucu, bağımlılıkları dışarıdan verilerek (saf: oturum, veritabanı ve Claude istemcisi `deps`'ten;
  * tests/panel-asistani.test.ts sahteleriyle sınar). Gerçek bağımlılıklar src/server/ai/assistant/service.ts'te, yol
@@ -126,6 +125,7 @@ function deepRefusal(s: AssistantStatus, dil: Dil): Response {
 async function admin(deps: AssistantDeps, dil: Dil): Promise<Response | AssistantUser> {
   const user = await deps.user();
   if (!user) return json(401, { error: asistanHata(dil).oturum });
+  // yönetici-kapsamı: kapali sınırlı yöneticide user null döner (service.ts), yukarıda 401 olur
   if (user.role !== "admin" && !(user.role === "manager" && user.branchId)) return json(403, { error: asistanHata(dil).rol });
   return user;
 }
@@ -177,6 +177,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
   // sonuna veri bloğu olarak eklenir (geçmişe gitmez: tarayıcı fotoğrafı sohbette tuttukça her istekte yeniden gelir)
   let attachment = "";
   // Fiş kartları (kasadan çıkan, harcama) yöneticinin: müdürün asistanında fiş eklenmez (düğmesi de çizilmez)
+  // yönetici-kapsamı: muaf müdürün reddi
   if (parsed.data.photo && me.role !== "admin") return json(400, { error: m.fisYonetici, code: "photo" });
   if (parsed.data.photo) {
     const r = deps.receipt ? await deps.receipt(me.id, parsed.data.photo.id, parsed.data.page) : { ok: false as const, error: m.fisKapali };

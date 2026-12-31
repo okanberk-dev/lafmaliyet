@@ -1,9 +1,7 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { assistantEnabled } from "@/lib/assistant/protocol";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { todayTR } from "@/lib/reminders";
@@ -45,6 +43,7 @@ export const liveAssistantDeps: AssistantDeps = {
     if (!u || kapsamliMi(u)) return null;
     // Müdür kendi şubesiyle (AS1-6; handler şubesiz müdürü reddeder); öteki roller "staff" düzeyinde reddedilir
     if (u.role === "manager") return { id: u.id, role: "manager", branchId: u.branchId ?? null };
+    // yönetici-kapsamı: muaf sınırlı yönetici yukarıda düştü; öbür rollerin düzeyi
     return { id: u.id, role: adminLevel(u.role) };
   },
   status: (userId) => assistantStatus(userId),
@@ -52,10 +51,11 @@ export const liveAssistantDeps: AssistantDeps = {
   finish: (callId, outcome, ms) => finishAssistantCall(callId, outcome, ms),
   receipt: async (userId, photoId, page) => {
     const { scope, branches } = await ekranKapsami(page?.branch);
-    return chatReceiptBlock(userId, photoId, scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null), await istekDili());
+    return chatReceiptBlock(userId, photoId, tumuMu(scope) ? null : (branches.find((b) => b.id === scope) ?? null), await istekDili());
   },
   setup: async (page, me) => {
     // Hafıza yalnız yöneticinin (Ayarlar'ı o açar: orada görür ve siler); rolü değişenin eski kayıtları okunmaz
+    // yönetici-kapsamı: kendi hafıza kişinin kendi notları; sınırlı yönetici buraya gelmez (user)
     const hafiza = me?.role === "admin" ? memoryBlockFor(me.id) : null;
     // Müdürün kapsamı kilitli şubesi (branchScope ve withBranchScope müdürün kilidini uygular); araçları ve istemi kendi (AS1-6)
     const [branch, dil] = await Promise.all([ekranKapsami(page?.branch), istekDili()]);

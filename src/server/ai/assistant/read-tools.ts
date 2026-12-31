@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının AsilPOS ve operasyon okuma araçları (saf; veri okuyucuları dışarıdan verilir:
  * tests/asistan-okuma.test.ts; gerçekleri src/server/assistant-reads/index.ts; docs/ASISTAN.md › AsilPOS ve operasyon).
@@ -14,7 +13,7 @@
 
 import { z } from "zod";
 
-import { ALL_BRANCHES, selectedChannel, tillBranches, toplamaSubeleri, yabanciKasalar, type BranchRow } from "@/lib/branches";
+import { selectedChannel, tillBranches, toplamaSubeleri, tumuMu, yabanciKasalar, type BranchRow } from "@/lib/branches";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { dateTimeTR, type ParaBicimi } from "@/lib/format";
@@ -234,7 +233,7 @@ export function readBranches(raw: string | undefined, scope: string, rows: reado
   }
   const channel = selectedChannel(scope, rows);
   if (channel) throw new ToolInputError(CHANNEL_READ_ERROR(channel.name, list));
-  const chosen = scope !== ALL_BRANCHES ? all.find((b) => b.id === scope) : undefined;
+  const chosen = tumuMu(scope) ? undefined : all.find((b) => b.id === scope);
   return chosen ? [chosen] : list;
 }
 
@@ -243,6 +242,7 @@ const clip = (s: string, max = 200) => cleanName(s, max);
 /** Okuma yalnız yöneticinin (uç personeli zaten reddeder); isletme-tools.ts da bunu çağırır */
 export function requireAdmin(ctx: ToolContext) {
   const user = (ctx as ReadToolContext).user;
+  // yönetici-kapsamı: muaf müdürün reddi; sınırlı yöneticinin okuması şube kütüğü ve kıskaçla kendi şubelerine iner
   if (user && user.role !== "admin") throw new ToolInputError("Bu bilgi yalnız yöneticiye açıktır.");
 }
 
@@ -579,7 +579,7 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
       const { scope, rows } = await deps.branches();
       const kapali = paraKapisi("arac:asilpos_durumu", undefined, scope, rows);
       if (kapali) return kapali;
-      const chosen = scope !== ALL_BRANCHES ? rows.find((b) => b.id === scope) : undefined;
+      const chosen = tumuMu(scope) ? undefined : rows.find((b) => b.id === scope);
       if (chosen && chosen.posSource !== "asilpos") {
         return { sube: chosen.name, durum: "AsilPOS yok", ozet: `Bu şubede AsilPOS yok: ${chosen.name} ${chosen.kind === "online" ? "bir online kanal, kasası yok" : "eski kasa kullanıyor"}.` };
       }

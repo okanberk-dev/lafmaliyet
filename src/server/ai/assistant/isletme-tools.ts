@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının işletme okumaları (docs/ASISTAN-ISLEMLER.md § 5.2; saf: okuyucular dışarıdan verilir, gerçekleri
  * src/server/assistant-reads/index.ts; tests/asistan-isletme.test.ts, tests/asistan-isletme-db.test.ts). SALT OKUR:
@@ -20,7 +19,7 @@ import { z } from "zod";
 
 import { monthDays } from "@/app/panel/dashboard-daily";
 import { openPayouts, sourceLabel, statusBadge } from "@/app/panel/komisyonlar/texts";
-import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
+import { type BranchRow, tumuMu } from "@/lib/branches";
 import type { Icgoru } from "@/lib/calc/icgoruler";
 import type { FieldSource } from "@/lib/calc/types";
 import type { TillRow } from "@/lib/cash-month";
@@ -142,7 +141,7 @@ async function kapsamOf(deps: Pick<IsletmeToolDeps, "branches">, cikti: CiktiAdi
   const kapali = paraKapisi(cikti, sube, scope, rows);
   if (kapali) return { kapali };
   const subeler = readBranches(sube, scope, rows, "toplama");
-  const tumu = !sube && scope === ALL_BRANCHES;
+  const tumu = !sube && tumuMu(scope);
   return { ad: tumu ? "Tümü" : subeler[0].name, tumu, subeler, id: tumu ? null : subeler[0].id, para: tumu ? ANA_PARA_BICIMI : subeParasi(subeler[0]), adOf: (id) => rows.find((b) => b.id === id)?.name ?? KAPALI_SUBE };
 }
 

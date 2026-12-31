@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { ALL_BRANCHES, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCHES, kumeKapsami, type BranchRow } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { stockLedgerAudience } from "../src/lib/stok-defteri/gorunum";
 import { MANAGER_PROMPT, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
@@ -333,6 +333,23 @@ test("şube: müdür ve personel başka şubeyi soramaz (her araç); yönetici s
 });
 
 // ---------------------------------------------------------------- Modele gidenler
+
+test("sınırlı yöneticinin Tümü'sü (küme): şube sorulur, birleştirilmez; tek kasası olan kümede o kasa, kendi şubesi adıyla açılır", async () => {
+  const yonetici = (S: string[], ortak = false): StockAccess => ({ audience: "admin", lock: null, scope: kumeKapsami(S, ortak), branches: BRANCHES.filter((b) => S.includes(b.id)) });
+  for (const ortak of [false, true]) {
+    const calls: Calls = { ledger: [], entries: [] };
+    const r = await call(stockTools(deps(yonetici(["tuzla", "marina"], ortak), calls)), "stok_durumu");
+    assert.equal(r.isError, true);
+    // Metin yalnız kendi şubelerini sayar, küme belirteci yazılmaz
+    assert.match(r.raw, /"?Tümü"? seçili\. Kullanıcıya hangi şubeyi sorduğunu sor \(Tuzla ya da Marina\)/);
+    assert.doesNotMatch(r.raw, /kume:/);
+    assert.deepEqual(calls.ledger, []);
+  }
+  const calls: Calls = { ledger: [], entries: [] };
+  assert.equal((await call(stockTools(deps(yonetici(["online", "marina"]), calls)), "stok_durumu")).json!.sube, "Marina");
+  assert.equal((await call(stockTools(deps(yonetici(["tuzla", "marina"]), calls)), "stok_durumu", { sube: "Tuzla" })).json!.sube, "Tuzla");
+  assert.deepEqual(calls.ledger.map((c) => c.branchId), ["marina", "tuzla"]);
+});
 
 test("az veri: varsayılan yalnız azalanlar ve özet; malzeme sorusu tek kalem; personelin malzeme sorusu yalnız durum", async () => {
   const admin = stockTools(deps(accessOf("admin", "marina")));

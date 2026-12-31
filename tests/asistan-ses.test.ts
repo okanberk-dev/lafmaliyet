@@ -15,7 +15,7 @@ import { z } from "zod";
 import { activityViaLine, activityViaView, isActivityVia } from "../src/lib/activity-via";
 import { OP_NAMES } from "../src/lib/assistant/op-specs";
 import { VIEW_AREA_KEYS } from "../src/lib/branch-view";
-import type { BranchRow } from "../src/lib/branches";
+import { type BranchRow, kumeKapsami } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { paraBicimi } from "../src/lib/format";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
@@ -465,6 +465,8 @@ test("şube kapsamı: müdür yalnız kendi şubesi; başka şube, 'hepsi' ve be
   // Görünüm tercihi: tek şubede bütün alanlar şube kipi, "Tümü"de kişinin tercihi aynen
   const tercih = { odemeler: "firma", tedarikciler: "firma" } as const;
   assert.deepEqual(subeGorunumu(tercih, "hepsi"), tercih);
+  // Şubelerle sınırlı yöneticinin "Tümü"sü (küme) tek şube değildir
+  assert.deepEqual(subeGorunumu(tercih, kumeKapsami(["dogu", "bati"], false)), tercih);
   const kilit = subeGorunumu(tercih, "dogu");
   assert.deepEqual(Object.keys(kilit).sort(), [...VIEW_AREA_KEYS].sort());
   assert.ok(Object.values(kilit).every((v) => v === "sube"));
@@ -602,6 +604,11 @@ test("para birimi (P8): şilin \"5.260 Kenya şilini\" okunur, kesirsiz; bilinme
   assert.equal(sesParasi("hepsi", "Nairobi", subeler).kod, "KES");
   assert.equal(sesParasi("hepsi", "Doğu", subeler), ANA_PARA_BICIMI);
   assert.equal(sesParasi("hepsi", "Na", subeler).bilinen, false, "şilinli ve liralı aday: para birimi belirsiz");
+  // Küme "Tümü"dür: ad yoksa ana para birimi, adla sorulan şubenin para birimi
+  const kume = kumeKapsami(["dogu", "bati"], false);
+  assert.equal(sesParasi(kume, undefined, subeler), ANA_PARA_BICIMI);
+  assert.equal(sesParasi(kume, "Doğu", subeler), ANA_PARA_BICIMI);
+  assert.equal(sesParasi(kume, "Nairobi", subeler).kod, "KES");
   // Uçtan uca (gün sonu şilinli şubede açık): Batı şilinli olunca ses yanıtı şilinle okunur; Doğu ve "Tümü" Türk lirası
   const kenyali = SUBELER.map((b) => (b.id === "bati" ? { ...b, currency: "KES" } : { ...b, currency: "TRY" }));
   const tarih = { baslangic: "2026-11-01", bitis: "2026-11-02" };

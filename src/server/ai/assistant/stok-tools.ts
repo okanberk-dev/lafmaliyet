@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının stok araçları (ST1-7; tasarım docs/planlar/surekli-stok.md §11, §18 ST1-7; saf: okuyucular dışarıdan
  * verilir, gerçekleri src/server/assistant-reads/index.ts; tests/asistan-stok.test.ts). Üç SALT OKUR araç:
@@ -117,7 +116,7 @@ export function stockBranch(access: StockAccess, raw: string | undefined): Branc
   const chosen = all ? undefined : tills.find((b) => b.id === access.scope);
   if (chosen) return chosen;
   if (toplama.length === 1) return toplama[0];
-  const channel = !all && access.scope !== ALL_BRANCHES ? selectedChannel(access.scope, access.branches) : null;
+  const channel = all ? null : selectedChannel(access.scope, access.branches);
   throw new ToolInputError(
     `Stok şube başına tutulur; panelde ${channel ? `${channel.name} (online kanal)` : "Tümü"} seçili. Kullanıcıya hangi şubeyi sorduğunu sor (${toplama.map((b) => b.name).join(" ya da ")}); şubeleri birleştirme.`,
   );

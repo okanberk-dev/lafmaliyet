@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { z } from "zod";
 
-import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { ALL_BRANCHES, type BranchRow, kumeKapsami } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { createLimiter } from "../src/server/auth/rate-limit";
 import {
@@ -1424,4 +1424,9 @@ test("kapı para birimi (P6): adın tutabileceği şubeler iki çözücünün bi
   assert.equal(paraKapisiHedefi("urun_karliligi", ALL_BRANCHES, "Doğu", liste), null);
   assert.equal(paraKapisiHedefi("urun_karliligi", ALL_BRANCHES, undefined, liste), null);
   assert.equal(paraKapisiHedefi("urun_karliligi", "kenya", undefined, liste)?.hedef, "kenya");
+  // Kümede ("Tümü") ad yine sorulur: yabancı para birimli şube kapıdan kaçmaz
+  const kume = kumeKapsami(["dogu", "kenya"], false);
+  assert.equal(paraKapisiHedefi("urun_karliligi", kume, "KENYA", liste)?.hedef, "kenya");
+  assert.equal(paraKapisiHedefi("urun_karliligi", kume, "Doğu", liste), null);
+  assert.equal(paraKapisiHedefi("urun_karliligi", kume, undefined, liste), null);
 });

@@ -23,7 +23,7 @@ import {
 } from "../src/lib/asistan-ses/belge";
 import { OP_INPUTS } from "../src/lib/assistant/op-specs";
 import type { OpCard } from "../src/lib/assistant/ops";
-import type { BranchRow } from "../src/lib/branches";
+import { type BranchRow, kumeKapsami } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { createLimiter } from "../src/server/auth/rate-limit";
 import { VARSAYILAN_ASISTAN_SES_AYARI, type AsistanSesAyari } from "../src/server/asistan-ses/bayrak";
@@ -347,6 +347,11 @@ test("şube (P6): Tümü'nün tek kasa kuralı ana para birimindeki kasalarla; b
   assert.equal(w.planlanan[0].scope, "tuzla");
   // İki Türk lirası kasası + Nairobi: şube sorulur, soru Nairobi'yi saymaz
   assert.equal(belgeSubesi("hepsi", "hepsi", [...SUBELER, ke]).not, BELGE_METINLERI.subeSec);
+  // Şubelerle sınırlı yöneticinin "Tümü"sü (küme) aynı kuralla: tek kasası varsa o, birden çoksa sorulur; deneme şubesi ondan ayrı sayılmaz
+  const kanalli = [SUBELER.find((b) => b.id === "marina")!, SUBELER.find((b) => b.id === "online")!];
+  assert.equal(belgeSubesi("hepsi", kumeKapsami(["marina", "online"], false), kanalli).sube?.id, "marina");
+  assert.equal(belgeSubesi("hepsi", kumeKapsami(["tuzla", "marina"], false), SUBELER).not, BELGE_METINLERI.subeSec);
+  assert.equal(belgeSubesi(["tuzla"], kumeKapsami(["tuzla", "marina"], false), SUBELER).sube?.id, belgeSubesi(["tuzla"], "hepsi", SUBELER).sube?.id);
   // Nairobi seçili: önizleme ve iki kart 409, kapalı metin; fiş okunsa da kart planlanmaz, yanıtta rakam yok
   const n = dunya({ ekran: "nairobi" });
   n.deps.subeler = async () => [...SUBELER, ke];

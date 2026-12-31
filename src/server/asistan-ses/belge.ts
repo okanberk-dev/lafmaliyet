@@ -1,10 +1,9 @@
-// yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import { z } from "zod";
 
 import { errorTag } from "@/lib/assistant/error-tag";
 import type { OpCard } from "@/lib/assistant/ops";
 import { BELGE_GOVDE_EN_UZUN, BELGE_METINLERI, belgeDenemeFarkli, belgeDenemeNotu, belgeOnizlemesi, belgeTaslakGirdisi, type BelgeOkumasi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
-import { ALL_BRANCHES, anaParaSubesi, costBranchDefault, toplamaSubeleri, type BranchRow, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, costBranchDefault, toplamaSubeleri, tumuMu, type BranchRow, type BranchScope } from "@/lib/branches";
 import { paraKapaliMetni, yabanciKapsamKapali } from "@/lib/cikti-para";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
@@ -111,10 +110,10 @@ export function belgeSubesi(kapsam: "hepsi" | readonly string[], ekran: BranchSc
     if (kapsam.length !== 1) return { sube: null, not: BELGE_METINLERI.subeSec };
     const deneme = fiziksel(kapsam[0]);
     if (!deneme) return { sube: null, not: BELGE_METINLERI.denemeSubesiKullanilamaz };
-    if (ekran !== ALL_BRANCHES && ekran !== deneme.id) return { sube: null, not: belgeDenemeFarkli(deneme.name) };
+    if (!tumuMu(ekran) && ekran !== deneme.id) return { sube: null, not: belgeDenemeFarkli(deneme.name) };
     return { sube: deneme, not: belgeDenemeNotu(deneme.name) };
   }
-  if (ekran === ALL_BRANCHES) {
+  if (tumuMu(ekran)) {
     // Kart tutar taşır (kasadan çıkan, harcama): "Tümü"nün tek şube kuralı ana para birimindeki kasalarla (P6;
     // src/server/assistant-ops/resolve.ts › expenseBranch ile aynı). Yabancı para birimli şube "tek şube" sayılmaz
     const kasalar = toplamaSubeleri(subeler);
@@ -142,6 +141,7 @@ export async function belgeIstegi(req: Request, deps: BelgeDeps): Promise<Respon
   const izin = await oturumIzni(ayar, await deps.kullanici(ben.id), async () => (subeler = await deps.subeler()));
   if (!izin.ok) return hata(izin.status, izin.metin);
   // Dosya ekleme yalnız yöneticide (müdüre sekme açma ayrı iş)
+  // yönetici-kapsamı: kapali müdürün reddi; sınırlı yöneticiye oturum açılmaz (belge-varsayilan.ts)
   if (izin.kullanici.role !== "admin") return hata(403, BELGE_METINLERI.yonetici);
 
   const govde = await govdeOku(req);

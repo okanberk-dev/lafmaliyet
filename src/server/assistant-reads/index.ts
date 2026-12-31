@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { acikIsler, bugunKartlari, cafeLines, dayTasks, daySummary, splitTasks, type DayTask } from "@/app/panel/bugun/logic";
 import { soldOutLine } from "@/app/panel/bugun/rows-ops";
 import { featureInScope, kapsamSubeTipi } from "@/lib/branch-features";
@@ -47,6 +45,7 @@ import { loadToday } from "@/server/data/today";
 import { safe } from "@/server/data/today-safe";
 import { loadDueReminders } from "@/server/data/user-reminders";
 import { istekDili } from "@/server/dil";
+import { kiskac } from "@/server/kapsam-kosulu";
 import { seciliParaBirimi, seciliSubeTipi } from "@/server/ekran-tipi";
 import { seciliPara } from "@/server/para";
 import { getDb, schema as s } from "@/server/db";
@@ -158,7 +157,7 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   // Seçili kapsamda çıktı kapalı mı (P6): "Tümü"de kütük okunmaz; tek şubede isteğin kütüğü (currentBranches: seçim zaten okudu)
   kapali: async (cikti) => {
     const scope = await currentBranchScope();
-    if (scope === ALL_BRANCHES) return null;
+    if (tumuMu(scope)) return null;
     const rows = await currentBranches();
     const metin = yabanciKapsamKapali(cikti, scope, rows);
     return metin ? { kapsam: branchScopeLabel(scope, rows), metin } : null;
@@ -255,7 +254,8 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   cashOutInvoices: async (branchId) => {
     await tamYonetici();
     const [state, branches] = await Promise.all([loadCashOutInvoiceState(), listBranches()]);
-    return scopeCashOutInvoiceState(state, branchId ?? ALL_BRANCHES, branches).pending.map((r) => ({ date: r.date, branchId: r.branchId, amount: r.amount }));
+    // Havuz bütün işletmenindir (kıskaçsız okunur): "Tümü" kişinin kendi şubelerine iner
+    return scopeCashOutInvoiceState(state, kiskac(branchId ?? ALL_BRANCHES), branches).pending.map((r) => ({ date: r.date, branchId: r.branchId, amount: r.amount }));
   },
   // Komisyon & hakediş ekranının okuması ve kapıları (page.tsx): not, fatura no, tedarikçi ve kalem adı araca gelmez
   commission: async (branchId) => {

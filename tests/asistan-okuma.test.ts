@@ -17,7 +17,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 
 import { OP_GUIDES, searchGuides } from "../src/lib/assistant/guides";
 import { safeHref } from "../src/lib/assistant/markdown";
-import { DEFAULT_BRANCHES, ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { DEFAULT_BRANCHES, ALL_BRANCHES, kumeKapsami, type BranchRow } from "../src/lib/branches";
 import { posZSchema, type PosPayment } from "../src/lib/asilpos/day";
 import type { AsilposRejection } from "../src/lib/asilpos/status";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
@@ -345,6 +345,21 @@ test("readBranches: ad ya da kimlik, seçili fiziksel şube, 'Tümü'de bütün 
 });
 
 // ---------------------------------------------------------------- gunluk_satislar
+
+test("sınırlı yöneticinin Tümü'sü (küme): şube seçen araçların yanıtı, yalnız o şubelerden oluşan işletmenin Tümü'süyle aynı", async () => {
+  const S = ["tuzla", "marina"];
+  const rows = BRANCHES.filter((b) => S.includes(b.id));
+  const oku = async (scope: string, ad: string) => {
+    const st: FakeState = { scope, calls: [] };
+    const r = await call(toolsOf(fakeDeps(st, { branches: async () => ({ scope, rows }) })), ad);
+    return { json: r.json, calls: st.calls };
+  };
+  for (const ad of ["gun_sonu", "gunluk_satislar", "asilpos_durumu", "menu_durumu", "vardiya", "stok_tahmini"]) {
+    const hepsi = await oku(ALL_BRANCHES, ad);
+    for (const ortak of [false, true]) assert.deepEqual(await oku(kumeKapsami(S, ortak), ad), hepsi, ad);
+  }
+  assert.deepEqual(readBranches(undefined, kumeKapsami(S, false), rows, "toplama").map((b) => b.id), S);
+});
 
 test("gunluk_satislar: deneme günü sayılmaz, en çok satanlar, hafta günü, tek ürün, eşleşmeyen ad, hizmet ayrı; bugün yok", async () => {
   const st: FakeState = { scope: "marina", calls: [] };
@@ -767,6 +782,8 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/auth/dal": ["getCurrentUser"],
     "@/server/branch-scope": ["areaScope", "currentBranchScope", "currentBranches", "sharedShownFor", "staffBranchLock", "withBranchScope"],
     "@/server/branches": ["listBranches"],
+    // "Tümü"nü kişinin şubelerine indirir (saf, okuma yok)
+    "@/server/kapsam-kosulu": ["kiskac"],
     "@/server/data/daily-sales": ["dailyBranchSalesFrom", "legacyPosKeys"],
     "@/server/data/asilpos-ikram": ["loadDayAsilposIkram"],
     "@/server/data/asilpos-day-end": ["loadAsilposDayEnd", "loadAsilposZTotals"],
