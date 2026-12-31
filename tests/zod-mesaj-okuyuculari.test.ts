@@ -1,5 +1,6 @@
-// Zod iletisini `attempt()` dışında okuyan kod (docs/DIL.md › Hatalar): kişiye gösteriliyorsa `cozHata` ile kişinin
-// diline çevrilir; Türkçe kalacaksa (kasaya giden kod, yapay zekâ aracının iletisi) aşağıdaki listede nedeni yazılıdır.
+// Zod iletisini `attempt()` dışında okuyan kod (docs/DIL.md › Hatalar): kişiye gösteriliyorsa `cozHata` ya da `zodIletisi`
+// (src/lib/dil/zod-iletisi.ts) ile kişinin diline çevrilir; Türkçe kalacaksa (kasaya giden kod, yapay zekâ aracının iletisi)
+// aşağıdaki listede nedeni yazılıdır.
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -47,7 +48,7 @@ test("zod iletisini okuyan her satır çevirir ya da gerekçesiyle listededir", 
     satirlar.forEach((satir, i) => {
       if (!/issues\[0\]/.test(satir)) return;
       // Ya aynı satırda ya da hemen altındaki üç satırda çevrilir (ileti önce değişkene alınmışsa)
-      if (satirlar.slice(i, i + 4).some((x) => /\b(?:cozHata|ileti)\(/.test(x))) return;
+      if (satirlar.slice(i, i + 4).some((x) => /\b(?:cozHata|zodIletisi|ileti)\(/.test(x))) return;
       kalan[ad] = (kalan[ad] ?? 0) + 1;
     });
   }

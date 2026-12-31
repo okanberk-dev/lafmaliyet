@@ -349,7 +349,7 @@ export function NotificationsSection({
               className="mt-2 grid gap-2 @xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_auto]"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (addrInvalid) return void toast.error(m.gecerliBirEPosta);
+                if (addrInvalid) return void toast.error(m.gecerliBirEPosta); // uyari-kodsuz: form
                 start(async () => {
                   const r = await addRecipient(addr, name || null);
                   if (!r.ok) return void toast.error(r.error);

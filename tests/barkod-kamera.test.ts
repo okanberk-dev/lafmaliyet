@@ -842,12 +842,12 @@ test("ürün formunun kamera taslağı: aynı sayfa, iki dakikadan genç, tutars
 });
 
 test("tek seferlik ekranlar: Ürün bul, Ürünler araması ve ürün formu kamerayla; yanıt pencereye döner", () => {
-  // Ürün bul: kameranın okutması aramanın sözünü döndürür (pencere "Aranıyor…" der); elle ve okuyucuyla okutma bugünkü gibi
+  // Ürün bul: okutma aramanın sözünü döndürür (kamera penceresi "Aranıyor…" der; el terminalinin sesi yanıtla çalar)
   const bul = read("src/components/magaza/urun-bul-ekrani.tsx");
-  assert.match(bul, /onOkut=\{\(o\) => \(o\.kaynak === "kamera" \? okut\(o\.kod, true\) : void okut\(o\.kod\)\)\}/);
+  assert.match(bul, /onOkut=\{\(o\) => okut\(o\.kod, o\.kaynak === "kamera"\)\}/);
   assert.match(bul, /kamera=\{okuyucu\}\s+kameraOtomatik\s+kameraGorunumu=\{\{ kip: "tek" \}\}/);
   // Kameranın okuyamadığı kod (sağlaması tutmayan EAN) stok kodu diye aranmaz
-  assert.match(bul, /onHata=\{\(h\) => \(h\.kaynak !== "kamera" && h\.kod\.trim\(\) \? void okut\(h\.kod\) : undefined\)\}/);
+  assert.match(bul, /onHata=\{\(h\) => \(h\.kaynak !== "kamera" && h\.kod\.trim\(\) \? okut\(h\.kod\) : undefined\)\}/);
   assert.match(bul, /return \{ tur: "kabul", ad: r\.kart\.urun\.ad \};/);
   assert.match(bul, /const urunEkle = \{ ad: m\.urunEkle, onSec: \(\) => router\.push\(yeniUrunYolu\(kod\)\) \};/);
   assert.match(bul, /\.\.\.\(katalogYonet \? \{ eylemler: \[urunEkle\] \} : \{\}\)/, "Ürün ekle yalnız kataloğu yönetene");
@@ -893,6 +893,78 @@ test("okunamayan kod: ekranın katalogdan tanıdığı kod okutma sayılır (boz
   assert.match(ekran, /useBarkodOkuyucu\(\{[^}]*onHata: okunamadi, taniyor/);
   assert.match(ekran, /<OkunamayanKod\.Provider value=\{okunamayan\}>\s*<OkutmaKutusu /);
   assert.match(ekran, /okunamadiMetni\(h\.neden, dil\)/);
+});
+
+test("el terminali ve okuyucu: yanıtsız kalan arama süre dolunca pes ton çalar; geç gelen yanıtın sesi çalmaz", async (t) => {
+  const titresim = titresimDinle(t);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+  let coz: (d: null) => void = () => {};
+  const oku = (z: number) => sonucuBildir(isleyici.isle(EAN13, "okuyucu", z), { onOkut: () => new Promise((c) => (coz = c)), ses: false });
+  oku(0);
+  t.mock.timers.tick(KAMERA_ARAMA_EN_UZUN_MS - 1);
+  assert.deepEqual(titresim, []);
+  t.mock.timers.tick(1);
+  assert.deepEqual(titresim, [TITRESIM.hata]);
+  coz(null);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(titresim, [TITRESIM.hata]);
+  // Zamanında gelen yanıttan sonra süre ses çalmaz
+  oku(1);
+  coz(null);
+  await new Promise((r) => setImmediate(r));
+  t.mock.timers.tick(KAMERA_ARAMA_EN_UZUN_MS);
+  assert.deepEqual(titresim, [TITRESIM.hata, TITRESIM.basari]);
+});
+
+test("el terminali ve okuyucu: ses ekranın yanıtından sonra; bilinmeyen barkod pes ton, sunucuda aranan ürün yanıt gelince", async () => {
+  const titresim: unknown[] = [];
+  const eski = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", { value: { vibrate: (x: unknown) => titresim.push(x) > 0 }, configurable: true });
+  try {
+    const isleyici = new OkutmaIsleyici({ tekrarSustur: false });
+    const oku = (onOkut: Parameters<typeof sonucuBildir>[1]["onOkut"], ek: Partial<Parameters<typeof sonucuBildir>[1]> = {}, kod = EAN13) => {
+      titresim.length = 0;
+      sonucuBildir(isleyici.isle(kod, "okuyucu", 0), { onOkut, ses: false, ...ek });
+      return [...titresim];
+    };
+    const [basari, hata] = [[TITRESIM.basari], [TITRESIM.hata]];
+    // Ekran önce karar verir, ses sonra çalar
+    let sirada = -1;
+    oku(() => void (sirada = titresim.length));
+    assert.equal(sirada, 0, "ekran sesten önce");
+    assert.deepEqual(oku(() => {}), basari, "yanıt vermeyen ekran bugünkü gibi");
+    assert.deepEqual(oku(() => null), basari);
+    assert.deepEqual(oku(() => ({ tur: "kabul", ad: "Tray" })), basari);
+    assert.deepEqual(oku(() => ({ tur: "uyari", metin: "katalogda yok" })), hata, "sayıldı ama katalogda yok");
+    assert.deepEqual(oku(() => "Metreyle satılıyor"), hata);
+    // Söz: yanıt gelene kadar ses yok
+    for (const [soz, beklenen] of [
+      [() => Promise.resolve({ tur: "kabul" as const }), basari],
+      [() => Promise.resolve({ tur: "ret" as const, metin: "yok" }), hata],
+      [() => Promise.reject(new Error("ağ")), hata],
+    ] as const) {
+      assert.deepEqual(oku(soz), [], "yanıt beklenirken ses yok");
+      await new Promise((r) => setTimeout(r, 1));
+      assert.deepEqual(titresim, beklenen);
+    }
+    // Okutma yazmayan ekranda pes ton beklemeden, bir kez
+    assert.deepEqual(oku(() => Promise.resolve({ tur: "ret" as const, metin: "önce bölüm" }), { almaz: () => true }), hata);
+    await new Promise((r) => setTimeout(r, 1));
+    assert.deepEqual(titresim, hata, "ikinci ses yok");
+    // Okunamayan kod: ekran stok kodu diye bulduysa başarı, yanıt vermediyse pes ton
+    assert.deepEqual(oku(() => {}, { onHata: () => {} }, EAN13_BOZUK), hata);
+    assert.deepEqual(oku(() => {}, {}, EAN13_BOZUK), hata);
+    assert.deepEqual(oku(() => {}, { onHata: () => Promise.resolve({ tur: "kabul" as const }) }, EAN13_BOZUK), []);
+    await new Promise((r) => setTimeout(r, 1));
+    assert.deepEqual(titresim, basari, "stok koduyla bulundu");
+  } finally {
+    if (eski) Object.defineProperty(globalThis, "navigator", eski);
+  }
+  // Ürünü sunucuda arayan ekranlar yanıtını okuyucuya da verir
+  const [bul, arama, arasi, duzelt] = ["urun-bul-ekrani", "urun-arama", "bolumler-arasi", "barkod-duzelt-penceresi"].map((x) => read(`src/components/magaza/${x}.tsx`));
+  for (const kaynak of [bul, arama, arasi, duzelt]) assert.doesNotMatch(kaynak, /void (?:okut|ara)\([oh]\.kod\)/);
+  assert.doesNotMatch(arasi, /okutmaGeriBildirimi/, "sonradan ayrı ses yok");
 });
 
 test("kamera penceresinde deponun bölümü: yalnız ekran verince çizilir; liste açıkken okutma durur, kapanınca sürer", () => {

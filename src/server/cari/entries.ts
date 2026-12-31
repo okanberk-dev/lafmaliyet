@@ -20,7 +20,7 @@ import {
   type CostMode,
   type OpenItem,
 } from "@/lib/cari/account";
-import { EPS, round2, type CariMethod } from "@/lib/cari/balance";
+import { EPS, round2, takibiBaslamis, type CariMethod } from "@/lib/cari/balance";
 import { candidateOf, linkCandidates } from "@/lib/cari/match";
 import { missingPastConfirm, pastMonthEffects, type MonthEffect } from "@/lib/cari/months";
 import { businessDate } from "@/lib/cash-report";
@@ -38,7 +38,7 @@ import { toDebt } from "@/server/data/cari";
 import { currentBranchScope, currentExpenseBranch } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { ANA_PARA_BIRIMI } from "@/lib/sube-tipi";
-import { schema as s } from "@/server/db";
+import { type DB, schema as s } from "@/server/db";
 import { readInvoiceCategories } from "@/server/invoice-categories";
 import { paraKaydiKilidi } from "@/server/para";
 import { getPhoto, keepPhoto, releasePhoto } from "@/server/storage/photos";
@@ -140,6 +140,12 @@ export async function lockAccount(tx: Tx, cardId: number, termDays: number): Pro
     .where(and(eq(s.supplierEntries.supplierId, cardId), eq(s.supplierEntries.kind, "borc")))
     .orderBy(asc(s.supplierEntries.id))
     .for("update");
+  return { invoiceIds, invoices, debts, items: await accountItems(tx, cardId, invoices, debts, termDays) };
+}
+
+/** Okunmuş faturalar ve borçlardan kartın açık kalemleri (lockAccount'un kuralı; kilitsiz okuma da aynısını kullanır) */
+async function accountItems(tx: DB | Tx, cardId: number, invoices: LockedAccount["invoices"], debts: EntryRow[], termDays: number): Promise<OpenItem[]> {
+  const invoiceIds = invoices.map((i) => i.id);
   const allocations = debts.length ? (await tx.select().from(s.supplierAllocations).where(inArray(s.supplierAllocations.debtId, debts.map((d) => d.id)))).map(toAllocation) : [];
   // Başka kartın bu faturalara bağlı borçları da "bağlı fatura" sayılır (aday olmaz)
   const others = invoiceIds.length ? await tx.select().from(s.supplierEntries).where(and(inArray(s.supplierEntries.invoiceId, invoiceIds), ne(s.supplierEntries.supplierId, cardId))) : [];
@@ -150,9 +156,35 @@ export async function lockAccount(tx: Tx, cardId: number, termDays: number): Pro
     invoices.map(candidateOf),
   );
   const quiet = new Set(strong.map((c) => c.invoiceId));
-  const items = openItems({ invoices, debts: cariDebts, allocations }, termDays).map((it) => (it.kind === "invoice" && quiet.has(it.id) ? { ...it, quiet: "link" as const } : it));
-  return { invoiceIds, invoices, debts, items };
+  return openItems({ invoices, debts: cariDebts, allocations }, termDays).map((it) => (it.kind === "invoice" && quiet.has(it.id) ? { ...it, quiet: "link" as const } : it));
 }
+
+/**
+ * Kartın açık kalemleri kilitsiz (asistanın onay kartı): yazımın kilit altında bulacağıyla aynı kural, hiçbir şey yazılmaz.
+ * `odeme`: ödeme yazımı saymadan önce takibi başlatır (startTracking); takipsiz fatura o başlangıcın kalanıyla okunur
+ */
+export async function readAccountItems(db: DB | Tx, cardId: number, termDays: number, odeme = false): Promise<OpenItem[]> {
+  const invoiceIds = await cardInvoiceIds(db, cardId);
+  const [invoices, debts] = await Promise.all([
+    // para-kapsamı: cari işletme genelidir, Türk lirası (P3); kartın kendi faturaları kimliğiyle
+    invoiceIds.length ? db.select().from(s.invoices).where(inArray(s.invoices.id, invoiceIds)).orderBy(asc(s.invoices.id)) : [],
+    db
+      .select()
+      .from(s.supplierEntries)
+      .where(and(eq(s.supplierEntries.supplierId, cardId), eq(s.supplierEntries.kind, "borc")))
+      .orderBy(asc(s.supplierEntries.id)),
+  ]);
+  return accountItems(db, cardId, odeme ? invoices.map((i) => takibiBaslamis(i)) : invoices, debts, termDays);
+}
+
+/** "En eski borçtan" dağıtımı: güçlü fatura adayı atlanır */
+export const autoAllocation = (items: readonly OpenItem[], amount: number) => allocateFifo(items.filter((i) => i.quiet !== "link"), amount);
+
+/** Hesaptaki paradan borca düşen pay: para önce daha erken vadeli kalemlere sayılır (Ödemeler'deki satırın gösterdiği mahsup) */
+export const creditShare = (items: readonly OpenItem[], credit: number, debtId: number, room: number): number => {
+  const net = netCredit(items, credit);
+  return round2(Math.min(room, [...net.items, ...net.covered].find((i) => i.kind === "debt" && i.id === debtId)?.credited ?? 0));
+};
 
 /** Borca sayılan toplam */
 async function debtAllocated(tx: Tx, debtId: number): Promise<number> {
@@ -203,6 +235,15 @@ export interface PaymentWrite {
   photoId: number | null;
 }
 
+/** Onay kartının gösterdiği dağıtım: ödemenin sayılacağı kalemler (sırasıyla) ve hesapta kalacak kısım */
+export interface BeklenenDagitim {
+  satirlar: { tur: "invoice" | "debt"; id: number; tutar: number }[];
+  hesapta: number;
+}
+
+export const ayniDagitim = (a: BeklenenDagitim, b: BeklenenDagitim) =>
+  Math.abs(a.hesapta - b.hesapta) < 0.005 && a.satirlar.length === b.satirlar.length && a.satirlar.every((x, i) => x.tur === b.satirlar[i].tur && x.id === b.satirlar[i].id && Math.abs(x.tutar - b.satirlar[i].tutar) < 0.005);
+
 export interface PaymentResult {
   id: number;
   created: boolean;
@@ -220,9 +261,9 @@ export interface PaymentResult {
  * tekrar çağrılması zararsız). Kasadan ödeme her zaman bir Kasa satırıdır: o günün işlenmemiş Teslim satırı ya da
  * yeni Teslim satırı (Kime: kartın adı; gider yazmaz). Düzeltmede tutar sayılan toplamdan aşağı inemez; Kasadan
  * ödemenin günü ve tutarı satırına da geçer; Kasadan'dan çıkınca ödemenin açtığı satır silinir, var olan satır
- * işlenmemişe döner.
+ * işlenmemişe döner. `beklenen` (asistanın onay kartı): kartın gösterdiği dağıtım kilit altında tutmazsa hiçbir şey yazılmaz.
  */
-export async function writePayment(tx: Tx, me: Actor, card: Card, input: PaymentWrite, termDays: number): Promise<PaymentResult> {
+export async function writePayment(tx: Tx, me: Actor, card: Card, input: PaymentWrite, termDays: number, beklenen?: BeklenenDagitim): Promise<PaymentResult> {
   let cur: EntryRow | null = null;
   let counted = 0;
   if (input.id) {
@@ -314,7 +355,12 @@ export async function writePayment(tx: Tx, me: Actor, card: Card, input: Payment
   let items: OpenItem[] = [];
   if (!cur && input.allocation.mode !== "none") {
     items = (await lockAccount(tx, card.id, termDays)).items;
-    if (input.allocation.mode === "auto") lines = allocateFifo(items.filter((i) => i.quiet !== "link"), amount).lines;
+    if (input.allocation.mode === "auto") {
+      const auto = autoAllocation(items, amount);
+      if (beklenen && !ayniDagitim({ satirlar: auto.lines.map((l) => ({ tur: l.kind, id: l.id, tutar: l.amount })), hesapta: round2(auto.left) }, beklenen))
+        throw new UserError(dilli(kararHata, (m) => m.alimHesabiDegisti));
+      lines = auto.lines;
+    }
     else {
       const secilen = input.allocation.lines;
       const acik = items;
@@ -380,7 +426,18 @@ export interface DebtWrite {
    * geneli)
    */
   expenseBranch?: string | null;
+  /** Yeni borçta (asistanın onay kartı): kart açılırken aynı gün ve tutarda kaç alım vardı; kilit altında tutmazsa yazılmaz */
+  ayniAlim?: number;
 }
+
+/** Tedarikçinin aynı gün ve tutardaki alımları */
+export const ayniAlimSayisi = async (db: DB | Tx, cardId: number, date: string, amount: number): Promise<number> =>
+  (
+    await db
+      .select({ amount: s.supplierEntries.amount })
+      .from(s.supplierEntries)
+      .where(and(eq(s.supplierEntries.supplierId, cardId), eq(s.supplierEntries.kind, "borc"), eq(s.supplierEntries.date, date)))
+  ).filter((r) => Math.abs(r.amount - amount) < 0.005).length;
 
 export interface DebtResult {
   id: number;
@@ -404,12 +461,13 @@ export interface DebtResult {
  */
 export async function writeDebt(tx: Tx, me: Actor, card: Card, input: DebtWrite, termDays: number): Promise<DebtResult> {
   let cur: EntryRow | null = null;
+  if (!input.id && input.ayniAlim !== undefined && (await ayniAlimSayisi(tx, card.id, input.date, input.amount)) !== input.ayniAlim) throw new UserError(dilli(kararHata, (m) => m.alimHesabiDegisti));
   if (input.id) {
     [cur] = await tx.select().from(s.supplierEntries).where(eq(s.supplierEntries.id, input.id)).for("update").limit(1);
     if (!cur || cur.kind !== "borc" || cur.supplierId !== card.id) throw new UserError(GONE);
-    if (cur.invoiceId !== null) throw new UserError("Faturaya bağlı; önce bağı kaldırın");
+    if (cur.invoiceId !== null) throw new UserError(dilli(kararHata, (m) => m.alimFaturayaBagli));
     const counted = await debtAllocated(tx, cur.id);
-    if (input.amount < counted - EPS) throw new UserError(`Bu alıma ${tl(counted, 2)} ödeme sayılmış; tutar bundan az olamaz`);
+    if (input.amount < counted - EPS) throw new UserError(ikiDilde((dil) => kararHata(dil).alimaSayilandanAz(bicim(dil).tl(counted, 2))));
   }
   const amount = round2(input.amount);
   const description = input.description.trim();
@@ -426,14 +484,14 @@ export async function writeDebt(tx: Tx, me: Actor, card: Card, input: DebtWrite,
   const [owned] = cur ? await tx.select().from(s.expenseEntries).where(eq(s.expenseEntries.supplierEntryId, cur.id)).for("update").limit(1) : [];
   let adopt: ExpenseRow | null = null;
   if (input.costMode === "mevcut") {
-    if (!input.adoptExpenseId) throw new UserError("Harcama kaydını seçin");
+    if (!input.adoptExpenseId) throw new UserError(dilli(kararHata, (m) => m.harcamaSecin));
     [adopt] = await tx.select().from(s.expenseEntries).where(eq(s.expenseEntries.id, input.adoptExpenseId)).for("update").limit(1);
-    if (!adopt) throw new UserError("Harcama kaydı bulunamadı; silinmiş olabilir. Sayfayı yenileyin.");
-    if (adopt.supplierEntryId !== null && adopt.supplierEntryId !== cur?.id) throw new UserError("Bu harcama kaydı başka bir borca bağlı");
-    if (adopt.cashOutId !== null) throw new UserError("Kasadan yazılan harcama peşin alımdır; borca bağlanamaz");
+    if (!adopt) throw new UserError(dilli(kararHata, (m) => m.harcamaGitmis));
+    if (adopt.supplierEntryId !== null && adopt.supplierEntryId !== cur?.id) throw new UserError(dilli(kararHata, (m) => m.harcamaBaskaBorcta));
+    if (adopt.cashOutId !== null) throw new UserError(dilli(kararHata, (m) => m.harcamaPesin));
     // AsilPOS'ta şirket kartıyla girilen harcama kartla ödenmiştir; tutarı ve günü kasanındır (card-expenses.ts)
-    if (adopt.asilposId !== null) throw new UserError("AsilPOS'ta şirket kartıyla girilen harcama ödenmiştir; borca bağlanamaz");
-    if (Math.abs(daysBetween(input.date, adopt.date)) > 31) throw new UserError("Harcama kaydı alım gününden en çok 31 gün uzakta olabilir");
+    if (adopt.asilposId !== null) throw new UserError(dilli(kararHata, (m) => m.harcamaKartla));
+    if (Math.abs(daysBetween(input.date, adopt.date)) > 31) throw new UserError(dilli(kararHata, (m) => m.harcamaUzak));
   }
 
   // Gider kaydının değişimleri (sıra önemli: borcun kaydı tekil, eskisi önce bırakılır)
@@ -899,9 +957,17 @@ export async function applyCredit(tx: Tx, me: Actor, card: Card, termDays: numbe
   return { allocationIds: r.allocationIds, total: r.total, lines: [...r.used].map(([k, amount]) => ({ label: byKey.get(k)?.label ?? "", amount })) };
 }
 
+/** Onay kartının gösterdiği ödeme: alımın kalanı, hesaptan sayılacak pay ve kartın ödeme şekli */
+export interface BeklenenOdeme {
+  kalan: number;
+  hesaptan: number;
+  sekil: CariMethod;
+}
+
 /**
  * Ödemeler'deki "Ödendi" (cari kalem): hesaptaki para önce borca sayılır, kalan için ödeme kaydı açılır (bugün, kartın
- * ödeme şekli; "Nakit" kasa dışı elden) ve borca sayılır. Kart çağıranda kilitli.
+ * ödeme şekli; "Nakit" kasa dışı elden) ve borca sayılır. Kart çağıranda kilitli. `beklenen` (asistanın onay kartı):
+ * kartın gösterdiği kalan, hesaptan sayılacak pay ve ödeme şekli kilit altında tutmazsa hiçbir şey yazılmaz.
  */
 export async function payDebtTx(
   tx: Tx,
@@ -910,6 +976,7 @@ export async function payDebtTx(
   debtId: number,
   method: CariMethod,
   termDays: number,
+  beklenen?: BeklenenOdeme,
 ): Promise<{ credited: number; creditAllocationIds: number[]; payment: PaymentResult | null; label: string; amount: number }> {
   // Kilit sırası (K24): kartın faturaları ve borçları, sonra bu borç
   const { items } = await lockAccount(tx, card.id, termDays);
@@ -918,11 +985,11 @@ export async function payDebtTx(
   if (d.invoiceId !== null) throw new UserError(dilli(kararHata, (m) => m.alimBirFaturada));
   const room = round2(d.amount - (await debtAllocated(tx, d.id)));
   if (room <= EPS) throw new UserError(dilli(kararHata, (m) => m.alimOdenmis));
-  // Hesaptaki paradan yalnız bu kaleme düşen pay (Ödemeler'deki satırın gösterdiği mahsup: para önce daha erken
-  // vadeli kalemlere düşer); ödeme kaydı satırda görünen kalan kadar açılır
+  // Hesaptaki paradan yalnız bu kaleme düşen pay (creditShare); ödeme kaydı satırda görünen kalan kadar açılır
   const credit = round2((await paymentCredits(tx, card.id)).reduce((a, p) => a + p.credit, 0));
-  const net = netCredit(items, credit);
-  const share = round2(Math.min(room, [...net.items, ...net.covered].find((i) => i.kind === "debt" && i.id === d.id)?.credited ?? 0));
+  const share = creditShare(items, credit, d.id, room);
+  if (beklenen && (Math.abs(beklenen.kalan - room) > EPS || Math.abs(beklenen.hesaptan - (share > EPS ? share : 0)) > EPS || beklenen.sekil !== method))
+    throw new UserError(dilli(kararHata, (m) => m.alimHesabiDegisti));
   const spent = share > EPS ? await spendCredit(tx, card.id, [{ kind: "debt", id: d.id, room: share }], me.name) : { total: 0, allocationIds: [] as number[] };
   const credited = spent.total;
   const rest = round2(room - credited);

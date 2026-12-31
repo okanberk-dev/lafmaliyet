@@ -17,10 +17,13 @@ import { supplierMatchKey } from "../../faturalar/rules";
 import { compareOpenItems, debtLabel, debtRemaining, invoiceLabel, showsCredit } from "@/lib/cari/account";
 import { defaultCostMode } from "@/lib/cari/match";
 import { businessDate } from "@/lib/cash-report";
+import { epostaMarkasiOf } from "@/lib/eposta-marka";
 import { dateTR, num, tl } from "@/lib/format";
+import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { requireAdmin } from "@/server/auth/dal";
 import { areaScope, currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
+import { getDb } from "@/server/db";
 import { hideSharedCariRecords } from "@/lib/cari/branch-account";
 import { loadSupplierCari } from "@/server/data/cari";
 import { loadSupplierLedger } from "@/server/data/suppliers";
@@ -100,6 +103,8 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
   const nameKeys = new Set((g.names.length ? g.names : [g.name]).map(supplierMatchKey));
   const ignoreRule = rules.find((r) => nameKeys.has(r.supplierKey))?.reason ?? null;
   const shownIds = new Set(shownInvoices.map((i) => i.id));
+  // Cari firmanındır, ekstreyi işletme imzalar; sayfa yalnız bir mağazanın kayıtlarını gösterirken mağazanın kendi adı (fişindeki)
+  const ekstreImzasi = noteOnly && epostaMarkasiOf(branches, area) === "asil" ? ((await kasaKimligi(getDb(), area))?.isletme ?? branches.find((b) => b.id === area)?.name) : undefined;
   const data = noteOnly ? hideSharedCariRecords(loaded, shownIds, area) : loaded;
   const documents: Record<number, DocumentMeta[]> = {};
   for (const d of docs) (documents[d.invoiceId] ??= []).push(d);
@@ -214,6 +219,7 @@ async function SupplierContent({ params }: { params: PageProps<"/panel/tedarikci
     kasa: tillRowsInScope(data.kasa, scope, branches),
     foreign: data.foreign,
     foreignIn: data.foreignIn,
+    ekstreImzasi,
     drift: data.drift.length,
     expenses: data.expenses,
     categories: data.categories,

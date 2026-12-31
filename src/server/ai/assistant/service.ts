@@ -5,6 +5,7 @@ import "server-only";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import { ALL_BRANCHES } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
+import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { todayTR } from "@/lib/reminders";
 import { adminLevel } from "@/lib/roles";
 import { getCurrentUser } from "@/server/auth/dal";
@@ -62,8 +63,9 @@ export const liveAssistantDeps: AssistantDeps = {
     const now = new Date();
     return {
       client: assistantClient(),
-      // Yanıt soranın dilinde; bilgi tabanı ve araç sonuçları Türkçe (docs/ASISTAN.md › Yanıtın dili)
-      system: sistemIstemi(manager ? "manager" : "admin", dil),
+      // Yanıt soranın dilinde; bilgi tabanı ve araç sonuçları Türkçe (docs/ASISTAN.md › Yanıtın dili). Mağazanın müdüründe
+      // istem kafeyi anmaz (docs/DIL.md › Panelin adı)
+      system: sistemIstemi(manager ? "manager" : "admin", dil, hesapMarkasiOf(branch.branches, { branchId: me?.branchId })),
       tools: manager ? MANAGER_TOOLS : ASSISTANT_TOOLS,
       toolCtx: { base: "", now },
       context: contextBlock({ today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.label }),

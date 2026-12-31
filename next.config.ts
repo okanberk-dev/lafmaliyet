@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 import { cspEnforced, sayfaCspKurallari } from "./src/lib/csp";
+import { PANEL_VERSION, panelCommit } from "./src/lib/version";
 import { panelYonetimYonlendirmesi } from "./src/lib/yonetim-host";
 
 /** Panelin tek adresi; Vercel'in proje adresi (lafmaliyet.vercel.app) buraya yönlenir */
@@ -72,6 +73,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Açık sekmenin sürümü: derlemede tarayıcı koduna gömülür, "Kopyala"nın metnine yazılır (src/lib/uyari/baglam.ts). Sunucudan
+  // sorulmaz: güncellemeden önce açılmış sekme kendi eski sürümünü söyler
+  env: { SEKME_SURUMU: PANEL_VERSION, SEKME_COMMIT: panelCommit(process.env) },
   // Derleme yalnız uygulamanın dosyalarını denetler: testler ve betiklerle birlikte denetim Node'un varsayılan bellek sınırını
   // aşıyordu. Onları CI'ın "Tip denetimi" adımı denetler (tsconfig.json: bütün depo)
   typescript: { tsconfigPath: "tsconfig.build.json" },

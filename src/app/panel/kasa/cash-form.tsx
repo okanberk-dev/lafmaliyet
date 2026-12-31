@@ -979,8 +979,8 @@ export function CashForm({
   // Yazarkasa bölümünde eski banka POS fotoğrafları da görünür (geçiş, docs/planlar/okc-z.md D2: yeniden okunursa kasa-okc olur)
   const savedOf = (k: CashPhotoKind) => saved?.photos.filter((p) => p.kind === k || (k === "kasa-okc" && p.kind === "kasa-pos")) ?? [];
   async function pick(kind: CashPhotoKind, file: File) {
-    if (savedCount + photos.length >= MAX_REPORT_PHOTOS) return void toast.error(soz.cashForm.birRaporaEnCok(MAX_REPORT_PHOTOS));
-    if (kind === "kasa-okc" && savedOf("kasa-okc").length + photosOf("kasa-okc").length >= MAX_OKC_PHOTOS) return void toast.error(okcPhotosText(dil));
+    if (savedCount + photos.length >= MAX_REPORT_PHOTOS) return void toast.error(soz.cashForm.birRaporaEnCok(MAX_REPORT_PHOTOS)); // uyari-kodsuz: form
+    if (kind === "kasa-okc" && savedOf("kasa-okc").length + photosOf("kasa-okc").length >= MAX_OKC_PHOTOS) return void toast.error(okcPhotosText(dil)); // uyari-kodsuz: form
     const up = kind === "kasa-z" ? zUp : okcUp;
     // Uzun fiş birleştirilemezse parçalar ayrı fotoğraf: bölümün ve raporun kalan yeri kadar
     const left = MAX_REPORT_PHOTOS - savedCount - photos.length;
@@ -991,7 +991,7 @@ export function CashForm({
 
   async function reread(p: FormPhoto, kind: CashPhotoKind) {
     // Öteki bölümden Banka POS Z bölümüne geçen fotoğraf da bölümün sınırına sayılır (gönderimde reddedilmesin)
-    if (kind === "kasa-okc" && p.kind !== "kasa-okc" && savedOf("kasa-okc").length + photosOf("kasa-okc").length >= MAX_OKC_PHOTOS) return void toast.error(okcPhotosText(dil));
+    if (kind === "kasa-okc" && p.kind !== "kasa-okc" && savedOf("kasa-okc").length + photosOf("kasa-okc").length >= MAX_OKC_PHOTOS) return void toast.error(okcPhotosText(dil)); // uyari-kodsuz: form
     // Yazarkasa ve eski banka POS (geçiş, D2) aynı bölümün yükleyicisinde
     const up = kind === "kasa-z" ? zUp : okcUp;
     const res = await up.reread(p.id, kind, date);
@@ -1109,7 +1109,7 @@ export function CashForm({
       const first = Object.keys(errs)[0] as Key | undefined;
       const name = first ? FIELD_NAMES(soz)[first] : undefined;
       const message = first ? errs[first] : undefined;
-      toast.error(soz.cashForm.eksikYaDaHatali, { description: name && message && !message.startsWith(name) ? `${name}: ${message}` : message });
+      toast.error(soz.cashForm.eksikYaDaHatali, { description: name && message && !message.startsWith(name) ? `${name}: ${message}` : message }); // uyari-kodsuz: form
       // Telefonda düğme formun altında (ya da çubukta): hatalı ilk alana gidilir (yoksa uyarı ekranın dışında kalır)
       goToField(first ? document.getElementById(fid(first)) : null);
       return;
@@ -1118,14 +1118,14 @@ export function CashForm({
     // (sunucu da aynı kuralla). Geç raporda formda günün satırları yok: kararı sunucu verir
     if (staffOutNoteMissing(fields)) {
       flushSync(() => setErrors((x) => ({ ...x, cashOutNote: cashOutNoteRequired(dil) })));
-      toast.error(cashOutNoteRequired(dil));
+      toast.error(cashOutNoteRequired(dil)); // uyari-kodsuz: form
       goToField(document.getElementById(fid("cashOutNote")));
       return;
     }
     // Kör sayım: sayım kilitlenmeden rapor gönderilmez (sunucu da reddeder)
     if (awaitingLock) {
       flushSync(() => setErrors((x) => ({ ...x, countedCash: blindCountText(dil).lockFirst })));
-      toast.error(blindCountText(dil).lockFirst);
+      toast.error(blindCountText(dil).lockFirst); // uyari-kodsuz: form
       return goToField(document.getElementById(fid("countedCash")));
     }
     // Sayımdan sonra teslimin "Kime"si (Teslim defteri; sunucu da aynı kuralla): yeni raporda ya da tutar değiştiyse
@@ -1133,12 +1133,12 @@ export function CashForm({
     if (kimeShown && handedToMissing({ handedOver: fields.handedOver, to: kime ? soz.cashForm.secildi : null, prev: report ? { handedOver: report.handedOver, handedTo: report.handedToName } : null })) {
       const msg = handChoice === "ad" ? handoverText(dil).nameMissing : handoverText(dil).required;
       flushSync(() => setHandError(msg));
-      toast.error(msg);
+      toast.error(msg); // uyari-kodsuz: form
       return goToField(document.getElementById(fid(handChoice === "ad" ? "handName" : "handChoice")));
     }
     if (review) {
       if (openingNeedsNote({ check: carryCheck(date, fields.openingCash, carry), openingCash: fields.openingCash, prevOpening: null, note: fields.note })) {
-        toast.error(soz.cashForm.acilisOncekiGununDevrinden);
+        toast.error(soz.cashForm.acilisOncekiGununDevrinden); // uyari-kodsuz: form
         document.getElementById(fid("note"))?.focus();
         return;
       }
@@ -1151,18 +1151,18 @@ export function CashForm({
       if (!fields.zNo) {
         // AsilPOS gününde Z no AsilPOS'unkidir (yazarkasa Z'sinin numarası değil; Z AsilPOS'ta 1'den başlar)
         setErrors((x) => ({ ...x, zNo: asilposMode ? soz.cashForm.asilposZNoGerekli : soz.cashForm.zNoGerekliZ }));
-        toast.error(asilposMode ? soz.cashForm.asilposZNoGerekli2 : soz.cashForm.zNoGerekli);
+        toast.error(asilposMode ? soz.cashForm.asilposZNoGerekli2 : soz.cashForm.zNoGerekli); // uyari-kodsuz: form
         return focus(fid("zNo"));
       }
       // Kanıt: ModPOS gününde Z raporunun fotoğrafı; AsilPOS gününde AsilPOS'un gün sonu, gelmediyse yazarkasa Z'sinin
       // fotoğrafı (sunucu da aynı kuralla: src/server/cash/late.ts)
       if (turkiyeCihazi) {
         if (!asilposMode && !photos.some((p) => p.kind === "kasa-z")) {
-          toast.error(soz.cashForm.zRaporununFotografiniEkleyin, { description: soz.cashForm.gecRaporZRaporunun });
+          toast.error(soz.cashForm.zRaporununFotografiniEkleyin, { description: soz.cashForm.gecRaporZRaporunun }); // uyari-kodsuz: form
           return document.getElementById(fid("z-photos"))?.scrollIntoView({ block: "center" });
         }
         if (asilposMode && !asilpos && !photos.some((p) => p.kind === "kasa-okc")) {
-          toast.error(soz.cashForm.yazarkasaBankaPosZ, { description: soz.cashForm.asilposBuGununSonu });
+          toast.error(soz.cashForm.yazarkasaBankaPosZ, { description: soz.cashForm.asilposBuGununSonu }); // uyari-kodsuz: form
           return document.getElementById(fid("okc-photos"))?.scrollIntoView({ block: "center" });
         }
       }
@@ -1181,7 +1181,7 @@ export function CashForm({
         return focus(fid("handedTo"));
       }
       if (openingNeedsNote({ check: carryCheck(date, fields.openingCash, carry), openingCash: fields.openingCash, prevOpening: null, note: fields.note })) {
-        toast.error(soz.cashForm.acilisOncekiGununDevrinden);
+        toast.error(soz.cashForm.acilisOncekiGununDevrinden); // uyari-kodsuz: form
         return focus(fid("note"));
       }
       start(async () => {
@@ -1228,7 +1228,7 @@ export function CashForm({
     }
     // Açılış önceki devirle tutmuyorsa nedeni nota (sunucu da reddeder; burada not alanına gidilir)
     if (openingNeedsNote({ check: carryCheck(date, fields.openingCash, carry), openingCash: fields.openingCash, prevOpening: report?.openingCash ?? null, note: fields.note })) {
-      toast.error(soz.cashForm.acilisOncekiGununDevrinden);
+      toast.error(soz.cashForm.acilisOncekiGununDevrinden); // uyari-kodsuz: form
       document.getElementById(fid("note"))?.focus();
       return;
     }

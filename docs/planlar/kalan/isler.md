@@ -33,39 +33,18 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T24 → T25 → T34 → T37.
+Tasks that share files go one after the other: T25 → T34 → T37.
 Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
 
 ## 1. Tasks
 
-### T24 `asistan-odeme-ve-cari-kartlari`, part 2 (PANEL, large, risk high)
-**Already done (panel 0.187.0):** the reminder, due-date, invoice and till-purchase cards (`src/server/assistant-ops/odemeler.ts`, `src/lib/assistant/odeme-kart-metin.ts`, tests `asistan-odeme-kartlari*`). Copy their shape: what the card saw is checked under a row lock inside the write, undo compares the whole record, the tools of one family share one `is` field because the tool list has a size limit (docs/ASISTAN-ISLEMLER.md § 6).
-**Files.** docs/ASISTAN-ISLEMLER.md § 2.5 (rows marked "henüz yok"), `src/lib/assistant/op-specs.ts`, `src/server/assistant-ops/*`.
-**Behaviour.** The missing supplier-account cards: `tedarikci_borcu_ekle`, `faturasiz_alim_odendi`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `faturasiz_alim_bekle`, `aday_fatura_ayri_alim`, `kasa_satiri_ayri_tut`; each with old and new value, a staleness check on confirmation and one-hour undo. The supplier payment card also lists the open items it is expected to close. Money cards ask twice where the catalogue says high risk.
-**Tests first.** Per card: plan, stale confirmation, undo, other branch refused, delete branch unreachable, two people at once.
-**Risk and migration.** Money records; independent review. No migration.
-
-### T25 `asistan-urun-kartlari` (PANEL, large, risk medium)
-**Files.** Same as T24; catalogue rows :636-657.
-**Behaviour.** The missing product, ingredient, price-suggestion and invoice-link cards (`urun_kapali_tut`, `zam_uyarisini_kapat`, `urun_ac`, `kasaya_islendi`, `hammadde_*`, `fiyat_*`, `fatura_okut`, `parasut_hammadde_degil`) with the limits in the table. The remaining cards (:707-758) are a later part of the same shape: cash plan and fixed cost first, checklists and karaoke next, view cards last.
-**Tests first.** As T24. No migration.
-
-### T31 `panel-metin-kucukler` (PANEL, medium, risk low)
-Small independent corrections in one PR:
-1. The cafe's name is written into prompts and account mails: `invoice-reading.ts:136`, `product-match-ai.ts:200`, `ai/assistant/prompt.ts:100,179`, `hesap-eposta-metin.ts:150,223,254`, `email-kit.ts`. Use the branch's or business's own name; for the two cafes the text stays byte-identical.
-2. `src/app/not-found.tsx` always shows the old mark.
-3. `src/components/magaza/toplu-islem.tsx`: hint to the till's label screen after a bulk price change ([etiket.md](etiket.md), P2). After T13 the list is called "Fiyatı değişenler".
-4. The old address `/panel/tahmin` redirects [verify].
-5. Month-end card says for how many days a report is missing [verify].
-6. The weekly mail result shows a foreign branch's error (`src/server/weekly/send.ts:239-313`) [verify].
-7. `LARGE_RECEIPT` in `src/lib/photo-read/receipt.ts:64,177` is a lira figure: use a limit by currency.
-8. The scanner gives the low tone for an unknown barcode (`src/components/barkod/geri-bildirim.ts:64`): ask the screen before the tone. Try the scan screens with a simulated handheld (fast key presses ending in Enter) before and after.
-9. `src/lib/dil/taslak-sayi.ts` (`cevir`): a number that can be read two ways in English ("1.234") keeps its text when the reader switches to
-   Turkish with the form open, and is then read as 1234 without a question. In Settings the box empties (0.182.0). Decide per screen: a
-   count box must never lose what was typed, so there it should ask, not empty.
-**Tests first.** One per point. No migration.
+### T25 second part `asistan-kalan-kartlar` (PANEL, large, risk medium)
+Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are live. Left: the rows marked "henüz yok" in docs/ASISTAN-ISLEMLER.md § 2.3 and later. Order: cash plan and fixed cost, stock and consistency, checklists and karaoke, view cards last.
+**Shape to copy.** `urun-okuma.ts` / `cari-okuma.ts` read, `urun-kart-metin.ts` holds the texts, tests `asistan-urun-kartlari-db`, `asistan-odeme-kartlari*`, `asistan-netlestirme-db` CASES. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 83 000 bytes).
+**Tests first.** Per card: plan, stale confirmation, undo, undo after a later change, other branch refused, two people at once. No migration.
 
 ### T33 `belgeler-guncel` (PANEL docs, medium, risk low)
+**Half done:** branch `belgeler-guncel` (`b9be76d13`). Left: `docs/KIYAS.md`, `docs/BUGUN.md`, the old lines of KALANLAR.md and the clean-up of this file.
 Correct every line of "Stale notes" below, print the day-close guide again with `scripts/gun-sonu-rehberi.ts` (step 7 changed with kasa PR 347), then `npm run asistan:bilgi`. No version, no code. Correct from the code, not from another document.
 
 ### T34 `asistan-degerlendirme-seti` (PANEL, medium, risk low)

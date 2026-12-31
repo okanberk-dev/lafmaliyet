@@ -4,7 +4,8 @@ import { CheckCircle2, Loader2, Plus, RotateCcw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { sayfaDili } from "@/components/dil/dil-saglayici";
+import { adimHatasi, eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -19,12 +20,14 @@ import { skuGosterimi } from "@/lib/perakende/katalog";
 import { bolumSayimiMetni } from "@/lib/perakende/magaza-bolum-sayimi-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { isaretlerTamam, type OncekiKayit } from "@/lib/perakende/onay-noktalari";
+import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
 import { onayNoktalariMetni } from "@/lib/perakende/onay-noktalari-metin";
 import { kasayiBekleyen, yanitBekleyen } from "@/lib/perakende/sayim-belgeleri";
 import { sayimEylemHatasi, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri, sayiYaz } from "@/lib/perakende/sayim-onay-metin";
 import type { KasaStokDurumu } from "@/lib/perakende/stok-kasa";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { sonucuKesin, uyariOku } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { bolumSayimiBastanSay, bolumSayimiBolumleri, bolumSayimindanCikar } from "@/server/actions/bolum-sayimi";
 import { stokSayiminiOnayla, stokSaymayaDevam } from "@/server/actions/stok-belgesi";
@@ -164,9 +167,9 @@ export function BolumOnayPaneli({
   const yap = (is: () => Promise<{ ok: true; data?: unknown } | { ok: false; error: string }>, sonra?: (data: unknown) => void) => {
     setHata(null);
     basla(async () => {
-      const r = await is().catch(() => null);
-      if (!r?.ok) {
-        setHata(r ? sayimEylemHatasi(r.error) : { kod: "genel", metin: "" });
+      const r = await eylemSonucu(is, "kayit");
+      if (!r.ok) {
+        setHata(sayimEylemHatasi(r.error));
         return;
       }
       sonra?.(r.data);
@@ -192,10 +195,12 @@ export function BolumOnayPaneli({
       yap(async () => {
         const r = await stokSaymayaDevam(belgeId, surum);
         if (!r.ok || soru.tur === "orada") return r;
-        const e = await bolumSayimiBolumleri(belgeId, { ekle: [soru.bolum] });
-        // Sayım açıldı: bölüm eklenemediyse okutma ekranından eklenir
-        if (!e.ok) router.refresh();
-        return e;
+        // Sayım açıldı, bu panel kalkıyor: bölüm eklenemediyse bildirimde kalır, okutma ekranından eklenir
+        const e = await eylemSonucu(() => bolumSayimiBolumleri(belgeId, { ekle: [soru.bolum] }), "kayit");
+        // Bildirim sayfanın dilindedir, mağazanınkinde değil: başlık da, sunucunun isteğin diliyle yazdığı neden de
+        const sayfa = sayfaDili();
+        if (!e.ok) adimHatasi(depoBolumuHatasi(sayfa, e.error), bolumSayimiMetni(sayfa, magaza).onay.baska.acildiEklenemedi);
+        return r;
       });
   };
   const onayla = () =>
@@ -213,8 +218,9 @@ export function BolumOnayPaneli({
     setAcik(false);
     setHata(null);
   };
-  const hataMetni = hata ? (hata.kod === "genel" && !hata.metin ? m.islemHatasi : om.hata(hata) || genelMetin(dil)) : null;
-  const yenidenYukle = hata !== null && !(hata.kod === "genel" && !hata.metin);
+  const hataMetni = hata ? om.hata(hata) || genelMetin(dil) : null;
+  /** Hiçbir şeyin yapılmadığı kesinse yeniden denenir; sonuç belirsizse, belge ya da panel değiştiyse önce sayfa yenilenir */
+  const yenidenYukle = hata !== null && !(hata.kod === "genel" && sonucuKesin(hata.metin) && uyariOku(hata.metin)?.kod !== "P-204");
   const pencereDugmeleri = (metin: string, calis: () => void, veri: string, kapali = false) => (
     <>
       <Button variant="ghost" size="lg" onClick={pencereKapat} disabled={bekliyor}>

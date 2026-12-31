@@ -46,6 +46,8 @@ const DEGISKENLE: Record<string, string> = {
   "src/server/cash-outs/requests.ts check.refusal": "removalCheck: CASH_OUT_REQUEST_TEXT",
   "src/server/waste/core.ts closed": "closedDayRefusal: CLOSED_TEXT, mağazanın sözcüğüyle de kayıtlı",
   "src/server/waste/core.ts refusal": "asilposIkramRefusal (iki dilli) ve staffBranchRefusal",
+  "src/server/actions/price-holds.ts stale.message": "staleHold: iki dilli kararHata",
+  "src/server/actions/products.ts chosen.error": "resolveNewProductBranches: istekHataMetin",
   "src/server/actions/recipe-requests.ts chosen.error": "resolveNewProductBranches: istekHataMetin",
   "src/server/auth/step-up.ts c.error": "confirmPassword: authMetin",
   "src/server/auth/iki-adim.ts wrongLoginCodeMessage(kod, false)": "authMetin",

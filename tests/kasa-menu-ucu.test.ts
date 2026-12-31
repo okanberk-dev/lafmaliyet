@@ -388,7 +388,7 @@ test("kilit sırası: işareti oynatan panel yazımı ürün satırına dokunmad
     assert.ok(at[0] > 0 && at[1] > at[0], `${label}: önce menü kilidi (${at.join(", ")})`);
   };
   const write = read("src/server/prices/write.ts");
-  const local = write.slice(write.indexOf("} else {"), write.indexOf("const pos = await recordPriceChange("));
+  const local = write.slice(write.indexOf("getDb().transaction("), write.indexOf("const pos = await recordPriceChange("));
   before(local, "await lockMenu(tx);", ".update(s.products)", "bağsız ürünün fiyatı");
   const products = read("src/server/actions/products.ts");
   const recipe = products.slice(products.indexOf("export async function saveRecipe"), products.indexOf("export async function deleteProduct"));

@@ -5,12 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { stokSayiminiOnayla } from "@/server/actions/stok-belgesi";
 import type { ToplamaBilgisi } from "@/server/perakende/sayim-topla";
 
@@ -36,11 +37,12 @@ export function ToplamaBelgesi({ belgeId, surum, durum, dil, toplama, yer }: { b
   const [bekliyor, basla] = useActionTransition();
   const { engel, kapandi } = toplama;
   const onayla = () => {
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
-      const r = await stokSayiminiOnayla(belgeId, { sayilmayanlar: "degistirme", surum }).catch(() => null);
-      if (!r?.ok) setHata(r ? hataMetni(r.error, dil) : sayimToplaMetinleri(dil).onay.hata);
-      else router.refresh();
+      const r = await eylemSonucu(() => stokSayiminiOnayla(belgeId, { sayilmayanlar: "degistirme", surum }), "kayit");
+      if (!r.ok) return setHata(denemeHatasi(hataMetni(r.error, dil)));
+      setHata(null);
+      router.refresh();
     });
   };
   const yolda = durum === "kasada" || durum === "onaylandi";

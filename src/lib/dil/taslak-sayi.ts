@@ -1,5 +1,5 @@
 import type { Dil } from "../dil";
-import { ortakBicim, sayiYa, type OkunanSayi } from "./ortak-bicim";
+import { belirsizMi, ortakBicim, sayiYa, SORU_ISARETI, soruluYazim, type OkunanSayi } from "./ortak-bicim";
 
 /**
  * Bu cihazda taslak olarak duran sayının dili (docs/DIL.md › Sayılar): taslak kutudaki yazımı tutar, ortak telefonda sonraki
@@ -13,7 +13,8 @@ export const taslakDilIsareti = (dil: Dil): { y?: "en" } => (dil === "en" ? { y:
 
 /**
  * Kutudaki yazım başka dile çevrilir. `birim` verilmezse para tutarı, verilirse sayım kutusu (KG ve LT'de noktalı yazım
- * ondalıktır). Okunamayan ya da belirsiz yazım olduğu gibi kalır, kutu hatasını söyler
+ * ondalıktır). Okunamayan yazım olduğu gibi kalır, kutu hatasını söyler. İngilizcede iki türlü okunan noktalı yazım ("1.250")
+ * Türkçede sorulmadan bin iki yüz elli olurdu: soru işaretiyle gelir ("1.250?"), kutu sorar (sayisizYazim)
  */
 export function taslakSayisi(raw: string, yazildigi: Dil, dil: Dil, birim?: string): string {
   const b = ortakBicim(yazildigi);
@@ -24,8 +25,18 @@ export function taslakSayisi(raw: string, yazildigi: Dil, dil: Dil, birim?: stri
 export const taslakMiktari = (raw: string, yazildigi: Dil, dil: Dil, birim: string): string =>
   cevir(raw, yazildigi, dil, birim, () => ortakBicim(yazildigi).miktarOku(raw, birim));
 
+/** Yazıldığı dilde sayı olmayan yazımın yeni dildeki hâli: iki türlü okunan noktalı yazıma soru işareti eklenir, geri dönünce kalkar */
+export function sayisizYazim(raw: string, okunan: OkunanSayi, dil: Dil): string {
+  if (!belirsizMi(okunan)) return raw;
+  if (dil === "en") return soruluYazim(raw) ? raw.trimEnd().slice(0, -SORU_ISARETI.length) : raw;
+  // Türkçesi tek türlü okunan yazım ("1,5", "1.234,5") sorulmaz
+  const sorulu = `${raw.trimEnd()}${SORU_ISARETI}`;
+  return soruluYazim(sorulu) ? sorulu : raw;
+}
+
 function cevir(raw: string, yazildigi: Dil, dil: Dil, birim: string, oku: () => OkunanSayi): string {
   if (yazildigi === dil || !raw.trim()) return raw;
-  const v = sayiYa(oku());
-  return v === null ? raw : ortakBicim(dil).miktarGirdisi(v, birim, 6);
+  const okunan = oku();
+  const v = sayiYa(okunan);
+  return v === null ? sayisizYazim(raw, okunan, dil) : ortakBicim(dil).miktarGirdisi(v, birim, 6);
 }

@@ -4,7 +4,7 @@ import { Undo2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-import { toastUnreachable } from "@/components/ui/action-error";
+import { adimHatasi, toastUnreachable } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -88,6 +88,14 @@ export function ChangeEditor({
       return void toast.error(bad.error);
     }
     setBusy(true);
+    const sizes = (list: typeof plans) => list.map((p) => SIZE_LABELS[p.v.size]).join(", ");
+    /** Gönderme ve geri çekme ayrı eylemler: sonraki düşerse bildirim önce yapılanı söyler */
+    const yapilan: string[] = [];
+    let once: string | null = null;
+    const yapildi = (ne: string) => {
+      yapilan.push(ne);
+      once = `${yapilan.join(", ")}; kalanında sorun çıktı`;
+    };
     try {
       if (toSend.length) {
         const res = await proposeRecipeChanges({
@@ -99,12 +107,13 @@ export function ChangeEditor({
           })),
         });
         if (!res.ok) return void toast.error(res.error);
+        yapildi(`${sizes(toSend)} önerisi gönderildi`);
       }
       for (const p of toWithdraw) {
         const res = await withdrawRecipeChange(p.v.myPending!.id);
-        if (!res.ok) return void toast.error(res.error);
+        if (!res.ok) return void adimHatasi(res.error, once);
+        yapildi(`${sizes([p])} önerisi geri çekildi`);
       }
-      const sizes = (list: typeof plans) => list.map((p) => SIZE_LABELS[p.v.size]).join(", ");
       if (toSend.length) {
         toast.success(`${productName} önerisi yöneticiye gönderildi`, {
           description: `${variants.length > 1 ? `${sizes(toSend)}: ` : ""}onaylanınca reçete değişir. Sonucu bu sayfadaki “Önerilerim”de görürsünüz.`,
@@ -114,7 +123,7 @@ export function ChangeEditor({
       }
       onClose();
     } catch (e) {
-      toastUnreachable(e);
+      toastUnreachable(e, { once });
     } finally {
       setBusy(false);
     }

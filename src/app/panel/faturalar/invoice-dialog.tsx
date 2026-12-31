@@ -287,10 +287,10 @@ export function InvoiceDialog({
     setTried(true);
     if (!f.supplier.trim()) {
       supplierRef.current?.focus();
-      return toast.error("Tedarikçi girin");
+      return toast.error("Tedarikçi girin"); // uyari-kodsuz: form
     }
-    if (!f.date) return toast.error("Fatura tarihini seçin");
-    if (!locked && (bad.amount || bad.discount || bad.payable)) return toast.error("Tutarları kontrol edin");
+    if (!f.date) return toast.error("Fatura tarihini seçin"); // uyari-kodsuz: form
+    if (!locked && (bad.amount || bad.discount || bad.payable)) return toast.error("Tutarları kontrol edin"); // uyari-kodsuz: form
     saving.current = true;
     setBusy(true);
     keepScroll();

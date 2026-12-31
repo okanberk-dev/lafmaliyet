@@ -68,5 +68,5 @@ test("yetki elle adet düzeltmesininki; pencere açıkken ekranın okuyucusu kap
   const adet = /export async function stokAdetDuzelt[\s\S]*?requireCan\("([^"]+)", "(\w+)"\)/.exec(read("src/server/actions/stok-belgesi.ts"));
   assert.equal(`${adet?.[1]} ${adet?.[2]}`, yetkiler[0]);
   assert.match(read("src/components/magaza/sayim-ekrani.tsx"), /useBarkodOkuyucu\(\{ etkin: okuyucu && acik && !duzeltmeAcik,/);
-  assert.match(read("src/components/magaza/barkod-duzelt-penceresi.tsx"), /useBarkodOkuyucu\(\{ etkin: okuyucu, onOkut: \(o\) => void ara\(o\.kod\)/);
+  assert.match(read("src/components/magaza/barkod-duzelt-penceresi.tsx"), /useBarkodOkuyucu\(\{ etkin: okuyucu, onOkut: \(o\) => ara\(o\.kod\)/);
 });

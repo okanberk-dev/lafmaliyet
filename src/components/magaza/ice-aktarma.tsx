@@ -5,6 +5,7 @@ import Link from "next/link";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
+import { actionErrorText } from "@/components/ui/action-error";
 import { Badge, type Tone } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -25,6 +26,8 @@ import { alanKirilimiMetni, iceAktarmaMetinleri, iceSorunMetni, iceYerel, onaySa
 import { MAGAZA_ICE_AKTAR_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { anMetni } from "@/lib/perakende/urun-ekrani";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
+import { cevrimdisi } from "@/lib/uyari/siniflandir";
 import { cn } from "@/lib/utils";
 import {
   magazaIceAktarmaDosyasi,
@@ -143,11 +146,16 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
     (kutu.querySelector<HTMLButtonElement>("[data-ice-yeniden-onizle]") ?? kutu).focus({ preventScroll: true });
   }, [hata]);
 
+  /** Sonucu belirsiz uygulamanın ya da geri almanın satırı durur; satır aynı kalsa da yeni nesne, kutu yine görünür alana gelir */
+  const hataYaz = (h: NonNullable<typeof hata>, kesin?: true) => setHata((onceki) => ({ ...denemeHatasi(h, kesin)(onceki) }));
+
   /** Eylemin atılan hatası (ağ kesildi, panel güncellendi): Next'in kendi hataları geri atılır, ekran şubenin dilinde yazar */
   const atilan = (e: unknown) => {
     unstable_rethrow(e);
-    setHata({ metin: genelMetin(dil) });
+    hataYaz({ metin: genelMetin(dil) }, true);
   };
+  /** Uygulamanın ya da geri almanın atılan hatası: yanıtı gelmediyse yapılmış olabilir, cümle onu ve kodu söyler */
+  const yazanAtti = (e: unknown, gitmedi: boolean) => hataYaz({ metin: hataMetni(actionErrorText(e, "kayit", gitmedi), dil) });
 
   /**
    * Adres ekrandaki aktarmayı gösterir (`?aktarma=<id>`; aktarma yoksa yalın yol). `history.replaceState`'i Next yönlendiricisi
@@ -176,11 +184,11 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
   const indir = async (tur: "katalog" | "hatalar" | "rapor", aktarmaId: number | null) => {
     if (bekliyor) return;
     setBekliyor("indir");
-    setHata(null);
+    setHata(yeniDeneme);
     try {
       const r = await magazaIceAktarmaDosyasi(subeId, tur, aktarmaId);
       if (!r.ok) {
-        setHata({ metin: hataMetni(r.metin, dil) });
+        hataYaz({ metin: hataMetni(r.metin, dil) }, true);
         return;
       }
       const ikili = atob(r.deger.base64);
@@ -202,9 +210,10 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
   const onizlemeAl = (r: Awaited<ReturnType<typeof magazaIceAktarmaOnizle>>) => {
     if (!r.ok) {
       if (r.kod === "suresi_doldu") sifirla();
-      setHata({ metin: hataMetni(r.metin, dil) });
+      hataYaz({ metin: hataMetni(r.metin, dil) });
       return;
     }
+    setHata(null);
     const d = r.deger;
     if (d.tur === "dosya_hatasi") {
       setGorunum(null);
@@ -259,7 +268,7 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
 
   const yenidenOnizle = async () => {
     if (!gorunum || bekliyor) return;
-    setHata(null);
+    setHata(yeniDeneme);
     setBekliyor("oku");
     try {
       onizlemeAl(await magazaIceAktarmaYenidenOnizle(subeId, gorunum.aktarmaId));
@@ -274,20 +283,22 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
     if (!gorunum?.planOzeti || bekliyor) return;
     const id = gorunum.aktarmaId;
     setOnay(false);
-    setHata(null);
+    setHata(yeniDeneme);
     setBekliyor("uygula");
+    const oncesinde = cevrimdisi();
     try {
       const r = await magazaIceAktarmaUygula(subeId, id, gorunum.planOzeti);
       if (!r.ok) {
         if (r.kod === "suresi_doldu") sifirla();
-        setHata({ metin: hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
+        hataYaz({ metin: hataMetni(r.metin, dil), degisti: r.kod === "degisti" });
         return;
       }
+      setHata(null);
       setGorunum({ ...gorunum, durum: "uygulandi", planOzeti: null, sayilar: r.deger.sayilar, geriAlinabilir: false });
       sonucaGit(id);
     } catch (e) {
       // Yanıt yolda kaybolmuş olabilir: uygulama aynı karmayla bir kez yazılır, sayfa sunucunun durumunu gösterir
-      atilan(e);
+      yazanAtti(e, oncesinde && cevrimdisi());
       sonucaGit(id);
     } finally {
       setBekliyor(null);
@@ -296,11 +307,11 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
 
   const geriAlOnizle = async (id: number) => {
     if (bekliyor) return;
-    setHata(null);
+    setHata(yeniDeneme);
     setBekliyor("geri");
     try {
       const r = await magazaIceAktarmaGeriAlOnizle(subeId, id);
-      if (!r.ok) setHata({ metin: hataMetni(r.metin, dil) });
+      if (!r.ok) hataYaz({ metin: hataMetni(r.metin, dil) });
       else setGeri(r.deger);
     } catch (e) {
       atilan(e);
@@ -313,19 +324,21 @@ export function IceAktarma({ subeId, dil, yerel, currency, country, saatDilimi, 
     if (!geri || bekliyor) return;
     const g = geri;
     setBekliyor("geri");
-    setHata(null);
+    setHata(yeniDeneme);
+    const oncesinde = cevrimdisi();
     try {
       const r = await magazaIceAktarmaGeriAl(subeId, g.aktarmaId, g.planOzeti);
       setGeri(null);
       if (!r.ok) {
-        setHata({ metin: hataMetni(r.metin, dil) });
+        hataYaz({ metin: hataMetni(r.metin, dil) });
         return;
       }
+      setHata(null);
       setDuyuru(m.geriAlindi);
       sonucaGit(g.aktarmaId);
     } catch (e) {
       setGeri(null);
-      atilan(e);
+      yazanAtti(e, oncesinde && cevrimdisi());
       sonucaGit(g.aktarmaId);
     } finally {
       setBekliyor(null);

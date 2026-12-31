@@ -4,7 +4,9 @@ import { and, desc, eq, gt } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
+import { dilli } from "@/lib/dil/hata";
 import { readingText } from "@/lib/invoice-reading";
+import { kararHata } from "@/lib/karar-hata-metin";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { cafeCategory } from "@/server/invoice-category-where";
@@ -43,7 +45,7 @@ export async function readHoldInvoice(input: z.input<typeof holdSchema>) {
     await ekranAcikOlmali("/panel/parasut");
     const { id, mode } = holdSchema.parse(input);
     const out = await readHold(me, id, mode);
-    if (out.status === "gone") throw new UserError("Bu fiyat önerisi artık geçerli değil; sayfayı yenileyin.");
+    if (out.status === "gone") throw new UserError(dilli(kararHata, (m) => m.oneriGecersiz));
     // Okunuyorsa da: kart "Fatura okunuyor…" gösterir ve okuma bitene kadar kendini tazeler
     refresh();
     return toResult(out);

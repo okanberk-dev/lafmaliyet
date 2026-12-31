@@ -156,8 +156,9 @@ o şubede kapalı ekranların; ay sonu tahmini ve zayi maliyeti Türk lirasıdı
 ("Nairobi: Haftalık özet: …"). Haftada bir kez: kayıt `haftalik-sube:<hafta>:<şube>` (şubenin kaydı; işletme geneli
 özetin `haftalik:` kaydıyla karışmaz), geçmiş `haftalik.gecmis:<şube>`; reddedilen ertesi uygun gün yeniden denenir,
 belirsiz asla. Süre yetmezse kalan şube yarına kalır; şube özetleri kendi süre sınırıyla beklenir, veritabanı yavaşlasa
-da işletme geneli özetin sonucu adımın sınırından önce döner. Adımın sonucu (Günlük işler) işletme geneli özetindir;
-şubenin özetinin hatası Son gönderimler'de ve sunucu günlüğünde. Önizleme o şube seçiliyken şubenin özetini gösterir;
+da işletme geneli özetin sonucu adımın sınırından önce döner. Adımın sonucu (Günlük işler) ikisini de söyler: gidemeyen şube
+özeti "Nairobi: neden" diye yazar ve iş "Kısmen" olur (`WeeklyRunResult.subeler`, `weeklyStep`); giden şube özeti adıma
+bir şey eklemez. Önizleme o şube seçiliyken şubenin özetini gösterir;
 "Örneği bana gönder" işletme geneli özeti gönderir. Ayrıntı: [PARA-BICIMI.md](PARA-BICIMI.md) › PN09.
 
 **Taban (PN09-taban, 21 Aralık 2026):** şubenin özetinin iki tabanı (tutarlı madde ve stok farkı) **şube ayarıdır**

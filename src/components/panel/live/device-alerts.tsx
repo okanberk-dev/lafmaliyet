@@ -313,7 +313,7 @@ export function DeviceAlerts({ role, karaoke = false }: { role: Role; karaoke?: 
             void unlockAudio().then((ok) => {
               if (!ok) return void toast.error(metin.ses.acilamadi);
               // "Yalnız bu bilgisayar" açık, hoparlör yok: ses genel hoparlöre gitmesin diye susar
-              if (!alertsAudible()) return void toast.error(metin.ses.onceSecin);
+              if (!alertsAudible()) return void toast.error(metin.ses.onceSecin); // uyari-kodsuz: form
               play(karaoke ? "ring" : "reminder");
             })
           }

@@ -1,4 +1,4 @@
-# Kontrol listesi (30 Aralık 2026)
+# Kontrol listesi (31 Aralık 2026)
 
 Sahibin sözü: "Kontrol edilecekleri de yaz, her şeyi sonraki oturuma yaptır." A bölümünü ajan sorulmadan kendi yapar; B bölümü mağazadaki cihazı ya da
 sahibin kendi hesabını ister. Biten satır silinir, bozuk çıkan şey düzeltilir (önce düşen test) ve sonucu sahibe kısaca yazılır.
@@ -16,7 +16,7 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
 
 1. **Sayımları toplama (ilk bu):** adımlar [BENIOKU.md](BENIOKU.md) "T39"da. Sonra birkaç ürünün rafı ekranla karşılaştırılır. "Stoğu topla"ya yalnız sahip basar; ajan 6 numaralı
    sayıma ve canlı stoğa dokunmaz.
-2. **Kasa sürümü:** her kasada Yönetim › Ayarlar ve yedek › Sürüm ve güncelleme 0.143.0 ya da sonrasını yazıyor mu.
+2. **Kasa sürümü:** her kasada Yönetim › Ayarlar ve yedek › Sürüm ve güncelleme 0.143.1 ya da sonrasını yazıyor mu.
 3. **Bekleyen gün sonları (kasa 0.136.0):** panel kapalı kalıp açılırsa gün sonları kısa sürede ve en eskiden başlayarak gitti mi; "Gönder" seçilen günü hemen yolladı mı; patronun
    telefonuna haber geldi mi. Paneli denemek için kapatmak gerekmez, bir kesinti olursa bakılır.
 4. **Paket platformunun reddettiği aşama (kasa 0.135.0):** siparişin kartında neden yazıyor mu, "Yeniden dene" çalışıyor mu.
@@ -36,4 +36,8 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
     kutusu cihazın aldığı tutarla çıkmalı. Sonra "Başka yoldan aldım" ile yazıp fişi cihazda iptal edin: ödeme geri alınmalı, adisyon yeniden açılmalı.
 15. **Kasanın ağ adresi (kasa 0.141.0):** modemden kasaya başka adres verdirin: iki dakikada sarı satır çıkmalı, karekodu okutan tablette kasa açılmalı.
 16. **Ağdaki fiş yazıcısı (kasa 0.143.0):** yazıcıyı kapatıp kartlı ödeme alın: nüshanın basılamadığı yazmalı, yazıcı açılınca nüsha kendiliğinden bir kez çıkmalı.
-17. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+17. **Yarıda durdurulan etiket işi (kasa 0.143.1, gerçek yazıcı):** fiyatı değişen ürüne 12 etiket başlatıp 5'i çıkınca durdurun: ürün "Fiyatı değişenler"de 7 adetle kalmalı; kalan 7
+    basılınca listeden düşmeli. İndirimdeki üründe de denenir.
+18. **Sayımları topla (panel 0.206.1):** onayda "çoktan çıkmıştı" denen belgede kodu sonradan tanınan ürün varsa "kesin değil" diye en azı ve en çoğuyla yazmalı.
+19. **Tanım ekranları (panel 0.206.3):** ürün, bölüm ya da etiket ekranında kaydederken kablosuz ağı kesin: kaydın yapılıp yapılmadığını ve nereye bakılacağını yazmalı.
+20. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".

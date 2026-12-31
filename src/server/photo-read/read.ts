@@ -24,7 +24,9 @@ import { ALL_BRANCHES, type BranchRow } from "@/lib/branches";
 import type { ParaBicimi } from "@/lib/format";
 import { subeParasi } from "@/lib/para";
 import type { CurrentUser } from "@/server/auth/dal";
-import { currentPhysicalBranch, currentTillBranch } from "@/server/branch-scope";
+import { epostaMarkasi, epostaMarkasiOf, type EpostaMarkasi } from "@/lib/eposta-marka";
+import { kapsamMarkasi } from "@/lib/kapsam-markasi";
+import { currentBranches, currentBranchScope, currentPhysicalBranch, currentTillBranch } from "@/server/branch-scope";
 import { ekranKapsami } from "@/server/ekran-kapsami";
 import { kayitParasi, seciliPara } from "@/server/para";
 import { cashOutCategories } from "@/server/data/cash-outs";
@@ -159,17 +161,20 @@ export async function recentReceipts(day: string, staff: boolean, scope: Receipt
  * - fiş, yöneticide ve yükleme açık ekranın şubesini gönderdiyse (`ekranSubesi`; Panel asistanının fiş yüklemesi): o
  *   şube, sohbetin veri bloğuyla aynı kural (`ekranKapsami`). Çerez sekmeler arasında ortaktır: başka sekmede seçici
  *   değişse de fiş, eklendiği ekranın şubesinin parasıyla okunur (çip, veri bloğu ve kart ayrışmaz)
+ * `marka` aynı şubenin markası (istemde işletmenin adı; docs/DIL.md › Panelin adı), "Tümü"de kafelerin
  */
-async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", me: CurrentUser, ekranSubesi?: string): Promise<{ para: ParaBicimi; kasa: BranchRow | null }> {
+async function fotografParasi(kind: "kasa-z" | "kasa-okc" | "kasa-pos" | "fis", me: CurrentUser, ekranSubesi?: string): Promise<{ para: ParaBicimi; marka: EpostaMarkasi; kasa: BranchRow | null }> {
   // yönetici-kapsamı: sube sınırlı yöneticide seçili şubenin parası (seçim ve ekran zaten yalnız onun şubeleri)
   const tekrarKasasi = opsLevel(me.role) === "admin" && !can(me.role, "sube.tumu") && !me.branchId;
   if (kind !== "fis" || tekrarKasasi) {
     const kasa = await currentPhysicalBranch();
-    return { para: subeParasi(kasa), kasa };
+    return { para: subeParasi(kasa), marka: epostaMarkasi(kasa), kasa };
   }
-  if (me.branchId) return { para: await kayitParasi(me.branchId), kasa: null };
+  if (me.branchId) return { para: await kayitParasi(me.branchId), marka: epostaMarkasiOf(await currentBranches(), me.branchId), kasa: null };
   // Ekranın kapsamı seçimin yerine geçer; biçim yine `seciliPara`'dan ("Tümü"de ana para birimi, kütükte olmayan şubede "—")
-  return { para: ekranSubesi ? await seciliPara((await ekranKapsami(ekranSubesi)).scope) : await seciliPara(), kasa: null };
+  const ekran = ekranSubesi ? (await ekranKapsami(ekranSubesi)).scope : undefined;
+  const para = ekran === undefined ? await seciliPara() : await seciliPara(ekran);
+  return { para, marka: kapsamMarkasi(ekran ?? (await currentBranchScope()), await currentBranches()), kasa: null };
 }
 
 /**
@@ -203,7 +208,7 @@ export async function readPhotoFor(
   // (istem ondan kurulur; okuma beklemez): fotoğrafParasi
   const [ayarlar, okunan] = await Promise.all([loadAiSettings(), fotografParasi(kind, input.me, input.ekranSubesi)]);
   const { cheap, strong } = ayarlar.photoModels;
-  const { para } = okunan;
+  const { para, marka } = okunan;
   const twoStep = async <T,>(o: { system: string; task: string; schema: z.ZodType<T>; problems: (d: T) => string[]; cheapEffort?: AiEffort; maxTokens?: number; stored?: (d: T) => T }) => {
     const step = (res: AiResult<T>, model: string): CheapStep<T> => (res.ok ? { ok: true, data: res.data, model: res.fallback ? res.servedModel : model } : { ok: false, code: res.code, message: res.message });
     const common = { ...base, system: o.system, task: o.task, schema: o.schema, ...(o.maxTokens ? { maxTokens: o.maxTokens } : {}), ...(o.stored ? { stored: o.stored } : {}) };
@@ -214,7 +219,7 @@ export async function readPhotoFor(
     });
   };
   if (kind === "kasa-z") {
-    const [prevZNo, run] = await Promise.all([previousZNo(input.day, okunan.kasa!.id), twoStep({ system: systemFor(para), task: Z_TASK(input.day), schema: KasaZRaw, problems: zReadProblems })]);
+    const [prevZNo, run] = await Promise.all([previousZNo(input.day, okunan.kasa!.id), twoStep({ system: systemFor(para, marka), task: Z_TASK(input.day), schema: KasaZRaw, problems: zReadProblems })]);
     const res = run.result;
     logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
     if (!res.ok) return failed(res.code, res.message);
@@ -251,7 +256,7 @@ export async function readPhotoFor(
           return { switchDay, device: isAsilposDay(input.day, switchDay) ? await asilposOkcDeviceOf(getDb(), b).catch(() => null) : null };
         })
         .catch(() => ({ switchDay: null, device: null })),
-      twoStep({ system: systemFor(para), task: OKC_TASK(input.day), schema: KasaOkcRaw, problems: (raw) => cheapReadingProblems(raw, { expectBatches: false }), cheapEffort: OKC_EFFORT, maxTokens: OKC_MAX_TOKENS }),
+      twoStep({ system: systemFor(para, marka), task: OKC_TASK(input.day), schema: KasaOkcRaw, problems: (raw) => cheapReadingProblems(raw, { expectBatches: false }), cheapEffort: OKC_EFFORT, maxTokens: OKC_MAX_TOKENS }),
     ]);
     const res = run.result;
     logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
@@ -273,7 +278,7 @@ export async function readPhotoFor(
     : // yönetici-kapsamı: sube null okuma sınırlı yöneticide kıskaçla onun şubelerine iner (recentReceipts)
       { branchId: can(input.me.role, "sube.tumu") ? null : (input.me.branchId ?? okunan.kasa!.id), allCategories };
   const [categories, recent] = await Promise.all([cashOutCategories(allCategories ? "admin" : "staff"), recentReceipts(input.day, staff, scope)]);
-  const run = await twoStep({ system: systemFor(para), task: RECEIPT_TASK(input.day, categories), schema: ReceiptRaw, problems: receiptReadProblems, stored: receiptToStore });
+  const run = await twoStep({ system: systemFor(para, marka), task: RECEIPT_TASK(input.day, categories), schema: ReceiptRaw, problems: receiptReadProblems, stored: receiptToStore });
   const res = run.result;
   logPhotoRead({ photoId: input.photoId, kind, steps: run.steps, model: res.ok ? res.model : null, documentType: res.ok ? res.data.documentType : null, ok: res.ok });
   if (!res.ok) return failed(res.code, res.message);

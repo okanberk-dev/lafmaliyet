@@ -1308,7 +1308,8 @@ telefonun, kasanın okutma davranışı değişmez.
 - Hata durumları: dosyanın baytları seçilince belleğe alınır, yükleme önizlenen baytları gönderir (dosya tablo programında
   düzeltilip diske kaydedilse de istek düşmez; düzeltilmiş dosya yeniden seçilip önizlenir); seçimle okuma arasında değişen ya
   da okunamayan dosyada "The file changed or can't be read: choose it again." ve dosya seçme düğmesi. Geri alma isteği yolda
-  düşerse pencere kapanır, "Couldn't undo. Check the connection and try again." görünür alana kayar ve odak onda. Yazımdan
+  düşerse pencere kapanır, uyarının kodlu cümlesi (yanıt gelmediyse "it may have been saved…", P-202) görünür alana kayar ve
+  odak onda; yüklemede de böyle. Yazımdan
   sonraki okuma (liste, geri almadan sonraki önizleme) düşerse başarı yerinde ve odakta kalır, genel hata kurulmaz: listede
   "This list couldn't be refreshed…" notu ve "Refresh the list" (önizleme okunamazsa eski önizleme kalkar). Sayım başka yerden
   kapanırsa (telefonda Bitir) yükleme "kapalı" yanıtı alır; dosya seçme düğmeleri ve atla kutusu kalkar.
@@ -2551,6 +2552,12 @@ anı) arasında ürünü arayan seçili bir sayım ya da bölüm sayımı varsa 
 gidilmez; bölüm sayımının "Hayır"ı malın sayılmayan yerde olduğunu da söyler, sınır değildir. Ürün yeniden hesaplanır (mal tamamlandığı an, okutulduğu an ya da
 aradaki bir sayımın hemen ardında çıktı); rakamlar ayrıysa azı yazılır, çoğu gösterilir, ürün kesin denmeyenler arasındadır. Belge sayımdan sonra hazırlandıysa ya da bölümler sonradan yeniden sayılıp rakam
 belli olduysa kesindir.
+
+**Onayda görünmeyen ürünün çıkışı (0.206.1).** Sayımın onayında "çoktan çıkmıştı" denen belgenin yanıtı, orada görünmeyen ürüne de
+(kodu sonradan tanınan) geçer, ama onaylayan o ürünü görmedi: malı sayımdan sonra da çıkmış olabilir. İki hesap yapılır, öteki belirsiz
+çıkışlar ikisinde de sınanır; azı yazılır, ürün "kesin değil" diye en çoğuyla listelenir. Elde kalanı eksiye düşüren çıkış sayımdan sonra
+olamaz, önce sayılır (Köşe'de 2 bulunduysa 3'lük çıkış öncedir). Onayda görünen ürünün yanıtı kesindir. Son sayımdan sonraki satışla az
+olan hesap stoğu sıfırın altına düşürürse ürün yazılmaz, "Toplanmayanlar"da kalır; bölümü yeniden saymak düzeltir.
 
 **Hangisi olduğu bilinemeyen çıkış.** Bir ürünün iki sayımı arasında hem gelen hem çıkan mal "sayılanların dışında" denmişse çıkanın hangisinden
 olduğu bilinmez: rakam kesin denmez, en azı yazılır. Kasanın o sayımda yazdığı düzeltme değişmez.

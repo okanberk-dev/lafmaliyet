@@ -201,7 +201,7 @@ test("Ayarlar: sınırlı yöneticiye kapalı kartlar iki dalda da çizilmez; as
   const genis = sayfa.slice(sayfa.indexOf("async function SettingsContent("));
   assert.match(genis, /if \(sinirli && !me\.anaIsletme\) return <SubeAyarlari me=\{me\} dil=\{dil\} \/>;/);
   assert.match(genis, /\{sinirli \? null : <ClosedPeriodCard dil=\{dil\} \/>\}/);
-  assert.match(genis, /\{sinirli \? null : \(\n\s+<CardSlot>\n\s+<JobsCard dil=\{dil\} \/>\n\s+<ErrorLogCard dil=\{dil\} \/>/);
+  assert.match(genis, /\{sinirli \? null : \(\n\s+<CardSlot>\n\s+<JobsCard dil=\{dil\} \/>\n\s+<ErrorLogCard dil=\{dil\} arama=\{arama\} \/>/);
   assert.match(genis, /\{sinirli \? \(\n\s+<ExportCard [^\n]+\n\s+\) : \(\n\s+<>\n\s+<PhotoReadingCard dil=\{dil\} \/>\n\s+<AsistanCard dil=\{dil\} \/>\n\s+<CardSlot>\n\s+<DatabaseCard dil=\{dil\} \/>\n\s+<BackupCard dil=\{dil\} \/>/);
   assert.match(oku("src/app/panel/ayarlar/asistan-gorusmeleri/page.tsx"), /await requireAdmin\(\);/);
 });

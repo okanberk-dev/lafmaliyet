@@ -375,6 +375,19 @@ export function planAdminExtras(
   return { ok: true, plan };
 }
 
+type EkYazim = { name: string; unit: string; qty: string; unitPrice: string };
+
+/** İki ek satır aynı mı (ad + birim, miktar ve fiyat sayı olarak; okunamayan yazım yalnız kendisiyle aynıdır) */
+export function sameExtra(a: EkYazim, b: EkYazim, dil: Dil): boolean {
+  const ayni = (x: string, y: string, xn: number | null, yn: number | null, bos: number | null) =>
+    (xn === null && x.trim() !== "") || (yn === null && y.trim() !== "") ? x.trim() === y.trim() : (xn ?? bos) === (yn ?? bos);
+  return (
+    extraKey(a.name, a.unit) === extraKey(b.name, b.unit) &&
+    ayni(a.qty, b.qty, extraQty(a, dil), extraQty(b, dil), null) &&
+    ayni(a.unitPrice, b.unitPrice, extraPrice(a, dil), extraPrice(b, dil), 0)
+  );
+}
+
 /**
  * Sunucudan yeni ek kalem listesi gelince (başkası kaydetti, sayfa yenilendi) formdakini birleştirir, sayım
  * satırlarındaki mergeCounts gibi: kişinin dokunmadığı kalem yeni değeri alır, başkasının eklediği kalem gelir,
@@ -801,7 +814,7 @@ export function unusualCount(qty: number | null, prev: number | null): "high" | 
 /**
  * Sunucudan yeni sayım gelince (başkası kaydetti, sayfa yenilendi) kutuları birleştirir: kişinin dokunmadığı satır
  * yeni değeri alır; ikisinin de değiştirdiği satırda kişinin yazdığı kalır ve "çakışma" olarak döner (kaydederse
- * başkasınınkinin yerine geçeceğini bilsin).
+ * başkasınınkinin yerine geçeceğini bilsin). Okunamayan yazım ("1.250?") boş kutu değildir: dokunulmuş sayılır.
  */
 export function mergeCounts(
   values: Record<number, string>,
@@ -817,9 +830,11 @@ export function mergeCounts(
   for (const [id, now] of after) {
     const was = before.get(id) ?? null;
     if (was === now) continue;
-    const mine = read(id, values[id] ?? "");
-    if (mine === was) next[id] = countText(now, unit(id));
-    else if (mine !== now) conflicts.push(id);
+    const yazilan = values[id] ?? "";
+    const mine = read(id, yazilan);
+    const okunamadi = mine === null && yazilan.trim() !== "";
+    if (mine === was && !okunamadi) next[id] = countText(now, unit(id));
+    else if (mine !== now || okunamadi) conflicts.push(id);
   }
   return { values: next, conflicts };
 }
