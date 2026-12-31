@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
+import { CalendarClock, Check, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
@@ -12,6 +12,7 @@ import {
   afterReread,
   awaitsResult,
   cardExpired,
+  cardStanding,
   confirmAmountsOf,
   etkiAdi,
   isSettled,
@@ -36,7 +37,7 @@ import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp
  * Panel asistanının onay kartı (docs/ASISTAN-ISLEMLER.md › Onay kartı). İçeriği sunucu yazar: ne yapılacak, eski → yeni,
  * şube, gün, kişi / ürün, dış etki rozetleri, geri alma yolu, son geçerlilik (10 dk). Kullanıcı Onayla'ya basmadan
  * hiçbir şey değişmez; Onayla ve Vazgeç sunucu eylemleridir (src/server/actions/assistant-ops.ts). Sonuçtan sonra
- * yalnız katalogda geri alması tanımlı işlemde "Geri al" (1 saat). Tek sütun; düğmeler en az 44 px (dokunmatikte 48),
+ * yalnız katalogda geri alması tanımlı işlemde "Geri al" (1 saat; kalıcı iznin kartında 24 saat). Tek sütun; düğmeler en az 44 px (dokunmatikte 48),
  * yerleri sabit. Telefonda (sm altı) yazılar bir boy büyük, satırların etiketi üstte değeri altta: 360 px'te de okunur.
  * Doğrulama (AS1-3): yazılan kodla yeniden okununca tutmadıysa ya da okunamadıysa sonuç uyarı tonunda; tutmadıysa Geri al
  * ana düğme olur. Tuttuğunda kart değişmez. Doğrulama ya da geri alma sürerken okunan kart bunu söyler ve sonucu kendisi okur.
@@ -159,12 +160,13 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   };
 
   const pending = status === "pending" && !expired;
+  const izin = cardStanding(card);
   const shownStatus = expired ? "expired" : status;
   // Yapıldı ama doğrulama tutmadı, okunamadı ya da sürüyor
   const doubt = status === "done" ? state.verify : undefined;
 
   return (
-    <section aria-label={card.oneri === true ? m.kart.oneriAdi(card.title) : m.kart.ad(card.title)} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
+    <section aria-label={card.oneri === true ? m.kart.oneriAdi(card.title) : izin !== null ? m.kart.izinAdi(izin, card.title) : m.kart.ad(card.title)} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
       <div className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -173,6 +175,12 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
             <p className="mb-0.5 flex items-center gap-1 text-[12px] leading-4 font-medium text-accent-ink max-sm:text-[13px] max-sm:leading-[18px]">
               <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
               {m.oneri}
+            </p>
+          ) : izin !== null ? (
+            // Kartı kalıcı izin açtı: sabah işi; sınır içindeyse uygulandı, aştıysa onay bekliyor
+            <p className="mb-0.5 flex items-center gap-1 text-[12px] leading-4 font-medium text-accent-ink max-sm:text-[13px] max-sm:leading-[18px]">
+              <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+              {m.izin(izin)}
             </p>
           ) : null}
           <h3 className="text-[14px] leading-5 font-semibold break-words text-ink max-sm:text-[15px] max-sm:leading-[22px]">{card.title}</h3>
@@ -243,7 +251,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
 
       {pending || status === "running" ? (
         <>
-          <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">{m.kart.onaysiz(saat(card.expiresAt))}</p>
+          <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">{(izin !== null ? m.kart.onaysizIzin : m.kart.onaysiz)(saat(card.expiresAt))}</p>
           {retype !== null ? <Retype amounts={amounts} cardDil={cardDil} values={retype} onChange={setRetype} disabled={busy !== null || status === "running"} /> : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button

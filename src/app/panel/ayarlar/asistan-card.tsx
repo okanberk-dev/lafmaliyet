@@ -3,20 +3,29 @@ import Link from "next/link";
 
 import { CardContent } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
+import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { asistanKvkk } from "@/lib/asistan-kvkk";
 import { HAFIZA_MAX } from "@/lib/assistant/hafiza";
+import { STANDING_DAY_CHOICES, STANDING_MAX_ACTIVE, STANDING_MAX_DAYS, STANDING_MAX_RECORDS, STANDING_TOOLS, standingNeedsBranch } from "@/lib/assistant/kalici-izin";
+import { OP_META } from "@/lib/assistant/op-contract";
+import type { BranchRow } from "@/lib/branches";
+import { weekdayShort } from "@/lib/checklists";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { ANA_PARA_BICIMI } from "@/lib/para";
 import { loadAsistanSesAyari } from "@/server/asistan-ses/ayar";
 import { asistanSesOrtamDurumu, AYLIK_UYARI_USD } from "@/server/asistan-ses/bayrak";
 import { ayKirilimSatirlari, ayMaliyeti } from "@/server/asistan-ses/kayit";
 import { maliyetKarti, maliyetKirilimi, type KirilimKalemi } from "@/server/asistan-ses/maliyet";
+import { asistanAcik } from "@/server/asistan-acik";
 import { listMemory } from "@/server/asistan-hafiza";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
+import { izinSubeleri, izinUrunleri, listStanding, standingViews } from "@/server/kalici-izin-kayit";
 
 import { AsistanHafizasi } from "./asistan-hafiza";
+import { AsistanIzinleri } from "./asistan-izinleri";
 import { asistanKartMetin } from "./asistan-metin";
 import { AsistanSettingsForm } from "./asistan-settings";
 import { SectionCard } from "./section-card";
@@ -51,13 +60,46 @@ function KirilimTablosu({ baslik, kalemler, ad, dil }: { baslik: string; kalemle
   );
 }
 
+/** Kalıcı izinler (docs/ASISTAN-ISLEMLER.md § 1.24): yalnız asıl yönetici görür, verir ve kapatır. Liste okunamazsa kart açılır */
+async function KaliciIzinler({ meId, subeler, dil }: { meId: number; subeler: readonly BranchRow[]; dil: Dil }) {
+  const okunamadi = (e: unknown) => {
+    console.error("Asistanın kalıcı izinleri okunamadı", e instanceof Error ? e.name : "hata");
+    return null;
+  };
+  const [izinler, urunler, acik] = await Promise.all([
+    listStanding()
+      .then((rows) => standingViews(rows, meId, dil))
+      .catch(okunamadi),
+    izinUrunleri().catch(okunamadi),
+    asistanAcik().catch(() => false),
+  ]);
+  return (
+    <AsistanIzinleri
+      izinler={izinler}
+      acik={acik}
+      secenekler={{
+        isler: STANDING_TOOLS.map((tool) => ({ tool, sube: standingNeedsBranch(tool), para: OP_META[tool].money })),
+        subeler: izinSubeleri(subeler).map((b) => ({ id: b.id, name: b.name })),
+        urunler: urunler ?? [],
+        gunler: weekdayShort(dil),
+        sureler: STANDING_DAY_CHOICES,
+        enCokKayit: STANDING_MAX_RECORDS,
+        enCokIzin: STANDING_MAX_ACTIVE,
+        enCokGun: STANDING_MAX_DAYS,
+        simge: ANA_PARA_BICIMI.simge,
+      }}
+    />
+  );
+}
+
 /**
  * Ayarlar › Asistan (docs/ASISTAN-SES.md › Ayarlar): sesli ve yazılı asistanın aç / kapat, deneme modu ve şubesi, roller,
  * günlük sınır, mikrofon; bu ayın maliyeti (görüşme kaydından; günlük, kişi ve kanal kırılımı, 100 USD uyarı eşiğine
  * yakınlık; yeni dış çağrı yok), ortam hazır mı (yalnız var / yok) ve kısa aydınlatma metni (KVKK). Yalnız yönetici
  * (Ayarlar sayfası yöneticinin). Görüşmeler ayrı ekranda (/panel/ayarlar/asistan-gorusmeleri).
  *
- * Panel asistanının hafızası da burada (docs/ASISTAN-ISLEMLER.md § 1.21): kişi oturumdan, yalnız kendi kayıtları.
+ * Panel asistanının hafızası da burada (docs/ASISTAN-ISLEMLER.md § 1.21): kişi oturumdan, yalnız kendi kayıtları. Kalıcı
+ * izinler (§ 1.24) yalnız asıl yöneticide.
  */
 export async function AsistanCard({ dil = "tr" }: { dil?: Dil }) {
   const me = await requireAdmin();
@@ -103,6 +145,7 @@ export async function AsistanCard({ dil = "tr" }: { dil?: Dil }) {
           subeler={subeler.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }))}
         />
         <AsistanHafizasi satirlar={hafiza} enCok={HAFIZA_MAX} />
+        {isAnaAdmin(me) ? <KaliciIzinler meId={me.id} subeler={subeler} dil={dil} /> : null}
         <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="text-ink">
             <span className="text-ink-mute">{m.maliyet.buAy}</span> {kart ? kart.satir : m.maliyet.okunamadi}

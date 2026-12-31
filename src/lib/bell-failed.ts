@@ -23,6 +23,8 @@ const PARTS = {
   karaoke: { group: "onay", personelde: true, href: { admin: "/panel/onaylar", staff: "/panel/karaoke" } },
   // Mağaza belgeleri (src/server/bell/magaza.ts): yalnız yönetici ve mağazanın müdürü görür
   magaza: { group: "onay", href: "/panel/magaza/sayim" },
+  // Asistanın kalıcı izinleri (src/server/bell/asistan-izni.ts): yalnız izni veren görür
+  asistan: { group: "onay", href: "/panel/ayarlar#asistan" },
   kasa: { group: "kasa", href: "/panel/kasa" },
   kontrol: { group: "kontrol", href: "/panel/kontrol" },
   fatura: { group: "fatura", href: "/panel/faturalar" },

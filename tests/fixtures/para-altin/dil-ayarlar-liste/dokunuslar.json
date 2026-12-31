@@ -431,6 +431,253 @@
    "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil Hafızadaki bütün kayıtlar silinsin mi? Yalnız sizin kayıtlarınız silinir. Silinen kayıtlar geri gelmez. Vazgeç Hepsini sil"
   }
  },
+ "izin kapatma sorusu": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "7e186a99b49b4ecd0527316e7379392bd6425d089aedfe3faea3bdffd49461a7",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
+  },
+  "pencere": null
+ },
+ "izin kapat": {
+  "gonderilen": [
+   {
+    "ad": "kaliciIzniKapat",
+    "arg": [
+     5
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "İzin kapatıldı"
+   }
+  ],
+  "html": {
+   "ozet": "28f4a20e85a97872d7d82f2f4e779d107ac8662b87c7ee26fe1a4e0f67e7071c",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
+  },
+  "pencere": {
+   "ozet": "7e186a99b49b4ecd0527316e7379392bd6425d089aedfe3faea3bdffd49461a7",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
+  }
+ },
+ "izin zaten kapalı": {
+  "gonderilen": [
+   {
+    "ad": "kaliciIzniKapat",
+    "arg": [
+     4
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "İzin zaten kapalıydı"
+   }
+  ],
+  "html": {
+   "ozet": "28f4a20e85a97872d7d82f2f4e779d107ac8662b87c7ee26fe1a4e0f67e7071c",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
+  },
+  "pencere": {
+   "ozet": "7e186a99b49b4ecd0527316e7379392bd6425d089aedfe3faea3bdffd49461a7",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
+  }
+ },
+ "izin kapat, ret": {
+  "gonderilen": [
+   {
+    "ad": "kaliciIzniKapat",
+    "arg": [
+     5
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "28f4a20e85a97872d7d82f2f4e779d107ac8662b87c7ee26fe1a4e0f67e7071c",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
+  },
+  "pencere": {
+   "ozet": "7e186a99b49b4ecd0527316e7379392bd6425d089aedfe3faea3bdffd49461a7",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
+  }
+ },
+ "izin kartı, ret": {
+  "gonderilen": [
+   {
+    "ad": "kaliciIzinKartiniAc",
+    "arg": [
+     5
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "28f4a20e85a97872d7d82f2f4e779d107ac8662b87c7ee26fe1a4e0f67e7071c",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
+  },
+  "pencere": null
+ },
+ "izin formunu aç": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "67a6c74b4bd2c7137a33b61eccb40d73475f5c88fe0caa0f9196c2b92ed933d3",
+   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Açık izin yok. Asistan kendiliğinden hiçbir şey yazmaz. İş Haftanın vardiyasını önceki haftadan kopyala Ürünü Tükendi yap Ürünü satışa aç Hangi hafta Gelecek hafta, bu haftadan kopyalanır Bu hafta, geçen haftadan kopyalanır Yalnız boş hücreler dolar. Yazılmış vardiyaya, izne ve geçmiş güne dokunulmaz. Şube – North Kadıköy Şubesi Günler Pzt Sal Çar Per Cum Cmt Paz Seçtiğiniz günlerde sabah bir kez çalışır. En çok kayıt Daha çok hücre değişecekse yazılmaz, onayınızı bekler (1–50). En çok para etkisi (₺) Günlük ücretli çalışanların tahmini tutarı bunu aşarsa yazılmaz, onayınızı bekler. Geçerlilik 7 gün 30 gün 60 gün 90 gün Süre dolunca izin kendiliğinden kapanır. İzni ver Vazgeç"
+  },
+  "pencere": null
+ },
+ "vardiya izni ver": {
+  "gonderilen": [
+   {
+    "ad": "kaliciIzinVer",
+    "arg": [
+     {
+      "tool": "vardiya_hafta_kopyala",
+      "template": {
+       "hedef": "bu_hafta"
+      },
+      "branch": "south",
+      "weekdays": [
+       7,
+       1
+      ],
+      "maxRecords": 12,
+      "maxMoney": 500,
+      "days": 90
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "İzin verildi",
+    "aciklama": "İlk kez, seçtiğiniz günün sabahı çalışır."
+   }
+  ],
+  "html": {
+   "ozet": "1f097c35a6c48ce2cda5b5a2a18044e6b30f6ffb61843e6ce001397009b07a52",
+   "metin": "İş Haftanın vardiyasını önceki haftadan kopyala Ürünü Tükendi yap Ürünü satışa aç Hangi hafta Gelecek hafta, bu haftadan kopyalanır Bu hafta, geçen haftadan kopyalanır Yalnız boş hücreler dolar. Yazılmış vardiyaya, izne ve geçmiş güne dokunulmaz. Şube – North Kadıköy Şubesi Günler Pzt Sal Çar Per Cum Cmt Paz Seçtiğiniz günlerde sabah bir kez çalışır. En çok kayıt Daha çok hücre değişecekse yazılmaz, onayınızı bekler (1–50). En çok para etkisi (₺) Günlük ücretli çalışanların tahmini tutarı bunu aşarsa yazılmaz, onayınızı bekler. Geçerlilik 7 gün 30 gün 60 gün 90 gün Süre dolunca izin kendiliğinden kapanır. İzni ver Vazgeç"
+  },
+  "pencere": null
+ },
+ "tek şubede izin ver": {
+  "gonderilen": [
+   {
+    "ad": "kaliciIzinVer",
+    "arg": [
+     {
+      "tool": "vardiya_hafta_kopyala",
+      "template": {
+       "hedef": "gelecek_hafta"
+      },
+      "branch": "north",
+      "weekdays": [
+       4
+      ],
+      "maxRecords": 20,
+      "maxMoney": 0,
+      "days": 30
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "İzin verildi",
+    "aciklama": "İlk kez, seçtiğiniz günün sabahı çalışır."
+   }
+  ],
+  "html": {
+   "ozet": "bd9e9c6e26fd00d842ab6fb274d75eed3861b89bfd12077b675c341a94ab4dab",
+   "metin": "İş Haftanın vardiyasını önceki haftadan kopyala Ürünü Tükendi yap Ürünü satışa aç Hangi hafta Gelecek hafta, bu haftadan kopyalanır Bu hafta, geçen haftadan kopyalanır Yalnız boş hücreler dolar. Yazılmış vardiyaya, izne ve geçmiş güne dokunulmaz. Şube North Günler Pzt Sal Çar Per Cum Cmt Paz Seçtiğiniz günlerde sabah bir kez çalışır. En çok kayıt Daha çok hücre değişecekse yazılmaz, onayınızı bekler (1–50). En çok para etkisi (₺) Günlük ücretli çalışanların tahmini tutarı bunu aşarsa yazılmaz, onayınızı bekler. Geçerlilik 7 gün 30 gün 60 gün 90 gün Süre dolunca izin kendiliğinden kapanır. İzni ver Vazgeç"
+  },
+  "pencere": null
+ },
+ "ürün izni ver": {
+  "gonderilen": [
+   {
+    "ad": "kaliciIzinVer",
+    "arg": [
+     {
+      "tool": "urun_satisa_ac",
+      "template": {
+       "kalem": "matcha",
+       "urun": "Özel Matcha"
+      },
+      "branch": null,
+      "weekdays": [
+       5
+      ],
+      "maxRecords": 1,
+      "maxMoney": 0,
+      "days": 30
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "success",
+    "metin": "İzin verildi",
+    "aciklama": "İlk kez, seçtiğiniz günün sabahı çalışır."
+   }
+  ],
+  "html": {
+   "ozet": "05f3648c1b6b95589f307d2f61d272e41cd8a47839a20713025c2f70ba514de6",
+   "metin": "İş Haftanın vardiyasını önceki haftadan kopyala Ürünü Tükendi yap Ürünü satışa aç Ürün Ürün seçin Latte Özel Matcha Yalnız önceki günlerden kalan Tükendi açılır. Kapalı tuttuğunuz ürün açılmaz. Günler Pzt Sal Çar Per Cum Cmt Paz Seçtiğiniz günlerde sabah bir kez çalışır. Geçerlilik 7 gün 30 gün 60 gün 90 gün Süre dolunca izin kendiliğinden kapanır. İzni ver Vazgeç"
+  },
+  "pencere": null
+ },
+ "izin ver, ret": {
+  "gonderilen": [
+   {
+    "ad": "kaliciIzinVer",
+    "arg": [
+     {
+      "tool": "urun_tukendi_yap",
+      "template": {
+       "kalem": "",
+       "urun": ""
+      },
+      "branch": null,
+      "weekdays": [],
+      "maxRecords": 1,
+      "maxMoney": 0,
+      "days": 30
+     }
+    ]
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "529679391e8f09002cfc8721ce0ef70e9c6cd0977a40695083de8fcf6429cc0c",
+   "metin": "İş Haftanın vardiyasını önceki haftadan kopyala Ürünü Tükendi yap Ürünü satışa aç Ürün Ürün seçin Latte Özel Matcha Sitede, uygulamada ve QR menüde Tükendi görünür. Günler Pzt Sal Çar Per Cum Cmt Paz Seçtiğiniz günlerde sabah bir kez çalışır. Geçerlilik 7 gün 30 gün 60 gün 90 gün Süre dolunca izin kendiliğinden kapanır. İzni ver Vazgeç"
+  },
+  "pencere": null
+ },
  "okumayı kapat": {
   "gonderilen": [
    {

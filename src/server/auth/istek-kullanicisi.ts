@@ -4,6 +4,8 @@ import { cache } from "react";
 
 import { cookies } from "next/headers";
 
+import { kaliciIzinBaglami } from "@/server/kalici-izin-baglami";
+
 import { getCurrentUser, type CurrentUser } from "./dal";
 import { LEGACY_COOKIES, readCookie, SESSION_COOKIE } from "./session";
 
@@ -44,6 +46,8 @@ const oturumBellegi = new WeakMap<object, { anahtar: string; okuma: Promise<Curr
  * gelen yeniden çizim yeni kapla baştan okur (sayfa çizimindeki `cache` ile aynı)
  */
 export const requestUser = cache(async (): Promise<CurrentUser | null> => {
+  // Kalıcı iznin sabah işi: aynı istekte birden çok kişinin izni çalışabilir, istek başına bellek kişiyi karıştırırdı
+  if (kaliciIzinBaglami()) return oturumOku();
   const kap = await istekKabi();
   if (!kap) return oturumOku().catch(() => null);
   const anahtar = readCookie(kap as { get(name: string): { value: string } | undefined }, SESSION_COOKIE, LEGACY_COOKIES.session.name) ?? "";

@@ -41,6 +41,15 @@ const empty7 = (): (ShiftCell | null)[] => Array<ShiftCell | null>(7).fill(null)
 /** Hücre değişti mi (metin ve tür; ekranın ve tek kişi kartının kuralı) */
 export const cellChanged = (a: ShiftCell | null, b: ShiftCell | null) => formatShiftCell(a, "tr") !== formatShiftCell(b, "tr") || (a?.kind ?? null) !== (b?.kind ?? null);
 
+/**
+ * Kalıcı iznin hafta kopyası (docs/ASISTAN-ISLEMLER.md § 1.24): yalnız boş hücre dolar. Dolu hücre (elle yazılmış vardiya, izin,
+ * tatil) ve bugünden önceki gün hedefte olduğu gibi kalır; hiçbir hücre boşalmaz
+ */
+export function izinHucreleri(kaynak: readonly (ShiftCell | null)[], hedef: readonly (ShiftCell | null)[], monday: string, now: Date): (ShiftCell | null)[] {
+  const bugun = todayTR(now);
+  return weekDays(monday).map((gun, i) => hedef[i] ?? (gun < bugun ? null : (kaynak[i] ?? null)));
+}
+
 /** Şubenin haftası kişi kişi, kayıttan (taze): anahtar → kayıttaki ad ve yedi hücre */
 export async function weekCellsByRef(branchId: string, monday: string): Promise<Map<string, { name: string; cells: (ShiftCell | null)[] }>> {
   const { entries } = await loadShiftEntries(getDb(), branchId, monday);

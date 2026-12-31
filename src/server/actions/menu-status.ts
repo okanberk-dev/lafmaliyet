@@ -1,6 +1,5 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
@@ -12,6 +11,7 @@ import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { kafeIsiKapisi } from "@/server/branch-features";
 import { listBranches } from "@/server/branches";
 import { istekDili } from "@/server/dil";
+import { refresh } from "@/server/ekran-yenile";
 import { holdSoldOutCore, setSoldOutCore } from "@/server/site-menu/sold-out-core";
 
 import { attempt, UserError } from "./util";

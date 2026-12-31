@@ -166,7 +166,7 @@ import { NAKIT_VE_GIDER } from "./gider-onizleme";
 import { hatirlaticiSubesi, kapaliAy, latestDay, monthOf, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
 import { expenseBranch, type NameQuestion, optionHits, optionTexts, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
-import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
+import { batchPlan, changedDates, closedMonthRefusal, izinHucreleri, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
 import type { OpPreview, Plan, PreviewCtx } from "./types";
 import { girecegiKalem } from "./urun-okuma";
@@ -1690,10 +1690,10 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
         continue;
       }
       const old = target.get(ref)?.cells ?? Array<ShiftCell | null>(7).fill(null);
-      const next = row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
+      const next = ctx.standing ? izinHucreleri(row.cells, old, monday, ctx.now) : row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
       targets.push({ ref, name: uid !== null ? (current.get(ref) ?? row.name) : row.name, old, next });
     }
-    const plan = await batchPlan(b, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, "Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar) ya da vardiya_hafta_yaz ile kişi kişi isteyin.", ctx.role !== "manager", dil);
+    const plan = await batchPlan(b, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, `Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar)${ctx.standing ? "" : " ya da vardiya_hafta_yaz ile kişi kişi isteyin"}.`, ctx.role !== "manager", dil);
     if (skipped.length) plan.warnings.unshift(skipped.length > 5 ? m.vardiya.kopyalanmayanFazla(skipped.slice(0, 5).join(", "), skipped.length - 5) : m.vardiya.kopyalanmayan(skipped.join(", ")));
     if (!input.bosOlanlarBosaltilsin) plan.warnings.push(m.vardiya.kaynakBos);
     const n = plan.diff.changed.length;

@@ -21,6 +21,8 @@ export const islemGecmisiMetin = katalog("işlem geçmişi", {
     /** Kişi adına asistan; satırda adın iki yanına, düz metinde bütün */
     adina: { bas: "Asistan (adına: ", son: ")" },
     planAdimi: (plan: string, adim: string) => `plan #${plan} · adım ${adim}`,
+    /** Asistanın kalıcı izniyle sabah işinde yapılan iş */
+    kaliciIzin: (izin: string) => `kalıcı izin #${izin}`,
     tur: {
       silme: "Silinenler",
       karaoke: "Karaoke",
@@ -74,6 +76,7 @@ export const islemGecmisiMetin = katalog("işlem geçmişi", {
     araci: { asistan: "via the assistant", sesli: "voice", yazili: "typed" },
     adina: { bas: "Assistant (for ", son: ")" },
     planAdimi: (plan, adim) => `plan #${plan} · step ${adim}`,
+    kaliciIzin: (izin) => `standing permission #${izin}`,
     tur: {
       silme: "Deleted items",
       karaoke: "Karaoke",

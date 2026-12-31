@@ -26,14 +26,17 @@ import { isOpName, OP_INPUTS, PLAN_KAYDI, PLAN_TOOL, type OpName } from "@/lib/a
 import { planDoneMessage, planRunMessage, planShortId, planUndoMessage, planVerify, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan, runPlan, undoPlan, type AppliedStep, type StepRunner } from "@/lib/assistant/plan-steps";
 import { kartMetin } from "@/lib/assistant/kart-metin";
+import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { runViaAssistant, runViaAssistantPlan } from "@/server/activity-via";
 import { withBranchScope } from "@/server/branch-scope";
+import { kaliciIzinBaglami } from "@/server/kalici-izin-baglami";
 
 import { canUse, CONTRACTS } from "./contract";
-import { cancelPlan, claimUndo, closeSteps, consumePlan, expirePlan, finishPlan, finishUndo, getPlan, getSteps, parseOpId, saveVerify, setStep, settleStuck, type OpRow } from "./store";
+import { izinKartiOnaylanir } from "./izin-kapisi";
+import { cancelPlan, claimUndo, closeSteps, consumePlan, expirePlan, finishPlan, finishUndo, getPlan, getSteps, parseOpId, saveVerify, setStep, settleStuck, undoMsOf, type OpRow } from "./store";
 import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
 
 /*
@@ -109,7 +112,7 @@ function currentOf(row: OpRow, now: Date): NonNullable<OpOutcome["current"]> {
   const status = row.status as OpStatus;
   const undoable = status === "done" && row.undo !== null && row.undo !== undefined && row.doneAt;
   const verify = status === "done" ? verifyOf(row, now)?.state : undefined;
-  return { status, undoUntil: undoable ? new Date(row.doneAt!.getTime() + OP_UNDO_MS).toISOString() : null, ...(isVerifyState(verify) ? { verify } : {}) };
+  return { status, undoUntil: undoable ? new Date(row.doneAt!.getTime() + undoMsOf(row)).toISOString() : null, ...(isVerifyState(verify) ? { verify } : {}) };
 }
 
 /** Planın saklanan doğrulaması (eski planlarda yok); süren doğrulama süresi içinde `checking`, sonra `unread` */
@@ -187,6 +190,11 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
   if (!id) return refused(m.bulunamadi);
   const retype = await retypeRefusal(id, me.id, typed, now, dil);
   if (retype) return refused(retype);
+  // Kalıcı iznin sabah işi: yalnız bu iznin kartı ve izne açık iş (olağan istekte okuma yok)
+  if (kaliciIzinBaglami()) {
+    const kart = await getPlan(id, me.id);
+    if (!kart || !izinKartiOnaylanir(kart)) return refused(m.bulunamadi);
+  }
   const row = await consumePlan(id, me.id, now);
   if (!row) {
     const existing = await getPlan(id, me.id);
@@ -194,7 +202,7 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
     if (existing.status === "pending" && existing.expiresAt <= now) {
       await expirePlan(id, now);
       if (existing.tool === PLAN_TOOL) await closeSteps(id, "expired");
-      return { status: "expired", message: m.suresiDoldu, undoUntil: null };
+      return { status: "expired", message: existing.standingId ? m.suresiDolduIzin : m.suresiDoldu, undoUntil: null };
     }
     return withSteps(existing, already(existing, true, now, dil), now);
   }
@@ -229,7 +237,7 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
     return {
       status: "done",
       message: verifiedMessage(r.message, verify, undo !== null, dil),
-      undoUntil: undo ? new Date(now.getTime() + OP_UNDO_MS).toISOString() : null,
+      undoUntil: undo ? new Date(now.getTime() + undoMsOf(row)).toISOString() : null,
       ...(isVerifyState(verify.state) ? { verify: verify.state } : {}),
     };
   } catch (e) {
@@ -283,7 +291,7 @@ export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new 
 }
 
 /**
- * Sonuç kartının Geri al'ı: yalnız katalogda geri alması tanımlı ve süresi (1 saat) geçmemiş işlemde, bir kez. `diffSeen`: kart
+ * Sonuç kartının Geri al'ı: yalnız katalogda geri alması tanımlı ve süresi (1 saat; kalıcı iznin kartında 24 saat) geçmemiş işlemde, bir kez. `diffSeen`: kart
  * tutmayan doğrulamanın farkını gösteriyor; göstermiyorsa geri alınmaz, fark döner (başkasının yazdığı değer görülmeden ezilmesin)
  */
 export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), diffSeen = true, dil: Dil = "tr"): Promise<OpOutcome> {
@@ -291,7 +299,7 @@ export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new 
   if (!mayUse(me)) return refused(m.yalnizYonetici);
   const id = parseOpId(rawId);
   if (!id) return refused(m.bulunamadi);
-  const row = await claimUndo(id, me.id, new Date(now.getTime() - OP_UNDO_MS), diffSeen);
+  const row = await claimUndo(id, me.id, new Date(now.getTime() - OP_UNDO_MS), diffSeen, new Date(now.getTime() - STANDING_CARD_MS));
   if (!row) {
     // Geri alınmadı. Plan ilerlediyse (yanıtı kaybolan ya da süren ilk Geri al) kart gerçek durumu gösterir
     const existing = await getPlan(id, me.id);
@@ -313,7 +321,7 @@ export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new 
     await finishUndo(id, "done", m.geriAlmaTanimsiz);
     return refused(m.geriAlmasiYok);
   }
-  const undoUntil = row.doneAt ? new Date(row.doneAt.getTime() + OP_UNDO_MS).toISOString() : null;
+  const undoUntil = row.doneAt ? new Date(row.doneAt.getTime() + undoMsOf(row)).toISOString() : null;
   try {
     const r = await runViaAssistant(() => scoped(row, () => parts.applier.undo!(parts.args, parts.before, row.undo, { opId: id, me: { id: me.id, name: me.name }, dil })));
     if (!r.ok) {

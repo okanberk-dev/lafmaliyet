@@ -22,6 +22,8 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       tutarFarkli: "Yazdığınız tutar kartınkiyle aynı değil; hiçbir şey değişmedi. Tutarı karttaki gibi yeniden yazın.",
       eskiKart: "Bu kart çift onaydan önce açılmış; hiçbir şey değişmedi. Asistandan yeniden isteyin.",
       suresiDoldu: "Kartın süresi doldu (10 dakika); hiçbir şey değişmedi. Asistandan yeniden isteyin.",
+      /** Kalıcı iznin kartı 24 saat bekler */
+      suresiDolduIzin: "Kartın süresi doldu (24 saat); hiçbir şey değişmedi. Kalıcı izin sıradaki gününde yeniden dener; isterseniz asistandan isteyin.",
       gecersiz: "Kartın verisi geçersiz",
       gecersizUzun: "Kartın verisi geçersiz; hiçbir şey değişmedi. Asistandan yeniden isteyin.",
       gecersizGeri: "Kartın verisi geçersiz; geri alınamadı. İlgili ekranlarda düzeltin.",
@@ -214,6 +216,7 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       tutarFarkli: "The amount you typed isn’t the same as the one on the card; nothing has changed. Type the amount again as it is on the card.",
       eskiKart: "This card was opened before double confirmation; nothing has changed. Ask the assistant again.",
       suresiDoldu: "The card has expired (10 minutes); nothing has changed. Ask the assistant again.",
+      suresiDolduIzin: "The card has expired (24 hours); nothing has changed. The standing permission will try again on its next day, or you can ask the assistant.",
       gecersiz: "The card’s data isn’t valid",
       gecersizUzun: "The card’s data isn’t valid; nothing has changed. Ask the assistant again.",
       gecersizGeri: "The card’s data isn’t valid; it couldn’t be undone. Fix it on the screens concerned.",
