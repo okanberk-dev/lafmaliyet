@@ -385,8 +385,9 @@ describe("sayımda okutulduktan sonra tamamlanan belge, veritabanında", { skip:
       const { c } = await kasa.cikti(id);
       assert.deepEqual([c.satirlar.filter((x) => x[0] === giden).map((x) => x.slice(3)), c.sifirla], [[[4, saat(4).getTime(), -6]], []]);
       assert.equal(await kasa.uygula(id), "uygulandi");
-      const { magazaKacakOku } = await import("../src/server/perakende/kacak");
-      const { rapor } = await magazaKacakOku(SUBE, null, new Date(), db);
+      const { ayOf, magazaKacakOku } = await import("../src/server/perakende/kacak");
+      // Sayım on altı saat önce bitti: ayın ilk gününde önceki ayın raporundadır
+      const { rapor } = await magazaKacakOku(SUBE, ayOf(saat(4), "Africa/Nairobi"), new Date(), db);
       assert.deepEqual(rapor!.satirlar.filter((x) => x.urunId === giden).map((x) => [x.beklenen, x.sayilan, x.fark, x.sifirlandi]), [[6, 0, -6, true]]);
     });
 

@@ -161,7 +161,9 @@ class FakeParasut {
 
 const fake = new FakeParasut();
 const realFetch = globalThis.fetch;
-const bill = (id: string, over: Partial<FakeBill> = {}): FakeBill => ({ id, date: daysAgo(5), invoiceNo: `FT${id}`, supplier: "Sütaş", amount: 1000, ...over });
+/** İlk eşitleme yılın başından okur: yılın ilk günlerinde "beş gün önce"nin faturası gelmezdi */
+const FATURA_GUNU = [daysAgo(5), `${daysAgo(0).slice(0, 4)}-01-01`].sort()[1];
+const bill = (id: string, over: Partial<FakeBill> = {}): FakeBill => ({ id, date: FATURA_GUNU, invoiceNo: `FT${id}`, supplier: "Sütaş", amount: 1000, ...over });
 
 describe("Şube başına Paraşüt hesabı: veritabanında (iki firmalı sahte Paraşüt)", { skip: !SERVER_URL && "PARASUT_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
