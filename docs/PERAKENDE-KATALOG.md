@@ -86,8 +86,8 @@ alan yerinde kalır, kayıtlı KRA değeri olan eski ürün kaydedilebilir. Gizl
 
 **Barkodun sağlaması:** EAN-13, EAN-8, UPC-A ve UPC-E biçimindeki barkodun sağlama hanesi denetlenir; tutmuyorsa ürün yine
 yazılır, yanıta uyarı eklenir ("… barkodunun sağlama hanesi tutmuyor (EAN-13): yanlış yazılmış olabilir, etiketiyle
-karşılaştırın"). Başka biçimler (mağazanın kendi kodu, Code 128) olduğu gibi kabul edilir. Bu yardımcı geçici olarak
-`src/lib/perakende/katalog.ts`'tedir; okuyucu bileşeni (KP-47a) ana dala girince onunkiyle birleştirilir.
+karşılaştırın"). Başka biçimler (mağazanın kendi kodu, Code 128) olduğu gibi kabul edilir. Bu yardımcı tek kopyadır
+(`src/lib/gs1.ts`); okuyucu bileşeni de ([BARKOD.md](BARKOD.md) › Biçim ve sağlama hanesi) onu kullanır.
 
 ## 3. Tekillik ve arşiv
 
@@ -267,10 +267,10 @@ Kaynak adresleri:
 tarandı). Bir ürünün hangi orana girdiği (ör. ev tekstilinin bir kısmı) ürünün kendisine bağlıdır: mağazanın oranı
 yalnız kendi oranı seçilmemiş ürünlere geçer; ayrık ürün formdan, toplu işlemle ya da içe aktarmayla kendi oranını alır.
 
-## 8. Sıradakiler
+## 8. Gelenler (hepsi ana dalda)
 
 KP-20b (gün alımında perakende satırını bu kataloğa bağlamak; geldi, §1 ve [ASILPOS.md](ASILPOS.md) › Mağaza satırı), KP-21 (toplu içe aktarma; geldi, §10; KP-21b tedarikçi dökümü geldi, §10.14), KP-22 (menü ucunda perakende
-kalemi; panel payı geldi, §7; alanların kasada ürüne yazılması kasa deposunda), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
+kalemi; panel payı §7; kasa payı da geldi, kasa deposu `server/sync/panel-menu.ts`), KP-23 (ürün ekranı ve sunucu eylemleri; geldi, §9), KP-46a (stok belgesi ürüne bağlanır; [MAGAZA-STOK.md](MAGAZA-STOK.md)), KP-56 (rol tablosu; alış maliyetini
 kimin gördüğü orada kesinleşti: yalnız yönetici; geldi, [MAGAZA-STOK.md](MAGAZA-STOK.md) §14), KP-52 (raf ve ürün etiketi; geldi, §9.10).
 
 ## 9. Ürün ekranı (KP-23)
