@@ -704,11 +704,17 @@ async function planKur(
     if (onayda && mallar.get(urunId)?.some((m) => soruda(urunId, m) && !sorulan.has(m.belge))) continue;
     const hesapla = (satirlar: ReadonlyMap<number, ToplamaSatiri>, l: readonly ToplamaMali[]) => urunuTopla(urunId, { sayimlar: hesapSayimlari, satirlar, mallar: l, yerine: yerineOf(urunId), yoksay: yoksaySet, ilk, arsivler: arsivlerOf(urunId) });
     let r = hesapla(satirOf.get(urunId)!, mallar.get(urunId) ?? []);
+    /** Son sayımda bulunandan çok mal sonradan çıkmış olamaz: elde kalanı eksiye düşüren hesap olanaksızdır */
+    const eksiKalir = (h: UrunHesabi, y: ToplananUrun) => {
+      const { giris, cikis } = malPenceresi(h.mallar, y.son, Infinity, yerineOf(urunId));
+      return [...y.durum.bolumler, ...y.durum.acik].reduce((n, x) => n + x[1], giris - cikis) < 0;
+    };
+    let eksiOlmaz = false;
     const ikinciyleDene = (kur: () => UrunHesabi | null, neden: "mal" | "cikis") => {
       if (!r || "neden" in r) return;
       const ikinci = kur();
       const y = ikinci && hesapla(ikinci.satirlar, ikinci.mallar);
-      if (!ikinci || !y || "neden" in y) return;
+      if (!ikinci || !y || "neden" in y || (eksiOlmaz && eksiKalir(ikinci, y))) return;
       const az = azOlani(r, y, neden);
       r = az.r;
       if (!az.ikinci) return;
@@ -729,13 +735,11 @@ async function planKur(
     const ilkHal = simdiki();
     let sonra: UrunHesabi | null = null;
     const tasinan: [m: YerMali, belge: number][] = [];
-    // Son sayımda bulunandan çok mal sonradan çıkmış olamaz: elde kalanı eksiye düşüren çıkış önce çıkmıştır
+    // Elde kalanı eksiye düşüren çıkış sayımdan önce çıkmıştır
     for (const cikis of (gosterilmeyen.get(urunId) ?? []).toSorted((x, y) => x[0].n - y[0].n)) {
       const h = sonraCikan(ilkHal, [...tasinan, cikis]);
       const y = hesapla(h.satirlar, h.mallar);
-      if (!y || "neden" in y) continue;
-      const { giris, cikis: cikan } = malPenceresi(h.mallar, y.son, Infinity, yerineOf(urunId));
-      if ([...y.durum.bolumler, ...y.durum.acik].reduce((n, x) => n + x[1], giris - cikan) < 0) continue;
+      if (!y || "neden" in y || eksiKalir(h, y)) continue;
       tasinan.push(cikis);
       sonra = h;
     }
@@ -745,6 +749,7 @@ async function planKur(
       // Öteki belirsizlikler iki varsayımın her birinde ayrı sınanır: en çok, ikisinin en çoğudur
       const oncesi = simdiki();
       koy(sonra);
+      eksiOlmaz = true;
       r = hesapla(sonra.satirlar, sonra.mallar);
       belirsizler();
       const az = r && !("neden" in r) ? azOlani(once, r, "cikis") : null;
