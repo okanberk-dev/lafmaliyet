@@ -39,7 +39,8 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
   gösterilen en çok doğrunun altına iniyor, kasanın daha uygulamadığı mal kabulde önizleme ile onay ayrı rakam veriyordu. Yeniden denenirse: mal yalnız eksi açıklanana kadar öne
   alınır, "Hayır" geçerli kalır, geç çıkış hesabı iki varsayımdan da yapılır, uygulanmamış belge bekletir.
 - "Sayımları topla": onayda "çoktan çıkmıştı" denen belgede kodu sonradan tanınan ürün de varsa ve son sayımdan sonra satış olduysa az olan hesap eksiye düşebilir: ürün yazılmaz, listede
-  kalır (0.206.1'den önce fazla olanı yazılırdı). Çok seyrek; bölümü yeniden saymak düzeltir.
+  kalır (0.206.1'den önce fazla olanı yazılırdı). Çok seyrek; bölümü yeniden saymak düzeltir. Böyle üç ya da daha çok çıkış varsa gösterilen en az, olabilecek en azdan
+  fazla olabilir (en çok yine doğrudur).
 - Bölüm sayımı: belgede sayılmayan bir bölüme yazılıp aslında sayılan bölüme konan mal, orada aynı kadar kayıp varsa sorulmaz ve kaybı örter; bölüm sayılınca
   düzelir. Bilerek böyle, her mal kabulde gereksiz soru çıkmasın diye (docs/MAGAZA-STOK.md §16 › Bilinen sınırlar).
 - Dosyada barkod yerine yalnız rakamdan oluşan sorunlu bir numara (hane sayısı ya da son hanesi tutmuyor) varsa kayıtlı geçerli barkodun yerine yine yazılır, önizleme söyler:
