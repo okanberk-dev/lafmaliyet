@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.206.1 (31 Aralık 2026)
 
-- "Sayımları topla": sayım onaylanırken "bu mal çoktan çıkmıştı" denen belgede o ekranda görünmeyen bir ürün de varsa (kasada olmayan ya da kodu sonradan tanınan) stoğu artık fazla yazılmaz. Malın sayımdan önce mi sonra mı çıktığı bilinmediği için az olan adet yazılır; ürün "kesin değil" diye en çoğuyla gösterilir.
+- "Sayımları topla": sayım onaylanırken "bu mal çoktan çıkmıştı" denen belgede kodu sonradan tanınan, o ekranda görünmeyen bir ürün de varsa stoğu artık fazla yazılmaz. Malın sayımdan önce mi sonra mı çıktığı bilinmediği için az olan adet yazılır; ürün "kesin değil" diye en çoğuyla gösterilir.
 
 ## 0.206.0 (30 Aralık 2026)
 

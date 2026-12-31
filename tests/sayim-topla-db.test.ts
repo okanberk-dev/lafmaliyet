@@ -1263,6 +1263,30 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
       assert.deepEqual([o.yanitsiz, satirOf(o, q)?.toplam, x?.toplam, x?.enCok, x?.grup, o.toplanmayan], [0, 6, 3, 5, "cok", []]);
     });
 
+  test("onayda görünmeyen ürünün çıkışında öteki belirsiz çıkış iki varsayımda da sınanır: gösterilen en çok, doğrunun altına inmez", async () => {
+    const kod = "8690000004505";
+    const [q] = await urunAc(1, { createdAt: dk(-100) });
+    kasa.oyna(null, q, dk(1).getTime(), 60);
+    const vitrin = await say([[kod, 6], [q, 4]], 10);
+    const kose = await saySirali([[kod, 5, 50], [q, 4, 50.1]], 51);
+    const [p] = await urunAc(1, { barkod: kod });
+    // Köşe'nin çıkanı sayılmadan önce ayrılmıştı, onaylayan doğrusunu söyledi
+    await yanitla(kose, await mal([[p, -2], [q, -1]], 57), false);
+    await onayla(kose);
+    // Vitrin'den bir tane ayrıldı, Vitrin yeniden sayıldı, belge sonra tamamlandı: Vitrin'de 5, Köşe'de 5
+    const { id: cikis } = await b.belgeAc(kisi.mudur, SUBE, { tur: "cikis", neden: "hasar", not: "Kırık" }, db);
+    await erkenAc(cikis);
+    await okut(cikis, [[p, 1]], 95, kisi.mudur);
+    const yeniden = await say([[p, 5], [q, 3]], 100);
+    await b.belgeyiTamamla(kisi.mudur, cikis, db, null, null, [p]);
+    await db.update(s.magazaStokBelgeleri).set({ onaylandiAt: dk(105) }).where(eq(s.magazaStokBelgeleri.id, cikis));
+    assert.equal(await kasa.uygula(cikis), "uygulandi");
+    await kasa.ozet();
+    const o = await onizle([[vitrin, "Vitrin"], [kose, "Köşe"], [yeniden, "Vitrin"]], { ayni: [[vitrin, kose, "ayri"], [kose, yeniden, "ayri"], [vitrin, yeniden, "ayni"]] });
+    const x = satirOf(o, p);
+    assert.deepEqual([o.yanitsiz, x?.toplam, x?.enCok], [0, 8, 10]);
+  });
+
   test("düzeltme girişinde de onayda gösterilmeyen ürünün yanıtı toplamada verilir", async () => {
     const [dolgu, tabak, kase] = await urunAc(3, { createdAt: dk(-100) });
     kasa.oyna(null, tabak, dk(1).getTime(), 8);

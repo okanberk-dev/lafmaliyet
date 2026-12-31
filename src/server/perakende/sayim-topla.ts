@@ -718,11 +718,29 @@ async function planKur(
       satirOf.set(urunId, ikinci.satirlar);
     };
     const simdiki = (): UrunHesabi => ({ satirlar: satirOf.get(urunId)!, mallar: mallar.get(urunId) ?? [] });
-    ikinciyleDene(() => sonraCikan(urunId, simdiki()), "cikis");
-    ikinciyleDene(() => belirsizCikis(urunId), "mal");
-    const ilki = simdiki();
-    // Mal aradaki bir sayımın hemen ardında da çıkmış olabilir
-    if (ilki.mallar.some((m) => m.okundu !== undefined)) for (const enErken of [-Infinity, ...ilgili.flatMap((x) => (aradi(x, urunId) ? [x.bitti + 1] : []))]) ikinciyleDene(() => gecCikis(urunId, ilki, enErken), "cikis");
+    const koy = (h: UrunHesabi) => {
+      satirOf.set(urunId, h.satirlar);
+      mallar.set(urunId, h.mallar);
+    };
+    const belirsizler = () => {
+      ikinciyleDene(() => belirsizCikis(urunId), "mal");
+      const ilki = simdiki();
+      // Mal aradaki bir sayımın hemen ardında da çıkmış olabilir
+      if (ilki.mallar.some((m) => m.okundu !== undefined)) for (const enErken of [-Infinity, ...ilgili.flatMap((x) => (aradi(x, urunId) ? [x.bitti + 1] : []))]) ikinciyleDene(() => gecCikis(urunId, ilki, enErken), "cikis");
+    };
+    const sonra = sonraCikan(urunId, simdiki());
+    belirsizler();
+    const once = r;
+    if (sonra && once && !("neden" in once)) {
+      // Öteki belirsizlikler iki varsayımın her birinde ayrı sınanır: en çok, ikisinin en çoğudur
+      const oncesi = simdiki();
+      koy(sonra);
+      r = hesapla(sonra.satirlar, sonra.mallar);
+      belirsizler();
+      const az = r && !("neden" in r) ? azOlani(once, r, "cikis") : null;
+      if (!az?.ikinci) koy(oncesi);
+      r = az ? az.r : once;
+    }
     if (!r) {
       // Önceki toplamada vardı, seçilen sayımlarda yok; bölümleri hâlâ o toplamanınki
       const son = hesapSayimlari.findLast((x) => satirOf.get(urunId)!.has(x.id) && x.uygulandi !== null);
