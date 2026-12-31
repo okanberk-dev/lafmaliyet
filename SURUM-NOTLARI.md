@@ -11,7 +11,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Gelir-gider'de komisyon tedarikçileri Türkçe alfabeyle dizilir (Ç, İ ve Ş ile başlayanlar sona düşmez).
 - Bir şubenin sabit gider tutarı değişince başka şubenin aynı adlı hatırlatıcısı artık değişmez; nakit planı da her hatırlatıcıyı kendi şubesinin, o ay süren gideriyle eşleştirir. Biten ya da henüz başlamamış bir kira yüzünden aynı ödeme iki kez sayılmaz.
 - Ödemeler'de "Sabit giderlerden ekle" listesindeki "Listede var" artık şubeye de bakar: başka şubenin aynı adlı hatırlatıcısı sayılmaz.
-- Maaş gibi bir kişiye ödenen hatırlatıcının asistan kartında tutar yalnız ekranda görünür; kart onu yapay zekâya göndermez.
+- Maaş gibi bir kişiye ödenen hatırlatıcının tutarını asistanın kartı ve ödeme listesi (Claude bağlantısındaki dahil) yapay zekâya göndermez; tutar ekranda görünür.
 
 ## 0.211.0 (1 Ocak 2027)
 

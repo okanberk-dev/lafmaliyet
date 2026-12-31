@@ -1306,6 +1306,8 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     ["muhtasar (türü ödeme)", { title: "Muhtasar ve SGK", kind: "odeme" }],
     ["kira", { title: "Depo kirası", kind: "kira" }],
     ["ödeme", { title: "Güvenlik", kind: "odeme" }],
+    // Hizmetin ücreti; "Muhasebe" adlı hesap da kişi adı değildir
+    ["hizmetin ücreti", { title: "Ortak muhasebe ücreti", kind: "odeme" }],
   ];
   async function kisiyeBagliKur() {
     await db.delete(s.staff);
@@ -1355,6 +1357,39 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await db.delete(s.reminders);
     await hatirlatici({ title: "Barista", kind: "maas", amount: null });
     for (const [arac, girdi] of HATIRLATICI_KARTLARI.filter(([a]) => a !== "hatirlatici_duzenle")) assert.match(giden(await ac(arac, { hatirlatici: "Barista", ...girdi })), /"Tutar: Yok"/, arac);
+  });
+
+  test("ödemeler okuması (Claude bağlantısı ve panel asistanı): kişiye bağlı hatırlatıcının tutarı ne satırda ne toplamda; ötekilerinki aynen", async () => {
+    const { TOOLS } = await import("../src/server/mcp/tools");
+    const oku = async () => {
+      const arac = TOOLS.find((t) => t.name === "odemeler")!;
+      return (await arac.run(arac.inputSchema.parse({ sube: "tuzla", nakitPlani: true }) as never, { base: "https://panel.test", now: new Date(NOW) })) as unknown as { kalemler: { baslik: string; tutar: number | null; tutarPanelde?: true }[]; ozet: Record<string, { adet: number; toplam: number }>; hesap: string[] };
+    };
+    for (const [ad, x] of KISIYE_BAGLI) {
+      await temizle();
+      await kisiyeBagliKur();
+      await hatirlatici({ amount: 28_437, ...x });
+      await hatirlatici({ title: "Depo kirası", kind: "kira", amount: 1_000 });
+      const r = await oku();
+      assert.doesNotMatch(JSON.stringify([r.kalemler, r.ozet, r.hesap]), /28\.?437|29\.?437/, ad);
+      assert.deepEqual(r.kalemler.map((k) => [k.baslik, k.tutar, k.tutarPanelde]).sort(), [["Depo kirası", 1_000, undefined], [x.title, null, true]].sort(), ad);
+      assert.deepEqual(r.ozet["45gun"], { adet: 2, toplam: 1_000 }, ad);
+    }
+    for (const [ad, x] of KISIYE_BAGLI_DEGIL) {
+      await temizle();
+      await kisiyeBagliKur();
+      await hatirlatici({ amount: 28_437, ...x });
+      const r = await oku();
+      assert.deepEqual(r.kalemler.map((k) => [k.tutar, k.tutarPanelde]), [[28_437, undefined]], ad);
+      assert.equal(r.ozet["45gun"].toplam, 28_437, ad);
+    }
+    // Panelde kaydı olmayan kişi ve hizmeti yapan kişi: kuşkulu ad gizlenir
+    for (const title of ["Derya Hanım ücreti", "Muhasebeci ücreti", "Selin yazılım ücreti"]) {
+      await temizle();
+      await kisiyeBagliKur();
+      await hatirlatici({ amount: 28_437, title, kind: "odeme" });
+      assert.equal((await oku()).kalemler[0].tutar, null, title);
+    }
   });
 
   test("kişiye bağlı olmayan hatırlatıcının (muhtasar, kira, başka şubenin personel kaleminin adaşı) tutarı modele yine gider", async () => {

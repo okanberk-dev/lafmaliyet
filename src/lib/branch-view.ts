@@ -462,7 +462,7 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     id: "icgoru.kisi-adlari",
     where: "src/server/data/icgoruler.ts#kisiAdlariOku",
     kind: "butunluk", kapsamli: "sube",
-    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir, asistanın kartında kişiye bağlı hatırlatıcının tutarı modele gitmez: bütün şubelerin personel ve hesap adları okunur, hiçbir metne girmez",
+    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir, asistanın kartında ve ödeme listesinde kişiye bağlı hatırlatıcının tutarı modele gitmez: bütün şubelerin personel ve hesap adları okunur, hiçbir metne girmez",
   },
   { id: "dataset.companyMonths", where: "src/server/data/dataset.ts#loadDataset", kind: "ortak-veri", kapsamli: "sube", reason: "İşletmenin günü: işletme geneli giderler Tümü'nün açık günüyle oranlanır" },
   { id: "asistan.isletme-geneli", where: "src/server/assistant-ops/resolve.ts#expenseBranch", kind: "yazim", kapsamli: "kapali", reason: "Okuma değil: asistanın yazdığı gider ve hatırlatıcının işletme geneli hedefi" },

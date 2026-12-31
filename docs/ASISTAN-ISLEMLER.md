@@ -836,12 +836,13 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `kasadan_alim_gidere_yaz` (**var**) | cash-out-invoices.ts:writeCashOutInvoiceExpense | {id, categoryId (etkin)}; satır günü, yeri ya da tutarıyla bulunur. Harcamanın günü kapalı aydaysa kart açılmaz: eylem bakmaz, kayıt "karar bekler" kalırdı. | Kasa günü, yer, tutar, şube, kategori, harcama günü, ay giderine etkisi; "faturası sonradan gelirse iki kez sayılır". Yerin adı yalnız kartta, modele gitmez | Kartta rehber: Aylık harcamalar › kayıt › Sil (silmeyi kullanıcı yapar); satır yeniden faturasını bekler | Gelir-gider |
 | `kasadan_alim_listeden_cikar` (**var**) | cash-out-invoices.ts:dismissCashOutInvoices | {ids:[1]}, yalnız faturası beklenen satır | Satır; fatura bekliyor → çıkarıldı; "hiçbir hesapta görünmez" | Kartın Geri al'ı (1 saat): aynı eylem, undo:true; satır bu arada faturasına bağlandıysa, düzeltildiyse, silindiyse ya da Aylık harcamalar'a yazıldıysa geri alınmaz; faturası gelmişse ileti alımın listeye dönmediğini söyler | Yok |
 
-**Kişiye bağlı hatırlatıcı** (`kisiyeBagliHatirlatici`, `src/server/assistant-ops/odemeler.ts`): türü maaş, bağlanabileceği bir
-sabit gider personelin (`ayniOdeme`, `personelKalemi`), ya da türü ödeme veya diğer olup adı ücreti ya da bir personeli anıyor
-(`kisiKategorisi`). Ödendi, düzenle, ertele, kapat ve sabit giderden hatırlatıcı kartları tutarı kişiye gösterir; modele giden
+**Kişiye bağlı hatırlatıcı** (`kisiyeBagliHatirlaticilar`, `src/server/data/kisiye-bagli-hatirlatici.ts`): türü maaş, bağlanabileceği
+bir sabit gider personelin (`ayniOdeme`, `personelKalemi`), ya da türü ödeme veya diğer olup adı ücreti ya da bir personeli anıyor
+(`kisiKategorisi`). Adında hizmet geçiyorsa "ücret" sözcüğü yetmez ("Muhasebe ücreti"; "Muhasebeci ücreti" kişinindir). Ödendi, düzenle, ertele, kapat ve sabit giderden hatırlatıcı kartları tutarı kişiye gösterir; modele giden
 özette tutar satırı ve para etkisi "(tutar yalnız kartta)" olur. Düzenlemede eski ya da yeni hâlinden birinin kişiye bağlı olması
 yeter. Muhtasar ve öteki vergiler, türü kira ya da fatura olan ve bağlı gideri personelin olmayan hatırlatıcı kişiye bağlı
-değildir. `hatirlatici_ekle`'nin tutarını kullanıcı sohbette yazmıştır, saklanmaz.
+değildir. `hatirlatici_ekle`'nin tutarını kullanıcı sohbette yazmıştır, saklanmaz. Aynı kural `odemeler` okumasında da geçer (panel
+asistanı ve Claude bağlantısı): satırda `tutar: null` ve `tutarPanelde: true` yazar, tutar dönem toplamlarına girmez.
 
 ### 2.5 Tedarikçi (cari)
 

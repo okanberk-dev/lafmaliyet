@@ -152,7 +152,8 @@ maaşları zaten biliyor; korunan şey bu verinin üçüncü tarafa çıkmasıd�
 yollarında her seferinde yeni bir sızıntı bulduğu için ilk sürüm **dar** tutulur: ödeme ve tedarikçi ayrıntısı bu kanalda
 hiç yoktur (yukarıda), kalan araçlar yalnız kişi başı ücret taşımayan rakamları verir. Kural yalnız bu kanalda geçerlidir
 (`src/lib/kisisel-ucret.ts`, `src/server/asistan-ses/bicim.ts`; araç bağlamında `sesKanali`); Claude bağlantısının (MCP)
-ve panel asistanının çıktısı aynen kalır.
+ve panel asistanının çıktısı aynen kalır; onların `odemeler`'i yalnız kişiye bağlı hatırlatıcının tutarını vermez
+([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.4).
 
 **Araç düzeyinde dar çıktı** (`SES_DAR_CIKTI`, `sesAyOzeti`, `sesYilOzeti`, `sesGunOlgulari`): aşağıdaki tabloda. Gün sonu
 ve bekleyen işler aracın çıktısından sonra uçta, ay ve yıl özeti aracın içinde (`sesKanali`), Bugün okurken daraltılır.

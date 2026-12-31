@@ -10,7 +10,6 @@ import { type BranchRow, type BranchScope, tumuDisindakiSubeIdleri } from "@/lib
 import { debtLabel, invoiceLabel } from "@/lib/cari/account";
 import { round2 } from "@/lib/cari/balance";
 import { linkedInvoiceProblem, linkedInvoiceRefusal } from "@/lib/cari/match";
-import { kisiKategorisi, personelKalemi } from "@/lib/calc/gider-artisi";
 import { ayniOdeme, giderSuruyor, hatirlaticininGideri, paidFixedRatesOf } from "@/lib/cash-plan";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
@@ -35,8 +34,8 @@ import {
 } from "@/lib/reminders";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { loadHandledCashOuts, loadPendingCashOutInvoices, type PendingCashOutInvoice, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
-import { kisiAdlariOku } from "@/server/data/icgoruler";
 import { loadSplitLines } from "@/server/data/invoice-split";
+import { kisiyeBagliHatirlaticilar } from "@/server/data/kisiye-bagli-hatirlatici";
 import { loadTermDays } from "@/server/data/suppliers";
 import { getDb, schema as s } from "@/server/db";
 import { readInvoiceCategories } from "@/server/invoice-categories";
@@ -134,28 +133,8 @@ export async function planTahminEder(r: Pick<HatirlaticiHali, "title" | "branchI
   return ["maas", "sgk"].includes(reminderCategory(r.kind, r.title)) && !r.note?.startsWith(FIXED_REMINDER_NOTE);
 }
 
-/** Türü bunlardan biri seçilmiş hatırlatıcı ücret değildir: adına bakılmaz (dükkân sahibi bir çalışanın adaşı olabilir) */
-const UCRET_DISI_TURLER: readonly HatirlaticiHali["kind"][] = ["kira", "vergi", "fatura"];
-
-/**
- * Hatırlatıcının tutarı bir kişinin ücreti olabilir mi: öyleyse kart gösterir, modele gitmez (docs/ASISTAN-ISLEMLER.md § 2.4).
- * Türü maaş; bağlanabileceği bir sabit gider personelin (ayniOdeme, personelKalemi; ayına bakılmaz); ya da türü ödeme veya diğer olup adı ücreti
- * ya da bir kişiyi anıyor (kisiKategorisi). Muhtasar ve öteki vergiler kişinin değildir. Birden çok hâl verilirse biri yeter
- */
-export async function kisiyeBagliHatirlatici(...haller: Pick<HatirlaticiHali, "title" | "kind" | "branchId">[]): Promise<boolean> {
-  if (haller.some((h) => h.kind === "maas")) return true;
-  const f = s.fixedExpenses;
-  const [giderler, adlar] = await Promise.all([
-    // para-kapsamı: küçük tablo, adla eşleşir; tutar okunmaz
-    db().select({ id: f.id, name: f.name, branchId: f.branchId, section: f.section, panelGroup: f.panelGroup }).from(f),
-    kisiAdlariOku(db()),
-  ]);
-  return haller.some((h) => {
-    if (giderler.some((g) => personelKalemi(g) && ayniOdeme({ ad: h.title, branchId: h.branchId }, { ad: g.name, branchId: g.branchId }))) return true;
-    if (UCRET_DISI_TURLER.includes(h.kind) || reminderCategory(h.kind, h.title) === "vergi") return false;
-    return kisiKategorisi({ name: h.title, section: "genel", panelGroup: "diger" }, adlar);
-  });
-}
+/** Kartın hatırlatıcısı kişiye bağlı mı (kisiyeBagliHatirlaticilar): kart tutarı gösterir, modele gitmez. Birden çok hâl verilirse biri yeter */
+export const kisiyeBagliHatirlatici = async (...haller: Pick<HatirlaticiHali, "title" | "kind" | "branchId">[]): Promise<boolean> => (await kisiyeBagliHatirlaticilar(haller)).length > 0;
 
 /**
  * Notun panelin yazdığı başı (ertelemenin "Ertelendi · asıl tarih …"i ve "Sabit giderlerden") ile kişinin kendi yazısı.

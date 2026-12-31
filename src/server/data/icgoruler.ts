@@ -172,8 +172,8 @@ async function notunVerisi<T>(ne: string, oku: () => Promise<T>): Promise<T | nu
 }
 
 /**
- * Personelin ve panel hesaplarının adları: harcama artışında kişinin adını taşıyan kategoriyi elemek ve asistanın kartında kişiye
- * bağlı hatırlatıcıyı tanımak için (kisiKategorisi). Yalnız ad okunur ve hiçbir metne girmez
+ * Personelin ve panel hesaplarının adları: harcama artışında kişinin adını taşıyan kategoriyi elemek ve asistanın kartında ve
+ * ödeme listesinde kişiye bağlı hatırlatıcıyı tanımak için (kisiKategorisi). Yalnız ad okunur ve hiçbir metne girmez
  */
 // yönetici-kapsamı: muaf bütün şubelerin ve ayrılanların adları; yalnız ad eşleştirmek için, kişiye gösterilmez
 // şube-ayrımı: icgoru.kisi-adlari
