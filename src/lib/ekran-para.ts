@@ -140,6 +140,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Toplu içe aktarma (KP-21): fiyatlar şubenin para biriminde (fiyatMetni), dosyalar sunucuda yazılır
   "/panel/magaza/urunler/ice-aktar": { ad: "İçe aktar", sinif: "hazir" },
   "/panel/magaza/urun-bul": { ad: "Ürün bul", sinif: "hazir" },
+  "/panel/magaza/etiket": { ad: "Etiketler", sinif: "hazir" },
   // Stok özeti (KP-24a): miktarlar ve (yalnız yöneticide) stoğun değeri şubenin para biriminde (fiyatMetni › paraBicimi; KES
   // tam şilin), tl ailesi yok. Yabancı para birimli mağazada da açık: değer kartı biçimleyiciyle çizilir (Ürünler'in kuralı)
   "/panel/magaza/stok": { ad: "Stok özeti", sinif: "hazir" },

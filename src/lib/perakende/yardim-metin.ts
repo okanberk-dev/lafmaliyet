@@ -27,6 +27,7 @@ import {
   MAGAZA_STOK_CIKISI_YOLU,
   MAGAZA_STOK_YOLU,
   MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_ETIKET_YOLU,
   MAGAZA_URUNLER_YOLU,
 } from "./magaza-ekranlari";
 import { SAYIM_DOSYA_SATIR_EN_COK } from "./sayim-dosya";
@@ -82,6 +83,7 @@ export const YARDIM_EKRANLARI = [
   MAGAZA_DEPOLAR_YOLU,
   MAGAZA_URUNLER_YOLU,
   MAGAZA_URUN_BUL_YOLU,
+  MAGAZA_ETIKET_YOLU,
   MAGAZA_ICE_AKTAR_YOLU,
   MAGAZA_STOK_YOLU,
 ] as const;
@@ -214,7 +216,7 @@ export const YARDIM_GRUPLARI: readonly { id: GrupKimligi; sorular: readonly Yard
       { id: "urunler", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, bag: [MAGAZA_URUNLER_YOLU] },
       { id: "cesitler", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU },
       { id: "toplu-fiyat", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, bag: [MAGAZA_URUNLER_YOLU] },
-      { id: "etiket", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ozellik: "etiket", bag: [MAGAZA_URUNLER_YOLU] },
+      { id: "etiket", kime: "yetkili", ekran: MAGAZA_ETIKET_YOLU, ozellik: "etiket", bag: [MAGAZA_ETIKET_YOLU, MAGAZA_URUNLER_YOLU] },
       { id: "kdv-kenya", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ulke: "KE", bag: [MAGAZA_URUNLER_YOLU] },
       { id: "kdv-turkiye", kime: "yetkili", ekran: MAGAZA_URUNLER_YOLU, ulke: "TR", bag: [MAGAZA_URUNLER_YOLU] },
       { id: "ice-aktar", kime: "yetkili", ekran: MAGAZA_ICE_AKTAR_YOLU, bag: [MAGAZA_ICE_AKTAR_YOLU] },
@@ -548,7 +550,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       etiket: {
         s: "Raf ve ürün etiketi basmak",
-        c: "{yol:/panel/magaza/urunler} ekranında ürünleri seçin (seçmezseniz listedekilerin hepsi) ve **Etiket bas**'a basın. **Etiket boyu** ile **Ürün başına kopya**'yı seçin; yarım kalan kâğıtta **İlk boş etiket**'i yazın. **PDF'i indir**, A4 etiket kâğıdına %100 ölçekle basın, önce düz kâğıtta deneyin. Barkodu olmayan ürünler pencerede yazar: altındaki düğme onlara mağaza içi kod verir, kasa ve telefon bu kodu okur. Fiyatı 0 olan ürünün etiketi basılmaz. Tamamlanan mal kabulün sayfasında da **Etiket bas** vardır; orada **Kabul edilen adet kadar bas** seçilebilir. İndirimdeki ürünlerde **Eski fiyatı üstü çizili yaz** çıkar; eski fiyat, liste fiyatıdır. Fiyat değişince etiketi yeniden basın; kasa ürünleri yenilemeden rafa koymayın.",
+        c: "{yol:/panel/magaza/etiket} ekranında ürünleri okutun ya da adıyla bulun, kaç etiket istediğinizi yazıp basın. Çok ürün için {yol:/panel/magaza/urunler} ekranında ürünleri seçin (seçmezseniz listedekilerin hepsi) ve **Etiket bas**'a basın; ürünün kendi sayfasında da vardır. **Etiket boyu**'nda A4 etiket kâğıdını ya da etiket yazıcınızın rulosunu seçin; rulonuz listede yoksa **Kendi ölçünüz**'e enini ve boyunu yazın. **Ürün başına kopya**'yı yazın; yarım kalan A4 kâğıdında **İlk boş etiket**'i yazın. **PDF'i indir**, %100 ölçekle basın, önce düz kâğıtta ya da tek etiketle deneyin. Barkodu olmayan ürünler pencerede yazar: altındaki düğme onlara mağaza içi kod verir, kasa ve telefon bu kodu okur. Fiyatı 0 olan ürünün etiketi basılmaz. Tamamlanan mal kabulün sayfasında da **Etiket bas** vardır; orada **Kabul edilen adet kadar bas** seçilebilir. İndirimdeki ürünlerde **Eski fiyatı üstü çizili yaz** çıkar; eski fiyat, liste fiyatıdır. Fiyat değişince etiketi yeniden basın; kasa ürünleri yenilemeden rafa koymayın.",
       },
       "kdv-kenya": {
         s: "Mağazanın KDV'si",
@@ -625,6 +627,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       [MAGAZA_DEPOLAR_YOLU]: "Depolar",
       [MAGAZA_URUNLER_YOLU]: "Ürünler",
       [MAGAZA_URUN_BUL_YOLU]: "Ürün bul",
+      [MAGAZA_ETIKET_YOLU]: "Etiketler",
       [MAGAZA_ICE_AKTAR_YOLU]: "Ürünleri içe aktar",
       [MAGAZA_STOK_YOLU]: "Stok özeti",
     },
@@ -871,7 +874,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       },
       etiket: {
         s: "Printing shelf and product labels",
-        c: "In **Products** select the items (select none to print the whole list) and press **Print labels**. Choose the **Label size** and **Copies per product**; on a half-used sheet enter the **First empty label**. Press **Download the PDF** and print it on A4 label sheets at 100% scale, trying it on plain paper first. Products without a barcode are listed in the window: the button below gives them an in-store code the till and phones can scan. A product with a price of 0 gets no label. A completed goods receipt has **Print labels** too, and there you can choose **Print as many as were received**. Discounted products offer **Show the old price struck through**: that is the list price. When a price changes, print the label again, and don't shelve it before the till refreshes its products.",
+        c: "On the {yol:/panel/magaza/etiket} screen scan products or find them by name, enter how many labels you need and print. For many products, in **Products** select the items (select none to print the whole list) and press **Print labels**; a product's own page has it too. Under **Label size** choose an A4 label sheet or the roll in your label printer; if your roll isn't listed, enter its width and height in **Your own size**. Enter the **Copies per product**; on a half-used A4 sheet enter the **First empty label**. Press **Download the PDF** and print at 100% scale, trying plain paper or a single label first. Products without a barcode are listed in the window: the button below gives them an in-store code the till and phones can scan. A product with a price of 0 gets no label. A completed goods receipt has **Print labels** too, and there you can choose **Print as many as were received**. Discounted products offer **Show the old price struck through**: that is the list price. When a price changes, print the label again, and don't shelve it before the till refreshes its products.",
       },
       "kdv-kenya": {
         s: "Choosing the store's VAT",
@@ -948,6 +951,7 @@ export const MAGAZA_YARDIM_METINLERI: Readonly<Record<SubeDili, MagazaYardimMeti
       [MAGAZA_DEPOLAR_YOLU]: "Stockrooms",
       [MAGAZA_URUNLER_YOLU]: "Products",
       [MAGAZA_URUN_BUL_YOLU]: "Find product",
+      [MAGAZA_ETIKET_YOLU]: "Labels",
       [MAGAZA_ICE_AKTAR_YOLU]: "Import products",
       [MAGAZA_STOK_YOLU]: "Stock summary",
     },

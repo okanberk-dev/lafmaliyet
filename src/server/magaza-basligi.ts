@@ -1,5 +1,6 @@
 import "server-only";
 
+import { etiketMetinleri } from "@/lib/perakende/etiket-metin";
 import { depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { icDepoMetinleri } from "@/lib/perakende/ic-depo-metin";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
@@ -22,6 +23,7 @@ type Sube = { locale?: string | null } | null | undefined;
 const dilde = async (sube: Sube) => ({ locale: await magazaDili(sube) });
 
 export const urunSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof urun>[1]) => urun(await dilde(sube), sayfa);
+export const etiketSayfaBasligi = async (sube: Sube) => etiketMetinleri(await magazaDili(sube)).sayfa.baslik;
 export const sayimSayfaBasligi = async (sube: Sube, sayfa: Parameters<typeof sayim>[1]) => sayim(await dilde(sube), sayfa);
 export const sayimToplaSayfaBasligi = async (sube: Sube) => sayimToplaMetinleri(await magazaDili(sube)).baslik;
 export const fisSayfaBasligi = async (sube: Sube, tur: Parameters<typeof fis>[1], sayfa: Parameters<typeof fis>[2]) => fis(await dilde(sube), tur, sayfa);

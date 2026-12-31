@@ -68,6 +68,7 @@ export const navMetin = katalog("menü", {
     depolar: "Depolar",
     urunler: "Ürünler",
     urunBul: "Ürün bul",
+    etiketler: "Etiketler",
     kafe: "Kafe",
     menu: "Menü",
     stok: "Stok",
@@ -165,6 +166,7 @@ export const navMetin = katalog("menü", {
     depolar: "Stockrooms",
     urunler: "Products",
     urunBul: "Find product",
+    etiketler: "Labels",
     kafe: "Café",
     menu: "Menu",
     stok: "Stock",
@@ -265,4 +267,5 @@ export const NAV_ARAMA_EN: Partial<Record<keyof typeof navMetin.tr, string>> = {
   depolar: "store stockrooms internal back room location archive",
   urunler: "store catalogue catalog product price discount barcode category tax code bulk",
   urunBul: "store find a product find product price stock colour color size variant barcode scan shelf",
+  etiketler: "store label labels print shelf price tag product barcode roll a4 sheet",
 };
