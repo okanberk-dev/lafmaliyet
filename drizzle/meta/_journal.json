@@ -1184,6 +1184,13 @@
       "when": 1798733736231,
       "tag": "0168_sayim_silinenler",
       "breakpoints": true
+    },
+    {
+      "idx": 169,
+      "version": "7",
+      "when": 1798750963807,
+      "tag": "0169_asistan_kalici_izin",
+      "breakpoints": true
     }
   ]
 }

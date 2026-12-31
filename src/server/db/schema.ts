@@ -137,6 +137,7 @@ export {
   fiyatOnerileri,
   assistantSuggestions,
   assistantPrefs,
+  assistantStanding,
   specialDays,
   posStale,
   posMarks,
