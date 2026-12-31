@@ -128,7 +128,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     id: "hatirlatici-yeniden-ac",
     kind: "rehber",
     topic: "Kapalı tek seferlik hatırlatıcıyı yeniden açmak",
-    keywords: ["hatırlatıcıyı aç", "hatırlatıcıyı yeniden aç", "kapalı hatırlatıcı"],
+    keywords: ["hatırlatıcıyı aç", "hatırlatıcıyı yeniden aç", "kapalı hatırlatıcı", "ödemeyi yeniden aç"],
     why: "Ödendi kaydını kalıcı siler.",
     path: "/panel/hatirlaticilar",
     steps: ["Ödemeler › kapalı hatırlatıcılar listesini açın.", "Satır › Aç'a basın; ödendi kaydının silineceğini kontrol edin."],
@@ -582,7 +582,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Beyan edilmiş ayın rakamı değişebilir; asistan ay açmaz.",
     path: "/panel/ayarlar#donem",
     steps: [
-      "Ayarlar › Dönem kapanışı › Kapalı › ayın satırı › Yeniden aç (bütün şubeleri gören yönetici).",
+      "Ayarlar › Dönem kapanışı › kapalı ayın satırı › Yeniden aç (bütün şubeleri gören yönetici).",
       "Gerekçeyi yazıp onaylayın. Karar bekleyen kayıtlar o aya girer, ayın kayıtları yeniden düzeltilebilir.",
       "Yalnız bir geç kalan kayıt için ayı açmanız gerekmez: aynı karttaki “Kapalı döneme düşenler”de Bu aya al ya da Kapalı aya işle.",
     ],
@@ -999,8 +999,14 @@ const words = (s: string) =>
     .split(/[^\p{L}\p{N}]+/u)
     .filter((w) => w.length >= 3 && !STOP.has(w));
 
+/** Harf ve rakam dışı her şey tek boşluk, başta ve sonda birer boşluk: anahtar sözcük başında aranır */
+const duz = (s: string) => ` ${foldName(s).split(/[^\p{L}\p{N}]+/u).filter(Boolean).join(" ")} `;
+
+/** Ayın kendi adı "ayı" demektir: "Kasım'ı yeniden aç", "Kasım 2026'yı kapat" ayın rehberini bulur */
+const AY_ADI = / (?:ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik)(?:i|u)?(?: 20\d\d)?(?: (?:i|u|yi|yu))?(?= )/g;
+
 /**
- * Konuya göre en ilgili rehberler: anahtar sözcük birebir geçerse 3, konu ya da anahtar sözcüklerde geçen her sorgu
+ * Konuya göre en ilgili rehberler: anahtar sözcük sözcük başından geçerse 3 ("ayı yeniden aç", "faturayı yeniden aç"ta geçmez), konu ya da anahtar sözcüklerde geçen her sorgu
  * sözcüğü 1 (ilk 5 harfiyle: "silmek" "silme"yi bulur; her işte geçen fiiller sayılmaz). En iyinin yarısından az puan
  * alan düşer (gürültü); hiç eşleşme yoksa boş.
  */
@@ -1008,12 +1014,13 @@ export function searchGuides(query: string, limit = 3, guides: readonly OpGuide[
   const q = foldName(query);
   const qWords = words(query);
   const qAll = q.split(/[^\p{L}\p{N}]+/u);
+  const metinler = [duz(query), duz(query).replace(AY_ADI, " ayi")];
   const scored = guides.map((g, order) => {
     let score = 0;
     for (const k of g.keywords) {
       const f = foldName(k);
       // Kısa anahtar ("lt", "kg", "sil") yalnız ayrı sözcük olarak: "düzelt"in içindeki "lt" saymaz
-      if (f.length < 4 ? qAll.includes(f) : q.includes(f)) score += 3;
+      if (f.length < 4 ? qAll.includes(f) : metinler.some((t) => t.includes(duz(k).trimEnd()))) score += 3;
     }
     const hay = words(`${g.topic} ${g.keywords.join(" ")}`);
     for (const w of qWords) {

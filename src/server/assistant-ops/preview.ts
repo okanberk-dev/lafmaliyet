@@ -1125,6 +1125,8 @@ const cashOutArgs = z.object({
   docType: z.enum(["fis", "e_arsiv", "fatura", "yok"]),
   categoryId: z.number().int().positive().nullable(),
   toExpenses: z.boolean(),
+  /** Kart "gider karar bekler" dediyse (giderin ayı kapalı); yoksa gider ayın rakamına sayılır demiştir */
+  giderBekler: z.literal(true).optional(),
   receipt: receiptArgs,
 });
 
@@ -1223,6 +1225,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
         docType,
         categoryId: cat?.id ?? null,
         toExpenses: input.harcamalaraYaz,
+        ...(bekler ? { giderBekler: true as const } : {}),
         receipt: receipt?.args ?? null,
       },
       before: {},
@@ -1233,6 +1236,8 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
     const { kasa: m } = onizlemeMetin(dil);
     if (businessDate(new Date()) !== args.date) return m.gunDegisti;
     if (await reportEntered(args.date, args.branchId)) return m.raporGirildi;
+    const ay = await kapanisDegisti(args, dil);
+    if (ay) return ay;
     return args.receipt ? chatReceiptStale(args.receipt.ownerId, args.receipt.photoId, dil) : null;
   },
 };
@@ -3092,6 +3097,16 @@ async function alimBayat(id: number, before: AlimBefore, dil: Dil): Promise<stri
   if (!now) return kasa.beklemiyor;
   const hal = alimHali(now);
   return (Object.keys(alimBefore.shape) as (keyof AlimBefore)[]).every((k) => hal[k] === before[k]) ? null : kasa.degisti;
+}
+
+/**
+ * Kasadan çıkanın gideri: kart "gider sayılır" derken ay kapandıysa (ya da "karar bekler" derken açıldıysa) neden yazılmaz,
+ * yoksa null. Bayatlık ve yazımdan hemen önce (apply.ts) sorulur; giderin günü yazımınkiyle aynı kuraldan
+ */
+export async function kapanisDegisti(args: { date: string; toExpenses: boolean; giderBekler?: true; receipt?: { receiptDate: string | null } | null }, dil: Dil): Promise<string | null> {
+  if (!args.toExpenses) return null;
+  const gun = expenseDateFor(args.date, args.receipt?.receiptDate ?? null);
+  return Boolean(await kapaliAy(gun, dil)) === Boolean(args.giderBekler) ? null : onizlemeMetin(dil).kasa.kapanisDegisti(bicim(dil).monthLabel(monthOf(gun)));
 }
 
 /**

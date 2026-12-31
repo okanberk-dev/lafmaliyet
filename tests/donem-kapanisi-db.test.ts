@@ -193,6 +193,54 @@ describe("dönem kapanışı: veritabanında", { skip: !SERVER_URL && "DONEM_TES
     assert.equal("sendAccountingPackage" in pkg, false, "paket e-postayla gönderilmez");
   });
 
+  test("yabancı para birimli şubenin bekleyen harcaması kutuda kendi parasıyla görünür; para toplamlarına ve sağlamaya girmez", async () => {
+    // Önceki test dönemi yeniden açmış olabilir: kapalı değilse kapatılır
+    if (!(await server.loadClosedPeriods(db)).months[CLOSED]) assert.equal((await period.closePeriod(CLOSED)).ok, true);
+    await db.insert(s.branches).values([
+      { id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, country: "KE", currency: "KES", businessType: "perakende", sortOrder: 9 },
+      { id: "mombasa", name: "Mombasa", kind: "fiziksel", posSource: "asilpos", active: false, country: "KE", currency: "KES", businessType: "perakende", sortOrder: 10, deletedAt: new Date() },
+    ]);
+    const [cat] = await db.insert(s.expenseCategories).values({ name: "Kargo", section: "genel", sortOrder: 5 }).returning();
+    const harcama = async (branchId: string | null, amount: number) =>
+      (await db.insert(s.expenseEntries).values({ date: `${CLOSED}-21`, categoryId: cat.id, amount, branchId, description: "Koli", createdAt: new Date(Date.now() + 60_000) }).returning({ id: s.expenseEntries.id }))[0].id;
+    const [yabanci, ortak, silinen] = [await harcama("nairobi", 1_500), await harcama(null, 70), await harcama("mombasa", 9)];
+
+    const kutu = await server.loadHeldBox(db);
+    const satir = (id: number) => kutu.find((h) => h.kind === "expense" && h.id === id);
+    assert.deepEqual(satir(yabanci)?.yabanci, { sube: "Nairobi", birim: "KES" });
+    assert.equal(satir(ortak)?.yabanci, undefined, "Türk lirası kayıt işaretsiz");
+    assert.equal(satir(silinen), undefined, "Silinenler'deki şubenin kaydı kutuda yok");
+    // Para süzgeci kullanan okuma ("Tümü") aynı kalır: şilin lira diye toplanmaz
+    assert.equal((await server.loadHeldRecords(db)).some((h) => h.kind === "expense" && h.id === yabanci), false);
+    // Zil "Tümü"de kutuyla aynı sayıyı söyler, şubede yalnız onunkini
+    assert.equal((await server.heldCounts(db)).expenses, kutu.filter((h) => h.kind === "expense").length);
+    assert.deepEqual(await server.heldCounts(db, "nairobi"), { invoices: 0, expenses: 1 });
+
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { ClosedPeriodPanel } = await import("../src/app/panel/ayarlar/period-client");
+    const { ClosedPeriodCard } = await import("../src/app/panel/ayarlar/period-card");
+    // Kartın panele verdiği satırlar: tutar şubenin parasıyla, şubenin adıyla
+    type Agac = { type?: unknown; props?: { children?: unknown; held?: unknown } };
+    const bul = (n: unknown): Agac | null => (Array.isArray(n) ? n.map(bul).find(Boolean) ?? null : n && typeof n === "object" ? ((n as Agac).type === ClosedPeriodPanel ? (n as Agac) : bul((n as Agac).props?.children)) : null);
+    const panel = bul(await ClosedPeriodCard({}));
+    assert.ok(panel, "kart paneli çizer");
+    const html = renderToStaticMarkup(createElement(ClosedPeriodPanel, panel.props as never)).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    assert.match(html, /Nairobi/);
+    assert.match(html, /1\.500 KES/);
+    assert.doesNotMatch(html, /1\.500(,00)? ₺/);
+    assert.doesNotMatch(html, /Mombasa/);
+
+    // Karar yabancı şubenin kaydına da yazılır; kapalı ayın Türk lirası sağlaması değişmez
+    // (yalnız harcama: önceki testin ileri saatli faturaları kapanıştan sonra da değişir)
+    const saglama = async () => (({ expenses: n, expenseTotal }) => ({ n, expenseTotal }))((await server.loadClosedPeriods(db)).months[CLOSED].check!);
+    const once = await saglama();
+    const karar = await period.decideHeldRecord({ kind: "expense", id: yabanci, decision: "accept" });
+    assert.equal(karar.ok, true, JSON.stringify(karar));
+    assert.deepEqual(await saglama(), once);
+    assert.equal((await server.loadHeldBox(db)).some((h) => h.kind === "expense" && h.id === yabanci), false);
+  });
+
   test("reçete geçmişi: değişen reçete sürüm yazar, değişmeyen yazmaz", async () => {
     const [cat] = await db.insert(s.categories).values({ name: "Deneme kahveleri", sortOrder: 99 }).returning();
     const [ing] = await db.insert(s.ingredients).values({ name: "Deneme sütü", category: "Test", unit: "ml", packagePrice: 40, packageSize: 1000, sortOrder: 1 }).returning();

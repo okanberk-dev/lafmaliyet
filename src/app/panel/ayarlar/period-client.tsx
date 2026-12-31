@@ -43,6 +43,9 @@ export interface HeldRow {
   amount: number;
   createdAt: string;
   source: string | null;
+  /** Yabancı para birimli şubenin kaydında şubenin adı ve kendi parasıyla yazılmış tutarı; yoksa Türk lirası */
+  sube?: string;
+  tutar?: string;
 }
 
 /**
@@ -197,7 +200,8 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
                     {h.detail ? <span className="text-ink-mute">{h.detail}</span> : null}
                   </p>
                   <p className="mt-0.5 text-xs text-ink-mute tabular">
-                    {m.ayKapali(tarih(h.date), h.monthTitle)} · {money(h.amount)} · {h.source === "parasut" ? m.parasutten(h.createdAt) : m.eklendi(h.createdAt)}
+                    {h.sube ? `${h.sube} · ` : null}
+                    {m.ayKapali(tarih(h.date), h.monthTitle)} · {h.tutar ?? money(h.amount)} · {h.source === "parasut" ? m.parasutten(h.createdAt) : m.eklendi(h.createdAt)}
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -288,7 +292,7 @@ export function ClosedPeriodPanel({ closed, closable, heldText, held }: { closed
         tone="primary"
         confirmLabel={m.kapaliAyaIsle}
         title={accept ? m.rakamiDegissinMi(accept.monthTitle) : m.kapaliAyaIslensinMi}
-        description={accept ? m.islemeMetni(accept.title, money(accept.amount), accept.monthTitle) : undefined}
+        description={accept ? m.islemeMetni(accept.title, accept.tutar ?? money(accept.amount), accept.monthTitle) : undefined}
       />
       <Dialog
         open={reopen !== null}

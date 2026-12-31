@@ -512,7 +512,16 @@ test("rehber: ayı yeniden açmak kendi rehberini döndürür; hatırlatıcını
     assert.equal(ids(q)[0], "ay-yeniden-ac", q);
     assert.equal(ids(q).includes("hatirlatici-yeniden-ac"), false, q);
   }
-  for (const q of ["hatırlatıcıyı yeniden aç", "kapalı hatırlatıcıyı aç"]) assert.equal(ids(q)[0], "hatirlatici-yeniden-ac", q);
+  // Ayın kendi adıyla da ("Kasım'ı yeniden aç"): ay adı ayın kendisidir
+  for (const q of ["Kasım'ı yeniden aç", "kasımı yeniden aç", "Kasım 2026'yı yeniden aç", "Eylül’ü yeniden aç"]) {
+    assert.equal(ids(q)[0], "ay-yeniden-ac", q);
+    assert.equal(ids(q).includes("hatirlatici-yeniden-ac"), false, q);
+  }
+  // Anahtar sözcüğün ortasında aranmaz: "faturayı", "kasayı" ve "detayını" içindeki "ayı" ay değildir
+  for (const q of ["faturayı yeniden aç", "kasayı yeniden aç", "mağazayı yeniden aç", "haftayı yeniden aç", "faturanın detayını aç", "personel onayını aç", "detayını açıkla", "Kasım faturasını yeniden aç"]) {
+    assert.notEqual(ids(q)[0], "ay-yeniden-ac", q);
+  }
+  for (const q of ["hatırlatıcıyı yeniden aç", "kapalı hatırlatıcıyı aç", "kapanan ödemeyi yeniden aç"]) assert.equal(ids(q)[0], "hatirlatici-yeniden-ac", q);
   for (const q of ["Aralık'ı kapat", "ayı kapat", "dönemi kapat"]) assert.equal(ids(q)[0], "ay-kapat-on-kontrol", q);
 });
 
