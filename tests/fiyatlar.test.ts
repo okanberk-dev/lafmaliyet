@@ -792,8 +792,6 @@ test("toplu değişiklik: menü kilidi önce, iyimser denetim, kaleme göre sır
   assert.match(batch, /if \(e instanceof UserError\) return \{ ok: false, reason: e\.message, failure: pushFailureOf\(e\) \};/);
   assert.match(batch, /result\.siteDown = linked\.siteDown;/);
   assert.match(batch, /writeSalePrice\(user, row, item\.to, \{ [^}]*expectFrom: item\.from \}\)/);
-  // Eylemler sayfanın süresini kullanır: Fiyatlar sayfası 60 sn
-  assert.match(read("src/app/panel/urunler/fiyatlar/page.tsx"), /export const maxDuration = 60;/);
 });
 
 test("eylemler: toplu fiyat ve şube fiyatı yöneticinin; kasaya işle iki rolde (requireUser); zil iki rolde, personelinki kendi özetinden; yeni ürün kasaya girmez (D3)", () => {

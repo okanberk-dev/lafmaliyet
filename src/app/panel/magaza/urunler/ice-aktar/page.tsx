@@ -18,8 +18,7 @@ import { urunSayfaBasligi } from "@/server/magaza-basligi";
 
 import { UrunKapali, urunKapisi } from "../ortak";
 
-/** Önizleme ve uygulama 10.000 satırda birkaç saniye sürer; sayfanın sunucu eylemleri de bu sınırı alır */
-export const maxDuration = 60;
+// Önizleme ve uygulama 10.000 satırda birkaç saniye sürer. `maxDuration` bilerek yok (tests/sayfa-suresi.test.ts)
 
 /** Sekme başlığı şubenin dilinde ("Import products" / "Ürünleri içe aktar") */
 export async function generateMetadata(): Promise<Metadata> {

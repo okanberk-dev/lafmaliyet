@@ -102,7 +102,7 @@ Değişiklik bütünüyle atomik değildir (site dışarıda): yazılanlar kalı
    ürüne özgü hatalarda değişiklik sürer. Sıra, devre kesici ve süre saf `runSiteGroups`'ta (`src/lib/prices/bulk.ts`);
    testi sahte yazımla eşzamanlılığı, M/L sırasını, devre kesiciyi ve süreyi sınar.
 4. **Süre:** 40 saniyeden sonra yeni ürün gönderilmez ("Süre doldu; denenmedi. Tekrar dene."); her yazım en çok 8
-   saniye, sayfanın `maxDuration`'ı 60 (sunucu eylemleri sayfanınkini kullanır).
+   saniye; sayfanın ayrı süresi yoktur (docs/DEPLOY.md › Sayfanın süresi).
 
 Her site yazımı sitenin pingini ve panelin bir çekmesini doğurur; site saati koruması eski listenin yeniyi ezmesini
 önler, yazımdan sonraki çekme fark bulmaz (geçmişe ikinci satır düşmez).
@@ -504,7 +504,7 @@ kapsar.
 | `src/server/actions/pos-marks.ts` | `markPosDone`, `undoPosMarks` (iki rol, `requireUser`) |
 | `src/components/panel/pos-checklist.tsx` | Kasaya işle listesi, iki yüz (yönetici; personel `staff`) |
 | `src/app/panel/kasa/fiyatlar/` | Personelin Kasadaki fiyatlar sayfası |
-| `src/app/panel/urunler/fiyatlar/` | Sayfa (`maxDuration = 60`), Toplu değiştir, Kasaya işle ve Son işaretlenenler, Geçmiş, süzgeç yardımcıları |
+| `src/app/panel/urunler/fiyatlar/` | Sayfa, Toplu değiştir, Kasaya işle ve Son işaretlenenler, Geçmiş, süzgeç yardımcıları |
 | `src/app/panel/urunler/[id]/price-history-card.tsx` | Ürün kartındaki Fiyat geçmişi |
 | `src/server/actions/products.ts`, `src/server/data/product-create.ts`, `src/server/site-menu/sync.ts` | Var olan yazım yolları geçmişe yazar (`updateProductPrice`, `saveRecipe`, `insertProduct`, `applyPlan`) |
 | `tests/sube-sabitle.test.ts` | Sabitleme: fiyat değişmez, taban değişince sabitlenen şube kalır, geri alma tam (rastgele kalemlerle), arada yazılan fiyata dokunulmaz; Tuzla'nın panele gelmemiş zamanlı fiyatı beklenir; kayıtlar birikir, iki kez sabitlenen kalem tam geri alınır |
