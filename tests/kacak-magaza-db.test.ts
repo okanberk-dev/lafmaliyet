@@ -273,7 +273,7 @@ describe("Kaçak raporu mağazada (PN13), veritabanında", { skip: !SERVER_URL &
     const { sesVerisi } = await import("../src/server/asistan-ses/bicim");
     const { subeParasi } = await import("../src/lib/para");
     const { withBranchScope } = await import("../src/server/branch-scope");
-    const yonetici = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
+    const yonetici = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false } as const;
     const mudur = { ...yonetici, role: "manager", branchId: KENYA.id, branchActive: true } as const;
     const simdi = new Date();
     const calistir = (kisi: typeof yonetici | typeof mudur, kapsam: string, args: Record<string, unknown>) =>

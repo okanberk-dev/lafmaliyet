@@ -178,6 +178,46 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     assert.equal((await logRows()).length, before, "ret işlem geçmişine yazmaz");
   });
 
+  test("şubelerle sınırlı yönetici: eski belirteci her araçta düşer, oturum açamaz; asıl yönetici bayraklıyken de sınırsız, asıl olmaktan çıkınca sürüm artmadan düşer", async () => {
+    await ayar(true);
+    const { oturumIstegi } = await import("../src/server/asistan-ses/oturum");
+    const { sesOturumDeps } = await import("../src/server/asistan-ses/varsayilan");
+    const eski = process.env.LADMIN_ANA_ADMIN;
+    const warn = console.warn;
+    console.warn = () => {};
+    const oturumAc = (arada: () => Promise<unknown>) =>
+      oturumIstegi(new Request("http://localhost:3111/api/asistan-ses/oturum", { method: "POST", body: "{}" }), {
+        ...sesOturumDeps,
+        env: { ...process.env, ELEVENLABS_PANEL_AGENT_ID: "ajan" },
+        sameOrigin: () => true,
+        dil: async () => "tr",
+        oturum: async () => (await arada(), { id: ids.admin }),
+        signedUrl: async () => assert.fail("ElevenLabs adresi istendi"),
+      });
+    const surum = async () => (await db.select({ v: s.users.sessionVersion }).from(s.users).where(eq(s.users.id, ids.admin)))[0].v;
+    try {
+      // Belirteç kişi asıl yöneticiyken alındı (bayrağı da açık): çalışır
+      process.env.LADMIN_ANA_ADMIN = "yonetici@test.local";
+      await db.update(s.users).set({ branchScoped: true }).where(eq(s.users.id, ids.admin));
+      const v = await surum();
+      assert.equal((await cagir("vardiya", ids.admin, "admin")).status, 200, "olumlu denetim");
+      // Asıl yönetici değişti: oturum sürümü artmadı, belirtecin imzası ve süresi geçerli
+      process.env.LADMIN_ANA_ADMIN = "baska@test.local";
+      assert.equal(await surum(), v);
+      for (const ad of ["vardiya", "kasa_raporlari", "bugun_ozeti", "fiyat_onerisi"]) assert.equal((await cagir(ad, ids.admin, "admin")).status, 403, ad);
+      // Oturum ucu kişiyi sınırsız okuduktan sonra, yeniden okumadan önce sınırlandı
+      await db.update(s.users).set({ branchScoped: false }).where(eq(s.users.id, ids.admin));
+      const res = await oturumAc(() => db.update(s.users).set({ branchScoped: true }).where(eq(s.users.id, ids.admin)));
+      assert.equal(res.status, 403);
+      assert.doesNotMatch(await res.text(), /belirtec|signedUrl/);
+    } finally {
+      console.warn = warn;
+      if (eski === undefined) delete process.env.LADMIN_ANA_ADMIN;
+      else process.env.LADMIN_ANA_ADMIN = eski;
+      await db.update(s.users).set({ branchScoped: false }).where(eq(s.users.id, ids.admin));
+    }
+  });
+
   test("müdür: kendi şubesinin vardiyası (ücret ve not yok); başka şube 403", async () => {
     await ayar(true);
     const res = await cagir("vardiya", ids.manager, "manager", {});

@@ -55,6 +55,7 @@ const kisi = (id: number, role: Role, over: Partial<SesKullanici> = {}): SesKull
   sessionVersion: 1,
   branchId: role === "manager" ? "marina" : null,
   branchActive: role === "manager" ? true : null,
+  sinirli: false,
   ...over,
 });
 const KISILER: Record<number, SesKullanici> = { 1: kisi(1, "admin"), 2: kisi(2, "manager"), 3: kisi(3, "accountant"), 4: kisi(4, "staff") };

@@ -46,7 +46,7 @@ const sinirlar = sesSinirlari();
  * bu kanalın dar biçimiyle. PEL-4'ün araçları kendi okuyucularıyla (ek-okuyucular.ts; fiyat önerisi kişi ve kanalla yazılır)
  */
 function araclar(k: SesKullanici, kanal: AsistanKanali): SesAraci[] {
-  // yönetici-kapsamı: kapali sesli asistan kapsamlı yöneticiye oturum açmaz (oturum ucu `kapsamliMi` ile reddeder); kişi kapsamsız kurulur
+  // yönetici-kapsamı: kapali sesli asistan kapsamlı yöneticiye kapalı (oturum ucu ve her araç çağrısı; kapi.ts › sesKisisi); kişi kapsamsız kurulur
   const ben = { id: k.id, name: k.name, email: "", role: k.role, branchId: k.branchId, subeKapsami: null, anaIsletme: false };
   const list = sesAraclari(
     {

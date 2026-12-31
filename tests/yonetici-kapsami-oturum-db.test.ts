@@ -172,6 +172,19 @@ describe("Yöneticinin şube kapsamı: oturum ve kapalı varsayılan", { skip: !
     assert.deepEqual(t, { role: "admin", subeKapsami: ["tuzla", "marina", "online"], anaIsletme: true });
   });
 
+  test("aynı tutucuda önce sınırlı, sonra sınırsız hesabın oturumu okunursa kapsam ilk kişide kalmaz (ve tersi)", async () => {
+    await istekte(async () => {
+      const oku = async (k: "n" | "genel" | "l") => {
+        await signIn(k);
+        await dal.getCurrentUser();
+        return tutucu.istekTutucusu()?.kisi?.subeKapsami ?? null;
+      };
+      assert.deepEqual(await oku("n"), ["tuzla", "marina", "online"]);
+      assert.equal(await oku("genel"), null);
+      assert.deepEqual(await oku("l"), ["nairobi"]);
+    });
+  });
+
   test("D15: tutucusuz bağlamda kapsamlı yöneticinin oturumu düşer, genel yöneticininki açılır", async () => {
     await signIn("n");
     await assert.rejects(dal.getCurrentUser(), (e: Error) => e instanceof tutucu.KapsamTutucusuYok);

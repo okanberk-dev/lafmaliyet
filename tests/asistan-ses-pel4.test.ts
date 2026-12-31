@@ -51,11 +51,11 @@ const SUBELER: BranchRow[] = [
 ];
 
 const KISILER: Record<number, SesKullanici> = {
-  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
+  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true, sinirli: false },
   // Muhasebeci 4 Aralık 2026'da kaldırıldı: muhasebe okuyan kişi yönetici
-  3: { id: 3, name: "Yönetici Can", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
+  3: { id: 3, name: "Yönetici Can", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true, sinirli: false },
 };
 const KIM: Record<Role, number> = { admin: 1, manager: 2, accountant: 3, staff: 4 };
 

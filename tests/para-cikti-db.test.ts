@@ -197,7 +197,7 @@ describe("ekran dışı çıktılar ve para birimi (P6), Kenya şubesi var", { s
   test("(b) sesli asistan: kendi araçları ikinci kilitle; şubenin büyük harfle ya da kimliğiyle sorulması Nairobi'yi açmaz; para dışı araç açık", async () => {
     const { ekOkuyucular } = await import("../src/server/asistan-ses/ek-okuyucular");
     const { ekAraclar } = await import("../src/server/asistan-ses/ek-araclar");
-    const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
+    const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false } as const;
     const araclar = ekAraclar(ekOkuyucular(k, "yazili"));
     const calistir = async (name: string, args: Record<string, unknown>): Promise<unknown> => {
       const t = araclar.find((x) => x.name === name)!;

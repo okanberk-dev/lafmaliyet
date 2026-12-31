@@ -69,7 +69,7 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
     return k.cerezsiz(kisi, async () => JSON.parse(JSON.stringify(await t.run(t.inputSchema.parse(girdi) as never, { base: "", now: simdi }))));
   };
   const okuyucu = <T>(kisi: KapsamKisisi | null, is: (o: ReturnType<typeof ses.ekOkuyucular>) => Promise<T>) =>
-    k.cerezsiz(kisi, () => is(ses.ekOkuyucular({ id: k.ids.genel, name: "Deneme", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null }, "yazili")));
+    k.cerezsiz(kisi, () => is(ses.ekOkuyucular({ id: k.ids.genel, name: "Deneme", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false }, "yazili")));
 
   /** Metinde kişinin görmediği şube, işletme geneli kayıt ve küme belirteci yok */
   const izsiz = (v: unknown, gorur: readonly string[], ne: string) => {

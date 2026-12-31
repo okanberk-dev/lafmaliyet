@@ -50,15 +50,16 @@ const SUBELER: BranchRow[] = [
 ];
 
 const KISILER: Record<number, SesKullanici> = {
-  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
+  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true, sinirli: false },
   // Muhasebeci 4 Aralık 2026'da kaldırıldı (belirteci üretilemez): 3 numara yönetici
-  3: { id: 3, name: "Yönetici Can", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
-  5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null },
-  6: { id: 6, name: "Rolü Düşen", role: "staff", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  7: { id: 7, name: "Parolası Değişen", role: "admin", active: true, sessionVersion: 2, branchId: null, branchActive: null },
-  8: { id: 8, name: "Şubesi Kapanan Müdür", role: "manager", active: true, sessionVersion: 1, branchId: "eski", branchActive: false },
+  3: { id: 3, name: "Yönetici Can", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true, sinirli: false },
+  5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  6: { id: 6, name: "Rolü Düşen", role: "staff", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  7: { id: 7, name: "Parolası Değişen", role: "admin", active: true, sessionVersion: 2, branchId: null, branchActive: null, sinirli: false },
+  8: { id: 8, name: "Şubesi Kapanan Müdür", role: "manager", active: true, sessionVersion: 1, branchId: "eski", branchActive: false, sinirli: false },
+  9: { id: 9, name: "Sınırlı Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: true },
 };
 
 const cagrilmaz = () => {
@@ -276,6 +277,14 @@ test("kapı: kullanıcı veritabanından yeniden okunur: yok, pasif, rolü deği
   await yasakMi(await aracIstegi(imzali(7), "ara", w.deps));
   await yasakMi(await aracIstegi(imzali(8, { baslangic: "2026-11-01", bitis: "2026-11-02" }, { kapsam: ["eski"] }), "kasa_raporlari", w.deps));
   assert.equal(w.calisan.length, 0);
+  assert.deepEqual(new Set(w.uyarilar), new Set(["kullanici"]));
+});
+
+test("kapı: şubelerle sınırlı yöneticinin belirteci (sınırlanmadan önce verilmiş) her araçta 403; okuyucu çalışmaz", async () => {
+  const w = dunya();
+  for (const arac of SES_ARAC_ADLARI) await yasakMi(await aracIstegi(imzali(9), arac, w.deps));
+  for (const kapsam of ["hepsi", ["dogu"]] as const) await yasakMi(await aracIstegi(imzali(9, {}, { kapsam: kapsam === "hepsi" ? kapsam : [...kapsam] }), "vardiya", w.deps));
+  assert.equal(w.calisan.length + w.gunluk.length, 0);
   assert.deepEqual(new Set(w.uyarilar), new Set(["kullanici"]));
 });
 

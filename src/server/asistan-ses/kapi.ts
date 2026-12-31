@@ -28,7 +28,7 @@ import { sesAraciIzinli, sesAraciMi, sesYazmaAraciMi, type SesAracAdi } from "./
  * 4. Araç listede mi (okuma araçları ve TEK yazma aracı `fiyat_onerisi`; yoksa 404). Yazma aracı yalnız matristeki
  *    SES_YAZMA_ARACLARI'nda ve tanımı `yazma` taşıyorsa çalışır; o da yalnız Onaylar'a öneri yazar, fiyatı değiştirmez.
  * 5. Kullanıcı veritabanından YENİDEN okunur: var, etkin, rolü ve oturum sürümü belirteçtekiyle aynı; müdürün şubesi
- *    etkin.
+ *    etkin; hesap şubelerle sınırlı değil (`sesKisisi`; belirteç sınırlanmadan önce verilmiş olabilir).
  * 6. Rol izni: aracın yeteneği (src/server/asistan-ses/matris.ts; src/lib/roles.ts › can).
  * 7. Hız sınırı: kişi + araç başına dakikada `ARAC_SINIRI`.
  * 8. Gövde aracın zod şemasından geçer.
@@ -66,6 +66,19 @@ export interface SesKullanici {
   sessionVersion: number;
   branchId: string | null;
   branchActive: boolean | null;
+  /** Şubelerle sınırlı yönetici (kapsamliHesapMi; kisi.ts): bu kanal ona kapalı (sesKisisi) */
+  sinirli: boolean;
+}
+
+/**
+ * Yeniden okunan kişi bu kanalı kullanabilir mi: var, etkin, müdürün şubesi var ve hesap şubelerle sınırlı değil. Oturum
+ * ucu (oturum.ts › oturumIzni) ve her araç çağrısı (aracIstegi) buradan sorar. Sınırlı hesabın oturum sürümü artmadan
+ * düşmesi gerekir: kişi asıl yöneticiyken belirteç almış, sonra asıl yönetici değişmiş olabilir. Kanal sınırlı yöneticiye
+ * açılırken bu ret onun şube kapsamına dönüşür
+ */
+export function sesKisisi(k: SesKullanici | null): k is SesKullanici {
+  // yönetici-kapsamı: kapali sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
+  return k !== null && k.active && !managerWithoutBranch(k) && !k.sinirli;
 }
 
 /** Aracın bağlamı: `sesKanali` bu kanalda hep verilir (ay özeti yalnız izinli alanlar; src/lib/kisisel-ucret.ts) */
@@ -147,9 +160,9 @@ export function gecerliKapsam(belirtec: OturumKapsami, k: SesKullanici): OturumK
     // yönetici-kapsamı: muaf müdürün kendi şubesi, belirtecin kapsamındaysa
     return belirtec === ALL_BRANCHES || belirtec.includes(k.branchId) ? [k.branchId] : null;
   }
-  // yönetici-kapsamı: kapali sınırlı yöneticiye ses oturumu açılmaz (varsayilan.ts › oturum); belirteci olmayan buraya gelmez
+  // yönetici-kapsamı: kapali sınırlı yönetici buraya gelmez: geçerli belirteci olsa da aracIstegi onu kişiden reddeder (sesKisisi)
   if (!can(k.role, "sube.tumu")) return null;
-  // yönetici-kapsamı: kapali yukarıdaki gibi; "hepsi" yalnız bütün şubeleri görenin belirtecinde
+  // yönetici-kapsamı: kapali yukarıdaki gibi; "hepsi" belirteç verildiği andaki kapsamdır, hesabın bugünkü hâlini söylemez
   return belirtec === ALL_BRANCHES ? ALL_BRANCHES : [...belirtec];
 }
 
@@ -166,7 +179,7 @@ export function subeSecimi(
   kapsam: OturumKapsami,
   subeler: readonly BranchRow[],
 ): { kapsam: BranchScope; sube?: string } | null {
-  // yönetici-kapsamı: kapali belirtecin kapsamı ("hepsi" ya da kimlik listesi), küme değil; sınırlı yöneticiye belirteç verilmez
+  // yönetici-kapsamı: kapali belirtecin kapsamı ("hepsi" ya da kimlik listesi), küme değil; sınırlı yönetici buraya gelmez (sesKisisi)
   if (kapsam === ALL_BRANCHES) return { kapsam: ALL_BRANCHES };
   const izinli = kapsam.filter((id) => subeler.some((b) => b.id === id && b.active));
   if (!izinli.length) return null;
@@ -287,7 +300,7 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   if (!arac) return yok();
 
   const k = await deps.kullanici(yuk.uid);
-  if (!k || !k.active || k.role !== yuk.rol || k.sessionVersion !== yuk.sv || managerWithoutBranch(k)) return reddet("kullanici", { uid: yuk.uid });
+  if (!sesKisisi(k) || k.role !== yuk.rol || k.sessionVersion !== yuk.sv) return reddet("kullanici", { uid: yuk.uid });
   if (!sesAraciIzinli(k.role, arac)) return reddet("rol", { uid: k.id, rol: k.role });
   // Ayarın ikinci kilidi: rol ayarda izinli mi, deneme modunda belirtecin kapsamı yalnız deneme şubesi mi
   if (!asistanRoluIzinli(ayar, k.role)) return reddet("ayar-rol", { uid: k.id, rol: k.role });

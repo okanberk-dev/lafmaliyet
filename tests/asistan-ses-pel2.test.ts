@@ -76,11 +76,12 @@ const SUBELER: BranchRow[] = [
 ];
 
 const KISILER: Record<number, SesKullanici> = {
-  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 3, branchId: null, branchActive: null },
-  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "bati", branchActive: true },
-  3: { id: 3, name: "Muhasebeci Can", role: "accountant", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
-  5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null },
+  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 3, branchId: null, branchActive: null, sinirli: false },
+  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "bati", branchActive: true, sinirli: false },
+  3: { id: 3, name: "Muhasebeci Can", role: "accountant", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true, sinirli: false },
+  5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  6: { id: 6, name: "Sınırlı Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: true },
 };
 
 /** Deneme modu (varsayılan), deneme şubesi Doğu */
@@ -221,6 +222,15 @@ test("oturum ucu: başka köken 403, panel oturumu yok 401, pasif kişi 403", as
   await hataMetni(await oturumIstegi(oturumIstek(), oturumDunyasi({}, null).deps), 401, OTURUM_METINLERI.oturumYok);
   await hataMetni(await oturumIstegi(oturumIstek(), oturumDunyasi({}, 5).deps), 403, OTURUM_METINLERI.kullanici);
   await hataMetni(await oturumIstegi(oturumIstek(), oturumDunyasi({}, 99).deps), 403, OTURUM_METINLERI.kullanici);
+});
+
+test("oturum ucu: kişi yeniden okunurken şubelerle sınırlanmışsa 403; belirteç, kayıt ve ElevenLabs adresi yok", async () => {
+  for (const ayar of [DENEME, ROLLU]) {
+    // Oturum okunduğunda sınırsızdı (`oturum` kişiyi verdi), hemen ardından sınırlandı
+    const w = oturumDunyasi({}, 6, ayar);
+    await hataMetni(await oturumIstegi(oturumIstek(), w.deps), 403, OTURUM_METINLERI.kullanici);
+    assert.equal(w.signedUrlCagrisi + w.kayitlar.length, 0);
+  }
 });
 
 test("oturum ucu: personel hiçbir koşulda oturum alamaz (deneme açık ya da kapalı, listede olsa bile)", async () => {
