@@ -331,9 +331,13 @@ yazılır ("personel belgeleri"). Ortak havuzun sorgusu iptal edilmez: iptal ba�
 sorgusunu keser. Yanıt vermeyen ya da hata veren bölüm o e-postaya girmez, öbür bölümler zamanında gider; giremeyen
 bölümün kalemleri gitmiş sayılmaz (tekil anahtarı yazılmaz), sonraki gönderimde söylenir. Ayarlar › Günlük işler
 hangi bölümün girmediğini yazar. Okunabilen bölümlerde (yeni) haber yoksa "haber yok" ya da "zaten gönderildi"
-denmez: adım hatalı sayılır ve gün içinde yeniden denenir (Sabah işi yarım kaldıysa). Veritabanına hiç
-ulaşılamadıysa adım baştan denenir. Elle gönderimde bölüm sınırı yoktur, okunamayan fatura bölümü hata olarak
-görünür.
+denmez: adım hatalı sayılır; neden süre ya da kesintiyse gün içinde yeniden denenir (Sabah işi yarım kaldıysa),
+sıradan bir hatada denenmez. Kutu alıcı grubu başına sayılır: şubeye bağlı adresin okunamayan kutusundaki kalem, öbür
+gruba gitti diye bitmiş sayılmaz (alanlar kaleme işaretlenir, ertesi sabah yalnız öğrenmeyene gider); hiçbir e-postaya
+girmeyecek yükleme düşerse adım hatalı sayılmaz. Kontrol listeleri kutusu yalnız dünü anlatır, ertesi sabah söylenmez:
+not Kontrol geçmişi'ni gösterir. Veritabanına hiç ulaşılamadıysa adım baştan denenir. Elle gönderimde bölüm sınırı
+yoktur: okunamayan fatura bölümü hata olarak görünür; bir kutu okunamadı ve gidecek başka haber yoksa "haber yok"
+yerine yeniden denenmesi söylenir.
 
 ### Personel belgeleri ve ek kutular
 

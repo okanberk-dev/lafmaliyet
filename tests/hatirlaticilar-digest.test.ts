@@ -605,7 +605,7 @@ test("ek kutuların toplanması: aynı anda, her biri en çok 4 sn; hata ve sür
       30,
     );
     assert.ok(Date.now() - t0 < 1000);
-    assert.deepEqual(slow, { extras: {}, news: false, logKeys: [], parts: [], okunamayan: ["kontrol", "commission"] });
+    assert.deepEqual(slow, { extras: {}, news: false, logKeys: [], parts: [], okunamayan: ["kontrol", "commission"], gecici: true });
     assert.ok(errors.mock.calls.some((c) => /\(kontrol\): 0\.03 sn içinde yüklenemedi/.test(String(c.arguments[0]))));
 
     // Aynı anda: ikinci kaynak birincisi bitmeden başlar

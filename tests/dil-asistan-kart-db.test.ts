@@ -21,6 +21,7 @@ import { elleGeriYolu } from "../src/lib/assistant/plan-card";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
+import { businessDate } from "../src/lib/cash-report";
 import { addDays, FIXED_REMINDER_NOTE, todayTR } from "../src/lib/reminders";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
@@ -92,7 +93,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
       { name: "Old line", section: "genel", amount: 300, startMonth: "2026-01", endMonth: "2026-09", active: false, branchId: "tuzla" },
     ]);
     await db.insert(s.reminders).values({ title: "Internet line", kind: "fatura", amount: 1500.6, dueDate: addDays(todayTR(), 3), anchorDate: addDays(todayTR(), 3), repeat: "monthly", note: FIXED_REMINDER_NOTE });
-    await db.insert(s.cashReports).values({ date: addDays(todayTR(), -1), branchId: "tuzla", zNo: "1", receipts: 1, zTotal: 100, cash: 100, card: 0, openingCash: 0, countedCash: 100, submittedByName: "Sam Reed", emailStatus: "failed" });
+    await db.insert(s.cashReports).values({ date: addDays(businessDate(), -1), branchId: "tuzla", zNo: "1", receipts: 1, zTotal: 100, cash: 100, card: 0, openingCash: 0, countedCash: 100, submittedByName: "Sam Reed", emailStatus: "failed" });
     await (await import("../src/server/data/cash-reports")).saveCashSettings({ emailEnabled: true, recipients: ["till@ornek.com"] }, "tuzla");
     await db.insert(s.staff).values({ branchId: "tuzla", name: "Dana Kay", netSalary: 28_000, startMonth: "2026-01", sortOrder: 1 });
   });
@@ -153,7 +154,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     ["sabit_gider_bitir", { kayit: "Old line", ay: BU_AY }],
     ["yatirim_kaydi", { ad: "Display fridge", tutar: 7200, tarih: BU_AY, sube: "Tuzla" }],
     ["yatirim_kaydi", { kayit: "Display fridge", tutar: 7300 }],
-    ["kasa_epostasini_yeniden_gonder", { gun: addDays(todayTR(), -1) }],
+    ["kasa_epostasini_yeniden_gonder", { gun: addDays(businessDate(), -1) }],
   ];
 
   for (const [i, [ad, girdi]] of ISLER.entries())

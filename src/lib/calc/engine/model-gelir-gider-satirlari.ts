@@ -201,7 +201,7 @@ export function gelirGiderSatirlariBolumu(
       hint: soz.bankaPosKomisyonuIpucu,
     });
     // Komisyon faturaları işletme genelidir: şube seçiliyken satır yok (Faz 5)
-    for (const k of ds.branchView ? [] : [...commSuppliers].sort()) {
+    for (const k of ds.branchView ? [] : [...commSuppliers].sort((a, b) => a.localeCompare(b, "tr-TR"))) {
       kom({ key: k, label: soz.komisyonuBaslik(k.slice("commission:".length).toLocaleUpperCase("tr-TR")), kind: "auto", editable: false, hint: soz.komisyonFaturalarindan });
     }
     kom({ key: "total:komisyon", label: soz.komisyonToplami, kind: "total", editable: false, strong: true });

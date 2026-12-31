@@ -614,6 +614,56 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     }
   });
 
+  test("bir grubun okunamayan kutusu: adı nota yazılır, kalem öbür grubun gönderimiyle bitmiş sayılmaz; alıcısı olmayan yükleme sayılmaz", async () => {
+    const calistir = await faturaSabahi();
+    const { addDays, todayTR } = await import("../src/lib/reminders");
+    const { DIGEST_EXTRA_SOURCES } = await import("../src/server/notify/digest-extras");
+    const { runReminderDigest } = await import("../src/server/notify/digest");
+    const { digestStep } = await import("../src/lib/job-health");
+    const kaynak = DIGEST_EXTRA_SOURCES.find((k) => k.key === "staffDocs")!;
+    const asil = kaynak.load;
+    /** Kutu yalnız verilen kapsamda (undefined: firmaya giden e-postanınki) sıradan bir hatayla düşer */
+    const bozuk = (kapsam: string | undefined) => (kaynak.load = async (gun, ctx) => (ctx.scope === kapsam ? Promise.reject(new Error("sıradan hata")) : asil(gun, ctx)));
+    const kac = (kime: string) => giden.filter((m) => m.to.includes(kime) && m.text.includes("Belgeli Kişi")).length;
+    const alici = (email: string, branchIds: string[]) => db.insert(s.notificationRecipients).values({ email, name: email, branchIds });
+    await db.insert(s.branches).values({ id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 2 }).onConflictDoUpdate({ target: s.branches.id, set: { active: true } });
+    const [kisi] = await db.insert(s.staff).values({ branchId: "marina", name: "Belgeli Kişi", kind: "part_time" as const, dailyWage: 1500, personRef: "n:belgeli", startMonth: "2026-01" }).returning({ id: s.staff.id });
+    await db.insert(s.staffDocuments).values({ staffId: kisi.id, kind: "hijyen", validUntil: addDays(todayTR(), 10) } as never);
+    try {
+      // Yalnız şubeye bağlı alıcı: şubenin kutusu düşünce "haber yok" değil hata; sıradan hata gün içinde yeniden denetmez
+      await db.delete(s.notificationRecipients);
+      await alici("marina@example.test", ["marina"]);
+      bozuk("marina");
+      const tek = await calistir();
+      assert.match(digestStep(tek).error ?? "", /okunamayan bölüm var: personel belgeleri/);
+      assert.ok(!("gecici" in tek), "kesinti değil");
+      const elle = await runReminderDigest("manual");
+      assert.match(elle.status === "error" ? elle.error : "", /bir bölümü okunamadı/);
+
+      // Kimseye gitmeyecek yüklemenin (firmanın) düşmesi hata değildir
+      kaynak.load = async (_gun, ctx) => (ctx.scope === undefined ? Promise.reject(new Error("sıradan hata")) : null);
+      assert.equal((await calistir()).status, "skipped");
+
+      // Firma ve Marina: Marina'nın kutusu düşer, firmaya gider; ertesi sabah yalnız Marina'ya
+      await alici("muhasebe@example.test", []);
+      bozuk("marina");
+      const ikili = await calistir();
+      assert.deepEqual([ikili.status, kac("muhasebe@example.test"), kac("marina@example.test")], ["sent", 1, 0]);
+      assert.match(digestStep(ikili).note ?? "", /sonrakinde söylenir: personel belgeleri/);
+      kaynak.load = asil;
+      await birGunGecer();
+      assert.equal((await calistir()).status, "sent");
+      assert.deepEqual([kac("muhasebe@example.test"), kac("marina@example.test")], [1, 1], "öğrenmeyen öğrenir, öğrenene yinelenmez");
+      await birGunGecer();
+      assert.equal((await calistir()).status, "skipped");
+    } finally {
+      kaynak.load = asil;
+      await db.delete(s.staffDocuments);
+      await db.delete(s.staff);
+      await db.update(s.branches).set({ active: false }).where(sql`id = 'marina'`);
+    }
+  });
+
   test("isteğin şube kütüğü: takılan süreli okumanın sorgusu dışarıdaki okumayı bekletmez, düşürmez", async () => {
     const { ayriBaglantiyla, getDb } = await import("../src/server/db");
     const { currentBranches } = await import("../src/server/branch-scope");

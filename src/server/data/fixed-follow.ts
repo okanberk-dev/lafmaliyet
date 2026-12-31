@@ -1,6 +1,7 @@
 import "server-only";
 
-import { and, eq, like } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
+import { z } from "zod";
 
 import { foldName, paidFixedRatesOf } from "@/lib/cash-plan";
 import type { Dil } from "@/lib/dil";
@@ -46,15 +47,46 @@ export async function followFixedReminders(
     const f = fixedReminderFollow(r, rated(before), beforeVersions, rated(after), afterVersions);
     if (f.kind === "update") {
       await tx.update(s.reminders).set({ amount: f.amount }).where(eq(s.reminders.id, r.id));
-      out.updated.push({ title: r.title, from: r.amount!, to: f.amount });
+      out.updated.push({ id: r.id, title: r.title, from: r.amount!, to: f.amount });
     } else if (f.kind === "manual") out.manual.push({ title: r.title, amount: r.amount!, expected: f.expected });
     if (f.kind !== "manual" && f.later) out.later.push({ title: r.title, ...f.later });
   }
   return out;
 }
 
+/** Kaydın değiştirdiği hatırlatıcı: önceki tutarı ve yazılan (null: tutar boşaldı) */
+export const zDegisenHatirlatici = z.object({ id: z.number().int().positive(), eski: z.number().min(0), yazilan: z.number().nullable() });
+export type DegisenHatirlatici = z.output<typeof zDegisenHatirlatici>;
+
+export interface RestoreResult {
+  donen: { title: string; eski: number; yazilan: number | null }[];
+  /** Tutarı bu arada değişmiş: dokunulmadı */
+  kalan: { title: string }[];
+}
+
+/**
+ * Sabit gider değişikliği geri alınınca (costs.ts restoreFixedExpense): yalnız verilen hatırlatıcılar, tutarları hâlâ
+ * yazılansa eski tutarına döner. Silinmiş olan geçilir. Geri alma işleminin içinde
+ */
+export async function restoreFixedReminders(tx: Tx, degisenler: readonly DegisenHatirlatici[]): Promise<RestoreResult> {
+  const out: RestoreResult = { donen: [], kalan: [] };
+  if (!degisenler.length) return out;
+  const r = s.reminders;
+  const satirlar = await tx.select({ id: r.id, title: r.title, amount: r.amount, branchId: r.branchId }).from(r).where(inArray(r.id, degisenler.map((d) => d.id))).orderBy(r.id).for("update");
+  // Şubelerle sınırlı yönetici öbür şubenin hatırlatıcısını değiştirmez (followFixedReminders gibi)
+  for (const x of satirlar.filter((x) => satirGorunur(x.branchId))) {
+    const { eski, yazilan } = degisenler.find((d) => d.id === x.id)!;
+    if (x.amount !== yazilan) out.kalan.push({ title: x.title });
+    else {
+      await tx.update(r).set({ amount: eski }).where(eq(r.id, x.id));
+      out.donen.push({ title: x.title, eski, yazilan });
+    }
+  }
+  return out;
+}
+
 export interface FollowResult {
-  updated: { title: string; from: number; to: number | null }[];
+  updated: { id: number; title: string; from: number; to: number | null }[];
   manual: { title: string; amount: number; expected: number }[];
   /** Gideri izleyen hatırlatıcı: sonraki bir aydan değişen tutar (hatırlatıcı o aydan yeni tutarla sayılır) */
   later: { title: string; month: string; amount: number }[];
@@ -74,4 +106,11 @@ export function fixedReminderMessage(r: FollowResult, dil: Dil = "tr"): string |
     ...r.manual.map((m) => soz.hatirlaticiElle(m.title, tl(m.amount), tl(m.expected))),
   ];
   return parts.length ? parts.join(" ") : null;
+}
+
+/** Geri alma iletisinin hatırlatıcı cümleleri */
+export function restoredReminderMessage(r: RestoreResult, dil: Dil = "tr"): string[] {
+  const soz = ayDegeriMetin(dil);
+  const { tl } = bicim(dil);
+  return [...r.donen.map((h) => soz.hatirlaticiGeriDondu(h.title, tl(h.eski))), ...r.kalan.map((h) => soz.hatirlaticiDokunulmadi(h.title))];
 }
