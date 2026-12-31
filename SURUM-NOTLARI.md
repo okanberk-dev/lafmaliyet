@@ -4,11 +4,27 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.211.0 (1 Ocak 2027)
+
+- Sitede satılan bir ürünün malzemeleri değişince panel, laffogato.net'teki alerjen bilgisine de bakmanızı hatırlatır (reçete kaydında ve personelin önerisini onaylarken).
+- Sabah e-postası, bir bölümü okunamıyor diye gecikmez ya da kaybolmaz: o bölüm bir sonraki e-postada yazılır, gerisi zamanında gelir.
+- Paraşüt'te tedarikçisi "Paraşüt tedarikçisi" diye kalmış eski faturalar, yeniden okununca tedarikçinin adını alır.
+- İngilizcede "Tükendi" bildirimi ve mağazanın birkaç uyarısı düzgün yazılır.
+- Asistanın ve fiş okumanın altyapısı güncellendi.
+
 ## 0.210.1 (1 Ocak 2027)
 
 - Asistan kapalı bir aya harcama kartı açmaz; harcamanın hesaba girmeyip kararınızı bekleyeceğini ve nereden yazılacağını söyler. Kasadan çıkanın fişi kapalı aydansa kart bunu yazar.
 - "Ayı yeniden aç" ya da "Kasım'ı yeniden aç" deyince asistan doğru ekranı gösterir; eskiden kapalı hatırlatıcıyı açmanın yolunu anlatıyordu.
 - Yurt dışındaki mağazanın kapalı bir aya düşen harcaması Ayarlar › Dönem kapanışı'ndaki karar listesinde ve zilde artık görünür, tutarı kendi parasıyla yazılır; eskiden görünmediği için hesaba alınamıyordu.
+
+## 0.210.0 (1 Ocak 2027)
+
+- Panel veritabanına ulaşamayıp açılmazsa sahibine e-posta gider: nedeni, kasaların satışı sürdürdüğü ve ne yapılacağı yazar. Kısa kopmada gitmez, günde en çok bir kez gider.
+- Süresi dolan ya da 30 gün içinde dolacak personel belgeleri yöneticinin zilinde yeniden görünür.
+- Açık bir pencerenin içinden başka sayfaya geçince yeni sayfa artık donmaz; pencere sayfaya dönünce yazdıklarınızla yeniden açılır.
+- Siparişlerde düğmeye bastığınızda panelden yanıt gelmezse uyarı nedenini ve kodunu yazar, aşamanın değişmiş olabileceğini söyler.
+- Mağazada zilin bir bölümü okunamazsa satır yalnız mağazanın bölümlerini yazar; mağaza belgelerinin okunamadığını söyleyen satır artık kaybolmaz.
 
 ## 0.209.1 (31 Aralık 2026)
 

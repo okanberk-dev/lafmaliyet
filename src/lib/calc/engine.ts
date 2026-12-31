@@ -10,6 +10,22 @@
 //   engine/model-tanimlari.ts: Modelin türleri, Gelir-gider satır adları ve hücre metinleri
 //   engine/model.ts: createModel, Model ve yıl toplamı
 //
+// createModel ayın kurallarını kurar, sonra modelin bölümlerini sırayla (bölümler yalnız ona açıktır, buradan açılmaz):
+//
+//   engine/model-temel.ts: Ayın kurallarının tipi, veri kümesinin haritaları
+//   engine/model-pos-komisyonu.ts: Kart payı ve banka POS komisyonu
+//   engine/model-recete-adet.ts: Reçete miktarı, satış adedi, tüketim, zayi ve ikram
+//   engine/model-site-satislari.ts: laffogato.net online satışları
+//   engine/model-urunler.ts: Birim maliyet, ürün hesabı, zayi ve ikramın maliyeti
+//   engine/model-satislar.ts: Ayın satışları, satış listesinin dönemi, online satışın maliyeti
+//   engine/model-personel-sabit.ts: Ayın personeli ve sabit giderleri
+//   engine/model-stok.ts: Stok sayımı ve FIFO
+//   engine/model-harcamalar.ts: Faturalar, aylık harcamalar, başabaşın sabit gideri
+//   engine/model-mal-maliyeti.ts: Mal maliyeti ve stok akışı
+//   engine/model-ciro-kdv.ts: KDV hariç ciro, önceki gün iadeleri
+//   engine/model-gelir-gider.ts: Ayın Gelir-gider hesabı (pnlMonth)
+//   engine/model-gelir-gider-satirlari.ts: Gelir-gider satırları ve hücre değeri
+//
 // Modüller arası paylaşılan iç yardımcılar (sum, groupVersions, versionAt, withVersion) kendi modüllerinden dışa açılır
 // ama buradan açılmaz: o modüllerin dışa açtıkları aşağıda adlarıyla sayılır, ötekiler bütünüyle (`export *`).
 

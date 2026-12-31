@@ -23,6 +23,7 @@ import { onaylarBosMetni } from "@/lib/perakende/onaylar-metin";
 import { receteOneriMetin } from "@/lib/recete-oneri-metin";
 import { estimateNames, negativeQtyIssue, proposalGroupKey, qtyLabel, sameRecipe, type RecipeSnapshot } from "@/lib/recipe-change";
 import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
+import { siteScopeVisible } from "@/lib/branch-features";
 import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { currentBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -378,6 +379,7 @@ async function ApprovalsContent() {
     taken: model.ds.products.map((p) => ({ id: p.id, name: p.name, size: p.size })),
     branches: selling.map((b) => ({ id: b.id, name: b.name })),
     defaultBranches: defaultNewProductBranches(scope, selling),
+    siteVisible: siteScopeVisible(scope, branchRows),
   };
   return <ReviewList pending={pending} recent={recent} env={env} />;
 }

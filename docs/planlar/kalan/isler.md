@@ -34,7 +34,7 @@ them before writing, and drop the point if it is already done.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
 Tasks that share files go one after the other: T25 → T34 → T37.
-Only one task at a time takes the next migration number in a repository. T33, T35 and T36 last.
+Only one task at a time takes the next migration number in a repository. T35 and T36 last.
 
 ## 1. Tasks
 
@@ -42,10 +42,6 @@ Only one task at a time takes the next migration number in a repository. T33, T3
 Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are live. The nine § 2.6 cards (cash plan, month records, fixed cost, investment, till-report email) are written on this branch. Left: the rows still marked "henüz yok" in docs/ASISTAN-ISLEMLER.md § 2. Order: stock and consistency, checklists and karaoke, view cards last.
 **Shape to copy.** `urun-okuma.ts` / `cari-okuma.ts` read, `urun-kart-metin.ts` holds the texts, tests `asistan-urun-kartlari-db`, `asistan-odeme-kartlari*`, `asistan-netlestirme-db` CASES. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 88 000 bytes).
 **Tests first.** Per card: plan, stale confirmation, undo, undo after a later change, other branch refused, two people at once. No migration.
-
-### T33 `belgeler-guncel` (PANEL docs, medium, risk low)
-**Half done:** branch `belgeler-guncel` (`b9be76d13`). Left: `docs/KIYAS.md`, `docs/BUGUN.md`, the old lines of KALANLAR.md and the clean-up of this file.
-Correct every line of "Stale notes" below, print the day-close guide again with `scripts/gun-sonu-rehberi.ts` (step 7 changed with kasa PR 347), then `npm run asistan:bilgi`. No version, no code. Correct from the code, not from another document.
 
 ### T34 `asistan-degerlendirme-seti` (PANEL, medium, risk low)
 AS1-9 in docs/planlar/asistan-2.md section 6 (wave list: section 9). A fixed set of questions with the expected tool, branch and refusal. The deterministic part runs in every CI; the part that calls the model runs by hand or on a schedule with a cost limit, and never blocks a merge. No personal or live data in the set. No migration.
@@ -62,7 +58,7 @@ AS1-9 in docs/planlar/asistan-2.md section 6 (wave list: section 9). A fixed set
 **Tests first.** One per point. No migration.
 
 ### T36 `kirilgan-testler` (PANEL, large, risk medium; last, with no PR open)
-Remove time and order dependence from the tests that fail now and then, and split `createModel` in `src/lib/calc/engine/model.ts:166` (`engine.ts` itself is already only a re-export). Pure move: the calculation goldens stay byte-identical, no version.
+Remove time and order dependence from the tests that fail now and then. No version. (The other half is done: `createModel` in `src/lib/calc/engine/model.ts` builds the sections in `src/lib/calc/engine/model-*.ts`; pure move, the calculation goldens are byte-identical. `pnlMonth` is still one long function in `model-gelir-gider.ts`.)
 
 ### T37 `asistan-sube-kapsami` (PANEL, large, risk high; late)
 **Goal.** Administrators limited to branches can use the assistant, voice and MCP for their own branches.
@@ -76,11 +72,6 @@ Found by reading on 25 December; read the line and the code before changing it, 
 **KASA** (with the task in brackets, never alone)
 - [T30] docs/PAKET-PLATFORMLARI.md: 109-111, 318-319
 
-**PANEL** (T33)
-- README.md: 80; KALANLAR.md: every line below "BURADAN DEVAM" that says a finished job is open (read it once from top to bottom)
-- docs: STOK-DEFTERI 13, 38, 142, 641-642; SITE-MENU 138-141; ASILPOS 1328 (first half), 2119-2121, 2772, 3495, 3518; FIYATLAR 325-326 (only the 422 sentence); PARA-BICIMI 431; PERAKENDE-KATALOG 89-91, 268-273; MAGAZA-STOK 265-271; PROMPT-VE-PLAN 300-305; STOK-TAHMINI 171
-- docs/planlar: KALAN-ISLER 22-24, 62-81, 226, 622-656, 697; HIZ-OLCUMU 11-12; k5-p7-tasarim 71; L12-DARALTMA 11, 13; SADELESTIRME 46-47; DEVAM 54-56; surekli-stok 3-5, 780, 812, 911-915; kasa-acilis-ve-asil-yonetici 11-14; ks1-sube-sihirbazi 3-4; sube-urunleri 86, 89, 95, 96; disariya-satis 12, 120; kasa-menu-panelden 9; yonetim-konsolu 155, 226-234; denetim-listesi 48, 65, 77, 102; okc-z 4; personel-yetki 3, 1658; modpos-api 12; modpos-veri-aktarimi 289-323; senkron 213; tut-1-tutarlilik 121, 123, 124; DENETIM-21-KASIM 939-941
-
 ## 3. With the owner (sahibin kararları)
 
 Security questions are not listed here (public repository); the owner is asked in the conversation.
@@ -90,7 +81,6 @@ Security questions are not listed here (public repository); the owner is asked i
 - İşi bitmiş eski uzak dalların silinmesine izin verip vermediğiniz.
 - Hangi yöneticinin hangi şubeleri göreceği, bildirimlerin kime gideceği ve Uzaktan üyelerinin şubeleri.
 - Kasanın sesli asistanı için hesap anahtarları, kurulum betiğinin çalıştırılması ve metin izni; bas-konuş, telaffuz ve asistanın kasa farkı ile yazarkasa araçları bunu bekliyor.
-- Asistan size her seferinde sormadan, verdiğiniz sınırlar içinde iş yapabilsin mi; kodu hazır ama ana dala alınmadı.
 - Asistan personele de açılsın mı.
 - Mağazada iade yerine mağaza kredisi verilsin mi.
 - Türkiye'de mağaza açılırsa fişin düzeni nasıl olsun.
@@ -117,7 +107,7 @@ Security questions are not listed here (public repository); the owner is asked i
 - Kasalardaki eski anahtar adlarının değişmesi; kasalar bu sırada bir kez yeniden başlar.
 - Gider ve vergi denetimindeki sorular: bahşiş, stopaj, ortak gider payı ve iadenin KDV'si nasıl hesaplansın.
 - Kasa farkında kaç liraya kadar uyarı verilmesin; sayımda ürün grupları hangi sırayla gelsin.
-- Satışlar'daki "Satır ekle" ve şube kıyas kartı kalsın mı, kalkacak mı.
+- Satışlar'daki "Satır ekle" kalsın mı, kalkacak mı.
 - Yeni şube açma sihirbazındaki sorular ve programın başka işletmelere satış modeli.
 - Ürün resimlerinin nerede saklanacağı, sistemin dışarıdan izlenmesi ve barındırma harcamasına sınır konması.
 - Fotoğraf okumayı denemek için gerçek Z raporu ve fiş fotoğrafları.

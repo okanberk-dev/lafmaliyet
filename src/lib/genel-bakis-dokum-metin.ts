@@ -21,7 +21,7 @@ const SATIR_ADI_EN: Readonly<Record<string, string>> = {
 
 export const genelBakisDokumMetin = katalog("genel bakış dökümü", {
   tr: {
-    // Gelir-gider satırlarının Türkçe adı motorda (src/lib/calc/engine/model.ts pnlRowDefs); burada yalnız İngilizcesi durur
+    // Gelir-gider satırlarının Türkçe adı motorda (src/lib/calc/engine/model-gelir-gider-satirlari.ts pnlRowDefs); burada yalnız İngilizcesi durur
     satirAdi: (() => undefined) as (key: string) => string | undefined,
     stopajSatiri: "Kira stopajı",
     komisyonSatiri: (ad: string) => `${ad} komisyonu`,
