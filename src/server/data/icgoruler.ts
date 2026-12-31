@@ -172,12 +172,12 @@ async function notunVerisi<T>(ne: string, oku: () => Promise<T>): Promise<T | nu
 }
 
 /**
- * Personelin ve panel hesaplarının adları: harcama artışında kişinin adını taşıyan kategoriyi elemek için (kisiKategorisi). Yalnız
- * ad okunur ve hiçbir metne girmez
+ * Personelin ve panel hesaplarının adları: harcama artışında kişinin adını taşıyan kategoriyi elemek ve asistanın kartında kişiye
+ * bağlı hatırlatıcıyı tanımak için (kisiKategorisi). Yalnız ad okunur ve hiçbir metne girmez
  */
-// yönetici-kapsamı: muaf bütün şubelerin ve ayrılanların adları; yalnız kategori elemek için, kişiye gösterilmez
+// yönetici-kapsamı: muaf bütün şubelerin ve ayrılanların adları; yalnız ad eşleştirmek için, kişiye gösterilmez
 // şube-ayrımı: icgoru.kisi-adlari
-const kisiAdlariOku = async (db: DB): Promise<string[]> => (await db.select({ name: s.staff.name }).from(s.staff).union(db.select({ name: s.users.name }).from(s.users))).map((r) => r.name);
+export const kisiAdlariOku = async (db: DB): Promise<string[]> => (await db.select({ name: s.staff.name }).from(s.staff).union(db.select({ name: s.users.name }).from(s.users))).map((r) => r.name);
 
 /**
  * Şubelerin harcama artışı (src/lib/calc/gider-artisi.ts). Kişi adları okunamadıysa hiç çıkmaz: kişinin adını taşıyan kategori

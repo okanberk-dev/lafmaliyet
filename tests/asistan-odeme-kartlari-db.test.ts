@@ -1293,6 +1293,116 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     assert.match(duz(JSON.stringify(cardResult(await ac("sabit_giderden_hatirlatici", { ...maas, gider: "Güvenlik hizmeti" })))), /Tutar: 1\.200,00 ₺/);
   });
 
+  /** Kişiye bağlı sayılan ve sayılmayan hatırlatıcılar; tutarın hiçbir yazımı başka bir sayıyla karışmaz */
+  const KISIYE_BAGLI: [string, Partial<typeof s.reminders.$inferInsert> & { title: string }][] = [
+    ["türü maaş", { title: "Barista", kind: "maas" }],
+    ["türü ödeme, adı ücret", { title: "Elden ödenen", kind: "odeme" }],
+    ["türü diğer, adı personelin", { title: "Selin'in payı", kind: "diger" }],
+    ["bağlı gider personel bölümünde", { title: "Dış hizmet", kind: "odeme" }],
+    ["bağlı gider personel grubunda, türü fatura", { title: "Danışman", kind: "fatura" }],
+  ];
+  const KISIYE_BAGLI_DEGIL: typeof KISIYE_BAGLI = [
+    ["muhtasar (türü vergi)", { title: "Muhtasar ve SGK", kind: "vergi" }],
+    ["muhtasar (türü ödeme)", { title: "Muhtasar ve SGK", kind: "odeme" }],
+    ["kira", { title: "Depo kirası", kind: "kira" }],
+    ["ödeme", { title: "Güvenlik", kind: "odeme" }],
+  ];
+  async function kisiyeBagliKur() {
+    await db.delete(s.staff);
+    await db.insert(s.staff).values({ name: "Selin Ak", branchId: "tuzla", netSalary: 28_437 });
+    await db.insert(s.fixedExpenses).values([
+      { name: "Dış hizmet", section: "personel", amount: 28_437, vatRate: 0, branchId: "tuzla" },
+      { name: "Danışman", section: "genel", panelGroup: "personel", amount: 28_437, vatRate: 0, branchId: null },
+      // Marina'nın personel kalemi Tuzla'nın aynı adlı hatırlatıcısını kişiye bağlı yapmaz
+      { name: "Güvenlik", section: "personel", amount: 5_000, vatRate: 0, branchId: "marina" },
+    ]);
+  }
+  /** Dört kart: hepsi kayıttaki tutarı (28.437) ya da onunla farkını (düzenlemede 30.111 − 28.437 = 1.674) gösterir */
+  const HATIRLATICI_KARTLARI: [OpAracAdi, Record<string, unknown>, tutar: string, para: number | null][] = [
+    ["hatirlatici_odendi", {}, "28.437,00 ₺", -28_437],
+    ["hatirlatici_duzenle", { tutar: 30_111 }, "28.437,00 ₺ → 30.111,00 ₺", 1_674],
+    ["hatirlatici_ertele", { sure: "hafta" }, "28.437,00 ₺", null],
+    ["hatirlatici_kapat", {}, "28.437,00 ₺", -28_437],
+  ];
+  const TUTAR_IZI = /28[.,]?437|1[.,]?674/;
+
+  test("kişiye bağlı hatırlatıcı: kart tutarı bugünkü gibi gösterir, modele giden özette ne satırda ne para etkisinde yazar (dört kart, iki dil, plan)", async () => {
+    const { cardResult } = await import("../src/server/ai/assistant/op-tools");
+    const giden = (k: OpCard) => duz(JSON.stringify(cardResult(k)));
+    await kisiyeBagliKur();
+    for (const [ne, r] of KISIYE_BAGLI) {
+      await db.delete(s.reminders);
+      await hatirlatici({ amount: 28_437, ...r });
+      for (const [arac, girdi, tutar, para] of HATIRLATICI_KARTLARI) {
+        const kart = await ac(arac, { hatirlatici: r.title, ...girdi });
+        const satir = kart.lines.find((l) => l.label === "Tutar");
+        assert.equal(duz(lineText(satir!)), tutar, `${ne}, ${arac}: kişi kartta tutarı görür`);
+        assert.deepEqual((kart.money ?? []).map((x) => x.delta), para === null ? [] : [para], `${ne}, ${arac}: kartın para etkisi`);
+        const ozet = giden(kart);
+        assert.doesNotMatch(ozet, TUTAR_IZI, `${ne}, ${arac}: ${ozet}`);
+        assert.match(ozet, /"Tutar: \(tutar yalnız kartta\)"/, `${ne}, ${arac}: ${ozet}`);
+        if (para !== null) assert.match(ozet, /"paraEtkisi":\["Bekleyen ödemeler \(Ocak 2027\): \(tutar yalnız kartta\)"\]/, `${ne}, ${arac}: ${ozet}`);
+        assert.doesNotMatch(giden(await ac(arac, { hatirlatici: r.title, ...girdi }, { dil: "en" })), TUTAR_IZI, `${ne}, ${arac} (İngilizce)`);
+      }
+      const adim = (islem: string, girdi: unknown) => ({ islem, girdi: JSON.stringify(girdi) });
+      await hatirlatici({ title: "Yazılım", amount: 900 });
+      const planKarti = await plan.planSteps(ali as never, { adimlar: [adim("hatirlatici_odendi", { hatirlatici: r.title }), adim("hatirlatici_kapat", { hatirlatici: "Yazılım" })] }, { scope: "tuzla" });
+      const ozet = giden(planKarti);
+      assert.doesNotMatch(ozet, TUTAR_IZI, `${ne}, plan: ${ozet}`);
+      assert.match(ozet, /−900,00 ₺/, `${ne}, plan: öteki adımın tutarı yazar`);
+    }
+    // Tutarı girilmemişse saklanacak bir şey yok: model "yalnız kartta" sanmaz
+    await db.delete(s.reminders);
+    await hatirlatici({ title: "Barista", kind: "maas", amount: null });
+    for (const [arac, girdi] of HATIRLATICI_KARTLARI.filter(([a]) => a !== "hatirlatici_duzenle")) assert.match(giden(await ac(arac, { hatirlatici: "Barista", ...girdi })), /"Tutar: Yok"/, arac);
+  });
+
+  test("kişiye bağlı olmayan hatırlatıcının (muhtasar, kira, başka şubenin personel kaleminin adaşı) tutarı modele yine gider", async () => {
+    const { cardResult } = await import("../src/server/ai/assistant/op-tools");
+    await kisiyeBagliKur();
+    for (const [ne, r] of KISIYE_BAGLI_DEGIL) {
+      await db.delete(s.reminders);
+      await hatirlatici({ amount: 28_437, ...r });
+      for (const [arac, girdi, tutar, para] of HATIRLATICI_KARTLARI) {
+        const ozet = duz(JSON.stringify(cardResult(await ac(arac, { hatirlatici: r.title, ...girdi }))));
+        assert.ok(ozet.includes(`"Tutar: ${tutar}"`), `${ne}, ${arac}: ${ozet}`);
+        if (para !== null) assert.match(ozet, /"paraEtkisi":\["Bekleyen ödemeler \(Ocak 2027\): [+−][\d.]+,00 ₺"\]/, `${ne}, ${arac}: ${ozet}`);
+      }
+    }
+  });
+
+  test("kişiye bağlılığı düzenlemeyle kalkan ya da başlayan hatırlatıcının farkı da modele gitmez; onay ve Geri al iletilerinde tutar yok", async () => {
+    const { cardResult } = await import("../src/server/ai/assistant/op-tools");
+    await kisiyeBagliKur();
+    await hatirlatici({ amount: 28_437, title: "Barista", kind: "maas" });
+    const kalkan = await ac("hatirlatici_duzenle", { hatirlatici: "Barista", yeniBaslik: "Güvenlik", tur: "odeme", tutar: 30_111 });
+    assert.doesNotMatch(duz(JSON.stringify(cardResult(kalkan))), TUTAR_IZI, "eski hâli kişinin");
+    await db.delete(s.reminders);
+    await hatirlatici({ amount: 28_437, title: "Güvenlik" });
+    const baslayan = await ac("hatirlatici_duzenle", { hatirlatici: "Güvenlik", yeniBaslik: "Barista", tur: "maas", tutar: 30_111 });
+    assert.doesNotMatch(duz(JSON.stringify(cardResult(baslayan))), TUTAR_IZI, "yeni hâli kişinin");
+    for (const [arac, girdi] of HATIRLATICI_KARTLARI) {
+      await temizle();
+      await kisiyeBagliKur();
+      await hatirlatici({ amount: 28_437, title: "Barista", kind: "maas" });
+      const kart = await ac(arac, { hatirlatici: "Barista", ...girdi });
+      const yapildi = await onayla(kart);
+      assert.equal(yapildi.status, "done", JSON.stringify(yapildi));
+      const geri = await geriAl(kart);
+      assert.equal(geri.status, "undone", JSON.stringify(geri));
+      for (const o of [yapildi, geri]) assert.doesNotMatch(duz(o.message ?? ""), TUTAR_IZI, arac);
+    }
+  });
+
+  test("sabit giderden: personel bölümünde olmayan ama kişiye ödenen giderin tutarı da yalnız kartta", async () => {
+    const { cardResult } = await import("../src/server/ai/assistant/op-tools");
+    await kisiyeBagliKur();
+    await db.insert(s.fixedExpenses).values({ name: "Selin'e ödenen", section: "genel", amount: 28_437, vatRate: 0, branchId: "tuzla" });
+    const kart = await ac("sabit_giderden_hatirlatici", { gider: "Selin'e ödenen", ilkTarih: "2027-01-05" });
+    assert.equal(duz(kart.lines[0].to), "28.437,00 ₺");
+    assert.doesNotMatch(duz(JSON.stringify(cardResult(kart))), TUTAR_IZI);
+  });
+
   test("sabit giderden: aynı adlı açık hatırlatıcı aynı şubede ya da işletme genelindeyse açılmaz, başka şubedeyse kart uyarır; onayda da bakılır", async () => {
     const kira = (branchId: string | null) => ({ name: "Kira", section: "kira" as const, amount: 10_000, vatRate: 0, branchId });
     const girdi = { gider: "Kira", ilkTarih: "2027-01-05" };

@@ -1597,7 +1597,7 @@ hedefi). Parça 1–5'in `bekliyor` türü (sonraki parçanın kapatacağı okum
 |---|---|
 | `yalniz-firma` | `eposta.firma` (sabah ve haftalık e-postası, önizlemenin okuması, komisyon kutusu), `muhasebe.paket-eposta` (aylık paket e-postası), `nakit.bakiye` (açılış bakiyesi), `vergi.firma` (sade Vergi ekranının verisi: vergi şubeye bölünmez), `asistan.ayar-etkisi` (asistanın ay bazlı ayar kartının net kâr etkisi: ayar işletme geneli, Tümü'yle); eski Vergi bölümünün `vergi.beyan`'ı bölümle 27 Kasım 2026'da kalktı |
 | `alan` | `alan.odemeler`, `alan.nakit`, `alan.tutarlilik`, `alan.tedarikciler`, `alan.stok_degeri`, `alan.komisyon`, `alan.karsilastirma`: her `areaScope` çağrısı. İşletme geneli giderler okumayı değiştirmez (veri kümesinin bayrağı `sharedCostsHidden`), kaydı yok; `alan.mutabakat` Mutabakat bölümüyle 28 Kasım 2026'da kalktı |
-| `butunluk` | `costs.dataMonths` (silme engeli), `icgoru.kisi-adlari` (içgörülerde kişinin adını taşıyan harcama kategorisini eleme; adlar gösterilmez) |
+| `butunluk` | `costs.dataMonths` (silme engeli), `icgoru.kisi-adlari` (içgörülerde kişinin adını taşıyan harcama kategorisini eleme, asistanın kartında kişiye bağlı hatırlatıcıyı tanıma; adlar gösterilmez) |
 | `ortak-veri` | `dataset.companyMonths` (işletmenin günü), `komisyon.oran` (komisyon oranı ve hakediş) |
 | `yazim` | `asistan.isletme-geneli` (asistanın işletme geneli yazımı) |
 

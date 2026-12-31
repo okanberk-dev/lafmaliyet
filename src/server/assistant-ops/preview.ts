@@ -133,6 +133,7 @@ import {
   izlenenSabitGider,
   kapaliFatura,
   kategoriEtkisi,
+  kisiyeBagliHatirlatici,
   notAyir,
   planTahminEder,
   type SabitGiderHali,
@@ -497,6 +498,10 @@ async function acikHatirlatici(name: string, ctx: PreviewCtx) {
   }, dil);
 }
 
+const KISISEL = { personal: true } as const;
+/** Kişiye bağlı hatırlatıcının (kisiyeBagliHatirlatici) tutar satırına ve para etkisine eklenir: kart gösterir, modele gitmez */
+const kisiselTutar = async (...haller: Parameters<typeof kisiyeBagliHatirlatici>): Promise<{ personal?: true }> => ((await kisiyeBagliHatirlatici(...haller)) ? KISISEL : {});
+
 const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaidArgs>, z.output<typeof reminderPaidBefore>> = {
   args: reminderPaidArgs,
   before: reminderPaidBefore,
@@ -512,6 +517,7 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
     const warnings = [m.odendi.uyari];
     if (clear) warnings.unshift(m.odendi.vergi);
     if (next && next < today(ctx)) warnings.unshift(m.odendi.gecmis);
+    const kisisel = r.amount === null ? {} : await kisiselTutar(r);
     return {
       card: {
         title: m.odendi.baslik(cleanName(r.title, 60)),
@@ -519,13 +525,13 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
         branch,
         day: dayText(r.dueDate),
         lines: [
-          { label: e.tutar, to: r.amount === null ? m.yok : tl(r.amount, 2) },
+          { label: e.tutar, to: r.amount === null ? m.yok : tl(r.amount, 2), ...kisisel },
           { label: e.kapananDonem, to: dayText(r.dueDate) },
           { label: e.siradakiDonem, to: next ? dayText(next) : m.odendi.siradakiYok },
         ],
         effects: ["nakit"],
         // Kapanan dönemin tutarı bekleyen ödemelerden düşer (yalnız işaret; banka ödemesi yapılmaz)
-        money: r.amount === null ? [] : [{ label: m.odendi.bekleyen(monthLabel(monthOf(r.dueDate))), delta: -r.amount, month: monthOf(r.dueDate) }],
+        money: r.amount === null ? [] : [{ label: m.odendi.bekleyen(monthLabel(monthOf(r.dueDate))), delta: -r.amount, month: monthOf(r.dueDate), ...kisisel }],
         undo: m.odendi.geri,
         undoable: true,
         warnings,
@@ -2577,10 +2583,12 @@ const reminderEdit: OpPreview<"hatirlatici_duzenle", z.output<typeof reminderEdi
     const tutar = (n: number | null) => (n === null ? m.yok : tl(n, 2));
     const once = (n: number) => (n ? m.hatirlatici.gunOnce(n) : m.hatirlatici.oGun);
     const et = odemeKartMetin(dil).etiket;
+    // Yalnız eski ya da yalnız yeni hâli kişiye bağlıysa da: satır eski tutarı, para etkisi ikisinin farkını taşır
+    const kisisel = await kisiselTutar(r, { ...values, branchId: r.branchId });
     const lines: OpCardLine[] = [];
     if (values.title !== r.title) lines.push({ label: e.baslik, from: r.title, to: values.title });
     if (values.kind !== r.kind) lines.push({ label: e.tur, from: m.hatirlatici.tur[r.kind], to: m.hatirlatici.tur[values.kind] });
-    if (values.amount !== r.amount) lines.push({ label: e.tutar, from: tutar(r.amount), to: tutar(values.amount) });
+    if (values.amount !== r.amount) lines.push({ label: e.tutar, from: tutar(r.amount), to: tutar(values.amount), ...kisisel });
     if (values.dueDate !== r.dueDate) lines.push({ label: et.siradakiGun, from: dayText(r.dueDate), to: dayText(values.dueDate) });
     const tarihDegisti = values.dueDate !== r.dueDate;
     // Gün elle değişince tekrar yeni güne bağlanır (eylemin kuralı); değişmezse bağlandığı gün kalır
@@ -2618,7 +2626,7 @@ const reminderEdit: OpPreview<"hatirlatici_duzenle", z.output<typeof reminderEdi
         day: dayText(values.dueDate),
         lines,
         effects: ["eposta", "nakit"],
-        money: etki.filter((x) => Math.abs(x.delta) >= 0.005).map((x) => ({ label: m.odendi.bekleyen(monthLabel(x.ay)), delta: round2(x.delta), month: x.ay })),
+        money: etki.filter((x) => Math.abs(x.delta) >= 0.005).map((x) => ({ label: m.odendi.bekleyen(monthLabel(x.ay)), delta: round2(x.delta), month: x.ay, ...kisisel })),
         undo: h.geriDuzenle,
         undoable: true,
         warnings,
@@ -2647,7 +2655,7 @@ const reminderPostpone: OpPreview<"hatirlatici_ertele", z.output<typeof reminder
     const { target, next, conflict } = postponePlan(r, by, latestDay(ctx));
     if (conflict && next) throw new KartReddi(kararHata(dil).siradakiDoneme(dateTR(next), by));
     const lines: OpCardLine[] = [
-      { label: e.tutar, to: r.amount === null ? m.yok : tl(r.amount, 2) },
+      r.amount === null ? { label: e.tutar, to: m.yok } : { label: e.tutar, to: tl(r.amount, 2), ...(await kisiselTutar(r)) },
       { label: et.buDonem, from: dayText(r.dueDate), to: dayText(target) },
     ];
     const warnings: string[] = [];
@@ -2699,6 +2707,7 @@ const reminderClose: OpPreview<"hatirlatici_kapat", z.output<typeof reminderClos
     if (r.dueDate <= addDays(today(ctx), 7)) warnings.unshift(h.bekliyor(dateTR(r.dueDate)));
     if (takvimTanir(r)) warnings.push(h.vergiTakvimi);
     const ay = monthOf(r.dueDate);
+    const kisisel = r.amount === null ? {} : await kisiselTutar(r);
     return {
       card: {
         title: h.kapat(cleanName(r.title, 60)),
@@ -2707,13 +2716,13 @@ const reminderClose: OpPreview<"hatirlatici_kapat", z.output<typeof reminderClos
         day: dayText(r.dueDate),
         lines: [
           { label: e.durum, from: h.etkin, to: h.kapali },
-          { label: e.tutar, to: r.amount === null ? m.yok : tl(r.amount, 2) },
+          { label: e.tutar, to: r.amount === null ? m.yok : tl(r.amount, 2), ...kisisel },
           { label: et.siradakiGun, to: dayText(r.dueDate) },
           { label: e.tekrar, to: m.hatirlatici.tekrar[r.repeat] },
         ],
         effects: ["eposta", "nakit"],
         // Kapanan hatırlatıcının sıradaki dönemi bekleyen ödemelerden düşer
-        money: r.amount ? [{ label: m.odendi.bekleyen(monthLabel(ay)), delta: -r.amount, month: ay }] : [],
+        money: r.amount ? [{ label: m.odendi.bekleyen(monthLabel(ay)), delta: -r.amount, month: ay, ...kisisel }] : [],
         undo: h.geriKapat,
         undoable: true,
         warnings,
@@ -2749,8 +2758,7 @@ const fixedReminder: OpPreview<"sabit_giderden_hatirlatici", z.output<typeof fix
     }, dil);
     paraKartiKapisi("islem:sabit_giderden_hatirlatici", f.branchId, ctx.branches);
     const gider = (await sabitGiderOku(f.id, input.ilkTarih))!;
-    // Personelin kaleminin (bölümü ya da grubu) tutarı modele gitmez
-    const kisisel = personelKalemi((await giderOku(f.id))!) ? { personal: true as const } : {};
+    const kisisel = personelKalemi((await giderOku(f.id))!) ? KISISEL : await kisiselTutar({ title: gider.name, kind: gider.kind, branchId: gider.branchId });
     if (gider.endMonth && monthOf(input.ilkTarih) > gider.endMonth) throw new KartReddi(odemelerHata(dil).giderBitiyor(gider.name, monthLabel(gider.endMonth)));
     if (!gider.repeat) throw new KartReddi(odemelerHata(dil).gunlukGider);
     const { acik, kapali, baskaSubede } = await giderinHatirlaticilari(gider.name, gider.branchId);
