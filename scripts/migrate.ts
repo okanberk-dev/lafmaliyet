@@ -62,7 +62,7 @@ export interface MigrationLimits {
 /**
  * Vercel'in derleme sınırı 45 dakika. En kötü durumda öteki derlemenin migration'ı 10 dakika beklenir, sonra dört
  * deneme ve araları birkaç dakika sürer; derlemenin kendisi ~3 dakika. Tablo kilidinin 15 saniyelik sınırı canlı
- * uygulamanın o tabloda en çok bu kadar beklemesi demektir; panelin işlevleri 60 saniyede kesilir (maxDuration), olağan
+ * uygulamanın o tabloda en çok bu kadar beklemesi demektir; panelin işlevleri 60 ya da 300 saniyede kesilir (docs/DEPLOY.md › Sayfanın süresi), olağan
  * bir işlem birkaç denemenin birinde biter.
  */
 export const MIGRATION_LIMITS: MigrationLimits = { waitForOtherMs: 10 * 60_000, lockTimeoutMs: 15_000, attempts: 4, retryPauseMs: 15_000 };

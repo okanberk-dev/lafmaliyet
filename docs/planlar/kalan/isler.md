@@ -93,7 +93,7 @@ Security questions are not listed here (public repository); the owner is asked i
 - Kasalardaki eski anahtar adlarının değişmesi; kasalar bu sırada bir kez yeniden başlar.
 - Gider ve vergi denetimindeki sorular: bahşiş, stopaj, ortak gider payı ve iadenin KDV'si nasıl hesaplansın.
 - Kasa farkında kaç liraya kadar uyarı verilmesin; sayımda ürün grupları hangi sırayla gelsin.
-- Satışlar'daki "Satır ekle" ve şube kıyas kartı kalsın mı, kalkacak mı.
+- Satışlar'daki "Satır ekle" kalsın mı, kalkacak mı.
 - Yeni şube açma sihirbazındaki sorular ve programın başka işletmelere satış modeli.
 - Ürün resimlerinin nerede saklanacağı, sistemin dışarıdan izlenmesi ve barındırma harcamasına sınır konması.
 - Fotoğraf okumayı denemek için gerçek Z raporu ve fiş fotoğrafları.
