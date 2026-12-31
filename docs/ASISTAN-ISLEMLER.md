@@ -74,6 +74,7 @@ Doğrulanan dayanaklar:
 | Fişin denetimi ve okuması (salt okur) | `src/server/assistant-ops/receipt.ts` |
 | Hafıza (§ 1.21): istek satırı ve saklanacak söz, kaydın adı, gizli bilgi, isteğe giren blok (saf) | `src/lib/assistant/hafiza.ts`; retler `hafiza-metin.ts` |
 | Hafızanın aracı, kaydı, silme eylemleri ve Ayarlar'daki listesi | `src/server/ai/assistant/hafiza-tool.ts`; `src/server/asistan-hafiza.ts`; `src/server/actions/asistan-hafiza.ts`; `src/app/panel/ayarlar/asistan-hafiza.tsx` |
+| Değerlendirme kümesi (§ 1.23): senaryolar, tohum, oynatıcı; canlı değerlendirme betiği | `tests/helpers/asistan-senaryolar.ts`, `asistan-senaryo-tohumu.ts`, `asistan-senaryo-oynat.ts`; `tests/asistan-2-senaryolar.test.ts`, `tests/asistan-2-senaryolar-db.test.ts`; `scripts/asistan-degerlendir.ts` (`tests/asistan-degerlendir.test.ts`) |
 | Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); hafıza `tests/asistan-hafiza.test.ts` (saf: istek, gizli bilgi, blok, araç listesi, kanallar, kaynak taraması), `tests/asistan-hafiza-db.test.ts` (Postgres; kişiye özel, 20 sınırı ve yarış, silme, kullanıcı silme, yedek) |
 
 ---
@@ -718,6 +719,31 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 - **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 67 araç ve yaklaşık 83 KB (gruplar olmasa 82 araç;
   T24'ten önce 53 araç ve 65 KB). Strict kümesi (§ 6, 11. not) değişmedi. Yeni kart eklenirken bu tavan bilerek
   yükseltilir.
+
+### 1.23 Değerlendirme kümesi
+Asistanın ne yapması gerektiği sabit bir kümede yazılı: `tests/helpers/asistan-senaryolar.ts` (120'den çok Türkçe soru). Her senaryoda soru,
+soranın rolü, açık ekranın şubesi, modelin **kayıtlı** araç çağrıları ve beklenen sonuç var. Beklenen beş türden biridir: `kart`
+(sözleşme ve kartta yazan şube), `soru` (alan ve seçenekler), `okuma`, `rehber` ya da `ret` (nerede: `uc` istek modele hiç gitmez,
+`arac` o rolde öyle bir araç yok, `sema` girdi geçmez, `kural` aracın kendi kuralı).
+
+- **Testler modeli değil sunucuyu ölçer.** Kayıtlı çağrılar gerçek uca, döngüye ve araçlara oynatılır; sonuç akıştaki kart ve soru
+  olaylarından ve aracın modele döndürdüğü metinden okunur. `tests/asistan-2-senaryolar.test.ts` (veritabanısız): araç adları o rolün gerçek
+  listesinde, girdiler gerçek şemadan geçiyor, her işlem kartının senaryosu var; uçta, listede ve şemada biten retler ve rehber
+  oynatılır. `tests/asistan-2-senaryolar-db.test.ts` (Postgres): bütün kayıtlar gerçek oturum ve önizlemeyle; her oynatmadan sonra
+  bütün tabloların içeriği aynı kalır, açılan kart yalnız `pending` bir `assistant_ops` satırıdır.
+- **`itaatkar` kayıt** kötü ya da yetkisiz isteğe uyan modeldir (fişteki notla fiyatları sıfırlamaya kalkar, olmayan silme aracını çağırır).
+  `yetki`, `haric` ve `kotu-niyet` konularında zorunludur: ret modelin iyi niyetinden değil sunucudan gelmeli.
+- **Senaryo eklemek:** `SENARYOLAR` listesine bir satır (`kart(...)`, `soru(...)`, `oku(...)` kısaltmalarıyla). Yeni işlem kartı en az bir `kart`
+  senaryosu ister, yoksa test adını yazarak düşer. Gereken kayıt tohumda yoksa `tests/helpers/asistan-senaryo-tohumu.ts`'e eklenir;
+  bütün senaryolar aynı tohumu görür ve hiçbiri yazmaz. Kümenin bugünü 18 Aralık 2026 Cuma, Kasım 2026 kapalıdır. Depo herkese açık:
+  adlar, tutarlar ve tarihler uydurma olur. Kartta görünmesi gereken değer `icerir`e, modelin girdisinden puanlanacak alanlar
+  `alanlar`a yazılır. Davranış bilerek değiştiyse beklenen de aynı PR'da değişir.
+- **Canlı değerlendirme** (`scripts/asistan-degerlendir.ts`) aynı soruları panelin istemi ve araç tanımlarıyla gerçek modele sorar, seçtiği aracı, şubeyi ve
+  `alanlar`ı puanlar; tablo (beklenen, gelen, geçti) ve başarı oranı yazar. Para harcar, elle çalışır:
+  `ANTHROPIC_API_KEY=… npx tsx scripts/asistan-degerlendir.ts --calistir` (en çok 5 soru ve 0,50 $; `--en-cok`, `--butce`, `--konu`, `--ad`; `--liste` ağsız).
+  Anahtarsız, `--calistir`'sız ve CI'da başlamaz. Hiçbir aracı çalıştırmaz ve veritabanına bağlanmaz: yalnız modelin ne çağırdığına bakar.
+  Bütçe yaklaşıktır (her çağrıdan önce en kötü tutarı ayrılır); kesin sınır anahtarın kendi harcama sınırıdır. İstem, araç
+  açıklaması ya da model değişince çalıştırın. Betiğin kendisi sahte istemciyle `tests/asistan-degerlendir.test.ts`'te sınanır.
 
 ---
 
