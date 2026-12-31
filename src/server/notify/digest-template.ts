@@ -22,7 +22,7 @@ import { MAGAZA_STOK_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import { boyAdi } from "@/lib/recipe-change";
 import { daysLeftLabel, longDateTR, monthShortTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import type { InvoiceBranchRef } from "@/lib/upcoming-scope";
-import { sureliSorgular } from "@/server/db/retry";
+import { ayriBaglantiyla } from "@/server/db";
 import { capped } from "@/server/jobs/capped";
 
 export const APP_URL = (process.env.APP_URL?.trim() || "https://ladmin.laffogato.net").replace(/\/+$/, "");
@@ -356,24 +356,27 @@ export interface DigestExtrasResult {
 export const DIGEST_EXTRA_MS = 4_000;
 
 /**
- * Ek kutuları aynı anda yükler: her biri en çok `ms` (capped; sorguları da kesilir, sureliSorgular); hata veren ya da süresi dolan kaynak yok sayılır ve
- * günlüğe yazılır. Asla hata fırlatmaz. Aynı anahtarda listede önce gelen kaynağın kutusu geçer. Kaynak yoksa sonuç boş:
+ * Ek kutuları aynı anda yükler: her biri en çok `ms` (capped), panelin ortak havuzunu tutmadan (ayriBaglantiyla); hata
+ * veren ya da süresi dolan kaynak yok sayılır ve günlüğe yazılır. Asla hata fırlatmaz. Aynı anahtarda listede önce gelen kaynağın kutusu geçer. Kaynak yoksa sonuç boş:
  * e-posta, konusu, tekil anahtarı ve günlük satırları kutusuz hâliyle birebir aynı kalır.
  */
 export async function collectDigestExtras(sources: readonly DigestExtraSource[], today: string, ctx: DigestExtraCtx, ms = DIGEST_EXTRA_MS): Promise<DigestExtrasResult> {
   const TIMEOUT = Symbol("süre doldu");
-  const loaded = await Promise.all(
-    sources.map(async (src) => {
-      try {
-        const r = await capped<DigestExtraLoad | null | typeof TIMEOUT>(sureliSorgular(ms, async () => src.load(today, ctx)), ms, TIMEOUT);
-        if (r === TIMEOUT) console.error(`Sabah e-postası ek kutusu (${src.key}): ${ms / 1000} sn içinde yüklenemedi`);
-        return r === TIMEOUT ? null : r;
-      } catch (e) {
-        console.error(`Sabah e-postası ek kutusu (${src.key})`, e);
-        return null;
-      }
-    }),
-  );
+  const yukle = () =>
+    Promise.all(
+      sources.map(async (src) => {
+        try {
+          const r = await capped<DigestExtraLoad | null | typeof TIMEOUT>(Promise.resolve().then(() => src.load(today, ctx)), ms, TIMEOUT);
+          if (r === TIMEOUT) console.error(`Sabah e-postası ek kutusu (${src.key}): ${ms / 1000} sn içinde yüklenemedi`);
+          return r === TIMEOUT ? null : r;
+        } catch (e) {
+          console.error(`Sabah e-postası ek kutusu (${src.key})`, e);
+          return null;
+        }
+      }),
+    );
+  // Her kutu `ms`'de bırakılır, hepsi o anda bitmiş olur; pay yalnız bağlantıyı kapatanın sırası gelmesin diye
+  const loaded = await ayriBaglantiyla(ms + 1_000, yukle, 3);
   const extras: DigestExtras = {};
   const keys = new Set<string>();
   const parts: string[] = [];

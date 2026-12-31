@@ -32,55 +32,6 @@
 // "server-only" yok: komut satırı betikleri (migrate, yedek) ve testler de kullanır. Testler: tests/veritabani-baglanti.test.ts,
 // gerçek postgres.js ve sahte Neon'la tests/veritabani-baglanti-db.test.ts.
 
-import { AsyncLocalStorage } from "node:async_hooks";
-
-/** Süresi dolunca veritabanında da kesilecek sorgular (`sureliSorgular`) */
-interface Sure {
-  doldu: boolean;
-  suren: Set<() => void>;
-}
-const sureler = new AsyncLocalStorage<Sure>();
-
-/** Süre dolduktan sonra başlatılan sorgunun reddi; veritabanının kestiği sorgununkiyle aynı kod */
-const sureHatasi = () => Object.assign(new Error("okumanın süresi doldu, sorgu gönderilmedi"), { code: "57014" });
-
-/**
- * `is`'i çalıştırır; `ms` dolunca içinde başlamış havuz sorguları iptal edilir (sırada bekleyen hiç gönderilmez, süren sorgunun
- * iptali sunucudan istenir: 57014), sonra başlatılan sorgu da hemen reddedilir. Beklemeyi bırakmak (`capped`) sorguyu
- * durdurmaz: kilitte bekleyen birkaç sorgu havuzun 5 bağlantısını tutar, işin kalanı da ilerleyemezdi. Yalnız okuyan,
- * sonucundan vazgeçilebilen işler için; işlemin (transaction) içindeki sorgulara dokunmaz
- */
-export async function sureliSorgular<T>(ms: number, is: () => Promise<T>): Promise<T> {
-  const sure: Sure = { doldu: false, suren: new Set() };
-  const zamanlayici = setTimeout(() => {
-    sure.doldu = true;
-    for (const kes of sure.suren) kes();
-  }, ms);
-  try {
-    // drizzle'ın sorgusu beklenince gönderilir: bekleme de sürenin içinde olmalı
-    return await sureler.run(sure, async () => await is());
-  } finally {
-    clearTimeout(zamanlayici);
-  }
-}
-
-/** Sorguyu sürenin iptal listesiyle bekler */
-async function sureyle(q: PendingLike, sozu: PromiseLike<unknown>, sure: Sure): Promise<unknown> {
-  const kes = () => {
-    // postgres.js'in Query.cancel()'ı iptal bağlantısının sözünü atar, kurulamayan bağlantı yakalanmamış ret olurdu
-    const iptal = q as { canceller?: ((q: unknown) => Promise<unknown>) | null };
-    const iptalEt = iptal.canceller;
-    iptal.canceller = null;
-    void Promise.resolve(iptalEt?.(q)).catch(() => {});
-  };
-  sure.suren.add(kes);
-  try {
-    return await sozu;
-  } finally {
-    sure.suren.delete(kes);
-  }
-}
-
 /** postgres.js'in bağlantı hataları ve soket hataları (hata nesnesinin `code` alanı) */
 const CONNECTION_CODES = new Set(["CONNECTION_CLOSED", "CONNECTION_ENDED", "CONNECTION_DESTROYED", "CONNECT_TIMEOUT", "ECONNRESET", "ETIMEDOUT", "EPIPE"]);
 /** Neon'un kimlik doğrulama zaman aşımı için verilen kod (sunucunun kodu 08P01 + mesajı; bkz. isAuthTimeout) */
@@ -183,6 +134,8 @@ export interface RetryOptions {
    * ömrüne eklendi. Fırlattığı hata yok sayılır
    */
   izle?: (p: Promise<unknown>) => boolean | void;
+  /** true: istemci bilerek kapatıldı (index.ts › ayriBaglantiyla), düşen sorgu yeniden gönderilmez */
+  kapatildi?: () => boolean;
 }
 
 /**
@@ -326,11 +279,8 @@ export function withConnectionRetry<C extends RetryClient>(client: C, opts: Retr
     let asValues = false;
     let started: Promise<unknown> | null = null;
     const once = () => {
-      const sure = sureler.getStore();
-      if (sure?.doldu) return Promise.reject(sureHatasi());
       const q = client.unsafe(query, params, options);
-      const sozu = asValues ? q.values() : q;
-      return sure ? sureyle(q, sozu, sure) : sozu;
+      return asValues ? q.values() : q;
     };
     const run = () => {
       if (started) return started;
@@ -340,7 +290,7 @@ export function withConnectionRetry<C extends RetryClient>(client: C, opts: Retr
         try {
           return await once();
         } catch (e) {
-          if (!shouldRetry(query, e)) throw e;
+          if (opts.kapatildi?.() || !shouldRetry(query, e)) throw e;
           opts.onRetry?.(connectionErrorCode(e)!, query, sure(t, omur));
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           return await once();

@@ -1,3 +1,5 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 
@@ -50,7 +52,7 @@ export function sslOption(url: string, env: Record<string, string | undefined> =
   return env.DATABASE_SSL?.trim() === "require" ? "require" : "verify-full";
 }
 
-export function createDb(url = connectionString(), max = Number(process.env.DB_POOL_MAX ?? 5)): DB {
+export function createDb(url = connectionString(), max = Number(process.env.DB_POOL_MAX ?? 5), kapatildi?: () => boolean): DB {
   // Çözülemeyen adresin hatası parolayı taşımasın (kapali.ts)
   const client = istemciKur(() =>
     postgres(url, {
@@ -81,6 +83,7 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
         if (sure) console.info(`[db] düşen deneme ${sure.denemeMs} ms sürdü; işlevin ömrü ${sure.omur ? "tutuluyordu" : "tutulmuyordu"}`);
       },
       izle: canliTut,
+      kapatildi,
     }),
     { schema },
   ) as unknown as DB;
@@ -88,8 +91,54 @@ export function createDb(url = connectionString(), max = Number(process.env.DB_P
   return Object.assign(yazimIzli(kapaliIsaretli(degersizHatalar(db))), { $client: client });
 }
 
-/** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır). */
+/** Süreli bir okumanın kendi bağlantıları (`ayriBaglantiyla`): ilk `getDb()`'de açılır */
+interface AyriBaglanti {
+  db: DB | null;
+  max: number;
+  durum: "suruyor" | "bitti" | "doldu";
+}
+const ayri = new AsyncLocalStorage<AyriBaglanti>();
+
+/**
+ * `is`'i kendi kısa ömürlü bağlantılarıyla çalıştırır (içindeki `getDb()` onları verir) ve en çok `ms` bekletir: süre dolunca
+ * o bağlantılar kapatılır, süren ve sonra gelen sorgular 57014 ile düşer. Beklemeyi bırakmak (`capped`) yetmez: kilitte
+ * bekleyen birkaç sorgu ortak havuzun 5 bağlantısını tutar, işin kalanı da ilerleyemezdi.
+ *
+ * Ortak havuzun sorgusu iptal EDİLMEZ: postgres.js'in iptali bağlantıya gider, aynı bağlantıdaki başka isteğin sorgusunu
+ * keser ya da yanıtını bir sonrakine kaydırır (31 Aralık 2026'da denendi). Yalnız okuyan, sonucundan vazgeçilebilen
+ * işler için
+ */
+export async function ayriBaglantiyla<T>(ms: number, is: () => Promise<T>, max = 2): Promise<T> {
+  const b: AyriBaglanti = { db: null, max, durum: "suruyor" };
+  const kapat = (bekle: number) => void b.db?.$client.end({ timeout: bekle }).catch((e) => console.error("[db] süreli okumanın bağlantısı kapanmadı:", e));
+  let zamanlayici: ReturnType<typeof setTimeout> | undefined;
+  const sure = new Promise<never>((_, dus) => {
+    zamanlayici = setTimeout(() => {
+      b.durum = "doldu";
+      dus(sureDoldu());
+      kapat(0);
+    }, ms);
+  });
+  try {
+    // drizzle'ın sorgusu beklenince gönderilir: bekleme de bağlamın içinde olmalı
+    return await Promise.race([ayri.run(b, async () => await is()), sure]);
+  } finally {
+    clearTimeout(zamanlayici);
+    if (b.durum === "suruyor") {
+      b.durum = "bitti";
+      kapat(5);
+    }
+  }
+}
+
+/** Süresi dolan okumanın hatası; Postgres'in kestiği sorgununkiyle aynı kod, bağlantı hatası sayılmaz */
+const sureDoldu = () => Object.assign(new Error("okumanın süresi doldu"), { code: "57014" });
+
+/** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır); süreli okumada onun kendi bağlantısı. */
 export function getDb(): DB {
+  const b = ayri.getStore();
+  if (b?.durum === "doldu") throw sureDoldu();
+  if (b?.durum === "suruyor") return (b.db ??= tasiniyorIsaretli(createDb(undefined, b.max, () => b.durum === "doldu")));
   if (!globalForDb.__lafDb) globalForDb.__lafDb = tasiniyorIsaretli(createDb());
   return globalForDb.__lafDb;
 }

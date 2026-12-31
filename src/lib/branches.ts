@@ -111,9 +111,8 @@ export interface BranchRow {
 export const DEFAULT_BRANCHES: readonly Omit<BranchRow, "active">[] = [
   // Özellikler sahibin varsayılanı (src/lib/branch-features.ts): karaoke Tuzla'da, sipariş, garson ve yemek kartı iki
   // şubede; site bağı (laffogato.net ve mobil uygulama) yalnız bu iki şubede (migration 0102)
-  { id: DEFAULT_BRANCH_ID, name: "Tuzla", kind: "fiziksel", posSource: "asilpos", openedOn: null, sortOrder: 1, features: ["karaoke", "siparis", "garson", "yemek_karti", "site"] },
-  // İki kasa da AsilPOS (Marina'da 27 Kasım 2026'da ModPOS bitti, canlı ModPOS bağlantısı 29 Kasım'da kalktı): yeni kurulan veritabanı
-  // artık seçilemeyen eski kasayla başlamaz. Eski yedeğin geri yüklenmesinde satırı göçler yazar (lib/backup/format.ts)
+  { id: DEFAULT_BRANCH_ID, name: "Tuzla", kind: "fiziksel", posSource: "modpos", openedOn: null, sortOrder: 1, features: ["karaoke", "siparis", "garson", "yemek_karti", "site"] },
+  // Marina'nın kasası AsilPOS (sahibin kararı, 27 Kasım 2026: Marina'da ModPOS tamamen bitti; göç 0099 canlıdakini çevirir)
   { id: "marina", name: "Marina", kind: "fiziksel", posSource: "asilpos", openedOn: null, sortOrder: 2, features: ["siparis", "garson", "yemek_karti", "site"] },
   { id: ONLINE_BRANCH_ID, name: "laffogato.net", kind: "online", posSource: "yok", openedOn: null, sortOrder: 3, features: [] },
 ];

@@ -20,8 +20,8 @@ const YAZ = process.env.ASISTAN_ASILPOS_YAZ === "1";
 const SIMDI = new Date("2026-11-24T09:00:00Z");
 
 const NAIROBI = { id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 4, country: "KE", currency: "KES" } as BranchRow;
-/** Tek ana para kasası olan kütük (23 Kasım 2026'nınki): Tuzla ModPOS, Marina AsilPOS, online kanal; yabancı para birimli Nairobi (AsilPOS) */
-const BUGUN: BranchRow[] = [...DEFAULT_BRANCHES.map((b) => ({ ...b, active: true, ...(b.id === "tuzla" ? { posSource: "modpos" as const } : {}) })), NAIROBI];
+/** Bugünkü kütük: Tuzla ModPOS, Marina AsilPOS, online kanal; yabancı para birimli Nairobi (AsilPOS) */
+const BUGUN: BranchRow[] = [...DEFAULT_BRANCHES.map((b) => ({ ...b, active: true })), NAIROBI];
 /** Tuzla da AsilPOS'a geçmiş (iki ana para kasası) */
 const IKI_KASA: BranchRow[] = BUGUN.map((b) => (b.id === "tuzla" ? { ...b, posSource: "asilpos" as const } : b));
 /** Nairobi sırada önde (sortOrder 0): "Tümü"nün kartı yine ana para birimli kasanınki */
