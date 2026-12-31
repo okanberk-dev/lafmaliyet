@@ -62,7 +62,7 @@ AS1-9 in docs/planlar/asistan-2.md section 6 (wave list: section 9). A fixed set
 **Tests first.** One per point. No migration.
 
 ### T36 `kirilgan-testler` (PANEL, large, risk medium; last, with no PR open)
-Remove time and order dependence from the tests that fail now and then, and split `createModel` in `src/lib/calc/engine/model.ts:166` (`engine.ts` itself is already only a re-export). Pure move: the calculation goldens stay byte-identical, no version.
+Remove time and order dependence from the tests that fail now and then. No version. (The other half is done: `createModel` in `src/lib/calc/engine/model.ts` builds the sections in `src/lib/calc/engine/model-*.ts`; pure move, the calculation goldens are byte-identical. `pnlMonth` is still one long function in `model-gelir-gider.ts`.)
 
 ### T37 `asistan-sube-kapsami` (PANEL, large, risk high; late)
 **Goal.** Administrators limited to branches can use the assistant, voice and MCP for their own branches.

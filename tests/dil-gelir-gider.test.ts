@@ -301,7 +301,7 @@ test("sayfa dili istekten okur, motor dilsiz kalır; sonuç dille saklanmaz", ()
   assert.match(s, /<DilKoku>/);
   assert.match(s, /sayfaBasligi\(/);
   assert.doesNotMatch(s, /["']use cache|unstable_cache|cacheLife/);
-  for (const f of ["model.ts", "model-tanimlari.ts", "sabit-giderler.ts"]) assert.doesNotMatch(yalinKaynak(`src/lib/calc/engine/${f}`), /pnlMotorMetin(?:\.en|\()/, `${f}: motor Türkçe yazar`);
+  for (const f of ["model.ts", "model-gelir-gider.ts", "model-gelir-gider-satirlari.ts", "model-tanimlari.ts", "sabit-giderler.ts"]) assert.doesNotMatch(yalinKaynak(`src/lib/calc/engine/${f}`), /pnlMotorMetin(?:\.en|\()/, `${f}: motor Türkçe yazar`);
   // İşlem geçmişi Türkçe
   const eylem = yalinKaynak("src/server/actions/site-sales.ts");
   assert.match(eylem, /logActivity\(me, "laffogato\.net online satışları çekildi", ok\.map\(\(m\) => monthLabel\(m\)\)/);

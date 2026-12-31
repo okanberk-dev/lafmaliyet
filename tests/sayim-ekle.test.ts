@@ -258,7 +258,7 @@ test("listeye girdiği ay: sonradan eklenen kalem önceki aylarda, o ay sayılma
   }
   // Sütun modele taşınır; motor yalnız sayım listesinde süzer
   assert.match(read("src/server/data/dataset.ts"), /countFrom: i\.countFrom,/);
-  assert.match(read("src/lib/calc/engine/model.ts"), /countable\.filter\(\(i\) => !i\.countFrom \|\| i\.countFrom <= month \|\| counts\.has\(i\.id\)\)/);
+  assert.match(read("src/lib/calc/engine/model-stok.ts"), /countable\.filter\(\(i\) => !i\.countFrom \|\| i\.countFrom <= month \|\| counts\.has\(i\.id\)\)/);
 });
 
 test("fiyatı girilmemiş malzeme kullanan ürün: 'maliyeti eksik' uyarısı; yalnız ondan oluşan reçete 'reçetesi boş' sayılmaz", () => {
