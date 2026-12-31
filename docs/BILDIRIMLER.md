@@ -326,7 +326,8 @@ Resend ikinci kez göndermez.
 **Bölüm sınırı** (`src/server/notify/digest.ts` › `BOLUM_SINIRI_MS`, 8 sn): sabah işinde faturalar, zamlar ve günlük
 işlerin sorunları yan yana okunur ve her biri en çok 8 saniye beklenir; her bölüm kendi kısa ömürlü bağlantısıyla
 okur ve süresi dolunca o bağlantı kapanır, panelin ortak bağlantılarını tutmaz (`src/server/db/index.ts` ›
-`ayriBaglantiyla`; ek kutularda da). Ortak havuzun sorgusu iptal edilmez: iptal bağlantıya gider, başka isteğin
+`ayriBaglantiyla`). Ek kutuların her biri de kendi bağlantısıyla, en çok 4 saniye; okunamayan kutu aynı biçimde
+yazılır ("personel belgeleri"). Ortak havuzun sorgusu iptal edilmez: iptal bağlantıya gider, başka isteğin
 sorgusunu keser. Yanıt vermeyen ya da hata veren bölüm o e-postaya girmez, öbür bölümler zamanında gider; giremeyen
 bölümün kalemleri gitmiş sayılmaz (tekil anahtarı yazılmaz), sonraki gönderimde söylenir. Ayarlar › Günlük işler
 hangi bölümün girmediğini yazar. Okunabilen bölümlerde (yeni) haber yoksa "haber yok" ya da "zaten gönderildi"

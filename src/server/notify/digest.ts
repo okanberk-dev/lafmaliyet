@@ -49,6 +49,7 @@ import {
   mergeGroupExtras,
   renderDigest,
   renderDigestPara,
+  type DigestExtras,
   type DigestExtrasResult,
   type DigestInvoiceRefs,
   type DigestInvoices,
@@ -455,6 +456,14 @@ function belkilerle(alinan: Alinanlar, belki: Awaited<ReturnType<typeof belkiGid
 export const BOLUM_SINIRI_MS = 8_000;
 
 type BolumAdi = "faturalar" | "zamlar" | "günlük işler";
+/** Ek kutuların Günlük işler'in notundaki adları */ // dil-sabit-blok: kayda yazılır
+const KUTU_ADI: Record<keyof DigestExtras, string> = {
+  commission: "komisyon ve hakediş",
+  kontrol: "kontrol listeleri",
+  approvals: "onay bekleyenler",
+  staffDocs: "personel belgeleri",
+  azKalan: "azalan ürünler",
+};
 
 /** Fatura bölümü okunamadığında: bölüm yazılmaz, günlüğe de işlenmez; o andan bu yana gelenler sonraki sabah söylenir */
 const FATURASIZ: DigestInvoiceLoad = {
@@ -522,6 +531,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   ]);
   const { failedRunKey: hataAnahtari, sinceKey } = invoiceLoadAll;
   const extras = await extrasP;
+  for (const k of extras.okunamayan ?? []) eksik.add(KUTU_ADI[k]);
 
   // Alıcı grupları (şube kapsamı C P1-11): şubesi seçilmemiş adresler bugünkü tek e-postayı alır; şubeye bağlı adresler o
   // şubenin başlığıyla ayrı e-posta (şubenin ve işletme genelinin ödemeleri, şubenin kontrol listeleri, onay bekleyen

@@ -106,7 +106,8 @@ const ayri = new AsyncLocalStorage<AyriBaglanti>();
  *
  * Ortak havuzun sorgusu iptal EDİLMEZ: postgres.js'in iptali bağlantıya gider, aynı bağlantıdaki başka isteğin sorgusunu
  * keser ya da yanıtını bir sonrakine kaydırır (31 Aralık 2026'da denendi). Yalnız okuyan, sonucundan vazgeçilebilen
- * işler için
+ * işler için. İçeride isteğe bağlı bir belleğe yazılan okuma ortak havuzunkinden ayrı tutulur (`currentBranches`): bağlantı
+ * kapanınca dışarıda bekleyenin okuması düşmesin
  */
 export async function ayriBaglantiyla<T>(ms: number, is: () => Promise<T>, max = 2): Promise<T> {
   const b: AyriBaglanti = { db: null, max, durum: "suruyor" };
@@ -132,7 +133,12 @@ export async function ayriBaglantiyla<T>(ms: number, is: () => Promise<T>, max =
 }
 
 /** Süresi dolan okumanın hatası; Postgres'in kestiği sorgununkiyle aynı kod, bağlantı hatası sayılmaz */
-const sureDoldu = () => Object.assign(new Error("okumanın süresi doldu"), { code: "57014" });
+class OkumaSuresiDoldu extends Error {
+  readonly code = "57014";
+}
+const sureDoldu = () => new OkumaSuresiDoldu("okumanın süresi doldu");
+/** `ayriBaglantiyla`'nın süresi mi doldu (Postgres'in kendi zaman aşımı değil) */
+export const okumaSuresiDoldu = (e: unknown): boolean => e instanceof OkumaSuresiDoldu;
 
 /** Sunucu tarafında paylaşılan veritabanı bağlantısı (ilk kullanımda açılır); süreli okumada onun kendi bağlantısı. */
 export function getDb(): DB {
