@@ -347,7 +347,7 @@ type CashOutArgs = {
   docType: "fis" | "e_arsiv" | "fatura" | "yok";
   categoryId: number | null;
   toExpenses: boolean;
-  giderBekler?: boolean;
+  giderBekler?: true;
   receipt?: ReceiptArgs;
 };
 

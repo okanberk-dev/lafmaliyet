@@ -1162,8 +1162,8 @@ const cashOutArgs = z.object({
   docType: z.enum(["fis", "e_arsiv", "fatura", "yok"]),
   categoryId: z.number().int().positive().nullable(),
   toExpenses: z.boolean(),
-  /** Gidere de yazılacaksa kartın söylediği hâl: giderin ayı kapalı mı (karar bekler). Eski bekleyen kartta yok: sorulmaz */
-  giderBekler: z.boolean().optional(),
+  /** Kart "gider karar bekler" dediyse (giderin ayı kapalı); yoksa gider ayın rakamına sayılır demiştir */
+  giderBekler: z.literal(true).optional(),
   receipt: receiptArgs,
 });
 
@@ -1262,7 +1262,7 @@ const cashOutAdd: OpPreview<"kasadan_cikan_ekle", z.output<typeof cashOutArgs>, 
         docType,
         categoryId: cat?.id ?? null,
         toExpenses: input.harcamalaraYaz,
-        ...(input.harcamalaraYaz ? { giderBekler: Boolean(bekler) } : {}),
+        ...(bekler ? { giderBekler: true as const } : {}),
         receipt: receipt?.args ?? null,
       },
       before: {},
@@ -3141,10 +3141,10 @@ async function alimBayat(id: number, before: AlimBefore, dil: Dil): Promise<stri
  * Kasadan çıkanın gideri: kart "gider sayılır" derken ay kapandıysa (ya da "karar bekler" derken açıldıysa) neden yazılmaz,
  * yoksa null. Bayatlık ve yazımdan hemen önce (apply.ts) sorulur; giderin günü yazımınkiyle aynı kuraldan
  */
-export async function kapanisDegisti(args: { date: string; giderBekler?: boolean; receipt?: { receiptDate: string | null } | null }, dil: Dil): Promise<string | null> {
-  if (args.giderBekler === undefined) return null;
+export async function kapanisDegisti(args: { date: string; toExpenses: boolean; giderBekler?: true; receipt?: { receiptDate: string | null } | null }, dil: Dil): Promise<string | null> {
+  if (!args.toExpenses) return null;
   const gun = expenseDateFor(args.date, args.receipt?.receiptDate ?? null);
-  return Boolean(await kapaliAy(gun, dil)) === args.giderBekler ? null : onizlemeMetin(dil).kasa.kapanisDegisti(bicim(dil).monthLabel(monthOf(gun)));
+  return Boolean(await kapaliAy(gun, dil)) === Boolean(args.giderBekler) ? null : onizlemeMetin(dil).kasa.kapanisDegisti(bicim(dil).monthLabel(monthOf(gun)));
 }
 
 /** Gün kapalı bir aydaysa ayın adı (yoksa null) */
