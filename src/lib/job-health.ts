@@ -225,7 +225,7 @@ export type StepResult = { code: string; error?: string | null; note?: string | 
  * olmayan şubeye bağlıyken nedeni o yazılır, aynı gerekçeyle; o şubenin kendi özeti gittiyse de (`sent`) Türk lirası
  * şubelerinin haberi kimseye gitmemiştir, adım sorunlu sayılır. `epostasiz` (PN09-eksik): hiçbir e-postaya girmeyen ödeme
  * kalemlerinin notu (şubesi Ödemeler'i kapalı yabancı para birimli kasa); adımın bilgi notudur, sonucu değiştirmez. `eksik`:
- * okunamadığı için e-postaya girmeyen bölümler; e-posta gittiyse o da nottur. Kontrol listeleri kutusu yalnız dünü anlatır,
+ * okunamadığı için bir e-postaya girmeyen bölümler; hata değilse o da nottur. Kontrol listeleri kutusu yalnız dünü anlatır,
  * ertesi sabah söylenmez: not ekranı gösterir. dil-sabit-blok: kayda yazılır
  */
 export function digestStep(r: {
@@ -239,12 +239,13 @@ export function digestStep(r: {
   eksik?: string[];
 }): StepResult {
   const step = digestStepCode(r);
-  const eksik = r.status === "sent" ? (r.eksik ?? []) : [];
+  const eksik = r.eksik ?? [];
   const sonra = eksik.filter((ad) => ad !== KONTROL_KUTUSU);
   const note = [
     r.epostasiz,
-    sonra.length ? `okunamayan bölüm e-postaya girmedi, sonrakinde söylenir: ${sonra.join(", ")}` : null,
-    eksik.length > sonra.length ? "dünün kontrol listeleri okunamadı ve e-postada yazmaz: Kontrol geçmişi'ne bakın" : null,
+    // Hata iletisi bölümleri zaten sayar
+    sonra.length && r.status !== "error" ? `okunamayan bölüm e-postaya girmedi, sonrakinde söylenir: ${sonra.join(", ")}` : null,
+    eksik.length > sonra.length ? "dünün kontrol listeleri bir alıcı grubunun e-postasına giremedi, yarın söylenmez: Kontrol geçmişi'ne bakın" : null,
   ]
     .filter(Boolean)
     .join(" · ");

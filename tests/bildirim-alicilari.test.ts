@@ -150,7 +150,8 @@ test("gönderim yolları ortak süzgeçten: kasa e-postası ve denemesi, sabah e
   // Alıcı grupları (şube kapsamı C P1-11): her grubun adresleri ortak süzgeçten
   assert.match(run, /const \[recipientRows, branchRows\] = await Promise\.all\(\[activeDigestRecipients\(db\), listBranches\(db\)\]\);/);
   // Şubelerle sınırlı yöneticinin adresi, adresin kendi şubelerine göre (K19)
-  assert.match(run, /const \{ to: adresler, dropped \} = await sendableRecipients\(db, tam\.emails, \(e\) => adresHedefi\(/);
+  assert.match(run, /gidebilen\.set\(g\.emails, sendableRecipients\(db, g\.emails, \(e\) => adresHedefi\(/);
+  assert.match(run, /const \{ to: adresler, dropped \} = await alicilari\(tam\);/);
   assert.ok(run.indexOf("sendableRecipients(") < run.indexOf("await dileGoreGonder("), "süzgeç gönderimden önce");
   assert.match(run, /const bolumler = kalemeGore\(adresler, /, "aldıklarına göre bölünen, süzülmüş adresler");
   assert.match(run, /off: "norecipient"/);
