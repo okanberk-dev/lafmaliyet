@@ -713,6 +713,21 @@ veritabanı adı yanıta girmez (`src/server/db/kapali.ts`):
 | **yanit_yok** | Yanıt gelmedi ya da bağlantı koptu (bir kez yeniden denendikten sonra) | Çoğu zaman kendiliğinden geçer; sürerse veritabanı sağlayıcısının durum sayfasına bakın |
 | **baska** | Bunların dışında bir hata | O sırada açılan sayfanın hatası Vercel günlüğünde (Logs) |
 
+#### Veritabanı kapanınca haber
+
+Bildirimlerin alıcıları da veritabanında durduğu için panel kapalıyken hiçbir haber gidemezdi (27 Aralık 2026'da sekiz saat kapalı kaldı). 0.210.0'dan beri
+sahibe e-posta gider (`src/server/notify/kesinti-haberi.ts`):
+
+- **Adres** Vercel'deki `KESINTI_EPOSTA` değişkenindedir (yalnız canlı; depo herkese açık olduğu için adres burada yazmaz). Değişken boşsa ya da adres
+  değilse hiçbir şey gönderilmez. Gönderen `EMAIL_FROM`, o yoksa varsayılan; paneldeki gönderen ayarı da veritabanındadır, okunamaz.
+- **Ne başlatır:** yeni bir zamanlayıcı yok. Kasalar bağlantıyı 10 dakikada bir sorar; panel o soruda veritabanına ulaşamazsa, yanıttan sonra 30 saniye bekleyip
+  bir kez daha bakar, hâlâ kapalıysa gönderir. Kısa kopma haber olmaz. Hiçbir kasa açık değilse sabah işi (08:00) aynı şeyi yapar.
+- **Günde en çok bir.** Aynı günün ikinci e-postasını günün anahtarı (`panel-kesinti-<gün>`) engeller, kaç kasa sorarsa sorsun. Kesinti ertesi güne sarkarsa o gün bir
+  kez daha gider. Gitmeyen e-posta sonraki soruda yeniden denenir. Panel açılınca ayrıca haber gitmez.
+- **İçeriği:** nedeni ve kodu (P-101…P-108, [UYARILAR.md](UYARILAR.md)), kasaların satışı sürdürdüğü, ne yapılacağı ve durumu gösteren bağlantı. Türkçedir: alıcının
+  dili de veritabanındadır. Sunucu adı, adres ya da parola yazmaz.
+- Panel yeni sunucusuna **taşınırken** veritabanı kapalı değil, salt okunurdur: haber gitmez.
+
 Açık ekranlar kapalı veritabanını boğmaz: hata ekranı yalnız öndeyken önce 30 saniye, sonra dakikada bir bu adresi sorar,
 yanıt düzelince sayfayı kendisi getirir ([HATA-KAYDI.md](HATA-KAYDI.md) § 2).
 

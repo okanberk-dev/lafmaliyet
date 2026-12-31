@@ -71,6 +71,8 @@ test("telafiyi zaten gelen istekler başlatır, yanıttan sonra; şubelerle sın
   assert.match(oku("canli"), /if \(!kapsamli && claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
   // Kasanın sorusunda imza denetiminden sonra
   assert.match(oku("panel/pos/baglanti"), /if \(!check\.ok[^\n]*return[\s\S]*if \(claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
+  // Veritabanı kapalıyken kasanın sorusu sahibe haberi başlatır (taşınırken değil: o zaman kapalı değil, salt okunur)
+  assert.match(oku("panel/pos/baglanti"), /const tasiniyor = tasiniyorYaniti\(e\);\s+if \(tasiniyor\) return tasiniyor;[\s\S]*?if \(baglantiSinifi\(e\) !== null\) after\(\(\) => kesintiHaberi\(\)\);/);
   assert.match(oku("cron/kontrol"), /if \(denied\) return denied;[\s\S]*if \(claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
 });
 
@@ -84,6 +86,8 @@ let dustu: Record<string, Error[]> = {};
 /** Hiç sonuçlanmayan adımlar (veritabanı yanıt vermiyor) */
 let asili: string[] = [];
 let kayitAcildi = true;
+/** Kayıt açılırken veritabanı katmanından geçen hata */
+let kayitHatasi: (() => Error) | null = null;
 let sonuc: { id: number | null; outcome: { status: string; steps: Record<string, string>; message: string | null } } | null = null;
 let GUNLUK: (r: unknown) => Promise<Response>;
 let PARASUT: (r: unknown) => Promise<Response>;
@@ -118,7 +122,11 @@ before(async () => {
   stub("../src/server/jobs/bir-daha", { ...zaman, birDaha: (is: () => Promise<unknown>, o: Parameters<typeof birDaha>[1]) => birDaha(is, { ...o, ara: 5 }) });
   stub("../src/server/db", { getDb: () => ({}) });
   stub("../src/server/jobs/runs", {
-    startJobRun: async () => (kayitAcildi ? 7 : null),
+    startJobRun: async () => {
+      if (kayitAcildi) return 7;
+      if (kayitHatasi) kapaliIsaretle(kayitHatasi());
+      return null;
+    },
     finishJobRun: async (id: number | null, outcome: never) => void (id === null ? null : (sonuc = { id, outcome })),
     recordJobRun: async (_job: string, _at: Date, outcome: never) => void (sonuc = { id: null, outcome }),
     parasutSyncedToday: async () => false,
@@ -132,6 +140,7 @@ before(async () => {
   });
   stub("../src/server/parasut/sync", { syncParasutAccounts: adim("esitleme", { ok: true, summary: "2 fatura" }) });
   stub("../src/server/notify/digest", { runReminderDigest: adim("ozet", { status: "sent", count: 1 }) });
+  stub("../src/server/notify/kesinti-haberi", { kesintiHaberi: adim("kesintiHaberi", "gitti") });
   stub("../src/server/notify/reminder-push", { pushReminderSummaries: adim("hatirlatici", { users: 1, sent: 1, failed: 0 }) });
   stub("../src/server/karaoke/history", { dailyKaraoke: adim("karaoke", { status: "ok" }) });
   stub("../src/server/site-menu/sync", { syncSiteMenu: adim("menu", { status: "ok" }) });
@@ -161,6 +170,7 @@ beforeEach(() => {
   dustu = {};
   asili = [];
   kayitAcildi = true;
+  kayitHatasi = null;
   sonuc = null;
 });
 
@@ -180,6 +190,22 @@ test("sabah işi, olağan gün: her adım bir kez, işaret yok", async () => {
   assert.equal((cagrilar.find((c) => c.ad === "esitleme")!.arg as string), "cron");
   assert.deepEqual([sonuc!.id, sonuc!.outcome.status], [7, "ok"]);
   assert.deepEqual(sonuc!.outcome.steps, { digest: "sent", sync: "ok", reminders: "ok", karaoke: "ok", menu: "ok", sales: "ok", photos: "none" });
+});
+
+test("sabah işi: başlarken veritabanı kapalıysa sahibe haber başlar; başka nedenle açılamayan kayıtta ve olağan günde başlamaz", async () => {
+  kayitAcildi = false;
+  kayitHatasi = kapali;
+  await GUNLUK(iste());
+  assert.equal(sayisi("kesintiHaberi"), 1);
+  const { bekleMs, sonAn } = cagrilar.find((c) => c.ad === "kesintiHaberi")!.arg as { bekleMs: number; sonAn: number };
+  assert.ok(bekleMs + 10_000 <= sonAn - Date.now(), "beklemeden sonra göndermeye süre kalır");
+  hepsiBirer();
+  for (const hata of [siradan, null]) {
+    cagrilar.length = 0;
+    kayitHatasi = hata;
+    await GUNLUK(iste());
+    assert.equal(sayisi("kesintiHaberi"), 0);
+  }
 });
 
 test("sabah işi: hesaplar bir kez okunamazsa aynı koşuda yeniden denenir, hiçbir adım atlanmaz", async () => {

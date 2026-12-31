@@ -251,5 +251,10 @@ test("zil ve sabah e-postası bağlı: yönetici dalında belge satırları, e-p
   const bell = read("src/server/actions/notifications.ts");
   const staffReturn = bell.indexOf('if (user.role !== "admin") return');
   assert.ok(bell.indexOf('safe("belge", staffDocNotifications())') > staffReturn, "yalnız yönetici dalında");
+  // Okunan satırlar listeye de girer (0.20.0'dan 0.210.0'a kadar bütün şubeleri gören yöneticide girmiyordu)
+  const okunan = /const \[([^\]]+)\] = await Promise\.all\(\[\s+(?:\/\/[^\n]*\s+)*modelNotifications/.exec(bell)![1].split(", ");
+  const satirlar = /const satirlar = \[([^\n]+)\];/.exec(bell)![1];
+  assert.match(satirlar, /\.\.\.vardiya, \.\.\.staffDocs, /);
+  for (const ad of okunan) assert.ok(ad === "upcoming" || new RegExp(`\\.\\.\\.${ad}\\b`).test(satirlar), `${ad} zile girmiyor`);
   assert.match(read("src/server/notify/digest-extras.ts"), /\{ key: "staffDocs", news: true, load: \(today, ctx\) => loadDocDigest\(getDb\(\), today, ctx\.scope \?\? ALL_BRANCHES, ctx\.logKey, ctx\.dil, ctx\.gitmis\) \}/);
 });

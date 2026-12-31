@@ -195,6 +195,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `ADMIN_NAME` | Görünecek ad (ör. Okan) |
 | `CRON_SECRET` | Günlük işlerin anahtarı (Paraşüt eşitlemesi + sabah e-postası): `openssl rand -hex 32`. Yoksa iki iş de çalışmaz; Paraşüt ekranı "CRON_SECRET eksik", zil ve Genel bakış "Günlük işler kapalı" der. Aynı değer GitHub deposuna da **Actions sırrı** olarak girilir (Settings › Secrets and variables › Actions › `CRON_SECRET`): saatlik kontrol listesi hatırlatmalarını o tetikler ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6) |
 | `RESEND_API_KEY` | (isteğe bağlı) E-posta gönderimi: sabah e-postası, davet ve parola sıfırlama. Nasıl açılır: aşağıda **E-posta gönderimini açmak**; ayrıntı [BILDIRIMLER.md](BILDIRIMLER.md) |
+| `KESINTI_EPOSTA` | (isteğe bağlı, yalnız Production) Panel veritabanına ulaşamayınca haber verilecek tek e-posta adresi; boşsa haber gitmez ([BILDIRIMLER.md](BILDIRIMLER.md) › Veritabanı kapanınca haber) |
 | `EMAIL_FROM` | (isteğe bağlı) Gönderen, ör. `L'Affogato Panel <bildirim@laffogato.net>`; panelden de değiştirilir |
 | `APP_URL` | (isteğe bağlı) E-posta ve davet bağlantılarındaki adres; yoksa `https://ladmin.laffogato.net` |
 | `KARAOKE_SYNC_SECRET` | (isteğe bağlı) laffogato.net ile karaoke **ve menü** bağlantısı: `openssl rand -base64 48`; **sitedeki değerle aynı** olmalı. Yoksa bağlantı kapalı: hızlı sayaç çalışır, ürünler yalnız panelde. Ayrıntı [KARAOKE.md](KARAOKE.md), [SITE-MENU.md](SITE-MENU.md) (bağlı ürünün fiyatı ve Satışta / Tükendi durumu iki yerde aynı) |
@@ -1136,6 +1137,7 @@ taşınırken yenisi üretilir (anahtar döndürme: `_ONCEKI` desteği olanlarda
 | `PARASUT_CLIENT_ID`, `PARASUT_CLIENT_SECRET`, `PARASUT_COMPANY_ID` | Paraşüt (panelden de girilebilir; `src/lib/parasut/settings.ts`) | Var (Production) | — |
 | `PARASUT_AUTHORIZE_URL`, `PARASUT_TOKEN_URL`, `PARASUT_ISSUER`, `PARASUT_BASE_URL`, `PARASUT_SCOPE` | Paraşüt'ün adresleri (`src/server/parasut/config.ts`) | İlk ikisi var, ötekiler varsayılan | Açık adres, gizli değil |
 | `RESEND_API_KEY`, `EMAIL_FROM` | E-posta (`src/server/notify/resend.ts`) | **Küçük harfle `resend_api_key`** var (kod ikisini de okur); `EMAIL_FROM` yok | Taşırken büyük harfli adla girilmesi önerilir |
+| `KESINTI_EPOSTA` | Veritabanı kapanınca haberin adresi (`src/server/notify/kesinti-haberi.ts`) | Yalnız Production'da var | Taşırken yeni ortama da girilir |
 | `CASH_REPORT_RECIPIENTS` | Kasa raporu alıcıları (panelde kayıt yoksa) | Var | — |
 | `ANTHROPIC_API_KEY` | Fotoğraftan okuma, asistan, içgörü özeti | Var (Production) | — |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_PANEL_AGENT_ID`, `ELEVENLABS_WEBHOOK_SECRET` | Sesli asistan (`src/server/asistan-ses/*`) | Var (Production, Development) | — |

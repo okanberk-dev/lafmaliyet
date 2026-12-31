@@ -51,6 +51,13 @@ const byRole = <T>(v: T | Record<"admin" | "staff", T>, role: Role): T =>
   // yönetici-kapsamı: muaf yalnız metin seçer
   typeof v === "object" && v !== null && "admin" in v ? (v as Record<"admin" | "staff", T>)[adminLevel(role)] : (v as T);
 
+/**
+ * Ekranı bu şubede ya da bu kişide açık kaynaklar (`acik`: zilin kapalı ekran süzgeci). Satırdan önce süzülür: mağazada "Onaylar yüklenemedi"
+ * reçete önerilerini de sayardı ve bağlantısı grubun ilk kaynağınınki olduğu için satır, mağazanın kendi belgeleri de okunamamışken, süzgeçte
+ * bütünüyle düşerdi
+ */
+export const acikKaynaklar = (parts: readonly BellPart[], role: Role, acik: (href: string) => boolean): BellPart[] => parts.filter((p) => acik(byRole<string>(PARTS[p].href, role)));
+
 /** Zil satırının şekli (src/server/actions/notifications.ts PanelNotification ile aynı) */
 export interface FailedBellRow {
   id: string;

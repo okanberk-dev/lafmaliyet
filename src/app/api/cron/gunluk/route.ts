@@ -25,6 +25,7 @@ import { purgeExpiredStatements } from "@/server/mutabakat/store";
 import { pushMonthEndCount } from "@/server/notify/count-push";
 import { runReminderDigest } from "@/server/notify/digest";
 import { birakilanlariTemizle } from "@/server/notify/gunde-bir";
+import { kesintiHaberi } from "@/server/notify/kesinti-haberi";
 import { pushReminderSummaries } from "@/server/notify/reminder-push";
 import { configuredParasutAccounts } from "@/server/parasut/accounts";
 import { syncParasutAccounts } from "@/server/parasut/sync";
@@ -110,6 +111,9 @@ export async function GET(request: NextRequest) {
       return sonuc;
     });
   const runId = await startJobRun("gunluk");
+  // İş başlarken veritabanı kapalıydı: sahibe haber (günde en çok bir e-posta; docs/BILDIRIMLER.md › Veritabanı kapanınca haber). Yanında sürer,
+  // öteki adımları bekletmez; en geç 50. saniyede biter
+  const haberP = runId === null && kesintiSayisi() !== kesintiBasi ? capped(kesintiHaberi({ bekleMs: 15_000, sonAn: jobStart + JOB_SEND_DEADLINE_MS }), BACKUP_CAP_MS, "gitmedi" as const) : null;
   // Otomatik günlük yedek (bugünün dosyası depoda yoksa) ve veritabanı kotası: yalnız burada ve bir kez başlar
   // (extras() iki kez çalışabilir), öteki adımları bekletmez; ikisi de hata fırlatmaz
   const backupP = sinirli<AutoBackupResult>(
@@ -361,6 +365,7 @@ export async function GET(request: NextRequest) {
     // Bir adım düştü ve iş sürerken veritabanı kesikti ya da yanıt vermedi (süresi dolan adım): gün içinde yeniden denensin (src/lib/gunluk-telafi.ts)
     if (outcome.status !== "ok" && (suresiDoldu || kesintiSayisi() !== kesintiBasi)) outcome.steps[KESINTI_ADIMI] = KESINTI_KODU;
     await birakilanlariTemizle();
+    await haberP;
     // Kayıt açılamadıysa (veritabanı iş başlarken kapalıydı) sonuç tek satırda yazılır: iş yapıldıysa "çalışmadı" denmesin
     if (runId === null) await recordJobRun("gunluk", new Date(jobStart), outcome);
     else await finishJobRun(runId, outcome);

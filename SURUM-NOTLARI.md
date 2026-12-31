@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.210.0 (31 Aralık 2026)
+
+- Panel veritabanına ulaşamayıp açılmazsa sahibine e-posta gider: nedeni, kasaların satışı sürdürdüğü ve ne yapılacağı yazar. Kısa kopmada gitmez, günde en çok bir kez gider.
+- Süresi dolan ya da 30 gün içinde dolacak personel belgeleri yöneticinin zilinde yeniden görünür.
+- Mağazada zilin bir bölümü okunamazsa satır yalnız mağazanın bölümlerini yazar; mağaza belgelerinin okunamadığını söyleyen satır artık kaybolmaz.
+
 ## 0.209.1 (31 Aralık 2026)
 
 - Karaoke, Karaoke doluluğu, Fiyatlar, Site menüsü, ürün kartı ve mağazanın dosyadan yükleme sayfaları uzun süre açılmamışken ilk açılışta daha az bekletir.

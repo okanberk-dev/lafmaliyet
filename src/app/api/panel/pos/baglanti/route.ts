@@ -20,8 +20,10 @@ import { kasaKimligi } from "@/server/asilpos/kimlik";
 import { notePaketServisRaporu, paketServisDagitimi, paketServisRaporuVar } from "@/server/asilpos/paket-servis";
 import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
+import { baglantiSinifi } from "@/server/db/kapali";
 import { tasiniyorYaniti } from "@/server/db/tasiniyor";
 import { claimGunlukTelafi, gunlukTelafi } from "@/server/jobs/telafi";
+import { kesintiHaberi } from "@/server/notify/kesinti-haberi";
 import { baglantiStok, noteKasaStok, stokSubesi } from "@/server/perakende/stok-kasa";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -96,7 +98,11 @@ export async function GET(request: NextRequest) {
     caller = await posRequestCaller(request);
   } catch (e) {
     // Veritabanı okunamadı (nedenini posRequestCaller günlüğe yazdı): "anahtar yok" denmez, kasa elindekiyle sürer
-    return tasiniyorYaniti(e) ?? Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
+    const tasiniyor = tasiniyorYaniti(e);
+    if (tasiniyor) return tasiniyor;
+    // Kasa 10 dakikada bir sorar: veritabanı kapalıysa sahibe haber buradan başlar (günde en çok bir e-posta; docs/BILDIRIMLER.md)
+    if (baglantiSinifi(e) !== null) after(() => kesintiHaberi());
+    return Response.json({ error: "server_error" }, { status: 500, headers: NO_STORE });
   }
   const check = checkAsilposRequest({
     secret: caller.secret,
