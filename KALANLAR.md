@@ -85,7 +85,7 @@ Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T18 (kasa #474), T
 Küçük açıklar: açık bir pencere tarayıcının geri düğmesiyle kapanmaz, arkada kalan sayfada açık durur (görünen sayfayı engellemez, 31 Aralık'ta denendi).
 Haftalık e-posta takılan bölümü bekler, sabah e-postası beklemez (0.211.0). Asistan, hammadde fiyatına 0 yazan kartı kabul eder.
 
-**1 Ocak provası (31 Aralık):** testler saat 1 Ocak 2027'ye alınarak koşuldu; beş dosya o gün düşecek, yani hiçbir PR birleşemeyecekti (#707 ile düzeldi). Hepsi testin
+**1 Ocak provası (31 Aralık):** testler saat 1 Ocak 2027'ye alınarak koşuldu; altı dosya o gün düşecek, yani hiçbir PR birleşemeyecekti (#707 ile düzeldi). Hepsi testin
 kendi tarih varsayımıydı, panelde hata yoktu. Yıl ya da ay dönümünden önce aynı prova yinelenir: `faketime` ile ve ayrı bir Postgres'le.
 
 T36'nın takılan testi (`tests/yedek-geri-yukleme.test.ts` › "belgesiz yedek", 26 Aralık'ta #646'nın CI'ında 90 saniyede süre aşımı): 31 Aralık'ta yüklü makinede on iki
