@@ -26,7 +26,7 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 
 Sahip kalan kullanım payı için beş oturumu durdurdu. Kodları dallarında kayıtlı, PR'ları yok; 1 Ocak 2027 Cuma'dan sonra bu sırayla sürülür. Mağazanın (Madame Coco)
 işleri 31 Aralık'ta sahibin sözüyle önden sürüldü: Sayımları topla'nın birinci sınırı 0.206.1 ile kapandı, ikincisi bağımsız okumada geri çevrildi
-([magaza-bulgulari.md](magaza-bulgulari.md) › Bilinen sınırlar); kasayı serbest bırakma 0.206.2, tanım ekranlarının uyarıları 0.206.3, yarıda durdurulan etiket işi kasa 0.143.1 ile bitti. Her birinde
+([magaza-bulgulari.md](magaza-bulgulari.md) › Bilinen sınırlar); kasayı serbest bırakma 0.206.2, tanım ekranlarının uyarıları 0.206.3, sayım silme 0.207.0, panelde etiket (Etiketler sayfası, rulo) 0.208.0, yarıda durdurulan etiket işi kasa 0.143.1 ile bitti. Her birinde
 önce ana dal alınır, eksik denetimler koşulur, yazmamış bir ajan okur, sonra sürüm ve sürüm notu yazılır.
 
 | Sıra | İş | Depo, dal, son kayıt | Ne bitti, ne kaldı |

@@ -40,4 +40,8 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
     basılınca listeden düşmeli. İndirimdeki üründe de denenir.
 18. **Sayımları topla (panel 0.206.1):** onayda "çoktan çıkmıştı" denen belgede kodu sonradan tanınan ürün varsa "kesin değil" diye en azı ve en çoğuyla yazmalı.
 19. **Tanım ekranları (panel 0.206.3):** ürün, bölüm ya da etiket ekranında kaydederken kablosuz ağı kesin: kaydın yapılıp yapılmadığını ve nereye bakılacağını yazmalı.
-20. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+20. **Sayım silme (panel 0.207.0):** Sayımlar sayfasında biten bir deneme sayımının yanındaki "Sil"e yalnız sahip basar: sayım listeden kalkmalı, sayfanın altındaki Silinenler'de
+   durmalı, "Geri al" ile dönmeli, Stok özeti değişmemeli. Müdürün hesabında düğme görünmemeli.
+21. **Etiket yazıcısının rulosu (panel 0.208.0, gerçek yazıcı):** Katalog › Etiketler'de bir ürünü okutun, "Etiket boyu"nda rulonun ölçüsünü seçin, PDF'i %100 ölçekle basın: yazılar
+   etiketin içinde kalmalı, barkodu kasanın okuyucusu okumalı. Menüde Etiketler yoksa Şubeler'de "Raf ve ürün etiketi" açılır.
+22. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
