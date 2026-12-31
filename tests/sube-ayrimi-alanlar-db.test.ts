@@ -313,7 +313,9 @@ describe("şube ayrımı parça 4: alanlar veritabanında", { skip: !SERVER_URL 
 
   test("bağlantı: odemeler ve tedarikci_ozeti şube kipinde Tuzla'yı vermez, gorunum firma verir; kapsam alanın kipini yazar", async () => {
     const odemeler = await tool("odemeler");
-    const tedarikci = await tool("tedarikci_ozeti");
+    // Dönem yazılmazsa yılbaşından başlar: faturalar yılın ilk günlerinde geçen yılda kalırdı
+    const ozet = await tool("tedarikci_ozeti");
+    const tedarikci = (a: Parameters<typeof ozet>[0]) => ozet({ baslangic: addDays(todayTR(), -30), ...a });
     await signIn(ids.ali, "marina");
     const pay = await odemeler({ aralik: "45gun", nakitPlani: true });
     assert.equal(pay.kapsam, "Marina · ödemeler ve faturalar: Yalnız şube · nakit planı: Yalnız şube");

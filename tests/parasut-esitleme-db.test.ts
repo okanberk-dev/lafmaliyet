@@ -350,6 +350,8 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
       PARASUT_CLIENT_ID: "test-istemci",
       PARASUT_CLIENT_SECRET: "test-sir",
       PARASUT_COMPANY_ID: COMPANY,
+      // İlk eşitleme yıl başından okur: test faturaları günler öncesinin tarihlidir, ocakta geçen yılda kalır
+      PARASUT_SYNC_FROM: `${daysAgo(120).slice(0, 4)}-01-01`,
       PARASUT_BASE_URL: BASE,
       // Uç noktalar elle verilir: keşif belgesi (/.well-known/openid-configuration) için ağa çıkılmaz
       PARASUT_ISSUER: BASE,

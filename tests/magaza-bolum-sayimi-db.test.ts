@@ -21,6 +21,7 @@ import postgres from "postgres";
 
 import { bolumOnayBulgulari, onayEngeli, onayiHesapla, type BolumOnayCevaplari } from "../src/lib/perakende/bolum-onayi";
 import { magazaHata } from "../src/lib/perakende/hata-metin";
+import { rafTarihi } from "../src/lib/perakende/raf-yeri";
 import { okutmaGonderimiSemasi } from "../src/lib/perakende/stok-belgesi";
 import * as s from "../src/server/db/schema";
 import { bakilmisOnay, bolumBelgeleriniYanitla } from "./helpers/bakilmis-onay";
@@ -661,7 +662,8 @@ describe("Mağaza'nın bölüm sayımı, veritabanında", { skip: !SERVER_URL &&
   // ---------------------------------------------------------------- Sayım açarken ve ekranlarda
 
   const GUN = { yerel: "tr-TR", saatDilimi: "Africa/Nairobi", dil: "tr" };
-  const gun = (an: number) => dk(an).toLocaleDateString("tr-TR", { day: "numeric", month: "short", timeZone: "Africa/Nairobi" });
+  /** Ekranın gün yazısı: başka yılın günü yılıyla (ocakta aralık sayımı); kuralın kendi testi tests/raf-yeri.test.ts */
+  const gun = (an: number) => rafTarihi(dk(an).toISOString(), GUN.yerel, GUN.saatDilimi);
 
   test("sayım açarken adlar ve son sayım günü; adet hiçbir yanıtta yok, deneme ve iptal gün yazmaz", async () => {
     await temizle();
