@@ -1,6 +1,6 @@
 {
   "name": "laffogato",
-  "version": "0.209.1",
+  "version": "0.210.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -79,7 +79,7 @@
       "esbuild": "^0.25.0"
     },
     "archiver-utils": {
-      "glob": "14.0.6"
+      "glob": "15.0.14"
     }
   },
   "engines": {

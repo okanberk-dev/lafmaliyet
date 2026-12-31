@@ -550,7 +550,9 @@ describe("Yöneticinin şube kapsamı: bildirimler, sabah özeti, zil, Ayarlar",
     // Bütün şubeleri gören yönetici: seçtiği şubenin satırları bugünkü gibi
     const g = await zil("genel", "nairobi");
     assert.match(g.metin, /IZ-nairobi rapor/);
-    assert.match((await zil("genel", ALL_BRANCHES)).metin, /IZ-tuzla ödeme/);
+    const tumu = (await zil("genel", ALL_BRANCHES)).metin;
+    assert.match(tumu, /IZ-tuzla ödeme/);
+    assert.match(tumu, /personel belgesi 30 gün içinde bitiyor/, "bütün şubeleri gören yöneticide de belge satırı");
   });
 
   test("Ayarlar: işletme geneli onun değilse yalnız kendi kartları; sistem bölümleri hiç; öbür şubenin izi yok", async () => {
