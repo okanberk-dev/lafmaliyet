@@ -25,7 +25,8 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 ### 30 Aralık'ta durdurulanlar
 
 Sahip kalan kullanım payı için beş oturumu durdurdu. Kodları dallarında kayıtlı, PR'ları yok; 1 Ocak 2027 Cuma'dan sonra bu sırayla sürülür. Mağazanın (Madame Coco)
-işleri 31 Aralık'ta sahibin sözüyle önden sürüldü: Sayımları topla'nın birinci sınırı 0.206.1 ile kapandı, ikincisi bağımsız okumada geri çevrildi ([magaza-bulgulari.md](magaza-bulgulari.md) › Bilinen sınırlar). Her birinde
+işleri 31 Aralık'ta sahibin sözüyle önden sürüldü: Sayımları topla'nın birinci sınırı 0.206.1 ile kapandı, ikincisi bağımsız okumada geri çevrildi
+([magaza-bulgulari.md](magaza-bulgulari.md) › Bilinen sınırlar); kasayı serbest bırakma 0.206.2 ile bitti. Her birinde
 önce ana dal alınır, eksik denetimler koşulur, yazmamış bir ajan okur, sonra sürüm ve sürüm notu yazılır.
 
 | Sıra | İş | Depo, dal, son kayıt | Ne bitti, ne kaldı |
@@ -82,8 +83,7 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
 ## Küçük açıklar (tablodaki işlere eklenir)
 
 - Veritabanı kapanınca giden haber yazılmadı: `KESINTI_EPOSTA`'yı okuyan kod yok ("Sahibin yanıtları" 2, [uyari-sozlesme.md](uyari-sozlesme.md) P2).
-- Mağazanın bölüm ve etiket tanım ekranları yanıt gelmeyince hâlâ genel cümle yazar (`tests/uyari-magaza-ekranlari.test.ts` › `DUSEN`, "kalan"); öbür kodsuz bildirimler
-  `tests/uyari-kalan.ts`'te.
+- Kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te (mağazanın tanım ekranları 0.206.3 ile bitti).
 - Kasanın "gün" yanıtının metni "panel yalnız bugünü ve dünü kabul eder" diyor; panel 0.200.0'dan beri 14 güne kadar kabul eder (T38'in kasa payıyla düzelir).
 - Aynı günün içinde kasadan tutarsız, panelden tutarlı mal girişi varsa değer geliş sırasına göre değişir (miktar aynı); eski davranış.
 - Kişinin başlattığı kasa raporu ve gider yazımları şube listesini işlem sürerken okuyabilir (`kayitParasi`'na `tx` verilmeyen yerler); sabah işi ve kasadan
