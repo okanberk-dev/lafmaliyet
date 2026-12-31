@@ -2555,8 +2555,9 @@ belli olduysa kesindir.
 
 **Onayda görünmeyen ürünün çıkışı (0.206.1).** Sayımın onayında "çoktan çıkmıştı" denen belgenin yanıtı, orada görünmeyen ürüne de
 (kodu sonradan tanınan) geçer, ama onaylayan o ürünü görmedi: malı sayımdan sonra da çıkmış olabilir. İki hesap yapılır, öteki belirsiz
-çıkışlar ikisinde de sınanır; azı yazılır, ürün "kesin değil" diye en çoğuyla listelenir. Onayda görünen ürünün yanıtı kesindir. Az olan
-hesap stoğu sıfırın altına düşürüyorsa ürün yazılmaz, "Toplanmayanlar"da kalır; bölümü yeniden saymak düzeltir.
+çıkışlar ikisinde de sınanır; azı yazılır, ürün "kesin değil" diye en çoğuyla listelenir. Elde kalanı eksiye düşüren çıkış sayımdan sonra
+olamaz, önce sayılır (Köşe'de 2 bulunduysa 3'lük çıkış öncedir). Onayda görünen ürünün yanıtı kesindir. Son sayımdan sonraki satışla az
+olan hesap stoğu sıfırın altına düşürürse ürün yazılmaz, "Toplanmayanlar"da kalır; bölümü yeniden saymak düzeltir.
 
 **Hangisi olduğu bilinemeyen çıkış.** Bir ürünün iki sayımı arasında hem gelen hem çıkan mal "sayılanların dışında" denmişse çıkanın hangisinden
 olduğu bilinmez: rakam kesin denmez, en azı yazılır. Kasanın o sayımda yazdığı düzeltme değişmez.

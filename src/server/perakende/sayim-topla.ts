@@ -679,9 +679,7 @@ async function planKur(
     return cikti.size ? { satirlar, mallar: tasi(l, cikti) } : null;
   };
   /** Belgenin yanıtını, onayda gösterilmeden alan ürünün malı o sayımdan sonra da çıkmış olabilir: onaylayan ürünü görmedi */
-  const sonraCikan = (urunId: number, { satirlar: ilki, mallar: l }: UrunHesabi): UrunHesabi | null => {
-    const cikislar = gosterilmeyen.get(urunId);
-    if (!cikislar) return null;
+  const sonraCikan = ({ satirlar: ilki, mallar: l }: UrunHesabi, cikislar: readonly [m: YerMali, belge: number][]): UrunHesabi => {
     const satirlar = new Map(ilki);
     const an = new Map<YerMali, number>();
     for (const [m, b] of cikislar) {
@@ -728,7 +726,19 @@ async function planKur(
       // Mal aradaki bir sayımın hemen ardında da çıkmış olabilir
       if (ilki.mallar.some((m) => m.okundu !== undefined)) for (const enErken of [-Infinity, ...ilgili.flatMap((x) => (aradi(x, urunId) ? [x.bitti + 1] : []))]) ikinciyleDene(() => gecCikis(urunId, ilki, enErken), "cikis");
     };
-    const sonra = sonraCikan(urunId, simdiki());
+    const ilkHal = simdiki();
+    let sonra: UrunHesabi | null = null;
+    const tasinan: [m: YerMali, belge: number][] = [];
+    // Son sayımda bulunandan çok mal sonradan çıkmış olamaz: elde kalanı eksiye düşüren çıkış önce çıkmıştır
+    for (const cikis of (gosterilmeyen.get(urunId) ?? []).toSorted((x, y) => x[0].n - y[0].n)) {
+      const h = sonraCikan(ilkHal, [...tasinan, cikis]);
+      const y = hesapla(h.satirlar, h.mallar);
+      if (!y || "neden" in y) continue;
+      const { giris, cikis: cikan } = malPenceresi(h.mallar, y.son, Infinity, yerineOf(urunId));
+      if ([...y.durum.bolumler, ...y.durum.acik].reduce((n, x) => n + x[1], giris - cikan) < 0) continue;
+      tasinan.push(cikis);
+      sonra = h;
+    }
     belirsizler();
     const once = r;
     if (sonra && once && !("neden" in once)) {
