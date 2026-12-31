@@ -215,6 +215,7 @@ test("kayıt: sınıflar; hazır listesi Bugün ve mağazanın ürün ekranları
     "/panel/magaza/urunler/[id]",
     "/panel/magaza/urunler/ice-aktar",
     "/panel/magaza/urun-bul",
+    "/panel/magaza/etiket",
     "/panel/magaza/stok",
     "/panel/zayi",
     "/panel/satislar",

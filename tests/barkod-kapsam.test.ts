@@ -31,6 +31,8 @@ const IZIN_LISTESI: readonly string[] = [
   // Ürünler'in arama kutusu ve Ürün bul (KP-23): yalnız mağazanın ürün ekranları (kafede menüde yok, sayfa boş durum çizer)
   "src/components/magaza/urun-arama.tsx",
   "src/components/magaza/urun-bul-ekrani.tsx",
+  // Etiketler (KP-52): okutulan ürün etiketi basılacaklar listesine girer
+  "src/components/magaza/etiket-listesi.tsx",
   // Ürün formu (yeni ve düzenleme): formdayken okutulan kod Barkod alanına gider, odaktaki kutuya yazılıp formu kaydetmez
   "src/components/magaza/urun-formu.tsx",
   // Uygulanmış sayımda raf notu düzeltme: pencere açıkken okutulan kod raf kutusuna yazılmaz
@@ -160,6 +162,7 @@ test("kamera yalnız izin listesindeki mağaza ekranlarında; WebAssembly izni t
   assert.deepEqual(acanlar.sort(), [
     "src/components/magaza/barkod-duzelt-penceresi.tsx",
     "src/components/magaza/bolumler-arasi.tsx",
+    "src/components/magaza/etiket-listesi.tsx",
     "src/components/magaza/sayim-ekrani.tsx",
     "src/components/magaza/urun-arama.tsx",
     "src/components/magaza/urun-bul-ekrani.tsx",

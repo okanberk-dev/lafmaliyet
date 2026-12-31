@@ -311,6 +311,7 @@ yazılır: "VAT (KDV)". Sözlük ve korunan adlar `src/lib/dil/terimler.ts`.
 | Sayım (mağaza) | Stock count | Mal kabul | Goods receipt |
 | Stok çıkışı | Stock removal | Depo transferi | Stock transfer |
 | Ürün bul | Find product | Kaçak raporu | Leakage report |
+| Etiketler | Labels | Etiket bas | Print labels |
 | Onaylar | Approvals | Onayla / Reddet | Approve / Reject |
 | Zayi & ikram | Waste & comps | Siparişler | Orders |
 | Genel bakış | Overview | Bugün | Today |

@@ -716,11 +716,11 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
     const ekranlar = MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && x.yol !== BUGUN_YOLU);
     // Stok özeti (KP-24a) sekizinci ekran: stok.onay; İç depolar: Depo transferi (stok.say) ve Depolar (stok.onay),
     // deponun bölümleri Depolar'ın altında, bölümler arası taşıma (stok.say), Mağaza'nın bölümleri ve önceki sayımları
-    // toplama (stok.onay) menüsüz
-    assert.equal(ekranlar.length, 14);
+    // toplama (stok.onay) menüsüz. Etiketler (KP-52): katalog.yonet, kapısı ürün ekranlarınınki
+    assert.equal(ekranlar.length, 15);
     for (const satir of ekranlar) {
       const yetenek = satir.yetenek![0] as Extract<Capability, "stok.say" | "stok.onay" | "katalog.yonet">;
-      const urunSayfasi = /\/urunler|\/urun-bul/.test(satir.yol!);
+      const urunSayfasi = /\/urunler|\/urun-bul|\/etiket/.test(satir.yol!);
       for (const tk of MAGAZA_KISILERI) {
         const x = kisi[TABLO_KISISI[tk]];
         const ad = `${satir.id} · ${tk}`;
