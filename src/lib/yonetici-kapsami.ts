@@ -505,6 +505,7 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/ay-sonu.ts#saveProfitTarget": "sube",
   "src/server/actions/costs.ts#saveFixedExpense": "sube",
   "src/server/actions/costs.ts#endFixedExpense": "sube",
+  "src/server/actions/costs.ts#restoreFixedExpense": "sube",
   "src/server/actions/costs.ts#deleteFixedExpenseVersion": "sube",
   "src/server/actions/costs.ts#deleteFixedExpense": "sube",
   "src/server/actions/costs.ts#saveInvestment": "sube",

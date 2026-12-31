@@ -15,7 +15,9 @@ import {
   PLATFORM_MAX_PAY_DAYS,
   type ChannelMonthChange,
 } from "@/lib/commission/report";
+import { dilli } from "@/lib/dil/hata";
 import { monthLabel } from "@/lib/format";
+import { odemelerHata } from "@/lib/odemeler-hata-metin";
 import { addDays, isCalendarDate, todayTR } from "@/lib/reminders";
 import { requireAdmin } from "@/server/auth/dal";
 import { lockGroup, logSetting, putBranchSetting, resolveBranchSetting } from "@/server/branch-settings";
@@ -51,20 +53,24 @@ const monthInput = z.object({
 
 export type ChannelMonthInput = z.input<typeof monthInput>;
 
+/** Karşılaştırma için sabit sıralı değerler */
+const ayDegeri = (v: { received: { on: string; amount: number } | null; sales: number | null; note?: string | null }) => [v.received?.on ?? null, v.received?.amount ?? null, v.sales, v.note || null];
+
 /**
  * Kanalın satış ayı: gelen hakediş (gün ve tutar; null işareti kaldırır), kanalın ekstresindeki satış (KDV dahil; null
  * Z'deki toplama döner) ve not. Hepsi boşalınca satır silinir. Önceki değerler döner: bildirimdeki "Geri al" onlarla
- * aynı eylemi çağırır.
+ * aynı eylemi çağırır. `gorulen`: asistanın kartı gördüğü değerleri verir, bu arada değiştiyse yazılmaz (ekran vermez).
  */
-export async function saveChannelMonth(input: ChannelMonthInput): Promise<ActionResult<{ previous: ChannelMonthInput; change: ChannelMonthChange }>> {
+export async function saveChannelMonth(input: ChannelMonthInput, gorulen?: Pick<ChannelMonthInput, "received" | "sales" | "note">): Promise<ActionResult<{ previous: ChannelMonthInput; change: ChannelMonthChange }>> {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     await ekranAcikOlmali("/panel/komisyonlar");
     const data = monthInput.parse(input);
+    const gordu = monthInput.pick({ received: true, sales: true, note: true }).optional().parse(gorulen);
     const today = todayTR();
-    if (data.month > today.slice(0, 7)) throw new UserError("Gelecek ay işaretlenemez");
+    if (data.month > today.slice(0, 7)) throw new UserError(dilli(odemelerHata, (m) => m.gelecekAyIsaretlenemez));
     if (data.received && (data.received.on < `${data.month}-01` || data.received.on > addDays(today, 1))) {
-      throw new UserError("Gün ayın başından önce ya da yarından sonra olamaz");
+      throw new UserError(dilli(odemelerHata, (m) => m.hakedisGunuSinirda));
     }
     const received = data.received ? { on: data.received.on, amount: r2(data.received.amount) } : null;
     const sales = data.sales === null ? null : r2(data.sales);
@@ -72,14 +78,15 @@ export async function saveChannelMonth(input: ChannelMonthInput): Promise<Action
     const prev = await getDb().transaction(async (tx) => {
       const where = and(eq(s.commissionMonths.channel, data.channel), eq(s.commissionMonths.month, data.month));
       const [row] = await tx.select().from(s.commissionMonths).where(where).for("update");
+      if (gordu && JSON.stringify(ayDegeri(markValues(row))) !== JSON.stringify(ayDegeri(gordu))) throw new UserError(dilli(odemelerHata, (m) => m.hakedisDegisti));
       if (!received && sales === null && !note) {
         if (row) await tx.delete(s.commissionMonths).where(eq(s.commissionMonths.id, row.id));
       } else {
         const values = { receivedOn: received?.on ?? null, received: received?.amount ?? null, sales, note, updatedBy: me.id, updatedByName: me.name, updatedAt: new Date() };
-        await tx
-          .insert(s.commissionMonths)
-          .values({ channel: data.channel, month: data.month, ...values })
-          .onConflictDoUpdate({ target: [s.commissionMonths.channel, s.commissionMonths.month], set: values });
+        const ekle = tx.insert(s.commissionMonths).values({ channel: data.channel, month: data.month, ...values });
+        // Kartın gördüğü boş aya bu arada başkası yazdıysa üstüne yazılmaz
+        const yazilan = await (gordu && !row ? ekle.onConflictDoNothing() : ekle.onConflictDoUpdate({ target: [s.commissionMonths.channel, s.commissionMonths.month], set: values })).returning({ id: s.commissionMonths.id });
+        if (!yazilan.length) throw new UserError(dilli(odemelerHata, (m) => m.hakedisDegisti));
       }
       return row ?? null;
     });

@@ -20,6 +20,7 @@ import type { Dil } from "@/lib/dil";
 import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
 import { cariKartMetin } from "./cari-kart-metin";
+import { giderKartMetin } from "./gider-kart-metin";
 import { odemeKartMetin } from "./odeme-kart-metin";
 import { onizlemeMetin } from "./onizleme-metin";
 import { isOpName, type OpName } from "./op-specs";
@@ -179,6 +180,23 @@ export function stepKeys(name: OpName, args: unknown): string[] {
     // Ay bazlı ayarın sürümleri tek kayıttır (AS1-6): iki adım aynı ayarı değiştirmez
     case "aylik_ayar_degistir":
       return [`ayar:${String(a.key)}`];
+    case "nakit_bakiye":
+    case "nakit_tahmin_kalemi":
+      return ["nakit-plani"];
+    case "hakedis_ay_kaydi":
+      return [`hakedis:${String(a.channel)}:${String(a.month)}`];
+    case "gelir_gider_hucresi":
+      return [`hucre:${String(a.month)}:${String(a.rowKey)}`];
+    case "ay_notu":
+      return [`ay-notu:${String(a.branchId)}:${String(a.month)}`];
+    // Yenisi aynı adla ikinci kez açılmaz: iki adım birbirini göremezdi
+    case "sabit_gider_kaydet":
+    case "sabit_gider_bitir":
+      return [typeof a.id === "number" ? `sabit-gider:${a.id}` : `yeni-gider:${plainName(a.name)}`];
+    case "yatirim_kaydi":
+      return [typeof a.id === "number" ? `yatirim:${a.id}` : `yeni-yatirim:${plainName(a.name)}`];
+    case "kasa_epostasini_yeniden_gonder":
+      return [`kasa-epostasi:${String(a.id)}`];
     default:
       return [];
   }
@@ -252,7 +270,7 @@ export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, applie
 }
 
 /** Kartla geri alınmayan işlemlerin ekrandaki yolu (önizlemenin `undoable: false` kartında yazdığı; preview.ts) */
-const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr, c: typeof cariKartMetin.tr, u: typeof urunKartMetin.tr) => string>> = {
+const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr, c: typeof cariKartMetin.tr, u: typeof urunKartMetin.tr, g: typeof giderKartMetin.tr) => string>> = {
   parasut_urun_bagla: (m) => m.bagla.geriElle,
   tedarikci_odemesi_ekle: (m) => m.tedarikci.geri,
   kasadan_cikan_ekle: (m) => m.kasa.geri,
@@ -276,10 +294,18 @@ const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof o
   hammadde_ac: (_m, _o, _c, u) => u.hammadde.geriAc,
   fiyat_kararini_geri_al: (_m, _o, _c, u) => u.oneri.geriElle,
   fatura_okut: (_m, _o, _c, u) => u.oneri.okutGeri,
+  // Önceden değeri olmayan ya da yeni açılan kayıtta (değeri olanda kartın Geri al'ı vardır)
+  nakit_bakiye: (_m, _o, _c, _u, g) => g.nakit.bakiyeElle,
+  hakedis_ay_kaydi: (_m, _o, _c, _u, g) => g.hakedis.geriElle,
+  gelir_gider_hucresi: (_m, _o, _c, _u, g) => g.hucre.geriElle,
+  ay_notu: (_m, _o, _c, _u, g) => g.ayNotu.geriElle,
+  sabit_gider_kaydet: (_m, _o, _c, _u, g) => g.gider.geriElle,
+  yatirim_kaydi: (_m, _o, _c, _u, g) => g.yatirim.geriElle,
+  kasa_epostasini_yeniden_gonder: (_m, _o, _c, _u, g) => g.eposta.geri,
 };
 
 /** İşlemin elle geri alma yolu istenen dilde; bilinmiyorsa boş */
-export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil), cariKartMetin(dil), urunKartMetin(dil)) ?? "") : "");
+export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil), cariKartMetin(dil), urunKartMetin(dil), giderKartMetin(dil)) ?? "") : "");
 
 /**
  * Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer. `dil`: basanın dili, `kartin`:

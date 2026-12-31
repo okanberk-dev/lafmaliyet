@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { EXPENSE_SHARED } from "@/lib/branches";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
+import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
@@ -15,13 +16,18 @@ import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
 import { miktarBirimi } from "@/lib/dil/birim";
 import { cozHata } from "@/lib/dil/hata";
+import { type GiderKaydi, zGiderKaydi } from "@/lib/sabit-gider-kaydi";
 import { valueAt, VERSION_KEY_INFO, versionValueText, type VersionKey } from "@/lib/month-settings";
 import type { OpName } from "@/lib/assistant/op-specs";
+import { todayTR } from "@/lib/reminders";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
 import { dismissCashOut, dismissLinkCandidate, payDebt, postponeSupplierDebt, saveSupplierDebt, saveSupplierPayment, setSupplierDebtDueDate, snoozeDebt } from "@/server/actions/cari";
 import { dismissCashOutInvoices, writeCashOutInvoiceExpense } from "@/server/actions/cash-out-invoices";
 import { saveCashOut } from "@/server/actions/cash-outs";
-import { endStaff, hireStaff, restoreStaffPay, setStaffPay } from "@/server/actions/costs";
+import { saveCashBalance, saveCashPlanExcluded } from "@/server/actions/cash-plan";
+import { resendCashReportEmail } from "@/server/actions/cash-report";
+import { saveChannelMonth } from "@/server/actions/commission";
+import { endFixedExpense, endStaff, hireStaff, restoreFixedExpense, restoreStaffPay, saveFixedExpense, saveInvestment, setStaffPay } from "@/server/actions/costs";
 import { saveExpenseEntry } from "@/server/actions/expenses";
 import { saveIngredient, setIngredientActive, setIngredientEstimate, updateIngredientPrice } from "@/server/actions/ingredients";
 import { readHoldInvoice } from "@/server/actions/invoice-readings";
@@ -29,6 +35,7 @@ import { confirmInvoices, restoreInvoicePayment, setInvoiceCategory, setInvoiceP
 import { logActivity } from "@/server/actions/log";
 import { holdSoldOut, setSoldOut } from "@/server/actions/menu-status";
 import { ignoreProduct, saveProductLink, unignoreProduct } from "@/server/actions/parasut";
+import { setMonthNote, setPnlCell } from "@/server/actions/pnl";
 import { approvePriceHold, rejectPriceHold, undoPriceHold } from "@/server/actions/price-holds";
 import { acknowledgePriceAlert, createProduct, updateProductPrice } from "@/server/actions/products";
 import { proposeRecipeChanges, withdrawRecipeChange } from "@/server/actions/recipe-requests";
@@ -54,6 +61,7 @@ import { getDb, schema as s } from "@/server/db";
 
 import type { BeklenenDagitim } from "@/server/cari/entries";
 import { ayniKasaSatiri, bekleyenKasaSatirlari, type CariAlimHali, cariAlimOku, kasaSatiriAyri, kasaSatiriBagli, type KasaSatiriHali, kasaSatiriOku } from "./cari-okuma";
+import { type BakiyeHali, type Hakedis, type Hucre, type Yatirim, zHakedis, zYatirim } from "./gider-okuma";
 import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali, faturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHali, hatirlaticiOku, kasaSatiri, kategoriReddi } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, type HammaddeHali, hammaddeKaydi, ingredientPrice, invoicePaymentState, kalemDurumu, kapaliAyaGider, kapaliAyaHarcama, kapanisDegisti, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
@@ -1354,6 +1362,135 @@ const productIgnore: OpApplier<{ productKey: string; productName: string }, unkn
   },
 };
 
+// ---------------------------------------------------------------- Nakit planı, ay kayıtları, sabit gider, yatırım (T25)
+
+/*
+ * Bu ailenin Geri al'ı yazılan değeri taşır (`yazilan`; doğrulama tutmadıysa okunan değer, verify.ts): eylem kilit altında
+ * kaydı onunla karşılaştırır, sonradan değiştiyse yazmaz. Kartın gördüğü değer (`before`) onayda da eyleme verilir: iki kişi
+ * aynı anda onaylarsa ikincisi reddedilir. Yeni açılan kaydın geri alması yoktur (silmek ekranın işi)
+ */
+const yazilan = <T extends z.ZodType>(sema: T) => z.object({ yazilan: sema });
+const bakiyeGeri = yazilan(z.object({ balance: z.number().nullable(), balanceDate: z.string().nullable(), balanceBy: z.string().nullable() }));
+const geriAlindi = (dil: Dil | undefined): UndoResult => ({ ok: true, message: giderKartMetin(dil ?? "tr").sonuc.geriAlindi });
+
+const cashBalance: OpApplier<{ amount: number }, BakiyeHali> = {
+  async apply(args, before, ctx) {
+    const { dil, tl } = yazi(ctx.dil);
+    const r = await saveCashBalance(args.amount, { gorulen: before });
+    if (notOk(r)) return r;
+    return { ok: true, message: giderKartMetin(dil).sonuc.bakiye(tl(args.amount, 2)), undo: before.balance === null ? null : { yazilan: { balance: args.amount, balanceDate: todayTR(), balanceBy: ctx.me.name } } };
+  },
+  async undo(_args, before, data, ctx) {
+    const r = await saveCashBalance(before.balance, { gorulen: bakiyeGeri.parse(data).yazilan, eski: before });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const cashEstimate: OpApplier<{ excluded: string[]; katilsin: boolean }, { excluded: string[] }> = {
+  async apply(args, before, ctx) {
+    const r = await saveCashPlanExcluded(args.excluded, before.excluded);
+    return notOk(r) ? r : { ok: true, message: giderKartMetin(ctx.dil ?? "tr").sonuc.kalem(args.katilsin), undo: { yazilan: args.excluded } };
+  },
+  async undo(_args, before, data, ctx) {
+    const r = await saveCashPlanExcluded(before.excluded, yazilan(z.array(z.string())).parse(data).yazilan);
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const channelMonth: OpApplier<Hakedis & Pick<Parameters<typeof saveChannelMonth>[0], "channel" | "month">, Hakedis> = {
+  async apply(args, before, ctx) {
+    const deger = zHakedis.parse(args);
+    const r = await saveChannelMonth({ channel: args.channel, month: args.month, ...deger }, before);
+    if (notOk(r)) return r;
+    const vardi = before.received !== null || before.sales !== null || before.note !== null;
+    return { ok: true, message: giderKartMetin(ctx.dil ?? "tr").sonuc.hakedis, undo: vardi ? { yazilan: deger } : null };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await saveChannelMonth({ channel: args.channel, month: args.month, ...before }, yazilan(zHakedis).parse(data).yazilan);
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const pnlCell: OpApplier<{ month: string; rowKey: string; amount: number; note: string | null }, Hucre> = {
+  async apply(args, before, ctx) {
+    const r = await setPnlCell(args.month, args.rowKey, args.amount, args.note, before);
+    return notOk(r) ? r : { ok: true, message: giderKartMetin(ctx.dil ?? "tr").sonuc.hucre, undo: before.amount === null ? null : { yazilan: { amount: args.amount, note: args.note } } };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await setPnlCell(args.month, args.rowKey, before.amount, before.note, yazilan(z.object({ amount: z.number().nullable(), note: z.string().nullable() })).parse(data).yazilan);
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const monthNote: OpApplier<{ month: string; branchId: string; note: string }, { note: string | null }> = {
+  async apply(args, before, ctx) {
+    const r = await setMonthNote(args.month, args.note, args.branchId, before);
+    return notOk(r) ? r : { ok: true, message: giderKartMetin(ctx.dil ?? "tr").sonuc.ayNotu, undo: before.note === null ? null : { yazilan: args.note } };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await setMonthNote(args.month, before.note, args.branchId, { note: yazilan(z.string().nullable()).parse(data).yazilan });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+type GiderArgs = Pick<Parameters<typeof saveFixedExpense>[0], "id" | "name" | "section" | "period" | "amount" | "note"> & { month: string; branchId: string | null };
+
+/** Yalnız kartın gösterdiği alanlar gönderilir: KDV, stopaj, kira ve grup seçimleri verilmediği için değişmez */
+const fixedExpense: OpApplier<GiderArgs, { kayit: GiderKaydi | null }> = {
+  async apply(args, before, ctx) {
+    const m = giderKartMetin(ctx.dil ?? "tr").sonuc;
+    const { month, branchId, ...alanlar } = args;
+    if (!before.kayit) {
+      const r = await saveFixedExpense({ ...alanlar, effectiveFrom: month, branchId: branchId ?? EXPENSE_SHARED }, { tek: true });
+      return notOk(r) ? r : { ok: true, message: m.giderAcildi(args.name), undo: null, made: { id: r.data.id } };
+    }
+    const r = await saveFixedExpense({ ...alanlar, effectiveFrom: month }, { gorulen: before.kayit });
+    return notOk(r) ? r : { ok: true, message: m.gider(r.data.reminders > 0), undo: r.data.kayit ? { yazilan: r.data.kayit } : null };
+  },
+  async undo(args, before, data) {
+    const r = await restoreFixedExpense({ id: args.id!, beklenen: yazilan(zGiderKaydi).parse(data).yazilan, eski: before.kayit! });
+    return notOk(r) ? r : { ok: true, message: r.data.message };
+  },
+};
+
+const fixedExpenseEnd: OpApplier<{ id: number; month: string | null }, Pick<GiderKaydi, "startMonth" | "endMonth">> = {
+  async apply(args, before) {
+    const r = await endFixedExpense(args.id, args.month, { startMonth: before.startMonth, endMonth: before.endMonth });
+    return notOk(r) ? r : { ok: true, message: r.data.message, undo: { yazilan: r.data.endMonth } };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await endFixedExpense(args.id, before.endMonth, { startMonth: before.startMonth, endMonth: yazilan(z.string().nullable()).parse(data).yazilan });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const investment: OpApplier<Yatirim & { id: number | null }, { kayit: Yatirim | null }> = {
+  async apply(args, before, ctx) {
+    const { branchId, ...alanlar } = args;
+    // Var olan kaydın şubesi gönderilmez: değişmez
+    const r = await saveInvestment(before.kayit ? alanlar : { ...alanlar, branchId: branchId ?? EXPENSE_SHARED }, before.kayit ? { gorulen: before.kayit } : { tek: true });
+    if (notOk(r)) return r;
+    const message = giderKartMetin(ctx.dil ?? "tr").sonuc.yatirim;
+    return before.kayit ? { ok: true, message, undo: { yazilan: zYatirim.parse(args) } } : { ok: true, message, undo: null, made: { id: r.data.id } };
+  },
+  async undo(args, before, data, ctx) {
+    const { name, amount, date, note } = before.kayit!;
+    const r = await saveInvestment({ id: args.id, name, amount, date, note }, { gorulen: yazilan(zYatirim).parse(data).yazilan });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const cashReportEmail: OpApplier<{ id: number }, unknown> = {
+  async apply(args, _before, ctx) {
+    const { sonuc, eposta } = giderKartMetin(ctx.dil ?? "tr");
+    const r = await resendCashReportEmail(args.id);
+    if (notOk(r)) return r;
+    // Sağlayıcının hata metninde adres olabilir: karta yazılmaz
+    if (r.data.status !== "sent") return fail(r.data.status === "off" ? eposta.kapali : sonuc.epostaGitmedi);
+    return { ok: true, message: sonuc.eposta(r.data.to), undo: null };
+  },
+};
+
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   urun_tukendi_yap: soldOut as OpApplier<never, never>,
   urun_satisa_ac: soldOut as OpApplier<never, never>,
@@ -1407,6 +1544,15 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   fiyat_kararini_geri_al: holdReopen as OpApplier<never, never>,
   fatura_okut: holdRead as OpApplier<never, never>,
   parasut_hammadde_degil: productIgnore as OpApplier<never, never>,
+  nakit_bakiye: cashBalance as OpApplier<never, never>,
+  nakit_tahmin_kalemi: cashEstimate as OpApplier<never, never>,
+  hakedis_ay_kaydi: channelMonth as OpApplier<never, never>,
+  gelir_gider_hucresi: pnlCell as OpApplier<never, never>,
+  ay_notu: monthNote as OpApplier<never, never>,
+  sabit_gider_kaydet: fixedExpense as OpApplier<never, never>,
+  sabit_gider_bitir: fixedExpenseEnd as OpApplier<never, never>,
+  yatirim_kaydi: investment as OpApplier<never, never>,
+  kasa_epostasini_yeniden_gonder: cashReportEmail as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };
