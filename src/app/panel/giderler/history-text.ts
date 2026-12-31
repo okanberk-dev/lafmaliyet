@@ -54,7 +54,7 @@ export function monthsBetween(from: string, to: string): string[] {
 
 /**
  * Hesabı olan kapanmış aylar (bu aydan önce, açık gün girilmiş ya da gelir-gider tablosunda elle giriş olan):
- * sunucudaki silme / değiştirme kuralının (costs.ts dataMonths) aynısı.
+ * sunucudaki silme / değiştirme kuralının (data-months.ts dataMonths) aynısı.
  */
 export function closedDataMonths(
   ds: { months: { month: string; openDays: number | null }[]; pnlEntries: { month: string }[] },
@@ -68,7 +68,7 @@ export function closedDataMonths(
 
 /**
  * SGK uyarısının "hesabı oturmuş aylar" listesi: işveren SGK işletme geneli bir anahtardır ve sunucunun kuralı şube
- * seçiminden bağımsızdır (costs.ts dataMonths: "hepsi"). Bu yüzden şube seçiliyken de işletmenin ay bilgisi
+ * seçiminden bağımsızdır (data-months.ts dataMonths: "hepsi"). Bu yüzden şube seçiliyken de işletmenin ay bilgisi
  * (`companyMonths`) okunur; yoksa (Tümü) `months` zaten işletmenindir. Maaşlar ve Ayarlar aynı işlevi çağırır
  */
 export function sgkSettledMonths(

@@ -347,7 +347,7 @@ test("kapanmış veri ayları: açık günü kasa raporlarından gelen ay da say
   const [till] = tillMonths(november(), "2026-12-01");
   const months = [...ds.months, resolveMonth("2026-11", undefined, till)];
   assert.deepEqual(closedDataMonths({ months, pnlEntries: [] }, "2026-12"), ["2026-07", "2026-08", "2026-09", "2026-10", "2026-11"]);
-  // Sunucu kuralının (costs.ts dataMonths) aynı etkin değeri kullandığı veritabanında: tests/kasa-ay-bilgisi-db.test.ts ›
+  // Sunucu kuralının (data-months.ts dataMonths) aynı etkin değeri kullandığı veritabanında: tests/kasa-ay-bilgisi-db.test.ts ›
   // kapanmış veri ayları
 });
 

@@ -2,7 +2,7 @@
 // tests/kasa-ay-bilgisi.test.ts'in kaynağa bakan denetimlerinin yerine):
 // - boş ay satırı: Satışlar'ın ay bilgisi ve sayımın ek kalemleri boşalınca satır kalkar; indirim ya da ödenmezin elle
 //   yazılmış 0'ı yalnız ayın kasa raporu varsa değerdir (monthRowEmpty);
-// - kapanmış veri ayları: açık günü yalnız kasa raporlarından gelen ay da maaş hesabına girmiş sayılır (costs.ts dataMonths);
+// - kapanmış veri ayları: açık günü yalnız kasa raporlarından gelen ay da maaş hesabına girmiş sayılır (data-months.ts dataMonths);
 // - yükleyici (loadModel): eksik günler düne kadar; onay bekleyen geç rapor ve kapalı gün şubenin (Tümü'nün birleşik
 //   satırında hepsi); onaylanmış istek ve kapalı olmayan özel gün sayılmaz; AsilPOS'un indirimi kasanın günlerinden;
 //   yabancı para birimli şubenin kasası AsilPOS'ta olmasa da günleri KDV'de gün gün (Türkiye şubesininki değil).

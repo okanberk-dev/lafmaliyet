@@ -182,7 +182,7 @@ test("maaşlar: ay değeri, SGK uyarısı, bordro kuralı ve bağlantı metinler
 
 test("sabit giderin hatırlatıcı cümlesi: Türkçesi bugünkü, İngilizcede tutar ve ay İngilizce yazılır", async () => {
   const { fixedReminderMessage } = await sunucu<typeof import("../src/server/data/fixed-follow")>("../src/server/data/fixed-follow");
-  const r = { updated: [{ title: "Kira", from: 192000, to: 240000 }], later: [{ title: "Kira", month: "2027-01", amount: 1250 }], manual: [] };
+  const r = { updated: [{ id: 1, title: "Kira", from: 192000, to: 240000 }], later: [{ title: "Kira", month: "2027-01", amount: 1250 }], manual: [] };
   assert.equal(fixedReminderMessage(r)?.replaceAll("\u00a0", " "), "Ödemeler'deki “Kira” hatırlatıcısı da güncellendi: 192.000 ₺ → 240.000 ₺ (KDV dahil). Ödemeler'deki “Kira” hatırlatıcısı Ocak 2027 itibarıyla 1.250 ₺ (KDV dahil) sayılır; nakit planı da öyle öder.");
   assert.equal(fixedReminderMessage(r, "en")?.replaceAll("\u00a0", " "), "The “Kira” reminder in Payments was updated too: 192,000 ₺ → 240,000 ₺ (VAT included). The “Kira” reminder in Payments counts as 1,250 ₺ (VAT included) from January 2027; the cash plan pays it that way too.");
   assert.equal(fixedReminderMessage({ updated: [], later: [], manual: [] }, "en"), null);

@@ -210,7 +210,7 @@ doğrulama turunda düzeltilen değerlerdir.
 
 ### 2.7 AsilPOS (kafenin kasası)
 
-AsilPOS 26 Ekim 2026'da birleşti; kafede henüz ModPOS kullanılıyor. Bütün bağlantılar varsayılan kapalı: anahtar yoksa
+AsilPOS 26 Ekim 2026'da birleşti; planın yazıldığı gün kafede ModPOS vardı (29 Kasım 2026'dan beri iki kafe de AsilPOS'ta). Bütün bağlantılar varsayılan kapalı: anahtar yoksa
 uçlar kapalıdır, panelde "AsilPOS'a geçiş günü" (`settings.lafposGecisGunu`) boşken AsilPOS'un gönderdiği hiçbir şey
 hesaba, ekrana, göreve ya da e-postaya girmez (sahibin 26 Ekim kararı; açılış sırası lafmaliyet `docs/ASILPOS.md` ›
 Açılış sırası). Anahtar sitede `LAFPOS_SYNC_SECRET`, panelde `ASILPOS_SYNC_SECRET` (karaokeninkinden ayrı), AsilPOS'ta `LAFFOGATO_SYNC_SECRET`
@@ -737,6 +737,8 @@ Sıra: S3 → S4 → S5 → S6 → F1 → S7 → F2 → S8 → M3; panelde (dalg
 - **Bağımlı:** dalga 10; S3, S4 canlıda (S7 alanları isteğe bağlı).
 
 **P4 · Menü yan uyarıları**
+- **Durum (1 Ocak 2027):** (d) yapıldı: siteye bağlı ürünün malzemeleri değişince kaydedene ve öneriyi onaylayana hatırlatılır. (a), (b) ve
+  (c) yapılmaz ([MANTIKSIZLAR.md](../../MANTIKSIZLAR.md)).
 - **Repo / dal:** lafmaliyet · `claude/senkron-p4-menu-uyari` (dalga 10 sonrası).
 - **Ne:** (a) ~~Hızlı sayım: eldeki 0 olan takipteki hammaddeyi kullanan bağlı ve Satışta kalemler sonuç ekranında ve
   Bugün'de~~ **düştü:** hızlı sayım 26 Ekim 2026'da kaldırıldı (B21, `docs/MAL-SIPARISI.md`); bu parça yapılmaz,

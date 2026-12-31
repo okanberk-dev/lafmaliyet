@@ -3,7 +3,7 @@
 import { and, count, eq, gt } from "drizzle-orm";
 
 import { acikIsler } from "@/app/panel/bugun/logic";
-import { failedBellRows, logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
+import { acikKaynaklar, failedBellRows, logBellFailed, type BellFailed, type BellPart } from "@/lib/bell-failed";
 import { paymentBellRows } from "@/lib/bell-payments";
 import { featureInScope } from "@/lib/branch-features";
 import { ALL_BRANCHES, BRANCH_PARAM, tumuMu } from "@/lib/branches";
@@ -626,13 +626,17 @@ export async function loadPanelNotifications(): Promise<PanelNotification[]> {
   // (src/server/auth/istek-tutucusu.ts): şubelerle sınırlı yöneticinin oturumu yalnız onunla açılır
   return tutucuyla(() => tekKutukle(async () => {
     // Seçili şubenin tipi ve para birimi; "Tümü", online kanal ve Türkiye şubelerinde null ya da TRY: süzgeç bir şey düşürmez
-    const [rows, scope, kutuk] = await Promise.all([bellRows(), currentBranchScope(), currentBranches()]);
-    return acikIsler(rows, kisininKapsamTipi(scope, kutuk), kisininKapsamParasi(scope, kutuk));
+    const suzgec = Promise.all([currentBranchScope(), currentBranches()]).then(([scope, kutuk]) => {
+      const [tip, para] = [kisininKapsamTipi(scope, kutuk), kisininKapsamParasi(scope, kutuk)];
+      return <T extends { href?: string }>(rows: T[]) => acikIsler(rows, tip, para);
+    });
+    const [rows, acikOlan] = await Promise.all([bellRows(suzgec), suzgec]);
+    return acikOlan(rows);
   }));
 }
 
 /** Zilin satırları, kapalı ekran süzgecinden önce (loadPanelNotifications) */
-async function bellRows(): Promise<PanelNotification[]> {
+async function bellRows(suzgec: Promise<(rows: { href?: string }[]) => unknown[]>): Promise<PanelNotification[]> {
   // yönetici-kapsamı: sube bölümler kişinin şubeleriyle okunur; işletme geneli ve sistem bölümleri aşağıda ayrılır
   const user = await getCurrentUser();
   if (!user) return [];
@@ -652,6 +656,11 @@ async function bellRows(): Promise<PanelNotification[]> {
   const sinirli = kapsamliMi(user);
   const isletme = isletmeDuzeyi(user) === "admin";
   const yok = Promise.resolve<PanelNotification[]>([]);
+  /** Düşen kaynakların satırları: ekranı bu şubede ya da bu kişide kapalı kaynak sayılmaz (acikKaynaklar) */
+  const dusenler = async () => {
+    const acikOlan = await suzgec;
+    return failedBellRows(acikKaynaklar(failed, user.role, (href) => acikOlan([{ href }]).length > 0 && (!sinirli || acikAdres(user, href) !== null)), user.role, todayTR(), dil);
+  };
   // Kişinin kendi hesabına yeni cihazdan giriş (son 7 gün; docs/DEPLOY.md › 6a): yönetici ve müdürde (personele
   // alertsNewDevice sorgusuz boş döner); Sistem başlığında
   // Mağaza belgelerinin onayı (src/server/bell/magaza.ts): yönetici ve mağazanın müdürü; personelde ve kapsamda mağaza
@@ -669,7 +678,7 @@ async function bellRows(): Promise<PanelNotification[]> {
     safe("magaza", magazaBell(user)),
     safe("azKalan", magazaAzKalanBell(user)),
   ]);
-  if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR(), dil), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...azKalan, ...ops]; // yönetici-kapsamı: sube sınırlı yönetici aşağıda devam eder
+  if (user.role !== "admin") return [...(await dusenler()), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...azKalan, ...ops]; // yönetici-kapsamı: sube sınırlı yönetici aşağıda devam eder
   // Maliyet modeli zilin en ağır okuması: düşerse (E-49) öbür maddeler yine gelir, modelNotifications kendi satırını
   // koyar. Ödemeler de öyle: okunamazsa "Ödemeler yüklenemedi" satırı (upcomingFailed). AsilPOS'un gün sonu reddedildiyse
   // ve Uzaktan ya da site kasanın anahtarını reddediyorsa Sistem başlığında (src/server/bell/asilpos.ts)
@@ -698,7 +707,7 @@ async function bellRows(): Promise<PanelNotification[]> {
     // Sürekli stoğu açık kafenin azalan malzemeleri, şube başına bir satır
     safe("defter", defterAzKalanBell(dil)),
   ]);
-  const lost = failedBellRows(failed, user.role, todayTR(), dil);
+  const lost = await dusenler();
 
   // En çok 8 satır; sığmayanlar "N ödeme daha" özetinde, gecikmiş sayısıyla (rozet; src/lib/bell-payments.ts, bulgu 96).
   // Ödemeler işletme geneli, Türk lirası; yabancı şubede satırlar süzgeçle düşer (Ödemeler kapalı)
@@ -742,12 +751,9 @@ async function bellRows(): Promise<PanelNotification[]> {
     });
   }
 
-  // Personel belgesinin satırı bütün şubeleri gören yöneticinin zilinde 0.20.0'dan beri çıkmıyor (kasa sürümü satırı eklenirken
-  // sıra kaydı); onun zili bu işte değişmez, düzeltmesi ayrı iştir. Şubelerle sınırlı yönetici kendi şubelerininkini görür
-  const belgeler = sinirli ? staffDocs : [];
   // Sistem başlığında AsilPOS'un reddi ve anahtar uyarısı, yeni cihazdan girişler ondan sonra; vardiya hatırlatması Uyarılar başlığının
   // ilk satırı, personel belgeleri (süresi dolan / yaklaşan) hemen ardından, sonra azalan ürünler
-  const satirlar = [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...kasaSurum, ...vardiya, ...belgeler, ...azKalan, ...defter, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
+  const satirlar = [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...kasaSurum, ...vardiya, ...staffDocs, ...azKalan, ...defter, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
   // Ekranı ona kapalı satır gelmez (dönem kapanışı, işletme geneli ekranlar): dokununca kapalı sayfaya götürürdü
   return sinirli ? satirlar.filter((r) => acikAdres(user, r.href) !== null) : satirlar;
 }

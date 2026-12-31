@@ -259,11 +259,60 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   // Şubenin adı
   "ciktiHata.kapali()",
   "ciktiHata.aylikTurkLirasi()",
+  // Mağaza: sabit sınırlar (karakter, bölüm, satır, okutma) ve Silinenler'in günü
+  "magazaHata.katalog.adUzun()",
+  "magazaHata.katalog.kodUzun.barkod()",
+  "magazaHata.katalog.kodUzun.sku()",
+  "magazaHata.katalog.kodUzun.grup()",
+  "magazaHata.katalog.nitelik.cok()",
+  "magazaHata.katalog.nitelik.adUzun()",
+  "magazaHata.katalog.nitelik.degerUzun()",
+  "magazaHata.katalog.kategori.cok()",
+  "magazaHata.katalog.kategori.uzun()",
+  "magazaHata.katalog.toplu.cok()",
+  "magazaHata.etiket.cok()",
+  "magazaHata.etiket.kodCok()",
+  "magazaHata.ozet.dosyaCok()",
+  "magazaHata.depo.cok()",
+  "magazaHata.depo.adUzun()",
+  "magazaHata.depo.kodGecersiz()",
+  "magazaHata.depoBolumu.adUzun()",
+  "magazaHata.depoBolumu.cok()",
+  "magazaHata.depoBolumu.cokMagaza()",
+  "magazaHata.depoBolumu.satirCok()",
+  "magazaHata.raf.cok()",
+  "magazaHata.belge.silme.sureDoldu()",
+  "magazaHata.belge.bolumSayimi.enCok()",
+  "magazaHata.belge.alan.neden.uzun()",
+  "magazaHata.belge.alan.not.uzun()",
+  "magazaHata.belge.alan.belgeNo.uzun()",
+  "magazaHata.belge.alan.tedarikci.uzun()",
+  "magazaHata.belge.alan.bolum.uzun()",
+  "magazaHata.belge.alan.cihazAdi.uzun()",
+  "magazaHata.belge.kategoriEnCok()",
+  "magazaHata.belge.okutma.cok()",
+  "magazaHata.belge.red.barkodUzun()",
+  "magazaHata.belge.red.toplamCok()",
+  "magazaHata.belge.duzeltme.cok()",
+  "magazaHata.belge.duzeltme.cokDuzeltme()",
+  "magazaHata.belge.bitir.cok()",
+  "magazaHata.belge.onay.cok()",
+  "magazaHata.belge.onay.sifirlaCok()",
+  "magazaHata.belge.tamamla.cok()",
+  "depoBolumuMetinleri.tasima.ilkler()",
+  "iceAktarmaMetin.aciklama()",
+  "sayimSilmeMetinleri.sure()",
+  "sayimSilmeMetinleri.silinenlerAciklama()",
+  "urunMetin.rafListesi.fazla()",
+  "urunMetin.adlaSonuc()",
+  // "1 after later movements" (stok adedi), "1 goods receipt" (tekil), alanın adı
+  "bolumSayimiMetinleri.onay.satirlar.simdi()",
+  "MAGAZA_GUNU_METINLERI.malKabul()",
+  "urunMetin.tutarHatasi()",
 ]);
 
 test("sayısı 1 olan İngilizce metin tekil", async () => {
-  // Mağaza ekranlarının eski katalogları (src/lib/perakende) bu denetime sonra girer
-  const kalan = (await kataloglar()).filter((k) => !k.dosya.includes("/perakende/")).flatMap(({ ad, katalog: k }) => tekilsizler(k.en).map((m) => ({ ad: `${ad}.${m.yol}`, metin: m.metin })));
+  const kalan = (await kataloglar()).flatMap(({ ad, katalog: k }) => tekilsizler(k.en).map((m) => ({ ad: `${ad}.${m.yol}`, metin: m.metin })));
   assert.deepEqual(kalan.filter((m) => !TEKILI_GEREKMEYEN.has(m.ad)).map((m) => `${m.ad}: ${m.metin.slice(0, 80)}`), []);
   assert.deepEqual([...TEKILI_GEREKMEYEN].filter((a) => !kalan.some((m) => m.ad === a)), [], "gereksiz istisna");
 });

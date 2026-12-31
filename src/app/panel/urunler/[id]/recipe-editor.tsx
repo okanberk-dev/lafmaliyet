@@ -565,6 +565,7 @@ export function RecipeEditor({
         // Dokunulmayan fiyat kart açıldıktan sonra başka yerde (sitede, toplu Fiyatlar'da) değişmişti: o korundu
         saved.priceKept ? `Fiyat bu arada ${money(saved.priceKept.now)} olmuştu (kart açıldığında ${money(saved.priceKept.seen)}); o korundu.` : null,
         reminder,
+        siteVisible && saved.alerjenBak ? "Malzemeler değişti: laffogato.net’teki alerjen bilgisi de değişiyorsa sitede düzeltin." : null,
         siteVisible && saved.site?.visibility ? `Sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"} oldu.` : null,
         siteVisible && saved.site && forced.length ? `${forced.join(", ")} (sitede ${saved.active && saved.showOnMenu ? "Satışta" : "Tükendi"}; iki yer aynı kalsın diye).` : null,
         // Sitesiz kapsamda ortak ürün: yazım yine öbür şubelere gitti, yan etki site sözü geçmeden söylenir (DS-1)

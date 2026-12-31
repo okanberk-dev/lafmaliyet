@@ -27,13 +27,14 @@ export function sqlState(e: unknown): string | null {
  * `first` (yöneticinin kararı) ve `second` (aynı konuya dokunan öteki yol) istek satırı üçüncü bir bağlantıda kilitliyken
  * sırayla başlatılır; ikisi de beklemeye girince kilit bırakılır. Sonuçlar Promise.allSettled'ınki gibi döner; kilitlenme
  * (40P01) ya da UserError dışı bir hata testi düşürür. Biri temiz bir UserError alabilir (ör. "İstek siz bakarken değişti").
+ * `tablo`: kilitlenen satırın tablosu (verilmezse istekler)
  */
 export async function raceOnRequest(
   url: string,
   requestId: number,
   first: () => Promise<unknown>,
   second: () => Promise<unknown>,
-  o: { timeoutMs?: number } = {},
+  o: { timeoutMs?: number; tablo?: string } = {},
 ): Promise<[PromiseSettledResult<unknown>, PromiseSettledResult<unknown>]> {
   const timeoutMs = o.timeoutMs ?? 10_000;
   const sql = postgres(url, { max: 2, prepare: false, onnotice: () => {} });
@@ -43,20 +44,20 @@ export async function raceOnRequest(
   const held = new Promise<number>((r) => (holding = r));
   const blocker = sql.begin(async (tx) => {
     const [me] = await tx<{ pid: number }[]>`select pg_backend_pid() as pid`;
-    await tx`select id from staff_requests where id = ${requestId} for update`;
+    await tx`select id from ${tx(o.tablo ?? "staff_requests")} where id = ${requestId} for update`;
     holding(me.pid);
     await gate;
   });
   /** `blockers` kimliklerinden birini bekleyen, `except` dışındaki ilk bağlantı */
   const waiter = async (blockers: number[], except: number[]): Promise<number> => {
-    const until = Date.now() + timeoutMs;
+    const until = performance.now() + timeoutMs; // Date taklit edilmiş olabilir
     for (;;) {
       const rows = await sql<{ pid: number }[]>`
         select pid from pg_stat_activity
         where pg_blocking_pids(pid) && ${blockers}::int[] and not (pid = any(${except.length ? except : [0]}::int[]))
         order by pid limit 1`;
       if (rows[0]) return rows[0].pid;
-      if (Date.now() > until) throw new Error(`Yarış kurulamadı: ${blockers.join(", ")} kimliğini bekleyen bağlantı yok`);
+      if (performance.now() > until) throw new Error(`Yarış kurulamadı: ${blockers.join(", ")} kimliğini bekleyen bağlantı yok`);
       await new Promise((r) => setTimeout(r, 20));
     }
   };

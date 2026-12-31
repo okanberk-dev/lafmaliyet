@@ -791,10 +791,11 @@ const productIgnore: OpVerifier<{ productKey: string }, unknown> = async (args, 
 
 // Tutmayan doğrulamada Geri al okunan değerle karşılaştırır (`yazilan`; apply.ts)
 
-const cashBalance: OpVerifier<{ amount: number }, BakiyeHali> = async (args, _before, ctx) => {
-  const { m, tl, diff } = yazi(ctx.dil);
+const cashBalance: OpVerifier<{ amount: number; day?: string }, BakiyeHali> = async (args, _before, ctx) => {
+  const { m, tl, diff, day } = yazi(ctx.dil);
+  const { fark, etiket } = giderKartMetin(ctx.dil ?? "tr");
   const now = await bakiyeHali();
-  return { diffs: diff(giderKartMetin(ctx.dil ?? "tr").fark.bakiye, now.balance === null ? m.bos : tl(now.balance, 2), tl(args.amount, 2)), undo: { yazilan: now } };
+  return { diffs: [...diff(fark.bakiye, now.balance === null ? m.bos : tl(now.balance, 2), tl(args.amount, 2)), ...(args.day ? day(etiket.bakiyeGunu, now.balanceDate, args.day) : [])], undo: { yazilan: now } };
 };
 
 const cashEstimate: OpVerifier<{ excluded: string[] }, unknown> = async (args, _before, ctx) => {
@@ -836,7 +837,8 @@ const fixedExpense: OpVerifier<GiderArgs, unknown> = async (args, _before, ctx) 
     ...text(t.etiket.not, now.note, args.note),
     ...same(e.sube, now.branchId === args.branchId),
   ];
-  return args.id === null ? diffs : { diffs, undo: { yazilan: now } };
+  // Onayın değiştirdiği hatırlatıcılar görüntüde kalır (apply.ts giderGeri)
+  return args.id === null ? diffs : { diffs, undo: { ...(ctx.undo as object | null), yazilan: now } };
 };
 
 const fixedExpenseEnd: OpVerifier<{ id: number; month: string | null }, unknown> = async (args, _before, ctx) => {

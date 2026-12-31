@@ -88,7 +88,7 @@ export async function oynat(s: Senaryo, k: Kayit, deps: AssistantDeps, opts: { f
   const okur = eventReader();
   const olaylar = [...okur.push(metin), ...okur.end()];
   // Son istek bütün araç turlarını taşır (döngü mesajları yalnız sona ekler)
-  const bloklar = (istekler.at(-1)?.messages ?? []).flatMap((m) => (typeof m.content === "string" ? [] : m.content));
+  const bloklar = (istekler.at(-1)?.messages ?? []).flatMap((m) => (typeof m.content === "string" ? [] : (m.content ?? [])));
   const adlar = new Map(bloklar.flatMap((b) => (b.type === "tool_use" ? [[b.id, b.name] as const] : [])));
   const sonuclar = bloklar.flatMap((b) => (b.type === "tool_result" ? [{ arac: adlar.get(b.tool_use_id) ?? "?", hata: b.is_error === true, metin: String(b.content) }] : []));
   return { status: 200, hata: null, olaylar, istekler, sonuclar, kalan: sira.length };

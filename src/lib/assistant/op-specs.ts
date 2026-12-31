@@ -104,6 +104,8 @@ const ONERI_BUL = { hammadde: zHammadde, faturaNo: z.string().trim().min(1).max(
 /** Nakit planı, ay kaydı ve gider kartlarının ortak alanları (T25 2. bölüm) */
 const zEksiOlabilir = zMoney("Tutar").min(-100_000_000, "Tutar çok küçük");
 const zArti = zMoney("Tutar").positive("Tutar sıfırdan büyük olmalı");
+/** Kanalın ekstre satışı; üst sınır eylemin (commission.ts zTL) */
+const zEkstre = zMoney("Satış").min(0, "Satış eksi olamaz").max(10_000_000, "Satış çok büyük");
 const zAciklama = zKisa(1000);
 const zKayit = zName("Kayıt adı").describe("Var olan kaydın adı; yeni kayıtta verme");
 const zGiderSubesi = zKisa(40).describe("Şube adı ya da 'işletme geneli'");
@@ -543,7 +545,7 @@ export const OP_INPUTS = {
   nakit_bakiye: z.object({ tutar: zEksiOlabilir, not: zNote }).strict(),
   nakit_tahmin_kalemi: z.object({ kalem: zKisa(120), katilsin: z.boolean(), not: zNote }).strict(),
   hakedis_ay_kaydi: z
-    .object({ kanal: z.enum(CHANNEL_KEYS), ay: zMonth, tutar: zArti.max(10_000_000, "Tutar çok büyük").optional(), gun: zDay.optional(), satis: zMoney("Satış").min(0, "Satış eksi olamaz").optional(), aciklama: zKisa(200).optional(), not: zNote })
+    .object({ kanal: z.enum(CHANNEL_KEYS), ay: zMonth, tutar: zArti.max(10_000_000, "Tutar çok büyük").optional(), gun: zDay.optional(), satis: zEkstre.optional(), aciklama: zKisa(200).optional(), not: zNote })
     .strict(),
   gelir_gider_hucresi: z.object({ ay: zMonth, satir: zSatir, tutar: zMoney("Tutar").min(0, "Eksi tutar kartla yazılmaz; Gelir-gider'den yazılır"), aciklama: zKisa(500).optional(), not: zNote }).strict(),
   ay_notu: z.object({ ay: zMonth, aciklama: zAciklama, sube: zSube, not: zNote }).strict(),
@@ -1091,7 +1093,7 @@ export const OP_GRUPLARI = {
         satir: zSatir.optional(),
         tutar: zMoney("Tutar").min(0, "Tutar eksi olamaz").optional(),
         gun: zDay.optional().describe("Hakedişin geldiği gün"),
-        satis: zMoney("Satış").min(0, "Satış eksi olamaz").optional().describe("Kanalın ekstresindeki satış"),
+        satis: zEkstre.optional().describe("Kanalın ekstresindeki satış"),
         aciklama: zAciklama.optional(),
         sube: zSube.describe("Yalnız not; verilmezse seçili şube"),
         not: zNote,

@@ -128,6 +128,8 @@ class FakeParasut {
     this.rejectRefresh = false;
     this.rejectProducts = false;
     this.rejectSupplierInclude = false;
+    this.strictSupplier = false;
+    this.tedarikciReddi = 0;
     this.rejectSupplierIncludeFor = null;
     this.searchContacts = false;
     this.strictEDocs = false;
@@ -163,7 +165,13 @@ class FakeParasut {
     };
   }
 
+  /** Tedarikçi yalnız include edilince gelir (canlıdaki gibi: `{ meta: {} }`); kapalıyken eski testlerin sahtesi gibi hep gelir */
+  strictSupplier = false;
+  /** Tek fatura okumasında reddedilen tedarikçi include'u sayısı */
+  tedarikciReddi = 0;
+
   private billResource(b: FakeBill, withProducts = true, include: string | null = null) {
+    const tedarikcili = !this.strictSupplier || (include ?? "").split(",").includes("supplier");
     const withEDoc = !this.strictEDocs || (include ?? "").split(",").includes("active_e_document");
     const gross = b.amount;
     const net = b.amount + b.vat;
@@ -187,14 +195,14 @@ class FakeParasut {
         archived: false,
       },
       relationships: {
-        supplier: { data: { id: b.contact.id, type: "contacts" } },
+        supplier: tedarikcili ? { data: { id: b.contact.id, type: "contacts" } } : { meta: {} },
         category: { data: null },
         details: { data: b.lines.map((l) => ({ id: l.id, type: "purchase_bill_details" })) },
         active_e_document: withEDoc ? { data: b.eInvoiceId ? { id: b.eInvoiceId, type: "e_invoices" } : null } : { meta: {} },
       },
     };
     const included: unknown[] = [
-      { id: b.contact.id, type: "contacts", attributes: { name: b.contact.name, account_type: b.contact.accountType, tax_number: b.contact.taxNumber } },
+      ...(tedarikcili ? [{ id: b.contact.id, type: "contacts", attributes: { name: b.contact.name, account_type: b.contact.accountType, tax_number: b.contact.taxNumber } }] : []),
       ...b.lines.flatMap((l) => [
         {
           id: l.id,
@@ -268,6 +276,8 @@ class FakeParasut {
       const b = this.bills.get(show[1]);
       if (!b) return this.json({ errors: [{ title: "Not found" }] }, 404);
       const include = url.searchParams.get("include") ?? "";
+      if (include.split(",").includes("supplier") && this.rejectSupplierInclude) this.tedarikciReddi++;
+      if (include.split(",").includes("supplier") && this.rejectSupplierInclude) return this.json({ errors: [{ detail: "include desteklenmiyor" }] }, 400);
       if (include.split(",").includes("active_e_document") && this.rejectEDocShow) return this.json({ errors: [{ detail: "include desteklenmiyor" }] }, 400);
       return this.json(this.billResource(b, true, include));
     }
@@ -526,6 +536,25 @@ describe("Paraşüt eşitlemesi: veritabanında akış (sahte Paraşüt)", { ski
     assert.equal(list[0].externalId, "102");
     assert.equal(list[0].unpaid, false);
     assert.match(r.summary, /0 yeni/);
+  });
+
+  test("yeniden denetlenen eski fatura tedarikçisinin adını alır; Paraşüt tedarikçi include'unu reddederse ad kalır, fatura yine denetlenir", async () => {
+    // Pencerenin dışında kalmış, ödenmemiş, adı okunamadan yazılmış iki fatura
+    for (const id of ["301", "302"]) {
+      fake.bills.set(id, bill(id, { date: daysAgo(100) }));
+      await db.insert(s.invoices).values({ date: daysAgo(100), supplier: "Paraşüt tedarikçisi", category: "Hammadde & İçecek", amount: 1000, vat: 100, payable: 1100, unpaid: true, source: "parasut", origin: "parasut", externalId: id, invoiceNo: `SUT2026${id.padStart(9, "0")}` });
+    }
+    await db.insert(s.integrationState).values({ key: "parasut.cursor", value: { lastIssueDate: daysAgo(3) } });
+    fake.strictSupplier = true;
+    fake.rejectSupplierInclude = true;
+    Object.assign(fake.bills.get("301")!, { amount: 900, vat: 90 });
+    await run();
+    const durum = async () => (await rows()).map((x) => [x.externalId, x.supplier, x.payable]);
+    assert.deepEqual(await durum(), [["301", "Paraşüt tedarikçisi", 990], ["302", "Paraşüt tedarikçisi", 1100]]);
+    assert.equal(fake.tedarikciReddi, 1, "reddedilen include bir kez sorulur");
+    fake.rejectSupplierInclude = false;
+    await run();
+    assert.deepEqual((await durum()).map(([, ad]) => String(ad).toLocaleUpperCase("tr")), [SUTAS.name, SUTAS.name]);
   });
 
   test("iptal edilen gider faturası: e-faturası varsa kayıt kalır, yoksa kalkar", async () => {

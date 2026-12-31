@@ -686,7 +686,7 @@ export function paraBranchWhereWithShared(col: PgColumn, scope: BranchScope, bra
 }
 
 /** Çerez kabına bağlı kütük (çizim geçişi ya da eylem bitince kapla birlikte düşer) */
-const kutukBellegi = new WeakMap<object, Promise<BranchRow[]>>();
+const kutukBellegi = new WeakMap<object, Map<DB, Promise<BranchRow[]>>>();
 
 /**
  * İstekteki şube kütüğü: çizim geçişi (ya da eylem, rota işleyicisi) başına bir kez okunur, istek dışında her çağrıda.
@@ -699,19 +699,24 @@ const kutukBellegi = new WeakMap<object, Promise<BranchRow[]>>();
  * - eylemin gövdesi `userspaceMutableCookies`'i görür; ardından gelen yeniden çizimden önce Next
  *   `synchronizeMutableCookies` ile yeni kap kurar, yeniden çizim kütüğü baştan okur;
  * - rota işleyicisinin gövdesi ile `after()` içi ayrı kaplardır.
+ * Bağlantı başına ayrıdır: süreli okumanın (`ayriBaglantiyla`) bağlantısı kapanınca dışarıdaki okuma onunla düşmesin.
  * Şubeyi yazan eylem yazdıktan sonra `kutukDegisti()` der: eylemin kendi içinde yazımdan sonra okuyan yer yeni kütüğü görür
  */
 export async function currentBranches(): Promise<BranchRow[]> {
   const kap = await istekKabi();
   if (!kap) return listBranches();
-  let kutuk = kutukBellegi.get(kap);
+  const db = getDb();
+  let okumalar = kutukBellegi.get(kap);
+  if (!okumalar) kutukBellegi.set(kap, (okumalar = new Map()));
+  let kutuk = okumalar.get(db);
   if (!kutuk) {
-    const okuma = listBranches();
+    const okuma = listBranches(db);
     kutuk = okuma;
-    kutukBellegi.set(kap, okuma);
+    okumalar.set(db, okuma);
     // Okunamadıysa bellekte kalmaz: aynı kaptaki sonraki çağrı yeniden dener (arada yerine konan yeni okumaya dokunmaz)
+    const ayni = okumalar;
     okuma.catch(() => {
-      if (kutukBellegi.get(kap) === okuma) kutukBellegi.delete(kap);
+      if (ayni.get(db) === okuma) ayni.delete(db);
     });
   }
   return kutuk;

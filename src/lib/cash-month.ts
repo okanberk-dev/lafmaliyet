@@ -436,7 +436,7 @@ export function resolveMonth(month: string, entry: MonthEntry | undefined, till:
  * Aynı ayın iki satırını birleştirir: her alanda İLK DOLU değer kazanır.
  *
  * Ay satırının anahtarı (ay, şube) olduğu için aynı ay şubesiz okumada birden çok satırla gelebilir: silme engellerinin
- * okuması (costs.ts dataMonths) yalnız "hangi ayın verisi var" diye bakar. Şube başına açılan BOŞ ay satırı (stock.ts,
+ * okuması (data-months.ts dataMonths) yalnız "hangi ayın verisi var" diye bakar. Şube başına açılan BOŞ ay satırı (stock.ts,
  * sales.ts ensureMonth) ötekinin elle girilmiş cirosunu, açık gününü ya da notunu ezmemeli. "Tümü"nün rakamı buradan
  * değil, şube şube çözülüp toplanarak gelir (resolveBranchMonths; denetim 13 Kasım HM-02).
  */

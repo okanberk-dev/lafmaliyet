@@ -211,4 +211,36 @@ describe("reçete değişiklik önerisi ve onayı, veritabanında", { skip: !SER
     const [karara] = await o.db.select().from(s.recipeChangeRequests).where(eq(s.recipeChangeRequests.id, r.id));
     assert.deepEqual([karara.status, karara.reviewedBy], ["approved", admin]);
   });
+
+  test("siteye bağlı ürünün malzemesi değişince kaydeden de onaylayan da alerjen bilgisine bakması için uyarılır; miktar değişince uyarı yok", async () => {
+    const urun = urunler[urunler.length - 1];
+    const { tuzlaStaff, admin } = o.users;
+    const [once] = await o.db.select().from(s.products).where(eq(s.products.id, urun));
+    const ilk = (await snapshot(urun, o.db))!;
+    const { saveRecipe } = await import("../src/server/actions/products");
+    const kaydet = async (items: typeof ilk.items) => {
+      await girisYap(o, admin, "tuzla");
+      const [p] = await o.db.select().from(s.products).where(eq(s.products.id, urun));
+      const r = await saveRecipe({ productId: urun, name: p.name, size: p.size, categoryId: p.categoryId, price: p.price, fireOverride: p.fireOverride, note: p.note, active: p.active, showOnMenu: p.showOnMenu, seenPrice: p.price, seenActive: p.active, seenShowOnMenu: p.showOnMenu, items: items.map(({ ingredientId, qty, qtyExpr, note }) => ({ ingredientId, qty, qtyExpr, note })) });
+      assert.ok(r.ok, JSON.stringify(r));
+      return r.data.alerjenBak;
+    };
+    const eksik = ilk.items.slice(1);
+    assert.ok(eksik.length > 0, "en az iki malzemeli ürün");
+    assert.equal(await kaydet(eksik), false, "siteye bağlı olmayan üründe söylenmez");
+    await o.db.update(s.products).set({ siteMenuId: "mnu-alerjen", siteMenuSlot: "M" }).where(eq(s.products.id, urun));
+    try {
+      assert.equal(await kaydet(eksik.map((i, n) => (n ? i : { ...i, qty: i.qty + 1, qtyExpr: null }))), false, "yalnız miktar");
+      assert.equal(await kaydet(ilk.items), true, "malzeme girdi");
+      // Personelin önerisi malzeme çıkarıyor; onaylayan görür
+      await girisYap(o, tuzlaStaff, "tuzla");
+      const oneri = await actions.proposeRecipeChanges({ message: "çıkar", changes: [{ ...(await degisiklik(urun, 0)), items: (await degisiklik(urun, 0)).items.slice(1) }] });
+      assert.ok(oneri.ok, JSON.stringify(oneri));
+      const [bekleyen] = (await istekler(urun)).filter((r) => r.status === "pending");
+      await girisYap(o, admin, "tuzla");
+      assert.deepEqual(await actions.reviewRecipeChange({ id: bekleyen.id, seenVersion: 1, decision: "approve", note: null }), { ok: true, data: { conflict: false, alerjenBak: true } });
+    } finally {
+      await o.db.update(s.products).set({ siteMenuId: once.siteMenuId, siteMenuSlot: once.siteMenuSlot }).where(eq(s.products.id, urun));
+    }
+  });
 });

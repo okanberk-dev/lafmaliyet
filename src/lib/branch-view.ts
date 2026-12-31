@@ -451,7 +451,7 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     reason: "Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026): Vergi ekranının KDV'si, kârı, geçici vergisi ve maaş vergileri seçimden bağımsız Tümü'yle (Türk lirası şubeler ve işletme geneli) okunur",
   },
   // Bütünlük ve ortak veri
-  { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", kapsamli: "sube", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
+  { id: "costs.dataMonths", where: "src/server/data/data-months.ts#dataMonths", kind: "butunluk", kapsamli: "sube", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
   {
     id: "costs.kapaliAySurum3",
     where: "src/server/staff-legal-lock.ts#assertLegalClosedKept; src/server/staff-legal-lock.ts#assertPayrollSettingsKeepClosed",
