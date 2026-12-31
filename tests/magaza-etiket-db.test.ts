@@ -241,7 +241,7 @@ describe("etiket, veritabanında", { skip: !SERVER_URL && "MAGAZA_ETIKET_TEST_DA
     const tek = await urun(sube, `${uzunAd} Single`, "8680000000013", { nitelikler });
     const cift = await urun(sube, `${uzunAd} Double`, "2000000000015", { nitelikler });
     const o = await e.etiketOzeti(ana, sube, { suzgec: {} }, db);
-    assert.deepEqual(o.sorunlar.map((x) => [x.id, x.kisalan]).sort(), [[tek, ["kucuk"]], [cift, ["kucuk"]]]);
+    assert.deepEqual(o.sorunlar.map((x) => [x.id, x.kisalan]).sort(), [[tek, ["kucuk", "40x30", "50x30"]], [cift, ["kucuk", "40x30", "50x30"]]]);
   });
 
   test("rulo ve kendi ölçüsü: sığmayan ad ve kod bakılan ölçüde ölçülür; Etiketler'in listesi her üründen yanında yazan kadar basar, sırasıyla", async () => {

@@ -58,12 +58,12 @@ export interface EtiketDugmesiProps {
   ad?: string;
 }
 
-export function EtiketDugmesi({ hedef, ad, ...p }: EtiketDugmesiProps) {
+export function EtiketDugmesi({ hedef, ad, birincil = false, ...p }: EtiketDugmesiProps & { birincil?: boolean }) {
   // Pencere açıldığı andaki hedefle çalışır (kapanınca sökülür: her açılış temiz durumla başlar)
   const [acik, setAcik] = useState<EtiketHedefi | null>(null);
   return (
     <>
-      <Button variant="secondary" size="lg" onClick={() => setAcik(hedef)} data-etiket-ac="">
+      <Button variant={birincil ? "primary" : "secondary"} size="lg" onClick={() => setAcik(hedef)} data-etiket-ac="">
         <Printer size={18} aria-hidden="true" />
         {ad ?? etiketMetinleri(p.dil).ac}
       </Button>

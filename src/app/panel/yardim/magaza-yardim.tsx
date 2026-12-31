@@ -123,6 +123,7 @@ const SORU_IKONU: Readonly<Record<SoruKimligi, LucideIcon>> = {
   cesitler: Palette,
   "toplu-fiyat": Tags,
   etiket: Printer,
+  "etiket-boyu": Printer,
   "kdv-kenya": Percent,
   "kdv-turkiye": Percent,
   "ice-aktar": FileSpreadsheet,

@@ -162,7 +162,7 @@ export function EtiketListesi({ subeId, kisiId, b, okuyucu }: { subeId: string; 
         {bekleyen ? (
           <p className="flex items-center gap-2 text-sm text-ink-mute">
             <Loader2 size={16} className="animate-spin" aria-hidden="true" />
-            {um.bul}
+            {m.sayfa.araniyor}
           </p>
         ) : null}
         {haber ? haber.iyi ? <p className="text-sm font-medium text-ink" data-etiket-eklendi="">{haber.metin}</p> : <Uyari ton="warn">{haber.metin}</Uyari> : null}
@@ -232,6 +232,7 @@ export function EtiketListesi({ subeId, kisiId, b, okuyucu }: { subeId: string; 
             {toplam > ETIKET_EN_COK ? <Uyari ton="warn">{m.cokEtiket(ETIKET_EN_COK.toLocaleString(b.yerel))}</Uyari> : null}
             <div className="flex">
               <EtiketDugmesi
+                birincil
                 subeId={subeId}
                 dil={b.dil}
                 yerel={b.yerel}

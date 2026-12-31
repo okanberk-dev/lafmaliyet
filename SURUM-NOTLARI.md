@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.208.0 (31 Aralık 2026)
+
+- Mağazada etiket: Katalog menüsüne "Etiketler" sayfası geldi. Ürünü okutun ya da adıyla bulun, yanına kaç etiket istediğinizi yazın ve basın. "Etiket bas" artık ürünün kendi sayfasında da var. A4 etiket kâğıdının yanında etiket yazıcısının rulosuna da basılır: 40 × 30, 50 × 30, 58 × 40, 60 × 40 mm ya da kendi yazdığınız ölçü. Pencere etiketin nasıl görüneceğini gösterir ve son seçtiğiniz boyu hatırlar. Şubede "Raf ve ürün etiketi" açık olmalı.
+
 ## 0.207.0 (31 Aralık 2026)
 
 - Mağaza sayımlarını silme: en üst yönetici, Sayımlar sayfasında biten (uygulanan, iptal edilen ya da geri çekilen) sayımı silebilir. Silinen sayım listeden ve "Sayımları topla"dan kalkar, 30 gün boyunca sayfanın altındaki Silinenler'den geri alınır. Silmek stoğu değiştirmez: kasanın o sayımla yazdığı adetler yerinde kalır. Adetleri "Sayımları topla" ile stoğa yazılmış sayım silinmez; pencere nedenini ve yolunu yazar. Başka kimse silemez ve düğmeyi görmez.
