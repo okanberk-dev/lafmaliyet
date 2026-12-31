@@ -197,7 +197,7 @@ export function LiveCamera({ opts, onDone }: { opts: LiveCameraOptions; onDone: 
     const a = readAuto();
     autoRef.current = a;
     setAuto(a);
-  }, []);
+  }, [gizlendi]);
 
   useLayoutEffect(() => {
     const el = stageRef.current;

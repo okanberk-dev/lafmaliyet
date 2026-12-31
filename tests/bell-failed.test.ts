@@ -6,8 +6,11 @@ import { test } from "node:test";
 import { acikIsler } from "../src/app/panel/bugun/logic";
 import { acikKaynaklar, failedBellRows, type BellPart } from "../src/lib/bell-failed";
 import type { Role } from "../src/lib/constants";
+import type { SubeTipi } from "../src/lib/sube-tipi";
 
 const DAY = "2026-11-25";
+const KAFE: SubeTipi = { businessType: "kafe", sector: null, country: "TR" };
+const MAGAZA: SubeTipi = { businessType: "perakende", sector: "ev_yasam", country: "KE" };
 
 test("hiçbir kaynak düşmediyse satır yok", () => {
   assert.deepEqual(failedBellRows([], "admin", DAY), []);
@@ -61,12 +64,12 @@ test("sistem kaynakları tek Sistem satırında", () => {
 });
 
 test("mağazada kafenin kaynağı sayılmaz ve mağazanın kendi satırını düşürmez; kafede ve \"Tümü\"de satır aynı", () => {
-  const satirlar = (parts: BellPart[], role: Role, tip: "kafe" | "perakende" | null, para: string | null) =>
+  const satirlar = (parts: BellPart[], role: Role, tip: SubeTipi | null, para: string | null) =>
     failedBellRows(acikKaynaklar(parts, role, (href) => acikIsler([{ href }], tip, para).length > 0), role, DAY);
   // Mağazanın müdürü: reçete önerileri kafenin; bağlantı mağazanın sayımlarına gider, süzgeçten geçer
-  const magaza = satirlar(["recete", "magaza"], "manager", "perakende", "KES");
+  const magaza = satirlar(["recete", "magaza"], "manager", MAGAZA, "KES");
   assert.deepEqual(magaza.map((r) => [r.href, r.body]), [["/panel/magaza/sayim", "Onay bekleyen mağaza belgeleri şu an okunamadı; zili birazdan yeniden açın."]]);
-  assert.equal(acikIsler(magaza, "perakende", "KES").length, 1);
-  assert.deepEqual(satirlar(["recete"], "manager", "perakende", "KES"), [], "yalnız kafenin kaynağı düştüyse mağazada satır yok");
-  for (const [tip, para] of [["kafe", "TRY"], [null, null]] as const) assert.deepEqual(satirlar(["recete", "kasa", "sistem"], "admin", tip, para), failedBellRows(["recete", "kasa", "sistem"], "admin", DAY));
+  assert.equal(acikIsler(magaza, MAGAZA, "KES").length, 1);
+  assert.deepEqual(satirlar(["recete"], "manager", MAGAZA, "KES"), [], "yalnız kafenin kaynağı düştüyse mağazada satır yok");
+  for (const [tip, para] of [[KAFE, "TRY"], [null, null]] as const) assert.deepEqual(satirlar(["recete", "kasa", "sistem"], "admin", tip, para), failedBellRows(["recete", "kasa", "sistem"], "admin", DAY));
 });

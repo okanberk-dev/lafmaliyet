@@ -187,7 +187,7 @@ export function ScanEditor({
     el.showModal();
     pencereAcildi(el);
     el.focus({ preventScroll: true });
-  }, []);
+  }, [gizlendi]);
 
   // Sahnenin ve sonuç alanının ölçüsü (fotoğrafın ve önizlemenin kutusu bundan)
   useLayoutEffect(() => {
