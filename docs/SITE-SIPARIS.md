@@ -182,7 +182,7 @@ masa **Masaya götürüldü**, kurye **Kuryeye verildi** (ikisi de kartı ekrand
   dokunuş bu yüzden iki kez uygulanmaz: ağ hatasından ya da zaman aşımından sonra yeniden dokunmak güvenlidir.
 - İstek sürerken kartın bütün düğmeleri kapalıdır ve dokunulan düğmede dönen simge görünür; geçiş başlamadan gelen
   ikinci dokunuş gönderilmez. Sunucu eylemleri bir sekmede sırayla gider: site yavaşsa aynı sekmedeki karaoke
-  düğmeleri de bu süre kadar bekleyebilir (sayfanın süre sınırı 30 saniye).
+  düğmeleri de bu süre kadar bekleyebilir.
 - **İade ve iptal** yalnız sitenin panelinde (**Sitede aç**). Panel siparişin tutarını, ödemesini ya da satırlarını
   değiştiremez.
 - **İşlem geçmişi:** aşama değişiklikleri panelin işlem geçmişine yazılmaz; kaydı sitenin olay kaydı tutar
