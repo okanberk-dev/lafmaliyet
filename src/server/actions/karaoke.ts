@@ -156,7 +156,7 @@ export async function startKaraokeTimer(input: z.input<typeof timerSchema>): Pro
     const [row] = await getDb().transaction(async (tx) => {
       if (data.tek) {
         await tx.execute(sql`select pg_advisory_xact_lock(hashtext('karaoke_sessions'))`);
-        if ((await runningInRoom(tx, 0, now)).length) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.odaDolu));
+        if ((await runningInRoom(tx, 0, now)).length) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.kartOdaDolu));
       }
       return tx
         .insert(s.karaokeSessions)

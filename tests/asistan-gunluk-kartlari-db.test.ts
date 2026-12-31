@@ -98,6 +98,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { madde: "süt dolabı", deger: 4 },
       baslik: "Açılış · Süt dolabı: 4 °C",
       satirlar: ["Şube: Tuzla", "Liste: Açılış", "Madde: Süt dolabı", "Olması gereken: 1–5 °C", "Yanıt: 3 °C → 4 °C"],
+      sonuc: "Süt dolabı işaretlendi.",
       bayat: [["başkası yazdı", yanitYaz({ value: 2 })], ["yanıt kaldırıldı", yanitSil], ["liste kapandı", listeYaz({ active: false })]],
       sonradan: [["başkası yazdı", yanitYaz({ value: 2 })], ["yanıt kaldırıldı", yanitSil], ["liste kapandı", listeYaz({ active: false })]],
       gecmis: /Kontrol değeri değişti/,
@@ -110,6 +111,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "ac", ad: "Kapanış", acilis: "20:00", bitis: "23:00", gunler: [5, 1, 5] },
       baslik: "Yeni kontrol listesi: Kapanış",
       satirlar: ["Liste adı: Kapanış", "Şube: Tuzla", "Saat aralığı: 20:00 – 23:00", "Günler: Pzt, Cum", "Personel doldurabilir: Evet"],
+      sonuc: "Kontrol listesi kaydedildi.",
       bayat: [["aynı adla eklendi", () => liste({ name: "kapanış" }, [])]],
       sonradan: [["düzenlendi", () => db().update(s.checklistTemplates).set({ dueAt: "22:00" })], ["kapatıldı", () => db().update(s.checklistTemplates).set({ active: false })], ["silindi", listeSil]],
       gecmis: /Kontrol listesi/,
@@ -124,6 +126,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "duzenle", liste: "açılış", bitis: "12:00", personel: false },
       baslik: "Açılış · kontrol listesi değişecek",
       satirlar: ["Saat aralığı: 08:00 – 11:00 → 08:00 – 12:00", "Personel doldurabilir: Evet → Hayır"],
+      sonuc: "Kontrol listesi kaydedildi.",
       bayat: [["saati", listeYaz({ dueAt: "10:00" })], ["kapatıldı", listeYaz({ active: false })], ["silindi", listeSil]],
       sonradan: [["adı", listeYaz({ name: "Sabah" })], ["kapatıldı", listeYaz({ active: false })], ["silindi", listeSil]],
       gecmis: /Kontrol listesi düzenlendi/,
@@ -136,6 +139,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "etkinlik", liste: "açılış", etkin: false },
       baslik: "Açılış · kontrol listesi kapatılacak",
       satirlar: ["Liste: Açılış", "Durum: Açık → Kapalı"],
+      sonuc: "Kontrol listesi kapatıldı.",
       bayat: [["kapatıldı", listeYaz({ active: false })], ["saati", listeYaz({ dueAt: "10:00" })], ["silindi", listeSil]],
       sonradan: [["yeniden açıldı", listeYaz({ active: true })], ["silindi", listeSil]],
       gecmis: /Kontrol listesi/,
@@ -148,6 +152,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "madde", liste: "açılış", madde: "süt dolabı", enCok: 4, zorunlu: false },
       baslik: "Açılış · Süt dolabı değişecek",
       satirlar: ["Liste: Açılış", "Madde: Süt dolabı", "Zorunlu: Evet → Hayır", "Olması gereken: 1–5 °C → 1–4 °C"],
+      sonuc: "Madde kaydedildi.",
       bayat: [["aralığı", maddeYaz({ max: 6 })], ["kaldırıldı", maddeYaz({ active: false })], ["liste silindi", listeSil]],
       sonradan: [["adı", maddeYaz({ label: "Süt buzdolabı" })], ["kaldırıldı", maddeYaz({ active: false })], ["liste silindi", listeSil]],
       gecmis: /Kontrol maddesi düzenlendi/,
@@ -160,6 +165,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "tasi", liste: "açılış", madde: "süt dolabı", yon: "asagi" },
       baslik: "Açılış · Süt dolabı bir sıra aşağı",
       satirlar: ["Liste: Açılış", "Bölüm: Soğuk", "Madde: Süt dolabı", "Bölümdeki sırası: 1 → 2"],
+      sonuc: "Maddenin sırası değişti.",
       bayat: [["başkası taşıdı", maddeYaz({ sortOrder: 9 })], ["kaldırıldı", maddeYaz({ active: false })], ["komşusu kaldırıldı", maddeYaz({ active: false }, 2)], ["liste silindi", listeSil]],
       sonradan: [["başkası taşıdı", maddeYaz({ sortOrder: 0 })], ["kaldırıldı", maddeYaz({ active: false })], ["liste silindi", listeSil]],
       gecmis: null,
@@ -172,6 +178,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "geri_ekle", liste: "açılış", madde: "eski terazi" },
       baslik: "Açılış · Eski terazi listeye geri eklenecek",
       satirlar: ["Liste: Açılış", "Bölüm: Bölümsüz", "Madde: Eski terazi", "Bölümdeki sırası: Kaldırılmış → Listenin sonunda"],
+      sonuc: "Madde listenin sonuna eklendi.",
       bayat: [["geri eklendi", maddeYaz({ active: true }, 6)], ["adı", maddeYaz({ label: "Terazi" }, 6)], ["liste silindi", listeSil]],
       sonradan: null,
       gecmis: /Kontrol maddesi/,
@@ -184,6 +191,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "baslat", sure: 90, kisi: 5 },
       baslik: "Karaoke sayacı başlayacak: 1 saat 30 dk",
       satirlar: ["Süre: 1 saat 30 dk", "Kişi sayısı: 5 kişi", "Etiket: Rezervasyonsuz"],
+      sonuc: "Karaoke sayacı başladı: 1 saat 30 dk.",
       bayat: [["başkası başlattı", seans("12:00", "13:00")], ["rezervasyon geldi", rezervasyon("13:00", "14:00")]],
       sonradan: [["uzatıldı", seansYaz({ extraMinutes: 30 })], ["bitirildi", seansYaz({ endedAt: an("12:30") })], ["silindi", seansSil]],
       gecmis: /Karaoke/,
@@ -198,6 +206,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "uzat", sure: 30 },
       baslik: "Karaoke oturumu 30 dk uzatılacak",
       satirlar: ["Oturum: 11:00–13:00", "Bitiş: 13:00 → 13:30"],
+      sonuc: "Karaoke oturumu 30 dk uzatıldı.",
       bayat: [["başkası uzattı", seansYaz({ extraMinutes: 15 })], ["bitirildi", seansYaz({ endedAt: an("12:00") })], ["silindi", seansSil], ["rezervasyon geldi", rezervasyon("13:15", "14:00")]],
       sonradan: null,
       gecmis: /Karaoke süresi uzatıldı/,
@@ -210,6 +219,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "bitir" },
       baslik: "11:00–13:00 karaoke oturumu bitirilecek",
       satirlar: ["Oturum: 11:00–13:00", "Durum: Sürüyor → Bitti"],
+      sonuc: "Karaoke oturumu bitirildi.",
       bayat: [["başkası uzattı", seansYaz({ extraMinutes: 15 })], ["bitirildi", seansYaz({ endedAt: an("11:45") })], ["silindi", seansSil]],
       sonradan: [["yeniden açılıp bitirildi", seansYaz({ endedAt: an("12:20") })], ["uzatıldı", seansYaz({ extraMinutes: 15, endedAt: null })], ["silindi", seansSil]],
       gecmis: /Karaoke oturumu/,
@@ -222,6 +232,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "kaydet", hatirlatici: "fırın", tarih: "2026-12-23", saat: "11:30", ses: "yok" },
       baslik: "Fırın bakımı · kişisel hatırlatıcınız değişecek",
       satirlar: ["Zaman: 22 Aralık Salı 2026, 10:00 → 23 Aralık Çarşamba 2026, 11:30", "Tekrar: Her ay 22'sinde → Her ay 23'ünde", "Ses: Tek ses → Sessiz"],
+      sonuc: "Hatırlatıcınız kaydedildi.",
       bayat: [["ertelendi", hatirlaticiYaz({ dueDate: "2026-12-24" })], ["tamamlandı", hatirlaticiYaz({ active: false })], ["silindi", hatirlaticiSil]],
       sonradan: [["ertelendi", hatirlaticiYaz({ dueDate: "2026-12-24" })], ["notu", hatirlaticiYaz({ note: null })], ["silindi", hatirlaticiSil]],
       gecmis: null,
@@ -236,6 +247,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "tamamla", hatirlatici: "fırın" },
       baslik: "Fırın bakımı · tamamlandı işaretlenecek",
       satirlar: ["Başlık: Fırın bakımı", "Zaman: 22 Aralık Salı 2026, 10:00 → 22 Ocak Cuma 2027, 10:00"],
+      sonuc: "Tamamlandı; sıradaki: 22.01.2027, 10:00.",
       bayat: [["ertelendi", hatirlaticiYaz({ dueDate: "2026-12-24" })], ["tamamlandı", hatirlaticiYaz({ active: false })], ["silindi", hatirlaticiSil]],
       sonradan: [["ertelendi", hatirlaticiYaz({ dueDate: "2026-12-24" })], ["düzenlendi", hatirlaticiYaz({ title: "Fırın" })], ["silindi", hatirlaticiSil]],
       gecmis: null,
@@ -250,6 +262,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
       girdi: { is: "ertele", hatirlatici: "fırın", kadar: "gun" },
       baslik: "Fırın bakımı · kişisel hatırlatıcınız ertelenecek",
       satirlar: ["Başlık: Fırın bakımı", "Zaman: 22 Aralık Salı 2026, 10:00 → 23 Aralık Çarşamba 2026, 10:00"],
+      sonuc: "Yeni zamanı: 23.12.2026, 10:00.",
       bayat: [["ertelendi", hatirlaticiYaz({ dueDate: "2026-12-24" })], ["tamamlandı", hatirlaticiYaz({ active: false })], ["silindi", hatirlaticiSil]],
       sonradan: [["ertelendi", hatirlaticiYaz({ dueDate: "2026-12-26" })], ["tamamlandı", hatirlaticiYaz({ active: false })], ["silindi", hatirlaticiSil]],
       gecmis: null,
@@ -435,6 +448,16 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     for (const yazi of [dolu, cakisma, message, JSON.stringify(kart)]) assert.doesNotMatch(yazi, /Deniz/);
     await x.onayla(kart);
     assert.deepEqual((await tablolar()).seans.map((k) => k[4] !== null), [false, true]);
+  });
+
+  test("karaoke: kart ile yazım arasında oda dolduysa eylem de reddeder ve nedenini söyler", async () => {
+    const { startKaraokeTimer } = await import("../src/server/actions/karaoke");
+    await seans("11:00", "13:00")();
+    const r = await startKaraokeTimer({ minutes: 60, tek: true });
+    assert.deepEqual([r.ok, "error" in r && r.error], [false, "Odada bu arada bir oturum başladı; önce onu bitirin ya da uzatın."]);
+    assert.equal((await tablolar()).seans.length, 1);
+    // Ekranın yolu aynı kalır: süren oturumun yanına ikinci sayaç açılabilir
+    assert.equal((await startKaraokeTimer({ minutes: 60 })).ok, true);
   });
 
   test("karaoke: süresi dolmuş oturum bitirilir ama kartla yeniden açılmaz, uzatılınca sürer; süren yoksa, sınırda ve şubesi dışında kart açılmaz", async () => {

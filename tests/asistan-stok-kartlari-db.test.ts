@@ -77,6 +77,7 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
       girdi: { is: "kritik_esik", hammadde: "süt", esik: 7.5, sube: "Marina" },
       baslik: "Marina · Süt kritik stok eşiği 7,5 LT olacak",
       satirlar: ["Şube: Marina", "Malzeme: Süt", "Kritik eşik: 5 LT → 7,5 LT"],
+      sonuc: "Süt kritik eşiği 7,5 LT.",
       bayat: [["eşik", esik(6_000)], ["eşik silindi", () => db().delete(s.stockThresholds)], ["sayım birimi", malzemeYaz({ countUnit: null })], ["malzeme silindi", () => db().delete(s.ingredients)]],
       sonradan: [["eşik", esik(8_000)], ["eşik silindi", () => db().delete(s.stockThresholds)], ["sayım birimi", malzemeYaz({ countUnit: null })]],
       gecmis: /Kritik stok eşiği/,
@@ -90,6 +91,7 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
       girdi: { is: "sube", tedarikci: "kuzey süt", sube: "Marina" },
       baslik: "Kuzey Süt faturasının şubesi Marina olacak",
       satirlar: ["Fatura: KS-104 (02.12.2026)", "Tutar: 600,00 ₺", "Faturanın şubesi: Tuzla → Marina"],
+      sonuc: "Faturanın şubesi: Marina.",
       bayat: [["şubesi", faturaYaz({ branchId: null })], ["işletme geneli oldu", faturaYaz({ branchId: null, companyWide: true })], ["silindi", () => db().delete(s.invoices)]],
       sonradan: [["şubesi", faturaYaz({ branchId: null, companyWide: true })], ["silindi", () => db().delete(s.invoices)]],
       gecmis: /Faturanın şubesi/,
@@ -101,6 +103,7 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
       girdi: { is: "alim_yok", hammadde: "süt", ay: "2026-11" },
       baslik: "Süt · Kasım 2026 için alım yok yazılacak",
       satirlar: ["Ay: Kasım 2026", "Malzeme: Süt", "Alınan miktar: Girilmemiş → 0 ml"],
+      sonuc: "Alım yok (0) yazıldı.",
       bayat: [["alım yazıldı", alim(24_000)], ["başkası alım yok dedi", alim(0, NO_PURCHASE_NOTE)], ["sayım silindi", () => db().delete(s.stockCounts), true], ["malzeme silindi", () => db().delete(s.ingredients)]],
       sonradan: [["miktar yazıldı", alim(3_000)], ["0 elle yazıldı", alim(0)]],
       gecmis: /Alım yok/,
@@ -112,6 +115,7 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
       girdi: { is: "yaz", bulgu: "Z ile liste", baslik: "Z ile satış listesi tutmuyor", ayrinti: "Kasım'da 140, aralıkta 60 fark" },
       baslik: "Z ile satış listesi tutmuyor · bulgu değişecek",
       satirlar: ["Bölüm: Kasa", "Başlık: Z ile liste tutmuyor → Z ile satış listesi tutmuyor", "Ayrıntı: Kasım'da 140 fark → Kasım'da 140, aralıkta 60 fark"],
+      sonuc: "Bulgu yazıldı.",
       bayat: [["ayrıntı", bulguYaz({ detail: "x" })], ["çözüldü", bulguYaz({ resolved: true })], ["silindi", () => db().delete(s.findings)]],
       sonradan: [["bölüm", bulguYaz({ section: "Stok" })], ["silindi", () => db().delete(s.findings)]],
       gecmis: /Bulgu/,
@@ -123,6 +127,7 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
       girdi: { is: "durum", bulgu: "z ile liste tutmuyor", cozuldu: true },
       baslik: "Z ile liste tutmuyor · çözüldü işaretlenecek",
       satirlar: ["Bölüm: Kasa", "Başlık: Z ile liste tutmuyor", "Durum: Açık → Çözüldü"],
+      sonuc: "Bulgu çözüldü işaretlendi.",
       bayat: [["çözüldü", bulguYaz({ resolved: true })], ["başlık", bulguYaz({ title: "x" })], ["silindi", () => db().delete(s.findings)]],
       sonradan: [["yeniden açıldı", bulguYaz({ resolved: false })], ["silindi", () => db().delete(s.findings)]],
       gecmis: /Bulgu/,
@@ -196,7 +201,8 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
   test("faturanın şubesi: seçilmemişten yazılır ve Geri al yeniden seçilmemiş yapar; işletme geneli açıkça söylenir; tedarikçinin varsayılanı değişmez", async () => {
     await fatura({ branchId: null });
     await db().insert(s.suppliers).values({ name: "Kuzey Süt", key: "kuzey sut" });
-    const { kart } = await x.yap("fatura_islemi", { is: "sube", tedarikci: "kuzey süt", sube: "işletme geneli" });
+    const { kart, out } = await x.yap("fatura_islemi", { is: "sube", tedarikci: "kuzey süt", sube: "işletme geneli" });
+    assert.match(out.message, /İşletme geneli/);
     assert.equal(x.satirlari(kart)[2], "Faturanın şubesi: Şubesi seçilmemiş → İşletme geneli");
     const yazili = await tablolar();
     assert.deepEqual(yazili.fatura.map((f) => f.slice(4)), [[null, true]]);

@@ -31,6 +31,8 @@ export interface Vaka {
   girdi: Record<string, unknown>;
   baslik: string;
   satirlar: string[];
+  /** Onaydan sonra kartta yazan ileti */
+  sonuc: string;
   /** Kart açıkken olursa hiçbir şey yazılmaz; `yalnizOnce`: yalnız onayın bayatlık denetimi görür, yazımla yarışmaz */
   bayat: [ad: string, olay: Olay, yalnizOnce?: true][];
   /** Geri al'ı reddettiren sonraki değişiklikler; geri alınamayan kartta null */
@@ -204,6 +206,7 @@ export function kartTezgahi(o: { ad: string; url: string | undefined; now: strin
         assert.equal(out.status, "done", out.message);
         await tuttu(k);
         const sonra = await tablolar();
+        assert.equal(duz(out.message), v.sonuc);
         assert.notDeepEqual(sonra, once);
         const satirlar = await gecmis();
         if (v.gecmis) assert.ok(satirlar.some((g) => v.gecmis!.test(g.action)), JSON.stringify(satirlar));

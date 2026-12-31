@@ -25,6 +25,7 @@ import { zDegisenHatirlatici } from "@/server/data/fixed-follow";
 import { valueAt, VERSION_KEY_INFO, versionValueText, type VersionKey } from "@/lib/month-settings";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { todayTR } from "@/lib/reminders";
+import { stockQty } from "@/lib/stock-estimate";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
 import { dismissCashOut, dismissLinkCandidate, payDebt, postponeSupplierDebt, saveSupplierDebt, saveSupplierPayment, setSupplierDebtDueDate, snoozeDebt } from "@/server/actions/cari";
 import { dismissCashOutInvoices, writeCashOutInvoiceExpense } from "@/server/actions/cash-out-invoices";
@@ -1533,7 +1534,7 @@ const stockThreshold: OpApplier<{ branchId: string; ingredientId: number; name: 
     const { dil } = yazi(ctx.dil);
     const r = await saveStockThreshold({ ingredientId: args.ingredientId, value: args.deger, yazim: "tr", branchId: args.branchId }, before);
     if (notOk(r)) return r;
-    return { ok: true, message: stokKartMetin(dil).sonuc.esik(args.name, r.data.value), undo: before.qty === null ? null : { yazilan: { qty: args.qty, birim: before.birim } } };
+    return { ok: true, message: stokKartMetin(dil).sonuc.esik(args.name, stockQty(args.qty, { unit: before.birim, factor: args.kat }, dil)), undo: before.qty === null ? null : { yazilan: { qty: args.qty, birim: before.birim } } };
   },
   async undo(args, before, data, ctx) {
     // Eylem eşiği sayım biriminde alır (Tahmini stok'un kutusu)
@@ -1547,7 +1548,7 @@ const invoiceBranch: OpApplier<{ invoiceId: number; value: string; sube: string 
   async apply(args, before, ctx) {
     const r = await setInvoiceBranch({ ids: [args.invoiceId], value: args.value, gorulen: before.value });
     if (notOk(r)) return r;
-    const ad = args.sube ?? yazi(ctx.dil).m.isletmeGeneli;
+    const ad = args.sube ?? onizlemeMetin(ctx.dil ?? "tr").isletmeGeneli;
     return { ok: true, message: stokKartMetin(ctx.dil ?? "tr").sonuc.fatura(ad), undo: { yazilan: args.value } };
   },
   async undo(args, before, data, ctx) {
