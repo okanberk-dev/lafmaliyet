@@ -62,7 +62,7 @@ export async function kendiBaglantisiylaSor(url?: string): Promise<KapaliSinifi 
   try {
     return await simdikiSinif(() => (db = createDb(url, 1)).execute(sql`select 1`));
   } finally {
-    void db?.$client.end({ timeout: 0 }).catch(() => {});
+    void db?.$client.end({ timeout: 0 }).catch((e) => console.error("[kesinti] bağlantı kapanmadı:", e));
   }
 }
 
