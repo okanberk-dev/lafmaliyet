@@ -90,12 +90,15 @@ test("belgeden sökülen pencereye dokunulmaz (odağı pencerenin kendi temizli�
   assert.equal(p.el.kapanma, 0);
 });
 
+/** Yorum satırları atılmış kaynak */
+const yorumsuz = (kaynak: string) => kaynak.split("\n").filter((l) => !l.trim().startsWith("//")).join("\n");
+
 test("her yerel pencere gizlenmeyi karşılar: ortak kanca ya da kendi temizliğinde kapatma", () => {
   const acan = tsDosyalari("src").filter((f) => /\.showModal\(\)/.test(readFileSync(f, "utf8")));
   assert.ok(acan.length >= 7, "tarama boş değil");
   for (const f of acan) {
     const kaynak = readFileSync(f, "utf8");
-    assert.ok(/useGizlenenPencere\(\w+/.test(kaynak) || /return \(\) => \{\s*(?:\/\/[^\n]*\s*)*if \(el\??\.open\) (?:\{|el\.close)/.test(kaynak), `${f}: pencere açıkken sayfa değişirse yeni sayfa tıklanamaz kalır`);
+    assert.ok(/useGizlenenPencere\(\w+/.test(kaynak) || /return \(\) => \{\s*if \(el\??\.open\) (?:\{|el\.close)/.test(yorumsuz(kaynak)), `${f}: pencere açıkken sayfa değişirse yeni sayfa tıklanamaz kalır`);
     // Kapanma olayını dinleyen pencere, gizlenmenin olayını kişinin kapatması saymaz
     if (/<dialog[\s\S]*?onClose=/.test(kaynak) && /useGizlenenPencere/.test(kaynak)) assert.match(kaynak, /gizlendi\.current/, f);
     // Kendi açılışı kancanınkinin önüne geçmez ve sırasını yazar (iç içe pencereler)
