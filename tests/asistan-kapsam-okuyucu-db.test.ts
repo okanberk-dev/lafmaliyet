@@ -311,11 +311,37 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
 
   // ---------------------------------------------------------------- Uçtan uca: söz dinleyen model
 
+  test("bütün şubeleri gören yönetici ile müdür: ucun tutucusunda canlı kurulum araçların hepsini, asıl istemi ve bağlamı verir; araç reddedilmez", async () => {
+    const { liveAssistantDeps } = await import("../src/server/ai/assistant/service");
+    const { ASSISTANT_TOOLS, MANAGER_TOOLS } = await import("../src/server/ai/assistant/tools");
+    const { sistemIstemi } = await import("../src/server/ai/assistant/prompt");
+    const eski = process.env.ANTHROPIC_API_KEY;
+    process.env.ANTHROPIC_API_KEY = "sahte-anahtar-istek-gitmez";
+    try {
+      for (const [kisi, rol, araclar, marka] of [["genel", "admin", ASSISTANT_TOOLS, "laffogato"], ["mudur", "manager", MANAGER_TOOLS, "laffogato"], ["magazaMuduru", "manager", MANAGER_TOOLS, "asil"]] as const)
+        await k.kisiyle(kisi, {}, async () => {
+          // Uçtaki sıra: kişi kendi tutucusuyla, sonra kurulum rotanın tutucusuyla okur
+          const me = await liveAssistantDeps.user();
+          assert.equal(me?.role, rol, kisi);
+          const kurulum = await liveAssistantDeps.setup(undefined, me!);
+          assert.equal(kurulum.tools, araclar, `${kisi}: listenin kendisi`);
+          assert.equal(kurulum.system, sistemIstemi(rol, kisi === "magazaMuduru" ? "en" : "tr", marka), kisi);
+          assert.match(kurulum.context, /^Açık ekranın şubesi: .*işletme genelidir/m, kisi);
+          const r = JSON.stringify(await kurulum.scoped(() => calistir(araclar, { id: "t", name: "stok_durumu", input: { sube: kisi === "magazaMuduru" ? "Nairobi" : "Marina" } }, { ctx: { ...kurulum.toolCtx, user: me } as never, timeoutMs: 60_000, onError: () => {} })));
+          for (const ret of Object.values(sinirMetin.tr).concat(Object.values(sinirMetin.en))) assert.ok(!r.includes(ret), `${kisi}: ${r.slice(0, 200)}`);
+        });
+    } finally {
+      if (eski === undefined) delete process.env.ANTHROPIC_API_KEY;
+      else process.env.ANTHROPIC_API_KEY = eski;
+    }
+  });
+
   test("istek: modele yalnız açık araçlar gider, hafıza gitmez; model kapalı aracı ve öbür şubeyi istese de yalnız ret alır", async () => {
     const { handleAssistantPost } = await import("../src/server/ai/assistant/handler");
     const { liveAssistantDeps } = await import("../src/server/ai/assistant/service");
     await k.db.insert(s.assistantPrefs).values({ userId: k.ids.n, key: "kira", value: "Marina'nın kirası GIZLI-NOT" });
-    const istekler: { tools: { name: string }[]; messages: unknown }[] = [];
+    const { SINIRLI_ISTEM } = await import("../src/server/ai/assistant/sinirli-istem");
+    const istekler: { system: { text: string }[]; tools: { name: string }[]; messages: unknown }[] = [];
     const isteklenen = [
       { type: "tool_use", id: "a", name: "odemeler", input: { nakitPlani: true } },
       { type: "tool_use", id: "b", name: "urun_karliligi", input: {} },
@@ -352,6 +378,13 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
     assert.equal(istekler.length, 2);
     assert.deepEqual(istekler[0].tools.map((t) => t.name).filter((a) => !SINIRLI_ARACLAR.has(a)), []);
     assert.ok(istekler[0].tools.length > 15);
+    // Sabit istem ve tanımlar adsız; kişinin kendi şubeleri yalnız değişken bağlamda, öbür şube hiçbir yerde
+    for (const i of istekler) {
+      assert.equal(i.system[0].text, SINIRLI_ISTEM);
+      assert.doesNotMatch(JSON.stringify([i.system[0], i.tools]), /Tuzla|Marina|Nairobi|Mombasa/);
+      assert.match(i.system[1].text, /^Bu hesabın şubeleri: Tuzla, Marina, .*Açık ekranın şubesi: Tümü\./m);
+      assert.doesNotMatch(JSON.stringify(i.system), /Nairobi|Mombasa/);
+    }
     assert.doesNotMatch(JSON.stringify(istekler), /GIZLI-NOT/);
     const sonuc = Object.fromEntries((istekler[1].messages as { content: unknown }[]).flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => b.type === "tool_result").map((b) => [b.tool_use_id, b.content]));
     assert.equal(sonuc.a, sinirMetin.tr.isletme);

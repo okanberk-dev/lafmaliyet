@@ -35,6 +35,8 @@ export interface AssistantTool<S extends z.ZodType = z.ZodType> extends ToolDef<
   label: string;
   /** Strict önceliği: işlem araçları (onay kartı) sınırın içinde okuma araçlarından önce strict olur */
   strictFirst?: boolean;
+  /** Modele gösterilen JSON şeması aracınkinden farklıysa (şubelerle sınırlı yönetici; sinirli-istem.ts). Girdi yine inputSchema'dan geçer */
+  gosterilenSema?: (sema: Record<string, unknown>) => Record<string, unknown>;
 }
 
 /** Bir araç yanıtı en çok bu kadar karakter (MCP'de 60.000; asistanda maliyet için daha kısa) */
@@ -60,7 +62,10 @@ export const TOOL_STRICT_LIMITS = { tools: 8, optionalParams: 8, unionParams: 4 
  * gider (girdileri yine zod'dan geçer). `loose` ile hiçbiri strict değil (API dilbilgisini reddettiyse; loop.ts).
  */
 export function toolParams(tools: readonly AssistantTool[], opts: { loose?: boolean } = {}): Anthropic.Beta.BetaTool[] {
-  const schemas = tools.map((t) => claudeToolSchema(t.inputSchema));
+  const schemas = tools.map((t) => {
+    const sema = claudeToolSchema(t.inputSchema);
+    return t.gosterilenSema ? t.gosterilenSema(sema) : sema;
+  });
   const cx = schemas.map((sc) => schemaComplexity(sc));
   const cost = cx.map((c) => c.unionParams + c.optionalParams);
   const order = tools.map((_, i) => i).sort((a, b) => Number(!!tools[b].strictFirst) - Number(!!tools[a].strictFirst) || cost[a] - cost[b] || a - b);

@@ -21,6 +21,7 @@ import { assistantClient, assistantStatus, finishAssistantCall, startAssistantCa
 import type { AssistantDeps } from "./handler";
 import { acikAraclar } from "../arac-kapisi";
 import { contextBlock, sistemIstemi } from "./prompt";
+import { sinirliBaglam, sinirliIstem, sinirliTanimlar } from "./sinirli-istem";
 import { ASSISTANT_TOOLS, MANAGER_TOOLS } from "./tools";
 
 /*
@@ -62,18 +63,22 @@ export const liveAssistantDeps: AssistantDeps = {
     // Müdürün kapsamı kilitli şubesi (branchScope ve withBranchScope müdürün kilidini uygular); araçları ve istemi kendi (AS1-6)
     const [branch, dil] = await Promise.all([ekranKapsami(page?.branch), istekDili()]);
     const manager = me?.role === "manager";
+    // Şubelerle sınırlı yönetici: ayrı, adsız istem ve araç tanımları (sinirli-istem.ts); hafıza da yok
+    const sinirli = kapsamliKisiOf() !== null;
     const now = new Date();
+    const gun = { today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.label };
+    const tools = acikAraclar(manager ? MANAGER_TOOLS : ASSISTANT_TOOLS);
     return {
       client: assistantClient(),
       // Yanıt soranın dilinde; bilgi tabanı ve araç sonuçları Türkçe (docs/ASISTAN.md › Yanıtın dili). Mağazanın müdüründe
       // istem kafeyi anmaz (docs/DIL.md › Panelin adı)
-      system: sistemIstemi(manager ? "manager" : "admin", dil, hesapMarkasiOf(branch.branches, { branchId: me?.branchId })),
+      system: sinirli ? sinirliIstem(dil) : sistemIstemi(manager ? "manager" : "admin", dil, hesapMarkasiOf(branch.branches, { branchId: me?.branchId })),
       // Şubelerle sınırlı yöneticide yalnız ona açık araçlar (öbür hesaplarda listenin kendisi)
-      tools: acikAraclar(manager ? MANAGER_TOOLS : ASSISTANT_TOOLS),
+      tools: sinirli ? sinirliTanimlar(tools) : tools,
       toolCtx: { base: "", now },
-      context: contextBlock({ today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.label }),
+      context: sinirli ? sinirliBaglam({ ...gun, subeler: branch.branches }) : contextBlock(gun),
       // Hafıza kartı ve hafıza okuması şubelerle sınırlı yöneticiye kapalı: notu, hesabı sınırlanmadan önce yazılmış olabilir
-      memory: kapsamliKisiOf() ? null : await hafiza,
+      memory: sinirli ? null : await hafiza,
       scoped: (fn) => withBranchScope(branch.scope, fn),
     };
   },

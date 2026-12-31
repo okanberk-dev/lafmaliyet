@@ -71,7 +71,7 @@ export const GLOSSARY: readonly [string, string][] = [
 ];
 
 /** Yanıtın dili ve sayı yazımı: istemde dile bağlı olan yalnız bu satırlar (sistemIstemi) */
-const YAZIM: Record<"admin" | "manager", Record<Dil, readonly string[]>> = {
+export const YAZIM: Record<"admin" | "manager", Record<Dil, readonly string[]>> = {
   admin: {
     tr: [
       "- Türkçe yaz. Kısa ve net ol: önce sonuç (bir iki cümle), gerekiyorsa kısa bir liste ya da küçük bir tablo. Girizgâh, tekrar ve uzun açıklama yok. Yanıt çoğunlukla telefonda okunur: kısa paragraflar, en çok 5–6 maddelik liste.",
@@ -221,8 +221,8 @@ const KAFENIN_SOZLERI: readonly (readonly [string, string])[] = [
 ];
 
 /** İngilizce okuyana ekranların kendi gördüğü adları (yol: ad); ekran listesi ve sözlük Türkçe kalır */
-function ekranAdlari(role: "admin" | "manager"): string[] {
-  const items = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((i) => i.roles.includes(role));
+export function ekranAdlari(role: "admin" | "manager", ekranlar: readonly NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER]): string[] {
+  const items = ekranlar.filter((i) => i.roles.includes(role));
   return ["", "# Screen names in English (path: name); use these names in links and directions", ...items.map((i) => `- ${i.href}: ${navAdi(i.label, "en")}`)];
 }
 
@@ -239,12 +239,11 @@ export function sistemIstemi(role: "admin" | "manager", dil: Dil, marka: EpostaM
 }
 
 /**
- * Değişken bağlam: bugün (İŞ GÜNÜ: İstanbul, 05:00'te döner; businessDate) ve açık ekranın şubesi. Sistemin ikinci
- * bloğu, önbellek işaretinden sonra. Gece 00:00–05:00 arası takvim günü iş gününden ileridedir: o saatlerde ayrıca bir
- * satır "bugün"ün iş günü olduğunu söyler (`calendarDay`). Saat yazılmaz (her dakika değişip konuşmanın önbelleğini
- * bozmasın)
+ * Bağlamın gün satırları: bugün (İŞ GÜNÜ: İstanbul, 05:00'te döner; businessDate). Gece 00:00–05:00 arası takvim günü iş gününden
+ * ileridedir: o saatlerde ayrıca bir satır "bugün"ün iş günü olduğunu söyler (`calendarDay`). Saat yazılmaz (her dakika değişip
+ * konuşmanın önbelleğini bozmasın)
  */
-export function contextBlock(opts: { today: string; branchLabel: string; calendarDay?: string }): string {
+export function gunSatirlari(opts: { today: string; calendarDay?: string }): string[] {
   const [day, month, weekday] = longDateTR(opts.today).split(" ");
   const lines = [`Bugün: ${day} ${month} ${opts.today.slice(0, 4)}, ${weekday} (${opts.today}, İstanbul; iş günü, 05:00'te döner).`];
   if (opts.calendarDay && opts.calendarDay !== opts.today) {
@@ -254,8 +253,13 @@ export function contextBlock(opts: { today: string; branchLabel: string; calenda
       `Saat 05:00'ten önce: takvimde ${cDay} ${cMonth}, ama "bugün" iş günüdür (${day} ${month}), "dün" ${yDay} ${yMonth}. Kasa, gün sonu, vardiya, zayi ve kartların günü iş günüdür.`,
     );
   }
-  lines.push(
+  return lines;
+}
+
+/** Değişken bağlam: gün satırları ve açık ekranın şubesi. Sistemin ikinci bloğu, önbellek işaretinden sonra */
+export function contextBlock(opts: { today: string; branchLabel: string; calendarDay?: string }): string {
+  return [
+    ...gunSatirlari(opts),
     `Açık ekranın şubesi: ${opts.branchLabel}. Araçlar bu şubeyle okur; "Tümü" işletme genelidir. Soruda başka şube geçiyorsa onu kullan; şube sorulmadıysa yanıtta hangi şubeye baktığını belirt.`,
-  );
-  return lines.join("\n");
+  ].join("\n");
 }

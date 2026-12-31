@@ -158,7 +158,8 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   assert.match(kapsam, /const shown = screenBranch\(sube, cookie\.branches\);/);
   assert.match(kapsam, /return shown !== null && shown !== cookie\.scope \? branchScope\(shown\) : cookie;/);
   assert.match(service, /withBranchScope\(branch\.scope, fn\)/);
-  assert.match(service, /contextBlock\(\{ today: businessDate\(now\), calendarDay: todayTR\(now\)/);
+  assert.match(service, /const gun = \{ today: businessDate\(now\), calendarDay: todayTR\(now\), branchLabel: branch\.label \};/);
+  assert.match(service, /: contextBlock\(gun\),/);
   // Kabuk ekranın şubesini asistana verir (kenar çubuğunun seçicisiyle aynı çizim)
   assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} sesli=\{sesli\} dugmeAdi=\{dugmeAdi\} \/>/);
 });
