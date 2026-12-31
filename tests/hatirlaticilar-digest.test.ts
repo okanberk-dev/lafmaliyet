@@ -683,7 +683,7 @@ test("sabah e-postası: ek kutular ötekilerle aynı anda yüklenir; haber, teki
   // Günlüğe yalnız başarılı gönderimden sonra; birden çok grubun anahtarı yalnız onu içeren bütün gruplar gidince
   assert.match(run, /\.\.\.g\.extras\.logKeys\.map\(\(key\): \[string, string\] => \[key, key\]\),/);
   assert.ok(run.indexOf(".ok += 1;") > run.indexOf("if (!res.ok) {"));
-  assert.match(run, /const logRows = \[\.\.\.planned\.values\(\)\]\.filter\(\(p\) => p\.ok === p\.groups\)/);
+  assert.match(run, /const logRows = \[\s*\.\.\.\[\.\.\.planned\.values\(\)\]\.filter\(\(p\) => p\.ok === p\.groups\)/);
   assert.match(run, /\.\.\.\(boxes\.size \? \{ boxes: \[\.\.\.boxes\] \} : \{\}\),/);
   // Gönderim sınırı yalnız sabah işinden; elle gönderim seçeneksiz (bugünkü gibi)
   assert.match(run, /ctx\.sendDeadlineAt === undefined \? undefined : \{ deadlineAt: ctx\.sendDeadlineAt \},/);

@@ -332,12 +332,18 @@ sorgusunu keser. Yanıt vermeyen ya da hata veren bölüm o e-postaya girmez, ö
 bölümün kalemleri gitmiş sayılmaz (tekil anahtarı yazılmaz), sonraki gönderimde söylenir. Ayarlar › Günlük işler
 hangi bölümün girmediğini yazar. Okunabilen bölümlerde (yeni) haber yoksa "haber yok" ya da "zaten gönderildi"
 denmez: adım hatalı sayılır; neden süre ya da kesintiyse gün içinde yeniden denenir (Sabah işi yarım kaldıysa),
-sıradan bir hatada denenmez. Kutu alıcı grubu başına sayılır: şubeye bağlı adresin okunamayan kutusundaki kalem, öbür
-gruba gitti diye bitmiş sayılmaz (alanlar kaleme işaretlenir, ertesi sabah yalnız öğrenmeyene gider); hiçbir e-postaya
-girmeyecek yükleme düşerse adım hatalı sayılmaz. Kontrol listeleri kutusu yalnız dünü anlatır, ertesi sabah söylenmez:
-not Kontrol geçmişi'ni gösterir. Veritabanına hiç ulaşılamadıysa adım baştan denenir. Elle gönderimde bölüm sınırı
-yoktur: okunamayan fatura bölümü hata olarak görünür; bir kutu okunamadı ve gidecek başka haber yoksa "haber yok"
-yerine yeniden denenmesi söylenir.
+sıradan bir hatada denenmez. Bölüm ve kutu alıcı grubu başına sayılır: şubeye bağlı adresin okunamayan kutusundaki
+kalem, öbür gruba gitti diye bitmiş sayılmaz (alanlar kaleme işaretlenir, ertesi sabah yalnız öğrenmeyene gider).
+Komisyon kutusuna sığmayan uyarı (en çok beş) da o grup için söylenmemiştir. Hiçbir e-postaya girmeyecek yükleme
+(alıcısı ya da gidilebilen adresi olmayan grubunki) düşerse adım hatalı sayılmaz, not yazılmaz. Kontrol listeleri kutusu
+yalnız dünü anlatır, ertesi sabah söylenmez: not Kontrol geçmişi'ni gösterir. Veritabanına hiç ulaşılamadıysa adım
+baştan denenir. Elle gönderimde bölüm sınırı yoktur: okunamayan fatura bölümü hata olarak görünür; bir kutu
+okunamadıysa giden e-postanın iletisi eksiği söyler, gidecek başka haber yoksa "haber yok" yerine yeniden denenmesi
+istenir.
+
+"Son gönderimler"in satırı kalemin anahtarıdır; kalem bütün gruplara gidince yazılır. Kalemlerinin hiçbiri bitmemiş
+e-posta iletinin kendi satırıyla (`ozet:<gün>:…`) görünür: hiçbir kalemi bitirmez. Haftalık özet, bu sabah yalnız bir
+gruba giden kalemi de "bugün bildirildi" sayar.
 
 ### Personel belgeleri ve ek kutular
 
@@ -464,8 +470,8 @@ aynıdır. Seçili şubesi kapanan adres hiçbir e-postayı almaz (bütün şube
 "Seçili şubesi kapalı" der). Bütün grupların içeriği gönderimden önce kurulur (bir grubun günlüğe yazdığı
 "kontrol:<gün>" öbür grubun kutusunu düşürmez). Bir grubun gönderimi düşerse öbürleri gider, ama birden çok grubun
 e-postasındaki anahtar (işletme geneli ödeme, faturalar, zam, eşitleme hatası, sistem, "kontrol:<gün>") yalnız onu
-içeren bütün grupların e-postası gidince yazılır: sonraki gönderim düşen gruba yeniden dener, gitmiş gruba aynı içerik
-aynı tekil anahtarla gider (Resend ikinci kez göndermez). Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
+içeren bütün grupların e-postası gidince yazılır; o zamana kadar alanlar kaleme işaretlenir (`dil:kalem:…`): sonraki
+gönderim, ertesi sabah da, yalnız almayan gruba gider. Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
 gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç hata.
 
 ### Başka para birimli şubenin alıcısı

@@ -475,7 +475,7 @@ export function NotificationsSection({
                       const r = await runDigestNow();
                       if (!r.ok) return void toast.error(r.error);
                       // Yalnız fatura, zam ya da eşitleme hatası için giden e-posta "0 hatırlatma" yazmasın
-                      if (r.data.status === "sent") toast.success(m.sabahEPostasiAdrese(r.data.recipients), { description: digestSummary(r.data, dil) || undefined });
+                      if (r.data.status === "sent") toast.success(m.sabahEPostasiAdrese(r.data.recipients), { description: [digestSummary(r.data, dil), r.data.eksik?.length ? m.bolumGirmedi : ""].filter(Boolean).join(" · ") || undefined });
                       else if (r.data.status === "skipped") toast.message(r.data.reason);
                     })
                   }
