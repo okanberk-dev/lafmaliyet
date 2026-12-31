@@ -29,6 +29,7 @@ import {
   MAGAZA_BOLUMLER_YOLU,
   MAGAZA_DEPO_TRANSFERI_YOLU,
   MAGAZA_DEPOLAR_YOLU,
+  MAGAZA_ETIKET_YOLU,
   MAGAZA_ICE_AKTAR_YOLU,
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_SAYIM_YOLU,
@@ -162,6 +163,8 @@ export const MAGAZA_YETKI_TABLOSU: readonly YetkiSatiri[] = [
     yetenek: ["stok.say"],
     eylemler: ["magazaUrunBul", "magazaUrunKarti", "magazaUrunAdlaBul"],
   },
+  // KP-52: yalnız Raf ve ürün etiketi özelliği açıkken; ürünü Ürün bul'un eylemleriyle arar
+  { id: "etiketler", tur: "ekran", ad: "Etiketler: okut ya da bul, kaç etiket, bas", yol: MAGAZA_ETIKET_YOLU, yetenek: ["katalog.yonet"] },
   {
     // KP-24a: kasanın son stok özeti (kalan, tükenen, eksiye düşen, son sayım); para değeri yalnız yöneticide ("deger" satırı)
     id: "stok",

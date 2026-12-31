@@ -1108,6 +1108,8 @@ const DUSEN: Record<string, "okuma" | "kendisi yeniden dener"> = {
   // Aynı işlem numarasıyla bekler ve yeniden gider, iki kez yazılmaz
   "bolumler-arasi.tsx magazaBolumTasi": "kendisi yeniden dener",
   "bolumler-arasi.tsx magazaUrunBul": "okuma",
+  "etiket-listesi.tsx magazaUrunAdlaBul": "okuma",
+  "etiket-listesi.tsx magazaUrunBul": "okuma",
   "etiket-penceresi.tsx magazaEtiketOzeti": "okuma",
   "fis-ac-formu.tsx stokAyniBelgeNo": "okuma",
   // Bekleyen okutmaları gönderir; gidemeyen telefondaki kuyrukta kalır

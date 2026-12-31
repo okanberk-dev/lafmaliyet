@@ -476,6 +476,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/etiket.ts",
     "src/app/api/magaza/etiket/route.ts",
     "src/components/magaza/etiket-penceresi.tsx",
+    "src/components/magaza/etiket-listesi.tsx",
     "src/app/panel/magaza/urunler/ortak.tsx",
     "src/app/panel/magaza/urunler/page.tsx",
     "src/app/panel/magaza/urunler/yeni/page.tsx",

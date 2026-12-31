@@ -260,6 +260,7 @@ export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/magaza/stok-cikisi": "sube",
   "/panel/magaza/stok-cikisi/yeni": "sube",
   "/panel/magaza/stok": "sube",
+  "/panel/magaza/etiket": "sube",
   "/panel/magaza/urun-bul": "sube",
   "/panel/magaza/urunler/[id]": "sube",
   "/panel/magaza/urunler/ice-aktar": "sube",

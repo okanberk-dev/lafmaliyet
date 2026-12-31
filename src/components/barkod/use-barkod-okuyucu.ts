@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { kutudaMetinOkutmasi, metinSonekiMi, OkutmaAlgilayici, tekSeferdeMetinMi, type AlgilayiciKarari, type OlayAni } from "@/lib/barkod/algilayici";
 import { OkutmaIsleyici, type Okutma, type OkutmaHatasi } from "@/lib/barkod/okutma";
 
 import { sonucuBildir, type Bekletilen, type KameraOkutDonusu } from "./geri-bildirim";
 import { anligaDon, anlikOf, kutuyaYaz, odaktakiAnlik, type KutuAnligi } from "./kutu-deger";
+import { okuyucuyuAl, pencereOkuyor, pencereOkuyucusunuDinle } from "./pencere-okuyucusu";
 
 /*
  * Sayfa düzeyinde barkod okuyucu dinleyicisi (KP-47a; docs/BARKOD.md › Okutma nasıl tanınır): klavye gibi çalışan
@@ -57,6 +58,8 @@ export interface BarkodOkuyucuSecenekleri {
   almaz?: () => boolean;
   /** Aynı kodun art arda okutulması susturulsun mu (varsayılan true; sayımda bilinçli tekrar için false) */
   tekrarSustur?: boolean;
+  /** Bu bir pencerenin okuyucusu: açıkken sayfanınki dinlemez (pencere-okuyucusu.ts) */
+  pencere?: boolean;
   /** Ses (varsayılan true) */
   ses?: boolean;
   /** Titreşim (varsayılan true) */
@@ -68,7 +71,11 @@ export function useBarkodOkuyucu(secenekler: BarkodOkuyucuSecenekleri): void {
   useEffect(() => {
     ref.current = secenekler;
   });
-  const { etkin } = secenekler;
+  const { pencere = false } = secenekler;
+  const alindi = useSyncExternalStore(pencereOkuyucusunuDinle, pencereOkuyor, () => false);
+  const etkin = secenekler.etkin && (pencere || !alindi);
+  const al = secenekler.etkin && pencere;
+  useEffect(() => (al ? okuyucuyuAl() : undefined), [al]);
 
   useEffect(() => {
     if (!etkin) return;

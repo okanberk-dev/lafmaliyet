@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { DilKoku } from "@/components/dil/dil-koku";
+import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { UrunArsivDugmesi } from "@/components/magaza/urun-arsiv";
 import { UrunEslesmesi } from "@/components/magaza/urun-eslesmesi";
 import { DuzenlenenUrunFormu } from "@/components/magaza/urun-formu";
@@ -11,6 +12,7 @@ import { DurumRozeti, Fiyat, StokBilgisi, type Bicim } from "@/components/magaza
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { PageHeader } from "@/components/panel/page-header";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
+import { hasFeature } from "@/lib/branch-features";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import { agacDuzlestir, anMetni, maliyetsiz } from "@/lib/perakende/urun-ekrani";
@@ -97,7 +99,13 @@ async function Icerik({ params }: { params: Promise<{ id: string }> }) {
           role={k.me.role}
           dil={b.dil}
           description={niteliklerOzeti(urun.nitelikler) || undefined}
-          actions={<UrunArsivDugmesi subeId={k.sube.id} id={urun.id} rev={urun.rev} arsivde={!!urun.arsivlendi} dil={b.dil} />}
+          actions={
+            <>
+              {/* Arşivdeki ve fiyatı 0 olan ürünün etiketi basılmaz */}
+              {hasFeature(k.sube, "etiket") && !urun.arsivlendi && urun.fiyat > 0 ? <EtiketDugmesi subeId={k.sube.id} dil={b.dil} yerel={b.yerel} hedef={{ ids: [urun.id] }} /> : null}
+              <UrunArsivDugmesi subeId={k.sube.id} id={urun.id} rev={urun.rev} arsivde={!!urun.arsivlendi} dil={b.dil} />
+            </>
+          }
         />
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div className="flex min-w-0 flex-col gap-4">

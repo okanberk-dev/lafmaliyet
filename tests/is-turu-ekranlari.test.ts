@@ -239,6 +239,9 @@ test("perakende: İç depolar açıkken Stok grubunda Depo transferi (herkes) ve
     assert.equal(screenFeatureOn(href, ["stok", "icdepo"], { businessType: "kafe", country: "TR" }), false, `${href}: kafe`);
     assert.equal(screenFeatureOn(href, ["stok", "icdepo"], null), false, `${href}: Tümü`);
   }
+  // Etiketler (KP-52): etiket özelliğiyle, yönetici ve müdürde
+  assert.equal(screenFeatureOn("/panel/magaza/etiket", ["stok", "etiket"], tip), true);
+  for (const [f, t] of [[["stok"], tip], [["etiket"], tip], [["stok", "etiket"], { businessType: "kafe", country: "TR" }], [["stok", "etiket"], null]] as const) assert.equal(screenFeatureOn("/panel/magaza/etiket", [...f], t), false, JSON.stringify([f, t]));
   // Öbür mağaza ekranları icdepo'ya bağlı değil
   for (const href of ["/panel/magaza/sayim", "/panel/magaza/mal-kabul", "/panel/magaza/stok-cikisi", "/panel/magaza/stok", "/panel/magaza/urun-bul", "/panel/magaza/bolumler", "/panel/magaza/sayim/topla"]) assert.equal(screenFeatureOn(href, ["stok"], tip), true, href);
   assert.equal(screenFeatureOn("/panel/magaza/bolumler", ["stok"], { businessType: "kafe", country: "TR" }), false, "Mağaza'nın bölümleri kafede yok");

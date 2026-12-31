@@ -12,8 +12,8 @@ Okuyucu yalnız iş türü perakende olan ve Barkodla satış, Sayım ya da Mal 
 etkindir. Kafe şubelerinde (Tuzla, Marina), "Tümü" görünümünde, online kanalda ve pasif şubede etkin değildir: kafenin
 hiçbir ekranı okuyucuyu yüklemez, tuşlar bugünkü gibi davranır. Bunu bir test denetler: okuyucuyu yalnız izin verilen
 mağaza ekranları yükleyebilir. İçerik güvenliği politikası (güvenlik başlıkları) okuyucu katmanıyla (KP-47a)
-değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen on mağaza adresinin başlığına WebAssembly izni ekler
-(aşağıda Kamerayla okutma › Kameranın güvenlik başlığı). İzin şubeye değil adrese bağlıdır: bu on adres kafe ya da
+değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen on bir mağaza adresinin başlığına WebAssembly izni ekler
+(aşağıda Kamerayla okutma › Kameranın güvenlik başlığı). İzin şubeye değil adrese bağlıdır: bu on bir adres kafe ya da
 "Tümü" seçiliyken de izinli başlığı alır, ama orada yalnız kapıyı gösterir (okuyucu ve kamera kodu yüklenmez). Kafelerin
 ve "Tümü"nün öbür bütün adreslerinin başlığı değişmedi.
 
@@ -195,11 +195,11 @@ okutmaya açıkken telefonda bir kez açıldıysa okutma sayfası bağlantı yok
 ### Kameranın güvenlik başlığı
 
 - **Güvenlik başlığı:** WebAssembly'nin derlenmesi içerik güvenliği politikasında `script-src 'wasm-unsafe-eval'` ister.
-  Bu ek yalnız kamerayı açabilen on mağaza sayfasının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; Ürünler, yeni
-  ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul ve bağlantı yokken açılan okutma sayfası; içe aktarma sayfası kamera açmaz); başka hiçbir
+  Bu ek yalnız kamerayı açabilen on bir mağaza sayfasının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; Ürünler, yeni
+  ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul, Etiketler ve bağlantı yokken açılan okutma sayfası; içe aktarma sayfası kamera açmaz); başka hiçbir
   yönerge değişmez ([DEPLOY.md](DEPLOY.md) › Güvenlik başlıkları). Kamera izni (`camera=(self)`) ve ekranın açık kalması
   (`screen-wake-lock`, başlıkta yasaklanmaz) bütün panelde aynıdır.
-  - **İzin adrese bağlıdır, şubeye değil:** başlık derlemede kurulur ve seçili şubeye bakmaz. Bu on adres kafe ya da
+  - **İzin adrese bağlıdır, şubeye değil:** başlık derlemede kurulur ve seçili şubeye bakmaz. Bu on bir adres kafe ya da
     "Tümü" seçiliyken de izinli başlığı alır; orada yalnız kapı ("Bu şube kafe…") görünür, okuyucu ve WebAssembly
     yüklenmez. Şubeye göre başlık, politikanın her istekte şube çerezine göre kurulmasını isterdi (bugünkü derleme anı
     kurgusunu değiştirir; gerekmiyor).
@@ -580,7 +580,7 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
 
 React katmanı `src/components/barkod/` altında (istemci):
 
-- `use-barkod-okuyucu.ts`: `useBarkodOkuyucu({ etkin, onOkut, onHata?, tekrarSustur?, ses?, titresim? })`. Pencerede,
+- `use-barkod-okuyucu.ts`: `useBarkodOkuyucu({ etkin, onOkut, onHata?, tekrarSustur?, pencere?, ses?, titresim? })`. Pencerede,
   yakalama aşamasında keydown dinler; `etkin` false iken dinleyici kurmaz. Yutulan olayda `preventDefault` ve
   `stopImmediatePropagation`. Her karakterden önce odaktaki kutunun değeri ve seçimi saklanır; okutmada dizinin ilk
   karakterinin anlığına dönülür. Sessizlik zamanlayıcısı `sessizlikZamani`na (işlenme saati) kurulur. Pencerede yakalama

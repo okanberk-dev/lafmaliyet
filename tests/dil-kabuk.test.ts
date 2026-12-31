@@ -8,11 +8,12 @@ import { bulunamadiSekmesi } from "../src/app/bulunamadi";
 import { MAGAZA_PALETI, NAV_GROUPS, NAV_TREE, SECTION_TABS, mobileTitleFor, navAdi, navDilde, paletDilde, paletSayfalari } from "../src/components/panel/nav";
 import { NAV_ARAMA_EN, navMetin } from "../src/components/panel/nav-metin";
 import { ROLES } from "../src/lib/constants";
+import { etiketMetinleri } from "../src/lib/perakende/etiket-metin";
 import { icDepoMetinleri } from "../src/lib/perakende/ic-depo-metin";
 import { kacakMetin } from "../src/lib/perakende/kacak-metin";
 import {
   MAGAZA_DEPO_TRANSFERI_YOLU,
-  MAGAZA_DEPOLAR_YOLU,
+  MAGAZA_DEPOLAR_YOLU, MAGAZA_ETIKET_YOLU,
   MAGAZA_MAL_KABUL_YOLU,
   MAGAZA_SAYIM_YOLU,
   MAGAZA_STOK_CIKISI_YOLU,
@@ -69,6 +70,7 @@ test("mağaza ekranının adı tek: menü, sayfanın başlığı ve Yardım iki 
       [MAGAZA_DEPOLAR_YOLU]: icDepoMetinleri(dil).baslik,
       [MAGAZA_URUNLER_YOLU]: urunSayfaBasligi(sube, "liste"),
       [MAGAZA_URUN_BUL_YOLU]: urunSayfaBasligi(sube, "bul"),
+      [MAGAZA_ETIKET_YOLU]: etiketMetinleri(dil).sayfa.baslik,
       [MAGAZA_STOK_YOLU]: stokOzetiSayfaBasligi(sube),
       "/panel/satislar": magazaSatisMetinleri(dil).baslik,
       "/panel/raporlar/kacak": kacakMetin(dil).baslik,

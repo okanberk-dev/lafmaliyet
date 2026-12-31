@@ -1478,6 +1478,7 @@ kararını bekleyen ya da başka işe kalan satırları söyler.
 | E Ürünler: liste, yeni ürün, ürün ve geçmişi | ✓ alış maliyetiyle | ✓ alış maliyetsiz | ✗ | ✗ | S13: müdür kendi mağazasının ürününü yönetsin mi (bugün evet) |
 | E Ürünleri içe aktar | ✓ | ✓ alış maliyeti sütunu yazılmaz | ✗ | ✗ | S13: müdür maliyetsiz içe aktarsın mı (bugün evet) |
 | E Ürün bul | ✓ | ✓ | ✓ | ✗ |  |
+| E Etiketler: okut ya da bul, kaç etiket, bas | ✓ | ✓ | ✗ | ✗ |  |
 | E Stok özeti: kalan, tükenen, eksiye düşen, son sayım | ✓ değerle | ✓ değersiz | ✗ | ✗ |  |
 | E Depolar: liste, yeni depo, arşiv | ✓ | ✓ | ✗ | ✗ |  |
 | E Mağazanın bölümleri: liste, son sayım, ürün ve adet | ✓ | ✓ | ✗ | ✗ |  |

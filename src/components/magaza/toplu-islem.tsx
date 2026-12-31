@@ -295,7 +295,7 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
             {etiket && sonuc.kimlikler?.length ? (
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-toplu-etiket="">
                 <p className="min-w-0 text-sm text-ink-mute">{etiketMetinleri(dil).yazici}</p>
-                <EtiketDugmesi subeId={subeId} dil={dil} yerel={yerel} hedef={{ ids: sonuc.kimlikler }} ad={etiketMetinleri(dil).a4} />
+                <EtiketDugmesi subeId={subeId} dil={dil} yerel={yerel} hedef={{ ids: sonuc.kimlikler }} ad={etiketMetinleri(dil).pdf} />
               </div>
             ) : null}
             <AtlananListesi atlanan={sonuc.atlanan} dil={dil} />
