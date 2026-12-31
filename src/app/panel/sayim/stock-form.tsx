@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion, type Variants } from "motion/react";
 import Link from "next/link";
-import { unstable_isUnrecognizedActionError, unstable_rethrow, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import {
   memo,
   useCallback,
@@ -38,6 +38,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+import { adimHatasi } from "@/components/ui/action-error";
 import { useCalmMotion } from "@/components/ui/motion";
 import { AnimatedNumber } from "@/components/akmanos/charts/animated-number";
 import { EASE_OUT, SPRING_PRESS, SPRING_SWAP } from "@/components/akmanos/lib/motion-ease";
@@ -59,7 +60,7 @@ import type { BreakdownGroup } from "@/lib/breakdown";
 import { COUNT_UNITS, DEFAULT_SETTINGS } from "@/lib/constants";
 import { nameKey, type CountGroupOption } from "@/lib/count-item";
 import { cn } from "@/lib/utils";
-import { kitMetin } from "@/components/ui/kit-metin";
+import { cevrimdisi } from "@/lib/uyari/siniflandir";
 import { saveStockCounts, saveStockExtras } from "@/server/actions/stock";
 
 import { saveStaffStockExtras } from "./actions";
@@ -92,6 +93,7 @@ import {
   lineLayers,
   liveTotals,
   mergeCounts,
+  sameExtra,
   mergeExtras,
   nextEmptyIndex,
   parseCountDraft,
@@ -113,6 +115,7 @@ import { belirsizMi, ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { okunanMiktar } from "@/lib/dil/okunan-miktar";
 import { belirsizSozu } from "@/lib/dil/sayi-metin";
 import { sayimFormMetin } from "./form-metin";
+import { sayimKayitHatasi, type KayitAdimi } from "./kayit-hatasi";
 
 export interface FormLine extends CountLineValue {
   name: string;
@@ -168,9 +171,6 @@ const badPrice = (e: Extra, dil: Dil) => badNumber(e.unitPrice, extraPrice(e, di
 const extraSig = (list: Extra[]) => JSON.stringify(list.map((e) => [e.name, e.unit, e.qty, e.unitPrice]));
 /** Taslağa yazılan biçim (fiyat yalnız yöneticide) */
 const draftRow = (e: Extra, isAdmin: boolean) => ({ name: e.name, unit: e.unit, qty: e.qty, unitPrice: isAdmin ? e.unitPrice : "" });
-/** İki ek satır aynı mı (ad + birim, miktar ve fiyat sayı olarak) */
-const sameExtra = (a: Extra, b: Extra, dil: Dil) =>
-  extraKey(a.name, a.unit) === extraKey(b.name, b.unit) && extraQty(a, dil) === extraQty(b, dil) && (extraPrice(a, dil) ?? 0) === (extraPrice(b, dil) ?? 0);
 /** Kutunun dolu gelen yazımı; İngilizcede binlik ayırıcısız (virgüllü yazım iki türlü okunur) */
 const miktarKutusu = (v: number, unit: string, dil: Dil) => (dil === "tr" ? ortakBicim(dil).num(v, 3) : ortakBicim(dil).miktarGirdisi(v, unit));
 const fiyatKutusu = (v: number, dil: Dil) => (dil === "tr" ? ortakBicim(dil).num(v, 2) : ortakBicim(dil).sayiGirdisi(v, 2));
@@ -1835,37 +1835,21 @@ export function StockCountForm({
     const bad = invalidLines[0];
     if (bad) {
       document.getElementById(`count-${bad.id}`)?.focus();
-      return toast.error(soz.form.gecersizMiktar(bad.name), { description: soz.form.yalnizcaSayiYazinOndalik });
+      return toast.error(soz.form.gecersizMiktar(bad.name), { description: soz.form.yalnizcaSayiYazinOndalik }); // uyari-kodsuz: form
     }
-    if (extraProblem) return toast.error(!extraProblem.name.trim() ? soz.form.ekKaleminAdiniYazin : soz.form.gecersizMiktarYaDa(extraProblem.name));
+    if (extraProblem) return toast.error(!extraProblem.name.trim() ? soz.form.ekKaleminAdiniYazin : soz.form.gecersizMiktarYaDa(extraProblem.name)); // uyari-kodsuz: form
     // Kontrol edilmemiş doldurma ya da geçen aya göre çok farklı miktar (yazım hatası olabilir): önce sor
     const unchecked = changedLines.filter((l) => prefilled.has(l.id)).length;
     const unusual = changedLines.filter((l) => unusualOf(l)).map((l) => `${l.name} ${miktarBirimi(countText(qtyOf(l)), l.unitNow ?? l.countUnit, dil)}`);
     if (!confirmed && (unchecked || unusual.length)) return setSaveCheck({ prefilled: unchecked, unusual });
     setSaveCheck(null);
     setBusy(true);
-    /** Hangi adım kaydoldu: sayımlar kaydedilip ek kalemler düşerse "Kaydedilemedi" denmez */
-    const step = { counts: false };
+    const adim: KayitAdimi = { sayim: false, gitmedi: false };
     try {
-      await persist(step);
+      await persist(adim);
     } catch (e) {
-      unstable_rethrow(e);
-      const partial = step.counts ? soz.form.kalemlerinSayimiKaydedildiEk : "";
-      if (unstable_isUnrecognizedActionError(e)) {
-        // Panel yeniden yayınlandı, sayfa eski: yeniden denemek hep düşer, yenilemek gerekir (taslak bu cihazda durur)
-        toast.error(kitMetin(dil).eylem.guncellendi, {
-          description: soz.form.yazdiklarinizBuCihazdaDuruyor(partial),
-          duration: 30_000,
-          action: { label: soz.form.yenile, onClick: () => window.location.reload() },
-        });
-      } else {
-        // Ağ kesildi ya da sunucu o an yanıt vermedi: yazılanlar ekranda (ve taslakta) duruyor
-        toast.error(step.counts ? soz.form.sayimKaydedildiEkKalemler : soz.form.kaydedilemediBaglantiYokGibi, {
-          description: soz.form.yazdiklarinizBuCihazdaDuruyor2,
-          duration: 15_000,
-          action: { label: soz.form.tekrarDene, onClick: () => void saveRef.current(true) },
-        });
-      }
+      const { error, secenek } = sayimKayitHatasi(e, adim, soz.form, { yenile: () => window.location.reload(), yeniden: () => void saveRef.current(true) });
+      toast.error(error, secenek);
     } finally {
       setBusy(false);
     }
@@ -1873,22 +1857,25 @@ export function StockCountForm({
 
   // Kayıtlar formun gösterdiği şubeye iner (branchId; sunucu doğrular, formCountBranch): başka sekmede seçici değişse de
   // bu sayım öbür şubeye yazılmaz
-  async function persist(step: { counts: boolean }) {
+  async function persist(adim: KayitAdimi) {
     const lineCount = changedLines.length;
     if (lineCount) {
+      adim.gitmedi = cevrimdisi();
       const res = await saveStockCounts(
         month,
         changedLines.map((l) => ({ ingredientId: l.id, qty: qtyOf(l), base: l.qty })),
         branchId,
       );
       if (!res.ok) return void toast.error(res.error, { duration: 12_000 });
-      step.counts = true;
+      adim.sayim = true;
     }
     // Formun gördüğü ek kalem listesi: arada başkası kaydettiyse sunucu yazmaz (sayımlardaki base gibi)
     const base = extrasBase(initialExtras);
     if (extrasDirty) {
       const clean = filledExtras.map((e) => ({ name: e.name.trim(), unit: e.unit.trim().toLocaleUpperCase("tr-TR") || "ADET", qty: extraQty(e, dil) ?? 0 })); // dil-sabit: birimin kaydı
-      const partial = lineCount ? soz.form.kalemlerinSayimiKaydedildiEk2 : undefined;
+      // Kalemlerin sayımı yazıldıysa başlık onu söyler; ek kalemlerin yazılıp yazılmadığını dönen cümle söyler (docs/UYARILAR.md)
+      const ekDustu = (hata: string) => adimHatasi(hata, lineCount ? soz.form.sayimYazildiEkKalemlerde : null);
+      adim.gitmedi = cevrimdisi();
       if (isAdmin) {
         const prices = filledExtras.map((e) => extraPrice(e, dil) ?? 0);
         const ex = await saveStockExtras(
@@ -1897,12 +1884,12 @@ export function StockCountForm({
           base,
           branchId,
         );
-        if (!ex.ok) return void toast.error(ex.error, { description: partial });
+        if (!ex.ok) return ekDustu(ex.error);
         // Sunucunun yazdığı biçime getir (boş satır düşer, "2,0" → "2"): kayıttan sonra çubuk açık kalmasın
         setExtras(clean.map((e, i) => ({ name: e.name, unit: e.unit, qty: miktarKutusu(e.qty, e.unit, dil), unitPrice: fiyatKutusu(prices[i], dil), priced: prices[i] > 0 })));
       } else {
         const ex = await saveStaffStockExtras(month, clean, base, branchId);
-        if (!ex.ok) return void toast.error(ex.error, { description: partial });
+        if (!ex.ok) return ekDustu(ex.error);
         setExtras(ex.data.map((e) => toExtra({ ...e, unitPrice: 0 }, false, dil)));
       }
     }
@@ -2436,7 +2423,7 @@ export function StockCountForm({
         çubuğu. Ekran klavyesi açıkken gizlenir: yazarken listeye yer kalsın; "Bitti" ile klavye kapanınca döner.
       */}
       {countable.length || dirty ? (
-        <div className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(var(--mobile-nav-h,0px)+0.5rem)] z-30 flex justify-center pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] in-data-[keyboard=open]:hidden lg:hidden">
+        <div data-bottom-bar className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(var(--mobile-nav-h,0px)+0.5rem)] z-30 flex justify-center pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))] in-data-[keyboard=open]:hidden lg:hidden">
           <div
             role="region"
             aria-label={soz.form.sayimIlerlemesiVeKaydetme}

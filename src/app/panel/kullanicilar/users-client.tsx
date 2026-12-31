@@ -986,7 +986,7 @@ export function NewUserDialog({ konsolUrl, onClose, onCreated }: { konsolUrl: st
       return !first;
     }
     if (step === "rol" && subeGerekli(role) && !branchId) {
-      toast.error(branchRequired(role) ? m.sube.mudurunkini : m.sube.personelinkini);
+      toast.error(branchRequired(role) ? m.sube.mudurunkini : m.sube.personelinkini); // uyari-kodsuz: form
       wizard.reveal("nu-branch");
       return false;
     }
@@ -1265,7 +1265,7 @@ export function UserDialog({
     setErrors(found);
     if (focusFirst(found, EDIT_IDS)) return;
     // Kaldırılan rolün (muhasebeci) eski hesabı: yeni bir rol seçilmeden kaydedilmez (sunucu da reddeder)
-    if (isRetiredRole(role)) return void toast.error(hata.muhasebeciKalkti);
+    if (isRetiredRole(role)) return void toast.error(hata.muhasebeciKalkti); // uyari-kodsuz: form
     const nextRole = role as AssignableRole;
     await stepUp.guard(
       asksPassword ? stepUpText({ kind: "save", user, changes: stepUpChanges(change), name, email }, okuyanin) : null,

@@ -91,10 +91,10 @@ test("çift onay: yeniden yazılan tutar kuruşu kuruşuna aynı olmalı; Türk�
   assert.equal(typedAmountMatches("100", Number.NaN), false);
 });
 
-test("çift onay: yüksek riskli dört işlem; önizlemeleri tutarı verir, kart açılırken ve onayda sunucu denetler", () => {
-  assert.deepEqual(OP_NAMES.filter((n) => OP_META[n].risk === "yuksek").sort(), ["fatura_odendi", "personel_ise_giris", "personel_ucret_degistir", "tedarikci_odemesi_ekle"]);
+test("çift onay: yüksek riskli altı işlem; önizlemeleri tutarı verir, kart açılırken ve onayda sunucu denetler", () => {
+  assert.deepEqual(OP_NAMES.filter((n) => OP_META[n].risk === "yuksek").sort(), ["fatura_odendi", "faturasiz_alim_odendi", "personel_ise_giris", "personel_ucret_degistir", "tedarikci_borcu_ekle", "tedarikci_odemesi_ekle"]);
   const preview = read("src/server/assistant-ops/preview.ts");
-  assert.equal((preview.match(/^ {8}confirmAmounts[,:]/gm) ?? []).length, 4);
+  assert.equal((preview.match(/^ {8}confirmAmounts[,:]/gm) ?? []).length, 6);
   const plan = code("src/server/assistant-ops/plan.ts");
   assert.equal((plan.match(/doubleConfirm\((name|st\.name), /g) ?? []).length, 2);
   // Onay: tüketimden önce saklı kartla (tarayıcının kartı değil); sunucu eylemi yazılanı iletir
@@ -146,7 +146,7 @@ test("plan: aynı kişinin ücreti ve son ayı, aynı ürünün iki reçete öne
   assert.equal(planClash([{ name: "recete_degisikligi_oner", args: { productId: 3 } }, { name: "recete_degisikligi_oner", args: { productId: 3 } }])?.key, "recete-oneri:3");
   assert.equal(planClash([{ name: "personel_ise_giris", args: { name: "Ali" } }, { name: "personel_ise_giris", args: { name: "Ali" } }]), null);
   assert.equal(OP_META.personel_ise_giris.undo, "ekran");
-  assert.match(PLAN_SPEC.description, /tedarikci_odemesi_ekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz\) yalnız SON adım/);
+  assert.match(PLAN_SPEC.description, /tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz\) yalnız SON adım/);
   assert.match(readsWarning("recete_degisikligi_oner", [0]), /^Birim maliyet ve kâr farkı hammaddelerin şimdiki fiyatıyla/);
 });
 

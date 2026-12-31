@@ -83,7 +83,6 @@ export interface SayimToplaMetinleri {
   onizleme: {
     baslik: string;
     hesaplaniyor: string;
-    gelmedi: string;
     listeEski: string;
     yenidenDene: string;
     /** Adetlerin yazılacağı yer */
@@ -142,7 +141,6 @@ export interface SayimToplaMetinleri {
     kalan: (n: number) => string;
     acik: (x: AcikSayimSozu) => string;
     acigaGit: (id: number) => string;
-    hata: string;
   };
   belge: {
     tur: string;
@@ -232,7 +230,6 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
     onizleme: {
       baslik: "Önizleme",
       hesaplaniyor: "Hesaplanıyor",
-      gelmedi: "Önizleme gelmedi",
       listeEski: "Bölüm listesi bu arada değişti, yenileniyor",
       yenidenDene: "Yeniden dene",
       yazilacakYer: (yer) => `Yazılacak yer: ${yer}`,
@@ -312,7 +309,6 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         }[durum];
       },
       acigaGit: (id) => `Sayım #${id} ekranına git`,
-      hata: "Toplanamadı: bağlantıyı denetleyip yeniden deneyin",
     },
     belge: {
       tur: "Önceki sayımların toplamı",
@@ -406,7 +402,6 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
     onizleme: {
       baslik: "Preview",
       hesaplaniyor: "Working it out",
-      gelmedi: "The preview didn't load",
       listeEski: "The section list has changed, loading the new one",
       yenidenDene: "Try again",
       yazilacakYer: (yer) => `Goes into: ${yer}`,
@@ -486,7 +481,6 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
         }[durum];
       },
       acigaGit: (id) => `Go to count #${id}`,
-      hata: "Couldn't add up: check the connection and try again",
     },
     belge: {
       tur: "Total of earlier counts",

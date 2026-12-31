@@ -180,7 +180,7 @@ test("Gönderimde hata katlı alandaysa: hatalar hemen çizilir, kat açılır, 
   // Çubuk: bildirim çubuğun üstüne binmez (data-bottom-bar → bildirim üstte); düğme işlemi söyler
   assert.match(form, /data-bottom-bar\n\s+className="no-print pointer-events-none fixed/);
   assert.match(form, /const barLabel = pending \|\| busy \|\| reviewPending \? submitLabel : proposal \|\| isLate \? "Onaya gönder" : report \? "Güncelle" : "Gönder";/);
-  assert.equal(toastLayout({ phone: true, belowLg: true, shell: true, modal: false, keyboard: false, bottomBar: true }).position, "top-center");
+  assert.equal(toastLayout({ phone: true, belowLg: true, shell: true, modal: false, keyboard: false, bottomBar: true, coded: false }).position, "top-center");
 });
 
 test("Dil: ok ve eşit değil işareti yerine düz Türkçe", () => {

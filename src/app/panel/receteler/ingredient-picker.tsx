@@ -1,16 +1,16 @@
 "use client";
 
 import { Check, ChevronDown, Plus, SearchX } from "lucide-react";
-import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 
-import { STALE_TEXT } from "@/components/ui/action-error";
+import { actionErrorText } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { fieldControl, SearchInput } from "@/components/ui/form";
 import { cleanName, COUNT_ITEM_NAME_MIN, looseKey } from "@/lib/count-item";
 import { searchIngredients } from "@/lib/ingredient-search";
+import { cevrimdisi } from "@/lib/uyari/siniflandir";
 import { cn } from "@/lib/utils";
 import { addProposalIngredient } from "@/server/actions/recipe-requests";
 
@@ -305,15 +305,15 @@ function NewIngredientForm({
     if (!values) return;
     setBusy(true);
     form.setError(null);
+    const oncesinde = cevrimdisi();
     try {
       const res = await addProposalIngredient({ month: newIngredient.month, ...values });
       if (!res.ok) return form.setError(res.error);
       if (res.data.existing) return setFound(res.data.ingredient);
       onPick(res.data.ingredient, true);
     } catch (e) {
-      unstable_rethrow(e);
-      // Panel yeniden yayınlandıysa yeniden denemek hep düşer: sayfayı yenilemek gerekir
-      form.setError(unstable_isUnrecognizedActionError(e) ? STALE_TEXT : "Eklenemedi: bağlantı yok gibi. Bağlantı gelince yeniden deneyin.");
+      // Yanıtsız kalan ekleme yazılmış olabilir; yeniden denemek ikinci kez eklemez, var olanı döndürür
+      form.setError(actionErrorText(e, "oku", oncesinde && cevrimdisi()));
     } finally {
       setBusy(false);
     }

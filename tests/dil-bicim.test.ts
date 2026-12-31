@@ -31,10 +31,10 @@ test("Türkçe biçim bugünkü işlevlerin kendisi; tanınmayan dil Türkçe", 
   assert.equal(tr.sayiOku, parseNumberTR);
   assert.equal(tr.yuzdeOku, parsePercentInput);
   assert.equal(tr.yuzdeGirdisi, formatPercentInput);
-  assert.equal(tr.adetOku, parseCount);
+  assert.equal(tr.adetOku, ORTAK_TR.adetOku);
   assert.equal(tr.adetGirdisi, countText);
   // Sayım kutusunun Türkçe okuyucusu ve yazarı bu ikisidir (sayim/logic.ts dilin biçiminden alır)
-  assert.equal(ORTAK_TR.adetOku, parseCount);
+  for (const unit of ["KG", "ADET"]) for (const s of ["1.500", "1,5", "1.500,25", "12", "0", "x", ""]) assert.equal(ORTAK_TR.adetOku(s, unit), parseCount(s, unit), `${s} ${unit}`);
   assert.equal(ORTAK_TR.adetGirdisi, countText);
   for (const unit of ["KG", "LT", "ADET", "DİLİM"])
     for (const s of ["1.500", "1,5", "1.500,25", "12", "0", "x"]) assert.equal(formQty({ id: 1, archived: false, qty: null, unitNow: unit, countUnit: unit }, s), parseCount(s, unit), `${s} ${unit}`);
@@ -110,8 +110,8 @@ test("İngilizce yüzde ve adet", () => {
   // Kutu kendi yazdığı sayıyı geri okur
   for (const u of ["KG", "ADET"]) for (const v of [1.333, 12.5, 1022, 0.125, 1500]) assert.equal(en.adetOku(en.adetGirdisi(v, u), u), v, `${v} ${u}`);
   // Türkçede yeni okuyucular bugünkünün kendisi
-  assert.equal(tr.tutarOku, parseNumberTR);
-  for (const s of ["1.250", "1,5", "1.250,50", "2.5"]) assert.equal(tr.miktarOku(s, "KG"), parseNumberTR(s), s);
+  for (const s of ["1.250", "1,5", "1.250,50", "2.5", "", " 12 ", "%5", "1.250 ₺", "abc", "1?5", "?", "5?", "12,5?", "1.234,5?", "1.234.567?"]) for (const oku of [tr.tutarOku, (x: string) => tr.miktarOku(x, "KG")]) assert.equal(oku(s), parseNumberTR(s), s);
+  assert.deepEqual([tr.tutarOku(1250.5), tr.tutarOku(null), tr.tutarOku(undefined)], [1250.5, null, null]);
   assert.deepEqual(en.adetOku("1,5", "KG"), { hata: "belirsiz" });
 });
 

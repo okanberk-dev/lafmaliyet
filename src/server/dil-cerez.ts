@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 
 import { gecerliDil, istekDiliCoz, VARSAYILAN_DIL, type Dil, type KisiDiliGirdisi } from "@/lib/dil";
 import { DIL_CEREZI_SANIYE, DIL_ONERI_CEREZI, DIL_ONERI_SANIYE, OTURUM_DILI_CEREZI } from "@/lib/dil/cerez";
+import { MARKA_CEREZI } from "@/lib/marka-cerez";
 import { COOKIE_BASE } from "@/server/auth/session";
 
 /**
@@ -18,9 +19,10 @@ export function oturumDiliniYaz(jar: Kap, dil: Dil): void {
   else if (jar.get(OTURUM_DILI_CEREZI)) jar.set(OTURUM_DILI_CEREZI, "", { ...COOKIE_BASE, httpOnly: false, maxAge: 0 });
 }
 
-/** Çıkış: ortak cihazda sonraki kişiye ne ayna ne soru kalır (girişin dili cihazındır, kalır) */
+/** Çıkış: ortak cihazda sonraki kişiye ne ayna (dil, marka) ne soru kalır (girişin dili cihazındır, kalır) */
 export function oturumDiliniSil(jar: Kap): void {
   oturumDiliniYaz(jar, VARSAYILAN_DIL);
+  if (jar.get(MARKA_CEREZI)) jar.set(MARKA_CEREZI, "", { ...COOKIE_BASE, httpOnly: false, maxAge: 0 });
   dilOnerisiniSil(jar);
 }
 

@@ -6,7 +6,7 @@ import { z } from "zod";
 
 import { countFactor, countUnitsFor, currentMonthTR } from "@/lib/calc/engine";
 import { listedFromMonth } from "@/lib/count-item";
-import { dilli } from "@/lib/dil/hata";
+import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { tl } from "@/lib/format";
 import { unitChangeNotes, unitConfirmText, unitFamilyChanged, UNIT_WASTE_DAYS } from "@/lib/ingredient-unit";
 import { passiveRefusal, productListText } from "@/lib/ingredient-usage";
@@ -45,7 +45,18 @@ const ingredientSchema = z.object({
   active: z.boolean(),
   /** Ölçü ailesi değişen birim (gr / ml ↔ adet / dilim) onaylandı (src/lib/ingredient-unit.ts; bulgu 41) */
   confirmUnit: z.boolean().optional(),
+  /**
+   * Çağıranın gördüğü satırın `updatedAt`'i (asistanın kartı): satır o arada değiştiyse hiçbir alan yazılmaz. Pencere
+   * göndermez; onda değiştirilmemiş fiyat alanını `base` korur
+   */
+  gorulen: z.iso.datetime().optional(),
 });
+
+/** Aktif bir ürünün reçetesinde geçen hammadde pasif yapılmaz */
+async function pasifEngeli(tx: Parameters<typeof activeProductsUsing>[0], r: { id: number; name: string }): Promise<void> {
+  const kullanan = (await activeProductsUsing(tx, [r.id])).get(r.id) ?? [];
+  if (passiveRefusal(r.name, kullanan)) throw new UserError(ikiDilde((dil) => passiveRefusal(r.name, kullanan, dil) ?? ""));
+}
 
 /** İşlem geçmişinde: sayım kaleminin tahmini düzeltildi (recordIngredientPrice "start") */
 const FIXED_START_LOG = " · sayımdaki tahmin düzeltildi, eklendiği ay da bu fiyatla değerlenir";
@@ -63,7 +74,7 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
     const data = ingredientSchema.parse(input);
     if (data.countUnit && !countUnitsFor(data.unit).includes(data.countUnit)) {
       const allowed = countUnitsFor(data.unit);
-      throw new UserError(`“${data.unit}” birimli malzeme ${allowed.join(" ya da ")} olarak sayılır (seçilen: ${data.countUnit})`);
+      throw new UserError(dilli(kararHata, (m) => m.sayimBirimi(data.unit, allowed, data.countUnit ?? "")));
     }
     const db = getDb();
     const warnings: string[] = [];
@@ -85,16 +96,18 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
         .select({ id: s.ingredients.id })
         .from(s.ingredients)
         .where(data.id ? and(eq(s.ingredients.name, data.name), ne(s.ingredients.id, data.id)) : eq(s.ingredients.name, data.name));
-      if (dup) throw new UserError(`“${data.name}” adında bir malzeme zaten var`);
+      if (dup) throw new UserError(dilli(kararHata, (m) => m.malzemeVar(data.name)));
       if (data.id) {
-        const [before] = await tx.select().from(s.ingredients).where(eq(s.ingredients.id, data.id));
+        const satir = tx.select().from(s.ingredients).where(eq(s.ingredients.id, data.id));
+        const [before] = await (data.gorulen ? satir.for("update") : satir);
         if (!before) throw new UserError(dilli(kararHata, (m) => m.malzemeBulunamadi));
+        if (data.gorulen && before.updatedAt.toISOString() !== data.gorulen) throw new UserError(dilli(kararHata, (m) => m.malzemeDegisti));
         if (before.active && !data.active) {
-          const refusal = passiveRefusal(before.name, (await activeProductsUsing(tx, [data.id])).get(data.id) ?? []);
-          if (refusal) throw new UserError(refusal);
+          await pasifEngeli(tx, before);
         }
-        const { id: _omit, base, confirmUnit, categoryNew: _new, ...rest } = data;
+        const { id: _omit, base, confirmUnit, categoryNew: _new, gorulen: _gorulen, ...rest } = data;
         void _omit;
+        void _gorulen;
         void _new;
         // Birim değişince eski birimle yazılmış Paraşüt çarpanı, kritik eşik ve son zayi kayıtları söylenir; ölçü ailesi
         // değişiyorsa (gr / ml ↔ adet / dilim) onaysız kaydedilmez (bulgu 41)
@@ -108,8 +121,11 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
               .from(s.wasteEntries)
               .where(and(eq(s.wasteEntries.ingredientId, data.id), gte(s.wasteEntries.date, since))),
           ]);
-          const notes = unitChangeNotes(before.unit, data.unit, { links, thresholds, recentWaste });
-          if (unitFamilyChanged(before.unit, data.unit) && !confirmUnit) throw new UserError([unitConfirmText(before.unit, data.unit), ...notes, "Onaylayıp yeniden kaydedin."].join(" "));
+          const baglilar = { links, thresholds, recentWaste };
+          const notes = unitChangeNotes(before.unit, data.unit, baglilar);
+          if (unitFamilyChanged(before.unit, data.unit) && !confirmUnit) {
+            throw new UserError(ikiDilde((dil) => [unitConfirmText(before.unit, data.unit, dil), ...unitChangeNotes(before.unit, data.unit, baglilar, dil), kararHata(dil).onaylayip].join(" ")));
+          }
           warnings.push(...notes);
         }
         // Pencere açıkken fiyat başka yerden değiştiyse (satırdaki fiyat kutusu, Paraşüt eşitlemesi) dokunulmamış alan
@@ -143,8 +159,9 @@ export async function saveIngredient(input: z.input<typeof ingredientSchema>) {
         return data.id;
       }
       const [{ m }] = await tx.select({ m: max(s.ingredients.sortOrder) }).from(s.ingredients);
-      const { id: _omit, base: _base, confirmUnit: _confirm, categoryNew: _new, ...rest } = data;
+      const { id: _omit, base: _base, confirmUnit: _confirm, categoryNew: _new, gorulen: _gorulen, ...rest } = data;
       void _omit;
+      void _gorulen;
       void _base;
       void _confirm;
       void _new;
@@ -241,8 +258,7 @@ export async function setIngredientActive(id: number, active: boolean) {
     if (!before) throw new UserError(dilli(kararHata, (m) => m.malzemeBulunamadi));
     if (before.active === flag) return null;
     if (!flag) {
-      const refusal = passiveRefusal(before.name, (await activeProductsUsing(db, [iid])).get(iid) ?? []);
-      if (refusal) throw new UserError(refusal);
+      await pasifEngeli(db, before);
     }
     // Yeniden aktif olan sayım kalemi bu aydan listede: geçmiş aylar "yarım" görünmesin (o ay sayıldıysa yine çıkar)
     const countFrom = flag && before.countUnit ? { countFrom: listedFromMonth(before.countFrom, currentMonthTR()) } : {};

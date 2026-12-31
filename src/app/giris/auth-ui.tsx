@@ -1,8 +1,9 @@
 import { CircleAlert } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 
-import { KapaliKutusu } from "@/components/panel/kapali-metni";
+import { KapaliKutusu, KodluSatir } from "@/components/panel/kapali-metni";
 import { PasswordInput, type PasswordInputProps } from "@/components/ui/password-input";
+import { uyariOku } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 import { kapaliSinifi } from "@/lib/veritabani-kapali";
 
@@ -72,13 +73,16 @@ export function FloatingPasswordField({ id, label, className, ...props }: Omit<P
   );
 }
 
-/** Hata kutusu. `kapali`: eylem veritabanına ulaşamadıysa hatanın kodu (catchingFormAction); kutu o zaman nedeni söyler */
+/**
+ * Hata kutusu. `kapali`: eylem veritabanına ulaşamadıysa hatanın kodu (catchingFormAction); kutu o zaman nedeni söyler. Metnin
+ * sonunda uyarı kodu varsa (docs/UYARILAR.md) altında Kopyala
+ */
 export function AuthError({ children, kapali }: { children: ReactNode; kapali?: string }) {
   const sinif = kapaliSinifi(kapali);
   return (
     <p role="alert" className="flex items-start gap-2.5 rounded-lg bg-[#fdf3f2] dark:bg-bad-soft px-4 py-3 text-sm leading-6 text-[#c82014] dark:text-bad">
       <CircleAlert className="mt-1 size-4 shrink-0" aria-hidden="true" />
-      {kapali && sinif ? <KapaliKutusu kod={kapali} sinif={sinif} /> : <span>{children}</span>}
+      {kapali && sinif ? <KapaliKutusu kod={kapali} sinif={sinif} /> : typeof children === "string" && uyariOku(children) ? <KodluSatir metin={children} /> : <span>{children}</span>}
     </p>
   );
 }

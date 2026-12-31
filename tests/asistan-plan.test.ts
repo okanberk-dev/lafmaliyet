@@ -155,6 +155,14 @@ test("paylaşılan kayıt: aynı tedarikçinin hesabındaki paraya dayanan iki f
   // Biri ayrıca ödendi (hesaptaki para sayılmaz: keys yok) ya da başka tedarikçi: çakışmaz
   assert.equal(planClash([paid(1, 7), paid(2)]), null);
   assert.equal(planClash([paid(1, 7), paid(2, 8)]), null);
+  // Hesabı değiştiren ama ondan saymayan adımlar yan yana olur; hesaptan sayan adımla olmaz (sıra fark etmez)
+  const degistirir = (invoiceId: number) => ({ ...paid(invoiceId), touches: ["acik:7"] });
+  const ode = { name: "tedarikci_odemesi_ekle" as const, args: { cardId: 7 }, keys: ["cari:7", "acik:7"] };
+  assert.equal(planClash([degistirir(1), degistirir(2)]), null);
+  assert.equal(planClash([degistirir(1), paid(2, 7)]), null, "ayrıca ödenen fatura, hesaptaki parayı sayan öteki faturayı değiştirmez");
+  assert.equal(planClash([{ ...ode, touches: ["acik:7"] }]), null, "adım kendisiyle çakışmaz");
+  for (const adimlar of [[degistirir(1), ode], [ode, degistirir(1)]]) assert.deepEqual(planClash(adimlar), { at: [0, 1], key: "acik:7", hesap: true });
+  assert.match(clashMessage({ at: [0, 1], key: "acik:7", hesap: true }), /^1\. ve 2\. adım aynı tedarikçinin hesabını değiştiriyor/);
 });
 
 test("kartın hesabına giren kayıt: ürünün fiyatı ve reçetesindeki hammaddenin fiyatı aynı planda; sıra fark etmez, uyarı adımın kartında", () => {

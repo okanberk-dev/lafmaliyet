@@ -74,8 +74,6 @@ export interface SayimDosyaEkranMetinleri {
   yenidenOnizle: string;
   /** Eylemin ret kodunun cümlesi ("genel": veri katmanının cümlesi şubenin dilinde, bilinmiyorsa bu) */
   hata: Record<SayimDosyaHataKodu, string>;
-  /** Geri alma isteği yolda düştü (bağlantı) */
-  geriAlinamadi: string;
   // Yüklenmiş dosyalar ve geri alma
   dosyalar: string;
   dosyalarBos: string;
@@ -225,7 +223,6 @@ const TR: SayimDosyaMetinleri = {
       dosya_secin: "Yüklenecek dosyayı seçin",
       yazilacak_yok: "Yüklenecek satır yok",
     },
-    geriAlinamadi: "Geri alınamadı. Bağlantıyı denetleyip yeniden deneyin.",
     dosyalar: "Bu sayıma yüklenen dosyalar",
     dosyalarBos: "Henüz dosya yüklenmedi.",
     listeYenilenemedi: "Bu liste yenilenemedi, eski olabilir. Bağlantıyı denetleyip yeniden deneyin.",
@@ -370,7 +367,6 @@ const EN: SayimDosyaMetinleri = {
       dosya_secin: "Choose a file to load",
       yazilacak_yok: "There are no rows to load",
     },
-    geriAlinamadi: "Couldn't undo. Check the connection and try again.",
     dosyalar: "Files loaded into this count",
     dosyalarBos: "No files loaded yet.",
     listeYenilenemedi: "This list couldn't be refreshed and may be out of date. Check the connection and try again.",

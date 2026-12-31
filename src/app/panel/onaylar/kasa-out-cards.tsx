@@ -107,7 +107,7 @@ export function CashOutItem({ card, categories }: { card: CashOutCard; categorie
   const currentHidden = card.op === "duzelt" && card.defaults.categoryId !== null && !categories.some((k) => k.id === card.defaults.categoryId);
 
   function decide(decision: "approve" | "reject") {
-    if (decision === "approve" && harcama && toExpenses && !categoryId) return void toast.error(m.kategoriSecin);
+    if (decision === "approve" && harcama && toExpenses && !categoryId) return void toast.error(m.kategoriSecin); // uyari-kodsuz: form
     start(async () => {
       const res = await reviewCashOutRequest({
         id: card.id,

@@ -23,6 +23,7 @@ import {
   type AcilisSubesi,
   type KasaBilgisi,
 } from "@/lib/asilpos/kasa-acilis";
+import { epostaMarkasi, markaliGonderen, type EpostaMarkasi } from "@/lib/eposta-marka";
 import { kurulumBaglantilari } from "@/lib/asilpos/kurulum";
 import { siteBagli } from "@/lib/branch-features";
 import type { Dil } from "@/lib/dil";
@@ -173,13 +174,13 @@ async function belirtecKisisi(db: DB, belirtec: unknown, kasa: KasaBilgisi, now:
   return { user };
 }
 
-/** Asıl yöneticiye e-posta; e-posta kurulu değilse ya da gönderilemezse sessiz geçer (işlemi bozmaz) */
-async function mailAsil(to: string, yaz: (dil: Dil) => { subject: string; html: string; text: string }): Promise<void> {
+/** Asıl yöneticiye e-posta, kasanın şubesinin markasıyla; e-posta kurulu değilse ya da gönderilemezse sessiz geçer (işlemi bozmaz) */
+async function mailAsil(to: string, marka: EpostaMarkasi, yaz: (dil: Dil) => { subject: string; html: string; text: string }): Promise<void> {
   if (!isEmailConfigured()) return;
   try {
     const notify = await loadNotifySettings();
     const m = yaz((await adresDilleri(getDb(), [to]))(to));
-    const res = await sendEmail({ from: resolveFrom(notify.from), to: [to], subject: m.subject, html: m.html, text: m.text });
+    const res = await sendEmail({ from: markaliGonderen(resolveFrom(notify.from), marka), to: [to], subject: m.subject, html: m.html, text: m.text });
     if (!res.ok) console.error("[asilpos] kasa açılışı e-postası gitmedi:", res.error);
   } catch (e) {
     console.error("[asilpos] kasa açılışı e-postası gitmedi:", e);
@@ -236,7 +237,8 @@ export async function acilisBagla(input: { body: unknown; imzaSubesi: string | n
   const personel: KasaPersoneli | null = await personelForKasa(db, branch.id, kasa.acikAnahtar, now);
   if (yeni) {
     await logActivity(user, "Kasa şubeye bağlandı", `${branch.name} · kasa ${kasa.kimlik}${kasa.surum ? ` · sürüm ${kasa.surum}` : ""}`, { branchId: branch.id });
-    await mailAsil(user.email, (dil) => baglandiMail({ sube: branch.name, kim: user.email, zaman: formatExpiry(at, dil), kasa: kasa.kimlik }, dil));
+    const marka = epostaMarkasi(branch);
+    await mailAsil(user.email, marka, (dil) => baglandiMail({ sube: branch.name, kim: user.email, zaman: formatExpiry(at, dil), kasa: kasa.kimlik, marka }, dil));
   }
   // Site adresi ve anahtarı yalnız site bağı olan şubenin kasasına (Tuzla, Marina; src/lib/branch-features.ts siteBagli)
   // Mağaza ve yurt dışı şubesi Uzaktan'a kendi anahtarıyla bağlanır (src/lib/asilpos/uzaktan-anahtari.ts)
@@ -280,6 +282,7 @@ export async function releaseTill(db: DB, o: { branchId: string; by: string }, n
 }
 
 /** Serbest bırakmanın e-postası (asıl yöneticiye) */
-export async function mailReleased(to: string, sube: string, kim: string, now: Date = new Date()): Promise<void> {
-  await mailAsil(to, (dil) => serbestMail({ sube, kim, zaman: formatExpiry(now.toISOString(), dil) }, dil));
+export async function mailReleased(to: string, sube: Parameters<typeof epostaMarkasi>[0] & { name: string }, kim: string, now: Date = new Date()): Promise<void> {
+  const marka = epostaMarkasi(sube);
+  await mailAsil(to, marka, (dil) => serbestMail({ sube: sube.name, kim, zaman: formatExpiry(now.toISOString(), dil), marka }, dil));
 }

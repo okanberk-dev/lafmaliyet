@@ -3,6 +3,7 @@ import "server-only";
 import { headers } from "next/headers";
 
 import { actionErrorEntry } from "@/lib/error-log";
+import { kapaliSinifi } from "@/lib/veritabani-kapali";
 
 import { reportError } from "./store";
 
@@ -16,9 +17,13 @@ async function callerPage(): Promise<string | null> {
 }
 
 /**
- * `attempt()`'in yakaladığı beklenmeyen hata (kullanıcı "İşlem tamamlanamadı" gördü) hata kaydına (docs/HATA-KAYDI.md).
- * Beklenmez, fırlatmaz; eylemin yanıtı gecikmez.
+ * `attempt()`'in yakaladığı beklenmeyen hata hata kaydına (docs/HATA-KAYDI.md).
+ * `digest`: ekranda yazan kod ve numara ("P-900.483920"); kapalı veritabanının hatası kendi kodunu taşır (kaydın kapısı ona
+ * bakar: store.ts), üstüne yazılmaz. Beklenmez, fırlatmaz; eylemin yanıtı gecikmez.
  */
-export function reportActionError(err: unknown): void {
-  void reportError(async () => actionErrorEntry(err, await callerPage()));
+export function reportActionError(err: unknown, digest?: string): void {
+  void reportError(async () => {
+    const e = actionErrorEntry(err, await callerPage());
+    return e && digest && !kapaliSinifi(e.digest) ? { ...e, digest } : e;
+  });
 }

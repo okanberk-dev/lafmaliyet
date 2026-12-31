@@ -72,7 +72,7 @@ export function CashOutInvoicesCard({
     const value = chosen[r.id] ?? (r.suggestedCategoryId && known.has(r.suggestedCategoryId) ? String(r.suggestedCategoryId) : "");
     if (!value) {
       document.getElementById(`kasa-kat-${r.id}`)?.focus();
-      return void toast.error("Kategori seçin", { description: "Aylık harcamalar'da hangi kalemde sayılacağını seçin." });
+      return void toast.error("Kategori seçin", { description: "Aylık harcamalar'da hangi kalemde sayılacağını seçin." }); // uyari-kodsuz: form
     }
     const category = categories.find((c) => c.id === Number(value))?.name ?? "";
     hide([r.id], true);

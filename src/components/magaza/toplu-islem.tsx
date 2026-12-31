@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Field, Input, Select } from "@/components/ui/form";
+import { etiketMetinleri } from "@/lib/perakende/etiket-metin";
 import { AZ_ESIGI_HATASI, azEsigiOku, URUN_AZ_ESIGI_EN_COK } from "@/lib/perakende/az-kalan";
 import { niteliklerOzeti } from "@/lib/perakende/katalog";
 import { ATLAMA_NEDENLERI, topluTurleri, type TopluDeger, type TopluTuru } from "@/lib/perakende/urun-ekrani";
@@ -16,6 +17,7 @@ import type { SubeDili } from "@/lib/sube-tipi";
 import { magazaTopluOnizle, magazaTopluUygula } from "@/server/actions/magaza-urun";
 import type { TopluOnizleme, TopluUygulama } from "@/server/perakende/katalog";
 
+import { EtiketDugmesi } from "./etiket-penceresi";
 import { useHataMetni } from "./hata-metni";
 import { genelMetin, Uyari } from "./sayim-bitir";
 
@@ -45,6 +47,8 @@ export interface TopluIslemProps {
   azVarsayilan: number;
   /** Açılışta seçili tür (kategori düğmesi: sınıflandırma; KRA alanı olmayan ülkede indirime düşer) */
   ilkTur?: TopluTuru;
+  /** Şubede etiket açık mı (`etiket` özelliği): fiyat değişince etiketin iki yolu yazar */
+  etiket?: boolean;
   /** Uygulandıktan sonra (seçimi temizlemek için) */
   onUygulandi?: () => void;
 }
@@ -52,7 +56,7 @@ export interface TopluIslemProps {
 /** Fiyatı değiştiren işlemler: sonucunda kasaya ne zaman gideceği de yazar */
 const FIYAT_ISLEMLERI: ReadonlySet<TopluTuru> = new Set(["fiyat", "yuzde", "indirim", "indirim_kaldir"]);
 
-export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir, hedef, vergi, azVarsayilan, ilkTur = "indirim", onUygulandi }: TopluIslemProps) {
+export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir, hedef, vergi, azVarsayilan, ilkTur = "indirim", etiket = false, onUygulandi }: TopluIslemProps) {
   const hataMetni = useHataMetni();
   const m = urunMetinleri(dil);
   const router = useRouter();
@@ -274,6 +278,12 @@ export function TopluIslem({ open, onClose, subeId, dil, yerel, currency, kesir,
           <div className="flex flex-col gap-2" role="status" data-toplu-sonuc={sonuc.uygulanan}>
             <p className="text-base font-semibold text-ink">{sonuc.uygulanan > 0 ? m.uygulandi(sonuc.uygulanan) : m.degisenYok}</p>
             {sonuc.uygulanan > 0 && FIYAT_ISLEMLERI.has(tur) ? <p className="text-sm text-ink-mute">{m.kasayaSuresi}</p> : null}
+            {etiket && sonuc.kimlikler?.length ? (
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2" data-toplu-etiket="">
+                <p className="min-w-0 text-sm text-ink-mute">{etiketMetinleri(dil).yazici}</p>
+                <EtiketDugmesi subeId={subeId} dil={dil} yerel={yerel} hedef={{ ids: sonuc.kimlikler }} ad={etiketMetinleri(dil).a4} />
+              </div>
+            ) : null}
             <AtlananListesi atlanan={sonuc.atlanan} dil={dil} />
             {sonuc.degisenler.length ? <Uyari ton="warn">{m.degisenler(sonuc.degisenler.join(", "))}</Uyari> : null}
           </div>

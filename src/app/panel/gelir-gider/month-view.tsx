@@ -19,6 +19,7 @@ import type { PnlCell, PnlRowDef } from "@/lib/calc/engine";
 import type { Role } from "@/lib/constants";
 import { monthKasa } from "@/lib/asilpos/kasa";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
+import { denemeHatasi } from "@/lib/uyari/cumle";
 import { cn } from "@/lib/utils";
 
 import { CELL_NOTE_MAX, noteSaveEffect, openDaysError, planCellEdit, planCellRestore, sectionTotalKey, shiftMonth, type CellEditPlan, type CellField } from "./cell-rules";
@@ -544,7 +545,7 @@ function CellSheet({
     const err = await onSave(p);
     setBusy(false);
     if (err) {
-      setError(err);
+      setError(denemeHatasi(err));
       toast.error(err);
       return;
     }

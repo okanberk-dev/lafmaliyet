@@ -453,7 +453,7 @@ export function StaffEditor({
   async function saveRates() {
     if (!check.ok) {
       setRatesOpen(true);
-      return toast.error(check.formError ?? Object.values(check.errors)[0] ?? soz.oranlariKontrolEdin);
+      return toast.error(check.formError ?? Object.values(check.errors)[0] ?? soz.oranlariKontrolEdin); // uyari-kodsuz: form
     }
     setRatesBusy(true);
     const res = await tryAction(() =>
@@ -1258,7 +1258,7 @@ function StaffDialog({
     if (!name.trim()) return nameRef.current?.focus();
     if (netValue === null || extValue === null || dailyValue === null || netError || extError || dailyError) return netRef.current?.focus();
     // Şube "Tümü"de boş başlar (şube kapsamı C P2-12): seçilmeden kaydedilmez
-    if (!branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById("st-sube")?.focus());
+    if (!branch) return void (toast.error(cozHata(BRANCH_REQUIRED, dil)), document.getElementById("st-sube")?.focus()); // uyari-kodsuz: form
     setBusy(true);
     const self = {
       id: row?.id ?? null,

@@ -86,6 +86,8 @@ export interface BolumSayimiMetinleri {
     sayilmadi: string;
     yanitlayin: string;
     yenidenBekliyor: string;
+    /** Bitirmek iki adımdır: ilki yazıldı, ikincisi düştü (uyarının önüne yazılır) */
+    yanitlarYazildi: string;
   };
   onay: {
     aciklama: string;
@@ -145,6 +147,8 @@ export interface BolumSayimiMetinleri {
       oradaSay: (ad: string) => string;
       isaret: (n: number) => string;
       sorAciklama: string;
+      /** Sayım okutmaya açıldı, ardından bölüm eklenemedi (bildirimin başlığı) */
+      acildiEklenemedi: string;
     };
     satirlar: {
       baslik: string;
@@ -177,7 +181,6 @@ export interface BolumSayimiMetinleri {
     cikarilan: { baslik: (n: number) => string; aciklama: string; geriAl: string; geriAlAd: (ad: string) => string };
     engel: { yeniden: string; bulunamayan: string; kalan: string };
     isaretleyin: string;
-    islemHatasi: string;
     pencere: {
       yerlesen: (urun: number, adet: number) => string;
       fark: (eksik: number, fazla: number) => string;
@@ -247,6 +250,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
       sayilmadi: "Sayılmadı",
       yanitlayin: "Bitirmek için okutma olmayan her bölümü yanıtlayın",
       yenidenBekliyor: "Baştan sayılacak ürünleri yeniden okutun ya da hiçbirinde olmadığını söyleyin",
+      yanitlarYazildi: "Bölüm yanıtları kaydedildi, sayım bitirilirken sorun çıktı",
     },
     onay: {
       aciklama: "Yalnız sayılan bölümler değişir. Bölümü yazılmamış ürün önce sayıldığı bölüme yerleşir, deponun toplamı ancak artan ya da eksik çıkan kadar değişir",
@@ -302,6 +306,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         oradaSay: (ad) => `${ad} bölümünde de say`,
         isaret: (n) => (n === 1 ? "Baktım: bu üründe artış gerçek" : `Baktım: bu ${tr(n)} üründe artış gerçek`),
         sorAciklama: "Sayım yeniden okutmaya açılır, şimdiye kadarki okutmalar kalır. O bölümdeki malı da okutup sayımı yeniden bitirin",
+        acildiEklenemedi: "Sayım yeniden okutmaya açıldı, bölüm eklenirken sorun çıktı",
       },
       satirlar: {
         baslik: "Ürünler",
@@ -338,7 +343,6 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
       cikarilan: { baslik: (n) => `Sayımdan çıkarılan ${tr(n)} ürün`, aciklama: "Stokları ve bölümleri değişmez", geriAl: "Sayıma geri al", geriAlAd: (ad) => `${ad}: sayıma geri al` },
       engel: { yeniden: "Önce baştan sayılacak ürünler için bir yol seçin", bulunamayan: "Bulunamayan ürünler için seçim yapın", kalan: "Bölümsüz'de kalanlar için seçim yapın" },
       isaretleyin: "Onaylamak için kutuları işaretleyin",
-      islemHatasi: "Bağlantı kurulamadı, yeniden deneyin",
       pencere: {
         yerlesen: (u, n) => `${tr(u)} ürünün ${tr(n)} adedi Bölümsüz'den sayıldığı bölüme yerleşir`,
         fark: (e, f) => `Deponun toplamından ${tr(e)} adet düşer, ${tr(f)} adet eklenir`,
@@ -406,6 +410,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
       sayilmadi: "Not counted",
       yanitlayin: "To finish, answer for every section without scans",
       yenidenBekliyor: "Scan the products that must be counted again, or say they weren't found in any section",
+      yanitlarYazildi: "The section answers were saved; something failed while finishing the count",
     },
     onay: {
       aciklama: "Only the counted sections change. Stock without a section is first placed in the section where it was counted, so the stockroom total only changes by what is really extra or missing",
@@ -461,6 +466,7 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
         oradaSay: (ad) => `Count in ${ad} too`,
         isaret: (n) => (n === 1 ? "I checked: the increase for this product is real" : `I checked: the increase for these ${en(n)} products is real`),
         sorAciklama: "The count opens for scanning again and the scans so far stay. Scan the goods in that section too, then finish the count again",
+        acildiEklenemedi: "The count is open for scanning again; something failed while adding the section",
       },
       satirlar: {
         baslik: "Products",
@@ -497,7 +503,6 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
       cikarilan: { baslik: (n) => `${urunler(n)} left out of the count`, aciklama: "Their stock and sections don't change", geriAl: "Put back in the count", geriAlAd: (ad) => `${ad}: put back in the count` },
       engel: { yeniden: "First choose what to do with the products to count again", bulunamayan: "Choose what to do with the products that weren't found", kalan: "Choose what to do with the stock left in No section" },
       isaretleyin: "Tick the boxes to approve",
-      islemHatasi: "Couldn't connect, try again",
       pencere: {
         yerlesen: (u, n) => `${adetler(n)} of ${urunler(u)} placed from No section into the section where ${n === 1 ? "it was" : "they were"} counted`,
         fark: (e, f) => `The stockroom total goes down by ${en(e)} and up by ${en(f)}`,

@@ -100,6 +100,8 @@ test("personel yalnız kendi ekranlarını açar; yol parçası sınırında eş
   // adres personelin yolu değil, proxy oturumdan önce Kasa raporu'nun kapalı günlerine yönlendirir
   assert.equal(canOpen("staff", "/panel/ozel-gunler"), false);
   assert.equal(retiredRedirect("/panel/ozel-gunler"), "/panel/kasa#kapali-gunler");
+  // Satış tahmini Kasım 2026'da kaldırıldı: eski yer imi "sayfa bulunamadı" yerine ana ekrana gider
+  assert.deepEqual(["/panel/tahmin", "/panel/tahmin/", "/panel/tahminler"].map(retiredRedirect), ["/panel", "/panel", null]);
   assert.ok(canOpen("staff", "/panel/kasa"));
   assert.ok(canOpen("staff", "/panel/yardim/personel"));
   assert.equal(canOpen("staff", "/panel/yardim"), false);
@@ -327,7 +329,7 @@ describe("müdür: şubesinin günlük işletmesi", () => {
     assert.match(zayi, /settingsHref: yabanci \? null : openableHref\(user\.role, "\/panel\/ayarlar#asilpos"\)/);
     const board = read("src/app/panel/zayi/waste-board.tsx");
     assert.doesNotMatch(board, /href="\/panel\/ayarlar/);
-    assert.match(board, /\{l\.unmatched && asilpos\.settingsHref \? \(/);
+    assert.match(board, /\{l\.unmatched && a\.settingsHref \? \(/);
     assert.ok(!sectionTabsFor("stok", "manager").some((t) => t.href === "/panel/tutarlilik"));
     assert.ok(sectionTabsFor("stok", "admin").some((t) => t.href === "/panel/tutarlilik"));
   });

@@ -540,7 +540,7 @@ export async function releaseBranchTill(input: z.input<typeof releaseInput>, con
     const me = await requireAnaAdmin("kasaSerbest");
     const d = releaseInput.parse(input);
     const db = getDb();
-    const [b] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1);
+    const [b] = await db.select({ id: s.branches.id, name: s.branches.name, kind: s.branches.kind, country: s.branches.country, businessType: s.branches.businessType }).from(s.branches).where(eq(s.branches.id, d.id)).limit(1);
     if (!b) throw new UserError(dilli(kasaHata, (m) => m.subeBulunamadi));
     if (b.kind !== "fiziksel") throw new UserError(dilli(subeIslemHata, (m) => m.kasa.yalnizFiziksel));
     if ((await loadKasaDurumu(b.id, db)).durum !== "kurulu") throw new UserError(dilli(subeIslemHata, (m) => m.kasa.kuruluDegil));
@@ -548,7 +548,7 @@ export async function releaseBranchTill(input: z.input<typeof releaseInput>, con
     await requireStepUp(me, confirm, `Kasayı serbest bırak: ${b.name}`, "AsilPOS"); // dil-sabit: işlem geçmişi
     const { iptal } = await releaseTill(db, { branchId: b.id, by: me.name });
     await logActivity(me, "Kasa serbest bırakıldı", `${b.name} · kasa anahtarı yenilendi${iptal ? ` · ${iptal} bekleyen kurulum bağlantısı iptal edildi` : ""}`, { branchId: b.id });
-    await mailReleased(me.email, b.name, me.email);
+    await mailReleased(me.email, b, me.email);
     refresh();
     return { id: b.id };
   });

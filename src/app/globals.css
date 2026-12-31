@@ -808,6 +808,21 @@ body {
     opacity: 1;
   }
 }
+/* Kodlu uyarı (docs/UYARILAR.md; uyari-eslikcisi.tsx): kapatılana kadar durur. Metni uzundur, "Kopyala" ve varsa "Yenile"
+   metni sıkıştırmasın diye kartın altına iner; kapatma düğmesi farede de hep görünür */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-kopyala]) {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-kopyala]) [data-content] {
+  flex-basis: calc(100% - 48px);
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-kopyala]) [data-button] ~ [data-button] {
+  margin-left: 0;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-kopyala]) [data-close-button] {
+  opacity: 1;
+}
 
 /* Karonun hareketi: kart kaydıktan sonra (sonner 400ms) karo belirir, işaret küçükten büyür ve çizilir. "Yükleniyor"
    kartı sonuca dönünce (data-laf-spun) karo beklemez, bir kez kabarır. */

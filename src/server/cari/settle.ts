@@ -139,7 +139,7 @@ export async function syncCardResolvers(db: DB | Tx) {
 }
 
 /** Kartın grubundaki faturaların kimlikleri (adı, diğer adları ve vergi noyla) */
-export async function cardInvoiceIds(tx: Tx, cardId: number): Promise<number[]> {
+export async function cardInvoiceIds(tx: DB | Tx, cardId: number): Promise<number[]> {
   const [resolve, rows] = await Promise.all([cardResolver(tx), tx.select({ id: s.invoices.id, supplier: s.invoices.supplier, tax: s.invoices.supplierTaxNumber }).from(s.invoices)]);
   return rows.filter((r) => resolve(r.supplier, r.tax) === cardId).map((r) => r.id);
 }

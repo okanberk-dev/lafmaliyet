@@ -17,7 +17,7 @@ import { ASILPOS_CASH_OUT_TEXT } from "@/lib/asilpos/cash-moves";
 import { addDays } from "@/lib/reminders";
 import { UserError } from "@/server/actions/util";
 import { KASA_AYRI_KEY, KASA_AYRI_LIMIT, loadKasaHandled } from "@/server/data/cari";
-import { schema as s } from "@/server/db";
+import { type DB, schema as s } from "@/server/db";
 import { kapsamKosulu } from "@/server/kapsam-kosulu";
 
 import { checkPast, deleteEntry, writePayment, type Actor, type Card, type PaymentResult } from "./entries";
@@ -67,7 +67,7 @@ export type KasaChoice = { action: "pesin" | "kapat"; cashOutId: number; seen: n
  * Kartın adlarıyla (adı, diğer adları) eşleşen, alım gününün ±3 günündeki işlenmemiş Kasa satırları: Teslim ve
  * Alışveriş (gider yazmış ya da yazmamış). Tutara bakılmaz (900 ile 905 aynı alım olabilir).
  */
-export async function kasaCheck(tx: Tx, card: Pick<Card, "name" | "aliases">, date: string): Promise<KasaFound[]> {
+export async function kasaCheck(tx: DB | Tx, card: Pick<Card, "name" | "aliases">, date: string): Promise<KasaFound[]> {
   const keys = [card.name, ...(Array.isArray(card.aliases) ? card.aliases : [])].map(supplierMatchKey).filter(Boolean);
   const from = addDays(date, -KASA_DEBT_DAYS);
   const to = addDays(date, KASA_DEBT_DAYS);

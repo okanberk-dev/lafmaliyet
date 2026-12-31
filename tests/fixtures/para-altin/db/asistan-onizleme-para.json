@@ -263,6 +263,15 @@
     {
      "label": "Nereye sayılır",
      "to": "En eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur"
+    },
+    {
+     "label": "Kapanacak (beklenen)",
+     "to": "24.11.2026 faturası 1.430,00 ₺",
+     "yalnizKart": true
+    },
+    {
+     "label": "Hesapta kalacak (beklenen)",
+     "to": "0,00 ₺"
     }
    ],
    "effects": [
@@ -826,6 +835,15 @@
     {
      "label": "Nereye sayılır",
      "to": "En eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur"
+    },
+    {
+     "label": "Kapanacak (beklenen)",
+     "to": "24.11.2026 faturası 1.430,00 ₺",
+     "yalnizKart": true
+    },
+    {
+     "label": "Hesapta kalacak (beklenen)",
+     "to": "0,00 ₺"
     }
    ],
    "effects": [
@@ -1351,6 +1369,15 @@
     {
      "label": "Nereye sayılır",
      "to": "En eski vadeli borçtan başlayarak açık kalemlere; artan hesapta durur"
+    },
+    {
+     "label": "Kapanacak (beklenen)",
+     "to": "24.11.2026 faturası 1.430,00 ₺",
+     "yalnizKart": true
+    },
+    {
+     "label": "Hesapta kalacak (beklenen)",
+     "to": "0,00 ₺"
     }
    ],
    "effects": [

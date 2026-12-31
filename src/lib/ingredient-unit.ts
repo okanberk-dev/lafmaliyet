@@ -1,3 +1,4 @@
+import type { Dil } from "@/lib/dil";
 import { num } from "@/lib/format";
 
 import type { Unit } from "@/lib/calc/types";
@@ -32,8 +33,16 @@ export interface UnitDeps {
 }
 
 /** Birim `from` → `to` değişirken söylenecekler (bağlı yoksa boş) */
-export function unitChangeNotes(from: Unit, to: Unit, deps: UnitDeps): string[] {
+export function unitChangeNotes(from: Unit, to: Unit, deps: UnitDeps, dil: Dil = "tr"): string[] {
   if (from === to) return [];
+  if (dil === "en")
+    return [
+      ...(deps.links
+        ? [`${deps.links} Paraşüt ${deps.links === 1 ? "product is" : "products are"} linked to this ingredient with a factor in “${from}”. Enter the factor again in “${to}” under Paraşüt › Product → ingredient links; otherwise quantities and unit prices from invoices will be wrong.`]
+        : []),
+      ...(deps.thresholds ? [`${deps.thresholds === 1 ? "1 branch has its low stock level" : `${deps.thresholds} branches have their low stock level`} in “${from}”; enter it again in “${to}” under Estimated stock.`] : []),
+      ...(deps.recentWaste ? [`${deps.recentWaste} waste or treat ${deps.recentWaste === 1 ? "record" : "records"} from the last ${UNIT_WASTE_DAYS} days used “${from}”; they are now read in the new unit, so correct them under Waste & treats if needed.`] : []),
+    ];
   const out: string[] = [];
   if (deps.links)
     out.push(
@@ -46,6 +55,7 @@ export function unitChangeNotes(from: Unit, to: Unit, deps: UnitDeps): string[] 
 }
 
 /** Ölçü ailesi değişirken onay kutusunun ve sunucunun reddinin metni */
-export function unitConfirmText(from: Unit, to: Unit): string {
+export function unitConfirmText(from: Unit, to: Unit, dil: Dil = "tr"): string {
+  if (dil === "en") return `The unit changes from ${from} to ${to}: a ${FAMILY[to] === "tane" ? "weighed ingredient becomes a counted" : "counted ingredient becomes a weighed"} one, and old quantities are not converted automatically.`;
   return `Birim ${from} → ${to} değişiyor: ${FAMILY[to] === "tane" ? "tartılan malzeme sayılan" : "sayılan malzeme tartılan"} olur, eski miktarlar kendiliğinden çevrilmez.`;
 }

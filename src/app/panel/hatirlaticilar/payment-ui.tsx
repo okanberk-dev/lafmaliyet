@@ -23,7 +23,7 @@ import { toast } from "sonner";
 
 import { EASE_OUT } from "@/components/akmanos/lib/motion-ease";
 import { useBicim, useDil, useMetin } from "@/components/dil/dil-saglayici";
-import { toastUnreachable, tryAction } from "@/components/ui/action-error";
+import { adim, toastUnreachable, tryAction } from "@/components/ui/action-error";
 import { DotList } from "@/components/ui/misc";
 import { useCalmMotion } from "@/components/ui/motion";
 import { TONE_ICON } from "@/components/ui/notice";
@@ -172,7 +172,8 @@ export { itemKey };
 
 type Result = { ok: true } | { ok: false; error: string };
 
-function undo(run: () => Promise<Result>, dil: Dil = "tr", done = odemeKartiMetin(dil).geriAlindi) {
+/** `run` boş dönerse adımlarından biri düştü ve bildirimini kendisi gösterdi (adim) */
+function undo(run: () => Promise<Result | undefined>, dil: Dil = "tr", done = odemeKartiMetin(dil).geriAlindi) {
   return {
     label: odemeKartiMetin(dil).geriAl,
     onClick: () =>
@@ -254,14 +255,9 @@ export function usePaymentActions(hide: (key: string) => void) {
             // "Düzelt": tedarikçinin Hesap hareketleri (ödemenin günü ve şekli orada değişir)
             ...(fix ? { cancel: { label: m.duzelt, onClick: () => window.location.assign(fix) } } : {}),
             action: undo(async () => {
-              if (paymentId) {
-                const d = await deleteSupplierEntry({ id: paymentId });
-                if (!d.ok) return d;
-              }
-              if (creditAllocationIds.length) {
-                const a = await removeAllocations({ allocationIds: creditAllocationIds });
-                if (!a.ok) return a;
-              }
+              // İki eylem: ikincisi düşerse ödeme silinmiştir, bildirim onu da söyler
+              if (paymentId && !(await adim(() => deleteSupplierEntry({ id: paymentId })))) return undefined;
+              if (creditAllocationIds.length && !(await adim(() => removeAllocations({ allocationIds: creditAllocationIds }), paymentId ? m.odemeSilindiSayilanda : null))) return undefined;
               return { ok: true as const };
             }, dil, m.odemeGeriAlindi),
           });

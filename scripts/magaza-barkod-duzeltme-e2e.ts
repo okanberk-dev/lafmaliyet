@@ -365,7 +365,9 @@ async function main() {
       await s.route(`**/panel/magaza/mal-kabul/${belge}`, (r) => void (r.request().method() === "POST" ? r.fetch().then(() => r.abort()) : r.continue()));
       await s.click("[data-barkod-duzelt-onay]");
       await s.waitForSelector("[data-barkod-duzelt-hata]");
-      denetle(/No reply/.test(await metinOf(s, "[data-barkod-duzelt-hata]")) && (await adetler(belge))[m.dogru] === 10, "yazıldı ama yanıt gelmedi: pencere yeniden denemeyi söylüyor");
+      denetle(/No reply.*\(P-202\)/.test(await metinOf(s, "[data-barkod-duzelt-hata]")) && (await varMi(s, "[data-barkod-duzelt-hata] [data-kopyala]")) && (await adetler(belge))[m.dogru] === 10, "yazıldı ama yanıt gelmedi: pencere yeniden denemeyi söylüyor, uyarı kodu ve Kopyala var");
+      await duzen(s, "Yanıtsız düzeltme en 390", "dialog[open]", true);
+      await ekran(s, "yanitsiz-en-390");
       await s.unroute(`**/panel/magaza/mal-kabul/${belge}`);
       await s.click("[data-barkod-duzelt-onay]");
       await s.waitForSelector("[data-barkod-duzeltme-notu]");

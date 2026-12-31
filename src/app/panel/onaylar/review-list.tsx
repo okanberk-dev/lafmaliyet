@@ -456,7 +456,7 @@ function NewProductCard({
       document.getElementById(priceId)?.focus();
       return;
     }
-    if (taken) return void toast.error(taken);
+    if (taken) return void toast.error(taken); // uyari-kodsuz: form
     if (pickBranches && !branches.length) {
       setBranchError(m.hangiSubedeSatilacaginiSecin);
       document.getElementById(`yeni-sube-${item.id}-${env.branches[0].id}`)?.focus();

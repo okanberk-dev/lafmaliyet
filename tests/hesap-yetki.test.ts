@@ -232,7 +232,8 @@ test("sızıntı betiği, sahte panele karşı: Stok sayımı'nın yönlendirme 
   assert.ok(dirty.failures.some((f) => f.startsWith("/panel/sayim → /panel/sayim?ay=2026-11 (HTML): yasak anahtar unitCost")), dirty.failures.join("\n"));
   assert.ok(dirty.failures.some((f) => f.startsWith("/api/canli: yasak anahtar ya da tutar totalMinor")));
   assert.ok(dirty.seen.includes("/panel/kontrol/7"), "kontrol listesinin bağlantısı");
-  assert.ok(!dirty.seen.includes("/panel/tahmin"));
+  // Kaldırılan Tahmin'in eski adresi de yönlenir (panelin ekranı değil, eski yer imi)
+  assert.ok(dirty.seen.includes("/panel/tahmin") && !dirty.failures.some((f) => f.startsWith("/panel/tahmin")), "eski Tahmin adresi yönlendi");
   assert.ok(dirty.seen.includes("/panel/karaoke/doluluk") && dirty.seen.includes("RSC /panel/karaoke/doluluk"));
   // Kaldırılan Mutabakat'ın eski adresi Gelir-gider'e notla yönlenmeli (28 Kasım 2026); Bugün'e düşmesi hatadır
   assert.ok(dirty.seen.includes("/panel/mutabakat") && dirty.seen.includes("/panel/mutabakat/eski-alt-sayfa"), "eski adres ve alt sayfası denendi");

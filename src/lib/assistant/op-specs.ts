@@ -75,6 +75,29 @@ const KASA_SATIRI_BUL = {
   sube: zSube,
 };
 const zGiderKategorisi = zName("Kategori").describe("Aylık harcamalar kategorisinin adı");
+/** Tedarikçinin faturasız alımını (hesabındaki borç) bulan alanlar; birden çok alım uyarsa sunucu sorar */
+const ALIM_BUL = {
+  tedarikci: zName("Tedarikçi adı"),
+  alim: zName("Alım").optional().describe("Ne alındığı"),
+  alimGunu: zDay.optional(),
+  tutar: zTutarBul("Alımı bulmak için tutarı"),
+};
+/** Ürün, hammadde ve fiyat önerisi kartlarının ortak alanları (T25): kartta ve gruplu araçta aynı kural */
+const zUrunBoysuz = zName("Ürün adı").describe("Ürünün adı (boysuz)");
+const zHammadde = zName("Hammadde adı");
+const zKisa = (en: number) => z.string().trim().min(1).max(en);
+const HAMMADDE_BILGI = {
+  ad: zName("Hammadde adı").max(120).optional().describe("Yeni adı"),
+  kategori: zKisa(60).optional(),
+  tedarikci: zKisa(120).optional(),
+  paketAciklamasi: zKisa(160).optional(),
+  sayimGrubu: zKisa(80).optional(),
+  aciklama: zKisa(1000).optional().describe("Hammaddenin notu"),
+};
+/** Bekleyen ya da karara bağlanmış fiyat önerisini bulan alanlar; birden çok öneri uyarsa sunucu sorar */
+const ONERI_BUL = { hammadde: zHammadde, faturaNo: z.string().trim().min(1).max(60).optional().describe("Önerinin geldiği faturanın numarası") };
+
+const zAdayFaturaNo = z.string().trim().min(1).max(60).describe("Aday faturanın numarası");
 
 export const OP_INPUTS = {
   urun_tukendi_yap: z.object({ urun: zName("Ürün adı").describe("Menüdeki ürünün adı (boysuz, ör. 'Ice Latte'); bir kalemin M ve L boyu birlikte kapanır"), not: zNote }).strict(),
@@ -374,6 +397,70 @@ export const OP_INPUTS = {
   fatura_kontrol_edildi: z.object({ ...FATURA_BUL, not: zNote }).strict(),
   kasadan_alim_gidere_yaz: z.object({ ...KASA_SATIRI_BUL, kategori: zGiderKategorisi, not: zNote }).strict(),
   kasadan_alim_listeden_cikar: z.object({ ...KASA_SATIRI_BUL, not: zNote }).strict(),
+  tedarikci_borcu_ekle: z
+    .object({
+      tedarikci: zName("Tedarikçi adı"),
+      tutar: zMoney("Tutar").positive("Tutar sıfırdan büyük olmalı").describe("KDV dahil"),
+      alimGunu: zDay.describe("Bu ayın bir günü, en çok bugün"),
+      neAlindi: z.string().trim().min(2).max(200),
+      gider: z.enum(["faturasi_gelecek", "gidere_yaz"]).describe("faturasi_gelecek: gider faturayla yazılır; gidere_yaz: faturası olmayacak, Aylık harcamalar'a yaz (kategori gerekir). Kullanıcı söylemediyse sor"),
+      kategori: zGiderKategorisi.optional(),
+      sube: z.string().trim().min(2).max(40).optional().describe("Giderin şubesi ya da 'işletme geneli' (yalnız gidere_yaz)"),
+      vade: zDay.optional(),
+      aciklama: z.string().trim().max(500).optional(),
+      not: zNote,
+    })
+    .strict(),
+  faturasiz_alim_odendi: z.object({ ...ALIM_BUL, not: zNote }).strict(),
+  faturasiz_alim_ertele: z.object({ ...ALIM_BUL, sure: zSure, not: zNote }).strict(),
+  faturasiz_alim_vadesi: z.object({ ...ALIM_BUL, vade: zVade, not: zNote }).strict(),
+  faturasiz_alim_bekle: z.object({ ...ALIM_BUL, not: zNote }).strict(),
+  aday_fatura_ayri_alim: z.object({ ...ALIM_BUL, faturaNo: zAdayFaturaNo, not: zNote }).strict(),
+  kasa_satiri_ayri_tut: z.object({ ...KASA_SATIRI_BUL, not: zNote }).strict(),
+  urun_kapali_tut: z.object({ urun: zUrunBoysuz, not: zNote }).strict(),
+  zam_uyarisini_kapat: z.object({ urun: zUrunBoysuz, boy: zSize.optional(), not: zNote }).strict(),
+  urun_ac: z
+    .object({
+      ad: zName("Ürün adı").max(120),
+      boy: zSize.describe("Tek boysa Tek"),
+      kategori: zName("Kategori").describe("Var olan ürün kategorisinin adı"),
+      fiyat: zMoney("Fiyat").positive("Fiyat sıfırdan büyük olmalı").describe("KDV dahil satış fiyatı (₺)"),
+      kopyalanacakUrun: zName("Ürün adı").optional().describe("Reçetesi kopyalanacak ürün (yalnız kullanıcı isterse)"),
+      kopyalanacakBoy: zSize.optional(),
+      sube: zSube,
+      not: zNote,
+    })
+    .strict(),
+  hammadde_tahmini: z.object({ hammadde: zHammadde, tahmini: z.boolean().describe("Fiyatı tahmini mi"), not: zNote }).strict(),
+  hammadde_aktiflik: z.object({ hammadde: zHammadde, aktif: z.boolean().describe("true: yeniden kullanılsın; false: pasif"), not: zNote }).strict(),
+  hammadde_bilgisi_duzenle: z.object({ hammadde: zHammadde, ...HAMMADDE_BILGI, not: zNote }).strict(),
+  hammadde_ac: z
+    .object({
+      ad: zName("Hammadde adı").max(120),
+      kategori: zKisa(60).describe("Var olan hammadde kategorisinin adı"),
+      birim: z.enum(["gr", "ml", "adet", "dilim"]).describe("Reçete birimi; kullanıcı söylemediyse sor"),
+      paketIcerigi: z.number().positive().max(100_000_000).describe("Paketin içeriği, reçete biriminde (1 kg → 1000 gr)"),
+      paketFiyati: zMoney("Paket fiyatı").min(0).describe("Paketin KDV hariç fiyatı (₺)"),
+      tahmini: z.boolean().describe("Fiyat tahminse true, faturadan ya da kesinse false"),
+      sayimda: z.boolean().describe("Aylık stok sayımına girsin mi; kullanıcı söylemediyse sor"),
+      sayimGrubu: zKisa(80).optional(),
+      tedarikci: zKisa(120).optional(),
+      paketAciklamasi: zKisa(160).optional(),
+      not: zNote,
+    })
+    .strict(),
+  fiyat_onerisini_onayla: z.object({ ...ONERI_BUL, not: zNote }).strict(),
+  fiyat_onerisini_reddet: z
+    .object({
+      ...ONERI_BUL,
+      guncellemeKapansin: z.boolean().optional().describe("Bu Paraşüt ürünü bir daha fiyat önermesin (yalnız kullanıcı açıkça isterse true)"),
+      neden: zKisa(200).optional(),
+      not: zNote,
+    })
+    .strict(),
+  fiyat_kararini_geri_al: z.object({ ...ONERI_BUL, not: zNote }).strict(),
+  fatura_okut: z.object({ ...ONERI_BUL, yeniden: z.boolean().optional().describe("Okunmuş fatura yeniden okunsun (yalnız kullanıcı isterse)"), not: zNote }).strict(),
+  parasut_hammadde_degil: z.object({ urun: zName("Paraşüt ürün adı").describe("parasut_bekleyenler'deki kalem adı"), not: zNote }).strict(),
 } as const;
 
 export type OpName = keyof typeof OP_INPUTS;
@@ -567,6 +654,50 @@ export const OP_SPECS: readonly OpSpec[] = [
   { name: "fatura_kontrol_edildi", label: "Fatura kontrol kartı", title: "Kontrol bekleyen faturayı kontrol edildi say", description: "Kategorisi doğru olan, kontrol bekleyen tek faturayı kontrol edildi yapar." },
   { name: "kasadan_alim_gidere_yaz", label: "Kasadan alım kartı", title: "Faturası gelmeyecek kasadan alımı Aylık harcamalar'a yaz", description: "Kasadan ödenmiş, faturası beklenen tek alımı Aylık harcamalar'a gider yazar." },
   { name: "kasadan_alim_listeden_cikar", label: "Kasadan alım kartı", title: "Kasadan alımı fatura bekleyenler listesinden çıkar", description: "Kasadan ödenmiş, faturası beklenen tek alımı listeden çıkarır; gelir-gidere hiçbir şey yazılmaz." },
+  {
+    name: "tedarikci_borcu_ekle",
+    label: "Tedarikçi borcu kartı",
+    title: "Tedarikçinin hesabına faturasız alım (borç) ekle",
+    description: "Kartı olan tedarikçiden faturasız ya da faturası sonra gelecek, henüz ödenmemiş alımı hesabına borç yazar. Kasadan ödendiyse, faturası girildiyse ya da eski aya aitse bunu kullanma.",
+  },
+  {
+    name: "faturasiz_alim_odendi",
+    label: "Faturasız alım kartı",
+    title: "Tedarikçinin faturasız alımını ödendi yap",
+    description: "Tedarikçinin hesabındaki faturasız alımın kalanını ödendi yazar: önce hesaptaki para sayılır, kalan için bugünkü tarihle ödeme kaydı açılır. Banka ödemesi yapmaz. Faturası gelmiş alım için fatura_odendi.",
+  },
+  { name: "faturasiz_alim_ertele", label: "Faturasız alım vadesi kartı", title: "Faturasız alımın vadesini bir hafta ya da bir ay ertele", description: "Ödenmemiş faturasız alımın vadesini ileri alır." },
+  { name: "faturasiz_alim_vadesi", label: "Faturasız alım vadesi kartı", title: "Faturasız alımın vade gününü yaz", description: "Ödenmemiş faturasız alımın vadesini söylenen güne yazar; vadeyi kaldırmaz." },
+  { name: "faturasiz_alim_bekle", label: "Gelmeyen fatura kartı", title: "Gelmeyen fatura uyarısını 45 gün ertele", description: "Faturası 45 gündür gelmeyen alımın uyarısını 45 gün ileri alır; borç değişmez." },
+  { name: "aday_fatura_ayri_alim", label: "Aday fatura kartı", title: "Aday faturayı bu alımın faturası sayma", description: "Alımın faturası olabilir diye önerilen faturanın başka bir alıma ait olduğunu yazar." },
+  { name: "kasa_satiri_ayri_tut", label: "Kasa satırı kartı", title: "Kasa satırını tedarikçi hesabına işleme", description: "Tedarikçinin adıyla eşleşen kasa satırının hesaba ödeme sayılmayacağını yazar." },
+  { name: "urun_kapali_tut", label: "Kapalı tutma kartı", title: "Ürünü kapalı tut (satışa yalnız yönetici açar)", description: "Ürünü sitede ve kasada kapatır; personel yeniden satışa açamaz." },
+  { name: "zam_uyarisini_kapat", label: "Zam uyarısı kartı", title: "Zam uyarısını kapat: fiyat böyle kalsın", description: "Maliyeti artan ürünün uyarısını bugünkü maliyetle kapatır; maliyet yeniden artarsa uyarı döner." },
+  {
+    name: "urun_ac",
+    label: "Yeni ürün kartı",
+    title: "Yeni ürün aç",
+    description: "Ürünler'e tek ürün, tek boy açar; istenirse var olan ürünün reçetesini kopyalar. laffogato.net'e bağlamaz. Fiyatı, boyu ya da kategorisi söylenmediyse sor.",
+  },
+  { name: "hammadde_tahmini", label: "Hammadde kartı", title: "Hammaddenin tahmini fiyat işareti", description: "Hammaddenin fiyatını tahmini işaretler ya da işareti kaldırır; fiyat değişmez." },
+  { name: "hammadde_aktiflik", label: "Hammadde kartı", title: "Hammaddeyi pasif ya da aktif yap", description: "Kullanılmayan hammaddeyi listelerden ve sayımdan düşürür ya da geri getirir." },
+  { name: "hammadde_bilgisi_duzenle", label: "Hammadde kartı", title: "Hammaddenin adını, kategorisini, tedarikçisini düzelt", description: "Hammaddenin yazılı bilgilerini değiştirir; fiyat, birim ve paket içeriği aynı kalır." },
+  {
+    name: "hammadde_ac",
+    label: "Yeni hammadde kartı",
+    title: "Yeni hammadde aç",
+    description: "Hammaddeler'e tek hammadde açar. Birimi, paket içeriği, fiyatı ya da sayıma girip girmeyeceği söylenmediyse sor, kendin seçme. Su ve buz ekrandan.",
+  },
+  { name: "fiyat_onerisini_onayla", label: "Fiyat önerisi kartı", title: "Bekleyen fiyat önerisini onayla", description: "Faturadan gelen yeni birim fiyatı hammaddeye yazar; alınan miktarlar yeniden hesaplanır." },
+  { name: "fiyat_onerisini_reddet", label: "Fiyat önerisi kartı", title: "Bekleyen fiyat önerisini reddet", description: "Faturadan gelen fiyatı uygulamaz; hammaddenin fiyatı aynı kalır." },
+  { name: "fiyat_kararini_geri_al", label: "Fiyat önerisi kartı", title: "Fiyat kararını geri al", description: "Son üç günde onaylanan ya da reddedilen öneriyi yeniden onay bekler yapar." },
+  { name: "fatura_okut", label: "Fatura okuma kartı", title: "Fiyat önerisinin faturasını okut", description: "Önerinin faturasını yapay zekâya okutur (koli mi, adet mi); günlük okuma sınırından düşer, fiyat yazmaz." },
+  {
+    name: "parasut_hammadde_degil",
+    label: "Paraşüt ürünü kartı",
+    title: "Paraşüt ürününü hammadde değil diye işaretle",
+    description: "Faturada gelen, hammaddeye bağlı olmayan ürünü bekleyenlerden çıkarır. Fatura ve gider değişmez.",
+  },
 ];
 
 export const OP_NAMES = OP_SPECS.map((s) => s.name);
@@ -627,18 +758,89 @@ export const OP_GRUPLARI = {
   kasa_satiri_islemi: {
     title: "Faturası beklenen kasadan alım",
     label: "Kasadan alım kartı",
-    description: "Kasadan ödenmiş, belgesi fatura ya da e-Arşiv olan ve faturası panele gelmemiş alım (kasadan_cikanlar › faturasiGelmeyen sayısı). Yeni kasa satırı açmaz.",
+    description:
+      "Kasadan ödenmiş, belgesi fatura ya da e-Arşiv olan ve faturası panele gelmemiş alım (kasadan_cikanlar › faturasiGelmeyen sayısı); ayri_tut ise tedarikçi adıyla eşleşen, hesabına işlenmemiş kasa satırı. Yeni kasa satırı açmaz.",
     input: z
       .object({
         is: z
-          .enum(["gidere_yaz", "listeden_cikar"])
-          .describe("gidere_yaz: faturası gelmeyecek, Aylık harcamalar'a yaz (kategori gerekir); listeden_cikar: faturası başka adla girildi ya da kafenin gideri değil"),
+          .enum(["gidere_yaz", "listeden_cikar", "ayri_tut"])
+          .describe(
+            "gidere_yaz: faturası gelmeyecek, Aylık harcamalar'a yaz (kategori gerekir); listeden_cikar: faturası başka adla girildi ya da kafenin gideri değil; ayri_tut: tedarikçinin hesabına ödeme sayılmasın",
+          ),
         ...KASA_SATIRI_BUL,
         kategori: zGiderKategorisi.optional().describe("Aylık harcamalar kategorisinin adı (yalnız gidere_yaz)"),
         not: zNote,
       })
       .strict(),
-    isler: { gidere_yaz: "kasadan_alim_gidere_yaz", listeden_cikar: "kasadan_alim_listeden_cikar" },
+    isler: { gidere_yaz: "kasadan_alim_gidere_yaz", listeden_cikar: "kasadan_alim_listeden_cikar", ayri_tut: "kasa_satiri_ayri_tut" },
+  },
+  faturasiz_alim_islemi: {
+    title: "Tedarikçinin faturasız alımı",
+    label: "Faturasız alım kartı",
+    description:
+      "Tedarikçinin hesabındaki tek faturasız alımın vadesini ya da faturasının beklenmesini değiştirir. Birden çok alım uyarsa ne alındığını, gününü ya da tutarını ver. Ödendi için faturasiz_alim_odendi; faturayı alıma bağlamak, düzeltmek ve silmek ekrandan.",
+    input: z
+      .object({
+        is: z
+          .enum(["ertele", "vade", "bekle", "ayri_alim"])
+          .describe("ertele: vadesi sure kadar ileri; vade: vadesi söylenen gün; bekle: 45 gündür gelmeyen faturanın uyarısı 45 gün ertelenir; ayri_alim: önerilen faturaNo bu alımın faturası değil"),
+        ...ALIM_BUL,
+        sure: zSure.optional(),
+        vade: zVade.optional(),
+        faturaNo: zAdayFaturaNo.optional(),
+        not: zNote,
+      })
+      .strict(),
+    isler: { ertele: "faturasiz_alim_ertele", vade: "faturasiz_alim_vadesi", bekle: "faturasiz_alim_bekle", ayri_alim: "aday_fatura_ayri_alim" },
+  },
+  urun_islemi: {
+    title: "Ürünü kapalı tut ya da zam uyarısını kapat",
+    label: "Ürün kartı",
+    description: "Tek ürünün satışını ya da zam uyarısını değiştirir. Ürün bittiyse bunu değil urun_tukendi_yap'ı kullan (personel yeniden açabilir).",
+    input: z
+      .object({
+        is: z.enum(["kapali_tut", "zam_uyarisini_kapat"]).describe("kapali_tut: satışa yalnız yönetici açabilsin; zam_uyarisini_kapat: maliyeti arttı ama fiyatı böyle kalsın"),
+        urun: zUrunBoysuz,
+        boy: zSize.optional().describe("Yalnız zam_uyarisini_kapat"),
+        not: zNote,
+      })
+      .strict(),
+    isler: { kapali_tut: "urun_kapali_tut", zam_uyarisini_kapat: "zam_uyarisini_kapat" },
+  },
+  hammadde_islemi: {
+    title: "Hammaddenin işareti ya da bilgileri",
+    label: "Hammadde kartı",
+    description:
+      "Var olan tek hammaddenin tahmini işaretini, aktifliğini ya da yazılı bilgilerini değiştirir. Fiyat için hammadde_fiyati_degistir; birim, paket içeriği, sayım birimi ve silmek ekrandan.",
+    input: z
+      .object({
+        is: z.enum(["tahmini", "aktiflik", "bilgi"]).describe("tahmini: tahmini ile; aktiflik: aktif ile; bilgi: değişecek alanlarla"),
+        hammadde: zHammadde,
+        tahmini: z.boolean().optional(),
+        aktif: z.boolean().optional(),
+        ...HAMMADDE_BILGI,
+        not: zNote,
+      })
+      .strict(),
+    isler: { tahmini: "hammadde_tahmini", aktiflik: "hammadde_aktiflik", bilgi: "hammadde_bilgisi_duzenle" },
+  },
+  fiyat_onerisi_islemi: {
+    title: "Faturadan gelen fiyat önerisi",
+    label: "Fiyat önerisi kartı",
+    description: "Hammaddeler › Onay bekleyen fiyatlar'daki tek öneriyi karara bağlar ya da faturasını okutur. Birden çok öneri uyarsa fatura numarasını ver. Çarpanı değiştirmek ve toplu onay ekrandan.",
+    input: z
+      .object({
+        is: z
+          .enum(["onayla", "reddet", "karari_geri_al", "faturayi_okut"])
+          .describe("onayla: fiyatı yaz; reddet: uygulama; karari_geri_al: son üç günün kararını geri al; faturayi_okut: koli mi adet mi baksın (günlük sınırdan düşer)"),
+        ...ONERI_BUL,
+        guncellemeKapansin: z.boolean().optional().describe("Yalnız reddet: bu ürün bir daha fiyat önermesin (kullanıcı açıkça isterse)"),
+        neden: zKisa(200).optional().describe("Yalnız reddet"),
+        yeniden: z.boolean().optional().describe("Yalnız faturayi_okut: yeniden okunsun"),
+        not: zNote,
+      })
+      .strict(),
+    isler: { onayla: "fiyat_onerisini_onayla", reddet: "fiyat_onerisini_reddet", karari_geri_al: "fiyat_kararini_geri_al", faturayi_okut: "fatura_okut" },
   },
 } as const satisfies Record<string, OpGrubu>;
 
@@ -732,5 +934,5 @@ export const PLAN_SPEC = {
   label: "Çok adımlı plan kartı",
   title: "Birden çok işlemi tek kartta sırayla yap",
   description:
-    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; tek Onayla adımları sırayla uygular, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
+    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; tek Onayla adımları sırayla uygular, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
 } as const;

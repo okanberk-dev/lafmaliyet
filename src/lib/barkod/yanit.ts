@@ -1,14 +1,15 @@
 /**
  * Ekranın okutmaya yanıtı (telefonla okutma; docs/BARKOD.md › Kamerayla okutma). Okutma kutusu ve kamera düğmesi okutmayı
- * ekrana verir (`onOkut`); ekran ne yaptığını döndürür, kamera penceresi sesi ve cümleyi buna göre seçer:
+ * ekrana verir (`onOkut`); ekran ne yaptığını döndürür. Ses her okutmada (el terminali, okuyucu, elle, kamera) buna göre
+ * seçilir, cümleyi ve eylemleri kamera penceresi gösterir (öbürlerinde ekranın kendi uyarısı görünür):
  *
  * - `kabul`: yazıldı ya da bulundu; başarı sesi. `ad` ve `ayrinti` pencerenin sonuç satırında.
  * - `uyari`: yazıldı ama dikkat ister (ör. katalogda olmayan barkod sayıldı); hata sesi ve ekranın cümlesi.
  * - `ret`: yazılmadı ya da bulunamadı; hata sesi, ekranın cümlesi ve isteğe bağlı eylemler ("Yeniden okut", "Ürün ekle").
  *
  * Bugünkü sözleşme sürer: metin döndüren ekran reddetmiştir, `null` ya da hiçbir şey döndüren kabul etmiştir. Ekran söz de
- * döndürebilir (ürünü sunucuda arayan Ürün bul ve Ürünler): kamera yanıt gelene kadar bekler. El terminali ve okuyucu yolu
- * dönüşü kullanmaz (ses ekrandan önce çalar; geri-bildirim.ts › sonucuBildir), sözü beklemez: ekran kendi hatasını yakalar.
+ * döndürebilir (ürünü sunucuda arayan Ürün bul ve Ürünler): kamera penceresi yanıt gelene kadar bekler, el
+ * terminalinin ve okuyucunun sesi yanıtla çalar (geri-bildirim.ts › sonucuBildir).
  *
  * Saf: DOM'a ve Next'e bağlı değil.
  */

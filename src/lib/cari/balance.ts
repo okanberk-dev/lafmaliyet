@@ -78,6 +78,9 @@ export function trackingBase(i: Pick<BalanceInvoice, "payable" | "unpaid" | "out
   return 0;
 }
 
+/** Takibi başlamamış fatura, ilk ödeme takibi başlatınca okunacağı hâliyle (yazmaz; asistanın ödeme kartının tahmini) */
+export const takibiBaslamis = <T extends Pick<BalanceInvoice, "payable" | "unpaid" | "outstanding" | "ledgerBase">>(i: T): T => ({ ...i, ledgerBase: i.ledgerBase ?? trackingBase(i) });
+
 /**
  * Takipli karta sonradan gelen faturanın tabanı (§4.2). Takip başlamadan (`since`: kartın ilk ödeme kaydının günü)
  * önceki tarihli fatura ("Geçmiş faturaları al", geç girilmiş eski fatura) takip başlarken panelde olsaydı alacağı
