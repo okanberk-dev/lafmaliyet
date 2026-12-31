@@ -74,7 +74,8 @@ describe("belge açma isteğinin numarası, veritabanında", { skip: !SERVER_URL
     await db.execute(sql`insert into branches (id, name, sort_order, kind, pos_source, active, country, currency, business_type, sector, locale, features)
       values ('nairobi', 'Nairobi', 4, 'fiziksel', 'asilpos', true, 'KE', 'KES', 'perakende', 'ev_yasam', 'tr', array['barkod','varyant','stok','malkabul','sayim','icdepo'])`);
     await db.execute(sql`insert into magaza_stok_belgeleri (branch_id, tur, durum, surum, kaynak_tur, "not") values ('nairobi', 'mal_kabul', 'taslak', 1, 'duzeltme', 'Eski'), ('nairobi', 'mal_kabul', 'taslak', 2, 'duzeltme', 'Eski')`);
-    const oku = async () => JSON.stringify(((await db.execute(sql`select row_to_json(b)::text j from magaza_stok_belgeleri b order by id`)) as unknown as { j: string }[]).map((x) => x.j.replace(/,"acma_islemi":null\}$/, "}")));
+    // Sonraki göçlerin sütunları (sayım silme) eski belgede boş gelir
+    const oku = async () => JSON.stringify(((await db.execute(sql`select row_to_json(b)::text j from magaza_stok_belgeleri b order by id`)) as unknown as { j: string }[]).map((x) => x.j.replace(/,"acma_islemi":null(?:,"silindi_at":null,"silen_id":null,"silen_adi":null)?\}$/, "}")));
     const once = await oku();
     await migrate(db, { migrationsFolder: "drizzle" });
     eskiBelge = { once, sonra: await oku() };
