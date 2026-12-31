@@ -5,6 +5,8 @@ import { and, eq } from "drizzle-orm";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
+import { stokKartMetin } from "@/lib/assistant/stok-kart-metin";
+import { NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
@@ -39,6 +41,7 @@ import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type
 import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, hammaddeKaydi, ingredientPrice, kalemDurumu, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
+import { alimSatiri, type Bulgu, bulguOku, type Esik, esikOku, faturaSubesiOku } from "./stok-okuma";
 import type { OpVerifier } from "./types";
 import { degilIsareti, oneriKaydi, subeMenusunde, zamKaydi } from "./urun-okuma";
 
@@ -841,6 +844,45 @@ const cashReportEmail: OpVerifier<{ id: number }, unknown> = async (args, _befor
   return now ? yazi(ctx.dil).same(etiket.eposta, now.status === "sent") : yazi(ctx.dil).missing(fark.rapor);
 };
 
+// ---------------------------------------------------------------- Kritik eşik, faturanın şubesi, alım yok, bulgular (T25)
+
+const stockThreshold: OpVerifier<{ branchId: string; ingredientId: number; qty: number }, Esik> = async (args, before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { fark } = stokKartMetin(ctx.dil ?? "tr");
+  const now = await esikOku(args.branchId, args.ingredientId);
+  if (!now) return missing(fark.malzeme);
+  return { diffs: same(fark.esik, now.birim === before.birim && now.qty !== null && near(now.qty, args.qty)), undo: { yazilan: now } };
+};
+
+const invoiceBranch: OpVerifier<{ invoiceId: number; value: string }, { payable: number }> = async (args, before, ctx) => {
+  const { e, same, missing } = yazi(ctx.dil);
+  const now = await faturaSubesiOku(args.invoiceId);
+  if (!now) return missing(e.fatura);
+  return { diffs: [...same(stokKartMetin(ctx.dil ?? "tr").etiket.faturaSubesi, now.value === args.value), ...same(e.tutar, near(now.payable, before.payable))], undo: { yazilan: now.value } };
+};
+
+const noPurchase: OpVerifier<{ month: string; ingredientId: number }, unknown> = async (args, _before, ctx) => {
+  const now = await alimSatiri(args.month, args.ingredientId);
+  return { diffs: yazi(ctx.dil).same(stokKartMetin(ctx.dil ?? "tr").fark.alim, now?.qty === 0 && now.note === NO_PURCHASE_NOTE), undo: now ? { yazilan: now } : ctx.undo };
+};
+
+const findingSave: OpVerifier<Omit<Bulgu, "resolved"> & { id: number | null }, unknown> = async (args, _before, ctx) => {
+  const { text, missing } = yazi(ctx.dil);
+  const { etiket, fark } = stokKartMetin(ctx.dil ?? "tr");
+  const id = args.id ?? ctx.made;
+  const now = id === null ? null : await bulguOku(id);
+  if (!now) return missing(fark.bulgu);
+  return { diffs: [...text(etiket.bolum, now.section, args.section), ...text(etiket.baslik, now.title, args.title), ...text(etiket.ayrinti, now.detail, args.detail)], undo: { yazilan: now, id } };
+};
+
+const findingResolve: OpVerifier<{ id: number; cozuldu: boolean }, unknown> = async (args, _before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { etiket, fark } = stokKartMetin(ctx.dil ?? "tr");
+  const now = await bulguOku(args.id);
+  if (!now) return missing(fark.bulgu);
+  return { diffs: same(etiket.durum, now.resolved === args.cozuldu), undo: { yazilan: now } };
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -903,4 +945,9 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   sabit_gider_bitir: fixedExpenseEnd,
   yatirim_kaydi: investment,
   kasa_epostasini_yeniden_gonder: cashReportEmail,
+  kritik_stok_esigi: stockThreshold,
+  faturanin_geldigi_sube: invoiceBranch,
+  alim_yok_isaretle: noPurchase,
+  bulgu_yaz: findingSave,
+  bulgu_cozuldu: findingResolve,
 };

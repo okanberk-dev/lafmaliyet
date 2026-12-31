@@ -12,7 +12,7 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 61 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 66 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
 `harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`,
 `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18), `sayim_miktari`, `aylik_ayar_degistir` (§ 1.19),
@@ -22,9 +22,10 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 `kasa_satiri_ayri_tut` (§ 2.5), `urun_kapali_tut`, `zam_uyarisini_kapat`, `urun_ac` (§ 2.1), `hammadde_tahmini`, `hammadde_aktiflik`,
 `hammadde_bilgisi_duzenle`, `hammadde_ac`, `fiyat_onerisini_onayla`, `fiyat_onerisini_reddet`, `fiyat_kararini_geri_al`, `fatura_okut`,
 `parasut_hammadde_degil` (§ 2.2), `nakit_bakiye`, `nakit_tahmin_kalemi`, `hakedis_ay_kaydi`, `gelir_gider_hucresi`, `ay_notu`, `sabit_gider_kaydet`,
-`sabit_gider_bitir`, `yatirim_kaydi`, `kasa_epostasini_yeniden_gonder` (§ 2.6). Otuzu modelin araç listesinde on gruplu araçtadır: `hatirlatici_islemi`,
+`sabit_gider_bitir`, `yatirim_kaydi`, `kasa_epostasini_yeniden_gonder` (§ 2.6), `kritik_stok_esigi`, `faturanin_geldigi_sube`,
+`alim_yok_isaretle`, `bulgu_yaz`, `bulgu_cozuldu` (§ 2.7). Otuz beşi modelin araç listesinde on bir gruplu araçtadır: `hatirlatici_islemi`,
 `fatura_islemi`, `kasa_satiri_islemi`, `faturasiz_alim_islemi`, `urun_islemi`, `hammadde_islemi`, `fiyat_onerisi_islemi`, `nakit_plani_islemi`,
-`ay_islemi`, `giderler_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
+`ay_islemi`, `giderler_islemi`, `bulgu_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
 `stok_donemi`, `stok_hareketleri`. Bir de kişinin tercihini hafızasına yazan `hafiza_ekle` (§ 1.21): panelin verisine dokunmadığı
@@ -46,7 +47,8 @@ Doğrulanan dayanaklar:
 | Kartların ve gruplu araçların adı, açıklaması, girdi şeması (zod); gruptan karta çeviri (§ 1.22) | `src/lib/assistant/op-specs.ts` |
 | Var olan hatırlatıcı, fatura ve kasadan alım kartlarının okuyucuları ve metinleri (§ 2.4, salt okur) | `src/server/assistant-ops/odemeler.ts`, `src/lib/assistant/odeme-kart-metin.ts` |
 | Nakit planı, ay kaydı, sabit gider, yatırım ve kasa e-postası kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.6, salt okur) | `src/server/assistant-ops/gider-okuma.ts`, `gider-onizleme.ts`, `src/lib/assistant/gider-kart-metin.ts` |
-| Önizlemelerin ortak yardımcıları (metin, tarih, para, şube, kapalı ay) | `src/server/assistant-ops/onizleme-ortak.ts` |
+| Kritik eşik, faturanın şubesi, alım yok ve bulgu kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.7, salt okur; faturanınki `preview.ts`'te) | `src/server/assistant-ops/stok-okuma.ts`, `stok-onizleme.ts`, `src/lib/assistant/stok-kart-metin.ts` |
+| Önizlemelerin ortak yardımcıları (metin, tarih, para, şube, kapalı ay, hammadde bulma) | `src/server/assistant-ops/onizleme-ortak.ts` |
 | Sabit gider kaydının karşılaştırılan biçimi (§ 2.6, saf) | `src/lib/sabit-gider-kaydi.ts` |
 | İşlem sözleşmesinin üst bilgisi (risk, kapsam, roller, eylem, geri alma, para etkisi) ve para etkisinin yazımı (§ 1.14) | `src/lib/assistant/op-contract.ts` |
 | Tek Geri al çekirdeği: çok adımlı planın sırası, telafisi ve ters sırayla geri alınması (§ 1.14) | `src/lib/assistant/plan-steps.ts` |
@@ -709,15 +711,16 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 | Araç | `is` | Kart |
 |---|---|---|
 | `hatirlatici_islemi` | `ertele`, `kapat` | hatirlatici_ertele, hatirlatici_kapat |
-| `fatura_islemi` | `vade_ertele`, `vade_ayarla`, `kategori`, `kontrol_edildi` | fatura_vadesi_ertele, fatura_vadesi_ayarla, fatura_kategorisi, fatura_kontrol_edildi |
+| `fatura_islemi` | `vade_ertele`, `vade_ayarla`, `kategori`, `sube`, `kontrol_edildi` | fatura_vadesi_ertele, fatura_vadesi_ayarla, fatura_kategorisi, faturanin_geldigi_sube, fatura_kontrol_edildi |
 | `kasa_satiri_islemi` | `gidere_yaz`, `listeden_cikar`, `ayri_tut` | kasadan_alim_gidere_yaz, kasadan_alim_listeden_cikar, kasa_satiri_ayri_tut |
 | `faturasiz_alim_islemi` | `ertele`, `vade`, `bekle`, `ayri_alim` | faturasiz_alim_ertele, faturasiz_alim_vadesi, faturasiz_alim_bekle, aday_fatura_ayri_alim |
 | `urun_islemi` | `kapali_tut`, `zam_uyarisini_kapat` | urun_kapali_tut, zam_uyarisini_kapat |
-| `hammadde_islemi` | `tahmini`, `aktiflik`, `bilgi` | hammadde_tahmini, hammadde_aktiflik, hammadde_bilgisi_duzenle |
+| `hammadde_islemi` | `tahmini`, `aktiflik`, `bilgi`, `kritik_esik`, `alim_yok` | hammadde_tahmini, hammadde_aktiflik, hammadde_bilgisi_duzenle, kritik_stok_esigi, alim_yok_isaretle |
 | `fiyat_onerisi_islemi` | `onayla`, `reddet`, `karari_geri_al`, `faturayi_okut` | fiyat_onerisini_onayla, fiyat_onerisini_reddet, fiyat_kararini_geri_al, fatura_okut |
 | `nakit_plani_islemi` | `bakiye`, `tahmin_kalemi` | nakit_bakiye, nakit_tahmin_kalemi |
 | `ay_islemi` | `hakedis`, `hucre`, `not` | hakedis_ay_kaydi, gelir_gider_hucresi, ay_notu |
 | `giderler_islemi` | `sabit_gider`, `sabit_gider_bitir`, `yatirim` | sabit_gider_kaydet, sabit_gider_bitir, yatirim_kaydi |
+| `bulgu_islemi` | `yaz`, `durum` | bulgu_yaz, bulgu_cozuldu |
 
 - **Grup yalnız araç listesindedir.** Sunucu `is` değerini ilk adımda karta çevirir (`islemeCevir`, `plan.ts`); rol, şema, önizleme,
   bayatlık, uygulama, doğrulama, Geri al, `assistant_ops.tool`, para listesi ve işlem geçmişi kartın kendi adıyladır. Çok adımlı
@@ -725,10 +728,10 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 - **Kartın bilmediği alan hatadır, yok sayılmaz:** "kapat" deyip süre de veren model isteği yanlış anlamıştır; alanların listesiyle
   döner. Eksik alan kartın kendi şemasından döner.
 - Araç ancak içindeki **her** kart role açıksa listelenir (müdürün listesi değişmedi). Yüksek riskli, çift onaylı kart gruba girmez.
-- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 71 araç ve yaklaşık 88 KB (gruplar olmasa 91 araç;
-  T24'ten önce 53 araç ve 65 KB). Tavan 83 000'den 88 000 bayta § 2.6'nın dokuz kartıyla çıktı: önceki liste tavanın 170 bayt altındaydı,
-  üç gruplu araç ve tek başına kalan kasa e-postası (alanları hiçbir gruba uymaz) 4,8 KB ekler. Strict kümesi (§ 6, 11. not)
-  değişmedi. Yeni kart eklenirken bu tavan bilerek yükseltilir.
+- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 72 araç ve yaklaşık 89 KB (gruplar olmasa 96 araç;
+  T24'ten önce 53 araç ve 65 KB). Tavan § 2.6'nın dokuz kartıyla 83 000'den 88 000, § 2.7'nin beş kartıyla 89 500 bayta çıktı: beşin üçü var
+  olan araçlara `is` değeri oldu, bulgular (alanları hiçbir gruba uymaz) kendi aracını aldı. Strict kümesi (§ 6, 11. not) değişmedi.
+  Yeni kart eklenirken bu tavan bilerek yükseltilir; 96 000 baytı aşacaksa önce açıklamalar kısaltılır.
 
 ### 1.23 Değerlendirme kümesi
 Asistanın ne yapması gerektiği sabit bir kümede yazılı: `tests/helpers/asistan-senaryolar.ts` (120'den çok Türkçe soru). Her senaryoda soru,
@@ -874,11 +877,11 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `zayi_ikram_ekle` (**var**) | waste.ts:addWasteEntry | clientKey=opId. Şube `withBranchScope(fiziksel şube)` ile verilir. | **Şube, gün, tür (zayi ya da ikram), ürün veya hammadde, miktar ve birim, neden** | Zayi › kayıt › Sil (kullanıcı) | Zayi maliyeti, Marina tahmini stoğu. AsilPOS gününde ikram reddedilebilir (refuseAsilposIkram); ret metni aktarılır. |
 | `mal_girisi_ekle` (**var**) | stok-girisi.ts:addStockEntries | ST1-7. [1] tek malzeme, tür yalnız `giris`, tutar yok (`amount: null`: son alış fiyatıyla değerlenir), faturaya bağlama yok, clientKey=opId. Birim formun önerdikleri (`entryUnits`). Önizleme eylemin reddedeceği güne kart açmaz, eylemin sorduğu işlevlerle: gün kuralı `entryDayIssue` (ileri gün, 62 günden eski) ve dönem `periodsIssue` (mühürlü dönem, açık dönemin başından önce; salt okur modül `src/server/stok-girisi-denetim.ts`); yanlış birimde birimleri sayar; onayda eylem yetkiyi, günü, açık dönemin başını ve mührü kilidin içinde yeniden denetler. Kayıt `source = 'asistan'`. | **Şube, gün, malzeme, miktar ve birim, tedarikçi; "tutar girilmez"; faturalı şubede "faturası gelen malı yazmayın" uyarısı; o gün o malzemenin fatura kalemi deftere girdiyse (kabul edilen fatura kabul gününde) aynı gün uyarısı (engel değil; `invoiceLineDays`, panelin formuyla aynı okuma; STOK-DEFTERI.md §10b)** | Mal girişi › Son kayıtlar › kayıt › İptal (yönetici, nedenle; ekran) | Şubenin Eldeki stok'u ve FIFO değeri. Gelir-gider ve mal maliyeti değişmez. |
 | `sayim_miktari` (**var**) | stock.ts:saveStockCounts | AS1-6 (§ 1.19). (month, [1] {ingredientId, qty ≥ 0, base=önizlemedeki miktar}, branchId açıkça). qty=null yasak. Ay ≤ bu ay ve ≥ geçen ay; personelin ve müdürün ay kuralı, kapalı ay ve mühür eylemin kendi işlevleriyle. Sayım birimi değişmiş kalemde kart açılmaz. | **Şube, ay, kalem, eski → yeni miktar ve sayım birimi**; mühürlü ayda (yönetici) "deftere kendiliğinden geçmez" uyarısı | Sonuç kartındaki Geri al: eski miktarla aynı eylem (ilk sayım ancak silinerek geri alınır, kullanıcı yapar) | Ay sonu stoğu, sonraki ayın devri |
-| `kritik_stok_esigi` (henüz yok) | stock-estimate.ts:saveStockThreshold | Boş değer yasak | Kalem, eşik eski → yeni ve birimi | Eski değerle aynı eylem | Yok |
-| `faturanin_geldigi_sube` (henüz yok) | stock-estimate.ts:setStockReceipt | branchId ≠ null | Fatura (tedarikçi, tarih), şube eski → yeni | Önceki şubeyle aynı eylem | Tahmini stok |
-| `alim_yok_isaretle` (henüz yok) | consistency.ts:setNoPurchase | (month, [1]) | Ay, kalem | Aynı eylem, undo=true | Yok |
-| `bulgu_yaz` (henüz yok) | consistency.ts:saveFinding | clientKey=opId | Bölüm, başlık, ayrıntı | Düzenlemeyi eski metinle geri yazmak. Yeni bulguyu çözüldü işaretlemek. | Yok |
-| `bulgu_cozuldu` (henüz yok) | consistency.ts:setFindingResolved | (id, bool). Eylem zod kullanmıyor, uyarlayıcı doğrular. | Bulgu | Ters değer | Yok |
+| `kritik_stok_esigi` (**var**) | stock-estimate.ts:saveStockThreshold | Eşik sayım biriminde, 0 ya da büyük, en çok üç ondalık; boş değer yasak. Yalnız kasası AsilPOS'a geçmiş şubenin tahmini stoğunda görünen malzeme. Yazarken eşik ve sayım birimi kartın gördüğüyle satır kilidi altında karşılaştırılır. | **Şube, malzeme, eşik eski → yeni ve birimi** | Eski eşikle aynı eylem; ilk kez yazılan eşik ekrandan silinir | Tahmini stok ve Eldeki stok'taki uyarı |
+| `faturanin_geldigi_sube` (**var**) | invoices.ts:setInvoiceBranch | [1] kimlik; şube ya da açıkça söylenen "işletme geneli" (söylenmezse sorulur, seçili şube alınmaz); "seçilmemiş" yapmak ve tedarikçinin varsayılan şubesi yok. Kapalı ayda da olur, kart uyarır. | **Fatura (tedarikçi, numara, tarih), tutar, şube eski → yeni** | Önceki şubeyle (seçilmemişse yine seçilmemiş) aynı eylem | Faturalar, Gelir-gider ve Tahmini stok'ta şubelerin payı; Tümü değişmez |
+| `alim_yok_isaretle` (**var**) | consistency.ts:setNoPurchase | (ay, [1]). Yalnız Tutarlılık'taki "Alım yok (0)" düğmesinin çıktığı malzeme: iki ay da sayılmış, alımı yazılmamış, onay bekleyen ya da reddedilen faturası yok. | **Ay, malzeme, alınan miktar Girilmemiş → 0**; stok artmışsa uyarı | Aynı eylem, undo=true: satır hâlâ yazılan 0 ise siler | Sayım sapması; faturası sonradan gelirse miktarı onun olur |
+| `bulgu_yaz` (**var**) | consistency.ts:saveFinding | clientKey=opId. Bölüm var olan adıyla yazılır, söylenmezse Genel; bu bölümde aynı başlıkla açık bulgu varken ikincisi açılmaz | **Bölüm, başlık, ayrıntı** (kayıtlı ayrıntı yalnız kartta, modele gitmez) | Düzenlemede eski metin; yeni bulgu silinmez, çözüldü işaretlenir | Yok |
+| `bulgu_cozuldu` (**var**) | consistency.ts:setFindingResolved | (id, bool) | **Bölüm, başlık, durum eski → yeni** | Ters değer | Yok |
 
 ### 2.8 Kontrol listeleri, özel günler, karaoke, kişisel
 
@@ -1236,6 +1239,10 @@ listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yin
     değiştirilemez. Kişinin elle yazdığı tutar değişmez, kart uyarır.
 19. **Kasa raporunun e-postası.** Yalnız son gönderimi düşmüş raporda açılır. Kart alıcı sayısını yazar, adresleri plana da koymaz (özeti
     saklar); sağlayıcının hata metni adres taşıyabildiğinden iletiye girmez, nedeni Kasa'da raporun yanındadır.
+20. **Kritik eşik, faturanın şubesi, alım yok, bulgular (§ 2.7).** Kartın gördüğü değer eylemlere yine ayrı ve isteğe bağlı bir alanla gider
+    (`gorulen`; ekran göndermez) ve satır kilidi altında karşılaştırılır. Kritik eşik sayım birimiyle birlikte karşılaştırılır: birim
+    değişince aynı sayı başka miktardır. Alım yok kartı Tutarlılık'ın "Tümü" görünümünün satırına bakar (`tutarlilikSatiri`), çünkü elle
+    alım işletme genelinindir; Geri al yalnız kendi yazdığı 0'ı siler. Bulgunun bölümü Türkçe saklanır, okuyanın dilinde gösterilir.
 
 ## 7) Karar bekleyenler
 

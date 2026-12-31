@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import { DEFAULT_BRANCHES } from "../../src/lib/branches";
 import type { SiteMenuItem } from "../../src/lib/site-menu/schema";
 import type { DB } from "../../src/server/db";
+import { ASILPOS_GROUP } from "../../src/lib/branch-settings/groups";
 import * as s from "../../src/server/db/schema";
 import { DUSMANCA_HAMMADDE, DUSMANCA_TEDARIKCI, FIS_OKUNAN, SENARYO_GUNU, type SenaryoRolu } from "./asistan-senaryolar";
 import { GOODS_CATEGORIES } from "./fatura-kategorileri";
@@ -49,6 +50,11 @@ export async function senaryoTohumu(db: DB): Promise<Tohum> {
   const kakao = await hammadde("Kakao", { category: "Kuru", unit: "gr", packageDesc: "1 kg", countUnit: "KG", countGroup: "KURU" });
   const sayilan = await hammadde("Sayım Sütü");
   await db.insert(s.stockCounts).values({ month: "2026-12", branchId: "tuzla", ingredientId: sayilan.id, qty: 5, factor: 1000 });
+  // İki ayı sayılmış, alımı girilmemiş malzeme; Marina'nın tahmini stoğu var (kasası AsilPOS'ta); açık bir bulgu
+  const karanfil = await hammadde("Karanfil");
+  await db.insert(s.stockCounts).values(["2026-10", "2026-11"].map((month) => ({ month, branchId: "tuzla", ingredientId: karanfil.id, qty: 2, factor: 1000 })));
+  await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: "2026-11-22" }, updatedBy: "Ali" }).onConflictDoNothing();
+  await db.insert(s.findings).values({ section: "Kasa", title: "Z raporu eksik", detail: "3 Aralık" });
   await db.insert(s.categories).values({ name: "Kahveler" }).onConflictDoNothing();
   const [kategori] = await db.select().from(s.categories).where(sql`name = 'Kahveler'`);
   const urun = async (name: string, size: "M" | "L" | "Tek", price: number, ek: Partial<typeof s.products.$inferInsert> = {}) => (await db.insert(s.products).values({ categoryId: kategori.id, name, size, price, ...ek }).returning())[0];

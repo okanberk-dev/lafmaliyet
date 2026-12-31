@@ -188,6 +188,11 @@ export const CIKTI_PARA_SINIFI = {
   "islem:sabit_gider_bitir": para("sabit gider kartı", "islem", "Kalemin şubesiyle kapı; yabancı şubenin kalemi ekrandan"),
   "islem:yatirim_kaydi": para("yatırım kartı", "islem", "Yatırımın şubesiyle kapı; yabancı şubenin kaydı ekrandan"),
   "islem:kasa_epostasini_yeniden_gonder": parasiz("kasa raporu e-postası kartı", "islem"),
+  "islem:kritik_stok_esigi": parasiz("kritik eşik kartı", "islem"),
+  "islem:faturanin_geldigi_sube": para("faturanın şubesi kartı", "islem", "Fatura Türk lirasıdır", true),
+  "islem:alim_yok_isaretle": para("alım yok kartı", "islem", "Tutarlılık firmanın raporudur (Türk lirası)", true),
+  "islem:bulgu_yaz": para("bulgu kartı", "islem", "Tutarlılık firmanın raporudur (Türk lirası)", true),
+  "islem:bulgu_cozuldu": para("bulgu kartı", "islem", "Tutarlılık firmanın raporudur (Türk lirası)", true),
   "islem:aylik_ayar_degistir": para("ay bazlı ayar kartı", "islem", "Ayın net kârı (Türk lirası, Tümü); ayarlar işletme geneli", true),
 
   // ---- Belge döndüren uçlar (src/app/api)

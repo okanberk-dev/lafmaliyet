@@ -6,6 +6,8 @@ import { z } from "zod";
 import { EXPENSE_SHARED } from "@/lib/branches";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
+import { stokKartMetin } from "@/lib/assistant/stok-kart-metin";
+import { NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
@@ -27,11 +29,12 @@ import { saveCashOut } from "@/server/actions/cash-outs";
 import { saveCashBalance, saveCashPlanExcluded } from "@/server/actions/cash-plan";
 import { resendCashReportEmail } from "@/server/actions/cash-report";
 import { saveChannelMonth } from "@/server/actions/commission";
+import { saveFinding, setFindingResolved, setNoPurchase } from "@/server/actions/consistency";
 import { endFixedExpense, endStaff, hireStaff, restoreFixedExpense, restoreStaffPay, saveFixedExpense, saveInvestment, setStaffPay } from "@/server/actions/costs";
 import { saveExpenseEntry } from "@/server/actions/expenses";
 import { saveIngredient, setIngredientActive, setIngredientEstimate, updateIngredientPrice } from "@/server/actions/ingredients";
 import { readHoldInvoice } from "@/server/actions/invoice-readings";
-import { confirmInvoices, restoreInvoicePayment, setInvoiceCategory, setInvoicePayment } from "@/server/actions/invoices";
+import { confirmInvoices, restoreInvoicePayment, setInvoiceBranch, setInvoiceCategory, setInvoicePayment } from "@/server/actions/invoices";
 import { logActivity } from "@/server/actions/log";
 import { holdSoldOut, setSoldOut } from "@/server/actions/menu-status";
 import { ignoreProduct, saveProductLink, unignoreProduct } from "@/server/actions/parasut";
@@ -51,6 +54,7 @@ import {
 } from "@/server/actions/reminders";
 import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
 import { saveStockCounts } from "@/server/actions/stock";
+import { saveStockThreshold } from "@/server/actions/stock-estimate";
 import type { ActionResult } from "@/server/actions/util";
 import { addStockEntries } from "@/server/actions/stok-girisi";
 import { saveShiftWeekAction } from "@/server/actions/vardiya";
@@ -66,6 +70,7 @@ import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali
 import { countedQty, createdRecipeRequestId, createdReminderId, type HammaddeHali, hammaddeKaydi, ingredientPrice, invoicePaymentState, kalemDurumu, kapaliAyaGider, kapaliAyaHarcama, kapanisDegisti, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
+import { type Bulgu, type Esik, zBulgu, zEsik } from "./stok-okuma";
 import type { ApplyResult, OpApplier, UndoResult } from "./types";
 import { degilIsareti, oneriKaydi, zamKaydi } from "./urun-okuma";
 
@@ -1491,6 +1496,86 @@ const cashReportEmail: OpApplier<{ id: number }, unknown> = {
   },
 };
 
+// ---------------------------------------------------------------- Kritik eşik, faturanın şubesi, alım yok, bulgular (T25)
+
+const stockThreshold: OpApplier<{ branchId: string; ingredientId: number; name: string; deger: string; qty: number; kat: number }, Esik> = {
+  async apply(args, before, ctx) {
+    const { dil } = yazi(ctx.dil);
+    const r = await saveStockThreshold({ ingredientId: args.ingredientId, value: args.deger, yazim: "tr", branchId: args.branchId }, before);
+    if (notOk(r)) return r;
+    return { ok: true, message: stokKartMetin(dil).sonuc.esik(args.name, r.data.value), undo: before.qty === null ? null : { yazilan: { qty: args.qty, birim: before.birim } } };
+  },
+  async undo(args, before, data, ctx) {
+    // Eylem eşiği sayım biriminde alır (Tahmini stok'un kutusu)
+    const value = String(before.qty! / args.kat).replace(".", ",");
+    const r = await saveStockThreshold({ ingredientId: args.ingredientId, value, yazim: "tr", branchId: args.branchId }, yazilan(zEsik).parse(data).yazilan);
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const invoiceBranch: OpApplier<{ invoiceId: number; value: string; sube: string | null }, { value: string | null }> = {
+  async apply(args, before, ctx) {
+    const r = await setInvoiceBranch({ ids: [args.invoiceId], value: args.value, gorulen: before.value });
+    if (notOk(r)) return r;
+    const ad = args.sube ?? yazi(ctx.dil).m.isletmeGeneli;
+    return { ok: true, message: stokKartMetin(ctx.dil ?? "tr").sonuc.fatura(ad), undo: { yazilan: args.value } };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await setInvoiceBranch({ ids: [args.invoiceId], value: before.value, gorulen: yazilan(z.string().nullable()).parse(data).yazilan });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const noPurchase: OpApplier<{ month: string; ingredientId: number }, unknown> = {
+  async apply(args, _before, ctx) {
+    const { sonuc } = stokKartMetin(ctx.dil ?? "tr");
+    const r = await setNoPurchase(args.month, [args.ingredientId]);
+    if (notOk(r)) return r;
+    if (!r.data.changed.length) return fail(sonuc.alimOlmadi);
+    // dil-sabit: kayıttaki işaret notu, kişi görmez
+    return { ok: true, message: sonuc.alim, undo: { yazilan: { qty: 0, note: NO_PURCHASE_NOTE } } };
+  },
+  // Eylem yalnız verilen satırı siler: miktar ya da not sonradan değiştiyse dokunmaz ve boş liste döner
+  async undo(args, _before, data, ctx) {
+    const { sonuc } = stokKartMetin(ctx.dil ?? "tr");
+    const r = await setNoPurchase(args.month, [args.ingredientId], true, yazilan(z.object({ qty: z.number(), note: z.string().nullable() })).parse(data).yazilan);
+    if (notOk(r)) return r;
+    return r.data.changed.length ? { ok: true, message: sonuc.alimGeri } : fail(sonuc.alimGeriOlmadi);
+  },
+};
+
+const findingSave: OpApplier<Omit<Bulgu, "resolved"> & { id: number | null }, { kayit: Bulgu | null }> = {
+  async apply(args, before, ctx) {
+    const r = await saveFinding({ ...args, clientKey: ctx.opId }, before.kayit ? { gorulen: before.kayit } : { tek: true });
+    if (notOk(r)) return r;
+    const yazili: Bulgu = { section: args.section, title: args.title, detail: args.detail, resolved: before.kayit?.resolved ?? false };
+    return { ok: true, message: stokKartMetin(ctx.dil ?? "tr").sonuc.bulgu, undo: { yazilan: yazili, id: r.data.id }, ...(before.kayit || r.data.id === null ? {} : { made: { id: r.data.id } }) };
+  },
+  // Yeni bulgu silinmez (silmek ekranın işi), çözüldü işaretlenir
+  async undo(args, before, data, ctx) {
+    const { sonuc } = stokKartMetin(ctx.dil ?? "tr");
+    const { yazilan: gorulen, id } = yazilan(zBulgu).extend({ id: z.number().int().nullable() }).parse(data);
+    if (before.kayit) {
+      const { section, title, detail } = before.kayit;
+      const r = await saveFinding({ id: args.id, section, title, detail }, { gorulen });
+      return notOk(r) ? r : geriAlindi(ctx.dil);
+    }
+    const r = id === null ? fail(stokKartMetin(ctx.dil ?? "tr").bulgu.degisti) : await setFindingResolved(id, true, gorulen);
+    return notOk(r) ? r : { ok: true, message: sonuc.bulguGeri };
+  },
+};
+
+const findingResolve: OpApplier<{ id: number; cozuldu: boolean }, Bulgu> = {
+  async apply(args, before, ctx) {
+    const r = await setFindingResolved(args.id, args.cozuldu, before);
+    return notOk(r) ? r : { ok: true, message: stokKartMetin(ctx.dil ?? "tr").sonuc.durum(args.cozuldu), undo: { yazilan: { ...before, resolved: args.cozuldu } } };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await setFindingResolved(args.id, before.resolved, yazilan(zBulgu).parse(data).yazilan);
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   urun_tukendi_yap: soldOut as OpApplier<never, never>,
   urun_satisa_ac: soldOut as OpApplier<never, never>,
@@ -1553,6 +1638,11 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   sabit_gider_bitir: fixedExpenseEnd as OpApplier<never, never>,
   yatirim_kaydi: investment as OpApplier<never, never>,
   kasa_epostasini_yeniden_gonder: cashReportEmail as OpApplier<never, never>,
+  kritik_stok_esigi: stockThreshold as OpApplier<never, never>,
+  faturanin_geldigi_sube: invoiceBranch as OpApplier<never, never>,
+  alim_yok_isaretle: noPurchase as OpApplier<never, never>,
+  bulgu_yaz: findingSave as OpApplier<never, never>,
+  bulgu_cozuldu: findingResolve as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

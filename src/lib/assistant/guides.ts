@@ -180,7 +180,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Borç, KDV, cari dağıtım ve aynı numara denetimi; Paraşüt'ten gelen faturanın kilitli alanları.",
     path: "/panel/faturalar",
     steps: ["Faturalar › Fatura ekle (ya da satır › Düzenle).", "Tedarikçi, tarih, tutar ve KDV'yi girin › Kaydet."],
-    instead: "Tek faturayı ödendi işaretlemeyi (fatura_odendi), vadesini, kategorisini ve kontrol edildi işaretini (fatura_islemi) asistan onay kartıyla hazırlayabilir.",
+    instead: "Tek faturayı ödendi işaretlemeyi (fatura_odendi), vadesini, kategorisini, şubesini ve kontrol edildi işaretini (fatura_islemi) asistan onay kartıyla hazırlayabilir.",
     actions: ["saveInvoice"],
   },
   // ---------------------------------------------------------------- Kasa
@@ -320,6 +320,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Satır elle yazılınca Paraşüt eşitlemesi artık üzerine yazmaz; geri alınamaz.",
     path: "/panel/tutarlilik",
     steps: ["Tutarlılık › ayı seçin.", "Kalemin “Alınan” hücresine miktarı yazın › Kaydet.", "Not: bundan sonra Paraşüt bu satırı güncellemez."],
+    instead: "O ay hiç alınmayan malzemeye 'Alım yok (0)' yazmayı asistan onay kartıyla hazırlayabilir (hammadde_islemi).",
     actions: ["setPurchaseQty"],
   },
   {

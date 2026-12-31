@@ -718,9 +718,10 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await hatirlatici();
     assert.match((await acilmaz("fatura_islemi", { is: "sil", tedarikci: "Kuzey Süt" })).message, /“is” gerekli/);
     assert.match((await acilmaz("hatirlatici_islemi", { is: "kapat", hatirlatici: "Yazılım ücreti", sure: "ay" })).message, /“sure” bu işte kullanılmaz/);
-    // Bu dosyanın gruplarında kartı denenmeyen iş kalmaz (tedarikçi hesabınınkiler asistan-cari-kartlari-db'de)
+    // Bu dosyanın gruplarında kartı denenmeyen iş kalmaz (tedarikçi hesabınınkiler asistan-cari-kartlari-db'de, faturanın
+    // şubesi asistan-stok-kartlari-db'de)
     const gruplar = new Set<string>(ADLAR.flatMap((a) => vaka(a).arac?.[0] ?? []));
-    const isler = Object.entries(OP_GRUPLARI).flatMap(([ad, g]) => (gruplar.has(ad) ? Object.values(g.isler) : [])).filter((ad) => ad !== "kasa_satiri_ayri_tut");
+    const isler = Object.entries(OP_GRUPLARI).flatMap(([ad, g]) => (gruplar.has(ad) ? Object.values(g.isler) : [])).filter((ad) => ad !== "kasa_satiri_ayri_tut" && ad !== "faturanin_geldigi_sube");
     assert.equal(isler.length, ADLAR.filter((a) => vaka(a).arac).length);
   });
 

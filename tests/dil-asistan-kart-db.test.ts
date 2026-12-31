@@ -18,7 +18,9 @@ import { KartReddi, kisiyeRet, QuestionError } from "../src/lib/assistant/ask";
 import type { OpName } from "../src/lib/assistant/op-specs";
 import { confirmAmountsOf, kartDili, lineText, type OpCard } from "../src/lib/assistant/ops";
 import { elleGeriYolu } from "../src/lib/assistant/plan-card";
+import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { shiftMonth } from "../src/lib/calc/engine";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays, FIXED_REMINDER_NOTE, todayTR } from "../src/lib/reminders";
@@ -74,7 +76,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     confirm = await import("../src/server/assistant-ops/confirm");
 
     const [milk] = await db.insert(s.ingredients).values({ name: "Whole Milk", category: "Süt", packageDesc: "1 L", packagePrice: 1040.5, packageSize: 1000, unit: "ml", countUnit: "LT", countGroup: "SÜT", priceSource: "manual", sortOrder: 1 }).returning();
-    await db.insert(s.ingredients).values({ name: "Cocoa", category: "Kuru", packageDesc: "1 kg", packagePrice: 400, packageSize: 1000, unit: "gr", sortOrder: 2 });
+    const [kakao] = await db.insert(s.ingredients).values({ name: "Cocoa", category: "Kuru", packageDesc: "1 kg", packagePrice: 400, packageSize: 1000, unit: "gr", sortOrder: 2 }).returning();
     const [cat] = await db.insert(s.categories).values({ name: "Coffee" }).returning();
     const [mocha] = await db.insert(s.products).values({ categoryId: cat.id, name: "Mocha", size: "M", price: 1110 }).returning();
     await db.insert(s.products).values([
@@ -92,8 +94,12 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
       { name: "Old line", section: "genel", amount: 300, startMonth: "2026-01", endMonth: "2026-09", active: false, branchId: "tuzla" },
     ]);
     await db.insert(s.reminders).values({ title: "Internet line", kind: "fatura", amount: 1500.6, dueDate: addDays(todayTR(), 3), anchorDate: addDays(todayTR(), 3), repeat: "monthly", note: FIXED_REMINDER_NOTE });
-    await db.insert(s.cashReports).values({ date: addDays(todayTR(), -1), branchId: "tuzla", zNo: "1", receipts: 1, zTotal: 100, cash: 100, card: 0, openingCash: 0, countedCash: 100, submittedByName: "Sam Reed", emailStatus: "failed" });
+    await db.insert(s.cashReports).values({ date: addDays(todayTR(), -3), branchId: "tuzla", zNo: "1", receipts: 1, zTotal: 100, cash: 100, card: 0, openingCash: 0, countedCash: 100, submittedByName: "Sam Reed", emailStatus: "failed" });
     await (await import("../src/server/data/cash-reports")).saveCashSettings({ emailEnabled: true, recipients: ["till@ornek.com"] }, "tuzla");
+    // Marina'nın tahmini stoğu var; Cocoa iki geçmiş ayda sayılmış, alımı girilmemiş
+    await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: "2026-11-22" }, updatedBy: "test" });
+    const buAy = todayTR().slice(0, 7);
+    await db.insert(s.stockCounts).values([-2, -1].map((n) => ({ month: shiftMonth(buAy, n), ingredientId: kakao.id, qty: 900, branchId: "tuzla" })));
     await db.insert(s.staff).values({ branchId: "tuzla", name: "Dana Kay", netSalary: 28_000, startMonth: "2026-01", sortOrder: 1 });
   });
 
@@ -153,7 +159,16 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     ["sabit_gider_bitir", { kayit: "Old line", ay: BU_AY }],
     ["yatirim_kaydi", { ad: "Display fridge", tutar: 7200, tarih: BU_AY, sube: "Tuzla" }],
     ["yatirim_kaydi", { kayit: "Display fridge", tutar: 7300 }],
-    ["kasa_epostasini_yeniden_gonder", { gun: addDays(todayTR(), -1) }],
+    ["kasa_epostasini_yeniden_gonder", { gun: addDays(todayTR(), -3) }],
+    // Kritik eşik, faturanın şubesi, alım yok ve bulgular (T25)
+    ["kritik_stok_esigi", { hammadde: "whole milk", esik: 2.5, sube: "Marina" }],
+    ["kritik_stok_esigi", { hammadde: "whole milk", esik: 4, sube: "Marina" }],
+    ["faturanin_geldigi_sube", { tedarikci: "Packaging Co", sube: "Marina" }],
+    ["faturanin_geldigi_sube", { tedarikci: "Packaging Co", sube: "işletme geneli" }],
+    ["alim_yok_isaretle", { hammadde: "Cocoa", ay: shiftMonth(BU_AY, -1) }],
+    ["bulgu_yaz", { baslik: "Till gap", ayrinti: "Second week" }],
+    ["bulgu_yaz", { bulgu: "Till gap", bolum: "Kasa", ayrinti: "Third week" }],
+    ["bulgu_cozuldu", { bulgu: "Till gap", cozuldu: true }],
   ];
 
   for (const [i, [ad, girdi]] of ISLER.entries())

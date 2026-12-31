@@ -153,6 +153,13 @@ export const ASLA_VERILMEYEN = [
   "sabit_gider_bitir",
   "yatirim_kaydi",
   "kasa_epostasini_yeniden_gonder",
+  // Kritik eşik, faturanın şubesi, "Alım yok (0)" ve bulgu kartları (T25 3. bölüm)
+  "bulgu_islemi",
+  "kritik_stok_esigi",
+  "faturanin_geldigi_sube",
+  "alim_yok_isaretle",
+  "bulgu_yaz",
+  "bulgu_cozuldu",
   // Panel asistanının hafızası (docs/ASISTAN-ISLEMLER.md § 1.21): bu kanal hafızaya yazmaz ve hafızayı okumaz
   "hafiza_ekle",
   "islem_rehberi",

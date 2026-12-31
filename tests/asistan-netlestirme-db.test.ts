@@ -24,6 +24,7 @@ import { OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
 import { verifiedMessage, type OpCard, type OpVerify } from "../src/lib/assistant/ops";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import { isQuestion, QUESTION_OPTIONS_MAX, questionLine, type Question } from "../src/lib/assistant/question";
+import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays } from "../src/lib/reminders";
@@ -481,6 +482,8 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
   const RAPORLAR = ["2026-03-10", "2026-03-11", "2026-03-12"];
   const nakitYaz = (value: unknown) => db.insert(s.integrationState).values({ key: "cashflow.plan", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
   const sabitGider = (ad: string) => db.insert(s.fixedExpenses).values(name3(ad).map((name) => ({ name, section: "genel" as const, period: "aylik" as const, amount: 500, startMonth: "2026-01", branchId: "tuzla" })));
+
+  const kimlik = async (ad: string, i: number) => (await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, name3(ad)[i])))[0].id;
 
   const CASES: Record<OpName, Case> = {
     urun_tukendi_yap: {
@@ -969,6 +972,49 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       tamper: () => db.update(s.cashReports).set({ emailStatus: "failed" }).where(eq(s.cashReports.date, RAPORLAR[1])),
       diff: /^E-posta/,
       undo: false,
+    },
+    kritik_stok_esigi: {
+      setup: async () => {
+        await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: "2026-11-22" }, updatedBy: "test" }).onConflictDoNothing();
+        for (const ad of name3("Vanilya")) await db.insert(s.stockThresholds).values({ branchId: "marina", ingredientId: (await ingredient(ad)).id, qty: 100 });
+      },
+      input: (i) => ({ hammadde: name3("Vanilya")[i], esik: 200, sube: "Marina" }),
+      tamper: async () => db.update(s.stockThresholds).set({ qty: 7 }).where(eq(s.stockThresholds.ingredientId, await kimlik("Vanilya", 1))),
+      diff: /^Kritik eşik/,
+      undo: true,
+    },
+    faturanin_geldigi_sube: {
+      setup: () => vadeliFatura("Bardakçı", { branchId: "tuzla" }),
+      input: (i) => ({ tedarikci: name3("Bardakçı")[i], sube: "Marina" }),
+      tamper: () => db.update(s.invoices).set({ branchId: null }).where(eq(s.invoices.supplier, name3("Bardakçı")[1])),
+      diff: /^Faturanın şubesi/,
+      undo: true,
+    },
+    alim_yok_isaretle: {
+      setup: async () => {
+        for (const ad of name3("Karanfil")) {
+          const { id: ingredientId } = await ingredient(ad);
+          await db.insert(s.stockCounts).values(["2026-04", "2026-05"].map((month) => ({ month, ingredientId, qty: 3, branchId: "tuzla" })));
+        }
+      },
+      input: (i) => ({ hammadde: name3("Karanfil")[i], ay: "2026-05" }),
+      tamper: async () => db.update(s.purchaseQuantities).set({ qty: 9, note: null }).where(eq(s.purchaseQuantities.ingredientId, await kimlik("Karanfil", 1))),
+      diff: /^Alım yok \(0\)/,
+      undo: true,
+    },
+    bulgu_yaz: {
+      setup: () => db.insert(s.findings).values(name3("Kasa farkı").map((title) => ({ section: "Kasa", title, detail: "eski" }))),
+      input: (i) => ({ bulgu: name3("Kasa farkı")[i], ayrinti: "yeni" }),
+      tamper: () => db.update(s.findings).set({ detail: "başka" }).where(eq(s.findings.title, name3("Kasa farkı")[1])),
+      diff: /^Ayrıntı: okunan “başka”, beklenen “yeni”$/,
+      undo: true,
+    },
+    bulgu_cozuldu: {
+      setup: () => db.insert(s.findings).values(name3("Stok farkı").map((title) => ({ section: "Stok", title }))),
+      input: (i) => ({ bulgu: name3("Stok farkı")[i], cozuldu: true }),
+      tamper: () => db.update(s.findings).set({ resolved: false }).where(eq(s.findings.title, name3("Stok farkı")[1])),
+      diff: /^Durum/,
+      undo: true,
     },
   };
 

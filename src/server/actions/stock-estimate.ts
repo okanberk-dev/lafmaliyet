@@ -48,12 +48,19 @@ async function stockBranch(raw: string | null | undefined): Promise<{ id: string
   return { id, name };
 }
 
-/** Malzemenin şubedeki kritik eşiği (sayım biriminde yazılır, kendi biriminde saklanır) */
-export async function saveStockThreshold(input: z.input<typeof thresholdSchema>) {
+/** Asistanın kartının gördüğü eşik (kendi biriminde; yoksa null) ve yazdığı birim; ekran göndermez */
+const thresholdSeenSchema = z.object({ qty: z.number().nullable(), birim: z.string() }).optional();
+
+/**
+ * Malzemenin şubedeki kritik eşiği (sayım biriminde yazılır, kendi biriminde saklanır). `gorulen` verilirse (asistanın kartı)
+ * eşik ya da birim ondan farklıysa yazılmaz; satır kilitlenir
+ */
+export async function saveStockThreshold(input: z.input<typeof thresholdSchema>, gorulen?: z.input<typeof thresholdSeenSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     await ekranAcikOlmali("/panel/sayim/tahmini");
     const { ingredientId, value, yazim, branchId } = thresholdSchema.parse(input);
+    const gordu = thresholdSeenSchema.parse(gorulen);
     const branch = await stockBranch(branchId);
     const db = getDb();
     const [ing] = await db
@@ -72,19 +79,27 @@ export async function saveStockThreshold(input: z.input<typeof thresholdSchema>)
         }),
       );
     const where = and(eq(s.stockThresholds.branchId, branch.id), eq(s.stockThresholds.ingredientId, ingredientId));
-    const [prev] = await db.select({ qty: s.stockThresholds.qty }).from(s.stockThresholds).where(where).limit(1);
-    const before = prev?.qty ?? null;
-    if (parsed.value === null) {
-      if (before !== null) await db.delete(s.stockThresholds).where(where);
-    } else {
-      await db
-        .insert(s.stockThresholds)
-        .values({ branchId: branch.id, ingredientId, qty: parsed.value, updatedByName: me.name })
-        .onConflictDoUpdate({
-          target: [s.stockThresholds.branchId, s.stockThresholds.ingredientId],
-          set: { qty: parsed.value, updatedByName: me.name, updatedAt: new Date() },
-        });
-    }
+    const yeni = parsed.value;
+    if (gordu && gordu.birim !== unit.unit) throw new UserError(dilli(stokHata, (m) => m.esikDegisti));
+    const yaz = async (tx: Pick<typeof db, "select" | "insert" | "delete">) => {
+      const eski = tx.select({ qty: s.stockThresholds.qty }).from(s.stockThresholds).where(where).limit(1);
+      const [prev] = await (gordu ? eski.for("update") : eski);
+      const before = prev?.qty ?? null;
+      if (gordu && before !== gordu.qty) throw new UserError(dilli(stokHata, (m) => m.esikDegisti));
+      if (yeni === null) {
+        if (before !== null) await tx.delete(s.stockThresholds).where(where);
+        return before;
+      }
+      const ekle = tx.insert(s.stockThresholds).values({ branchId: branch.id, ingredientId, qty: yeni, updatedByName: me.name });
+      // Kartın boş gördüğü eşiğe bu arada başkası yazdıysa üstüne yazılmaz
+      const yazilan = await (gordu && before === null
+        ? ekle.onConflictDoNothing()
+        : ekle.onConflictDoUpdate({ target: [s.stockThresholds.branchId, s.stockThresholds.ingredientId], set: { qty: yeni, updatedByName: me.name, updatedAt: new Date() } })
+      ).returning({ qty: s.stockThresholds.qty });
+      if (!yazilan.length) throw new UserError(dilli(stokHata, (m) => m.esikDegisti));
+      return before;
+    };
+    const before = await (gordu ? db.transaction(yaz) : yaz(db));
     if (before !== parsed.value) {
       await azHaberiEskit(db, [branch.id]);
       const text = (v: number | null) => (v === null ? "yok" : stockQty(v, unit, "tr"));

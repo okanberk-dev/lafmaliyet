@@ -137,6 +137,12 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   sabit_gider_bitir: { risk: "orta", scope: "sube", roles: ADMIN, action: "costs.ts:endFixedExpense", undo: "kart", money: false },
   yatirim_kaydi: { risk: "orta", scope: "sube", roles: ADMIN, action: "costs.ts:saveInvestment", undo: "kart", money: false },
   kasa_epostasini_yeniden_gonder: { risk: "orta", scope: "sube", roles: ADMIN, action: "cash-report.ts:resendCashReportEmail", undo: "ekran", money: false },
+  // T25 3. bölüm: kritik eşik, faturanın şubesi, "Alım yok (0)", bulgular. İlk kez yazılan eşiğin geri alması ekrandan
+  kritik_stok_esigi: { risk: "dusuk", scope: "sube", roles: ADMIN, action: "stock-estimate.ts:saveStockThreshold", undo: "kart", money: false },
+  faturanin_geldigi_sube: { risk: "orta", scope: "isletme", roles: ADMIN, action: "invoices.ts:setInvoiceBranch", undo: "kart", money: false },
+  alim_yok_isaretle: { risk: "orta", scope: "isletme", roles: ADMIN, action: "consistency.ts:setNoPurchase", undo: "kart", money: false },
+  bulgu_yaz: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "consistency.ts:saveFinding", undo: "kart", money: false },
+  bulgu_cozuldu: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "consistency.ts:setFindingResolved", undo: "kart", money: false },
 };
 
 /** Rol bu işlemin kartını açıp onaylayabilir mi (sözleşmenin `roles`'u; personel ve tanınmayan rol hiçbirinde) */
