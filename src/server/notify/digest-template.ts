@@ -23,6 +23,7 @@ import { boyAdi } from "@/lib/recipe-change";
 import { daysLeftLabel, longDateTR, monthShortTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import type { InvoiceBranchRef } from "@/lib/upcoming-scope";
 import { ayriBaglantiyla, okumaSuresiDoldu } from "@/server/db";
+import { baglantiSinifi } from "@/server/db/kapali";
 
 export const APP_URL = (process.env.APP_URL?.trim() || "https://ladmin.laffogato.net").replace(/\/+$/, "");
 
@@ -332,13 +333,19 @@ export function mergeGroupExtras(results: readonly DigestExtrasResult[]): Digest
     const at = parts.findIndex((p) => old.has(p));
     if (at >= 0) parts = [...parts.slice(0, at), box.subjectPart || box.title, ...parts.slice(at).filter((p) => !old.has(p))];
   }
+  // Şubelerden birinde bile okunamayan kutu birleşen e-postada eksiktir
+  const okunamayan = DIGEST_EXTRA_KEYS.filter((key) => results.some((r) => r.okunamayan?.includes(key)));
   return {
     extras,
     news: results.some((r) => r.news),
     logKeys: [...new Set(results.flatMap((r) => r.logKeys))],
     parts: [...new Set(parts)],
+    ...(okunamayan.length ? { okunamayan, ...(results.some((r) => r.gecici) ? { gecici: true } : {}) } : {}),
   };
 }
+
+/** Kutunun günlük anahtarlarının başı: kutusu okunamayan gruba söylenmemiş kalem, öbür grubun gönderimiyle bitmiş sayılmasın */
+export const DIGEST_EXTRA_ANAHTARI: Record<keyof DigestExtras, string | null> = { commission: "komisyon:", kontrol: "kontrol:", approvals: null, staffDocs: "belge:", azKalan: "azkalan:" };
 
 /** Kaynakların toplu sonucu: e-postanın kutuları, "yeni bir şey var mı"ya katkısı, tekil anahtara ve günlüğe giden anahtarlar */
 export interface DigestExtrasResult {
@@ -351,7 +358,12 @@ export interface DigestExtrasResult {
   regroup?: Partial<Record<keyof DigestExtras, DigestRegroup>>;
   /** Okunamayan haber kutuları (hata ya da süre), yalnız varsa: kutunun olmaması "haber yok" demek değildir */
   okunamayan?: (keyof DigestExtras)[];
+  /** Okunamayanlardan biri süre ya da veritabanı kesintisi yüzünden (yalnız öyleyse): yeniden denemek işe yarar */
+  gecici?: true;
 }
+
+/** Okuma süre ya da veritabanı kesintisi yüzünden mi düştü: gün içinde yeniden denemek yalnız o zaman işe yarar */
+export const yenidenDenenir = (e: unknown): boolean => okumaSuresiDoldu(e) || baglantiSinifi(e) !== null;
 
 /** Bir kaynağın en çok bekletebileceği süre; aşan ya da hata veren kutu e-postaya girmez, e-postayı bozmaz */
 export const DIGEST_EXTRA_MS = 4_000;
@@ -364,6 +376,7 @@ export const DIGEST_EXTRA_MS = 4_000;
  */
 export async function collectDigestExtras(sources: readonly DigestExtraSource[], today: string, ctx: DigestExtraCtx, ms = DIGEST_EXTRA_MS): Promise<DigestExtrasResult> {
   const dusen = new Set<DigestExtraSource>();
+  let gecici = false;
   const loaded = await Promise.all(
     sources.map(async (src) => {
       try {
@@ -372,7 +385,10 @@ export async function collectDigestExtras(sources: readonly DigestExtraSource[],
       } catch (e) {
         if (okumaSuresiDoldu(e)) console.error(`Sabah e-postası ek kutusu (${src.key}): ${ms / 1000} sn içinde yüklenemedi`);
         else console.error(`Sabah e-postası ek kutusu (${src.key})`, e);
-        if (src.news) dusen.add(src);
+        if (src.news) {
+          dusen.add(src);
+          gecici ||= yenidenDenenir(e);
+        }
         return null;
       }
     }),
@@ -395,7 +411,7 @@ export async function collectDigestExtras(sources: readonly DigestExtraSource[],
     if (isNews && part) parts.push(part);
   });
   const okunamayan = sources.filter((src) => dusen.has(src)).map((src) => src.key);
-  return { extras, news, logKeys: [...keys], parts, ...(regroup ? { regroup } : {}), ...(okunamayan.length ? { okunamayan } : {}) };
+  return { extras, news, logKeys: [...keys], parts, ...(regroup ? { regroup } : {}), ...(okunamayan.length ? { okunamayan, ...(gecici ? { gecici: true as const } : {}) } : {}) };
 }
 
 /**
