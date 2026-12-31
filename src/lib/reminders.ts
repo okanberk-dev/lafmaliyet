@@ -55,6 +55,8 @@ export const REMINDER_REPEATS: { value: ReminderRepeat; label: string }[] = [
 export interface ReminderRow {
   id: number;
   title: string;
+  /** Şubesi; boşsa işletme geneli */
+  branchId?: string | null;
   kind: ReminderKind;
   amount: number | null;
   dueDate: string;

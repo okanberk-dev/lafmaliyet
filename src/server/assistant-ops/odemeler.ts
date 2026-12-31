@@ -10,7 +10,7 @@ import { type BranchRow, type BranchScope, tumuDisindakiSubeIdleri } from "@/lib
 import { debtLabel, invoiceLabel } from "@/lib/cari/account";
 import { round2 } from "@/lib/cari/balance";
 import { linkedInvoiceProblem, linkedInvoiceRefusal } from "@/lib/cari/match";
-import { ayniOdeme, paidFixedRatesOf } from "@/lib/cash-plan";
+import { ayniOdeme, hatirlaticininGideri, paidFixedRatesOf } from "@/lib/cash-plan";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
@@ -114,12 +114,13 @@ export async function giderinHatirlaticilari(ad: string, branchId: string | null
  * classify): adını taşıyan sabit gider (yıllığı ve biteni yayılmaz), her ay girilen harcama (bu ay ya da geçen ay girilmişse),
  * maaş ve SGK (bordrodan; sabit giderden açılan bordro değildir)
  */
-export async function planTahminEder(r: Pick<HatirlaticiHali, "title" | "kind" | "note">, ay: string, branches: readonly BranchRow[]): Promise<boolean> {
+export async function planTahminEder(r: Pick<HatirlaticiHali, "title" | "branchId" | "kind" | "note">, ay: string, branches: readonly BranchRow[]): Promise<boolean> {
   const yabanci = new Set(tumuDisindakiSubeIdleri(branches));
   const bu = (ad: string) => foldName(ad) === foldName(r.title);
   // para-kapsamı: küçük tablo, adla eşleşir; yabancı para birimli şubenin kalemi aşağıda düşer
   const giderler = await db().select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id));
-  const f = giderler.find((x) => (x.branchId === null || !yabanci.has(x.branchId)) && bu(x.name));
+  const turkLirasi = giderler.filter((x) => x.branchId === null || !yabanci.has(x.branchId));
+  const f = hatirlaticininGideri(r, turkLirasi) ?? turkLirasi.find((x) => bu(x.name));
   if (f) return f.amount > 0 && f.period !== "yillik" && (f.endMonth === null || f.endMonth >= ay);
   const girilen = await db()
     .selectDistinct({ ad: s.expenseCategories.name, bolum: s.expenseCategories.section })
@@ -151,14 +152,14 @@ export function notAyir(note: string | null): { bas: string; kisi: string } {
 /**
  * Hatırlatıcının izlediği sabit gider ("Sabit giderlerden ekle" ile açılmış, tutarı ve dönemi gideriyle aynı): giderin
  * tutarı değişince hatırlatıcınınki de değişir. Eşleşme "Ödendi"ninkiyle aynı (src/server/actions/reminders.ts
- * followedAmount): katlanmış ad, en küçük kimlik, yabancı para birimli şubenin kalemi dışında
+ * followedAmount): hatirlaticininGideri, yabancı para birimli şubenin kalemi dışında
  */
 export async function izlenenSabitGider(r: HatirlaticiHali, branches: readonly BranchRow[]): Promise<{ ad: string; izlerMi: (h: HatirlaticiHali) => boolean } | null> {
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
   const yabanci = new Set(tumuDisindakiSubeIdleri(branches));
   // para-kapsamı: küçük tablo, adla eşleşir; yabancı para birimli şubenin kalemi aşağıda düşer
   const kalemler = await db().select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id));
-  const f = kalemler.find((x) => (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
+  const f = hatirlaticininGideri(r, kalemler.filter((x) => x.branchId === null || !yabanci.has(x.branchId)));
   if (!f) return null;
   const surumler = await sabitGiderSurumleri(f.id);
   const izlerMi = (h: HatirlaticiHali) => foldName(h.title) === foldName(f.name) && fixedReminderFollows(h, paidFixedRatesOf(f, Number(h.dueDate.slice(0, 4))), surumler);

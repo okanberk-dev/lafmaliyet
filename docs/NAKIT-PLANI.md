@@ -68,7 +68,8 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
    açılmış, tutarı elle değiştirilmemiş hatırlatıcı uyar (denetim E-46): sıradaki ödeme ayının yeni tutarı yazılır; zam
    daha sonraki bir aydan başlıyorsa bu ayın tutarı kalır, kaydın mesajı zammın ayını ve tutarını söyler (“Ocak 2027
    itibarıyla 240.000 ₺ sayılır”); dönemi değişirse tutar boşalır. Elle başka bir tutar yazılmışsa dokunulmaz, kaydın
-   mesajı uyarır. Gideri izlemeyen (elle açılmış ya da elle tutar yazılmış) tutarlı hatırlatıcının tutarı o ayın sabit
+   mesajı uyarır. Bir şubenin gideri başka şubenin aynı adlı hatırlatıcısını değiştirmez: hatırlatıcı önce kendi
+   şubesinin (şubesizse işletme genelinin) giderini izler, plan, Ödemeler'in uyarısı ve **Ödendi** de öyle eşleştirir. Gideri izlemeyen (elle açılmış ya da elle tutar yazılmış) tutarlı hatırlatıcının tutarı o ayın sabit
    gider tutarından (KDV dahil, aynı dönem) 1 ₺'den fazla farklıysa plan yine hatırlatıcının tutarını öder ama satırda
    söyler (“Sabit giderde Kasım 2026 tutarı 240.000 ₺ (KDV dahil); plan hatırlatıcıdaki 192.000 ₺ tutarını sayar,
    Ödemeler'de güncelleyin”), Nakit planında “Hatırlatıcı tutarı sabit giderden farklı” kartı ve Ödemeler'in üstünde
