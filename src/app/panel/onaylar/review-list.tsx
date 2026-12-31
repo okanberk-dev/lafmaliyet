@@ -188,7 +188,10 @@ export function ReviewList({ pending, recent, env }: { pending: (ReviewItem | Ne
       if (!res.ok) return void toast.error(res.error);
       if (res.data.conflict) return setConflict({ item, current: res.data.current });
       setConflict(null);
-      toast.success(m.recetesiGuncellendi(item.productName, boyAdi(item.size, dil)), { description: m.onerisiOnaylandi(item.requestedByName) });
+      toast.success(m.recetesiGuncellendi(item.productName, boyAdi(item.size, dil)), {
+        description: [m.onerisiOnaylandi(item.requestedByName), res.data.alerjenBak ? m.alerjenBak : null].filter(Boolean).join(" "),
+        ...(res.data.alerjenBak ? { duration: 12_000 } : {}),
+      });
     });
   }
 

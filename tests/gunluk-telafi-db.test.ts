@@ -452,6 +452,35 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     assert.deepEqual(["BİRİNCİ", "İKİNCİ", "ÜÇÜNCÜ"].map(iceren), [1, 1, 1]);
   });
 
+  test("fatura ve zam bölümü takılınca sabah e-postası onsuz ve zamanında gider; fatura sonraki gönderimde söylenir", async () => {
+    await faturaSabahi();
+    await fatura("BİRİNCİ");
+    await odeme("Kira");
+    const { runReminderDigest, BOLUM_SINIRI_MS } = await import("../src/server/notify/digest");
+    const gonder = () => runReminderDigest("cron", { syncedToday: true, sendDeadlineAt: Date.now() + 47_000 });
+    const kilit = postgres(process.env.DATABASE_URL!, { max: 1 });
+    let birak = () => {};
+    const tutuldu = new Promise<void>((tut) => {
+      void kilit.begin(async (t) => {
+        await t.unsafe("LOCK TABLE ingredients, invoice_categories IN ACCESS EXCLUSIVE MODE");
+        tut();
+        await new Promise<void>((r) => (birak = r));
+      });
+    });
+    await tutuldu;
+    const basi = Date.now();
+    try {
+      assert.equal((await gonder()).status, "sent");
+    } finally {
+      birak();
+      await kilit.end();
+    }
+    assert.ok(Date.now() - basi < BOLUM_SINIRI_MS * 2.5, `bölümler yan yana beklenir: ${Date.now() - basi} ms`);
+    assert.deepEqual([iceren("Kira"), iceren("BİRİNCİ")], [1, 0]);
+    assert.equal((await gonder()).status, "sent");
+    assert.deepEqual([iceren("Kira"), iceren("BİRİNCİ")], [1, 1], "okunamayan bölüm gitmiş sayılmaz");
+  });
+
   test("faturalar: önce bir dile giden, sonra gidip gitmediği bilinmeyen: üçüncü çalışma başkasını gönderse de ertesi sabah söylenir", async () => {
     const calistir = await faturaSabahi();
     await db.delete(s.notificationRecipients);

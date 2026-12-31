@@ -108,6 +108,9 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
       .from(s.invoices)
       .where(eq(s.invoices.unpaid, true)),
   );
+  const acikFaturalarP = rowsP.then((r) => r.map((i) => ({ date: i.date, supplier: i.supplier, tax: i.supplierTaxNumber })));
+  // Cari okuması bunu beklemeden düşerse sahipsiz ret sayılmasın; hata `rowsP`'den yine çağırana gider
+  acikFaturalarP.catch(() => {});
   const [settings, okunan, rows, index] = await Promise.all([
     loadNotifySettings(),
     // Şube kipinde şubenin ve işletme geneli (şubesiz) hatırlatıcılar okunur; işletme geneli olanlar "Yalnız not" kipinde
@@ -118,7 +121,7 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
       .where(single ? or(eq(s.reminders.branchId, single), isNull(s.reminders.branchId)) : undefined)
       .orderBy(asc(s.reminders.dueDate)),
     rowsP,
-    loadCariIndex(today, { unpaid: rowsP.then((r) => r.map((i) => ({ date: i.date, supplier: i.supplier, tax: i.supplierTaxNumber }))) }),
+    loadCariIndex(today, { unpaid: acikFaturalarP }),
   ]);
   const invoices = rows.map(({ supplierTaxNumber, branchId: _b, companyWide: _c, ...i }) => ({
     ...i,
@@ -443,6 +446,18 @@ function belkilerle(alinan: Alinanlar, belki: Awaited<ReturnType<typeof belkiGid
   return hepsi;
 }
 
+/** Sabah işinde fatura, zam ve günlük iş bölümlerinin her biri en çok bu kadar beklenir (ms); ek kutular kendi 4 saniyesinde */
+export const BOLUM_SINIRI_MS = 8_000;
+
+/** Fatura bölümü sürede okunamadığında: bölüm yazılmaz, günlüğe de işlenmez; o andan bu yana gelenler sonraki sabah söylenir */
+const FATURASIZ: DigestInvoiceLoad = {
+  invoices: { items: [], reviewCount: 0 },
+  failedRunKey: null,
+  sinceKey: "",
+  cashOutState: { pending: [], duplicates: [] },
+  refs: { items: [], review: [], holds: [] },
+};
+
 /** İkinci dilin okuması, gönderim sınırına bu kadar kala beklenmez: bütün grupların gönderimine kalan pay (ms) */
 const DIL_GONDERIM_PAYI_MS = 8_000;
 
@@ -476,18 +491,32 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const sent = due.length ? await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, due.map((d) => d.key))) : [];
   const sentKeys = new Set(sent.map((r) => r.key));
   const fresh = due.filter((d) => !sentKeys.has(d.key));
-  const invoiceLoadAll = await loadDigestInvoices();
-  const { failedRunKey: hataAnahtari, sinceKey } = invoiceLoadAll;
-  const prices = await loadDigestPrices().catch((e) => {
+  // Yavaşlayan tek bölüm e-postayı düşürmez (docs/BILDIRIMLER.md › Bölüm sınırı): sabah işinde her bölüm en çok 8 saniye beklenir
+  const bolum = <T>(ad: string, oku: Promise<T>, yedek: T): Promise<T> => {
+    if (ctx.sendDeadlineAt === undefined) return oku;
+    const gec = Symbol();
+    return capped<T | typeof gec>(oku, BOLUM_SINIRI_MS, gec).then((r) => {
+      if (r !== gec) return r as T;
+      console.error(`Sabah e-postası ${ad} bölümü ${BOLUM_SINIRI_MS / 1000} saniyede okunamadı; e-posta onsuz gidiyor`);
+      return yedek;
+    });
+  };
+  const zamlar = loadDigestPrices().catch((e) => {
     console.error("Sabah e-postası zam bölümü", e);
     return null;
   });
+  const [invoiceLoadAll, prices] = await Promise.all([bolum("fatura", loadDigestInvoices(), FATURASIZ), bolum("zam", zamlar, null)]);
+  const { failedRunKey: hataAnahtari, sinceKey } = invoiceLoadAll;
   // Günlük işlerin henüz e-postayla bildirilmemiş sorunları (yalnız canlıda; işler yalnız orada çalışır)
   const system = isProductionRuntime()
-    ? await loadEmailProblems("digest", { syncedToday: ctx.syncedToday }).catch((e) => {
-        console.error("Sabah e-postası sistem bölümü", e);
-        return [];
-      })
+    ? await bolum(
+        "günlük işler",
+        loadEmailProblems("digest", { syncedToday: ctx.syncedToday }).catch((e) => {
+          console.error("Sabah e-postası sistem bölümü", e);
+          return [];
+        }),
+        [],
+      )
     : [];
   const extras = await extrasP;
 
@@ -677,7 +706,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       return { ...g, fresh: c.fresh, extras: c.extras, news: ayniGun ? c.fresh.length > 0 || c.extras.logKeys.length > 0 : c.news, kalan: { gitmis, imza } };
     }
     const [inv, zam] = [alinan.get("inv"), alinan.get("zam")];
-    const yukleme = inv ? digestInvoicesInMainCurrency(await loadDigestInvoices(inv.an), branchRows) : invoiceLoad;
+    // Sürede okunamazsa aldığı bölüm yinelenir: kaybolmasından iyidir
+    const yukleme = inv ? digestInvoicesInMainCurrency(await bolum("fatura", loadDigestInvoices(inv.an), invoiceLoadAll), branchRows) : invoiceLoad;
     const hataGitti = !!hataAnahtari && gitmis.has(hataAnahtari);
     const kalan = {
       gitmis,
@@ -686,10 +716,14 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       load: hataGitti ? { ...yukleme, invoices: { ...yukleme.invoices, syncError: null } } : yukleme,
       hataAnahtari: hataGitti ? null : hataAnahtari,
       prices: zam
-        ? await loadDigestPrices(zam.an).catch((e) => {
-            console.error("Sabah e-postası zam bölümü", e);
-            return null;
-          })
+        ? await bolum(
+            "zam",
+            loadDigestPrices(zam.an).catch((e) => {
+              console.error("Sabah e-postası zam bölümü", e);
+              return null;
+            }),
+            prices,
+          )
         : prices,
     };
     return { ...(await grupIcerigi(g, kalan)), sube: null };

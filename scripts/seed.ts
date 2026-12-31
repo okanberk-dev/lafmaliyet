@@ -20,7 +20,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline/promises";
 
 import { loadEnvConfig } from "@next/env";
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, count, eq, notExists, sql } from "drizzle-orm";
 
 import { backupFileName, backupSummaryText, databaseTarget } from "../src/lib/backup/format";
 import { BRANCH_SEED_KEY, DEFAULT_BRANCHES } from "../src/lib/branches";
@@ -112,6 +112,12 @@ async function ensureBranchSeed(db: DB) {
       .values(DEFAULT_BRANCHES.map((b) => ({ ...b })))
       .onConflictDoNothing()
       .returning({ name: s.branches.name });
+    // Tuzla'yı göç 0057 eski kasayla açar. Hiç kasa kaydı olmayan yeni veritabanında artık seçilemeyen o kasayla başlamasın;
+    // kaydı olan (eski yedekten dönmüş) veritabanında satır olduğu gibi kalır
+    await tx
+      .update(s.branches)
+      .set({ posSource: DEFAULT_BRANCHES[0].posSource })
+      .where(and(eq(s.branches.id, DEFAULT_BRANCHES[0].id), eq(s.branches.posSource, "modpos"), notExists(tx.select({ id: s.cashReports.id }).from(s.cashReports)), notExists(tx.select({ day: s.modposCashSheets.day }).from(s.modposCashSheets))));
     return rows.map((r) => r.name);
   });
   if (added.length) console.log(`✓ Şubeler eklendi: ${added.join(", ")}`);

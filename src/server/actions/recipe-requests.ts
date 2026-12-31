@@ -17,6 +17,7 @@ import {
   EMPTY_SNAPSHOT,
   genitive,
   inactiveIngredientsIssue,
+  malzemelerDegisti,
   negativeQtyIssue,
   NEW_PRODUCT_NAME_MAX,
   NEW_PRODUCT_NAME_MIN,
@@ -200,7 +201,7 @@ const reviewSchema = z.object({
   force: z.boolean().optional(),
 });
 
-export type ReviewResult = { conflict: false } | { conflict: true; current: RecipeSnapshot };
+export type ReviewResult = { conflict: false; /** Siteye bağlı ürünün malzemeleri değişti: sitedeki alerjen bilgisine bakılmalı */ alerjenBak?: boolean } | { conflict: true; current: RecipeSnapshot };
 
 /**
  * Yönetici onaylar ya da reddeder; yalnız ekranda gördüğü sürümü (seenVersion: personel öneriyi arada güncellediyse
@@ -228,7 +229,7 @@ export async function reviewRecipeChange(input: z.input<typeof reviewSchema>) {
         return { kind: "rejected-new" as const, proposed: req.proposed, req };
       }
       if (req.productId === null) throw new UserError(dilli(onayMetin, (m) => m.urunBulunamadi));
-      const [product] = await tx.select({ id: s.products.id, name: s.products.name, size: s.products.size }).from(s.products).where(eq(s.products.id, req.productId)).limit(1);
+      const [product] = await tx.select({ id: s.products.id, name: s.products.name, size: s.products.size, siteMenuId: s.products.siteMenuId }).from(s.products).where(eq(s.products.id, req.productId)).limit(1);
       if (!product) throw new UserError(dilli(onayMetin, (m) => m.urunBulunamadi));
       if (data.decision === "reject") {
         await tx.update(s.recipeChangeRequests).set({ ...decided, status: "rejected" }).where(eq(s.recipeChangeRequests.id, req.id));
@@ -268,7 +269,7 @@ export async function reviewRecipeChange(input: z.input<typeof reviewSchema>) {
       // Reçete geçmişi: onaylayan yönetici, öneren personel (docs/DONEM-KAPANISI.md › Reçete geçmişi)
       await recordRecipeVersion(tx, { productId: product.id, before: current, source: "approval", by: me, requestedByName: req.requestedByName });
       await tx.update(s.recipeChangeRequests).set({ ...decided, status: "approved" }).where(eq(s.recipeChangeRequests.id, req.id));
-      return { kind: "approved" as const, product, req, summary: summarizeDiff(diffRecipe(current, { note: req.after.note, items })) };
+      return { kind: "approved" as const, product, req, alerjenBak: !!product.siteMenuId && malzemelerDegisti(current, items), summary: summarizeDiff(diffRecipe(current, { note: req.after.note, items })) };
     });
     if (outcome.kind === "conflict") return { conflict: true, current: outcome.current };
     const who = outcome.req.requestedByName;
@@ -281,7 +282,7 @@ export async function reviewRecipeChange(input: z.input<typeof reviewSchema>) {
         `${productLabel(outcome.product)} (${who} önerdi): ${outcome.summary}${note}`,
       );
     refresh();
-    return { conflict: false };
+    return { conflict: false, ...(outcome.kind === "approved" && outcome.alerjenBak ? { alerjenBak: true } : {}) };
   });
 }
 

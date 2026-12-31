@@ -323,6 +323,11 @@ işler'de "Resend yanıt vermedi; e-posta yine de gitmiş olabilir." diye görü
 yalnız Vercel günlüğündedir. Aynı gün **Bugünküleri şimdi gönder** aynı tekil anahtarla gider: ilk ileti ulaştıysa
 Resend ikinci kez göndermez.
 
+**Bölüm sınırı** (`src/server/notify/digest.ts` › `BOLUM_SINIRI_MS`, 8 sn): sabah işinde faturalar, zamlar ve günlük
+işlerin sorunları yan yana okunur ve her biri en çok 8 saniye beklenir. Yanıt vermeyen ya da hata veren bölüm o
+e-postaya girmez, öbür bölümler zamanında gider; giremeyen bölümün kalemleri gitmiş sayılmaz (tekil anahtarı
+yazılmaz), sonraki gönderimde söylenir. Elle gönderimde bölüm sınırı yoktur.
+
 ### Personel belgeleri ve ek kutular
 
 **Personel belgeleri** (yalnız yönetici; [PERSONEL-BELGE.md](PERSONEL-BELGE.md)): zilin **Uyarılar** başlığında süresi
