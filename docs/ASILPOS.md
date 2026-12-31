@@ -3622,7 +3622,8 @@ gerçek tam sayımı açılış sayımı olarak işaretleyebilir ([MAGAZA-STOK.m
 4 Aralık 2026. Faturası panele gelmeyen şubede (Marina; ileride dışarıya satılan işletmeler) personel teslim aldığı malı
 kasadan stoğa yazar; panelde aynı iş Stok sayımı › Mal girişi'ndedir ([STOK-DEFTERI.md](STOK-DEFTERI.md) §10a). İki uç da
 yalnız şubenin kasa anahtarıyla imzalıdır (öteki AsilPOS uçlarıyla aynı imza), oturumla açılmaz, önbelleğe alınmaz. **Eski kasa
-bu uçları çağırmaz; hiçbir eski alan ya da yol değişmedi.** Kasa tarafı (Yönetim › Mal girişi ve kuyruğu) kasa deposunda yayındadır.
+bu uçları çağırmaz; hiçbir eski alan ya da yol değişmedi.** Kasa tarafı (kasanın Mal girişi
+ekranı ve kuyruğu) kasa deposunda yayındadır.
 
 ### Malzeme listesi: `GET /api/panel/pos/stok/malzemeler?sube=<şube>`
 

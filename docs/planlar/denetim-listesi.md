@@ -98,9 +98,8 @@ dediği tür: istek yanlış anlaşılmıştı).
 ### Senkron: site (laffogato) ve uygulama (lafmobil) ile eşitleme (plan `docs/planlar/senkron.md`)
 
 Kaynak: p3-senkron (24 Eki 06:59: "laffogato ve lafmobil repolarıyla senkronize gitmesi gereken bilgiler var; birinde
-değişince diğer yerlerde de varsa değişsin (menü, aktif/pasif ürün…)"). Durum: devam ediyor; Senkron 1 (envanter ve
-plan) bitti, Senkron 2 (laffogato PR'ları) ve 3 (panel + lafmobil) başlamadı. Var olan eşitlemeler eski: menü fiyatı
-ve Satışta/Tükendi (PR #4), bar siparişleri, karaoke, online satış.
+değişince diğer yerlerde de varsa değişsin (menü, aktif/pasif ürün…)"). Durum: envanter ve plan bitti; Faz 1 (S1, S2, M1,
+P1, P2 ve P0) yapıldı, yalnız M2 (uygulamanın sonraki mağaza sürümü) kaldı. Faz 2 ve 3'ün durumu planda görev görev.
 
 - Plan sırası: S1, S2, M1, P1, P2, M2. `docs/API-MOBILE.md` v1 yalnız eklemeli; belge değişirse lafmobil'e aynı oturumda
   kopyalanır ve `RECONCILED` hash'i güncellenir. İki repodaki imza vektörleri ve `api-contract-parity` testleri.
