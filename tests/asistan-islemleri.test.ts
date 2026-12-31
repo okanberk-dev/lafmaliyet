@@ -501,6 +501,22 @@ test("istem ve rehber: her işlem aracı istemin kart listesinde; reçete ve per
   }
 });
 
+test("rehber: ayı yeniden açmak kendi rehberini döndürür; hatırlatıcınınki (ödendi kaydını siler) karışmaz", () => {
+  const ids = (q: string) => searchGuides(q).map((g) => g.id);
+  for (const q of ["Kasım ayını yeniden aç", "ayı yeniden aç", "dönemi aç", "kapalı ayı açmak istiyorum", "kapalı dönemi yeniden aç"]) {
+    assert.equal(ids(q)[0], "ay-yeniden-ac", q);
+    assert.equal(ids(q).includes("hatirlatici-yeniden-ac"), false, q);
+  }
+  for (const q of ["hatırlatıcıyı yeniden aç", "kapalı hatırlatıcıyı aç"]) assert.equal(ids(q)[0], "hatirlatici-yeniden-ac", q);
+  for (const q of ["Aralık'ı kapat", "ayı kapat", "dönemi kapat"]) assert.equal(ids(q)[0], "ay-kapat-on-kontrol", q);
+});
+
+test("planın örnek adımı o işlemin gerçek alanlarıyla yazılmış (model örneği olduğu gibi kopyalar)", () => {
+  const ornek = /JSON nesnesi metni \(ör\. (\{.*?\})\)/.exec(read("src/lib/assistant/op-specs.ts"))?.[1];
+  assert.ok(ornek, "örnek bulunamadı");
+  assert.deepEqual(OP_INPUTS.urun_fiyati_degistir.safeParse(JSON.parse(ornek)).error?.issues ?? [], []);
+});
+
 test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sorusu onu döndürmez; düğmeyi anlatır, asistan mühürlemez", () => {
   const ids = (q: string) => searchGuides(q).map((g) => g.id);
   for (const q of ["dönemi mühürle", "stok dönemini mühürle", "dönem mührü", "yeniden mühürle", "dönemi yeniden mühürle"]) assert.equal(ids(q)[0], "stok-donem-muhru", q);

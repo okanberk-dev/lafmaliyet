@@ -269,6 +269,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       alisveris: "Alışveriş",
       fisinGunu: (gun: string) => `${gun} (fişin günü)`,
       gecmisAy: (ay: string) => `Gider geçmiş aya (${ay}) yazılır: o ayın kârı değişir.`,
+      kapaliAy: (ay: string) => `${ay} kapalı: gider hesaba girmez, Ayarlar › Dönem kapanışı'nda kararınızı bekler. Kasa satırı bugüne yazılır.`,
       asilposGunu: (sube: string) =>
         `${sube} bu gün AsilPOS'ta: kasadan çıkanı AsilPOS'ta (Kasa › Harcama / Teslim) girin. Aynı tür ve tutarda AsilPOS girişi gün sonunda bu satırı sahiplenir; AsilPOS'a girilmezse AsilPOS'un kasa sayımı eksik çıkar, tutarı farklıysa panelde ayrı bir satır olarak kalır.`,
       toplam: "Akşam kasa raporunun “Gün içinde kasadan çıkan” toplamına girer.",
@@ -284,6 +285,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       sekil: { nakit: "Nakit", kart: "Kart", havale: "Havale / EFT", diger: "Diğer" },
       ileri: "Harcamanın günü ileri bir tarih olamaz.",
       gecmisAy: "Geçmiş ayın giderine yazılır: o ayın kârı değişir.",
+      kapaliAy: (ay: string) => `${ay} kapalı: yazılan harcama hesaba girmez, karar bekler. Aylık harcamalar'dan yazıp Ayarlar › Dönem kapanışı'nda karar verin.`,
       fatura: "Bu bir fatura: Paraşüt'e de gelecekse Aylık harcamalar'a ikinci kez yazılmasın; öyleyse Vazgeç deyin.",
       baslik: (kategori: string, tutar: string) => `${kategori} gideri eklenecek: ${tutar}`,
       gideri: (ay: string, sube: string) => `${ay} gideri (${sube})`,
@@ -683,6 +685,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       alisveris: "Purchase",
       fisinGunu: (gun) => `${gun} (date of the receipt)`,
       gecmisAy: (ay) => `The expense is recorded in a past month (${ay}): that month’s profit changes.`,
+      kapaliAy: (ay) => `${ay} is closed: the expense stays out of the figures and waits for your decision in Settings › Period closing. The till row is recorded today.`,
       asilposGunu: (sube) =>
         `${sube} is on AsilPOS today: enter the cash-out in AsilPOS (Till › Expense / Handover). An AsilPOS entry of the same type and amount takes over this row at the end of the day; if it isn’t entered in AsilPOS, the AsilPOS till count comes out short, and if the amount differs this stays as a separate row in the panel.`,
       toplam: "It counts towards the “Cash out during the day” total of the evening cash report.",
@@ -698,6 +701,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       sekil: { nakit: "Cash", kart: "Card", havale: "Bank transfer", diger: "Other" },
       ileri: "The expense date can’t be in the future.",
       gecmisAy: "It is recorded in a past month’s expenses: that month’s profit changes.",
+      kapaliAy: (ay) => `${ay} is closed: the expense would stay out of the figures, waiting for a decision. Write it in Monthly spending and decide in Settings › Period closing.`,
       fatura: "This is an invoice: if it will also arrive in Paraşüt, it mustn’t be entered in Monthly spending twice; in that case press Cancel.",
       baslik: (kategori, tutar) => `${kategori} expense will be added: ${tutar}`,
       gideri: (ay, sube) => `${ay} expenses (${sube})`,

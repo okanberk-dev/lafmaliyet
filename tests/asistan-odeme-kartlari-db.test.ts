@@ -1186,6 +1186,21 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     assert.deepEqual(await tablolar(), once);
   });
 
+  test("harcama ekle: kapalı ayda kart açılmaz, onayla yazım arasında kapanan ayda yazılmaz; açık geçmiş ay uyarıyla yazılır", async () => {
+    const girdi = { kategori: "Market", tutar: 40, tarih: "2026-10-20", sube: "Tuzla" };
+    await ayKapat("2026-10");
+    const ret = (await acilmaz("harcama_ekle", girdi)).message;
+    assert.match(ret, /Ekim 2026 kapalı: yazılan harcama hesaba girmez, karar bekler\. Aylık harcamalar'dan yazıp/);
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "donem.kapali"));
+    const kart = await ac("harcama_ekle", girdi);
+    assert.ok(kart.warnings.includes("Geçmiş ayın giderine yazılır: o ayın kârı değişir."), kart.warnings.join(" | "));
+    const once = await tablolar();
+    const out = await aradaBuOlurken("harcama_ekle", () => ayKapat("2026-10"), kart);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /Ekim 2026 kapalı/);
+    assert.deepEqual(await tablolar(), once);
+  });
+
   test("listeden çıkarma: iki kez sayılan satırda kart açılmaz; Geri al faturasına bağlanmış satırın bağını kesmez", async () => {
     // İki kez sayılan: gideri yazılmış, sonra faturası gelmiş (eylem bunu "Ayrı alım" diye kabul eder, kart etmez)
     const ikiKezSay = async (id: number) => {
