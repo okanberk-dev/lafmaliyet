@@ -1578,6 +1578,10 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     assert.match((await uyarilari("hatirlatici_ertele", { hatirlatici: "Depo kirası", sure: "hafta" })).join(" | "), /“Depo kirası” sabit giderini izliyordu/);
     await db.delete(s.fixedExpenseVersions);
     assert.deepEqual(await uyarilari("hatirlatici_ertele", { hatirlatici: "Depo kirası", sure: "hafta" }), []);
+    // Kendi şubesinin gideri bitti: süren işletme geneli gideri izler
+    await db.update(s.fixedExpenses).set({ amount: 5_000, endMonth: "2026-10" });
+    await db.insert(s.fixedExpenses).values({ name: "Depo kirası", section: "kira", amount: 1_000, vatRate: 0.2, branchId: null });
+    assert.match((await uyarilari("hatirlatici_duzenle", { hatirlatici: "Depo kirası", tutar: 900 })).join(" | "), /“Depo kirası” sabit giderini izliyordu/);
   });
 
   test("süre sınırları: kapatılan ödeme yedi gün içindeyse 'bekliyor', kasadan alım bir haftadan yeniyse 'fatura gelebilir' der", async () => {
@@ -1599,6 +1603,11 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       { name: "Depo kirası", section: "kira", amount: 1_000, branchId: "tuzla" },
       { name: "Yıllık sigorta", section: "genel", amount: 1_000, period: "yillik", branchId: "tuzla" },
       { name: "Eski depo", section: "genel", amount: 1_000, endMonth: "2026-10", branchId: "tuzla" },
+      // Biten Tuzla'nınkinin yerine süren işletme geneli; ayı gelmemiş; yalnız öbür şubenin
+      { name: "Otopark", section: "genel", amount: 1_000, endMonth: "2026-10", branchId: "tuzla" },
+      { name: "Otopark", section: "genel", amount: 1_000, branchId: null },
+      { name: "Yeni depo", section: "genel", amount: 1_000, startMonth: "2027-06", branchId: "tuzla" },
+      { name: "Marina deposu", section: "genel", amount: 1_000, branchId: "marina" },
     ]);
     const [reklam] = await db.insert(s.expenseCategories).values({ name: "Afiş dağıtımı", section: "genel", monthly: true }).returning({ id: s.expenseCategories.id });
     try {
@@ -1610,6 +1619,9 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       assert.equal(await surer({ title: "DEPO KİRASI" }), true);
       assert.equal(await surer({ title: "Yıllık sigorta" }), false, "yıllık gider yayılmaz");
       assert.equal(await surer({ title: "Eski depo" }), false, "bitmiş gider");
+      assert.equal(await surer({ title: "Otopark", branchId: "tuzla" }), true, "bitenin yerine süren gider");
+      assert.equal(await surer({ title: "Yeni depo" }), false, "Haziran'da başlayacak gider planda yok");
+      assert.equal(await surer({ title: "Marina deposu", branchId: "tuzla" }), false, "başka şubenin gideri bu ödeme değil");
       assert.equal(await surer({ title: "Afiş dağıtımı" }), false, "bu ay ve geçen ay girilmemiş");
       await db.insert(s.expenseEntries).values({ date: "2026-11-20", categoryId: reklam.id, amount: 300, branchId: "tuzla" });
       assert.equal(await surer({ title: "Afiş dağıtımı" }), true);

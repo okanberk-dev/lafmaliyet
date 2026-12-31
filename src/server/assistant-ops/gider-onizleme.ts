@@ -422,7 +422,7 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
     const adDegisti = once !== null && foldName(once.name) !== foldName(sonra.name);
     const yeni = once && (await giderSonrasi(once, sonra, ay));
     // Ödemeler'deki hatırlatıcıları (Türk lirası, işletme geneli ekran): onayın yazacağıyla aynı işlevden
-    const etki = secili && yeni ? await hatirlaticiEtkileri(db(), secili.id, secili.kayit, secili.kayit.surumler, yeni, yeni.surumler) : null;
+    const etki = secili && yeni ? await hatirlaticiEtkileri(db(), secili.id, secili.kayit, secili.kayit.surumler, yeni, yeni.surumler, tumuDisindakiSubeIdleri(ctx.branches)) : null;
     const degisen = etki?.updated ?? [];
     const sonrakiler = (tutarDegisti && etki?.later) || [];
     const elleYazili = (tutarDegisti && etki?.manual) || [];

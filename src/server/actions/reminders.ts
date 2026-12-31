@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, tumuDisindakiSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
-import { ayniOdeme, foldName, hatirlaticininGideri, paidFixedRatesOf } from "@/lib/cash-plan";
+import { ayniOdeme, foldName, giderSuruyor, hatirlaticininGideri, paidFixedRatesOf } from "@/lib/cash-plan";
 import { kapsaminMarkasi } from "@/lib/eposta-marka";
 import type { Dil } from "@/lib/dil";
 import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
@@ -313,19 +313,22 @@ async function followedAmount(r: ReminderDbRow, nextDue: string): Promise<number
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
   const db = getDb();
   const [fixed, kutuk] = await Promise.all([db.select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id)), listBranches(db)]);
-  // Eşleşme nakit planınınkiyle aynı (hatirlaticininGideri): başka şubenin aynı adlı gideri izlenmez, biten gider sayılmaz.
+  // Eşleşme nakit planınınkiyle aynı (hatirlaticininGideri), her dönem kendi ayında: başka şubenin aynı adlı gideri izlenmez,
+  // biten giderin yerine başlayan izlenir, sıradaki ayda süren gider yoksa tutar kalır.
   // Hatırlatıcı Türk lirası: yabancı para birimli şubenin kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
   const yabanci = new Set(tumuDisindakiSubeIdleri(kutuk));
-  // yönetici-kapsamı: isletme şubesiz kalem yalnız işletme geneli onunsa (satirGorunur)
-  const f = hatirlaticininGideri(r, fixed.filter((x) => satirGorunur(x.branchId) && (x.branchId === null || !yabanci.has(x.branchId)) && (x.endMonth === null || x.endMonth >= nextDue.slice(0, 7))));
-  if (!f) return null;
+  // yönetici-kapsamı: muaf eşleşme; görünmeyen gider aşağıda satirGorunur ile düşer
+  const giderler = fixed.filter((x) => x.branchId === null || !yabanci.has(x.branchId));
+  const simdiki = hatirlaticininGideri(r, giderler, r.dueDate.slice(0, 7));
+  const siradaki = hatirlaticininGideri(r, giderler, nextDue.slice(0, 7));
+  if (!simdiki || !siradaki || !giderSuruyor(siradaki, nextDue.slice(0, 7)) || !satirGorunur(simdiki.branchId) || !satirGorunur(siradaki.branchId)) return null;
   const versions = await db
-    .select({ fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
+    .select({ fixedExpenseId: s.fixedExpenseVersions.fixedExpenseId, fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
     .from(s.fixedExpenseVersions)
-    .where(eq(s.fixedExpenseVersions.fixedExpenseId, f.id));
+    .where(inArray(s.fixedExpenseVersions.fixedExpenseId, [simdiki.id, siradaki.id]));
   // Stopajlı kalemde tutar bankadan çıkan nettir (stopajı muhasebeci muhtasarla öder); yurt dışı hizmette KDV yok
-  const rated = paidFixedRatesOf(f, Number(nextDue.slice(0, 4)));
-  return fixedReminderNextAmount({ note: r.note, amount: r.amount, dueDate: r.dueDate, repeat: r.repeat as ReminderRepeat }, rated, versions, nextDue);
+  const [eski, yeni] = [{ g: simdiki, gun: r.dueDate }, { g: siradaki, gun: nextDue }].map(({ g, gun }) => ({ f: paidFixedRatesOf(g, Number(gun.slice(0, 4))), versions: versions.filter((v) => v.fixedExpenseId === g.id) }));
+  return fixedReminderNextAmount({ note: r.note, amount: r.amount, dueDate: r.dueDate, repeat: r.repeat as ReminderRepeat }, eski.f, eski.versions, nextDue, yeni);
 }
 
 function snapshot(r: ReminderDbRow) {
