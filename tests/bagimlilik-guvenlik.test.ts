@@ -1,8 +1,10 @@
 // Güvenlik açığı kapatılan alt bağımlılıklar (exceljs zinciri; gerekçe docs/DEPLOY.md "Bağımlılık açıkları"):
 // - unzipper 0.12.5 (GHSA-2756-j7rr-9464, yüksek: kardeş önekli yolla Zip Slip). exceljs 4.4.0 `^0.10.11` ister;
 //   `overrides` › `exceljs` › `unzipper` ile zorlanır.
-// - glob 14.0.6 (GHSA-c6wh-w8c3-cv3g, orta: kökte süslü parantez varken mutlak `ignore` deseni atlanır). archiver-utils
-//   2.x/3.x `^7` ister; `overrides` › `archiver-utils` › `glob` ile zorlanır.
+// - glob 15.0.14 (GHSA-c6wh-w8c3-cv3g, orta: kökte süslü parantez varken mutlak `ignore` deseni atlanır; 14.0.6'da kalan
+//   dört açık da 15.0.14'te kapandı). archiver-utils 2.x/3.x `^7` ister; `overrides` › `archiver-utils` › `glob` ile zorlanır.
+// - ws 8.23.4 (yüksek: bozuk çerçeveyle belleği ya da işlemciyi tüketme). Asistanın sesinin (ElevenLabs) bağlantısı kullanır;
+//   üst paketin aralığı yamalı sürüme izin verir, yalnız kilit dosyası yükseldi.
 // Dosya dört şeyi tutar: kilit dosyasında ve kurulu ağaçta açıklı sürüm kalmadı; exceljs zincirinin bu paketleri çağırdığı
 // yollar yeni sürümlerle çalışıyor (akışlı okuyucu = unzipper.Parse, archiver-utils `file.expand` = glob.sync); unzipper
 // derlemede paketlenmiyor (next.config.ts, gerekçe orada); iki açık gerçekten kapandı (zip'teki kardeş önekli yol hedef
@@ -23,7 +25,7 @@ import { crc32 } from "node:zlib";
 import ExcelJS from "exceljs";
 
 const root = join(__dirname, "..");
-const YAMALI = { unzipper: "0.12.5", glob: "14.0.6" } as const;
+const YAMALI = { unzipper: "0.12.5", glob: "15.0.14", ws: "8.23.4" } as const;
 
 /** "a.b.c" sürümlerini sayıca karşılaştırır (ön sürüm eki yok sayılır) */
 function surumFarki(a: string, b: string): number {
@@ -48,11 +50,11 @@ function paketSurumu(iste: NodeJS.Require, ad: string): string {
   return (JSON.parse(readFileSync(iste.resolve(`${ad}/package.json`), "utf8")) as { version: string }).version;
 }
 
-test("kilit dosyası: unzipper ve glob'un her kopyası yamalı sürümde", () => {
+test("kilit dosyası: unzipper, glob ve ws'nin her kopyası yamalı sürümde", () => {
   const kilit = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")) as { packages: Record<string, { version?: string }> };
   for (const [ad, enAz] of Object.entries(YAMALI)) {
     const kopyalar = Object.entries(kilit.packages).filter(([yol]) => yol === `node_modules/${ad}` || yol.endsWith(`/node_modules/${ad}`));
-    assert.ok(kopyalar.length > 0, `${ad} kilit dosyasında yok (exceljs bıraktıysa override satırı ve bu test güncellenir)`);
+    assert.ok(kopyalar.length > 0, `${ad} kilit dosyasında yok (üst paketi bıraktıysa override satırı ve bu test güncellenir)`);
     for (const [yol, girdi] of kopyalar) {
       assert.ok(girdi.version && surumFarki(girdi.version, enAz) >= 0, `${yol} ${girdi.version} < ${enAz}`);
     }
