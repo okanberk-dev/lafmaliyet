@@ -44,4 +44,11 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
    durmalı, "Geri al" ile dönmeli, Stok özeti değişmemeli. Müdürün hesabında düğme görünmemeli.
 21. **Etiket yazıcısının rulosu (panel 0.208.0, gerçek yazıcı):** Katalog › Etiketler'de bir ürünü okutun, "Etiket boyu"nda rulonun ölçüsünü seçin, PDF'i %100 ölçekle basın: yazılar
    etiketin içinde kalmalı, barkodu kasanın okuyucusu okumalı. Menüde Etiketler yoksa Şubeler'de "Raf ve ürün etiketi" açılır.
-22. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+22. **Bölümler (panel 0.209.0, telefon ve el terminali):** Stok › Bölümler'de depoyu seçin, görünümde bir rafa dokunun: bölümün son sayımı, adedi ve düğmeleri altta açılmalı.
+   Yana sürükleyince görünüm dönmeli, bölüm seçilmemeli; sayfa aşağı yukarı kaymaya devam etmeli. "Bölümü say" o bölümün sayımını açmalı.
+23. **Tahsilat belgesi (kasa 0.143.2, kafede, Pavo ve Beko güncellendikten sonra):** ilk nakit, kart ve yemek kartı satışında cihazın kâğıdındaki belge adına bakın;
+   Pavo'da adisyonun yazarkasa satırı aynı adı yazmalı.
+24. **Sabah e-postası (panel 0.211.0):** yayından sonraki sabah tek özet gelmeli; Ayarlar › Günlük işler "okunamayan bölüm" yazmamalı, yazarsa hangi bölüm olduğu sorulur.
+25. **Asistan (panel 0.210.1 ve 0.211.0):** asistana bir soru sorun: yanıt gelmeli (kitaplığı yenilendi, gerçek modelle denenmedi). "Kasım'ı yeniden aç" deyince Ayarlar ›
+   Dönem kapanışı'nı göstermeli; kapalı aya harcama yazdırınca kart açmamalı, nedenini ve yolunu söylemeli.
+26. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".

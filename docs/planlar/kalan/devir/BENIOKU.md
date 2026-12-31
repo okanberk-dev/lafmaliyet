@@ -24,15 +24,12 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 
 ### 30 Aralık'ta durdurulanlar
 
-Sahip kalan kullanım payı için beş oturumu durdurdu. Kodları dallarında kayıtlı, PR'ları yok; 1 Ocak 2027 Cuma'dan sonra bu sırayla sürülür. Mağazanın (Madame Coco)
+Sahip kalan kullanım payı için beş oturumu durdurdu. Kodları dallarında kayıtlı, PR'ları yok. Sahip 31 Aralık'ta "kalanlarla devam et" dedi: 1 Ocak beklenmeden bu sırayla sürülür. Mağazanın (Madame Coco)
 işleri 31 Aralık'ta sahibin sözüyle önden sürüldü: Sayımları topla'nın birinci sınırı 0.206.1 ile kapandı, ikincisi bağımsız okumada geri çevrildi
-([magaza-bulgulari.md](magaza-bulgulari.md) › Bilinen sınırlar); kasayı serbest bırakma 0.206.2, tanım ekranlarının uyarıları 0.206.3, sayım silme 0.207.0, panelde etiket (Etiketler sayfası, rulo) 0.208.0, yarıda durdurulan etiket işi kasa 0.143.1 ile bitti. Her birinde
+([magaza-bulgulari.md](magaza-bulgulari.md) › Bilinen sınırlar); kasayı serbest bırakma 0.206.2, tanım ekranlarının uyarıları 0.206.3, sayım silme 0.207.0, panelde etiket (Etiketler sayfası, rulo) 0.208.0, tek Bölümler sayfası 0.209.0, yarıda durdurulan etiket işi kasa 0.143.1 ile bitti; seyrek açılan sekiz sayfa 0.209.1. Her birinde
 önce ana dal alınır, eksik denetimler koşulur, yazmamış bir ajan okur, sonra sürüm ve sürüm notu yazılır.
 
-| Sıra | İş | Depo, dal, son kayıt | Ne bitti, ne kaldı |
-| --- | --- | --- | --- |
-| 4 | Seyrek açılan sekiz sayfanın ilk açılışı yavaş | panel `seyrek-sayfalar-hizli-acilir`, `098a41614` | Tip denetimi, tam test, docs/DEPLOY.md bölümü, bağımsız okuma ve sürüm kaldı |
-| 5 | Eski belgeler (T33) | panel `belgeler-guncel`, `b9be76d13` | `docs/KIYAS.md`, `docs/BUGUN.md`, KALANLAR'ın eski satırları ve `isler.md` temizliği kaldı |
+Beşi de bitti: sonuncusu eski belgeler (T33, #706).
 
 Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasörüdür; artık yoktur, gerekmez.
 
@@ -66,7 +63,7 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
    ("1. bölüm", "2. bölüm", "3. bölüm"); sahip gerçek adlarını sonra kendisi yazar. Sayım belgesinin yerinde "Depo" değil "Mağaza" yazıyorsa toplamadan önce
    sahibe söylenir. **Kalan soru:** 4 ve 5 "Değiştirme" ile mi "Sıfırla" ile mi onaylandı? Belgede yazar, önizleme de sorar; işi durdurmaz.
 2. **Veritabanı kapanınca haberin adresi:** sahip verdi. Depo herkese açık olduğu için adres burada yazmaz: Vercel'de panelin `KESINTI_EPOSTA` değişkeninde
-   (yalnız canlı). **Onu okuyan kod yazılmadı**, 0.205.0'da yok; sıradaki küçük iş ([uyari-sozlesme.md](uyari-sozlesme.md) P2): günde en çok bir e-posta; değişken boşsa hiçbir şey gitmez.
+   (yalnız canlı). Haber 0.210.0 ile yazıldı (docs/BILDIRIMLER.md): günde en çok bir e-posta; değişken boşsa hiçbir şey gitmez. Gerçek kesintide denenmedi.
 3. **Sunucu dışındaki yedek:** sahip öneriyi kabul etti: panelin bugün de kullandığı **özel Vercel Blob deposu**. Panelin otomatik günlük yedeği oraya zaten yazılır
    (docs/YEDEK.md § 13) ve Coolify sunucusunun dışındadır; yeni hizmet ve ek ücret gerekmez. Taşımadan sonraki sabah oraya yeni bir yedeğin düştüğü ve açıldığı
    görülür. Coolify'ın kendi günlük yedeği sunucuda ayrıca durur. Panelin tamamı taşınınca da bu kopya Vercel Blob'da kalır; panel oradan silinmeden önce yeni yeri sahibe sorulur.
@@ -81,8 +78,7 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
 
 ## Küçük açıklar (tablodaki işlere eklenir)
 
-- Veritabanı kapanınca giden haber yazılmadı: `KESINTI_EPOSTA`'yı okuyan kod yok ("Sahibin yanıtları" 2, [uyari-sozlesme.md](uyari-sozlesme.md) P2).
-- Kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te (mağazanın tanım ekranları 0.206.3 ile bitti).
+- Kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te; liste yalnız kısalır, dokunulan ekranınki o işle birlikte biter.
 - Aynı günün içinde kasadan tutarsız, panelden tutarlı mal girişi varsa değer geliş sırasına göre değişir (miktar aynı); eski davranış.
 - Kişinin başlattığı kasa raporu ve gider yazımları şube listesini işlem sürerken okuyabilir (`kayitParasi`'na `tx` verilmeyen yerler); sabah işi ve kasadan
   gelen gün sonları 0.200.0 ile düzeldi, burada takılma görülmedi, denenmedi de.
