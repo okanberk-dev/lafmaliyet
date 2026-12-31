@@ -270,8 +270,8 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
   function addPerson() {
     const name = cleanName(newName);
     if (!name) return void document.getElementById(addId)?.focus();
-    if (name.length > SHIFT_NAME_MAX) return void toast.error(m.adEnCokKarakter(SHIFT_NAME_MAX));
-    if (rows.length >= SHIFT_PEOPLE_MAX) return void toast.error(m.birHaftadaEnCok(SHIFT_PEOPLE_MAX));
+    if (name.length > SHIFT_NAME_MAX) return void toast.error(m.adEnCokKarakter(SHIFT_NAME_MAX)); // uyari-kodsuz: form
+    if (rows.length >= SHIFT_PEOPLE_MAX) return void toast.error(m.birHaftadaEnCok(SHIFT_PEOPLE_MAX)); // uyari-kodsuz: form
     // Adı bir hesabınkiyle aynıysa o hesabın satırı (vardiyası hesabına bağlanır); değilse yalnız adıyla
     const user = others.find((u) => fold(u.name) === fold(name));
     const ref = user ? userRef(user.id) : nameRef(name);
@@ -351,7 +351,7 @@ export function ShiftGrid({ branch, presets, monday, today, canEdit, meRef, rows
   }
 
   function save() {
-    if (problems.length) return void toast.error(problems[0].text);
+    if (problems.length) return void toast.error(problems[0].text); // uyari-kodsuz: form
     run(async () => {
       // `seen`: kutuların ekran açıldığındaki metni; sunucu yalnız bundan farklı kutuları yazar (bulgu 46)
       const res = await saveShiftWeekAction({ branchId: branch.id, week: monday, rows: rows.map((r) => ({ ref: r.ref, name: r.name, cells: r.texts.map(norm), seen: before.get(r.ref) ?? Array<string>(7).fill("") })) });

@@ -36,6 +36,7 @@ import { yerAnahtari } from "@/lib/perakende/sayim-acma";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perakende/sayim-onay";
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
+import { sayimSilmeMetinleri } from "@/lib/perakende/sayim-silme-metin";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
 import { ACIK_SAYIM_DURUMLARI } from "@/lib/perakende/stok-belgesi";
 import { can } from "@/lib/roles";
@@ -213,6 +214,14 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
         <div>
           {baslikOf(y?.egitim)}
           {acikVar}
+          {sonra.silindi ? (
+            <div data-silindi="">
+              <Uyari ton="warn">
+                {sayimSilmeMetinleri(k.dil).sayfada} · <Zaman iso={sonra.silindi.an} yerel={k.yerel} />
+                {sonra.silindi.kim ? ` · ${sayimSilmeMetinleri(k.dil).kim(sonra.silindi.kim)}` : null}
+              </Uyari>
+            </div>
+          ) : null}
         </div>
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
         <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} denemeNotu={denemeNotu === "bekle" ? null : denemeNotu} {...(y?.bolumAdetleri && !bolumOnayi ? { bolumAdetleri: y.bolumAdetleri } : {})} />

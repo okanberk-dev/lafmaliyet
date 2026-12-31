@@ -27,7 +27,7 @@ import { toast } from "sonner";
 
 import type { ExpenseBranchChoice } from "@/components/panel/expense-branch-field";
 import { PageHeader } from "@/components/panel/page-header";
-import { toastUnreachable, tryAction, useActionTransition } from "@/components/ui/action-error";
+import { adim, toastUnreachable, tryAction, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, IconButton, IconLink } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -71,6 +71,7 @@ import { importSupplierHistory, unhideSupplier } from "@/server/actions/supplier
 import type { CardDebt, CardPayment } from "@/server/data/cari-entries";
 import type { LedgerRow } from "@/server/data/suppliers";
 import type { DocumentMeta } from "@/server/documents";
+import type { ActionResult } from "@/server/actions/util";
 
 import { canHaveDocument, isParasutDocument } from "../../faturalar/document-rules";
 import { DocumentSheet } from "../../faturalar/document-sheet";
@@ -161,6 +162,8 @@ export interface CariData {
   foreign: { paymentId: number; allocationIds: number[]; amount: number }[];
   /** Başka kartların ödemelerinden bu tedarikçinin faturalarına sayılanlar (ekstre) */
   foreignIn: ForeignCredit[];
+  /** Ekstrenin imzası, ekran yalnız bir mağazanın kayıtlarını gösterirken (yoksa işletmenin adı) */
+  ekstreImzasi?: string;
   /** `allocated` toplamı tutmayan fatura sayısı */
   drift: number;
   expenses: Record<number, { id: number; date: string; amount: number; categoryId: number; categoryName: string; branchId: string | null }>;
@@ -334,20 +337,20 @@ export function SupplierClient({
   };
 
   /** Bildirimdeki "Geri al" */
-  async function undo(fn: () => Promise<{ ok: boolean; error?: string }>, done: string) {
+  async function undo(fn: () => Promise<ActionResult<unknown>>, done: string) {
     try {
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "Geri alınamadı");
+      if (!r.ok) return void toast.error(r.error);
       toast.success(done);
     } catch (e) {
       toastUnreachable(e);
     }
   }
 
-  function cariAction(fn: () => Promise<{ ok: boolean; error?: string }>, onOk: () => void) {
+  function cariAction(fn: () => Promise<ActionResult<unknown>>, onOk: () => void) {
     runCari(async () => {
       const r = await fn();
-      if (!r.ok) return void toast.error(r.error ?? "İşlem tamamlanamadı");
+      if (!r.ok) return void toast.error(r.error);
       onOk();
     });
   }
@@ -929,7 +932,7 @@ export function SupplierClient({
               title="Hesap hareketleri"
               description="Faturalar, faturasız alımlar ve ödemeler gün sırasıyla; bakiye satır satır yürür. Gri satırlar faturalardaki ödendi işaretleri ve Paraşüt'te ödenen kısımlardır."
             />
-            <StatementPanel name={supplier.name} today={today} invoices={allInvoices ?? list} debts={cari.debts} payments={cari.payments} allocations={cari.allocations} foreign={cari.foreignIn} onAction={onStatement} />
+            <StatementPanel name={supplier.name} today={today} invoices={allInvoices ?? list} debts={cari.debts} payments={cari.payments} allocations={cari.allocations} foreign={cari.foreignIn} imza={cari.ekstreImzasi} onAction={onStatement} />
           </Card>
         ) : (
           <Card id="faturalar" className="min-w-0 scroll-mt-[calc(var(--mobile-top-h)+1.5rem)]">
@@ -1466,20 +1469,16 @@ function DeleteText({ confirming, cari }: { confirming: Extract<Confirming, { ki
  * hammaddeye bağlı olmayan Paraşüt kalemleri bekleyenlere düşmez, seçilen nedenin yerine yazılır (Sarf → sarf gideri).
  * Bağlı kalemler (çay, soda) mal alışı kalır. Paraşüt sayfasındaki listeyle aynı kural
  */
-function IgnoreRuleRow({ rule }: { rule: { reason: NotIngredientReason | null; names: string[] } }) {
+export function IgnoreRuleRow({ rule }: { rule: { reason: NotIngredientReason | null; names: string[] } }) {
   const [pending, start] = useActionTransition();
   const [value, setValue] = useState<string>(rule.reason ?? "");
   const change = (next: string) =>
     start(async () => {
       const prev = value;
       setValue(next);
-      for (const name of rule.names) {
-        const r = await tryAction(() => setSupplierIgnoreRule({ supplier: name, reason: (next || null) as NotIngredientReason | null }));
-        if (!r || !r.ok) {
-          setValue(prev);
-          if (r) toast.error(r.error);
-          return;
-        }
+      for (const [i, name] of rule.names.entries()) {
+        const once = i ? `Kural ${rule.names.slice(0, i).join(", ")} için değişti, kalanında sorun çıktı` : null;
+        if (!(await adim(() => setSupplierIgnoreRule({ supplier: name, reason: (next || null) as NotIngredientReason | null }), once))) return setValue(prev);
       }
       toast.success(next ? `Kalemleri hep hammadde değil · ${REASON_LABEL[next as NotIngredientReason]}` : "Kural kapandı: kalemleri yeniden bekleyenlere düşer");
     });

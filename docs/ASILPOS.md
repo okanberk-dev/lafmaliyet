@@ -1172,8 +1172,8 @@ isteği: eski kasa tarzı veri yükleme yerleri silinsin). **Veri ve okumalar ay
 (`sales_lines`) ve kapsam kayıtları silinmedi, göç yok; kasaya giden eski kasa dönemi ucunun (`GET /api/panel/pos/modpos-gunler`) yanıtı bayt düzeyinde aynıdır
 (`tests/mk4c-modpos-gunler-bayt-db.test.ts`); Kasa ekranı içe aktarılan günleri okur (okuma işlevleri
 `src/server/asilpos/modpos-gecmis.ts` dosyasında yerinde, artık yalnız okur, yazan yol yok). Kaldırılan eylemlere eski
-bir sekmeden gelen istek Next'in "eylem bulunamadı" yanıtıyla (500 değil) düşer ve sayfa "Panel güncellendi; sayfayı
-yenileyip yeniden deneyin." der. Yeni içe aktarma ve geri alma artık yoktur; gerekirse veri tabloyla düzeltilir (Tuzla'nın
+bir sekmeden gelen istek Next'in "eylem bulunamadı" yanıtıyla (500 değil) düşer ve sayfa "panel güncellendi, bu sekme
+eski" der (P-204). Yeni içe aktarma ve geri alma artık yoktur; gerekirse veri tabloyla düzeltilir (Tuzla'nın
 5 ve 8 Kasım arşiv günleri için KALANLAR.md'ye bakın). Aşağısı, verinin nereden geldiğini ve nasıl okunduğunu anlatan
 tarihçedir (biçim ve kurallar kodda artık yok; `src/lib/asilpos/modpos-ice-aktarim.ts` yalnız gün tipini taşır).
 
@@ -2855,7 +2855,7 @@ menüyü buradan alır.
   (`lockMenu`: toplu değişiklik, sitenin çekmesi, bağlama ve siteye giden yazım zaten alıyordu; bağsız ürünün fiyatı,
   reçete kaydı, ürün silme ve kategoriler de alır). Fiyat yazımı ürün satırını, satış kalemini ve şubelerin sayaç
   satırlarını kilitler; kilit olmasa tek ürünlü yazımla çok ürünlü yazım bu satırları ters sırada isteyip kilitlenebilirdi
-  (Postgres birini düşürür, kullanıcı "İşlem tamamlanamadı" görürdü). Yeni ürün açan yollar (Yeni ürün, öneri onayı)
+  (Postgres birini düşürür, kullanıcı P-304 uyarısını görürdü). Yeni ürün açan yollar (Yeni ürün, öneri onayı)
   kilidi almaz: yeni satırı kimse beklemez, bağsız kalemin şubesi yoktur; şube üyeliği gelince (P3) yeniden bakılır.
 - **Kendini onarma:** her istekte içeriğin özeti (kip, kategoriler, bütün kalemler) saklananla karşılaştırılır. Sayaç ve
   fiyat anı aynıyken özet farklıysa bir yazım yolu işareti unutmuştur: sayaç o anda artar, günlüğe

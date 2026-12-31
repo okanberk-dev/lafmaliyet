@@ -431,9 +431,8 @@ laffogato.net'in veritabanı da 24 Kasım 2026'da ücretsiz planda dolmuştu). K
 diskidir. Boyut ölçümü ve uyarısı ikisinde de sürer: `DB_QUOTA_MB` planın sınırı değil, haber verilmesi istenen boyuttur.
 
 - **Ölçüm:** sabah işi her gün `pg_database_size(current_database())` ile boyuta bakar (tablolar, dizinler ve boş alan).
-  Kota `DB_QUOTA_MB` ortam değişkeninden (MB); yoksa ya da geçersizse veritabanının yerine göre: Neon'da 512 (eski ücretsiz
-  planın sınırı; Launch'ta yazılmazsa uyarı veritabanı durmayacakken de gelir), yeni adresle 10240
-  (`src/server/db-quota/state.ts` › `kotaMb`).
+  Kota `DB_QUOTA_MB` ortam değişkeninden (MB); yoksa ya da geçersizse 10240 (10 GB), veritabanı nerede olursa olsun
+  (`src/lib/db-quota.ts` › `quotaMb`).
 - **Uyarı:** %70 ve %90 eşiği **ilk geçildiğinde** yöneticiye zil ve e-posta. Eşik başına bir kez; kullanım eşiğin
   altına inip yeniden geçerse yine. Seviye eşiğin 2 puan altına inmeden düşmez (%70 çevresinde gidip gelen boyut her gün
   e-posta atmasın). Bir günde %65'ten %93'e sıçrarsa yalnız "%90" gider.
@@ -447,11 +446,11 @@ diskidir. Boyut ölçümü ve uyarısı ikisinde de sürer: `DB_QUOTA_MB` planı
   hatası) ertesi sabah yeniden denenir. E-posta kapalıysa, Resend kurulu değilse ya da alıcı yoksa yalnız zil.
 - **Ekran:** Ayarlar › **Veritabanı** (`/panel/ayarlar#veritabani`, yalnız yönetici): o anki boyut / kota, yüzde ve
   çubuk (%70 ve %90 işaretli; %70'te turuncu, %90'da kırmızı), sabah işinin son ölçümü; eşik geçilmişse uyarı kutusu.
-  Telefonda kapalı satır "%41 dolu · 210 MB / 512 MB".
+  Telefonda kapalı satır "%2 dolu · 210 MB / 10 GB".
 - **İşlem geçmişi:** "Veritabanı kotası uyarısı" (yüzde, kullanım, geçilen eşik). **Günlük işler:** eşik geçildiği gün
   adım "Veritabanı kotası %70'i geçti" (iş "Çalıştı" kalır); ölçüm hata verirse "Veritabanı kotası ölçülemedi" (iş
   "Kısmen").
-- **Haber boyutu:** yer büyüyünce (kendi sunucumuzda disk) ya da daha geç haber istenince Vercel'de `DB_QUOTA_MB`'yi haber almak istediğiniz boyuta göre yazın (ör. 10 GB için `10240`) ve yeniden
+- **Haber boyutu:** yer büyüyünce (kendi sunucumuzda disk) ya da haber başka bir boyutta istenince Vercel'de `DB_QUOTA_MB`'yi haber almak istediğiniz boyuta göre yazın (ör. 20 GB için `20480`) ve yeniden
   yayınlayın. Yer açmak için eski kayıtların temizliği geliştiricinin işidir; önce yedek alınır (§ 1).
 - **Durum kaydı:** `integration_state` › `db.quota` (bildirilmiş seviye, geçiş anı, e-postası gitti mi, son ölçüm).
 

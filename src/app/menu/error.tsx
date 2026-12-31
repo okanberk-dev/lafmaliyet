@@ -3,8 +3,8 @@
 import { ErrorView } from "@/components/panel/error-view";
 
 /**
- * QR menünün hata ekranı: müşteri görür. Panel veritabanına ulaşamadığında neden (aylık hak, adres) ve sahibin yolu
- * yazılmaz, yalnız menünün şu an açılamadığı; başka hatada uygulamanın hata ekranının (src/app/error.tsx) aynısı.
+ * QR menünün hata ekranı: müşteri görür. Hangi hata olursa olsun yalnız menünün şu an açılamadığı yazar: neden (aylık hak,
+ * adres), sahibin yolu, uyarının kodu ve Kopyala yok (docs/UYARILAR.md).
  */
 export default function MenuError({ error, retry }: { error: unknown; retry: () => void }) {
   return (

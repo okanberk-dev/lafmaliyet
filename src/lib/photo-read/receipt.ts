@@ -7,6 +7,7 @@
 import type { ParaBicimi } from "@/lib/format";
 import { kesirAsar } from "@/lib/para";
 import { addDays, longDateTR } from "@/lib/reminders";
+import type { ParaBirimi } from "@/lib/sube-tipi";
 
 import { clean, foldName, IMAGE_ISSUES, lowest, printedAmount, round2, tidyStore, validDay, type Confidence, issueText, unreadableText } from "./common";
 import type { Receipt } from "./schemas";
@@ -60,8 +61,8 @@ export interface ReceiptContext {
   parasut?: boolean;
 }
 
-/** Bu tutarın üstü alışılmadık (kasadan ödenen fiş için) */
-export const LARGE_RECEIPT = 20_000;
+/** Bu tutarın üstü alışılmadık (kasadan ödenen fiş için), fişin para biriminde; tanınmayan parada sınır yok */
+export const LARGE_RECEIPT: Readonly<Record<ParaBirimi, number>> = { TRY: 20_000, KES: 60_000 };
 
 const DOC_TYPE: Record<Receipt["documentType"], ReceiptDocType> = {
   purchase_receipt: "fis",
@@ -174,7 +175,7 @@ export function normalizeReceipt(raw: Receipt, ctx: ReceiptContext, para: ParaBi
         });
       }
     }
-    if (amount > LARGE_RECEIPT) {
+    if (amount > (Object.hasOwn(LARGE_RECEIPT, para.birim) ? LARGE_RECEIPT[para.birim as ParaBirimi] : Infinity)) {
       const toplam = yazili(amount);
       checks.push({ fields: ["amount"], level: "warn", text: toplam ? m.receipt.tutarAlisilmadikBuyukFisle(toplam) : m.receipt.tutarAlisilmadikBuyukFisle2 });
     }

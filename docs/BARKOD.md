@@ -12,8 +12,8 @@ Okuyucu yalnız iş türü perakende olan ve Barkodla satış, Sayım ya da Mal 
 etkindir. Kafe şubelerinde (Tuzla, Marina), "Tümü" görünümünde, online kanalda ve pasif şubede etkin değildir: kafenin
 hiçbir ekranı okuyucuyu yüklemez, tuşlar bugünkü gibi davranır. Bunu bir test denetler: okuyucuyu yalnız izin verilen
 mağaza ekranları yükleyebilir. İçerik güvenliği politikası (güvenlik başlıkları) okuyucu katmanıyla (KP-47a)
-değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen on mağaza adresinin başlığına WebAssembly izni ekler
-(aşağıda Kamerayla okutma › Kameranın güvenlik başlığı). İzin şubeye değil adrese bağlıdır: bu on adres kafe ya da
+değişmedi; kamerayla okutma (KP-47b) yalnız kamerayı açabilen on bir mağaza adresinin başlığına WebAssembly izni ekler
+(aşağıda Kamerayla okutma › Kameranın güvenlik başlığı). İzin şubeye değil adrese bağlıdır: bu on bir adres kafe ya da
 "Tümü" seçiliyken de izinli başlığı alır, ama orada yalnız kapıyı gösterir (okuyucu ve kamera kodu yüklenmez). Kafelerin
 ve "Tümü"nün öbür bütün adreslerinin başlığı değişmedi.
 
@@ -95,8 +95,8 @@ yazar:
 - Fişte arşivdeki ürün: "{ürün} arşivde. Bu satır dururken belge tamamlanamaz", satır "Arşivde" işaretli.
 
 Ekranın yazmadığı okutma (sayımda metreyle ya da kiloyla satılan ürün, okutmaya kapanmış belge) pencerede bugünkü
-cümleyle görünür, hata sesi çalar, satır düşmez. Sağlaması tutmayan EAN: "Barkod okunamadı, yeniden okutun". Bu hata
-sesi yalnız kamerada: el terminalinin ve okuyucunun sesi değişmedi (bilinmeyen barkodda bugünkü gibi bip).
+cümleyle görünür, hata sesi çalar, satır düşmez. Sağlaması tutmayan EAN: "Barkod okunamadı, yeniden okutun". Hata sesi
+el terminalinde, okuyucuda ve elle girişte de aynıdır (aşağıda › Aynı kod, ses ve titreşim).
 
 ### Çerçeve, duraklatma, yakınlaştırma
 
@@ -195,11 +195,11 @@ okutmaya açıkken telefonda bir kez açıldıysa okutma sayfası bağlantı yok
 ### Kameranın güvenlik başlığı
 
 - **Güvenlik başlığı:** WebAssembly'nin derlenmesi içerik güvenliği politikasında `script-src 'wasm-unsafe-eval'` ister.
-  Bu ek yalnız kamerayı açabilen on mağaza sayfasının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; Ürünler, yeni
-  ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul ve bağlantı yokken açılan okutma sayfası; içe aktarma sayfası kamera açmaz); başka hiçbir
+  Bu ek yalnız kamerayı açabilen on bir mağaza sayfasının başlığındadır (`src/lib/csp.ts` › `WASM_YOLLARI`; Ürünler, yeni
+  ürün, ürün sayfası, sayım, mal kabul, stok çıkışı ve depo transferi belgesi, bölümler arası taşıma, Ürün bul, Etiketler ve bağlantı yokken açılan okutma sayfası; içe aktarma sayfası kamera açmaz); başka hiçbir
   yönerge değişmez ([DEPLOY.md](DEPLOY.md) › Güvenlik başlıkları). Kamera izni (`camera=(self)`) ve ekranın açık kalması
   (`screen-wake-lock`, başlıkta yasaklanmaz) bütün panelde aynıdır.
-  - **İzin adrese bağlıdır, şubeye değil:** başlık derlemede kurulur ve seçili şubeye bakmaz. Bu on adres kafe ya da
+  - **İzin adrese bağlıdır, şubeye değil:** başlık derlemede kurulur ve seçili şubeye bakmaz. Bu on bir adres kafe ya da
     "Tümü" seçiliyken de izinli başlığı alır; orada yalnız kapı ("Bu şube kafe…") görünür, okuyucu ve WebAssembly
     yüklenmez. Şubeye göre başlık, politikanın her istekte şube çerezine göre kurulmasını isterdi (bugünkü derleme anı
     kurgusunu değiştirir; gerekmiyor).
@@ -387,7 +387,10 @@ UPC-A olarak). Ürün kataloğa başka uzunlukta yazılmışsa (ör. 13 hane) pa
 
 Aynı kod 1,5 saniye içinde ikinci kez gelirse susturulur (okuyucunun çift okuması, tetiğe iki kez basmak); araya başka kod
 girerse aynı kod yeniden sayılır. Sayımda aynı ürünü art arda okutmak bilinçli bir eylemdir: sayım ekranı susturmayı
-kapatabilir. Okunan kodda kısa tiz bip, okunamayanda pes iki ton çalar; destekleyen telefonda kısa titreşim de olur. Ses
+kapatabilir. Kabul edilen okutmada kısa tiz bip çalar. Okunamayan, bulunamayan ya da katalogda olmayan kodda ve ekranın
+yazmadığı okutmada pes iki ton çalar: katalogda olmayan barkod sayımda ve fişte yine yazılır, ses ekrana bakılsın diyedir.
+Destekleyen telefonda kısa titreşim de olur. Ürünü sunucuda arayan ekranlarda (Ürün bul, Ürünler'in araması, Barkodu düzelt,
+bölümler arası taşıma) ses yanıt gelince çalar. Ses
 ve titreşim ekranda kapatılabilir. Sesler panelin öbür sesleri gibi çalar (ilk dokunuştan sonra; uyarı saatleri bu
 seslere uygulanmaz, okutma kullanıcının kendi eylemidir).
 
@@ -577,7 +580,7 @@ Saf çekirdek `src/lib/barkod/` altında, DOM'a ve Next'e bağlı değil; `tests
 
 React katmanı `src/components/barkod/` altında (istemci):
 
-- `use-barkod-okuyucu.ts`: `useBarkodOkuyucu({ etkin, onOkut, onHata?, tekrarSustur?, ses?, titresim? })`. Pencerede,
+- `use-barkod-okuyucu.ts`: `useBarkodOkuyucu({ etkin, onOkut, onHata?, tekrarSustur?, pencere?, ses?, titresim? })`. Pencerede,
   yakalama aşamasında keydown dinler; `etkin` false iken dinleyici kurmaz. Yutulan olayda `preventDefault` ve
   `stopImmediatePropagation`. Her karakterden önce odaktaki kutunun değeri ve seçimi saklanır; okutmada dizinin ilk
   karakterinin anlığına dönülür. Sessizlik zamanlayıcısı `sessizlikZamani`na (işlenme saati) kurulur. Pencerede yakalama
@@ -647,10 +650,10 @@ React katmanı `src/components/barkod/` altında (istemci):
   ve `kameraOtomatik` düğmeye geçer. Ekranlar `kamera={okuyucu}` verir; sayım ekranı sürekli görünümü listeyle, Ürün bul
   tek seferliği verir.
 - `geri-bildirim.ts`: sesler `src/components/panel/live/sounds.ts`'in `okut` ve `okut_hata` türleriyle (panelde bütün
-  sesler oradan; `tests/ses-cikisi.test.ts`), titreşim `navigator.vibrate`. `sonucuBildir` (el terminali: önce ses,
-  sonra ekran) değişmedi. `kameraSonucunuBildir` kamerada önce ekranı çağırır, yanıtına göre çalar (`kabul` başarı;
-  `uyari` ve `ret` hata); söz dönerse `bekliyor` verir, ses söz bitince (reddedilirse ya da geç kalırsa
-  `kameraAramaHatasi`).
+  sesler oradan; `tests/ses-cikisi.test.ts`), titreşim `navigator.vibrate`. `sonucuBildir` (el terminali, okuyucu, elle)
+  de `kameraSonucunuBildir` (kamera) da önce ekranı çağırır, yanıtına göre çalar (`kabul` başarı; `uyari` ve `ret` hata;
+  yanıtsız ekranda okunan kod başarı). Söz dönerse el terminalinin sesi söz bitince çalar; kamera `bekliyor` verir, onun
+  sesi de söz bitince (reddedilirse ya da geç kalırsa `kameraAramaHatasi`).
 
 Okuyucuyu kullanacak sayfa `tests/barkod-kapsam.test.ts` › `IZIN_LISTESI`'ne eklenir ve kancayı
 `etkin: okuyucuKapsamdaEtkin(kapsam, subeler)` ile açar. Kafenin hiçbir dosyası okuyucu modülünü içe aktarmaz. Okutma

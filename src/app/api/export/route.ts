@@ -25,6 +25,7 @@ import { loadInvestments } from "@/server/data/investments";
 import { loadBranchPurchases } from "@/server/data/purchase-lots";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili } from "@/server/dil";
+import { dosyaHatasi, dosyaUcu } from "@/server/errors/dosya";
 
 import { DOSYA_ONEKI } from "./dosya-oneki";
 import { buildWorkbook, type ExportExtras } from "./workbook";
@@ -44,7 +45,7 @@ import { yabanciKitapMetin } from "./yabanci-kitap-metin";
  * geneli giderlerin tutarı (İşletme geneli giderler). Bulgular ve Alım Miktarları firma geneli (şube sütunu yok). Verilmezse bütün şubeler. Dosyanın ilk sayfası
  * kapsamı yazar.
  */
-export const GET = kapsamliRota(async function GET(request: NextRequest) {
+export const GET = kapsamliRota(dosyaUcu("disa", async function GET(request: NextRequest) {
   const user = await getCurrentUser();
   // yönetici-kapsamı: sube kişinin şubeleri: adresKapsami, veri kümesi kıskaçla; ortak sekmeler yalnız işletme geneli onunsa
   const kapsamKapali = kapsamKapisi(user, "sube");
@@ -69,7 +70,7 @@ export const GET = kapsamliRota(async function GET(request: NextRequest) {
   const sube = tumuMu(scope) ? undefined : branches.find((b) => b.id === scope);
   if (sube && !anaParaSubesi(sube)) return withBranchScope(scope, () => yabanciExport(request, sube, branches));
   return withBranchScope(scope, () => exportWorkbook(request, scope, epostaMarkasi(sube)));
-});
+}));
 
 /**
  * Yabancı para birimli şubenin dosyası (PN10; ./yabanci-kitap.ts): ekranların okuduğu yoldan (veri kümesi şubenin kendi
@@ -154,15 +155,12 @@ async function yabanciExport(request: NextRequest, sube: BranchRow, branches: Br
       },
     });
   } catch (e) {
-    console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
-    return new Response(ciktiHata(dil).disaHazirlanamadi, {
-      status: 500,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
+    return dosyaHatasi(e, "disa", request, dil);
   }
 }
 
 async function exportWorkbook(request: NextRequest, scope: BranchScope, marka: EpostaMarkasi): Promise<Response> {
+  const dil = await istekDili();
   try {
     const db = getDb();
     const branches = await listBranches();
@@ -214,11 +212,7 @@ async function exportWorkbook(request: NextRequest, scope: BranchScope, marka: E
       },
     });
   } catch (e) {
-    console.error("[export] Dışa aktarım dosyası hazırlanamadı", e);
-    return new Response(ciktiHata(await istekDili()).disaHazirlanamadi, {
-      status: 500,
-      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
-    });
+    return dosyaHatasi(e, "disa", request, dil);
   }
 }
 

@@ -382,7 +382,6 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // (fiyat ve maliyet yok). Sayfaları, bölümler arası taşımanın ekranı ve eylemleri yalnız bu veri katmanını çağırır
     "src/server/perakende/depo-bolumu.ts",
     "src/server/actions/magaza-depo-bolumu.ts",
-    "src/app/panel/magaza/depolar/[id]/page.tsx",
     "src/app/panel/magaza/bolumler-arasi/page.tsx",
     "src/components/magaza/bolumler-arasi.tsx",
     "src/components/magaza/bolum-gecmisi.tsx",
@@ -407,6 +406,8 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     // Önceki sayımları toplama: üründen kimlik, ad, nitelik, barkod, birim ve ortak kodlu öbür kalem (fiyat ve maliyet yok);
     // kapı stok.onay (tests/sayim-topla-db.test.ts). Eylemi ve sayfası yalnız bu veri katmanını çağırır
     "src/server/perakende/sayim-topla.ts",
+    // Biten sayımı silme ve geri alma: toplamaya girip girmediğini okur
+    "src/server/perakende/sayim-silme.ts",
     "src/server/actions/magaza-sayim-topla.ts",
     "src/app/panel/magaza/sayim/topla/page.tsx",
     // Ekranı ve belgenin kartı yalnız türlerini okur, yalnız stok.onay'a çizilir
@@ -474,6 +475,7 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/perakende/etiket.ts",
     "src/app/api/magaza/etiket/route.ts",
     "src/components/magaza/etiket-penceresi.tsx",
+    "src/components/magaza/etiket-listesi.tsx",
     "src/app/panel/magaza/urunler/ortak.tsx",
     "src/app/panel/magaza/urunler/page.tsx",
     "src/app/panel/magaza/urunler/yeni/page.tsx",

@@ -64,6 +64,7 @@ const SUBE_TR = "e2e-bolum-tr";
 const KASA = "KASA-e2e-bolum";
 const EPOSTALAR = ["e2e-bolum-mudur@ornek.test", "e2e-bolum-personel@ornek.test", "e2e-bolum-tr@ornek.test"];
 const DEPOLAR = "/panel/magaza/depolar";
+const BOLUMLER = "/panel/magaza/bolumler";
 /** Yalnız sonunda ayrılan iki uzun ad (en çok 40 karakter) */
 const UZUN = ["Cage left wall by the loading door lower", "Cage left wall by the loading door upper"];
 const MK = "/panel/magaza/mal-kabul";
@@ -387,7 +388,7 @@ async function main() {
     await m.s.goto(`${BASE}${DEPOLAR}`, { waitUntil: "networkidle" });
     denetle(/Sections \(0\)/.test(await metinOf(m.s, "[data-depo-bolumleri]")), "Depolar'da bağlantı: Sections (0)");
     await m.s.click("[data-depo-bolumleri]");
-    await m.s.waitForURL(new RegExp(`${DEPOLAR}/${v.depo}$`));
+    await m.s.waitForURL(new RegExp(`/panel/magaza/bolumler\\?yer=${v.depo}$`));
     await m.s.waitForSelector("[data-yeni-bolum]");
     await m.s.click("[data-yeni-bolum]");
     for (const [i, ad] of ["Shelf A10", "Shelf A2", "Shelf B1"].entries()) {
@@ -615,7 +616,7 @@ async function main() {
     const oturdu = (kosul: () => Promise<boolean>) => bekle(kosul, 8_000, "yanıt").then(() => true, () => false);
     const cevapli = () => oturdu(async () => !(await varMi(mt.s, "[data-bolum-sorusu]")) && !(await varMi(mt.s, "[data-bolum-yanit-bekleyen]")));
     const secenek = (id: number) => `[data-bolum-yanit-secenegi='${id}']`;
-    const hataYazar = () => oturdu(async () => /Try again/.test(await metinOf(mt.s, "[data-bolum-sorusu]")));
+    const hataYazar = () => oturdu(async () => /it may have been saved\. .+\(P-202\)/.test(await metinOf(mt.s, "[data-bolum-sorusu]")));
     await zayifAc();
     let dusen = await yanitiKaybet(mt.s, /kaynakBolumId/, true);
     await mt.s.click(secenek(a2));
@@ -628,7 +629,7 @@ async function main() {
     await zayifAc();
     dusen = await yanitiKaybet(mt.s, /kaynakBolumId/, true, true);
     await mt.s.click(secenek(a2));
-    denetle((await hataYazar()) && (await varMi(mt.s, "[data-bolum-yanit-bekleyen]")), "sorular da okunamayınca soru ve hata kalır");
+    denetle((await hataYazar()) && (await varMi(mt.s, "[data-bolum-yanit-bekleyen]")), "sorular da okunamayınca soru kalır, yazılmış olabileceği yazar");
     await ekran(mt.s, "tamamla-yanit-belirsiz-320");
     await mt.s.unroute("**/panel/magaza/**");
     await mt.s.click(secenek(a2)).catch(() => {});
@@ -711,7 +712,7 @@ async function main() {
 
     console.log("8. Türkçe mağaza, bölümü olmayan depo (320 px)");
     const t = await oturumlu(v.tr, TELEFON);
-    await t.s.goto(`${BASE}${DEPOLAR}/${v.depoTr}`, { waitUntil: "networkidle" });
+    await t.s.goto(`${BASE}${BOLUMLER}?yer=${v.depoTr}`, { waitUntil: "networkidle" });
     denetle(/Henüz bölüm yok/.test(await metinOf(t.s, "main")), "boş ekran Türkçe");
     await t.s.click("[data-yeni-bolum]");
     await t.s.keyboard.type("Raf Ş1", { delay: 90 });
@@ -734,7 +735,7 @@ async function main() {
     denetle(ayni(hazirlar, ["1. bölüm", "2. bölüm", "3. bölüm"]), `kamerada hazır bölümler (${hazirlar.join(", ")})`);
     denetle((await sql`SELECT 1 FROM magaza_depo_bolumleri WHERE depo_id = ${v.bosDepoTr}`).length === 0, "seçilmeyen bölüm kaydedilmez");
     // Başka mağazanın deposu yok sayılır
-    await t.s.goto(`${BASE}${DEPOLAR}/${v.depo}`, { waitUntil: "networkidle" });
+    await t.s.goto(`${BASE}${BOLUMLER}?yer=${v.depo}`, { waitUntil: "networkidle" });
     denetle(!(await varMi(t.s, "[data-bolum-ekle-formu]")) && !/Shelf/.test(await metinOf(t.s, "main")), "başka mağazanın deposu açılmaz");
 
     console.log("9. Telefon düzeni: çok bölümlü depo, uzun adlar, yavaş ağ");
@@ -755,7 +756,7 @@ async function main() {
       }
     }
     // Ad, Enter, sonraki ad: ilki kaydedilirken yazılanlar sırayla kaydedilir
-    await t.s.goto(`${BASE}${DEPOLAR}/${v.depoTr}`, { waitUntil: "networkidle" });
+    await t.s.goto(`${BASE}${BOLUMLER}?yer=${v.depoTr}`, { waitUntil: "networkidle" });
     await yavaslat(t.s, 900);
     await t.s.click("[data-yeni-bolum]");
     for (const ad of ["Raf 2", "raf ş1", "Raf 3"]) {
@@ -771,7 +772,7 @@ async function main() {
     denetle((await t.s.evaluate(() => (document.querySelector("[data-yeni-bolum]") as HTMLInputElement).value)) === "Raf 4", "yazılmakta olan ad silinmez");
     await t.s.unroute("**/panel/magaza/**");
     // Bağlantı koptu: üç ad da kaydedilemez, hiçbiri kaybolmaz
-    await t.s.goto(`${BASE}${DEPOLAR}/${v.depoTr}`, { waitUntil: "networkidle" });
+    await t.s.goto(`${BASE}${BOLUMLER}?yer=${v.depoTr}`, { waitUntil: "networkidle" });
     await t.baglam.setOffline(true);
     await t.s.click("[data-yeni-bolum]");
     for (const ad of ["Raf 5", "Raf 6", "Raf 7"]) {
@@ -918,7 +919,7 @@ async function main() {
 
     console.log("10. Bölüm sayfasında eksi Bölümsüz");
     await sql`UPDATE magaza_stok_ozetleri SET depo_bakiyeleri = ${sql.json([[v.depo, v.urun[0], 3], [v.depo, v.urun[1], 1], [v.depo, v.urun[2], 10]])} WHERE branch_id = ${SUBE} AND NOT egitim`;
-    await m.s.goto(`${BASE}${DEPOLAR}/${v.depo}`, { waitUntil: "networkidle" });
+    await m.s.goto(`${BASE}${BOLUMLER}?yer=${v.depo}`, { waitUntil: "networkidle" });
     denetle(/2 products, 8 pieces/.test(await metinOf(m.s, "[data-bolumsuz]")) && /move the product from the right section to No section/.test(await metinOf(m.s, "[data-bolumsuz]")), "toplam artıyken de eksi ürün için uyarı");
     await m.s.goto(`${BASE}/panel/magaza/stok?yer=${v.depo}&bolum=yok`, { waitUntil: "networkidle" });
     denetle(/move the product from the right section to No section/.test(await metinOf(m.s, "[data-stok-satiri][data-durum='eksi'] [data-bolumsuz-eksi]")) && !(await varMi(m.s, "[data-stok-satiri][data-durum='kalan'] [data-bolumsuz-eksi]")), "stok özetinde Bölümsüz seçiliyken eksi ürün çözümüyle");
@@ -990,7 +991,8 @@ async function main() {
       await depodaki(1);
       // Deponun sayfası eksi ürünü yeniden okusun diye listeden girilir
       await tikla(`a[href='${DEPOLAR}']`);
-      await tikla(`a[href='${DEPOLAR}/${v.depo}']`);
+      // Depolar'ın bağlantısı: Bölümler'deki yer düğmesi aynı adrestedir
+      await tikla(`a[data-depo-bolumleri][href='${BOLUMLER}?yer=${v.depo}']`);
       await tikla("[data-eksi-urunler]");
     }
     await depodaki(0);
@@ -1095,7 +1097,7 @@ async function main() {
     denetle(true, "taşıma geri alındı");
 
     // Dolu bölümün arşiv reddinden taşıma ekranı; transfer formu dolu gelir; Türkçe mağaza
-    await m.s.goto(`${BASE}${DEPOLAR}/${v.depo}`, { waitUntil: "networkidle" });
+    await m.s.goto(`${BASE}${BOLUMLER}?yer=${v.depo}`, { waitUntil: "networkidle" });
     await m.s.click(`[data-depo-bolumu='${a10}'] [data-bolum-arsiv]`);
     await m.s.waitForSelector("[data-hepsini-tasi]", { timeout: 15_000 });
     await duzen(m.s, "Arşiv reddi 1280 px", "[data-bolum-satirlari]");

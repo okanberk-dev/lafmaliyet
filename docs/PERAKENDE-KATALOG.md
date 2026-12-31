@@ -474,6 +474,10 @@ adıyla bildirilir; değişen üründe rev + 1, değişmeyende aynı. İşlem ge
 "Toplu vergi kodu: 12 ürün, B", Türkiye'de "Toplu KDV oranı: 12 ürün, %20" (boşsa "mağazanın oranı"); ürün başına satır da
 Türkiye'de "KDV oranı (toplu)" der.
 
+Fiyat işleminin sonucunda, şubede etiket açıksa, etiketin iki yolu yazar: "Kasaya bağlı etiket yazıcısı için: kasada Yönetim › Etiket ›
+Fiyatı değişenler" ve yanında "Etiket PDF'i" düğmesi. Düğme etiket penceresini (§9.10) yalnız fiyatı değişen ürünlerle açar
+(`TopluUygulama.kimlikler`); atlananlar ve değişmeyenler basılmaz. Kasanın etiket yazıcısını anlatan satır etiket penceresinde de var.
+
 Fiyatı bugün olduğu gibi yönetici ve müdür (yalnız kendi şubesinin) yazar; işlem geçmişine adıyla düşer. Rol tablosu (KP-56)
 bunu varsayımla korur; sahibin yanıtı bekleniyor (S13, §4).
 
@@ -513,7 +517,8 @@ arama ("blue mug") 50 ms, aramalı kategori ağacı 26 ms, Ürün bul'un ad aram
 
 ### 9.8 Menü
 
-Mağaza şubesinde yan menünün Katalog grubunda Ürünler (yönetici, müdür) ve Ürün bul (üçü de); personelin menüsünde yalnız
+Mağaza şubesinde yan menünün Katalog grubunda Ürünler (yönetici, müdür), Ürün bul (üçü de) ve şubede Raf ve ürün etiketi
+açıkken Etiketler (yönetici, müdür; §9.10); personelin menüsünde yalnız
 Ürün bul. Komut paleti mağaza ekranlarını `screenFeatureOn` ile gösterir. Telefonun alt menüsünde personel ve müdürde Sayım,
 Ürün bul, Mal kabul ilk üç hücrede: rafta fiyat ve stok sorusu günün en sık işi. Hücre sayısı rolünkini aşmaz; aşarsa yedek
 öğe çıkar, boş hücre kalmaz (ızgara öğe sayısı kadar). Kafenin (Tuzla, Marina) ve "Tümü"nün menüsü, paleti ve alt menüsü
@@ -530,8 +535,20 @@ denemesi Turbopack derlemesiyle koşar: Tailwind yalnız Turbopack'in yükleyici
 
 ### 9.10 Etiket (KP-52)
 
-Ürünler'de "Etiket bas": seçilen ürünler, seçim yoksa süzgecin tamamı. Tamamlanmış mal kabulün sayfasında da var (fişin
-ürünleri; istenirse kabul edilen adet kadar). Düğme `katalog.yonet` ile (yönetici, müdür) ve şubede "Raf ve ürün etiketi"
+Dört yerden basılır:
+
+| Yer | Hangi ürünler | Kaç etiket |
+| --- | --- | --- |
+| Ürünler | seçilenler, seçim yoksa süzgecin tamamı | ürün başına aynı kopya |
+| Ürünün kendi sayfası | o ürün (arşivdeyse ya da fiyatı 0 ise düğme yok) | kopya |
+| Tamamlanmış mal kabulün sayfası | fişin ürünleri | aynı kopya ya da kabul edilen adet kadar |
+| Etiketler (`/panel/magaza/etiket`, Katalog menüsünde) | okutulan ya da adıyla bulunup seçilenler, en çok 200 | her ürünün yanında yazan sayı |
+
+**Etiketler sayfası** (31 Aralık 2026): okutulan ürün listenin başına girer, yeniden okutulunca bir artar (en çok 100); arşivdeki
+ve fiyatı 0 olan ürün girmez, nedeni yazar. Liste yalnız o sekmede durur (`sessionStorage`, şube ve kişi başına;
+`src/lib/perakende/etiket-listesi.ts`), sunucuya yazılmaz; fiyat listede değil etikette, basılırken okunur.
+
+Düğme `katalog.yonet` ile (yönetici, müdür) ve şubede "Raf ve ürün etiketi"
 (`etiket`) açıkken görünür; veri katmanı aynı kapıyı yeniden denetler. Arşivdeki ürünün etiketi basılmaz, sayısı yazar. Fiyatı 0 olan ürünün etiketi de basılmaz (kasa da o ürünü
 almaz); pencere bu ürünleri adıyla yazar. Satış dışı ürünün etiketi basılır, kaç ürün olduğu yazar.
 Pencere ekranın dilindedir (kişinin seçimi, yoksa şubenin; [DIL.md](DIL.md)); basılan etiket ve dosyanın adı fiş gibi şubenin
@@ -566,9 +583,21 @@ zaman yazar: "Kasa yeni fiyatı ürünleri yenileyince alır; etiketi ondan önc
 | Ürün ve küçük raf etiketi | 63,5 × 38,1 mm | 21 (3 × 7) | 0,34 mm |
 | Raf etiketi | 99,1 × 38,1 mm | 14 (2 × 7) | 0,34 mm |
 
-Ölçüler ve yerleşim `src/lib/perakende/etiket.ts`'te (saf); pencere sayfa sayısını PDF'in kullandığı aynı kuralla hesaplar.
-Ürün başına 1-100 kopya, ilk boş etiketin sırası (yarım kalan kâğıt), bir dosyada en çok 5.000 etiket. Seçimler sunucuda ve
-tarayıcıda saklanmaz. Yazdırma ölçeği %100 olmalı; PDF yazdırma penceresinden ölçeklenmeden açılmayı ister.
+**Etiket yazıcısının rulosu** (31 Aralık 2026): 40 × 30, 50 × 30, 58 × 40 ve 60 × 40 mm; rulo bunlardan biri değilse "Kendi
+ölçünüz"e en 30-104, boy 25-100 mm (tam milimetre) yazılır. PDF'in her sayfası bir etikettir ve sayfanın ölçüsü etiketinkidir;
+"ilk boş etiket" sorulmaz. Ad ve nitelik 6 puntonun altına inmez, dar ruloda eski fiyata yer
+kalmazsa yalnız satış fiyatı yazar; çubukların genişliği 203 nokta/inç yazıcının tam noktasıdır
+(3 ya da 2 nokta; en incesi 0,25 mm): çubuklar o çözünürlükte de okunur (`tests/etiket-rulo.test.ts`). Bilgisayara bağlı her
+etiket yazıcısı sürücüsüyle basar; yazdırırken kâğıt boyu olarak rulonun ölçüsü seçilir, ölçek %100. Kasaya bağlı yazıcı kasadan
+basar (Yönetim › Etiket).
+
+Ölçüler ve yerleşim `src/lib/perakende/etiket.ts`'te (saf); pencere sayfa sayısını ve etiketin örneğini PDF'in kullandığı aynı
+kurallarla çizer (örnek: basılacak ilk ürün; `etiket-onizleme.tsx`). Ürün başına 1-100 kopya, A4'te ilk boş etiketin sırası (yarım
+kalan kâğıt), bir dosyada en çok 5.000 etiket. Tarayıcı yalnız son basılan boyu hatırlar (şube başına, `etiket-hafizasi.ts`): yazıcıdaki
+rulo her gün aynıdır. Öbür seçimler sunucuda ve tarayıcıda saklanmaz. Yazdırma ölçeği %100 olmalı; PDF yazdırma penceresinden ölçeklenmeden açılmayı ister.
+Pencere açıkken barkod okuyucu pencerenindir (`pencere-okuyucusu.ts`): basılan ilk etiket okutulunca okunan kod orada yazar, kod
+sayfaya gitmez. Ürünün kendi sayfasında formda kaydedilmemiş değişiklik varsa pencere bunların etikete girmediğini yazar ve
+mağaza içi kod vermez (kod verilince sayfa yenilenir, yazılanlar silinirdi).
 
 **Barkodun simgesi** (`barkodCizimi`): 13 hane EAN-13, 12 hane UPC-A, 8 hane EAN-8; UPC-E numarası ve başka her kod Code 128
 (kodun kendisi). Çizgi genişliği yazıcının tam noktasıdır (600 nokta/inçte 8, 7 ya da 6 nokta; en incesi 0,25 mm), sığan en
@@ -594,7 +623,8 @@ yalnız bu şubede geçerlidir: başka mağaza aynı kodu başka ürüne verebil
 **Ölçüm (geliştirme bilgisayarı, 22 Aralık 2026):** 5.000 ayrı ürünün etiketi boşta 2,5-3,6, yük altında 4-7 saniyede çizilir,
 dosya 0,9-1,0 MB (tek yanıtın sınırı 4,5 MB, ucun süresi 60 saniye); kataloğun tamamı (1.400 ürün) küçük etikette 22 sayfa.
 
-**Yapılmadı:** etiket yazıcısı (rulo) ve ZPL, kendi ölçüsünü yazma.
+**Yapılmadı:** yazıcının kendi diliyle (ZPL, TSPL) doğrudan baskı; panelin rulo etiketi PDF'tir. **Mağazada denenecek:** rulo etiketi
+gerçek etiket yazıcısında ve barkodunun mağazanın okuyucusuyla okunması.
 
 ## 10. Toplu içe aktarma (KP-21)
 

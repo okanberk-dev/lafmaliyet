@@ -371,6 +371,7 @@ describe("mağazanın ürün ekranları, veritabanında", { skip: !SERVER_URL &&
     const log0 = (await db.select({ id: s.activityLog.id }).from(s.activityLog).orderBy(desc(s.activityLog.id)).limit(1))[0]?.id ?? 0;
     const uyg = await k.topluUygula(kisi.mudur, "nairobi", { tur: "indirim", yuzde: 10 }, on.hedef, db);
     assert.equal(uyg.uygulanan, on.degisecek, "önizleme = uygulama (sayı)");
+    assert.deepEqual(uyg.kimlikler, [...beklenen.keys()].sort((x, y) => x - y), "etiketi basılacaklar: yalnız değişenler");
     for (const [id, yeni] of beklenen) {
       const r = await satir(id);
       assert.deepEqual({ fiyat: r.fiyat, listeFiyati: r.listeFiyati, vergiKodu: r.vergiKodu, siniflandirmaKodu: r.siniflandirmaKodu }, yeni, `önizleme = uygulama: ${id}`);

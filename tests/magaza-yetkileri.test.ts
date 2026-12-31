@@ -17,7 +17,7 @@ import { BOTTOM_NAV, bottomNavFor, MAGAZA_PALETI, NAV_TREE, navTreeFor, paletSay
 import { BRANCH_FEATURE_IDS, branchFeatures, featureInScope, kapsamParaBirimi, kapsamSubeTipi } from "../src/lib/branch-features";
 import { ALL_BRANCHES, type BranchRow, defaultTill, tillBranches, toplamaSubeleri, topBarBranchLabel } from "../src/lib/branches";
 import { ekranParadaAcik } from "../src/lib/ekran-para";
-import { depoEkraniMi, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
+import { depoEkraniMi, MAGAZA_ETIKET_YOLU, magazaEkraniMi } from "../src/lib/perakende/magaza-ekranlari";
 import {
   altMenuTablosuMarkdown,
   BUGUN_YOLU,
@@ -85,6 +85,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   urunler: ["✓ alış maliyetiyle", "✓ alış maliyetsiz", "✗", "✗"],
   "ice-aktar": ["✓", "✓ alış maliyeti sütunu yazılmaz", "✗", "✗"],
   "urun-bul": ["✓", "✓", "✓", "✗"],
+  etiketler: ["✓", "✓", "✗", "✗"],
   // KP-24a: Stok özeti stok.onay; para değeri yalnız yöneticide (KP-56 S5)
   stok: ["✓ değerle", "✓ değersiz", "✗", "✗"],
   bugun: ["✓ onay bekleyenlerle", "✓ onay bekleyenlerle", "✓ yalnız kendi işleri (kör)", "✗ kart yok"],
@@ -95,6 +96,7 @@ const BEKLENEN: Record<string, readonly [string, string, string, string]> = {
   "acilis-isareti": ["✓", "✗", "✗", "✗"],
   beklenen: ["✓", "✓", "✗", "✗"],
   onay: ["✓", "✓", "✗", "✗"],
+  "sayim-sil": ["✓ yalnız asıl yönetici", "✗", "✗", "✗"],
   "dosyadan-acilis": ["✓", "✓", "✗", "✗"],
   "mal-kabul-yaz": ["✓", "✓", "✓", "✗"],
   "cikis-yaz": ["✓", "✓", "✓", "✗"],
@@ -290,7 +292,7 @@ test("kaynak: her mağaza sunucu eylemi tabloda; requireCan satırın yeteneğin
   // "deger" (para değeri) yalnız yöneticinin ve sunucu eylemi yok: Stok özeti (KP-24a) ve sayım ekranı (KP-24b) sayfası veri
   // katmanını doğrudan okur, değeri yalnız yöneticide hesaplar (maliyetGorur; tests/magaza-stok-ozeti-db.test.ts,
   // tests/magaza-sayim-onay-db.test.ts)
-  assert.deepEqual(gevsek.sort(), ["acilis", "acilis-isareti", "beklenen", "cikis-tamamla", "deger", "maliyet"].sort());
+  assert.deepEqual(gevsek.sort(), ["acilis", "acilis-isareti", "beklenen", "cikis-tamamla", "deger", "maliyet", "sayim-sil"].sort());
   assert.equal(satirOf("deger").eylemler, undefined, "para değerinin sunucu eylemi yok (KP-24a: sayfa okur)");
   assert.match(read("src/server/perakende/stok-ozeti.ts"), /const deger = maliyetGorur\(kisi\.role\);/, "stoğun değeri maliyeti görenle (yönetici)");
   assert.match(read("src/server/perakende/stok-belgesi.ts"), /const deger = maliyetGorur\(kisi\.role\);/, "farkın değeri maliyeti görenle (yönetici)");
@@ -348,7 +350,7 @@ const tuzla: BranchRow = { id: "tuzla", name: "Tuzla", kind: "fiziksel", posSour
 const marina: BranchRow = { ...tuzla, id: "marina", name: "Marina", sortOrder: 1, features: ["siparis", "garson", "yemek_karti", "site"] };
 const nairobi: BranchRow = { ...tuzla, id: "nairobi", name: "Nairobi", sortOrder: 4, features: ["barkod", "varyant", "stok", "iade", "mobilpara"], country: "KE", currency: "KES", businessType: "perakende", sector: "ev_yasam", locale: "en" };
 // İzmir'de İç depolar açık (Depolar ve Depo transferi menüde), Nairobi'de kapalı (ikisi yok)
-const izmir: BranchRow = { ...tuzla, id: "izmir", name: "İzmir Mağaza", sortOrder: 5, features: ["barkod", "stok", "icdepo"], businessType: "perakende", sector: "ev_yasam" };
+const izmir: BranchRow = { ...tuzla, id: "izmir", name: "İzmir Mağaza", sortOrder: 5, features: ["barkod", "stok", "icdepo", "etiket"], businessType: "perakende", sector: "ev_yasam" };
 const mombasaKafe: BranchRow = { ...tuzla, id: "mombasa", name: "Mombasa Kafe", sortOrder: 6, features: ["yemek_karti"], country: "KE", currency: "KES", locale: "en" };
 const KUTUK = [tuzla, marina, nairobi, izmir, mombasaKafe];
 
@@ -376,7 +378,7 @@ test("menü: TRY ve KES mağazasında mağaza öğesinin rolü tablonun ekran sa
     for (const [i, r] of ROLLER.entries()) {
       const m = menuOf(scope, r);
       for (const satir of MAGAZA_YETKI_TABLOSU.filter((x) => x.tur === "ekran" && magazaOgeleri.some((o) => o.href === x.yol))) {
-        const acik = izinli(satir, MAGAZA_KISILERI[i]) && (!depoEkraniMi(satir.yol!) || scope === "izmir");
+        const acik = izinli(satir, MAGAZA_KISILERI[i]) && ((!depoEkraniMi(satir.yol!) && satir.yol !== MAGAZA_ETIKET_YOLU) || scope === "izmir");
         assert.equal(m.agac.includes(satir.yol!) || m.palet.includes(satir.yol!), acik, `${scope} · ${r} · ${satir.id}`);
       }
       assert.equal(m.alt[0], "/panel/magaza/sayim", `${scope} · ${r}: alt menünün ilk hücresi Sayım`);

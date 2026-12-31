@@ -93,7 +93,7 @@ test("ekran: atılan eylemin ve sayfanın hatası taşınma cümlesini gösterir
   assert.equal(tasiniyorKoduMu(hata), true);
   assert.equal(tasiniyorKoduMu(Object.assign(new Error("x"), { digest: "123" })), false);
   assert.equal(tasiniyorKoduMu(null), false);
-  assert.equal(actionErrorText(hata), cumle);
+  assert.equal(actionErrorText(hata), `${cumle} (P-112)`);
   const ekran = renderToStaticMarkup(createElement(ErrorView, { error: hata, retry: () => {} }));
   assert.match(ekran, /Panel şu an yeni sunucusuna taşınıyor; birkaç dakika sonra yeniden deneyin\./);
   const baska = renderToStaticMarkup(createElement(ErrorView, { error: Object.assign(new Error("x"), { digest: "123" }), retry: () => {} }));

@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { MAGAZA_STOK_YOLU, MAGAZA_URUNLER_YOLU, urunYolu } from "@/lib/perakende/magaza-ekranlari";
 import type { UrunDuzenlemeGirdisi, UrunOlusturmaGirdisi } from "@/lib/perakende/katalog";
-import { etiketHedefiOku } from "@/lib/perakende/etiket";
+import { etiketHedefiOku, ruloOlcusu, type RuloBoyu } from "@/lib/perakende/etiket";
 import type { EslesmeSonucu } from "@/lib/perakende/stok-belgesi";
 import { requireCan } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
@@ -279,13 +279,13 @@ export async function magazaUrunAdlaBul(subeId: string, arama: string): Promise<
   });
 }
 
-/** Etiket penceresinin özeti (KP-52; yazım yok). PDF'in kendisi src/app/api/magaza/etiket/route.ts */
-export async function magazaEtiketOzeti(subeId: string, hedef: unknown): Promise<{ ok: true; ozet: EtiketOzeti } | EylemHatasi> {
+/** Etiket penceresinin özeti (KP-52; yazım yok); `kendi` mağazanın yazdığı rulo boyu. PDF'in kendisi src/app/api/magaza/etiket/route.ts */
+export async function magazaEtiketOzeti(subeId: string, hedef: unknown, kendi?: unknown): Promise<{ ok: true; ozet: EtiketOzeti } | EylemHatasi> {
   return tutucuyla(async () => {
     const me = await requireCan("katalog.yonet", "sube");
     const h = etiketHedefiOku(hedef);
     if (!h) return { ok: false, kod: "genel", metin: magazaHata.tr.etiket.gecersiz };
-    const r = await sarmala(() => etiketOzeti(kisiOf(me), String(subeId), h, getDb()));
+    const r = await sarmala(() => etiketOzeti(kisiOf(me), String(subeId), h, getDb(), ruloOlcusu(kendi) ? (kendi as RuloBoyu) : null));
     return r.ok ? { ok: true, ozet: r.deger } : r;
   });
 }

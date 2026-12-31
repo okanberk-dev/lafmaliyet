@@ -203,7 +203,7 @@ function PackagePriceCell({ row, className }: { row: IngredientRow; className?: 
     const v = parseNumberTR(value);
     if (v === null || v < 0) {
       setValue(priceText(last));
-      return toast.error(`${row.name}: geçerli bir fiyat girin (ör. 1.022 ya da 49,50)`);
+      return toast.error(`${row.name}: geçerli bir fiyat girin (ör. 1.022 ya da 49,50)`); // uyari-kodsuz: form
     }
     if (Math.abs(v - last) < 0.0001) return setValue(priceText(v));
     setSaving(true);

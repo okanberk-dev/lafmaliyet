@@ -127,8 +127,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/magaza/stok-cikisi/[id]": { ad: "Stok çıkışı", sinif: "parasiz" },
   // İç depolar ve depo transferi: depo adları, okutulan adet ve (yetkiliye) depodaki ürün ve adet sayısı; para yok
   "/panel/magaza/depolar": { ad: "Depolar", sinif: "parasiz" },
-  "/panel/magaza/depolar/[id]": { ad: "Deponun bölümleri", sinif: "parasiz" },
-  "/panel/magaza/bolumler": { ad: "Mağazanın bölümleri", sinif: "parasiz" },
+  "/panel/magaza/bolumler": { ad: "Bölümler", sinif: "parasiz" },
   "/panel/magaza/bolumler-arasi": { ad: "Bölümler arası taşıma", sinif: "parasiz" },
   "/panel/magaza/depo-transferi": { ad: "Depo transferi", sinif: "parasiz" },
   "/panel/magaza/depo-transferi/yeni": { ad: "Transfer aç", sinif: "parasiz" },
@@ -140,6 +139,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   // Toplu içe aktarma (KP-21): fiyatlar şubenin para biriminde (fiyatMetni), dosyalar sunucuda yazılır
   "/panel/magaza/urunler/ice-aktar": { ad: "İçe aktar", sinif: "hazir" },
   "/panel/magaza/urun-bul": { ad: "Ürün bul", sinif: "hazir" },
+  "/panel/magaza/etiket": { ad: "Etiketler", sinif: "hazir" },
   // Stok özeti (KP-24a): miktarlar ve (yalnız yöneticide) stoğun değeri şubenin para biriminde (fiyatMetni › paraBicimi; KES
   // tam şilin), tl ailesi yok. Yabancı para birimli mağazada da açık: değer kartı biçimleyiciyle çizilir (Ürünler'in kuralı)
   "/panel/magaza/stok": { ad: "Stok özeti", sinif: "hazir" },

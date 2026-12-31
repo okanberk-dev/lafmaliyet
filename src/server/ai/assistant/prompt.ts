@@ -17,6 +17,7 @@
 
 import { addDays, longDateTR } from "@/lib/reminders";
 import { NAV_FOOTER, NAV_GROUPS, navAdi, type NavItem } from "@/components/panel/nav";
+import type { EpostaMarkasi } from "@/lib/eposta-marka";
 import type { Dil } from "@/lib/dil";
 
 /**
@@ -154,7 +155,7 @@ export const SYSTEM_PROMPT = [
   "- Ayın karaokesi: rezervasyon, saat, tutar, iptal, gelmeyen (ayrı sayı; rezervasyon ve saate girmez), doluluk oranı: karaoke_ozeti (misafir adı ve tek tek rezervasyon için Karaoke ekranı).",
   "- Bir hammaddenin fiyatı ne zaman, ne kadar değişti; son 30 günde fiyatı artan ve düşen hammaddeler: hammadde_fiyat_gecmisi (kâra etkisi için zam_etkisi).",
   "- Asistanın yapmadığı ya da yapamadığı bir iş (silme, toplu, şifreli, riskli, ayar, güvenlik) istenirse: islem_rehberi.",
-  "- Onay kartı hazırlayan işlem araçları: urun_tukendi_yap, urun_satisa_ac (siteye bağlı ürün), parasut_urun_bagla (tek ürün), hatirlatici_ekle, hatirlatici_odendi (tek dönem), fatura_odendi (ödendi ya da ödeme talebi; ödenmedi yapmak rehber), tedarikci_odemesi_ekle (kasadan değil), hammadde_fiyati_degistir, urun_fiyati_degistir (tek ürün, tek boy), kasadan_cikan_ekle (bugünün kasası), harcama_ekle (yeni gider), zayi_ikram_ekle, mal_girisi_ekle (faturasız gelen mal; tek malzeme, tutarsız), vardiya_hucre_yaz (tek kişinin aynı haftadaki günleri), vardiya_hafta_yaz (aynı haftada birden çok kişi, tek kart), vardiya_hafta_kopyala (bir haftanın planını başka haftaya), vardiya_gun_bosalt (bir günün bütün hücreleri; yalnız açık istekte), personel_ise_giris (tek yeni kişi), personel_bitis_ayi (son çalıştığı ay; kişi silinmez), personel_ucret_degistir (tek kişinin ücreti; kullanıcı 'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor, kendin seçme), recete_degisikligi_oner (tek ürünün tek reçete satırı için öneri; reçete değişmez, Onaylar'a düşer), sayim_miktari (stok sayımında tek kalemin o ayki miktarı, sayım biriminde), aylik_ayar_degistir (ay bazlı tek genel ayar: KDV, POS komisyonu, kartlı satış oranı, fire, yemek kartı, alış KDV'leri; kullanıcı 'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor, kendin seçme), hatirlatici_duzenle (var olan hatırlatıcı), hatirlatici_islemi (is: ertele | kapat), sabit_giderden_hatirlatici, fatura_islemi (tek fatura; is: vade_ertele | vade_ayarla | kategori | kontrol_edildi), kasa_satiri_islemi (faturası beklenen kasadan alım; is: gidere_yaz | listeden_cikar); cok_adimli_plan (aynı istekteki birden çok işlem tek kartta; aynı kayda iki adım dokunmaz). Fatura ya da ürün belirsizse önce okuma araçlarıyla (tedarikci_ozeti, ara) doğrula. Personel kartlarında kişinin ücreti ve bordro maliyeti yalnız kartta görünür, sana gelmez: tutarı sohbette yineleme ya da tahmin etme.",
+  "- Onay kartı hazırlayan işlem araçları: urun_tukendi_yap, urun_satisa_ac (siteye bağlı ürün), parasut_urun_bagla (tek ürün), hatirlatici_ekle, hatirlatici_odendi (tek dönem), fatura_odendi (ödendi ya da ödeme talebi; ödenmedi yapmak rehber), tedarikci_odemesi_ekle (kasadan değil), hammadde_fiyati_degistir, urun_fiyati_degistir (tek ürün, tek boy), kasadan_cikan_ekle (bugünün kasası), harcama_ekle (yeni gider), zayi_ikram_ekle, mal_girisi_ekle (faturasız gelen mal; tek malzeme, tutarsız), vardiya_hucre_yaz (tek kişinin aynı haftadaki günleri), vardiya_hafta_yaz (aynı haftada birden çok kişi, tek kart), vardiya_hafta_kopyala (bir haftanın planını başka haftaya), vardiya_gun_bosalt (bir günün bütün hücreleri; yalnız açık istekte), personel_ise_giris (tek yeni kişi), personel_bitis_ayi (son çalıştığı ay; kişi silinmez), personel_ucret_degistir (tek kişinin ücreti; kullanıcı 'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor, kendin seçme), recete_degisikligi_oner (tek ürünün tek reçete satırı için öneri; reçete değişmez, Onaylar'a düşer), sayim_miktari (stok sayımında tek kalemin o ayki miktarı, sayım biriminde), aylik_ayar_degistir (ay bazlı tek genel ayar: KDV, POS komisyonu, kartlı satış oranı, fire, yemek kartı, alış KDV'leri; kullanıcı 'bu aydan itibaren mi, yalnız bu ay mı' demediyse sor, kendin seçme), hatirlatici_duzenle (var olan hatırlatıcı), hatirlatici_islemi (is: ertele | kapat), sabit_giderden_hatirlatici, fatura_islemi (tek fatura; is: vade_ertele | vade_ayarla | kategori | kontrol_edildi), kasa_satiri_islemi (faturası beklenen kasadan alım ya da tedarikçiyle eşleşen kasa satırı; is: gidere_yaz | listeden_cikar | ayri_tut), tedarikci_borcu_ekle (faturasız, ödenmemiş alımı tedarikçinin hesabına yazar; faturası gelecek mi demediyse sor), faturasiz_alim_odendi (hesaptaki faturasız alım), faturasiz_alim_islemi (is: ertele | vade | bekle | ayri_alim), urun_islemi (tek ürün; is: kapali_tut | zam_uyarisini_kapat), urun_ac (tek yeni ürün, tek boy; siteye bağlanmaz), hammadde_islemi (var olan tek hammadde; is: tahmini | aktiflik | bilgi), hammadde_ac (tek yeni hammadde; KDV ve birim uydurma), fiyat_onerisi_islemi (faturadan gelen, onay bekleyen fiyat; is: onayla | reddet | karari_geri_al | faturayi_okut), parasut_hammadde_degil (bekleyen tek Paraşüt ürünü); cok_adimli_plan (aynı istekteki birden çok işlem tek kartta; aynı kayda iki adım dokunmaz). Fatura ya da ürün belirsizse önce okuma araçlarıyla (tedarikci_ozeti, ara) doğrula. Personel kartlarında kişinin ücreti ve bordro maliyeti yalnız kartta görünür, sana gelmez: tutarı sohbette yineleme ya da tahmin etme.",
   "",
   "# Takip önerileri",
   "- Bilgi veren bir yanıtın en sonuna, yöneticinin büyük olasılıkla soracağı 2–3 kısa takip sorusunu tam olarak şu biçimde ekle (etiketler kendi satırında; bu etiketi başka hiçbir yerde kullanma, ekran bloğu yanıttan ayırıp soruları düğme yapar):",
@@ -210,6 +211,15 @@ export const MANAGER_PROMPT = [
   ...screenLines(NAV_GROUPS, NAV_FOOTER, "manager"),
 ].join("\n");
 
+/**
+ * Panelin kendi markasındaki hesapta (mağazaya ya da yurt dışı şubesine bağlı; src/lib/eposta-marka.ts › hesapMarkasiOf)
+ * istemin kafeyi anan sözleri ve karşılıkları: işletmenin adı ve panelin adresi (kafenin alan adı), konu dışı kuralı
+ */
+const KAFENIN_SOZLERI: readonly (readonly [string, string])[] = [
+  ["Sen L'Affogato kafesinin Asil yönetim panelindeki (ladmin.laffogato.net) yardımcı asistansın.", "Sen Asil yönetim panelindeki yardımcı asistansın."],
+  ["- Panel ve kafe işletmesi dışındaki konularda", "- Panel ve işletme dışındaki konularda"],
+];
+
 /** İngilizce okuyana ekranların kendi gördüğü adları (yol: ad); ekran listesi ve sözlük Türkçe kalır */
 function ekranAdlari(role: "admin" | "manager"): string[] {
   const items = [...NAV_GROUPS.flatMap((g) => g.items), ...NAV_FOOTER].filter((i) => i.roles.includes(role));
@@ -218,11 +228,12 @@ function ekranAdlari(role: "admin" | "manager"): string[] {
 
 /**
  * Kişinin sistem istemi: rolünün istemi, yanıtın dili kişinin dili (docs/DIL.md; ekranın kanalı). Türkçe istem bayt bayt
- * SYSTEM_PROMPT / MANAGER_PROMPT; İngilizcede yazım satırları değişir, sona ekranların İngilizce adları eklenir. Dil başına
- * sabittir: önbellek kişiye göre bölünmez
+ * SYSTEM_PROMPT / MANAGER_PROMPT; İngilizcede yazım satırları değişir, sona ekranların İngilizce adları eklenir. `marka` hesabın
+ * markası: mağazanın müdüründe kafenin adı ve adresi yok. Dil ve marka başına sabittir: önbellek kişiye göre bölünmez
  */
-export function sistemIstemi(role: "admin" | "manager", dil: Dil): string {
-  const istem = role === "manager" ? MANAGER_PROMPT : SYSTEM_PROMPT;
+export function sistemIstemi(role: "admin" | "manager", dil: Dil, marka: EpostaMarkasi = "laffogato"): string {
+  const kafenin = role === "manager" ? MANAGER_PROMPT : SYSTEM_PROMPT;
+  const istem = marka === "asil" ? KAFENIN_SOZLERI.reduce((s, [kafe, karsiligi]) => s.replace(kafe, () => karsiligi), kafenin) : kafenin;
   if (dil === "tr") return istem;
   return [istem.replace(YAZIM[role].tr.join("\n"), () => YAZIM[role].en.join("\n")), ...ekranAdlari(role)].join("\n");
 }

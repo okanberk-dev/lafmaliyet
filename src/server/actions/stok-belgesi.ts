@@ -10,6 +10,7 @@ import { getDb } from "@/server/db";
 import { okutmaSonrasiBildir } from "@/server/notify/magaza-belge-push";
 import type { BolumOnayGirdisi } from "@/server/perakende/bolum-sayimi";
 import { sayimBelgesiniYanitla } from "@/server/perakende/sayim-belgeleri";
+import { sayimiGeriAl, sayimiSil } from "@/server/perakende/sayim-silme";
 import { iptalOzeti } from "@/server/perakende/sayilmayan-satir";
 import {
   acilisaCevir,
@@ -178,6 +179,22 @@ export async function stokBelgesiniGeriCek(belgeId: number, neden: string, surum
   return tutucuyla(async () => {
     const me = await requireCan("stok.onay", "sube");
     return attempt(() => belgeyiGeriCek(me, zBelgeId.parse(belgeId), neden, getDb(), zSurum.parse(surum)));
+  });
+}
+
+/** Biten sayımı sil: yalnız asıl yönetici (veri katmanı denetler), 30 gün içinde geri alınır, stok değişmez. `uygulandi`: onay penceresinin yazdığı */
+export async function stokSayiminiSil(belgeId: number, uygulandi: boolean) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => sayimiSil(me, zBelgeId.parse(belgeId), getDb(), z.boolean().parse(uygulandi)));
+  });
+}
+
+/** Silinen sayımı listeye döndür: yalnız asıl yönetici, silindikten sonra 30 gün içinde */
+export async function stokSayiminiGeriAl(belgeId: number) {
+  return tutucuyla(async () => {
+    const me = await requireCan("stok.onay", "sube");
+    return attempt(() => sayimiGeriAl(me, zBelgeId.parse(belgeId), getDb()));
   });
 }
 

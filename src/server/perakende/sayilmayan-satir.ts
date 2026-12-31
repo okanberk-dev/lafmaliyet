@@ -41,6 +41,9 @@ interface Sayim {
   denemede: boolean;
 }
 
+/** Silinen sayım (`sayim-silme.ts`) stoğa yazılmadıysa okutmaları artık sorulmaz; uygulanmışsa stoktaki yeri durur, yazılır */
+const silinmedi = or(isNull(s.magazaStokBelgeleri.silindiAt), eq(s.magazaStokBelgeleri.durum, "uygulandi"));
+
 /** Şubenin koşula uyan sayımları, yenisi önce */
 async function sayimlariOku(db: DB, subeId: string, kosul: SQL | undefined, enCok?: number): Promise<Sayim[]> {
   const t = s.magazaStokBelgeleri;
@@ -49,7 +52,7 @@ async function sayimlariOku(db: DB, subeId: string, kosul: SQL | undefined, enCo
     .select({ id: t.id, durum: t.durum, yer: d.ad, denemede: sql<boolean>`${t.durum} = 'uygulandi' and ${t.egitim} is true and ${t.gercekOlduAt} is null` })
     .from(t)
     .leftJoin(d, eq(d.id, t.depoId))
-    .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), kosul))
+    .where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), silinmedi, kosul))
     .orderBy(desc(t.id));
   return (await (enCok === undefined ? sorgu : sorgu.limit(enCok))).map((r) => ({ ...r, durum: r.durum as BelgeDurumu }));
 }
@@ -251,6 +254,7 @@ async function kismiSayimlar(db: DB, b: Belge, sayimlar: readonly number[]): Pro
  */
 export async function unutulanOkutmalar(kisi: StokKisisi, belgeId: unknown, subeId: string, db: DB = getDb()): Promise<UnutulanOkutma | null> {
   const b = await sayimOku(db, kisi, belgeId, subeId);
+  if (b.silindiAt) return null;
   // Stoğa girmeyen sayımın kendi sayfasında pencere yok: notu, ürünler sayılana dek kalır
   const sayimlar = await (stogaGirmedi(b.durum) ? sonrakiSayimlar(db, b) : yerinSayimlari(db, b));
   const kalan = await kalanlar(db, b.branchId, sayimlar);

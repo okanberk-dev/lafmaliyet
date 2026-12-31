@@ -775,7 +775,7 @@ birden çok kasa açıkken şubenin adıyla.
 | Ödemeler › Sabit giderlerden ekle | Şubenin ve işletme genelinin kalemleri; "Tümü"de kalemin şubesi rozette |
 | Tükendi | Sitede şube başına durum yok: birden çok şube açıkken pencere "Bütün şubelerde kapanır" der, şubesine kilitli personelin Tükendi'si önce onay ister |
 | Sabah e-postası | Bildirim adresinin şubesi (Ödemeler › E-posta bildirimleri; `notification_recipients.branch_ids`, migration 0080; boş = bütün şubeler). Şubeye bağlı adres ayrı e-posta alır: konu şubenin adıyla başlar ("Marina: …"), ödemeler şubenin ve işletme genelinin; onay bekleyenler, kontrol listeleri, yarım sayım, eski kasa föy farkı ve kasadan çıkan faturalı alımlar şubenin; faturalar, zam, komisyon ve Tükendi firma geneli. Şubesi kapanan adres hiçbir e-postayı almaz. Bütün grupların içeriği gönderimden önce kurulur; birden çok grubun anahtarı yalnız hepsi gidince yazılır, düşen grup Günlük işler'de hata ([BILDIRIMLER.md](BILDIRIMLER.md#alıcılar-ve-hesaplar)) |
-| Zayi "Tümü"de | Satır kaydın şubesini yazar; AsilPOS'un ikram listesi AsilPOS günü olan kasanın, adıyla (önceden "Tümü"de Tuzla'nınki okunuyordu) |
+| Zayi "Tümü"de | Satır kaydın şubesini yazar; AsilPOS'un ikram listesi AsilPOS günü olan her kasanın, adıyla ayrı ayrı. Ürün ikramının formda kapanması seçilen şubenin kasasına bakar; şube seçilmeden yalnız bütün kasalar kapalıysa kapanır |
 | Şubesiz personel "Tümü"de | Akşam zili raporu girilmemiş her kasa için ayrı satır ("Marina: Bugünün kasa raporu bekliyor"); Kullanıcılar ekranı şubesi seçilmemiş personeli sayar |
 | Vardiya "Kişi ekle" ve yazarak doldurma | Başka şubeye kilitli hesap önerilmez; mağazada ve yurt dışı şubesinde yalnız o şubeye kilitli hesaplar ve şubelerinde o şube olan sınırlı yöneticiler önerilir (`shiftCandidate`; [ROLLER.md](ROLLER.md#mağaza-ile-kafelerin-ayrılığı)) |
 | Fiyatlar › Şube fiyatı, Eski fiyattan satılanlar | Panelin seçimi (önceden adresteki `?sube=` okunuyordu; seçici onu adresten düşürünce ilk şubeye dönüyordu). Geçmiş sekmesi sitedeki şube fiyatı kayıtlarını ayrı kartta gösterir |
@@ -862,14 +862,15 @@ beri açılabilir (P9, [Kenya ve para birimi kapısı](#yeni-şube-kenya-ve-para
 | Paraşüt (fatura okuma ve ürün bağlantıları dahil) | Açık | Kapalı |
 | Maaşlar (bordro ve SGK oranları; Personel belgeleri ve avanslar açık kalır) | Açık | Kapalı |
 | Nakit planı (KDV ve SGK ödemeleri üstünde; Ödemeler açık kalır) | Açık | Kapalı |
-| Bugün, Kasa raporu, Satışlar, Giderler, Faturalar (elle), Vardiya, Kontrol listeleri, Zayi & ikram, Kullanıcılar, Şube ayarları ve öbürleri | Açık | Açık |
+| Bugün, Kasa raporu, Satışlar, Giderler, Faturalar (elle), Vardiya, Kontrol listeleri, Kullanıcılar, Şube ayarları ve öbürleri | Açık | Açık |
+| Zayi & ikram (KP-49; mağazada satış dışı çıkış Stok çıkışı'yla) | Açık | Kapalı |
 
 ### Şube tipine göre ekranlar: kararlar
 
-- **Karar: Stok sayımı perakendede kapalı, Zayi & ikram açık.** Sayım, eldeki stok, mal girişi ve tahmini stok tümüyle
-  hammadde üstünde (`stock_counts`, `stock_ledger_moves` hammaddeye bağlı); perakende şubede sayılacak hammadde yok,
-  mağazanın stoğu kasada tutulur (KP-16). Zayi & ikram ürün ya da hammadde kaydıdır ve ikram perakendede de olur: açık
-  kalır (Stok grubunda tek ekran kalınca grup doğrudan Zayi & ikram'a bağlanır, sekmesi çizilmez).
+- **Karar: Stok sayımı ve Zayi & ikram perakendede kapalı (KP-49).** Sayım, eldeki stok, mal girişi ve tahmini stok
+  tümüyle hammadde üstünde (`stock_counts`, `stock_ledger_moves` hammaddeye bağlı); perakende şubede sayılacak hammadde
+  yok. Zayi & ikram kafenin hammadde ve reçete tüketimidir; mağazada satış dışı çıkış Stok çıkışı'yla okutulur. "Tümü"de
+  Zayi'nin AsilPOS bölümleri yalnız kafelerin kasalarınındır.
 - **Sayım hatırlatmaları perakende şubeyi saymaz**: ay sonu bildirimi, sabah e-postası ve zil (o şube seçiliyken de,
   "Tümü"de de) yalnız Stok sayımı açık şubelerin sayımına bakar (`countProgressByBranch`); hammadde listesi işletme geneli
   olduğu için perakende şube önceden hep "sayımı girilmedi" diye çıkıyor, bağlantı kapalı ekrana gidiyordu.

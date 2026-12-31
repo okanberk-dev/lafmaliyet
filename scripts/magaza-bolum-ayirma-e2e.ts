@@ -38,7 +38,7 @@ const EN = "e2e-ayirma";
 const TR = "e2e-ayirma-tr";
 const URUN_SAYISI = 3_000;
 const TASIMA = "/panel/magaza/bolumler-arasi";
-const DEPOLAR = "/panel/magaza/depolar";
+const BOLUMLER = "/panel/magaza/bolumler";
 
 interface Sayfa extends OrtakSayfa {
   keyboard: { press(k: string): Promise<void>; type(t: string, o?: { delay?: number }): Promise<void> };
@@ -220,7 +220,7 @@ async function main() {
 
     console.log("\nMüdür, 360 px: on bölüm tek seferde");
     const mt = await ac(v.mudur, EN, 360);
-    await git(mt.s, `${DEPOLAR}/${v.depo}`);
+    await git(mt.s, `${BOLUMLER}?yer=${v.depo}`);
     await mt.s.waitForSelector("[data-raf-notlari]", { timeout: 20_000 });
     await ekran(mt.s, "en-360-bolumler-bos", true);
     await duzen(mt.s, "Boş bölüm sayfası 360 px", "main");
@@ -365,7 +365,7 @@ async function main() {
     await m.s.click("[data-yer-pulu]");
     denetle((await metin(m.s, "[data-secilen]")).startsWith("Selected: 0"), "süzgeç kalkınca kendiliğinden seçilen de kalkar");
     // Raf notundan bölüm
-    await git(m.s, `${DEPOLAR}/${v.depo}`);
+    await git(m.s, `${BOLUMLER}?yer=${v.depo}`);
     await m.s.waitForSelector("[data-raf-notu='Shelf Z1'] [data-nottan-bolum]", { timeout: 15_000 });
     await ekran(m.s, "en-1280-raf-notlari", true);
     await m.s.click("[data-raf-notu='Shelf Z1'] [data-nottan-bolum]");
@@ -405,7 +405,7 @@ async function main() {
 
     console.log("\nYönetici, 1280 px");
     const y = await ac(yonetici, EN, 1280);
-    await git(y.s, `${DEPOLAR}/${v.depo}`);
+    await git(y.s, `${BOLUMLER}?yer=${v.depo}`);
     await y.s.click("[data-toplu-ac]");
     await y.s.fill("[data-toplu-adlar]", "Rack 1\nrack 1\nShelf A3\nRack 2");
     denetle((await metin(y.s, "[data-toplu-var]")).includes("Shelf A3") && (await varMi(y.s, "[data-toplu-kaydet='2']")), "yazılan listede yinelenen ve var olan ad atlanır");
@@ -443,7 +443,7 @@ async function main() {
       }
       await ekran(x.s, `en-${ad}-sayimda`, true);
     }
-    await git(m.s, `${DEPOLAR}/${v.depo}`);
+    await git(m.s, `${BOLUMLER}?yer=${v.depo}`);
     await ekran(m.s, "en-1280-bolumler-sayimda", true);
     denetle((await hareket(EN)) === nSayim, "sayım açıkken hareket yazılmadı");
     await belge.belgeyiIptalEt({ id: v.mudur.id, name: v.mudur.name, role: v.mudur.role, branchId: EN }, acik, "e2e");
@@ -451,7 +451,7 @@ async function main() {
     console.log("\nTürkçe mağaza");
     for (const g of [360, 1280]) {
       const x = await ac(t.mudur, TR, g);
-      await git(x.s, `${DEPOLAR}/${t.depo}`);
+      await git(x.s, `${BOLUMLER}?yer=${t.depo}`);
       await x.s.click("[data-toplu-ac]");
       await x.s.fill("[data-numara='bas']", g === 360 ? "Raf A" : "Raf B");
       await x.s.fill("[data-numara='son']", "10");

@@ -861,6 +861,45 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     assert.ok((await gecmisSonra(once)).every((g) => g.branchId !== "tuzla" || !/Stok/.test(g.action)));
   });
 
+  test("kasa bırakılırken geri çekme ya da bildirim sürüyorsa sırasını bekler: belgeler ters sırada kilitlenip biri hata almaz", async () => {
+    const { sql } = await import("drizzle-orm");
+    let bitti = false;
+    let birakma: Promise<unknown> = Promise.resolve();
+    await db.transaction(async (tx) => {
+      // Geri çekmenin tuttuğu sıra (şube → bildirim sırası → belgeler)
+      await b.bildirimSirasi(tx, "nairobi");
+      birakma = db.transaction((t) => b.kasaSahipliginiBirak(t, "nairobi")).then(() => void (bitti = true));
+      const bekleyen = async () => Number((await tx.execute<{ n: number }>(sql`select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted and database = (select oid from pg_database where datname = current_database())`))[0].n);
+      for (let i = 0; i < 100 && !bitti && !(await bekleyen()); i++) await new Promise((r) => setTimeout(r, 20));
+      assert.equal(bitti, false, "bırakma sırasını beklemeli");
+      // Beklerken hiçbir belgeyi tutmaz: geri çekmenin kilitleyeceği belge ve sayım boştadır
+      await tx.execute(sql`select id from magaza_stok_belgeleri where branch_id = 'nairobi' for update nowait`);
+    });
+    await birakma;
+    assert.equal(bitti, true);
+  });
+
+  test("kasa bırakılırken belgeler numara sırasıyla kilitlenir: aynı anda belge listesini alan kasayla kilitlenmez", async () => {
+    const { sql } = await import("drizzle-orm");
+    const [ilk, son] = await db.execute<{ id: number; k: string | null }>(sql`select id, kasa_kimligi k from magaza_stok_belgeleri where branch_id = 'nairobi' and durum not in ('uygulandi', 'iptal', 'geri_cekildi') order by id limit 2`);
+    assert.ok(ilk && son);
+    // İlk belge en son yazılır: tabloda ötekinin arkasına geçer
+    for (const { id } of [son, ilk]) await db.execute(sql`update magaza_stok_belgeleri set kasa_kimligi = ${KASA_A} where id = ${id}`);
+    let birakma: Promise<unknown> = Promise.resolve();
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`select id from magaza_stok_belgeleri where id = ${son.id} for update`);
+      birakma = db.transaction((t) => b.kasaSahipliginiBirak(t, "nairobi"));
+      const bekliyor = async () => Number((await tx.execute<{ n: number }>(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and pg_backend_pid() = any(pg_blocking_pids(pid))`))[0].n);
+      for (let i = 0; i < 100 && !(await bekliyor()); i++) await new Promise((r) => setTimeout(r, 20));
+      assert.equal(await bekliyor(), 1, "bırakma son belgeyi bekler");
+      // Beklerken ilk belgeyi tutar: listeyi alan kasa onda sıraya girer, son belgeyi ters sırada istemez
+      const bos = await db.transaction((t) => t.execute(sql`select id from magaza_stok_belgeleri where id = ${ilk.id} for update skip locked`));
+      assert.equal(bos.length, 0, "ilk belge kilitli olmalı");
+    });
+    assert.ok(Number(await birakma) >= 2);
+    for (const { id, k } of [ilk, son]) await db.execute(sql`update magaza_stok_belgeleri set kasa_kimligi = ${k} where id = ${id}`);
+  });
+
   test("her bildirim imzanın şubesine yazar; tekrar ve hata günlüğe gövde ya da anahtar yazmaz", async () => {
     sinirlariSifirla();
     const satirlar: string[] = [];

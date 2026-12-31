@@ -6,7 +6,7 @@ import { useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
-import { useActionTransition } from "@/components/ui/action-error";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Checkbox } from "@/components/ui/form";
 import type { DenemeUyarisi as DenemeUyariTuru } from "@/lib/perakende/deneme-uyarisi";
 import { gerekenIsaretler, isaretlerTamam, kasaBekleniyor, noktaIsareti, type OnayNoktalari } from "@/lib/perakende/onay-noktalari";
@@ -16,6 +16,7 @@ import { yanitBekleyen } from "@/lib/perakende/sayim-belgeleri";
 import { gonderilecekKarar, kararGerekli, kararlaDegisen, onayDugmesiEtkin, penceredeMaliyetsiz, penceredeMaliyetsizAdet, sayimEylemHatasi, sifirlamaDahilNet, type FarkDegeri, type SayimEylemHatasi } from "@/lib/perakende/sayim-onay";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { MAGAZA_SAYIM_YOLU } from "@/lib/perakende/magaza-ekranlari";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { sayimMetinleri } from "@/lib/perakende/sayim-metin";
 import { farkDegeriniYaz, onayMetinleri, type DegerMetni, type DegerParasi } from "@/lib/perakende/sayim-onay-metin";
 import type { SayilmayanlarKarari } from "@/lib/perakende/stok-belgesi";
@@ -132,19 +133,15 @@ export function SayimOnayPaneli({
       setHata({ kod: "karar_yok" });
       return;
     }
-    setHata(null);
+    setHata(yeniDeneme);
     basla(async () => {
-      try {
-        const r = await stokSayiminiOnayla(belgeId, { sayilmayanlar: gidecek, surum, ...(noktalar ? { bakilan: isaretli } : {}) });
-        if (!r.ok) {
-          setHata(sayimEylemHatasi(r.error));
-          return;
-        }
-        setAcik(false);
-        router.refresh();
-      } catch {
-        setHata({ kod: "genel", metin: "" });
+      const r = await eylemSonucu(() => stokSayiminiOnayla(belgeId, { sayilmayanlar: gidecek, surum, ...(noktalar ? { bakilan: isaretli } : {}) }), "kayit");
+      if (!r.ok) {
+        setHata(denemeHatasi(sayimEylemHatasi(r.error)));
+        return;
       }
+      setAcik(false);
+      router.refresh();
     });
   };
 

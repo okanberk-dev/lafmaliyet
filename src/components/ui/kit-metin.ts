@@ -16,12 +16,8 @@ export const kitMetin = katalog("kit", {
     uyariDaha: (n: number) => `+${n} uyarı daha`,
     sirala: { artan: "artan sırada", azalan: "azalan sırada", yok: "sırala" },
     yenile: "Yenile",
+    /** Yanıtı gelmeyen eylemin öteki metinleri kodludur: src/lib/uyari/uyari-metin.ts › cumle */
     eylem: {
-      kaydedilemedi: "Kaydedilemedi: bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.",
-      guncellendi: "Panel güncellendi; sayfayı yenileyip yeniden deneyin.",
-      tamamlanamadi: "İşlem tamamlanamadı; sayfayı yenileyip yeniden deneyin.",
-      baglantiYok: "Bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.",
-      gonderilemedi: "Gönderilemedi: bağlantı kurulamadı; internetinizi kontrol edip yeniden deneyin.",
       belkiKaydedildi: "Bağlantı koptu; kayıt yapılmış olabilir. Sayfayı yenileyip kontrol edin, sonra yeniden deneyin.",
     },
     sil: "Sil",
@@ -83,17 +79,22 @@ export const kitMetin = katalog("kit", {
     },
     /** Kök hata ve bulunamayan adres (src/app/global-error.tsx, not-found.tsx) */
     adres: {
-      hataBasligi: "Bir şeyler ters gitti · L'Affogato",
+      hataBasligi: "Ekran açılamadı · L'Affogato",
       yok: "Sayfa bulunamadı",
       yokMetni: "Aradığınız sayfa taşınmış ya da hiç var olmamış olabilir. Adresi kontrol edin ya da aşağıdan devam edin.",
       panele: "Panele dön",
       menuye: "Menüye git",
     },
     hata: {
-      baslik: "Bir şeyler ters gitti",
-      metin: "Sayfa yüklenirken hata oluştu. Bağlantı çoğu zaman birkaç saniyede düzelir; tekrar deneyin.",
+      /** Tanınmayan hata (P-900, P-901); öteki nedenler: src/lib/uyari/uyari-metin.ts › ekran */
+      baslik: "Bu ekran açılamadı",
+      metin: "Panelin içinde bir sorun oldu; kayıtlı verileriniz duruyor. Yeniden deneyin.",
+      /** Son cümle role göre (src/lib/uyari/cumle.ts › ekranMetni); rol bilinmiyorsa `kisi` */
+      yineOlursa: {
+        kisi: "Yine olursa bu ekranı yöneticinize gösterin.",
+        yonetici: "Yine olursa Kopyala'ya dokunup geliştiriciye gönderin.",
+      },
       otomatik: "Ekran 10 saniye sonra kendiliğinden yeniden deneyecek.",
-      kod: "Hata kodu:",
       tekrar: "Tekrar dene",
       /** Panel veritabanına ulaşamayınca (hata ekranı ve giriş kutusu); nedenler: src/lib/veritabani-kapali.ts */
       kapali: {
@@ -111,7 +112,7 @@ export const kitMetin = katalog("kit", {
         veri: "Verileriniz duruyor, hiçbir şey silinmedi.",
         kendiliginden: "Bu ekran açık kaldıkça kendiliğinden yeniden dener.",
         sahip: "Panelin sahibi için: Vercel › Storage › Settings › Change Configuration",
-        /** Müşterinin QR menüsünde (src/app/menu/error.tsx): neden ve panel sözü yok */
+        /** Müşterinin QR menüsünde her hatada (src/app/menu/error.tsx): neden, kod ve panel sözü yok */
         musteri: {
           baslik: "Menü şu an açılamıyor",
           metin: "Birazdan yeniden deneyin.",
@@ -208,11 +209,6 @@ export const kitMetin = katalog("kit", {
     sirala: { artan: "ascending", azalan: "descending", yok: "sort" },
     yenile: "Reload",
     eylem: {
-      kaydedilemedi: "Not saved: no connection; check your internet and try again.",
-      guncellendi: "The panel has been updated; reload the page and try again.",
-      tamamlanamadi: "That didn’t work; reload the page and try again.",
-      baglantiYok: "No connection; check your internet and try again.",
-      gonderilemedi: "Not sent: no connection; check your internet and try again.",
       belkiKaydedildi: "The connection dropped; it may have been saved. Reload the page to check, then try again.",
     },
     sil: "Delete",
@@ -273,17 +269,20 @@ export const kitMetin = katalog("kit", {
       adimToplam: (a, n, title) => `Step ${a} of ${n}: ${title}`,
     },
     adres: {
-      hataBasligi: "Something went wrong · L'Affogato",
+      hataBasligi: "Screen couldn’t open · L'Affogato",
       yok: "Page not found",
       yokMetni: "The page you are looking for may have moved or may never have existed. Check the address or continue from below.",
       panele: "Back to the panel",
       menuye: "Go to the menu",
     },
     hata: {
-      baslik: "Something went wrong",
-      metin: "There was an error while loading the page. The connection usually recovers within a few seconds; try again.",
+      baslik: "This screen couldn’t open",
+      metin: "Something failed inside the panel; your saved data is safe. Try again.",
+      yineOlursa: {
+        kisi: "If it happens again, show this screen to your admin.",
+        yonetici: "If it happens again, tap Copy and send it to the developer.",
+      },
       otomatik: "The screen will try again by itself in 10 seconds.",
-      kod: "Error code:",
       tekrar: "Try again",
       kapali: {
         baslik: "The panel can’t reach its database",

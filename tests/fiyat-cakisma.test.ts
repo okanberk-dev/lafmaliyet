@@ -98,8 +98,8 @@ test("reçete kartı: gördüğü satış alanlarını gönderir, sayfa yenileni
   // Telefonda Kaydet alttaki çubukta: çakışma çıkınca seçim görünür alana kayar
   assert.match(editor, /if \(priceMoved\) document\.getElementById\("r-price-moved"\)\?\.scrollIntoView\(/);
   // Eylem atarsa düğme kilitli kalmaz (denetim E-51'in bu dosyadaki kısmı)
-  assert.match(editor, /\} catch \(e\) \{\s+\/\/ [^\n]*\n\s+toastUnreachable\(e, "recete-kaydet"\);\s+return;\s+\} finally \{\s+setSaving\(false\);/);
-  assert.match(editor, /\} catch \(e\) \{\s+toastUnreachable\(e, "recete-sil"\);\s+return;\s+\} finally \{\s+setDeleting\(false\);/);
+  assert.match(editor, /\} catch \(e\) \{\s+\/\/ [^\n]*\n\s+toastUnreachable\(e, `recete-kaydet-\$\{product\.id\}`\);\s+return;\s+\} finally \{\s+setSaving\(false\);/);
+  assert.match(editor, /\} catch \(e\) \{\s+toastUnreachable\(e, `recete-sil-\$\{product\.id\}`\);\s+return;\s+\} finally \{\s+setDeleting\(false\);/);
 });
 
 test("fiyat hücresi ve zam önerisi gördükleri fiyatı gönderir; hücre yeni fiyatı alır, eylem atarsa kilitli kalmaz", () => {

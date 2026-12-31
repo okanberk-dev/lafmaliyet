@@ -2,7 +2,7 @@
 // docs/MAGAZA-STOK.md › Depo bölümleri), kanca sahnesinde (tests/helpers/kanca-sahnesi.ts): sunucu eylemleri bir belge benzetimi.
 // - yazılıp yanıtı gelmeyen bölüm yanıtı: sorular yeniden okunur, yanıtlanmış ürün artık sorulmaz, Tamamla açılır;
 // - yazılmadan düşen istek: soru kalır, yeniden denenir ya da "Bilmiyorum" denir;
-// - sorular da okunamazsa "Bilmiyorum" önce sunucuya bakar; başka telefonun yanıtladığı soru da böyle kalkar;
+// - sorular da okunamazsa yazılmış olabileceği söylenir, "Bilmiyorum" önce sunucuya bakar; başka telefonun yanıtladığı soru da böyle kalkar;
 // - düzeltmenin yanıtı gelmezse seçim gösterilmez, yeniden yanıtlanana dek Tamamla kapalıdır.
 // Kasada olmayan ürünün kartı da burada: pencerede uyarır, engellemez (docs/MAGAZA-STOK.md › Ürünü kasaya inmemiş belge).
 // Sunucunun kuralları: tests/depo-bolumu-db.test.ts. Çalıştırma: npx tsx --test tests/fis-tamamla-ekran.test.ts
@@ -44,6 +44,8 @@ let sayildi: SayilanYer[] | undefined;
 let kasadaYok: KasadaYok | undefined;
 
 const kopuk = () => Promise.reject(new TypeError("Failed to fetch"));
+/** Yazıldığı bilinmeyen istek: "değiştirilemedi" denmez, yapılmış olabileceği ve kod yazar */
+const BELIRSIZ = /^No answer from the panel; it may have been saved\. .+\(P-202\)$/;
 const sorulanlar = () => [...new Set(Object.values(okutmalar).filter((o) => o.bolum === null).map((o) => o.urunId))].sort();
 const bolumOf = (id: string) => okutmalar[id].bolum;
 
@@ -166,10 +168,11 @@ test("sorular da okunamazsa: yeniden dokununca ya da Bilmiyorum denince önce su
     [ag, onizlemeYok] = ["yazildi", true];
     await p.bas("data-bolum-yanit-secenegi", A);
     assert.deepEqual([p.sorulan(), p.yanit(), p.acikMi()], [[7], [], false]);
-    assert.match(p.hata(), /Try again/);
+    assert.match(p.hata(), BELIRSIZ);
     if (son === null) {
       await p.bas("data-bolum-bilmiyorum");
       assert.deepEqual([p.yanit(), p.acikMi()], [[], false], "bağlantı yokken Bilmiyorum yanıt sayılmaz");
+      assert.match(p.hata(), BELIRSIZ, "ilk istek yazılmış olabilir, uyarısı yerinde kalır");
     }
     onizlemeYok = false;
     await (son === null ? p.bas("data-bolum-bilmiyorum") : p.bas("data-bolum-yanit-secenegi", son));
@@ -213,7 +216,7 @@ for (const durum of ["yazildi", "yazilmadi"] as const)
       ag = durum;
       await p.bas("data-bolum-yanit-secenegi", B);
       assert.deepEqual([p.sorulan(), p.yanit(), p.acikMi()], [[7], [], false]);
-      assert.match(p.hata(), /Try again/);
+      assert.match(p.hata(), BELIRSIZ);
       await (son === null ? p.bas("data-bolum-bilmiyorum") : p.bas("data-bolum-yanit-secenegi", son));
       assert.deepEqual([p.yanit(), p.acikMi(), p.hata(), bolumOf("o1")], [[son ?? "bilmiyorum"], true, "", son]);
       assert.deepEqual(istekler.at(-1), { okutmaIds: ["o1"] });

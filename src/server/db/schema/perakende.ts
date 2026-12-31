@@ -386,8 +386,8 @@ export interface BarkodDuzeltmesi {
  * Mağaza stok belgesi (KP-46a; docs/MAGAZA-STOK.md, sözleşme docs/MAGAZA-STOK-SOZLESME.md): perakende şubede sayım, mal kabul ve
  * stok çıkışı panelde barkod okutularak belge olarak durur; stoğun defteri kasadadır (kasa belgeyi çeker, sayımda farkı
  * hesaplar, onaylı belgeyi uygular). Durum makinesi src/lib/perakende/stok-belgesi.ts, veri katmanı
- * src/server/perakende/stok-belgesi.ts (tek yazan ve okuyan; kafenin okuyucuları bu tabloları bilmez). Silme yok: iptal ve
- * geri çekme var. Şube silinmez (`restrict`); kişi silinirse kim alanları boşalır.
+ * src/server/perakende/stok-belgesi.ts (tek yazan ve okuyan; kafenin okuyucuları bu tabloları bilmez). Kalıcı silme yok: iptal
+ * ve geri çekme var, biten sayımı asıl yönetici Silinenler'e taşır (`silindi_at`; src/server/perakende/sayim-silme.ts). Şube silinmez (`restrict`); kişi silinirse kim alanları boşalır.
  *
  * `surum` şubenin artan dizisinden (şubenin belgelerindeki en büyük + 1, şube başına danışma kilidiyle sırayla): belge kasanın
  * işini gerektiren duruma geçince ve kasanın işi kalkınca yeni değer alır; şubenin işareti en büyük `surum`'dur. Kasaya dönük
@@ -474,6 +474,13 @@ export const magazaStokBelgeleri = pgTable(
     updatedAt: updatedAt(),
     /** Açma isteğinin formda üretilen işlem numarası: yinelenen istek bu belgeyi bulur. Eski belgede ve numarasız istekte boş */
     acmaIslemi: uuid("acma_islemi"),
+    /**
+     * Asıl yöneticinin sildiği sayım (docs/MAGAZA-STOK.md › Sayımı silme): listelerden kalkar, satırı ve okutmaları durur, 30 gün
+     * içinde geri alınır. Silenin adı kişi silinse de kalır. Boş: silinmedi
+     */
+    silindiAt: timestamp("silindi_at", { withTimezone: true }),
+    silenId: integer("silen_id").references(() => users.id, { onDelete: "set null" }),
+    silenAdi: text("silen_adi"),
   },
   (t) => [
     uniqueIndex("magaza_stok_belgeleri_acma_islemi_uq").on(t.branchId, t.acmaIslemi).where(sql`acma_islemi is not null`),
@@ -514,6 +521,8 @@ export const magazaStokBelgeleri = pgTable(
     ),
     check("magaza_stok_belgeleri_bolum_ck", sql`${t.bolumId} is null or (${t.tur} <> 'sayim' and (${t.depoId} is not null or ${t.hedefDepoId} is not null))`),
     check("magaza_stok_belgeleri_bildirimler_ck", sql`jsonb_typeof(${t.kasaBildirimleri}) = 'object'`),
+    // Süren sayım ve öbür belgeler silinmez
+    check("magaza_stok_belgeleri_silindi_ck", sql`${t.silindiAt} is null or (${t.tur} = 'sayim' and ${t.durum} in ('uygulandi', 'iptal', 'geri_cekildi'))`),
   ],
 );
 

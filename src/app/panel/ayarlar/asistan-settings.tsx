@@ -72,21 +72,21 @@ export function AsistanSettingsForm({ initial, subeler }: { initial: AsistanAyar
     const gunlukSinir = Number(sinir.trim());
     // Yalnız rakam: "1.000" Number'la bir okunurdu
     if (!/^\d+$/.test(sinir.trim()) || gunlukSinir < 1 || gunlukSinir > 100) {
-      toast.error(m.sinir.hata);
+      toast.error(m.sinir.hata); // uyari-kodsuz: form
       return null;
     }
     const okunan = kur.trim() ? b.tutarOku(kur) : null;
     if (belirsizMi(okunan)) {
-      toast.error(m.kur.belirsiz(belirsizSozu(kur, dil)));
+      toast.error(m.kur.belirsiz(belirsizSozu(kur, dil))); // uyari-kodsuz: form
       return null;
     }
     const binKrediUsd = sayiYa(okunan);
     if (kur.trim() && (binKrediUsd === null || binKrediUsd <= 0)) {
-      toast.error(m.kur.hata);
+      toast.error(m.kur.hata); // uyari-kodsuz: form
       return null;
     }
     if (!deneme && roller.length === 0) {
-      toast.error(m.roller.hata);
+      toast.error(m.roller.hata); // uyari-kodsuz: form
       return null;
     }
     return { enabled, deneme, denemeSubesi: sube || null, roller: roller.length ? roller : ["admin"], gunlukSinir, mikrofon, binKrediUsd, isletmeAdi: ad.trim() };

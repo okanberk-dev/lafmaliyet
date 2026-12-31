@@ -53,7 +53,7 @@ const GELISTIRME = process.env.E2E_GELISTIRME === "1";
 const SUBE = "e2e-bsayim";
 const SUBE_TR = "e2e-bsayim-tr";
 const EPOSTALAR = ["e2e-bsayim-mudur@ornek.test", "e2e-bsayim-p1@ornek.test", "e2e-bsayim-p2@ornek.test", "e2e-bsayim-tr@ornek.test"];
-const DEPOLAR = "/panel/magaza/depolar";
+const BOLUMLER = "/panel/magaza/bolumler";
 const SAYIM = "/panel/magaza/sayim";
 const TASIMA = "/panel/magaza/bolumler-arasi";
 
@@ -370,14 +370,14 @@ async function main() {
     if (GELISTIRME) {
       // Sayfalar baştan derlenir: denemenin süreleri derlemeyi beklemesin
       const isin = await oturumlu(v.mudur, BILGISAYAR);
-      for (const yol of [`${DEPOLAR}/${v.depo.id}`, `${SAYIM}/yeni`, `${SAYIM}/1`, SAYIM, `${TASIMA}?depo=${v.depo.id}`]) await isin.s.goto(`${BASE}${yol}`, { waitUntil: "load", timeout: 240_000 });
+      for (const yol of [`${BOLUMLER}?yer=${v.depo.id}`, `${SAYIM}/yeni`, `${SAYIM}/1`, SAYIM, `${TASIMA}?depo=${v.depo.id}`]) await isin.s.goto(`${BASE}${yol}`, { waitUntil: "load", timeout: 240_000 });
       await isin.baglam.close();
     }
     console.log(`Sunucu ${BASE}, Chromium ${tarayici.version()}`);
 
     console.log("1. Aç (müdür, 1280 px)");
     const m = await oturumlu(v.mudur, BILGISAYAR);
-    await m.s.goto(`${BASE}${DEPOLAR}/${v.depo.id}`, { waitUntil: "networkidle" });
+    await m.s.goto(`${BASE}${BOLUMLER}?yer=${v.depo.id}`, { waitUntil: "networkidle" });
     await m.s.click(`[data-bolumu-say='${rafA}']`);
     await m.s.waitForSelector("[data-bolum-secimi]", { timeout: 20_000 });
     denetle(await m.s.isChecked("[data-kapsam-secenegi='bolum'] input"), "bölüm sayımı seçili gelir");

@@ -48,8 +48,8 @@ export async function urunKapisi(yetenek: "katalog.yonet" | "stok.say"): Promise
 }
 
 /** Kapalı kapının tek cümlesi (şubenin dilinde) */
-export function UrunKapali({ dil, neden, bul }: { dil: SubeDili; neden: MagazaKapaliNeden; bul?: boolean }) {
+export function UrunKapali({ dil, neden, bul, baslik }: { dil: SubeDili; neden: MagazaKapaliNeden; bul?: boolean; baslik?: string }) {
   const m = urunMetinleri(dil);
   const metin = neden === "tumu" ? m.tumuSecili : neden === "kafe" ? m.kafeSubesi : neden === "subesiz" ? m.subesiz : m.stokKapali;
-  return <EmptyState icon={bul ? <ScanSearch size={22} aria-hidden="true" /> : <Tags size={22} aria-hidden="true" />} title={bul ? m.urunBul : m.baslik} description={metin} />;
+  return <EmptyState icon={bul ? <ScanSearch size={22} aria-hidden="true" /> : <Tags size={22} aria-hidden="true" />} title={baslik ?? (bul ? m.urunBul : m.baslik)} description={metin} />;
 }

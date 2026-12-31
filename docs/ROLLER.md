@@ -52,7 +52,8 @@ beklenen ve farkı hiçbir yerde görmez). Mal kabul ve stok çıkışı ekranla
 tamamlamak `stok.say`; stok çıkışını açmak ve okutmak `stok.say`, tamamlamak `stok.onay`; iptal ve geri çekme `stok.onay`).
 Ürün ekranları KP-23'te geldi (yalnız mağaza şubesinde): Ürünler (liste, form, arşiv, toplu fiyat, indirim ve kod işlemleri,
 geçmiş) `katalog.yonet`; Ürün bul (okut, fiyat, çeşit ve son bilinen stok; maliyet yok, düzenleme yok) `katalog.yonet` ya da
-`stok.say`; son bilinen stok kör sayımda `stok.onay` olmayana sayısız gelir (sunucuda), son bilinen yer herkese görünür (miktarsız). Ürünleri içe aktarma (KP-21)
+`stok.say`; son bilinen stok kör sayımda `stok.onay` olmayana sayısız gelir (sunucuda), son bilinen yer herkese görünür (miktarsız). Etiketler (okut ya da
+bul, kaç etiket, bas; şubede Raf ve ürün etiketi açıkken; yol MAGAZA_YONETIM_PATHS'te) ve Etiket bas `katalog.yonet`. Ürünleri içe aktarma (KP-21)
 `katalog.yonet`; alış maliyeti sütunu yalnız yöneticinin.
 İç depolar 21 Aralık 2026'da geldi (yalnız İç depolar özelliği açık mağazada; docs/MAGAZA-STOK.md §16): Depolar (liste, yeni
 depo, düzenleme, arşiv; yol MAGAZA_YONETIM_PATHS'te) `stok.onay`; Depo transferi (aç, okut, tamamla) ve mal kabulde, çıkışta,
@@ -184,6 +185,11 @@ yönetici": `isAnaAdmin`, `LADMIN_ANA_ADMIN`) kalır; arayüzde tek ad "Asıl y�
 konsol oturumunu (`getYonetimUser`) kabul eder; Asil yönetim panelinin (panel) oturumu hiçbir zaman geçmez. Asıl yönetici Asil yönetim panelinden
 gelirse "Bu iş Yönetim konsolunda yapılır" (`KONSOLDA_YAPILIR`), öteki yönetici "Bu işlemi yalnız asıl yönetici yapar:
 …" alır; ikisinde de hiçbir şey yazılmaz ve ret parola sorusundan önce gelir.
+
+**Tek istisna: mağaza sayımını silmek ve geri almak** (sahibin kararı, 31 Aralık 2026; `stokSayiminiSil`, `stokSayiminiGeriAl`). Yine
+yalnız asıl yönetici, ama panel oturumuyla, Sayımlar sayfasında: mağaza ekranları konsolda yoktur, silinen sayım 30 gün içinde geri alınır,
+stok değişmez ve kaydı veritabanından gitmez. Denetim veri katmanındadır (`src/server/perakende/sayim-silme.ts` `asilKapisi`;
+[MAGAZA-STOK.md › Sayımı silme](MAGAZA-STOK.md#sayımı-silme-31-aralık-2026)).
 
 | İş | Eylem |
 | --- | --- |
