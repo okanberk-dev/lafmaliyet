@@ -42,9 +42,6 @@ Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are
 **Shape to copy.** `urun-okuma.ts` / `cari-okuma.ts` read, `urun-kart-metin.ts` holds the texts, tests `asistan-urun-kartlari-db`, `asistan-odeme-kartlari*`, `asistan-netlestirme-db` CASES. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 83 000 bytes).
 **Tests first.** Per card: plan, stale confirmation, undo, undo after a later change, other branch refused, two people at once. No migration.
 
-### T36 `hesap-modeli-bolme` (PANEL, medium, risk medium; with no PR open)
-Split `createModel` in `src/lib/calc/engine/model.ts` (`engine.ts` is already only a re-export). Pure move: the calculation goldens stay byte-identical, no version. Tests that read source text are listed in docs/planlar/DEVAM.md (P4); optional.
-
 ### T37 `asistan-sube-kapsami` (PANEL, large, risk high; after T25)
 **Goal.** Administrators limited to branches (`users.branch_scoped`) can use the assistant, voice and MCP for their own branches.
 **Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches (`kume:` token, never `hepsi`); business-wide figures (tax, salaries of others, cash plan, catalogue cost, suppliers) are refused with a sentence. Another branch and an unknown name get the same answer. Until all readers are covered the feature stays closed as today.
