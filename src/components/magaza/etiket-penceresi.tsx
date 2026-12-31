@@ -4,6 +4,7 @@ import { Loader2, Printer } from "lucide-react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
+import { eylemSonucu } from "@/components/ui/action-error";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Checkbox, Field, Input } from "@/components/ui/form";
@@ -11,6 +12,7 @@ import { cizilmemeNedeni, ETIKET_BOYLARI, ETIKET_EN_COK, ETIKET_KAGITLARI, KOD_P
 import { etiketDosyaAdi, etiketMetinleri } from "@/lib/perakende/etiket-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
+import { denemeHatasi, sonucuKesin, yeniDeneme } from "@/lib/uyari/cumle";
 import { magazaEtiketOzeti, magazaIciKodlariVer } from "@/server/actions/magaza-urun";
 import type { EtiketOzeti, EtiketSorunu, KodSonucu } from "@/server/perakende/etiket";
 
@@ -90,10 +92,11 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
         const r = await magazaEtiketOzeti(subeId, hedef);
         if (birakildi) return;
         if (r.ok) setOzet(r.ozet);
-        else setHata(hataMetni(r.metin, dil));
+        else setHata(denemeHatasi(hataMetni(r.metin, dil), true));
       } catch (e) {
         unstable_rethrow(e);
-        if (!birakildi) setHata(genelMetin(dil));
+        // Kod verilirken bağlantı koptuysa bu okuma da düşer: "kod verilmiş olabilir" satırını değiştirmez
+        if (!birakildi) setHata(denemeHatasi(genelMetin(dil), true));
       }
     })();
     return () => {
@@ -151,30 +154,35 @@ function EtiketPenceresi({ subeId, dil, yerel, hedef, onClose }: Omit<EtiketDugm
     if (bekliyor || !barkodsuz.length) return;
     const ids = barkodsuz.map((s) => s.id);
     const toplam: KodSonucu = { verilen: 0, zatenVar: 0, olmayan: [] };
+    /** Kod verilmiş olabilir. Hiç gitmeyen istekte sayfa yenilenmez: bağlantı yokken pencere kaybolurdu */
+    let degismis = false;
     setBekliyor("kod");
-    setHata(null);
+    setHata(yeniDeneme);
     setIndi(false);
     setKod({ yapilan: 0, toplam: ids.length, sonuc: null });
     try {
       for (let i = 0; i < ids.length; i += KOD_PARTISI) {
-        const r = await magazaIciKodlariVer(subeId, ids.slice(i, i + KOD_PARTISI));
+        const r = await eylemSonucu(() => magazaIciKodlariVer(subeId, ids.slice(i, i + KOD_PARTISI)), "kayit");
         if (!r.ok) {
-          setHata(hataMetni(r.metin, dil));
+          const metin = hataMetni("metin" in r ? r.metin : r.error, dil);
+          setHata(denemeHatasi(metin));
+          degismis ||= !sonucuKesin(metin);
           break;
         }
+        setHata(null);
+        degismis = true;
         toplam.verilen += r.sonuc.verilen;
         toplam.zatenVar += r.sonuc.zatenVar;
         toplam.olmayan.push(...r.sonuc.olmayan);
         setKod({ yapilan: Math.min(i + KOD_PARTISI, ids.length), toplam: ids.length, sonuc: null });
       }
-    } catch (e) {
-      unstable_rethrow(e);
-      setHata(genelMetin(dil));
     } finally {
       setKod({ yapilan: ids.length, toplam: ids.length, sonuc: toplam });
       setBekliyor(null);
-      setOkuma((n) => n + 1);
-      router.refresh();
+      if (degismis) {
+        setOkuma((n) => n + 1);
+        router.refresh();
+      }
     }
   };
 

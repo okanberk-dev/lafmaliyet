@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
-import { useActionTransition } from "@/components/ui/action-error";
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
 import { Badge } from "@/components/ui/badge";
 import { Button, ButtonLink, iconButtonClass } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -20,6 +21,7 @@ import { bolumSayimiYolu, MAGAZA_BOLUMLER_ARASI_YOLU, MAGAZA_STOK_YOLU } from "@
 import { stokOzetiAdresi } from "@/lib/perakende/stok-ozeti";
 import type { SubeDili } from "@/lib/sube-tipi";
 import { cn } from "@/lib/utils";
+import { denemeHatasi, yeniDeneme } from "@/lib/uyari/cumle";
 import { magazaDepoBolumuArsivle, magazaDepoBolumuGeriAl, magazaDepoBolumuKaydet } from "@/server/actions/magaza-depo-bolumu";
 import { useAdOkutmasi } from "./ad-okutmasi";
 import { BolumTopluEkle } from "./bolum-toplu-ekle";
@@ -53,7 +55,15 @@ export interface DepoBolumleriVerisi {
   acik?: { bilinmeyen: { urun: number; adet: number }; sayilmayan: { urun: number; adet: number } } | null;
 }
 
-type Hata = { yer: number; metin: string } | null;
+type Hata = { yer: number; metin: string };
+/** Yeni iş başlıyor: sonucu belirsiz satırlar ("yapılmış olabilir") kendi bölümlerinde durur, ötekiler kalkar */
+const belirsizler = (l: Hata[]): Hata[] => l.filter((x) => yeniDeneme(x) !== null);
+
+/** Ad yeniden deneniyor: satırı kalkar, sonucu belirsizse ("kayıt yapılmış olabilir") yeni sonuç gelene dek durur */
+const denenecekler = (liste: EklenemeyenBolum[], ad: string): EklenemeyenBolum[] => {
+  const oteki = eklenemeyenlerdenCikar(liste, ad);
+  return liste.filter((x) => oteki.includes(x) || yeniDeneme(x) !== null);
+};
 
 export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil: SubeDili; okuyucu: boolean; veri: DepoBolumleriVerisi }) {
   const m = depoBolumuMetinleri(dil);
@@ -66,7 +76,7 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil:
   const [arsivlenecek, setArsivlenecek] = useState<Satir | null>(null);
   const [ad, setAd] = useState("");
   const [duzenlenen, setDuzenlenen] = useState<{ id: number; ad: string } | null>(null);
-  const [hata, setHata] = useState<Hata>(null);
+  const [hatalar, setHatalar] = useState<Hata[]>([]);
   const [bilgi, setBilgi] = useState<string | null>(null);
   const [bekliyor, basla] = useActionTransition();
   const [ekleniyor, eklemeyeBasla] = useActionTransition();
@@ -87,14 +97,16 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil:
     ) : null;
 
   const calistir = (yer: number, is: () => Promise<{ ok: true; data: { ad: string } } | { ok: false; error: string }>, basari: (ad: string) => string, sonra?: () => void) => {
-    setHata(null);
+    setHatalar(belirsizler);
     setBilgi(null);
     basla(async () => {
-      const r = await is().catch(() => ({ ok: false as const, error: "" }));
+      const r = await eylemSonucu(is, "kayit");
       if (!r.ok) {
-        setHata({ yer, metin: depoBolumuHatasi(dil, r.error) });
+        const yeni = { yer, metin: depoBolumuHatasi(dil, r.error) };
+        setHatalar((l) => [...l.filter((x) => x.yer !== yer), denemeHatasi(yeni)(l.find((x) => x.yer === yer) ?? null)]);
         return;
       }
+      setHatalar((l) => l.filter((x) => x.yer !== yer));
       setBilgi(basari(r.data.ad));
       sonra?.();
       router.refresh();
@@ -104,22 +116,26 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil:
   const siraya = (adlar: string[]) => {
     const s = sira.current;
     s.adlar.push(...adlar);
-    setEklenemeyen((l) => adlar.reduce(eklenemeyenlerdenCikar, l));
+    setEklenemeyen((l) => adlar.reduce(denenecekler, l));
     if (s.calisan) return;
     s.calisan = true;
-    setHata(null);
+    setHatalar(belirsizler);
     setBilgi(null);
     eklemeyeBasla(async () => {
       try {
         for (let yazilan = s.adlar.shift(); yazilan !== undefined; yazilan = s.adlar.shift()) {
           const denenen = yazilan;
-          const r = await magazaDepoBolumuKaydet(sube, depo, { ad: denenen }).catch(() => ({ ok: false as const, error: "" }));
+          const r = await eylemSonucu(() => magazaDepoBolumuKaydet(sube, depo, { ad: denenen }), "kayit");
           if (r.ok) {
             setBilgi(m.eklendi(r.data.ad));
             setEklenemeyen((l) => eklenemeyenlerdenCikar(l, r.data.ad));
             router.refresh();
           } else {
-            setEklenemeyen((l) => [...eklenemeyenlerdenCikar(l, denenen), { ad: denenen.trim(), metin: depoBolumuHatasi(dil, r.error) }]);
+            const yeni = { ad: denenen.trim(), metin: depoBolumuHatasi(dil, r.error) };
+            setEklenemeyen((l) => {
+              const oteki = eklenemeyenlerdenCikar(l, denenen);
+              return [...oteki, denemeHatasi(yeni)(l.find((x) => !oteki.includes(x)) ?? null)];
+            });
             // Kutu boşsa ad geri gelir; başka ad yazılıyorsa o kalır, eklenemeyen adıyla hata satırındadır
             setAd((simdiki) => simdiki || denenen);
           }
@@ -146,10 +162,13 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil:
     // Kutuya dönmüş ad da deneniyor: ikinci kez gönderilmesin
     setAd((simdiki) => (adlar.includes(simdiki.trim()) ? "" : simdiki));
   };
-  const hataSatiri = (yer: number) =>
-    hata && hata.yer === yer ? (
+  const hataSatiri = (yer: number) => {
+    const hata = hatalar.find((x) => x.yer === yer);
+    return hata ? (
       <div role="alert" className="w-full text-sm text-bad" data-bolum-hatasi="">
-        <p>{hata.metin}</p>
+        <p>
+          <KodluSatir metin={hata.metin} />
+        </p>
         {hata.metin === m.hata.dolu && !magaza ? (
           <Link href={tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo, kaynak: yer })} className="inline-flex min-h-11 items-center font-medium underline" data-hepsini-tasi="">
             {m.tasima.hepsini}
@@ -157,6 +176,7 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil:
         ) : null}
       </div>
     ) : null;
+  };
 
   /** Bölümler arası taşımayı bu yerden (null: Bölümsüz) açar */
   const tasiDugmesi = (kaynak: number | null, yerAdi: string) => (
@@ -216,7 +236,7 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil:
             disabled={bekliyor}
             onClick={() => {
               setDuzenlenen(null);
-              setHata(null);
+              setHatalar(belirsizler);
             }}
           >
             {m.vazgec}
@@ -257,7 +277,7 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil:
                 disabled={bekliyor}
                 onClick={() => {
                   setDuzenlenen({ id: b.id, ad: b.ad });
-                  setHata(null);
+                  setHatalar((l) => belirsizler(l).filter((x) => x.yer !== b.id));
                   setBilgi(null);
                 }}
                 data-bolum-duzenle=""
@@ -324,7 +344,9 @@ export function DepoBolumleri({ sube, dil, okuyucu, veri }: { sube: string; dil:
               <ul role="alert" className="flex w-full flex-col gap-1 text-sm text-bad" data-bolum-hatasi="">
                 {eklenemeyen.map((x) => (
                   <li key={x.ad} className="flex items-center gap-2">
-                    <span className="min-w-0 [overflow-wrap:anywhere]">{x.ad ? `${x.ad}: ${x.metin}` : x.metin}</span>
+                    <span className="min-w-0 [overflow-wrap:anywhere]">
+                      <KodluSatir metin={x.ad ? `${x.ad}: ${x.metin}` : x.metin} />
+                    </span>
                     <button
                       type="button"
                       className={cn(iconButtonClass(), "size-11")}

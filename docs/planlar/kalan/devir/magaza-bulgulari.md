@@ -46,7 +46,6 @@ Katalog tamamlandı (sahip panelden yükledi): eksik ürünler için yeni liste 
 - Dosyada barkod yerine yalnız rakamdan oluşan sorunlu bir numara (hane sayısı ya da son hanesi tutmuyor) varsa kayıtlı geçerli barkodun yerine yine yazılır, önizleme söyler:
   etiketin kendisi hatalı basılmış olabilir (docs/PERAKENDE-KATALOG.md §10.16). Harfli kod 0.195.1'den beri yazılmaz.
 - Karaoke sayfası da `maxDuration` taşır, seyrek açılınca ilk isteği yavaş olabilir; istenmedi, ölçülmedi.
-- Mağaza ekranlarından genel hata cümlesi kalanlar: bölüm notları, toplu bölüm ekleme, depo bölümleri, etiket penceresi, toplu işlem, ürün arşivi, ürün formu.
 
 ## Bölüm sayımında belge sorusu (0.198.0, bitti)
 

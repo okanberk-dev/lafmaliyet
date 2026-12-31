@@ -275,6 +275,8 @@ export interface UrunMetinleri {
   bulHatasi: string;
   // Genel
   hataGenel: string;
+  /** Yeni ürünün kaydına yanıt gelmedi */
+  listeyeBakin: string;
   degisti: string;
 }
 
@@ -522,6 +524,7 @@ const TR: UrunMetinleri = {
   sonOkutulanYok: "Okuttuğunuz ürünler burada görünür (bu oturumda, en çok 10).",
   bulHatasi: "Ürün okunamadı: bağlantıyı denetleyip yeniden okutun",
   hataGenel: "İşlem yapılamadı: yeniden deneyin",
+  listeyeBakin: "Yeniden denemeden önce ürünlere bakın: ürün eklenmiş olabilir",
   degisti: "Ürün siz düzenlerken değişti: yeniden yükleyin",
 };
 
@@ -769,6 +772,7 @@ const EN: UrunMetinleri = {
   sonOkutulanYok: "Items you scan appear here (this session, up to 10).",
   bulHatasi: "The product could not be read: check the connection and scan again",
   hataGenel: "That did not work: try again",
+  listeyeBakin: "Check the products before you try again: this one may already be there",
   degisti: "The product changed while you were editing: reload",
 };
 

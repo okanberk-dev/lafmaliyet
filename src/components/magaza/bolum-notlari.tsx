@@ -4,12 +4,15 @@ import { ArrowLeftRight, Loader2, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 
+import { KodluSatir } from "@/components/panel/kapali-metni";
+import { eylemSonucu } from "@/components/ui/action-error";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { notunBolumu, type RafNotu } from "@/lib/perakende/bolum-yerlesim";
 import { tasimaAdresi } from "@/lib/perakende/depo-bolumu";
 import { depoBolumuHatasi, depoBolumuMetinleri } from "@/lib/perakende/depo-bolumu-metin";
 import { MAGAZA_BOLUMLER_ARASI_YOLU } from "@/lib/perakende/magaza-ekranlari";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { denemeHatasi, sonucuKesin, yeniDeneme } from "@/lib/uyari/cumle";
 import { magazaDepoBolumuKaydet } from "@/server/actions/magaza-depo-bolumu";
 
 /*
@@ -26,22 +29,25 @@ export function BolumNotlari({ sube, depo, dil, notlar, bolumler }: { sube: stri
   const router = useRouter();
   const [hepsi, setHepsi] = useState(false);
   const [acilan, setAcilan] = useState<string | null>(null);
-  const [hata, setHata] = useState<{ yer: string; metin: string } | null>(null);
+  const [hata, setHata] = useState<{ is: string; metin: string } | null>(null);
   const calisan = useRef(false);
   const adres = (not: string, hedef?: number) => tasimaAdresi(MAGAZA_BOLUMLER_ARASI_YOLU, { depo, kaynak: null, ...(hedef === undefined ? {} : { hedef }), not });
   const bolumAc = async (n: RafNotu) => {
     if (calisan.current) return;
     calisan.current = true;
     setAcilan(n.yer);
-    setHata(null);
-    const r = await magazaDepoBolumuKaydet(sube, depo, { ad: n.ad }).catch(() => ({ ok: false as const, error: "" }));
-    calisan.current = false;
-    setAcilan(null);
+    setHata(yeniDeneme);
+    // Yönlendirme (oturum bitti) fırlatılır: düğme o zaman da açılır
+    const r = await eylemSonucu(() => magazaDepoBolumuKaydet(sube, depo, { ad: n.ad }), "kayit").finally(() => {
+      calisan.current = false;
+      setAcilan(null);
+    });
     if (r.ok) router.push(adres(n.ad, r.data.id));
     else {
-      setHata({ yer: n.yer, metin: depoBolumuHatasi(dil, r.error) });
-      // Bölüm bu arada açılmış olabilir (yanıtı gelmeyen istek): liste onu gösterir
-      router.refresh();
+      const metin = depoBolumuHatasi(dil, r.error);
+      setHata(denemeHatasi({ is: n.yer, metin }));
+      // Bölüm bu arada açılmış olabilir (yanıtı gelmeyen istek): liste onu gösterir. Hiç gitmeyen istekte yenilenmez, sayfa kaybolur
+      if (!sonucuKesin(metin)) router.refresh();
     }
   };
   if (!notlar.length) return null;
@@ -74,9 +80,9 @@ export function BolumNotlari({ sube, depo, dil, notlar, bolumler }: { sube: stri
                   {m.baskaYere}
                 </ButtonLink>
               </div>
-              {hata?.yer === n.yer ? (
+              {hata?.is === n.yer && !bolum ? (
                 <p role="alert" className="w-full text-sm text-bad">
-                  {hata.metin}
+                  <KodluSatir metin={hata.metin} />
                 </p>
               ) : null}
             </li>
