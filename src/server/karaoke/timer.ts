@@ -28,7 +28,7 @@ import { createOrUpdateRequest, decide, lockForReview, peekForReview, supersede,
 import { UserError } from "@/server/user-error";
 
 import { bumpKaraokeVersion, toSessionDTO } from "./board";
-import { notNoShow } from "./extend";
+import { type GorulenSeans, gorulenSeans, notNoShow } from "./extend";
 import { currentVia } from "@/server/activity-via";
 import { karaokeBranchId } from "@/server/branches";
 
@@ -67,16 +67,17 @@ async function lockSession(tx: Tx, id: number): Promise<KaraokeSessionRow | null
 /**
  * "Bitti" / "Haber verdim" / "Erken bitir": oturum bitti işaretlenir (alarm susar), kim ve ne zaman yazılır, işlem
  * geçmişine planlanan bitişle birlikte düşer. Zaten bitmişse (başka cihaz bastı), "Gelmedi" işaretliyse ya da oturum
- * yoksa bir şey yapmaz (null).
+ * yoksa bir şey yapmaz (null). `gorulen`: asistanın kartının gördüğü oturum; değiştiyse yazmaz ve söyler.
  */
-export async function endKaraokeCore(db: DB, me: KaraokeActor, id: number, now = new Date()): Promise<KaraokeSessionRow | null> {
+export async function endKaraokeCore(db: DB, me: KaraokeActor, id: number, now = new Date(), gorulen?: GorulenSeans): Promise<KaraokeSessionRow | null> {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .update(s.karaokeSessions)
       .set({ endedAt: now, endedBy: me.name, updatedAt: now })
       // Köşkün kapattığı saatler oturum değildir: bitirilmez (bitti işareti odayı çakışma denetiminde boş gösterirdi)
-      .where(and(eq(s.karaokeSessions.id, id), isNull(s.karaokeSessions.endedAt), notNoShow(), sql`${s.karaokeSessions.channel} is distinct from ${DESK_BLOCK_CHANNEL}`))
+      .where(and(eq(s.karaokeSessions.id, id), isNull(s.karaokeSessions.endedAt), notNoShow(), sql`${s.karaokeSessions.channel} is distinct from ${DESK_BLOCK_CHANNEL}`, gorulenSeans(gorulen)))
       .returning();
+    if (!row && gorulen) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.kartDegisti));
     if (!row) return null;
     await logIn(tx, me, "Karaoke oturumu bitirildi", endedLogDetail(row, now));
     await bumpKaraokeVersion(tx);
@@ -85,16 +86,24 @@ export async function endKaraokeCore(db: DB, me: KaraokeActor, id: number, now =
 }
 
 /**
- * "Geri aç" (yanlışlıkla bitirildi): iptal edilmiş ya da süresi dolmuş oturum açılmaz. Kimin ne zaman bitirdiği
- * temizlenmeden önce okunur ve işlem geçmişine yazılır. Bitmemişse (başka cihaz açtı) bir şey yapmaz (null).
+ * "Geri aç" (yanlışlıkla bitirildi): iptal edilmiş ya da süresi dolmuş oturum açılmaz; bittikten sonra odada başlamış ve
+ * süren oturum varsa da (yeni sayaçla aynı kilidi alır: src/server/actions/karaoke.ts › startKaraokeTimer). Bitmeden önce
+ * zaten yan yana süren oturum engellemez. Kimin ne zaman bitirdiği temizlenmeden önce okunur ve işlem geçmişine yazılır. Bitmemişse (başka cihaz açtı) bir şey yapmaz (null). `gorulen`:
+ * asistanın kartının bitirdiği hâl; değiştiyse açmaz ve söyler.
  */
-export async function reopenKaraokeCore(db: DB, me: KaraokeActor, id: number, now = new Date()): Promise<KaraokeSessionRow | null> {
+export async function reopenKaraokeCore(db: DB, me: KaraokeActor, id: number, now = new Date(), gorulen?: GorulenSeans): Promise<KaraokeSessionRow | null> {
   return db.transaction(async (tx) => {
     const row = await lockSession(tx, id);
     if (!row) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.oturumBulunamadi));
+    if (gorulen && !(await tx.select({ id: s.karaokeSessions.id }).from(s.karaokeSessions).where(and(eq(s.karaokeSessions.id, id), gorulenSeans(gorulen)))).length) {
+      throw new UserError(dilli(karaokeOrtakMetin, (m) => m.kartDegisti));
+    }
     const refusal = reopenRefusal(row, now.getTime());
     if (refusal) throw new UserError(refusal);
     if (!row.endedAt) return null;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('karaoke_sessions'))`);
+    const bitis = row.endedAt.getTime();
+    if ((await runningInRoom(tx, row.id, now)).some((x) => Date.parse(x.startsAt) >= bitis)) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.geriAcOdaDolu));
     await tx.update(s.karaokeSessions).set({ endedAt: null, endedBy: null, updatedAt: now }).where(eq(s.karaokeSessions.id, row.id));
     await logIn(tx, me, "Karaoke oturumu yeniden açıldı", reopenLogDetail(row));
     await bumpKaraokeVersion(tx);
@@ -122,7 +131,7 @@ export async function markNoShowCore(db: DB, me: KaraokeActor, id: number, now =
 }
 
 /** Odada o an süren öteki oturumlar (kural src/lib/karaoke/overlap.ts › runningOthers) */
-async function runningInRoom(tx: Tx, exceptId: number, now: Date): Promise<KaraokeSessionDTO[]> {
+export async function runningInRoom(tx: Tx, exceptId: number, now: Date): Promise<KaraokeSessionDTO[]> {
   const k = s.karaokeSessions;
   const rows = await tx
     .select()

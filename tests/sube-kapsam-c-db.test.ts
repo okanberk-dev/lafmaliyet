@@ -361,8 +361,11 @@ describe("şube kapsamı C: veritabanında", { skip: !SERVER_URL && "SUBE_C_TEST
       assert.doesNotMatch(sent[0].text, /Muhasebe ücreti/, "işletme geneli ödeme şube grubunun e-postasına girmez, firmaya giden e-postadadır");
       assert.doesNotMatch(sent[0].text, /Tuzla Toptan/, "Tuzla kasasından çıkan alım Marina'nın e-postasına girmez");
       const logged = await db.select({ key: s.notificationLog.key, ok: s.notificationLog.ok }).from(s.notificationLog);
-      // "dil:" satırları iç işarettir: giden e-postanın "belki"si, o gün aynı kişiye yinelenmesin diye durur
-      assert.ok(!logged.some((l) => l.ok && !l.key.startsWith("dil:")), `ortak anahtar yazılmadı: ${JSON.stringify(logged)}`);
+      // "dil:" satırları iç işarettir: giden e-postanın "belki"si, o gün aynı kişiye yinelenmesin diye durur. "ozet:" satırı
+      // Marina'ya giden e-postanın kendi kaydıdır (Son gönderimler'de görünsün diye); ödemenin ortak anahtarı değildir
+      const ortak = logged.filter((l) => l.ok && !/^(dil|ozet):/.test(l.key));
+      assert.deepEqual(ortak, [], `ortak anahtar yazılmadı: ${JSON.stringify(logged)}`);
+      assert.equal(logged.filter((l) => l.ok && l.key.startsWith("ozet:")).length, 1, "giden tek e-postanın kaydı");
       // Sonraki gönderim: düşen gruba gider (gidene aynı içerik aynı tekil anahtarla; Resend ikinci kez göndermez)
       failTo = null;
       sent.length = 0;

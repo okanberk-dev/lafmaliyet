@@ -42,7 +42,6 @@
     "invoice-line-ai.ts:suggestInvoiceLineAi",
     "invoice-line-ai.ts:applyInvoiceLineSuggestion",
     "invoice-line-ai.ts:dismissInvoiceLineSuggestion",
-    "invoices.ts:setInvoiceBranch",
     "invoices.ts:deleteInvoiceDocument",
     "invoices.ts:deleteInvoice",
     "karaoke-doluluk.ts:importKaraokeHistoryNow",

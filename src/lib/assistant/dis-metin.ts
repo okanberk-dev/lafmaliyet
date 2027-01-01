@@ -30,7 +30,7 @@ export const DIS_METIN: { readonly [N in AracAnahtari]: boolean } = {
   gun_sonu: true,
   gunluk_satislar: true,
   asilpos_durumu: true,
-  menu_durumu: true,
+  menu_durumu: false, // yöneticinin menüsü: ürün adı, satışta mı, fiyat
   vardiya: false, // yöneticinin yazdığı ad ve saatler; not yok
   bugun_ozeti: true,
   bekleyen_isler: true,
@@ -114,6 +114,29 @@ export const DIS_METIN: { readonly [N in AracAnahtari]: boolean } = {
   sabit_gider_bitir: false,
   yatirim_kaydi: false,
   kasa_epostasini_yeniden_gonder: false,
+  kritik_stok_esigi: false,
+  faturanin_geldigi_sube: true,
+  alim_yok_isaretle: false,
+  bulgu_islemi: true, // bulguyu başka bir yönetici yazmış olabilir
+  bulgu_yaz: true,
+  bulgu_cozuldu: true,
+  // Listeyi ve maddeyi yönetici yazar; personelin yanıtı ve notu araca dönmez (gunluk-onizleme.ts › yalnizKart)
+  kontrol_listesi_islemi: false,
+  kontrol_maddesi_yanitla: false,
+  kontrol_listesi_ac: false,
+  kontrol_listesi_duzenle: false,
+  kontrol_listesi_etkinlik: false,
+  kontrol_maddesi_kaydet: false,
+  kontrol_maddesi_tasi: false,
+  kontrol_maddesi_geri_ekle: false,
+  karaoke_islemi: false, // yalnız saat ve süre; misafirin adı dönmez
+  karaoke_sayaci_baslat: false,
+  karaoke_uzat: false,
+  karaoke_bitir: false,
+  hatirlaticim_islemi: false, // kişinin kendi kaydı
+  hatirlaticim_kaydet: false,
+  hatirlaticim_tamamla: false,
+  hatirlaticim_ertele: false,
   fatura_okut: true,
   parasut_hammadde_degil: true,
   cok_adimli_plan: true,

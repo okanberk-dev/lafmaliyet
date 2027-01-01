@@ -258,6 +258,8 @@ export interface DigestExtraLoad {
   logKeys: string[];
   /** Birden çok şubeli grupta kutuyu bütün şubelerin verisinden yeniden kurmak için; yoksa satırlar yan yana eklenir */
   regroup?: DigestRegroup;
+  /** Yeni ama kutuya sığmadığı için söylenmeyen kalemlerin günlük anahtarları (yalnız varsa) */
+  sigmayan?: string[];
 }
 
 /**
@@ -335,17 +337,20 @@ export function mergeGroupExtras(results: readonly DigestExtrasResult[]): Digest
   }
   // Şubelerden birinde bile okunamayan kutu birleşen e-postada eksiktir
   const okunamayan = DIGEST_EXTRA_KEYS.filter((key) => results.some((r) => r.okunamayan?.includes(key)));
+  const logKeys = [...new Set(results.flatMap((r) => r.logKeys))];
+  const sigmayan = [...new Set(results.flatMap((r) => r.sigmayan ?? []))].filter((k) => !logKeys.includes(k));
   return {
     extras,
     news: results.some((r) => r.news),
-    logKeys: [...new Set(results.flatMap((r) => r.logKeys))],
+    logKeys,
     parts: [...new Set(parts)],
+    ...(sigmayan.length ? { sigmayan } : {}),
     ...(okunamayan.length ? { okunamayan, ...(results.some((r) => r.gecici) ? { gecici: true } : {}) } : {}),
   };
 }
 
 /** Kutunun günlük anahtarlarının başı: kutusu okunamayan gruba söylenmemiş kalem, öbür grubun gönderimiyle bitmiş sayılmasın */
-export const DIGEST_EXTRA_ANAHTARI: Record<keyof DigestExtras, string | null> = { commission: "komisyon:", kontrol: "kontrol:", approvals: null, staffDocs: "belge:", azKalan: "azkalan:" };
+export const DIGEST_EXTRA_ANAHTARI: Record<keyof DigestExtras, string | null> = { commission: "komisyon:", kontrol: "kontrol:", approvals: "onaylar:", staffDocs: "belge:", azKalan: "azkalan:" };
 
 /** Kaynakların toplu sonucu: e-postanın kutuları, "yeni bir şey var mı"ya katkısı, tekil anahtara ve günlüğe giden anahtarlar */
 export interface DigestExtrasResult {
@@ -356,6 +361,8 @@ export interface DigestExtrasResult {
   parts: string[];
   /** Kutuyu yeniden kurmanın verisi (kaynak verdiyse; birden çok şubeli grup için, mergeGroupExtras) */
   regroup?: Partial<Record<keyof DigestExtras, DigestRegroup>>;
+  /** Yeni ama kutusuna sığmayan kalemler (yalnız varsa): bu e-posta onları söylemez, öbür grubunki söylese de bitmezler */
+  sigmayan?: string[];
   /** Okunamayan haber kutuları (hata ya da süre), yalnız varsa: kutunun olmaması "haber yok" demek değildir */
   okunamayan?: (keyof DigestExtras)[];
   /** Okunamayanlardan biri süre ya da veritabanı kesintisi yüzünden (yalnız öyleyse): yeniden denemek işe yarar */
@@ -396,6 +403,7 @@ export async function collectDigestExtras(sources: readonly DigestExtraSource[],
   const extras: DigestExtras = {};
   const keys = new Set<string>();
   const parts: string[] = [];
+  const sigmayan: string[] = [];
   let regroup: DigestExtrasResult["regroup"];
   let news = false;
   sources.forEach((src, i) => {
@@ -404,6 +412,7 @@ export async function collectDigestExtras(sources: readonly DigestExtraSource[],
     extras[src.key] = r.box;
     if (r.regroup) (regroup ??= {})[src.key] = r.regroup;
     for (const k of r.logKeys ?? []) if (k) keys.add(k);
+    sigmayan.push(...(r.sigmayan ?? []));
     const isNews = src.news;
     news ||= isNews;
     // Konu parçası olmayan haber kutusu özet satırına adıyla girer (tek haberse özet boş kalmasın: "Bugün: .")
@@ -411,7 +420,7 @@ export async function collectDigestExtras(sources: readonly DigestExtraSource[],
     if (isNews && part) parts.push(part);
   });
   const okunamayan = sources.filter((src) => dusen.has(src)).map((src) => src.key);
-  return { extras, news, logKeys: [...keys], parts, ...(regroup ? { regroup } : {}), ...(okunamayan.length ? { okunamayan, ...(gecici ? { gecici: true as const } : {}) } : {}) };
+  return { extras, news, logKeys: [...keys], parts, ...(regroup ? { regroup } : {}), ...(sigmayan.length ? { sigmayan } : {}), ...(okunamayan.length ? { okunamayan, ...(gecici ? { gecici: true as const } : {}) } : {}) };
 }
 
 /**

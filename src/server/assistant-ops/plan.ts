@@ -6,18 +6,21 @@ import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
-import { kartSinifi, planSinifi, tabloSinifi } from "@/lib/assistant/sorma-sinifi";
+import { kartSinifi, kisininSozu, planSinifi, tabloSinifi } from "@/lib/assistant/sorma-sinifi";
 import { islemeCevir, IslemHatasi, OP_INPUTS, PLAN_KAYDI, PLAN_TOOL, type OpAracAdi, type OpName } from "@/lib/assistant/op-specs";
 import { clashMessage, planCardBody, planClash, planReads, planShortId, readsWarning, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan } from "@/lib/assistant/plan-steps";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { BranchRow, BranchScope } from "@/lib/branches";
+import { businessDate } from "@/lib/cash-report";
 import type { Dil } from "@/lib/dil";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
+import { todayTR } from "@/lib/reminders";
 import { listBranches } from "@/server/branches";
 
 import { PREVIEWS } from "./preview";
 import { createPlan, createStepPlan } from "./store";
+import type { Plan } from "./types";
 
 /*
  * Sohbetin işlem aracı → plan ve onay kartı (docs/ASISTAN-ISLEMLER.md › Öneri ile yazım ayrıdır). Burada hiçbir eylem
@@ -58,12 +61,14 @@ export const OWN_BRANCH_ONLY: string = onizlemeMetin.tr.red.kendiSubesi;
  * kurallarıyla çalışır (`role`: sayımda personelin ay kuralı, vardiyada ücretsiz kart). Personel ve şubesi etkin olmayan
  * müdür: ret
  */
-async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: BranchScope; branches: BranchRow[]; role: OpRole }> {
+async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: BranchScope; branches: BranchRow[]; role: OpRole; subeler: BranchRow[] }> {
   const branches = await listBranches();
-  if (me.role === "admin") return { scope, branches, role: "admin" };
+  // Sözde geçen şube adı bütün etkin şubelerde aranır: müdür başka şubeyi söylediyse kart onun şubesine sormadan yazılmaz
+  const subeler = branches.filter((b) => b.active);
+  if (me.role === "admin") return { scope, branches, role: "admin", subeler };
   const own = me.role === "manager" && me.branchId ? branches.filter((b) => b.id === me.branchId && b.active) : [];
   if (!own.length) throw new ToolInputError(ROLE_REFUSAL);
-  return { scope: own[0].id, branches: own, role: "manager" };
+  return { scope: own[0].id, branches: own, role: "manager", subeler };
 }
 
 /**
@@ -96,13 +101,14 @@ function cevir(arac: OpAracAdi, raw: unknown): { name: OpName; input: unknown } 
  * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için.
  * `dil`: kartın dili (isteyenin panel dili); İngilizce kart bunu `card.dil`de taşır, Türkçe kart eskisiyle aynıdır.
  * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle.
- * `temiz`: bu yanıtta ve geçmişinde dış metin okunmadı (dis-metin.ts); verilmezse okunmuş sayılır, kart kendiliğinden uygulanmaz
+ * `temiz`: bu yanıtta ve geçmişinde dış metin okunmadı (dis-metin.ts); verilmezse okunmuş sayılır, kart kendiliğinden uygulanmaz.
+ * `takip`: son ileti asistanın önerdiği cümleydi (takip önerisi düğmesi): kişinin sözü sayılmaz
  */
 export async function planOp(
   me: PlanUser,
   arac: OpAracAdi,
   raw: unknown,
-  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; temiz?: boolean; oneri?: true; dil?: Dil },
+  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; temiz?: boolean; oneri?: true; takip?: true; dil?: Dil },
 ): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
   const { red } = onizlemeMetin(dil);
@@ -122,16 +128,30 @@ export async function planOp(
   const previewed = await previewOf(name).preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
   ownBranch(me, previewed.branch);
   const shown = forRole(rc.role, previewed.card);
-  const sonSoz = ctx.turns?.at(-1);
+  const takvim = todayTR(now);
+  const { kayitSubesi, adlar = [shown.subject], karisan, sozluk, belirsiz, secenek, degerler, yon, alanlar, birim, durum, kapaliAy } = previewed;
   const sorma = kartSinifi(name, {
     geriAlinir: shown.undoable,
     temiz: ctx.temiz,
-    durum: previewed.durum,
+    durum,
+    kapaliAy,
     oneri: ctx.oneri,
-    adlar: previewed.adlar ?? [shown.subject],
-    karisan: previewed.karisan,
-    belirsiz: previewed.belirsiz,
-    soz: sonSoz?.role === "user" ? sonSoz.text : undefined,
+    takip: ctx.takip,
+    kayitSubesi,
+    secili: rc.scope,
+    subeler: rc.subeler,
+    adlar,
+    karisan,
+    sozluk,
+    belirsiz,
+    secenek,
+    degerler,
+    yon,
+    alanlar,
+    birim,
+    gun: { bugun: takvim, gece: businessDate(now) !== takvim },
+    ingilizce: dil === "en",
+    ...kisininSozu(ctx.turns),
   });
   const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil), ...sorma } };
   doubleConfirm(name, plan.card, dil);
@@ -146,7 +166,7 @@ export async function planOp(
 /** Kartın dili yalnız İngilizcede yazılır: Türkçe kartın kaydı ve ekrana gideni eskisiyle bayt bayt aynı */
 const cardDil = (dil: Dil): Pick<OpCard, "dil"> => (dil === "en" ? { dil } : {});
 
-type Built = { card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null; keys?: string[]; touches?: string[]; reads?: string[]; adlar?: string[]; karisan?: string[]; belirsiz?: boolean; durum?: boolean };
+type Built = Plan<unknown, unknown>;
 const previewOf = (name: OpName) => PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<Built> };
 
 /** Adımın hatası planın hatası olur: hangi adım olduğu öne eklenir (soru seçenekleriyle kalır) */

@@ -1,7 +1,8 @@
 /*
  * odemeler: Ödemeler ekranındaki liste (ödenmemiş faturalar, tedarikçilerin faturasız borçları ve hatırlatıcılar;
  * upcomingWithCari, summarize, inSummaryRange) ve istenirse 6 haftalık nakit planının haftalık özeti (insight:
- * buildCashPlan, planNotes). Hatırlatıcı notları gönderilmez; başlıklar (yöneticinin yazdığı) gider. Saf;
+ * buildCashPlan, planNotes). Hatırlatıcı notları gönderilmez; başlıklar (yöneticinin yazdığı) gider. Kişiye bağlı
+ * hatırlatıcının (maaş; kisiyeBagliHatirlaticilar) tutarı satırda da toplamlarda da yok. Saf;
  * tests/claude-araclar.test.ts.
  */
 
@@ -21,6 +22,8 @@ export interface PaymentsAnswer {
     kalanGun: number;
     durum: "gecikti" | "bugün" | "yakında" | "sonra";
     tutar: number | null;
+    /** Kişiye bağlı hatırlatıcı: tutarı yalnız panelde */
+    tutarPanelde?: true;
     tahminiVade: boolean;
     tekrar: string | null;
   }[];
@@ -87,22 +90,28 @@ function inSource(i: Pick<UpcomingItem, "source">, kaynak: OdemelerInput["kaynak
 }
 
 export function upcomingPayments(
-  up: { today: string; items: UpcomingItem[]; invoiceTermDays: number },
+  up: { today: string; items: UpcomingItem[]; invoiceTermDays: number; kisiyeBagli?: ReadonlySet<number> },
   input: OdemelerInput,
   plan: { plan: CashPlan; komisyon: number; acikGun: number } | null,
   ctx: { base: string },
 ): PaymentsAnswer {
   const { today } = up;
-  const items = up.items.filter((i) => inSource(i, input.kaynak));
+  const gizli = (i: UpcomingItem) => i.source === "reminder" && i.amount !== null && Boolean(up.kisiyeBagli?.has(i.sourceId));
+  const suzulen = up.items.filter((i) => inSource(i, input.kaynak));
+  // Tutar toplamdan da çıkar: kalsa öteki satırlar düşülünce bulunurdu
+  const items = suzulen.map((i) => (gizli(i) ? { ...i, amount: null } : i));
+  const gizliler = new Set(suzulen.filter(gizli).map((i) => i.sourceId));
+  const panelde = (i: UpcomingItem) => i.source === "reminder" && gizliler.has(i.sourceId);
   const sums = summarize(items, today);
   const ozet = Object.fromEntries(SUMMARY_RANGES.map((r) => [r, { adet: sums[r].count, toplam: r2(sums[r].total) }])) as PaymentsAnswer["ozet"];
   const inRange = items.filter((i) => inSummaryRange(i.dueDate, input.aralik, today));
-  const unknown = inRange.filter((i) => i.amount === null).length;
+  const unknown = inRange.filter((i) => i.amount === null && !panelde(i)).length;
 
   const hesap = SUMMARY_RANGES.map((r) => `${RANGE_LABEL[r]}: ${num(ozet[r].adet)} ödeme, ${money(ozet[r].toplam)}`);
   hesap.push("Bu hafta ve bu ay bugünden başlar; gecikmişler ayrıca sayılır. Faturada tutar kalan borçtur (kısmen ödenmişte kalan).");
   if (items.some((i) => i.credited)) hesap.push("Tedarikçinin hesabındaki sayılmamış ödeme borçlarından düşüldü (en eski vadeden)");
   if (unknown) hesap.push(`Tutarı girilmemiş ${num(unknown)} hatırlatıcı toplama girmedi`);
+  if (gizliler.size) hesap.push(`Kişiye ödenen ${num(gizliler.size)} hatırlatıcının tutarı verilmez, toplamlara da girmedi: Ödemeler ekranında görünür`);
   hesap.push(`Vadesi yazılmamış faturanın vadesi: fatura günü + tedarikçinin vade günü (kartta yoksa ${num(up.invoiceTermDays)} gün)`);
 
   let nakitPlani: PaymentsAnswer["nakitPlani"] = undefined;
@@ -143,6 +152,7 @@ export function upcomingPayments(
       kalanGun: i.daysLeft,
       durum: STATUS[i.status],
       tutar: i.amount === null ? null : r2(i.amount),
+      ...(panelde(i) ? { tutarPanelde: true as const } : {}),
       tahminiVade: isEstimatedDue(i),
       tekrar: i.repeat === "none" ? null : (REPEAT.get(i.repeat) ?? null),
     })),

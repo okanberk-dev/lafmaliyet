@@ -78,6 +78,7 @@ export function restoreMessages(v: unknown, dil: Dil = "tr"): ChatMessage[] {
         role: m.role,
         text,
         ...(m.role === "user" && m.deep === true ? { deep: true } : {}),
+        ...(m.role === "user" && m.takip === true ? { takip: true as const } : {}),
         ...(m.role === "user" && typeof m.photoId === "number" && Number.isInteger(m.photoId) && m.photoId > 0 ? { photoId: m.photoId } : {}),
         ...(m.failed ? { failed: true } : {}),
         ...(m.role === "assistant" && m.temiz === true ? { temiz: true as const } : {}),

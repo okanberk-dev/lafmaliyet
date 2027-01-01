@@ -635,7 +635,7 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/server/actions/products.ts` | `updateProductPrice`, `saveRecipe`: bağlı üründe önce site; görülen değerler |
 | `src/lib/prices/seen.ts` | Açık kalmış kartın fiyatı: dokunulmadı / yazılır / çakışma (`seenPriceDecision`) ve metinleri (saf) |
 | `src/lib/site-menu/sold-out.ts` | Tükenenler: tahta, kaydın geçerliliği, açma kuralı, tavan, hız sınırı, Bugün / zil / e-posta metinleri (saf) |
-| `src/server/site-menu/sold-out-store.ts`, `sold-out-core.ts` | Tükenenler kaydı (satır kilidi, fiyat yazımında taşıma); Tükendi / Satışa aç / Kapalı tut |
+| `src/server/site-menu/sold-out-store.ts`, `sold-out-core.ts` | Tükenenler kaydı (satır kilidi, fiyat yazımında taşıma); Tükendi / Satışa aç / Kapalı tut; asistan kartının Geri al'ı yalnız kalem sitede hâlâ kartın bıraktığı hâldeyse yazar (`beklenen`) |
 | `src/server/data/menu-status.ts` | Tükenenler kartının fiyatsız okuyucusu, Bugün / zil olgusu, ürün kartının notu |
 | `src/server/actions/menu-status.ts` | `setSoldOut` (personel ve yönetici), `holdSoldOut` (yönetici) |
 | `src/app/panel/siparisler/sold-out-card.tsx`, `sold-out-search.ts` | Siparişler ekranının Tükenenler kartı ve "Tükendi işaretle" penceresi; pencerenin araması |

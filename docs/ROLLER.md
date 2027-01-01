@@ -539,7 +539,8 @@ oturumları kapanır (oturum sürümü).
 - **Saha kitleleri:** vardiya planının kişileri, kontrol listesi ve karaoke uyarılarının personel alıcıları müdür ve
   personel (`SHIFT_ROLES`).
 - **Panel asistanı** yöneticinin ve şubesi olan müdürün (21 Aralık 2026, AS1-6). Müdürün asistanı kendi şubesine kilitli,
-  yalnız rolünün zaten yaptığı altı işlemi (vardiyanın dördü, zayi / ikram, sayım) açar, kartında tutar ve ücret yok; fiş
+  yalnız rolünün zaten yaptığı on üç işlemi (vardiyanın dördü, zayi / ikram, sayım, kontrol maddesi yanıtlama, karaoke sayacının
+  üçü, kendi hatırlatıcısının üçü) açar, kartında tutar ve ücret yok; kontrol listesini düzenlemek yöneticinin; fiş
   fotoğrafı ve sesli sekme yok ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19). Personel ve şubesiz müdür reddedilir.
 
 ## Veritabanı

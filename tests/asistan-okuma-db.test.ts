@@ -222,6 +222,29 @@ describe("asistanın okuma araçları: veritabanında", { skip: !SERVER_URL && "
     assert.doesNotMatch(p.raw + t.raw, /GİZLİ HATIRLATICI/);
   });
 
+  test("bugun_ozeti ve bekleyen_isler: kişiye bağlı hatırlatıcının tutarı modele gitmez; ekranda ve zilde kalır, öteki tutarlar değişmez", async () => {
+    const duz = (t: string) => t.replace(/\u00a0/g, " ");
+    const ekle = (x: Partial<typeof s.reminders.$inferInsert> & { title: string }) => db.insert(s.reminders).values({ kind: "odeme", dueDate: D1, anchorDate: D1, repeat: "monthly", remindDaysBefore: 40, branchId: "marina", ...x });
+    await ekle({ title: "Ayşe maaşı", kind: "maas", amount: 43_210, note: "46.944 oldu" });
+    await ekle({ title: "Ayşe avansı", kind: "fatura", amount: 1_234, repeat: "none" });
+    await ekle({ title: "Su", kind: "fatura", amount: 2_500, repeat: "none" });
+    try {
+      const p = await call("bekleyen_isler");
+      const t = await call("bugun_ozeti");
+      const { loadPanelNotifications } = await import("../src/server/actions/notifications");
+      const zil = (await withBranchScope("marina", () => loadPanelNotifications())).filter((n) => n.group === "odeme").map((n) => duz(n.title));
+      // Geciken ve sıradaki dönem: iki satır
+      assert.equal(zil.filter((x) => x === "Ayşe maaşı · 43.210 ₺").length, 2, zil.join(" | "));
+      const satirlar = (p.json.basliklar.find((x: { baslik: string }) => x.baslik === "Ödemeler").satirlar as { baslik: string }[]).map((x) => duz(x.baslik));
+      assert.deepEqual([...satirlar].sort(), ["Ayşe avansı · tutarı panelde", "Ayşe maaşı · tutarı panelde", "Ayşe maaşı · tutarı panelde", "Su · 2.500 ₺"]);
+      const odeme = (t.json.simdi as { is: string; ayrinti: string }[]).find((x) => x.is === "Ödemeler") ?? t.json.siradakiIs;
+      assert.match(duz(odeme.ayrinti), /^3 ödeme gecikti \(2\.500 ₺\)\. Ödendiyse işaretleyin\. Toplama 2 ödemenin tutarı girmedi \(kişiye bağlı; panelde\)\.$/);
+      assert.doesNotMatch(duz(p.raw + t.raw), /43\.?210|1\.?234|46\.?944/);
+    } finally {
+      await db.delete(s.reminders);
+    }
+  });
+
   test("hiçbir araç yazmaz: bütün tabloların satır sayısı önce ve sonra aynı", async () => {
     const before = await counts();
     for (const [name, input, scope] of [

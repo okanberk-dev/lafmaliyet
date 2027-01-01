@@ -218,12 +218,16 @@ test("işlem geçmişi: planın adımı 'asistan aracılığıyla · plan #… �
   assert.ok(isActivityVia(via));
   assert.deepEqual(activityViaView(via), { assistant: true, onBehalf: false, text: "asistan aracılığıyla", step: "plan #3f2a9c1b · adım 2/3" });
   assert.equal(activityViaLine(via, "Ali"), "Ali (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3");
+  const iki = assistantPlanVia("3f2a9c1b", 2, 3, "iki-onay");
+  assert.equal(iki, "asistan:plan:3f2a9c1b:2/3:iki-onay");
+  assert.ok(isActivityVia(iki));
+  assert.equal(activityViaLine(iki, "Ali"), "Ali (asistan aracılığıyla, iki onayla) · plan #3f2a9c1b · adım 2/3");
   // Eskiler bayt bayt aynı
   assert.deepEqual(activityViaView("asistan"), { assistant: true, onBehalf: false, text: "asistan aracılığıyla" });
   assert.equal(activityViaLine("asistan", "Ali"), "Ali (asistan aracılığıyla)");
   assert.equal(activityViaLine("asistan-sesli", "Ayşe"), "Asistan (adına: Ayşe) (sesli)");
   // Biçim dışı değer tanınmaz
-  for (const bad of ["asistan:plan:XYZ:1/2", "asistan:plan:3f2a9c1b:0/3", "asistan:plan:3f2a9c1b:2", "asistan:plan:3f2a9c1b:2/3 "]) {
+  for (const bad of ["asistan:plan:XYZ:1/2", "asistan:plan:3f2a9c1b:0/3", "asistan:plan:3f2a9c1b:2", "asistan:plan:3f2a9c1b:2/3 ", "asistan:plan:3f2a9c1b:2/3:uc-onay", "asistan:plan:3f2a9c1b:2/3:"]) {
     assert.equal(isActivityVia(bad), false, bad);
     assert.equal(activityViaView(bad), null, bad);
   }

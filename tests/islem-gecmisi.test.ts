@@ -299,6 +299,16 @@ test("CSV: tarih, kişi (aracı ve e-postasıyla), şube, işlem, ayrıntı; for
     ["01.12.2026 02:30", "Okan (personel@ornek.com) (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3", "silinmis", "Hatırlatıcı eklendi", "Kira"],
     ["01.01.2026 03:00", "Asistan (adına: laffogato.net) (yazılı)", "İşletme geneli", "KULLANICI EKLENDİ", ""],
   ]);
+  for (const [via, tr, en] of [
+    ["asistan:sormadan", "Ayşe (asistan aracılığıyla, sorulmadan)", "Ayşe (via the assistant, without asking)"],
+    ["asistan:bir-onay", "Ayşe (asistan aracılığıyla, bir onayla)", "Ayşe (via the assistant, confirmed once)"],
+    ["asistan:iki-onay", "Ayşe (asistan aracılığıyla, iki onayla)", "Ayşe (via the assistant, confirmed twice)"],
+    ["asistan:plan:3f2a9c1b:1/2:bir-onay", "Ayşe (asistan aracılığıyla, bir onayla) · plan #3f2a9c1b · adım 1/2", "Ayşe (via the assistant, confirmed once) · plan #3f2a9c1b · step 1/2"],
+  ] as const) {
+    const satir = (dil: "tr" | "en") =>
+      islemKisiSatiri(logEntryOf({ ...SATIRLAR[1], userName: "Ayşe", userId: null, via }, { accounts: [], accountById: new Map(), dayLabel: dayLabeler(now), branch: () => null, dil }), dil);
+    assert.deepEqual([satir("tr"), satir("en")], [tr, en]);
+  }
   assert.equal(islemKisiSatiri({ person: { name: "Ali", email: null, label: "Ali" }, viaAssistant: false, via: null }), "Ali");
   const csv = toCsv(rows);
   assert.ok(csv.startsWith(`${CSV_BOM}"Tarih";"Kişi";"Şube";"İşlem";"Ayrıntı"\r\n`), "BOM, noktalı virgül, tırnak, CRLF");

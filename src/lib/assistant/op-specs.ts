@@ -89,6 +89,7 @@ const ALIM_BUL = {
 const zUrunBoysuz = zName("Ürün adı").describe("Ürünün adı (boysuz)");
 const zHammadde = zName("Hammadde adı");
 const zKisa = (en: number) => z.string().trim().min(1).max(en);
+const zFaturaSubesi = zKisa(40).describe("Şubenin adı ya da 'işletme geneli'; kullanıcı söylemediyse sor");
 const HAMMADDE_BILGI = {
   ad: zName("Hammadde adı").max(120).optional().describe("Yeni adı"),
   kategori: zKisa(60).optional(),
@@ -106,6 +107,7 @@ const zArti = zMoney("Tutar").positive("Tutar sıfırdan büyük olmalı");
 /** Kanalın ekstre satışı; üst sınır eylemin (commission.ts zTL) */
 const zEkstre = zMoney("Satış").min(0, "Satış eksi olamaz").max(10_000_000, "Satış çok büyük");
 const zAciklama = zKisa(1000);
+const zYerine = z.boolean().optional().describe("Yalnız kullanıcı eski notun yerine yazılmasını isterse true; yoksa not sonuna eklenir");
 const zKayit = zName("Kayıt adı").describe("Var olan kaydın adı; yeni kayıtta verme");
 const zGiderSubesi = zKisa(40).describe("Şube adı ya da 'işletme geneli'");
 /** Gelir-gider'in elle yazılan satırları (constants.ts › MANUAL_PNL_ROWS, "manual:" öneki olmadan) */
@@ -114,6 +116,40 @@ const zSatir = z.enum(HUCRE_SATIRLARI).describe("diger_mal: market, nakit alım;
 const zBolum = z.enum(["personel", "faturalar", "kira", "genel"]);
 const zDonem = z.enum(["aylik", "gunluk", "haftalik", "yillik"]);
 const zSonAy = zMonth.nullable();
+/** Tahmini stok'un eşik kutusunun kuralı: sayım biriminde, en çok üç ondalık */
+const zStokEsigi = z
+  .number()
+  .min(0, "Eşik eksi olamaz")
+  .max(100_000, "Eşik çok büyük")
+  .refine((v) => Math.round(v * 1_000) / 1_000 === v, "Eşik en çok üç ondalıklı olur");
+const zBulgu = zKisa(200);
+
+/** Kontrol listesi, karaoke ve kişisel hatırlatıcı kartlarının ortak alanları (T25, § 2.8) */
+const zSaat = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Saat SS:DD olmalı");
+const zListe = zKisa(60);
+const zMadde = zKisa(120);
+/** Ekranın ölçüm sınırı (src/server/actions/checklists.ts) */
+const zOlcum = z.number().min(-100).max(1000);
+const zGunler = z.array(z.number().int().min(1).max(7)).min(1).max(7);
+const zKisisel = zName("Hatırlatıcının başlığı");
+const LISTE_ALANLARI = { aciklama: zKisa(300).optional(), gunler: zGunler.optional(), personel: z.boolean().optional(), sube: zKisa(40).optional() };
+const MADDE_ALANLARI = {
+  tur: z.enum(["tamam", "olcum", "yazi", "fotograf"]).optional(),
+  bolum: zKisa(40).optional(),
+  ipucu: zKisa(200).optional(),
+  zorunlu: z.boolean().optional(),
+  birim: zKisa(10).optional(),
+  enAz: zOlcum.optional(),
+  enCok: zOlcum.optional(),
+};
+const HATIRLATICIM = {
+  baslik: zKisa(120).optional(),
+  tarih: zDay.optional(),
+  saat: zSaat.nullable().optional(),
+  tekrar: z.enum(["yok", "gunluk", "haftalik", "aylik"]).optional(),
+  ses: z.enum(["tek", "surekli", "yok"]).optional(),
+  aciklama: zKisa(500).optional(),
+};
 
 const zAdayFaturaNo = z.string().trim().min(1).max(60).describe("Aday faturanın numarası");
 
@@ -412,6 +448,7 @@ export const OP_INPUTS = {
   fatura_vadesi_ertele: z.object({ ...FATURA_BUL, sure: zSure, not: zNote }).strict(),
   fatura_vadesi_ayarla: z.object({ ...FATURA_BUL, vade: zVade, not: zNote }).strict(),
   fatura_kategorisi: z.object({ ...FATURA_BUL, kategori: zFaturaKategorisi, not: zNote }).strict(),
+  faturanin_geldigi_sube: z.object({ ...FATURA_BUL, sube: zFaturaSubesi, not: zNote }).strict(),
   fatura_kontrol_edildi: z.object({ ...FATURA_BUL, not: zNote }).strict(),
   kasadan_alim_gidere_yaz: z.object({ ...KASA_SATIRI_BUL, kategori: zGiderKategorisi, not: zNote }).strict(),
   kasadan_alim_listeden_cikar: z.object({ ...KASA_SATIRI_BUL, not: zNote }).strict(),
@@ -452,6 +489,33 @@ export const OP_INPUTS = {
   hammadde_tahmini: z.object({ hammadde: zHammadde, tahmini: z.boolean().describe("Fiyatı tahmini mi"), not: zNote }).strict(),
   hammadde_aktiflik: z.object({ hammadde: zHammadde, aktif: z.boolean().describe("true: yeniden kullanılsın; false: pasif"), not: zNote }).strict(),
   hammadde_bilgisi_duzenle: z.object({ hammadde: zHammadde, ...HAMMADDE_BILGI, not: zNote }).strict(),
+  kritik_stok_esigi: z.object({ hammadde: zHammadde, esik: zStokEsigi, sube: zSube, not: zNote }).strict(),
+  alim_yok_isaretle: z.object({ hammadde: zHammadde, ay: zMonth, not: zNote }).strict(),
+  bulgu_yaz: z.object({ bulgu: zBulgu.optional(), bolum: zKisa(80).optional(), baslik: zKisa(200).optional(), ayrinti: zAciklama.optional(), not: zNote }).strict(),
+  bulgu_cozuldu: z.object({ bulgu: zBulgu, cozuldu: z.boolean(), not: zNote }).strict(),
+  kontrol_maddesi_yanitla: z
+    .object({
+      madde: zMadde.describe("Maddenin adı"),
+      liste: zListe.optional().describe("Aynı madde birden çok listedeyse listenin adı"),
+      durum: z.enum(["tamam", "sorun"]).optional().describe("Tamam / Sorun var maddesinde"),
+      deger: zOlcum.optional().describe("Ölçüm maddesinde kullanıcının söylediği değer"),
+      aciklama: zKisa(300).optional().describe("Sorunun ya da aralık dışı ölçümün notu; kısa not maddesinde yazılacak not"),
+      sube: zSube,
+      not: zNote,
+    })
+    .strict(),
+  kontrol_listesi_ac: z.object({ ad: zListe, acilis: zSaat, bitis: zSaat, ...LISTE_ALANLARI, not: zNote }).strict(),
+  kontrol_listesi_duzenle: z.object({ liste: zListe, ad: zListe.optional(), acilis: zSaat.optional(), bitis: zSaat.optional(), ...LISTE_ALANLARI, not: zNote }).strict(),
+  kontrol_listesi_etkinlik: z.object({ liste: zListe, etkin: z.boolean(), not: zNote }).strict(),
+  kontrol_maddesi_kaydet: z.object({ liste: zListe, madde: zMadde.optional(), ad: zMadde.optional(), ...MADDE_ALANLARI, not: zNote }).strict(),
+  kontrol_maddesi_tasi: z.object({ liste: zListe, madde: zMadde, yon: z.enum(["yukari", "asagi"]), not: zNote }).strict(),
+  kontrol_maddesi_geri_ekle: z.object({ liste: zListe, madde: zMadde, not: zNote }).strict(),
+  karaoke_sayaci_baslat: z.object({ sure: z.number().int().min(5).max(720), kisi: z.number().int().min(1).max(100).optional(), etiket: zKisa(60).optional(), not: zNote }).strict(),
+  karaoke_uzat: z.object({ sure: z.number().int().min(5).max(240), saat: zSaat.optional(), not: zNote }).strict(),
+  karaoke_bitir: z.object({ saat: zSaat.optional(), not: zNote }).strict(),
+  hatirlaticim_kaydet: z.object({ hatirlatici: zKisisel.optional(), ...HATIRLATICIM, not: zNote }).strict(),
+  hatirlaticim_tamamla: z.object({ hatirlatici: zKisisel, not: zNote }).strict(),
+  hatirlaticim_ertele: z.object({ hatirlatici: zKisisel, kadar: z.enum(["saat", "gun"]), not: zNote }).strict(),
   hammadde_ac: z
     .object({
       ad: zName("Hammadde adı").max(120),
@@ -485,7 +549,7 @@ export const OP_INPUTS = {
     .object({ kanal: z.enum(CHANNEL_KEYS), ay: zMonth, tutar: zArti.max(10_000_000, "Tutar çok büyük").optional(), gun: zDay.optional(), satis: zEkstre.optional(), aciklama: zKisa(200).optional(), not: zNote })
     .strict(),
   gelir_gider_hucresi: z.object({ ay: zMonth, satir: zSatir, tutar: zMoney("Tutar").min(0, "Eksi tutar kartla yazılmaz; Gelir-gider'den yazılır"), aciklama: zKisa(500).optional(), not: zNote }).strict(),
-  ay_notu: z.object({ ay: zMonth, aciklama: zAciklama, sube: zSube, not: zNote }).strict(),
+  ay_notu: z.object({ ay: zMonth, aciklama: zAciklama, yerine: zYerine, sube: zSube, not: zNote }).strict(),
   sabit_gider_kaydet: z
     .object({
       kayit: zKayit.optional(),
@@ -745,7 +809,7 @@ export const OP_SPECS: readonly OpSpec[] = [
   { name: "nakit_tahmin_kalemi", label: "Nakit planı kartı", title: "Tahmin kalemini nakit planına kat ya da çıkar", description: "Nakit planının tahminlerinden birini açar ya da kapatır." },
   { name: "hakedis_ay_kaydi", label: "Hakediş kartı", title: "Kanalın aylık hakedişini kaydet", description: "Yemek kartının ya da platformun o ayki hakedişini, ekstre satışını ya da notunu yazar." },
   { name: "gelir_gider_hucresi", label: "Gelir-gider kartı", title: "Gelir-gider'e elle tutar yaz", description: "Gelir-gider'in elle yazılan bir satırına o ayın tutarını yazar." },
-  { name: "ay_notu", label: "Ay notu kartı", title: "Ayın notunu yaz", description: "Şubenin o ayki notunu yazar; eski notun yerine geçer." },
+  { name: "ay_notu", label: "Ay notu kartı", title: "Ayın notunu yaz", description: "Şubenin o ayki notunu yazar; not doluysa sonuna ekler." },
   { name: "sabit_gider_kaydet", label: "Sabit gider kartı", title: "Sabit gider ekle ya da değiştir", description: "Yeni sabit gider açar ya da var olanın tutarını ve bilgilerini bir aydan itibaren değiştirir." },
   { name: "sabit_gider_bitir", label: "Sabit gider kartı", title: "Sabit giderin bitiş ayını yaz", description: "Sabit giderin sayılacağı son ayı yazar ya da bitişini kaldırır." },
   { name: "yatirim_kaydi", label: "Yatırım kartı", title: "Tek seferlik yatırımı kaydet", description: "Yeni yatırım yazar ya da var olanı düzeltir." },
@@ -755,6 +819,29 @@ export const OP_SPECS: readonly OpSpec[] = [
     title: "Gitmeyen kasa raporu e-postasını yeniden gönder",
     description: "Bir şubenin o günkü kasa raporunun gönderilemeyen e-postasını kayıtlı alıcılara yeniden gönderir.",
   },
+  { name: "faturanin_geldigi_sube", label: "Faturanın şubesi kartı", title: "Faturanın şubesini seç", description: "Tek faturanın hangi şubeye (ya da işletme geneline) sayılacağını yazar; tutarı değişmez." },
+  { name: "kritik_stok_esigi", label: "Kritik eşik kartı", title: "Malzemenin kritik stok eşiğini yaz", description: "Malzemenin bir şubede uyarı verilecek en az miktarını yazar." },
+  { name: "alim_yok_isaretle", label: "Alım yok kartı", title: "O ay hiç alınmayan malzemeye 'Alım yok (0)' yaz", description: "İki ayı da sayılmış, alımı girilmemiş malzemenin o ayki alımını 0 yazar." },
+  { name: "bulgu_yaz", label: "Bulgu kartı", title: "Tutarlılık bulgusu ekle ya da düzenle", description: "Tutarlılık'ın Bulgular ve yapılacaklar listesine not yazar." },
+  { name: "bulgu_cozuldu", label: "Bulgu kartı", title: "Bulguyu çözüldü işaretle ya da yeniden aç", description: "Tutarlılık bulgusunun durumunu değiştirir." },
+  {
+    name: "kontrol_maddesi_yanitla",
+    label: "Kontrol maddesi kartı",
+    title: "Bugünün kontrol listesinde bir maddeyi yanıtla",
+    description: "Bugünün kontrol listesindeki TEK maddeyi yanıtlar. Yalnız kullanıcı o maddeye baktığını ya da ölçtüğünü kendisi söylerse; durum ve değer uydurulmaz, liste topluca işaretlenmez. Fotoğraflı madde ekrandan.",
+  },
+  { name: "kontrol_listesi_ac", label: "Kontrol listesi kartı", title: "Yeni kontrol listesi aç", description: "Maddesiz yeni bir kontrol listesi açar." },
+  { name: "kontrol_listesi_duzenle", label: "Kontrol listesi kartı", title: "Kontrol listesini düzenle", description: "Listenin adını, saatini, günlerini, şubesini ya da personel iznini değiştirir." },
+  { name: "kontrol_listesi_etkinlik", label: "Kontrol listesi kartı", title: "Kontrol listesini aç ya da kapat", description: "Listeyi etkinleştirir ya da kapatır; kayıtları kalır." },
+  { name: "kontrol_maddesi_kaydet", label: "Liste maddesi kartı", title: "Listeye madde ekle ya da maddeyi düzenle", description: "Kontrol listesinin tek maddesini ekler ya da değiştirir." },
+  { name: "kontrol_maddesi_tasi", label: "Liste maddesi kartı", title: "Maddeyi bir sıra taşı", description: "Maddeyi kendi bölümünde bir sıra yukarı ya da aşağı alır." },
+  { name: "kontrol_maddesi_geri_ekle", label: "Liste maddesi kartı", title: "Kaldırılmış maddeyi geri ekle", description: "Kaldırılmış maddeyi listenin sonuna geri ekler." },
+  { name: "karaoke_sayaci_baslat", label: "Karaoke kartı", title: "Karaoke sayacı başlat", description: "Rezervasyonsuz grup için sayacı şimdi başlatır." },
+  { name: "karaoke_uzat", label: "Karaoke kartı", title: "Karaoke oturumunu uzat", description: "Süren oturuma süre ekler; geri kısaltılamaz." },
+  { name: "karaoke_bitir", label: "Karaoke kartı", title: "Karaoke oturumunu bitir", description: "Süren ya da süresi dolan oturumu bitirir." },
+  { name: "hatirlaticim_kaydet", label: "Kişisel hatırlatıcı kartı", title: "Kişisel hatırlatıcı kur ya da düzenle", description: "Kullanıcının kendi hatırlatıcısını kurar ya da değiştirir." },
+  { name: "hatirlaticim_tamamla", label: "Kişisel hatırlatıcı kartı", title: "Kişisel hatırlatıcıyı tamamla", description: "Tekrarlıysa sıradaki güne geçer, değilse kapanır." },
+  { name: "hatirlaticim_ertele", label: "Kişisel hatırlatıcı kartı", title: "Kişisel hatırlatıcıyı ertele", description: "Bir saat ya da ertesi güne erteler." },
 ];
 
 export const OP_NAMES = OP_SPECS.map((s) => s.name);
@@ -794,23 +881,24 @@ export const OP_GRUPLARI = {
     isler: { ertele: "hatirlatici_ertele", kapat: "hatirlatici_kapat" },
   },
   fatura_islemi: {
-    title: "Faturanın vadesi, kategorisi ya da kontrolü",
+    title: "Faturanın vadesi, kategorisi, şubesi ya da kontrolü",
     label: "Fatura kartı",
     description:
-      "Var olan tek faturanın vadesini erteler ya da yazar, kategorisini değiştirir ya da kontrol edildi yapar. Birden çok fatura uyarsa numarasını, gününü ya da tutarını ver. Ödendi için fatura_odendi; vadeyi kaldırmak ve toplu değişiklik ekrandan.",
+      "Var olan tek faturanın vadesini erteler ya da yazar, kategorisini ya da şubesini değiştirir ya da kontrol edildi yapar. Birden çok fatura uyarsa numarasını, gününü ya da tutarını ver. Ödendi için fatura_odendi; vadeyi kaldırmak ve toplu değişiklik ekrandan.",
     input: z
       .object({
         is: z
-          .enum(["vade_ertele", "vade_ayarla", "kategori", "kontrol_edildi"])
-          .describe("vade_ertele: sure ile; vade_ayarla: vade ile (ikisi de yalnız ödenmemiş fatura); kategori: kategori ile; kontrol_edildi: kontrol bekleyen faturanın kategorisi doğru"),
+          .enum(["vade_ertele", "vade_ayarla", "kategori", "sube", "kontrol_edildi"])
+          .describe("vade_ertele: sure ile; vade_ayarla: vade ile (ikisi de yalnız ödenmemiş fatura); kategori: kategori ile; sube: sube ile; kontrol_edildi: kontrol bekleyen faturanın kategorisi doğru"),
         ...FATURA_BUL,
         sure: zSure.optional(),
         vade: zVade.optional(),
         kategori: zFaturaKategorisi.optional(),
+        sube: zFaturaSubesi.optional(),
         not: zNote,
       })
       .strict(),
-    isler: { vade_ertele: "fatura_vadesi_ertele", vade_ayarla: "fatura_vadesi_ayarla", kategori: "fatura_kategorisi", kontrol_edildi: "fatura_kontrol_edildi" },
+    isler: { vade_ertele: "fatura_vadesi_ertele", vade_ayarla: "fatura_vadesi_ayarla", kategori: "fatura_kategorisi", sube: "faturanin_geldigi_sube", kontrol_edildi: "fatura_kontrol_edildi" },
   },
   kasa_satiri_islemi: {
     title: "Faturası beklenen kasadan alım",
@@ -865,21 +953,101 @@ export const OP_GRUPLARI = {
     isler: { kapali_tut: "urun_kapali_tut", zam_uyarisini_kapat: "zam_uyarisini_kapat" },
   },
   hammadde_islemi: {
-    title: "Hammaddenin işareti ya da bilgileri",
+    title: "Hammaddenin işareti, bilgileri, kritik eşiği ya da alım yok",
     label: "Hammadde kartı",
     description:
-      "Var olan tek hammaddenin tahmini işaretini, aktifliğini ya da yazılı bilgilerini değiştirir. Fiyat için hammadde_fiyati_degistir; birim, paket içeriği, sayım birimi ve silmek ekrandan.",
+      "Var olan tek hammaddenin tahmini işaretini, aktifliğini, yazılı bilgilerini ya da şubedeki kritik stok eşiğini değiştirir; o ay hiç alınmadıysa 'Alım yok (0)' yazar. Fiyat için hammadde_fiyati_degistir; birim, paket içeriği, sayım birimi ve silmek ekrandan.",
     input: z
       .object({
-        is: z.enum(["tahmini", "aktiflik", "bilgi"]).describe("tahmini: tahmini ile; aktiflik: aktif ile; bilgi: değişecek alanlarla"),
+        is: z
+          .enum(["tahmini", "aktiflik", "bilgi", "kritik_esik", "alim_yok"])
+          .describe("tahmini: tahmini ile; aktiflik: aktif ile; bilgi: değişecek alanlarla; kritik_esik: esik ve sube ile; alim_yok: ay ile (kullanıcı o ay hiç alınmadığını söylediyse)"),
         hammadde: zHammadde,
         tahmini: z.boolean().optional(),
         aktif: z.boolean().optional(),
         ...HAMMADDE_BILGI,
+        esik: zStokEsigi.optional().describe("Malzemenin sayım biriminde (stok_tahmini'ndeki birim)"),
+        sube: zKisa(40).optional().describe("Yalnız kritik_esik; verilmezse seçili şube"),
+        ay: zMonth.optional(),
         not: zNote,
       })
       .strict(),
-    isler: { tahmini: "hammadde_tahmini", aktiflik: "hammadde_aktiflik", bilgi: "hammadde_bilgisi_duzenle" },
+    isler: { tahmini: "hammadde_tahmini", aktiflik: "hammadde_aktiflik", bilgi: "hammadde_bilgisi_duzenle", kritik_esik: "kritik_stok_esigi", alim_yok: "alim_yok_isaretle" },
+  },
+  bulgu_islemi: {
+    title: "Tutarlılık bulgusu",
+    label: "Bulgu kartı",
+    description: "Tutarlılık › Bulgular ve yapılacaklar'a kullanıcının söylediği notu ekler, var olanı düzeltir, çözüldü işaretler ya da yeniden açar. Silmek ekrandan.",
+    input: z
+      .object({
+        is: z.enum(["yaz", "durum"]).describe("yaz: yeni (baslik gerekir) ya da bulgu verilirse düzeltme; durum: bulgu ve cozuldu ile"),
+        bulgu: zBulgu.optional().describe("Var olanın başlığı; yenide verme"),
+        bolum: zKisa(80).optional().describe("Bölüm (ör. Kasa, Stok)"),
+        baslik: zKisa(200).optional(),
+        ayrinti: zAciklama.optional(),
+        cozuldu: z.boolean().optional().describe("true: çözüldü, false: yeniden aç"),
+        not: zNote,
+      })
+      .strict(),
+    isler: { yaz: "bulgu_yaz", durum: "bulgu_cozuldu" },
+  },
+  kontrol_listesi_islemi: {
+    title: "Kontrol listesini ya da maddesini düzenle",
+    label: "Kontrol listesi kartı",
+    description:
+      "Kontrol listelerinin kendisini düzenler: yeni liste, listenin bilgileri, açık / kapalı, tek madde ekleme ya da değiştirme, sıra, kaldırılmış maddeyi geri ekleme. Bugünün maddesini işaretlemek kontrol_maddesi_yanitla; madde kaldırmak ve liste silmek ekrandan.",
+    input: z
+      .object({
+        is: z
+          .enum(["ac", "duzenle", "etkinlik", "madde", "tasi", "geri_ekle"])
+          .describe("ac: ad, acilis, bitis ile; duzenle: değişen alanlarla; etkinlik: etkin ile; madde: yeni (ad ile) ya da madde verilirse düzeltme; tasi: madde, yon ile; geri_ekle: madde ile"),
+        liste: zListe.optional().describe("Listenin adı; yalnız ac'da verme"),
+        ad: zMadde.optional().describe("Yeni ad"),
+        acilis: zSaat.optional(),
+        bitis: zSaat.optional(),
+        ...LISTE_ALANLARI,
+        gunler: zGunler.optional().describe("1 Pazartesi … 7 Pazar"),
+        personel: z.boolean().optional().describe("Personel doldurabilir mi"),
+        sube: zKisa(40).optional().describe("Şube adı ya da 'bütün şubeler'"),
+        etkin: z.boolean().optional(),
+        madde: zMadde.optional().describe("Var olan maddenin adı"),
+        yon: z.enum(["yukari", "asagi"]).optional(),
+        ...MADDE_ALANLARI,
+        not: zNote,
+      })
+      .strict(),
+    isler: { ac: "kontrol_listesi_ac", duzenle: "kontrol_listesi_duzenle", etkinlik: "kontrol_listesi_etkinlik", madde: "kontrol_maddesi_kaydet", tasi: "kontrol_maddesi_tasi", geri_ekle: "kontrol_maddesi_geri_ekle" },
+  },
+  karaoke_islemi: {
+    title: "Karaoke sayacı",
+    label: "Karaoke kartı",
+    description: "Rezervasyonsuz grup için karaoke sayacını şimdi başlatır, süren oturumu uzatır ya da bitirir. Rezervasyon, iptal ve gelmedi ekrandan.",
+    input: z
+      .object({
+        is: z.enum(["baslat", "uzat", "bitir"]).describe("baslat ve uzat: sure ile"),
+        sure: z.number().int().min(5).max(720).optional().describe("Dakika"),
+        kisi: z.number().int().min(1).max(100).optional(),
+        etiket: zKisa(60).optional(),
+        saat: zSaat.optional().describe("Birden çok oturum sürüyorsa başlangıç saati"),
+        not: zNote,
+      })
+      .strict(),
+    isler: { baslat: "karaoke_sayaci_baslat", uzat: "karaoke_uzat", bitir: "karaoke_bitir" },
+  },
+  hatirlaticim_islemi: {
+    title: "Kişisel hatırlatıcı",
+    label: "Kişisel hatırlatıcı kartı",
+    description: "Kullanıcının YALNIZ kendi kişisel hatırlatıcısını (Hatırlatıcılarım) kurar, düzenler, tamamlar ya da erteler. Ödeme hatırlatıcısı değildir; başkasına kurmak ve silmek ekrandan.",
+    input: z
+      .object({
+        is: z.enum(["kaydet", "tamamla", "ertele"]).describe("kaydet: yeni (baslik ve tarih ile) ya da hatirlatici verilirse değişen alanlarla; ertele: kadar ile"),
+        hatirlatici: zKisisel.optional().describe("Var olanın başlığı; yenide verme"),
+        ...HATIRLATICIM,
+        kadar: z.enum(["saat", "gun"]).optional(),
+        not: zNote,
+      })
+      .strict(),
+    isler: { kaydet: "hatirlaticim_kaydet", tamamla: "hatirlaticim_tamamla", ertele: "hatirlaticim_ertele" },
   },
   fiyat_onerisi_islemi: {
     title: "Faturadan gelen fiyat önerisi",
@@ -928,6 +1096,7 @@ export const OP_GRUPLARI = {
         gun: zDay.optional().describe("Hakedişin geldiği gün"),
         satis: zEkstre.optional().describe("Kanalın ekstresindeki satış"),
         aciklama: zAciklama.optional(),
+        yerine: zYerine,
         sube: zSube.describe("Yalnız not; verilmezse seçili şube"),
         not: zNote,
       })

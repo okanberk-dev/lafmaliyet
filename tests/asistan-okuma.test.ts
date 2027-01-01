@@ -742,6 +742,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     // İşletme okumaları (0.169.0): sayfaların okuyucuları, yalnız okur
     "@/server/ai/assistant/isletme-tools": ["IsletmeToolDeps", "komisyonOkumasi"],
     // İçgörü cümlesine giren ürün ve şube adını temizler (saf metin işlevi)
+    "@/lib/kisiye-bagli-tutar": ["kisiTutarsizOlgular", "kisiTutarsizSatir", "kisiTutarsizZil", "zilHatirlaticisi"],
     "@/lib/mcp/oauth": ["cleanName"],
     "@/lib/branch-features": ["featureInScope", "kapsamSubeTipi"],
     "@/lib/sube-tipi": ["ekranTipteAcik"],
@@ -749,6 +750,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/yabanci-rapor": ["yabanciParada"],
     "@/server/data/commission": ["loadCommissionReports"],
     "@/server/data/cash-reports": ["tillRows"],
+    "@/server/data/kisiye-bagli-hatirlatici": ["kisiyeBagliKayitlar"],
     "@/server/data/kiyas": ["loadKiyas"],
     "@/server/data/dataset": ["loadModel"],
     "@/server/data/icgoruler": ["loadIcgoruler"],

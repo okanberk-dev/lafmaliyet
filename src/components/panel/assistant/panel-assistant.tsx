@@ -16,7 +16,7 @@ import { splitFollowups } from "@/lib/assistant/followups";
 import { fromStored, loadHistory, newConversationId, removeConversation, saveHistory, upsertConversation, type Conversation, type KeyValueStore } from "@/lib/assistant/history";
 import { markdownToPlain } from "@/lib/assistant/markdown";
 import { pageFromLocation, suggestionsFor } from "@/lib/assistant/page-context";
-import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, sohbetTemizMi, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
+import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, sohbetTemizMi, takipIletisi, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
 import { receiptChipStale, receiptChipText } from "@/lib/assistant/receipt";
 import { answerAnnouncement, failReply, onReplyEvent, restoreMessages, stopReply } from "@/lib/assistant/reply";
@@ -355,7 +355,7 @@ export function PanelAssistant({
   }, [open, sheet, close]);
 
   // Yeni metin gelince sona kaydır (kullanıcı yukarıda okumuyorsa). Boş sohbet (karşılama ve öneriler) baştan görünür.
-  // Kendiliğinden uygulanan kart boyundan uzun eklenir: kart gelmeden sondaysa sonucu ve Geri al'ı da görünsün (sonaRef)
+  // Kart boyundan uzun eklenir: geldiğinde düğmeleri, kendiliğinden uygulanıyorsa sonucu ve Geri al'ı da görünsün (sonaRef)
   const sonaRef = useRef(false);
   const sonda = () => {
     const el = listRef.current;
@@ -443,9 +443,10 @@ export function PanelAssistant({
 
   /**
    * Soruyu gönderir. `base`: soruların ekleneceği konuşma (Yeniden sor'da son soru ve yanıtı çıkmış hâli; geçmiş de
-   * ondan kurulur: aynı soru iki kez gitmez). `opts.deep`: anahtar yerine bu (Yeniden sor, sorunun kendi seçimi)
+   * ondan kurulur: aynı soru iki kez gitmez). `opts.deep`: anahtar yerine bu (Yeniden sor, sorunun kendi seçimi).
+   * `opts.takip`: iletiyi kişi yazmadı, asistanın önerisine bastı
    */
-  const send = async (text: string, base: ChatMessage[] = messages, opts: { deep?: boolean } = {}) => {
+  const send = async (text: string, base: ChatMessage[] = messages, opts: { deep?: boolean; takip?: boolean } = {}) => {
     // Fiş eklenmişse soru yazılmadan da gider ("Bu fişi kaydet."); fiş her soruyla gider (kaldırılana ya da kartı yapılana dek)
     const attached = receiptRef.current;
     const question = text.trim() || (attached ? sohbetMetin(dil).fis.varsayilanSoru : "");
@@ -453,7 +454,8 @@ export function PanelAssistant({
     const history = historyForRequest(base);
     // Derin analiz yalnız bu soru için (yanlışlıkla iki kat hak harcanmasın); hak yetmiyorsa olağan soru gider
     const asDeep = (opts.deep ?? deep) && deepAllowed;
-    setMessages([...base, { role: "user", text: question, ...(asDeep ? { deep: true } : {}), ...(attached ? { photoId: attached.id } : {}) }, { role: "assistant", text: "" }]);
+    const takip = takipIletisi(base, opts.takip === true) ? ({ takip: true } as const) : {};
+    setMessages([...base, { role: "user", text: question, ...takip, ...(asDeep ? { deep: true } : {}), ...(attached ? { photoId: attached.id } : {}) }, { role: "assistant", text: "" }]);
     setInput("");
     setDeep(false);
     busyRef.current = true;
@@ -485,11 +487,11 @@ export function PanelAssistant({
       }
       else if (e.type === "card") {
         asked = undefined;
+        sonaRef.current = true;
         if (e.card.sinif === "hemen") {
           setAnnounce(m.duyuru.kartUygulaniyor);
-          const takip = sonda();
           const isle = (next: OpCardState) => {
-            sonaRef.current = takip;
+            sonaRef.current ||= sonda();
             patchCard(next);
           };
           void kendiligindenUygula(e.card, isle, dil).then((x) => {
@@ -526,6 +528,8 @@ export function PanelAssistant({
           ...(asDeep ? { deep: true } : {}),
           // Önceki yanıtlarda dış metin okunmadı: söylenen küçük iş sorulmadan yapılabilir (dis-metin.ts)
           ...(history.length && sohbetTemizMi(base) ? { gecmisTemiz: true } : {}),
+          // Asistanın önerdiği cümle: hiçbir iş sorulmadan yapılmaz
+          ...takip,
           ...(attached ? { photo: { id: attached.id } } : {}),
         }),
         signal: controller.signal,
@@ -577,7 +581,7 @@ export function PanelAssistant({
   const retry = () => {
     const at = messages.findLastIndex((x) => x.role === "user");
     if (at < 0 || busy) return;
-    void send(messages[at].text, messages.slice(0, at), { deep: messages[at].deep === true });
+    void send(messages[at].text, messages.slice(0, at), { deep: messages[at].deep === true, takip: messages[at].takip === true });
   };
 
   /** Kopyala: yanıtın düz metni panoya (bağlantının yalnız etiketi, işaretsiz) */
@@ -636,8 +640,8 @@ export function PanelAssistant({
    * Çipten (öneri, takip) soru: çip kaybolur, odak boşa (body) düşmesin. Masaüstünde yazı alanına; telefonda konuşma
    * listesine (klavye açılmasın, ekran okuyucu yanıtın yerinde kalsın)
    */
-  const sendChip = (q: string) => {
-    void send(q);
+  const sendChip = (q: string, takip = false) => {
+    void send(q, messages, { takip });
     requestAnimationFrame(() => (sheet ? listRef.current : inputRef.current)?.focus({ preventScroll: true }));
   };
 
@@ -731,7 +735,7 @@ export function PanelAssistant({
               <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-[15px] leading-5 font-semibold focus:outline-none max-lg:text-[17px] max-lg:leading-6">
                 {m.ad}
               </h2>
-              <p className="truncate text-[12px] leading-4 text-ink-mute max-lg:hidden">{m.altAd}</p>
+              <p className="text-[12px] leading-4 text-ink-mute max-lg:hidden">{m.altAd}</p>
             </div>
             {sekme === "claude" ? (
             <button
@@ -836,7 +840,7 @@ export function PanelAssistant({
                           <button
                             key={s}
                             type="button"
-                            onClick={() => sendChip(s)}
+                            onClick={() => sendChip(s, true)}
                             disabled={busy}
                             className="min-h-9 cursor-pointer rounded-full bg-panel px-3 py-1.5 text-left text-[13px] leading-5 text-ink-soft ring-1 ring-line hover:text-ink focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50 max-lg:min-h-11 max-lg:px-4 max-lg:text-[15px] max-lg:ring-0 pointer-coarse:min-h-11"
                           >
@@ -912,8 +916,8 @@ export function PanelAssistant({
                   ) : null}
                   {/* İşlemin seçenekli sorusu ve takip önerileri yalnız son yanıtın altında */}
                       {i === messages.length - 1 && !busy && x.question ? <QuestionChips question={x.question} onPick={sendChip} disabled={blocked} /> : null}
-                      {i === messages.length - 1 && !busy && x.followups?.length ? <FollowupChips items={x.followups} onPick={sendChip} disabled={blocked} /> : null}
-                      {x.note ? <p className={cn("text-[12.5px] leading-5 max-lg:text-[14px] max-lg:leading-6", x.failed ? "text-warn-ink dark:text-brass-300" : "text-ink-mute")}>{x.note}</p> : null}
+                      {i === messages.length - 1 && !busy && x.followups?.length ? <FollowupChips items={x.followups} onPick={(q) => sendChip(q, true)} disabled={blocked} /> : null}
+                      {x.note ? <p className={cn("text-[12.5px] leading-5 max-lg:text-[14px] max-lg:leading-6", x.failed ? "text-warn-ink" : "text-ink-mute")}>{x.note}</p> : null}
                     </div>
                   ),
                 )}
@@ -947,7 +951,7 @@ export function PanelAssistant({
               <p className="mb-2 rounded-xl bg-panel px-3 py-2 text-[13px] leading-5 text-ink-soft max-lg:text-[15px] max-lg:leading-6">{gate?.message ?? m.kapi.kapali}</p>
             ) : null}
             {voiceNote ? (
-              <p className="mb-1.5 px-1 text-[13px] leading-5 text-warn-ink max-lg:text-[14px] dark:text-brass-300" role="status">
+              <p className="mb-1.5 px-1 text-[13px] leading-5 text-warn-ink max-lg:text-[14px]" role="status">
                 {voiceNote}
               </p>
             ) : null}

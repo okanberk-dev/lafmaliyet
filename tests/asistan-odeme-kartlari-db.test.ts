@@ -25,6 +25,7 @@ import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
+import { isPanelAssistantVia } from "../src/lib/activity-via";
 import * as s from "../src/server/db/schema";
 import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
@@ -585,7 +586,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       const degisen = (Object.keys(o) as (keyof Tablolar)[]).filter((k) => JSON.stringify(o[k]) !== JSON.stringify(y[k]));
       assert.equal(degisen.length, 1, degisen.join());
       const satirlar = await gecmis();
-      assert.deepEqual(satirlar.map((l) => [l.action, l.via, l.userName]), v.gecmis.map((a) => [a, "asistan", ali.name]));
+      assert.deepEqual(satirlar.map((l) => [l.action, l.via, l.userName]), v.gecmis.map((a) => [a, tabloSinifi(kart.tool) === "ikiKez" ? "asistan:iki-onay" : "asistan:bir-onay", ali.name]));
 
       // İkinci onay hiçbir şey yazmaz
       assert.equal((await onayla(kart)).status, "refused");
@@ -690,7 +691,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       for (const kim of [mert, ayse]) assert.equal((await confirm.confirmOp(kim as never, kart.id)).status, "refused");
       // Kart açıkken rolü müdüre inen kişi
       me = { ...ali, role: "manager", branchId: "tuzla" };
-      assert.equal((await onayla(kart)).status, "failed");
+      assert.equal((await onayla(kart)).status, "refused");
       assert.deepEqual(await tablolar(), once);
       // Şubelerle sınırlı yönetici (asistan ona zaten kapalı): eylemin kendi kapısı da reddeder
       me = { ...ali, subeKapsami: ["marina"], anaIsletme: false };
@@ -721,9 +722,10 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await hatirlatici();
     assert.match((await acilmaz("fatura_islemi", { is: "sil", tedarikci: "Kuzey Süt" })).message, /“is” gerekli/);
     assert.match((await acilmaz("hatirlatici_islemi", { is: "kapat", hatirlatici: "Yazılım ücreti", sure: "ay" })).message, /“sure” bu işte kullanılmaz/);
-    // Bu dosyanın gruplarında kartı denenmeyen iş kalmaz (tedarikçi hesabınınkiler asistan-cari-kartlari-db'de)
+    // Bu dosyanın gruplarında kartı denenmeyen iş kalmaz (tedarikçi hesabınınkiler asistan-cari-kartlari-db'de, faturanın
+    // şubesi asistan-stok-kartlari-db'de)
     const gruplar = new Set<string>(ADLAR.flatMap((a) => vaka(a).arac?.[0] ?? []));
-    const isler = Object.entries(OP_GRUPLARI).flatMap(([ad, g]) => (gruplar.has(ad) ? Object.values(g.isler) : [])).filter((ad) => ad !== "kasa_satiri_ayri_tut");
+    const isler = Object.entries(OP_GRUPLARI).flatMap(([ad, g]) => (gruplar.has(ad) ? Object.values(g.isler) : [])).filter((ad) => ad !== "kasa_satiri_ayri_tut" && ad !== "faturanin_geldigi_sube");
     assert.equal(isler.length, ADLAR.filter((a) => vaka(a).arac).length);
   });
 
@@ -1303,12 +1305,16 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     ["türü diğer, adı personelin", { title: "Selin'in payı", kind: "diger" }],
     ["bağlı gider personel bölümünde", { title: "Dış hizmet", kind: "odeme" }],
     ["bağlı gider personel grubunda, türü fatura", { title: "Danışman", kind: "fatura" }],
+    ["türü fatura, adı açıkça avans", { title: "Derya avansı", kind: "fatura" }],
   ];
   const KISIYE_BAGLI_DEGIL: typeof KISIYE_BAGLI = [
     ["muhtasar (türü vergi)", { title: "Muhtasar ve SGK", kind: "vergi" }],
     ["muhtasar (türü ödeme)", { title: "Muhtasar ve SGK", kind: "odeme" }],
     ["kira", { title: "Depo kirası", kind: "kira" }],
     ["ödeme", { title: "Güvenlik", kind: "odeme" }],
+    // Hizmetin ücreti; "Muhasebe" adlı hesap da kişi adı değildir
+    ["hizmetin ücreti", { title: "Ortak muhasebe ücreti", kind: "odeme" }],
+    ["hizmetin ücreti (türü fatura)", { title: "Muhasebe ücreti", kind: "fatura" }],
   ];
   async function kisiyeBagliKur() {
     await db.delete(s.staff);
@@ -1358,6 +1364,44 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await db.delete(s.reminders);
     await hatirlatici({ title: "Barista", kind: "maas", amount: null });
     for (const [arac, girdi] of HATIRLATICI_KARTLARI.filter(([a]) => a !== "hatirlatici_duzenle")) assert.match(giden(await ac(arac, { hatirlatici: "Barista", ...girdi })), /"Tutar: Yok"/, arac);
+  });
+
+  test("ödemeler okuması (Claude bağlantısı ve panel asistanı): kişiye bağlı hatırlatıcının tutarı ne satırda ne toplamda; ötekilerinki aynen", async () => {
+    const { TOOLS } = await import("../src/server/mcp/tools");
+    const oku = async () => {
+      const arac = TOOLS.find((t) => t.name === "odemeler")!;
+      return (await arac.run(arac.inputSchema.parse({ sube: "tuzla", nakitPlani: true }) as never, { base: "https://panel.test", now: new Date(NOW) })) as unknown as { kalemler: { baslik: string; tutar: number | null; tutarPanelde?: true }[]; ozet: Record<string, { adet: number; toplam: number }>; hesap: string[] };
+    };
+    for (const [ad, x] of KISIYE_BAGLI) {
+      await temizle();
+      await kisiyeBagliKur();
+      await hatirlatici({ amount: 28_437, ...x });
+      await hatirlatici({ title: "Depo kirası", kind: "kira", amount: 1_000 });
+      const r = await oku();
+      assert.doesNotMatch(JSON.stringify([r.kalemler, r.ozet, r.hesap]), /28\.?437|29\.?437/, ad);
+      assert.deepEqual(r.kalemler.map((k) => [k.baslik, k.tutar, k.tutarPanelde]).sort(), [["Depo kirası", 1_000, undefined], [x.title, null, true]].sort(), ad);
+      assert.deepEqual(r.ozet["45gun"], { adet: 2, toplam: 1_000 }, ad);
+    }
+    for (const [ad, x] of KISIYE_BAGLI_DEGIL) {
+      await temizle();
+      await kisiyeBagliKur();
+      await hatirlatici({ amount: 28_437, ...x });
+      const r = await oku();
+      assert.deepEqual(r.kalemler.map((k) => [k.tutar, k.tutarPanelde]), [[28_437, undefined]], ad);
+      assert.equal(r.ozet["45gun"].toplam, 28_437, ad);
+    }
+    // Panelde kaydı olmayan kişi ve hizmeti yapan kişi: kuşkulu ad gizlenir
+    for (const title of ["Derya Hanım ücreti", "Muhasebeci ücreti", "Selin yazılım ücreti"]) {
+      await temizle();
+      await kisiyeBagliKur();
+      await hatirlatici({ amount: 28_437, title, kind: "odeme" });
+      assert.equal((await oku()).kalemler[0].tutar, null, title);
+    }
+    // Türü fatura: adı açıkça kişi ödemesiyse gizlenir; personelin adaşı, tedarikçi ve hizmet faturası değil
+    const { kisiyeBagliHatirlaticilar } = await import("../src/server/data/kisiye-bagli-hatirlatici");
+    const fatura = async (title: string) => (await kisiyeBagliHatirlaticilar([{ title, kind: "fatura" as const, branchId: null }])).length > 0;
+    for (const title of ["Zeynep maaşı", "Ekim ücretleri", "Ali telefon avansı", "Ekim bordrosu", "Derya haftalığı", "October wages", "Ekim huzur hakkı", "Yönetim huzur hakları", "Ali tazminatı"]) assert.equal(await fatura(title), true, title);
+    for (const title of ["Selin Tekstil", "Avansas", "Elektrik ücreti", "Personel yemeği", "Yazılım ücreti", "Aylık bakım", "Huzur Apartmanı aidatı", "Huzur Hakan Ticaret", "İşyeri sigorta primi"]) assert.equal(await fatura(title), false, title);
   });
 
   test("kişiye bağlı olmayan hatırlatıcının (muhtasar, kira, başka şubenin personel kaleminin adaşı) tutarı modele yine gider", async () => {
@@ -1581,6 +1625,10 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     assert.match((await uyarilari("hatirlatici_ertele", { hatirlatici: "Depo kirası", sure: "hafta" })).join(" | "), /“Depo kirası” sabit giderini izliyordu/);
     await db.delete(s.fixedExpenseVersions);
     assert.deepEqual(await uyarilari("hatirlatici_ertele", { hatirlatici: "Depo kirası", sure: "hafta" }), []);
+    // Kendi şubesinin gideri bitti: süren işletme geneli gideri izler
+    await db.update(s.fixedExpenses).set({ amount: 5_000, endMonth: "2026-10" });
+    await db.insert(s.fixedExpenses).values({ name: "Depo kirası", section: "kira", amount: 1_000, vatRate: 0.2, branchId: null });
+    assert.match((await uyarilari("hatirlatici_duzenle", { hatirlatici: "Depo kirası", tutar: 900 })).join(" | "), /“Depo kirası” sabit giderini izliyordu/);
   });
 
   test("süre sınırları: kapatılan ödeme yedi gün içindeyse 'bekliyor', kasadan alım bir haftadan yeniyse 'fatura gelebilir' der", async () => {
@@ -1602,6 +1650,11 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       { name: "Depo kirası", section: "kira", amount: 1_000, branchId: "tuzla" },
       { name: "Yıllık sigorta", section: "genel", amount: 1_000, period: "yillik", branchId: "tuzla" },
       { name: "Eski depo", section: "genel", amount: 1_000, endMonth: "2026-10", branchId: "tuzla" },
+      // Biten Tuzla'nınkinin yerine süren işletme geneli; ayı gelmemiş; yalnız öbür şubenin
+      { name: "Otopark", section: "genel", amount: 1_000, endMonth: "2026-10", branchId: "tuzla" },
+      { name: "Otopark", section: "genel", amount: 1_000, branchId: null },
+      { name: "Yeni depo", section: "genel", amount: 1_000, startMonth: "2027-06", branchId: "tuzla" },
+      { name: "Marina deposu", section: "genel", amount: 1_000, branchId: "marina" },
     ]);
     const [reklam] = await db.insert(s.expenseCategories).values({ name: "Afiş dağıtımı", section: "genel", monthly: true }).returning({ id: s.expenseCategories.id });
     try {
@@ -1613,6 +1666,9 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       assert.equal(await surer({ title: "DEPO KİRASI" }), true);
       assert.equal(await surer({ title: "Yıllık sigorta" }), false, "yıllık gider yayılmaz");
       assert.equal(await surer({ title: "Eski depo" }), false, "bitmiş gider");
+      assert.equal(await surer({ title: "Otopark", branchId: "tuzla" }), true, "bitenin yerine süren gider");
+      assert.equal(await surer({ title: "Yeni depo" }), false, "Haziran'da başlayacak gider planda yok");
+      assert.equal(await surer({ title: "Marina deposu", branchId: "tuzla" }), false, "başka şubenin gideri bu ödeme değil");
       assert.equal(await surer({ title: "Afiş dağıtımı" }), false, "bu ay ve geçen ay girilmemiş");
       await db.insert(s.expenseEntries).values({ date: "2026-11-20", categoryId: reklam.id, amount: 300, branchId: "tuzla" });
       assert.equal(await surer({ title: "Afiş dağıtımı" }), true);
@@ -1699,7 +1755,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await faturaYaz({ needsReview: true })();
     const kontrol = await aradaBuOlurken("fatura_kontrol_edildi", faturaYaz({ needsReview: false }), await ac("fatura_kontrol_edildi", { tedarikci: "Kuzey Süt" }));
     assert.deepEqual([kontrol.status, kontrol.message, kontrol.undoUntil], ["failed", "Fatura zaten kontrol edilmiş; değişiklik olmadı.", null]);
-    assert.equal((await gecmis()).filter((l) => l.via === "asistan").length, 0);
+    assert.equal((await gecmis()).filter((l) => isPanelAssistantVia(l.via)).length, 0);
   });
 
   test("yarım kalan Geri al: ilk yazım olup ikincisi olmazsa ileti neyin kaldığını söyler", async () => {

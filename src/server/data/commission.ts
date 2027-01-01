@@ -374,7 +374,8 @@ export async function loadCommissionDigest(today: string, ctx: DigestExtraCtx): 
   const keys = alerts.map(commissionLogKey);
   const sent = new Set([...(await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, keys))).map((r) => r.key), ...(ctx.gitmis ?? [])]);
   const fresh = freshAlerts(alerts, sent);
+  const sigmayan = freshAlerts(alerts, sent, Infinity).slice(fresh.length).map(commissionLogKey);
   const box = commissionDigestBox(fresh, ctx.dil);
   // Birden çok şubeli grupta her şube aynı firma kutusunu yükler: uyarılar bir kez (groupCommissionDigestBox)
-  return box ? { box, logKeys: fresh.map(commissionLogKey), regroup: regroupable(fresh, (all) => groupCommissionDigestBox(all, ctx.dil)) } : null;
+  return box ? { box, logKeys: fresh.map(commissionLogKey), regroup: regroupable(fresh, (all) => groupCommissionDigestBox(all, ctx.dil)), ...(sigmayan.length ? { sigmayan } : {}) } : null;
 }

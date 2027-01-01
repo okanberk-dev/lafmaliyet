@@ -69,6 +69,8 @@ export const assistantRequest = z
      * hiçbir iş kendiliğinden yapılmaz (eski sekme, cihazdaki geçmişten açılan sohbet)
      */
     gecmisTemiz: z.literal(true).optional(),
+    /** İleti asistanın önerdiği cümle (takip önerisi düğmesi; takipIletisi): bu turda hiçbir iş sorulmadan yapılmaz */
+    takip: z.literal(true).optional(),
     /**
      * Sohbete eklenen fiş fotoğrafı (src/lib/assistant/receipt.ts): yalnız kimlik; fotoğrafı ve okumasını sunucu kendisi
      * okur ve denetler (bu kullanıcının, fiş türünde, bağlanmamış), okunan değerler mesaja veri bloğu olarak eklenir
@@ -170,6 +172,8 @@ export interface ChatMessage {
   question?: Question;
   /** Soru derin analizle soruldu (ekranda küçük işaret; geçmişe gitmez) */
   deep?: boolean;
+  /** İletiyi kişi yazmadı, asistanın önerisine bastı (takipIletisi) */
+  takip?: true;
   /** Yanıtın sonundaki takip önerileri (followups.ts; metinden ayrılmış, yalnız ekranda) */
   followups?: string[];
   /** Soruyla gönderilen fiş fotoğrafı (ekranda küçük resmi; geçmişe gitmez, sunucuya istekte ayrı alanla gider) */
@@ -177,6 +181,12 @@ export interface ChatMessage {
   /** Yanıtta ve o ana kadarki sohbette dış metin okunmadı (sunucu söyler; cihazdaki geçmişe yazılmaz) */
   temiz?: true;
 }
+
+/**
+ * Gönderilen ileti asistanın önerdiği cümleye mi dayanıyor: öneri düğmesine basıldı (`dugme`) ya da öneriyle başlayan işin
+ * seçenekli sorusu yanıtlanıyor. `base`: iletinin ekleneceği konuşma
+ */
+export const takipIletisi = (base: readonly ChatMessage[], dugme: boolean): boolean => dugme || (base.at(-1)?.question !== undefined && base.at(-2)?.takip === true);
 
 /** Sayfa işlem sürerken yenilendiyse kartın iletisi (durum sunucudan yeniden okunana kadar) */
 export const RESTORED_RUNNING: string = sohbetMetin.tr.yarimKalanKart;

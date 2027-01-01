@@ -439,6 +439,41 @@ test("gizlilik: hatırlatıcılar yöneticiye yalnız kira ve fatura ad + tutarl
   ]);
 });
 
+test("gizlilik: kişiye bağlı kira / fatura hatırlatıcısının adı ve tutarı yok, günü kalır; yanıt toplamın onu içermediğini söyler", async () => {
+  const { deps } = kapi();
+  const oku = async (uid: number, yabanci?: true) => {
+    const d: AracDeps = {
+      ...deps,
+      araclar: (k) =>
+        ekAraclar({
+          ...okuyucular(k.role, yeniDunya()),
+          hatirlaticilar: async () => ({
+            liste: [
+              { tur: "fatura", ad: "Elektrik", tutar: 4_321, vade: "2026-12-03", durum: "soon" },
+              // İşaret konan satırın adı ve tutarı araca gelse de yanıta çıkmaz (ikinci kilit)
+              { tur: "fatura", ad: "Zeynep avansı", tutar: 12_345, vade: "2026-12-04", durum: "soon", kisiye: true },
+              { tur: "maas", ad: "Ahmet maaş", tutar: 41_234, vade: "2026-12-01", durum: "overdue", kisiye: true },
+            ],
+            ...(yabanci ? { yabanci } : {}),
+          }),
+        }),
+    };
+    return ((await (await aracIstegi(imzali(uid), "hatirlaticilar", d)).json()) as { veri: Record<string, unknown> }).veri;
+  };
+  const y = await oku(1);
+  assert.deepEqual(y.kiraVeFatura, [
+    { tur: "Fatura", ad: "Elektrik", tutar: 4321, tutarOkunur: "4.321 ₺", vade: "2026-12-03", durum: "yaklaşıyor" },
+    { tur: "Fatura", ad: "Bir personel ödemesi, tutarı panelde", tutar: null, vade: "2026-12-04", durum: "yaklaşıyor" },
+  ]);
+  assert.match(String(y.bilgi), /1 personel ödemesinin kişi adı ve tutarı bu kanalda yok; listedeki tutarların toplamı onu içermez, toplam söylerken bunu belirt\./);
+  assert.deepEqual(y.turlereGore, [{ tur: "Maaş", adet: 1 }], "öteki türler yine yalnız sayı");
+  assert.equal(y.toplamAdet, 3);
+  const ke = await oku(1, true);
+  // Yabancı para birimli şubede Ödemeler kapalı: "panelde" denmez
+  assert.equal((ke.kiraVeFatura as { ad: string }[])[1].ad, "Bir personel ödemesi");
+  for (const v of [y, ke, await oku(2)]) assert.doesNotMatch(JSON.stringify(v), /Zeynep|avans|12\.?345|Ahmet|41\.?234/i);
+});
+
 test("gizlilik: faturalarda ad + tutar yalnız Paraşüt'ten gelende; elle girilen yalnız sayı; belirsiz tedarikçi adaylar", async () => {
   const oku = async (govde: Record<string, unknown>) => (await (await aracIstegi(imzali(3, govde), "faturalar", kapi().deps)).json()) as { veri: Record<string, unknown>; adaylar?: string[] };
   const { veri } = await oku({ baslangic: "2026-11-01", bitis: "2026-11-30" });
