@@ -177,7 +177,7 @@ import { giderOku } from "./gider-okuma";
 import { NAKIT_VE_GIDER } from "./gider-onizleme";
 import { ayHali, ayKapandi, hammaddeBul, hatirlaticiSubesi, kapaliAy, latestDay, monthOf, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
-import { expenseBranch, isletmeGeneliMi, type NameQuestion, optionHits, optionTexts, paraKartiKapisi, physicalBranch, pickByName, secenekMetinleri } from "./resolve";
+import { expenseBranch, isletmeGeneliMi, type NameQuestion, optionHits, optionTexts, paraKartiKapisi, physicalBranch, pickByName, plainKey, secenekMetinleri } from "./resolve";
 import { STOK_VE_TUTARLILIK } from "./stok-onizleme";
 import { GUNLUK_ISLER } from "./gunluk-onizleme";
 import { faturaSubesiOku, zFaturaSubesi } from "./stok-okuma";
@@ -704,7 +704,12 @@ function uyanFaturalar<T extends { date: string; supplier: string; invoiceNo: st
   const bySupplier = rows.filter((r) => foldName(r.supplier) === q);
   let hits = bySupplier.length ? bySupplier : rows.filter((r) => foldName(r.supplier).includes(q));
   const tedarikciler = [...new Map(hits.map((r) => [foldName(r.supplier), cleanName(r.supplier)])).values()];
-  if (input.faturaNo) hits = hits.filter((r) => r.invoiceNo && foldName(r.invoiceNo) === foldName(input.faturaNo!));
+  if (input.faturaNo) {
+    // Numara yerine sorunun düğmesindeki metin de gelebilir (sesli asistanda ekrandan seçilen; tekAlim'le aynı kural)
+    const no = plainKey(input.faturaNo);
+    const secilen = hits.filter((r) => DILLER.some((d) => plainKey(faturaSecenegi(r, d)) === no));
+    hits = secilen.length ? secilen : hits.filter((r) => r.invoiceNo && foldName(r.invoiceNo) === foldName(input.faturaNo!));
+  }
   if (input.faturaTarihi) hits = hits.filter((r) => r.date === input.faturaTarihi);
   if (input.tutar !== undefined) hits = hits.filter((r) => Math.abs(r.payable - input.tutar!) < 0.01);
   return { hits, tedarikciler };

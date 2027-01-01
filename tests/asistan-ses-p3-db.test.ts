@@ -68,6 +68,26 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
     assert.equal(genel.sinif, "birKez");
   });
 
+  test("faturanın düğmesi: seçilen metin iki dilde de aynı faturayı bulur", async () => {
+    const { planOp } = await plan();
+    const { QuestionError } = await import("../src/lib/assistant/ask");
+    const fatura = (date: string, invoiceNo: string | null, payable: number) => ({ date, supplier: "Kuzey Süt A.Ş.", invoiceNo, category: "Gıda", amount: payable, payable, unpaid: true, branchId: "tuzla" });
+    await db().insert(s.invoices).values([fatura("2027-01-02", "KS-104", 12345.67), fatura("2027-01-03", "KS-105", 80), fatura("2027-01-04", null, 90)]);
+    const girdi = { tedarikci: "Kuzey Süt", sure: "hafta" };
+    for (const dil of ["tr", "en"] as const) {
+      const ac_ = (g: object) => planOp(x.t.me, "fatura_vadesi_ertele", g, { scope: "tuzla", kanal: "ses", dil });
+      const soru = await ac_(girdi).then(() => assert.fail("soru bekleniyordu"), (e: unknown) => e as InstanceType<typeof QuestionError>);
+      assert.ok(soru instanceof QuestionError);
+      assert.equal(soru.question.options.length, 3);
+      const adlar = ["KS-104", "KS-105", /2027|Jan/];
+      for (const [i, o] of soru.question.options.entries()) {
+        const kart = await planOp(x.t.me, "fatura_vadesi_ertele", { ...girdi, faturaNo: o.value }, { scope: "tuzla", kanal: "ses", dil: dil === "tr" ? "en" : "tr" });
+        assert.match(JSON.stringify(kart.lines), new RegExp(adlar[i]), o.value);
+      }
+    }
+    await db().delete(s.invoices);
+  });
+
   test("kişiye bağlı satırı olan kart sesle açılmaz", async () => {
     const { sesKartDenetimi } = await import("../src/server/assistant-ops/ses-kanali");
     const satir = { label: "Tahmin", to: "1", from: null };

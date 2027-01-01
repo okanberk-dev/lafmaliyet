@@ -11,6 +11,7 @@ import { ISTEMCI_ARAC_ADLARI } from "../src/lib/asistan-ses/istemci-araclari";
 import { DOGRUDAN_ARACLAR, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI } from "../src/lib/asistan-ses/op-araclari";
 import { OP_META } from "../src/lib/assistant/op-contract";
 import { istemciAracTanimlari } from "../src/server/asistan-ses/istemci-tanimi";
+import { soyleMetin } from "../src/lib/asistan-ses/soyle-metin";
 import { SISTEM_ISTEMI } from "../src/server/asistan-ses/kurulum";
 import { kurulumTanimi } from "../src/server/asistan-ses/kurulum-tanimi";
 
@@ -64,6 +65,17 @@ describe("sistem istemi: iş", () => {
     satir(/onay_bekliyor ya da ikinci_onay_bekliyor: iş YAPILMADI/);
     satir(/hiçbir tutar ekleme/);
   });
+  test("ekrandan seçileni ajan bilmez: aynı aracı aynı bilgilerle yeniden çağırır", () => {
+    for (const dil of ["tr", "en"] as const) assert.ok(SISTEM_ISTEMI.includes(soyleMetin(dil).ekrandanSectim.replace(/\.$/, "")), dil);
+    satir(/Ekrandan seçtim.*\| Son çağırdığın aracı AYNI bilgilerle yeniden çağır: seçileni panel ekler/);
+  });
+
+  test("denemede yanlış çıkan üç söz: iki ürüne aynı iş, not aldım, çeviride olmuş gibi söylemek", () => {
+    satir(/birden çok iş istedi; aynı işi iki ürün için istemek de birden çok iştir \("latteyle ayran bitti"\) \|.*panelAsistani/);
+    satir(/^12\. .*Hiçbir yere yazılmadı: "not aldım", "not ettim", "noted" deme; isterse hatırlatıcı kurabileceğini söyle\./m);
+    satir(/onay_bekliyor ya da ikinci_onay_bekliyor: iş YAPILMADI\..*"I've set \/ marked" değil, "Ready to mark … as sold out\. Shall I do it\?"/);
+  });
+
   test("eski 'hiçbir şeyi yazamazsın' kuralı kalktı; olmayan işler sayılı", () => {
     assert.doesNotMatch(SISTEM_ISTEMI, /Yazabildiğin TEK şey/);
     satir(/Silme, maaş, ücret ve vardiya işi sesle yapılmaz/);

@@ -40,14 +40,21 @@ const SESLE_KESIN: ReadonlySet<string> = new Set<OpName>(["mal_girisi_ekle", "sa
 /** Fiyat yazan ama para etkisi göstermeyen işler (yeni ürün, yeni hammadde): onayı ekrandan */
 const FIYAT_YAZAN: ReadonlySet<string> = new Set<OpName>(["urun_ac", "hammadde_ac"]);
 
-const konusuGizli = (tool: string): boolean => !isOpName(tool) || KONUSU_GIZLI.has(tool) || OP_META[tool].moneyPersonal === true;
+export const konusuGizli = (tool: string): boolean => !isOpName(tool) || KONUSU_GIZLI.has(tool) || OP_META[tool].moneyPersonal === true;
 
 // dil-sabit: söz ve ad tanıma
 const PARA_SOZU = /₺|\$|€|£|\b\d[\d.,]*\s*(?:tl|lira|kuruş|kes|try|usd|eur|gbp|şilin|shillings?)\b/i;
 /** Kuruşlu ya da binlik ayraçlı sayı */
 const TUTAR_BICIMI = /\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{2}(?!\d)/;
+/** Ayraçsız büyük sayı ("45000"); yıl ve "KS-2027001" gibi numara değil */
+const BUYUK_SAYI = /(?<![\p{L}\d.,:/-])(?!(?:19|20)\d\d(?!\d))\d{4,}(?![\p{L}\d:/-])/u;
+/** Birimiyle yazılan miktar ("12,25 kg", "1.500 ml") tutar değildir */
+const MIKTAR = /(?<![\p{L}\d.,₺$€£])\d[\d.,]*\s*(?:mg|g|gr|gram|grams?|kg|kilo|kilogram|ml|cl|dl|l|lt|litre|litres?|adet|tane|paket|koli|kutu|şişe|porsiyon|pieces?|pcs|packs?|boxe?s?|bottles?|portions?)(?!\p{L})/giu;
 /** Metinde tutar olabilir mi: kararsız kalınca evet (söylenmez) */
-export const tutarli = (metin: string): boolean => PARA_SOZU.test(metin) || TUTAR_BICIMI.test(metin);
+export function tutarli(metin: string): boolean {
+  const t = metin.replace(MIKTAR, " ");
+  return PARA_SOZU.test(t) || TUTAR_BICIMI.test(t) || BUYUK_SAYI.test(t);
+}
 
 /** Söylenebilecek ad: parantezi atılmış, kısa; tutar taşıyabiliyorsa boş */
 function soylenir(metin: string, enUzun = 80): string {
@@ -134,6 +141,9 @@ export function soruSozu(q: Pick<Question, "text" | "options">, tool: string, di
   if (!soru || konusuGizli(tool) || !adlar.length || adlar.length > OKUNAN_SECENEK || adlar.some((a) => !a)) return m.secenekEkranda;
   return m.secenekler(soru, adlar.join(", "));
 }
+
+/** Sorunun düğmesindeki metin ajana gitmez mi: konusu sese kapalı iş ya da tutarlı bir seçenek */
+export const secenekGizli = (q: Pick<Question, "options">, tool: string): boolean => konusuGizli(tool) || q.options.some((o) => tutarli(o.label) || tutarli(o.value));
 
 /** Kartın açılmama nedeni: sunucunun metni tutarsız, kısa ve konusu sese açık işinse; değilse sabit cümle */
 export function retSozu(metin: string, tool: string, dil: Dil): string {

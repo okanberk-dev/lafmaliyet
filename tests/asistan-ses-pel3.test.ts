@@ -372,7 +372,9 @@ test("oturum: yazılı varsayılan; dinamik değişkenler aynen ve yalnız başl
     assert.equal(s.textOnly, true, "yazılı kanal: yalnız metin");
     assert.equal(s.connectionType, "websocket");
     assert.deepEqual(s.dynamicVariables, YANIT.dinamikDegiskenler, "dinamik değişkenler aynen (secret__oturum dahil)");
-    assert.equal(s.clientTools, araclar);
+    // Yanıtları ajana giden metnin kapısından geçer (tests/asistan-ses-p3-kapi.test.ts)
+    assert.deepEqual(Object.keys(s.clientTools), Object.keys(araclar));
+    assert.equal(await s.clientTools.kartiGoster({ kartId: "?" }), await araclar.kartiGoster({ kartId: "?" }));
     assert.deepEqual(s.workletPaths, SES_ISLEME_YOLLARI);
     // Ekranın tuttuğu özet belirteci ve imzalı adresi taşımaz
     const ozet = oturumOzeti(r.yanit);

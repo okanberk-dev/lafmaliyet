@@ -27,6 +27,10 @@ export const soyleMetin = katalog("sesli asistanın söyledikleri", {
     suruyor: (is: string) => `${is}. Hâlâ işleniyor, sonucu ekranda çıkacak.`,
     secenekler: (soru: string, liste: string) => `${soru} ${liste}?`,
     secenekEkranda: "Hangisi olduğunu seçmeniz gerekiyor, seçenekler ekranda.",
+    /** Seçenek düğmesine dokunulunca seçilenin yerine ajana giden ileti (kişinin ağzından) */
+    ekrandanSectim: "Ekrandan seçtim.",
+    /** Tutar taşıyan cümlenin yerine */
+    ayrintiEkranda: "Ayrıntısı ekranda.",
     ret: "Kartı açamadım, nedeni ekranda.",
     duyamadim: "Sözünüzü alamadım. Düğmeyi basılı tutup yeniden söyleyin.",
     eksik: "Bir bilgi eksik kaldı, tam olarak ne istediğinizi söyler misiniz?",
@@ -61,6 +65,8 @@ export const soyleMetin = katalog("sesli asistanın söyledikleri", {
     suruyor: (is) => `${is}. It’s still being processed, the result will appear on screen.`,
     secenekler: (soru, liste) => `${soru} ${liste}?`,
     secenekEkranda: "You need to choose which one, the options are on screen.",
+    ekrandanSectim: "I chose it on screen.",
+    ayrintiEkranda: "The details are on screen.",
     ret: "I couldn’t open the card, the reason is on screen.",
     duyamadim: "I didn’t catch that. Hold the button down and say it again.",
     eksik: "Something is missing, could you say exactly what you want?",

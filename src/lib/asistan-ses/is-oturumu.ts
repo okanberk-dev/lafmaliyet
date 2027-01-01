@@ -4,11 +4,12 @@ import { OP_KESIN_BEKLE_MS, type OpCard, type OpCardState } from "@/lib/assistan
 import type { Question } from "@/lib/assistant/question";
 import type { Dil } from "@/lib/dil";
 
+import type { AjanaGiden } from "./ajan-kapisi";
 import { ISTEMCI_ARAC_ADLARI } from "./istemci-araclari";
 import { onaySozu, type OnaySozu } from "./onay-sozu";
 import { DOGRUDAN_ARACLAR, dogrudanAracMi, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI } from "./op-araclari";
 import { soyleMetin } from "./soyle-metin";
-import { kartSozu, retSozu, sesleGeriAlinir, sesleKesinlesir, sesleOnaylanir, soruSozu } from "./soylenen";
+import { kartSozu, retSozu, secenekGizli, sesleGeriAlinir, sesleKesinlesir, sesleOnaylanir, soruSozu } from "./soylenen";
 import { GEC_DOKUM_MS, sozDefteri, type Soz } from "./soz-defteri";
 
 /*
@@ -50,6 +51,8 @@ export interface KartIstegi {
   onceki: string[];
   /** Görüşmede dış metin (fatura, belge, site) okunmadı */
   temiz: boolean;
+  /** Bu istek için ekrandan seçilenler, alanıyla: ajan seçilen metni görmedi, girdiye panel ekler */
+  secim?: Record<string, string>;
 }
 
 export type IslemYaniti = { tur: "kart"; kart: OpCard } | { tur: "soru"; soru: Question } | { tur: "ret"; metin: string } | { tur: "eksik"; alanlar: string[] };
@@ -118,6 +121,8 @@ export interface IsOturumu {
   birak: () => void;
   dokum: (metin: string) => void;
   yaz: (metin: string) => void;
+  /** Sorunun düğmesine dokunuldu: tam metin kişinin sözü olarak deftere girer; ajana gidecek olan döner (ajan-kapisi.ts) */
+  sec: (soru: Question, deger: string) => AjanaGiden;
   /** Ajanın söylediği yalnız hareket sayılır */
   ajanSoyledi: (metin: string) => void;
   konusuyor: (evet: boolean) => void;
@@ -186,6 +191,10 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   /** Araç yanıtladı, ajan daha konuşmadı */
   let okunacak = false;
   let kuyruk: Promise<unknown> = Promise.resolve();
+  /** Ekrandaki son soru. `arac` null: yazılı asistan sordu, hangi işin sorusu olduğu belli değil */
+  let sorulan: { soru: Question; arac: OpName | null; secim: Record<string, string> } | null = null;
+  /** Son dokunuşun seçtikleri; yalnız o sözün isteğine eklenir */
+  let secilen: { soz: number; arac: OpName; secim: Record<string, string> } | null = null;
 
   const kipirda = () => {
     hareket = o.simdi();
@@ -351,6 +360,11 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     return sira;
   }
 
+  const soruGoster = (soru: Question, arac: OpName | null, secim: Record<string, string> = {}) => {
+    sorulan = { soru, arac, secim };
+    o.soruGoster(soru);
+  };
+
   const agHatasi = (soz: Soz): Yanit => {
     olc(soz, true);
     return { durum: "hata", soyle: m.agHatasi };
@@ -359,8 +373,9 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   const kartIste = (arac: OpName, girdi: unknown, gecti: () => boolean) =>
     iste(`${arac}|${JSON.stringify(girdi)}`, async (soz, temiz) => {
       let y: IslemYaniti;
+      const secim = secilen?.soz === soz.no && secilen.arac === arac ? secilen.secim : undefined;
       try {
-        y = await o.kartIste({ arac, girdi, soz: soz.metin, onceki: defter.onceki(soz.no), temiz });
+        y = await o.kartIste({ arac, girdi, soz: soz.metin, onceki: defter.onceki(soz.no), temiz, ...(secim ? { secim } : {}) });
       } catch {
         return agHatasi(soz);
       }
@@ -368,7 +383,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       let yanit: Yanit;
       if (y.tur === "kart") yanit = await kartAc(y.kart, soz, gecti);
       else if (y.tur === "soru") {
-        o.soruGoster(y.soru);
+        soruGoster(y.soru, arac, secim);
         yanit = { durum: "soru", soyle: soruSozu(y.soru, arac, o.dil) };
       } else if (y.tur === "eksik") yanit = { durum: "eksik", soyle: m.eksik, eksik: y.alanlar };
       else {
@@ -396,7 +411,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
         yanit = { durum: "hata", soyle: m.kopruOlmadi };
       } else if (y.kart) yanit = await kartAc(y.kart, soz, gecti);
       else if (y.soru) {
-        o.soruGoster(y.soru);
+        soruGoster(y.soru, null);
         // Sorunun hangi işe ait olduğu belli değil: seçenekler yalnız ekranda
         yanit = { durum: "soru", soyle: m.secenekEkranda };
       } else yanit = { durum: "yanit_ekranda", soyle: m.yanitEkranda };
@@ -462,6 +477,16 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       const no = defter.yaz(metin, o.simdi());
       kipirda();
       void karar(no);
+    },
+    sec(soru, deger) {
+      const q = sorulan?.soru === soru ? sorulan : null;
+      const gizli = !q?.arac || secenekGizli(soru, q.arac);
+      const no = defter.yaz(deger, o.simdi());
+      // Açık seçeneği ajan görür ve aracı onunla çağırır; gizlisini bilmez
+      secilen = q?.arac && gizli ? { soz: no, arac: q.arac, secim: { ...q.secim, [soru.field]: deger } } : null;
+      kipirda();
+      void karar(no);
+      return { tur: "secenek", metin: deger, gizli };
     },
     ajanSoyledi() {
       okunacak = false;

@@ -28,7 +28,7 @@ import { oturumIzni } from "./oturum";
  *   değişmez. Onay, kesin yap ve geri al panelin kart eylemlerindedir.
  * - `olcum`: konuşmanın bitişinden sonuca geçen süre ve hata; söz, işin adı ve sonucu gelmez.
  *
- * İstek kişinin son sözüyle gelir (`soz`; tarayıcının döküm olayından). Önceki sözler yalnız bağlamdır: işi sorulmadan
+ * İstek kişinin son sözüyle gelir (`soz`; tarayıcının döküm olayından ya da dokunduğu seçenekten, o zaman `secim` de dolu). Önceki sözler yalnız bağlamdır: işi sorulmadan
  * yaptıramaz. Sözün insandan geldiği sunucuda kanıtlanamaz; bu yüzden kart yine sınıfına göre sorar.
  *
  * Kapı (sırayla): bayrak (404), aynı köken, panel oturumu, hız, kişi veritabanından yeniden ve yalnız yönetici; sonra
@@ -101,6 +101,7 @@ const GOVDE = z.discriminatedUnion("is", [
       soz: z.string().trim().min(1).max(2000),
       onceki: z.array(z.string().trim().min(1).max(2000)).max(3).default([]),
       temiz: z.boolean(),
+      secim: z.record(z.string().regex(/^[A-Za-z]{1,40}$/), z.string().trim().min(1).max(160)).optional(),
       sube: z.string().max(40).nullable().default(null),
     })
     .strict(),
@@ -168,6 +169,23 @@ export async function kopruIzni(
   return { ok: true, ...(kapsam.yalnizSube !== undefined ? { yalnizSube: kapsam.yalnizSube } : {}) };
 }
 
+/** Sorunun alanı girdinin alanından başka adlıysa: faturanın düğmesi (günü, numarası, tutarı) fatura numarası yerine yazılır */
+const SECIM_ALANI: Readonly<Record<string, string>> = { fatura: "faturaNo" };
+
+/**
+ * Ekrandan seçilenleri girdiye yazar. Ajan gizli seçeneğin metnini görmez (tutar taşıyabilir), yalnız seçildiğini bilir ve aracı
+ * aynı bilgilerle yeniden çağırır. Alanı ya da biçimi tutmayan seçim atılır: önizleme yeniden sorar
+ */
+function secimiYaz(arac: OpName, girdi: Record<string, unknown>, secim: Readonly<Record<string, string>> = {}): Record<string, unknown> {
+  // dil-sabit: girdinin şeması
+  const alanlar = OP_INPUTS[arac].shape as Record<string, z.ZodType>;
+  const gecen = Object.entries(secim).flatMap(([soru, deger]) => {
+    const alan = Object.hasOwn(SECIM_ALANI, soru) ? SECIM_ALANI[soru] : soru;
+    return Object.hasOwn(alanlar, alan) && alanlar[alan].safeParse(deger).success ? [[alan, deger] as const] : [];
+  });
+  return { ...girdi, ...Object.fromEntries(gecen) };
+}
+
 /** Önceki sözler yalnız bağlam: araya seçenekli soru işareti girmez, son sözden önceki hiçbir söz istek sayılmaz (kisininSozu) */
 const konusma = (onceki: readonly string[], soz: string): AssistantTurn[] => [...onceki.flatMap((text): AssistantTurn[] => [{ role: "user", text }, { role: "assistant", text: "…" }]), { role: "user", text: soz }];
 
@@ -204,7 +222,7 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
     const kapsam = islemKapsami(izin.kapsam, ekran, subeler);
     if ("hata" in kapsam) return hata(409, kapsam.hata);
     // dil-sabit: girdinin şeması
-    const girdi = OP_INPUTS[govde.arac].safeParse(govde.girdi);
+    const girdi = OP_INPUTS[govde.arac].safeParse(secimiYaz(govde.arac, govde.girdi, govde.secim));
     if (!girdi.success) return yanit({ tur: "eksik", alanlar: [...new Set(girdi.error.issues.map((i) => String(i.path[0] ?? i.code)))] });
     const kart = await deps.planla({ id: ben.id, role: "admin" }, govde.arac, girdi.data, { ...kapsam, turns: konusma(govde.onceki, govde.soz), temiz: govde.temiz, dil, kanal: "ses" });
     return yanit({ tur: "kart", kart });

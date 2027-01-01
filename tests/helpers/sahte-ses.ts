@@ -4,6 +4,7 @@
 
 import { isOturumu, type IslemYaniti, type IsOrtami, type KartIstegi, type KopruYaniti } from "../../src/lib/asistan-ses/is-oturumu";
 import { OP_KESIN_BEKLE_MS, type OpCard, type OpCardState } from "../../src/lib/assistant/ops";
+import type { Question } from "../../src/lib/assistant/question";
 
 export const AG_MS = 300;
 
@@ -52,6 +53,7 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
   const istekler: KartIstegi[] = [];
   const kopruler: { soz: string; temiz: boolean }[] = [];
   const ekranda: string[] = [];
+  const sorular: Question[] = [];
   const olcumler: { ms: number; hata: boolean }[] = [];
   let ayni = true;
   let yanit: (g: KartIstegi) => IslemYaniti | Promise<IslemYaniti> = (g) => ({ tur: "kart", kart: sesKarti(g.arac) });
@@ -134,7 +136,10 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
           }),
       };
     },
-    soruGoster: (q) => void ekranda.push(`soru:${q.text}`),
+    soruGoster: (q) => {
+      sorular.push(q);
+      ekranda.push(`soru:${q.text}`);
+    },
     metinGoster: (metin) => void ekranda.push(metin),
     olcum: (x) => void olcumler.push(x),
     ...over,
@@ -165,6 +170,7 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
     istekler,
     kopruler,
     ekranda,
+    sorular,
     olcumler,
     kart: (i = -1) => [...kartlar.values()].at(i)?.state ?? null,
     kumanda: (i = -1) => ortam.kumanda([...kartlar.keys()].at(i)!)!,
