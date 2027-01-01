@@ -51,4 +51,8 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
 24. **Sabah e-postası (panel 0.211.0):** yayından sonraki sabah tek özet gelmeli; Ayarlar › Günlük işler "okunamayan bölüm" yazmamalı, yazarsa hangi bölüm olduğu sorulur.
 25. **Asistan (panel 0.210.1 ve 0.211.0):** asistana bir soru sorun: yanıt gelmeli (kitaplığı yenilendi, gerçek modelle denenmedi). "Kasım'ı yeniden aç" deyince Ayarlar ›
    Dönem kapanışı'nı göstermeli; kapalı aya harcama yazdırınca kart açmamalı, nedenini ve yolunu söylemeli.
-26. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+26. **Asistanın yeni kartları (panel 0.212.0 ve 0.213.0):** asistana "yarın saat 10'da bana sayımı hatırlat" ve "sütün kritik eşiğini 10 litre yap" yazın: her birinde
+   kart açılmalı, Onayla'ya basınca yapılmalı, İşlem geçmişi'nde görünmeli. Nakit planında aynı adlı gider (kira gibi) bir kez yazmalı.
+27. **Kasa asistanını kurma (kasa 0.144.0):** Vercel'de kasa projesindeki ses anahtarının asistanlara yazma izni olmalı. AsilPOS Uzaktan › Uzaktan yönetim › Erişim ›
+   Asistan'da "Kasa asistanını kur"a basın: yeşil sonuç gelmeli. Sonra kasada Yönetim › Ayarlar ve yedek › Kasa ve gün'den açılır.
+28. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
