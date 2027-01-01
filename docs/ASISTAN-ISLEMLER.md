@@ -201,7 +201,7 @@ kapalı aya ya kart açmaz ya da zaten iki kez sorulur). Ay kart açıkken kapan
 - **Eski sayfa:** niyet ve anahtar göndermeyen çağrı "onay"dır: `hemen` ve `birKez` kart bugünkü gibi tek dokunuşla çalışır, iki kez
   sorulan kart birinci aşamada kalır ve ileti sayfayı yenilemeyi söyler. Sınıfı yazılmamış eski kart en az bir kez sorulur.
 - **Ekran:** ikinci soru işin adını ve tutarını söyler ("… Kesin yapılsın mı?"), Kesin yap Onayla'nın yerinde değildir
-  ve ilk 2 sn kapalıdır; tutar alanında Enter, Kesin yap hazırsa ona basmaktır. Kartın süresi dolunca ikinci soru da kapanır. Yazan çağrının yanıtı gelmezse kart "sonucu belirsiz" olur; iş yinelenmez, "Sonucu denetle" okur.
+  ve ilk 2 sn kapalıdır; tutar alanında Enter, Kesin yap hazırsa ona basmaktır. Kartın süresi dolunca ikinci soru da kapanır. Yazan çağrının yanıtı 60 saniyede gelmezse kart "sonucu belirsiz" olur; iş yinelenmez, "Sonucu denetle" okur; iş sunucuda sürüyorsa ya da okuma da yanıtsız kalırsa düğme durur, yeniden denetlenir.
 - **İz:** `assistant_ops.result.onay` birinci onayın saatini ve kanalını, içindeki `kesin` ikincininkini taşır; kendiliğinden
   uygulanan kartta yerine `result.kendiliginden` vardır. Sonuç yazılırken bunlar silinmez. Kaç kez sorulduğunu İşlem geçmişi de
   yazar (§ 1.6).

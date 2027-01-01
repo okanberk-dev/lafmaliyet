@@ -23,8 +23,7 @@ them before writing, and drop the point if it is already done.
   sensitive actions are audited; sync budget rule 6; texts through `shared/dil`; migrations only via `npm run db:generate`, additive only;
   new screens go into e2e `ROUTES`; touch targets at least 44 px, nothing overflows at 320 px; the demo (sql.js) keeps working; a behaviour
   change bound to the branch profile raises `PROFIL_SEVIYESI`.
-- KASA documents are never merged alone: every commit on its main reinstalls the tills. Stale KASA notes travel with the task named in
-  "Stale notes".
+- KASA documents are never merged alone: every commit on its main reinstalls the tills. A stale note travels with the next kasa task.
 - PANEL: texts go into the bilingual catalogues ([docs/DIL.md](../../DIL.md)); run `npx tsx scripts/asistan-bilgi.ts` after every docs change
   and `npx tsx scripts/turkce-ascii.ts` after every Turkish text change; cafe menu bytes stay golden; cross-branch tables go through the
   existing backup, export and branch-delete lists.
@@ -33,8 +32,8 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T25 → T34 → T37.
-Only one task at a time takes the next migration number in a repository. T35 and T36 last.
+Tasks that share files go one after the other: T25 → T37.
+Only one task at a time takes the next migration number in a repository.
 
 ## 1. Tasks
 
@@ -43,36 +42,20 @@ Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are
 **Shape to copy.** `urun-okuma.ts` / `cari-okuma.ts` read, `urun-kart-metin.ts` holds the texts, tests `asistan-urun-kartlari-db`, `asistan-odeme-kartlari*`, `asistan-netlestirme-db` CASES. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 96 000 bytes, not raised again: shorten descriptions before adding a tool).
 **Tests first.** Per card: plan, stale confirmation, undo, undo after a later change, other branch refused, two people at once. No migration.
 
-### T34 `asistan-degerlendirme-seti` (PANEL, medium, risk low)
-AS1-9 in docs/planlar/asistan-2.md section 6 (wave list: section 9). A fixed set of questions with the expected tool, branch and refusal. The deterministic part runs in every CI; the part that calls the model runs by hand or on a schedule with a cost limit, and never blocks a merge. No personal or live data in the set. No migration.
+### T37 `asistan-sube-kapsami` (PANEL, large, risk high; after T25)
+**Goal.** Administrators limited to branches (`users.branch_scoped`) can use the assistant, voice and MCP for their own branches.
+**Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches (`kume:` token, never `hepsi`); business-wide figures (tax, salaries of others, cash plan, catalogue cost, suppliers) are refused with a sentence. Another branch and an unknown name get the same answer. Until all readers are covered the feature stays closed as today.
+**Slices (planned 31 December), closed until slice 6.**
+1. A mandatory `kapsam` field on every tool, for cards derived from `KAPSAMLI_EYLEMLER`; a table test. No behaviour change.
+2. Core: the scope also comes from the request holder, not only from the cookie; `=== ALL_BRANCHES` lines in the readers learn the cluster token (a cluster must add its branches up, not read the first one).
+3. Readers. 4. A separate fixed prompt and tool schema without branch names (as `MANAGER_PROMPT`); the primary admin's prompt stays byte-identical.
+5. Nine cards: waste, count, goods in, the four shift cards, cash out, expense. The scope is read again at confirm, undo and reading back.
+6. Independent security review, then the written channel opens. 7. MCP. 8. Voice.
+Closed in the first version: all business-wide tools, reminders, invoices, staff cards, multi-step plan, memory, suggestions, the two guides.
+**Tests first.** Every tool × person × way of asking, with the seed of `tests/helpers/panel-supurmesi.ts`: no trace of another branch, and a difference test (change the other branch's rows, the answer stays byte-identical); totals of two branches; a tool without a scope fails the test; scope narrowed while a card is open. No migration.
+**Default until the owner says otherwise:** the assistant never tells a person's wage to a limited administrator.
 
-### T35 `panel-ic-temizlik` (PANEL, medium, risk medium)
-1. Time limit per step of the morning mail (`src/server/notify/digest.ts:659-683`), so one slow part does not lose the mail.
-2. `tests/dil-katalog.test.ts:243` also checks the old shop catalogues for singular and plural.
-3. `ci.yml:35` limit 40 to 60 minutes.
-4. New branches and restore seed `asilpos`, not `modpos` (`src/lib/backup/format.ts:298`, `src/lib/branches.ts:116`); a restore of an old backup still works.
-5. The `kasa-pos` photo path (`cash-form.tsx:927-929,977,1733`, `cash-photos.tsx:51`) [verify what still reads it].
-6. Assistant SDK upgrade (0.132.1), alone in one commit.
-7. `SHOW_INCLUDE` (`src/server/parasut/sync.ts:122`) lacks the supplier.
-8. The site link check reports each part separately, and the site menu's side warnings P4 b, c, d [verify].
-**Tests first.** One per point. No migration.
-
-### T36 `kirilgan-testler` (PANEL, large, risk medium; last, with no PR open)
-Remove time and order dependence from the tests that fail now and then. No version. (The other half is done: `createModel` in `src/lib/calc/engine/model.ts` builds the sections in `src/lib/calc/engine/model-*.ts`; pure move, the calculation goldens are byte-identical. `pnlMonth` is still one long function in `model-gelir-gider.ts`.)
-
-### T37 `asistan-sube-kapsami` (PANEL, large, risk high; late)
-**Goal.** Administrators limited to branches can use the assistant, voice and MCP for their own branches.
-**Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches; business-wide figures (tax, salaries of others, cash plan) are refused with a sentence. Until all readers are covered the feature stays closed as today.
-**Tests first.** A table test over all tools: no other branch in any answer; a new tool without a scope fails the test. Independent security review. No migration.
-
-## 2. Stale notes
-
-Found by reading on 25 December; read the line and the code before changing it, numbers move.
-
-**KASA** (with the task in brackets, never alone)
-- [T30] docs/PAKET-PLATFORMLARI.md: 109-111, 318-319
-
-## 3. With the owner (sahibin kararları)
+## 2. With the owner (sahibin kararları)
 
 Security questions are not listed here (public repository); the owner is asked in the conversation.
 
@@ -114,7 +97,7 @@ Security questions are not listed here (public repository); the owner is asked i
 - Uygulamanın telefondaki simgesi ve bekleyen tasarım kusurlarına birlikte bakılması.
 - Mağazada metreyle ya da kiloyla satış yapılacak mı.
 
-## 4. Outside (dışta)
+## 3. Outside (dışta)
 
 - Etiket yazıcısı gerçek cihazda denenmeli: iki baskı yoğunluğu, kâğıt bitmesi, indirim barkodunun okunması ve A4 etiket.
 - Barkod okuyucu, el terminali ve telefon kamerasıyla mağazada gerçek okutma denenmeli.

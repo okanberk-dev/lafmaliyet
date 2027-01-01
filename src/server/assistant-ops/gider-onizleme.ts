@@ -555,6 +555,7 @@ const fixedExpenseEnd: OpPreview<"sabit_gider_bitir", z.output<typeof bitirArgs>
           ...(son && acik ? [t.bitir.hatirlatici(cleanName(acik.ad, 60))] : []),
         ],
       },
+      ...(son ? {} : { soz: { tur: "hayir" } }),
       args: { id, month: son },
       before: { name: kayit.name, startMonth: kayit.startMonth, endMonth: kayit.endMonth },
       branch: kayit.branchId ?? ALL_BRANCHES,

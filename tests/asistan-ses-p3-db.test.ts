@@ -12,15 +12,24 @@ import { eq, sql } from "drizzle-orm";
 
 import { KartReddi } from "../src/lib/assistant/ask";
 import { onizlemeMetin } from "../src/lib/assistant/onizleme-metin";
+import type { IslemYaniti } from "../src/lib/asistan-ses/is-oturumu";
+import { soyleMetin } from "../src/lib/asistan-ses/soyle-metin";
+import { kartSozu } from "../src/lib/asistan-ses/soylenen";
 import { OP_META } from "../src/lib/assistant/op-contract";
 import { OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
 import type { OpCard } from "../src/lib/assistant/ops";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
+import { redMetin } from "../src/lib/assistant/red-metin";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { ALL_BRANCHES } from "../src/lib/branches";
+import type { Dil } from "../src/lib/dil";
+import { VARSAYILAN_ASISTAN_SES_AYARI } from "../src/server/asistan-ses/bayrak";
+import { islemIstegi, type IslemDeps } from "../src/server/asistan-ses/islem";
+import { createLimiter } from "../src/server/auth/rate-limit";
 import { gorusmeListesi, islemOlc, oturumKaydet, sesAyToplami, sesGorusmesi } from "../src/server/asistan-ses/kayit";
 import * as s from "../src/server/db/schema";
 import { kartTezgahi } from "./helpers/kart-db";
+import { sahteSes } from "./helpers/sahte-ses";
 
 const URL_ = process.env.ASISTAN_SES_TEST_DATABASE_URL;
 const NOW = "2027-01-06T09:00:00Z";
@@ -248,6 +257,174 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
       }
     }
     await db().delete(s.invoices);
+  });
+
+  /** Tarayıcının iş oturumu + gerçek iş ucu + gerçek önizleme: söz söylenir, ajan aracı çağırır; soru gelirse düğmeye dokunulur ve ajan gördüğüyle yeniden çağırır */
+  const konus = async (dil: Dil, soz: string, arac: OpName, girdi: Record<string, unknown>, sec?: number, ajan: (gordugu: string) => Record<string, unknown> = () => girdi) => {
+    const { planOp } = await plan();
+    const subeler = await db().select().from(s.branches);
+    const deps = {
+      env: { AGENT_TOOL_SECRET: "arac-gizli-degeri-en-az-otuz-iki-karakter-uzun-1", AGENT_SESSION_SECRET: "oturum-imza-anahtari-en-az-otuz-iki-karakter-uzun-2", ELEVENLABS_API_KEY: "sk_sahte", ELEVENLABS_AGENT_ID: "agent_ornek_0001", ELEVENLABS_WEBHOOK_SECRET: "webhook-imza-anahtari-en-az-otuz-iki-karakter-3", ELEVENLABS_PANEL_AGENT_ID: "agent_panel_ornek_0001" },
+      ayar: async () => ({ ...VARSAYILAN_ASISTAN_SES_AYARI, enabled: true, mikrofon: true, deneme: false, denemeSubesi: null, roller: ["admin"] }),
+      sameOrigin: () => true,
+      oturum: async () => ({ id: x.t.me.id }),
+      kullanici: async () => ({ id: x.t.me.id, name: "A", role: "admin", active: true, branchId: null, subeKapsami: null, anaIsletme: true }),
+      subeler: async () => subeler,
+      ekranSubesi: async () => "tuzla",
+      gorusme: async () => ({ id: 1, userId: x.t.me.id, sube: "tuzla", createdAt: new Date(NOW) }),
+      planla: (_: unknown, a: OpName, g: unknown, c: Parameters<typeof planOp>[3]) => planOp(x.t.me, a, g, c),
+      olc: async () => {},
+      dil: async () => dil,
+      sinir: createLimiter({ limit: 99, windowMs: 1_000 }),
+      now: () => Date.parse(NOW),
+    } as unknown as IslemDeps;
+    const yanitlar: IslemYaniti[] = [];
+    const ses = sahteSes({
+      dil,
+      kartIste: async (g) => {
+        const r_ = await islemIstegi(new Request("http://panel/api", { method: "POST", body: JSON.stringify({ is: "kart", oturum: "a".repeat(20), sube: null, ...g }) }), deps);
+        assert.equal(r_.status, 200);
+        const y = (await r_.json()) as IslemYaniti;
+        yanitlar.push(y);
+        return y;
+      },
+      bekle: () => new Promise(() => {}),
+    });
+    ses.o.yaz(soz);
+    const soyle = [(JSON.parse(await ses.o.araclar[arac](girdi)) as { soyle: string }).soyle];
+    if (sec !== undefined) {
+      const q = ses.sorular.at(-1)!;
+      const giden = ses.o.sec(q, q.options[sec].value);
+      const gordugu = giden.tur === "secenek" && !giden.gizli ? giden.metin : "";
+      soyle.push((JSON.parse(await ses.o.araclar[arac](ajan(gordugu))) as { soyle: string }).soyle);
+    }
+    return { soyle, son: yanitlar.at(-1)!, ekranda: ses.ekranda };
+  };
+  const tedarikciAc = async (name: string, key: string) => (await db().insert(s.suppliers).values({ key, name, paymentTermDays: 30, paymentMethod: "havale" }).returning())[0];
+
+  test("faturasız alımın vadesi: ekrandan seçilen gün karta yazılır", async () => {
+    const t = await tedarikciAc("Mavi Bahçe", "mavi bahce");
+    await db().insert(s.supplierEntries).values({ supplierId: t.id, kind: "borc", date: "2027-01-05", amount: 480, description: "nane", costMode: "fatura", dueDate: "2027-01-20", createdByName: "Ali" });
+    for (const [dil, soz] of [["tr", "mavi bahçe vadesi çarşamba olsun"], ["en", "set mavi bahçe due date to wednesday"]] as const) {
+      for (const [i, gun] of [[0, "2027-01-06"], [1, "2027-01-13"]] as const) {
+        // Ajan gördüğü günü takvimden yazar; göremezse eski günü yineler
+        const ajan = (gordugu: string) => ({ tedarikci: "Mavi Bahçe", vade: /\b13\b/.test(gordugu) ? "2027-01-13" : "2027-01-06" });
+        const k = await konus(dil, soz, "faturasiz_alim_vadesi", { tedarikci: "Mavi Bahçe", vade: "2027-01-06" }, i, ajan);
+        assert.equal(k.son.tur, "kart");
+        const vade = (k.son as { kart: OpCard }).kart.lines.find((l) => /vade|due/i.test(l.label))?.to ?? "";
+        assert.match(vade, new RegExp(gun === "2027-01-13" ? "13" : "0?6"), `${dil} ${i}: ${vade}`);
+      }
+    }
+  });
+
+  test("tedarikçi kayıtlı ama açık kaydı yoksa neden budur, adı yeniden söyletilmez; ödeme ve cari işinde neden ekranda", async () => {
+    await tedarikciAc("Mor Bahçe", "mor bahce");
+    for (const dil of ["tr", "en"] as const) {
+      const red_ = redMetin(dil);
+      const ertele = (arac: OpName, tedarikci = "mor bahçe") => konus(dil, "mor bahçeyi bir hafta ertele", arac, { tedarikci, sure: "hafta" });
+      const fatura = await ertele("fatura_vadesi_ertele");
+      assert.deepEqual(fatura.son, { tur: "ret", metin: red_.acikFaturaYok("Mor Bahçe") });
+      assert.equal(fatura.soyle[0], red_.acikFaturaYok("Mor Bahçe"));
+      const alim = await ertele("faturasiz_alim_ertele");
+      assert.deepEqual([alim.son, alim.soyle[0], alim.ekranda], [{ tur: "ret", metin: red_.acikAlimYok("Mor Bahçe") }, soyleMetin(dil).ret, [red_.acikAlimYok("Mor Bahçe")]]);
+      const odeme = await konus(dil, "mor bahçe faturası ödendi", "fatura_odendi", { tedarikci: "mor bahçe", durum: "odendi" });
+      assert.deepEqual([odeme.son, odeme.soyle[0]], [{ tur: "ret", metin: red_.acikFaturaYok("Mor Bahçe") }, soyleMetin(dil).ret]);
+      // Kayıtlı olmayan ad yanlış duyulmuş olabilir
+      assert.equal((await ertele("fatura_vadesi_ertele", "Yeşil Vadi")).soyle[0], soyleMetin(dil).adYok("Yeşil Vadi"));
+    }
+  });
+
+  test("ödenmemiş faturası tedarikçinin diğer adıyla kayıtlıysa 'fatura yok' denmez, o fatura bulunur", async () => {
+    await db().insert(s.suppliers).values({ key: "manav hasan", name: "Manav Hasan", aliases: ["HASAN YILMAZ TARIM ÜRÜNLERİ"], paymentTermDays: 30, paymentMethod: "havale" });
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "HASAN YILMAZ TARIM ÜRÜNLERİ", invoiceNo: "HY-1", category: "market", amount: 640, payable: 640, unpaid: true, branchId: "tuzla" });
+    for (const dil of ["tr", "en"] as const) {
+      for (const [arac, girdi] of [
+        ["fatura_vadesi_ertele", { tedarikci: "manav hasan", sure: "hafta" }],
+        ["fatura_odendi", { tedarikci: "manav hasan", durum: "odendi" }],
+      ] as const) {
+        const { son } = await konus(dil, "manav hasanın faturasını bir hafta ertele, ödendi", arac, girdi);
+        assert.equal(son.tur, "kart", `${arac}: ${JSON.stringify(son)}`);
+        assert.ok(JSON.stringify((son as { kart: OpCard }).kart.lines).includes("HY-1"), arac);
+      }
+    }
+  });
+
+  test("söylenen ad birden çok tedarikçiye uyuyorsa ya da kartı yoksa kesin 'fatura yok' denmez", async () => {
+    await tedarikciAc("Özsüt Pasta", "ozsut pasta");
+    await tedarikciAc("Süt Dünyası", "sut dunyasi");
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "Kartsız Toptan", invoiceNo: "KT-1", category: "market", amount: 50, payable: 50, unpaid: false, branchId: "tuzla" });
+    const ertele = (tedarikci: string) => konus("tr", `${tedarikci} faturasını bir hafta ertele`, "fatura_vadesi_ertele", { tedarikci, sure: "hafta" });
+    for (const ad of ["süt", "Kartsız Toptan"]) assert.doesNotMatch(JSON.stringify((await ertele(ad)).son), /ödenmemiş fatura yok/, ad);
+    assert.equal((await ertele("Özsüt")).soyle[0], redMetin("tr").acikFaturaYok("Özsüt Pasta"));
+  });
+
+  const FATURA_ISLERI = [
+    ["fatura_vadesi_ertele", { sure: "hafta" }],
+    ["fatura_vadesi_ayarla", { vade: "2027-01-20" }],
+    ["fatura_odendi", { durum: "odendi" }],
+  ] as const;
+
+  test("adı yalnız şirket ekiyle ayrılan öbür tedarikçinin faturasına kart açılmaz", async () => {
+    const ortak = { paymentTermDays: 30, paymentMethod: "havale" } as const;
+    await db().insert(s.suppliers).values([
+      { key: "yilmaz gida", name: "Yılmaz Gıda", aliases: ["Peynirci"], taxNumber: "2222222220", ...ortak },
+      { key: "yilmaz gida as", name: "Yılmaz Gıda A.Ş.", taxNumber: "1111111111", ...ortak },
+    ]);
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "YILMAZ GIDA A.Ş.", supplierTaxNumber: "1111111111", invoiceNo: "YG-1", category: "sut", amount: 900, payable: 900, unpaid: true, branchId: "tuzla" });
+    for (const [arac, girdi] of FATURA_ISLERI) {
+      const { son } = await konus("tr", "peynircinin faturası", arac, { tedarikci: "peynirci", ...girdi });
+      assert.deepEqual(son, { tur: "ret", metin: redMetin("tr").acikFaturaYok("Yılmaz Gıda") }, arac);
+    }
+  });
+
+  test("iki tedarikçinin diğer adı aynıysa hangisi olduğu sorulur, seçilenin faturasına kart açılır", async () => {
+    const ortak = { aliases: ["Halci"], paymentTermDays: 30, paymentMethod: "havale" as const };
+    await db().insert(s.suppliers).values([{ key: "kasap veli", name: "Kasap Veli", ...ortak }, { key: "bakkal ali", name: "Bakkal Ali", ...ortak }]);
+    const fatura = (supplier: string, invoiceNo: string) => ({ date: "2027-01-02", supplier, invoiceNo, category: "market" as const, amount: 300, payable: 300, unpaid: true, branchId: "tuzla" });
+    await db().insert(s.invoices).values([fatura("KASAP VELİ", "KV-1"), fatura("BAKKAL ALİ", "BA-1")]);
+    for (const [arac, girdi] of FATURA_ISLERI) {
+      const istek = { tedarikci: "halci", ...girdi };
+      const { son } = await konus("tr", "halcinin faturası", arac, istek);
+      assert.equal(son.tur, "soru", `${arac}: ${JSON.stringify(son)}`);
+      const adlar = (son as { soru: { options: { value: string }[] } }).soru.options.map((o) => o.value);
+      assert.deepEqual([...adlar].sort(), ["Bakkal Ali", "Kasap Veli"], arac);
+      for (const [i, ad] of adlar.entries()) {
+        const secilen = await konus("tr", "halcinin faturası", arac, istek, i, (gordugu) => ({ ...istek, ...(gordugu ? { tedarikci: gordugu } : {}) }));
+        assert.equal(secilen.son.tur, "kart", `${arac} ${ad}: ${JSON.stringify(secilen.son)}`);
+        assert.ok(JSON.stringify((secilen.son as { kart: OpCard }).kart.lines).includes(ad === "Bakkal Ali" ? "BA-1" : "KV-1"), `${arac} ${ad}`);
+      }
+    }
+  });
+
+  test("söylenen ad yapılacak işin yönünü söyler: giderin bitişi kaldırılırken bitirme, ödemesi istenen faturada ödeme denmez", async () => {
+    const { planOp } = await plan();
+    await tedarikciAc("Gri Bahçe", "gri bahce");
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "Gri Bahçe", invoiceNo: "GB-1", category: "sut", amount: 100, payable: 100, unpaid: true, branchId: "tuzla" });
+    await db().insert(s.fixedExpenses).values({ name: "Jeneratör kirası", amount: 100, startMonth: "2026-10", endMonth: "2027-02", branchId: "tuzla", section: "genel" });
+    const soyle = async (arac: OpName, girdi: object, dil: Dil, status: "pending" | "done" = "pending") =>
+      kartSozu({ card: await planOp(x.t.me, arac, girdi, { scope: "tuzla", kanal: "ses", dil }), status }, { dil, ikinci: false, geriAlinir: false });
+    const fatura = (durum: string) => ({ tedarikci: "Gri Bahçe", durum });
+    const gider = (ay: string | null) => ({ kayit: "Jeneratör kirası", ay });
+    assert.match(await soyle("fatura_odendi", fatura("odeme_talep_edildi"), "tr"), /^Faturanın ödemesini isteme: İşletme geneli\. Ekranda hazır/);
+    assert.match(await soyle("fatura_odendi", fatura("odeme_talep_edildi"), "tr", "done"), /^Yapıldı\. Faturanın ödemesini isteme: İşletme geneli\.$/);
+    assert.match(await soyle("fatura_odendi", fatura("odeme_talep_edildi"), "en"), /^Requesting payment of an invoice: /);
+    assert.match(await soyle("fatura_odendi", fatura("odendi"), "tr"), /Ekrandaki ödemeyi yazayım mı\?$/);
+    assert.match(await soyle("sabit_gider_bitir", gider(null), "tr"), /^Sabit giderin bitişini kaldırma: Jeneratör kirası/);
+    assert.match(await soyle("sabit_gider_bitir", gider(null), "en"), /^Removing a fixed cost’s end: Jeneratör kirası/);
+    assert.match(await soyle("sabit_gider_bitir", gider("2027-03"), "tr"), /^Sabit gideri bitirme: Jeneratör kirası/);
+    await db().delete(s.invoices);
+  });
+
+  test("tamam işaretine not: kişi nedenini duyar, sorun olarak işaretlemesi sorulur", async () => {
+    const [l] = await db().insert(s.checklistTemplates).values({ name: "Açılış", branchId: "tuzla", opensAt: "08:00", dueAt: "20:00", activeFrom: new Date("2026-12-01T06:00:00Z") }).returning();
+    await db().insert(s.checklistItems).values({ templateId: l.id, label: "Lavabo", sortOrder: 1 });
+    for (const [dil, soz, beklenen] of [
+      ["tr", "lavabo tamam ama sabun azalmış", "Tamam işaretine not yazılmaz. Lavabo için sorun varsa sorun olarak işaretleyelim mi?"],
+      ["en", "the sink is fine but low on soap", "A fine answer takes no note. If there’s an issue with Lavabo, shall we mark it as an issue?"],
+    ] as const) {
+      const k = await konus(dil, soz, "kontrol_maddesi_yanitla", { madde: "Lavabo", durum: "tamam", aciklama: "sabun azalmış" });
+      assert.deepEqual([k.son, k.soyle[0]], [{ tur: "ret", metin: beklenen }, beklenen]);
+    }
   });
 
   test("kişiye bağlı satırı olan kart sesle açılmaz", async () => {

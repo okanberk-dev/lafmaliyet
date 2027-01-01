@@ -17,22 +17,20 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 | No | İş | Depo ve dal | Durum | Dosya |
 | --- | --- | --- | --- | --- |
 | Bulgular | Kenya mağazasının yedi bulgusu (sayım, içe aktarma, kaçak raporu, geçiş günü). **0.193.0 ile yayında** | panel `magaza-sayim-ve-katalog-duzeltmeleri` (PR 677) | Ölçüldü (29 Aralık), küçük açıkları 0.195.1 ile kapandı. Kalan: sahibe iki soru ve bilinen sınırlar | [magaza-bulgulari.md](magaza-bulgulari.md) |
-| T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi. Sırası bulgulardan sonra | kasa `uyarilar-acik-anlatsin` (PR 478), panel 0.205.0 (PR 672) | **Kasa payının güncel satırı PR 697'de** (kasa 0.142.0); buradaki eski hâli. Kasa 0.137.0: asistanın cihaza numaralı göndermesi, P8, İ7–İ17 bitti; **kalan: para yollarının incelemesi altı bulgu verdi, biri kritik (hesap eksik parayla kapanıyor); kapanmadan birleşmez** ([kasa-odeme-bulgular.md](kasa-odeme-bulgular.md)), sonra gerçek Pavo'yla mağazada deneme; kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te. **Panel payı bitti (0.205.0):** iki inceleme, sonradan gelen mağaza ekranları ve üç bağımsız okumanın bulguları düşen testle kapandı; gerçek iPhone'da ve mağazada denenecek (KALANLAR.md). Panelde kalan iki küçük iş aşağıda, "Küçük açıklar"da | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
-| T42 | Kasa bilgisayarının adresi değişince kasa söyler, yeni karekodu gösterir, patronun telefonuna haber gider | kasa `adres-kendini-duzeltsin` | İlk dilim yazıldı, testleri ve ekranları tamam. Kalan: bağımsız inceleme, uyarı kodu (T38'den sonra), sürüm, PR. Sonraki dilimler dosyada (fiş yazıcısı, açık sayfanın kendini düzeltmesi) | [kasa-adres.md](kasa-adres.md) |
+| T38 | Uyarı ne olduğunu, nedenini, neyin güvende olduğunu ve ne yapılacağını söyler; kısa kod ve "Kopyala" düğmesi | kasada 0.142.0 (PR 478), panelde 0.205.0 (PR 672) ile | **Bitti.** Gerçek Pavo'yla, gerçek iPhone'da ve mağazada denenecekler [kontrol-listesi.md](kontrol-listesi.md) B'de ve KALANLAR.md'de. Panelde kalan iki küçük iş aşağıda, "Küçük açıklar"da | [uyari-sozlesme.md](uyari-sozlesme.md), [uyari-bulgular.md](uyari-bulgular.md) |
+| T42 | Kasa bilgisayarının ve ağdaki fiş yazıcısının adresi değişince kasa söyler | kasada 0.141.0 (PR 484) ve 0.143.0 (PR 490) ile | **Bitti.** Yazılı ama başlanmamış dilimler (yazıcıyı kendiliğinden bulma, açık sayfanın kendini düzeltmesi, değişmeyen ad, "Kasayı bul") yalnız sahip isterse | [kasa-adres.md](kasa-adres.md) |
+| SES | Sesli asistan: panelde en iyi düzeyde, kasa bilgisayarında da; söyleyince yapar, riskli işte iki kez sorar (sahip, 1 Ocak) | panel `asistan-iki-kez-sorma`, kasa `kasa-asistani-kur` | Model sınavı bitti; iki dal yazılıyor | [sesli-asistan.md](sesli-asistan.md) |
 | T43 | Veritabanının Neon'dan sahibin Coolify sunucusuna taşınması | araçlar panelde 0.189.0 ile | Araçlar ana dalda; **taşıma yapılmadı**. Günün sırası: [../../coolify-tasima.md](../../coolify-tasima.md), ayrıntısı | [tasima-gunu.md](tasima-gunu.md) |
 | T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); ajan 6 numaralı sayıma ve canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
 
 ### 30 Aralık'ta durdurulanlar
 
-Sahip kalan kullanım payı için beş oturumu durdurdu. Kodları dallarında kayıtlı, PR'ları yok; 1 Ocak 2027 Cuma'dan sonra bu sırayla sürülür. Mağazanın (Madame Coco)
+Sahip kalan kullanım payı için beş oturumu durdurdu. Kodları dallarında kayıtlı, PR'ları yok. Sahip 31 Aralık'ta "kalanlarla devam et" dedi: 1 Ocak beklenmeden bu sırayla sürülür. Mağazanın (Madame Coco)
 işleri 31 Aralık'ta sahibin sözüyle önden sürüldü: Sayımları topla'nın birinci sınırı 0.206.1 ile kapandı, ikincisi bağımsız okumada geri çevrildi
-([magaza-bulgulari.md](magaza-bulgulari.md) › Bilinen sınırlar); kasayı serbest bırakma 0.206.2 ile bitti. Her birinde
+([magaza-bulgulari.md](magaza-bulgulari.md) › Bilinen sınırlar); kasayı serbest bırakma 0.206.2, tanım ekranlarının uyarıları 0.206.3, sayım silme 0.207.0, panelde etiket (Etiketler sayfası, rulo) 0.208.0, tek Bölümler sayfası 0.209.0, yarıda durdurulan etiket işi kasa 0.143.1 ile bitti; seyrek açılan sekiz sayfa 0.209.1. Her birinde
 önce ana dal alınır, eksik denetimler koşulur, yazmamış bir ajan okur, sonra sürüm ve sürüm notu yazılır.
 
-| Sıra | İş | Depo, dal, son kayıt | Ne bitti, ne kaldı |
-| --- | --- | --- | --- |
-| 1 | Etiket işi yarıda durdurulursa ürün "Fiyatı değişenler"den düşüyor, rafta eski fiyatlı etiket kalıyor (`server/services/etiket-raf.ts` `rafaYaz`) | kasa `claude/serene-fermi-5fnj5n`, `0f80e92` | Bir test düşüyor. Bağımsız okuma ve sürüm yok |
-| 4 | Seyrek açılan sekiz sayfanın ilk açılışı yavaş | panel `seyrek-sayfalar-hizli-acilir`, `098a41614` | Tip denetimi, tam test, docs/DEPLOY.md bölümü, bağımsız okuma ve sürüm kaldı |
+Beşi de bitti: sonuncusu eski belgeler (T33, #706).
 
 Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasörüdür; artık yoktur, gerekmez.
 
@@ -41,7 +39,7 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
 - **Sayım (T39):** "Daha önce saydıklarım boşa gitmesin; bölüm bölüm göstersin ama toplam sayı versin. 1-2-3-4-5-6 olanların bölümlerini birinci bölüm, ikinci
   bölüm yaz, ben sonra değiştireyim, stokları da topla." Bölüm adı başlarken eklenir, sonra değişir, kaydedilir ve kolayca seçilir. Canlı stok yalnız sahibin
   kendi bastığı düğmeyle değişir; 6 numaralı sayıma ajan dokunmaz.
-- **Adresler (T42):** "Başka yerde de olmasın, yazılımla kalıcı yap": Pavo bitti (kasa 0.134.0), sırada tabletler, karekod ve ağ yazıcısı.
+- **Adresler (T42):** "Başka yerde de olmasın, yazılımla kalıcı yap": Pavo (kasa 0.134.0), tabletler ve karekod (0.141.0), ağ yazıcısının uyarısı (0.143.0) bitti.
 - **Taşıma (T43):** Coolify'da ayrı proje; hiçbir şey eksik kalmaz; sahip Vercel'de hiçbir şey yapmaz. Panelin tamamı sonra oraya geçer. Bu taşıma için "tam yetki"
   verdi. Kaydın durduğu birkaç dakika sahibe **önceden** söylenir, sakin bir an seçilir. Neon silinmez; en erken bir ay sonra sahibin kararıyla kapanır.
   O sunucuda başka müşterilerin projeleri de vardır: onlara, ağlarına ve yedeklerine dokunulmaz.
@@ -66,7 +64,7 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
    ("1. bölüm", "2. bölüm", "3. bölüm"); sahip gerçek adlarını sonra kendisi yazar. Sayım belgesinin yerinde "Depo" değil "Mağaza" yazıyorsa toplamadan önce
    sahibe söylenir. **Kalan soru:** 4 ve 5 "Değiştirme" ile mi "Sıfırla" ile mi onaylandı? Belgede yazar, önizleme de sorar; işi durdurmaz.
 2. **Veritabanı kapanınca haberin adresi:** sahip verdi. Depo herkese açık olduğu için adres burada yazmaz: Vercel'de panelin `KESINTI_EPOSTA` değişkeninde
-   (yalnız canlı). **Onu okuyan kod yazılmadı**, 0.205.0'da yok; sıradaki küçük iş ([uyari-sozlesme.md](uyari-sozlesme.md) P2): günde en çok bir e-posta; değişken boşsa hiçbir şey gitmez.
+   (yalnız canlı). Haber 0.210.0 ile yazıldı (docs/BILDIRIMLER.md): günde en çok bir e-posta; değişken boşsa hiçbir şey gitmez. Gerçek kesintide denenmedi.
 3. **Sunucu dışındaki yedek:** sahip öneriyi kabul etti: panelin bugün de kullandığı **özel Vercel Blob deposu**. Panelin otomatik günlük yedeği oraya zaten yazılır
    (docs/YEDEK.md § 13) ve Coolify sunucusunun dışındadır; yeni hizmet ve ek ücret gerekmez. Taşımadan sonraki sabah oraya yeni bir yedeğin düştüğü ve açıldığı
    görülür. Coolify'ın kendi günlük yedeği sunucuda ayrıca durur. Panelin tamamı taşınınca da bu kopya Vercel Blob'da kalır; panel oradan silinmeden önce yeni yeri sahibe sorulur.
@@ -81,13 +79,10 @@ Panel kısa süre kapalı kalıp açılınca gün sonları yaklaşık 10 dakikad
 
 ## Küçük açıklar (tablodaki işlere eklenir)
 
-- Veritabanı kapanınca giden haber yazılmadı: `KESINTI_EPOSTA`'yı okuyan kod yok ("Sahibin yanıtları" 2, [uyari-sozlesme.md](uyari-sozlesme.md) P2).
-- Kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te (mağazanın tanım ekranları 0.206.3 ile bitti).
-- Kasanın "gün" yanıtının metni "panel yalnız bugünü ve dünü kabul eder" diyor; panel 0.200.0'dan beri 14 güne kadar kabul eder (T38'in kasa payıyla düzelir).
+- Kodsuz kalan bildirimler `tests/uyari-kalan.ts`'te; liste yalnız kısalır, dokunulan ekranınki o işle birlikte biter.
 - Aynı günün içinde kasadan tutarsız, panelden tutarlı mal girişi varsa değer geliş sırasına göre değişir (miktar aynı); eski davranış.
 - Kişinin başlattığı kasa raporu ve gider yazımları şube listesini işlem sürerken okuyabilir (`kayitParasi`'na `tx` verilmeyen yerler); sabah işi ve kasadan
   gelen gün sonları 0.200.0 ile düzeldi, burada takılma görülmedi, denenmedi de.
-- Kasada Windows'un kısayol günlüğünde Türkçe harfler bozuk yazılıyor.
 
 ## Bulut makinesinde işe yarayanlar
 

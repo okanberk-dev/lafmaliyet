@@ -63,12 +63,24 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
     kartlar.get(id)!.state = state;
     o.kartGuncellendi(id);
   };
-  const cagir = async (id: string, is: () => void) => {
+  /** Sunucunun reddedeceği çağrılar ve yanıtın süresi */
+  const reddet = new Set<"onay" | "kesin" | "geri" | "vazgec">();
+  /** Geri almanın yanıtı gelmez: kart "yapıldı" kalır, sonucu okunmamıştır */
+  let geriYanitsiz = false;
+  let agMs = AG_MS;
+  /** `suren`: yazan çağrı sürerken kartın durumu. Ret kartı eski hâline döndürür */
+  const cagir = async (id: string, is: () => void, suren?: "running" | "undoing", ret?: "onay" | "kesin" | "geri" | "vazgec") => {
     const k = kartlar.get(id)!;
+    const eski = k.state;
     k.busy = true;
-    await bekle(AG_MS);
+    if (suren) k.state = { ...eski, status: suren };
+    o.kartGuncellendi(id);
+    await bekle(agMs);
     k.busy = false;
-    is();
+    k.state = eski;
+    if (ret === "geri" && geriYanitsiz) k.state = { ...eski, recheck: true };
+    else if (ret && reddet.has(ret)) k.state = { ...eski, message: "Kayıt bu arada değişmiş" };
+    else is();
     o.kartGuncellendi(id);
   };
 
@@ -90,10 +102,14 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
     },
     kartGoster: (kart) => void kartlar.set(kart.id, { state: { card: kart, status: "pending" }, busy: false, ikinciAni: null }),
     uygula: async (kart) => {
-      await cagir(kart.id, () => {
-        yazilan.push(`hemen:${kart.tool}`);
-        kartlar.get(kart.id)!.state = { card: kart, status: "done", undoUntil: "2027-01-01T13:00:00.000Z" };
-      });
+      await cagir(
+        kart.id,
+        () => {
+          yazilan.push(`hemen:${kart.tool}`);
+          kartlar.get(kart.id)!.state = { card: kart, status: "done", undoUntil: "2027-01-01T13:00:00.000Z" };
+        },
+        "running",
+      );
       return kartlar.get(kart.id)!.state;
     },
     kumanda: (id) => {
@@ -103,37 +119,57 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
       return {
         state: k.state,
         busy: k.busy,
-        ikinci: k.ikinciAni !== null,
+        ikinci: k.state.status === "pending" && k.ikinciAni !== null,
         kesinHazir: k.ikinciAni !== null && t - k.ikinciAni >= OP_KESIN_BEKLE_MS,
         canUndo: k.state.status === "done" && card.undoable,
         onayla: () =>
-          cagir(id, () => {
-            if (card.sinif === "ikiKez") k.ikinciAni = t;
-            else {
-              yazilan.push(`onay:${card.tool}`);
-              k.state = { ...k.state, status: "done", undoUntil: "2027-01-01T13:00:00.000Z" };
-            }
-          }),
+          cagir(
+            id,
+            () => {
+              if (card.sinif === "ikiKez") k.ikinciAni = t;
+              else {
+                yazilan.push(`onay:${card.tool}`);
+                k.state = { ...k.state, status: "done", undoUntil: "2027-01-01T13:00:00.000Z" };
+              }
+            },
+            card.sinif === "ikiKez" ? undefined : "running",
+            "onay",
+          ),
         kesinYap: () =>
-          cagir(id, () => {
-            yazilan.push(`kesin:${card.tool}`);
-            k.ikinciAni = null;
-            k.state = { ...k.state, status: "done", undoUntil: "2027-01-01T13:00:00.000Z" };
-          }),
+          cagir(
+            id,
+            () => {
+              yazilan.push(`kesin:${card.tool}`);
+              k.ikinciAni = null;
+              k.state = { ...k.state, status: "done", undoUntil: "2027-01-01T13:00:00.000Z" };
+            },
+            "running",
+            "kesin",
+          ),
         geri: () => {
           k.ikinciAni = null;
           o.kartGuncellendi(id);
         },
         vazgec: () =>
-          cagir(id, () => {
-            k.ikinciAni = null;
-            k.state = { ...k.state, status: "cancelled" };
-          }),
+          cagir(
+            id,
+            () => {
+              k.ikinciAni = null;
+              k.state = { ...k.state, status: "cancelled" };
+            },
+            undefined,
+            "vazgec",
+          ),
         geriAl: () =>
-          cagir(id, () => {
-            yazilan.push(`geri:${card.tool}`);
-            k.state = { ...k.state, status: "undone" };
-          }),
+          cagir(
+            id,
+            () => {
+              yazilan.push(`geri:${card.tool}`);
+              k.state = { ...k.state, status: "undone" };
+            },
+            "undoing",
+            "geri",
+          ),
       };
     },
     soruGoster: (q) => {
@@ -175,12 +211,24 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
     kart: (i = -1) => [...kartlar.values()].at(i)?.state ?? null,
     kumanda: (i = -1) => ortam.kumanda([...kartlar.keys()].at(i)!)!,
     kartSayisi: () => kartlar.size,
+    halOf: (id: string) => kartlar.get(id)?.state ?? null,
+    kumandasi: (id: string) => ortam.kumanda(id)!,
+    /** Bu görüşmenin açmadığı kart. `yeni`: görüşme sürerken ekrana geldi (belge); değilse önceki görüşmeden duruyordu */
+    yabanciKart(card: OpCard, yeni = true): string {
+      kartlar.set(card.id, { state: { card, status: "pending" }, busy: false, ikinciAni: null });
+      if (yeni) o.kartGuncellendi(card.id);
+      return card.id;
+    },
     guncelle,
     subeyiDegistir(x: boolean) {
       ayni = x;
       o.subeDegisti();
     },
     yanitla: (f: typeof yanit) => void (yanit = f),
+    reddet,
+    geriYanitsiz: (x: boolean) => void (geriYanitsiz = x),
+    /** Kartın çağrıları bundan sonra bu kadar sürer */
+    yavasla: (ms: number) => void (agMs = ms),
     kopruyuYanitla: (f: typeof kopruYaniti) => void (kopruYaniti = f),
     simdi: () => t,
   };

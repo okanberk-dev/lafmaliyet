@@ -30,7 +30,7 @@ for (const [ad, exports] of [
   require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
 }
 const { OpCardView } = require("../src/components/panel/assistant/op-card") as typeof import("../src/components/panel/assistant/op-card");
-const { kendiligindenUygula } = require("../src/components/panel/assistant/kart-onay") as typeof import("../src/components/panel/assistant/kart-onay");
+const { kendiligindenUygula, YANIT_EN_COK_MS } = require("../src/components/panel/assistant/kart-onay") as typeof import("../src/components/panel/assistant/kart-onay");
 
 let sira = 0;
 const kart = (over: Partial<OpCard> = {}): OpCard => ({
@@ -367,6 +367,98 @@ describe("onay kartının ekranı", () => {
     assert.deepEqual([g.hal()?.status, g.hal()?.message], ["unknown", m.belirsizYanit]);
     assert.deepEqual(g.adlar(), [m.denetle], "yeniden Kesin yap yok");
     g.s.kaldir();
+  });
+
+  test("yanıtı hiç gelmeyen çağrı süresi dolunca bırakılır: yazan çağrının sonucu belirsizdir, 'yapılmadı' denmez; geç yanıt kartı değiştirmez", async () => {
+    let gec: (o: OpOutcome) => void = () => {};
+    const asili = () => new Promise<OpOutcome>((f) => void (gec = f));
+    const dolsun = async () => {
+      isle(YANIT_EN_COK_MS);
+      for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+    };
+
+    yanit = asili;
+    const gelen: OpCardState[] = [];
+    const hemen = kendiligindenUygula(kart({ sinif: "hemen" }), (x) => void gelen.push(x), "tr");
+    await dolsun();
+    await hemen;
+    assert.deepEqual([gelen.at(-1)?.status, gelen.at(-1)?.message, gelen.at(-1)?.recheck], ["unknown", m.belirsizYanit, true]);
+
+    const g = ac({ card: kart({ sinif: "ikiKez" }), status: "pending" });
+    await g.bas("Onayla");
+    await dolsun();
+    assert.deepEqual([g.hal()?.status, g.hal()?.message], ["pending", m.yanitYok], "birinci onay yazmaz");
+    yanit = async () => ret({ ikinci: { anahtar: "k1", soru: "Emin misiniz?" } });
+    await g.bas("Onayla");
+    isle(OP_KESIN_BEKLE_MS);
+    yanit = asili;
+    await g.bas("Kesin yap");
+    assert.equal(g.hal()?.status, "running");
+    await dolsun();
+    assert.deepEqual([g.hal()?.status, g.hal()?.message], ["unknown", m.belirsizYanit]);
+    gec(yapildi());
+    await dolsun();
+    assert.equal(g.hal()?.status, "unknown");
+    yanit = async () => ret({ message: "Bu kart zaten yapıldı.", current: { status: "done", undoUntil: son() } });
+    await g.bas(m.denetle);
+    assert.equal(g.hal()?.status, "done");
+
+    yanit = asili;
+    await g.bas("Geri al");
+    await dolsun();
+    assert.deepEqual([g.hal()?.status, g.hal()?.message, g.hal()?.recheck], ["done", m.yanitYok, true], "geri alınmış da olabilir");
+    yanit = async () => ({ status: "undone", message: "Geri alındı.", undoUntil: null });
+    await g.bas("Geri al");
+    assert.deepEqual([g.hal()?.status, g.hal()?.recheck], ["undone", undefined]);
+    assert.equal(zaman.acik(YANIT_EN_COK_MS).length, 0, "süre sayacı kapanır");
+    g.s.kaldir();
+  });
+
+  test("sonucu denetle: iş sunucuda sürüyorsa ya da denetleme asılı kalırsa düğme kalır, yeniden denetlenebilir", async () => {
+    const belirsiz = async () => {
+      yanit = async () => {
+        throw new TypeError("Failed to fetch");
+      };
+      const g = ac({ card: kart({ sinif: "birKez" }), status: "pending" });
+      await g.bas("Onayla");
+      assert.deepEqual([g.hal()?.status, g.adlar()], ["unknown", [m.denetle]]);
+      return g;
+    };
+    const suruyor = async () => ret({ message: "Bu kartın durumu: Yapılıyor", current: { status: "running", undoUntil: null } });
+    const bitti = async () => ret({ message: "Bu kart zaten yapıldı.", current: { status: "done", undoUntil: son() } });
+
+    const g = await belirsiz();
+    yanit = suruyor;
+    await g.bas(m.denetle);
+    assert.deepEqual([g.hal()?.status, g.hal()?.message, g.adlar()], ["unknown", "Bu kartın durumu: Yapılıyor", [m.denetle]]);
+    yanit = bitti;
+    await g.bas(m.denetle);
+    assert.deepEqual([g.hal()?.status, g.hal()?.recheck], ["done", undefined]);
+    g.s.kaldir();
+
+    const a = await belirsiz();
+    yanit = () => new Promise<OpOutcome>(() => {});
+    await a.bas(m.denetle);
+    assert.deepEqual(a.adlar(), [m.denetleniyor]);
+    isle(YANIT_EN_COK_MS);
+    for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+    assert.equal(a.hal()?.status, "unknown");
+    assert.ok(a.hal()?.message?.startsWith(m.denetlenemedi), a.hal()?.message);
+    yanit = bitti;
+    await a.bas(m.denetle);
+    assert.equal(a.hal()?.status, "done");
+    a.s.kaldir();
+    assert.equal(cagrilar.filter((c) => c[0] === "onay").length, 2, "iş yinelenmez");
+
+    // Sayfa yenilenince kendiliğinden okunan kart da aynı
+    yanit = suruyor;
+    const once = cagrilar.length;
+    const y = ac({ card: kart({ sinif: "birKez" }), status: "unknown", message: m.belirsizYanit, recheck: true });
+    for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+    await y.s.bekle();
+    assert.equal(cagrilar.length - once, 1, "açılışta bir kez okunur, yoklanmaz");
+    assert.deepEqual([y.hal()?.status, y.adlar()], ["unknown", [m.denetle]]);
+    y.s.kaldir();
   });
 
   test("yüksek riskli kart: tutar ikinci soruda yazılır, tutmadan Kesin yap açılmaz; ret gelirse soru ve yazılan kalır", async () => {

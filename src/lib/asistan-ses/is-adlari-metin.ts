@@ -8,6 +8,8 @@ import type { OpName } from "@/lib/assistant/op-specs";
 import { katalog } from "@/lib/dil/katalog";
 
 type Adlar = Record<OpName, string> & {
+  fatura_odendi_istendi: string;
+  sabit_gider_bitir_hayir: string;
   zayi_ikram_ekle_zayi: string;
   zayi_ikram_ekle_ikram: string;
   hammadde_tahmini_evet: string;
@@ -30,6 +32,7 @@ export const isAdlari = katalog<Adlar>("işlerin söylenen adı", {
     hatirlatici_ekle: "Ödeme hatırlatıcısı",
     hatirlatici_odendi: "Hatırlatıcıyı ödendi yapma",
     fatura_odendi: "Fatura ödemesi",
+    fatura_odendi_istendi: "Faturanın ödemesini isteme",
     tedarikci_odemesi_ekle: "Tedarikçi ödemesi",
     hammadde_fiyati_degistir: "Hammadde fiyatı değişikliği",
     urun_fiyati_degistir: "Satış fiyatı değişikliği",
@@ -91,6 +94,7 @@ export const isAdlari = katalog<Adlar>("işlerin söylenen adı", {
     ay_notu: "Ayın notu",
     sabit_gider_kaydet: "Sabit gider",
     sabit_gider_bitir: "Sabit gideri bitirme",
+    sabit_gider_bitir_hayir: "Sabit giderin bitişini kaldırma",
     yatirim_kaydi: "Yatırım kaydı",
     kasa_epostasini_yeniden_gonder: "Kasa raporu e-postasını yeniden gönderme",
     faturanin_geldigi_sube: "Faturanın şubesini değiştirme",
@@ -125,6 +129,7 @@ export const isAdlari = katalog<Adlar>("işlerin söylenen adı", {
     hatirlatici_ekle: "Payment reminder",
     hatirlatici_odendi: "Marking a reminder as paid",
     fatura_odendi: "Invoice payment",
+    fatura_odendi_istendi: "Requesting payment of an invoice",
     tedarikci_odemesi_ekle: "Supplier payment",
     hammadde_fiyati_degistir: "Ingredient price change",
     urun_fiyati_degistir: "Selling price change",
@@ -186,6 +191,7 @@ export const isAdlari = katalog<Adlar>("işlerin söylenen adı", {
     ay_notu: "Note for the month",
     sabit_gider_kaydet: "Fixed cost",
     sabit_gider_bitir: "Ending a fixed cost",
+    sabit_gider_bitir_hayir: "Removing a fixed cost’s end",
     yatirim_kaydi: "Investment record",
     kasa_epostasini_yeniden_gonder: "Resending the till report email",
     faturanin_geldigi_sube: "Changing an invoice’s branch",

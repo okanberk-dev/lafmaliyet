@@ -9,6 +9,7 @@ import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
 import { DOGRUDAN_ARACLAR } from "@/lib/asistan-ses/op-araclari";
 import { sesHata } from "@/lib/asistan-ses/ses-metin";
+import { soyleMetin } from "@/lib/asistan-ses/soyle-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { cozHata, hataIngilizcesi } from "@/lib/dil/hata";
@@ -176,16 +177,20 @@ const SECIM_ALANI: Readonly<Record<string, string>> = { fatura: "faturaNo" };
 
 /**
  * Ekrandan seçilenleri girdiye yazar. Ajan gizli seçeneğin metnini görmez (tutar taşıyabilir), yalnız seçildiğini bilir ve aracı
- * aynı bilgilerle yeniden çağırır. Alanı ya da biçimi tutmayan seçim atılır: önizleme yeniden sorar
+ * aynı bilgilerle yeniden çağırır. Alanı ya da biçimi tutmayan seçim `yazilmayan`dır: kart açılmaz, çünkü ajanın verdiği değer
+ * kişinin seçtiği değildir
  */
-function secimiYaz(arac: OpName, girdi: Record<string, unknown>, secim: Readonly<Record<string, string>> = {}): Record<string, unknown> {
+export function secimiYaz(arac: OpName, girdi: Record<string, unknown>, secim: Readonly<Record<string, string>> = {}): { girdi: Record<string, unknown>; yazilmayan: string[] } {
   // dil-sabit: girdinin şeması
   const alanlar = OP_INPUTS[arac].shape as Record<string, z.ZodType>;
-  const gecen = Object.entries(secim).flatMap(([soru, deger]) => {
+  const yazilmayan: string[] = [];
+  const yazilan = Object.entries(secim).flatMap(([soru, deger]) => {
     const alan = Object.hasOwn(SECIM_ALANI, soru) ? SECIM_ALANI[soru] : soru;
-    return Object.hasOwn(alanlar, alan) && alanlar[alan].safeParse(deger).success ? [[alan, deger] as const] : [];
+    if (Object.hasOwn(alanlar, alan) && alanlar[alan].safeParse(deger).success) return [[alan, deger] as const];
+    yazilmayan.push(soru);
+    return [];
   });
-  return { ...girdi, ...Object.fromEntries(gecen) };
+  return { girdi: { ...girdi, ...Object.fromEntries(yazilan) }, yazilmayan };
 }
 
 /** Önceki sözler yalnız bağlam: araya seçenekli soru işareti girmez, son sözden önceki hiçbir söz istek sayılmaz (kisininSozu) */
@@ -223,8 +228,10 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
     if (red) return hata(409, red);
     const kapsam = islemKapsami(izin.kapsam, ekran, subeler);
     if ("hata" in kapsam) return hata(409, kapsam.hata);
+    const secilen = secimiYaz(govde.arac, govde.girdi, govde.secim);
+    if (secilen.yazilmayan.length) return yanit({ tur: "eksik", alanlar: secilen.yazilmayan, soyle: soyleMetin(dil).secimYazilmadi });
     // dil-sabit: girdinin şeması
-    const girdi = OP_INPUTS[govde.arac].safeParse(secimiYaz(govde.arac, govde.girdi, govde.secim));
+    const girdi = OP_INPUTS[govde.arac].safeParse(secilen.girdi);
     if (!girdi.success) {
       const { issues } = girdi.error;
       return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { alanlar: [...new Set(issues.map((i) => String(i.path[0] ?? "")))], metin: issues[0].message }, dil) });

@@ -154,7 +154,7 @@ describe("iş ucu: kart", () => {
     }
   });
 
-  test("ekrandan seçilen: girdiye panel ekler, ajanın verdiğinin yerine geçer; faturanın düğmesi fatura numarası alanına; uymayan alan atılır", async () => {
+  test("ekrandan seçilen: girdiye panel ekler, ajanın verdiğinin yerine geçer; faturanın düğmesi fatura numarası alanına", async () => {
     const dene = async (arac: string, girdi: object, secim: Record<string, string>) => {
       const { d, plan } = deps();
       const r = await cagir(d, { ...KART_ISTEGI, arac, girdi, secim });
@@ -164,9 +164,16 @@ describe("iş ucu: kart", () => {
     assert.deepEqual((await dene("faturasiz_alim_ertele", { tedarikci: "Süt", sure: "hafta" }, { tedarikci: "Süt A.Ş.", alim })).girdi, { tedarikci: "Süt A.Ş.", alim, sure: "hafta" });
     const fatura = "02.01.2027 · KS-104 · 12.345,67 ₺";
     assert.deepEqual((await dene("fatura_vadesi_ertele", { tedarikci: "Kuzey", sure: "hafta" }, { fatura })).girdi, { tedarikci: "Kuzey", faturaNo: fatura, sure: "hafta" });
-    // Seçenek metni alanın biçimine uymuyorsa ajanınki kalır
-    assert.deepEqual((await dene("urun_fiyati_degistir", { urun: "Latte", boy: "M", yeniFiyat: 90 }, { boy: "M boy" })).girdi, { urun: "Latte", boy: "M", yeniFiyat: 90 });
-    assert.deepEqual((await dene("urun_tukendi_yap", { urun: "Latte" }, { baska: "x", constructor: "y" })).girdi, { urun: "Latte" });
+    // Girdiye yazılamayan seçim (alanı yok, biçimi uymuyor): ajanın verdiğiyle kart açılmaz, soru yinelenir
+    for (const [arac, girdi, secim, alanlar] of [
+      ["urun_fiyati_degistir", { urun: "Latte", boy: "M", yeniFiyat: 90 }, { boy: "M boy" }, ["boy"]],
+      ["faturasiz_alim_vadesi", { tedarikci: "Süt", vade: "2027-01-06" }, { tedarikci: "Süt A.Ş.", gun: "Gelecek hafta Çarşamba (13 Ocak 2027)" }, ["gun"]],
+      ["urun_tukendi_yap", { urun: "Latte" }, { baska: "x", constructor: "y" }, ["baska", "constructor"]],
+    ] as const) {
+      const x = await dene(arac, girdi, secim as Record<string, string>);
+      assert.equal(x.girdi, undefined, "kart hazırlanmadı");
+      assert.deepEqual(x.r, { status: 200, body: { tur: "eksik", alanlar, soyle: "Seçtiğinizi karta yazamadım. Hangisi olduğunu söyler misiniz?" } });
+    }
     for (const secim of [{ "a b": "x" }, { urun: " " }, { urun: "a".repeat(161) }] as Record<string, string>[]) assert.equal((await dene("urun_tukendi_yap", { urun: "Latte" }, secim)).r.status, 400);
   });
 

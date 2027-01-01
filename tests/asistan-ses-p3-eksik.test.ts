@@ -6,13 +6,13 @@ import { readdirSync, readFileSync } from "node:fs";
 import { describe, test } from "node:test";
 
 import { OP_INPUTS, OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
-import { DOGRUDAN_ARACLAR } from "../src/lib/asistan-ses/op-araclari";
+import { DOGRUDAN_ARACLAR, SESE_KAPALI_ALANLAR } from "../src/lib/asistan-ses/op-araclari";
 import { soyleMetin } from "../src/lib/asistan-ses/soyle-metin";
 import { tutarli } from "../src/lib/asistan-ses/soylenen";
 import { DILLER } from "../src/lib/dil";
 import { eksikBilgi } from "../src/server/asistan-ses/eksik";
 
-const alanlari = (arac: OpName) => Object.keys(OP_INPUTS[arac].shape as object);
+const alanlari = (arac: OpName) => Object.keys(OP_INPUTS[arac].shape as object).filter((a) => !SESE_KAPALI_ALANLAR.has(a));
 /** Modele yazılmış metnin izleri: kullanıcıya sordurma, araç ve alan adı, panel yolu, şema sözü */
 const MODELE = /kullanıcı|asistan|rehber|varsayma|uydurma|\buser\b|_|\/panel|JSON|gerekli|geçersiz|zod|invalid|required/i;
 const KISIYE = (soyle: string, neden: string) => {
@@ -34,6 +34,12 @@ describe("eksik bilgi", () => {
             KISIYE(r.soyle, `${arac}.${alan}`);
           }
         }
+  });
+
+  test("ajana verilmeyen alan (modelin notu, fiş fotoğrafı) istenmez; metindeki \"not\" sözü alan sanılmaz", () => {
+    for (const arac of OP_NAMES)
+      for (const neden of [{ alanlar: ["not"] }, { metin: "Tamam yanıtında not tutulmaz: aciklama verme; sorun varsa durum sorun olur." }, { metin: "fisFotografi gerekli." }])
+        for (const alan of eksikBilgi(arac, {}, neden, "tr").alanlar) assert.ok(!SESE_KAPALI_ALANLAR.has(alan), `${arac}: ${alan}`);
   });
 
   test("doğrudan araçların zorunlu alanının kendi sorusu var; genel cümleye düşmez", () => {
