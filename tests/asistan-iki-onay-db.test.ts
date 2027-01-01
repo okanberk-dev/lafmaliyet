@@ -19,6 +19,7 @@ import { OP_IKINCI_EN_AZ_MS, OP_IKINCI_EN_COK_MS, OP_KENDILIGINDEN_EN_COK_MS, ty
 import type { OpName } from "../src/lib/assistant/op-specs";
 import { SORMA_SINIFI, type SormaSinifi } from "../src/lib/assistant/sorma-sinifi";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { CLOSED_PERIODS_KEY } from "../src/lib/closed-period";
 import { addDays, todayTR } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import * as s from "../src/server/db/schema";
@@ -441,14 +442,14 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
   // ------------------------------------------------ Kimin kaydı, hangi kayıt, hangi değer
 
   test("şube: bütün şubeleri etkileyen işte sözde şube adı geçerse sorulur", async () => {
-    await siteUrunu("flat", "Flat White");
+    await siteUrunu("flat", "Zencefilli Kakao");
     const soz = ["Marina'da flat white bitti", "tuzlada flat white bitti", "marinadaki flat white bitti"];
-    for (const x of soz) assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: x, kapsam: "tuzla" })), "butunSubeler", x);
-    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: "flat white bitti", kapsam: "tuzla" })), "hemen");
-    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: "bütün şubelerde flat white'ı kapat" })), "hemen");
+    for (const x of soz) assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Zencefilli Kakao" }, { soz: x, kapsam: "tuzla" })), "butunSubeler", x);
+    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Zencefilli Kakao" }, { soz: "flat white bitti", kapsam: "tuzla" })), "hemen");
+    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Zencefilli Kakao" }, { soz: "bütün şubelerde flat white'ı kapat" })), "hemen");
   });
 
-  test("şube: her hemen işte kaydın şubesi ne seçili ne sözde geçiyorsa, işletme geneli kayıtta tek şube seçiliyse sorulur", async () => {
+  test("şube: her hemen işte kaydın şubesi ne seçili ne sözde geçiyorsa sorulur; şubesi olmayan işte seçili şubeye bakılmaz, söz şube söylüyorsa sorulur", async () => {
     const gun = addDays(todayTR(), 20);
     const yarin20 = gunSozu(gun);
     const h = await hatirlatici();
@@ -488,8 +489,9 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
         assert.equal(await s1(`Marina'da ${soz}`, "tuzla"), "hemen", `${ad}: şubesi sözde`);
       } else {
         assert.equal(await s1(soz, ALL_BRANCHES), "hemen", `${ad}: Tümü`);
-        assert.equal(await s1(soz, "tuzla"), "sube", `${ad}: tek şube seçili`);
-        assert.equal(await s1(`Marina'da ${soz}`, ALL_BRANCHES), "sube", `${ad}: söz şube söylüyor`);
+        // Kaydı hiçbir zaman şubeli olmayan işte panelde seçili şube bir şey söylemez; hatırlatıcı ise şubeli de olabilir
+        assert.equal(await s1(soz, "tuzla"), ad === "hatirlatici_ertele" || ad === "sabit_giderden_hatirlatici" ? "sube" : "hemen", `${ad}: tek şube seçili`);
+        for (const kapsam of [ALL_BRANCHES, "marina"]) assert.equal(await s1(`Marina'da ${soz}`, kapsam), "sube", `${ad}: söz şube söylüyor (${kapsam})`);
       }
     }
   });
@@ -834,6 +836,238 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal((await onay(buyuk, 3_000, { anahtar: ilk.ikinci.anahtar })).status, "done");
     assert.equal(await fiyat(y.id), 77);
     assert.ok((await sonuc(buyuk)).onay, "planın satırında da iz kalır");
+  });
+
+  // ------------------------------------------------ Kapanmış ay
+
+  /** Geçen ayın son günü; `kapaliyken` ayı kapatır, iş bitince yeniden açar */
+  const gecenAy = addDays(`${todayTR().slice(0, 7)}-01`, -1);
+  const kapaliyken = async (is: () => Promise<void>) => {
+    await db.insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { [gecenAy.slice(0, 7)]: { at: new Date().toISOString(), by: "Ali" } } } });
+    try {
+      await is();
+    } finally {
+      await db.delete(s.integrationState).where(eq(s.integrationState.key, CLOSED_PERIODS_KEY));
+    }
+  };
+  const zayiler = (ad: string) => db.select().from(s.wasteEntries).where(eq(s.wasteEntries.name, ad));
+  const mudur: Who = { id: 0, name: "Mine Müdür", role: "manager", branchId: "tuzla" };
+
+  test("zayi ve ikram: kapanmış aya yazılıyorsa iki kez sorulur ve kart ayın kapalı olduğunu söyler; müdürde de", async () => {
+    mudur.id ||= (await db.insert(s.users).values({ email: "mine@test.local", name: mudur.name, passwordHash: "x", role: "manager", branchId: "tuzla" }).returning({ id: s.users.id }))[0].id;
+    const ing = await hammadde();
+    const zayi = (tur: "zayi" | "ikram", tarih: string, who: Who) => ac("zayi_ikram_ekle", { tur, hammadde: ing.name, miktar: 500, tarih, sube: "Tuzla" }, { who, kapsam: "tuzla" });
+    await kapaliyken(async () => {
+      for (const who of [ali, mudur]) {
+        me = who;
+        for (const tur of ["zayi", "ikram"] as const) {
+          const kart = await zayi(tur, gecenAy, who);
+          assert.equal(kart.sinif, "ikiKez", `${who.name} ${tur}`);
+          assert.match(kart.warnings.join(" "), /kapalı/);
+          const once = (await zayiler(ing.name)).length;
+          const ilk = await onay(kart, 0, {}, [], who);
+          assert.ok(ilk.ikinci, ilk.message);
+          assert.equal((await zayiler(ing.name)).length, once, "tek onay yazmaz");
+          assert.equal((await onay(kart, 3_000, { anahtar: ilk.ikinci.anahtar }, [], who)).status, "done");
+          assert.equal((await zayiler(ing.name)).length, once + 1);
+        }
+        const acik = await zayi("zayi", todayTR(), who);
+        assert.equal(acik.sinif, "birKez", "açık ayda bir kez");
+        assert.doesNotMatch(acik.warnings.join(" "), /kapalı/);
+      }
+    });
+    assert.equal((await zayi("zayi", gecenAy, ali)).sinif, "birKez", "ay açıkken bir kez");
+  });
+
+  test("plan: kapanmış aya yazan adım planı iki kez sordurur; onayda saklı sınıfa da bakılır", async () => {
+    const [x, y] = [await hammadde(), await hammadde()];
+    const adimlar = [["hammadde_tahmini", { hammadde: x.name, tahmini: true }], ["zayi_ikram_ekle", { tur: "zayi", hammadde: y.name, miktar: 300, tarih: gecenAy, sube: "Tuzla" }]].map(([islem, girdi]) => ({ islem, girdi: JSON.stringify(girdi) }));
+    const planAc = () => plan.planSteps(ali, { adimlar }, { scope: "tuzla", now: T0 });
+    assert.equal((await planAc()).sinif, "birKez", "ay açıkken");
+    await kapaliyken(async () => {
+      const kart = await planAc();
+      assert.equal(kart.sinif, "ikiKez");
+      const ilk = await onay(kart, 0);
+      assert.ok(ilk.ikinci, ilk.message);
+      assert.deepEqual([(await zayiler(y.name)).length, await tahminiMi(x.id)], [0, false], "tek onay hiçbir adımı yazmaz");
+      assert.equal((await onay(kart, 3_000, { anahtar: ilk.ikinci.anahtar })).status, "done");
+      assert.deepEqual([(await zayiler(y.name)).length, await tahminiMi(x.id)], [1, true]);
+    });
+  });
+
+  test("kart açıkken ay kapanırsa zayi yazılmaz, kart yeniden istenir; planın adımında da", async () => {
+    const [x, y] = [await hammadde(), await hammadde()];
+    const girdi = { tur: "zayi", hammadde: y.name, miktar: 300, tarih: gecenAy, sube: "Tuzla" };
+    const kart = await ac("zayi_ikram_ekle", girdi);
+    const plani = await plan.planSteps(ali, { adimlar: [{ islem: "hammadde_tahmini", girdi: JSON.stringify({ hammadde: x.name, tahmini: true }) }, { islem: "zayi_ikram_ekle", girdi: JSON.stringify(girdi) }] }, { scope: "tuzla", now: T0 });
+    await kapaliyken(async () => {
+      const r = await onay(kart, 0);
+      assert.equal(r.status, "failed");
+      assert.match(r.message, /kapandı.*kartı yeniden isteyin/i);
+      assert.notEqual((await onay(plani, 0)).status, "done");
+      assert.equal((await zayiler(y.name)).length, 0);
+    });
+  });
+
+  // ------------------------------------------------ Vade: denetimle yazım arası, yinelenen erteleme
+
+  test("vade: kartın gördüğü vade denetimle yazım arasında değiştiyse ya da kayıt ödendiyse yazılmaz; Geri al da ezmez", async () => {
+    const { PREVIEWS } = await import("../src/server/assistant-ops/preview");
+    const [kart] = await db.insert(s.suppliers).values({ key: "kuzey-sut", name: "Kuzey Süt", paymentTermDays: 30, paymentMethod: "havale" }).returning();
+    const [vade, hedef, araya] = [addDays(todayTR(), 6), addDays(todayTR(), 21), addDays(todayTR(), 40)];
+    const alim = async () => (await db.insert(s.supplierEntries).values({ supplierId: kart.id, kind: "borc", date: addDays(todayTR(), -3), amount: 250, description: `teslim ${++sira}`, costMode: "fatura", dueDate: vade, createdByName: "Ali" }).returning())[0];
+    const faturaVadesi = async (id: number) => (await db.select().from(s.invoices).where(eq(s.invoices.id, id)))[0].dueDate;
+    const alimVadesi = async (id: number) => (await db.select().from(s.supplierEntries).where(eq(s.supplierEntries.id, id)))[0].dueDate;
+    type Is = { id: number; girdi: Record<string, unknown>; oku: (id: number) => Promise<string | null>; degis: () => Promise<unknown>; ode: () => Promise<unknown> };
+    const faturali = async (x: Record<string, unknown>): Promise<Is> => {
+      const f = await fatura({ dueDate: vade });
+      const yaz = (d: Partial<typeof s.invoices.$inferInsert>) => db.update(s.invoices).set(d).where(eq(s.invoices.id, f.id));
+      return { id: f.id, girdi: { tedarikci: f.supplier, ...x }, oku: faturaVadesi, degis: () => yaz({ dueDate: araya }), ode: () => yaz({ unpaid: false }) };
+    };
+    const alimli = async (x: Record<string, unknown>): Promise<Is> => {
+      await db.delete(s.supplierEntries).where(eq(s.supplierEntries.supplierId, kart.id));
+      const a = await alim();
+      const ode = async () => {
+        const [o] = await db.insert(s.supplierEntries).values({ supplierId: kart.id, kind: "odeme", date: todayTR(), amount: 250, method: "havale", createdByName: "Ali" }).returning();
+        await db.insert(s.supplierAllocations).values({ paymentId: o.id, debtId: a.id, amount: 250, createdByName: "Ali" });
+      };
+      return { id: a.id, girdi: { tedarikci: "Kuzey Süt", ...x }, oku: alimVadesi, degis: () => db.update(s.supplierEntries).set({ dueDate: araya }).where(eq(s.supplierEntries.id, a.id)), ode };
+    };
+    const ISLER: [OpName, () => Promise<Is>][] = [
+      ["fatura_vadesi_ertele", () => faturali({ sure: "hafta" })],
+      ["fatura_vadesi_ayarla", () => faturali({ vade: hedef })],
+      ["faturasiz_alim_ertele", () => alimli({ sure: "hafta" })],
+      ["faturasiz_alim_vadesi", () => alimli({ vade: hedef })],
+    ];
+    /** Kartın denetimi geçtikten hemen sonra araya giren değişiklik */
+    const araGir = async (ad: OpName, is: () => Promise<unknown>, yap: () => Promise<unknown>) => {
+      const p = PREVIEWS[ad] as { stale: (...a: unknown[]) => Promise<string | null> };
+      const asil = p.stale;
+      p.stale = async (...a) => {
+        const r = await asil(...a);
+        await is();
+        return r;
+      };
+      try {
+        await yap();
+      } finally {
+        p.stale = asil;
+      }
+    };
+    for (const [ad, hazirla] of ISLER) {
+      const a = await hazirla();
+      const k1 = await ac(ad, a.girdi);
+      await araGir(ad, a.degis, async () => {
+        const r = await onay(k1, 0);
+        assert.equal(r.status, "failed", `${ad}: ${r.message}`);
+        assert.match(r.message, /bu arada değişti/, ad);
+      });
+      assert.equal(await a.oku(a.id), araya, `${ad}: araya giren vade kalır`);
+      const b = await hazirla();
+      const k2 = await ac(ad, b.girdi);
+      await araGir(ad, b.ode, async () => assert.equal((await onay(k2, 0)).status, "failed", `${ad}: ödenmiş`));
+      assert.equal(await b.oku(b.id), vade, `${ad}: ödenmiş kaydın vadesi yazılmaz`);
+      // Araya bir şey girmezse yazılır, geri alınır
+      const c = await hazirla();
+      const k3 = await ac(ad, c.girdi);
+      assert.equal((await onay(k3, 0)).status, "done", ad);
+      assert.notEqual(await c.oku(c.id), vade);
+      assert.equal((await confirm.undoOp(ali, k3.id)).status, "undone", ad);
+      assert.equal(await c.oku(c.id), vade);
+    }
+  });
+
+  test("vade eylemleri: görülen vade verilmezse (ekran) eskisi gibi yazar; verilirse yalnız o hâldeyken", async () => {
+    const eylemler = await import("../src/server/actions/reminders");
+    const vade = addDays(todayTR(), 6);
+    const f = await fatura({ dueDate: vade });
+    const vadesi = async () => (await db.select().from(s.invoices).where(eq(s.invoices.id, f.id)))[0].dueDate;
+    assert.equal((await eylemler.setInvoiceDueDate(f.id, addDays(vade, 3), { dueDate: addDays(vade, 1) })).ok, false);
+    assert.equal((await eylemler.postponeInvoice(f.id, "week", { dueDate: null })).ok, false);
+    assert.equal(await vadesi(), vade);
+    assert.equal((await eylemler.setInvoiceDueDate(f.id, addDays(vade, 3), { dueDate: vade })).ok, true);
+    assert.equal((await eylemler.postponeInvoice(f.id, "week")).ok, true);
+    assert.equal(await vadesi(), addDays(vade, 10));
+    // Ekran ödenmiş faturada da vadeyi boşaltabilir
+    await db.update(s.invoices).set({ unpaid: false }).where(eq(s.invoices.id, f.id));
+    assert.equal((await eylemler.setInvoiceDueDate(f.id, null)).ok, true);
+    assert.equal(await vadesi(), null);
+  });
+
+  test("aynı erteleme az önce yapıldıysa yinelenen söz sorulur; geri alınınca, başka süreyle ve zaman geçince sorulmaz", async () => {
+    const [kart] = await db.insert(s.suppliers).values({ key: "tepe-manav", name: "Tepe Manav", paymentTermDays: 30, paymentMethod: "havale" }).returning();
+    await db.insert(s.supplierEntries).values({ supplierId: kart.id, kind: "borc", date: addDays(todayTR(), -3), amount: 250, description: "nane", costMode: "fatura", dueDate: addDays(todayTR(), 9), createdByName: "Ali" });
+    const f = await fatura();
+    const h = await hatirlatici();
+    const seri = await hatirlatici({ repeat: "monthly" });
+    const ISLER: [OpName, Record<string, unknown>, string][] = [
+      ["fatura_vadesi_ertele", { tedarikci: f.supplier }, `${f.supplier} faturasını`],
+      ["faturasiz_alim_ertele", { tedarikci: "Tepe Manav" }, "tepe manavın alımını"],
+      ["hatirlatici_ertele", { hatirlatici: h.title }, `${h.title} hatırlatıcısını`],
+      ["hatirlatici_ertele", { hatirlatici: seri.title }, `${seri.title} hatırlatıcısını`],
+    ];
+    for (const [ad, girdi, kim] of ISLER) {
+      const ertele = (sure: "hafta" | "ay", who: Who = ali) => ac(ad, { ...girdi, sure }, { soz: `${kim} bir ${sure} ertele`, kapsam: "marina", who });
+      if (girdi.hatirlatici === seri.title) {
+        // Serinin ertelenen dönemi ayrı kayıttır; aynı adla iki kayıt varken hangisi olduğu sorulur
+        const ilk = await ertele("hafta");
+        assert.equal((await onay(ilk, 0, { niyet: "kendiliginden" })).status, "done", ilk.neden);
+        await assert.rejects(ertele("hafta"), /hangi|birden çok|uyan/i);
+        continue;
+      }
+      const ilk = await ertele("hafta");
+      assert.equal(sinifi(ilk), "hemen", ad);
+      assert.equal((await onay(ilk, 0, { niyet: "kendiliginden" })).status, "done", ad);
+      const iki = await ertele("hafta");
+      assert.equal(sinifi(iki), "durum", `${ad}: yinelenen söz`);
+      assert.match(iki.warnings.join(" "), /az önce/, ad);
+      assert.equal((await onay(iki, 0, { niyet: "kendiliginden" })).sorulmali, true);
+      assert.equal(sinifi(await ertele("ay")), "hemen", `${ad}: başka süre`);
+      assert.equal(sinifi(await ertele("hafta", veli)), "hemen", `${ad}: başka kişi`);
+      // Yarım saat önce yapılmış erteleme yineleme sayılmaz
+      await db.update(s.assistantOps).set({ doneAt: new Date(Date.now() - 30 * 60_000) }).where(eq(s.assistantOps.id, ilk.id));
+      assert.equal(sinifi(await ertele("hafta")), "hemen", `${ad}: zaman geçti`);
+      await db.update(s.assistantOps).set({ doneAt: new Date() }).where(eq(s.assistantOps.id, ilk.id));
+      assert.equal((await confirm.undoOp(ali, ilk.id)).status, "undone", ad);
+      assert.equal(sinifi(await ertele("hafta")), "hemen", `${ad}: geri alındı`);
+    }
+  });
+
+  // ------------------------------------------------ Önizlemenin karara verdiği bilgiler
+
+  test("erteleme: 'haftaya' kaydın şimdiki gününe göre okunur; ilerideki kayıtta sorulur", async () => {
+    const [kart] = await db.insert(s.suppliers).values({ key: "ova-peynir", name: "Ova Peynir", paymentTermDays: 30, paymentMethod: "havale" }).returning();
+    for (const [gun, beklenen] of [[todayTR(), "hemen"], [addDays(todayTR(), 20), "deger"]] as const) {
+      await db.delete(s.supplierEntries).where(eq(s.supplierEntries.supplierId, kart.id));
+      await db.insert(s.supplierEntries).values({ supplierId: kart.id, kind: "borc", date: addDays(todayTR(), -3), amount: 250, description: "lor", costMode: "fatura", dueDate: gun, createdByName: "Ali" });
+      const f = await fatura({ dueDate: gun });
+      const h = await hatirlatici({ dueDate: gun });
+      assert.equal(sinifi(await ac("fatura_vadesi_ertele", { tedarikci: f.supplier, sure: "hafta" }, { soz: `${f.supplier} faturasını haftaya ertele` })), beklenen, `fatura ${gun}`);
+      assert.equal(sinifi(await ac("faturasiz_alim_ertele", { tedarikci: "Ova Peynir", sure: "hafta" }, { soz: "ova peynirin alımını haftaya ertele" })), beklenen, `alım ${gun}`);
+      assert.equal(sinifi(await ac("hatirlatici_ertele", { hatirlatici: h.title, sure: "hafta" }, { soz: `${h.title} hatırlatıcısını haftaya ertele`, kapsam: "marina" })), beklenen, `hatırlatıcı ${gun}`);
+    }
+  });
+
+  test("söylenmeyen reçete açıklaması ve başlıkla çelişen hatırlatıcı türü sorulur; alımın açıklaması sözde geçebilir", async () => {
+    const [cat] = await db.insert(s.categories).values({ name: `Kategori ${++sira}` }).returning();
+    const [p] = await db.insert(s.products).values({ categoryId: cat.id, name: "Zencefilli Kakao", size: "Tek", price: 190 }).returning();
+    const ing = await hammadde();
+    await db.insert(s.recipeItems).values({ productId: p.id, ingredientId: ing.id, qty: 150, sortOrder: 0 });
+    const recete = async (soz: string, aciklama?: string) => sinifi(await ac("recete_degisikligi_oner", { urun: "Zencefilli Kakao", hammadde: ing.name, miktar: 200, ...(aciklama ? { aciklama } : {}) }, { soz }));
+    const soz = `zencefilli kakao ${ing.name} 200 ml olsun`;
+    assert.equal(await recete(soz), "hemen");
+    assert.equal(await recete(soz, "Müşteriler az buluyor"), "deger", "açıklamayı kişi söylemedi");
+
+    const gun = addDays(todayTR(), 15);
+    const ekle = (baslik: string, tur: string) => ac("hatirlatici_ekle", { baslik, tur, ilkTarih: gun, tekrar: "none" }, { soz: `${baslik} ${gunSozu(gun)} günü hatırlat`, kapsam: "tuzla" });
+    assert.equal(sinifi(await ekle("KDV", "vergi")), "hemen");
+    const celisen = await ekle("KDV", "maas");
+    assert.equal(sinifi(celisen), "durum");
+    assert.match(celisen.warnings.join(" "), /tür/i);
+
+    const [kart] = await db.insert(s.suppliers).values({ key: "bizim-toptan", name: "Bizim Toptan", paymentTermDays: 30, paymentMethod: "havale" }).returning();
+    await db.insert(s.supplierEntries).values({ supplierId: kart.id, kind: "borc", date: addDays(todayTR(), -3), amount: 250, description: "peçete", costMode: "fatura", dueDate: addDays(todayTR(), 9), createdByName: "Ali" });
+    assert.equal(sinifi(await ac("faturasiz_alim_ertele", { tedarikci: "Bizim Toptan", sure: "hafta" }, { soz: "bizim toptanın peçete alımını bir hafta ertele" })), "hemen");
   });
 
   test("hiç sınıfındaki iş: kart açılmaz, önceden açılmış kart onaylanmaz", async () => {
