@@ -6,18 +6,22 @@
  * - Kapalı araç iki dilde kısa bir cümleyle reddedilir; girdisine hiç bakılmaz. Cümlede şube adı, tutar, kayıt sayısı yoktur.
  * - Onun olmayan şubenin adı ile var olmayan ad aynı cümleyi alır.
  * - Tutucu kurulmuş ama oturum henüz okunmamışsa kişi bilinmiyordur: araç kapalı (sıra hatası sınırlı yöneticiye kapı açmasın).
+ * - Onay kartı aynı kuralla: kart açılırken (plan.ts), onaylanırken, geri alınırken ve okunurken (confirm.ts) aracı ve şubesi sorulur
+ *   (kartReddi). Hangi kanal açarsa açsın ve hesap kart açıldıktan sonra sınırlansa da.
  * - Çıktı onun için daraltılır (src/lib/assistant/sinirli-cikti.ts): bir kişinin ücreti ve onu veren toplamlar gitmez.
  *
  * Bütün şubeleri gören yöneticide ve müdürde kapı hiçbir şey yapmaz: araç olduğu gibi çalışır. "server-only" değildir (testler ve
  * tool-adapter.ts yükler); istemciye giremez (tutucu).
  */
 
-import { aracAcik, type KapsamliArac } from "@/lib/assistant/arac-kapsami";
+import { aracAcik, kartlarinKapsami, type KapsamliArac } from "@/lib/assistant/arac-kapsami";
+import type { OpName } from "@/lib/assistant/op-specs";
 import { sinirMetin } from "@/lib/assistant/sinir-metin";
 import { acikAdresler, sinirliCikti } from "@/lib/assistant/sinirli-cikti";
+import { ALL_BRANCHES } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { IsletmeGeneliRet, SubeYokHatasi, ToolInputError } from "@/lib/mcp/answers/common";
-import { KAPSAM_METINLERI, kapsamImzasi } from "@/lib/yonetici-kapsami";
+import { KAPSAM_METINLERI, kapsamImzasi, yoneticiSubeyiGorur } from "@/lib/yonetici-kapsami";
 
 import { istekTutucusu } from "../auth/istek-tutucusu";
 import { kapsamliKisiOf } from "../kapsam-kosulu";
@@ -50,6 +54,22 @@ export function aracReddi(arac: KapsamliArac | null, ctx: KapiBaglami): string |
   const kisi = kapsamliKisiOf();
   if (!kisi || (arac && aracAcik(arac, kisi))) return null;
   return arac?.kapsam === "isletme" ? m.isletme : m.kapali;
+}
+
+/**
+ * Onay kartının kapısı: kartın işi kişiye kapalıysa ya da şubesi onun değilse ret cümlesi, yoksa null. `branch` kartın şubesi
+ * (`hepsi` ve boş: işletme geneli, yalnız o da onunsa geçer); verilmezse yalnız iş sorulur. Kart olmayan ad (çok adımlı plan) kapalıdır. Öbür
+ * hesaplarda hep null
+ */
+export function kartReddi(kart: { tool: string; branch?: string | null }, dil: Dil): string | null {
+  const kisi = kapsamliKisiOf();
+  if (!kisi) return null;
+  const ret = aracReddi({ name: kart.tool, kapsam: kartlarinKapsami([kart.tool as OpName]) }, { dil });
+  if (ret || kart.branch === undefined) return ret;
+  // yönetici-kapsamı: sube işletme geneli kart şubesiz sayılır, yalnız o da onunsa geçer (yoneticiSubeyiGorur)
+  const sube = kart.branch === ALL_BRANCHES ? null : kart.branch;
+  if (yoneticiSubeyiGorur(kisi, sube)) return null;
+  return sube === null ? sinirMetin(dil).isletme : KAPSAM_METINLERI(dil).KAYIT;
 }
 
 /**
