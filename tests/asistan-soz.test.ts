@@ -60,7 +60,9 @@ test("tekrar, süre ve kaç gün önce", () => {
   assert.equal(soyledi("Kira", "15 ocakta kirayı hatırlat 5 gün önceden", ekle({ gun: "2027-01-15", once: { gun: 5, varsayilan: 3 } })), true);
   assert.equal(soyledi("Kira", "15 ocakta kirayı hatırlat 5 gün önceden", ekle({ gun: "2027-01-15" })), false);
   assert.equal(soyledi("Kira", "15 ocakta kirayı hatırlat", ekle({ gun: "2027-01-15", once: { gun: 10, varsayilan: 3 } })), false);
-  for (const soz of ["kirayı bir hafta ertele", "kirayı 1 hafta ertele", "kirayı haftaya ertele", "ocak kirasını bir hafta daha ertele", "postpone rent by a week"]) assert.equal(soyledi("Kira", soz, { sure: "hafta" }), true, soz);
+  for (const soz of ["kirayı bir hafta ertele", "kirayı 1 hafta ertele", "kirayı bi hafta ertele", "ocak kirasını bir hafta daha ertele", "postpone rent by a week"]) assert.equal(soyledi("Kira", soz, { sure: "hafta" }), true, soz);
+  // "haftaya": kaydın günü bu haftadaysa bir hafta ileri; daha ilerideyse iki okunur, bilinmiyorsa tutmaz
+  for (const [simdikiGun, tutar] of [["2027-01-03", true], ["2026-12-20", true], ["2027-01-04", false], [undefined, false]] as const) assert.equal(soyledi("Kira", "kirayı haftaya ertele", { sure: "hafta", simdikiGun }), tutar, String(simdikiGun));
   for (const soz of ["kirayı ertele", "kirayı iki hafta ertele", "kirayı bir ay ertele", "kirayı 20 ocağa ertele", "kirayı 3 gün ertele"]) assert.equal(soyledi("Kira", soz, { sure: "hafta" }), false, soz);
 });
 

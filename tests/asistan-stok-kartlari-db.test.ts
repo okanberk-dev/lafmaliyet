@@ -284,6 +284,16 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
     assert.equal((await x.ac("hammadde_islemi", g)).sinif, "ikiKez");
   });
 
+  test("alım yok: kart açıkken ay kapanırsa yazılmaz, kart yeniden istenir", async () => {
+    await sayilmisSut();
+    const kart = await x.ac("hammadde_islemi", { is: "alim_yok", hammadde: "süt", ay: "2026-11" });
+    await db().insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { "2026-11": { at: "2026-12-05T09:00:00.000Z", by: "Ali" } } } });
+    const r = await x.onayla(kart);
+    assert.equal(r.status, "failed");
+    assert.match(r.message, /kapandı.*kartı yeniden isteyin/i);
+    assert.deepEqual((await tablolar()).alim, []);
+  });
+
   // ------------------------------------------------ bulgular
 
   test("yeni bulgu: Geri al silmez, çözüldü işaretler; sonradan değiştiyse dokunmaz; aynı açık bulgu ikinci kez açılmaz", async () => {

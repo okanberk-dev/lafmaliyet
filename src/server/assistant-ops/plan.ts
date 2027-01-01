@@ -257,7 +257,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     ...(reads[i].length ? { warnings: [readsWarning(steps[i].name, reads[i], dil), ...b.card.warnings] } : {}),
     tool: steps[i].name,
   }));
-  const body = { ...planCardBody(stepCards, dil), ...cardDil(dil), sinif: planSinifi(steps.map((st) => st.name)) };
+  const body = { ...planCardBody(stepCards, dil), ...cardDil(dil), sinif: yuksekSinif(planSinifi(steps.map((st) => st.name)), built.some((b) => b.kapaliAy) ? "ikiKez" : "birKez") };
   const expiresAt = new Date(now.getTime() + OP_TTL_MS);
   const common = new Set(built.map((b) => b.branch));
   const { id } = await createStepPlan({

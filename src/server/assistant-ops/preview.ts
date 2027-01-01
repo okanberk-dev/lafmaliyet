@@ -29,7 +29,7 @@ import type { CiktiAdi } from "@/lib/cikti-para";
 import { changedPayMonths, payAt, payTimelineChange, sameTimeline, timelineOf, type PayTimeline } from "@/lib/staff-pay";
 import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
-import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, settingScopeQuestion, weekAmbiguity } from "@/lib/assistant/ambiguity";
+import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, settingScopeQuestion, turuTutuyor, weekAmbiguity } from "@/lib/assistant/ambiguity";
 import { adKosulu, firmaCekirdegi } from "@/lib/assistant/ad-gecer";
 import { ask, KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
@@ -67,7 +67,8 @@ import { adminLevel } from "@/lib/roles";
 import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { staffCountIssue } from "@/app/panel/sayim/logic";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
-import { isletmeGeneliDedi, kisininSozu } from "@/lib/assistant/sorma-sinifi";
+import { isletmeGeneliDedi, kisininSozu, turuSoyledi } from "@/lib/assistant/sorma-sinifi";
+import { ayniMetin } from "@/lib/assistant/soz-istek";
 import type { KartDegerleri } from "@/lib/assistant/soz-deger";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { addDays, isLastDayOfMonth, nextOccurrence, type PostponeBy, postponeDate, postponePlan, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
@@ -148,6 +149,7 @@ import {
   vadeTahmini,
 } from "./odemeler";
 import {
+  acikAlimiVar,
   adaylar,
   gucluAday,
   alimAdi,
@@ -167,12 +169,13 @@ import {
   type KasaSatiriHali,
   kasaSatiriOku,
   odemeDagitimi,
+  odenmemisFaturasiVar,
   odemePayi,
   tekAlim,
 } from "./cari-okuma";
 import { giderOku } from "./gider-okuma";
 import { NAKIT_VE_GIDER } from "./gider-onizleme";
-import { hammaddeBul, hatirlaticiSubesi, kapaliAy, latestDay, monthOf, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
+import { ayHali, ayKapandi, hammaddeBul, hatirlaticiSubesi, kapaliAy, latestDay, monthOf, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
 import { chatReceipt, chatReceiptStale, type FisSubesi } from "./receipt";
 import { expenseBranch, isletmeGeneliMi, type NameQuestion, optionHits, optionTexts, paraKartiKapisi, physicalBranch, pickByName, secenekMetinleri } from "./resolve";
 import { STOK_VE_TUTARLILIK } from "./stok-onizleme";
@@ -180,6 +183,7 @@ import { GUNLUK_ISLER } from "./gunluk-onizleme";
 import { faturaSubesiOku, zFaturaSubesi } from "./stok-okuma";
 import { batchPlan, changedDates, closedMonthRefusal, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
+import { azOnceYapildi } from "./store";
 import type { OpPreview, Plan, PreviewCtx } from "./types";
 import { girecegiKalem } from "./urun-okuma";
 
@@ -447,6 +451,9 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
     const warnings = [m.hatirlatici.uyari];
     const ikizi = same.some((r) => foldName(r.title) === foldName(title));
     const gecmiste = input.ilkTarih < today(ctx);
+    // Türü kişi söylemez, model yazar: başlıkla çelişen tür sorulur
+    const celisir = !turuTutuyor(input.tur, title);
+    if (celisir) warnings.unshift(m.hatirlatici.turCelisir(m.hatirlatici.tur[input.tur]));
     if (ikizi) warnings.push(m.hatirlatici.ayni);
     if (gecmiste) warnings.push(m.hatirlatici.gecmis);
     const days = input.kacGunOnce ?? 3;
@@ -484,7 +491,7 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
       ...(b.branchId === null && !isletmeGeneliDedi(kisininSozu(ctx.turns).soz ?? "") ? {} : { kayitSubesi: b.branchId }),
       adlar: [title],
       degerler: { sayi: input.tutar, gun: input.ilkTarih, tekrar: input.tekrar, once: { gun: days, varsayilan: 3 } },
-      durum: ikizi || gecmiste,
+      durum: ikizi || gecmiste || celisir,
     };
   },
   stale: async () => null,
@@ -1369,9 +1376,9 @@ const wasteArgs = z.object({
   reason: z.string().max(60).nullable(),
 });
 
-const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.output<typeof emptyBefore>> = {
+const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.output<typeof ayHali>> = {
   args: wasteArgs,
-  before: emptyBefore,
+  before: ayHali,
   async preview(input, ctx) {
     const { m, e, dil, dayText, miktar } = yazi(ctx.dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:zayi_ikram_ekle", dil);
@@ -1401,6 +1408,7 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
     ];
     const reason = plainText(input.neden);
     if (reason) lines.push({ label: e.neden, to: reason });
+    const kapali = await kapaliAy(date, dil);
     return {
       card: {
         title: m.zayi.baslik(kindLabel, cleanName(target.name), miktar(input.miktar, target.unit)),
@@ -1411,14 +1419,15 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
         effects: ["stok"],
         undo: m.zayi.geri,
         undoable: false,
-        warnings: target.ingredientId ? [m.zayi.birim(birimAdi(target.unit, dil))] : [],
+        warnings: [...(kapali ? [m.ay.kapali(kapali)] : []), ...(target.ingredientId ? [m.zayi.birim(birimAdi(target.unit, dil))] : [])],
       },
       args: { date, kind: input.tur, productId: target.productId, ingredientId: target.ingredientId, qty: input.miktar, reason },
-      before: {},
+      before: { kapali: kapali !== null },
       branch: b.id,
+      kapaliAy: kapali !== null,
     };
   },
-  stale: async () => null,
+  stale: (args, before, dil = "tr") => ayKapandi(args.date, before, dil),
 };
 
 // ---------------------------------------------------------------- Mal girişi (ST1-7)
@@ -2280,7 +2289,7 @@ const recipeProposal: OpPreview<"recete_degisikligi_oner", z.output<typeof recip
       // Reçete bütün şubelerindir
       kayitSubesi: ALL_BRANCHES,
       // Eski miktar sözde geçiyorsa hangisinin yazılacağı belli değil ("200'den 180'e"): sorulur
-      degerler: { sayi: input.miktar },
+      degerler: { sayi: input.miktar, metinler: message ? [message] : [] },
       birim: ing.unit,
     };
   },
@@ -2704,6 +2713,8 @@ const reminderPostpone: OpPreview<"hatirlatici_ertele", z.output<typeof reminder
     const warnings: string[] = [];
     if (next) lines.push({ label: et.seri, to: h.seriSurer(dayText(next)) }, { label: et.nasil, to: h.nasil });
     if (r.dueDate < latestDay(ctx)) warnings.push(h.gecikmis);
+    const yinelenen = await azOnceYapildi(ctx.userId, "hatirlatici_ertele", { reminderId: r.id, by }, ctx.now, r.id);
+    if (yinelenen) warnings.unshift(m.azOnceErtelendi);
     const bosalir = next !== null && taxAmountTravels(r);
     if (bosalir) warnings.push(h.tutarBosalir);
     const gider = next ? await izlenenSabitGider(r.id, before, ctx.branches) : null;
@@ -2727,7 +2738,8 @@ const reminderPostpone: OpPreview<"hatirlatici_ertele", z.output<typeof reminder
       kayitSubesi: r.branchId,
       ...adKosulu(r.title, acik.map((x) => x.title)),
       secenek: secenekMetinleri(acik, acik.find((x) => x.id === r.id) ?? r, (x) => x.title, hatirlaticiAyirt(ctx)),
-      degerler: { sure: input.sure, bilinenGunler: [r.dueDate], ...(r.amount === null ? {} : { bilinenSayilar: [r.amount] }) },
+      durum: yinelenen,
+      degerler: { sure: input.sure, simdikiGun: r.dueDate, bilinenGunler: [r.dueDate], ...(r.amount === null ? {} : { bilinenSayilar: [r.amount] }) },
     };
   },
   async stale(args, before, dil = "tr") {
@@ -2904,14 +2916,25 @@ async function vadeliFatura(input: FaturaBul, dil: Dil): Promise<FaturaSatiri> {
 const vadeBefore = faturaHali.pick({ supplier: true, invoiceNo: true, date: true, payable: true, dueDate: true, unpaid: true });
 type VadeBefore = z.output<typeof vadeBefore>;
 
+/**
+ * Tedarikçinin öbür türden de ödenmemiş kaydı varken (`obur`) söz hangisi olduğunu söylemiyor mu: "fatura" ya da "alım" geçmiyor,
+ * kaydın düğmesi de seçilmedi. Öbür kayıt hangi şubenin olursa olsun sayılır; karta yalnız var olduğu yazılır
+ */
+async function turuBelirsiz(ctx: PreviewCtx, tedarikci: string, secenek: readonly string[], obur: () => Promise<boolean>): Promise<boolean> {
+  const { soz = "", secim } = kisininSozu(ctx.turns);
+  return !turuSoyledi(soz, tedarikci) && !(secim && secenek.some((x) => ayniMetin(x, secim))) && obur();
+}
+
 /** İki vade kartının ortak gövdesi: eski vade (yazılı ya da tahmini) → yeni vade. Yazılı vadesi olmayan faturada Geri al yok (yalnız boşaltmak eski hâli verirdi) */
-function vadeKarti(r: FaturaSatiri, simdiki: string, hedef: string, ctx: PreviewCtx): Plan<{ invoiceId: number }, VadeBefore>["card"] {
+function vadeKarti(r: FaturaSatiri, simdiki: string, hedef: string, ctx: PreviewCtx, ikiTur: boolean, yinelenen = false): Plan<{ invoiceId: number }, VadeBefore>["card"] {
   const dil = ctx.dil ?? "tr";
   const { m, e, tl, dateTR, dayText } = yazi(dil);
   const { vade, etiket: et } = odemeKartMetin(dil);
   const warnings = [vade.yalnizPanel];
   if (r.source === "parasut") warnings.push(vade.parasut);
   if (hedef < today(ctx)) warnings.unshift(vade.gecmis);
+  if (ikiTur) warnings.unshift(vade.ikiTur);
+  if (yinelenen) warnings.unshift(m.azOnceErtelendi);
   const undoable = r.dueDate !== null;
   return {
     title: vade.baslik(cleanName(r.supplier)),
@@ -2973,7 +2996,18 @@ const invoicePostpone: OpPreview<"fatura_vadesi_ertele", z.output<typeof invoice
     const r = await vadeliFatura(input, ctx.dil ?? "tr");
     const by = POSTPONE[input.sure];
     const { simdiki, hedef } = await vadeErtelenince(r, by, latestDay(ctx));
-    return { card: vadeKarti(r, simdiki, hedef, ctx), args: { invoiceId: r.id, by, dueDate: hedef }, before: vadeHali(r), branch: null, touches: await faturaninHesabi(r), ...(await vadeKosulu(r, simdiki, { sure: input.sure })) };
+    const yinelenen = await azOnceYapildi(ctx.userId, "fatura_vadesi_ertele", { invoiceId: r.id, by }, ctx.now);
+    const kosul = await vadeKosulu(r, simdiki, { sure: input.sure, simdikiGun: simdiki });
+    const ikiTur = await turuBelirsiz(ctx, r.supplier, kosul.secenek, () => acikAlimiVar(r));
+    return {
+      card: vadeKarti(r, simdiki, hedef, ctx, ikiTur, yinelenen),
+      args: { invoiceId: r.id, by, dueDate: hedef },
+      before: vadeHali(r),
+      branch: null,
+      touches: await faturaninHesabi(r),
+      durum: yinelenen || ikiTur,
+      ...kosul,
+    };
   },
   async stale(args, before, dil = "tr") {
     const bayat = await vadeBayat(args.invoiceId, before, dil);
@@ -2998,7 +3032,9 @@ const invoiceDue: OpPreview<"fatura_vadesi_ayarla", z.output<typeof invoiceDueAr
     if (input.vade > `${Number(bugun.slice(0, 4)) + 2}${bugun.slice(4)}`) throw new ToolInputError("Vade en çok iki yıl sonrası olabilir. Kart açılmadı.");
     if (input.vade === r.dueDate) throw NO_CHANGE("Bu faturanın vadesi zaten bu gün");
     const simdiki = await vadeTahmini(r);
-    return { card: vadeKarti(r, simdiki, input.vade, ctx), args: { invoiceId: r.id, dueDate: input.vade }, before: vadeHali(r), branch: null, touches: await faturaninHesabi(r), ...(await vadeKosulu(r, simdiki, { gun: input.vade, simdikiGun: simdiki })) };
+    const kosul = await vadeKosulu(r, simdiki, { gun: input.vade, simdikiGun: simdiki });
+    const ikiTur = await turuBelirsiz(ctx, r.supplier, kosul.secenek, () => acikAlimiVar(r));
+    return { card: vadeKarti(r, simdiki, input.vade, ctx, ikiTur), args: { invoiceId: r.id, dueDate: input.vade }, before: vadeHali(r), branch: null, touches: await faturaninHesabi(r), durum: ikiTur, ...kosul };
   },
   stale: (args, before, dil = "tr") => vadeBayat(args.invoiceId, before, dil),
 };
@@ -3537,7 +3573,7 @@ const alimVadeBefore = cariAlimHali.omit({ remindAfter: true });
 type AlimVadeBefore = z.output<typeof alimVadeBefore>;
 
 /** İki vade kartının ortak planı: eski vade (yazılı ya da tahmini) → yeni vade. Yazılı vadesi olmayan alımda Geri al yok */
-function alimVadeKarti(card: { name: string }, d: BagsizAlim, simdiki: string, hedef: string, ctx: PreviewCtx): { card: Plan<unknown, AlimVadeBefore>["card"]; before: AlimVadeBefore } {
+function alimVadeKarti(card: { name: string }, d: BagsizAlim, simdiki: string, hedef: string, ctx: PreviewCtx, ikiTur: boolean, yinelenen = false): { card: Plan<unknown, AlimVadeBefore>["card"]; before: AlimVadeBefore } {
   const { m, dil, tl, dateTR, dayText } = yazi(ctx.dil);
   const { vade, borc, etiket: et } = cariKartMetin(dil);
   const { supplierId, date, amount, description, invoiceId, dueDate, kalan } = alimHaliOf(d, d.kalan);
@@ -3552,7 +3588,7 @@ function alimVadeKarti(card: { name: string }, d: BagsizAlim, simdiki: string, h
       effects: ["eposta", "nakit"],
       undo: undoable ? vade.geri : vade.geriElle,
       undoable,
-      warnings: [...(hedef < today(ctx) ? [vade.gecmis] : []), vade.yalniz],
+      warnings: [...(yinelenen ? [m.azOnceErtelendi] : []), ...(ikiTur ? [vade.ikiTur] : []), ...(hedef < today(ctx) ? [vade.gecmis] : []), vade.yalniz],
     },
     before: { supplierId, date, amount, description, invoiceId, dueDate, kalan },
   };
@@ -3567,7 +3603,7 @@ async function alimKosulu(card: { name: string }, d: BagsizAlim, havuz: readonly
     // Tedarikçi hesabı bütün işletmenindir
     kayitSubesi: null,
     secenek: tekSecenek(havuz, d, alimSecenegi),
-    degerler: { ...yeni, bilinenGunler: [d.date, simdiki], bilinenSayilar: [d.amount, d.kalan] },
+    degerler: { ...yeni, bilinenGunler: [d.date, simdiki], bilinenSayilar: [d.amount, d.kalan], ...(d.description ? { bilinenMetinler: [d.description] } : {}) },
   };
 }
 
@@ -3586,7 +3622,17 @@ const debtPostpone: OpPreview<"faturasiz_alim_ertele", z.output<typeof alimErtel
     const { card, d, havuz } = await acikAlim(input, ctx.dil ?? "tr");
     const by = POSTPONE[input.sure];
     const { simdiki, hedef } = await alimErtelenince({ date: d.date, dueDate: d.dueDate ?? null }, card, by, latestDay(ctx));
-    return { ...alimVadeKarti(card, d, simdiki, hedef, ctx), args: { debtId: d.id, by, dueDate: hedef }, branch: null, touches: [`acik:${card.id}`], ...(await alimKosulu(card, d, havuz, simdiki, { sure: input.sure })) };
+    const yinelenen = await azOnceYapildi(ctx.userId, "faturasiz_alim_ertele", { debtId: d.id, by }, ctx.now);
+    const kosul = await alimKosulu(card, d, havuz, simdiki, { sure: input.sure, simdikiGun: simdiki });
+    const ikiTur = await turuBelirsiz(ctx, card.name, kosul.secenek, () => odenmemisFaturasiVar(card));
+    return {
+      ...alimVadeKarti(card, d, simdiki, hedef, ctx, ikiTur, yinelenen),
+      args: { debtId: d.id, by, dueDate: hedef },
+      branch: null,
+      touches: [`acik:${card.id}`],
+      durum: yinelenen || ikiTur,
+      ...kosul,
+    };
   },
   async stale(args, before, dil = "tr") {
     const bayat = await cariAlimBayat(args.debtId, before, dil);
@@ -3609,7 +3655,9 @@ const debtDue: OpPreview<"faturasiz_alim_vadesi", z.output<typeof alimVadeArgs>,
     if (input.vade > enUzakVade(ctx)) throw new ToolInputError("Vade en çok iki yıl sonrası olabilir. Kart açılmadı.");
     if (input.vade === d.dueDate) throw NO_CHANGE("Bu alımın vadesi zaten bu gün");
     const simdiki = dueOf(d, await kartVadeGunu(card)).date;
-    return { ...alimVadeKarti(card, d, simdiki, input.vade, ctx), args: { debtId: d.id, dueDate: input.vade }, branch: null, touches: [`acik:${card.id}`], ...(await alimKosulu(card, d, havuz, simdiki, { gun: input.vade, simdikiGun: simdiki })) };
+    const kosul = await alimKosulu(card, d, havuz, simdiki, { gun: input.vade, simdikiGun: simdiki });
+    const ikiTur = await turuBelirsiz(ctx, card.name, kosul.secenek, () => odenmemisFaturasiVar(card));
+    return { ...alimVadeKarti(card, d, simdiki, input.vade, ctx, ikiTur), args: { debtId: d.id, dueDate: input.vade }, branch: null, touches: [`acik:${card.id}`], durum: ikiTur, ...kosul };
   },
   stale: (args, before, dil = "tr") => cariAlimBayat(args.debtId, before, dil),
 };

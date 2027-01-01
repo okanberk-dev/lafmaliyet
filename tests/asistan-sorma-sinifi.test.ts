@@ -15,7 +15,7 @@ import type { OpCard } from "../src/lib/assistant/ops";
 import { questionLine } from "../src/lib/assistant/question";
 import { assistantRequest, historyForRequest, sohbetTemizMi, type ChatMessage } from "../src/lib/assistant/protocol";
 import { onReplyEvent, restoreMessages } from "../src/lib/assistant/reply";
-import { ikinciSoru, isletmeGeneliDedi, kartSinifi, kisininSozu, planSinifi, SORMA_SINIFI, tabloSinifi, yuksekSinif, type SormaKosullari } from "../src/lib/assistant/sorma-sinifi";
+import { ikinciSoru, isletmeGeneliDedi, kartSinifi, kisininSozu, planSinifi, SORMA_SINIFI, tabloSinifi, turuSoyledi, yuksekSinif, type SormaKosullari } from "../src/lib/assistant/sorma-sinifi";
 import { IZIN_LISTESI_OLAN } from "../src/lib/assistant/soz-izin";
 import { ALL_BRANCHES } from "../src/lib/branches";
 
@@ -105,7 +105,7 @@ test("şube: söz bir şubeyi söylüyor, iş bütün şubeleri etkiliyorsa soru
   assert.equal(f("Marina'da latte bitti", { subeler: [SUBELER[1]] }), "hemen", "tek şubeli işletme");
 });
 
-test("şube: kaydın şubesi ne panelde seçili ne sözde geçiyorsa sorulur; işletme geneli kayıt yalnız Tümü seçiliyken sorulmaz", () => {
+test("şube: kaydın şubesi ne panelde seçili ne sözde geçiyorsa sorulur; işletme geneli hatırlatıcı yalnız Tümü seçiliyken sorulmaz", () => {
   const f = (kayitSubesi: string | null | undefined, secili: string, soz = "kirayı bir hafta ertele") => neden("hatirlatici_ertele", { ...TEMIZ, adlar: ["Kira"], kayitSubesi, secili, soz, degerler: { sure: "hafta" }, gun: GUN });
   assert.equal(f("tuzla", "tuzla"), "hemen");
   assert.equal(f("marina", "tuzla"), "sube");
@@ -120,6 +120,13 @@ test("şube: kaydın şubesi ne panelde seçili ne sözde geçiyorsa sorulur; i�
   assert.equal(f(undefined, "tuzla"), "sube", "önizleme şubeyi vermediyse");
   assert.equal(isletmeGeneliDedi("kira için işletme geneli hatırlatıcı ekle"), true);
   assert.equal(isletmeGeneliDedi("kira için hatırlatıcı ekle"), false);
+});
+
+test("vade sözünde kaydın türü: fatura ya da alım; tedarikçinin kendi adı sayılmaz", () => {
+  for (const soz of ["kaldi faturasını bir hafta ertele", "kaldi'nin faturasız alımını ertele", "KALDİ ALIMINI ertele", "kaldi malının vadesini 15 mart yap", "postpone the kaldi invoice", "postpone the kaldi purchases by a week", "move the kaldi bill"]) assert.equal(turuSoyledi(soz, "Kaldi"), true, soz);
+  for (const soz of ["kaldi'yi bir hafta ertele", "kaldi borcunu ertele", "kaldi ödemesinin vadesini 15 mart yap", "kaldi maliyetini ertele", "postpone kaldi by a week"]) assert.equal(turuSoyledi(soz, "Kaldi"), false, soz);
+  assert.equal(turuSoyledi("mal dünyasını bir hafta ertele", "Mal Dünyası Ltd. Şti."), false);
+  assert.equal(turuSoyledi("mal dünyası faturasını bir hafta ertele", "Mal Dünyası Ltd. Şti."), true);
 });
 
 test("karışan ad: kartın adını içeren daha uzun adın sözcükleri sırasız da olsa sözdeyse sorulur", () => {
@@ -175,7 +182,7 @@ test("izin listesi: her hemen işin listesi var, liste yöne ve değişen alana 
   const metinler = { degerler: { metinler: ["Metro Gıda"] } };
   assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["supplier"] }), "hemen");
   assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["category"] }), "istek", "başka alan");
-  assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["supplier", "category"] }), "istek", "söylenmeyen ikinci alan");
+  assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["supplier", "category"] }), "deger", "ikinci alan");
   assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", metinler), "istek", "önizleme alanları vermediyse");
   assert.equal(f("nakit_tahmin_kalemi", "sütü nakit planından çıkar", { yon: false }), "hemen");
   assert.equal(f("nakit_tahmin_kalemi", "sütü nakit planından çıkar", { yon: true }), "istek", "ters yön");

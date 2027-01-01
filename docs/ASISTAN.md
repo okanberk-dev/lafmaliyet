@@ -155,22 +155,28 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
   alımın faturasını bekleme, kasa raporunun e-postasını yeniden gönderme, yeni ürün ve hammadde açma, faturayı kontrol edildi sayma, kasadan
   alımı faturadan ayrı tutma, zam uyarısını kapatma, Paraşüt satırını "hammadde değil" sayma, fatura fotoğrafını okutma, ay notu, kritik
   stok eşiği, "Alım yok (0)" (kapanmış ayda iki kez), Tutarlılık bulgusu, kontrol listesini düzenleme, karaoke sayacını başlatma ve
-  bitirme, kişisel hatırlatıcıyı tamamlama ve erteleme.
+  bitirme, kişisel hatırlatıcıyı tamamlama ve erteleme. Zayi ve ikram da kapanmış aya yazılıyorsa iki kez sorulur, kart ayın kapalı
+  olduğunu yazar.
 - **Küçük işi de bir kez sorduğu hâller** (kart nedenini yazar):
   - adı son iletinizde açıkça geçmiyorsa, birden çok kayda uyuyorsa ya da yanında başka bir ürün, hammadde, boy ya da "hepsi" geçiyorsa;
   - kartın günü, tutarı ya da metni iletinizde yoksa (asistanın varsaydığı gün sorulmadan yazılmaz);
   - iletiniz düz ve açık bir komut değilse: soru, olumsuz, başka bir zaman ("yarın kapat") ya da asistanın tanımadığı herhangi bir söz
     ("burada latte bitti", "latte bitti galiba", "latte ve americano bitti"). Anlamadığında yapmaz, sorar;
-  - bir şube söylediniz ama iş bütün şubelerde geçerliyse, ya da kaydın şubesi panelde seçili olan ya da söylediğiniz şube değilse;
+  - bir şube söylediniz ama iş bütün şubelerde geçerliyse, ya da kaydın şubesi panelde seçili olan ya da söylediğiniz şube değilse
+    (hammadde, nakit planı ve tedarikçi hesabı gibi şubesi olmayan kayıtta panelde hangi şubenin seçili olduğu fark etmez);
   - bu sohbette fatura, kasa ya da fiş gibi dışarıdan gelen metin okunduysa (yeni sohbette söylerseniz beklemeden yapılır);
   - işi asistan önerdiyse ya da onun önerdiği cümleye bastıysanız;
   - vadeyi "haftaya" ya da "bir ay sonraya" aldırıyorsanız (bugünden mi, vadeden mi belli değil; "22 Ocak yap" ya da "bir hafta ertele"
-    sorulmaz), "her ay" gibi bir tekrar söylediyseniz ya da reçetede malzemenin biriminden başka bir birim söylediyseniz;
-  - kart geri alınamıyorsa, ürünü siz kapatmadıysanız, dolu bir not değişecekse, aynı gün aynı adla hatırlatıcı varsa ya da gün geçmişse;
-  - kontrol maddesine ölçüm, not ya da sorun yazılıyorsa, yanıtı değişiyorsa; kendi hatırlatıcınızın saati iki türlü okunuyorsa ("8'de").
+    sorulmaz), "öbür hafta" ya da "sonraki ay" diyorsanız (hangisi olduğu belli değil), hem yeni gün hem süre söylüyorsanız ("cumaya bir
+    hafta ertele"), tedarikçinin hem ödenmemiş faturası hem faturasız alımı varken hangisi olduğunu söylemiyorsanız, aynı kaydı az önce aynı süreyle ertelediyseniz, "her ay" ya da "cumaları" gibi bir tekrar söylediyseniz ya da reçetede malzemenin biriminden başka bir birim söylediyseniz;
+  - kart geri alınamıyorsa, ürünü siz kapatmadıysanız, dolu bir not değişecekse, aynı gün aynı adla hatırlatıcı varsa, hatırlatıcının
+    türü adıyla uyuşmuyorsa ya da gün geçmişse;
+  - kontrol maddesine ölçüm, not ya da sorun yazılıyorsa, yanıtı değişiyorsa; kendi hatırlatıcınızın saati iki türlü okunuyorsa ("8'de")
+    ya da hatırlatma başkasınaysa ("Ali'ye hatırlat").
 - **İki kez sorar (Onayla, sonra Kesin yap):** para, fiyat, borç, kasa, stok miktarı, personel, vardiya, ayar, faturanın şubesi, karaoke uzatma ve toplu iş.
   İkinci soru işin adını ve tutarını söyler; Kesin yap başka yerdedir ve ilk iki saniye kapalıdır. İki dakika içinde basılmazsa baştan
-  sorulur. Birden çok adımlı planda adımlardan biri iki kez soruluyorsa plan da iki kez sorulur.
+  sorulur. Birden çok adımlı planda adımlardan biri iki kez soruluyorsa ya da kapanmış aya yazıyorsa plan da iki kez
+  sorulur.
 - Kendiliğinden yapılan iş yalnız siz o an yazınca yapılır: eski sohbeti açmak, sayfayı yenilemek ya da İçgörüler'deki öneriyi açmak
   hiçbir işi başlatmaz. Sohbette "evet, onaylıyorum" yazmak düğmenin yerine geçmez.
 - **Geri al** başkasının sonradan yaptığını ezmez: kayıt arada değiştiyse yazmaz, nedenini söyler. Ürünü bu arada sitede elle

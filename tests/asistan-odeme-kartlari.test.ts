@@ -164,7 +164,7 @@ test("kaynak: hiçbir kart silen, bağı koparan ya da günü boşaltan bir ça�
   assert.ok(geri.length >= 4, String(geri.length));
   for (const g of geri) assert.match(g, /^args\.reminderId, (geriGoruntu\(before\)|prev as Parameters<typeof restoreReminder>\[1\])$/, g);
   // Vade hiçbir yoldan boşaltılmaz: yazılan gün kartın günü, geri alınan gün null olmadığı denetlenmiş eski gün
-  assert.deepEqual([...apply.matchAll(/setInvoiceDueDate\(([^;]*)\);/g)].map((m) => m[1]).sort(), ["args.invoiceId, args.dueDate", "args.invoiceId, before.dueDate"]);
+  assert.deepEqual([...apply.matchAll(/setInvoiceDueDate\(([^;]*)\);/g)].map((m) => m[1]).sort(), ["args.invoiceId, args.dueDate, { dueDate: before.dueDate }", "args.invoiceId, before.dueDate, { dueDate: now.dueDate }"]);
   assert.match(apply, /if \(before\.dueDate === null\) return fail\(vade\.geriElle\);\s*const \{ after \} = faturaGeri\.parse\(data\);/);
   // Kapalı hatırlatıcı "aç" ile açılmaz: gecikmiş dönem bugünden sonraya atılır, ödendi kaydı silinirdi
   assert.doesNotMatch(apply, /setReminderActive\([^)]*true\)/);
