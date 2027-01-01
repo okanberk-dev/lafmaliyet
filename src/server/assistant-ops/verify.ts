@@ -55,7 +55,7 @@ import {
   type YanitIsi,
   yeniYanit,
 } from "./gunluk-okuma";
-import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
+import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHaliOf, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, hammaddeKaydi, ingredientPrice, kalemDurumu, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
@@ -129,7 +129,7 @@ const soldOut: OpVerifier<{ siteMenuId: string; soldOut: boolean }, unknown> = a
   const state = (active: boolean) => (active ? o.tukendi.satista : o.tukendi.tukendi);
   if (item.isActive === !args.soldOut) return [];
   await siteYanitiOkundu(args.siteMenuId, !args.soldOut);
-  return { diffs: diff(e.durum, state(item.isActive), state(!args.soldOut)), undo: { soldOut: args.soldOut, isActive: item.isActive } };
+  return { diffs: diff(e.durum, state(item.isActive), state(!args.soldOut)), undo: { ...(ctx.undo as object | null), soldOut: args.soldOut, isActive: item.isActive, hal: (await kalemDurumu(args.siteMenuId).then((x) => x && { isaret: x.isaret, updatedAt: x.updatedAt })) ?? undefined } };
 };
 
 // ---------------------------------------------------------------- Paraşüt ürünü → hammadde
@@ -155,7 +155,7 @@ const reminderAdd: OpVerifier<ReminderArgs, { maxId: number }> = async (args, be
   const id = (ctx.undo as { reminderId?: number } | null)?.reminderId ?? (await createdReminderId(args, before.maxId));
   const [r] = id ? await db().select().from(s.reminders).where(eq(s.reminders.id, id)).limit(1) : [];
   if (!r) return missing(m.eklenenHatirlatici);
-  return [
+  const diffs = [
     ...text(e.baslik, r.title, args.title),
     ...same(e.tur, r.kind === args.kind),
     ...diff(e.tutar, r.amount === null ? m.yok : tl(r.amount, 2), args.amount === null ? m.yok : tl(args.amount, 2), r.amount === args.amount || (r.amount !== null && args.amount !== null && near(r.amount, args.amount))),
@@ -165,6 +165,8 @@ const reminderAdd: OpVerifier<ReminderArgs, { maxId: number }> = async (args, be
     ...same(e.sube, r.branchId === args.branchId),
     ...(r.active ? [] : [m.hatirlaticiKapali]),
   ];
+  // Geri al kişinin gördüğü kayda bakar (fixedReminder gibi)
+  return { diffs, undo: { reminderId: r.id, after: hatirlaticiHaliOf(r) } };
 };
 
 const reminderPaid: OpVerifier<{ reminderId: number }, { dueDate: string }> = async (args, before, ctx) => {

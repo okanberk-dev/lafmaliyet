@@ -4,7 +4,9 @@ import "server-only";
 
 import { z } from "zod";
 
+import { yalin } from "@/lib/assistant/ad-gecer";
 import { KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
+
 import { gunlukKartMetin } from "@/lib/assistant/gunluk-kart-metin";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
@@ -35,7 +37,7 @@ import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 import { todayTR } from "@/lib/reminders";
 import { hatirlaticiSiniri } from "@/lib/hatirlatici-ortak-metin";
-import { completeTarget, MAX_ACTIVE, postponeTarget, userRepeatLabel, userRepeats, userSounds, whenLabel } from "@/lib/user-reminders";
+import { completeTarget, dueInstant, MAX_ACTIVE, postponeTarget, userRepeatLabel, userRepeats, userSounds, whenLabel } from "@/lib/user-reminders";
 import { karaokeBranchId } from "@/server/branches";
 import { MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
 
@@ -69,7 +71,7 @@ import {
   type YanitIsi,
 } from "./gunluk-okuma";
 import { latestDay, NO_CHANGE, plainText, yazi } from "./onizleme-ortak";
-import { isletmeGeneliMi, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
+import { isletmeGeneliMi, paraKartiKapisi, physicalBranch, pickByName, secenekMetinleri } from "./resolve";
 import type { OpPreview, PreviewCtx } from "./types";
 
 /*
@@ -167,10 +169,14 @@ const answerItem: OpPreview<"kontrol_maddesi_yanitla", YanitArgs, z.output<typeo
     // (öteki hiç yokmuş gibi: adı, maddesi ve yanıtı sorunun seçeneklerine ve iletiye de girmez)
     const aday = (await kontrolListeleri()).filter((t) => t.active && (ctx.role !== "manager" || t.staffAllowed) && (t.branchId === b.id || (t.branchId === null && ortakListeSubesi(b))));
     const secili = input.liste ? [listeBul(aday, input.liste, dil)] : aday;
-    const acik = (await Promise.all(secili.map(async (t) => ({ t, v: (await acikListe(t.id, ctx.now, b.id))! })))).filter((x) => x.v);
+    const hepsi = (await Promise.all(aday.map(async (t) => ({ t, v: (await acikListe(t.id, ctx.now, b.id))! })))).filter((x) => x.v);
+    const acik = hepsi.filter((x) => secili.includes(x.t));
     if (input.liste && acik[0]?.v.refusal) throw new KartReddi(cozHata(acik[0].v.refusal, dil));
-    const rows = acik.filter((x) => !x.v.refusal).flatMap(({ t, v }) => v.items.map((item) => ({ t, v, item, label: item.label, section: [cleanName(v.name, 60), item.section].filter(Boolean).join(" · ") })));
-    const { t, v, item } = maddeBul(rows, input.madde, dil);
+    const maddeleri = (listeler: typeof hepsi) =>
+      listeler.filter((x) => !x.v.refusal).flatMap(({ t, v }) => v.items.map((item) => ({ t, v, item, label: item.label, section: [cleanName(v.name, 60), item.section].filter(Boolean).join(" · ") })));
+    const rows = maddeleri(acik);
+    const madde = maddeBul(rows, input.madde, dil);
+    const { t, v, item } = madde;
     const { day } = v;
     const once = gunMaddesi(v, item);
     const is = yanitIsi(item.type, input, item, dil);
@@ -206,10 +212,28 @@ const answerItem: OpPreview<"kontrol_maddesi_yanitla", YanitArgs, z.output<typeo
       args: { templateId: t.id, day, branchId: b.id, itemId: item.id, label: ad, ...is },
       before: once,
       branch: b.id,
+      kayitSubesi: b.id,
+      ...maddeninAdi(maddeleri(hepsi), rows, madde),
+      // Yalnız bugünün listesinde ilk "Tamam" söyleyince yapılır; sorunu hiç yazılmamış madde
+      durum: is.op !== "ok" || once.yanit !== null || once.sorunlu || day !== checklistDay(ctx.now),
     };
   },
   stale: async (args, before, dil = "tr") => (ayni(await gunMaddesiOku(args.templateId, args.day, args.branchId, args.itemId), before) ? null : gunlukKartMetin(dil).yanit.degisti),
 };
+
+type MaddeSatiri = { label: string; section: string | null; v: { name: string } };
+/** Sözde aranacak adlar (types.ts Plan): aynı madde birden çok açık listedeyse listenin adı da söylenmeli */
+function maddeninAdi<T extends MaddeSatiri>(hepsi: readonly T[], sorulan: readonly T[], x: T) {
+  const ayniAd = hepsi.filter((r) => yalin(r.label) === yalin(x.label));
+  const iki = ayniAd.length > 1;
+  const ayniListede = (r: T) => yalin(r.v.name) === yalin(x.v.name);
+  return {
+    adlar: iki ? [x.label, x.v.name] : [x.label],
+    karisan: [...new Set([...hepsi.filter((r) => !ayniAd.includes(r)).map((r) => r.label), ...(iki ? hepsi.filter((r) => !ayniListede(r)).map((r) => r.v.name) : [])])],
+    belirsiz: ayniAd.filter(ayniListede).length > 1,
+    secenek: [hepsi, sorulan].flatMap((rows) => secenekMetinleri(rows, rows.find((r) => r === x || (r.label === x.label && r.section === x.section))!, (r) => r.label, (r) => r.section)),
+  };
+}
 
 // ---------------------------------------------------------------- Listeyi aç, düzenle, aç / kapat
 
@@ -719,6 +743,10 @@ const reminderSave: OpPreview<"hatirlaticim_kaydet", z.output<typeof hatirlatici
       args: { ...yeni, id: satir?.id ?? null, userId: ctx.userId },
       before: { kayit: eski },
       branch: kisiselSube(ctx),
+      adlar: [title],
+      degerler: { gun: dueDate, saat: yeni.dueTime, tekrar: yeni.repeat, metinler: yeni.note ? [yeni.note] : [] },
+      // Yalnız yeni, olağan sesli ve zamanı geçmemiş hatırlatıcı söyleyince kurulur
+      durum: eski !== null || yeni.sound !== "tek" || (dueInstant(yeni) ?? Infinity) <= ctx.now.getTime(),
     };
   },
   async stale(args, before, dil = "tr") {

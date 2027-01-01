@@ -16,6 +16,7 @@
  * eyleminde.
  */
 
+import { kisaSoz } from "@/lib/assistant/ad-gecer";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { asistanHata } from "@/lib/assistant/hata-metin";
 import { pageContextLine, type AssistantPage } from "@/lib/assistant/page-context";
@@ -214,6 +215,11 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       let outcome: AssistantOutcome | null = null;
       // İşlem araçlarının bağlamı: soran (yönetici ya da müdür), kartı ve seçenekli soruyu akışa koyan işlevler, bu yanıtın kart sayacı
       // (yanıtta en çok bir kart), konuşma (netleştirme kullanıcının sözüne bakar; hiçbir yere yazılmaz)
+      const { history, message, gecmisTemiz, takip } = parsed.data;
+      // Dış metin (dis-metin.ts): fiş, işareti olmayan geçmiş ve yapıştırılmış olabilecek uzun ileti baştan sayılır
+      const disMetin = {
+        okundu: attachment !== "" || (history.length > 0 && !gecmisTemiz) || ![message, ...history.filter((t) => t.role === "user").map((t) => t.text)].every(kisaSoz),
+      };
       const toolCtx: OpToolContext = {
         ...setup.toolCtx,
         dil,
@@ -221,7 +227,9 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
         emitCard: (card) => send({ type: "card", card }),
         emitQuestion: (question) => send({ type: "question", question }),
         cards: { count: 0 },
-        turns: [...parsed.data.history, { role: "user", text: parsed.data.message }],
+        turns: [...history, { role: "user", text: message }],
+        ...(takip ? { takip } : {}),
+        disMetin,
       };
       try {
         outcome = await setup.scoped(() =>
@@ -233,8 +241,9 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
             memory: setup.memory,
             tools: setup.tools,
             toolCtx,
-            history: parsed.data.history,
-            message: attachment ? `${parsed.data.message}\n\n${attachment}` : parsed.data.message,
+            disMetin,
+            history,
+            message: attachment ? `${message}\n\n${attachment}` : message,
             deep,
             emit: send,
             signal: stop.signal,
@@ -245,7 +254,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
           }),
         );
         if (outcome.error) send({ type: "error", code: outcome.error.code, message: assistantErrorText(outcome.error.code, undefined, dil), left });
-        else send({ type: "done", reason: outcome.done ?? "end", left });
+        else send({ type: "done", reason: outcome.done ?? "end", left, ...(disMetin.okundu ? {} : { temiz: true as const }) });
       } catch (e) {
         console.error("[asistan] beklenmeyen hata", errorTag(e));
         send({ type: "error", code: "error", message: m.beklenmeyen, left });

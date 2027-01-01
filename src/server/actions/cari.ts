@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq, inArray, lte } from "drizzle-orm";
+import { and, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
@@ -43,7 +43,7 @@ import { loadNotifySettings } from "@/server/notify/settings";
 import { open, seal } from "@/server/secret-box";
 
 import { logActivity } from "./log";
-import { attempt, UserError, zAmount, zDate, zMonth, zOptText, zText } from "./util";
+import { attempt, UserError, zAmount, zDate, zGorulenVade, zMonth, zOptText, zText, type GorulenVade } from "./util";
 
 // Cari hesabın eylemleri (docs/TEDARIKCILER.md "Hesap hareketleri"): elle borç ve ödeme, dağıtım, faturaya bağlama,
 // Kasa satırı. Yalnız yönetici; her dışa aktarım bir POST ucudur ve kendi denetimini yapar (tests/cari-guvenlik.test.ts).
@@ -640,40 +640,55 @@ export async function payDebt(debtId: number, beklenen?: z.input<typeof beklenen
   });
 }
 
-/** Ertele: faturasız alımın vadesini bir hafta ya da bir ay öteler; önceki vade "Geri al" için döner */
-export async function postponeSupplierDebt(debtId: number, by: "week" | "month") {
+/** Alım hâlâ kartın gördüğü gibi mi: faturaya bağlanmamış, ödenmesi bitmemiş ve vadesi o; koşul yazımın kendisinde */
+const gorulenAlim = (gordu: z.output<typeof zGorulenVade>) =>
+  gordu &&
+  and(
+    isNull(s.supplierEntries.invoiceId),
+    gordu.dueDate === null ? isNull(s.supplierEntries.dueDate) : eq(s.supplierEntries.dueDate, gordu.dueDate),
+    sql`${s.supplierEntries.amount} - coalesce((select sum(${s.supplierAllocations.amount}) from ${s.supplierAllocations} where ${s.supplierAllocations.debtId} = ${s.supplierEntries.id}), 0) > ${EPS}`,
+  );
+
+/**
+ * Ertele: faturasız alımın vadesini bir hafta ya da bir ay öteler; önceki vade "Geri al" için döner. `gorulen`: yalnız
+ * asistanın kartından (zGorulenVade)
+ */
+export async function postponeSupplierDebt(debtId: number, by: "week" | "month", gorulen?: GorulenVade) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const id = zId.parse(debtId);
     const step = z.enum(["week", "month"]).parse(by);
+    const gordu = zGorulenVade.parse(gorulen);
     const db = getDb();
     const [d] = await db.select().from(s.supplierEntries).where(and(eq(s.supplierEntries.id, id), eq(s.supplierEntries.kind, "borc"))).limit(1);
     if (!d) throw new UserError(dilli(kararHata, (m) => m.alimYok));
     const [card] = await db.select().from(s.suppliers).where(eq(s.suppliers.id, d.supplierId)).limit(1);
     const due = dueOf(d, card ? await termDaysOf(card) : 30).date;
     const next = postponeDate(due, step, todayTR());
-    await db.update(s.supplierEntries).set({ dueDate: next, updatedAt: new Date() }).where(eq(s.supplierEntries.id, id));
+    const yazilan = await db.update(s.supplierEntries).set({ dueDate: next, updatedAt: new Date() }).where(and(eq(s.supplierEntries.id, id), gorulenAlim(gordu))).returning({ id: s.supplierEntries.id });
+    if (gordu && !yazilan.length) throw new UserError(dilli(kararHata, (m) => m.vadeDegisti));
     await logActivity(me, "Faturasız alım ertelendi", `${card?.name ?? ""} · ${debtLabel(d)} · ${dateTR(due)} → ${dateTR(next)}`);
     refresh();
     return { previous: d.dueDate, dueDate: next };
   });
 }
 
-/** Ertelemenin geri alınması: vade önceki hâline (boşsa tahmini vadeye) döner */
-export async function setSupplierDebtDueDate(debtId: number, due: string | null) {
+/** Ertelemenin geri alınması: vade önceki hâline (boşsa tahmini vadeye) döner. `gorulen`: yalnız asistanın kartından */
+export async function setSupplierDebtDueDate(debtId: number, due: string | null, gorulen?: GorulenVade) {
   return attempt(async () => {
     const me = await requireAdmin("isletme");
     const id = zId.parse(debtId);
     const date = zDate.nullable().parse(due);
+    const gordu = zGorulenVade.parse(gorulen);
     // Denetim yazımdan önce (yazım tek ifadede ve koşullu: bu arada alım günü değiştiyse reddedilen değer yazılmaz)
     const [row] = await getDb()
       .update(s.supplierEntries)
       .set({ dueDate: date, updatedAt: new Date() })
-      .where(and(eq(s.supplierEntries.id, id), eq(s.supplierEntries.kind, "borc"), date ? lte(s.supplierEntries.date, date) : undefined))
+      .where(and(eq(s.supplierEntries.id, id), eq(s.supplierEntries.kind, "borc"), date ? lte(s.supplierEntries.date, date) : undefined, gorulenAlim(gordu)))
       .returning();
     if (!row) {
-      const [exists] = await getDb().select({ id: s.supplierEntries.id }).from(s.supplierEntries).where(and(eq(s.supplierEntries.id, id), eq(s.supplierEntries.kind, "borc"))).limit(1);
-      throw new UserError(dilli(kararHata, (m) => (exists ? m.vadeAlimdanOnce : m.alimYok)));
+      const [exists] = await getDb().select({ date: s.supplierEntries.date }).from(s.supplierEntries).where(and(eq(s.supplierEntries.id, id), eq(s.supplierEntries.kind, "borc"))).limit(1);
+      throw new UserError(dilli(kararHata, (m) => (!exists ? m.alimYok : date && date < exists.date ? m.vadeAlimdanOnce : m.vadeDegisti)));
     }
     await logActivity(me, "Faturasız alımın vadesi değişti", `${debtLabel(row)} · ${date ? dateTR(date) : "tahmini vade"}`);
     refresh();

@@ -150,7 +150,7 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/components/magaza/urun-eslesmesi.tsx": 2,
     "src/components/magaza/urun-formu.tsx": 1,
     "src/components/magaza/use-okutma-kabugu.ts": 2,
-    "src/components/panel/assistant/op-card.tsx": 1,
+    "src/components/panel/assistant/kart-onay.ts": 1,
     "src/components/panel/assistant/panel-assistant.tsx": 5,
     "src/components/panel/assistant/sesli-asistan.tsx": 5,
     "src/components/panel/camera-shot.ts": 3,

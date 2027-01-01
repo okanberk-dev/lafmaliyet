@@ -241,8 +241,8 @@ test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın 
   // Onay eylemi bir Server Action; onay, vazgeç ve geri al yalnız orada
   const action = read("src/server/actions/assistant-ops.ts");
   assert.match(action, /^"use server";/);
-  // Onayla'nın ikinci değişkeni çift onayın yeniden yazılan tutarları (AS1-5); sunucu saklı kartla karşılaştırır
-  const params: Record<string, string> = { confirmAssistantOp: ", typed: readonly string\\[\\] = \\[\\]", undoAssistantOp: ", diffSeen: boolean" };
+  // Onayla'nın ikinci değişkeni yeniden yazılan tutarlar (AS1-5), üçüncüsü çağrının niteliği (§ 1.3a); sunucu saklı kartla karşılaştırır
+  const params: Record<string, string> = { confirmAssistantOp: ", typed: readonly string\\[\\] = \\[\\], istek: OnayIstegi = \\{\\}", undoAssistantOp: ", diffSeen: boolean" };
   // Oturum her düğmede okunur: kapı yönetici ve müdür (AS1-6; personel kendi ana ekranına döner), müdür şubesiyle
   for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp", "readAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${params[fn] ?? ""}\\)[\\s\\S]*?const me = opUser\\(await requireRole\\("admin", "manager"\\)\\);`), fn);
   assert.match(action, /const role = me\.role === "admin" \? "admin" : me\.role === "manager" \? "manager" : "staff";/);
@@ -475,15 +475,22 @@ test("tarayıcı: kart olayı doğrulanır; kartın durumu sekmede saklanır; ge
 
 test("arayüz: kart Onayla / Vazgeç (≥ 44 px), dış etki rozetleri, geri alma yolu, süre; düğmeler sunucu eylemini çağırır", () => {
   const ui = read("src/components/panel/assistant/op-card.tsx");
-  assert.match(ui, /^"use client";/);
-  assert.match(ui, /from "@\/server\/actions\/assistant-ops"/);
+  const akis = read("src/components/panel/assistant/kart-onay.ts");
+  for (const src of [ui, akis]) assert.match(src, /^"use client";/);
+  // Eylemler yalnız ortak kancada: ses kanalı da aynı akışı kullanır
+  assert.match(akis, /from "@\/server\/actions\/assistant-ops"/);
+  assert.doesNotMatch(ui, /@\/server\//);
   for (const must of ["Onayla", "Vazgeç", "Geri al", "Asistanın notu", "Geri alma:", "son geçerlilik", "min-h-11", "Dış etkiler"]) assert.ok(ui.includes(must), must);
   // Geri al yalnız katalogda tanımlı işlemde (kartın undoable'ı) ve süresi içinde
-  assert.match(ui, /status === "done" && card\.undoable && !!state\.undoUntil/);
+  assert.match(akis, /status === "done" && card\.undoable && !!state\.undoUntil/);
   for (const e of Object.values(OP_EFFECTS)) assert.ok(e.length > 2);
   const widget = read("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(widget, /e\.type === "card"/);
   assert.match(widget, /<OpCardView key=\{c\.card\.id\}/);
+  // Kendiliğinden uygulama yalnız sohbetin canlı akışında: kartın çizimi, öneri ve sesli asistan çağırmaz
+  const cagiranlar = readdirSync(join(ROOT, "src/components/panel/assistant")).filter((f) => code(`src/components/panel/assistant/${f}`).includes("kendiligindenUygula("));
+  assert.deepEqual(cagiranlar.sort(), ["kart-onay.ts", "panel-assistant.tsx"]);
+  assert.equal(code("src/components/panel/assistant/panel-assistant.tsx").split("kendiligindenUygula(").length, 2);
 });
 
 // ---------------------------------------------------------------- Rehber

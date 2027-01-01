@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { EXPENSE_SHARED } from "@/lib/branches";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
+import { errorTag } from "@/lib/assistant/error-tag";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
 import { gunlukKartMetin } from "@/lib/assistant/gunluk-kart-metin";
 import { stokKartMetin } from "@/lib/assistant/stok-kart-metin";
@@ -98,7 +99,7 @@ import { countedQty, createdRecipeRequestId, createdReminderId, type HammaddeHal
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
 import { type Bulgu, type Esik, zBulgu, zEsik } from "./stok-okuma";
-import type { ApplyResult, OpApplier, UndoResult } from "./types";
+import type { ApplyCtx, ApplyResult, OpApplier, UndoResult } from "./types";
 import { degilIsareti, oneriKaydi, zamKaydi } from "./urun-okuma";
 
 /*
@@ -116,28 +117,52 @@ const yazi = (dil: Dil = "tr") => ({ dil, m: sonucMetin(dil), ...bicim(dil) });
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const notOk = <T>(r: ActionResult<T>): r is { ok: false; error: string } => !r.ok;
 
+/** Yazımdan sonraki okuma: düşerse iş yine yapılmıştır, hata yalnız sunucu kaydına */
+const yazilaniOku = <T>(okuma: Promise<T>): Promise<T | null> =>
+  okuma.catch((e: unknown) => {
+    console.error("[asistan] yazılan okunamadı", errorTag(e));
+    return null;
+  });
+
 // ---------------------------------------------------------------- Tükendi / satışa aç
 
 type SoldOutArgs = { siteMenuId: string; soldOut: boolean; name: string };
 
-/** `isActive`: yalnız doğrulama tutmadığında, sitede okunan durum (verify.ts) */
-const soldOutUndo = z.object({ isActive: z.boolean().optional() });
+/**
+ * `hal`: kartın yazımından sonra kalemin anı ve "personel açabilir" işareti; Geri al yalnız hâlâ öyleyse yazar (eski kartta yok:
+ * bakılmaz). `tutuluyordu`: satışa açılmadan önce "Kapalı tut" idi. `isActive`: yalnız doğrulama tutmadığında, sitede okunan
+ * durum (verify.ts)
+ */
+const soldOutUndo = z.object({
+  isActive: z.boolean().optional(),
+  hal: z.object({ isaret: z.string().nullable(), updatedAt: z.string() }).optional(),
+  tutuluyordu: z.boolean().optional(),
+});
 
 const soldOut: OpApplier<SoldOutArgs, { isActive: boolean }> = {
   async apply(args, _before, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").tukendi;
+    const once = args.soldOut ? null : await kalemDurumu(args.siteMenuId);
     const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: args.soldOut });
     if (notOk(r)) return r;
     // changed:false başarı değil (zaten tükendi / satışta). setSoldOutCore'un "Tükenenler listesi dolu" dalı (capHit)
     // yalnız personelde olur (capRefusal yöneticiye sınır koymaz); kartı yalnız yönetici onaylar
     if (!r.data.changed) return fail(r.data.message || m.degisiklikOlmadi);
-    return { ok: true, message: r.data.message || (args.soldOut ? m.yapildi : m.acildi), undo: { soldOut: args.soldOut } };
+    // Yazımdan sonraki okuma düşerse iş yine yapılmıştır: yalnız Geri al olmaz (kimin kapattığı bilinmeden yazılmaz)
+    const now = await yazilaniOku(kalemDurumu(args.siteMenuId));
+    const undo = now && { soldOut: args.soldOut, hal: { isaret: now.isaret, updatedAt: now.updatedAt }, tutuluyordu: !!once && !once.isActive && once.isaret === null };
+    return { ok: true, message: r.data.message || (args.soldOut ? m.yapildi : m.acildi), undo };
   },
   async undo(args, _before, data, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").tukendi;
-    const { isActive } = soldOutUndo.parse(data);
-    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: !args.soldOut });
+    const { isActive, hal, tutuluyordu } = soldOutUndo.parse(data);
+    // Site kalemin anını göndermediyse arada değişip değişmediği bilinmez
+    if (hal && !hal.updatedAt) return fail(m.degismis);
+    // Sonradan verilen "Kapalı tut", başkasının kapatması ya da açması ve sitede elle yapılan değişiklik kartın değildir.
+    // Çekirdek kalemin kilidi altında sitenin canlı listesine bakar: panelin kopyası değişikliği henüz bilmiyor olabilir
+    const r = tutuluyordu ? await holdSoldOut({ siteMenuId: args.siteMenuId, beklenen: hal }) : await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: !args.soldOut, beklenen: hal });
     if (notOk(r)) return r;
+    if (r.data.degismis) return fail(m.degismis);
     // Doğrulama "değişmemiş" demişti ve hâlâ öyle: geri yazılacak bir şey yok
     if (!r.data.changed && isActive === args.soldOut) return { ok: true, message: m.zatenEski(isActive) };
     if (!r.data.changed) return fail(r.data.message || m.degismis);
@@ -185,7 +210,21 @@ const parasutLink: OpApplier<LinkArgs, { link: LinkTriple | null }> = {
 // ---------------------------------------------------------------- Hatırlatıcı
 
 type ReminderArgs = { title: string; kind: "odeme" | "vergi" | "kira" | "maas" | "fatura" | "diger"; amount: number | null; dueDate: string; repeat: "none" | "weekly" | "monthly" | "quarterly" | "yearly"; remindDaysBefore: number; branchId: string | null };
-const reminderUndo = z.object({ reminderId: z.number().int().positive() });
+/** `after`: yazımdan sonra okunan kayıt; Geri al yalnız hâlâ öyleyse kapatır (eski kartta ve okunamadığında yok) */
+const eklenenGeri = z.object({ reminderId: z.number().int().positive(), after: hatirlaticiHali.nullable().optional() });
+
+/** Kartın eklediği hatırlatıcıyı kapatır; arada düzenlenmiş, kapanmış ya da ödendi işaretlenmişse dokunmaz */
+async function eklenenHatirlaticiyiKapat(args: { title: string; dueDate: string }, data: unknown, ctx: ApplyCtx): Promise<UndoResult> {
+  const { reminderId, after } = eklenenGeri.parse(data);
+  const now = await hatirlaticiOku(reminderId);
+  // Ödenmiş (dönemi ilerlemiş) ya da değişmiş hatırlatıcı kapatılmaz
+  if (!now?.active || now.lastDoneAt !== null || !(after ? ayniHatirlatici(now, after) : now.title === args.title && now.dueDate === args.dueDate)) return fail(odemeKartMetin(ctx.dil ?? "tr").sonuc.hatirlaticiDegismis);
+  const r = await setReminderActive(reminderId, false);
+  if (notOk(r)) return r;
+  // setReminderActive işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
+  await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
+  return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.kapatildi };
+}
 
 const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
   async apply(args, before, ctx) {
@@ -193,15 +232,10 @@ const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
     if (notOk(r)) return r;
     // Yazımdan sonraki okuma düşerse iş yine yapılmıştır: yalnız kartın Geri al'ı olmaz (doğrulama da okuyamazsa kart söyler)
     const id = await createdReminderId(args, before.maxId).catch(() => null);
-    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.eklendi, undo: id ? { reminderId: id } : null };
+    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.eklendi, undo: id ? { reminderId: id, after: await yazilaniOku(hatirlaticiOku(id)) } : null };
   },
   async undo(args, _before, data, ctx) {
-    const { reminderId } = reminderUndo.parse(data);
-    const r = await setReminderActive(reminderId, false);
-    if (notOk(r)) return r;
-    // setReminderActive işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
-    await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
-    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.kapatildi };
+    return eklenenHatirlaticiyiKapat(args, data, ctx);
   },
 };
 
@@ -847,7 +881,6 @@ const reminderClose: OpApplier<{ reminderId: number; title: string }, Hatirlatic
 };
 
 type FixedReminderArgs = { fixedExpenseId: number; title: string; dueDate: string; branchId: string | null };
-const sabitGeri = hatirlaticiGeri.extend({ reminderId: z.number().int().positive() });
 
 const fixedReminder: OpApplier<FixedReminderArgs, unknown> = {
   async apply(args, _before, ctx) {
@@ -857,14 +890,7 @@ const fixedReminder: OpApplier<FixedReminderArgs, unknown> = {
     return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.eklendi, undo: { reminderId: r.data.id, after: await hatirlaticiOku(r.data.id).catch(() => null) } };
   },
   async undo(args, _before, data, ctx) {
-    const { reminderId, after } = sabitGeri.parse(data);
-    const now = await hatirlaticiOku(reminderId);
-    // Ödenmiş (dönemi ilerlemiş) ya da değişmiş hatırlatıcı kapatılmaz
-    if (!now?.active || now.lastDoneAt !== null || !(after ? ayniHatirlatici(now, after) : now.title === args.title && now.dueDate === args.dueDate)) return fail(odemeKartMetin(ctx.dil ?? "tr").sonuc.hatirlaticiDegismis);
-    const r = await setReminderActive(reminderId, false);
-    if (notOk(r)) return r;
-    await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
-    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.kapatildi };
+    return eklenenHatirlaticiyiKapat(args, data, ctx);
   },
 };
 
@@ -885,7 +911,7 @@ async function vadeGeriAl(args: { invoiceId: number; dueDate: string }, before: 
   const { after } = faturaGeri.parse(data);
   const now = await faturaOku(args.invoiceId);
   if (!now?.unpaid || now.dueDate !== (after ? after.dueDate : args.dueDate)) return fail(m.vadeDegismis);
-  const r = await setInvoiceDueDate(args.invoiceId, before.dueDate);
+  const r = await setInvoiceDueDate(args.invoiceId, before.dueDate, { dueDate: now.dueDate });
   return notOk(r) ? r : { ok: true, message: m.vadeGeri(tarih(before.dueDate)) };
 }
 
@@ -895,7 +921,7 @@ const vadeGoruntu = async (invoiceId: number, before: VadeBefore) => (before.due
 const invoicePostpone: OpApplier<{ invoiceId: number; by: "week" | "month"; dueDate: string }, VadeBefore> = {
   async apply(args, before, ctx) {
     const { tarih } = yazi(ctx.dil);
-    const r = await postponeInvoice(args.invoiceId, args.by);
+    const r = await postponeInvoice(args.invoiceId, args.by, { dueDate: before.dueDate });
     if (notOk(r)) return r;
     return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(r.data.dueDate)), undo: await vadeGoruntu(args.invoiceId, before) };
   },
@@ -907,7 +933,7 @@ const invoicePostpone: OpApplier<{ invoiceId: number; by: "week" | "month"; dueD
 const invoiceDue: OpApplier<{ invoiceId: number; dueDate: string }, VadeBefore> = {
   async apply(args, before, ctx) {
     const { tarih } = yazi(ctx.dil);
-    const r = await setInvoiceDueDate(args.invoiceId, args.dueDate);
+    const r = await setInvoiceDueDate(args.invoiceId, args.dueDate, { dueDate: before.dueDate });
     if (notOk(r)) return r;
     return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(args.dueDate)), undo: await vadeGoruntu(args.invoiceId, before) };
   },
@@ -1092,14 +1118,14 @@ async function alimVadeGeriAl(args: { debtId: number; dueDate: string }, before:
   const now = await cariAlimOku(args.debtId);
   const ayni = now && (["date", "amount", "description", "invoiceId", "kalan"] as const).every((k) => now[k] === before[k]);
   if (!ayni || now.dueDate !== (after === undefined ? args.dueDate : after)) return fail(m.alimDegismis);
-  const r = await setSupplierDebtDueDate(args.debtId, before.dueDate);
+  const r = await setSupplierDebtDueDate(args.debtId, before.dueDate, { dueDate: now.dueDate });
   return notOk(r) ? r : { ok: true, message: m.vadeGeri(tarih(before.dueDate)) };
 }
 
 const debtPostpone: OpApplier<{ debtId: number; by: "week" | "month"; dueDate: string }, AlimVadeBefore> = {
   async apply(args, before, ctx) {
     const { tarih } = yazi(ctx.dil);
-    const r = await postponeSupplierDebt(args.debtId, args.by);
+    const r = await postponeSupplierDebt(args.debtId, args.by, { dueDate: before.dueDate });
     if (notOk(r)) return r;
     return { ok: true, message: cariKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(r.data.dueDate)), undo: alimVadeGoruntu(before, r.data.dueDate) };
   },
@@ -1111,7 +1137,7 @@ const debtPostpone: OpApplier<{ debtId: number; by: "week" | "month"; dueDate: s
 const debtDue: OpApplier<{ debtId: number; dueDate: string }, AlimVadeBefore> = {
   async apply(args, before, ctx) {
     const { tarih } = yazi(ctx.dil);
-    const r = await setSupplierDebtDueDate(args.debtId, args.dueDate);
+    const r = await setSupplierDebtDueDate(args.debtId, args.dueDate, { dueDate: before.dueDate });
     if (notOk(r)) return r;
     return { ok: true, message: cariKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(args.dueDate)), undo: alimVadeGoruntu(before, args.dueDate) };
   },
@@ -1189,10 +1215,12 @@ const keepSoldOut: OpApplier<{ siteMenuId: string }, { isActive: boolean }> = {
     const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
     const now = await kalemDurumu(args.siteMenuId);
     if (now?.isActive) return { ok: true, message: m.yenidenSatista };
-    // Sonradan açılıp personelce kapatılan ürünün işareti vardır: o kapatma kartın değildir
-    if (!now || now.isaret !== null || now.updatedAt !== kalemAni.parse(data).updatedAt) return fail(m.satisDegismis);
-    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: false });
+    // Sonradan açılıp personelce kapatılan ürünün işareti vardır, sitede elle değişenin anı başkadır: o kapatma kartın değildir
+    const { updatedAt } = kalemAni.parse(data);
+    if (!updatedAt) return fail(m.satisDegismis);
+    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: false, beklenen: { updatedAt, isaret: null } });
     if (notOk(r)) return r;
+    if (r.data.degismis) return fail(m.satisDegismis);
     return r.data.changed ? { ok: true, message: r.data.message || m.yenidenSatista } : fail(r.data.message || m.satisDegismis);
   },
 };
@@ -1457,7 +1485,7 @@ const pnlCell: OpApplier<{ month: string; rowKey: string; amount: number; note: 
 const monthNote: OpApplier<{ month: string; branchId: string; note: string }, { note: string | null }> = {
   async apply(args, before, ctx) {
     const r = await setMonthNote(args.month, args.note, args.branchId, before);
-    return notOk(r) ? r : { ok: true, message: giderKartMetin(ctx.dil ?? "tr").sonuc.ayNotu, undo: before.note === null ? null : { yazilan: args.note } };
+    return notOk(r) ? r : { ok: true, message: giderKartMetin(ctx.dil ?? "tr").sonuc.ayNotu, undo: { yazilan: args.note } };
   },
   async undo(args, before, data, ctx) {
     const r = await setMonthNote(args.month, before.note, args.branchId, { note: yazilan(z.string().nullable()).parse(data).yazilan });

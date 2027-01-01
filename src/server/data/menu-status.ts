@@ -77,12 +77,12 @@ export async function soldOutFacts(): Promise<{ names: string[]; items: SoldOutF
   return facts.length ? { names: facts.map((f) => f.name), items: facts } : null;
 }
 
-/** Ürün kartının notu (yönetici): kalem kartla kapatıldıysa kim ve ne zaman; yoksa null */
-export async function soldOutNoteFor(siteMenuId: string | null): Promise<{ by: string; at: string; staff: boolean } | null> {
+/** Ürün kartının notu (yönetici): kalem kartla kapatıldıysa kim (`byId`: kullanıcısı) ve ne zaman; yoksa null */
+export async function soldOutNoteFor(siteMenuId: string | null): Promise<{ byId: number | null; by: string; at: string; staff: boolean } | null> {
   if (!siteMenuId) return null;
   const record = await readMarkers();
   const marker = record.items[siteMenuId];
   if (!marker) return null;
   const item = (await readSiteSnapshot()).items.find((i) => i.id === siteMenuId);
-  return markerValid(marker, item) ? { by: marker.by, at: marker.at, staff: marker.byRole === "staff" } : null;
+  return markerValid(marker, item) ? { byId: marker.byId, by: marker.by, at: marker.at, staff: marker.byRole === "staff" } : null;
 }

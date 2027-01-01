@@ -4,6 +4,21 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.214.0 (1 Ocak 2027)
+
+- Asistan söylediğiniz küçük işi artık beklemeden yapar: Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, fatura vadesi, hammadde bilgisi, bugünün kontrol maddesini "tamam" işaretleme ve kendi hatırlatıcınızı kurma gibi geri alınabilen işlerde kart "Yapıldı" der ve Geri al düğmesi bir saat durur.
+- Hatırlatıcıyı düzenleme ve kapatma, zayi ve ikram, yeni ürün ve hammadde açma, fiyat önerisini reddetme, ay notu, kritik stok eşiği, Tutarlılık bulgusu, kontrol listesi düzenleme ve karaoke sayacı gibi para yazmayan işlerde asistan bir kez sorar.
+- Fiyat, ödeme, borç, kasa, stok, personel, vardiya ve toplu işlerde, faturanın şubesini değiştirirken, karaokeyi uzatırken ve kapanmış bir aya yazarken asistan iki kez sorar: önce Onayla, sonra işin adını ve tutarını söyleyen ikinci soruda Kesin yap. İkisine de basmadan hiçbir şey değişmez; tutarı yeniden yazmanız istenen kartlarda yazma ikinci soruya geçti.
+- Asistan küçük işi yalnız düz ve açık söylediğinizde beklemeden yapar ("latte bitti", "kirayı bir hafta ertele"); anlamadığı bir söz varsa, söylediğiniz ad birden çok kayda uyuyorsa, gün ya da tutar iletinizde geçmiyorsa, söylediğiniz şubeden fazlası etkilenecekse ya da sohbette fatura ve fiş gibi dışarıdan gelen bir metin okunduysa küçük işi de önce sorar ve nedenini kartta yazar.
+- "Haftaya al" gibi bugünden mi vadeden mi sayıldığı belli olmayan vade sözlerini, "öbür hafta" gibi hangi hafta olduğu belli olmayanları, "her ay ertele" gibi tekrarları, aynı gün aynı adla ikinci hatırlatıcıyı, az önce yapılan ertelemenin yinelenmesini ve geçmiş bir günü asistan önce sorar.
+- Bir tedarikçinin hem ödenmemiş faturası hem faturasız alımı varsa asistan, sözünüzde "fatura" ya da "alım" geçmedikçe vadeyi sormadan değiştirmez.
+- Zayi ve ikram kapanmış bir aya yazılacaksa asistanın kartı ayın kapalı olduğunu söyler; kart açıkken ay kapanırsa ya da vadeyi başkası değiştirirse hiçbir şey yazılmaz, kart yeniden istenir.
+- Müdürün asistanı da aynı kuralla çalışır: kendi şubesindeki bugünün kontrol maddesini ve kendi hatırlatıcısını söyleyince yapar, öteki işlerini sorar.
+- Asistanın Geri al düğmesi arada başkasının değiştirdiği kaydı ezmez; ürünü yönetici "Kapalı tut" dediyse, sitede elle değiştirildiyse ya da hatırlatıcı düzenlendiyse geri almaz, nedenini söyler.
+- Ay notu doluysa asistan yenisini sonuna ekler; eskisinin yerine yazmasını ayrıca istersiniz.
+- İşlem geçmişi, asistanla yapılan her işte kaç kez sorulduğunu da yazar: sorulmadan, bir onayla ya da iki onayla.
+- Onay sırasında bağlantı kesilirse kart işi kendiliğinden yinelemez; "Sonucu denetle" düğmesi işin yapılıp yapılmadığını söyler.
+
 ## 0.213.0 (1 Ocak 2027)
 
 - Asistan artık kritik stok eşiğini, faturanın şubesini, "Alım yok (0)" işaretini ve Tutarlılık bulgularını onay kartıyla hazırlar.

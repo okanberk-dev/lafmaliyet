@@ -519,7 +519,7 @@ test("son yanıt: soru, kart, bitiş, hata, Durdur ve sekmeden geri yükleme", (
   assert.equal(answerAnnouncement("Şubeyi seçin.", BRANCH), "Hangi şube? Seçenekler yanıtın altında.");
   assert.equal(answerAnnouncement("", { field: "baslik", text: "Hatırlatıcının adı ne olsun?", options: [], free: true }), "Hatırlatıcının adı ne olsun? Yanıtınızı yazın.");
   assert.deepEqual([answerAnnouncement(""), answerAnnouncement("**Ciro** [12.450 ₺](/panel). İkinci cümle.")], ["Yanıt hazır", "Yanıt hazır: Ciro 12.450 ₺."]);
-  assert.match(read("src/components/panel/assistant/panel-assistant.tsx"), /setAnnounce\(answerAnnouncement\(split\.body, asked\)\)/);
+  assert.match(read("src/components/panel/assistant/panel-assistant.tsx"), /setAnnounce\(\[answerAnnouncement\(split\.body, asked\), sonuc\]/);
 });
 
 // ---------------------------------------------------------------- Doğrulamanın kartı
@@ -586,14 +586,16 @@ test("sonuç kartı: tutmayan uyarı tonunda ve Geri al ana düğme; okunamayand
   const { OpCardView } = require("../src/components/panel/assistant/op-card") as typeof import("../src/components/panel/assistant/op-card");
   const render = (over: Partial<OpCardState>) =>
     renderToStaticMarkup(createElement(OpCardView, { state: { card: CARD, status: "done", message: "Sonuç.", undoUntil: new Date(Date.now() + 3_600_000).toISOString(), ...over } as OpCardState, onChange: () => {} }));
-  const undoButton = (html: string) => /<button[^>]*class="([^"]*)"[^>]*>(?:(?!<\/button>).)*Geri al \(son/.exec(html)?.[1] ?? "";
+  const sirali = (sinif: string) => sinif.split(" ").sort().join(" ");
+  const undoButton = (html: string) => sirali(/<button[^>]*class="([^"]*)"[^>]*>(?:(?!<\/button>).)*Geri al \(son/.exec(html)?.[1] ?? "");
   const good = render({});
   const bad = render({ verify: "mismatch", message: "Yapıldı ama beklenenle uyuşmuyor: Paket fiyatı: okunan 4,80 ₺, beklenen 48,00 ₺." });
   const blind = render({ verify: "unread" });
-  // Tutan kart DP13 öncesindeki kartın aynısı (köşe DP9b'de hap: rounded-full); düğmenin sınıfı ve "Yapıldı" başlığı
-  assert.equal(undoButton(good), "inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50");
+  // Tutan kart DP13 öncesindeki kartın aynısı (köşe DP9b'de hap: rounded-full; dokunmatikte öteki düğmeler gibi 48 px); düğmenin
+  // sınıfı ve "Yapıldı" başlığı
+  assert.equal(undoButton(good), sirali("inline-flex min-h-11 pointer-coarse:min-h-12 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"));
   assert.match(good, />Yapıldı</);
-  assert.match(undoButton(bad), /\bbg-primary\b.*\btext-on-primary\b/);
+  assert.match(undoButton(bad), /(^| )bg-primary .*\btext-on-primary\b/);
   assert.match(undoButton(bad), /\bmin-h-11\b/);
   assert.match(bad, />Yapıldı, kontrol edin</);
   assert.match(bad, /Yapıldı ama beklenenle uyuşmuyor: Paket fiyatı: okunan 4,80 ₺/);
@@ -608,8 +610,8 @@ test("sonuç kartı: tutmayan uyarı tonunda ve Geri al ana düğme; okunamayand
   const closed = (html: string) => /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Geri al \(son/.test(html);
   assert.deepEqual([checking, good, bad, blind].map(closed), [true, false, false, false]);
   // Fark kartta yazmıyorsa sunucu bilir ve ezmez
-  assert.match(read("src/components/panel/assistant/op-card.tsx"), /undoAssistantOp\(card\.id, state\.verify === "mismatch"\)/);
-  assert.match(read("src/components/panel/assistant/op-card.tsx"), /if \(busy \|\| !awaitsResult\(state\)\) \{[\s\S]{0,160}setTimeout\(\(\) => \{\s*rereads\.current\+\+;[\s\S]{0,160}readAssistantOp\(card\.id\)\s*\.catch\(\(\) => null\)\s*\.then\(\(out\) => \{\s*if \(live\) onChange\(afterReread\(state, rereads\.current, out\)\);/);
+  assert.match(read("src/components/panel/assistant/kart-onay.ts"), /undoAssistantOp\(card\.id, state\.verify === "mismatch"\)/);
+  assert.match(read("src/components/panel/assistant/kart-onay.ts"), /if \(busy \|\| !awaitsResult\(state\)\) \{[\s\S]{0,160}setTimeout\(\(\) => \{\s*rereads\.current\+\+;[\s\S]{0,160}readAssistantOp\(card\.id\)\s*\.catch\(\(\) => null\)\s*\.then\(\(out\) => \{\s*if \(live\) onChange\(afterReread\(state, rereads\.current, out\)\);/);
   assert.deepEqual(restoreCards([{ card: CARD, status: "done", message: "x", verify: "checking" }]), [{ card: CARD, status: "done", message: "x", verify: "checking" }]);
   // Süren geri alma da yeniden okunur; düz "Yapıldı"da kalmaz, okuma bitmezse beklemede kalmaz
   const before = { card: CARD, status: "done", message: "x", verify: "checking" } as OpCardState;

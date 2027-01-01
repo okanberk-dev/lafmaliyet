@@ -33,4 +33,4 @@ Panelde sade Türkçeye çevrilemeyen ya da kısa kalması gereken sözcükler k
 
 ## İşlem geçmişi
 
-- **Asistan aracılığıyla:** İşlemi kişi, panel asistanının hazırladığı onay kartında Onayla'ya basarak yaptı. Kayıt yine o kişinin adına yazılır; asistan kendi başına hiçbir şey değiştirmez. (İngilizce ekranda: Via the assistant)
+- **Asistan aracılığıyla:** İşlemi kişi, panel asistanının hazırladığı kartla yaptı; kaç kez sorulduğu yanında yazar (sorulmadan, bir onayla, iki onayla). Kayıt yine o kişinin adına yazılır; asistan kendi başına hiçbir şey değiştirmez. (İngilizce ekranda: Via the assistant)

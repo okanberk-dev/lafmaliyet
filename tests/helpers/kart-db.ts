@@ -12,13 +12,15 @@ import postgres from "postgres";
 
 import { QuestionError } from "../../src/lib/assistant/ask";
 import type { OpAracAdi, OpName } from "../../src/lib/assistant/op-specs";
-import { lineText, OP_UNDO_MS, type OpCard, type OpOutcome, type OpVerify } from "../../src/lib/assistant/ops";
+import { QUESTION_MARK } from "../../src/lib/assistant/question";
+import { lineText, OP_UNDO_MS, type OnayIstegi, type OpCard, type OpOutcome, type OpVerify } from "../../src/lib/assistant/ops";
 import { DEFAULT_BRANCHES } from "../../src/lib/branches";
 import type { Dil } from "../../src/lib/dil";
 import { ToolInputError } from "../../src/lib/mcp/answers/common";
 import { type Capability, can } from "../../src/lib/roles";
 import { type YuzeySinifi, yuzeyAcik } from "../../src/lib/yonetici-kapsami";
 import * as s from "../../src/server/db/schema";
+import { ikiOnayli } from "./asistan-onay";
 import { dalCapabilities } from "./dal-stub";
 
 export type Kisi = { id: number; name: string; role: "admin" | "manager" | "staff"; branchId?: string | null; subeKapsami?: string[]; anaIsletme?: boolean };
@@ -116,7 +118,7 @@ export function kartTezgahi(o: { ad: string; url: string | undefined; now: strin
     }
     await o.tohum?.();
     plan = await import("../../src/server/assistant-ops/plan");
-    confirm = await import("../../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../../src/server/assistant-ops/confirm"));
   });
 
   after(async () => {
@@ -137,8 +139,10 @@ export function kartTezgahi(o: { ad: string; url: string | undefined; now: strin
     await temizle();
   });
 
-  const ac = (arac: OpAracAdi, girdi: unknown, x: { kim?: Kisi; kapsam?: string; dil?: Dil } = {}): Promise<OpCard> => plan.planOp((x.kim ?? t.me) as never, arac, girdi, { scope: x.kapsam ?? "tuzla", dil: x.dil });
-  const onayla = (kart: OpCard, x: { dil?: Dil } = {}): Promise<OpOutcome> => confirm.confirmOp(t.me as never, kart.id, undefined, (kart.confirmAmounts ?? []).map((a) => String(a.amount).replace(".", ",")), x.dil);
+  /** `soz`: kişinin o anki sözü, verilmezse kart en az bir kez sorar; `oncesi`: asistanın seçenekli soruyla yanıtladığı önceki sözleri */
+  const ac = (arac: OpAracAdi, girdi: unknown, x: { kim?: Kisi; kapsam?: string; dil?: Dil; soz?: string; oncesi?: readonly string[] } = {}): Promise<OpCard> =>
+    plan.planOp((x.kim ?? t.me) as never, arac, girdi, { scope: x.kapsam ?? "tuzla", dil: x.dil, ...(x.soz ? { temiz: true, turns: [...(x.oncesi ?? []).flatMap((soz) => [{ role: "user" as const, text: soz }, { role: "assistant" as const, text: QUESTION_MARK }]), { role: "user", text: x.soz }] } : {}) });
+  const onayla = (kart: OpCard, x: { dil?: Dil; istek?: OnayIstegi } = {}): Promise<OpOutcome> => confirm.confirmOp(t.me as never, kart.id, undefined, (kart.confirmAmounts ?? []).map((a) => String(a.amount).replace(".", ",")), x.dil, x.istek);
   const geriAl = (kart: OpCard, x: { dil?: Dil } = {}): Promise<OpOutcome> => confirm.undoOp(t.me as never, kart.id, undefined, true, x.dil);
   /** Onayın bayatlık denetiminden sonra, yazımdan önce `olay` olur (başka sekme, başka kişi) */
   async function aradaBuOlurken(ad: OpName, olay: Olay, kart: OpCard): Promise<OpOutcome> {

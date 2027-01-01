@@ -218,12 +218,16 @@ test("işlem geçmişi: planın adımı 'asistan aracılığıyla · plan #… �
   assert.ok(isActivityVia(via));
   assert.deepEqual(activityViaView(via), { assistant: true, onBehalf: false, text: "asistan aracılığıyla", step: "plan #3f2a9c1b · adım 2/3" });
   assert.equal(activityViaLine(via, "Ali"), "Ali (asistan aracılığıyla) · plan #3f2a9c1b · adım 2/3");
+  const iki = assistantPlanVia("3f2a9c1b", 2, 3, "iki-onay");
+  assert.equal(iki, "asistan:plan:3f2a9c1b:2/3:iki-onay");
+  assert.ok(isActivityVia(iki));
+  assert.equal(activityViaLine(iki, "Ali"), "Ali (asistan aracılığıyla, iki onayla) · plan #3f2a9c1b · adım 2/3");
   // Eskiler bayt bayt aynı
   assert.deepEqual(activityViaView("asistan"), { assistant: true, onBehalf: false, text: "asistan aracılığıyla" });
   assert.equal(activityViaLine("asistan", "Ali"), "Ali (asistan aracılığıyla)");
   assert.equal(activityViaLine("asistan-sesli", "Ayşe"), "Asistan (adına: Ayşe) (sesli)");
   // Biçim dışı değer tanınmaz
-  for (const bad of ["asistan:plan:XYZ:1/2", "asistan:plan:3f2a9c1b:0/3", "asistan:plan:3f2a9c1b:2", "asistan:plan:3f2a9c1b:2/3 "]) {
+  for (const bad of ["asistan:plan:XYZ:1/2", "asistan:plan:3f2a9c1b:0/3", "asistan:plan:3f2a9c1b:2", "asistan:plan:3f2a9c1b:2/3 ", "asistan:plan:3f2a9c1b:2/3:uc-onay", "asistan:plan:3f2a9c1b:2/3:"]) {
     assert.equal(isActivityVia(bad), false, bad);
     assert.equal(activityViaView(bad), null, bad);
   }
@@ -367,7 +371,12 @@ test("kaynak: plan sohbet ucunda yalnız önizler; onay her adımı tek kartın 
   for (const must of ["PLAN_KAYDI.safeParse(row.input)", "partsOf(r)", "rows.length !== n", "checkPlan("]) assert.ok(stepsOf.includes(must), must);
   // Adım satırı kendi başına tüketilmez, okunmaz, vazgeçilmez, geri alınmaz
   const store = code("src/server/assistant-ops/store.ts");
-  for (const fn of ["consumePlan", "getPlan", "cancelPlan", "claimUndo", "settleStuck", "expirePlan", "finishPlan", "finishUndo"]) {
+  assert.match(store, /const bekleyen = [\s\S]{0,300}?isNull\(s\.assistantOps\.planId\)/);
+  for (const fn of ["consumePlan", "ilkOnayiYaz", "consumeIkinci"]) {
+    const start = store.indexOf(`export async function ${fn}(`);
+    assert.match(store.slice(start, store.indexOf("export ", start + 10)), /\.where\(\s*(and\(\s*)?bekleyen\(id, userId, now\)/, fn);
+  }
+  for (const fn of ["getPlan", "cancelPlan", "claimUndo", "settleStuck", "expirePlan", "finishPlan", "finishUndo"]) {
     const start = store.indexOf(`export async function ${fn}(`);
     const end = store.indexOf("export ", start + 10);
     assert.match(store.slice(start, end), /isNull\(s\.assistantOps\.planId\)/, fn);

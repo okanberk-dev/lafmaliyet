@@ -4,7 +4,8 @@
  * okumasından); modelin açıklaması kartta ayrı, "Asistanın notu" diye durur.
  *
  * Akış: model bir işlem aracını çağırır → sunucu salt okuyarak önizler, planı `assistant_ops`'a yazar ve kartı sohbete
- * koyar (hiçbir şey değişmez) → kullanıcı Onayla'ya basar → sunucu eylemi (`confirmAssistantOp`) planı tek kullanımlık
+ * koyar (hiçbir şey değişmez) → kart `hemen` sınıfındaysa kendisi, değilse kullanıcının Onayla'sı (iki kez sorulan işte
+ * ardından Kesin yap; sorma-sinifi.ts) → sunucu eylemi (`confirmAssistantOp`) planı tek kullanımlık
  * tüketir, girdiyi yeniden ayrıştırır, önceki değeri yeniden okur, asıl eylemi çağırır, yazılanı kodla yeniden okur
  * (doğrulama; model çağrısı yok).
  */
@@ -15,6 +16,7 @@ import type { Dil } from "@/lib/dil";
 
 import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
+import type { SormaNedeni, SormaSinifi } from "./sorma-sinifi";
 
 export const OP_TTL_MS = 10 * 60_000;
 /** Sonuç kartındaki "Geri al" bu kadar süre durur (katalogda geri alması tanımlı işlemlerde) */
@@ -108,6 +110,13 @@ export interface OpCard {
    * Kartın sayıları ve çift onayda yazılan tutar bu dilde okunur, okuyanın diline bakılmaz (docs/ASISTAN-ISLEMLER.md)
    */
   dil?: "en";
+  /**
+   * Kartın sorma sınıfı (sorma-sinifi.ts; sunucu hesaplar, onayda yeniden bakılır): `hemen` kart canlı akıştan gelince
+   * kendiliğinden uygulanır, `ikiKez` kart Onayla'dan sonra Kesin yap ister. Eski kartlarda yok: hiçbiri kendiliğinden uygulanmaz
+   */
+  sinif?: SormaSinifi;
+  /** `hemen` türden işin neden tek dokunuş istediği (kart söyler); öteki kartlarda yok */
+  neden?: SormaNedeni;
 }
 
 /** Kartın hazırlandığı dil */
@@ -200,6 +209,49 @@ export interface OpOutcome {
   current?: { status: OpStatus; undoUntil: string | null; verify?: OpVerifyState };
   /** Çok adımlı planda adımların durumu (sırayla); tek kartta yok */
   steps?: OpStepState[];
+  /**
+   * Yalnız `refused`'ta, iki kez sorulan işte birinci onay alındı: hiçbir şey yapılmadı. İkinci çağrı bu tek kullanımlık
+   * anahtarla gelir (OP_IKINCI_EN_AZ_MS – OP_IKINCI_EN_COK_MS arası). `kisisel`: soruda kişiye bağlı tutar var, sesli okunmaz
+   */
+  ikinci?: { anahtar: string; soru: string; kisisel?: true };
+  /** Yalnız `refused`'ta: anahtar tutmadı ya da süresi geçti, birinci onaydan başlanır */
+  bastan?: true;
+  /** Yalnız `refused`'ta: kendiliğinden gelen çağrı uygulanmadı, kart onay bekliyor (hiçbir aşama yazılmadı) */
+  sorulmali?: true;
+}
+
+/** İkinci onay, birincisinden en az bu kadar sonra gelir (soru okunmadan basılan ikinci dokunuş geçmez) */
+export const OP_IKINCI_EN_AZ_MS = 1_500;
+/** İkinci onay, birincisinden en çok bu kadar sonra gelir; sonrası baştan sorulur */
+export const OP_IKINCI_EN_COK_MS = 120_000;
+/** Sorulmadan uygulama yalnız yeni hazırlanmış kartta: hazırlandıktan bu kadar sonra gelen çağrı sorulur */
+export const OP_KENDILIGINDEN_EN_COK_MS = 60_000;
+/** Kartta "Kesin yap" bu kadar süre kapalı durur (sunucunun alt sınırından uzun: saat farkı reddetmesin) */
+export const OP_KESIN_BEKLE_MS = 2_000;
+
+/**
+ * Onay çağrısının niteliği. `niyet` yoksa "onay": eski sekme bugünkü gibi çalışır, iki kez sorulan işte birinci aşamada kalır.
+ * `kanal` yalnız izdir (kaydın yanında durur), karara girmez
+ */
+export interface OnayIstegi {
+  /** `kendiliginden`: kart canlı akıştan geldi, kimse dokunmadı; yalnız `hemen` işi uygular, birinci onay sayılmaz */
+  niyet?: "kendiliginden" | "onay";
+  /** İkinci onayın anahtarı (OpOutcome.ikinci) */
+  anahtar?: string;
+  kanal?: "ekran" | "ses";
+}
+
+/**
+ * Eylemin aldığı istek (tarayıcıdan gelir, biçimi bilinmez): tanınmayan niyet en yetkisizi sayılır (`kendiliginden`: yalnız
+ * `hemen` kart), metin olmayan anahtar yok sayılır (birinci aşama)
+ */
+export function onayIstegi(v: unknown): OnayIstegi {
+  const x = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return {
+    niyet: x.niyet === undefined || x.niyet === "onay" ? "onay" : "kendiliginden",
+    ...(typeof x.anahtar === "string" && x.anahtar ? { anahtar: x.anahtar.slice(0, 200) } : {}),
+    kanal: x.kanal === "ses" ? "ses" : "ekran",
+  };
 }
 
 /** Tarayıcıdaki kart: kart + son durum */
