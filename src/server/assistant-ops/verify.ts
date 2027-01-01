@@ -4,6 +4,7 @@ import { and, eq } from "drizzle-orm";
 
 import type { OpName } from "@/lib/assistant/op-specs";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
+import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
@@ -20,6 +21,9 @@ import { ANA_PARA_BICIMI, subeninParasi } from "@/lib/para";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
 import { shiftMonth } from "@/lib/calc/engine";
 import { valueAt, versionValueText, type VersionKey } from "@/lib/month-settings";
+import { ayniKalemler } from "@/lib/cash-plan";
+import type { ChannelKey } from "@/lib/commission/channels";
+import { giderTutari } from "@/lib/sabit-gider-kaydi";
 import { payAt, sameTimeline, type PayTimeline } from "@/lib/staff-pay";
 import { dayLong, formatShiftCell, parseShiftCell, weekDays } from "@/lib/vardiya";
 import { listBranches } from "@/server/branches";
@@ -30,6 +34,7 @@ import { settingVersionState } from "@/server/setting-versions";
 import { readSiteSnapshot } from "@/server/site-menu/sync";
 
 import { cariAlimOku, kasaSatiriAyri, yazilanDagitim } from "./cari-okuma";
+import { ayNotuOku, type BakiyeHali, bakiyeHali, giderOku, type Hakedis, hakedisOku, type Hucre, hucreOku, kasaEpostasi, tahminDisi, type Yatirim, yatirimOku, zHakedis, zYatirim } from "./gider-okuma";
 import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, hammaddeKaydi, ingredientPrice, kalemDurumu, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
@@ -761,6 +766,83 @@ const productIgnore: OpVerifier<{ productKey: string }, unknown> = async (args, 
   return { diffs: yazi(ctx.dil).same(urunKartMetin(ctx.dil ?? "tr").etiket.bekleyen, at !== null), undo: { at } };
 };
 
+// ---------------------------------------------------------------- Nakit planı, ay kayıtları, sabit gider, yatırım (T25)
+
+// Tutmayan doğrulamada Geri al okunan değerle karşılaştırır (`yazilan`; apply.ts)
+
+const cashBalance: OpVerifier<{ amount: number; day?: string }, BakiyeHali> = async (args, _before, ctx) => {
+  const { m, tl, diff, day } = yazi(ctx.dil);
+  const { fark, etiket } = giderKartMetin(ctx.dil ?? "tr");
+  const now = await bakiyeHali();
+  return { diffs: [...diff(fark.bakiye, now.balance === null ? m.bos : tl(now.balance, 2), tl(args.amount, 2)), ...(args.day ? day(etiket.bakiyeGunu, now.balanceDate, args.day) : [])], undo: { yazilan: now } };
+};
+
+const cashEstimate: OpVerifier<{ excluded: string[] }, unknown> = async (args, _before, ctx) => {
+  const now = await tahminDisi();
+  return { diffs: yazi(ctx.dil).same(giderKartMetin(ctx.dil ?? "tr").fark.tahmin, ayniKalemler(now, args.excluded)), undo: { yazilan: now } };
+};
+
+const channelMonth: OpVerifier<Hakedis & { channel: ChannelKey; month: string }, unknown> = async (args, _before, ctx) => {
+  const now = await hakedisOku(args.channel, args.month);
+  return { diffs: yazi(ctx.dil).same(giderKartMetin(ctx.dil ?? "tr").fark.hakedis, JSON.stringify(now) === JSON.stringify(zHakedis.parse(args))), undo: { yazilan: now } };
+};
+
+const pnlCell: OpVerifier<{ month: string; rowKey: string; amount: number; note: string | null }, Hucre> = async (args, _before, ctx) => {
+  const { m, tl, diff, text } = yazi(ctx.dil);
+  const { fark, etiket } = giderKartMetin(ctx.dil ?? "tr");
+  const now = await hucreOku(args.month, args.rowKey);
+  return { diffs: [...diff(fark.hucre, now.amount === null ? m.bos : tl(now.amount, 2), tl(args.amount, 2)), ...text(etiket.not, now.note, args.note)], undo: { yazilan: now } };
+};
+
+const monthNote: OpVerifier<{ month: string; branchId: string; note: string }, unknown> = async (args, _before, ctx) => {
+  const now = await ayNotuOku(args.month, args.branchId);
+  return { diffs: yazi(ctx.dil).text(giderKartMetin(ctx.dil ?? "tr").etiket.not, now, args.note), undo: { yazilan: now } };
+};
+
+type GiderArgs = { id: number | null; name: string; section: "personel" | "faturalar" | "kira" | "genel"; period: "aylik" | "gunluk" | "haftalik" | "yillik"; amount: number; note: string | null; month: string; branchId: string | null };
+const fixedExpense: OpVerifier<GiderArgs, unknown> = async (args, _before, ctx) => {
+  const { dil, e, text, diff, same, missing } = yazi(ctx.dil);
+  const t = giderKartMetin(dil);
+  const id = args.id ?? ctx.made;
+  const now = id ? await giderOku(id) : null;
+  if (!now) return missing(t.fark.gider);
+  const { period, amount } = giderTutari(now, args.month);
+  const tl = await money(now.branchId, dil);
+  const diffs = [
+    ...text(t.etiket.ad, now.name, args.name),
+    ...diff(t.etiket.bolum, t.gider.bolumler[now.section], t.gider.bolumler[args.section]),
+    ...diff(t.etiket.tutarHaric, tl(amount), tl(args.amount), near(amount, args.amount)),
+    ...diff(t.etiket.donem, t.gider.donemler[period], t.gider.donemler[args.period]),
+    ...text(t.etiket.not, now.note, args.note),
+    ...same(e.sube, now.branchId === args.branchId),
+  ];
+  // Onayın değiştirdiği hatırlatıcılar görüntüde kalır (apply.ts giderGeri)
+  return args.id === null ? diffs : { diffs, undo: { ...(ctx.undo as object | null), yazilan: now } };
+};
+
+const fixedExpenseEnd: OpVerifier<{ id: number; month: string | null }, unknown> = async (args, _before, ctx) => {
+  const { diff, missing, monthText } = yazi(ctx.dil);
+  const t = giderKartMetin(ctx.dil ?? "tr");
+  const now = await giderOku(args.id);
+  return now ? { diffs: diff(t.etiket.sonAy, monthText(now.endMonth), monthText(args.month)), undo: { yazilan: now.endMonth } } : missing(t.fark.gider);
+};
+
+const investment: OpVerifier<Yatirim & { id: number | null }, unknown> = async (args, _before, ctx) => {
+  const { same, missing } = yazi(ctx.dil);
+  const { fark } = giderKartMetin(ctx.dil ?? "tr");
+  const id = args.id ?? ctx.made;
+  const now = id ? await yatirimOku(id) : null;
+  if (!now) return missing(fark.yatirim);
+  const diffs = same(fark.yatirim, JSON.stringify(now) === JSON.stringify(zYatirim.parse(args)));
+  return args.id === null ? diffs : { diffs, undo: { yazilan: now } };
+};
+
+const cashReportEmail: OpVerifier<{ id: number }, unknown> = async (args, _before, ctx) => {
+  const now = await kasaEpostasi(args.id);
+  const { fark, etiket } = giderKartMetin(ctx.dil ?? "tr");
+  return now ? yazi(ctx.dil).same(etiket.eposta, now.status === "sent") : yazi(ctx.dil).missing(fark.rapor);
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -814,4 +896,13 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   fiyat_kararini_geri_al: holdReopen,
   fatura_okut: holdRead,
   parasut_hammadde_degil: productIgnore,
+  nakit_bakiye: cashBalance,
+  nakit_tahmin_kalemi: cashEstimate,
+  hakedis_ay_kaydi: channelMonth,
+  gelir_gider_hucresi: pnlCell,
+  ay_notu: monthNote,
+  sabit_gider_kaydet: fixedExpense,
+  sabit_gider_bitir: fixedExpenseEnd,
+  yatirim_kaydi: investment,
+  kasa_epostasini_yeniden_gonder: cashReportEmail,
 };

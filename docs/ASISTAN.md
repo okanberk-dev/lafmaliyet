@@ -154,6 +154,10 @@ Asistanın onay kartıyla hazırlayabildiği işler:
 | Ödeme hatırlatıcısı eklemek; bir hatırlatıcının bu dönemini ödendi işaretlemek | "Her ayın 5'inde kira hatırlatıcısı ekle", "Kira ödendi" |
 | Var olan hatırlatıcıyı düzenlemek (başlık, tür, tutar, gün, tekrar, açıklama), bu dönemini bir hafta ya da bir ay ertelemek, kapatmak | "Aidat hatırlatıcısı 2.400 ₺ oldu", "Kirayı bir hafta ertele" |
 | Sabit gider için ödeme hatırlatıcısı açmak (tutarı ve tekrarı giderden) | "İnternet gideri için ayın 12'sine hatırlatıcı aç" |
+| Sabit gider açmak, bu aydan ya da ileri bir aydan itibaren değiştirmek, bitirmek; tek seferlik yatırım yazmak ya da düzeltmek | "İnternet Ocak'tan itibaren 1.450 ₺", "Depo kirası bu ay son" |
+| Gelir-gider'in elle yazılan satırına bir ayın tutarını, bir kanalın aylık hakedişini, şubenin ay notunu yazmak (kapanmış aya tutar ve not yazılmaz) | "Aralık'ın su gideri 640 ₺", "Multinet'in ekim hakedişi 5 Kasım'da 4.300 ₺ geldi" |
+| Nakit planının bakiyesini yazmak; bir tahmini plana katmak ya da çıkarmak | "Bugün banka ve kasa toplamı 18.500 ₺" |
+| Gönderilemeyen kasa raporu e-postasını yeniden göndermek | "16 Aralık kasa raporunun e-postasını yeniden gönder" |
 | Faturayı ödendi (ya da ödemesi talep edildi) işaretlemek | "Sütaş'ın 12 Kasım faturası havaleyle ödendi" |
 | Ödenmemiş faturanın vadesini ertelemek ya da yazmak; faturanın kategorisini değiştirmek; kontrol bekleyen faturayı kontrol edildi saymak | "Ambalajcı'nın faturasının vadesi 20 Ocak olsun", "Bu fatura demirbaş olacak" |
 | Faturası gelmeyecek kasadan alımı Aylık harcamalar'a yazmak ya da listeden çıkarmak | "3 Aralık'taki 480 ₺'lik kasadan alımın faturası gelmeyecek, Temizlik'e yaz" |
@@ -181,9 +185,10 @@ Asistanın onay kartıyla hazırlayabildiği işler:
   kayıt açmaz. Onaydan önce değer değiştiyse (ör. fiyat bu arada başka yerde değişti) işlem yapılmaz, kart "Değer
   değişti, yeniden bakın" der.
 - **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, fatura vadesi ve kategorisi, kontrol edildi işareti, Paraşüt bağlantısı
-  değişikliği, vardiya, ücret değişikliği, son çalıştığı ay, reçete önerisi, sayım miktarı ve ay bazlı ayarda sonuç kartında **Geri al**
-  düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi, ödeme kaydı ve işe giriş silinerek geri alınır: asistan silmez, kart
-  ekranı gösterir. Yazılı vadesi olmayan faturanın vadesi de ekrandan geri alınır. Ertelenen dönemin ayrı hatırlatıcısı Geri al'da
+  değişikliği, vardiya, ücret değişikliği, son çalıştığı ay, reçete önerisi, sayım miktarı, ay bazlı ayar, sabit gider, yatırım,
+  ay kaydı ve nakit planı değişikliğinde sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi, ödeme
+  kaydı, işe giriş, yeni sabit gider ve yatırım, boş yere ilk kez yazılan tutar ve not silinerek geri alınır: asistan silmez, kart ekranı
+  gösterir. Gönderilen e-posta geri alınmaz. Yazılı vadesi olmayan faturanın vadesi de ekrandan geri alınır. Ertelenen dönemin ayrı hatırlatıcısı Geri al'da
   silinmez, kapatılır.
 - **İşlem geçmişi:** onaylanan iş sizin adınıza yazılır ve Ayarlar › İşlem geçmişi'nde "… (asistan aracılığıyla)" diye
   görünür.
@@ -374,9 +379,9 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   yanıtlar kısa tutulur). Fiyat: milyon token başına girdi 2 $, çıktı 10 $, önbellekten okuma 0,10 $.
 - Sabit kısım (yönergeler, ekran listesi, kavramlar, araç tanımları) her istekte aynıdır ve önbellekten okunur; bir
   sorunun araç turları da önceki turu önbellekten okur.
-- Sabit önek (67 araç tanımı ve sistem istemi) yaklaşık 104 bin karakterdir (Türkçe ve JSON; sistem istemi ~25 bini).
+- Sabit önek (71 araç tanımı ve sistem istemi) yaklaşık 108 bin karakterdir (Türkçe ve JSON; sistem istemi ~26 bini).
   Token ve tutarlar bu karakter sayısından **tahmindir, ölçülmedi** (anahtarsız ortamda `count_tokens` çağrılamadı):
-  yaklaşık 28–33 bin token. Var olan hatırlatıcı, fatura ve kasadan alım kartlarının beş aracı öneki ~86 bin karakterden %7
+  yaklaşık 29–34 bin token. Var olan hatırlatıcı, fatura ve kasadan alım kartlarının beş aracı öneki ~86 bin karakterden %7
   büyüttü; ilk soruya tahminen ≈ 0,005 $ ekler (öncesi ≈ 0,08–0,10 $). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre
   geçince sıradaki soru öneki yeniden önbelleğe yazar (1,25×). Bu yüzden iki rakam: **ilk soru ≈ 0,09–0,11 $** (önbellek soğuk;
   önekin yazımı tek başına ≈ 0,07–0,08 $), **5 dakika içindeki sonraki sorular ≈ 0,01–0,03 $** (bir iki araç turu,

@@ -19,6 +19,7 @@ export interface Tohum {
 
 /** Boş (yalnız göçleri uygulanmış) veritabanını doldurur; `Date` 18 Aralık 2026'ya alınmış olmalı */
 export async function senaryoTohumu(db: DB): Promise<Tohum> {
+  const { saveCashSettings } = await import("../../src/server/data/cash-reports");
   const mal = GOODS_CATEGORIES[0];
   const once = (gun: number) => new Date(Date.now() - gun * 86_400_000);
   const gunu = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: "Europe/Istanbul" });
@@ -122,7 +123,13 @@ export async function senaryoTohumu(db: DB): Promise<Tohum> {
   await db.insert(s.cashOuts).values([kasaSatiri(701, {}), kasaSatiri(801, {}), kasaSatiri(601, { date: "2026-11-20" }), kasaSatiri(901, { kind: "teslim", store: "Şekerci", docType: "yok" })]);
   const hatirlatici = (title: string, dueDate: string) => ({ title, kind: "odeme" as const, amount: 900, dueDate, anchorDate: dueDate, repeat: "monthly" as const });
   await db.insert(s.reminders).values([hatirlatici("Site aidatı", "2027-01-12"), hatirlatici("Yazılım ücreti", "2027-01-12"), hatirlatici("Eski abonelik", "2027-01-12"), hatirlatici("İnternet", "2026-12-20")]);
-  await db.insert(s.fixedExpenses).values({ name: "Güvenlik hizmeti", section: "genel", amount: 1000, vatRate: 0.2 });
+  await db.insert(s.fixedExpenses).values([
+    { name: "Güvenlik hizmeti", section: "genel", amount: 1000, vatRate: 0.2 },
+    { name: "Depo kirası", section: "kira", amount: 5000 },
+  ]);
+  // E-postası gönderilemeyen kasa raporu
+  await db.insert(s.cashReports).values({ date: "2026-12-16", branchId: "tuzla", zNo: "0101", receipts: 40, zTotal: 6000, cash: 2000, card: 4000, openingCash: 500, countedCash: 2500, submittedByName: "Ayşe", emailStatus: "failed" });
+  await saveCashSettings({ emailEnabled: true, recipients: ["kasa@ornek.test"] }, "tuzla");
 
   // Kasım 2026 kapalı; sitenin menü anlık görüntüsü
   await db.insert(s.integrationState).values([

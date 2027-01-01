@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, tumuDisindakiSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
-import { ayniOdeme, foldName, paidFixedRatesOf } from "@/lib/cash-plan";
+import { ayniOdeme, foldName, giderSuruyor, hatirlaticiGiderleri, paidFixedRatesOf } from "@/lib/cash-plan";
 import { kapsaminMarkasi } from "@/lib/eposta-marka";
 import type { Dil } from "@/lib/dil";
 import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
@@ -50,6 +50,7 @@ import { iletiDiliOf, istekDili } from "@/server/dil";
 import { deleteRecentPayment, NeedsPastConfirm } from "@/server/cari/entries";
 import { undoConversion, type ConvertSnapshot } from "@/server/cari/kasa";
 import { dropAllocations } from "@/server/cari/settle";
+import { eslesmeKayitlari } from "@/server/data/hatirlatici-giderleri";
 import { forgetChangedReminder, forgetPaid, loadRecentPaid, rememberPaid } from "@/server/data/recent-paid";
 import { loadTermDays } from "@/server/data/suppliers";
 import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/server/branch-scope";
@@ -312,21 +313,17 @@ async function reminderPara(branchId: string | null): Promise<ParaBicimi> {
 async function followedAmount(r: ReminderDbRow, nextDue: string): Promise<number | null> {
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
   const db = getDb();
-  const [fixed, kutuk] = await Promise.all([db.select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id)), listBranches(db)]);
-  // Eşleşme nakit planınınkiyle aynı: katlanmış ad, en küçük kimlik. Hatırlatıcı Türk lirası: yabancı para birimli şubenin
-  // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
-  const yabanci = new Set(tumuDisindakiSubeIdleri(kutuk));
-  // yönetici-kapsamı: isletme şubesiz kalem yalnız işletme geneli onunsa (satirGorunur)
-  const f = fixed.find((x) => satirGorunur(x.branchId) && (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
-  if (!f) return null;
-  const versions = await db
-    .select({ fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
-    .from(s.fixedExpenseVersions)
-    .where(eq(s.fixedExpenseVersions.fixedExpenseId, f.id));
-  if (f.endMonth && nextDue.slice(0, 7) > f.endMonth) return null;
+  // Hatırlatıcı Türk lirası: yabancı para birimli şubenin kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
+  const { hatirlaticilar, giderler } = await eslesmeKayitlari(db, tumuDisindakiSubeIdleri(await listBranches(db)), Number(r.dueDate.slice(0, 4)));
+  // Eşleşme nakit planınınkiyle aynı (hatirlaticiGiderleri), her dönem kendi ayında: başka şubenin aynı adlı gideri izlenmez,
+  // biten giderin yerine başlayan izlenir (kendi hatırlatıcısı yoksa), sıradaki ayda süren gider yoksa tutar kalır
+  const giderOf = hatirlaticiGiderleri([...hatirlaticilar.filter((x) => x.id !== r.id), r], giderler);
+  const simdiki = giderOf(r, r.dueDate.slice(0, 7));
+  const siradaki = giderOf(r, nextDue.slice(0, 7));
+  if (!simdiki || !siradaki || !giderSuruyor(siradaki, nextDue.slice(0, 7)) || !satirGorunur(simdiki.branchId) || !satirGorunur(siradaki.branchId)) return null;
   // Stopajlı kalemde tutar bankadan çıkan nettir (stopajı muhasebeci muhtasarla öder); yurt dışı hizmette KDV yok
-  const rated = paidFixedRatesOf(f, Number(nextDue.slice(0, 4)));
-  return fixedReminderNextAmount({ note: r.note, amount: r.amount, dueDate: r.dueDate, repeat: r.repeat as ReminderRepeat }, rated, versions, nextDue);
+  const [eski, yeni] = [{ g: simdiki, gun: r.dueDate }, { g: siradaki, gun: nextDue }].map(({ g, gun }) => ({ f: paidFixedRatesOf(g, Number(gun.slice(0, 4))), versions: g.surumler }));
+  return fixedReminderNextAmount({ note: r.note, amount: r.amount, dueDate: r.dueDate, repeat: r.repeat as ReminderRepeat }, eski.f, eski.versions, nextDue, yeni);
 }
 
 function snapshot(r: ReminderDbRow) {

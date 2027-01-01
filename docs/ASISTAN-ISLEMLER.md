@@ -12,7 +12,7 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
 **henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
 
-Şu an çalışan 52 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 61 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
 `harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`,
 `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18), `sayim_miktari`, `aylik_ayar_degistir` (§ 1.19),
@@ -21,8 +21,10 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 `faturasiz_alim_odendi`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `faturasiz_alim_bekle`, `aday_fatura_ayri_alim`,
 `kasa_satiri_ayri_tut` (§ 2.5), `urun_kapali_tut`, `zam_uyarisini_kapat`, `urun_ac` (§ 2.1), `hammadde_tahmini`, `hammadde_aktiflik`,
 `hammadde_bilgisi_duzenle`, `hammadde_ac`, `fiyat_onerisini_onayla`, `fiyat_onerisini_reddet`, `fiyat_kararini_geri_al`, `fatura_okut`,
-`parasut_hammadde_degil` (§ 2.2). Yirmi ikisi modelin araç listesinde yedi gruplu araçtadır: `hatirlatici_islemi`, `fatura_islemi`,
-`kasa_satiri_islemi`, `faturasiz_alim_islemi`, `urun_islemi`, `hammadde_islemi`, `fiyat_onerisi_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
+`parasut_hammadde_degil` (§ 2.2), `nakit_bakiye`, `nakit_tahmin_kalemi`, `hakedis_ay_kaydi`, `gelir_gider_hucresi`, `ay_notu`, `sabit_gider_kaydet`,
+`sabit_gider_bitir`, `yatirim_kaydi`, `kasa_epostasini_yeniden_gonder` (§ 2.6). Otuzu modelin araç listesinde on gruplu araçtadır: `hatirlatici_islemi`,
+`fatura_islemi`, `kasa_satiri_islemi`, `faturasiz_alim_islemi`, `urun_islemi`, `hammadde_islemi`, `fiyat_onerisi_islemi`, `nakit_plani_islemi`,
+`ay_islemi`, `giderler_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
 `bugun_ozeti`, `bekleyen_isler`, `stok_tahmini` ve sürekli stok defterinin 3 okuma aracı (§ 5.4): `stok_durumu`,
 `stok_donemi`, `stok_hareketleri`. Bir de kişinin tercihini hafızasına yazan `hafiza_ekle` (§ 1.21): panelin verisine dokunmadığı
@@ -43,6 +45,9 @@ Doğrulanan dayanaklar:
 |---|---|
 | Kartların ve gruplu araçların adı, açıklaması, girdi şeması (zod); gruptan karta çeviri (§ 1.22) | `src/lib/assistant/op-specs.ts` |
 | Var olan hatırlatıcı, fatura ve kasadan alım kartlarının okuyucuları ve metinleri (§ 2.4, salt okur) | `src/server/assistant-ops/odemeler.ts`, `src/lib/assistant/odeme-kart-metin.ts` |
+| Nakit planı, ay kaydı, sabit gider, yatırım ve kasa e-postası kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.6, salt okur) | `src/server/assistant-ops/gider-okuma.ts`, `gider-onizleme.ts`, `src/lib/assistant/gider-kart-metin.ts` |
+| Önizlemelerin ortak yardımcıları (metin, tarih, para, şube, kapalı ay) | `src/server/assistant-ops/onizleme-ortak.ts` |
+| Sabit gider kaydının karşılaştırılan biçimi (§ 2.6, saf) | `src/lib/sabit-gider-kaydi.ts` |
 | İşlem sözleşmesinin üst bilgisi (risk, kapsam, roller, eylem, geri alma, para etkisi) ve para etkisinin yazımı (§ 1.14) | `src/lib/assistant/op-contract.ts` |
 | Tek Geri al çekirdeği: çok adımlı planın sırası, telafisi ve ters sırayla geri alınması (§ 1.14) | `src/lib/assistant/plan-steps.ts` |
 | Çok adımlı planın kartı, kayıt sayısı, çakışma, sonuç ve geri alma iletileri (§ 1.17, saf) | `src/lib/assistant/plan-card.ts` |
@@ -317,6 +322,8 @@ Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.1–4.6. Bugünkü 13
   maaş sürümü ve ayarlarıyla `staffCost` (günlük ücret ve yemek kartı); part-time etkilenmiyorsa kart bunu uyarıda söyler.
   Bu tutar kişiye bağlıdır: **yalnız kartta** görünür; modele giden kart özetinde tutarsız tek satır ("Part-time ücret farkı
   kartta gösterildi"; `OP_META.moneyPersonal`, [CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md): kişi başına maaş modele gitmez).
+  Yalnız bazı kayıtları kişiye bağlı olan araçta (hatırlatıcılar, § 2.4) işaret satırındadır (`OpMoney.personal`): kart tutarı
+  gösterir, modele satırın adı ve "(tutar yalnız kartta)" gider.
 - **Tek Geri al çekirdeği:** `plan-steps.ts` adımları sırayla uygular; biri düşerse uygulanmışları ters sırayla geri alır
   (telafi). Geri alması olmayan adım yalnız sonda olabilir; bir planda en çok 8 adım ve 50 kayıt. Beklenmeyen hata ya da
   yarım kalan telafi planı "sonucu belirsiz" yapar ve hâlâ uygulanmış adımları söyler. Planın tek Geri al'ı adımları ters
@@ -710,6 +717,9 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 | `urun_islemi` | `kapali_tut`, `zam_uyarisini_kapat` | urun_kapali_tut, zam_uyarisini_kapat |
 | `hammadde_islemi` | `tahmini`, `aktiflik`, `bilgi` | hammadde_tahmini, hammadde_aktiflik, hammadde_bilgisi_duzenle |
 | `fiyat_onerisi_islemi` | `onayla`, `reddet`, `karari_geri_al`, `faturayi_okut` | fiyat_onerisini_onayla, fiyat_onerisini_reddet, fiyat_kararini_geri_al, fatura_okut |
+| `nakit_plani_islemi` | `bakiye`, `tahmin_kalemi` | nakit_bakiye, nakit_tahmin_kalemi |
+| `ay_islemi` | `hakedis`, `hucre`, `not` | hakedis_ay_kaydi, gelir_gider_hucresi, ay_notu |
+| `giderler_islemi` | `sabit_gider`, `sabit_gider_bitir`, `yatirim` | sabit_gider_kaydet, sabit_gider_bitir, yatirim_kaydi |
 
 - **Grup yalnız araç listesindedir.** Sunucu `is` değerini ilk adımda karta çevirir (`islemeCevir`, `plan.ts`); rol, şema, önizleme,
   bayatlık, uygulama, doğrulama, Geri al, `assistant_ops.tool`, para listesi ve işlem geçmişi kartın kendi adıyladır. Çok adımlı
@@ -717,9 +727,10 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 - **Kartın bilmediği alan hatadır, yok sayılmaz:** "kapat" deyip süre de veren model isteği yanlış anlamıştır; alanların listesiyle
   döner. Eksik alan kartın kendi şemasından döner.
 - Araç ancak içindeki **her** kart role açıksa listelenir (müdürün listesi değişmedi). Yüksek riskli, çift onaylı kart gruba girmez.
-- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 67 araç ve yaklaşık 83 KB (gruplar olmasa 82 araç;
-  T24'ten önce 53 araç ve 65 KB). Strict kümesi (§ 6, 11. not) değişmedi. Yeni kart eklenirken bu tavan bilerek
-  yükseltilir.
+- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 71 araç ve yaklaşık 88 KB (gruplar olmasa 91 araç;
+  T24'ten önce 53 araç ve 65 KB). Tavan 83 000'den 88 000 bayta § 2.6'nın dokuz kartıyla çıktı: önceki liste tavanın 170 bayt altındaydı,
+  üç gruplu araç ve tek başına kalan kasa e-postası (alanları hiçbir gruba uymaz) 4,8 KB ekler. Strict kümesi (§ 6, 11. not)
+  değişmedi. Yeni kart eklenirken bu tavan bilerek yükseltilir.
 
 ### 1.23 Değerlendirme kümesi
 Asistanın ne yapması gerektiği sabit bir kümede yazılı: `tests/helpers/asistan-senaryolar.ts` (120'den çok Türkçe soru). Her senaryoda soru,
@@ -816,7 +827,7 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `hatirlatici_odendi` (**var**) | reminders.ts:markReminderDone | (id). `through` **verilmez**: çok dönemi kapatmak rehberdir. | Tutar, kapanan dönem, sıradaki tarih, "vergi tutarı silinecek" | Kartın Geri al'ı: restoreReminder(id, prev). Ya da Ödemeler › Son ödenenler (30 gün). | Nakit planı |
 | `hatirlatici_ertele` (**var**) | reminders.ts:postponeReminder | (id, 'week' ya da 'month', `gorulen`); gün `postponePlan` ile, eylemdeki gibi. Sıradaki döneme denk gelirse kart açılmaz. İki kart ya da ekranla kart yarışırsa yalnız biri yazar (satır kilitli karşılaştırılır). | Bu dönem eski → yeni gün; tekrarlıda serinin süreceği gün ve "bu dönem tek seferlik ayrı bir hatırlatıcıya taşınır"; tutarı boşalacaksa (vergi) uyarı | Kartın Geri al'ı: restoreReminder(id, prev), sonra kopya setReminderActive(kopya, false) ile kapatılır. Üçüncü değişken **verilmez**: kopyayı silerdi. Kopya ödendiyse ya da değiştiyse geri alınmaz | Dolaylı |
 | `hatirlatici_kapat` (**var**) | reminders.ts:setReminderActive | (id, false). Açmak rehberdir: kapalı tek seferlikte Ödendi kaydını kalıcı siler. | Etkin → Kapalı, tutar, sıradaki gün, tekrar; "kapatmak ödemek değildir"; bu dönem bekliyorsa, nakit planı ödemeyi kendi tahmininden saymayı sürdürecekse (sabit gider, her ay girilen harcama, maaş, SGK) ve vergi takvimi onu tanıyorsa uyarı | Kartın Geri al'ı: restoreReminder(id, kapatılmadan önceki hâl). (id, true) **değil**: gecikmiş dönemi bugünden sonraya atardı, ödenmemiş dönem kaybolurdu | Dolaylı |
-| `sabit_giderden_hatirlatici` (**var**) | reminders.ts:addFixedExpenseReminder | (fixedExpenseId, firstDate ≥ bugün, `tek`). Aynı ödemenin açık hatırlatıcısı varsa kart açılmaz, onayda eylem de açmaz: adı aynı ve şubesi aynı, ya da biri işletme geneli (`ayniOdeme`). Ekranın "yine ekle"si `tek` göndermez. Günlük gider ve bitiş ayından sonraki gün reddedilir. | Tutar, tekrar, ilk gün, tür, şube; tutarın değişeceği ay; aynı adlı kapalı hatırlatıcı ve başka şubedeki açığı. Maaş kaleminin tutarı yalnız kartta, modele gitmez | Kartın Geri al'ı: açılan hatırlatıcı kapatılır (silinmez); ödendiyse ya da değiştiyse geri alınmaz | Dolaylı |
+| `sabit_giderden_hatirlatici` (**var**) | reminders.ts:addFixedExpenseReminder | (fixedExpenseId, firstDate ≥ bugün, `tek`). Aynı ödemenin açık hatırlatıcısı varsa kart açılmaz, onayda eylem de açmaz: adı aynı ve şubesi aynı, ya da biri işletme geneli (`ayniOdeme`). Ekranın "yine ekle"si `tek` göndermez. Günlük gider ve bitiş ayından sonraki gün reddedilir. | Tutar, tekrar, ilk gün, tür, şube; tutarın değişeceği ay; aynı adlı kapalı hatırlatıcı ve başka şubedeki açığı. Kişiye bağlı tutar yalnız kartta (aşağıda) | Kartın Geri al'ı: açılan hatırlatıcı kapatılır (silinmez); ödendiyse ya da değiştiyse geri alınmaz | Dolaylı |
 | `fatura_vadesi_ertele` (**var**) | reminders.ts:postponeInvoice | (id, 'week' ya da 'month'), yalnız ödenmemiş fatura | Tedarikçi, no, ödenecek (kısmen ödenmişte kalan ve toplam), vade eski → yeni (yazılı vadesi yoksa "tahmini") | Kartın Geri al'ı: setInvoiceDueDate(id, prev). Yazılı vadesi yoktuysa düğme çıkmaz (geri almak vadeyi boşaltmak olurdu): Faturalar › fatura › Vade | Paraşüt'e yazmaz; Paraşüt'teki vade sonradan değişirse oradaki geçerli olur |
 | `fatura_vadesi_ayarla` (**var**) | reminders.ts:setInvoiceDueDate | (id, tarih): fatura gününden önce ve iki yıldan sonra değil. Eylem "ödenmemiş" denetimi yapmıyor; uyarlayıcı önce okur, ödenmişse reddeder. null (vadeyi kaldır) kullanılmaz. | Vade eski → yeni | `fatura_vadesi_ertele` ile aynı | Aynı |
 | `fatura_odendi` (**var**) | invoices.ts:setInvoicePayment | ([id], {status:'paid', date ≤ bugün, via}, {onlyOpen:true}). `separately` yalnız kullanıcı "ayrıca ödendi" derse. 'requested' (ödeme talep edildi) de bu araçla yapılır. 'unpaid' bu araçta yok. | **Tutar, tedarikçi, fatura no, ödeme günü, ödeme şekli, "Hesaptan sayılacak: X ₺"** (creditFirst'ün salt okunur tahmini: `paymentCredits`, en eski ödemeden). Fatura hesaptaki parayla tamamen kapanacaksa gün ve şekil ödemenin kendisindendir: kart "Ödeme günü ve şekli: ödemenin kendisinden (gg.aa.yyyy, şekil)" yazar, kartın günü ve seçilen şekli göstermez. Tahmin, Ödenecek ve kalan kartla saklanır; onayda biri değiştiyse yazılmaz | Kartın Geri al'ı: restoreInvoicePayment(previous); "bizim mi" denetimi yazımdan hemen sonra okunan durumla (defterin kapattığı faturada da çalışır: dağıtım silinir, para hesaba döner). Ya da Ödemeler › Son ödenenler › Geri al (30 gün). | Paraşüt'e yazmaz, banka ödemesi yapmaz |
@@ -824,6 +835,19 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `fatura_kontrol_edildi` (**var**) | invoices.ts:confirmInvoices | ([id]), yalnız kontrol bekleyen; acceptStockOnly verilmez. Kalemi hammaddeye bağlı ama kategorisi mal alışı olmayan faturada kart açılmaz ("önce kategoriyi değiştirin"). | Fatura, tahmin edilen kategori, bekliyor → kontrol edildi | Kartın Geri al'ı: aynı eylem, undo=true (varsa "mal alışı sayılmasın" kararı da kalkar, kart ve ileti söyler); kategorisi ya da kontrolü sonradan değiştiyse geri alınmaz | Yok |
 | `kasadan_alim_gidere_yaz` (**var**) | cash-out-invoices.ts:writeCashOutInvoiceExpense | {id, categoryId (etkin)}; satır günü, yeri ya da tutarıyla bulunur. Harcamanın günü kapalı aydaysa kart açılmaz: eylem bakmaz, kayıt "karar bekler" kalırdı. | Kasa günü, yer, tutar, şube, kategori, harcama günü, ay giderine etkisi; "faturası sonradan gelirse iki kez sayılır". Yerin adı yalnız kartta, modele gitmez | Kartta rehber: Aylık harcamalar › kayıt › Sil (silmeyi kullanıcı yapar); satır yeniden faturasını bekler | Gelir-gider |
 | `kasadan_alim_listeden_cikar` (**var**) | cash-out-invoices.ts:dismissCashOutInvoices | {ids:[1]}, yalnız faturası beklenen satır | Satır; fatura bekliyor → çıkarıldı; "hiçbir hesapta görünmez" | Kartın Geri al'ı (1 saat): aynı eylem, undo:true; satır bu arada faturasına bağlandıysa, düzeltildiyse, silindiyse ya da Aylık harcamalar'a yazıldıysa geri alınmaz; faturası gelmişse ileti alımın listeye dönmediğini söyler | Yok |
+
+**Kişiye bağlı hatırlatıcı** (`kisiyeBagliHatirlaticilar`, `src/server/data/kisiye-bagli-hatirlatici.ts`): türü maaş, bağlanabileceği
+bir sabit gider personelin (`ayniOdeme`, `personelKalemi`), türü ödeme veya diğer olup adı ücreti ya da bir personeli anıyor
+(`kisiKategorisi`), ya da türü fatura olup adında açıkça kişi ödemesi yazıyor (maaş, ücret, avans, bordro, haftalık, huzur hakkı, tazminat…). "Prim" bu listede yoktur: sigorta priminin faturası da öyle yazılır. Adında hizmet geçiyorsa "ücret" sözcüğü yetmez ("Muhasebe ücreti"; "Muhasebeci ücreti" kişinindir). Ödendi, düzenle, ertele, kapat ve sabit giderden hatırlatıcı kartları tutarı kişiye gösterir; modele giden
+özette tutar satırı ve para etkisi "(tutar yalnız kartta)" olur. Düzenlemede eski ya da yeni hâlinden birinin kişiye bağlı olması
+yeter. Muhtasar ve öteki vergiler, türü kira olan, türü fatura olup adında kişi ödemesi yazmayan ve bağlı gideri personelin
+olmayan hatırlatıcı kişiye bağlı değildir. `hatirlatici_ekle`'nin tutarını kullanıcı sohbette yazmıştır, saklanmaz. Aynı kural `odemeler` okumasında da geçer (panel
+asistanı ve Claude bağlantısı): satırda `tutar: null` ve `tutarPanelde: true` yazar, tutar dönem toplamlarına girmez. Panel
+asistanının `bekleyen_isler`'inde zilin ödeme satırı "Ayşe maaşı · tutarı panelde" olur ve hatırlatıcının notu düşer;
+`bugun_ozeti`'nde Ödemeler satırının toplamına girmez, satır bunu söyler ("Toplama 1 ödemenin tutarı girmedi (kişiye bağlı;
+panelde)"; `src/lib/kisiye-bagli-tutar.ts`). Sesli asistana kişinin adı da gitmez ([ASISTAN-SES.md](ASISTAN-SES.md) ›
+Kişisel ücret). Zil ve Bugün ekranı değişmez. Bilinen sınır: nakit planının hafta toplamları bu
+tutarları içerir ([NAKIT-PLANI.md](NAKIT-PLANI.md) § Hatırlatıcı eşleşmesi); hatırlatıcının kişinin yazdığı adında geçen tutar da gider.
 
 ### 2.5 Tedarikçi (cari)
 
@@ -844,19 +868,19 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 |---|---|---|---|---|---|
 | `kasadan_cikan_ekle` (**var**) | cash-outs.ts:saveCashOut | id=null, **date = bugünün iş günü** (`businessDate`), **branchId açıkça**, photoId yalnız sohbete eklenen fişten (`fisFotografi`; § 1.13; yoksa null). Kind 'harcama' ise categoryId etkin kategoriden. O günün o kasası için kasa raporu zaten girilmişse rehbere düşer. | **Şube (kasa), gün, tür, tutar, yer, belge türü, kategori, "Aylık harcamalar'a da yazılır mı"** | Kasa › satır › Sil (kullanıcı yapar, 15 dk Geri al) | Akşam kasa raporunun "Gün içinde kasadan çıkan" toplamı. AsilPOS'a gitmez: şubenin günü AsilPOS'taysa (Marina) kart uyarır, kasadan çıkan AsilPOS'ta (Kasa › Harcama / Teslim) girilir; aynı tür ve tutarda AsilPOS hareketi bu satırı sahiplenir, girilmezse AsilPOS'un kasa sayımı eksik çıkar. |
 | `harcama_ekle` (**var**) | expenses.ts:saveExpenseEntry | Yalnız yeni (id=null). Fiş fotoğrafı ve KDV yalnız sohbete eklenen fişten (`fisFotografi`; § 1.13). Tarih ≤ bugün, tutar > 0 (iade yalnız açıkça istenirse), kategori etkin. Günü kapalı aydaysa kart açılmaz: eylem bakmaz, kayıt "karar bekler" kalırdı. `withBranchScope`: şube ya da ALL; önizlemede çözülen şube (`branchId`, işletme geneli `isletme`) kayda yazılır. | **Şube ("işletme geneli" de olabilir), gün, kategori, tutar, ödeme şekli, açıklama** | Aylık harcamalar › kayıt › Sil (kullanıcı yapar, Geri al'ı var) | Gelir-gider |
-| `kasa_epostasini_yeniden_gonder` (henüz yok) | cash-report.ts:resendCashReportEmail | (id) | Gün, şube, alıcı sayısı, "e-posta gidecek" | Geri alınamaz (aynı sürüm için çift gönderim anahtarla engelli) | E-posta |
-| `nakit_bakiye` (henüz yok) | cash-plan.ts:saveCashBalance | amount. null (kaldırma) kullanılmaz. | Eski → yeni | Eski değerle aynı eylem | Yok |
-| `nakit_tahmin_kalemi` (henüz yok) | cash-plan.ts:saveCashPlanExcluded | Güncel liste okunur, tek anahtar eklenir ya da çıkarılır | Hangi kalem tahmine girer veya çıkar | Önceki listeyle aynı eylem | Yok |
-| `hakedis_ay_kaydi` (henüz yok) | commission.ts:saveChannelMonth | Güncel kayıt okunur, bütün alanlar birleştirilir. **Üç alanın da boş gitmesi (satırı siler) reddedilir.** Gelecek ay yok. | Kanal, ay, gelen gün ve tutar, ekstre satışı, not: eski → yeni | Dönen previous ile aynı eylem | Yok |
-| `gelir_gider_hucresi` (henüz yok) | pnl.ts:setPnlCell | Yalnız 'manual:*' satırlar, amount ≠ null. Personel, komisyon ve devir anahtarları yok. | Ay, satır, eski → yeni. Önceki ay için "kapanmış ayın kârı değişir". | Önceki tutarla aynı eylem | Yok |
-| `ay_notu` (henüz yok) | pnl.ts:setMonthNote | (month, note), null kullanılmaz. Şube `withBranchScope` ile verilir. | Ay, şube, not eski → yeni | Önceki notla aynı eylem | Yok |
-| `sabit_gider_kaydet` (henüz yok) | costs.ts:saveFixedExpense | Yeni ya da düzenleme. Kayıt okunup **bütün alanlar** gönderilir. `effectiveFrom` bu ay ya da ilerisi, **asla 'all'**. `active` gönderilmez. | **Ad, bölüm, tutar eski → yeni, dönem, hangi aydan geçerli, şube**, etkilenecek hatırlatıcılar | Aynı ay için önceki tutarla yeniden kaydetmek. Ya da Giderler › değişiklik geçmişi › Geri al (kullanıcı). | Ödemeler'deki hatırlatıcı tutarları |
-| `sabit_gider_bitir` (henüz yok) | costs.ts:endFixedExpense | (id, lastMonth ≥ geçen ay); null (bitişi kaldır) da olur | Kalem, son ay | Önceki değerle aynı eylem | Ödemeler önerileri |
+| `kasa_epostasini_yeniden_gonder` (**var**) | cash-report.ts:resendCashReportEmail | (id): gün ve şubeyle bulunur. Yalnız son gönderimi düşmüş raporda (ekrandaki düğme gibi); alıcı listesi ya da rapor kart açıkken değişirse gitmez. | Gün, şube, alıcı sayısı (adresler yazılmaz), "e-posta gidecek" | Geri alınamaz (aynı sürüm için çift gönderim anahtarla engelli: iki kişi aynı anda onaylasa da tek e-posta gider) | E-posta |
+| `nakit_bakiye` (**var**) | cash-plan.ts:saveCashBalance | amount, kartın gördüğü bakiye. null (kaldırma) kullanılmaz. İşletme geneli, Türk lirası; bakiyenin günü bugün olur. Kart gününü saklar: gün döndüyse bayattır, doğrulama günü de karşılaştırır. | Eski → yeni bakiye ve günü | Sonuç kartındaki Geri al: önceki bakiye ve günüyle (bugünden ileri olamaz) aynı eylem (bakiye hâlâ kartın yazdığıysa). Önceden bakiye yoktuysa yalnız ekrandan. | Yok |
+| `nakit_tahmin_kalemi` (**var**) | cash-plan.ts:saveCashPlanExcluded | Güncel liste okunur, tek anahtar eklenir ya da çıkarılır; bütün liste kilit altında karşılaştırılır. Ödemeler'de karşılığı olan ya da yıllık kalem reddedilir. | Hangi kalem tahmine girer veya çıkar, aylık tahmini (maaş, SGK, personel bölümü ya da grubundaki sabit gider ve aylık harcama kategorisinde yalnız kartta: `personelKalemi`). Aynı ad birden çoksa seçenekte ve kartta şubesi yazar, seçenekte tutar yazmaz | Sonuç kartındaki Geri al: önceki listeyle aynı eylem | Yok |
+| `hakedis_ay_kaydi` (**var**) | commission.ts:saveChannelMonth | Güncel kayıt okunur, bütün alanlar birleştirilir. **Üç alanın da boş gitmesi (satırı siler) reddedilir.** Gelecek ay yok; gelen gün ayın ilk gününden yarına kadar; tutar ve gün birlikte gerekir. Tutar ve ekstre satışı en çok 10 milyon (eylemin sınırı). | Kanal, ay, gelen gün ve tutar, ekstre satışı, not: eski → yeni | Sonuç kartındaki Geri al: önceki kayıtla aynı eylem. Önceden kayıt yoktuysa yalnız ekrandan. | Yok |
+| `gelir_gider_hucresi` (**var**) | pnl.ts:setPnlCell | Yalnız 'manual:*' satırlar, amount ≠ null, eksi olmaz. Personel, komisyon ve devir anahtarları yok. Gelecek ve kapalı ay reddedilir (onayda da). | Ay, satır, eski → yeni (prim ve mesaide yalnız kartta), not. Önceki ay için "geçmiş ayın kârı değişir". Para etkisi: ayın gider farkı | Sonuç kartındaki Geri al: önceki tutar ve notla aynı eylem. Hücre boştuysa yalnız ekrandan. | Yok |
+| `ay_notu` (**var**) | pnl.ts:setMonthNote | (month, note), null kullanılmaz. Şube `withBranchScope` ile verilir; "Tümü"de sorulur. Gelecek ve kapalı ay reddedilir. | Ay, şube, not eski → yeni (yalnız kartta) | Sonuç kartındaki Geri al: önceki notla aynı eylem. Önceden not yoktuysa yalnız ekrandan. | Yok |
+| `sabit_gider_kaydet` (**var**) | costs.ts:saveFixedExpense | Yeni ya da düzenleme. Yalnız ad, bölüm, dönem, tutar, not ve geçerli ay (yenide şube de) gönderilir; **KDV, stopaj, kira ve grup seçimleri gönderilmez**, oldukları gibi kalır. Kartın gördüğü kayıt sürümleriyle birlikte satır kilidi altında karşılaştırılır. `effectiveFrom` bu ay ya da ilerisi, **asla 'all'**. `active` gönderilmez. Resmi kira, stopaj ve kira bölümünden çıkarmak ekrandan; bölüm kapalı aya değen kalemde değişmez. Aynı şubede aynı adla ikincisi açılmaz. | **Ad, bölüm, tutar eski → yeni (personel bölümü ya da grubunda yalnız kartta), dönem, hangi aydan geçerli, şube**, etkilenecek hatırlatıcılar (tutarı ve adı); para etkisi: aylık gider farkı (geçerlilik ayının Gelir-gider hücresi elle yazılmışsa yok, kart uyarır; sonraki aylardaki elle hücreler de yazılır) | Düzenlemede sonuç kartındaki Geri al: restoreFixedExpense (kayıt ve sürümler hâlâ kartın yazdığıysa; hatırlatıcılardan yalnız gideri izleyenler ve adı giderle değişenler, sonradan ertelenen ödemeleriyle, tutarları ve adları elle değişmediyse). Yeni kalem yalnız ekrandan silinir. | Ödemeler'deki hatırlatıcı tutarları ve adları |
+| `sabit_gider_bitir` (**var**) | costs.ts:endFixedExpense | (id, lastMonth ≥ geçen ay, kartın gördüğü aylar); null (bitişi kaldır) da olur. Kapalı ayın hesabını değiştirecekse reddedilir. | Kalem, son ay eski → yeni, yeniden hesaba girecek aylar, sonraki aylardaki elle hücreler, açık hatırlatıcı | Sonuç kartındaki Geri al: önceki değerle aynı eylem | Ödemeler önerileri |
 | `personel_ise_giris` (**var**) | costs.ts:hireStaff | Dar eylem (saveStaff değil; § 1.18): tek yeni satır, şube açıkça, başladığı ay ≥ geçen ay, tam zamanlıda net maaş, part-time'da günlük ücret; bağlantı yok. Yüksek risk: çift onay. | **Kişi, tür, net maaş ya da günlük ücret (yalnız kartta), ek ödeme, yemek kartı, başladığı ay**; para etkisi: o ayın bordro maliyeti (işveren) | Maaşlar › kişi › Sil (kullanıcı) ya da son ay | Maaş hesabı, Gelir-gider, nakit planı |
 | `personel_bitis_ayi` (**var**) | costs.ts:endStaff | (id, lastMonth ≥ geçen ay ya da null). Değişen ilk ay ≥ geçen ay; kapalı ayı değiştirmez. | Kişi, son çalıştığı ay eski → yeni, "sonraki aylar maaş hesabına girmez"; para etkisi: çıkan (ya da yeniden giren) ilk ayın bordro maliyeti | Sonuç kartındaki Geri al: önceki değerle aynı eylem | Vardiya bağlantısı, maaş hesabı |
 | `personel_ucret_degistir` (**var**) | costs.ts:setStaffPay | Dar eylem: (id, ay ≥ geçen ay, yalnız bu ay mı, net maaş / ek ödeme / günlük ücret, kartın gördüğü çizelge). Maaşlar'ın "şu aydan itibaren" kuralı, **asla 'all'**. Yüksek risk: çift onay. Kapsam söylenmediyse soru (§ 1.18). | **Kişi, eski → yeni ücret (yalnız kartta), geçerli olduğu aylar**; para etkisi: o ayın bordro maliyeti farkı | Sonuç kartındaki Geri al: restoreStaffPay (çizelge hâlâ kartın yazdığıysa) | Maaş hesabı, Gelir-gider, nakit planı |
 | `aylik_ayar_degistir` (**var**) | settings.ts:saveSettings | AS1-6 (§ 1.19). Tek ay bazlı genel ayar (kdv, kdvHizmet, komisyon, kartOrani, fire, mealCardDaily, mealCardDays, alisKdvAmbalaj, alisKdvGida), `effective` = { from \| only, ay ≥ geçen ay }, **asla 'all'**. Kapsam söylenmediyse soru. | **Ayar, ayın eski → yeni değeri, değeri değişen aylar**; para etkisi: o ayın net kârı (Tümü) | Sonuç kartındaki Geri al: restoreSettingChanges (sürümler hâlâ kartın yazdığıysa) | Gelir-gider, Satışlar, Sayım (ayın oranları) |
-| `yatirim_kaydi` (henüz yok) | costs.ts:saveInvestment | Tarih YYYY-MM-DD biçimi uyarlayıcıda denetlenir (eylemde serbest metin). Düzenlemede bütün alanlar gönderilir. | Ad, tutar, tarih, not | Eski değerlerle aynı eylem | Yok |
+| `yatirim_kaydi` (**var**) | costs.ts:saveInvestment | Tarih YYYY-AA (ekranın yazdığı) ya da YYYY-AA-GG; biçim şemada denetlenir (eylemde serbest metin), ileri olamaz. Düzenlemede bütün alanlar gönderilir, şube değişmez. | Ad, tutar, tarih, not, şube | Düzenlemede sonuç kartındaki Geri al: eski değerlerle aynı eylem. Yeni kayıt yalnız ekrandan silinir. | Yok |
 
 ### 2.7 Zayi, stok, tutarlılık
 
@@ -943,6 +967,8 @@ olduğunu ve bu iki tablodaki her eylemin bir girdide (§ 4'tekilerin `haric` gi
 | Tedarikçi kartı (saveSupplier), geçmiş faturaları al (importSupplierHistory) | IBAN değişikliği dolandırıcılık yoludur. Ad ve diğer ad faturaları taşır. Toplu içe aktarma. | /panel/tedarikciler › tedarikçi › Kart | Alanı değiştirin › Kaydet. IBAN'ı tedarikçiyi arayarak doğrulayın. `supplierInfoFromParasut` okuduğu IBAN'ı asistan yalnız gösterir. |
 | Fatura ekle/düzenle (saveInvoice) | Borç, KDV, cari dağıtım, aynı numara denetimi, Paraşüt kilitli alanları. | /panel/faturalar | Fatura ekle / satır › Düzenle. |
 | Personel ve maaş listesi (saveStaff) | Bütün listeyi yazar, silme içerir, 'all' geçmişi değiştirir. | /panel/personel | Maaşlar › kişi › net maaş › "şu aydan itibaren" › Kaydet. Asistanın güvenli yolu dar eylemler: **personel_ise_giris**, **personel_ucret_degistir**, **personel_bitis_ayi** (§ 1.18). |
+| Sabit giderin geçmiş aylardaki tutarı, resmi kira ve ev sahibi türü (saveFixedExpense) | Geçmiş ayların kârını ya da kira stopajını değiştirir. | /panel/giderler | Sabit giderler › kalem › tutar › hangi aydan itibaren › Kaydet. Bu aydan ya da sonrasından itibaren asistanın kartı: **sabit_gider_kaydet**, **sabit_gider_bitir** (§ 2.6). |
+| Gelir-gider hücresini, hakedişi, ay notunu ya da nakit bakiyesini boşaltmak (setPnlCell, saveChannelMonth, setMonthNote, saveCashBalance) | Boşaltmak kaydı siler. | /panel/gelir-gider; /panel/komisyonlar; /panel/hatirlaticilar/nakit | Hücre › tutarı boş bırakın › Kaydet. Yeni değer yazmak asistanın kartıyla (§ 2.6). |
 | Kategoriler (saveExpenseCategory, saveCategories), sabit gideri aylığa çevir (convertFixedToMonthly) | Muhasebe yapısı, bütün aylar. Hücre siler, geri alınamaz. | /panel/harcamalar › Kategoriler; /panel/ayarlar#kategoriler | Kategoriler › Ekle/Düzenle. |
 | Fatura kategorileri (saveInvoiceCategories, deleteInvoiceCategory) | Bütün faturaların listesini ve raporların satır adlarını değiştirir. | /panel/ayarlar#fatura-kategorileri | Ayarlar › Fatura kategorileri › ad, sıra, aktif › Kaydet. |
 | Hammadde kategorileri ve sayım grupları (saveIngredientList, deleteIngredientListItem) | Bütün hammaddelerin ve sayım listesinin başlıklarını değiştirir. | /panel/ayarlar#hammadde-kategorileri | Ayarlar › Hammadde kategorileri ya da Sayım grupları › ad, sıra, aktif › Kaydet. |
@@ -1216,6 +1242,30 @@ listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yin
     Alışverişin yeri aracın yanıtında da sorunun modele giden metninde de yoktur (`yalnizKart`; metin gün · tutar · şube). Kişinin
     düğmelerinde yer yazar: düğmeyle seçerse seçtiği satırın yeri kendi yanıtı olarak gider.
     "Listeden çıkar"ın geri alması satırı bağlı faturasından koparmaz.
+17. **Nakit planı, ay kayıtları, sabit gider, yatırım (§ 2.6).** Eylemler kartın gördüğü değeri ayrı bir alanla alır (ekran göndermez) ve satır
+    kilidi altında karşılaştırır (sabit giderde ekranın kaydı da satırı sürümlerinden önce kilitler: ters sıra ölü kilitti); Geri al da kartın yazdığını böyle verir. Önceden değeri olmayan yere yazılan ve yeni açılan kayıtta
+    Geri al yoktur: geri almak silmek olurdu, kart ekranı söyler. Tutarlar Türk lirası: aday kayıtlar seçili şubenin ve işletme genelinindir,
+    başka para birimli şubede kart açılmaz (`paraKartiKapisi`). Kapalı aya hücre ve not yazılmaz, sabit giderin bölümü ve bitişi kapalı ayın
+    hesabını değiştirecekse reddedilir; hakediş ve yatırım ayın kârına girmediğinden kapalı aya bakmaz.
+18. **Sabit giderin hatırlatıcıları.** Tutarını sabit giderden izleyen hatırlatıcılar kartta eski → yeni yazar ve planın başka adımında
+    değiştirilemez; tutarı ileriki bir aydan değişecek olanı kart not olarak yazar. Kişinin elle yazdığı tutar değişmez, kart uyarır.
+    Kart yalnız sahibi bu gider olan hatırlatıcıdan söz eder ve yalnız onu değiştirir: sahibi nakit planının kuralı seçer
+    (`src/lib/cash-plan.ts` › `hatirlaticiGiderleri`: bir gider tek hatırlatıcının; önce o ay süren, sonra kendi şubesi, sonra tutarı
+    aynı olan, sonra ilk eklenen; biten giderden yalnız yerine başlayana geçer). Birden çok hatırlatıcı yazılırsa adın yanında şubesi durur.
+    Kart da eylem de aynı işlevi sorar (`src/server/data/fixed-follow.ts` › `hatirlaticiEtkileri`); tutarın tabana mı o ayın sürümüne mi
+    yazılacağı da ortak (`src/server/data/data-months.ts` › `fixedAmountPlan`). Onay, gideri izleyen hatırlatıcıları tutarları ve günleriyle
+    (`hatirlaticilar`) Geri al kaydına koyar. Geri al yalnız onlara ve onaydan sonra ertelenmiş tek seferlik ödemelerine bakar: tutar kartın
+    yazdığıysa, dönem ilerlediyse "Ödendi"nin o döneme taşıdığıysa (kuruşu kuruşuna; taşıyamadıysa önceki dönemin tutarı) önceki giderin o
+    dönemdeki tutarı yazılır. Elle değişmişse dokunulmaz ve iletide söylenir; biten giderin yerine başlayana geçmiş hatırlatıcıya da dokunulmaz. Personel bölümü ya da
+    grubundaki kalemde iletiye tutar yazılmaz. Listesi olmayan eski kayıtta hiçbir hatırlatıcıya dokunulmaz.
+    Giderin adı değişince (kartta ya da Giderler'de) sahibi bu gider olan ve giderin eski adını taşıyan hatırlatıcılar, notuna
+    bakılmadan, yeni adı alır; kart eski → yeni yazar. Adı başka olana dokunulmaz. Hatırlatıcı aynı adlı
+    öbür gideri de karşılıyorsa kart ve ileti hangi giderin ayrıca sayılacağını söyler; biten giderin yerine eski adla başlayan varsa
+    hatırlatıcının adı değişmez ([NAKIT-PLANI.md](NAKIT-PLANI.md) › Eşleşmenin istisnaları). Geri al kaydındaki `adlar` ile ad da eskisine
+    döner; arada elle değişen ad kalır ve iletide söylenir. Ertelenen ödemenin adı, aynı ad ve şubede başka tekrar eden hatırlatıcı
+    da varsa değişmez: hangisinin olduğu bilinmez.
+19. **Kasa raporunun e-postası.** Yalnız son gönderimi düşmüş raporda açılır. Kart alıcı sayısını yazar, adresleri plana da koymaz (özeti
+    saklar); sağlayıcının hata metni adres taşıyabildiğinden iletiye girmez, nedeni Kasa'da raporun yanındadır.
 
 ## 7) Karar bekleyenler
 

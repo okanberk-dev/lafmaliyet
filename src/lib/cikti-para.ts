@@ -179,6 +179,15 @@ export const CIKTI_PARA_SINIFI = {
   "islem:fiyat_kararini_geri_al": para("fiyat önerisi kartı", "islem", "Hammadde fiyatı işletme geneli (Türk lirası)", true),
   "islem:fatura_okut": para("fatura okuma kartı", "islem", "Hammadde fiyatı işletme geneli (Türk lirası)", true),
   "islem:parasut_hammadde_degil": para("Paraşüt ürünü kartı", "islem", "Fatura Türk lirasıdır", true),
+  "islem:nakit_bakiye": para("nakit planı kartı", "islem", "Bakiye firmanın planınındır (Türk lirası)", true),
+  "islem:nakit_tahmin_kalemi": para("nakit planı kartı", "islem", "Tahmin ayarı firmanın planınındır (Türk lirası)", true),
+  "islem:hakedis_ay_kaydi": para("hakediş kartı", "islem", "Komisyon kanalları işletme geneli (Türk lirası)", true),
+  "islem:gelir_gider_hucresi": para("Gelir-gider kartı", "islem", "Elle yazılan satırlar işletme geneli (Türk lirası)", true),
+  "islem:ay_notu": parasiz("ay notu kartı", "islem"),
+  "islem:sabit_gider_kaydet": para("sabit gider kartı", "islem", "Kalemin şubesiyle kapı; yabancı şubenin kalemi ekrandan"),
+  "islem:sabit_gider_bitir": para("sabit gider kartı", "islem", "Kalemin şubesiyle kapı; yabancı şubenin kalemi ekrandan"),
+  "islem:yatirim_kaydi": para("yatırım kartı", "islem", "Yatırımın şubesiyle kapı; yabancı şubenin kaydı ekrandan"),
+  "islem:kasa_epostasini_yeniden_gonder": parasiz("kasa raporu e-postası kartı", "islem"),
   "islem:aylik_ayar_degistir": para("ay bazlı ayar kartı", "islem", "Ayın net kârı (Türk lirası, Tümü); ayarlar işletme geneli", true),
 
   // ---- Belge döndüren uçlar (src/app/api)

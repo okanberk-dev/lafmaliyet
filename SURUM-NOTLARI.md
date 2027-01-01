@@ -4,6 +4,18 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.212.0 (1 Ocak 2027)
+
+- Asistan artık nakit planının bakiyesini, Gelir-gider'in elle yazılan tutarlarını, yemek kartı ve platform hakedişlerini ve ay notunu onay kartıyla yazar; kapanmış aya tutar ve not yazmaz.
+- Sabit gider açmayı, tutarını bu aydan ya da ileri bir aydan itibaren değiştirmeyi, bitirmeyi, yatırım eklemeyi ve gitmeyen kasa raporu e-postasını yeniden göndermeyi de asistandan isteyebilirsiniz; siz Onayla'ya basmadan hiçbir şey değişmez.
+- Gelir-gider'de komisyon tedarikçileri Türkçe alfabeyle dizilir (Ç, İ ve Ş ile başlayanlar sona düşmez).
+- Bir şubenin sabit gider tutarı değişince başka şubenin aynı adlı hatırlatıcısı artık değişmez; nakit planı da her hatırlatıcıyı kendi şubesinin, o ay süren gideriyle eşleştirir. Biten ya da henüz başlamamış bir kira yüzünden aynı ödeme iki kez sayılmaz; biten kiranın hatırlatıcısı yalnız onun yerine başlayan kiraya geçer, yoksa panel kapatmanızı hatırlatır.
+- Sabit giderin adını değiştirince Ödemeler'deki hatırlatıcısının adı da değişir; nakit planı aynı ödemeyi iki kez saymaz. Arka arkaya aynı adla iki kira varsa panel hangisinin ayrıca sayılacağını söyler. Asistanın kartında Geri al ikisini de döndürür.
+- Hatırlatıcının gününü değiştirmek, iki kira arasında boş ay kalması ya da birinin bittiği ay öbürünün başlaması nakit planında kirayı iki kez saydırmaz. Tutarı farklı hatırlatıcının kirası da bitiyorsa panel ikisini de söyler.
+- Ödemeler'de "Sabit giderlerden ekle" listesindeki "Listede var" artık şubeye de bakar: başka şubenin aynı adlı hatırlatıcısı sayılmaz.
+- Maaş ya da avans gibi bir kişiye ödenen hatırlatıcının tutarını asistan yapay zekâya göndermez: kartta, ödeme listesinde (Claude bağlantısındaki dahil), günün özetinde ve bekleyen işlerde. Tutar ekranda ve zilde görünür.
+- Sesli asistan kişiye ödenen hatırlatıcının kişi adını da söylemez: “bir personel ödemesi, tutarı panelde” der ve yalnız gününü verir.
+
 ## 0.211.1 (1 Ocak 2027)
 
 - Sabah işi bir kesinti yüzünden aynı gün yeniden çalışırsa, yalnız onay bekleyenleri ya da yarım sayımı söyleyen ikinci bir e-posta gelmez.

@@ -246,6 +246,8 @@ const TEKILI_GEREKMEYEN = new Set<string>([
   "giderHata.sonundaAyrildiVeSonrasinda()",
   "giderHata.sonundaBittiVeSonrasinda()",
   "giderHata.degisikligiGeriAlindiOAydan()",
+  "giderKartMetin.gider.itibaren()",
+  "giderKartMetin.bitir.uyari()",
   "ayDegeriMetin.geriyeDonmezAyindaSurum()",
   // Ayın adı ya da günlerin aralığı
   "aySonuKartMetin.zararBaslik()",

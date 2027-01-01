@@ -83,7 +83,7 @@ function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">, dil: Dil): Rec
     // Kişiye bağlı satır (maaş, günlük ücret; AS1-5) değersiz: yalnız kartta
     satirlar: card.lines.map((l) => `${l.label}: ${l.personal ? PERSONAL_LINE_TEXT : l.yalnizKart ? CARD_ONLY_LINE_TEXT : lineText(l)}`),
     // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
-    ...(money.length ? { paraEtkisi: personal && isOpName(card.tool) ? [personalMoneyNote(card.tool)] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim, dil)}`) } : {}),
+    ...(money.length ? { paraEtkisi: personal && isOpName(card.tool) ? [personalMoneyNote(card.tool)] : money.map((m) => `${m.label}: ${m.personal ? PERSONAL_LINE_TEXT : signedPara(m.delta, m.birim, dil)}`) } : {}),
   };
 }
 
@@ -174,8 +174,8 @@ export function opTools(deps: OpToolDeps, role: OpRole = "admin"): AssistantTool
       name: a.name,
       title: a.title,
       label: a.label,
-      // Şeması kısa olduğu için hammadde fiyatı kartını strict kümesinden çıkarırdı; o kartın girdisi daha önemli
-      strictFirst: a.name !== "parasut_hammadde_degil",
+      // Şemaları kısa olduğu için hammadde fiyatı kartını strict kümesinden çıkarırlardı; o kartın girdisi daha önemli
+      strictFirst: a.name !== "parasut_hammadde_degil" && a.name !== "kasa_epostasini_yeniden_gonder",
       description: a.description + OP_TAIL,
       inputSchema: a.input,
       run: (args: unknown, ctx: ToolContext) => {

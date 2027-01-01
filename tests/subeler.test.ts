@@ -290,7 +290,7 @@ test("silme engelinin ay listesi şube seçiminden bağımsız okunur (dataMonth
   // tests/sube-silme-engeli-db.test.ts bunu davranışla da denetliyor ama o test veritabanı adresi yoksa atlanır;
   // bu bekçi her koşuda çalışır. dataMonths'un çıktısı yalnız silme / değiştirme engellerine ve ay seçicisine
   // gider: şubeye göre süzülürse Marina seçiliyken Tuzla'da maaş hesabına girmiş kişi silinebilir hale gelir.
-  const src = oku("src/server/actions/costs.ts");
+  const src = oku("src/server/data/data-months.ts");
   const govde = src.slice(src.indexOf("async function dataMonths"), src.indexOf("async function dataMonths") + 1400);
   assert.match(govde, /withBranchScope\(ALL_BRANCHES/, "dataMonths bütün şubeleri okumalı");
   assert.doesNotMatch(govde, /currentBranchWhere/, "dataMonths şube seçimine göre süzülmemeli");

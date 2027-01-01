@@ -456,6 +456,22 @@ test("ödemeler: Ödemeler ekranının özeti ve aralığı; tutarsız hatırlat
   assertNoLeak("odemeler", r);
 });
 
+test("ödemeler: kişiye bağlı hatırlatıcının tutarı verilmez; toplamdan çıkarılarak da bulunmaz, tutarı girilmemiş sayılmaz", () => {
+  const maas: ReminderRow = { id: 4, title: "Ayla maaş", kind: "maas", amount: 28_437, dueDate: "2026-10-24", anchorDate: "2026-10-24", repeat: "monthly", remindDaysBefore: 3, note: null, active: true, muhtasarRolu: null };
+  const sor = (kisiyeBagli: number[]) => upcomingPayments({ today: "2026-10-22", items: upcomingItems([...reminders, maas], unpaid, "2026-10-22", { invoiceTermDays: 30 }), invoiceTermDays: 30, kisiyeBagli: new Set(kisiyeBagli) }, odemelerInput.parse({ aralik: "ay" }), null, ctx);
+  const r = sor([4]);
+  assert.doesNotMatch(JSON.stringify(r), /28\.?437|78\.?437|79\.?437/);
+  const satir = r.kalemler.find((k) => k.baslik === "Ayla maaş")!;
+  assert.deepEqual([satir.tutar, satir.tutarPanelde], [null, true]);
+  assert.deepEqual(r.ozet.hafta, { adet: 2, toplam: 50_000 });
+  assert.equal(r.tutariGirilmemis, 0);
+  assert.ok(r.hesap.includes("Kişiye ödenen 1 hatırlatıcının tutarı verilmez, toplamlara da girmedi: Ödemeler ekranında görünür"), r.hesap.join(" | "));
+  // Kişiye bağlı hatırlatıcı yoksa çıktı değişmez
+  const acik = sor([]);
+  assert.deepEqual(acik.ozet.hafta, { adet: 2, toplam: 78_437 });
+  assert.doesNotMatch(JSON.stringify(acik), /tutarPanelde|Kişiye ödenen/);
+});
+
 // ---------------------------------------------------------------- kasa_raporlari
 
 const report = (date: string, o: Partial<CashReportLike> = {}): CashReportLike & Record<string, unknown> => ({
