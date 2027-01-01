@@ -147,14 +147,24 @@ export function olumsuzAd(ad: string, soz: string): boolean {
   });
 }
 
-/** Adın sözdeki "-mayı / -meyi" hâli: "Tedarikçiyi ara" ← "tedarikçiyi aramayı hatırlat"; sözde öyle geçmiyorsa adın kendisi */
-export function mastarHali(ad: string, soz: string): string {
+/** Adın son sözcüğü yerine `haller`den biri sözde aynen geçiyorsa adın o hâli, yoksa adın kendisi */
+function sondakiHali(ad: string, soz: string, haller: (son: string) => readonly string[]): string {
   const a = sozcukler(ad);
   const son = a.at(-1);
   if (!son) return ad;
-  const hal = [`${son}mayi`, `${son}meyi`].map((x) => [...a.slice(0, -1), x].join(" ")).find((x) => aynenYerleri(x, sozcuklere(soz)).length);
-  return hal ?? ad;
+  const w = sozcuklere(soz);
+  return haller(son).map((x) => [...a.slice(0, -1), x].join(" ")).find((x) => aynenYerleri(x, w).length) ?? ad;
 }
+
+/**
+ * Adın sözdeki iş hâli: "Sütçüyü ara" ya da "Sütçüyü aramak" ← "sütçüyü aramayı / aramamı hatırlat"; sözde öyle geçmiyorsa adın
+ * kendisi. "aramamayı" (aramama işi) tutmaz
+ */
+export const mastarHali = (ad: string, soz: string): string => sondakiHali(ad, soz, (son) => [son, son.replace(/m[ae]k$/, "")].flatMap((k) => ["mayi", "meyi", "mami", "memi"].map((ek) => k + ek)));
+
+/** Üç harfli hammaddenin iyelik ve durum ekini birlikte almış hâli: "latte M'nin sütünü 200 ml yap". Yalnız reçetede: tek başına "sutunu" başka sözdür */
+export const tamlananHali = (ad: string, soz: string): string =>
+  sozcukler(ad).length === 1 && /^\p{L}{2,3}$/u.test(ad) && !UNLU.test(sade(kucuk(ad))) ? sondakiHali(ad, soz, (son) => ["inu", "unu", "ini", "ünü"].map((ek) => son + ek)) : ad;
 
 /** Sözcük, adın bir sözcüğü mü (ek almış olabilir) */
 export const sozcukUyar = (soz: string, ad: string): boolean => sonSozcukUyar(soz, ad, true);

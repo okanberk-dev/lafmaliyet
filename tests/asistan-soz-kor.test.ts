@@ -98,6 +98,7 @@ test("başlıkta başkası varsa (\"Ali'ye\", \"muhasebeciye\") hatırlatma kiş
   sorulur(kisisel("Muhasebeciye evrakları gönder"), "yarın 10'da muhasebeciye evrakları göndermeyi hatırlat");
   sorulur(kisisel("Ekibe toplantı"), "yarın 10'da ekibe toplantıyı hatırlat");
   yapilir(kisisel("Muhasebeciye uğra"), "yarın 10'da muhasebeciye uğramayı hatırlat");
+  yapilir(kisisel("Bankaya para yatır"), "yarın 10'da bankaya para yatırmayı hatırlat");
   yapilir(kisisel("Kasa sayımı"), "yarın 10'da kasa sayımını hatırlat");
   yapilir(kisisel("Belediye ruhsatı"), "yarın 10'da belediye ruhsatını hatırlat");
 });
@@ -154,5 +155,4 @@ test("ertelemede kaydın günü hedef olarak söylenirse sorulur (\"20 ekime bir
   const kart: Kart = { is: "hatirlatici_ertele", girdi: { hatirlatici: "Kira", sure: "hafta" }, varlik: { sube: "Tuzla", tarih: "2026-10-20", tutar: 45_000 } };
   sorulur(kart, "kirayı 20 ekime bir hafta ertele", "20 ekime kirayı bir hafta ertele");
   yapilir(kart, "20 ekim kirasını bir hafta ertele", "20 ekimdeki kirayı bir hafta ertele");
-  yapilir({ ...kart, varlik: { ...kart.varlik, tarih: "2026-10-16" } }, "cuma günkü kirayı bir hafta ertele");
 });

@@ -105,7 +105,7 @@ test("şube: söz bir şubeyi söylüyor, iş bütün şubeleri etkiliyorsa soru
   assert.equal(f("Marina'da latte bitti", { subeler: [SUBELER[1]] }), "hemen", "tek şubeli işletme");
 });
 
-test("şube: kaydın şubesi ne panelde seçili ne sözde geçiyorsa sorulur; işletme geneli kayıt yalnız Tümü seçiliyken sorulmaz", () => {
+test("şube: kaydın şubesi ne panelde seçili ne sözde geçiyorsa sorulur; işletme geneli hatırlatıcı yalnız Tümü seçiliyken sorulmaz", () => {
   const f = (kayitSubesi: string | null | undefined, secili: string, soz = "kirayı bir hafta ertele") => neden("hatirlatici_ertele", { ...TEMIZ, adlar: ["Kira"], kayitSubesi, secili, soz, degerler: { sure: "hafta" }, gun: GUN });
   assert.equal(f("tuzla", "tuzla"), "hemen");
   assert.equal(f("marina", "tuzla"), "sube");
@@ -175,7 +175,7 @@ test("izin listesi: her hemen işin listesi var, liste yöne ve değişen alana 
   const metinler = { degerler: { metinler: ["Metro Gıda"] } };
   assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["supplier"] }), "hemen");
   assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["category"] }), "istek", "başka alan");
-  assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["supplier", "category"] }), "istek", "söylenmeyen ikinci alan");
+  assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["supplier", "category"] }), "deger", "ikinci alan");
   assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", metinler), "istek", "önizleme alanları vermediyse");
   assert.equal(f("nakit_tahmin_kalemi", "sütü nakit planından çıkar", { yon: false }), "hemen");
   assert.equal(f("nakit_tahmin_kalemi", "sütü nakit planından çıkar", { yon: true }), "istek", "ters yön");

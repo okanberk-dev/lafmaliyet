@@ -7,6 +7,7 @@
 
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 
+import { kucuk } from "./ad-gecer";
 import type { OpName } from "./op-specs";
 
 /** Kartın listeyi belirleyen hâli; önizleme verir */
@@ -53,6 +54,9 @@ const iyelik = (ad: string) => `${ad}(?:(?:s?[iu])?(?:n?[iu]n|[yn]?[iu]|[yn]?[ae
 
 // dil-sabit: söz tanıma
 const DOLGU = ["@", "\\|", "lutfen", "hemen(?! hemen)", "simdi", "artik", "bir?(?! @)", "onu", "sunu", "hadi", "haydi", "merhaba", "selam", "gunaydin", "tesekkurler", "sagol"];
+/** Yalnız sözün başındayken: "ya şu latteyi kapat". Sonda ya da ortada başka anlama gelir ("ya kapat ya kapatma"); "su" içecek de olabilir, şapkası aranır */
+// dil-sabit: söz tanıma
+const BASTAKI = /^\s*(?:(?:ya|evet|e{2,}|şey|bak|şu)[\s,.…]+)+(?=\S)/u;
 const DOLGU_EN = ["please", "now", "right away", "(?:can|could|will|would) you", "hi", "hello", "hey", "thanks", "thank you"];
 /** Yalnız kaydın şubesi: başka şube zaten sorulur (sorma-sinifi.ts › subeNedeni) */
 // dil-sabit: söz tanıma
@@ -74,12 +78,12 @@ const HATIRLATICI = [...KAYDIN, iyelik("hatirlatici"), "hatirlatma(?:si|sini|yi)
 // dil-sabit: söz tanıma
 const FATURA = [...KAYDIN, iyelik("fatura"), iyelik("vade"), iyelik("odeme"), "invoice", "payment", "due date"];
 // dil-sabit: söz tanıma
-const ALIM = [...KAYDIN, iyelik("alim"), iyelik("vade"), iyelik("odeme"), iyelik("borc"), "purchase", "payment", "due date"];
+const ALIM = [...KAYDIN, "faturasiz", iyelik("alim"), iyelik("vade"), iyelik("odeme"), iyelik("borc"), "purchase", "payment", "due date"];
 // dil-sabit: söz tanıma
-const HATIRLAT = [fiil("hatirlat"), `hatirlat(?:ma|ic[iu](?:s[iu])?) (?:${fiil("ekle", "kur", "olustur", "koy", "ac", "yaz", "ayarla")}|olsun|istiyorum)`, "remind me(?: about| of| to pay)?", "(?:add|set|create) (?:a |the )?(?:@ )?reminder(?: for| about)?"];
-/** Günün, tekrarın ve tutarın yanında: "15 ocak günü", "her ay 62 bin liralık", "10 gün sonra başlayan". "{~10}": İngilizce "on" */
+const HATIRLAT = [fiil("hatirlat"), `hatirlat(?:ma|ic[iu](?:s[iu])?) (?:${fiil("ekle", "kur", "olustur", "koy", "ac", "yaz", "ayarla")}|olsun|istiyorum)`, "remind me(?: \\|)?(?: about| of| to pay| to(?= @))?", "(?:add|set|create) (?:a |the )?(?:@ )?reminder(?: for| about)?"];
+/** Günün, tekrarın ve tutarın yanında: "15 ocak günü", "her ay 62 bin liralık", "10 gün sonra başlayan" */
 // dil-sabit: söz tanıma
-const GUN_TUTAR = ["gunu", "gunune", "\\| s?[iu]n(?:d[ae]|[ae])", "tarih(?:inde|ine|li)", "icin", "bana", "baslayan", "ilki", "SAYI(?: (?:lira|liralik|liralik bir|tl|tl'lik|₺))?", "₺SAYI", "\\{~10\\} \\|", "for", "the"];
+const GUN_TUTAR = ["gunu", "gunune", "\\| s?[iu]n(?:d[ae]|[ae])", "tarih(?:inde|ine|li)", "icin", "bana", "baslayan", "ilki", "SAYI(?: (?:lira|liralik|liralik bir|tl|tl'lik|₺))?", "₺SAYI", "for", "the"];
 // dil-sabit: söz tanıma
 const VADE_YAZ = [`\\| ${fiil("yap", "al", "cek", "ertele", "kaydir")}`, "\\| olsun", fiil("ayarla", "ertele"), "(?:set|move|change) (?:the )?(?:@ )?(?:invoice |purchase )?due date (?:for @ |of @ )?to \\|"];
 // dil-sabit: söz tanıma
@@ -92,7 +96,7 @@ const VADE_SART = [`(?:${iyelik("vade")}|${fiil("ertele")}|due date)`];
 // dil-sabit: söz tanıma
 const YAPILDI = [
   // dil-sabit: söz tanıma
-  "@ (?:maddesi(?:ni)? )?(?:tamam|yapildi|yaptim|yaptik|tamamlandi|tamamladim|tamamladik)", `@ (?:maddesi(?:ni)? )?(?:tamam|yapildi|tamamlandi)(?: olarak)? ${fiil("isaretle")}`, `@ (?:maddesini tamam|(?:maddesini )?(?:yapildi|tamamlandi|tamam olarak)) ${fiil("yap")}`,
+  "@ (?:maddesi(?:ni)? )?(?:tamam|tamamdir|yapildi|yaptim|yaptik|tamamlandi|tamamladim|tamamladik)", `@ (?:maddesi(?:ni)? )?(?:tamam|yapildi|tamamlandi)(?: olarak)? ${fiil("isaretle")}`, `@ (?:maddesini tamam|(?:maddesini )?(?:yapildi|tamamlandi|tamam olarak)) ${fiil("yap")}`,
   "(?:the )?@ (?:is |has been )?(?:done|completed)", "mark (?:the )?@ (?:as )?(?:done|complete|completed)", "(?:i|we)(?: have|'ve)? (?:did|done|completed) (?:the )?@",
 ];
 
@@ -131,7 +135,7 @@ const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
   faturasiz_alim_ertele: () => ({ eylem: ERTELE, ad: [...ALIM, ...ERTELE_AD] }),
   hatirlatici_ekle: () => ({ eylem: HATIRLAT, ad: GUN_TUTAR }),
   // dil-sabit: söz tanıma
-  hatirlaticim_kaydet: () => ({ eylem: HATIRLAT, ad: ["gunu", "gunune", "\\| s?[iu]n(?:d[ae]|[ae])", "icin", "bana", "\\{~10\\} \\|", "for", "the"] }),
+  hatirlaticim_kaydet: () => ({ eylem: HATIRLAT, ad: ["gunu", "gunune", "\\| s?[iu]n(?:d[ae]|[ae])", "icin", "bana", "for", "the"] }),
   // dil-sabit: söz tanıma
   kontrol_maddesi_yanitla: () => ({ eylem: YAPILDI, ad: ["bugun(?:ku)?", "(?:kontrol )?listesi(?:nde(?:ki)?)", "on the checklist", "today'?s?"] }),
   // dil-sabit: söz tanıma
@@ -157,9 +161,9 @@ const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
       ? null
       : yon
         ? // dil-sabit: söz tanıma
-          { eylem: [`(?:nakit )?plan(?:a|ina) (?:geri |tekrar )?(?:${fiil("ekle", "kat", "al")}|dahil ${ET})`, "(?:add|include) (?:the )?@ (?:to|in) the cash plan"], ad: ["tahmini(?:ni)?"] }
+          { eylem: [`(?:nakit )?plan(?:a|ina) (?:@ )?(?:geri |tekrar )?(?:${fiil("ekle", "kat", "al")}|dahil ${ET})`, "(?:add|include) (?:the )?@ (?:to|in) the cash plan"], ad: ["tahmini(?:ni)?"] }
         : // dil-sabit: söz tanıma
-          { eylem: [`(?:nakit )?plan(?:dan|indan) ${fiil("cikar", "cek")}`, "(?:remove|exclude) (?:the )?@ from the cash plan"], ad: ["tahmini(?:ni)?"] },
+          { eylem: [`(?:nakit )?plan(?:dan|indan) (?:@ )?${fiil("cikar", "cek")}`, "(?:remove|exclude) (?:the )?@ from the cash plan"], ad: ["tahmini(?:ni)?"] },
   // Öneri "ekle" ya da "artır" ile sormadan açılmaz: eklenecek miktar mı, yeni miktar mı belli değil
   // dil-sabit: söz tanıma
   recete_degisikligi_oner: ({ birim = "" }) => {
@@ -177,6 +181,9 @@ export const IZIN_LISTESI_OLAN: readonly string[] = Object.keys(LISTELER);
 /** Emoji ya da başka bir işaret: sözün tonunu okumayız, sorulur */
 const TANINMAYAN_ISARET = /[^\p{L}\p{M}\p{N}\s.,!?？;:'"’‘“”ʼ`…()·₺/\-]|[:;]-?[()]/u;
 
+/** Tırnak içindeki söz alıntıdır; tırnakta yalnız kartın adı olabilir ("latte" bitti) */
+const alinti = (soz: string, kalan: string): boolean => /^\s*['‘’]/.test(soz) || /["“”]/.test(kalan.replace(/["“”][\s@]*["“”]/g, " "));
+
 /** Kalan söz tek boşlukla ayrılmış sözcükler olarak; `@ @` tek ada iner */
 const duzMetin = (kalan: string): string =>
   (kalan.replace(/[’‘ʼ`]/g, "'").match(/\{~?(?:[\d.]+|NaN)\}|[\p{L}\p{N}]+(?:'[\p{L}]+)*|[@#|₺]/gu) ?? []).join(" ").replace(/₺ SAYI/g, "₺SAYI").replace(/@(?: @)+/g, "@").replace(/\|(?: \|)+/g, "|");
@@ -184,8 +191,12 @@ const duzMetin = (kalan: string): string =>
 /** `soz`: kişinin sözü; `kalan`: kartın adı `@`, kaydın şubesi `#`, okunan gün ve süre `|` yazılmış hâli */
 export function acikKomut(tool: string, soz: string, kalan: string, k: IzinKosulu): boolean {
   const liste = Object.hasOwn(LISTELER, tool) ? LISTELER[tool as OpName]!(k) : null;
-  if (!liste || TANINMAYAN_ISARET.test(soz)) return false;
-  const metin = duzMetin(kalan);
+  if (!liste || TANINMAYAN_ISARET.test(soz) || alinti(soz, kalan)) return false;
+  // `kalan` sözün sade hâlidir: baştaki dolgu asıl sözde aranır, kalanın başından o kadar sözcük atılır
+  const dolgu = BASTAKI.exec(kucuk(soz))?.[0].match(/\p{L}+/gu)?.length ?? 0;
+  const sozcukler = duzMetin(kalan).split(" ");
+  // dil-sabit: söz tanıma
+  const metin = sozcukler.slice(0, dolgu).every((w) => /^(?:ya|evet|e{2,}|sey|bak|su)$/.test(w)) ? sozcukler.slice(dolgu).join(" ") : sozcukler.join(" ");
   if (!(liste.sart ?? []).every((x) => new RegExp(`(?:^| )${x}(?= |$)`).test(metin))) return false;
   // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
   const genel = k.kayitSubesi === null || k.kayitSubesi === ALL_BRANCHES ? BUTUN_SUBELER : [];
