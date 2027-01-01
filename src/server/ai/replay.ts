@@ -131,7 +131,7 @@ interface Recorded {
 }
 
 /** Türe ve görsele göre kayıtlı yanıt (fotoğraflar) */
-export function replayAnswer(feature: Exclude<AiFeature, "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem">, size: { width: number; height: number } | null): Recorded {
+export function replayAnswer(feature: Exclude<AiFeature, "fatura" | "vardiya" | "eslestirme" | "asistan" | "asistan_ses" | "tarama" | "kalem">, size: { width: number; height: number } | null): Recorded {
   const image = size ? IMAGES[`${size.width}x${size.height}`] : undefined;
   const key = image ? `${feature}:${image}` : feature;
   const usage = { input_tokens: 4000, output_tokens: 300, iterations: [{ type: "message", model: null, input_tokens: 4000, output_tokens: 300 }] };
@@ -256,7 +256,7 @@ export function replayLineAnswer(system: string, task: string, model: string): R
 }
 
 /** Kayıtlı yanıtı gerçek bir çağrı gibi (kısa bir beklemeyle) döndüren istemci (asistanınki akışlı: replayAssistantClient) */
-export function replayClient(feature: Exclude<AiFeature, "asistan">): AiClient {
+export function replayClient(feature: Exclude<AiFeature, "asistan" | "asistan_ses">): AiClient {
   return {
     beta: {
       messages: {

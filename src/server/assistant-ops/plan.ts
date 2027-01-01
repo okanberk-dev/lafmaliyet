@@ -19,6 +19,7 @@ import { todayTR } from "@/lib/reminders";
 import { listBranches } from "@/server/branches";
 
 import { PREVIEWS } from "./preview";
+import { denemeNedeni, sesIsDenetimi, sesKartDenetimi, type SesKanali } from "./ses-kanali";
 import { createPlan, createStepPlan } from "./store";
 import type { Plan } from "./types";
 
@@ -102,13 +103,14 @@ function cevir(arac: OpAracAdi, raw: unknown): { name: OpName; input: unknown } 
  * `dil`: kartın dili (isteyenin panel dili); İngilizce kart bunu `card.dil`de taşır, Türkçe kart eskisiyle aynıdır.
  * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle.
  * `temiz`: bu yanıtta ve geçmişinde dış metin okunmadı (dis-metin.ts); verilmezse okunmuş sayılır, kart kendiliğinden uygulanmaz.
- * `takip`: son ileti asistanın önerdiği cümleydi (takip önerisi düğmesi): kişinin sözü sayılmaz
+ * `takip`: son ileti asistanın önerdiği cümleydi (takip önerisi düğmesi): kişinin sözü sayılmaz. `kanal`, `yalnizSube`: istek
+ * sesli asistandan (ses-kanali.ts: ücret işi yok, deneme şubesi dışı yok)
  */
 export async function planOp(
   me: PlanUser,
   arac: OpAracAdi,
   raw: unknown,
-  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; temiz?: boolean; oneri?: true; takip?: true; dil?: Dil },
+  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; temiz?: boolean; oneri?: true; takip?: true; dil?: Dil } & SesKanali,
 ): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
   const { red } = onizlemeMetin(dil);
@@ -118,6 +120,7 @@ export async function planOp(
   const { name, input: girdi } = cevir(arac, raw);
   if (!opAllowed(name, me.role)) throw new KartReddi(red.rolBu);
   hicDenetimi(name, dil);
+  sesIsDenetimi(name, ctx, dil);
   // dil-sabit: girdinin şeması
   const parsed = OP_INPUTS[name].safeParse(girdi);
   // Şemanın iletisini yalnız model okur (planSteps'te de öyle): İngilizce görene kisiyeRet'in genel sözü gider
@@ -127,10 +130,11 @@ export async function planOp(
   const rc = await roleContext(me, ctx.scope);
   const previewed = await previewOf(name).preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
   ownBranch(me, previewed.branch);
+  sesKartDenetimi(name, previewed, ctx, dil);
   const shown = forRole(rc.role, previewed.card);
   const takvim = todayTR(now);
   const { kayitSubesi, adlar = [shown.subject], karisan, sozluk, belirsiz, secenek, degerler, yon, alanlar, birim, durum, kapaliAy } = previewed;
-  const sorma = kartSinifi(name, {
+  const karar = kartSinifi(name, {
     geriAlinir: shown.undoable,
     temiz: ctx.temiz,
     durum,
@@ -153,7 +157,10 @@ export async function planOp(
     ingilizce: dil === "en",
     ...kisininSozu(ctx.turns),
   });
-  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil), ...sorma } };
+  // Ses kanalı sınıfı yalnız yükseltir: deneme modunda bütün işletmeyi etkileyen kayıt sorulmadan yazılmaz
+  const neden = karar.sinif === "hemen" ? denemeNedeni(name, previewed, ctx) : null;
+  const sorma = neden ? { sinif: yuksekSinif(karar.sinif, "birKez"), neden } : karar;
+  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil), ...sorma, ...(ctx.kanal === "ses" && previewed.soz ? { soz: previewed.soz } : {}) } };
   doubleConfirm(name, plan.card, dil);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new KartReddi(red.zaman);
@@ -186,7 +193,7 @@ function stepError(e: unknown, k: number, name: OpName): unknown {
  * üstte uyarır (ürün fiyatı ve reçetesindeki hammaddenin fiyatı). Planın satırı ve adımlarınınki tek işlemde yazılır.
  * Burada da hiçbir eylem çağrılmaz.
  */
-export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; dil?: Dil }): Promise<OpCard> {
+export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; dil?: Dil } & SesKanali): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   // dil-sabit: girdinin şeması
@@ -213,6 +220,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     }
     if (!opAllowed(a.islem, me.role)) throw new ToolInputError(`${k}. adım (${a.islem}): bu işlemin kartını bu rol açamaz.`);
     hicDenetimi(a.islem, dil);
+    sesIsDenetimi(a.islem, ctx, dil);
     // dil-sabit: girdinin şeması
     const input = OP_INPUTS[a.islem].safeParse(json);
     if (!input.success) {
@@ -229,6 +237,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     try {
       const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
       ownBranch(me, b.branch);
+      sesKartDenetimi(st.name, b, ctx, dil);
       built.push({ ...b, card: forRole(rc.role, b.card) });
       doubleConfirm(st.name, built[i].card, dil);
     } catch (e) {

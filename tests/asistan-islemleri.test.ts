@@ -487,9 +487,9 @@ test("arayüz: kart Onayla / Vazgeç (≥ 44 px), dış etki rozetleri, geri alm
   const widget = read("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(widget, /e\.type === "card"/);
   assert.match(widget, /<OpCardView key=\{c\.card\.id\}/);
-  // Kendiliğinden uygulama yalnız sohbetin canlı akışında: kartın çizimi, öneri ve sesli asistan çağırmaz
+  // Kendiliğinden uygulama yalnız sohbetin ve sesli görüşmenin canlı akışında: kartın çizimi, öneri ve belge kartı çağırmaz
   const cagiranlar = readdirSync(join(ROOT, "src/components/panel/assistant")).filter((f) => code(`src/components/panel/assistant/${f}`).includes("kendiligindenUygula("));
-  assert.deepEqual(cagiranlar.sort(), ["kart-onay.ts", "panel-assistant.tsx"]);
+  assert.deepEqual(cagiranlar.sort(), ["kart-onay.ts", "panel-assistant.tsx", "sesli-is.ts"]);
   assert.equal(code("src/components/panel/assistant/panel-assistant.tsx").split("kendiligindenUygula(").length, 2);
 });
 

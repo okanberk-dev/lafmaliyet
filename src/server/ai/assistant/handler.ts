@@ -59,6 +59,11 @@ export interface AssistantSetup {
   scoped<T>(fn: () => Promise<T>): Promise<T>;
 }
 
+/** Sesten gelen isteğin sınırı: deneme modunda yalnız deneme şubesi */
+export interface SesKoprusu {
+  yalnizSube?: string;
+}
+
 export interface AssistantDeps {
   /** ASISTAN_KAPALI=1 değilse true */
   enabled(): boolean;
@@ -66,19 +71,24 @@ export interface AssistantDeps {
   /** Soranın dili (istekDili): retlerin, hataların ve kartların yazısı. Verilmezse Türkçe */
   dil?(): Promise<Dil>;
   user(): Promise<AssistantUser | null>;
-  status(userId: number): Promise<AssistantStatus>;
+  status(userId: number, opts?: { ses?: boolean }): Promise<AssistantStatus>;
   /**
    * ai_calls'a "running" satırı; kimliği. Sayım ve ekleme atomik: günlük sınır dolduysa (derin analizde 2 hak
    * kalmadıysa) satır açılmaz, null
    */
-  start(userId: number, opts: { deep: boolean }): Promise<number | null>;
+  start(userId: number, opts: { deep: boolean; ses?: boolean }): Promise<number | null>;
   /** Satırı sonuçla kapatır (maliyet, token, süre; metin yok) */
   finish(callId: number, outcome: AssistantOutcome, ms: number): Promise<void>;
   /**
    * İsteğin kurulumu; `page` açık ekran (şubesi okumaların kapsamıdır: service.ts), `me` soran (müdürün araçları, istemi ve
    * kilitli şubesi: AS1-6)
    */
-  setup(page?: AssistantPage, me?: AssistantUser): Promise<AssistantSetup>;
+  setup(page?: AssistantPage, me?: AssistantUser, ses?: SesKoprusu): Promise<AssistantSetup>;
+  /**
+   * Sesten gelen istek (docs/ASISTAN-SES.md › Yazılı asistana köprü): sesli asistan bu kişiye açık mı, görüşme onun ve
+   * ekran hâlâ görüşmenin şubesinde mi. Verilmezse köprü yok (404)
+   */
+  sesIzni?(me: AssistantUser, oturum: string, page?: AssistantPage): Promise<({ ok: true } & SesKoprusu) | { ok: false; status: number; error: string }>;
   /**
    * Sohbete eklenen fiş fotoğrafının veri bloğu (src/server/assistant-ops/receipt.ts chatReceiptBlock): fotoğraf bu
    * kullanıcının, fiş türünde ve bağlanmamışsa okunan değerler; değilse kullanıcıya gösterilecek metin (soru sayılmaz).
@@ -167,7 +177,17 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
   const parsed = assistantRequest.safeParse(raw);
   // dil-sabit: İngilizcesi hata katmanından
   if (!parsed.success) return json(400, { error: cozHata(parsed.error.issues[0]?.message ?? "Geçersiz istek", dil) });
-  const status = await deps.status(me.id);
+  // Sesten gelen istek: sesli asistanın kapısı ve görüşmesi; sonrası yazılı asistanla aynı, sayacı ve hafızası ayrı
+  const { kanal, oturum } = parsed.data;
+  let ses: SesKoprusu | undefined;
+  if (kanal === "ses") {
+    if (!deps.sesIzni || !oturum) return notFound(dil);
+    const izin = await deps.sesIzni(me, oturum, parsed.data.page);
+    if (!izin.ok) return json(izin.status, { error: cozHata(izin.error, dil) });
+    ses = izin.yalnizSube !== undefined ? { yalnizSube: izin.yalnizSube } : {};
+  }
+  const sayac = ses ? { ses: true } : {};
+  const status = await deps.status(me.id, sayac);
   const refused = gateRefusal(status, dil);
   if (refused) return refused;
   // Derin analiz günlük sınıra 2 soru sayılır: tek hak kaldıysa yalnız olağan soru sorulabilir (kapı kapanmaz)
@@ -185,8 +205,8 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
     attachment = r.text;
   }
 
-  const setup = await deps.setup(parsed.data.page, me);
-  const callId = await deps.start(me.id, { deep });
+  const setup = await deps.setup(parsed.data.page, me, ses);
+  const callId = await deps.start(me.id, { deep, ...sayac });
   // Kapıdan sonra aynı anda gelen başka bir soru sınırı doldurduysa (sayım ve ekleme start'ta atomik)
   if (callId === null) {
     if (deep) {
@@ -218,7 +238,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       const { history, message, gecmisTemiz, takip } = parsed.data;
       // Dış metin (dis-metin.ts): fiş, işareti olmayan geçmiş ve yapıştırılmış olabilecek uzun ileti baştan sayılır
       const disMetin = {
-        okundu: attachment !== "" || (history.length > 0 && !gecmisTemiz) || ![message, ...history.filter((t) => t.role === "user").map((t) => t.text)].every(kisaSoz),
+        okundu: attachment !== "" || ((history.length > 0 || ses !== undefined) && !gecmisTemiz) || ![message, ...history.filter((t) => t.role === "user").map((t) => t.text)].every(kisaSoz),
       };
       const toolCtx: OpToolContext = {
         ...setup.toolCtx,
@@ -227,8 +247,10 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
         emitCard: (card) => send({ type: "card", card }),
         emitQuestion: (question) => send({ type: "question", question }),
         cards: { count: 0 },
-        turns: [...history, { role: "user", text: message }],
+        // Seste istek yalnız son sözdür: geçmişin yazdığı bir soru zinciri önceki sözü isteğe katamaz
+        turns: ses ? [{ role: "user", text: message }] : [...history, { role: "user", text: message }],
         ...(takip ? { takip } : {}),
+        ...(ses ? { kanal: "ses" as const, ...ses } : {}),
         disMetin,
       };
       try {

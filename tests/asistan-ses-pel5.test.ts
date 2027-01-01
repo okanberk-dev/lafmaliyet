@@ -555,6 +555,11 @@ test("aydınlatma metni: tek kaynak; Ayarlar › Asistan'da ve asistan sekmesind
   assert.doesNotMatch(metin, /ödemeler(?![a-zçğıöşü])/i);
   assert.match(metin, /Kira ve fatura hatırlatıcıları/);
   assert.match(metin, /tedarikçi faturaları/);
+  // Sesle iş: söylenen tutar ve ad ses hizmetine gider, sesle sorulan iş yazılı asistana da gidebilir; "hiç verilmez" denmez
+  assert.match(metin, /Sesle ödeme ya da kasadan çıkan para yazdırırsanız söylediğiniz ad ve tutar da ses hizmetine gider/);
+  assert.match(metin, /yazılı asistanına da \(Anthropic\) gider/);
+  assert.doesNotMatch(metin, /asistana hiç verilmez/);
+  assert.match(sesMetin.en.kvkk.maddeler.join("\n"), /written assistant \(Anthropic\)/);
   assert.ok(Object.isFrozen(ASISTAN_KVKK_METNI));
   const kaynak = read("src/lib/asistan-kvkk.ts");
   assert.deepEqual([...kaynak.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]), ["@/lib/asistan-ses/ses-metin", "@/lib/dil"], "istemci güvenli: yalnız metin kataloğu ve dilin türü");

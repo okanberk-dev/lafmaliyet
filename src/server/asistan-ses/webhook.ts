@@ -219,7 +219,8 @@ export async function webhookIstegi(req: Request, deps: WebhookDeps): Promise<Re
       userId: oturum?.userId ?? null,
       userName: oturum?.userName ?? null,
       rol: oturum?.rol ?? null,
-      kanal: oturum?.kanal ?? (yaziMi === null ? null : yaziMi ? "yazili" : "sesli"),
+      // Mikrofonla geçen görüşme, oturumu yazılı açılmış olsa da seslidir: harcaması sesin sınırına girer
+      kanal: yaziMi === false ? "sesli" : (oturum?.kanal ?? (yaziMi ? "yazili" : null)),
     });
     return yanit(200, { tamam: true, islendi: true, yeni: sonuc === "yeni" });
   } catch (e) {

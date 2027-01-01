@@ -86,6 +86,7 @@ const READS = ["/api/foto", "/api/foto/[id]/oku", "/api/panel/pos/gun-fotografi"
 const LOOKUP_ONLY: Record<string, string> = {
   "/api/asistan": "yalnız kayıtlı fişlere bakar (recentReceipts)",
   "/api/asistan-ses/belge": "yalnız kayıtlı fişlere bakar (recentReceipts)",
+  "/api/asistan-ses/islem": "kart hazırlar; yalnız kayıtlı fişlere bakar (recentReceipts)",
   "/panel/onaylar": "kasa formunun fotoğrafı /api/foto'ya yüklenir; gün sonu fotoğrafı yalnız Kasa ekranında eklenir",
   "/panel": "asistan taslağı kayıtlı fişlere bakar (recentReceipts)",
   "/panel/subeler/[id]": "yalnız kasa ayarları; gün sonu fotoğrafı bu ekranda eklenmez",

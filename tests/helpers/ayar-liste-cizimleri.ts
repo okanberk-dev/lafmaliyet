@@ -41,7 +41,7 @@ export const YAZILAN = {
 let istekDil: Dil = "tr";
 /** Kartın okuduğu veri: çizimden önce konur */
 interface Veri {
-  asistan?: { ayar: object; ay: object | null; satirlar: object[] | null; ortam: Record<string, boolean>; kurulum?: object };
+  asistan?: { ayar: object; ay: object | null; satirlar: object[] | null; ortam: Record<string, boolean>; kurulum?: object; ses?: object | null };
   foto?: { ayar: object; kullanim: object; kalem: object; kurulu: boolean; depo: { driver: string } | null; sayim: object | null };
   secili?: object | null;
   kisi?: { subeKapsami: string[] } | null;
@@ -87,7 +87,7 @@ export function ayarListeTaklitleri(): void {
     return v;
   };
   koy("../../src/server/dil", { istekDili: async () => istekDil, sayfaBasligi: async (baslik: (dil: Dil) => string) => ({ title: baslik(istekDil) }) });
-  koy("../../src/server/auth/dal", { requireAdmin: oku("oturum", () => ({ id: 1, name: "Person One", role: "admin" })), requireUser: oku("oturum", () => ({ id: 1, name: "Person One", role: "admin" })) });
+  koy("../../src/server/auth/dal", { requireAdmin: oku("oturum", () => ({ id: 1, name: "Person One", email: "person@ornek.com", role: "admin" })), requireUser: oku("oturum", () => ({ id: 1, name: "Person One", role: "admin" })) });
   koy("../../src/server/db", { getDb: sahteDb, schema: new Proxy({}, { get: () => new Proxy({}, { get: (_, k) => ({ sutun: String(k) }) }) }) });
   koy("../../src/server/branches", { listBranches: oku("şubeler", () => SUBELER) });
   koy("../../src/server/branch-scope", { selectedBranchRow: oku("seçili şube", () => veri.secili ?? null) });
@@ -105,6 +105,7 @@ export function ayarListeTaklitleri(): void {
     SAKLAMA_GUN: 90,
     ayMaliyeti: oku("ay maliyeti", () => yoksaHata(veri.asistan!.ay)),
     ayKirilimSatirlari: oku("kırılım", () => yoksaHata(veri.asistan!.satirlar)),
+    sesAyToplami: oku("ses harcaması", () => yoksaHata(veri.asistan!.ses === undefined ? SES_AYI : veri.asistan!.ses)),
     gorusmeListesi: oku("görüşmeler", () => veri.liste ?? []),
     gorusme: oku("görüşme", () => veri.gorusme ?? null),
   });
@@ -156,7 +157,8 @@ const FATURA_KATEGORILERI: InvoiceCategoryItem[] = [
 
 const ORTAM_YOK = { apiAnahtari: false, ajanKimligi: false, webhookGizlisi: false, aracGizlisi: false, oturumAnahtari: false };
 const ORTAM_VAR = { apiAnahtari: true, ajanKimligi: true, webhookGizlisi: true, aracGizlisi: true, oturumAnahtari: true };
-const AYAR = { enabled: false, deneme: true, denemeSubesi: null, roller: ["admin"], gunlukSinir: 10, mikrofon: false, binKrediUsd: null, isletmeAdi: "" };
+const AYAR = { enabled: false, deneme: true, denemeSubesi: null, roller: ["admin"], gunlukSinir: 10, mikrofon: false, binKrediUsd: null, aylikTavanUsd: 100, isletmeAdi: "" };
+const SES_AYI = { usd: 1.25, kredi: 0, usdsuzSn: 0, kredisizSn: 0, kayitsiz: 0, kopruUsd: 0.1 };
 const kirilim = (gun: string, kisi: string | null, kanal: string | null, gorusme: number, kredi: number, x: object = {}) => ({ gun, kisi, kanal, gorusme, kredi, usd: 0, usdsuz: gorusme, ...x });
 const KIRILIM = [kirilim("2026-11-24", "Person One", "sesli", 1, 1), kirilim("2026-11-24", YAZILAN.kisi, "yazili", 9, 3449), kirilim("2026-11-02", null, null, 2, 1250.4)];
 
@@ -380,7 +382,7 @@ export async function ayarParcalari(): Promise<Record<string, Parca>> {
     out[ad] = { bilesen: bilesen as FunctionComponent<never>, props: () => props };
   };
   const subeler = SUBELER.map(({ id, name }) => ({ id, name }));
-  const form = (x: object = {}) => ({ initial: { ...AYAR, ...x }, subeler }) as unknown as ComponentProps<typeof AsistanSettingsForm>;
+  const form = (x: object = {}) => ({ initial: { ...AYAR, ...x }, subeler, tavan: { enAz: 1, enCok: 1000, degisir: true } }) as unknown as ComponentProps<typeof AsistanSettingsForm>;
   koyParca("asistan formu", AsistanSettingsForm, form());
   koyParca("asistan formu, açık", AsistanSettingsForm, form({ enabled: true, deneme: false, roller: ["admin", "manager"], binKrediUsd: 1250.5, gunlukSinir: 25, mikrofon: true, isletmeAdi: "Example Ltd" }));
   koyParca("asistan formu, küçük oran", AsistanSettingsForm, form({ binKrediUsd: 0.2215, denemeSubesi: "north" }));

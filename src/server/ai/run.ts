@@ -103,10 +103,10 @@ export const MATCH_REQUEST = { model: AI_MATCH_MODEL, effort: MATCH_EFFORT, maxT
 
 /**
  * ai_calls.feature: okumalar, vardiya taslağı, "eslestirme" (Paraşüt'te ürün → hammadde önerisi), "asistan" (panel
- * asistanı, src/server/ai/assistant), "tarama" (belge taramada köşe ipucu, src/lib/photo-read/scan-hint.ts) ve "kalem"
+ * asistanı, src/server/ai/assistant), "asistan_ses" (sesli asistandan ona gelen soru; kendi sınırı), "tarama" (belge taramada köşe ipucu, src/lib/photo-read/scan-hint.ts) ve "kalem"
  * (fatura kalemine öneri, src/lib/invoice-line-ai.ts); son dördü okuma sınırına sayılmaz, kendi günlük sınırları var
  */
-export type AiFeature = "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem" | "ozet";
+export type AiFeature = "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "asistan_ses" | "tarama" | "kalem" | "ozet";
 export type AiErrorCode =
   | "nokey"
   | "off"

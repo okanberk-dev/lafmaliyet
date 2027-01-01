@@ -429,6 +429,14 @@ görende metinler, kartlar ve ses aynı. Kalanlar:
 2. **Sahip adımı:** sesli konuşmanın sesi ve dökümü de İngilizce olsun diye Ayarlar › Asistan'daki "Sesli asistanı kur / güncelle"
    düğmesine bir kez basılır (0.215.0; ayrı ortam değişkeni yok). O zamana kadar ajandan yalnız yanıtını İngilizce vermesi istenir.
 
+**Sesli asistan iş yapar (1 Ocak 2027, `sesli-asistan-her-is`, 0.216.0, göç 0169 yalnız ekleme).** Kural ve sınırlar: docs/ASISTAN-SES.md ›
+Sesle iş yapma. Kalanlar:
+
+1. **Sahip adımı:** yayından sonra Ayarlar › Asistan'da "Sesli asistanı güncelle". Basılana kadar sesli asistan eskisi gibi yalnız okur.
+2. **Canlı ajanla deneme:** gerçek telefonda ve bilgisayarda Türkçe ve İngilizce konuşma. Ölçülecekler: dökümün gecikmesi, kart açıkken ajanın
+   susması, sözün bitişinden karta geçen süre (Ayarlar › Asistan görüşmeleri › İş süresi).
+3. **Kapsam dışı bırakılan:** sürekli dinleme, telefon arka plandayken görüşme, müdüre sesli sekme, ince ayar (P5).
+
 **Birleşti (25 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
 yalnız ekleme).** Kasa uyguladığı belgeleri `uygulananlar`'dan okur, ne değiştiğini `gecis` ile bildirir; panel belgeleri gerçek
 stok yapar, sayımların beklenen miktarını düzeltir, uygulanmamış deneme sayımlarını kasaya döndürür. Bağlantı yanıtı seviyeyi

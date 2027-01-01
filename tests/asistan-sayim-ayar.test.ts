@@ -201,7 +201,7 @@ test("kaynak: müdür planda kendi şubesine daralır, kartı tutarsız; onay ve
   assert.equal((preview.match(/ctx\.role !== "manager"\);/g) ?? []).length, 3, "üç toplu vardiya kartı");
   // Uç: müdürün istemi ve araçları kurulumdan; fiş fotoğrafı yalnız yöneticide
   const service = code("src/server/ai/assistant/service.ts");
-  assert.match(service, /tools: manager \? MANAGER_TOOLS : ASSISTANT_TOOLS,/);
+  assert.match(service, /tools: manager \? MANAGER_TOOLS : ses \? ASSISTANT_TOOLS\.filter\(\(t\) => t\.name !== HAFIZA_TOOL\) : ASSISTANT_TOOLS,/);
   assert.match(service, /system: sistemIstemi\(manager \? "manager" : "admin"/);
   const handler = code("src/server/ai/assistant/handler.ts");
   assert.match(handler, /if \(parsed\.data\.photo && me\.role !== "admin"\) return json\(400,/);

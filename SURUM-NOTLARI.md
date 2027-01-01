@@ -4,6 +4,21 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.216.0 (1 Ocak 2027)
+
+- Sesli asistana artık iş de yaptırırsınız: "latte bitti", "kirayı bir hafta ertele", "ayranı altmış yap" deyin, kart ekrana gelir. Küçük işi hemen yapar, para yazmayan işi bir kez, fiyat, ödeme, kasa ve stok işini iki kez sorar.
+- Onayı düğmeye yeniden basıp "evet" diyerek ya da karta dokunarak verirsiniz. Tutar ya da fiyat yazan işin son onayı her zaman ekrandadır (hatırlatıcıya yazdığınız tutar hariç); bitene kadar kart "Henüz yapılmadı" yazar.
+- "Evet" yalnız asistanın son sorduğu işe sayılır: araya başka bir şey söylediyseniz asistan soruyu yineler.
+- Asistanın yaptığı işin yanıtı bir dakikada gelmezse kart "Sonucu belirsiz" olur; yapılıp yapılmadığını karttaki düğmeyle denetlersiniz.
+- "Geri al" demek son yapılan küçük işi geri alır.
+- Deneme modu açıkken bütün şubeleri etkileyen işi (Tükendi, işletmenin fatura vadesi gibi) asistan bir kez sorar.
+- Sesli asistan ödeme ve kasadan çıkan paranın tutarını ve kime gittiğini söylemez, ekranda gösterir. Maaş, ücret ve vardiya işini sesle yapmaz.
+- Sesli asistanın kendi yapamadığı ya da birkaç adımlı işi yazılı asistan hazırlar; yanıtı ve kartı aynı ekranda görürsünüz.
+- Sesli görüşme başladığı şubeye bağlıdır; ekranda şubeyi değiştirirseniz açık kart düşer ve asistan yeniden başlatmanızı ister.
+- Bir dakika konuşulmazsa sesli görüşme kendiliğinden kapanır. Ayarlar › Asistan'da sesin aylık harcama sınırı vardır (100 dolar, yalnız asıl yönetici değiştirir): dolunca sesli görüşme ay sonuna kadar açılmaz, yazılı asistan çalışır.
+- Asistan görüşmeleri listesi sesle istenen işlerin ne kadar sürdüğünü ve görüşmenin tutarını da gösterir.
+- Bu işlerin çalışması için yayından sonra Ayarlar › Asistan'daki "Sesli asistanı güncelle" düğmesine bir kez basılır.
+
 ## 0.215.0 (1 Ocak 2027)
 
 - Sesli asistan artık panelden güncellenir: Ayarlar › Asistan'daki "Sesli asistanı güncelle" önce ne değişeceğini gösterir, siz onaylayınca yazar, yazdığını geri okuyup doğrular ve sonucu söyler. Yalnız asıl yönetici kullanır; yeni bir sürüm geldiğinde kartta "Güncelleme var" yazar.

@@ -10,6 +10,7 @@ import { KartReddi, option, question, QuestionError } from "@/lib/assistant/ask"
 import { gunlukKartMetin } from "@/lib/assistant/gunluk-kart-metin";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
+import { redMetin } from "@/lib/assistant/red-metin";
 import { featureInScope } from "@/lib/branch-features";
 import { ALL_BRANCHES, KARAOKE_ELSEWHERE, type BranchRow, type BranchScope } from "@/lib/branches";
 import {
@@ -70,7 +71,7 @@ import {
   type Yanit,
   type YanitIsi,
 } from "./gunluk-okuma";
-import { latestDay, NO_CHANGE, plainText, yazi } from "./onizleme-ortak";
+import { degisiklikYok, latestDay, NO_CHANGE, plainText, yazi } from "./onizleme-ortak";
 import { isletmeGeneliMi, paraKartiKapisi, physicalBranch, pickByName, secenekMetinleri } from "./resolve";
 import type { OpPreview, PreviewCtx } from "./types";
 
@@ -154,7 +155,7 @@ function yanitIsi(type: ChecklistItemType, input: OpInput<"kontrol_maddesi_yanit
   }
   if (!input.durum) throw new ToolInputError(`${ad} için durum (tamam ya da sorun) gerekli. Kullanıcı söylemediyse sor, varsayma.`);
   if (input.durum === "sorun" && !text) throw new KartReddi(yanit.sorunNotu(ad));
-  if (input.durum === "tamam" && text) throw new ToolInputError(`Tamam yanıtında not tutulmaz: aciklama verme; sorun varsa durum sorun olur.`);
+  if (input.durum === "tamam" && text) throw new KartReddi(yanit.tamamNotu(ad));
   return { op: input.durum === "tamam" ? "ok" : "issue", value: null, text };
 }
 
@@ -183,7 +184,7 @@ const answerItem: OpPreview<"kontrol_maddesi_yanitla", YanitArgs, z.output<typeo
     if (slotLocked(day, item.section, ctx.now)) throw new KartReddi(slotLockedText(item.section, dil));
     const yeni = yeniYanit(is, item);
     const [liste, ad, aralik] = [cleanName(v.name, 60), cleanName(item.label, 120), rangeText(item, dil, TAM)];
-    if (ayni(once.yanit, yeni)) throw NO_CHANGE(`${liste} · ${ad} zaten böyle işaretli`);
+    if (ayni(once.yanit, yeni)) throw degisiklikYok(redMetin(dil).isaretliZaten(liste, ad), dil);
     const goster = (y: Yanit): string =>
       y.value !== null ? (y.status === "issue" ? yanit.aralikDisi(valueText(item, y.value, dil, TAM)) : valueText(item, y.value, dil, TAM)) : y.textValue !== null ? cleanName(y.textValue, 300) : y.status === "issue" ? yanit.sorun : yanit.tamam;
     // Sorun kaydı silinmez (HACCP): ilk yanıtı sorun olan madde "yanıtlanmamış"a dönemez
@@ -339,6 +340,8 @@ const checklistEdit: OpPreview<"kontrol_listesi_duzenle", z.output<typeof listeA
       args: { id: t.id, ...yeni },
       before: zListeKaydi.parse(t),
       branch: listeSubesi(yeni.branchId),
+      // Listenin eski şubesi
+      kayitSubesi: listeSubesi(eski.branchId),
     };
   },
   stale: async (args, before, dil = "tr") => (ayni(await listeOku(args.id), before) ? null : gunlukKartMetin(dil).liste.degisti),
@@ -368,6 +371,7 @@ const checklistActive: OpPreview<"kontrol_listesi_etkinlik", z.output<typeof etk
         warnings: [input.etkin ? liste.acUyari : liste.kapatUyari],
       },
       args: { id: t.id, etkin: input.etkin },
+      soz: { tur: input.etkin ? "evet" : "hayir" },
       before: zListeKaydi.parse(t),
       branch: listeSubesi(t.branchId),
     };
@@ -716,8 +720,8 @@ const reminderSave: OpPreview<"hatirlaticim_kaydet", z.output<typeof hatirlatici
       repeat: input.tekrar ? TEKRAR[input.tekrar] : (eski?.repeat ?? ("none" as const)),
       sound: input.ses ?? eski?.sound ?? ("tek" as const),
     };
-    if (eski?.active && ayni(zYazi.parse(eski), zYazi.parse(yeni))) throw NO_CHANGE("Hatırlatıcı zaten böyle");
-    if (!eski && rows.some((r) => ayniHatirlatici(r, yeni))) throw NO_CHANGE("Aynı başlık ve günle açık bir hatırlatıcısı zaten var");
+    if (eski?.active && ayni(zYazi.parse(eski), zYazi.parse(yeni))) throw degisiklikYok(redMetin(dil).hatirlaticiZaten, dil);
+    if (!eski && rows.some((r) => ayniHatirlatici(r, yeni))) throw degisiklikYok(redMetin(dil).hatirlaticiVar, dil);
     if (!eski && rows.filter((r) => r.active).length >= MAX_ACTIVE) throw new KartReddi(cozHata(hatirlaticiSiniri(true, MAX_ACTIVE), dil));
     // Gün ya da tekrar değişince serinin günü de değişir (eylem: src/server/actions/user-reminders.ts); satır gününü de yazar
     const kaydedilen = { ...yeni, anchorDate: eski && eski.dueDate === dueDate && eski.repeat === yeni.repeat ? eski.anchorDate : dueDate };

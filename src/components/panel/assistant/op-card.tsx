@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, type Ref } from "react";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
 import { Notice, type NoticeTone } from "@/components/ui/notice";
+import type { Kumanda } from "@/lib/asistan-ses/is-oturumu";
 import { kartMetin } from "@/lib/assistant/kart-metin";
 import { moneyLines, signedPara, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
@@ -54,7 +55,16 @@ const IKINCIL_DUGME = `${DUGME} bg-panel font-medium text-ink ring-1 ring-line-s
 /** Sonucun uyarı tonu (Notice): yapıldı iyi, yapılamadı kötü, belirsiz dikkat, öteki durumlar bilgi */
 const TONE: Partial<Record<OpStatus, NoticeTone>> = { done: "good", failed: "bad", unknown: "warn" };
 
-export function OpCardView({ state, onChange }: { state: OpCardState; onChange: (next: OpCardState) => void }) {
+interface OpCardProps {
+  state: OpCardState;
+  onChange: (next: OpCardState) => void;
+  /** Sesli görüşmede: kartın düğmeleri sözle de basılabilsin diye her çizimden sonra güncel hâli; kart kalkınca null */
+  kumanda?: (id: string, k: Kumanda | null) => void;
+  /** Kart beklerken düğmelerin üstündeki cümle (sesle nasıl onaylanacağı) */
+  ipucu?: (ikinci: boolean) => string;
+}
+
+export function OpCardView({ state, onChange, kumanda, ipucu }: OpCardProps) {
   const { card, status } = state;
   const dil = useDil();
   const m = useMetin(kartMetin);
@@ -65,6 +75,22 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   const k = useKartOnay(state, onChange);
   const { busy, ikinci, expired, canUndo } = k;
   const soruId = useId();
+
+  useEffect(() => {
+    kumanda?.(card.id, {
+      state: expired ? { ...state, status: "expired" } : state,
+      busy: busy !== null,
+      ikinci: ikinci !== null,
+      kesinHazir: k.kesinHazir,
+      canUndo,
+      onayla: () => k.onayla("ses"),
+      kesinYap: () => k.kesinYap("ses"),
+      geri: k.geri,
+      vazgec: k.vazgec,
+      geriAl: k.geriAl,
+    });
+  });
+  useEffect(() => () => kumanda?.(card.id, null), [kumanda, card.id]);
 
   const pending = status === "pending" && !expired;
   const shownStatus = expired ? "expired" : status;
@@ -188,6 +214,8 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
           <LoaderCircle className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> {m.kart.yapiliyor}
         </p>
       ) : null}
+
+      {pending && ipucu ? <p data-kart-onay className="mt-3 text-[13px] leading-5 font-medium text-pretty text-ink max-sm:text-[14px]">{ipucu(ikinci !== null)}</p> : null}
 
       {ikinci ? (
         // İkinci soru (docs/ASISTAN-ISLEMLER.md § 1.3a): Kesin yap, Onayla'nın yerinde değil soldadır; ilk 2 sn kapalıdır
