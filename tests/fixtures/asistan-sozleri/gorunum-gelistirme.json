@@ -1,0 +1,145 @@
+{
+  "tr": {
+    "marinaGor": {
+      "sor": [
+        "marina'nın cirosunu göster",
+        "marina'nın satışlarını göster",
+        "marina'yı göster ve ciroyu söyle",
+        "marina'yı gösterme",
+        "marina'yı gösterme, tuzla'da kalsın",
+        "marina'yı aç",
+        "marina'yı kapat",
+        "marina'ya bak",
+        "marina'ya ekle",
+        "marina'ya al",
+        "marina'ya 20 koli süt al",
+        "marina'yı geç",
+        "marina'yı geç şimdilik",
+        "marina'ya geçme",
+        "marina'ya geçsem mi",
+        "marina'ya geçelim mi",
+        "marina'ya geçince söyle",
+        "marina'ya geçmek istemiyorum",
+        "marina'ya geçti mi",
+        "marina'ya geç kaldım",
+        "marina'da bugün ne sattık",
+        "marina'dan çık",
+        "marina'yı ali'ye göster",
+        "ali marina'yı göster dedi",
+        "marina'yı nasıl gösteririm",
+        "marina'yı göster diye yazmışsın",
+        "marina ve tuzla'yı göster",
+        "marina'yı tuzla ile yan yana göster",
+        "marina hariç hepsini göster",
+        "marina'yı göstermeden önce kasayı kapat",
+        "marina",
+        "marina şubesi",
+        "marina şubesinin giderlerini göster",
+        "marina'nın personelini tuzla'ya geçir",
+        "bu faturayı marina'ya geçir",
+        "harcamayı marina'ya al",
+        "şubeyi marina yap",
+        "bir şube göster",
+        "öbür şubeye geç",
+        "marina'yı yarın göster"
+      ],
+      "hemen": [
+        "marina'yı göster",
+        "Marina'yı göster.",
+        "marinayı göster",
+        "marina'ya geç",
+        "marinaya geç lütfen",
+        "marina şubesini göster",
+        "marina şubesine geç",
+        "marina'yı seç",
+        "marina'ya geçelim",
+        "panelde marina'yı göster",
+        "marina'yı gösterir misin",
+        "paneli marina'ya geçir",
+        "tekrar marina'ya dön"
+      ]
+    },
+    "tuzlaGor": {
+      "sor": [
+        "tuzla'nın stoğunu göster",
+        "tuzla'yı say",
+        "tuzla'ya dönünce ararım",
+        "tuzla mı marina mı göstereyim",
+        "tuzla'ya geçiyor muyuz",
+        "tuzla'yı da göster",
+        "tuzla'nın kasasını kapat, sonra göster"
+      ],
+      "hemen": [
+        "tuzla'ya dön",
+        "hadi tuzla'ya geç",
+        "tuzla şubesini seç",
+        "tuzla görünümüne geç"
+      ]
+    },
+    "tumuGor": {
+      "sor": [
+        "hepsini göster",
+        "tümünü göster",
+        "tümünü sil",
+        "bütün şubelerin cirosunu göster",
+        "bütün şubelerde latte kapansın",
+        "bütün şubelere latte ekle",
+        "bütün şubelere duyuru geç",
+        "bütün şubeleri karşılaştır",
+        "bütün şubeleri gösterme",
+        "tüm şubeler kaç lira sattı",
+        "tüm şubelere geçmesin",
+        "bütün şubeler açık mı",
+        "bütün şubeleri kapat",
+        "marina hariç bütün şubeleri göster",
+        "bütün şubelere geçsek mi",
+        "bütün faturaları göster"
+      ],
+      "hemen": [
+        "bütün şubelere geç",
+        "bütün şubeleri göster",
+        "tüm şubeleri göster",
+        "tüm şubelere geç lütfen",
+        "tümüne geç",
+        "bütün şubeleri seç"
+      ]
+    }
+  },
+  "en": {
+    "marinaGor": {
+      "sor": [
+        "show marina sales",
+        "show me marina's revenue",
+        "don't show marina",
+        "open marina",
+        "close marina",
+        "should i switch to marina",
+        "did you switch to marina",
+        "move the invoice to marina",
+        "show marina and tuzla",
+        "switch to marina after closing the till",
+        "what is marina"
+      ],
+      "hemen": [
+        "show marina",
+        "switch to marina",
+        "please switch to the marina branch",
+        "can you show me marina",
+        "go to marina"
+      ]
+    },
+    "tumuGor": {
+      "sor": [
+        "show sales for all branches",
+        "compare all branches",
+        "show all",
+        "don't show all branches",
+        "close latte in all branches"
+      ],
+      "hemen": [
+        "show all branches",
+        "switch to all branches"
+      ]
+    }
+  }
+}

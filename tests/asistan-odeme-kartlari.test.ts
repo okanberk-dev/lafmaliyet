@@ -12,7 +12,7 @@ import { before, test } from "node:test";
 
 import { odemeKartMetin } from "../src/lib/assistant/odeme-kart-metin";
 import { OP_META, opAllowed } from "../src/lib/assistant/op-contract";
-import { ARAC_ADLARI, IslemHatasi, islemeCevir, OP_GRUPLARI, OP_INPUTS, OP_NAMES, OP_SPECS, type OpName, PLAN_SPEC, tekArac } from "../src/lib/assistant/op-specs";
+import { ARAC_ADLARI, IslemHatasi, islemeCevir, OP_GRUPLARI, OP_INPUTS, OP_NAMES, OP_SPECS, type OpName, PLAN_INPUT, PLAN_KAYDI, PLAN_SPEC, tekArac } from "../src/lib/assistant/op-specs";
 import { CARD_ONLY_LINE_TEXT, type OpCard } from "../src/lib/assistant/ops";
 import { elleGeriYolu, planClash, stepKeys } from "../src/lib/assistant/plan-card";
 import { CIKTI_PARA_SINIFI } from "../src/lib/cikti-para";
@@ -72,7 +72,7 @@ test("katalog: on kart listenin sonunda, hepsi yalnız yöneticide; ses kanalın
 });
 
 test("gruplu araç: `is` karta çevrilir; öteki alanlar kartın kendi girdisidir; kartın bilmediği alan yok sayılmaz, hata olur", () => {
-  assert.deepEqual(ARAC_ADLARI.slice(-23), ["hatirlatici_duzenle", "hatirlatici_islemi", "sabit_giderden_hatirlatici", "fatura_islemi", "kasa_satiri_islemi", "tedarikci_borcu_ekle", "faturasiz_alim_odendi", "faturasiz_alim_islemi", "urun_islemi", "urun_ac", "hammadde_islemi", "hammadde_ac", "fiyat_onerisi_islemi", "parasut_hammadde_degil", "nakit_plani_islemi", "ay_islemi", "giderler_islemi", "kasa_epostasini_yeniden_gonder", "bulgu_islemi", "kontrol_maddesi_yanitla", "kontrol_listesi_islemi", "karaoke_islemi", "hatirlaticim_islemi"]);
+  assert.deepEqual(ARAC_ADLARI.slice(-25), ["hatirlatici_duzenle", "hatirlatici_islemi", "sabit_giderden_hatirlatici", "fatura_islemi", "kasa_satiri_islemi", "tedarikci_borcu_ekle", "faturasiz_alim_odendi", "faturasiz_alim_islemi", "urun_islemi", "urun_ac", "hammadde_islemi", "hammadde_ac", "fiyat_onerisi_islemi", "parasut_hammadde_degil", "nakit_plani_islemi", "ay_islemi", "giderler_islemi", "kasa_epostasini_yeniden_gonder", "bulgu_islemi", "kontrol_maddesi_yanitla", "kontrol_listesi_islemi", "karaoke_islemi", "hatirlaticim_islemi", "sube_gorunumu", "site_satislarini_yenile"]);
   // Her kart ya kendi adıyla araçtır ya tek bir grupta; grubun alanları kartlarının alanlarının birleşimidir
   for (const n of OP_NAMES) {
     const gruplar = Object.entries(OP_GRUPLARI).filter(([, g]) => (Object.values(g.isler) as string[]).includes(n));
@@ -117,9 +117,9 @@ test("girdi şemaları: kimlik, silme, boşaltma, şube değiştirme ve kapatma 
   assert.equal(ok("kasadan_alim_listeden_cikar", { gun: "2026-12-04", geriAl: true }), false);
 });
 
-test("araç listesi: 76 araç, bayt tavanı; strict kümesi değişmedi; müdürde yalnız kendi işleri", () => {
+test("araç listesi: 78 araç, bayt tavanı; strict kümesi değişmedi; müdürde yalnız kendi işleri", () => {
   const p = liste();
-  assert.equal(p.length, 76);
+  assert.equal(p.length, 78);
   // Her soruda modele giden liste: büyütmek bilerek yapılır (docs/ASISTAN-ISLEMLER.md § 1.22)
   assert.ok(bayt(p) <= 95_000, `${bayt(p)} bayt`);
   assert.deepEqual(
@@ -141,11 +141,20 @@ test("araç listesi: 76 araç, bayt tavanı; strict kümesi değişmedi; müdür
   assert.deepEqual(mudurIslem.filter((n) => (KARTLAR as readonly string[]).includes(n) || Object.hasOwn(OP_GRUPLARI, n)), mudurun);
 });
 
+test("çok adımlı plana girmeyen iş: şube görünümü; adı ne modelin gördüğü ne saklanan planda geçer", () => {
+  const plan = (islem: string) => ({ adimlar: [{ islem, girdi: "{}" }, { islem: "hatirlatici_ekle", girdi: "{}" }] });
+  for (const sema of [PLAN_INPUT, PLAN_KAYDI]) {
+    assert.equal(sema.safeParse(plan("sube_gorunumu")).success, false);
+    assert.equal(sema.safeParse(plan("site_satislarini_yenile")).success, true);
+  }
+  assert.ok(ARAC_ADLARI.includes("sube_gorunumu"));
+});
+
 test("istem: yeni araçlar ve `is` değerleri kart cümlesinde; planın açıklaması adımın adını söyler", () => {
   const cumle = SYSTEM_PROMPT.split("\n").find((l) => l.startsWith("- Onay kartı hazırlayan işlem araçları:")) ?? "";
-  for (const n of ARAC_ADLARI.slice(-23)) assert.ok(cumle.includes(n), n);
+  for (const n of ARAC_ADLARI.slice(-25)) assert.ok(cumle.includes(n), n);
   for (const [ad, g] of Object.entries(OP_GRUPLARI)) assert.ok(cumle.includes(`is: ${Object.keys(g.isler).join(" | ")}`), ad);
-  assert.match(PLAN_SPEC.description, /personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt\) yalnız SON adım/);
+  assert.match(PLAN_SPEC.description, /personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt, site_satislarini_yenile\) yalnız SON adım/);
 });
 
 // ---------------------------------------------------------------- Kaynak: silen ve boşaltan yol yok

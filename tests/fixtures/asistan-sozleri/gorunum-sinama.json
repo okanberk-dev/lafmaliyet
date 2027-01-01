@@ -1,0 +1,126 @@
+{
+  "tr": {
+    "marinaGor": {
+      "sor": [
+        "marina'nın kasasını göster",
+        "marina'daki eksikleri göster",
+        "marina'nın personeli kim",
+        "marina'yı göstermeni istemedim",
+        "marina'yı göster, olmadı tuzla'yı",
+        "marina'yı listeden çıkar",
+        "marina'yı düzenle",
+        "marina'yı pasif yap",
+        "marina'yı sil",
+        "marina'ya gönder",
+        "marina'ya yaz",
+        "marina'ya geçen ayın kirasını yaz",
+        "marina'ya geçilsin mi",
+        "marina'ya geçmiştik",
+        "marina'ya geçemiyorum",
+        "marina'ya geç mi geldi mal",
+        "marina'ya ne zaman geçeriz",
+        "marina'yı müdüre göster",
+        "marina'yı seçme",
+        "marina'yı seçersen ne olur",
+        "marina'yı seçili bırakma",
+        "marina'ya geç ve latteyi kapat",
+        "marina'yı ekranda göremiyorum",
+        "marina gösterilsin mi",
+        "sanırım marina'yı göster",
+        "belki marina'ya geç",
+        "marina'nın hatırlatıcısını göster",
+        "latteyi marina'da kapat",
+        "marina'dan tuzla'ya geç",
+        "gideri marina'ya geçir",
+        "stoğu marina'ya çek",
+        "marina'yı unut",
+        "marina'ya geçmeden rapor ver"
+      ],
+      "hemen": [
+        "marina şubesini seç",
+        "lütfen marina'yı göster",
+        "şimdi marina'ya geç",
+        "marina'ya geçer misin",
+        "ekranda marina'yı göster",
+        "bana marina'yı göster",
+        "marina görünümünü göster",
+        "görünümü marina'ya al",
+        "marina'ya geçmek istiyorum"
+      ]
+    },
+    "tuzlaGor": {
+      "sor": [
+        "tuzla'nın vardiyasını göster",
+        "tuzla'da kal",
+        "tuzla'yı tuzla diye yaz",
+        "tuzla'ya geçtiğimizde haber ver",
+        "tuzla'yı görmek istemiyorum",
+        "tuzla'ya dönmedik"
+      ],
+      "hemen": [
+        "tuzla'yı göster",
+        "tuzlaya geç",
+        "tekrar tuzla'yı göster",
+        "tuzla'ya geri dön"
+      ]
+    },
+    "tumuGor": {
+      "sor": [
+        "bütün şubelerin stoğunu göster",
+        "tüm şubelerdeki eksikleri göster",
+        "tüm şubeleri tek tek göster",
+        "bütün şubelere fiyatı geçir",
+        "bütün şubelere dağıt",
+        "bütün şubeleri gösterdin mi",
+        "tüm şubeleri sil",
+        "tümünü seç",
+        "tümünü kapat",
+        "hepsine geç",
+        "tuzla dışındaki bütün şubelere geç",
+        "tüm şubeler için hatırlatıcı ekle",
+        "tüm ürünleri göster"
+      ],
+      "hemen": [
+        "tüm şubeleri seç",
+        "bütün şubeleri gösterir misin",
+        "panelde bütün şubeleri göster",
+        "bütün şubelere dön",
+        "tüm şubelere geçelim"
+      ]
+    }
+  },
+  "en": {
+    "marinaGor": {
+      "sor": [
+        "show marina reminders",
+        "marina is late",
+        "never switch to marina",
+        "switch marina off",
+        "show marina to ali",
+        "send it to marina",
+        "maybe show marina",
+        "how do i switch to marina",
+        "switch the reminder to marina"
+      ],
+      "hemen": [
+        "show the marina branch",
+        "please show marina",
+        "could you switch to marina",
+        "switch the view to marina"
+      ]
+    },
+    "tumuGor": {
+      "sor": [
+        "show stock for all branches",
+        "are all branches open",
+        "add it to all branches",
+        "switch all branches off"
+      ],
+      "hemen": [
+        "please show all branches",
+        "go to all branches",
+        "switch the view to all branches"
+      ]
+    }
+  }
+}

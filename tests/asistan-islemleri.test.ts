@@ -141,6 +141,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     // Faturası beklenen kasadan alım (T24): yazılan gideri silen undoCashOutInvoiceExpense ve dropCashOutInvoiceExpense yok
     "cash-out-invoices": ["dismissCashOutInvoices", "writeCashOutInvoiceExpense"],
     "cash-outs": ["saveCashOut"],
+    // Panelin şube görünümü (§ 2.9): seçicinin eylemi; şubenin kendisini değiştiren hiçbir eylem yok
+    branches: ["chooseBranchScope"],
     // Nakit planı, ay kaydı, gider ve kasa e-postası (T25 2. bölüm); kaydı silen deleteFixedExpense ve deleteInvestment yok
     "cash-plan": ["saveCashBalance", "saveCashPlanExcluded"],
     "cash-report": ["resendCashReportEmail"],
@@ -170,6 +172,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     // Ay bazlı ayar (AS1-6): Ayarlar'ın kaydı tek alanla ve kendi Geri al'ı
     settings: ["restoreSettingChanges", "saveSettings"],
     // Sayım satırı (AS1-6): ekranın kaydı tek kalemle
+    // "Siteden yenile"nin eylemi (§ 2.9)
+    "site-sales": ["refreshSiteSales"],
     stock: ["saveStockCounts"],
     "stock-estimate": ["saveStockThreshold"],
     "stok-girisi": ["addStockEntries"],
@@ -578,10 +582,12 @@ test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sor
   assert.doesNotMatch(steps, /henüz panelde yok|sonraki adım/);
 });
 
-test("katalog belgesi: depoda, uygulanan araçlar 'uygula', eklenmeyenler 'henüz yok'", () => {
+test("katalog belgesi: her kart belgede; her satırın durumu var ya da yapılmayacak, bekleyen kart kalmadı", () => {
   const doc = read("docs/ASISTAN-ISLEMLER.md");
   for (const n of OP_NAMES) assert.ok(doc.includes(n), n);
-  assert.match(doc, /henüz yok/);
+  const satirlar = [...doc.matchAll(/^\| `([a-z_]+)` \(([^)|]*)\) \|/gm)];
+  assert.ok(satirlar.length > OP_NAMES.length, String(satirlar.length));
+  for (const [, ad, durum] of satirlar) assert.match(durum, OP_NAMES.includes(ad as never) ? /^\*\*var\*\*/ : /^yapılmayacak: /, ad);
   assert.match(doc, /assistant_ops/);
 });
 

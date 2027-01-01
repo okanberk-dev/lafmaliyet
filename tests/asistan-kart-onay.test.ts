@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
+import { BRANCH_LEAVE } from "../src/components/ui/leave-guard";
 import { kartMetin } from "../src/lib/assistant/kart-metin";
 import { OP_IKINCI_EN_COK_MS, OP_KESIN_BEKLE_MS, type OpCard, type OpCardState, type OpOutcome } from "../src/lib/assistant/ops";
 import { sonucMetin } from "../src/lib/assistant/sonuc-metin";
@@ -71,6 +72,27 @@ describe("onay kartının ekranı", () => {
     yanit = async () => yapildi();
   });
 
+  /** Sayfadaki form: kaydedilmemiş değişiklik varsa şube geçişini iptal eder (useLeaveGuard), yoksa geçirir */
+  const formla = async (kirli: boolean, olay: () => Promise<void>) => {
+    const adresler: string[] = [];
+    const w = window as unknown as Record<string, unknown>;
+    Object.assign(w, {
+      location: { pathname: "/panel/stok-sayimi", search: "?ay=2026-12" },
+      dispatchEvent: (e: CustomEvent<string>) => {
+        assert.deepEqual([e.type, e.cancelable], [BRANCH_LEAVE, true]);
+        adresler.push(e.detail);
+        return !kirli;
+      },
+    });
+    try {
+      await olay();
+    } finally {
+      delete w.location;
+      delete w.dispatchEvent;
+    }
+    return adresler;
+  };
+
   /** Kart kendi durumunu tutan bir kapta: sohbetin patchCard'ı gibi */
   const ac = (state: OpCardState) => {
     const gecmis: OpCardState[] = [];
@@ -121,6 +143,34 @@ describe("onay kartının ekranı", () => {
     assert.deepEqual(cagrilar, []);
     assert.deepEqual(g.adlar(), ["Vazgeç", "Onayla"]);
     g.s.kaldir();
+  });
+
+  test("şube görünümü kartı: kaydedilmemiş form önce sorulur; form geçişi durdurursa hiçbir şey çağrılmaz, kart bekler", async () => {
+    const gorunum = { once: "tuzla", sonra: "marina" };
+    const card = kart({ sinif: "hemen", tool: "sube_gorunumu", gorunum });
+    const gelen: OpCardState[] = [];
+    assert.deepEqual(await formla(true, async () => void (await kendiligindenUygula(card, (x) => void gelen.push(x), "tr"))), ["/panel/stok-sayimi?ay=2026-12&sube=marina"], "şube seçicisinin adresi");
+    assert.deepEqual([cagrilar, gelen.map((x) => [x.status, x.message])], [[], [["pending", m.kaydedilmemis]]]);
+
+    const g = ac(gelen[0]);
+    assert.deepEqual(await formla(true, () => g.bas("Onayla")), ["/panel/stok-sayimi?ay=2026-12&sube=marina"]);
+    assert.deepEqual([cagrilar, g.hal()?.status, g.hal()?.message], [[], "pending", m.kaydedilmemis]);
+    assert.equal((await formla(false, () => g.bas("Onayla"))).length, 1);
+    assert.deepEqual([cagrilar.length, g.hal()?.status], [1, "done"]);
+
+    // Geri al da görünümü değiştirir: önceki şubeyle sorulur, form durdurursa kart yapılmış kalır
+    assert.deepEqual(await formla(true, () => g.bas("Geri al")), ["/panel/stok-sayimi?ay=2026-12&sube=tuzla"]);
+    assert.deepEqual([cagrilar.length, g.hal()?.status, g.hal()?.message], [1, "done", m.kaydedilmemis]);
+    assert.deepEqual(g.adlar().filter((a) => a.startsWith("Geri al")).length, 1, "yeniden denenebilir");
+    g.s.kaldir();
+
+    // Görünüm değiştirmeyen kart ve Vazgeç formu hiç sormaz
+    assert.deepEqual(await formla(true, async () => void (await kendiligindenUygula(kart({ sinif: "hemen" }), () => {}, "tr"))), []);
+    const v = ac({ card: kart({ sinif: "birKez", tool: "sube_gorunumu", gorunum }), status: "pending" });
+    yanit = async () => ({ status: "cancelled", message: "Vazgeçildi.", undoUntil: null });
+    assert.deepEqual(await formla(true, () => v.bas("Vazgeç")), []);
+    assert.equal(v.hal()?.status, "cancelled");
+    v.s.kaldir();
   });
 
   test("hemen kart: sunucu sorulmalı derse kart Onayla'yla kalır; yanıt gelmezse belirsizdir ve yinelenmez", async () => {

@@ -147,7 +147,7 @@ test("plan: aynı kişinin ücreti ve son ayı, aynı ürünün iki reçete öne
   assert.equal(planClash([{ name: "recete_degisikligi_oner", args: { productId: 3 } }, { name: "recete_degisikligi_oner", args: { productId: 3 } }])?.key, "recete-oneri:3");
   assert.equal(planClash([{ name: "personel_ise_giris", args: { name: "Ali" } }, { name: "personel_ise_giris", args: { name: "Ali" } }]), null);
   assert.equal(OP_META.personel_ise_giris.undo, "ekran");
-  assert.match(PLAN_SPEC.description, /tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt\) yalnız SON adım/);
+  assert.match(PLAN_SPEC.description, /tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt, site_satislarini_yenile\) yalnız SON adım/);
   assert.match(readsWarning("recete_degisikligi_oner", [0]), /^Birim maliyet ve kâr farkı hammaddelerin şimdiki fiyatıyla/);
 });
 
