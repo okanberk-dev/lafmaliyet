@@ -402,7 +402,9 @@ describe("işletme geneli kayıtlar: şube seçiliyken yalnız not (IZ-ORTAK)", 
     // Sayım uyarısı: şubenin kaydı sayılır; ayrıntısı şubeyi söylemeyen şubesiz eski kayıt şubenin uyarısında değil
     const { monthLabel } = await import("../src/lib/format");
     const { shiftMonth } = await import("../src/lib/calc/engine");
-    const prev = shiftMonth(new Date().toISOString().slice(0, 7), -1);
+    // Geç kayıt iş gününe bakar: ayın 1'inde 05.00'ten önce bir önceki ay daha bitmemiştir
+    const { businessDate } = await import("../src/lib/cash-report");
+    const prev = shiftMonth(businessDate().slice(0, 7), -1);
     const label = monthLabel(prev);
     await db.insert(s.activityLog).values([
       { userId: staff.id, userName: "Personel", action: "Stok sayımı", detail: `${label}: 3 kalem`, branchId: "marina" },

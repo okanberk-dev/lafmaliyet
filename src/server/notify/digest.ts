@@ -450,7 +450,9 @@ function belkilerle(alinan: Alinanlar, belki: Awaited<ReturnType<typeof belkiGid
   for (const b of belki) {
     for (const e of b.to) {
       if (!hepsi.has(e)) hepsi.set(e, new Map());
-      hepsi.get(e)!.set(b.kalem, { gun, an: b.an });
+      // Eski bir iletinin belirsizliği, adresin sonradan kesin aldığını geri almaz
+      const once = hepsi.get(e)!.get(b.kalem);
+      if (!once || once.an < b.an) hepsi.get(e)!.set(b.kalem, { gun, an: b.an });
     }
   }
   return hepsi;
@@ -855,7 +857,15 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
         }
       }
     }
-    for (const { to, g } of gidecek) {
+    // Ayrı bölümlerden gelip içeriği aynı çıkan iletiler tek gönderimdir: ayrı gitseler ikincisinin "belki" kaydı ilkininkini ezerdi
+    const tekil = new Map<string, { to: string[]; g: SendGroup }>();
+    for (const x of gidecek) {
+      const k = iletiAnahtari(x.g);
+      const once = tekil.get(k);
+      if (once) once.to.push(...x.to);
+      else tekil.set(k, { to: [...x.to], g: x.g });
+    }
+    for (const { to, g } of tekil.values()) {
       kutuEksigi(g.extras);
       ogrenilmedi(g);
       if (!g.news) {
@@ -920,7 +930,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const logRows = [
     ...[...planned.values()].filter((p) => p.ok === p.groups).map((p) => ({ key: p.key, subject: p.subject, recipients: [...new Set(p.to)].join(", "), ok: true, branchId: null as string | null })),
     // Kalemlerinin hiçbiri bitmemiş e-posta da gitti: "Son gönderimler" onu iletinin kendi satırıyla gösterir (kalemi bitirmez)
-    ...gidenler.filter((g) => !g.ids.some(bitti)).map((g) => ({ key: `ozet:${today}:${g.anahtar}`, subject: g.subject, recipients: g.to.join(", "), ok: true, branchId: g.branchId })),
+    // Anahtarda an var: aynı ileti sonraki çalışmada kalan adrese gidince o da kendi satırıyla görünür
+    ...gidenler.filter((g) => !g.ids.some(bitti)).map((g) => ({ key: `ozet:${today}:${g.anahtar}:${Date.now()}`, subject: g.subject, recipients: g.to.join(", "), ok: true, branchId: g.branchId })),
   ];
   // İletiler gitti; günlük birkaç saniyelik kapanmada bir kez daha denenir
   const gunlugeYaz = <T,>(is: () => Promise<T>) => birDaha(is, { sonAn: ctx.sendDeadlineAt ?? Date.now() + 10_000 });
