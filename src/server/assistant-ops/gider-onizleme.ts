@@ -284,10 +284,7 @@ const AY_NOTU_EN_COK = 1000;
 const ayNotuArgs = z.object({ month: zYm, branchId: z.string().min(1).max(24), note: z.string().min(1).max(AY_NOTU_EN_COK) });
 const ayNotuBefore = z.object({ note: z.string().nullable() });
 
-/**
- * Ayın notu. Dolu notun yerine yazılmaz, yenisi sonuna eklenir; kişi "yerine yaz" dediyse (`yerine`) değişir. İlk not sorulmaz;
- * dolu notu değiştiren kart bir kez sorar (`durum`)
- */
+/** Ayın notu. Dolu notun yerine yazılmaz, yenisi sonuna eklenir; kişi "yerine yaz" dediyse (`yerine`) değişir */
 const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<typeof ayNotuBefore>> = {
   args: ayNotuArgs,
   before: ayNotuBefore,
@@ -325,11 +322,6 @@ const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<type
       args: { month: input.ay, branchId: sube.id, note },
       before: { note: once },
       branch: sube.id,
-      kayitSubesi: sube.id,
-      // Son on iki aydan eski ayda yıl da sözde geçmeli
-      adlar: [input.ay > shiftMonth(buAy(ctx), -12) ? ay.replace(/\s*\d{4}$/, "") : ay],
-      degerler: { metinler: [yeni], bilinenSayilar: [Number(input.ay.slice(0, 4))] },
-      durum: !!once,
     };
   },
   async stale(args, before, dil = "tr") {

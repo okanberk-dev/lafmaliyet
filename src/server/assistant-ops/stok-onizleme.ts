@@ -19,7 +19,7 @@ import { activeProductsUsing } from "@/server/data/ingredient-usage";
 import { getDb } from "@/server/db";
 import { switchDayOf } from "@/server/pos/tills";
 
-import { hammaddeBul, latestDay, NO_CHANGE, plainText, yazi, zYm } from "./onizleme-ortak";
+import { hammaddeBul, kapaliAy, latestDay, NO_CHANGE, plainText, yazi, zYm } from "./onizleme-ortak";
 import { physicalBranch, pickByName } from "./resolve";
 import { alimSatiri, bulgular, bulguOku, esikOku, tutarlilikSatiri, zBulgu, zEsik, type Bulgu } from "./stok-okuma";
 import type { OpPreview, PreviewCtx } from "./types";
@@ -121,6 +121,7 @@ const noPurchase: OpPreview<"alim_yok_isaretle", z.output<typeof alimArgs>, z.ou
       args: { month: input.ay, ingredientId: ing.id },
       before: { artti },
       branch: ALL_BRANCHES,
+      kapaliAy: (await kapaliAy(input.ay, dil)) !== null,
     };
   },
   async stale(args, before, dil = "tr") {

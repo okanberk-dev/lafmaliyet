@@ -83,6 +83,17 @@ const VADE_YAZ = [`\\| ${fiil("yap", "al", "cek", "ertele", "kaydir")}`, "\\| ol
 // dil-sabit: söz tanıma
 const VADE_SART = [`(?:${iyelik("vade")}|${fiil("ertele")}|due date)`];
 
+/**
+ * Maddenin yapıldığını bildiren söz. "tamam" yalnız adın ardında ("tamam, sonra yaparız" onaylamaktır); "tamam yap" yalnız "maddesini" ile
+ * ("tamam, yap" işi yaptırmaktır); "bitti" yok: malzeme de biter
+ */
+// dil-sabit: söz tanıma
+const YAPILDI = [
+  // dil-sabit: söz tanıma
+  "@ (?:maddesi(?:ni)? )?(?:tamam|yapildi|yaptim|yaptik|tamamlandi|tamamladim|tamamladik)", `@ (?:maddesi(?:ni)? )?(?:tamam|yapildi|tamamlandi)(?: olarak)? ${fiil("isaretle")}`, `@ (?:maddesini tamam|(?:maddesini )?(?:yapildi|tamamlandi|tamam olarak)) ${fiil("yap")}`,
+  "(?:the )?@ (?:is |has been )?(?:done|completed)", "mark (?:the )?@ (?:as )?(?:done|complete|completed)", "(?:i|we)(?: have|'ve)? (?:did|done|completed) (?:the )?@",
+];
+
 /** Ürünün bittiğini bildiren söz ya da kapatma emri. "yok" yalnız adın ardında: "kapat yok" vazgeçmedir */
 // dil-sabit: söz tanıma
 const KAPAT = [
@@ -114,11 +125,13 @@ const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
   faturasiz_alim_ertele: () => ({ eylem: ERTELE, ad: [...ALIM, ...ERTELE_AD] }),
   hatirlatici_ekle: () => ({ eylem: HATIRLAT, ad: GUN_TUTAR }),
   // dil-sabit: söz tanıma
+  hatirlaticim_kaydet: () => ({ eylem: HATIRLAT, ad: ["gunu", "gunune", "\\| s?[iu]n(?:d[ae]|[ae])", "icin", "bana", "\\{~10\\} \\|", "for", "the"] }),
+  // dil-sabit: söz tanıma
+  kontrol_maddesi_yanitla: () => ({ eylem: YAPILDI, ad: ["bugun(?:ku)?", "(?:kontrol )?listesi(?:nde(?:ki)?)", "on the checklist", "today'?s?"] }),
+  // dil-sabit: söz tanıma
   sabit_giderden_hatirlatici: () => ({ eylem: HATIRLAT, ad: [...GUN_TUTAR, "(?:sabit )?gider(?:i|ini|inin|inden|den)", "expense"] }),
   fatura_vadesi_ayarla: () => ({ eylem: VADE_YAZ, ad: [...FATURA, "\\| s?[iu]n[ae]", "the"], sart: VADE_SART }),
   faturasiz_alim_vadesi: () => ({ eylem: VADE_YAZ, ad: [...ALIM, "\\| s?[iu]n[ae]", "the"], sart: VADE_SART }),
-  // dil-sabit: söz tanıma
-  ay_notu: () => ({ eylem: [`(?:diye )?${fiil("yaz", "ekle", "kaydet")}`, `not ${fiil("al", "dus", "ekle", "yaz")}`, `not ${ET}`, "(?:add|write)(?: a)?"], ad: ["notu(?:na|nu)?", "nota", "ay(?:i|ina|inin|inin notuna)", "icin", "to", "for", "the", "note", "notes"], sart: ["(?:not|nota|notu(?:na|nu)?|notes?)"] }),
   hammadde_tahmini: ({ yon }) =>
     yon === undefined
       ? null

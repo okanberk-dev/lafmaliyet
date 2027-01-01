@@ -114,6 +114,25 @@ export function halEkli(ad: string, soz: string): boolean {
   });
 }
 
+/** Fiille biten ad sözde olumsuz mu ("Fırını aç" ← "fırını açma"); "aramayı" (arama işi) olumsuz değildir */
+export function olumsuzAd(ad: string, soz: string): boolean {
+  const w = sozcuklere(soz);
+  const son = sade(sozcukler(ad).at(-1) ?? "");
+  return adYerleri(ad, w).some(([, j]) => {
+    const s = sade(w[j - 1].yalin);
+    return s.startsWith(son) && /^m[ae]/.test(s.slice(son.length));
+  });
+}
+
+/** Adın sözdeki "-mayı / -meyi" hâli: "Tedarikçiyi ara" ← "tedarikçiyi aramayı hatırlat"; sözde öyle geçmiyorsa adın kendisi */
+export function mastarHali(ad: string, soz: string): string {
+  const a = sozcukler(ad);
+  const son = a.at(-1);
+  if (!son) return ad;
+  const hal = [`${son}mayi`, `${son}meyi`].map((x) => [...a.slice(0, -1), x].join(" ")).find((x) => aynenYerleri(x, sozcuklere(soz)).length);
+  return hal ?? ad;
+}
+
 /** Sözcük, adın bir sözcüğü mü (ek almış olabilir) */
 export const sozcukUyar = (soz: string, ad: string): boolean => sonSozcukUyar(soz, ad, true);
 

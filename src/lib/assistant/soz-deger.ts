@@ -303,6 +303,61 @@ function yazilmisGunler(metin: string, bugun: string): { gunler: GunSozu[]; kala
   return { gunler, kalan };
 }
 
+// ---------------------------------------------------------------- Günün saati
+
+// dil-sabit: söz tanıma
+const SAAT_SOZU: readonly string[] = ["on\\s?iki", "on\\s?bir", "bir", "iki", "uc", "dort", "bes", "alti", "yedi", "sekiz", "dokuz", "on"];
+// dil-sabit: söz tanıma
+const SAAT_SAYISI: Readonly<Record<string, number>> = { oniki: 12, onbir: 11, bir: 1, iki: 2, uc: 3, dort: 4, bes: 5, alti: 6, yedi: 7, sekiz: 8, dokuz: 9, on: 10 };
+/** Günün bölümü: o bölümde okunan saatler; öğleden sonrakiler 12 saatlik de söylenir ("akşam 8") */
+// dil-sabit: söz tanıma
+const BOLUM: Readonly<Record<string, readonly [number, number]>> = { sabah: [5, 11], "ogleden once": [9, 11], ogle: [11, 14], oglen: [11, 14], ogleyin: [11, 14], "ogleden sonra": [13, 18], aksamustu: [16, 19], aksam: [17, 23], gece: [21, 23] };
+// dil-sabit: söz tanıma
+const BOLUM_KALDI = /\b(?:sabah|aksam|gece|ogle|saat|dakika|morning|evening|afternoon|night|tonight|noon|midnight|o'?clock|am\b|pm\b)/;
+
+/**
+ * Sözdeki saatler ("HH:MM"; kesin değilse "?") ve kalan söz. Bölümü ya da iki haneli yazılışı olmayan saat iki türlü okunur
+ * ("8'de" sabah mı, akşam mı): yalnız 9–12 arası ve gün bugün değilken tek okunuşludur, 13'ten sonrası zaten tektir
+ */
+function saatOku(metin: string, bugun: boolean): { saatler: string[]; kalan: string } {
+  const saatler: string[] = [];
+  const ekle = (sa: number, dk: number, bolum: string | undefined, yazili: boolean) => {
+    const iki = (n: number) => String(n).padStart(2, "0");
+    let h: number | null = sa;
+    if (bolum) {
+      const [bas, son] = BOLUM[bolum];
+      h = [sa, sa + 12].find((x) => x >= bas && x <= son) ?? null;
+    } else if (!yazili && sa < 13 && (sa < 9 || bugun)) h = null;
+    saatler.push(h === null || h > 23 || dk > 59 ? "?" : `${iki(h)}:${iki(dk)}`);
+  };
+  // dil-sabit: söz tanıma
+  const BAS = `(?<![\\p{L}\\d.,:])(?:(bu|her)\\s+)?(?:(${Object.keys(BOLUM).sort((a, b) => b.length - a.length).join("|")})\\s+)?(?:(saat|at)\\s+)?`;
+  // "bu akşam 8'de" günü, "her sabah 9'da" tekrarı da söyler
+  // dil-sabit: söz tanıma
+  const yerine = (on?: string) => ` ${on === "bu" ? "bugun" : on === "her" ? "her gun" : ""} | `;
+  const kalan = metin
+    .replace(/(?<![\d.,:])(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.?|p\.m\.?)(?!\p{L})/gu, (_, n: string, dk: string | undefined, y: string) => {
+      const sa = Number(n);
+      saatler.push(sa < 1 || sa > 12 ? "?" : `${String((sa % 12) + (y.startsWith("p") ? 12 : 0)).padStart(2, "0")}:${dk ?? "00"}`);
+      return " | ";
+    })
+    // "10:00'da", "14:30'a"
+    .replace(new RegExp(`${BAS}(\\d{1,2})[:.](\\d{2})(?![\\d:]|[.,]\\d)\\s*['’]?(?:[dt][ae]|y?[ae])?(?!\\p{L})`, "gu"), (ham, on: string | undefined, bolum: string | undefined, _s, sa: string, dk: string) => {
+      if (on && !bolum) return ham as string;
+      ekle(Number(sa), Number(dk), bolum, sa.length === 2);
+      return yerine(on);
+    })
+    // "10'da", "saat dokuzda", "akşam 8 buçukta", "saat 10'a", "at 10"
+    .replace(new RegExp(`${BAS}(\\d{1,2}|${SAAT_SOZU.join("|")})(\\s?bucuk)?(?:\\s*['’]?\\s*([dt][ae]|y?[ae]))?(?!['’]?[\\p{L}\\d]|[:.,]\\d)`, "gu"), (ham, on: string | undefined, bolum: string | undefined, saat: string | undefined, n: string, bucuk: string | undefined, ek: string | undefined) => {
+      // dil-sabit: söz tanıma
+      const okunur = ek ? /^[dt]/.test(ek) || saat === "saat" : saat === "at";
+      if (!okunur || (on && !bolum)) return ham as string;
+      ekle(/^\d/.test(n) ? Number(n) : SAAT_SAYISI[n.replace(/\s/g, "")], bucuk ? 30 : 0, bolum, false);
+      return yerine(on);
+    });
+  return { saatler, kalan };
+}
+
 // ---------------------------------------------------------------- Süre, tekrar, kaç gün önce
 
 const sayisi = (m: string | undefined) => (m === undefined ? undefined : Number(m));
@@ -338,7 +393,7 @@ function tekrarOku(metin: string): { tekrar: Set<string>; kalan: string } {
   // dil-sabit: söz tanıma
   oku(new RegExp(`\\b(?:her|every|each)\\s+(?=(?:${[...GUNLER, ...GUNLER_EN].join("|")}))`, "gu"), () => "weekly");
   // dil-sabit: söz tanıma
-  oku(/\bher\s+gun\b|\b(?:every|each)\s+day\b|\bdaily\b/gu, () => "?");
+  oku(/\bher\s+gun\b|\b(?:every|each)\s+day\b|\bdaily\b/gu, () => "daily");
   // Yalın "once" okunmaz: "15 ocaktan önce"nin şapkasız hâlidir
   // dil-sabit: söz tanıma
   oku(/\btek\s+sefer\p{L}*|\b(?:yalniz(?:ca)?|sadece)\s+bu\s+ay\b|\bbir\s+kerelik\b|\{~1\}\s+(?:kere|defa|sefer)\p{L}*|\bjust\s+once\b|\bonly\s+this\s+month\b/gu, () => "none");
@@ -375,7 +430,14 @@ function sureOku(metin: string): { sureler: string[]; kalan: string } {
  */
 export function degerleriOku(soz: string, k: KartDegerleri, b: DegerBaglami): string | null {
   const yazilmis = yazilmisGunler(soz, b.bugun);
-  let metin = sayilariYaz(yazilmis.kalan);
+  let ham = yazilmis.kalan;
+  if (k.saat !== undefined) {
+    const s = saatOku(ham, k.gun === b.bugun && k.tekrar !== "daily");
+    if (k.saat === null ? s.saatler.length : !s.saatler.length || s.saatler.some((x) => x !== k.saat)) return null;
+    if (BOLUM_KALDI.test(s.kalan)) return null;
+    ham = s.kalan;
+  }
+  let metin = sayilariYaz(ham);
   const t = tekrarOku(metin);
   metin = t.kalan;
   if (k.tekrar !== undefined) {
@@ -405,7 +467,9 @@ export function degerleriOku(soz: string, k: KartDegerleri, b: DegerBaglami): st
   const g = gunleriOku(metin, b);
   const gunler = [...yazilmis.gunler, ...g.gunler];
   const tutan = k.gun === undefined ? [] : gunler.filter((x) => !x.ayrilma && x.uyar(k.gun!));
-  if (k.gun !== undefined && !tutan.length) return null;
+  // "her gün ilacı hatırlat": ilk gün söylenmez, bugün ya da yarındır
+  const herGun = k.tekrar === "daily" && !gunler.length && !b.gece && (k.gun === b.bugun || k.gun === addDays(b.bugun, 1));
+  if (k.gun !== undefined && !tutan.length && !herGun) return null;
   const bilinenGun = k.bilinenGunler ?? [];
   // Günü ayrıca söylenmişse hafta günü onu yineler: "18 Aralık Cuma"
   const aciklanir = (x: GunSozu) => tutan.includes(x) || bilinenGun.some((d) => x.uyar(d)) || (k.gun !== undefined && x.haftaGunu === gunAdi(k.gun));

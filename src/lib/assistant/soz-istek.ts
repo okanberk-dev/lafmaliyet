@@ -53,6 +53,10 @@ const EYLEM = ("kapattir kapatil kapat kapan kapa acil ac ertelen ertele ertel o
 /** Durum bildiren kökler: "bitti", "tükendi" olağan istektir; geçmişi işaret sayılmaz */
 const DURUM = ["bitir", "bit", "tuken"];
 
+/** İşin yapıldığını söyleyenin kendi bildirimi; başkasının sözü ("yapılmış", "Ali yaptı") değil */
+// dil-sabit: söz tanıma
+const BILDIRIM = new Set(["yapildi", "yaptim", "yaptik", "tamamlandi", "tamamladim", "tamamladik"]);
+
 const OLUMSUZ = /^(?:m[ae](?!k)|m[iu]yor)/;
 const KOSUL = /^(?:s[ae](?!n[ae]$)|[dt][iu]ys[ae]|m[iu]ss[ae])/;
 const GECMIS = /^(?:[dt][iu](?:m|k|n|n[iu]z|l[ae]r)?$|[dt][iu]yd|m[iu]s)/;
@@ -112,9 +116,10 @@ function istekDisiCekim(w: string): boolean {
 
 /**
  * Söz açık bir istek değilse `true`: soru, olumsuz, koşul, geçmiş ya da ileri zaman. `gunlu`: iş bir gün taşır (hatırlatıcı,
- * vade); gün sözleri orada ileri zaman sayılmaz. `kapatir`: iş kapatır; "latte var" kapatma isteği değildir
+ * vade); gün sözleri orada ileri zaman sayılmaz. `kapatir`: iş kapatır; "latte var" kapatma isteği değildir. `bildirim`: iş
+ * "yapıldı" yanıtıdır; "yaptık" geçmiş değil, yanıtın kendisidir
  */
-export function istekDegil(s: CozulmusSoz, { gunlu, ingilizce, kapatir = false }: { gunlu: boolean; ingilizce: boolean; kapatir?: boolean }): boolean {
+export function istekDegil(s: CozulmusSoz, { gunlu, ingilizce, kapatir = false, bildirim = false }: { gunlu: boolean; ingilizce: boolean; kapatir?: boolean; bildirim?: boolean }): boolean {
   const w = s.sozcukler;
   // Yalnız kartın adından kalan sözcükler; yerleri korunur (ikililer yan yana bakılır)
   const at = (i: number) => (w[i] && !w[i].kartin ? w[i].duz : "");
@@ -130,6 +135,7 @@ export function istekDegil(s: CozulmusSoz, { gunlu, ingilizce, kapatir = false }
   return w.some((x, i) => {
     if (x.kartin || kibar.has(i)) return false;
     const d = x.duz;
+    if (bildirim && BILDIRIM.has(d)) return false;
     if (DEGIL.has(d) || d.startsWith("degil") || d.startsWith("vazgec") || SORU_EKI.test(d) || GENEL_KOSUL.test(d)) return true;
     // "kira için hatırlatma ekle" istektir, "kirayı hatırlatma" değil
     // dil-sabit: söz tanıma
@@ -159,7 +165,7 @@ const BOY = /^(?:xs|s|m|l|xl|boy(?:u|unu|lar\p{L}*)?|buyu[kg]\p{L}*|kucu[kg]\p{L
 /** Adın yanında durunca başka bir kaydı göstermeyen sözcükler */
 // dil-sabit: söz tanıma
 const YANDA_OLUR =
-  /^(?:sat(?:is|il|m)\p{L}*|urun\p{L}*|kayit\p{L}*|kayd\p{L}*|hammadde\p{L}*|malzeme\p{L}*|stok\p{L}*|menu\p{L}*|not\p{L}*|bilgi\p{L}*|tahmin\p{L}*|tedarikci\p{L}*|aciklama\p{L}*|fiyat\p{L}*|recete\p{L}*|isaret\p{L}*|paket\p{L}*|kategori\p{L}*|ad|adi|adini|grup\p{L}*|grub\p{L}*|sayim\p{L}*|miktar\p{L}*|odeme\p{L}*|fatura\p{L}*|hatirlat\p{L}*|vade\p{L}*|borc\p{L}*|taksit\p{L}*|gider\p{L}*|plan\p{L}*|alim\p{L}*|ay|ayi|yil|gun|icin|ve|ile|ya|veya|da|de|ta|te|ki|simdi|sanki|gibi|yani|iki|yedi|alti|belli|tabi|tabii|hadi|haydi|bizim|bir|the|a|an|and|of|for|is|are|our)$/u;
+  /^(?:sat(?:is|il|m)\p{L}*|urun\p{L}*|kayit\p{L}*|kayd\p{L}*|hammadde\p{L}*|malzeme\p{L}*|stok\p{L}*|menu\p{L}*|not\p{L}*|bilgi\p{L}*|tahmin\p{L}*|tedarikci\p{L}*|aciklama\p{L}*|fiyat\p{L}*|recete\p{L}*|isaret\p{L}*|paket\p{L}*|kategori\p{L}*|ad|adi|adini|grup\p{L}*|grub\p{L}*|sayim\p{L}*|miktar\p{L}*|odeme\p{L}*|fatura\p{L}*|hatirlat\p{L}*|vade\p{L}*|borc\p{L}*|taksit\p{L}*|gider\p{L}*|plan\p{L}*|liste\p{L}*|madde\p{L}*|alim\p{L}*|ay|ayi|yil|gun|icin|ve|ile|ya|veya|da|de|ta|te|ki|simdi|sanki|gibi|yani|iki|yedi|alti|belli|tabi|tabii|hadi|haydi|bizim|bir|the|a|an|and|of|for|is|are|our)$/u;
 
 const tanidik = (d: string) => YANDA_OLUR.test(d) || d.startsWith("yok") || kokEki(d, DURUM) !== null || (kokEki(d, EYLEM) !== null && !/^(?:et|at|al|ac|ol)[bcdfghjklmnpqrstvwxyz]/.test(d)) || /^(?:kal(?:m|d)|gel|cik|var|hazir)/.test(d);
 

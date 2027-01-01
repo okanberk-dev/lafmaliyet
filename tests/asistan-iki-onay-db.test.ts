@@ -457,8 +457,6 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     const [kart] = await db.insert(s.suppliers).values({ key: "yesil-bahce", name: "Yeşil Bahçe", paymentTermDays: 30, paymentMethod: "havale" }).returning();
     await db.insert(s.supplierEntries).values({ supplierId: kart.id, kind: "borc", date: addDays(todayTR(), -3), amount: 250, description: "nane", costMode: "fatura", dueDate: addDays(todayTR(), 9), createdByName: "Ali" });
     const ing = await hammadde();
-    const ay = todayTR().slice(0, 7);
-    const ayAdi = new Date(`${ay}-15`).toLocaleDateString("tr-TR", { month: "long" });
     /** [iş, girdi, söz, kaydın şubesi ("marina") ya da işletme geneli (null)] */
     const ISLER: [OpName, Record<string, unknown>, string, "marina" | null][] = [
       ["hatirlatici_ekle", { baslik: "Kombi bakımı", tur: "odeme", ilkTarih: gun, tekrar: "none", sube: "Marina" }, `kombi bakımını ${yarin20} günü hatırlat`, "marina"],
@@ -466,7 +464,6 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
       ["hatirlatici_ertele", { hatirlatici: genel.title, sure: "hafta" }, `${genel.title} hatırlatıcısını bir hafta ertele`, null],
       ["sabit_giderden_hatirlatici", { gider: "Depo Aidatı", ilkTarih: gun, sube: "Marina" }, `depo aidatını ${yarin20} günü hatırlat`, "marina"],
       ["sabit_giderden_hatirlatici", { gider: "Yazılım Lisansı", ilkTarih: gun }, `yazılım lisansını ${yarin20} günü hatırlat`, null],
-      ["ay_notu", { ay, aciklama: "vitrin yenilendi", sube: "Marina" }, `${ayAdi} notuna vitrin yenilendi yaz`, "marina"],
       ["fatura_vadesi_ertele", { tedarikci: f.supplier, sure: "ay" }, `${f.supplier} faturasını bir ay ertele`, null],
       ["fatura_vadesi_ayarla", { tedarikci: f.supplier, vade: gun }, `${f.supplier} faturasının vadesini ${yarin20} yap`, null],
       ["faturasiz_alim_ertele", { tedarikci: "Yeşil Bahçe", sure: "hafta" }, "yeşil bahçenin alımını bir hafta ertele", null],
@@ -477,6 +474,7 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     ];
     const hemenler = new Set((Object.keys(SORMA_SINIFI) as OpName[]).filter((n) => SORMA_SINIFI[n] === "hemen"));
     for (const n of ["urun_tukendi_yap", "urun_satisa_ac", "recete_degisikligi_oner"] as const) hemenler.delete(n); // ortak menü
+    for (const n of ["kontrol_maddesi_yanitla", "hatirlaticim_kaydet"] as const) hemenler.delete(n); // tests/asistan-gunluk-kartlari-db.test.ts
     assert.deepEqual([...new Set(ISLER.map((x) => x[0]))].sort(), [...hemenler].sort(), "her hemen iş denenir");
     for (const [ad, girdi, soz, sube] of ISLER) {
       const s1 = async (x: string, kapsam: string) => sinifi(await ac(ad, girdi, { soz: x, kapsam }));
@@ -545,14 +543,16 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal(sinifi(await ac("hatirlatici_ertele", { hatirlatici: bu, sure: "hafta" }, { soz: "ortak aidatı bir hafta ertele", kapsam: "tuzla" })), "ad", "modelin kendi seçtiği kayıt");
   });
 
-  test("ay notu: ilk not sorulmadan yazılır ve geri alınır; dolu notun üstüne eklenir, yerine yazmak ayrıca söylenir; ikisi de sorulur", async () => {
+  test("ay notu: bir kez sorulur ve geri alınır; dolu notun üstüne eklenir, yerine yazmak ayrıca söylenir", async () => {
     const ay = todayTR().slice(0, 7);
     const ayAdi = new Date(`${ay}-15`).toLocaleDateString("tr-TR", { month: "long" });
     const notu = async () => (await db.select().from(s.months).where(eq(s.months.month, ay))).find((m) => m.branchId === "tuzla")?.note ?? null;
     const yaz = (aciklama: string, x: Record<string, unknown> = {}) => ac("ay_notu", { ay, aciklama, ...x }, { soz: `${ayAdi} notuna ${aciklama} yaz`, kapsam: "tuzla" });
     const ilk = await yaz("klima bozuldu");
-    assert.deepEqual([sinifi(ilk), ilk.undoable], ["hemen", true]);
-    assert.equal((await onay(ilk, 0, { niyet: "kendiliginden" })).status, "done");
+    assert.deepEqual([ilk.sinif, ilk.neden, ilk.undoable], ["birKez", undefined, true]);
+    assert.equal((await onay(ilk, 0, { niyet: "kendiliginden" })).sorulmali, true);
+    assert.equal(await notu(), null);
+    assert.equal((await onay(ilk, 0)).status, "done");
     assert.equal(await notu(), "klima bozuldu");
     assert.equal((await confirm.undoOp(ali, ilk.id)).status, "undone");
     assert.equal(await notu(), null);
@@ -563,11 +563,9 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal((await confirm.undoOp(ali, iki.id)).status, "done");
     assert.equal(await notu(), "klima bozuldu, servis geldi");
     const ek = await yaz("üç gün kapalıydık");
-    assert.equal(sinifi(ek), "durum");
     assert.equal((await onay(ek, 0)).status, "done");
     assert.equal(await notu(), "klima bozuldu, servis geldi · üç gün kapalıydık", "eski not korunur");
     const yerine = await yaz("sakin ay", { yerine: true });
-    assert.equal(sinifi(yerine), "durum");
     assert.equal((await onay(yerine, 0)).status, "done");
     assert.equal(await notu(), "sakin ay");
   });

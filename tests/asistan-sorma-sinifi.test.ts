@@ -182,12 +182,12 @@ test("izin listesi: her hemen işin listesi var, liste yöne ve değişen alana 
 });
 
 test("modelin yazdığı metin yalnız aynen söylenmişse sözden çıkar; içinde komut varsa sorulur", () => {
-  const f = (soz: string, metin: string) => neden("ay_notu", { ...TEMIZ, adlar: ["Ocak"], kayitSubesi: "tuzla", gun: GUN, soz, degerler: { metinler: [metin] } });
-  assert.equal(f("ocak notuna kira arttı yaz", "Kira arttı"), "hemen");
-  assert.equal(f("ocak notuna kira arttı yazma", "Kira arttı"), "istek");
-  assert.equal(f("ocak notuna kira arttı yazma", "kira arttı yazma"), "istek", "komut metne karışmış");
-  assert.equal(f("ocak notuna kira zammı geldi yaz", "kira arttı"), "deger");
-  assert.equal(f("ocak notuna kirayı yaz", "kira"), "deger", "ek almış söz aynen değildir");
+  const f = (soz: string, metin: string) => neden("hammadde_bilgisi_duzenle", { ...TEMIZ, adlar: ["Süt"], kayitSubesi: null, secili: ALL_BRANCHES, gun: GUN, soz, alanlar: ["note"], degerler: { metinler: [metin] } });
+  assert.equal(f("sütün notuna kira arttı yaz", "Kira arttı"), "hemen");
+  assert.equal(f("sütün notuna kira arttı yazma", "Kira arttı"), "istek");
+  assert.equal(f("sütün notuna kira arttı yazma", "kira arttı yazma"), "istek", "komut metne karışmış");
+  assert.equal(f("sütün notuna kira zammı geldi yaz", "kira arttı"), "deger");
+  assert.equal(f("sütün notuna kirayı yaz", "kira"), "deger", "ek almış söz aynen değildir");
   assert.equal(neden("hatirlatici_ekle", { ...TEMIZ, adlar: ["Kira hatırlatma"], kayitSubesi: "tuzla", soz: "15 ocakta kira hatırlatma ekle", degerler: { gun: "2027-01-15", tekrar: "none" }, gun: GUN }), "istek", "hatırlatıcının adını da model yazar");
 });
 
@@ -340,5 +340,5 @@ test("istek: geçmişin temiz işareti isteğe bağlı, yalnız true", () => {
 test("sınıf anahtarları işlem adlarıdır", () => {
   for (const n of Object.keys(SORMA_SINIFI)) assert.ok(isOpName(n), n);
   const hemen: OpName[] = OP_NAMES.filter((n) => SORMA_SINIFI[n] === "hemen");
-  assert.equal(hemen.length, 14);
+  assert.equal(hemen.length, 15);
 });

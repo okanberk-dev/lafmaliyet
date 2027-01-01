@@ -10,7 +10,7 @@
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 
-import { adGeciyor, aynenYerleri, dahaUzunAd, halEkli, kisaSoz, kucuk, sade, sozcukleriGeciyor, sozcuklere } from "./ad-gecer";
+import { adGeciyor, aynenYerleri, dahaUzunAd, halEkli, kisaSoz, kucuk, mastarHali, olumsuzAd, sade, sozcukleriGeciyor, sozcuklere } from "./ad-gecer";
 import { kartMetin } from "./kart-metin";
 import { moneyLines, OP_META, signedPara } from "./op-contract";
 import { isOpName, type OpName } from "./op-specs";
@@ -78,7 +78,7 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   hakedis_ay_kaydi: "ikiKez", // gelen para kaydı
   nakit_bakiye: "ikiKez", // nakit planının başladığı para
   nakit_tahmin_kalemi: "hemen", // yalnız tahmin; Geri al eski hâline döner
-  ay_notu: "hemen", // yalnız not; dolu notu değiştirmek tek dokunuş ister (durum)
+  ay_notu: "birKez", // yalnız not, ama ayın kaydında kalır
   aylik_ayar_degistir: "ikiKez", // bütün şubelerin hesabı
   faturanin_geldigi_sube: "ikiKez", // faturanın gideri başka şubeye geçer
   bulgu_yaz: "birKez", // yalnız not; ekranda herkes görür
@@ -102,7 +102,7 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   alim_yok_isaretle: "birKez", // yalnız ayın sayım sapması hesaplanır; para yazmaz
 
   // Kontrol listesi, karaoke, kişisel hatırlatıcı
-  kontrol_maddesi_yanitla: "birKez",
+  kontrol_maddesi_yanitla: "hemen", // yalnız bugünün maddesine ilk "Tamam"; ölçüm, not, sorun ve değişen yanıt tek dokunuş ister (durum)
   kontrol_listesi_ac: "birKez", // yeni liste; personelin ekranına çıkar
   kontrol_listesi_duzenle: "birKez",
   kontrol_listesi_etkinlik: "birKez", // kapanınca personelden istenmez, Geri al açar
@@ -112,7 +112,7 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   karaoke_sayaci_baslat: "birKez", // Geri al sayacı bitirir ama seans ayın karaokesinde sayılı kalır
   karaoke_uzat: "ikiKez", // geri alınamaz; biten saati geri çeken iş yok
   karaoke_bitir: "birKez",
-  hatirlaticim_kaydet: "birKez",
+  hatirlaticim_kaydet: "hemen", // yalnız kişinin kendisine yeni hatırlatıcı; var olanı değiştirmek tek dokunuş ister (durum)
   hatirlaticim_tamamla: "birKez", // tekrarlayanı sonraki gününe geçirir
   hatirlaticim_ertele: "birKez",
 
@@ -141,11 +141,15 @@ export type SormaNedeni = (typeof SORMA_NEDENLERI)[number];
 export const isSormaNedeni = (v: unknown): v is SormaNedeni => typeof v === "string" && (SORMA_NEDENLERI as readonly string[]).includes(v);
 
 /** Gün taşıyan işler: sözdeki gün ileri zaman değil, kartın günüdür */
-const GUNLU: ReadonlySet<string> = new Set<OpName>(["hatirlatici_ekle", "hatirlatici_ertele", "sabit_giderden_hatirlatici", "fatura_vadesi_ertele", "fatura_vadesi_ayarla", "faturasiz_alim_ertele", "faturasiz_alim_vadesi"]);
+const GUNLU: ReadonlySet<string> = new Set<OpName>(["hatirlatici_ekle", "hatirlatici_ertele", "sabit_giderden_hatirlatici", "fatura_vadesi_ertele", "fatura_vadesi_ayarla", "faturasiz_alim_ertele", "faturasiz_alim_vadesi", "hatirlaticim_kaydet"]);
 /** Kişinin sözünden değer yazan işler: önizleme değerlerini (`degerler`) vermek zorunda */
-const DEGERLI: ReadonlySet<string> = new Set<OpName>([...(GUNLU as ReadonlySet<OpName>), "recete_degisikligi_oner", "ay_notu", "hammadde_bilgisi_duzenle"]);
+const DEGERLI: ReadonlySet<string> = new Set<OpName>([...(GUNLU as ReadonlySet<OpName>), "recete_degisikligi_oner", "hammadde_bilgisi_duzenle"]);
 /** Menüdeki ürünün ya da hammaddenin işleri: adın yanındaki sözcüğe ve boya bakılır ("latte sütü", "latte M") */
 const URUNLU: ReadonlySet<string> = new Set<OpName>(["urun_tukendi_yap", "urun_satisa_ac", "hammadde_tahmini", "hammadde_bilgisi_duzenle"]);
+/** Adını modelin yazdığı kayıtlar: adda komut geçiyorsa kişinin sözü ada karışmış olabilir */
+const ADI_MODELDEN: ReadonlySet<string> = new Set<OpName>(["hatirlatici_ekle", "hatirlaticim_kaydet"]);
+/** Adı cümle olabilen kayıtlar ("Fırını aç", "Kirayı yatır"): "fırını açma" adın ek almış hâli değil, olumsuzudur */
+const ADI_CUMLE: ReadonlySet<string> = new Set<OpName>(["kontrol_maddesi_yanitla", "hatirlaticim_kaydet"]);
 
 /** Kartın sorma koşulları: hepsini sunucu hesaplar (plan.ts), model veremez. Verilmeyen koşul tutmuyor sayılır */
 export interface SormaKosullari {
@@ -155,6 +159,8 @@ export interface SormaKosullari {
   temiz?: boolean;
   /** Kaydın şimdiki hâli yeniden sormayı gerektiriyor (ör. ürünü başkası kapatmış) */
   durum?: boolean;
+  /** Kapanmış aya yazıyor: sınıfı ne olursa olsun iki kez sorulur */
+  kapaliAy?: boolean;
   /** Kartı asistanın önerisi açtı */
   oneri?: boolean;
   /** İleti asistanın önerdiği cümleydi (takip önerisi düğmesi) */
@@ -203,7 +209,9 @@ function subeGeciyorMu(ad: string, soz: string): boolean {
  * Şube kuralı, bütün `hemen` işlerde tek yerde: söz bir şubeyi söylüyor, iş başkasını ya da hepsini etkiliyorsa; kaydın şubesi ne
  * panelde seçili ne sözde geçiyorsa; panelde tek şube seçiliyken kayıt işletme geneliyse sorulur. Tek şubeli işletmede kural yok
  */
-function subeNedeni(k: SormaKosullari): "butunSubeler" | "sube" | null {
+function subeNedeni(tool: string, k: SormaKosullari): "butunSubeler" | "sube" | null {
+  // Kişinin kendi hatırlatıcısının şubesi yok; sözdeki şube adı hatırlatıcının adında değilse izin listesi zaten sorar
+  if (tool === "hatirlaticim_kaydet") return null;
   const { kayitSubesi, secili, subeler = [], soz = "" } = k;
   if (kayitSubesi === undefined || secili === undefined) return "sube";
   if (subeler.filter((b) => b.kind === "fiziksel").length === 1) return null;
@@ -231,13 +239,14 @@ const cogul = (ad: string, soz: string): boolean => {
  * listesi verir (soz-izin.ts); soz-istek.ts'in kalıpları ikinci bekçidir
  */
 function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | null {
-  const { adlar = [], karisan = [], soz } = k;
+  const { karisan = [], soz } = k;
+  const adlar = tool === "hatirlaticim_kaydet" && soz ? (k.adlar ?? []).map((a) => mastarHali(a, soz)) : (k.adlar ?? []);
   const secildi = k.secim !== undefined && (k.secenek ?? []).some((x) => ayniMetin(x, k.secim!));
   if (!soz || !kisaSoz(soz) || (k.belirsiz && !secildi) || !adlar.length || !adlar.every((a) => adGeciyor(a, soz))) return "ad";
   const baska = karisan.filter((x) => !adlar.includes(x));
   if (baska.some((x) => adlar.some((a) => (dahaUzunAd(x, a) && sozcukleriGeciyor(x, soz)) || (adGeciyor(a, x) && adGeciyor(x, soz))))) return "ad";
   const urunlu = URUNLU.has(tool);
-  if (urunlu && adlar.some((a) => cogul(a, soz) && baska.some((x) => dahaUzunAd(x, a)))) return "ad";
+  if ((urunlu || tool === "kontrol_maddesi_yanitla") && adlar.some((a) => cogul(a, soz) && baska.some((x) => dahaUzunAd(x, a)))) return "ad";
   const metinler = k.degerler?.metinler ?? [];
   const sube = k.subeler?.filter((b) => b.kind === "fiziksel");
   // Seçilen kaydın düğmesindeki gün ve tutar kişinin yazdığı değer değildir
@@ -246,23 +255,24 @@ function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | 
     sube: (sube?.length === 1 ? sube[0] : sube?.find((b) => b.id === k.kayitSubesi))?.name,
   });
   // "latteye", "latteyle": ürünün kendisi kapanmıyor
-  if (tool.startsWith("urun_") && adlar.some((a) => halEkli(a, soz))) return "istek";
+  if ((tool.startsWith("urun_") || tool === "kontrol_maddesi_yanitla") && adlar.some((a) => halEkli(a, soz))) return "istek";
+  if (ADI_CUMLE.has(tool) && adlar.some((a) => olumsuzAd(a, soz))) return "istek";
   // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
   if (baskasiniGosterir(cozulmus, { sozluk: [...baska, ...(k.sozluk ?? [])], urun: urunlu, ortakMenu: k.kayitSubesi === ALL_BRANCHES })) return "ad";
-  if (istekDegil(cozulmus, { gunlu: GUNLU.has(tool), ingilizce: k.ingilizce === true, kapatir: tool === "urun_tukendi_yap" })) return "istek";
+  if (istekDegil(cozulmus, { gunlu: GUNLU.has(tool), ingilizce: k.ingilizce === true, kapatir: tool === "urun_tukendi_yap", bildirim: tool === "kontrol_maddesi_yanitla" })) return "istek";
   // Modelin yazdığı metin (hatırlatıcının adı da) yalnız AYNEN söylenmişse sözden çıkar; içinde komut varsa sorulur
-  const modelinki = [...metinler, ...(tool === "hatirlatici_ekle" ? adlar : [])];
+  const modelinki = [...metinler, ...(ADI_MODELDEN.has(tool) ? adlar : [])];
   if (modelinki.some((x) => komutKarismis(sozcuklere(x).map((w) => sade(w.yalin))))) return "istek";
   const kalan = !DEGERLI.has(tool) ? adsizSoz(cozulmus) : k.degerler && k.gun && metinler.every((x) => aynenYerleri(x, sozcuklere(soz)).length) ? degerleriOku(adsizSoz(cozulmus), k.degerler, k.gun) : null;
   if (kalan === null) return "deger";
   return acikKomut(tool, soz, kalan, k) ? null : "istek";
 }
 
-/** Kartın sınıfı: tablo, sonra koşullar. Yalnız `hemen` işte koşullara bakılır, tutmayan ilk koşul `neden`dir */
+/** Kartın sınıfı: tablo, sonra koşullar. Kapanmış aya yazan kart iki kez sorulur; öteki koşullara yalnız `hemen` işte bakılır, tutmayan ilk koşul `neden`dir */
 export function kartSinifi(tool: string, k: SormaKosullari): { sinif: SormaSinifi; neden?: SormaNedeni } {
-  const sinif = tabloSinifi(tool);
+  const sinif = yuksekSinif(tabloSinifi(tool), k.kapaliAy ? "ikiKez" : "hemen");
   if (sinif !== "hemen") return { sinif };
-  const sube = subeNedeni(k);
+  const sube = subeNedeni(tool, k);
   const neden: SormaNedeni | null = k.oneri
     ? "oneri"
     : k.takip
