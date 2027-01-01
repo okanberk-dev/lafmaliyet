@@ -45,8 +45,8 @@ const ayarSemasi = z
       .min(GUNLUK_SINIR_EN_AZ, sinirDisi)
       .max(GUNLUK_SINIR_EN_COK, sinirDisi),
     mikrofon: z.boolean(),
-    binKrediUsd: z.number({ message: z2((m) => m.sayi) }).positive(z2((m) => m.sifir)).max(1000, z2((m) => m.buyuk)).nullable(),
-    /** Sesin aylık harcama sınırı; yalnız asıl yöneticinin formu gönderir */
+    binKrediUsd: z.number({ message: z2((m) => m.sayi) }).positive(z2((m) => m.sifir)).max(1000, z2((m) => m.buyuk)).nullable().optional(),
+    /** Sesin aylık harcama sınırı ve (üstte) kredinin fiyatı: yalnız asıl yöneticinin formu gönderir */
     aylikTavanUsd: z
       .number({ message: z2((m) => m.sayi) })
       .int(z2((m) => m.tamSayi))
@@ -74,11 +74,15 @@ export async function updateAsistanSes(input: AsistanSesAyarGirdisi) {
     const sube = data.denemeSubesi ? subeler.find((b) => b.id === data.denemeSubesi) : null;
     if (data.denemeSubesi && (!sube || !sube.active)) throw new UserError(dilli(asistanAyarMetin, (m) => m.ret.denemeSubesiYok));
     if (data.enabled && data.deneme && !sube) throw new UserError(dilli(asistanAyarMetin, (m) => m.ret.denemeSubesiSecin));
-    const eskiTavan = (await loadAsistanSesAyari()).aylikTavanUsd;
-    const tavan = data.aylikTavanUsd ?? eskiTavan;
-    if (tavan !== eskiTavan && !kurulumYetkisi(me, process.env)) throw new UserError(dilli(asistanAyarMetin, (m) => m.ret.tavanYetki));
-    const saved = await saveAsistanSesAyari({ ...data, aylikTavanUsd: tavan, roller: [...data.roller] });
-    await logActivity(me, "Asistan ayarı", ozet(saved, sube?.name ?? null, tavan !== eskiTavan));
+    const eski = await loadAsistanSesAyari();
+    const aylikTavanUsd = data.aylikTavanUsd ?? eski.aylikTavanUsd;
+    const binKrediUsd = data.binKrediUsd === undefined ? eski.binKrediUsd : data.binKrediUsd;
+    const asil = kurulumYetkisi(me, process.env);
+    if (aylikTavanUsd !== eski.aylikTavanUsd && !asil) throw new UserError(dilli(asistanAyarMetin, (m) => m.ret.tavanYetki));
+    // Bildirilmeyen harcama bu fiyatla hesaplanır: düşürülürse aylık sınır dolmaz
+    if (binKrediUsd !== eski.binKrediUsd && !asil) throw new UserError(dilli(asistanAyarMetin, (m) => m.ret.krediYetki));
+    const saved = await saveAsistanSesAyari({ ...data, aylikTavanUsd, binKrediUsd, roller: [...data.roller] });
+    await logActivity(me, "Asistan ayarı", ozet(saved, sube?.name ?? null, aylikTavanUsd !== eski.aylikTavanUsd));
     refresh();
     return saved;
   });

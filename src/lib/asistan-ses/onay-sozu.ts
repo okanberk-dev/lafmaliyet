@@ -27,11 +27,30 @@ const SOZLER: Readonly<Record<OnaySozu, readonly string[]>> = {
 
 const TABLO: ReadonlyMap<string, OnaySozu> = new Map((Object.keys(SOZLER) as OnaySozu[]).flatMap((k) => SOZLER[k].map((s) => [s, k] as const)));
 
-/** Sözün onay anlamı; listeyle tam eşleşmiyorsa null */
+/** "Geri al"ın önünde anlamı değiştirmeyen sözler ("ay yanlış oldu, geri al") */
+const GERI_ONU: ReadonlySet<string> = new Set(["ay", "yanlis", "oldu", "pardon", "yok", "hayir", "dur", "sunu", "hemen", "lutfen", "oops", "wait", "no", "sorry", "please"]);
+const GERI_EN_UZUN = 6;
+
+/**
+ * Sözün onay anlamı; listeyle tam eşleşmiyorsa null. Tam eşleşmenin yalnız iki güvenli istisnası var: vazgeçme sözlerinin art arda
+ * gelmesi ("vazgeç boşver") ve kısa sözün sonundaki "geri al". Onay sözleri hep tam eşleşir
+ */
 export function onaySozu(soz: string): OnaySozu | null {
   const sozcukler = sadeMetin(soz)
     .replace(/[^\p{L}\p{N}]+/gu, " ")
     .trim()
     .split(" ");
-  return TABLO.get(sozcukler.filter((w, i) => w !== sozcukler[i - 1]).join(" ")) ?? null;
+  const tek = sozcukler.filter((w, i) => w !== sozcukler[i - 1]);
+  const anlami = (bas: number, son?: number) => TABLO.get(tek.slice(bas, son).join(" ")) ?? null;
+  const tam = anlami(0);
+  if (tam) return tam;
+  for (let i = 1; i < tek.length; i++) {
+    if (anlami(0, i) === "hayir" && anlami(i) === "hayir") return "hayir";
+    if (tek.length <= GERI_EN_UZUN && anlami(i) === "geriAl" && tek.slice(0, i).every((w) => GERI_ONU.has(w))) return "geriAl";
+  }
+  return null;
 }
+
+/** Sözün içinde geri alma isteği geçiyor ("limonatayı geri al"): işletilmez, ama "yapıldı" da denmez. "Geri alma" buraya girmez */
+// dil-sabit: söz tanıma
+export const geriAlGeciyor = (soz: string): boolean => /(?:^| )(?:geri al|undo)(?: |$)/.test(sadeMetin(soz).replace(/[^\p{L}\p{N}]+/gu, " ").trim());

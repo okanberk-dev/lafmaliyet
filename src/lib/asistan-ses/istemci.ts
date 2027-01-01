@@ -1,6 +1,7 @@
 import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 
+import { kapidanGecir } from "./ajan-kapisi";
 import { sesHata, sesMetin } from "./ses-metin";
 
 /*
@@ -130,16 +131,17 @@ export const SES_ISLEME_YOLLARI = {
  * `Conversation.startSession`'ın seçenekleri. Kanal oturum yanıtındaki kanaldır (sunucu yetkilidir: mikrofon ayarı
  * kapalıysa "sesli" istense de "yazili" döner). Dinamik değişkenler yanıttaki gibi aynen (secret__oturum dahil); başka
  * yere kopyalanmaz. Bağlantı imzalı adresle websocket (LiveKit / WebRTC kullanılmaz). `overrides` yalnız yanıtta dil
- * varsa: ajan onu tanımayıp görüşmeyi kapatabileceği için sunucu açmadıkça hiç gönderilmez
+ * varsa: ajan onu tanımayıp görüşmeyi kapatabileceği için sunucu açmadıkça hiç gönderilmez. Araçların yanıtı ajana giden
+ * metnin kapısından geçer (ajan-kapisi.ts)
  */
-export function baslatSecenekleri<A extends object, G extends object>(y: OturumYaniti, araclar: A, geriCagirmalar: G) {
+export function baslatSecenekleri<A extends Record<string, (girdi: unknown) => Promise<unknown>>, G extends object>(y: OturumYaniti, araclar: A, geriCagirmalar: G, dil: Dil = "tr") {
   return {
     ...geriCagirmalar,
     signedUrl: y.signedUrl,
     connectionType: "websocket" as const,
     textOnly: y.kanal === "yazili",
     dynamicVariables: y.dinamikDegiskenler,
-    clientTools: araclar,
+    clientTools: kapidanGecir(araclar, dil),
     workletPaths: { ...SES_ISLEME_YOLLARI },
     ...(y.dil === "en" ? { overrides: { agent: { language: "en" as const } } } : {}),
   };
@@ -150,10 +152,6 @@ export function kalanSure(sn: number): string {
   const s = Math.max(0, Math.floor(sn));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
-
-/** Görüşme açılınca İngilizce görende ajana giden bağlam (yalnız model okur; kişiye ait bilgi yok) */
-// dil-sabit: ajan okur
-export const YANIT_DILI_BAGLAMI = "Kullanıcının paneli İngilizce: bu görüşmedeki bütün yanıtlarını İngilizce ver (British English). Ürün ve kişi adlarını çevirme.";
 
 /** Araç sonucu kartının adı (bu kanalın araçları ve istemci araçları; bilinmeyen ad olduğu gibi) */
 export function sesAracEtiketi(ad: string, dil: Dil = "tr"): string {

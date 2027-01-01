@@ -556,6 +556,22 @@ test("webhook: olağan bitiş nedeni (termination_reason) hata sayılmaz; failed
   assert.match(sayfa, /if \(hata \|\| durum === "failed"\) return <Badge tone="red">Hata<\/Badge>;/);
 });
 
+test("webhook: mikrofonla geçen görüşme, oturumu yazılı açılmış olsa da seslidir (harcaması sesin sınırına girer)", async () => {
+  const kanali = async (oturum: "sesli" | "yazili" | null, text_only: boolean | undefined) => {
+    const olay = ornekOlay();
+    Object.assign((olay.data as { metadata: object }).metadata, { text_only });
+    const govde = JSON.stringify(olay);
+    const w = webhookDunyasi({ oturumBul: async () => (oturum ? { id: 7, userId: 1, userName: "Yönetici Ayşe", rol: "admin", kanal: oturum } : null) });
+    await webhookIstegi(webhookIstek(govde, imzala(govde)), w.deps);
+    return w.kayitlar[0].kanal;
+  };
+  assert.equal(await kanali("yazili", false), "sesli");
+  assert.equal(await kanali("yazili", true), "yazili");
+  assert.equal(await kanali("yazili", undefined), "yazili");
+  assert.equal(await kanali("sesli", true), "sesli");
+  assert.deepEqual([await kanali(null, false), await kanali(null, true), await kanali(null, undefined)], ["sesli", "yazili", null]);
+});
+
 test("webhook: gerçek örnek bir kez saklanır (conversation_id ile tekilleşir); kişi oturum kaydından, döküm yalnız rol + metin + araç adı", async () => {
   const govde = JSON.stringify(ornekOlay());
   const w = webhookDunyasi();

@@ -7,6 +7,7 @@ import { describe, test } from "node:test";
 
 import { KartReddi, QuestionError } from "../src/lib/assistant/ask";
 import type { OpCard } from "../src/lib/assistant/ops";
+import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { kisininSozu } from "../src/lib/assistant/sorma-sinifi";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { createLimiter } from "../src/server/auth/rate-limit";
@@ -133,7 +134,10 @@ describe("iş ucu: kart", () => {
   test("eksik alan ajana alan adıyla döner; ret ve seçenekli soru kişiye", async () => {
     const eksik = await cagir(deps().d, { ...KART_ISTEGI, girdi: {} });
     assert.equal(eksik.body.tur, "eksik");
-    assert.deepEqual(eksik.body.alanlar, ["urun"]);
+    assert.deepEqual(eksik.body, { tur: "eksik", alanlar: ["urun"], soyle: "Hangi ürün?" });
+    // Model için yazılmış hata kişiye gitmez: ajana alan adı, kişiye soru
+    const model = await cagir(deps({ planla: async () => Promise.reject(new ToolInputError("Yeni hatırlatıcının baslik ve tarih alanları gerekli. Eksik olanı kullanıcıya sor.")) }).d, { ...KART_ISTEGI, arac: "hatirlaticim_kaydet", girdi: { baslik: "Sütçüyü ara" } });
+    assert.deepEqual(model, { status: 200, body: { tur: "eksik", alanlar: ["tarih"], soyle: "Hangi gün hatırlatayım?" } });
     const ret = await cagir(deps({ planla: async () => Promise.reject(new KartReddi("Menüde 'Late' yok.")) }).d);
     assert.deepEqual(ret, { status: 200, body: { tur: "ret", metin: "Menüde 'Late' yok." } });
     const soru = { text: "Hangi latte?", options: [{ label: "Latte", value: "Latte" }] };
@@ -148,6 +152,22 @@ describe("iş ucu: kart", () => {
     } finally {
       console.error = sessiz;
     }
+  });
+
+  test("ekrandan seçilen: girdiye panel ekler, ajanın verdiğinin yerine geçer; faturanın düğmesi fatura numarası alanına; uymayan alan atılır", async () => {
+    const dene = async (arac: string, girdi: object, secim: Record<string, string>) => {
+      const { d, plan } = deps();
+      const r = await cagir(d, { ...KART_ISTEGI, arac, girdi, secim });
+      return { r, girdi: plan[0]?.[2] };
+    };
+    const alim = "Süt · 28.12.2026 · 1.250,00 ₺";
+    assert.deepEqual((await dene("faturasiz_alim_ertele", { tedarikci: "Süt", sure: "hafta" }, { tedarikci: "Süt A.Ş.", alim })).girdi, { tedarikci: "Süt A.Ş.", alim, sure: "hafta" });
+    const fatura = "02.01.2027 · KS-104 · 12.345,67 ₺";
+    assert.deepEqual((await dene("fatura_vadesi_ertele", { tedarikci: "Kuzey", sure: "hafta" }, { fatura })).girdi, { tedarikci: "Kuzey", faturaNo: fatura, sure: "hafta" });
+    // Seçenek metni alanın biçimine uymuyorsa ajanınki kalır
+    assert.deepEqual((await dene("urun_fiyati_degistir", { urun: "Latte", boy: "M", yeniFiyat: 90 }, { boy: "M boy" })).girdi, { urun: "Latte", boy: "M", yeniFiyat: 90 });
+    assert.deepEqual((await dene("urun_tukendi_yap", { urun: "Latte" }, { baska: "x", constructor: "y" })).girdi, { urun: "Latte" });
+    for (const secim of [{ "a b": "x" }, { urun: " " }, { urun: "a".repeat(161) }] as Record<string, string>[]) assert.equal((await dene("urun_tukendi_yap", { urun: "Latte" }, secim)).r.status, 400);
   });
 
   test("ölçüm: yalnız süre ve hata, görüşmenin satırına", async () => {

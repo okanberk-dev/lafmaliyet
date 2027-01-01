@@ -19,7 +19,7 @@ import { todayTR } from "@/lib/reminders";
 import { listBranches } from "@/server/branches";
 
 import { PREVIEWS } from "./preview";
-import { denemedeOrtak, sesIsDenetimi, sesKartDenetimi, type SesKanali } from "./ses-kanali";
+import { denemeNedeni, sesIsDenetimi, sesKartDenetimi, type SesKanali } from "./ses-kanali";
 import { createPlan, createStepPlan } from "./store";
 import type { Plan } from "./types";
 
@@ -130,7 +130,7 @@ export async function planOp(
   const rc = await roleContext(me, ctx.scope);
   const previewed = await previewOf(name).preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
   ownBranch(me, previewed.branch);
-  sesKartDenetimi(previewed.card, [previewed.branch, previewed.kayitSubesi], ctx, dil);
+  sesKartDenetimi(name, previewed, ctx, dil);
   const shown = forRole(rc.role, previewed.card);
   const takvim = todayTR(now);
   const { kayitSubesi, adlar = [shown.subject], karisan, sozluk, belirsiz, secenek, degerler, yon, alanlar, birim, durum, kapaliAy } = previewed;
@@ -158,8 +158,9 @@ export async function planOp(
     ...kisininSozu(ctx.turns),
   });
   // Ses kanalı sınıfı yalnız yükseltir: deneme modunda bütün işletmeyi etkileyen kayıt sorulmadan yazılmaz
-  const sorma = karar.sinif === "hemen" && denemedeOrtak(previewed.branch, ctx) ? { sinif: yuksekSinif(karar.sinif, "birKez"), neden: "butunSubeler" as const } : karar;
-  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil), ...sorma } };
+  const neden = karar.sinif === "hemen" ? denemeNedeni(name, previewed, ctx) : null;
+  const sorma = neden ? { sinif: yuksekSinif(karar.sinif, "birKez"), neden } : karar;
+  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil), ...sorma, ...(ctx.kanal === "ses" && previewed.soz ? { soz: previewed.soz } : {}) } };
   doubleConfirm(name, plan.card, dil);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new KartReddi(red.zaman);
@@ -236,7 +237,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     try {
       const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
       ownBranch(me, b.branch);
-      sesKartDenetimi(b.card, [b.branch, b.kayitSubesi], ctx, dil);
+      sesKartDenetimi(st.name, b, ctx, dil);
       built.push({ ...b, card: forRole(rc.role, b.card) });
       doubleConfirm(st.name, built[i].card, dil);
     } catch (e) {

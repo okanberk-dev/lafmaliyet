@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { OP_INPUTS, OP_NAMES, OP_SPECS, type OpName, TEK_BASINA } from "@/lib/assistant/op-specs";
 import { SORMA_SINIFI } from "@/lib/assistant/sorma-sinifi";
+import type { Dil } from "@/lib/dil";
+
+import { soyleMetin } from "./soyle-metin";
 
 /*
  * Sesli asistanın iş yapan araçları (docs/ASISTAN-SES.md › Sesle iş yapma). Saf. Ajan bunları kişinin TARAYICISINDA çağırır;
@@ -41,20 +44,20 @@ export interface OpAracTanimi {
 }
 
 // dil-sabit: ajan okur
-const SONUC = "Yanıttaki soyle cümlesini aynen söyle.";
+const SONUC = "soyle cümlesini aynen söyle.";
 // dil-sabit: ajan okur
 const SINIF_SOZU = {
-  hemen: "Kişi işi son sözünde adıyla istediyse hemen yapılır; değilse kart ekranda onay bekler.",
-  birKez: "Kart ekranda bir kez sorar; onayı sen veremezsin.",
-  ikiKez: "Riskli iş: kart ekranda iki kez sorar; onayı sen veremezsin.",
+  hemen: "Son sözde adıyla istendiyse hemen yapılır, değilse kart onay bekler.",
+  birKez: "Kart bir kez sorar; onayı sen veremezsin.",
+  ikiKez: "Riskli iş: kart iki kez sorar; onayı sen veremezsin.",
   hic: "",
 } as const;
 
-/** Açıklamanın sesle ilgisiz cümlesi (fiş fotoğrafı) düşer; yazılı asistanın rehberi yerine köprü anılır */
+/** Açıklamanın sesle ilgisiz cümlesi (fiş fotoğrafı) ve `sube` alanının da söylediği cümle düşer; yazılı asistanın rehberi yerine köprü anılır */
 const seseUyarla = (metin: string): string =>
   metin
     .split(/(?<=[.!?])\s+/)
-    .filter((c) => !c.includes("fisFotografi"))
+    .filter((c) => !c.includes("fisFotografi") && !c.startsWith("Şube zorunlu:"))
     .join(" ")
     .replaceAll("islem_rehberi", PANEL_ASISTANI_ARACI);
 
@@ -93,3 +96,12 @@ export const KOPRU_TANIMLARI: readonly { name: typeof PANEL_ASISTANI_ARACI | typ
     inputSchema: z.object({}),
   },
 ];
+
+/**
+ * Müdürün görüşmesinde iş araçlarının karşılığı: ajan aynıdır ve bu araçları çağırabilir, karşılığı kurulmazsa bağlantı hata
+ * verir. Hiçbir istek gitmez, hepsi aynı cümleyi döndürür (yazılı asistan müdüre açıktır: assistant-gate.tsx)
+ */
+export function yoneticisizAraclar(dil: Dil): Readonly<Record<string, (girdi: unknown) => Promise<string>>> {
+  const yanit = JSON.stringify({ durum: "yetki_yok", soyle: soyleMetin(dil).yalnizYonetici });
+  return Object.fromEntries([...DOGRUDAN_ARACLAR, PANEL_ASISTANI_ARACI, KART_DURUMU_ARACI].map((ad) => [ad, async () => yanit]));
+}

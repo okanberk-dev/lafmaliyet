@@ -11,6 +11,7 @@ import { ISTEMCI_ARAC_ADLARI } from "../src/lib/asistan-ses/istemci-araclari";
 import { DOGRUDAN_ARACLAR, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI } from "../src/lib/asistan-ses/op-araclari";
 import { OP_META } from "../src/lib/assistant/op-contract";
 import { istemciAracTanimlari } from "../src/server/asistan-ses/istemci-tanimi";
+import { soyleMetin } from "../src/lib/asistan-ses/soyle-metin";
 import { SISTEM_ISTEMI } from "../src/server/asistan-ses/kurulum";
 import { kurulumTanimi } from "../src/server/asistan-ses/kurulum-tanimi";
 
@@ -23,6 +24,24 @@ describe("iş araçlarının tanımı", () => {
     assert.deepEqual(adlar, [...ISTEMCI_ARAC_ADLARI, ...DOGRUDAN_ARACLAR, PANEL_ASISTANI_ARACI, KART_DURUMU_ARACI]);
     const sunucu = kurulumTanimi("https://panel.ornek.test").araclar("x").map((t) => t.name);
     assert.equal(new Set([...adlar, ...sunucu]).size, adlar.length + sunucu.length);
+  });
+
+  test("tanımlar kısa: açıklama bir kez yazılır, girdide tek kısa söz; aynı cümle iki yerde durmaz", () => {
+    const hepsi = [...TANIMLAR.map((t) => ({ name: t.name, description: t.description, girdi: t.parameters })), ...kurulumTanimi("https://panel.ornek.test").araclar("x").map((t) => ({ name: t.name, description: t.description, girdi: t.api_schema.request_body_schema }))];
+    for (const t of hepsi) {
+      assert.ok(t.girdi.description.length > 0 && t.girdi.description.length <= 50, `${t.name}: ${t.girdi.description}`);
+      // Zorunlu şubeyi alanın açıklaması söyler
+      if (/Şube zorunlu/.test(t.description)) assert.fail(`${t.name}: şube sözü alanın açıklamasında`);
+    }
+    for (const ad of ["zayi_ikram_ekle", "mal_girisi_ekle", "sayim_miktari", "kasadan_cikan_ekle"]) assert.match(bul(ad).parameters.properties!.sube.description, /'Tümü' seçiliyse kullanıcıya sor/, ad);
+    const boy = JSON.stringify(hepsi).length;
+    assert.ok(boy < 44_000, `${boy} karakter: önbellek soğukken görüşmenin fiyatı bu uzunlukla artar (docs/ASISTAN-SES.md › Maliyet)`);
+  });
+
+  test("okuma aracı, aracı olan işi panele yollamaz", () => {
+    const menu = kurulumTanimi("https://panel.ornek.test").araclar("x").find((t) => t.name === "menu_durumu")!.description;
+    assert.match(menu, /Yalnız okur; Tükendi yapmak urun_tukendi_yap, satışa açmak urun_satisa_ac aracıyla\./);
+    assert.doesNotMatch(menu, /panelde Menü ekranında/);
   });
 
   test("tarayıcı her iş aracını karşılar: ajana bağlanan araç yanıtsız kalmaz", () => {
@@ -64,6 +83,17 @@ describe("sistem istemi: iş", () => {
     satir(/onay_bekliyor ya da ikinci_onay_bekliyor: iş YAPILMADI/);
     satir(/hiçbir tutar ekleme/);
   });
+  test("ekrandan seçileni ajan bilmez: aynı aracı aynı bilgilerle yeniden çağırır", () => {
+    for (const dil of ["tr", "en"] as const) assert.ok(SISTEM_ISTEMI.includes(soyleMetin(dil).ekrandanSectim.replace(/\.$/, "")), dil);
+    satir(/Ekrandan seçtim.*\| Son çağırdığın aracı AYNI bilgilerle yeniden çağır: seçileni panel ekler/);
+  });
+
+  test("denemede yanlış çıkan üç söz: iki ürüne aynı iş, not aldım, çeviride olmuş gibi söylemek", () => {
+    satir(/birden çok iş istedi; aynı işi iki ürün için istemek de birden çok iştir \("latteyle ayran bitti"\) \|.*panelAsistani/);
+    satir(/^12\. .*Hiçbir yere yazılmadı: "not aldım", "not ettim", "noted" deme; isterse hatırlatıcı kurabileceğini söyle\./m);
+    satir(/onay_bekliyor ya da ikinci_onay_bekliyor: iş YAPILMADI\..*"I've set \/ marked" değil, "Ready to mark … as sold out\. Shall I do it\?"/);
+  });
+
   test("eski 'hiçbir şeyi yazamazsın' kuralı kalktı; olmayan işler sayılı", () => {
     assert.doesNotMatch(SISTEM_ISTEMI, /Yazabildiğin TEK şey/);
     satir(/Silme, maaş, ücret ve vardiya işi sesle yapılmaz/);

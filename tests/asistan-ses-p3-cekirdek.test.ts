@@ -214,6 +214,36 @@ describe("seste söylenen cümle", () => {
     }
   });
 
+  test("her işin söylenen adı ayrı: iki iş aynı cümleyle sorulmaz, yapıldı denmez (iki dil)", () => {
+    const TURLER: Partial<Record<OpName, string[]>> = { zayi_ikram_ekle: ["zayi", "ikram"] };
+    for (const n of ["hammadde_tahmini", "hammadde_aktiflik", "nakit_tahmin_kalemi", "kontrol_listesi_etkinlik", "bulgu_cozuldu"] as const) TURLER[n] = ["evet", "hayir"];
+    for (const dil of ["tr", "en"] as const) {
+      const adlar = new Map<string, string>();
+      for (const tool of OP_NAMES)
+        for (const tur of [undefined, ...(TURLER[tool] ?? [])]) {
+          const s = kartSozu({ card: kart(tool, { ...(tur ? { soz: { tur } } : {}) }), status: "done" }, { dil, ikinci: false, geriAlinir: false });
+          // Türü kartta yazmayan eski kart genel adı söyler; öteki hepsi ayrı
+          assert.equal(adlar.get(s), undefined, `${dil}: ${tool} ile ${adlar.get(s)}: ${s}`);
+          adlar.set(s, `${tool}_${tur ?? ""}`);
+        }
+      assert.equal(adlar.size, OP_NAMES.length + 12);
+    }
+  });
+
+  test("mal girişi, sayım, zayi ve ikramda miktar ve birim söylenir; tutar yine söylenmez", () => {
+    const soz = (tool: OpName, s: OpCard["soz"], dil: "tr" | "en" = "tr", ikinci = true) => kartSozu({ card: kart(tool, { subject: "Süt", branch: "Tuzla", money: undefined, lines: [], soz: s }), status: "pending" }, { dil, ikinci, geriAlinir: false });
+    const q = (sayi: string, birim: string) => ({ miktar: { sayi, birim } });
+    assert.match(soz("sayim_miktari", q("12", "LT")), /^Sayım miktarı: Süt, 12 litre, Tuzla\. Kesin yapayım mı\?/);
+    assert.match(soz("mal_girisi_ekle", q("12,25", "KG")), /^Mal girişi: Süt, 12,25 kilo, Tuzla\. Kesin yapayım mı\?/);
+    assert.match(soz("zayi_ikram_ekle", { tur: "zayi", ...q("1.500", "ml") }, "tr", false), /^Zayi: Süt, 1\.500 mililitre, Tuzla\./);
+    assert.match(soz("zayi_ikram_ekle", { tur: "ikram", ...q("2", "adet") }, "en", false), /^On the house: Süt, 2 pieces, Tuzla\./);
+    assert.match(soz("sayim_miktari", q("1", "DİLİM"), "en"), /^Counted quantity: Süt, 1 slice, Tuzla\./);
+    // Birimi tanınmayan miktar söylenmez; başka işte hiç
+    for (const m of [q("4.500,00", "₺"), q("1.250", ""), q("45 lira", "adet"), q("12", "TL")]) assert.match(soz("sayim_miktari", m), /^Sayım miktarı: Süt, Tuzla\./);
+    assert.doesNotMatch(soz("harcama_ekle", q("4.500", "adet")), /\d/);
+    assert.doesNotMatch(soz("urun_fiyati_degistir", q("4.500", "adet")), /\d/);
+  });
+
   test("ödeme, cari, kasadan çıkan ve nakit planında kişi, tedarikçi adı da söylenmez", () => {
     for (const tool of ["fatura_odendi", "tedarikci_odemesi_ekle", "faturasiz_alim_odendi", "hatirlatici_odendi", "tedarikci_borcu_ekle", "kasadan_cikan_ekle", "faturasiz_alim_ertele", "faturasiz_alim_vadesi", "nakit_bakiye", "nakit_tahmin_kalemi"]) {
       const s = kartSozu({ card: kart(tool, { subject: "Süt A.Ş." }), status: "pending" }, { dil: "tr", ikinci: false, geriAlinir: false });

@@ -31,7 +31,7 @@ describe("söz araçtan önce gelir", () => {
     const c = s.arac("urun_tukendi_yap", { urun: "Latte" });
     await s.ilerlet(3_000);
     assert.equal(s.kart()?.status, "pending", "ekran daha eski hâlinde");
-    assert.ok(c.yanit!.soyle.endsWith(m.geriAlSozu), c.yanit!.soyle);
+    assert.ok(c.yanit!.soyle.endsWith(m.sesli.geriAlSozu), c.yanit!.soyle);
   });
 
   test("araç dökümden önce çağrılırsa istek gitmez, döküm gelince gider", async () => {
@@ -59,7 +59,7 @@ describe("söz araçtan önce gelir", () => {
     const c = s.arac("urun_tukendi_yap", { urun: "Latte" });
     await s.ilerlet(4_000);
     assert.equal(s.istekler.length, 0);
-    assert.equal(c.yanit?.soyle, m.duyamadim);
+    assert.equal(c.yanit?.soyle, m.sesli.duyamadim);
   });
 
   test("hiç söz söylenmeden araç çağrılırsa istek gitmez", async () => {
@@ -192,7 +192,7 @@ describe("iki kez sorulan iş", () => {
     const d = s.arac(KART_DURUMU_ARACI);
     await s.ilerlet(3_000);
     assert.deepEqual(s.yazilan, []);
-    assert.equal(d.yanit?.soyle, m.erken);
+    assert.equal(d.yanit?.soyle, m.sesli.erken);
   });
 
   test("ajan ikinci soruyu okurken basılan düğme ikinci onay sayılmaz", async () => {
@@ -238,7 +238,7 @@ describe("iki kez sorulan iş", () => {
     assert.equal(s.kart()?.status, "pending");
     assert.equal(s.kumanda().ikinci, false);
     assert.equal(d.yanit?.durum, "onay_bekliyor");
-    assert.equal(d.yanit?.soyle, m.bekliyor);
+    assert.match(d.yanit!.soyle, /Henüz yapılmadı; düğmeye basıp yalnız evet ya da hayır deyin/);
   });
 
   test("kart durumu aracı ve aynı kart aracı hiçbir şeyi onaylamaz", async () => {

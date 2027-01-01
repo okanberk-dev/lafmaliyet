@@ -33,6 +33,8 @@ interface Liste {
   sart?: readonly string[];
   /** "onu" ve "şunu" dolgu değil, işin nesnesidir ("onu Marina'ya geç" bir kaydı taşımaktır) */
   nesneli?: boolean;
+  /** Sözün başındaki ve sonundaki hitap ("abi latte bitti", "latteyi kapat hocam") atılır. Sondaki "ya" ve "yani" atılmaz: kararsızlık da olabilir */
+  hitap?: boolean;
 }
 
 // ---------------------------------------------------------------- Türkçe çekim (hepsi şapkasız, küçük harf)
@@ -64,6 +66,9 @@ const NESNE = ["onu", "sunu"];
 /** Yalnız sözün başındayken: "ya şu latteyi kapat". Sonda ya da ortada başka anlama gelir ("ya kapat ya kapatma"); "su" içecek de olabilir, şapkası aranır */
 // dil-sabit: söz tanıma
 const BASTAKI = /^\s*(?:(?:ya|evet|e{2,}|şey|bak|şu)[\s,.…]+)+(?=\S)/u;
+/** Hitap, yalnız `hitap` diyen listede; baştaki "abi ya" ile birlikte */
+// dil-sabit: söz tanıma
+const HITAP = /^(?:(?:abi|hocam)(?: ya)? )+(?=\S)| (?:abi|hocam)$/g;
 const DOLGU_EN = ["please", "now", "right away", "(?:can|could|will|would) you", "hi", "hello", "hey", "thanks", "thank you"];
 /** Yalnız kaydın şubesi: başka şube zaten sorulur (sorma-sinifi.ts › subeNedeni) */
 // dil-sabit: söz tanıma
@@ -114,7 +119,7 @@ const KAPAT = [
   "bitti", "bitmis", "tukendi", "tukenmis", "kalmadi", "kalmamis", "@ (?:artik )?yok", `(?:satisa )?(?:${fiil("kapat", "kapa")}|kapansin|kapatilsin)`, `satistan ${fiil("kaldir", "cek", "al", "cikar")}`, `satis(?:i|ini) ${fiil("kapat", "durdur")}`,
   // dil-sabit: söz tanıma
   `(?:tukendi|bitti)(?: olarak)? ${fiil("yap", "isaretle")}`, `tukendiye ${fiil("al", "cek", "gecir")}`, "satma(?:yin(?:iz)?|yalim)?",
-  "@ (?:is |are )?(?:now |all )?(?:sold out|out|finished|gone)", "(?:we are |we're )?(?:all )?out of @", "(?:we )?ran out of @", "we(?:'ve| have) run out of @", "(?:there is |there's |we have )?no (?:more )?@ left", "(?:there is|there's|we have) no (?:more )?@", "no more @",
+  "(?:the )?@ (?:is |are )?(?:now |all )?(?:sold out|out|finished|gone)", "(?:the )?@ (?:has |have )?run out", "(?:we are |we're )?(?:all )?out of @", "(?:we )?ran out of @", "we(?:'ve| have) run out of @", "(?:there is |there's |we have )?no (?:more )?@ left", "(?:there is|there's|we have) no (?:more )?@", "no more @",
   "close (?:the )?@", "close it", "mark (?:the )?@ (?:as )?(?:sold out|out of stock)", "stop selling (?:the )?@", "take (?:the )?@ off sale",
 ];
 // dil-sabit: söz tanıma
@@ -147,9 +152,9 @@ const GORUNUM: Readonly<Record<GorunumHali, readonly string[]>> = {
 
 const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
   // dil-sabit: söz tanıma
-  urun_tukendi_yap: () => ({ eylem: KAPAT, ad: ["@ urunu(?:nu)?"] }),
+  urun_tukendi_yap: () => ({ eylem: KAPAT, ad: ["@ urunu(?:nu)?"], hitap: true }),
   // dil-sabit: söz tanıma
-  urun_satisa_ac: () => ({ eylem: AC, ad: ["@ urunu(?:nu)?"] }),
+  urun_satisa_ac: () => ({ eylem: AC, ad: ["@ urunu(?:nu)?"], hitap: true }),
   hatirlatici_ertele: () => ({ eylem: ERTELE, ad: [...HATIRLATICI, ...ERTELE_AD] }),
   fatura_vadesi_ertele: () => ({ eylem: ERTELE, ad: [...FATURA, ...ERTELE_AD] }),
   faturasiz_alim_ertele: () => ({ eylem: ERTELE, ad: [...ALIM, ...ERTELE_AD] }),
@@ -218,7 +223,8 @@ export function acikKomut(tool: string, soz: string, kalan: string, k: IzinKosul
   const dolgu = BASTAKI.exec(kucuk(soz))?.[0].match(/\p{L}+/gu)?.length ?? 0;
   const sozcukler = duzMetin(kalan).split(" ");
   // dil-sabit: söz tanıma
-  const metin = sozcukler.slice(0, dolgu).every((w) => /^(?:ya|evet|e{2,}|sey|bak|su)$/.test(w)) ? sozcukler.slice(dolgu).join(" ") : sozcukler.join(" ");
+  const ham = sozcukler.slice(0, dolgu).every((w) => /^(?:ya|evet|e{2,}|sey|bak|su)$/.test(w)) ? sozcukler.slice(dolgu).join(" ") : sozcukler.join(" ");
+  const metin = liste.hitap ? ham.replace(HITAP, "") : ham;
   if (!(liste.sart ?? []).every((x) => new RegExp(`(?:^| )${x}(?= |$)`).test(metin))) return false;
   // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
   const genel = k.kayitSubesi === null || k.kayitSubesi === ALL_BRANCHES ? BUTUN_SUBELER : [];

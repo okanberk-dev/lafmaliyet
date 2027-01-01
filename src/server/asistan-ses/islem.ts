@@ -1,7 +1,7 @@
 // yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import { z } from "zod";
 
-import { kisiyeRet, QuestionError } from "@/lib/assistant/ask";
+import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { OP_INPUTS, type OpName } from "@/lib/assistant/op-specs";
 import type { OpCard } from "@/lib/assistant/ops";
@@ -11,11 +11,13 @@ import { DOGRUDAN_ARACLAR } from "@/lib/asistan-ses/op-araclari";
 import { sesHata } from "@/lib/asistan-ses/ses-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
-import { cozHata } from "@/lib/dil/hata";
+import { cozHata, hataIngilizcesi } from "@/lib/dil/hata";
+import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { createLimiter } from "@/server/auth/rate-limit";
 
 import { asistanSesAyariOku, GORUSME_EN_COK_SN, type AsistanSesAyari } from "./bayrak";
 import type { OturumKapsami } from "./belirtec";
+import { eksikBilgi } from "./eksik";
 import type { SesKullanici } from "./kapi";
 import { oturumIzni } from "./oturum";
 
@@ -28,7 +30,7 @@ import { oturumIzni } from "./oturum";
  *   değişmez. Onay, kesin yap ve geri al panelin kart eylemlerindedir.
  * - `olcum`: konuşmanın bitişinden sonuca geçen süre ve hata; söz, işin adı ve sonucu gelmez.
  *
- * İstek kişinin son sözüyle gelir (`soz`; tarayıcının döküm olayından). Önceki sözler yalnız bağlamdır: işi sorulmadan
+ * İstek kişinin son sözüyle gelir (`soz`; tarayıcının döküm olayından ya da dokunduğu seçenekten, o zaman `secim` de dolu). Önceki sözler yalnız bağlamdır: işi sorulmadan
  * yaptıramaz. Sözün insandan geldiği sunucuda kanıtlanamaz; bu yüzden kart yine sınıfına göre sorar.
  *
  * Kapı (sırayla): bayrak (404), aynı köken, panel oturumu, hız, kişi veritabanından yeniden ve yalnız yönetici; sonra
@@ -101,6 +103,7 @@ const GOVDE = z.discriminatedUnion("is", [
       soz: z.string().trim().min(1).max(2000),
       onceki: z.array(z.string().trim().min(1).max(2000)).max(3).default([]),
       temiz: z.boolean(),
+      secim: z.record(z.string().regex(/^[A-Za-z]{1,40}$/), z.string().trim().min(1).max(160)).optional(),
       sube: z.string().max(40).nullable().default(null),
     })
     .strict(),
@@ -111,8 +114,8 @@ export type IslemYanitGovdesi =
   | { tur: "kart"; kart: OpCard }
   | { tur: "soru"; soru: Question }
   | { tur: "ret"; metin: string }
-  /** Modelin girdisi eksik ya da biçimsiz: kişiye değil ajana, yalnız alan adları */
-  | { tur: "eksik"; alanlar: string[] };
+  /** Girdi eksik ya da biçimsiz: ajana alan adları, kişiye soru (eksik.ts) */
+  | { tur: "eksik"; alanlar: string[]; soyle: string };
 
 const BASLIK = { "Cache-Control": "no-store" } as const;
 
@@ -168,6 +171,23 @@ export async function kopruIzni(
   return { ok: true, ...(kapsam.yalnizSube !== undefined ? { yalnizSube: kapsam.yalnizSube } : {}) };
 }
 
+/** Sorunun alanı girdinin alanından başka adlıysa: faturanın düğmesi (günü, numarası, tutarı) fatura numarası yerine yazılır */
+const SECIM_ALANI: Readonly<Record<string, string>> = { fatura: "faturaNo" };
+
+/**
+ * Ekrandan seçilenleri girdiye yazar. Ajan gizli seçeneğin metnini görmez (tutar taşıyabilir), yalnız seçildiğini bilir ve aracı
+ * aynı bilgilerle yeniden çağırır. Alanı ya da biçimi tutmayan seçim atılır: önizleme yeniden sorar
+ */
+function secimiYaz(arac: OpName, girdi: Record<string, unknown>, secim: Readonly<Record<string, string>> = {}): Record<string, unknown> {
+  // dil-sabit: girdinin şeması
+  const alanlar = OP_INPUTS[arac].shape as Record<string, z.ZodType>;
+  const gecen = Object.entries(secim).flatMap(([soru, deger]) => {
+    const alan = Object.hasOwn(SECIM_ALANI, soru) ? SECIM_ALANI[soru] : soru;
+    return Object.hasOwn(alanlar, alan) && alanlar[alan].safeParse(deger).success ? [[alan, deger] as const] : [];
+  });
+  return { ...girdi, ...Object.fromEntries(gecen) };
+}
+
 /** Önceki sözler yalnız bağlam: araya seçenekli soru işareti girmez, son sözden önceki hiçbir söz istek sayılmaz (kisininSozu) */
 const konusma = (onceki: readonly string[], soz: string): AssistantTurn[] => [...onceki.flatMap((text): AssistantTurn[] => [{ role: "user", text }, { role: "assistant", text: "…" }]), { role: "user", text: soz }];
 
@@ -204,14 +224,22 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
     const kapsam = islemKapsami(izin.kapsam, ekran, subeler);
     if ("hata" in kapsam) return hata(409, kapsam.hata);
     // dil-sabit: girdinin şeması
-    const girdi = OP_INPUTS[govde.arac].safeParse(govde.girdi);
-    if (!girdi.success) return yanit({ tur: "eksik", alanlar: [...new Set(girdi.error.issues.map((i) => String(i.path[0] ?? i.code)))] });
+    const girdi = OP_INPUTS[govde.arac].safeParse(secimiYaz(govde.arac, govde.girdi, govde.secim));
+    if (!girdi.success) {
+      const { issues } = girdi.error;
+      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { alanlar: [...new Set(issues.map((i) => String(i.path[0] ?? "")))], metin: issues[0].message }, dil) });
+    }
     const kart = await deps.planla({ id: ben.id, role: "admin" }, govde.arac, girdi.data, { ...kapsam, turns: konusma(govde.onceki, govde.soz), temiz: govde.temiz, dil, kanal: "ses" });
     return yanit({ tur: "kart", kart });
   } catch (e) {
     if (e instanceof QuestionError) return yanit({ tur: "soru", soru: e.question });
-    const metin = kisiyeRet(e, dil, ISLEM_METINLERI.hata);
-    if (metin) return yanit({ tur: "ret", metin });
+    if (e instanceof KartReddi) return yanit({ tur: "ret", metin: e.message });
+    // Yalın hatanın metnini model okur; kişiye yalnız kataloğa kayıtlıysa gider
+    if (e instanceof ToolInputError && govde.is === "kart") {
+      const kayitli = hataIngilizcesi(e.message);
+      if (kayitli !== null) return yanit({ tur: "ret", metin: dil === "en" ? kayitli : e.message });
+      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { metin: e.message }, dil) });
+    }
     console.error("[asistan-ses islem]", errorTag(e));
     return hata(500, ISLEM_METINLERI.hata);
   }

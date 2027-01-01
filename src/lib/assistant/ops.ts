@@ -121,7 +121,18 @@ export interface OpCard {
    */
   gorunum?: { once: string; sonra: string };
   /** `hemen` türden işin neden tek dokunuş istediği (kart söyler); öteki kartlarda yok */
-  neden?: SormaNedeni;
+  neden?: SormaNedeni | SesNedeni;
+  /** Sesli asistanın kartında (kanal "ses"): kişi kartı görmeden onay verirken cümlede duyacakları. Yazılı kartta yok */
+  soz?: KartSozEki;
+}
+
+/** Sesli asistanın deneme modunda sorulan `hemen` iş: kural değil, kanalın ek sorusu (src/server/assistant-ops/ses-kanali.ts) */
+export type SesNedeni = "deneme";
+
+/** `tur`: işin söylenen adının eki (src/lib/asistan-ses/is-adlari-metin.ts: "zayi", "evet"); `miktar`: kartın yazacağı miktar, kayıtlı birimiyle */
+export interface KartSozEki {
+  tur?: string;
+  miktar?: { sayi: string; birim: string };
 }
 
 /** Kartın hazırlandığı dil */

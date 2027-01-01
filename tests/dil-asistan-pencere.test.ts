@@ -12,7 +12,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { ucHatasi } from "../src/components/panel/assistant/pencere-metin";
 import { belgeHataMetni } from "../src/lib/asistan-ses/belge";
-import { baslatSecenekleri, kalanSure, oturumHataMetni, type OturumYaniti, sesAracEtiketi, YANIT_DILI_BAGLAMI } from "../src/lib/asistan-ses/istemci";
+import { YANIT_DILI_BAGLAMI } from "../src/lib/asistan-ses/ajan-kapisi";
+import { baslatSecenekleri, kalanSure, oturumHataMetni, type OturumYaniti, sesAracEtiketi } from "../src/lib/asistan-ses/istemci";
 import { cleanFollowup, splitFollowups } from "../src/lib/assistant/followups";
 import { cardSummary, conversationTitle, parseConversations } from "../src/lib/assistant/history";
 import { kartMetin } from "../src/lib/assistant/kart-metin";
@@ -222,7 +223,7 @@ test("sesli konuşma: dil yalnız sunucu yazdıysa ajana gider; Türkçe göreni
   assert.equal("overrides" in baslatSecenekleri(yanit, {}, {}), false);
   assert.deepEqual((baslatSecenekleri({ ...yanit, dil: "en" }, {}, {}) as { overrides?: unknown }).overrides, { agent: { language: "en" } });
   const sekme = turkceKaynak("src/components/panel/assistant/sesli-asistan.tsx");
-  assert.match(sekme, /if \(dil === "en"\) g\.sendContextualUpdate\(YANIT_DILI_BAGLAMI\);/);
+  assert.match(sekme, /if \(dil === "en"\) ajanaGonder\(g, \{ tur: "yanitDili" \}\);/);
   assert.match(YANIT_DILI_BAGLAMI, /İngilizce ver/);
   assert.doesNotMatch(sesAracEtiketi("bilinmeyen_arac", "en"), TURKCE);
   assert.equal(kalanSure(65), "1:05");

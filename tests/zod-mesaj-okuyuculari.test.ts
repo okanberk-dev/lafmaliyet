@@ -27,6 +27,7 @@ const MUAF: Record<string, readonly [number, string]> = {
   "server/site-menu/push.ts": [1, "yalnız açıklama satırı: siteye giden istek"],
   "server/auth/step-up.ts": [1, "kişi görmez: iki sabit ayırt edilir, ileti UserError'dan gider"],
   "server/ai/run.ts": [1, "yapay zekâya geri verilen düzeltme isteği"],
+  "server/asistan-ses/islem.ts": [1, "yalnız eksik alanı bulmak için okunur, kişi sorunun kendi metnini duyar (eksik.ts)"],
   "server/assistant-ops/plan.ts": [3, "asistanın aracına dönen ileti, kişi görmez"],
 };
 

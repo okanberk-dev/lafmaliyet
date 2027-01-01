@@ -5,7 +5,8 @@ import { z } from "zod";
 
 import { firmaCekirdegi, yalin } from "@/lib/assistant/ad-gecer";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
-import { option, question, QuestionError } from "@/lib/assistant/ask";
+import { KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
+import { redMetin } from "@/lib/assistant/red-metin";
 import { debtLabel, debtRemaining, invoiceLabel } from "@/lib/cari/account";
 import { EPS, methodFromCard, round2, type CariMethod } from "@/lib/cari/balance";
 import type { Dil } from "@/lib/dil";
@@ -143,7 +144,7 @@ export function tekAlim<D extends CardDebt>(havuz: readonly D[], bul: { alim?: s
   // dil-sabit: model okur
   const found = `Uyan ${hits.length} alım var: ${ozet(hits)}.`;
   const texts = hits.map((d) => alimSecenegi(d, dil));
-  if (new Set(texts).size === 1) throw new ToolInputError(`${found} Ne alındığı, günü ve tutarı aynı: asistan ayıramaz; kullanıcı Tedarikçiler ekranından seçer (/panel/tedarikciler).`);
+  if (new Set(texts).size === 1) throw new KartReddi(redMetin(dil).ayniAlimlar);
   throw new QuestionError(`${found} Kullanıcıya hangisi olduğunu sor (ne alındığı, günü ya da tutarı).`, question("alim", cariKartMetin(dil).alim.hangisi, texts.map((x) => option(x))));
 }
 

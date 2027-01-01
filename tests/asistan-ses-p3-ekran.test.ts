@@ -2,10 +2,12 @@
 // ve panelin uçları birlikte. Sunucu eylemleri, ağ ve saat sahtedir.
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { after, afterEach, before, beforeEach, describe, mock, test } from "node:test";
 import { createElement } from "react";
 
+import { kartaSabit, tekAcilis } from "../src/lib/asistan-ses/ekran";
 import { ISLEM_UCU } from "../src/lib/asistan-ses/is-istemci";
 import type { OturumOzeti } from "../src/lib/asistan-ses/istemci";
 import { KART_DURUMU_ARACI } from "../src/lib/asistan-ses/op-araclari";
@@ -166,6 +168,63 @@ describe("sesle iş ekranda", () => {
     assert.deepEqual(cagrilar[0][3], { niyet: "onay", kanal: "ekran" });
     assert.equal((await e.arac(KART_DURUMU_ARACI))?.durum, "yapildi");
     e.kaldir();
+  });
+
+  test("sözle onaylanabilecek kart: ikinci sorusuyla bildirilir; yeniden bağlanınca eski kart ekrandan onaylanır", async () => {
+    const e = kur();
+    const acilan = kart("sayim_miktari", { sinif: "ikiKez" });
+    const { id } = acilan;
+    islem = () => Response.json({ tur: "kart", kart: acilan });
+    await e.soyle("sütü on iki say");
+    await e.arac("sayim_miktari", {});
+    assert.deepEqual(e.is().acik, { id, ikinci: false });
+    const ilk = e.is().acik;
+    e.o.bas();
+    await ilerlet(1_000);
+    assert.equal(e.is().acik, ilk, "düğmeye basmak değiştirmez: liste yerinden oynamaz");
+    yanit = () => ({ status: "refused", message: "", undoUntil: null, ikinci: { anahtar: "k1", soru: "Kesin mi?" } });
+    e.o.birak();
+    e.o.dokum("evet");
+    await ilerlet(3_500);
+    assert.deepEqual(e.is().acik, { id, ikinci: true });
+    e.is().kapat();
+    await ilerlet(50);
+    assert.equal(e.is().acik, null);
+    e.is().ac(OZET, "marina");
+    await ilerlet(1_000);
+    e.is().nabiz();
+    assert.equal(e.is().acik, null, "yeni görüşme eski kartı tanımaz");
+    e.kaldir();
+  });
+
+  test("liste: kart son içerikken düğmelerinde durur; ardından yeni söz geldiyse sona iner, onay sözü sayılmaz", () => {
+    const k = (status: string) => ({ tur: "kart", state: { status } });
+    const kisi = (metin: string) => ({ tur: "kisi", metin });
+    const ajan = { tur: "asistan", metin: "Yapayım mı?" };
+    assert.equal(kartaSabit([]), false);
+    assert.equal(kartaSabit([kisi("harcama ekle"), k("pending"), ajan]), true);
+    assert.equal(kartaSabit([k("pending"), ajan, kisi("evet"), ajan]), true);
+    assert.equal(kartaSabit([k("pending"), ajan, kisi("bugünkü ciro kaç"), ajan]), false);
+    assert.equal(kartaSabit([k("pending"), kisi("ciro kaç"), ajan, k("pending"), ajan]), true, "yeni kart son içerik");
+    assert.equal(kartaSabit([k("done"), ajan]), false);
+  });
+
+  test("görüşme açılırken ikinci açılış başlamaz; hata olsa da kilit açılır", async () => {
+    const a = tekAcilis();
+    let acilan = 0;
+    let bitir!: () => void;
+    const ilk = a.calistir(() => new Promise<string>((r) => (acilan++, (bitir = () => r("g")))));
+    assert.equal(a.suruyor(), true);
+    assert.equal(await a.calistir(async () => ++acilan), null);
+    bitir();
+    assert.equal(await ilk, "g");
+    assert.equal(acilan, 1);
+    await assert.rejects(a.calistir(() => Promise.reject(new Error("x"))), /x/);
+    assert.equal(a.suruyor(), false);
+    const s = readFileSync("src/components/panel/assistant/sesli-asistan.tsx", "utf8");
+    assert.match(s, /const sesliBaslat = \(\) => acilis\.calistir\(sesliAc\);/);
+    assert.match(s, /acilis\.calistir\(\(\) => baslat\("yazili"\)\)/);
+    assert.equal(s.match(/\bbaslat\("/g)?.length, 2, "görüşme yalnız kilidin içinden açılır");
   });
 
   test("ekranın şubesi değişince kart kapanır, söz onaylamaz ve yeni istek gitmez; geri dönünce sürer", async () => {
