@@ -9,7 +9,7 @@ import { test } from "node:test";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { kartSinifi, type SormaKosullari } from "@/lib/assistant/sorma-sinifi";
 
-import { okuyucuKarari, okuyucuOlc, SENARYOLAR } from "./helpers/asistan-soz-kumeleri";
+import { kumeTutar, okuyucuKarari, okuyucuOlc, SECILI, SENARYOLAR } from "./helpers/asistan-soz-kumeleri";
 
 type Kart = Parameters<typeof okuyucuKarari>[1];
 const LATTE: Kart = { urun: "Latte" };
@@ -25,12 +25,11 @@ const senaryo = (ad: string, beklenen: "sor" | "hemen", sozler: readonly string[
   assert.deepEqual(sapan((soz, x) => kartSinifi(tool, { ...kosul, ...y, ...x, soz }), beklenen, sozler), [], `${ad}: ${beklenen} beklenirdi`);
 };
 
-test("okuyucunun kümesi: sorulması gereken söz sormadan yapılmaz, açık komut gereksiz yere sorulmaz", () => {
-  const s = okuyucuOlc();
-  assert.ok(s.sor >= 330 && s.hemen >= 95, `${s.sor} + ${s.hemen}`);
-  assert.deepEqual(s.sormadanYapildi, [], `${s.sormadanYapildi.length}/${s.sor} sormadan yapıldı`);
-  assert.ok(s.gereksizSoru.length <= s.hemen / 10, `${s.gereksizSoru.length}/${s.hemen} gereksiz soru:\n${s.gereksizSoru.join("\n")}`);
-});
+for (const secili of SECILI) {
+  test(`okuyucunun kümesi (${secili === "tumu" ? "Tümü" : "tek şube"} seçili): sorulması gereken söz sormadan yapılmaz, açık komut gereksiz yere sorulmaz`, () => {
+    kumeTutar(okuyucuOlc(secili), 330, 95);
+  });
+}
 
 test("vade yazan kart: bugünden sayılan süre gün sayılmaz; erteleme vadeyi öne çekemez", () => {
   // Bugün 6 Ocak; Metro'nun vadesi 18 Ocak, Çınar Manav'ınki 16 Ocak, Özsüt'ünki 12 Ocak
