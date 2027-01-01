@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.214.0 (1 Ocak 2027)
+
+- Asistan söylediğiniz küçük işi artık beklemeden yapar: Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, fatura vadesi, hammadde bilgisi, ay notu gibi geri alınabilen işlerde kart "Yapıldı" der ve Geri al düğmesi bir saat durur.
+- Fiyat, ödeme, borç, kasa, stok, personel, vardiya ve toplu işlerde asistan iki kez sorar: önce Onayla, sonra işin adını ve tutarını söyleyen ikinci soruda Kesin yap. İkisine de basmadan hiçbir şey değişmez; tutarı yeniden yazmanız istenen kartlarda yazma ikinci soruya geçti.
+- Söylediğiniz ad birden çok kayda uyuyorsa, adı son iletinizde geçmiyorsa ya da sohbette fatura ve fiş gibi dışarıdan gelen bir metin okunduysa küçük işi de önce sorar ve nedenini kartta yazar.
+- Onay sırasında bağlantı kesilirse kart işi kendiliğinden yinelemez; "Sonucu denetle" düğmesi işin yapılıp yapılmadığını söyler.
+
 ## 0.212.0 (1 Ocak 2027)
 
 - Asistan artık nakit planının bakiyesini, Gelir-gider'in elle yazılan tutarlarını, yemek kartı ve platform hakedişlerini ve ay notunu onay kartıyla yazar; kapanmış aya tutar ve not yazmaz.

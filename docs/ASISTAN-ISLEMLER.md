@@ -1,12 +1,12 @@
 # Yönetici asistanı: işlem kataloğu
 
 Paneldeki yönetici asistanı (Claude Sonnet 5.5, araç kullanır; genel anlatım [ASISTAN.md](ASISTAN.md)) hangi işi kendisi
-yapar, hangisinde yol gösterir, hangisine hiç girmez, burada yazıyor. Sahibin kuralı: **risksiz olanları asistan yapsın;
-her seferinde ne değişeceğini gösteren onay kartı çıkar, kullanıcı Onayla'ya basmadan hiçbir şey değişmez, işlem
-geçmişine kim adına yapıldığıyla (asistan aracılığıyla) yazılır. Riskli olanlarda yapmasın, "şuraya git, şunu şöyle
-yap" diye yol göstersin. Silme ve toplu işlem asla; şifre onayı isteyen işlemlerde ilgili ekranın bağlantısını
-versin.** Toplu işin iki istisnası var, ikisi de tek kartta tam farkla, tek Onayla ve tek Geri al'la: vardiya (AS1-2, § 1.7)
-ve aynı istekteki birden çok işlemi sıralayan çok adımlı plan (AS1-4, § 1.17).
+yapar, hangisinde yol gösterir, hangisine hiç girmez, burada yazıyor. Sahibin kuralı (31 Aralık 2026): **söyleyince
+çalışsın, işlemi yapsın; riskli işlerde iki kez sorsun.** Her iş, ne değişeceğini gösteren kartla yapılır ve işlem geçmişine
+kim adına yapıldığıyla (asistan aracılığıyla) yazılır. Kartın kaç kez sorduğu işin sınıfıdır (§ 1.3a): geri alınabilen küçük
+iş söyleyince yapılır, birkaçı bir kez, para, fiyat, personel ve toplu iş iki kez sorulur. **Silme asla; şifre onayı isteyen
+işlemlerde ilgili ekranın bağlantısını versin.** Toplu işin iki istisnası var, ikisi de tek kartta tam farkla, tek onay ve tek
+Geri al'la: vardiya (AS1-2, § 1.7) ve aynı istekteki birden çok işlemi sıralayan çok adımlı plan (AS1-4, § 1.17).
 
 Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem kodda yeniden okundu, şüpheli olanlar
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
@@ -68,9 +68,11 @@ Doğrulanan dayanaklar:
 | Plan satırı (kart açma; çok adımlı planda `planSteps`) | `src/server/assistant-ops/plan.ts`, `store.ts` |
 | Uygulama: mevcut eylemi çağıran ince uyarlayıcılar ve geri al | `src/server/assistant-ops/apply.ts` |
 | Onay, vazgeç, geri al kuralları | `src/server/assistant-ops/confirm.ts` |
+| Kaç kez sorulur (§ 1.3a, saf): işlerin sınıf tablosu ve koşulları; adın sözde geçmesi; dış metin döndüren araçlar | `src/lib/assistant/sorma-sinifi.ts`; `ad-gecer.ts`; `dis-metin.ts` |
+| Onay zincirinin sorma kapısı (tek karar noktası) | `src/server/assistant-ops/izin-kapisi.ts` |
 | Kartın düğmelerinin sunucu eylemleri | `src/server/actions/assistant-ops.ts` |
 | "Asistan aracılığıyla" bağlamı | `src/server/activity-via.ts` (`runViaAssistant`, `currentVia`) |
-| Kartın ekranı | `src/components/panel/assistant/op-card.tsx` |
+| Kartın ekranı; onay akışının ortak kancası | `src/components/panel/assistant/op-card.tsx`; `kart-onay.ts` |
 | Tablo | `assistant_ops`, `activity_log.via` (migration `0076_asistan_islemleri`; planın adımları `plan_id`, `step`: `0146_asistan_cok_adimli_plan`); asistanın önerilerinin kişi başı kaydı `assistant_suggestions` (`0147_asistan_oneri_kaydi`, § 1.20); kişinin hafızası `assistant_prefs` (`0162_asistan_hafizasi`, § 1.21) |
 | Sohbete eklenen fiş fotoğrafı (§ 1.13): veri bloğu, kart uyarıları (saf) | `src/lib/assistant/receipt.ts` |
 | Asistanın önerisi (§ 1.20): öneri bağlanan işlemler, önerinin kimliği, günlük sınır, 7 günlük susturma, sohbete düşen mesajlar (saf) | `src/lib/assistant/oneri.ts`; içgörünün taslağı `src/lib/calc/icgoruler.ts` (`fiyatOnerisi`) |
@@ -80,7 +82,7 @@ Doğrulanan dayanaklar:
 | Hafıza (§ 1.21): istek satırı ve saklanacak söz, kaydın adı, gizli bilgi, isteğe giren blok (saf) | `src/lib/assistant/hafiza.ts`; retler `hafiza-metin.ts` |
 | Hafızanın aracı, kaydı, silme eylemleri ve Ayarlar'daki listesi | `src/server/ai/assistant/hafiza-tool.ts`; `src/server/asistan-hafiza.ts`; `src/server/actions/asistan-hafiza.ts`; `src/app/panel/ayarlar/asistan-hafiza.tsx` |
 | Değerlendirme kümesi (§ 1.23): senaryolar, tohum, oynatıcı; canlı değerlendirme betiği | `tests/helpers/asistan-senaryolar.ts`, `asistan-senaryo-tohumu.ts`, `asistan-senaryo-oynat.ts`; `tests/asistan-2-senaryolar.test.ts`, `tests/asistan-2-senaryolar-db.test.ts`; `scripts/asistan-degerlendir.ts` (`tests/asistan-degerlendir.test.ts`) |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); hafıza `tests/asistan-hafiza.test.ts` (saf: istek, gizli bilgi, blok, araç listesi, kanallar, kaynak taraması), `tests/asistan-hafiza-db.test.ts` (Postgres; kişiye özel, 20 sınırı ve yarış, silme, kullanıcı silme, yedek) |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); kaç kez sorulur `tests/asistan-sorma-sinifi.test.ts` (saf: tablo, koşullar, ad), `tests/asistan-dis-metin.test.ts` (uç ve döngü), `tests/asistan-kart-onay.test.ts` (kartın ekranı), `tests/asistan-iki-onay-db.test.ts` (Postgres: iki aşama, anahtar, eşzamanlılık); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); hafıza `tests/asistan-hafiza.test.ts` (saf: istek, gizli bilgi, blok, araç listesi, kanallar, kaynak taraması), `tests/asistan-hafiza-db.test.ts` (Postgres; kişiye özel, 20 sınırı ve yarış, silme, kullanıcı silme, yedek) |
 
 ---
 
@@ -102,9 +104,11 @@ Doğrulanan dayanaklar:
 - Sohbet ucu (Route Handler) hiçbir yazma eylemini çağırmaz ve içe aktarmaz: `plan.ts`, `preview.ts`, `store.ts` ve
   `src/server/ai/assistant/*` `@/server/actions/…`'a uzanmaz (kaynak testi). Yazan eylemlerin hepsi `refresh()` çağırır;
   rotada bu hata fırlatırdı (kayıt yazılır, kullanıcı "tamamlanamadı" görür, yeniden denerse iki kayıt).
-- Yazım yalnız kartın **Onayla** düğmesinin çağırdığı `"use server"` eyleminde olur: `confirmAssistantOp(opId)`. Bu
-  eylem mevcut eylemi düz bir işlev gibi, aynı doğrulama ve yetkiyle çağırır; ekran onaydan sonra yenilenir.
-- Asistan kendi kartını onaylayamaz: onay kullanıcının dokunuşudur (Server Action, Next'in köken denetimiyle).
+- Yazım yalnız kartın çağırdığı `"use server"` eyleminde olur: `confirmAssistantOp(opId, yazılanTutarlar, istek)`. Bu eylem
+  mevcut eylemi düz bir işlev gibi, aynı doğrulama ve yetkiyle çağırır; ekran onaydan sonra yenilenir.
+- **Asistan kendi kartını onaylayamaz.** `hemen` işte onay kişinin sözüdür, `ikiKez` işte kişinin iki onayıdır; model ikisini de
+  veremez: onay aracı yok, araç çıktısı anahtar taşımaz, `hemen` kararını modelin sözü değil sunucunun koşulları verir (§ 1.3a).
+  Çağrı kişinin tarayıcısından gelir (Server Action, Next'in köken denetimiyle).
 
 ### 1.3 Onay kartı
 - Kartın içeriğini model değil sunucu yazar, önizleme okumasından. Modelin açıklaması kartta ayrı, "Asistanın notu".
@@ -112,14 +116,58 @@ Doğrulanan dayanaklar:
   **tarih/gün**, **kişi, tedarikçi ya da ürün**, **dış etki rozetleri** (Site / QR menü, AsilPOS, eski kasa kasası,
   E-posta, Kasa raporu, Gelir-gider, Nakit planı, Ürün maliyetleri, Stok / alınan miktar, Personelin vardiyası),
   **geri alma yolu**, **son geçerlilik** (10 dakika) ve sunucunun uyarıları.
-- Kullanıcı Onayla'ya basmadan hiçbir şey değişmez. Vazgeç planı `cancelled` yapar.
+- `hemen` sınıfındaki kart dışında kullanıcı Onayla'ya basmadan hiçbir şey değişmez; iki kez sorulan kartta Onayla da
+  yetmez, ardından Kesin yap gerekir (§ 1.3a). Vazgeç planı `cancelled` yapar.
 - Değişiklik yoksa (ör. fiyat zaten o, ürün zaten Tükendi, hücre zaten öyle) kart açılmaz; asistan bunu söyler.
 - Bir yanıtta en çok **bir** kart açılır (toplu işlem yok). Paralel araç çağrısında da: sayaç beklemeden artar. Çok adımlı
   planın kartı da tek karttır (§ 1.17): sayacı işlem araçlarıyla ortaktır.
 
+### 1.3a Kaç kez sorulur
+Sahibin sözü (31 Aralık 2026): "bir şey diyince çalışsın işlemi yapsın, riskli işlerde sorsun 2 defa ama". Her işin sınıfı
+`sorma-sinifi.ts › SORMA_SINIFI` tablosundadır, gerekçesi satırında; sınıfı yazılmayan iş derlemeyi düşürür, tabloda olmayan ad
+iki kez sorulur.
+
+| Sınıf | Ne olur | İşler |
+|---|---|---|
+| `hemen` | Söyleyince yapılır; kartta "Yapıldı" ve Geri al | `urun_tukendi_yap`, `urun_satisa_ac`, `hatirlatici_ekle`, `hatirlatici_ertele`, `sabit_giderden_hatirlatici`, `recete_degisikligi_oner`, `fatura_vadesi_ertele`, `fatura_vadesi_ayarla`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `hammadde_tahmini`, `hammadde_bilgisi_duzenle`, `nakit_tahmin_kalemi`, `ay_notu` |
+| `birKez` | Onayla | `fatura_kontrol_edildi`, `aday_fatura_ayri_alim`, `kasa_satiri_ayri_tut`, `zam_uyarisini_kapat`, `parasut_hammadde_degil`, `fatura_okut`; koşulu tutmayan `hemen` işler |
+| `ikiKez` | Onayla, sonra Kesin yap | Kalan 41 iş: para, fiyat, borç, personel, toplu, geri alınamayan, ortak menüyü değiştiren; adımlarından biri iki kez sorulan plan |
+| `hic` | Kart açılmaz | Bugün yok (kart açılırken ve onayda denetlenir) |
+
+- **`hemen` koşulları** kart açılırken sunucuda hesaplanır ve karta yazılır (`plan.ts`; `card.sinif`, `card.neden`). Biri tutmazsa
+  kart Onayla'yı bekler ve nedenini söyler. Koşullar sınıfı yalnız yükseltir:
+  1. **Geri alınabiliyor** (`undoable`): yazılı vadesi olmayan faturanın vadesi kendiliğinden yazılmaz.
+  2. **Kaydın durumu yükseltmiyor:** kendi kapatmadığı ürünü satışa açmak ve hammaddenin sayım grubunu değiştirmek sorulur.
+  3. **Dış metin okunmadı** (`dis-metin.ts`): bu yanıtta ve geçmişinde fatura, kasa, Paraşüt, tedarikçi gibi dışarıdan gelen metni
+     döndüren araç çalışmadı, sohbete fiş eklenmedi, 300 karakterden uzun ileti yazılmadı. İzi sunucu tutar, yanıtın sonunda
+     `temiz` diye söyler; tarayıcı sonraki soruda `gecmisTemiz` gönderir. İşareti olmayan geçmiş (eski sekme, cihazdaki geçmişten
+     açılan sohbet) okunmuş sayılır. Tabloda olmayan araç dış metin sayılır.
+  4. **İşin adı kişinin son iletisinde geçiyor** (`ad-gecer.ts`): ürün, hammadde, tedarikçi, başlık, ay. Türkçe ek, büyük/küçük harf
+     ve şirket eki gözetilmez. Aynı türden daha uzun bir ad söylendiyse, aynı adla birden çok kayıt varsa ya da yazılacak
+     şube panelde seçili değil ve söylenmediyse "geçmiyor" sayılır.
+  5. **Kişi istedi:** İçgörüler'in önerisinden açılan kart (§ 1.20) hiç kendiliğinden uygulanmaz.
+- **Kendiliğinden uygulama yalnız canlı akışta:** kart sohbete geldiği anda tarayıcı eylemi bir kez `niyet: "kendiliginden"` ile
+  çağırır (`kart-onay.ts › kendiligindenUygula`). Geçmişten, sekmeden ya da öneriden gelen kart, sesli asistanın belge kartı ve
+  yenilenen sayfa çağırmaz. Sunucu sınıfa onayda yeniden bakar (`izin-kapisi.ts › onaySinifi`: saklı kart ve tablo, hangisi çok
+  soruyorsa); `hemen` değilse hiçbir aşama yazmaz, "sorulmalı" der ve kart Onayla'yı bekler. Bu çağrı birinci onay sayılmaz.
+- **İki aşama** (`confirm.ts`, `store.ts`): anahtarsız onay her zaman birinci aşamadır. Tek koşullu UPDATE (bekliyor, süresi geçmemiş,
+  aynı kişi) `result.onay`'a saati, kanalı ve anahtarın özetini yazar; yanıt ikinci soruyu ve tek kullanımlık anahtarı taşır.
+  İkinci çağrı anahtarla, en az 1,5 sn ve en çok 2 dk sonra gelir; özet ve süre tüketen UPDATE'in koşuludur, bu yüzden eşzamanlı
+  iki çağrıdan biri yazar. Yeniden Onayla yeni anahtar verir, eskisi ölür. Yüksek riskli kartın tutarı yalnız ikinci aşamada
+  denetlenir (§ 1.18). Yetki, şube, bayatlık ve kapalı ay denetimi yazan çağrıda, bugünkü gibi.
+- **Eski sayfa:** niyet ve anahtar göndermeyen çağrı "onay"dır: `hemen` ve `birKez` kart bugünkü gibi tek dokunuşla çalışır, iki kez
+  sorulan kart birinci aşamada kalır ve ileti sayfayı yenilemeyi söyler. Sınıfı yazılmamış eski kart en az bir kez sorulur.
+- **Ekran:** ikinci soru işin adını ve tutarını söyler ("… Kesin yapılsın mı?"), Kesin yap Onayla'nın yerinde değildir
+  ve ilk 2 sn kapalıdır. Yazan çağrının yanıtı gelmezse kart "sonucu belirsiz" olur; iş yinelenmez, "Sonucu denetle" okur.
+- **İz:** `assistant_ops.result.onay` birinci onayın saatini ve kanalını, içindeki `kesin` ikincininkini taşır; kendiliğinden
+  uygulanan kartta yerine `result.kendiliginden` vardır. Sonuç yazılırken bunlar silinmez.
+- **Güvencenin sınırı:** sunucu iki çağrının iki ayrı insan dokunuşu olduğunu kanıtlayamaz. Güvence şudur: iki onay aynı oturumdan,
+  soru gösterildikten sonra ve iki ayrı eylemle gelir. `niyet` ve `kanal` tarayıcının sözüdür: `niyet` yalnız yetkiyi daraltır,
+  `kanal` karara girmez.
+
 ### 1.4 Onayda sunucuda yeniden doğrulama
 `confirmOp` (`confirm.ts`) sırayla:
-1. Yönetici mi bakar.
+1. Yönetici mi bakar; kartın sınıfına göre sorar (§ 1.3a): sıra yazan çağrıda değilse burada biter.
 2. Planı tek koşullu UPDATE ile tüketir (§ 1.5): sahibi oturumdaki kullanıcı, durumu `pending`, süresi geçmemiş.
 3. Girdiyi aracın zod şemasıyla (`OP_INPUTS`), sunucunun çözdüğü kimlikleri ve önceki değerleri kendi şemalarıyla
    yeniden ayrıştırır. Veritabanındaki ham değer eyleme gitmez; bozuksa `failed` ("Kartın verisi geçersiz").
@@ -142,9 +190,11 @@ Doğrulanan dayanaklar:
   kart "sonucu belirsiz" değil gerçek durumunu gösterir (yapıldıysa Geri al da gelir).
 - Eylem `ok:false` dönerse `failed`. Beklenmeyen hatada `unknown`: yazım olmuş olabilir, kart "sonucu ekranda denetleyin"
   der ve aynı plan yeniden onaylanamaz.
-- `result`: sonuç iletisi (`message`), geri almanın iletisi (`undoMessage`) ve doğrulamanın sonucu (`verify`, § 1.16).
+- `result`: sonuç iletisi (`message`), geri almanın iletisi (`undoMessage`), doğrulamanın sonucu (`verify`, § 1.16) ve onayın izi
+  (`onay` ya da `kendiliginden`; § 1.3a). Her yazım birleştirir, öncekini ezmez.
 - `clientKey` alan eylemde (`addWasteEntry`) `clientKey = opId`.
-- Tarayıcı yanıt alamazsa kart yeniden denetilebilir: plan tek kullanımlık olduğu için ikinci istek ikinci kayıt açmaz.
+- Tarayıcı yazan çağrının yanıtını alamazsa kart "sonucu belirsiz" olur ve planın durumunu okur (§ 1.3a); plan tek kullanımlık
+  olduğu için ikinci istek zaten ikinci kayıt açmaz.
 
 ### 1.6 İşlem geçmişi: "asistan aracılığıyla"
 - `activity_log.via` (text, boş = kişi ekrandan yaptı). `runViaAssistant(fn)` (AsyncLocalStorage) açıkken
@@ -171,7 +221,8 @@ Doğrulanan dayanaklar:
   satır açık, kalanı "N değişiklik daha"), en çok 50 hücre ve 20 kişi, hepsi tek `saveShiftWeekAction` çağrısıyla tek
   veritabanı işleminde yazılır (biri yazılamazsa hiçbiri), tek Geri al hepsini geri yazar, kapalı aya düşen gün kartı açmaz.
   Silme yine yok: boşaltma hücre değişikliğidir, eski hâli Geri al'da. **İkinci istisna çok adımlı plan (AS1-4, § 1.17):**
-  aynı istekteki en çok 8 işlem (50 kayıt) TEK kartta, her biri kendi farkıyla; tek Onayla sırayla, tek Geri al ters sırayla.
+  aynı istekteki en çok 8 işlem (50 kayıt) TEK kartta, her biri kendi farkıyla; tek onayla sırayla, tek Geri al ters sırayla. Planın
+  sınıfı adımlarının en çok soranıdır ve hiçbir plan kendiliğinden uygulanmaz (§ 1.3a).
 - **Şifre onayı isteyen işlemler yalnız rehberdir.** Asistan sohbette parola istemez, taşımaz, görmez.
 - **Sır döndüren eylemler** (TOTP, kurtarma kodu, davet ve yedek bağlantısı) ve **ayar, güvenlik, yedek, davet,
   entegrasyon ayarları** hariçtir (§ 4).
@@ -215,7 +266,8 @@ Katalogdaki öteki "tamamlanmadı" yanıtları (`saveSupplierDebt` `needs`, `sav
 
 ### 1.12 Arayüz ve mobil
 - Asistan sağ altta düğme; telefonda tam ekran sayfa. Kart yanıtın altında, tek sütun. Onayla ve Vazgeç en az 44 px
-  yüksekliğinde, kartın altında sabit yerde; işlenirken kilitlenir ("İşleniyor…").
+  yüksekliğinde, kartın altında sabit yerde; işlenirken kilitlenir ("İşleniyor…"). İkinci soruda odak soruya (tutar isteniyorsa
+  ilk alana), sonuçta sonuca gider; kendiliğinden uygulanan kart odağı almaz, sonucu duyurulur.
 - Sonuç kartın içinde yazılır (yapıldı, yapılamadı + neden, süresi doldu, vazgeçildi, geri alındı). Kartların durumu
   sekmede saklanır; sonraki sorunun geçmişine "[Onay kartı: … — yapıldı]" satırı gider, asistan sonucu bilir.
   Doğrulama tutmadıysa ya da okunamadıysa başlık ve renk değişir (§ 1.16).
@@ -511,8 +563,8 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
 - **Çift onay** (yüksek risk: `fatura_odendi`, `tedarikci_odemesi_ekle`, `tedarikci_borcu_ekle`, `faturasiz_alim_odendi`,
   `personel_ise_giris`, `personel_ucret_degistir`): kart yeniden yazılacak tutarları taşır (`confirmAmounts`: faturanın,
   ödemenin ya da borcun tutarı, alımın kalanı, net maaş ya da günlük ücret, yeni
-  ek ödeme). İlk Onayla tutar alanlarını açar ("Bu kart para ya da ücret yazar. Onaylamak için tutarı karttaki gibi yeniden
-  yazın."; sol düğme Geri olur); ikinci Onayla yazılanlar kuruşu kuruşuna tutunca açılır ("12.500", "12500" ve "12.500,00"
+  ek ödeme). Tutar alanları ikinci soruda çıkar (§ 1.3a: "Bu kart para ya da ücret yazar. Kesin yapmak için tutarı karttaki gibi
+  yeniden yazın."); Kesin yap yazılanlar kuruşu kuruşuna tutunca açılır ("12.500", "12500" ve "12.500,00"
   aynı; `op-contract.ts › typedAmountMatches`). Sunucu (`confirmOp`) planı tüketmeden önce yazılanları **saklı kartın**
   tutarlarıyla yeniden denetler: tutmazsa ya da yüksek riskli kartta tutar yoksa (çift onaydan önce açılmış kart) hiçbir şey
   olmaz, kart beklemede kalır. Planda yüksek riskli adımların tutarları "2. adım: …" diye planın kartında sırayla toplanır.
@@ -811,7 +863,7 @@ Bütün araçlarda geçerli olanlar: yönetici, tek kayıt, şifre onayı yok, s
 
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
-| `vardiya_hucre_yaz` (**var**) | vardiya.ts:saveShiftWeekAction | Plan **hücre işlemleri** olarak saklanır: {branchId, week, değişiklikler:[{ref 'u:<id>' ya da 'n:<ad>', gün, metin ya da boş}]}. Onayda hafta `loadShiftEntries` ile yeniden okunur. Yalnız değişen kişilerin satırları `buildRows`/`formatShiftCell` ile **taze** hücrelerden kurulur, istenen hücreler uygulanır. Kayıt kartın gördüğü haftayı `seen` olarak taşır: yalnız ondan farklı günler yazılır, o günü arada başkası değiştirdiyse reddedilir (`weekSaveDiff`, bulgu 46). Metin `parseShiftCell` ve `expandShiftAbbr` ile denetlenir. | Şube, hafta, kişi kişi gün gün eski → yeni, silinecek (boşaltılacak) hücreler ayrıca kırmızı, haftalık saat toplamı eski → yeni | Eski hücrelerle aynı eylem (`undo` = önceki hücreler) | Personel planı `/panel/vardiya`'da görür, PDF kayıttan çizilir. Push yok. |
+| `vardiya_hucre_yaz` (**var**) | vardiya.ts:saveShiftWeekAction | Plan **hücre işlemleri** olarak saklanır: {branchId, week, değişiklikler:[{ref 'u:<id>' ya da 'n:<ad>', gün, metin ya da boş}]}. Onayda hafta `loadShiftEntries` ile yeniden okunur. Yalnız değişen kişilerin satırları `buildRows`/`formatShiftCell` ile **taze** hücrelerden kurulur, istenen hücreler uygulanır. Kayıt kartın gördüğü haftayı `seen` olarak taşır: yalnız ondan farklı günler yazılır, o günü arada başkası değiştirdiyse reddedilir (`weekSaveDiff`, bulgu 46). Metin `parseShiftCell` ve `expandShiftAbbr` ile denetlenir. | Şube, hafta, kişi kişi gün gün eski → yeni, silinecek (boşaltılacak) hücreler ayrıca kırmızı, haftalık saat toplamı eski → yeni | Eski hücrelerle aynı eylem (`undo` = önceki hücreler) | Personel planı `/panel/vardiya`'da görür, PDF kayıttan çizilir. Vardiyası değişen kişiye bildirim gider (kendi değişikliğinde gitmez). |
 | `vardiya_hafta_yaz` (**var**) | vardiya.ts:saveShiftWeekAction | AS1-2 toplu: aynı haftada en çok 20 kişi × gün, en çok 50 hücre; ad → anahtar sunucuda (iki eşleşme sorar). Plan kişi başına yazılacak yedi hücreyi (`rows`) ve kartın gördüğü haftayı (`before.rows`) taşır; bütün kişiler TEK eylem çağrısında (`seen` ile; arada değişen gün bütün kaydı reddeder). Kapalı aya düşen gün kart açmaz, onayda ve Geri al'da yeniden denetlenir. Uygulamadan sonra kayıttan yeniden okunur (uyuşmazsa sonuç bunu söyler). | Şube, hafta, değişen her hücre eski → yeni (boşalan kırmızı), saati değişen kişinin haftalık toplamı, part-time ücret farkı (Para etkisi; yabancı para birimli şubede satır yok, uyarı: part-time ücreti orada hesaplanmaz, [PARA-BICIMI.md › PN10](PARA-BICIMI.md#pn10-işlem-kartları-ve-dışa-aktarım-dosyası-k-10c)), geçmiş gün uyarısı (yabancı para birimli şubede part-time, yemek kartı, Maaşlar ve Gelir-gider anılmaz) | Tek Geri al: bütün kişilerin eski hücreleri tek çağrıda (bu arada değişmediyse) | Vardiyası değişen kişiye ekrandaki kayıttaki gibi bildirim. |
 | `vardiya_hafta_kopyala` (**var**) | vardiya.ts:saveShiftWeekAction | AS1-2: kaynak haftanın her kişisinin dolu hücreleri hedef haftanın aynı gününe; kaynakta boş gün hedefte kalır (`bosOlanlarBosaltilsin` yalnız açık istekte). Hesabı bu şubede artık yazılamayan kişi kopyalanmaz (`shiftAccounts`; kart adını söyler). Sınır ve yazım `vardiya_hafta_yaz` gibi. | Aynı | Aynı | Aynı |
 | `vardiya_gun_bosalt` (**var**) | vardiya.ts:saveShiftWeekAction | AS1-2: tek günün bütün hücreleri (çalışma ve izin) boşaltılır; yalnız kullanıcı açıkça isterse. Sınır ve yazım `vardiya_hafta_yaz` gibi. | Boşalacak her hücre kırmızı, kişi başı haftalık saat, part-time farkı (yabancı para birimli şubede satır yok, uyarı: part-time ücreti orada hesaplanmaz, [PARA-BICIMI.md › PN10](PARA-BICIMI.md#pn10-işlem-kartları-ve-dışa-aktarım-dosyası-k-10c)) | Aynı | Aynı |

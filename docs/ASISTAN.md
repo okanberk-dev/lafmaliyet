@@ -5,8 +5,9 @@ Masaüstünde her panel sayfasının sağ altında küçük yuvarlak düğme (pa
 "Panel asistanı"); tıklayınca sağ altta 400 × 560'lık bir pencere açılır. **Telefon ve tablette** (lg altı) yüzen düğme
 yoktur: asistan **alt menünün ortasındaki "Asistan" sekmesinden** açılır, alt menünün üstünde biten sade bir tam ekran
 sayfadır (aşağıda Telefonda). Panelin verisine (AsilPOS'un gün sonları ve günlük satışları dahil) bakarak soruları
-yanıtlar ve panelin nasıl kullanılacağını gösterir. **Kendisi hiçbir şeyi değiştirmez:** birkaç risksiz işi (Tükendi, fiyat, ödendi işareti, hatırlatıcı, kasadan çıkan, vardiya…) bir **onay kartıyla** hazırlar;
-siz karttaki **Onayla**'ya basmadan hiçbir şey değişmez (aşağıda İşlemler). Silme, toplu işlem, şifre isteyen ve riskli
+yanıtlar ve panelin nasıl kullanılacağını gösterir. **Söyleyince yapar, riskli işte iki kez sorar:** her iş bir **kartla** yapılır. Geri alınabilen küçük iş (Tükendi, hatırlatıcı,
+vade…) söyleyince hemen yapılır, kartında **Geri al** durur; fiyat, ödeme, kasa, vardiya gibi işler **Onayla**'ya, sonra
+**Kesin yap**'a basmadan değişmez (aşağıda Kaç kez sorar). Silme, toplu fiyat değişikliği, şifre isteyen ve kart açılmayan
 işleri yapmaz; ilgili ekranın bağlantısını ve kısa, numaralı adımları verir (aşağıda Yapmadığı işler). Birbirine
 bağlı 2–8 küçük işi tek **plan kartında** da hazırlayabilir; plan ya bütünüyle yapılır ya hiç (aşağıda Çok adımlı plan).
 
@@ -145,7 +146,23 @@ için muhasebeci.
 
 Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
 
-Asistanın onay kartıyla hazırlayabildiği işler:
+### Kaç kez sorar
+
+- **Söyleyince yapar:** Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, sabit giderden hatırlatıcı, reçete önerisi, fatura ve
+  faturasız alım vadesi, hammaddenin bilgisi ve tahmini işareti, nakit tahminini plana katıp çıkarma, ay notu. Kart "Yapıldı" der ve
+  **Geri al** 1 saat durur.
+- **Bir kez sorar (Onayla):** faturayı kontrol edildi sayma, kasadan alımı faturadan ayrı tutma, zam uyarısını kapatma, Paraşüt satırını
+  "hammadde değil" sayma, fatura fotoğrafını okutma. Yukarıdaki işler de şu hâllerde bir kez sorulur ve kart nedenini yazar: işin adı
+  son iletinizde açıkça geçmiyorsa (ya da aynı adla birden çok kayıt varsa), bu sohbette fatura, kasa ya da fiş gibi dışarıdan gelen
+  metin okunduysa, işi siz değil asistan önerdiyse, kart geri alınamıyorsa ya da ürünü siz kapatmadıysanız.
+- **İki kez sorar (Onayla, sonra Kesin yap):** para, fiyat, borç, kasa, stok, personel, vardiya, ayar, toplu iş ve geri alınamayan her şey.
+  İkinci soru işin adını ve tutarını söyler; Kesin yap başka yerdedir ve ilk iki saniye kapalıdır. İki dakika içinde basılmazsa baştan
+  sorulur. Birden çok adımlı planda adımlardan biri iki kez soruluyorsa plan da iki kez sorulur.
+- Kendiliğinden yapılan iş yalnız siz o an yazınca yapılır: eski sohbeti açmak, sayfayı yenilemek ya da İçgörüler'deki öneriyi açmak
+  hiçbir işi başlatmaz. Sohbette "evet, onaylıyorum" yazmak düğmenin yerine geçmez.
+- Bağlantı kesilip sonuç gelmezse kart "Sonucu belirsiz" der ve işi yinelemez; **Sonucu denetle** ne olduğunu okur.
+
+Asistanın yapabildiği işler:
 
 | İş | Örnek |
 |---|---|
@@ -177,10 +194,10 @@ Asistanın onay kartıyla hazırlayabildiği işler:
 
 - **Kart:** ne yapılacağı, eski → yeni değerler, şube, gün, kişi / ürün, dış etki rozetleri (Site / QR menü, AsilPOS,
   eski kasa kasası, Kasa raporu, Gelir-gider…), geri alma yolu ve 10 dakikalık süre. Kartı sunucu yazar; asistanın
-  açıklaması ayrıca "Asistanın notu" olarak durur. **Onayla** işlemi yapar, **Vazgeç** kartı kapatır; süre dolunca kart
-  hiçbir şey yapmaz.
+  açıklaması ayrıca "Asistanın notu" olarak durur. **Onayla** işlemi yapar (iki kez sorulan işte ikinci soruyu açar),
+  **Vazgeç** kartı kapatır; süre dolunca kart hiçbir şey yapmaz.
 - **Tutarı yeniden yazma:** para ya da ücret yazan kartta (fatura ödendi, tedarikçi ödemesi, işe giriş, ücret
-  değişikliği) Onayla'dan sonra tutarı karttaki gibi yeniden yazmanız istenir; yazılan tutmazsa hiçbir şey değişmez.
+  değişikliği) ikinci soruda tutarı karttaki gibi yeniden yazmanız istenir; yazılan tutmadan Kesin yap açılmaz.
 - **Bir kez:** kart tek kullanımlıktır; ikinci dokunuş, yenilenen sayfa ya da başka bir yöneticinin dokunuşu ikinci
   kayıt açmaz. Onaydan önce değer değiştiyse (ör. fiyat bu arada başka yerde değişti) işlem yapılmaz, kart "Değer
   değişti, yeniden bakın" der.
@@ -206,7 +223,7 @@ Asistanın onay kartıyla hazırlayabildiği işler:
   kartında** hazırlar. Kart her adımı ayrı satır olarak, kendi eski → yeni değerleri, para etkisi ve uyarılarıyla
   numaralı gösterir; plan en çok 50 kaydı değiştirir ve aynı kaydı iki adımda değiştiremez. Her adım tek başına
   kartla yapılabilen işlerdendir ve kendi yetki, kapalı ay ve mühür denetiminden geçer; bir adım hazırlanamazsa plan
-  kartı hiç açılmaz. **Onayla** adımları sırayla yapar; biri yapılamazsa önceki adımlar geri alınır ve hiçbir şey
+  kartı hiç açılmaz. Onayınızdan sonra adımlar sırayla yapılır; biri yapılamazsa önceki adımlar geri alınır ve hiçbir şey
   değişmez. Bir adımın sonucu belirsiz kalırsa (ör. bağlantı koptu) kart hangi adımların uygulandığını söyler ve
   yeniden onaylanamaz. Sonuç kartında her adımın durumu (yapıldı, geri alındı, yapılamadı) ayrı yazar. **Geri al**
   geri alınabilen adımları sondan başa geri alır; elle silinmesi gereken (yeni kasa satırı, gider gibi) adımları ayrıca
