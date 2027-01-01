@@ -937,7 +937,7 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       setup: () => db.insert(s.months).values(AYLAR.map((month) => ({ month, branchId: "tuzla", note: "eski" }))),
       input: (i) => ({ ay: AYLAR[i], aciklama: "kapalıydık" }),
       tamper: () => db.update(s.months).set({ note: "başka" }).where(eq(s.months.month, AYLAR[1])),
-      diff: /^Not: okunan “başka”, beklenen “kapalıydık”$/,
+      diff: /^Not: okunan “başka”, beklenen “eski · kapalıydık”$/,
       undo: true,
     },
     sabit_gider_kaydet: {

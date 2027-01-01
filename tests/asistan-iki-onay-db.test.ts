@@ -1,6 +1,7 @@
 // Söyleyince yapılan, bir kez ve iki kez sorulan kartların onayı gerçek Postgres'te (docs/ASISTAN-ISLEMLER.md § 1.3a): iki
 // kez sorulan işte tek çağrı hiçbir şey yazmaz; anahtar tek kullanımlık, kişiye ve süreye bağlı; tutar yalnız ikinci aşamada;
-// kendiliğinden gelen çağrı yalnız `hemen` kartı uygular ve onay sayılmaz; onay izi sonuçta kalır; koşullar sunucuda.
+// kendiliğinden gelen çağrı yalnız `hemen` kartı uygular ve onay sayılmaz; onay izi sonuçta kalır; koşullar sunucuda: kaydın
+// şubesi, adı, söylenmeyen değer. Geri al arada değişmiş kaydı ezmez; işlem geçmişi kaç kez sorulduğunu yazar.
 // Claude'a istek gitmez; oturum ve next/cache taklit edilir.
 //
 // ASISTAN_TEST_DATABASE_URL verilmezse atlanır. Test o sunucuda kendi geçici veritabanını (lm_asistan_iki_<pid>) açar ve siler.
@@ -14,10 +15,10 @@ import { eq } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
-import { OP_IKINCI_EN_AZ_MS, OP_IKINCI_EN_COK_MS, type OnayIstegi, type OpCard } from "../src/lib/assistant/ops";
+import { OP_IKINCI_EN_AZ_MS, OP_IKINCI_EN_COK_MS, OP_KENDILIGINDEN_EN_COK_MS, type OnayIstegi, type OpCard } from "../src/lib/assistant/ops";
 import type { OpName } from "../src/lib/assistant/op-specs";
 import { SORMA_SINIFI, type SormaSinifi } from "../src/lib/assistant/sorma-sinifi";
-import { DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { addDays, todayTR } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import * as s from "../src/server/db/schema";
@@ -29,7 +30,7 @@ const SERVER_URL = process.env.ASISTAN_TEST_DATABASE_URL;
 const DB_NAME = `lm_asistan_iki_${process.pid}`;
 const SITE = "http://site.test";
 
-type Who = { id: number; name: string; role: "admin" | "staff" };
+type Who = { id: number; name: string; role: "admin" | "manager" | "staff"; branchId?: string };
 
 describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTAN_TEST_DATABASE_URL yok" }, () => {
   let admin: postgres.Sql;
@@ -114,11 +115,12 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
   const T0 = new Date();
   /** Kartın açıldığı andan `ms` sonrası: testler saati kendileri yürütür */
   const an = (ms: number) => new Date(T0.getTime() + ms);
-  /** `soz`: kişinin o anki iletisi; verilirse yanıt dış metin okumamış sayılır */
-  const ac = (name: OpName, input: unknown, x: { soz?: string; temiz?: boolean; oneri?: true; who?: Who } = {}): Promise<OpCard> =>
+  /** `soz`: kişinin o anki iletisi; verilirse yanıt dış metin okumamış sayılır. `kapsam`: panelde seçili şube */
+  const ac = (name: OpName, input: unknown, x: { soz?: string; temiz?: boolean; oneri?: true; takip?: true; who?: Who; kapsam?: string } = {}): Promise<OpCard> =>
     plan.planOp(x.who ?? ali, name, input, {
-      scope: "tuzla",
+      scope: x.kapsam ?? ALL_BRANCHES,
       now: T0,
+      ...(x.takip ? { takip: true as const } : {}),
       ...(x.soz ? { turns: [{ role: "user" as const, text: x.soz }], temiz: x.temiz ?? true } : {}),
       ...(x.oneri ? { oneri: true as const } : {}),
     });
@@ -151,6 +153,29 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     const odenmedi = async () => (await db.select().from(s.invoices).where(eq(s.invoices.id, inv.id)))[0].unpaid;
     return { odenmedi, card: await ac("fatura_odendi", { tedarikci: ad, durum: "odendi", odemeSekli: "havale" }) };
   };
+  const sinifi = (k: OpCard) => k.neden ?? k.sinif;
+  /** "15.01.2027": günü kesin söyleyen söz */
+  const gunSozu = (gun: string) => gun.split("-").reverse().join(".");
+  const hatirlatici = async (x: Partial<typeof s.reminders.$inferInsert> = {}) => {
+    const dueDate = x.dueDate ?? addDays(todayTR(), 12);
+    return (await db.insert(s.reminders).values({ title: `Aidat ${++sira}x`, kind: "odeme", amount: 900, anchorDate: dueDate, repeat: "none", branchId: "marina", ...x, dueDate }).returning())[0];
+  };
+  const hatirlaticiSatiri = async (id: number) => (await db.select().from(s.reminders).where(eq(s.reminders.id, id)))[0];
+  const fatura = async (x: Partial<typeof s.invoices.$inferInsert> = {}) =>
+    (await db.insert(s.invoices).values({ date: addDays(todayTR(), -2), dueDate: addDays(todayTR(), 5), supplier: `Toptancı ${++sira}x`, invoiceNo: `TPT${sira}`, category: GOODS_CATEGORIES[0], amount: 100, payable: 100, unpaid: true, ...x }).returning())[0];
+  /** Siteye bağlı ürün; site ve panelin kopyası birlikte yazılır */
+  const siteUrunu = async (id: string, name: string, x: { boylar?: ("M" | "L" | "Tek")[]; isActive?: boolean } = {}) => {
+    const [cat] = await db.insert(s.categories).values({ name: `Kategori ${++sira}` }).returning();
+    site.set(id, { id, name, categoryKey: "soguk", categoryLabel: "Soğuk", priceMinor: 18_000, priceMinorL: 21_000, isActive: x.isActive ?? true, sortOrder: 0, updatedAt: new Date(Date.now() - 3_600_000).toISOString() });
+    await db.insert(s.products).values((x.boylar ?? ["M", "L"]).map((size) => ({ categoryId: cat.id, name, size, price: 180, siteMenuId: id, siteMenuSlot: size === "L" ? ("L" as const) : ("M" as const) })));
+    await tazele();
+    return cat.id;
+  };
+  const tazele = async () => {
+    const value = { now: new Date().toISOString(), at: new Date().toISOString(), items: [...site.values()] };
+    await db.insert(s.integrationState).values({ key: "menu_site_items", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  };
+  const gecmis = async () => db.select().from(s.activityLog).orderBy(s.activityLog.id);
   const reddedildi = (r: { status: string; message: string }, neden: RegExp) => {
     assert.equal(r.status, "refused", r.message);
     assert.match(r.message, neden);
@@ -371,32 +396,26 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     // Yazılı vadesi olmayan faturanın vadesi geri alınamaz
     await db.insert(s.invoices).values({ date: addDays(todayTR(), -2), supplier: "Vadesiz Gıda", invoiceNo: "V1", category: GOODS_CATEGORIES[0], amount: 100, payable: 100, unpaid: true });
     await db.insert(s.invoices).values({ date: addDays(todayTR(), -2), dueDate: addDays(todayTR(), 2), supplier: "Vadeli Gıda San. ve Tic. Ltd. Şti.", invoiceNo: "V2", category: GOODS_CATEGORIES[0], amount: 100, payable: 100, unpaid: true });
-    const vade = (tedarikci: string, soz: string) => ac("fatura_vadesi_ayarla", { tedarikci, vade: addDays(todayTR(), 20) }, { soz });
-    const yok = await vade("Vadesiz Gıda", "vadesiz gıdanın vadesini ayın yirmisine al");
+    const vade = (tedarikci: string, kim: string) => ac("fatura_vadesi_ayarla", { tedarikci, vade: addDays(todayTR(), 20) }, { soz: `${kim} vadesini ${gunSozu(addDays(todayTR(), 20))} yap` });
+    const yok = await vade("Vadesiz Gıda", "vadesiz gıdanın");
     assert.deepEqual([yok.undoable, yok.sinif, yok.neden], [false, "birKez", "geriAlinamaz"]);
-    const var_ = await vade("Vadeli Gıda San. ve Tic. Ltd. Şti.", "vadeli gıdanın vadesini ayın yirmisine al");
+    const var_ = await vade("Vadeli Gıda San. ve Tic. Ltd. Şti.", "vadeli gıdanın");
     assert.deepEqual([var_.undoable, var_.sinif], [true, "hemen"], "kişi şirket ekini söylemez");
     const ing = await hammadde();
     await db.update(s.ingredients).set({ countUnit: "LT" }).where(eq(s.ingredients.id, ing.id));
     const [grubu] = await db.select().from(s.countGroups).where(eq(s.countGroups.active, true)).limit(1);
-    const bilgi = (x: Record<string, unknown>) => ac("hammadde_bilgisi_duzenle", { hammadde: ing.name, ...x }, { soz: `${ing.name} bilgisini düzelt` });
-    assert.equal((await bilgi({ tedarikci: "Yeni Süt" })).sinif, "hemen");
-    const grup = await bilgi({ sayimGrubu: grubu.name });
-    assert.deepEqual([grup.sinif, grup.neden], ["birKez", "durum"]);
+    const bilgi = (x: Record<string, unknown>, soz: string) => ac("hammadde_bilgisi_duzenle", { hammadde: ing.name, ...x }, { soz: `${ing.name} ${soz}` });
+    assert.equal(sinifi(await bilgi({ tedarikci: "Yeni Süt" }, "tedarikçisini Yeni Süt yap")), "hemen");
+    assert.equal(sinifi(await bilgi({ tedarikci: "Yeni Süt" }, "bilgisini düzelt")), "deger", "söylenmeyen değer");
+    assert.equal(sinifi(await bilgi({ sayimGrubu: grubu.name }, `sayım grubunu ${grubu.name} yap`)), "durum");
+    // İlk not sorulmaz, dolu notun değişmesi sorulur
+    assert.equal(sinifi(await bilgi({ aciklama: "soğuk dolapta" }, "notuna soğuk dolapta yaz")), "hemen");
+    await db.update(s.ingredients).set({ note: "iki koli alınır" }).where(eq(s.ingredients.id, ing.id));
+    assert.equal(sinifi(await bilgi({ aciklama: "soğuk dolapta" }, "notuna soğuk dolapta yaz")), "durum");
   });
 
   test("satışa aç: yalnız kendi kapattığını açan hemen; başkasının ya da sitede kapatılan ürün sorulur", async () => {
-    site.set("ice-latte", { id: "ice-latte", name: "Ice Latte", categoryKey: "soguk", categoryLabel: "Soğuk", priceMinor: 18_000, priceMinorL: 21_000, isActive: true, sortOrder: 0, updatedAt: new Date(Date.now() - 3_600_000).toISOString() });
-    const [cat] = await db.insert(s.categories).values({ name: "Kahveler" }).returning();
-    await db.insert(s.products).values([
-      { categoryId: cat.id, name: "Ice Latte", size: "M", price: 180, siteMenuId: "ice-latte", siteMenuSlot: "M" },
-      { categoryId: cat.id, name: "Ice Latte", size: "L", price: 210, siteMenuId: "ice-latte", siteMenuSlot: "L" },
-    ]);
-    const tazele = async () => {
-      const value = { now: new Date().toISOString(), at: new Date().toISOString(), items: [...site.values()] };
-      await db.insert(s.integrationState).values({ key: "menu_site_items", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
-    };
-    await tazele();
+    await siteUrunu("ice-latte", "Ice Latte");
     const kapat = await ac("urun_tukendi_yap", { urun: "Ice Latte" }, { soz: "ice latte bitti" });
     assert.equal(kapat.sinif, "hemen");
     const kapandi = await onay(kapat, 0, { niyet: "kendiliginden" });
@@ -414,6 +433,290 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     const sitede = await ac("urun_satisa_ac", { urun: "Ice Latte" }, { soz: "ice latteyi satışa aç" });
     assert.deepEqual([sitede.sinif, sitede.neden], ["birKez", "durum"]);
     assert.equal((await onay(kendi, 0, { niyet: "kendiliginden" })).status, "done", "kendi kapattığı kart açıkken geçerliydi");
+  });
+
+  // ------------------------------------------------ Kimin kaydı, hangi kayıt, hangi değer
+
+  test("şube: bütün şubeleri etkileyen işte sözde şube adı geçerse sorulur", async () => {
+    await siteUrunu("flat", "Flat White");
+    const soz = ["Marina'da flat white bitti", "tuzlada flat white bitti", "marinadaki flat white bitti"];
+    for (const x of soz) assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: x, kapsam: "tuzla" })), "butunSubeler", x);
+    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: "flat white bitti", kapsam: "tuzla" })), "hemen");
+    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: "bütün şubelerde flat white'ı kapat" })), "hemen");
+  });
+
+  test("şube: her hemen işte kaydın şubesi ne seçili ne sözde geçiyorsa, işletme geneli kayıtta tek şube seçiliyse sorulur", async () => {
+    const gun = addDays(todayTR(), 20);
+    const yarin20 = gunSozu(gun);
+    const h = await hatirlatici();
+    const genel = await hatirlatici({ branchId: null });
+    const sabit = (ad: string, branchId: string | null) => db.insert(s.fixedExpenses).values({ name: ad, section: "faturalar", period: "aylik", amount: 500, startMonth: "2026-01", branchId });
+    await sabit("Depo Aidatı", "marina");
+    await sabit("Yazılım Lisansı", null);
+    const f = await fatura();
+    const [kart] = await db.insert(s.suppliers).values({ key: "yesil-bahce", name: "Yeşil Bahçe", paymentTermDays: 30, paymentMethod: "havale" }).returning();
+    await db.insert(s.supplierEntries).values({ supplierId: kart.id, kind: "borc", date: addDays(todayTR(), -3), amount: 250, description: "nane", costMode: "fatura", dueDate: addDays(todayTR(), 9), createdByName: "Ali" });
+    const ing = await hammadde();
+    const ay = todayTR().slice(0, 7);
+    const ayAdi = new Date(`${ay}-15`).toLocaleDateString("tr-TR", { month: "long" });
+    /** [iş, girdi, söz, kaydın şubesi ("marina") ya da işletme geneli (null)] */
+    const ISLER: [OpName, Record<string, unknown>, string, "marina" | null][] = [
+      ["hatirlatici_ekle", { baslik: "Kombi bakımı", tur: "odeme", ilkTarih: gun, tekrar: "none", sube: "Marina" }, `kombi bakımını ${yarin20} günü hatırlat`, "marina"],
+      ["hatirlatici_ertele", { hatirlatici: h.title, sure: "hafta" }, `${h.title} hatırlatıcısını bir hafta ertele`, "marina"],
+      ["hatirlatici_ertele", { hatirlatici: genel.title, sure: "hafta" }, `${genel.title} hatırlatıcısını bir hafta ertele`, null],
+      ["sabit_giderden_hatirlatici", { gider: "Depo Aidatı", ilkTarih: gun, sube: "Marina" }, `depo aidatını ${yarin20} günü hatırlat`, "marina"],
+      ["sabit_giderden_hatirlatici", { gider: "Yazılım Lisansı", ilkTarih: gun }, `yazılım lisansını ${yarin20} günü hatırlat`, null],
+      ["ay_notu", { ay, aciklama: "vitrin yenilendi", sube: "Marina" }, `${ayAdi} notuna vitrin yenilendi yaz`, "marina"],
+      ["fatura_vadesi_ertele", { tedarikci: f.supplier, sure: "ay" }, `${f.supplier} faturasını bir ay ertele`, null],
+      ["fatura_vadesi_ayarla", { tedarikci: f.supplier, vade: gun }, `${f.supplier} faturasının vadesini ${yarin20} yap`, null],
+      ["faturasiz_alim_ertele", { tedarikci: "Yeşil Bahçe", sure: "hafta" }, "yeşil bahçenin alımını bir hafta ertele", null],
+      ["faturasiz_alim_vadesi", { tedarikci: "Yeşil Bahçe", vade: gun }, `yeşil bahçenin vadesini ${yarin20} yap`, null],
+      ["nakit_tahmin_kalemi", { kalem: "Yazılım Lisansı", katilsin: false }, "yazılım lisansını nakit planından çıkar", null],
+      ["hammadde_tahmini", { hammadde: ing.name, tahmini: true }, `${ing.name} fiyatını tahmini işaretle`, null],
+      ["hammadde_bilgisi_duzenle", { hammadde: ing.name, tedarikci: "Nehir Gıda" }, `${ing.name} tedarikçisini Nehir Gıda yap`, null],
+    ];
+    const hemenler = new Set((Object.keys(SORMA_SINIFI) as OpName[]).filter((n) => SORMA_SINIFI[n] === "hemen"));
+    for (const n of ["urun_tukendi_yap", "urun_satisa_ac", "recete_degisikligi_oner"] as const) hemenler.delete(n); // ortak menü
+    assert.deepEqual([...new Set(ISLER.map((x) => x[0]))].sort(), [...hemenler].sort(), "her hemen iş denenir");
+    for (const [ad, girdi, soz, sube] of ISLER) {
+      const s1 = async (x: string, kapsam: string) => sinifi(await ac(ad, girdi, { soz: x, kapsam }));
+      if (sube) {
+        assert.equal(await s1(soz, "marina"), "hemen", `${ad}: kendi şubesi seçili`);
+        assert.equal(await s1(soz, "tuzla"), "sube", `${ad}: başka şube seçili`);
+        assert.equal(await s1(soz, ALL_BRANCHES), "sube", `${ad}: Tümü`);
+        assert.equal(await s1(`Marina'da ${soz}`, "tuzla"), "hemen", `${ad}: şubesi sözde`);
+      } else {
+        assert.equal(await s1(soz, ALL_BRANCHES), "hemen", `${ad}: Tümü`);
+        assert.equal(await s1(soz, "tuzla"), "sube", `${ad}: tek şube seçili`);
+        assert.equal(await s1(`Marina'da ${soz}`, ALL_BRANCHES), "sube", `${ad}: söz şube söylüyor`);
+      }
+    }
+  });
+
+  test("ad: menüdeki ve hammaddelerdeki öteki adlar, boy, takip önerisi ve kısa fatura numarası", async () => {
+    const kategori = await siteUrunu("cortado", "Cortado");
+    await siteUrunu("cheesecake", "Cheesecake", { boylar: ["Tek"] });
+    await db.insert(s.products).values([
+      // Siteye bağlı değil: satışta ama kartla kapatılamaz
+      { categoryId: kategori, name: "Fındıklı Cortado", size: "M", price: 190 },
+      { categoryId: kategori, name: "Çilekli Cheesecake", size: "Tek", price: 210, active: false },
+    ]);
+    await db.insert(s.ingredients).values({ name: "Yulaf Sütü", category: "Süt", packageDesc: "1 L", packagePrice: 60, packageSize: 1000, unit: "ml", sortOrder: ++sira });
+    const kapat = async (urun: string, soz: string) => sinifi(await ac("urun_tukendi_yap", { urun }, { soz }));
+    for (const soz of ["fındıklı cortado bitti", "cortado M bitti", "cortado yulaf bitti", "cortado sütü bitti", "cortado ve tatlıların hepsini kapat"]) assert.equal(await kapat("Cortado", soz), "ad", soz);
+    assert.equal(await kapat("Cheesecake", "çilekli cheesecake bitti"), "ad");
+    for (const soz of ["cortadoyu kapatma", "cortado bitti mi?"]) assert.equal(await kapat("Cortado", soz), "istek", soz);
+    assert.equal(await kapat("Cortado", "cortado bitti"), "hemen");
+    assert.equal(await kapat("Cheesecake", "cheesecake kalmadı"), "hemen");
+    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Cortado" }, { soz: "cortado bitti", takip: true })), "takip");
+    // İki ödenmemiş faturası olan tedarikçi: "3" hangi sayı belli olmaz, uzun numara söylenince sorulmaz
+    const [kisa, uzun] = ["3", "ABC2027004417"];
+    const ad = (await fatura({ supplier: "Nar Bahçesi", invoiceNo: kisa })).supplier;
+    await fatura({ supplier: ad, invoiceNo: uzun });
+    const ertele = async (faturaNo: string) => sinifi(await ac("fatura_vadesi_ertele", { tedarikci: ad, faturaNo, sure: "hafta" }, { soz: `nar bahçesi ${faturaNo} numaralı faturayı bir hafta ertele` }));
+    assert.equal(await ertele(kisa), "ad");
+    assert.equal(await ertele(uzun), "hemen");
+  });
+
+  test("söylenmeyen gün ve tutar sorulur; söylenen hangi biçimde yazılırsa yazılsın sorulmaz", async () => {
+    const gun = addDays(todayTR(), 15);
+    const ekle = async (soz: string, x: Record<string, unknown> = {}) => sinifi(await ac("hatirlatici_ekle", { baslik: "Asansör bakımı", tur: "odeme", ilkTarih: gun, tekrar: "none", ...x }, { soz, kapsam: "tuzla" }));
+    for (const t of ["12500", "12.500", "12 bin 500", "on iki bin beş yüz"]) assert.equal(await ekle(`asansör bakımı ${t} lira, ${gunSozu(gun)} günü hatırlat`, { tutar: 12_500 }), "hemen", t);
+    assert.equal(await ekle(`asansör bakımını ${gunSozu(gun)} günü hatırlat`, { tutar: 98_765 }), "deger", "söylenmeyen tutar");
+    assert.equal(await ekle(`asansör bakımını ${gunSozu(gun)} günü hatırlat`, { tekrar: "monthly" }), "deger", "söylenmeyen tekrar");
+    assert.equal(await ekle("asansör bakımını hatırlat"), "deger", "söylenmeyen gün");
+  });
+
+  test("seçenekli sorunun düğmesiyle seçilen kayıt yeniden sorulmaz", async () => {
+    const [a] = [await hatirlatici({ title: "Ortak Aidat", branchId: "tuzla" }), await hatirlatici({ title: "Ortak Aidat", branchId: "tuzla", dueDate: addDays(todayTR(), 30) })];
+    const bu = `Ortak Aidat · Tuzla · ${gunSozu(a.dueDate)}`;
+    const soru = (await import("../src/lib/assistant/question")).questionLine({ field: "hatirlatici", text: "Hangi hatırlatıcı?", options: [bu, "öteki"].map((x) => ({ label: x, value: x })) });
+    const ertele = async (son: string) =>
+      sinifi(
+        await plan.planOp(ali, "hatirlatici_ertele", { hatirlatici: bu, sure: "hafta" }, {
+          scope: "tuzla",
+          now: T0,
+          temiz: true,
+          turns: [{ role: "user", text: "ortak aidatı bir hafta ertele" }, { role: "assistant", text: `Hangisi?\n${soru}` }, { role: "user", text: son }],
+        }),
+      );
+    assert.equal(await ertele(bu), "hemen");
+    assert.equal(await ertele("ilki"), "ad");
+    assert.equal(sinifi(await ac("hatirlatici_ertele", { hatirlatici: bu, sure: "hafta" }, { soz: "ortak aidatı bir hafta ertele", kapsam: "tuzla" })), "ad", "modelin kendi seçtiği kayıt");
+  });
+
+  test("ay notu: ilk not sorulmadan yazılır ve geri alınır; dolu notun üstüne eklenir, yerine yazmak ayrıca söylenir; ikisi de sorulur", async () => {
+    const ay = todayTR().slice(0, 7);
+    const ayAdi = new Date(`${ay}-15`).toLocaleDateString("tr-TR", { month: "long" });
+    const notu = async () => (await db.select().from(s.months).where(eq(s.months.month, ay))).find((m) => m.branchId === "tuzla")?.note ?? null;
+    const yaz = (aciklama: string, x: Record<string, unknown> = {}) => ac("ay_notu", { ay, aciklama, ...x }, { soz: `${ayAdi} notuna ${aciklama} yaz`, kapsam: "tuzla" });
+    const ilk = await yaz("klima bozuldu");
+    assert.deepEqual([sinifi(ilk), ilk.undoable], ["hemen", true]);
+    assert.equal((await onay(ilk, 0, { niyet: "kendiliginden" })).status, "done");
+    assert.equal(await notu(), "klima bozuldu");
+    assert.equal((await confirm.undoOp(ali, ilk.id)).status, "undone");
+    assert.equal(await notu(), null);
+    // Arada başkası yazdıysa Geri al onun notunu silmez
+    const iki = await yaz("klima bozuldu");
+    await onay(iki, 0);
+    await db.update(s.months).set({ note: "klima bozuldu, servis geldi" }).where(eq(s.months.month, ay));
+    assert.equal((await confirm.undoOp(ali, iki.id)).status, "done");
+    assert.equal(await notu(), "klima bozuldu, servis geldi");
+    const ek = await yaz("üç gün kapalıydık");
+    assert.equal(sinifi(ek), "durum");
+    assert.equal((await onay(ek, 0)).status, "done");
+    assert.equal(await notu(), "klima bozuldu, servis geldi · üç gün kapalıydık", "eski not korunur");
+    const yerine = await yaz("sakin ay", { yerine: true });
+    assert.equal(sinifi(yerine), "durum");
+    assert.equal((await onay(yerine, 0)).status, "done");
+    assert.equal(await notu(), "sakin ay");
+  });
+
+  // ------------------------------------------------ Geri al arada değişmiş kaydı ezmez
+
+  test("Geri al: sonradan verilen Kapalı tut'u, başkasının kapatmasını ve açmasını ezmez", async () => {
+    const menu = await import("../src/server/actions/menu-status");
+    await siteUrunu("affogato", "Affogato");
+    const acik = () => site.get("affogato")!.isActive;
+    const kapat = async () => {
+      const k = await ac("urun_tukendi_yap", { urun: "Affogato" }, { soz: "affogato bitti" });
+      assert.equal((await onay(k, 0)).status, "done");
+      return k;
+    };
+    const geri = async (k: OpCard) => (await confirm.undoOp(ali, k.id)).status;
+    assert.deepEqual([await geri(await kapat()), acik()], ["undone", true], "arada bir şey olmadıysa geri alınır");
+    // Başkası "Kapalı tut" dedi
+    const bir = await kapat();
+    me = veli;
+    await menu.holdSoldOut({ siteMenuId: "affogato" });
+    me = ali;
+    assert.deepEqual([await geri(bir), acik()], ["done", false]);
+    // Başkası açıp yeniden kapattı
+    me = veli;
+    await menu.setSoldOut({ siteMenuId: "affogato", soldOut: false });
+    me = ali;
+    const iki = await kapat();
+    me = veli;
+    await menu.setSoldOut({ siteMenuId: "affogato", soldOut: false });
+    await menu.setSoldOut({ siteMenuId: "affogato", soldOut: true });
+    me = ali;
+    assert.deepEqual([await geri(iki), acik()], ["done", false]);
+
+    // Satışa aç'ın geri alınması: yalnız açılış hâlâ bu kartınkiyse; "Kapalı tut" denmişse yine öyle kapanır
+    const ac1 = async () => {
+      const k = await ac("urun_satisa_ac", { urun: "Affogato" }, { soz: "affogatoyu satışa aç" });
+      assert.equal((await onay(k, 0)).status, "done");
+      return k;
+    };
+    const uc = await ac1();
+    me = veli;
+    await menu.setSoldOut({ siteMenuId: "affogato", soldOut: true });
+    await menu.setSoldOut({ siteMenuId: "affogato", soldOut: false });
+    me = ali;
+    assert.deepEqual([await geri(uc), acik()], ["done", true], "başkası kapatıp açtı");
+    await menu.holdSoldOut({ siteMenuId: "affogato" });
+    const dort = await ac1();
+    assert.deepEqual([await geri(dort), acik()], ["undone", false]);
+    const { kalemDurumu } = await import("../src/server/assistant-ops/preview");
+    assert.equal((await kalemDurumu("affogato"))!.isaret, null, "personel açamaz");
+  });
+
+  test("Geri al: eklenen hatırlatıcı bu arada düzenlendiyse ya da ödendi işaretlendiyse kapatılmaz", async () => {
+    const gun = addDays(todayTR(), 15);
+    const ekle = async (tekrar: "none" | "monthly") => {
+      const baslik = `Depo Kirası ${++sira}x`;
+      const k = await ac("hatirlatici_ekle", { baslik, tur: "odeme", ilkTarih: gun, tekrar, tutar: 100, sube: "Tuzla" }, { soz: baslik });
+      assert.equal((await onay(k, 0)).status, "done");
+      return { k, satir: (await db.select().from(s.reminders).where(eq(s.reminders.title, baslik)))[0] };
+    };
+    const temiz = await ekle("none");
+    assert.equal((await confirm.undoOp(ali, temiz.k.id)).status, "undone");
+    assert.equal((await hatirlaticiSatiri(temiz.satir.id)).active, false);
+    for (const degisen of [{ amount: 450 }, { note: "fatura gelince ödenir" }, { lastDoneAt: new Date(), dueDate: addDays(gun, 30) }]) {
+      const { k, satir: h } = await ekle("monthly");
+      await db.update(s.reminders).set(degisen as Partial<typeof s.reminders.$inferInsert>).where(eq(s.reminders.id, h.id));
+      const r = await confirm.undoOp(ali, k.id);
+      assert.equal(r.status, "done", JSON.stringify(degisen));
+      assert.equal((await hatirlaticiSatiri(h.id)).active, true);
+    }
+  });
+
+  test("Geri al: onaya düşen reçete önerisi arada güncellendiyse geri çekilmez", async () => {
+    const [cat] = await db.insert(s.categories).values({ name: "Öneri" }).returning();
+    const kakao = await hammadde();
+    const [u] = await db.insert(s.products).values({ categoryId: cat.id, name: "Salep", size: "Tek", price: 140 }).returning();
+    await db.insert(s.recipeItems).values({ productId: u.id, ingredientId: kakao.id, qty: 20 });
+    const k = await ac("recete_degisikligi_oner", { urun: "Salep", hammadde: kakao.name, miktar: 25 }, { soz: `salep reçetesinde ${kakao.name} miktarını 25 öner` });
+    assert.equal(sinifi(k), "hemen");
+    assert.equal(sinifi(await ac("recete_degisikligi_oner", { urun: "Salep", hammadde: kakao.name, miktar: 30 }, { soz: `salep reçetesinde ${kakao.name} miktarını artır` })), "deger");
+    assert.equal(sinifi(await ac("recete_degisikligi_oner", { urun: "Salep", hammadde: kakao.name, miktar: 25 }, { soz: `marinada salep reçetesinde ${kakao.name} miktarını 25 öner` })), "butunSubeler");
+    assert.equal((await onay(k, 0, { niyet: "kendiliginden" })).status, "done");
+    await db.update(s.recipeChangeRequests).set({ version: 2 }).where(eq(s.recipeChangeRequests.productId, u.id));
+    assert.equal((await confirm.undoOp(ali, k.id)).status, "done");
+    assert.equal((await db.select().from(s.recipeChangeRequests).where(eq(s.recipeChangeRequests.productId, u.id)))[0].status, "pending");
+  });
+
+  // ------------------------------------------------ Onayın sınırları ve izi
+
+  test("kendiliğinden uygulama yalnız yeni hazırlanmış kartta; eskisi sorulur", async () => {
+    const { ing, card } = await tahminKarti();
+    const gec = await onay(card, OP_KENDILIGINDEN_EN_COK_MS + 1, { niyet: "kendiliginden" });
+    reddedildi(gec, /sorulmadan yapılmaz/);
+    assert.equal(gec.sorulmali, true);
+    assert.equal(await tahminiMi(ing.id), false);
+    assert.equal((await onay(card, OP_KENDILIGINDEN_EN_COK_MS + 2)).status, "done", "kişinin dokunuşu geçer");
+    const yeni = await tahminKarti();
+    assert.equal((await onay(yeni.card, OP_KENDILIGINDEN_EN_COK_MS, { niyet: "kendiliginden" })).status, "done");
+  });
+
+  test("işlem geçmişi kaç kez sorulduğunu yazar: sorulmadan, bir onayla, iki onayla; planın adımında da", async () => {
+    const { activityViaLine } = await import("../src/lib/activity-via");
+    const son = async () => activityViaLine((await gecmis()).at(-1)!.via, "Ali");
+    const bir = await tahminKarti();
+    await onay(bir.card, 0, { niyet: "kendiliginden" });
+    assert.equal(await son(), "Ali (asistan aracılığıyla, sorulmadan)");
+    await confirm.undoOp(ali, bir.card.id);
+    assert.equal(await son(), "Ali (asistan aracılığıyla)", "geri almak kişinin dokunuşudur");
+    const iki = await tahminKarti({ temiz: false });
+    await onay(iki.card, 0);
+    assert.equal(await son(), "Ali (asistan aracılığıyla, bir onayla)");
+    const uc = await fiyatKarti();
+    const a = (await onay(uc.card, 0)).ikinci!.anahtar;
+    await onay(uc.card, 3_000, { anahtar: a });
+    assert.equal(await son(), "Ali (asistan aracılığıyla, iki onayla)");
+    const [x, y] = [await hammadde(), await hammadde()];
+    const p = await plan.planSteps(ali, { adimlar: [x, y].map((h) => ({ islem: "hammadde_tahmini", girdi: JSON.stringify({ hammadde: h.name, tahmini: true }) })) }, { scope: ALL_BRANCHES, now: T0 });
+    assert.equal((await onay(p, 0)).status, "done");
+    assert.match(await son(), /^Ali \(asistan aracılığıyla, bir onayla\) · plan #[0-9a-f]{8} · adım 2\/2$/);
+  });
+
+  test("yetkisi düşen kişiye ikinci soru (tutar) gitmez, kartta hiçbir iz kalmaz", async () => {
+    const { ing, card } = await fiyatKarti();
+    const tahmini = (await hammadde()).name;
+    const adimlar = [["hammadde_fiyati_degistir", { hammadde: ing.name, paketFiyati: 5 }], ["hammadde_tahmini", { hammadde: tahmini, tahmini: true }]].map(([islem, girdi]) => ({ islem, girdi: JSON.stringify(girdi) }));
+    const plani = await plan.planSteps(ali, { adimlar }, { scope: ALL_BRANCHES, now: T0 });
+    const mudur: Who = { ...ali, role: "manager", branchId: "tuzla" };
+    for (const k of [card, plani]) {
+      for (const istek of [{}, { anahtar: "x".repeat(32) }]) {
+        const r = await onay(k, 1_000, istek, [], mudur);
+        reddedildi(r, /yalnız yönetici|müdür/i);
+        assert.equal(r.ikinci, undefined);
+        assert.doesNotMatch(r.message, /₺|Kesin yapılsın/);
+      }
+      assert.deepEqual([(await satir(k)).status, (await satir(k)).result], ["pending", null]);
+    }
+    assert.ok((await onay(card, 2_000)).ikinci, "yetkili kişi sürdürür");
+  });
+
+  test("kişiye bağlı tutar yalnız ekrandaki soruda: sesli okunabilecek iletide yok", async () => {
+    await db.insert(s.staff).values({ branchId: "tuzla", name: "Deniz Kaya", netSalary: 28_000, startMonth: "2026-01", sortOrder: 1 });
+    const card = await ac("personel_ucret_degistir", { kisi: "Deniz Kaya", netMaas: 32_000, kapsam: "bu_aydan_itibaren", sube: "Tuzla" }, { soz: "deniz kayanın maaşını bu aydan itibaren 32000 yap", kapsam: "tuzla" });
+    assert.equal(card.sinif, "ikiKez");
+    const r = await onay(card, 0, { kanal: "ses" });
+    assert.equal(r.ikinci!.kisisel, true);
+    assert.match(r.ikinci!.soru, /32\.000/);
+    assert.doesNotMatch(r.message, /₺|32\.000|28\.000/, r.message);
+    assert.match(r.message, /Deniz Kaya/);
   });
 
   // ------------------------------------------------ Çok adımlı plan ve hiç

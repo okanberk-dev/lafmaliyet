@@ -25,6 +25,7 @@ import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
+import { isPanelAssistantVia } from "../src/lib/activity-via";
 import * as s from "../src/server/db/schema";
 import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
@@ -585,7 +586,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       const degisen = (Object.keys(o) as (keyof Tablolar)[]).filter((k) => JSON.stringify(o[k]) !== JSON.stringify(y[k]));
       assert.equal(degisen.length, 1, degisen.join());
       const satirlar = await gecmis();
-      assert.deepEqual(satirlar.map((l) => [l.action, l.via, l.userName]), v.gecmis.map((a) => [a, "asistan", ali.name]));
+      assert.deepEqual(satirlar.map((l) => [l.action, l.via, l.userName]), v.gecmis.map((a) => [a, tabloSinifi(kart.tool) === "ikiKez" ? "asistan:iki-onay" : "asistan:bir-onay", ali.name]));
 
       // İkinci onay hiçbir şey yazmaz
       assert.equal((await onayla(kart)).status, "refused");
@@ -690,7 +691,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       for (const kim of [mert, ayse]) assert.equal((await confirm.confirmOp(kim as never, kart.id)).status, "refused");
       // Kart açıkken rolü müdüre inen kişi
       me = { ...ali, role: "manager", branchId: "tuzla" };
-      assert.equal((await onayla(kart)).status, "failed");
+      assert.equal((await onayla(kart)).status, "refused");
       assert.deepEqual(await tablolar(), once);
       // Şubelerle sınırlı yönetici (asistan ona zaten kapalı): eylemin kendi kapısı da reddeder
       me = { ...ali, subeKapsami: ["marina"], anaIsletme: false };
@@ -1699,7 +1700,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await faturaYaz({ needsReview: true })();
     const kontrol = await aradaBuOlurken("fatura_kontrol_edildi", faturaYaz({ needsReview: false }), await ac("fatura_kontrol_edildi", { tedarikci: "Kuzey Süt" }));
     assert.deepEqual([kontrol.status, kontrol.message, kontrol.undoUntil], ["failed", "Fatura zaten kontrol edilmiş; değişiklik olmadı.", null]);
-    assert.equal((await gecmis()).filter((l) => l.via === "asistan").length, 0);
+    assert.equal((await gecmis()).filter((l) => isPanelAssistantVia(l.via)).length, 0);
   });
 
   test("yarım kalan Geri al: ilk yazım olup ikincisi olmazsa ileti neyin kaldığını söyler", async () => {

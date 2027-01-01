@@ -172,13 +172,13 @@ test("ses kanalı: sayım ve ayar kartı sesli asistanda yok; yazma aracı eklen
 
 test("kaynak: müdür planda kendi şubesine daralır, kartı tutarsız; onay ve Geri al müdürde işlem ve şube denetler", () => {
   const plan = code("src/server/assistant-ops/plan.ts");
-  assert.match(plan, /return \{ scope: own\[0\]\.id, branches: own, role: "manager" \};/);
+  assert.match(plan, /return \{ scope: own\[0\]\.id, branches: own, role: "manager", subeler \};/);
   assert.equal((plan.match(/ownBranch\(me, /g) ?? []).length, 2, "tek kart ve planın her adımı");
   assert.equal((plan.match(/forRole\(rc\.role, /g) ?? []).length, 2);
   assert.match(plan, /role === "admin" \? card : \{ \.\.\.card, money: \[\], lines: card\.lines\.filter\(\(l\) => !l\.personal\) \}/);
   const confirm = code("src/server/assistant-ops/confirm.ts");
   assert.equal((confirm.match(/if \(!mayUse\(me\)\) return refused\(m\.yalnizYonetici\);/g) ?? []).length, 4, "onay, vazgeç, oku, geri al");
-  assert.equal((confirm.match(/opRefusal\(me, /g) ?? []).length, 4, "tek kart ve plan; onay ve Geri al");
+  assert.equal((confirm.match(/opRefusal\(me, /g) ?? []).length, 5, "sormadan önce; yazan çağrıda ve Geri al'da tek kart ve plan");
   assert.match(confirm, /if \(me\.role !== "admin" && branch !== me\.branchId\) return soz\(\)\.mudurSubesi;/);
   // Müdürün vardiya kartı ücret hesaplamaz
   const preview = code("src/server/assistant-ops/preview.ts");

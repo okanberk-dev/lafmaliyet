@@ -6,6 +6,7 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { unstable_rethrow } from "next/navigation";
 
+import type { OnayBicimi } from "@/lib/activity-via";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { OP_META, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
@@ -13,6 +14,8 @@ import {
   isVerifyState,
   kartDili,
   OP_IKINCI_EN_AZ_MS,
+  OP_KENDILIGINDEN_EN_COK_MS,
+  OP_TTL_MS,
   OP_UNDO_MS,
   repeatMessage,
   verifiedMessage,
@@ -46,9 +49,10 @@ import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
  * Onay kartının düğmeleri (docs/ASISTAN-ISLEMLER.md › Onayda sunucuda yeniden doğrulama). Sunucu eylemleri
  * (src/server/actions/assistant-ops.ts) oturumu ve rolü alıp buraya verir; burada sıra:
  *
- * 1. Yalnız yönetici.
- * 2. Sorma sınıfı saklı karttan ve tablodan (izin-kapisi.ts › onaySinifi): kendiliğinden gelen çağrı yalnız `hemen` kartı
- *    uygular, ötekilerde hiçbir aşama yazılmaz. İki kez sorulan işte anahtarsız çağrı her zaman birinci onaydır: yalnız izi
+ * 1. Yönetici ve şubesi olan müdür; rol ve şube denetimi (kartın, planda her adımın) sorma aşamasından öncedir: yetkisi düşen
+ *    kişiye ikinci soru ve tutar gitmez, kartta iz kalmaz.
+ * 2. Sorma sınıfı saklı karttan ve tablodan (izin-kapisi.ts › onaySinifi): kendiliğinden gelen çağrı yalnız yeni hazırlanmış
+ *    (OP_KENDILIGINDEN_EN_COK_MS) `hemen` kartı uygular, ötekilerde hiçbir aşama yazılmaz. İki kez sorulan işte anahtarsız çağrı her zaman birinci onaydır: yalnız izi
  *    yazılır, yanıtta ikinci soru ve tek kullanımlık anahtar döner (saklanan yalnız özeti). Yüksek riskli kartın yeniden
  *    yazılan tutarı ikinci onayda denetlenir.
  * 3. Plan tek koşullu UPDATE ile tüketilir (sahibi bu kullanıcı, durumu bekliyor, süresi geçmemiş; ikinci onayda anahtarı ve
@@ -190,22 +194,41 @@ function retypeRefusal(row: OpRow, typed: readonly unknown[] | null, dil: Dil): 
 
 const ozetOf = (anahtar: string) => createHash("sha256").update(anahtar).digest("base64url");
 
-/** Bekleyen planın sorma aşaması: tüketilen satır, hiçbir şey yazılmadan dönülecek yanıt ya da null (tüketilemedi) */
-async function sor(row: OpRow, typed: readonly unknown[], now: Date, dil: Dil, istek: OnayIstegi): Promise<{ row: OpRow | null } | { yanit: OpOutcome }> {
+/** Kartın hazırlandığı an: bitiş süresi oradan sayılır (store.ts createPlan) */
+const hazirlandi = (row: OpRow) => row.expiresAt.getTime() - OP_TTL_MS;
+
+/** Kişinin rolü ya da şubesi kartın işini (planda herhangi bir adımını) yapamıyorsa nedeni */
+async function yetkiReddi(me: OpUser, row: OpRow, dil: Dil): Promise<string | null> {
+  const isler = row.tool === PLAN_TOOL ? await getSteps(row.id) : [row];
+  return isler.map((r) => (isOpName(r.tool) ? opRefusal(me, r.tool, r.branch, dil) : null)).find((neden) => neden !== null) ?? null;
+}
+
+/**
+ * Bekleyen planın sorma aşaması: tüketilen satır ve kaç kez sorulduğu, hiçbir şey yazılmadan dönülecek yanıt ya da null
+ * (tüketilemedi)
+ */
+async function sor(me: OpUser, row: OpRow, typed: readonly unknown[], now: Date, dil: Dil, istek: OnayIstegi): Promise<{ row: OpRow | null; onay?: OnayBicimi } | { yanit: OpOutcome }> {
   const m = soz(dil);
   const sinif = onaySinifi(row);
   const iz = { saat: now.getTime(), kanal: istek.kanal ?? "ekran" };
+  const yetkiNo = await yetkiReddi(me, row, dil);
+  if (yetkiNo) return { yanit: refused(yetkiNo) };
   if (sinif === "hic") return { yanit: refused(m.hicYapilmaz) };
-  if ((istek.niyet ?? "onay") !== "onay") return sinif === "hemen" ? { row: await consumePlan(row.id, row.userId, now, { kendiliginden: iz }) } : { yanit: { ...refused(m.sorulmali), sorulmali: true } };
-  if (sinif !== "ikiKez") return { row: await consumePlan(row.id, row.userId, now, { onay: iz }) };
+  if ((istek.niyet ?? "onay") !== "onay") {
+    if (sinif !== "hemen" || now.getTime() - hazirlandi(row) > OP_KENDILIGINDEN_EN_COK_MS) return { yanit: { ...refused(m.sorulmali), sorulmali: true } };
+    return { row: await consumePlan(row.id, row.userId, now, { kendiliginden: iz }), onay: "sormadan" };
+  }
+  if (sinif !== "ikiKez") return { row: await consumePlan(row.id, row.userId, now, { onay: iz }), onay: "bir-onay" };
   const no = retypeRefusal(row, istek.anahtar ? typed : null, dil);
   if (no) return { yanit: refused(no) };
-  if (istek.anahtar) return { row: await consumeIkinci(row.id, row.userId, now, ozetOf(istek.anahtar), iz) };
+  if (istek.anahtar) return { row: await consumeIkinci(row.id, row.userId, now, ozetOf(istek.anahtar), iz), onay: "iki-onay" };
   const anahtar = randomBytes(24).toString("base64url");
   if (!(await ilkOnayiYaz(row.id, row.userId, now, { ...iz, ozet: ozetOf(anahtar) }))) return { row: null };
   const card = { title: "", ...sakliKart(row) };
   const soru = ikinciSoru(card, dil);
-  return { yanit: { ...refused(m.ilkOnay(soru)), ikinci: { anahtar, soru, ...(kisiselTutarVar(row.tool, card) ? { kisisel: true as const } : {}) } } };
+  // Kişiye bağlı tutar yalnız ekrandaki soruda: ileti başka kanalda (ses) okunabilir
+  const kisisel = kisiselTutarVar(row.tool, card);
+  return { yanit: { ...refused(m.ilkOnay(kisisel ? ikinciSoru(card, dil, { tutarsiz: true }) : soru)), ikinci: { anahtar, soru, ...(kisisel ? { kisisel: true as const } : {}) } } };
 }
 
 /** İkinci onay planı tüketemedi ama plan hâlâ bekliyor: yalnız erken gelmişse anahtar geçerlidir, yoksa baştan sorulur */
@@ -225,9 +248,9 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
   const id = parseOpId(rawId);
   if (!id) return refused(m.bulunamadi);
   const plan = await getPlan(id, me.id);
-  const asama = plan?.status === "pending" && plan.expiresAt > now ? await sor(plan, typed, now, dil, istek) : { row: null };
+  const asama = plan?.status === "pending" && plan.expiresAt > now ? await sor(me, plan, typed, now, dil, istek) : { row: null };
   if ("yanit" in asama) return asama.yanit;
-  const { row } = asama;
+  const { row, onay } = asama;
   if (!row) {
     const existing = await getPlan(id, me.id);
     if (!existing) return refused(m.bulunamadi);
@@ -239,7 +262,7 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
     if (existing.status === "pending" && istek.anahtar) return ikinciTutmadi(existing, istek.anahtar, now, dil);
     return withSteps(existing, already(existing, true, now, dil), now);
   }
-  if (row.tool === PLAN_TOOL) return confirmSteps(me, row, now, dil);
+  if (row.tool === PLAN_TOOL) return confirmSteps(me, row, now, dil, onay);
   const parts = partsOf(row);
   const roleNo = parts ? opRefusal(me, parts.name, row.branch, dil) : null;
   if (roleNo) {
@@ -258,7 +281,7 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
       await finishPlan(id, "failed", { message });
       return { status: "failed", message, undoUntil: null };
     }
-    const r = await runViaAssistant(() => scoped(row, () => parts.applier.apply(parts.args, parts.before, ctx)));
+    const r = await runViaAssistant(() => scoped(row, () => parts.applier.apply(parts.args, parts.before, ctx)), onay);
     if (!r.ok) {
       const message = cozHata(r.error, dil);
       await finishPlan(id, "failed", { message });
@@ -427,7 +450,7 @@ async function stepsOf(row: OpRow): Promise<Step[] | null> {
   return checkPlan(steps, { undoable: (st) => st.card.undoable && !!st.parts.applier.undo }, records) ? null : steps;
 }
 
-async function confirmSteps(me: OpUser, row: OpRow, now: Date, dil: Dil): Promise<OpOutcome> {
+async function confirmSteps(me: OpUser, row: OpRow, now: Date, dil: Dil, onay?: OnayBicimi): Promise<OpOutcome> {
   const m = soz(dil);
   const id = row.id;
   const fail = async (status: "failed" | "unknown", message: string, shown = message): Promise<OpOutcome> => {
@@ -457,7 +480,7 @@ async function confirmSteps(me: OpUser, row: OpRow, now: Date, dil: Dil): Promis
           await setStep(st.row.id, { status: "failed", result: { message: error } });
           return { ok: false, error };
         }
-        const r = await runViaAssistantPlan(short, i + 1, n, () => scoped(st.row, () => st.parts.applier.apply(st.parts.args, st.parts.before, { opId: st.row.id, me: who, dil })));
+        const r = await runViaAssistantPlan(short, i + 1, n, () => scoped(st.row, () => st.parts.applier.apply(st.parts.args, st.parts.before, { opId: st.row.id, me: who, dil })), onay);
         if (!r.ok) {
           const error = cozHata(r.error, dil);
           await setStep(st.row.id, { status: "failed", result: { message: error } });

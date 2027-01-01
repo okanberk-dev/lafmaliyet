@@ -5,6 +5,7 @@ import { z } from "zod";
 
 import { EXPENSE_SHARED } from "@/lib/branches";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
+import { errorTag } from "@/lib/assistant/error-tag";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
@@ -67,7 +68,7 @@ import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali
 import { countedQty, createdRecipeRequestId, createdReminderId, type HammaddeHali, hammaddeKaydi, ingredientPrice, invoicePaymentState, kalemDurumu, kapaliAyaGider, kapaliAyaHarcama, kapanisDegisti, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
-import type { ApplyResult, OpApplier, UndoResult } from "./types";
+import type { ApplyCtx, ApplyResult, OpApplier, UndoResult } from "./types";
 import { degilIsareti, oneriKaydi, zamKaydi } from "./urun-okuma";
 
 /*
@@ -85,26 +86,54 @@ const yazi = (dil: Dil = "tr") => ({ dil, m: sonucMetin(dil), ...bicim(dil) });
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 const notOk = <T>(r: ActionResult<T>): r is { ok: false; error: string } => !r.ok;
 
+/** Yazımdan sonraki okuma: düşerse iş yine yapılmıştır, hata yalnız sunucu kaydına */
+const yazilaniOku = <T>(okuma: Promise<T>): Promise<T | null> =>
+  okuma.catch((e: unknown) => {
+    console.error("[asistan] yazılan okunamadı", errorTag(e));
+    return null;
+  });
+
 // ---------------------------------------------------------------- Tükendi / satışa aç
 
 type SoldOutArgs = { siteMenuId: string; soldOut: boolean; name: string };
 
-/** `isActive`: yalnız doğrulama tutmadığında, sitede okunan durum (verify.ts) */
-const soldOutUndo = z.object({ isActive: z.boolean().optional() });
+/**
+ * `hal`: kartın yazımından sonra kalemin anı ve "personel açabilir" işareti; Geri al yalnız hâlâ öyleyse yazar (eski kartta yok:
+ * bakılmaz). `tutuluyordu`: satışa açılmadan önce "Kapalı tut" idi. `isActive`: yalnız doğrulama tutmadığında, sitede okunan
+ * durum (verify.ts)
+ */
+const soldOutUndo = z.object({
+  isActive: z.boolean().optional(),
+  hal: z.object({ isaret: z.string().nullable(), updatedAt: z.string() }).optional(),
+  tutuluyordu: z.boolean().optional(),
+});
 
 const soldOut: OpApplier<SoldOutArgs, { isActive: boolean }> = {
   async apply(args, _before, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").tukendi;
+    const once = args.soldOut ? null : await kalemDurumu(args.siteMenuId);
     const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: args.soldOut });
     if (notOk(r)) return r;
     // changed:false başarı değil (zaten tükendi / satışta). setSoldOutCore'un "Tükenenler listesi dolu" dalı (capHit)
     // yalnız personelde olur (capRefusal yöneticiye sınır koymaz); kartı yalnız yönetici onaylar
     if (!r.data.changed) return fail(r.data.message || m.degisiklikOlmadi);
-    return { ok: true, message: r.data.message || (args.soldOut ? m.yapildi : m.acildi), undo: { soldOut: args.soldOut } };
+    // Yazımdan sonraki okuma düşerse iş yine yapılmıştır: yalnız Geri al olmaz (kimin kapattığı bilinmeden yazılmaz)
+    const now = await yazilaniOku(kalemDurumu(args.siteMenuId));
+    const undo = now && { soldOut: args.soldOut, hal: { isaret: now.isaret, updatedAt: now.updatedAt }, tutuluyordu: !!once && !once.isActive && once.isaret === null };
+    return { ok: true, message: r.data.message || (args.soldOut ? m.yapildi : m.acildi), undo };
   },
   async undo(args, _before, data, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").tukendi;
-    const { isActive } = soldOutUndo.parse(data);
+    const { isActive, hal, tutuluyordu } = soldOutUndo.parse(data);
+    if (hal) {
+      // Sonradan verilen "Kapalı tut", başkasının yeniden kapatması ya da açması kartın değildir
+      const now = await kalemDurumu(args.siteMenuId);
+      if (!now || now.updatedAt !== hal.updatedAt || now.isaret !== hal.isaret) return fail(m.degismis);
+    }
+    if (tutuluyordu) {
+      const r = await holdSoldOut({ siteMenuId: args.siteMenuId });
+      return notOk(r) ? r : { ok: true, message: r.data.message || m.geriAlindi };
+    }
     const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: !args.soldOut });
     if (notOk(r)) return r;
     // Doğrulama "değişmemiş" demişti ve hâlâ öyle: geri yazılacak bir şey yok
@@ -154,7 +183,21 @@ const parasutLink: OpApplier<LinkArgs, { link: LinkTriple | null }> = {
 // ---------------------------------------------------------------- Hatırlatıcı
 
 type ReminderArgs = { title: string; kind: "odeme" | "vergi" | "kira" | "maas" | "fatura" | "diger"; amount: number | null; dueDate: string; repeat: "none" | "weekly" | "monthly" | "quarterly" | "yearly"; remindDaysBefore: number; branchId: string | null };
-const reminderUndo = z.object({ reminderId: z.number().int().positive() });
+/** `after`: yazımdan sonra okunan kayıt; Geri al yalnız hâlâ öyleyse kapatır (eski kartta ve okunamadığında yok) */
+const eklenenGeri = z.object({ reminderId: z.number().int().positive(), after: hatirlaticiHali.nullable().optional() });
+
+/** Kartın eklediği hatırlatıcıyı kapatır; arada düzenlenmiş, kapanmış ya da ödendi işaretlenmişse dokunmaz */
+async function eklenenHatirlaticiyiKapat(args: { title: string; dueDate: string }, data: unknown, ctx: ApplyCtx): Promise<UndoResult> {
+  const { reminderId, after } = eklenenGeri.parse(data);
+  const now = await hatirlaticiOku(reminderId);
+  // Ödenmiş (dönemi ilerlemiş) ya da değişmiş hatırlatıcı kapatılmaz
+  if (!now?.active || now.lastDoneAt !== null || !(after ? ayniHatirlatici(now, after) : now.title === args.title && now.dueDate === args.dueDate)) return fail(odemeKartMetin(ctx.dil ?? "tr").sonuc.hatirlaticiDegismis);
+  const r = await setReminderActive(reminderId, false);
+  if (notOk(r)) return r;
+  // setReminderActive işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
+  await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
+  return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.kapatildi };
+}
 
 const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
   async apply(args, before, ctx) {
@@ -162,15 +205,10 @@ const reminderAdd: OpApplier<ReminderArgs, { maxId: number }> = {
     if (notOk(r)) return r;
     // Yazımdan sonraki okuma düşerse iş yine yapılmıştır: yalnız kartın Geri al'ı olmaz (doğrulama da okuyamazsa kart söyler)
     const id = await createdReminderId(args, before.maxId).catch(() => null);
-    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.eklendi, undo: id ? { reminderId: id } : null };
+    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.eklendi, undo: id ? { reminderId: id, after: await yazilaniOku(hatirlaticiOku(id)) } : null };
   },
   async undo(args, _before, data, ctx) {
-    const { reminderId } = reminderUndo.parse(data);
-    const r = await setReminderActive(reminderId, false);
-    if (notOk(r)) return r;
-    // setReminderActive işlem geçmişine yazmaz: uyarlayıcı kendi satırını yazar
-    await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
-    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.kapatildi };
+    return eklenenHatirlaticiyiKapat(args, data, ctx);
   },
 };
 
@@ -816,7 +854,6 @@ const reminderClose: OpApplier<{ reminderId: number; title: string }, Hatirlatic
 };
 
 type FixedReminderArgs = { fixedExpenseId: number; title: string; dueDate: string; branchId: string | null };
-const sabitGeri = hatirlaticiGeri.extend({ reminderId: z.number().int().positive() });
 
 const fixedReminder: OpApplier<FixedReminderArgs, unknown> = {
   async apply(args, _before, ctx) {
@@ -826,14 +863,7 @@ const fixedReminder: OpApplier<FixedReminderArgs, unknown> = {
     return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.eklendi, undo: { reminderId: r.data.id, after: await hatirlaticiOku(r.data.id).catch(() => null) } };
   },
   async undo(args, _before, data, ctx) {
-    const { reminderId, after } = sabitGeri.parse(data);
-    const now = await hatirlaticiOku(reminderId);
-    // Ödenmiş (dönemi ilerlemiş) ya da değişmiş hatırlatıcı kapatılmaz
-    if (!now?.active || now.lastDoneAt !== null || !(after ? ayniHatirlatici(now, after) : now.title === args.title && now.dueDate === args.dueDate)) return fail(odemeKartMetin(ctx.dil ?? "tr").sonuc.hatirlaticiDegismis);
-    const r = await setReminderActive(reminderId, false);
-    if (notOk(r)) return r;
-    await logActivity(ctx.me, "Asistan: hatırlatıcı kapatıldı", args.title);
-    return { ok: true, message: sonucMetin(ctx.dil ?? "tr").hatirlatici.kapatildi };
+    return eklenenHatirlaticiyiKapat(args, data, ctx);
   },
 };
 
@@ -1426,7 +1456,7 @@ const pnlCell: OpApplier<{ month: string; rowKey: string; amount: number; note: 
 const monthNote: OpApplier<{ month: string; branchId: string; note: string }, { note: string | null }> = {
   async apply(args, before, ctx) {
     const r = await setMonthNote(args.month, args.note, args.branchId, before);
-    return notOk(r) ? r : { ok: true, message: giderKartMetin(ctx.dil ?? "tr").sonuc.ayNotu, undo: before.note === null ? null : { yazilan: args.note } };
+    return notOk(r) ? r : { ok: true, message: giderKartMetin(ctx.dil ?? "tr").sonuc.ayNotu, undo: { yazilan: args.note } };
   },
   async undo(args, before, data, ctx) {
     const r = await setMonthNote(args.month, before.note, args.branchId, { note: yazilan(z.string().nullable()).parse(data).yazilan });

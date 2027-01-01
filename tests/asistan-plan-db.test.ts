@@ -193,10 +193,10 @@ describe("asistanın çok adımlı planı: veritabanında", { skip: !SERVER_URL 
     const done = await logs();
     assert.ok(done.length >= 3, "her adım işlem geçmişine yazdı");
     for (const l of done) {
-      assert.match(l.via ?? "", new RegExp(`^asistan:plan:${short}:[123]/3$`), l.action);
+      assert.match(l.via ?? "", new RegExp(`^asistan:plan:${short}:[123]/3:iki-onay$`), l.action);
       assert.equal(l.userName, users.ali.name);
     }
-    assert.deepEqual([...new Set(done.map((l) => l.via))], [`asistan:plan:${short}:1/3`, `asistan:plan:${short}:2/3`, `asistan:plan:${short}:3/3`]);
+    assert.deepEqual([...new Set(done.map((l) => l.via))], [1, 2, 3].map((n) => `asistan:plan:${short}:${n}/3:iki-onay`));
 
     // İkinci onay: hiçbir şey yazılmaz, adımların durumu gelir
     const again = await confirm.confirmOp(users.ali, card.id);

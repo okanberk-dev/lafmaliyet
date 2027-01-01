@@ -12,7 +12,7 @@ import { test } from "node:test";
 
 import { z } from "zod";
 
-import { activityViaLine, activityViaView, isActivityVia } from "../src/lib/activity-via";
+import { activityViaLine, activityViaView, isActivityVia, isPanelAssistantVia } from "../src/lib/activity-via";
 import { OP_NAMES } from "../src/lib/assistant/op-specs";
 import { VIEW_AREA_KEYS } from "../src/lib/branch-view";
 import type { BranchRow } from "../src/lib/branches";
@@ -702,7 +702,12 @@ test("işlem geçmişi: eski 'asistan' aynen görünür; sesli ve yazılı 'Asis
   assert.equal(activityViaLine(null, "Ayşe"), "Ayşe");
   assert.equal(isActivityVia("asistan-yazili"), true);
   const via = readFileSync("src/server/activity-via.ts", "utf8");
-  assert.match(via, /viaStore\.run\("asistan", fn\)/, "panel asistanının değeri değişmedi");
+  assert.match(via, /viaStore\.run\(onay \? `asistan:\$\{onay\}` : "asistan", fn\)/, "panel asistanının eski değeri sürüyor");
+  assert.equal(activityViaLine("asistan:iki-onay", "Ayşe"), "Ayşe (asistan aracılığıyla, iki onayla)");
+  assert.equal(activityViaLine("asistan:sormadan", "Ayşe"), "Ayşe (asistan aracılığıyla, sorulmadan)");
+  assert.equal(isPanelAssistantVia("asistan:bir-onay"), true);
+  assert.equal(isPanelAssistantVia("asistan-sesli"), false);
+  assert.equal(isActivityVia("asistan:uc-onay"), false);
   assert.match(semaKaynagi(), /via: text\("via"\)/, "via metin sütunu: göç gerekmez");
   // Kartın satırı ortak modülde (son 60 kayıt ve Daha eski kayıtlar aynı satırı çizer)
   const sayfa = readFileSync("src/lib/islem-gecmisi.ts", "utf8");

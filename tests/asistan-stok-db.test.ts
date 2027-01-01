@@ -211,7 +211,7 @@ describe("asistanın stok araçları: veritabanında", { skip: !SERVER_URL && "A
     assert.equal(row.clientKey, `${card.id}:0`, "istemci anahtarı planın kimliği (satır sırasıyla)");
     const logs = await db.select().from(s.activityLog);
     assert.equal(logs.length, 1);
-    assert.equal(logs[0].via, "asistan");
+    assert.equal(logs[0].via, "asistan:iki-onay");
     // İkinci onay hiçbir şey yazmaz
     const again = await confirm.confirmOp(opUser(users.yonetici), card.id);
     assert.notEqual(again.status, "done");

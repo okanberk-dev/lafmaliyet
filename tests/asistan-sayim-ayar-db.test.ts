@@ -280,7 +280,7 @@ describe("asistanın sayım, ay bazlı ayar ve müdür kartları: veritabanında
     const moved = { ...users.mehmet, branchId: "marina" };
     me = moved;
     const out = await confirm.confirmOp(moved, card.id);
-    assert.equal(out.status, "failed", out.message);
+    assert.equal(out.status, "refused", out.message);
     assert.match(out.message, /kendi şubesinin/);
     assert.equal(await countOf(ing.id), null);
     // Yöneticinin açtığı ayar kartı; kişi arada müdür oldu
@@ -288,7 +288,7 @@ describe("asistanın sayım, ay bazlı ayar ve müdür kartları: veritabanında
     const demoted = { ...users.ali, role: "manager" as const, branchId: "tuzla" };
     me = demoted;
     const r = await confirm.confirmOp(demoted, setting.id);
-    assert.equal(r.status, "failed", r.message);
+    assert.equal(r.status, "refused", r.message);
     assert.match(r.message, /yalnız yönetici/);
     assert.equal((await versionsOf("fire")).some(([, v]) => v === 0.07), false);
   });

@@ -280,7 +280,7 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
       arac: "ay_islemi",
       girdi: { is: "not", ay: "2026-12", aciklama: "üç gün kapalıydık" },
       baslik: "Tuzla · Aralık 2026 notu yazılacak",
-      satirlar: ["Şube: Tuzla", "Ay: Aralık 2026", "Not: fırın bozuktu → üç gün kapalıydık"],
+      satirlar: ["Şube: Tuzla", "Ay: Aralık 2026", "Not: fırın bozuktu → fırın bozuktu · üç gün kapalıydık"],
       bayat: [["not", ayNotu("başka")], ["ay kapandı", ayKapat("2026-12")]],
       sonradan: [["not", ayNotu("sonradan")], ["ay kapandı", ayKapat("2026-12")]],
       gecmis: /not/i,
@@ -444,7 +444,6 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
     ["bakiye", "nakit_plani_islemi", { is: "bakiye", tutar: -1_200.5 }, /Bakiyeyi kaldır/, "Bakiye: Yok → -1.200,50 ₺"],
     ["hakediş", "ay_islemi", { is: "hakedis", kanal: "trendyol", ay: "2026-12", satis: 4_000 }, /Düzenle/, "Ekstredeki satış: Yok → 4.000,00 ₺"],
     ["hücre", "ay_islemi", { is: "hucre", ay: "2026-12", satir: "dogalgaz", tutar: 300 }, /tutarı silin/, "Tutar (KDV hariç): Boş → 300,00 ₺"],
-    ["ay notu", "ay_islemi", { is: "not", ay: "2026-12", aciklama: "kapalıydık" }, /Ay notunu düzenle/, "Not: Yok → kapalıydık"],
     ["sabit gider", "giderler_islemi", { is: "sabit_gider", ad: "Güvenlik", bolum: "genel", donem: "aylik", tutar: 750, sube: "Tuzla" }, /Durdur/, "Geçerli olduğu ay: Aralık 2026 ve sonrası"],
     ["yatırım", "giderler_islemi", { is: "yatirim", ad: "Tabela", tutar: 12_000, tarih: "2026-12-05", sube: "Tuzla" }, /Sil\.$/, "Tarih: 5 Aralık Cumartesi 2026"],
   ];
@@ -465,6 +464,27 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
       assert.deepEqual({ ...(await tablolar()), nakit: null }, { ...yazili, nakit: null });
     });
   }
+
+  test("ay notu: ilk not kartla geri alınır; dolu nota eklenir, istenince yerine yazılır; iki kişi aynı anda onaylarsa bir kez yazılır", async () => {
+    const not = async () => (await db.select({ note: s.months.note }).from(s.months).where(eq(s.months.month, "2026-12")))[0]?.note ?? null;
+    const girdi = { is: "not", ay: "2026-12", aciklama: "kapalıydık" };
+    const { kart } = await yap("ay_islemi", girdi);
+    assert.equal(kart.undoable, true);
+    assert.ok(satirlari(kart).includes("Not: Yok → kapalıydık"), satirlari(kart).join(" | "));
+    assert.match((await acilmaz("ay_islemi", girdi)).message, /zaten/);
+    assert.equal((await geriAl(kart)).status, "undone");
+    assert.equal(await not(), null);
+    const [a, b] = [await ac("ay_islemi", girdi), await ac("ay_islemi", girdi)];
+    const sonuc = await Promise.all([onayla(a), onayla(b)]);
+    assert.equal(sonuc.filter((x) => x.status === "done").length, 1, JSON.stringify(sonuc.map((x) => x.message)));
+    assert.equal(await not(), "kapalıydık");
+    await yap("ay_islemi", { ...girdi, aciklama: "fırın bozuktu" });
+    assert.equal(await not(), "kapalıydık · fırın bozuktu");
+    const { kart: yeni } = await yap("ay_islemi", { ...girdi, aciklama: "yenilendi", yerine: true });
+    assert.equal(await not(), "yenilendi");
+    assert.equal((await geriAl(yeni)).status, "undone");
+    assert.equal(await not(), "kapalıydık · fırın bozuktu");
+  });
 
   // ------------------------------------------------ nakit planı
 

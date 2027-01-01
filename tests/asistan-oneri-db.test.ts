@@ -267,7 +267,7 @@ describe("asistanın önerisi: veritabanında", { skip: !SERVER_URL && "ASISTAN_
     assert.equal(out.status, "done", out.message);
     assert.equal(await priceOf(latte.id), impact.suggestedPrice);
     const logs = await db.select().from(s.activityLog);
-    assert.ok(logs.length > 0 && logs.every((l) => l.via === "asistan"), JSON.stringify(logs.map((l) => [l.action, l.via])));
+    assert.ok(logs.length > 0 && logs.every((l) => l.via === "asistan:iki-onay"), JSON.stringify(logs.map((l) => [l.action, l.via])));
     // Fiyat hedef orana çıktı: öneri motorda da kalkar; onaylanan öneri ayrıca 7 gün gelmez
     const sonra = await scope.withBranchScope("tuzla", async () => loadIcgoruler({ model: await loadModel({ scope: "tuzla" }), now }));
     assert.equal(sonra?.items.some((x) => x.oneri?.girdi.urun === "Latte"), false);
