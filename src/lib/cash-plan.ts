@@ -475,20 +475,28 @@ const giderSurumu = (f: EslesenGider, ay: string): GiderTutari | undefined => f.
 /**
  * Hatırlatıcının ilk ödediği ay. `anchorDate` bunu söyler, ama günü elle değişince o da yeni güne taşınır (saveReminder).
  * Taşındığı iki izden anlaşılır: son "Ödendi" çapadan önceki dönemindir, ya da kayıt çapadan iki aydan uzun önce açılmıştır
- * (çapanın ayında başlayan gider varsa onun için önceden açılmış sayılır). O zaman ilk ay, açıldığı günden sonraki ilk dönemdir
+ * (çapanın ayında başlayan gider varsa onun için önceden açılmış sayılır). Eski günü artık bilinmez: ayın ilk yarısında açılan
+ * o aydan, sonra açılan ertesi aydan ödemeye başlamış sayılır; o ay gider sürmüyorsa (`surer`) sürdüğü ilk aydan
  */
-function acilisAyi(r: EslesenHatirlatici, baslangiclar: readonly (string | null | undefined)[]): string {
+function acilisAyi(r: EslesenHatirlatici, baslangiclar: readonly (string | null | undefined)[], surer: (ay: string) => boolean): string {
   const cipa = r.anchorDate.slice(0, 7);
   const gunu = (an: Date | string | null | undefined) => (an ? todayTR(new Date(an)) : null);
   const [kayit, odendi] = [gunu(r.createdAt), gunu(r.lastDoneAt)];
   if (r.repeat === "none" || (!kayit && !odendi)) return cipa;
   const adim = r.repeat === "quarterly" ? 3 : r.repeat === "yearly" ? 12 : 1;
   let ilk = cipa;
-  while (kayit && `${shiftMonth(ilk, -adim)}${r.anchorDate.slice(7)}` >= kayit) ilk = shiftMonth(ilk, -adim);
+  const ilkOdeme = kayit && shiftMonth(kayit.slice(0, 7), kayit.slice(8) <= "15" ? 0 : 1);
+  while (ilkOdeme && shiftMonth(ilk, -adim) >= ilkOdeme) ilk = shiftMonth(ilk, -adim);
+  let suren = ilk;
+  while (suren < cipa && !surer(suren)) suren = shiftMonth(suren, adim);
+  if (suren < cipa) ilk = suren;
   if (odendi && r.anchorDate >= r.dueDate) return ilk < cipa ? ilk : odendi.slice(0, 7) < cipa ? odendi.slice(0, 7) : cipa;
   const onceden = kayit !== null && kayit.slice(0, 7) < shiftMonth(cipa, -adim) && !baslangiclar.includes(cipa);
   return onceden ? ilk : cipa;
 }
+
+/** Hatırlatıcının o dönemde ödediği ay: ertelenmiş tek seferlik kopyada asıl gününün (31 Ekim'den 2 Kasım'a ertelenen Ekim'indir) */
+export const odedigiAy = (r: Pick<ReminderRow, "repeat" | "note">, due: string): string => ((r.repeat === "none" ? postponedFrom(r.note) : null) ?? due).slice(0, 7);
 
 /**
  * Açık hatırlatıcıların sabit giderleri: dönen işlev hatırlatıcının verilen aydaki giderini söyler. Tek seçim budur: nakit planı,
@@ -499,7 +507,9 @@ function acilisAyi(r: EslesenHatirlatici, baslangiclar: readonly (string | null 
  * 2. Hatırlatıcının gideri bitmişse süren başka gidere ancak o bitince başladıysa ya da hatırlatıcının tutarı onunsa (eski
  *    kayıtta KDV'siz tutarı da olur) geçilir; yoksa biten gider kalır ("sabit gider bitti" uyarısı).
  * 3. Öbür aylarda: gider bitince yerine başlayan, hatırlatıcısı olmayan gider; yoksa yine biten. Aynı ay yarışanlardan önce
- *    şubesi aynı, sonra gideri yenisinin başlangıcına en yakın bitmiş olan geçer; kimlik yalnız eşitliği bozar.
+ *    şubesi aynı, sonra gideri yenisinin başlangıcına en yakın bitmiş olan geçer; kimlik yalnız eşitliği bozar. Gideri yenisinin
+ *    başladığı ay biten de yarışır: kazanırsa yenisine sonraki ay geçer, o ay yenisi kimsenin değildir. Başka şubenin giderine,
+ *    kendi şubesinde bakılan aya kadar yerine başlamış gider varsa geçilmez.
  *
  * Ertelenmiş tek seferlik ödeme serisinin gideriyle sayılır
  */
@@ -539,7 +549,13 @@ function adinGiderleri<T extends EslesenGider>(hepsi: readonly EslesenHatirlatic
     const sira = (ay: string) => Number(ay.slice(0, 4)) * 12 + Number(ay.slice(5, 7));
     return sira(sonra.startMonth!) - sira(once.endMonth!);
   };
-  const acilislar = new Map(hepsi.map((r) => [r.id, acilisAyi(r, giderler.filter((f) => adayi(r, f)).map((f) => f.startMonth))]));
+  const acilislar = new Map(
+    hepsi.map((r) => {
+      const uyan = giderler.filter((f) => adayi(r, f));
+      const kendisi = uyan.filter((f) => kendi(r, f));
+      return [r.id, acilisAyi(r, uyan.map((f) => f.startMonth), (ay) => (kendisi.length ? kendisi : uyan).some((f) => giderSuruyor(f, ay)))];
+    }),
+  );
 
   const serisi = new Map<number, number>();
   for (const r of hepsi) {
@@ -548,11 +564,14 @@ function adinGiderleri<T extends EslesenGider>(hepsi: readonly EslesenHatirlatic
   }
   const sirali = hepsi.filter((r) => !serisi.has(r.id)).sort((a, b) => Number(a.repeat === "none") - Number(b.repeat === "none") || a.id - b.id);
 
+  /** Hatırlatıcı açılırken süren gider, sonradan başlayandan önce gelir */
+  const acilirken = (r: EslesenHatirlatici, f: T) => Number(giderSuruyor(f, acilislar.get(r.id)!));
+
   // Hatırlatıcının kendi gideri (bitmiş de olabilir): en iyi çiftten başlayarak, her gider bir hatırlatıcıya
   const bitenleri = (r: EslesenHatirlatici) =>
     giderler
       .filter((f) => adayi(r, f) && bitti(f, ayOf(r.dueDate)))
-      .sort((a, b) => Number(kendi(r, b)) - Number(kendi(r, a)) || Number(tutari(r, b)) - Number(tutari(r, a)) || b.endMonth!.localeCompare(a.endMonth!) || a.id - b.id);
+      .sort((a, b) => Number(kendi(r, b)) - Number(kendi(r, a)) || Number(tutari(r, b)) - Number(tutari(r, a)) || acilirken(r, b) - acilirken(r, a) || b.endMonth!.localeCompare(a.endMonth!) || a.id - b.id);
   const ciftler = sirali.flatMap((r, sira) => {
     // Gider bittikten sonra açılmış, tutarı da onun olmayan hatırlatıcı biten giderin değildir
     const bitenler = bitenleri(r).filter((f) => tutari(r, f) || acilislar.get(r.id)! <= f.endMonth!);
@@ -564,9 +583,9 @@ function adinGiderleri<T extends EslesenGider>(hepsi: readonly EslesenHatirlatic
       if (surer(f)) return bitenler.some((b) => kendi(r, b) || !tam) ? 8 : tam ? 2 : 5;
       return bitenler.includes(f) ? (tam ? 6 : 7) : tam ? 9 : 10;
     };
-    return giderler.filter((f) => adayi(r, f)).map((f) => ({ r, f, sira, tek: r.repeat === "none", puan: puani(f), bitis: bitenler.indexOf(f) }));
+    return giderler.filter((f) => adayi(r, f)).map((f) => ({ r, f, sira, tek: r.repeat === "none", puan: puani(f), bitis: bitenler.indexOf(f), acilirken: acilirken(r, f) }));
   });
-  ciftler.sort((a, b) => Number(a.tek) - Number(b.tek) || a.puan - b.puan || a.sira - b.sira || a.bitis - b.bitis || a.f.id - b.f.id);
+  ciftler.sort((a, b) => Number(a.tek) - Number(b.tek) || a.puan - b.puan || a.sira - b.sira || a.bitis - b.bitis || b.acilirken - a.acilirken || a.f.id - b.f.id);
   const asil = new Map<number, T>();
   const sahipli = new Set<number>();
   for (const { r, f } of ciftler)
@@ -586,30 +605,49 @@ function adinGiderleri<T extends EslesenGider>(hepsi: readonly EslesenHatirlatic
   const ayinki = (ay: string) => {
     const sonuc = new Map(asil);
     const dolu = new Set(sahipli);
-    const gec = (adaylari: (r: EslesenHatirlatici, f: T) => T[], tasi = true) => {
+    /** Adayların yarışı; `tasi` değilse gider yalnız ayrılır: `tut` ise sonraki yarışlarda da. `bos`: gider kimsenin değil */
+    const gec = (adaylari: (r: EslesenHatirlatici, f: T, bos: (x: T) => boolean) => { yeni: T; tasi: boolean }[], tut = false) => {
+      const gecen = new Set<number>();
+      const ayrilan = new Set<number>();
+      const bos = (x: T) => !dolu.has(x.id) && !ayrilan.has(x.id);
       for (const sube of [true, false]) {
         const yarisan = sirali.flatMap((r, sira) => {
           const f = r.repeat !== "none" ? sonuc.get(r.id) : undefined;
-          return f ? adaylari(r, f).flatMap((yeni) => (adayi(r, yeni) && kendi(r, yeni) === sube ? [{ r, yeni, sira, aralik: aralik(f, yeni) }] : [])) : [];
+          return f ? adaylari(r, f, bos).flatMap(({ yeni, tasi }) => (adayi(r, yeni) && kendi(r, yeni) === sube ? [{ r, yeni, tasi, sira, aralik: aralik(f, yeni) }] : [])) : [];
         });
-        const gecen = new Set<number>();
-        for (const { r, yeni } of yarisan.sort((a, b) => a.aralik - b.aralik || a.sira - b.sira || a.yeni.id - b.yeni.id)) {
-          if (gecen.has(r.id) || dolu.has(yeni.id)) continue;
-          if (tasi) sonuc.set(r.id, yeni);
+        for (const { r, yeni, tasi } of yarisan.sort((a, b) => a.aralik - b.aralik || a.sira - b.sira || a.yeni.id - b.yeni.id)) {
+          if (gecen.has(r.id) || !bos(yeni)) continue;
           gecen.add(r.id);
-          dolu.add(yeni.id);
+          if (tasi) sonuc.set(r.id, yeni);
+          (tasi || tut ? dolu : ayrilan).add(yeni.id);
         }
       }
     };
     // Geride kalan ay: hatırlatıcı gideri başlamadan açılmışsa açıldığı gündeki giderdendi, "Ödendi" yerine başlayana geçirdi
-    const geride = (r: EslesenHatirlatici, f: T) => ay <= f.startMonth! && ay < ayOf(r.dueDate);
-    const oncekileri = (r: EslesenHatirlatici, f: T) => (f.startMonth && acilislar.get(r.id)! < f.startMonth ? giderler.filter((x) => yerine(f, x) && giderSuruyor(x, acilislar.get(r.id)!)) : []);
-    gec((r, f) => (geride(r, f) ? oncekileri(r, f).filter((x) => ay < f.startMonth! || giderSuruyor(x, ay)) : []));
+    const oncekisi = (r: EslesenHatirlatici, f: T) => {
+      const acilis = acilislar.get(r.id)!;
+      if (!f.startMonth || acilis >= f.startMonth) return undefined;
+      return giderler.filter((x) => adayi(r, x) && yerine(f, x) && giderSuruyor(x, acilis)).sort((a, b) => Number(kendi(r, b)) - Number(kendi(r, a)) || b.endMonth!.localeCompare(a.endMonth!) || a.id - b.id)[0];
+    };
+    gec((r, f) => {
+      const x = ay <= (f.startMonth ?? "") && ay < ayOf(r.dueDate) ? oncekisi(r, f) : undefined;
+      return x && (ay < f.startMonth! || giderSuruyor(x, ay)) ? [{ yeni: x, tasi: true }] : [];
+    });
     // Sonraki aylarda önceki gideri yalnız ayrılır: kendi zamanında onundu, başka hatırlatıcı ona geçemez
-    gec((r, f) => (geride(r, f) ? [] : oncekileri(r, f)), false);
+    gec((r, f) => {
+      const x = oncekisi(r, f);
+      return x ? [{ yeni: x, tasi: false }] : [];
+    }, true);
     // Biten giderin yerine başlayan: giderlerin başladığı ve bittiği aylardan sırayla
     const donemec = giderler.flatMap((f) => [f.startMonth, f.endMonth ? shiftMonth(f.endMonth, 1) : null]).filter((m): m is string => Boolean(m && m < ay));
-    for (const m of [...new Set([...donemec, ay])].sort()) gec((_r, f) => (bitti(f, m) ? giderler.filter((x) => yerine(x, f) && giderSuruyor(x, m)) : []));
+    for (const m of [...new Set([...donemec, ay])].sort())
+      gec((r, f, bos) => {
+        const devir = f.endMonth === m;
+        if (!devir && !bitti(f, m)) return [];
+        const yerineBaslayan = giderler.filter((x) => adayi(r, x) && yerine(x, f) && bos(x));
+        const donecegi = yerineBaslayan.some((x) => kendi(r, x) && x.startMonth! <= ay && !(x.endMonth && x.endMonth <= f.endMonth!));
+        return yerineBaslayan.filter((x) => (devir ? x.startMonth === m : giderSuruyor(x, m)) && (kendi(r, x) || !donecegi)).map((yeni) => ({ yeni, tasi: !devir }));
+      });
     return sonuc;
   };
   return (r, ay) => {
@@ -1156,9 +1194,6 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     const left = Math.max(0, x.amount - x.paid);
     return r.repeat === "none" || r.repeat === "monthly" ? left : left * REPEAT_PER_MONTH[r.repeat];
   };
-  // Vergi hatırlatıcısının ayı: ertelenmiş tek seferlik kopyada asıl gününden (31 Ekim'den 2 Kasım'a ertelenen muhtasar
-  // Ekim'indir)
-  const monthOfDue = (r: ReminderRow, due: string) => ((r.repeat === "none" ? postponedFrom(r.note) : null) ?? due).slice(0, 7);
   // Muhtasarın tamamı (tahakkuk fişi) kira stopajını içerir: aynı ayda tutarlı "Kira stopajı" hatırlatıcısı da varsa
   // stopaj muhtasarın satırından düşülür, iki kez sayılmaz; kira stopajı kendi satırında kalır. Ayın kira stopajları toplanır
   const rentWithholding = new Map<string, number>();
@@ -1166,7 +1201,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     if (!hasAmount(r) || !isRentWithholdingReminder(r) || classify(r).kind !== "other") continue;
     // Tutarı her dönemde kalır (taxAmountTravels değil): her ayda sayılır
     for (const o of reminderOccurrences(r, today, end)) {
-      const m = monthOfDue(r, o.due);
+      const m = odedigiAy(r, o.due);
       rentWithholding.set(m, r2((rentWithholding.get(m) ?? 0) + r.amount!));
     }
   }
@@ -1197,7 +1232,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
       const dueGross = hasAmount(r) ? (grossIn(dueAy) ?? (rep && dueSurum?.period === CADENCE_OF[rep] ? dueSurum.gross : null)) : null;
       const follows = Boolean(r.note?.startsWith(FIXED_REMINDER_NOTE)) && dueGross !== null && Math.abs(dueGross - r.amount!) <= 1;
       for (const o of reminderOccurrences(r, today, end)) {
-        const m = o.due.slice(0, 7);
+        const m = odedigiAy(r, o.due);
         const c = giderOf(r, m);
         if (!c) {
           if (hasAmount(r)) reminderLine(r, o);
@@ -1270,7 +1305,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
           continue;
         }
         if (!hasAmount(r)) continue;
-        const m = monthOfDue(r, o.due);
+        const m = odedigiAy(r, o.due);
         const rent = total && !rentTaken.has(m) ? rentWithholding.get(m) : undefined;
         if (rent === undefined) {
           reminderLine(r, o);

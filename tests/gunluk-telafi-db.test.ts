@@ -1135,6 +1135,20 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       assert.deepEqual((await recentNotifications(10)).filter((x) => x.key !== "invoices:dun").map((x) => [x.ok, x.recipients]), [[true, "muhasebe@example.test"]]);
     }));
 
+  test("yalnız bir şubenin alıcısına giden kalem o şubenin Son gönderimler'inde görünür; işletme geneli alıcı da aldıysa yalnız Tümü'de", () =>
+    kutuSabahi(async (o) => {
+      const { recentNotifications } = await import("../src/server/notify/digest");
+      const satirlar = async (kapsam?: string) => (await recentNotifications(20, kapsam)).filter((x) => x.key !== "invoices:dun").map((x) => x.recipients);
+      await o.alici("marina@example.test", ["marina"]);
+      await odeme("Kira", { branchId: "marina" });
+      await o.calistir();
+      assert.deepEqual([await satirlar("marina"), await satirlar("tuzla"), await satirlar()], [["marina@example.test"], [], ["marina@example.test"]]);
+      await o.alici("muhasebe@example.test");
+      await odeme("Elektrik", { branchId: "marina" });
+      await o.calistir();
+      assert.deepEqual([(await satirlar("marina")).length, (await satirlar()).length], [1, 2]);
+    }));
+
   test("bir dili geri çevrilen e-posta: Son gönderimler gideni gitti, gitmeyeni gitmedi diye ayrı gösterir", () =>
     kutuSabahi(async (o) => {
       const { recentNotifications } = await import("../src/server/notify/digest");

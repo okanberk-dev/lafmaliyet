@@ -439,7 +439,8 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
     const sonrakiler = (tutarDegisti && etki?.later) || [];
     const elleYazili = (tutarDegisti && etki?.manual) || [];
     const adlanan = etki?.adlanan ?? [];
-    const cokHatirlatici = new Set([...degisen, ...sonrakiler, ...elleYazili, ...adlanan].map((x) => x.id)).size > 1;
+    const komsulu = etki?.komsulu ?? [];
+    const cokHatirlatici = new Set([...degisen, ...sonrakiler, ...elleYazili, ...adlanan, ...komsulu].map((x) => x.id)).size > 1;
     const hatirlaticiAdi = (x: { title: string; branchId: string | null }) => `${cleanName(x.title, 60)}${cokHatirlatici ? ` · ${hatirlaticiSubesi(x, ctx, dil)}` : ""}`;
     const satir = (label: string, a: string | null, b: string, ek: Partial<OpCardLine> = {}): OpCardLine => ({ label, ...(once && a !== b ? { from: a ?? t.yok } : {}), to: b, ...ek });
     const lines: OpCardLine[] = [
@@ -460,6 +461,7 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
       // Tutarı ileriki aydan değişecek hatırlatıcı: ekranın kaydındaki cümle (uyarılar modele gitmez)
       ...sonrakiler.map((x) => ayDegeriMetin(dil).hatirlaticiSonra(hatirlaticiAdi(x), monthLabel(x.month), tl(x.amount, 2))),
       ...elleYazili.map((x) => t.gider.elleTutar(hatirlaticiAdi(x))),
+      ...komsulu.map((x) => ayDegeriMetin(dil).hatirlaticiKomsusu(x.tasindi, hatirlaticiAdi(x), cleanName(x.title, 60), cleanName(x.yeniAd, 60))),
       ...(elle.buAy ? [t.gider.elleHucre(monthLabel(ay))] : []),
       ...(elle.sonraki ? [t.bitir.elle(elle.sonraki)] : []),
       ...(once ? [t.gider.oncekiAylar] : [t.gider.kdv]),

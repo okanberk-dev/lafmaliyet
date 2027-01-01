@@ -924,6 +924,65 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
     assert.match(g.message, /“Ev interneti” hatırlatıcısının adı bu arada değişmiş; ona dokunulmadı/);
   });
 
+  test("sabit gider: arka arkaya gelen aynı adlı iki giderden birinin adı değişince hatırlatıcının öbürüyle bağı sessizce kopmaz", async () => {
+    const kira = { name: "Kira", section: "genel" as const };
+    const kur = async (x: Partial<typeof s.reminders.$inferInsert> = {}, baslangic = "2027-01") => {
+      await temizle();
+      await gider({ ...kira, amount: 310_000, endMonth: "2026-12" });
+      await gider({ ...kira, amount: 400_000, startMonth: baslangic });
+      await hatirlatici({ title: "Kira", amount: 372_000, dueDate: "2026-12-25", anchorDate: "2026-06-25", ...x });
+    };
+    const adlari = async () => (await hatirlaticiTutari()).map((h) => h[0]);
+    const KALDI = /“Kira” hatırlatıcısının adı değişmedi: aynı adlı öbür gideri de karşılıyor\. Nakit planı “Eski kira” giderini ayrıca sayar/;
+    // Biten kiranın adı değişiyor: hatırlatıcı sıradaki kiranındır, adı taşınmaz (devir aynı ay içindeyken de)
+    await kur();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "Kira · Tuzla · Aralık 2026 sonunda bitti", ad: "Eski kira" });
+    assert.match(kart.warnings.join(" "), KALDI);
+    assert.doesNotMatch(satirlari(kart).join(" | "), /hatırlatıcı/);
+    assert.deepEqual([await adlari(), await giderleri("2027-01")], [["Kira"], [2]]);
+    assert.equal((await geriAl(kart)).status, "undone");
+    for (const baslangic of ["2027-01", "2026-12"]) {
+      await kur({}, baslangic);
+      assert.match(await ekrandan(1, 310_000, { ...kira, name: "Eski kira" }), KALDI);
+      assert.deepEqual([await adlari(), await giderleri("2027-01")], [["Kira"], [2]]);
+    }
+    // Aralık ödenmiş, hatırlatıcı yeni kiraya geçmiş: bu ayın kirası yine onunla karşılanıyordu
+    await kur();
+    await odendi(1);
+    assert.match(await ekrandan(1, 310_000, { ...kira, name: "Eski kira" }), KALDI);
+    assert.deepEqual(await adlari(), ["Kira"]);
+
+    // Yeni kiranın adı değişiyor: hatırlatıcı onunla gider, bu ayın ödenmiş kirasının ayrıca sayılacağı söylenir
+    await kur();
+    await odendi(1);
+    const ileti = await ekrandan(2, 400_000, { ...kira, name: "Dükkân kirası", effectiveFrom: "2027-01" });
+    assert.match(ileti, /hatırlatıcısının adı da “Dükkân kirası” oldu\. .*“Kira” adlı bir gider daha var; nakit planı onu ayrıca sayar/);
+    assert.deepEqual([await adlari(), await giderleri("2027-01")], [["Dükkân kirası"], [2]]);
+    // O gidere de yeni ad verilince bağ tamamlanır, uyarı çıkmaz
+    assert.doesNotMatch(await ekrandan(1, 310_000, { ...kira, name: "Dükkân kirası" }), /ayrıca sayar/);
+    assert.deepEqual([await giderleri("2026-12"), await giderleri("2027-01")], [[1], [2]]);
+
+    // Önceki kira çoktan bittiyse söylenecek bir şey yok
+    await kur({ amount: 480_000 }, "2026-10");
+    await db.update(s.fixedExpenses).set({ endMonth: "2026-09" }).where(eq(s.fixedExpenses.id, 1));
+    assert.doesNotMatch(await ekrandan(2, 400_000, { ...kira, name: "Dükkân kirası" }), /ayrıca sayar|değişmedi/);
+    assert.deepEqual(await adlari(), ["Dükkân kirası"]);
+  });
+
+  test("sabit gider: Geri al, aynı adlı başka hatırlatıcının sonradan ertelenen ödemesinin adını değiştirmez", async () => {
+    await gider();
+    await hatirlatici({ branchId: "tuzla" });
+    await hatirlatici({ title: "Fiber", branchId: "tuzla", amount: 1_080, note: null });
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", ad: "Fiber" });
+    assert.deepEqual(await hatirlaticiTutari(), [["Fiber", 600], ["Fiber", 1_080]]);
+    const ertelendi = await (await import("../src/server/actions/reminders")).postponeReminder(2, "week");
+    assert.ok(ertelendi.ok, JSON.stringify(ertelendi));
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticiTutari(), [["İnternet", 600], ["Fiber", 1_080], ["Fiber", 1_080]]);
+    assert.doesNotMatch(g.message, /ertelenen/);
+  });
+
   const odendi = async (id: number) => {
     const r = await (await import("../src/server/actions/reminders")).markReminderDone(id);
     assert.ok(r.ok, JSON.stringify(r));
