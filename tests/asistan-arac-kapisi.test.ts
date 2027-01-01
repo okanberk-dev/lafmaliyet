@@ -14,6 +14,7 @@ import { aracAcik, SINIRLI_ARACLAR } from "../src/lib/assistant/arac-kapsami";
 import { kisiselCikis, kisiselOdeme } from "../src/lib/assistant/kisisel-kalem";
 import { sinirMetin } from "../src/lib/assistant/sinir-metin";
 import { acikAdresler, DARALTMALAR, sinirliCikti } from "../src/lib/assistant/sinirli-cikti";
+import { vardiyaAdlari } from "../src/lib/calc/kisi-kalemi";
 import { IsletmeGeneliRet, SubeYokHatasi, ToolInputError } from "../src/lib/mcp/answers/common";
 import { zayiAyi } from "../src/lib/mcp/answers/zayi";
 import { KAPSAM_METINLERI, type KapsamKisisi } from "../src/lib/yonetici-kapsami";
@@ -213,8 +214,11 @@ test("kişisel kalem: maaş, SGK, muhtasar, ücret sözü ve çalışanın adı 
 test("kişisel kalem, yazıdan: birine ödenecek ya da verilecek para, adı hiçbir listede olmasa da düşer; olağan borç ve ödeme kalır", () => {
   const h = (title: string, kind = "diger") => kisiselOdeme({ source: "reminder", kind: kind as never, title }, []);
   const c = (x: Partial<Parameters<typeof kisiselCikis>[0]>) => kisiselCikis({ kind: "harcama", store: null, description: null, categoryName: null, categoryId: null, ...x }, [], new Set());
-  const KISININ = ["Berk'e ödenecek", "Berk’e ödenecek", "Berke ödenecek", "Fatma'ya ödenecek", "Ayşenur'a ödenecek", "Tolga'ya verilecek", "Tolga'ya borç", "Berk'in parası", "Fatma'nın alacağı", "Berk'e ödenecekler"];
-  const OLAGAN = ["Kira ödemesi", "Kredi kartı borcu", "Fatura ödenecek", "Vergi borcu", "Sigorta ödemesi", "Can suyu", "Deniz ürünleri", "Kira ödenecek", "Zemin cilası", "Site aidatı", "Reklam ödemesi"];
+  const KISININ = ["Berk'e ödenecek", "Berk’e ödenecek", "Berke ödenecek", "Fatma'ya ödenecek", "Ayşenur'a ödenecek", "Tolga'ya verilecek", "Tolga'ya borç", "Berk'in parası", "Fatma'nın alacağı", "Berk'e ödenecekler",
+    // Araya tutar ya da gün girer, boşluk iki kez basılır, kesme yerine benzeri yazılır, ad bir kalemin sözcüğüne benzer
+    "Berk'e 5.000 ödenecek", "Berk'e ay sonu ödenecek", "Berk'e (yarın) 3000 TL ödenecek", "Berk'in 3000 alacağı", "Berk'e olan borç", "Berk'e  ödenecek", "Berk´e ödenecek", "Berk`e ödenecek", "Berk‘e ödenecek", "Bulut'a ödenecek", "Kiraz'a ödenecek", "Banka'ya değil Berk'e ödenecek"];
+  const OLAGAN = ["Kira ödemesi", "Kredi kartı borcu", "Fatura ödenecek", "Vergi borcu", "Sigorta ödemesi", "Can suyu", "Deniz ürünleri", "Kira ödenecek", "Zemin cilası", "Site aidatı", "Reklam ödemesi",
+    "Bankaya ödenecek", "Banka'ya 5000 ödenecek", "Ziraat Bankası'na ödenecek", "Kredi kartına ödenecek", "Belediyeye ödenecek", "Vergi dairesi'ne ödenecek", "Haftaya ödenecek", "15 Ocak'a kadar ödenecek taksit", "Muhasebe ücreti", "İnternet ücreti", "Kargo ücreti"];
   for (const t of KISININ) {
     for (const tur of ["diger", "odeme"]) assert.equal(h(t, tur), true, `${t} ${tur}`);
     for (const x of [{ categoryName: t }, { description: t }, { kind: "teslim" as const, store: t }]) assert.equal(c(x), true, JSON.stringify(x));
@@ -225,6 +229,8 @@ test("kişisel kalem, yazıdan: birine ödenecek ya da verilecek para, adı hiç
   }
   // Türü kira, fatura ya da vergi olan hatırlatıcıda kalıp sorulmaz (alacaklısı dükkân sahibi ya da kurumdur)
   for (const tur of ["kira", "fatura", "vergi"]) assert.equal(h("Mehmet Bey'e ödenecek", tur), false, tur);
+  // Bilinen sınır: fiil kesmeden dört sözcük sonra, kesmesiz ve aralıklı yazım
+  for (const t of ["Berk'e gelecek ayın ilk günü ödenecek", "Berk e ödenecek", "Berkin alacağı"]) assert.equal(h(t), false, t);
   // Kalıpsız ad ancak listedeyse düşer (bilinen sınır: docs/ROLLER.md)
   for (const t of ["Berk 5000", "Berk borcu", "Berk yol"]) {
     assert.equal(h(t), false, t);
@@ -238,16 +244,48 @@ test("kişisel kalem, adın yazımı: iki adın bitişik hâli ve üç parçalı
   for (const [t, ad] of [["Ayşenur 5000", "Ayşe Nur Kaya"], ["Aysenura yol", "Ayşe Nur Kaya"], ["Alican 5000", "Ali Can Demir"]]) assert.equal(h(t, ad), true, t);
   for (const [t, ad] of [["Derya Yılmaz", "Derya Naz Yılmaz"], ["YILMAZ Derya (kurye)", "Derya Naz Yılmaz"]]) assert.equal(f(t, ad), true, t);
   for (const [t, ad] of [["Derya Naz Gıda", "Derya Naz Yılmaz"], ["Yılmaz Gıda", "Derya Naz Yılmaz"], ["Derya Süt", "Derya Yılmaz"]]) assert.equal(f(t, ad), false, t);
+  // Tedarikçinin ve yerin adında da
+  for (const [t, ad] of [["Ayşenur Kaya", "Ayşe Nur Kaya"], ["Ayşe Nurkaya", "Ayşe Nur Kaya"], ["DeryaYılmaz", "Derya Yılmaz"]]) {
+    assert.equal(f(t, ad), true, t);
+    assert.equal(kisiselCikis({ kind: "harcama", store: t, description: null }, [ad], new Set()), true, t);
+  }
+  for (const [t, ad] of [["Ayşenur Gıda", "Ayşe Nur Kaya"], ["Deryayılmaz Süt", "Derya Yılmaz"]]) assert.equal(f(t, ad), false, t);
   // Bilinen sınır: kayıttaki bitişik adın ayrı yazımı
   assert.equal(h("Ali Can 5000", "Alican Demir"), false);
 });
 
 test("kişisel kalem, tedarikçi: adı ücreti andıran gerçek firma listede kalır; kişi ödemesi açıkça yazılı olan düşer", () => {
   const f = (title: string, source = "invoice") => kisiselOdeme({ source: source as never, kind: "fatura", title }, []);
-  for (const t of ["Avansas", "Primo Kahve", "Ekstra Gıda", "Usta Ekmek", "Şef Gurme", "Huzur Temizlik", "Casual Dining"])
+  for (const t of ["Avansas", "Primo Kahve", "Ekstra Gıda", "Usta Ekmek", "Şef Gurme", "Huzur Temizlik", "Casual Dining", "Aylık Dergi", "Maaşallah Kebap", "Kıdemli Yazılım", "Elde Örgü", "Bonus Kart", "Mutlu Posholder"])
     for (const kaynak of ["invoice", "cari"]) {
       assert.equal(f(t, kaynak), false, `${t} ${kaynak}`);
       assert.equal(kisiselCikis({ kind: "harcama", store: t, description: null }, [], new Set()), false, t);
     }
-  for (const t of ["Personel servisi", "Personele yemek", "Avans hesabı", "Maaş ödemeleri", "Haftalığı Tolga", "Yevmiye"]) assert.equal(f(t), true, t);
+  for (const t of ["Personel servisi", "Personele yemek", "Avans hesabı", "Maaş ödemeleri", "Haftalığı Tolga", "Yevmiye", "SGK", "Sosyal Güvenlik Kurumu", "Haftalık", "Selin aylık", "Aylık ödemesi", "Elden", "İşçilik", "Çalışanlar", "Eleman", "Garson ekstra", "Temizlikçi Fatma", "Bulaşıkçı Hatice", "Stajyer Can", "Part time", "Part-time", "Staff", "Casuals", "Casual labour", "Mshahara", "PAYE April", "Kibarua"]) {
+    for (const kaynak of ["invoice", "cari"]) assert.equal(f(t, kaynak), true, `${t} ${kaynak}`);
+    assert.equal(kisiselCikis({ kind: "harcama", store: t, description: null }, [], new Set()), true, t);
+  }
+});
+
+test("kişisel kalem, hatırlatıcının türü: kira ve vergide ada bakılmaz, faturada yalnız açık kişi ödemesi düşer; muhtasar her türde düşer, kira stopajı düşmez", () => {
+  const h = (title: string, kind: string, muhtasarRolu: "muhtasar" | "kira_stopaji" | "degil" | null = null) => kisiselOdeme({ source: "reminder", kind: kind as never, title, muhtasarRolu }, ["Eylül Demir", "Mert Kaya", "Muhasebe"]);
+  for (const [t, tur] of [["Eylül kirası", "kira"], ["Kaya Gayrimenkul kira", "kira"], ["Huzur Apartmanı aidatı", "kira"], ["Eylül KDV", "vergi"], ["Demir Elektrik faturası", "fatura"], ["İnternet ücreti", "fatura"], ["Sigorta primi", "fatura"], ["Muhasebe ücreti", "odeme"], ["Muhasebe", "odeme"], ["Kira stopajı", "vergi"]]) assert.equal(h(t, tur), false, `${t} ${tur}`);
+  for (const [t, tur] of [["Eylül 5000", "odeme"], ["Muhasebeci ücreti", "odeme"], ["Eylül avans", "fatura"], ["Maaş ödemesi", "fatura"], ["SGK", "fatura"], ["Muhtasar", "vergi"], ["Muhtasar", "odeme"], ["Stopaj", "vergi"], ["Ücret stopajı", "vergi"]]) assert.equal(h(t, tur), true, `${t} ${tur}`);
+  // Rolü formda seçilmiş
+  assert.equal(h("Vergi dairesi beyannamesi", "vergi"), false);
+  assert.equal(h("Vergi dairesi beyannamesi", "vergi", "muhtasar"), true);
+  assert.equal(h("Stopaj", "vergi", "kira_stopaji"), false);
+});
+
+test("kişisel kalem, Kenya: ücretin ve kesintisinin yerel sözcükleri yalnız tam sözcükle düşer", () => {
+  const c = (x: Partial<Parameters<typeof kisiselCikis>[0]>) => kisiselCikis({ kind: "harcama", store: null, description: null, categoryName: null, categoryId: null, ...x }, [], new Set());
+  for (const t of ["Mshahara", "mshahara wa Aprili", "PAYE April", "SHIF", "NHIF", "NSSF", "Kibarua", "Posho ya chakula"]) for (const x of [{ description: t }, { categoryName: t }, { store: t }]) assert.equal(c(x), true, JSON.stringify(x));
+  for (const t of ["Payen Hotel", "Shifa Chemist", "Poshomill"]) for (const x of [{ description: t }, { store: t }]) assert.equal(c(x), false, JSON.stringify(x));
+});
+
+test("vardiyaya elle yazılmış ad: şubenin adı, sayı, iki harfli söz ve iş sözcüğü düşer, kalanı tek ad kalır", () => {
+  assert.deepEqual(
+    vardiyaAdlari(["Ayşegül (Marina)", "Temizlik", "Yedek", "Yeni eleman", "Su", "Kasa", "Kerem 10", "Ayşe Nur Kaya", "Gündüz"], ["Tuzla", "Marina"]),
+    ["aysegul", "kerem", "ayse nur kaya", "gunduz"],
+  );
 });

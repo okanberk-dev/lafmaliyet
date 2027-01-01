@@ -286,9 +286,9 @@ export const TOOLS = [
           const up = await loadUpcoming(undefined, { branch: payArea });
           const kisiyeBagli = new Set((await kisiyeBagliHatirlaticilar(up.reminders)).map((r) => r.id));
           // Karar ham başlıkla: "Tümü"de başlığa eklenen şube adı ("Kira · Tuzla") bir çalışanın adı sanılmasın
-          const ham = new Map(up.reminders.map((r) => [r.id, r.title]));
-          const baslik = (i: (typeof up.items)[number]) => (i.source === "reminder" ? ham.get(i.sourceId) : undefined) ?? i.title;
-          const items = elek ? up.items.filter((i) => !kisiselOdeme({ ...i, title: baslik(i) }, elek.adlar) && !(i.source === "reminder" && kisiyeBagli.has(i.sourceId))) : up.items;
+          const ham = new Map(up.reminders.map((r) => [r.id, { title: r.title, muhtasarRolu: r.muhtasarRolu }]));
+          const kalem = (i: (typeof up.items)[number]) => ({ ...i, ...(i.source === "reminder" ? ham.get(i.sourceId) : undefined) });
+          const items = elek ? up.items.filter((i) => !kisiselOdeme(kalem(i), elek.adlar) && !(i.source === "reminder" && kisiyeBagli.has(i.sourceId))) : up.items;
           const plan = args.nakitPlani
             ? await withAreaView("nakit", gorunum, async () => {
                 // şube-ayrımı: alan.nakit

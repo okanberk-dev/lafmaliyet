@@ -379,6 +379,52 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
     }
   });
 
+  test("vardiyaya elle yazılan iş sözü, şube adı ve sayı kişi sayılmaz: olağan kalemler toplamda kalır, yazılan kişinin kalemi düşer", async () => {
+    const sil = await hatirlat(["Marina elektrik", 701], ["Temizlik malzemesi", 702], ["Yedek parça", 703], ["Yeni mağaza taksiti", 704], ["Su ödemesi", 705], ["Yazar kasa bakımı", 706], ["Makine 10. taksit", 707]);
+    const silKisi = await hatirlat(["Ayşegül 5000", 11_004], ["Kerem 5000", 11_004]);
+    const [cikan] = await k.db.insert(s.cashOuts).values({ branchId: "tuzla", date: k.dun, kind: "harcama", amount: 613, description: "Temizlik bezi", createdByName: "x" }).returning({ id: s.cashOuts.id });
+    const oku = async () => [await odemeler(IKI), (await cagir(IKI, "kasadan_cikanlar", { baslangic: k.dun })).metin] as const;
+    const once = await oku();
+    const sozler = ["Ayşegül (Marina)", "Temizlik", "Yedek", "Yeni eleman", "Su", "Kasa", "Kerem 10"];
+    await k.db.insert(s.shifts).values(sozler.map((personName, i) => ({ branchId: "marina", date: k.dun, personRef: `n:soz-${i}`, personName, kind: "work" as const, startMin: 600, endMin: 660, updatedByName: "x" })));
+    try {
+      const sonra = await oku();
+      assert.deepEqual(sonra[0].adlar, once[0].adlar.filter((x) => x !== "Ayşegül 5000" && x !== "Kerem 5000"));
+      assert.equal(sonra[0].toplam, once[0].toplam - 2 * 11_004);
+      assert.equal(sonra[1], once[1], "kasadan çıkanlar");
+      assert.match(sonra[1], /613|829/, "olumlu denetim");
+    } finally {
+      await k.db.delete(s.shifts).where(inArray(s.shifts.personName, sozler));
+      await k.db.delete(s.cashOuts).where(eq(s.cashOuts.id, cikan.id));
+      await silKisi();
+      await sil();
+    }
+  });
+
+  test("vardiyadaki hesabın adı sonradan değişse de düşer; rolü elle muhtasar seçilen beyanname düşer, kira stopajı, kira ve vergi adaşı kalır", async () => {
+    const vade = addDays(k.bugun, 3);
+    const [hesap] = await k.db.insert(s.users).values({ name: "Hatice Ak", email: "hatice@ornek.com", role: "staff", passwordHash: "x" }).returning({ id: s.users.id });
+    await k.db.insert(s.shifts).values({ branchId: "tuzla", date: k.bugun, personRef: `u:${hesap.id}`, userId: hesap.id, personName: "Yeni eleman", kind: "work", startMin: 600, endMin: 900, updatedByName: "x" });
+    const kalem = (title: string, kind: "diger" | "vergi" | "kira" | "fatura", amount: number, muhtasarRolu: "muhtasar" | "kira_stopaji" | null = null) => ({ title, kind, amount, muhtasarRolu, dueDate: vade, anchorDate: vade, repeat: "none" as const, branchId: "tuzla" });
+    const eklenen = await k.db
+      .insert(s.reminders)
+      .values([
+        ...[kalem("Hatice 5000", "diger", 16_001), kalem("Vergi dairesi beyannamesi", "vergi", 15_001, "muhtasar")],
+        ...[kalem("Kira stopajı", "vergi", 801, "kira_stopaji"), kalem("Hatice KDV", "vergi", 802), kalem("Hatice Hanım kirası", "kira", 803), kalem("Muhasebe ücreti", "diger", 804)],
+      ])
+      .returning({ id: s.reminders.id });
+    try {
+      assert.match((await cagir(TEK, "vardiya")).metin, /Hatice Ak/, "vardiya güncel adı söyler");
+      const { adlar } = await odemeler(TEK);
+      const yeni = ["Hatice 5000", "Vergi dairesi beyannamesi", "Kira stopajı", "Hatice KDV", "Hatice Hanım kirası", "Muhasebe ücreti"];
+      assert.deepEqual(yeni.filter((x) => adlar.includes(x)), yeni.slice(2));
+    } finally {
+      await k.db.delete(s.reminders).where(inArray(s.reminders.id, eklenen.map((r) => r.id)));
+      await k.db.delete(s.shifts).where(eq(s.shifts.userId, hesap.id));
+      await k.db.delete(s.users).where(eq(s.users.id, hesap.id));
+    }
+  });
+
   test("vardiya kartı: part-time ücretinin farkı, ücreti anan uyarı ve kimin part-time olduğu yok; bütün şubeleri gören yöneticide var", async () => {
     const { planOp } = await import("../src/server/assistant-ops/plan");
     await k.db.insert(s.staff).values([

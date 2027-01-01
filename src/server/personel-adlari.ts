@@ -3,13 +3,11 @@ import "server-only";
 import { and, eq, inArray, ne, or } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "@/lib/branches";
-import { aramaKatla } from "@/lib/islem-gecmisi";
+import { sozcukleri, vardiyaAdlari } from "@/lib/calc/kisi-kalemi";
 
 import { listBranches } from "./branches";
 import { getDb, schema as s } from "./db";
 import { kapsamKosulu, kapsamKosuluOrtak } from "./kapsam-kosulu";
-
-const sozcukleri = (metin: string): string[] => metin.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
  * Şubelerle sınırlı yöneticinin kendi şubelerinin personel, hesap ve vardiya adları ile personel bölümündeki harcama kategorileri:
@@ -22,7 +20,8 @@ const sozcukleri = (metin: string): string[] => metin.split(/[^\p{L}\p{N}]+/u).f
  * (sahip) adı bilerek hep sayılır: o bu kişinin de yöneticisidir, yalnız daha çok satır gizler.
  *
  * Şube bilgisayarının hesabı "Tuzla şubesi" adıyla açılır: hesap adlarından kişinin şubelerinin adı ve "şube" sözü düşer, yoksa o
- * şubenin adını anan her kalem elenirdi. Personel adına dokunulmaz (soyadı bir şubenin adı olabilir)
+ * şubenin adını anan her kalem elenirdi. Vardiyanın adı serbest metindir, ayrıca iş sözü ("Temizlik", "Yedek") ve sayı düşer
+ * (vardiyaAdlari). Personel adına dokunulmaz (soyadı bir şubenin adı olabilir)
  */
 export async function kisiselElek(): Promise<{ adlar: string[]; personelKategorileri: ReadonlySet<number> }> {
   const db = getDb();
@@ -36,14 +35,15 @@ export async function kisiselElek(): Promise<{ adlar: string[]; personelKategori
       .from(u)
       .where(hesap && or(and(ne(u.role, "admin"), hesap), and(eq(u.role, "admin"), or(eq(u.branchScoped, false), inArray(u.id, kapsami))))),
     // Maaşlar'da satırı ve hesabı olmayan kişi yalnız vardiyada durur; ayrılanın alacağı sonra ödenir, gün sınırı yok
-    db.selectDistinct({ ad: s.shifts.personName }).from(s.shifts).where(kapsamKosulu(s.shifts.branchId, ALL_BRANCHES)),
+    // Vardiya kartı hesabı duran kişiyi bugünkü adıyla gösterir: o ad da sayılır
+    db.selectDistinct({ ad: s.shifts.personName, hesap: u.name }).from(s.shifts).leftJoin(u, eq(u.id, s.shifts.userId)).where(kapsamKosulu(s.shifts.branchId, ALL_BRANCHES)),
     db.select({ id: s.expenseCategories.id, section: s.expenseCategories.section, panelGroup: s.expenseCategories.panelGroup }).from(s.expenseCategories),
     listBranches(),
   ]);
-  const subeSozu = new Set(subeler.flatMap((b) => sozcukleri(aramaKatla(b.name))));
-  const subesiz = (ad: string) => sozcukleri(ad).filter((x) => !subeSozu.has(aramaKatla(x)) && !/^sube(si)?$/.test(aramaKatla(x))).join(" ");
+  const subeSozu = new Set(["sube", "subesi", ...subeler.flatMap((b) => sozcukleri(b.name))]);
+  const subesiz = (ad: string) => sozcukleri(ad).filter((x) => !subeSozu.has(x)).join(" ");
   return {
-    adlar: [...personel.map((r) => r.ad), ...vardiya.map((r) => r.ad), ...hesaplar.map((r) => subesiz(r.ad))].filter(Boolean),
+    adlar: [...personel.map((r) => r.ad), ...vardiyaAdlari(vardiya.flatMap((r) => [r.ad, r.hesap ?? ""]), [...subeSozu]), ...hesaplar.map((r) => subesiz(r.ad))].filter(Boolean),
     personelKategorileri: new Set(kategoriler.filter((k) => k.section === "personel" || k.panelGroup === "personel").map((k) => k.id)),
   };
 }

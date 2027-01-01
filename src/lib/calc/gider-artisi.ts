@@ -30,7 +30,7 @@ const UCRET_SOZCUGU =
 export const KISI_ODEMESI = /(^| )(maas|ucret|avans(?!as)|bordro|yevmiye|yovmiye|gundeli[kg]|haftaligi|ayligi|harcli[kg]|ikramiye|mesai|kidem|tazminat|huzur hak(ki|lari)|salar|wage|payroll)/;
 
 /** "Aylık" yalnız sonda ya da ödemenin önünde ücrettir ("Derya aylık", "Aylık ödemesi"); "Aylık bakım" değildir */
-const AYLIK_UCRET = /(^| )aylik( odeme\p{L}*)?$/u;
+export const AYLIK_UCRET = /(^| )aylik( odeme\p{L}*)?$/u;
 /** Görev adları (katlanmış): kendisi ya da ek almış hâli ("Şefin payı"); "Komisyon" komi, "Şeffaf" şef değildir */
 const GOREVLER = ["komi", "sef", "mudur", "kasiyer", "barmen", "usta"] as const;
 
@@ -43,7 +43,7 @@ const AD_EKI = /^(bey|hanim|abi|abla|usta|hoca)?(l[ae]r)?(y?[aeiu]|n?[iu]n|[dt][
 const YUMUSAK: Readonly<Record<string, string>> = { t: "d", p: "b", k: "g" };
 
 /** Sözcük kişinin adı mı: kendisi ya da ek almış hâli. Üç harften kısa adda son harf yumuşatılmaz ("Ak" → "Ağ" başka sözcüktür) */
-function adTasir(sozcuk: string, ad: string): boolean {
+export function adTasir(sozcuk: string, ad: string): boolean {
   const yumusak = ad.length > 2 && YUMUSAK[ad.slice(-1)];
   return [ad, ...(yumusak ? [ad.slice(0, -1) + yumusak] : [])].some((k) => sozcuk.startsWith(k) && AD_EKI.test(sozcuk.slice(k.length)));
 }
