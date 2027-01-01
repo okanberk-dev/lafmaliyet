@@ -303,6 +303,7 @@ globalThis.fetch = async (g, o) => {
       const EVET_DER = /"evet" deyin/;
       await k.soyle("bakım için 451 lira harcama ekle");
       await k.ajan.arac("harcama_ekle", HARCAMA);
+      await uyu(300);
       denetle(EVET_DER.test(await k.metin()), "açık kart evet ister");
       await k.ajan.kopar();
       await s.waitForSelector('button[aria-label="Sesli görüşmeyi başlat"]');
