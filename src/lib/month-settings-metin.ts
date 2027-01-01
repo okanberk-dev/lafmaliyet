@@ -49,6 +49,11 @@ export const ayDegeriMetin = katalog("aylara göre değer", {
     ertelenen: (gun: string) => `ertelenen, ${gun}`,
     hatirlaticiDokunulmadi: (ad: string) => `Ödemeler'deki “${ad}” hatırlatıcısının tutarı bu arada değişmiş; ona dokunulmadı.`,
     hatirlaticiAdlandi: (ad: string, yeni: string) => `Ödemeler'deki “${ad}” hatırlatıcısının adı da “${yeni}” oldu.`,
+    /** Eski adı taşıyan öbür gideri de karşılayan hatırlatıcı: adı yenisiyle gittiyse (`tasindi`) öbürüyle, kaldıysa bununla bağı kopar */
+    hatirlaticiKomsusu: (tasindi: boolean, ad: string, eski: string, yeni: string) =>
+      tasindi
+        ? `“${eski}” adlı bir gider daha var; nakit planı onu ayrıca sayar. İstemiyorsanız ona da “${yeni}” adını verin.`
+        : `Ödemeler'deki “${ad}” hatırlatıcısının adı değişmedi: aynı adlı öbür gideri de karşılıyor. Nakit planı “${yeni}” giderini ayrıca sayar; istemiyorsanız iki gidere de aynı adı verin.`,
     hatirlaticiAdiDondu: (ad: string, eski: string) => `Ödemeler'deki “${ad}” hatırlatıcısının adı da eski hâline döndü: “${eski}”.`,
     hatirlaticiAdinaDokunulmadi: (ad: string) => `Ödemeler'deki “${ad}” hatırlatıcısının adı bu arada değişmiş; ona dokunulmadı.`,
     // server/setting-versions.ts
@@ -105,6 +110,10 @@ export const ayDegeriMetin = katalog("aylara göre değer", {
     ertelenen: (gun: string) => `postponed, ${gun}`,
     hatirlaticiDokunulmadi: (ad: string) => `The amount of the “${ad}” reminder in Payments changed in the meantime; it was left as it is.`,
     hatirlaticiAdlandi: (ad: string, yeni: string) => `The “${ad}” reminder in Payments was renamed to “${yeni}” too.`,
+    hatirlaticiKomsusu: (tasindi: boolean, ad: string, eski: string, yeni: string) =>
+      tasindi
+        ? `There is another expense named “${eski}”; the cash plan counts it separately. If you don’t want that, rename it to “${yeni}” too.`
+        : `The name of the “${ad}” reminder in Payments didn’t change: it also covers the other expense with the same name. The cash plan counts “${yeni}” separately; if you don’t want that, give both expenses the same name.`,
     hatirlaticiAdiDondu: (ad: string, eski: string) => `The “${ad}” reminder in Payments went back to its old name too: “${eski}”.`,
     hatirlaticiAdinaDokunulmadi: (ad: string) => `The name of the “${ad}” reminder in Payments changed in the meantime; it was left as it is.`,
     subeSecilmedi: "No branch chosen",

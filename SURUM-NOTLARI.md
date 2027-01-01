@@ -18,8 +18,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Sabit gider açmayı, tutarını bu aydan ya da ileri bir aydan itibaren değiştirmeyi, bitirmeyi, yatırım eklemeyi ve gitmeyen kasa raporu e-postasını yeniden göndermeyi de asistandan isteyebilirsiniz; siz Onayla'ya basmadan hiçbir şey değişmez.
 - Gelir-gider'de komisyon tedarikçileri Türkçe alfabeyle dizilir (Ç, İ ve Ş ile başlayanlar sona düşmez).
 - Bir şubenin sabit gider tutarı değişince başka şubenin aynı adlı hatırlatıcısı artık değişmez; nakit planı da her hatırlatıcıyı kendi şubesinin, o ay süren gideriyle eşleştirir. Biten ya da henüz başlamamış bir kira yüzünden aynı ödeme iki kez sayılmaz; biten kiranın hatırlatıcısı yalnız onun yerine başlayan kiraya geçer, yoksa panel kapatmanızı hatırlatır.
-- Sabit giderin adını değiştirince Ödemeler'deki hatırlatıcısının adı da değişir; nakit planı aynı ödemeyi iki kez saymaz. Asistanın kartında Geri al ikisini de döndürür.
-- Hatırlatıcının gününü değiştirmek ya da iki kira arasında boş ay kalması nakit planında kirayı iki kez saydırmaz. Tutarı farklı hatırlatıcının kirası da bitiyorsa panel ikisini de söyler.
+- Sabit giderin adını değiştirince Ödemeler'deki hatırlatıcısının adı da değişir; nakit planı aynı ödemeyi iki kez saymaz. Arka arkaya aynı adla iki kira varsa panel hangisinin ayrıca sayılacağını söyler. Asistanın kartında Geri al ikisini de döndürür.
+- Hatırlatıcının gününü değiştirmek, iki kira arasında boş ay kalması ya da birinin bittiği ay öbürünün başlaması nakit planında kirayı iki kez saydırmaz. Tutarı farklı hatırlatıcının kirası da bitiyorsa panel ikisini de söyler.
 - Ödemeler'de "Sabit giderlerden ekle" listesindeki "Listede var" artık şubeye de bakar: başka şubenin aynı adlı hatırlatıcısı sayılmaz.
 - Maaş ya da avans gibi bir kişiye ödenen hatırlatıcının tutarını asistan yapay zekâya göndermez: kartta, ödeme listesinde (Claude bağlantısındaki dahil), günün özetinde ve bekleyen işlerde. Tutar ekranda ve zilde görünür.
 - Sesli asistan kişiye ödenen hatırlatıcının kişi adını da söylemez: “bir personel ödemesi, tutarı panelde” der ve yalnız gününü verir.

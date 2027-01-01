@@ -1270,8 +1270,11 @@ listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yin
     dönemdeki tutarı yazılır. Elle değişmişse dokunulmaz ve iletide söylenir; biten giderin yerine başlayana geçmiş hatırlatıcıya da dokunulmaz. Personel bölümü ya da
     grubundaki kalemde iletiye tutar yazılmaz. Listesi olmayan eski kayıtta hiçbir hatırlatıcıya dokunulmaz.
     Giderin adı değişince (kartta ya da Giderler'de) sahibi bu gider olan ve giderin eski adını taşıyan hatırlatıcılar, notuna
-    bakılmadan, yeni adı alır; kart eski → yeni yazar. Adı başka olana dokunulmaz. Geri al kaydındaki `adlar` ile ad da eskisine
-    döner; arada elle değişen ad kalır ve iletide söylenir.
+    bakılmadan, yeni adı alır; kart eski → yeni yazar. Adı başka olana dokunulmaz. Hatırlatıcı aynı adlı
+    öbür gideri de karşılıyorsa kart ve ileti hangi giderin ayrıca sayılacağını söyler; biten giderin yerine eski adla başlayan varsa
+    hatırlatıcının adı değişmez ([NAKIT-PLANI.md](NAKIT-PLANI.md) › Eşleşmenin istisnaları). Geri al kaydındaki `adlar` ile ad da eskisine
+    döner; arada elle değişen ad kalır ve iletide söylenir. Ertelenen ödemenin adı, aynı ad ve şubede başka tekrar eden hatırlatıcı
+    da varsa değişmez: hangisinin olduğu bilinmez.
 19. **Kasa raporunun e-postası.** Yalnız son gönderimi düşmüş raporda açılır. Kart alıcı sayısını yazar, adresleri plana da koymaz (özeti
     saklar); sağlayıcının hata metni adres taşıyabildiğinden iletiye girmez, nedeni Kasa'da raporun yanındadır.
 20. **Kritik eşik, faturanın şubesi, alım yok, bulgular (§ 2.7).** Kartın gördüğü değer eylemlere yine ayrı ve isteğe bağlı bir alanla gider
