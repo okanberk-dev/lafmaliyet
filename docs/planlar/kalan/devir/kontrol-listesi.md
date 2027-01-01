@@ -1,4 +1,4 @@
-# Kontrol listesi (30 Aralık 2026)
+# Kontrol listesi (31 Aralık 2026)
 
 Sahibin sözü: "Kontrol edilecekleri de yaz, her şeyi sonraki oturuma yaptır." A bölümünü ajan sorulmadan kendi yapar; B bölümü mağazadaki cihazı ya da
 sahibin kendi hesabını ister. Biten satır silinir, bozuk çıkan şey düzeltilir (önce düşen test) ve sonucu sahibe kısaca yazılır.
@@ -16,7 +16,7 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
 
 1. **Sayımları toplama (ilk bu):** adımlar [BENIOKU.md](BENIOKU.md) "T39"da. Sonra birkaç ürünün rafı ekranla karşılaştırılır. "Stoğu topla"ya yalnız sahip basar; ajan 6 numaralı
    sayıma ve canlı stoğa dokunmaz.
-2. **Kasa sürümü:** her kasada Yönetim › Ayarlar ve yedek › Sürüm ve güncelleme 0.141.2 ya da sonrasını yazıyor mu.
+2. **Kasa sürümü:** her kasada Yönetim › Ayarlar ve yedek › Sürüm ve güncelleme 0.143.1 ya da sonrasını yazıyor mu.
 3. **Bekleyen gün sonları (kasa 0.136.0):** panel kapalı kalıp açılırsa gün sonları kısa sürede ve en eskiden başlayarak gitti mi; "Gönder" seçilen günü hemen yolladı mı; patronun
    telefonuna haber geldi mi. Paneli denemek için kapatmak gerekmez, bir kesinti olursa bakılır.
 4. **Paket platformunun reddettiği aşama (kasa 0.135.0):** siparişin kartında neden yazıyor mu, "Yeniden dene" çalışıyor mu.
@@ -30,4 +30,33 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
 10. **Sayımda yeni ürün (kasa 0.139.3):** sayım sürerken eklenen ürün okutulup sayım bitirilince "kasada yok" denmeden fark geliyor mu.
 11. **Hemen okutma (panel 0.202.3):** el terminalinde sayım ya da mal kabul sayfasını açar açmaz okutun: satır bir kez ve doğru bölümde gelmeli.
 12. **Yarım kalan açma (panel 0.202.4):** mal kabul açarken bağlantı kesilirse formdan çıkıp aynı bilgilerle yeniden açın: ilk belge gelmeli, ikinci belge açılmamalı.
-13. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+13. **Cihazda ödeme sürerken bağlantı (kasa 0.142.0, gerçek Pavo):** sepeti gönderip kablosuz ağı kesin, cihazda ödeyin, ağı açıp bir kez dokunun: ödeme ekranında "Ödeme alındı"
+    yazmalı, cihaza ikinci sepet düşmemeli.
+14. **İptal edilen sepetin ödenmesi (kasa 0.142.0, gerçek Pavo):** gönderilen sepeti kasada iptal edip, cihaz izin verirse yine ödeyin: ödeme adisyona yazılamazsa kasa ekranlarında K-301
+    kutusu cihazın aldığı tutarla çıkmalı. Sonra "Başka yoldan aldım" ile yazıp fişi cihazda iptal edin: ödeme geri alınmalı, adisyon yeniden açılmalı.
+15. **Kasanın ağ adresi (kasa 0.141.0):** modemden kasaya başka adres verdirin: iki dakikada sarı satır çıkmalı, karekodu okutan tablette kasa açılmalı.
+16. **Ağdaki fiş yazıcısı (kasa 0.143.0):** yazıcıyı kapatıp kartlı ödeme alın: nüshanın basılamadığı yazmalı, yazıcı açılınca nüsha kendiliğinden bir kez çıkmalı.
+17. **Yarıda durdurulan etiket işi (kasa 0.143.1, gerçek yazıcı):** fiyatı değişen ürüne 12 etiket başlatıp 5'i çıkınca durdurun: ürün "Fiyatı değişenler"de 7 adetle kalmalı; kalan 7
+    basılınca listeden düşmeli. İndirimdeki üründe de denenir.
+18. **Sayımları topla (panel 0.206.1):** onayda "çoktan çıkmıştı" denen belgede kodu sonradan tanınan ürün varsa "kesin değil" diye en azı ve en çoğuyla yazmalı.
+19. **Tanım ekranları (panel 0.206.3):** ürün, bölüm ya da etiket ekranında kaydederken kablosuz ağı kesin: kaydın yapılıp yapılmadığını ve nereye bakılacağını yazmalı.
+20. **Sayım silme (panel 0.207.0):** Sayımlar sayfasında biten bir deneme sayımının yanındaki "Sil"e yalnız sahip basar: sayım listeden kalkmalı, sayfanın altındaki Silinenler'de
+   durmalı, "Geri al" ile dönmeli, Stok özeti değişmemeli. Müdürün hesabında düğme görünmemeli.
+21. **Etiket yazıcısının rulosu (panel 0.208.0, gerçek yazıcı):** Katalog › Etiketler'de bir ürünü okutun, "Etiket boyu"nda rulonun ölçüsünü seçin, PDF'i %100 ölçekle basın: yazılar
+   etiketin içinde kalmalı, barkodu kasanın okuyucusu okumalı. Menüde Etiketler yoksa Şubeler'de "Raf ve ürün etiketi" açılır.
+22. **Bölümler (panel 0.209.0, telefon ve el terminali):** Stok › Bölümler'de depoyu seçin, görünümde bir rafa dokunun: bölümün son sayımı, adedi ve düğmeleri altta açılmalı.
+   Yana sürükleyince görünüm dönmeli, bölüm seçilmemeli; sayfa aşağı yukarı kaymaya devam etmeli. "Bölümü say" o bölümün sayımını açmalı.
+23. **Tahsilat belgesi (kasa 0.143.2, kafede, Pavo ve Beko güncellendikten sonra):** ilk nakit, kart ve yemek kartı satışında cihazın kâğıdındaki belge adına bakın;
+   Pavo'da adisyonun yazarkasa satırı aynı adı yazmalı.
+24. **Sabah e-postası (panel 0.211.0):** yayından sonraki sabah tek özet gelmeli; Ayarlar › Günlük işler "okunamayan bölüm" yazmamalı, yazarsa hangi bölüm olduğu sorulur.
+25. **Asistan (panel 0.210.1 ve 0.211.0):** asistana bir soru sorun: yanıt gelmeli (kitaplığı yenilendi, gerçek modelle denenmedi). "Kasım'ı yeniden aç" deyince Ayarlar ›
+   Dönem kapanışı'nı göstermeli; kapalı aya harcama yazdırınca kart açmamalı, nedenini ve yolunu söylemeli.
+26. **Asistanın yeni kartları (panel 0.212.0 ve 0.213.0):** asistana "yarın saat 10'da bana sayımı hatırlat" ve "sütün kritik eşiğini 10 litre yap" yazın: her birinde
+   kart açılmalı, Onayla'ya basınca yapılmalı, İşlem geçmişi'nde görünmeli. Nakit planında aynı adlı gider (kira gibi) bir kez yazmalı.
+27. **Kasa asistanını kurma (kasa 0.144.0):** Vercel'de kasa projesindeki ses anahtarının asistanlara yazma izni olmalı. AsilPOS Uzaktan › Uzaktan yönetim › Erişim ›
+   Asistan'da "Kasa asistanını kur"a basın: yeşil sonuç gelmeli. Sonra kasada Yönetim › Ayarlar ve yedek › Kasa ve gün'den açılır.
+28. **Söyleyince yapan asistan (panel 0.214.0):** asistana "latte bitti" yazın: ürün hemen Tükendi olmalı, "geri al" eski hâline döndürmeli. Bir fiyat
+    değişikliği isteyin: iki kez sormadan yazılmamalı.
+29. **Sesli asistanı güncelleme (panel 0.215.0 ve 0.216.0):** 0.216.0 çıkınca Ayarlar › Asistan'da "Sesli asistanı güncelle"ye bir kez basın; önce ne
+    değişeceğini göstermeli, onaydan sonra "güncel" yazmalı. Sonra sesle bir soru sorun.
+30. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
