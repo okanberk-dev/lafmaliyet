@@ -18,7 +18,8 @@ import { attempt, UserError } from "./util";
 
 /*
  * Siparişler ekranının Tükenenler kartı (dalga 10 §2.1; docs/SITE-MENU.md › Personel: Tükendi / Satışa aç). Kurallar
- * çekirdekte (src/server/site-menu/sold-out-core.ts). Dönüşte yalnız değişti mi, metin ve ürünün adı: fiyat yok.
+ * çekirdekte (src/server/site-menu/sold-out-core.ts). Dönüşte yalnız değişti mi, metin, ürünün adı ve
+ * Geri al için kalemin başka hâlde olduğu (`degismis`): fiyat yok.
  */
 
 const zSiteMenuId = z.string().regex(SITE_MENU_ID, zMetin(siparisMetin, (m) => m.gecersizUrun));
