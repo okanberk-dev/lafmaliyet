@@ -322,7 +322,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       uyari: "Personel planı Vardiya ekranında görür; PDF kayıttan çizilir. Vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider.",
       kirmiziGun: "Kırmızı günler plandan çıkar (hücre boşaltılır).",
       kirmiziHucre: "Kırmızı hücreler plandan çıkar (boşaltılır); Geri al geri yazar.",
-      tekOnay: "Tek Onayla bütün hücreleri birlikte yazar (biri yazılamazsa hiçbiri yazılmaz); tek Geri al hepsini geri alır.",
+      tekOnay: "Onayınız bütün hücreleri birlikte yazar (biri yazılamazsa hiçbiri yazılmaz); tek Geri al hepsini geri alır.",
       personel: "Personel planı Vardiya ekranında görür; vardiyası değişen kişiye Vardiya ekranındaki kayıttaki gibi bildirim gider.",
       gecmis: "Geçmiş günler değişiyor.",
       gecmisUcret: "Geçmiş günler değişiyor: part-time ücreti ve yemek kartı Vardiya'dan sayılır, Maaşlar ve Gelir-gider de değişir.",
@@ -425,6 +425,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
     red: {
       rol: "İşlem kartını yalnız yönetici ve şubesinde müdür açabilir.",
       rolBu: "Bu işlemin kartını bu rol açamaz.",
+      hicYapilmaz: "Asistan bu işi yapmaz; ilgili ekrandan yapılır.",
       kendiSubesi: "Müdür yalnız kendi şubesinin kartını açar; hiçbir şey değişmedi.",
       ciftOnaysiz: "Bu işlemin kartı çift onaysız açılmaz; hiçbir şey değişmedi.",
       zaman: "Kart zamanında hazırlanamadı; hiçbir şey değişmedi.",
@@ -739,7 +740,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       uyari: "Staff see the plan on the Shifts screen; the PDF is drawn from what is saved. Anyone whose shift changes is notified, as when saving on the Shifts screen.",
       kirmiziGun: "The red days are removed from the plan (the cell is cleared).",
       kirmiziHucre: "The red cells are removed from the plan (cleared); Undo writes them back.",
-      tekOnay: "One Approve writes all the cells together (if one can’t be written, none are); one Undo undoes them all.",
+      tekOnay: "Your approval writes all the cells together (if one can’t be written, none are); one Undo undoes them all.",
       personel: "Staff see the plan on the Shifts screen; anyone whose shift changes is notified, as when saving on the Shifts screen.",
       gecmis: "Past days are changing.",
       gecmisUcret: "Past days are changing: part-time pay and the meal card are counted from Shifts, so Payroll and Income & expenses change too.",
@@ -842,6 +843,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
     red: {
       rol: "Only an admin, or a manager in their own branch, can open a job card.",
       rolBu: "This role can’t open a card for this job.",
+      hicYapilmaz: "The assistant doesn’t do this job; do it on the screen concerned.",
       kendiSubesi: "A manager only opens cards for their own branch; nothing has changed.",
       ciftOnaysiz: "A card for this job can’t be opened without double confirmation; nothing has changed.",
       zaman: "The card couldn’t be prepared in time; nothing has changed.",
