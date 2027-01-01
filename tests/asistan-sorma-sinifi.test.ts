@@ -16,6 +16,7 @@ import { questionLine } from "../src/lib/assistant/question";
 import { assistantRequest, historyForRequest, sohbetTemizMi, type ChatMessage } from "../src/lib/assistant/protocol";
 import { onReplyEvent, restoreMessages } from "../src/lib/assistant/reply";
 import { ikinciSoru, isletmeGeneliDedi, kartSinifi, kisininSozu, planSinifi, SORMA_SINIFI, tabloSinifi, yuksekSinif, type SormaKosullari } from "../src/lib/assistant/sorma-sinifi";
+import { IZIN_LISTESI_OLAN } from "../src/lib/assistant/soz-izin";
 import { ALL_BRANCHES } from "../src/lib/branches";
 
 const SUBELER = [
@@ -111,7 +112,11 @@ test("adın yanındaki sözcük, boy ya da hepsi başka bir kaydı gösterebilir
   const f = (ad: string, soz: string) => neden("urun_tukendi_yap", { ...TEMIZ, adlar: [ad], soz, karisan: ["Americano", "Sıcak Çikolata"], sozluk: ["Süt", "Karton Bardak"] });
   for (const soz of ["latte M bitti", "M latte bitti", "latte'nin büyüğü bitti", "latte sütü bitti", "latte bardağı bitti", "latte makinesi bozuldu", "sıcak latte bitti", "latte dahil tatlıların hepsini kapat", "bütün latteleri kapat"]) assert.equal(f("Latte", soz), "ad", soz);
   assert.equal(f("Çay", "çay bardağı bitti"), "ad");
-  for (const soz of ["latte bitti", "latte ve americano bitti", "latte, sıcak çikolata bitti", "bugün latte yok", "lattenin satışını kapat", "latteyi menüden kaldır"]) assert.equal(f("Latte", soz), "hemen", soz);
+  for (const soz of ["latte bitti", "lattenin satışını kapat", "latteyi satıştan kaldır"]) assert.equal(f("Latte", soz), "hemen", soz);
+  // İzin listesinde olmayan sözcük: iki ürün birden, gün, başka bir yer
+  for (const soz of ["latte ve americano bitti", "latte, sıcak çikolata bitti", "bugün latte yok", "latteyi menüden kaldır", "burada latte bitti", "latte bitti galiba"]) assert.equal(f("Latte", soz), "istek", soz);
+  assert.equal(f("Latte", "latteye yok"), "istek", "ürünün kendisi değil");
+  assert.equal(neden("urun_tukendi_yap", { ...TEMIZ, soz: "latteleri kapat", karisan: ["Buzlu Latte"] }), "ad", "çoğul öteki latteleri de gösterebilir");
 });
 
 test("seçenekli sorunun düğmesiyle seçilen kayıt belirsiz değildir; istek bir önceki iletidedir", () => {
@@ -135,6 +140,32 @@ test("soru, olumsuz, koşul, geçmiş ve ileri zaman istek değildir; söylenmey
   assert.equal(ekle("kirayı hatırlat"), "deger", "model günü uydurdu");
   assert.equal(neden("hatirlatici_ekle", { ...TEMIZ, adlar: ["Kira"], kayitSubesi: "tuzla", soz: "15 ocakta kirayı hatırlat" }), "deger", "önizleme değerleri vermediyse");
   assert.equal(neden("urun_tukendi_yap", { ...TEMIZ, takip: true }), "takip");
+});
+
+test("izin listesi: her hemen işin listesi var, liste yöne ve değişen alana bakar", () => {
+  for (const n of OP_NAMES) assert.equal(IZIN_LISTESI_OLAN.includes(n), SORMA_SINIFI[n] === "hemen", n);
+  const sut: SormaKosullari = { ...TEMIZ, adlar: ["Süt"], kayitSubesi: null, secili: ALL_BRANCHES };
+  const f = (tool: string, soz: string, k: Partial<SormaKosullari>) => neden(tool, { ...sut, gun: GUN, soz, ...k });
+  assert.equal(f("hammadde_tahmini", "sütü tahmini yap", { yon: true }), "hemen");
+  assert.equal(f("hammadde_tahmini", "sütü tahmini yap", { yon: false }), "istek", "ters yön");
+  assert.equal(f("hammadde_tahmini", "sütü tahmini yap", {}), "istek", "önizleme yönü vermediyse");
+  const metinler = { degerler: { metinler: ["Metro Gıda"] } };
+  assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["supplier"] }), "hemen");
+  assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["category"] }), "istek", "başka alan");
+  assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", { ...metinler, alanlar: ["supplier", "category"] }), "istek", "söylenmeyen ikinci alan");
+  assert.equal(f("hammadde_bilgisi_duzenle", "sütün tedarikçisini metro gıda yap", metinler), "istek", "önizleme alanları vermediyse");
+  assert.equal(f("nakit_tahmin_kalemi", "sütü nakit planından çıkar", { yon: false }), "hemen");
+  assert.equal(f("nakit_tahmin_kalemi", "sütü nakit planından çıkar", { yon: true }), "istek", "ters yön");
+});
+
+test("modelin yazdığı metin yalnız aynen söylenmişse sözden çıkar; içinde komut varsa sorulur", () => {
+  const f = (soz: string, metin: string) => neden("ay_notu", { ...TEMIZ, adlar: ["Ocak"], kayitSubesi: "tuzla", gun: GUN, soz, degerler: { metinler: [metin] } });
+  assert.equal(f("ocak notuna kira arttı yaz", "Kira arttı"), "hemen");
+  assert.equal(f("ocak notuna kira arttı yazma", "Kira arttı"), "istek");
+  assert.equal(f("ocak notuna kira arttı yazma", "kira arttı yazma"), "istek", "komut metne karışmış");
+  assert.equal(f("ocak notuna kira zammı geldi yaz", "kira arttı"), "deger");
+  assert.equal(f("ocak notuna kirayı yaz", "kira"), "deger", "ek almış söz aynen değildir");
+  assert.equal(neden("hatirlatici_ekle", { ...TEMIZ, adlar: ["Kira hatırlatma"], kayitSubesi: "tuzla", soz: "15 ocakta kira hatırlatma ekle", degerler: { gun: "2027-01-15", tekrar: "none" }, gun: GUN }), "istek", "hatırlatıcının adını da model yazar");
 });
 
 test("koşullar sınıfı yalnız yükseltir, hiç düşürmez", () => {

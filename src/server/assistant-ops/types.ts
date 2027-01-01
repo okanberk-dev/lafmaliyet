@@ -66,8 +66,9 @@ export interface Plan<A, B> {
    * null, bütün şubelerin ortak menüsüyse ALL_BRANCHES; verilmezse kart sorar. `adlar`: kişinin sözünde geçmesi gereken adlar,
    * hepsi (yoksa kartın `subject`'i); `karisan`: aynı türden öteki kayıtların adları; `sozluk`: adın yanında geçince başka kaydı
    * gösteren öteki adlar; `belirsiz`: ad birden çok kayıtta; `secenek`: kaydın seçenekli sorudaki metni; `degerler`: kartın
-   * yazacağı, kişinin söylemiş olması gereken gün, tutar, süre ve metin; `durum`: kaydın şimdiki hâli yeniden sormayı
-   * gerektiriyor (ürünü başkası kapatmış, sayım grubu ya da dolu not değişiyor)
+   * yazacağı, kişinin söylemiş olması gereken gün, tutar, süre ve metin; `yon`, `alanlar`: iki yönlü işin yönü ve hammaddenin
+   * değişen alanları, sözdeki eylem bunlara uymalı; `durum`: kaydın şimdiki hâli yeniden sormayı gerektiriyor (ürünü başkası
+   * kapatmış, sayım grubu ya da dolu not değişiyor)
    */
   kayitSubesi?: BranchScope | null;
   adlar?: string[];
@@ -76,6 +77,8 @@ export interface Plan<A, B> {
   belirsiz?: boolean;
   secenek?: string[];
   degerler?: KartDegerleri;
+  yon?: boolean;
+  alanlar?: readonly string[];
   durum?: boolean;
 }
 

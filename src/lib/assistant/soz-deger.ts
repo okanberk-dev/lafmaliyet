@@ -167,7 +167,8 @@ const AYLAR_EN = ["january", "february", "march", "april", "may", "june", "july"
 const GUNLER = ["pazartesi", "sali", "carsamba", "persembe", "cuma(?!rtesi)", "cumartesi", "pazar(?!tesi)"];
 const GUNLER_EN = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-type GunSozu = { uyar: (gun: string) => boolean; haftaGunu?: number };
+/** `ayrilma`: "15 ocaktan"; eski gündür, yazılacak gün olamaz */
+type GunSozu = { uyar: (gun: string) => boolean; haftaGunu?: number; ayrilma?: boolean };
 
 const ayinSonu = (ay: string) => addDays(`${ayEkle(ay, 1)}-01`, -1);
 function ayEkle(ay: string, n: number): string {
@@ -192,7 +193,7 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
     kalan = kalan.replace(r, (...a) => {
       const g = f(a as unknown as RegExpExecArray);
       if (!g) return a[0] as string;
-      gunler.push(g);
+      gunler.push(/[dt][ae]n$/.test((a[0] as string).trim()) ? { ...g, ayrilma: true } : g);
       return " | ";
     });
   };
@@ -216,6 +217,8 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
   AYLAR.forEach((ad, i) =>
     oku(new RegExp(`${N}\\s*${ad}(?!\\p{L}{6})\\p{L}*${YIL}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2]), m[3]) : YOK)),
   );
+  // "ocağın 15'inde"
+  AYLAR.forEach((ad, i) => oku(new RegExp(`\\b${ad}[iu]n\\s+${N}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2])) : YOK)));
   AYLAR_EN.forEach((ad, i) => {
     oku(new RegExp(`${E}\\s*(?:of\\s+)?${ad}\\b${YIL}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2]), m[3]) : YOK));
     oku(new RegExp(`\\b${ad}\\s+(?:the\\s+)?${E}${YIL}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2]), m[3]) : YOK));
@@ -334,12 +337,13 @@ function tekrarOku(metin: string): { tekrar: Set<string>; kalan: string } {
   oku(new RegExp(`\\b(?:her|every|each)\\s+(?=(?:${[...GUNLER, ...GUNLER_EN].join("|")}))`, "gu"), () => "weekly");
   // dil-sabit: söz tanıma
   oku(/\bher\s+gun\b|\b(?:every|each)\s+day\b|\bdaily\b/gu, () => "?");
+  // Yalın "once" okunmaz: "15 ocaktan önce"nin şapkasız hâlidir
   // dil-sabit: söz tanıma
-  oku(/\btek\s+sefer\p{L}*|\b(?:yalniz(?:ca)?|sadece)\s+bu\s+ay\b|\bbir\s+kerelik\b|\{~1\}\s+(?:kere|defa|sefer)\p{L}*|\b(?:just\s+)?once\b|\bonly\s+this\s+month\b/gu, () => "none");
+  oku(/\btek\s+sefer\p{L}*|\b(?:yalniz(?:ca)?|sadece)\s+bu\s+ay\b|\bbir\s+kerelik\b|\{~1\}\s+(?:kere|defa|sefer)\p{L}*|\bjust\s+once\b|\bonly\s+this\s+month\b/gu, () => "none");
   return { tekrar, kalan };
 }
 
-/** "bir hafta", "1 ay", "haftaya", "gelecek aya"; süre olarak okunan söz metinden çıkar */
+/** "bir hafta", "1 ay", "haftaya", "gelecek aya"; süre olarak okunan söz metinden çıkar, yönü kalır: `ILERI` (sonraya), `SONRA`, `NEXT` (soz-izin.ts) */
 function sureOku(metin: string): { sureler: string[]; kalan: string } {
   const sureler: string[] = [];
   const birim = (n: number, b: string) => {
@@ -347,30 +351,35 @@ function sureOku(metin: string): { sureler: string[]; kalan: string } {
     const ad = /^(?:hafta|week)/.test(b) ? "hafta" : /^(?:ay|month)/.test(b) ? "ay" : "gun";
     return n === 1 && ad !== "gun" ? ad : n === 7 && ad === "gun" ? "hafta" : "?";
   };
-  const ekle = (n: number, b: string) => {
+  const ekle = (n: number, b: string, yon = "") => {
     sureler.push(birim(n, b));
-    return " | ";
+    return ` | ${yon} `;
   };
+  // dil-sabit: söz tanıma
+  const yonu = (x = "") => (/^(?:sonraya|ileri|ileriye|later)$/.test(x) ? "ILERI" : x === "daha" ? "" : x && "SONRA");
   const kalan = metin
     // dil-sabit: söz tanıma
-    .replace(new RegExp(`${SAYI}\\s*(gun|hafta|ay|days?|weeks?|months?)(?:l[iu]k|l[iu]g[iu]na)?(?:\\s+(?:sonra\\p{L}*|daha|ileri\\p{L}*|later))?(?!\\p{L})`, "gu"), (_, __, n: string, b: string) => ekle(Number(n), b))
+    .replace(new RegExp(`${SAYI}\\s*(gun|hafta|ay|days?|weeks?|months?)(?:l[iu]k|l[iu]g[iu]na)?(?:\\s+(sonra\\p{L}*|daha|ileri\\p{L}*|later))?(?!\\p{L})`, "gu"), (_, __, n: string, b: string, y?: string) => ekle(Number(n), b, yonu(y)))
     // dil-sabit: söz tanıma
-    .replace(/\b(?:(?:gelecek|onumuzdeki|obur|sonraki)\s+)?(haftaya|aya)\b|\b(?:gelecek|onumuzdeki|sonraki)\s+(hafta|ay)\b|\b(?:a|next|another)\s+(week|month)\b/gu, (_, a?: string, b?: string, c?: string) => ekle(1, a ?? b ?? c!));
+    .replace(/\b(?:(?:gelecek|onumuzdeki|obur|sonraki)\s+)?(haftaya|aya)\b|\b(?:gelecek|onumuzdeki|sonraki)\s+(hafta|ay)\b|\b(a|next|another)\s+(week|month)(?:\s+(later))?\b/gu, (_, a?: string, b?: string, on?: string, c?: string, y?: string) => ekle(1, a ?? b ?? c!, a ? "ILERI" : b ? "SONRA" : on === "next" ? "NEXT" : yonu(y)));
   return { sureler, kalan };
 }
 
 // ---------------------------------------------------------------- Karar
 
-/** Kartın değerleri sözde geçiyor ve sözde karta uymayan sayı ya da gün kalmıyorsa `true`. `soz`: adsizSoz'un çıktısı */
-export function degerleriSoyledi(soz: string, k: KartDegerleri, b: DegerBaglami): boolean {
+/**
+ * Kartın değerleri sözde geçiyor ve sözde karta uymayan sayı ya da gün kalmıyorsa sözün kalanı, yoksa null. `soz`: adsizSoz'un
+ * çıktısı. Kalanda okunan gün ve süre `|`, tutar `SAYI`, "bir" olduğu gibi yazılır; öteki sayı sözleri `{~10}` kalır
+ */
+export function degerleriOku(soz: string, k: KartDegerleri, b: DegerBaglami): string | null {
   const yazilmis = yazilmisGunler(soz, b.bugun);
   let metin = sayilariYaz(yazilmis.kalan);
   const t = tekrarOku(metin);
   metin = t.kalan;
   if (k.tekrar !== undefined) {
     const soylenen = [...t.tekrar];
-    if (k.tekrar === "none" ? soylenen.some((x) => x !== "none") : soylenen.length !== 1 || soylenen[0] !== k.tekrar) return false;
-  } else if (k.gun !== undefined && [...t.tekrar].some((x) => x !== k.bilinenTekrar)) return false;
+    if (k.tekrar === "none" ? soylenen.some((x) => x !== "none") : soylenen.length !== 1 || soylenen[0] !== k.tekrar) return null;
+  } else if (k.gun !== undefined && [...t.tekrar].some((x) => x !== k.bilinenTekrar)) return null;
 
   let once: number | undefined;
   // dil-sabit: söz tanıma
@@ -383,26 +392,32 @@ export function degerleriSoyledi(soz: string, k: KartDegerleri, b: DegerBaglami)
     once = 0;
     return " | ";
   });
-  if (once !== undefined ? once !== k.once?.gun : k.once !== undefined && k.once.gun !== k.once.varsayilan) return false;
+  if (once !== undefined ? once !== k.once?.gun : k.once !== undefined && k.once.gun !== k.once.varsayilan) return null;
 
   if (k.sure !== undefined) {
     const s = sureOku(metin);
-    if (!s.sureler.length || s.sureler.some((x) => x !== k.sure)) return false;
+    if (!s.sureler.length || s.sureler.some((x) => x !== k.sure)) return null;
     metin = s.kalan;
   }
 
   const g = gunleriOku(metin, b);
   const gunler = [...yazilmis.gunler, ...g.gunler];
-  const tutan = k.gun === undefined ? [] : gunler.filter((x) => x.uyar(k.gun!));
-  if (k.gun !== undefined && !tutan.length) return false;
+  const tutan = k.gun === undefined ? [] : gunler.filter((x) => !x.ayrilma && x.uyar(k.gun!));
+  if (k.gun !== undefined && !tutan.length) return null;
   const bilinenGun = k.bilinenGunler ?? [];
   // Günü ayrıca söylenmişse hafta günü onu yineler: "18 Aralık Cuma"
   const aciklanir = (x: GunSozu) => tutan.includes(x) || bilinenGun.some((d) => x.uyar(d)) || (k.gun !== undefined && x.haftaGunu === gunAdi(k.gun));
-  if (!gunler.every(aciklanir)) return false;
+  if (!gunler.every(aciklanir)) return null;
 
   const esit = (a: number, c: number) => Math.abs(a - c) < 0.005;
   const sayilar = [...g.kalan.matchAll(new RegExp(SAYI, "g"))].map((m) => ({ deger: Number(m[2]), yumusak: m[1] === "~" }));
-  if (k.sayi !== undefined && !sayilar.some((x) => esit(x.deger, k.sayi!))) return false;
+  if (k.sayi !== undefined && !sayilar.some((x) => esit(x.deger, k.sayi!))) return null;
   const bilinen = [...(k.bilinenSayilar ?? []), ...(k.sayi === undefined ? [] : [k.sayi])];
-  return sayilar.every((x) => x.yumusak || bilinen.some((y) => esit(x.deger, y)));
+  if (!sayilar.every((x) => x.yumusak || bilinen.some((y) => esit(x.deger, y)))) return null;
+  // "öne" şapkasız yazılınca İngilizce "one" olur: "bir hafta öne al"daki söz "bir" sayılmaz
+  const one = /\bone\b/.test(soz);
+  // dil-sabit: söz tanıma
+  return g.kalan.replace(new RegExp(SAYI, "g"), (ham, yumusak: string, n: string) => (bilinen.some((y) => esit(Number(n), y)) ? " SAYI " : yumusak && n === "1" && !one ? " bir " : ham));
 }
+
+export const degerleriSoyledi = (soz: string, k: KartDegerleri, b: DegerBaglami): boolean => degerleriOku(soz, k, b) !== null;

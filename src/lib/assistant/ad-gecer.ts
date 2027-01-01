@@ -93,6 +93,27 @@ export function adYerleri(ad: string, soz: readonly Pick<Sozcuk, "yalin">[]): [n
   return yer;
 }
 
+/** `metin`in sözde AYNEN geçtiği yerler: ek almadan, bütün sözcükleriyle; büyük harf ve noktalama sayılmaz */
+export function aynenYerleri(metin: string, soz: readonly Pick<Sozcuk, "yalin" | "ek">[]): [number, number][] {
+  const a = sozcuklere(metin);
+  const yer: [number, number][] = [];
+  for (let i = 0; a.length && i + a.length <= soz.length; i++) {
+    if (a.every((w, j) => tamUyar(soz[i + j].yalin, w.yalin) && soz[i + j].ek === w.ek)) yer.push([i, i + a.length]);
+  }
+  return yer;
+}
+
+/** Ad sözde yönelme, bulunma, ayrılma ya da birliktelik ekiyle geçiyor mu ("latteye", "latteyle"): o söz adın kendisine yapılacak işi söylemez */
+export function halEkli(ad: string, soz: string): boolean {
+  const w = sozcuklere(soz);
+  const son = sade(sozcukler(ad).at(-1) ?? "");
+  return adYerleri(ad, w).some(([, j]) => {
+    const { yalin: y, ek } = w[j - 1];
+    const s = sade(y);
+    return /^(?:l[ae]r(?:[iu]m[iu]z)?)?(?:[yn]?[ae]|n?[dt][ae]n?|y?l[ae])$/.test(ek || (s.startsWith(son) ? s.slice(son.length) : ""));
+  });
+}
+
 /** Sözcük, adın bir sözcüğü mü (ek almış olabilir) */
 export const sozcukUyar = (soz: string, ad: string): boolean => sonSozcukUyar(soz, ad, true);
 

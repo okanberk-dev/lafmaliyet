@@ -2270,7 +2270,8 @@ const recipeProposal: OpPreview<"recete_degisikligi_oner", z.output<typeof recip
       karisan: [...products.flatMap((x) => [x.name, productLabel(x)]), ...ingredients.map((x) => x.name)],
       // Reçete bütün şubelerindir
       kayitSubesi: ALL_BRANCHES,
-      degerler: { sayi: input.miktar, ...(old ? { bilinenSayilar: [old.qty] } : {}) },
+      // Eski miktar sözde geçiyorsa hangisinin yazılacağı belli değil ("200'den 180'e"): sorulur
+      degerler: { sayi: input.miktar },
     };
   },
   async stale(args, before, dil = "tr") {
@@ -3989,6 +3990,7 @@ const ingredientEstimate: OpPreview<"hammadde_tahmini", z.output<typeof tahminAr
       before: hammaddeHaliOf(r),
       branch: null,
       ...(await hammaddeKosulu(r.name)),
+      yon: input.tahmini,
     };
   },
   stale: (args, before, dil = "tr") => hammaddeBayat(args.ingredientId, before, dil),
@@ -4087,6 +4089,7 @@ const ingredientEdit: OpPreview<"hammadde_bilgisi_duzenle", z.output<typeof bilg
       ...(await hammaddeKosulu(r.name)),
       // Sayım listesindeki yeri de değişir; dolu notun yerine yenisi geçer
       durum: degisen.includes("countGroup") || (degisen.includes("note") && !!r.note),
+      alanlar: degisen,
       degerler: { metinler: degisen.map((k) => (k === "category" || k === "countGroup" ? goster(k, istenen[k] ?? null) : istenen[k]!)) },
     };
   },

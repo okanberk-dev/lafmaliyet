@@ -5,34 +5,39 @@
  * ("Dondurma bitti", "Açma bitti"); sonra kalan sözcüklere bakılır.
  */
 
-import { adYerleri, kucuk, sade, sozcuklere, sozcukUyar, yalin, type Sozcuk } from "./ad-gecer";
+import { adYerleri, aynenYerleri, kucuk, sade, sozcuklere, sozcukUyar, yalin, type Sozcuk } from "./ad-gecer";
 
 /** Sözün çözülmüş hâli: sözcükleri ve hangilerinin kartın adından (ya da yazacağı metinden) geldiği */
 export interface CozulmusSoz {
   ham: string;
   /** `yalinAd`: kartın adının son sözcüğü, ek almadan söylenmiş ("çay bardağı"; "çayı bardağa" değil) */
-  sozcukler: (Sozcuk & { duz: string; kartin: boolean; yalinAd: boolean })[];
+  sozcukler: (Sozcuk & { duz: string; kartin: boolean; yalinAd: boolean; subenin: boolean })[];
 }
 
-/** Söz, `adlar` ve `icerik` (kartın yazacağı metin) işaretlenmiş olarak */
-export function sozuCoz(soz: string, adlar: readonly string[], icerik: readonly string[] = []): CozulmusSoz {
+/**
+ * Söz, kartın adları ve `icerik`i işaretlenmiş olarak. `icerik`: modelin yazdığı metin, yalnız AYNEN geçen parça sayılır;
+ * `bilinen`: kaydın kendi metni (fatura numarası, seçilen düğme); `sube`: kaydın şubesinin adı
+ */
+export function sozuCoz(soz: string, adlar: readonly string[], icerik: readonly string[] = [], { bilinen = [], sube }: { bilinen?: readonly string[]; sube?: string } = {}): CozulmusSoz {
   const w = sozcuklere(soz);
   const kartin = new Set<number>();
   const yalinAd = new Set<number>();
-  for (const ad of [...icerik, ...adlar]) {
+  for (const metin of icerik) for (const [i, j] of aynenYerleri(metin, w)) for (let k = i; k < j; k++) kartin.add(k);
+  const subenin = new Set((sube ? adYerleri(sube, w) : []).flatMap(([i, j]) => Array.from({ length: j - i }, (_, k) => i + k)));
+  for (const ad of [...bilinen, ...adlar]) {
     const son = sozcuklere(ad).at(-1)?.yalin.length;
     for (const [i, j] of adYerleri(ad, w)) {
       for (let k = i; k < j; k++) kartin.add(k);
       if (!w[j - 1].ek && w[j - 1].yalin.length === son) yalinAd.add(j - 1);
     }
   }
-  return { ham: soz, sozcukler: w.map((x, i) => ({ ...x, duz: sade(x.yalin), kartin: kartin.has(i), yalinAd: yalinAd.has(i) })) };
+  return { ham: soz, sozcukler: w.map((x, i) => ({ ...x, duz: sade(x.yalin), kartin: kartin.has(i), yalinAd: yalinAd.has(i), subenin: !kartin.has(i) && subenin.has(i) })) };
 }
 
-/** Kartın adı ve metni boşlukla değiştirilmiş söz (küçük harfli, şapkasız); değer okuyan soz-deger.ts bununla çalışır */
+/** Kartın adı ve metni yerine `@`, kaydın şubesi yerine `#` yazılmış söz (küçük harfli, şapkasız); soz-deger.ts ve soz-izin.ts bunu okur */
 export function adsizSoz(s: CozulmusSoz): string {
   let metin = kucuk(s.ham);
-  for (const w of s.sozcukler) if (w.kartin) metin = metin.slice(0, w.bas) + " ".repeat(w.son - w.bas) + metin.slice(w.son);
+  for (const w of s.sozcukler) if (w.kartin || w.subenin) metin = metin.slice(0, w.bas) + (w.kartin ? "@" : "#").padEnd(w.son - w.bas) + metin.slice(w.son);
   return sade(metin);
 }
 
@@ -91,6 +96,9 @@ const kokEki = (w: string, kokler: readonly string[]): string | null => {
 function istekDisiCekim(w: string): boolean {
   // Ad olarak kullanılır: "kira hatırlatması", "hatırlatmayı ertele"
   if (/^hatirlatma(?:s[iu]|s[iu]n[iuae]|y[iu]|l[ae]r\p{L}*)$/u.test(w)) return false;
+  // "200 ml yapmayı öner"
+  // dil-sabit: söz tanıma
+  if (w === "yapmayi") return false;
   // "altı", "altında"
   if (/^alt[iu]/.test(w)) return false;
   // "satma", "satmayın": satıştan kaldırma isteği; "kalmadı": bitti demektir
