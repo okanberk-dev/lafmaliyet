@@ -358,6 +358,44 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
     assert.equal((await ertele("Özsüt")).soyle[0], redMetin("tr").acikFaturaYok("Özsüt Pasta"));
   });
 
+  const FATURA_ISLERI = [
+    ["fatura_vadesi_ertele", { sure: "hafta" }],
+    ["fatura_vadesi_ayarla", { vade: "2027-01-20" }],
+    ["fatura_odendi", { durum: "odendi" }],
+  ] as const;
+
+  test("adı yalnız şirket ekiyle ayrılan öbür tedarikçinin faturasına kart açılmaz", async () => {
+    const ortak = { paymentTermDays: 30, paymentMethod: "havale" } as const;
+    await db().insert(s.suppliers).values([
+      { key: "yilmaz gida", name: "Yılmaz Gıda", aliases: ["Peynirci"], taxNumber: "2222222220", ...ortak },
+      { key: "yilmaz gida as", name: "Yılmaz Gıda A.Ş.", taxNumber: "1111111111", ...ortak },
+    ]);
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "YILMAZ GIDA A.Ş.", supplierTaxNumber: "1111111111", invoiceNo: "YG-1", category: "sut", amount: 900, payable: 900, unpaid: true, branchId: "tuzla" });
+    for (const [arac, girdi] of FATURA_ISLERI) {
+      const { son } = await konus("tr", "peynircinin faturası", arac, { tedarikci: "peynirci", ...girdi });
+      assert.deepEqual(son, { tur: "ret", metin: redMetin("tr").acikFaturaYok("Yılmaz Gıda") }, arac);
+    }
+  });
+
+  test("iki tedarikçinin diğer adı aynıysa hangisi olduğu sorulur, seçilenin faturasına kart açılır", async () => {
+    const ortak = { aliases: ["Halci"], paymentTermDays: 30, paymentMethod: "havale" as const };
+    await db().insert(s.suppliers).values([{ key: "kasap veli", name: "Kasap Veli", ...ortak }, { key: "bakkal ali", name: "Bakkal Ali", ...ortak }]);
+    const fatura = (supplier: string, invoiceNo: string) => ({ date: "2027-01-02", supplier, invoiceNo, category: "market" as const, amount: 300, payable: 300, unpaid: true, branchId: "tuzla" });
+    await db().insert(s.invoices).values([fatura("KASAP VELİ", "KV-1"), fatura("BAKKAL ALİ", "BA-1")]);
+    for (const [arac, girdi] of FATURA_ISLERI) {
+      const istek = { tedarikci: "halci", ...girdi };
+      const { son } = await konus("tr", "halcinin faturası", arac, istek);
+      assert.equal(son.tur, "soru", `${arac}: ${JSON.stringify(son)}`);
+      const adlar = (son as { soru: { options: { value: string }[] } }).soru.options.map((o) => o.value);
+      assert.deepEqual([...adlar].sort(), ["Bakkal Ali", "Kasap Veli"], arac);
+      for (const [i, ad] of adlar.entries()) {
+        const secilen = await konus("tr", "halcinin faturası", arac, istek, i, (gordugu) => ({ ...istek, ...(gordugu ? { tedarikci: gordugu } : {}) }));
+        assert.equal(secilen.son.tur, "kart", `${arac} ${ad}: ${JSON.stringify(secilen.son)}`);
+        assert.ok(JSON.stringify((secilen.son as { kart: OpCard }).kart.lines).includes(ad === "Bakkal Ali" ? "BA-1" : "KV-1"), `${arac} ${ad}`);
+      }
+    }
+  });
+
   test("söylenen ad yapılacak işin yönünü söyler: giderin bitişi kaldırılırken bitirme, ödemesi istenen faturada ödeme denmez", async () => {
     const { planOp } = await plan();
     await tedarikciAc("Gri Bahçe", "gri bahce");

@@ -725,7 +725,7 @@ function uyanFaturalar<T extends { date: string; supplier: string; invoiceNo: st
 async function odenmemisFatura<T extends Parameters<typeof tekFatura>[0][number] & { supplierTaxNumber: string | null }>(rows: readonly T[], input: FaturaBul, dil: Dil, kart: "odendi" | "vade"): Promise<T> {
   if (uyanFaturalar(rows, input).tedarikciler.length) return tekFatura(rows, input, dil, kart);
   const t = await tedarikciKarti(input.tedarikci, dil, "").catch((e: unknown) => {
-    if (e instanceof ToolInputError) return null;
+    if (e instanceof ToolInputError && !(e instanceof QuestionError)) return null;
     throw e;
   });
   if (!t) return tekFatura(rows, input, dil, kart);

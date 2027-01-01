@@ -64,12 +64,12 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
     o.kartGuncellendi(id);
   };
   /** Sunucunun reddedeceği çağrılar ve yanıtın süresi */
-  const reddet = new Set<"onay" | "kesin" | "geri">();
+  const reddet = new Set<"onay" | "kesin" | "geri" | "vazgec">();
   /** Geri almanın yanıtı gelmez: kart "yapıldı" kalır, sonucu okunmamıştır */
   let geriYanitsiz = false;
   let agMs = AG_MS;
   /** `suren`: yazan çağrı sürerken kartın durumu. Ret kartı eski hâline döndürür */
-  const cagir = async (id: string, is: () => void, suren?: "running" | "undoing", ret?: "onay" | "kesin" | "geri") => {
+  const cagir = async (id: string, is: () => void, suren?: "running" | "undoing", ret?: "onay" | "kesin" | "geri" | "vazgec") => {
     const k = kartlar.get(id)!;
     const eski = k.state;
     k.busy = true;
@@ -151,10 +151,15 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
           o.kartGuncellendi(id);
         },
         vazgec: () =>
-          cagir(id, () => {
-            k.ikinciAni = null;
-            k.state = { ...k.state, status: "cancelled" };
-          }),
+          cagir(
+            id,
+            () => {
+              k.ikinciAni = null;
+              k.state = { ...k.state, status: "cancelled" };
+            },
+            undefined,
+            "vazgec",
+          ),
         geriAl: () =>
           cagir(
             id,

@@ -315,6 +315,53 @@ describe("onay kartının ekranı", () => {
     g.s.kaldir();
   });
 
+  test("sonucu denetle: iş sunucuda sürüyorsa ya da denetleme asılı kalırsa düğme kalır, yeniden denetlenebilir", async () => {
+    const belirsiz = async () => {
+      yanit = async () => {
+        throw new TypeError("Failed to fetch");
+      };
+      const g = ac({ card: kart({ sinif: "birKez" }), status: "pending" });
+      await g.bas("Onayla");
+      assert.deepEqual([g.hal()?.status, g.adlar()], ["unknown", [m.denetle]]);
+      return g;
+    };
+    const suruyor = async () => ret({ message: "Bu kartın durumu: Yapılıyor", current: { status: "running", undoUntil: null } });
+    const bitti = async () => ret({ message: "Bu kart zaten yapıldı.", current: { status: "done", undoUntil: son() } });
+
+    const g = await belirsiz();
+    yanit = suruyor;
+    await g.bas(m.denetle);
+    assert.deepEqual([g.hal()?.status, g.hal()?.message, g.adlar()], ["unknown", "Bu kartın durumu: Yapılıyor", [m.denetle]]);
+    yanit = bitti;
+    await g.bas(m.denetle);
+    assert.deepEqual([g.hal()?.status, g.hal()?.recheck], ["done", undefined]);
+    g.s.kaldir();
+
+    const a = await belirsiz();
+    yanit = () => new Promise<OpOutcome>(() => {});
+    await a.bas(m.denetle);
+    assert.deepEqual(a.adlar(), [m.denetleniyor]);
+    isle(YANIT_EN_COK_MS);
+    for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+    assert.equal(a.hal()?.status, "unknown");
+    assert.ok(a.hal()?.message?.startsWith(m.denetlenemedi), a.hal()?.message);
+    yanit = bitti;
+    await a.bas(m.denetle);
+    assert.equal(a.hal()?.status, "done");
+    a.s.kaldir();
+    assert.equal(cagrilar.filter((c) => c[0] === "onay").length, 2, "iş yinelenmez");
+
+    // Sayfa yenilenince kendiliğinden okunan kart da aynı
+    yanit = suruyor;
+    const once = cagrilar.length;
+    const y = ac({ card: kart({ sinif: "birKez" }), status: "unknown", message: m.belirsizYanit, recheck: true });
+    for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+    await y.s.bekle();
+    assert.equal(cagrilar.length - once, 1, "açılışta bir kez okunur, yoklanmaz");
+    assert.deepEqual([y.hal()?.status, y.adlar()], ["unknown", [m.denetle]]);
+    y.s.kaldir();
+  });
+
   test("yüksek riskli kart: tutar ikinci soruda yazılır, tutmadan Kesin yap açılmaz; ret gelirse soru ve yazılan kalır", async () => {
     const card = kart({ tool: "fatura_odendi", sinif: "ikiKez", confirmAmounts: [{ label: "Faturanın tutarı", amount: 1250 }] });
     const g = ac({ card, status: "pending" });

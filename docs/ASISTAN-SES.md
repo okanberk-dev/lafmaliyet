@@ -286,7 +286,8 @@ Kural ajanda değil tarayıcının kodundadır (`onay-sozu.ts`, `is-oturumu.ts`)
 - **"Evet", "kesin yap" ve "hayır" yalnız kişiye en son sorulan soruya sayılır.** Son soru bir kartınsa (kart açıldı, ikinci sorusu göründü
   ya da soru yinelendi) söz o kartındır. Başka kartın sorusu sonradan açıldıysa iş yapılmaz, kart da kapanmaz: bekleyen kartın sorusu işin
   adıyla yinelenir, sonraki söz ona sayılır. Önceki görüşmeden kalan kart ve belgeden hazırlanan kart da başka karttır; ekranda yalnız onlar
-  soruyorsa "evet" ekrana yollar.
+  soruyorsa "evet" ekrana yollar. Ajan aynı aracı aynı girdiyle yeniden çağırırsa kişi önceki kartın sorusunu duyar; aradan başka soru
+  geçtiyse sonraki "evet" yazmaz, bekleyen kartın sorusu yinelenir.
 - Son soruyu kart açmayan bir iş sorduysa (hangi fatura, eksik bilgi, "sorun olarak işaretleyelim mi?") sorudan sonra başlayan söz o işin
   yanıtıdır, bekleyen karta dokunmaz; önce başlayan söz işlenmez, kartın sorusu yinelenir. Yazılı asistanın yanıtı, hata ve süresi dolan
   istek soru değildir: ardından gelen "evet"te bekleyen kartın sorusu yinelenir. Yalnız "evet" denerek istenen işin yeni sorusundan sonra da

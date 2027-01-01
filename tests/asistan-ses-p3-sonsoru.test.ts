@@ -311,6 +311,36 @@ describe("ajan kartDurumu yerine başka araç çağırırsa", () => {
       });
 });
 
+test("ajan aynı aracı aynı girdiyle yeniden çağırırsa kişi önceki kartın sorusunu duyar: evet bekleyen kartı yazmaz, sorusunu yineler", async () => {
+  const s = sahteSes();
+  s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, g.arac === "mal_girisi_ekle" ? { sinif: "ikiKez", subject: "Yulaf sütü" } : { sinif: "birKez", subject: "Mocha" }) }));
+  await s.soyle("yulaf geldi üç litre, bir de iki mocha zayi yaz");
+  for (const arac of ["mal_girisi_ekle", "zayi_ikram_ekle"]) {
+    s.arac(arac, { n: 1 });
+    await s.ilerlet(2_000);
+  }
+  const yine = s.arac("mal_girisi_ekle", { n: 1 });
+  await s.ilerlet(2_000);
+  assert.match(yine.yanit!.soyle, /^Mal girişi: Yulaf sütü/);
+  assert.equal(s.istekler.length, 2, "yinelenen çağrı yeni istek değildir");
+  assert.match((await de(s, "evet")).soyle, /^Zayi ya da ikram: Mocha, Marina\. Ekranda hazır, yapayım mı/);
+  assert.deepEqual(s.yazilan, []);
+  await de(s, "evet");
+  assert.deepEqual(s.yazilan, ["onay:zayi_ikram_ekle"]);
+});
+
+test("aynı aracın yinelenmesi arada başka soru yoksa bir şey değiştirmez: ilk evet yazar", async () => {
+  const s = sahteSes();
+  s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: "Mocha" }) }));
+  await s.soyle("iki mocha zayi");
+  for (let i = 0; i < 2; i++) {
+    s.arac("zayi_ikram_ekle", { n: 1 });
+    await s.ilerlet(2_000);
+  }
+  await de(s, "evet");
+  assert.deepEqual(s.yazilan, ["onay:zayi_ikram_ekle"]);
+});
+
 describe("yanıtı geciken istek", () => {
   const asili = () => new Promise<never>(() => {});
 
@@ -353,6 +383,25 @@ describe("yanıtı geciken istek", () => {
       await de(s, "evet");
       assert.deepEqual(s.yazilan, ["onay:zayi_ikram_ekle"]);
     }
+  });
+
+  test("asılı kalan hayırdan sonra başka iş soru sorduysa evet vazgeçilen kartı yazmaz", async () => {
+    const s = sahteSes();
+    s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: "Mocha" }) }));
+    await iste(s, "iki mocha zayi", "zayi_ikram_ekle");
+    s.yavasla(40_000);
+    s.reddet.add("vazgec");
+    await s.soyle("vazgeç");
+    const c = s.arac("kartDurumu");
+    await s.ilerlet(27_000);
+    assert.equal(c.yanit?.durum, "suruyor");
+    s.yanitla(() => EKSIK);
+    await iste(s, "iki yüz lira kasadan çıktı", "kasadan_cikan_ekle");
+    await s.ilerlet(15_000);
+    assert.equal(s.kart()?.status, "pending", "vazgeçme sonuçsuz kaldı, kart beklemeye döndü");
+    s.yavasla(AG_MS);
+    assert.match((await de(s, "evet")).soyle, /^Zayi ya da ikram: Mocha/);
+    assert.deepEqual(s.yazilan, []);
   });
 
   test("eksik bilgi sonradan gelirse cümlesi ekrana yazılır; yazılı asistanın asılı isteği de sırayı bırakır", async () => {

@@ -196,6 +196,8 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   const defter = sozDefteri();
   const kararlar = new Map<number, Promise<Karar>>();
   const yanitlar = new Map<string, Promise<Yanit>>();
+  /** Yanıt verildiği andaki son soru: yinelenen çağrıda aradan başka soru geçti mi */
+  const yanitSorusu = new Map<string, unknown>();
   const izler = new Map<string, KartIzi>();
   /** Ajan konuşurken başlayan basışların anı (`Soz.basladi`) */
   const konusurken = new Set<number>();
@@ -443,10 +445,14 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     if (kapali) return KAPANDI;
     if (k.tur === "yok") return { durum: "soz_yok", soyle: mk.duyamadim };
     // Onay olarak işlenen söz yeni bir istek değildir: ajana kartın durumu döner
-    if (k.islendi) return durumYaniti(k);
+    if (k.islendi) return durumYaniti(k, gecti);
     const tekil = `${no}|${anahtar}`;
     const onceki = yanitlar.get(tekil);
-    if (onceki) return onceki;
+    if (onceki) {
+      const y = await onceki;
+      if (yanitSorusu.get(tekil) !== sonSoru) sonSoru = { kart: SORUSUZ, an: o.simdi() };
+      return y;
+    }
     yolda++;
     const sira = kuyruk
       .then(async () => {
@@ -465,6 +471,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     const sonra = () => undefined;
     kuyruk = sira.then(sonra, sonra);
     yanitlar.set(tekil, sira);
+    void sira.then(() => yanitSorusu.set(tekil, sonSoru), () => {});
     return sira;
   }
 
@@ -541,7 +548,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     });
 
   /** Son kartın durumu; `k`: son sözün kararı */
-  function durumYaniti(k: Karar): Yanit {
+  function durumYaniti(k: Karar, gecti: () => boolean = () => false): Yanit {
     const id = (k.tur === "soz" ? k.kart : undefined) ?? sonKart();
     const state = id ? halOf(id) : null;
     const soyle = k.tur === "soz" && k.hal === sonHal(id) ? k.soyle : undefined;
@@ -552,7 +559,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     if (state.status === "pending") {
       // Dökümü gelmeyen basış sürerken kart ikinci soruya geçtiyse kişi soruyu daha duymadı
       if (k.tur === "yok") return kartYaniti(state, (izler.get(id)!.ikinciAni ?? 0) > defter.son()!.basladi ? undefined : mk.duyamadim);
-      soruldu(id);
+      if (!gecti()) soruldu(id);
       return kartYaniti(state, islendi ? undefined : bekliyorSozu(state.card, { dil: o.dil, ikinci: o.kumanda(id)!.ikinci, yazili }));
     }
     // "Limonatayı geri al": işletilmedi; "yapıldı" demek geri alınmış sanılmasına yol açar
@@ -560,11 +567,11 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     return kartYaniti(state, geriIstedi ? (sesleGeriAlinir(state.card) ? mk.geriAlinmadi : m.geriEkrandan) : undefined);
   }
 
-  async function kartDurumu(): Promise<Yanit> {
+  async function kartDurumu(_: unknown, gecti: () => boolean): Promise<Yanit> {
     if (kapali) return KAPANDI;
     const son = defter.son();
     const k: Karar = son ? await karar(son.no) : { tur: "soz", islendi: false };
-    return !o.subeAyni() && !acik ? subeYaniti() : durumYaniti(k);
+    return !o.subeAyni() && !acik ? subeYaniti() : durumYaniti(k, gecti);
   }
 
   const arac = (enCokMs: number, calis: (girdi: unknown, gecti: () => boolean) => Promise<Yanit>) => async (girdi: unknown) => {

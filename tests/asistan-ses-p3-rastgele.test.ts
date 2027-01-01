@@ -1,6 +1,6 @@
 // Sesle onayın tek kuralı rastgele sıralarla (docs/ASISTAN-SES.md › Sesle onay): aynı anda süren istekler, geç gelen dökümler, sessiz
-// basışlar, ekrandaki dokunuşlar, önceki görüşmeden kalan kart, belge kartı ve yazılı asistanın yanıtı karışık gelir. Tohumlar sabittir;
-// düşen sıra iletideki tohumla yeniden koşulur.
+// basışlar, yinelenen araç çağrısı, ekrandaki dokunuşlar, önceki görüşmeden kalan kart, belge kartı ve yazılı asistanın yanıtı
+// karışık gelir. Tohumlar sabittir; düşen sıra iletideki tohumla yeniden koşulur.
 // Değişmezler: sözle yazılan, ilk onayı alınan ve kapatılan kart o sözden önce en son sorulan karttır; kapanmış karta onay gitmez; ajan
 // hangi aracı çağırırsa çağırsın kişi bekleyen kartı en çok gereken + 2 basışta bitirir.
 
@@ -98,16 +98,23 @@ async function kos(tohum: number) {
     };
     bak();
   };
+  /** Ajan işi ister; kimi zaman aynı aracı aynı girdiyle yeniden çağırır */
+  const isIste = () => {
+    const ad = r.sec(ISLER);
+    const girdi = { n: r.ara(1, 3) };
+    cagir(ad, girdi);
+    if (r.olasi(0.15)) s.sonra(r.ara(300, 5_000), () => cagir(ad, girdi));
+  };
   const ajan = (x: Soz) => {
     const p = r.f();
     if (x.metin in ONAYLAR) {
       if (p < 0.88) cagir("kartDurumu");
       if (p >= 0.8 && p < 0.88) cagir("kartDurumu");
-      else if (p >= 0.88 && p < 0.93) cagir(r.sec(ISLER));
+      else if (p >= 0.88 && p < 0.93) isIste();
       else if (p >= 0.93 && p < 0.97) cagir("panelAsistani");
     } else if (ISTEKLER.includes(x.metin)) {
-      if (p < 0.9) cagir(r.sec(ISLER));
-      if (p >= 0.8 && p < 0.9) cagir(r.sec(ISLER));
+      if (p < 0.9) isIste();
+      if (p >= 0.8 && p < 0.9) isIste();
       else if (p >= 0.9 && p < 0.97) cagir("panelAsistani");
     } else if (p < 0.3) cagir("kartDurumu");
     else if (p < 0.5) cagir("panelAsistani");
@@ -156,7 +163,7 @@ async function kos(tohum: number) {
       await s.ilerlet(r.ara(150, 900));
       o.birak();
     } else if (p < 0.95) dokun();
-    else if (p < 0.98) s.goster(s.kart("harcama_ekle")); // fişten hazırlanan kart
+    else if (p < 0.98) s.belgeKarti("harcama_ekle");
     await s.ilerlet(r.olasi(0.5) ? r.ara(50, 1_500) : r.ara(1_500, 7_000));
   }
 

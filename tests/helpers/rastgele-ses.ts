@@ -66,8 +66,14 @@ export function rastgeleSes(r: Zar) {
     const id = `K${++ad}X`;
     return sesKarti(tool, { id, subject: id, sinif: SINIF[tool], expiresAt: "2099-01-01T12:00:00.000Z" });
   };
-  // Kartın yeni hâli oturuma çizimden sonra bildirilir
-  const bildir = (id: string) => sonra(r.ara(0, 40), () => o.kartGuncellendi(id));
+  /** Kartın yeni hâli çizilir, oturum da o an öğrenir. `soru`: çizimle ekranda açılan soru; kişi onu o zaman görür, çizilmeden kapandıysa hiç görmez */
+  const bildir = (id: string, soru: "ilk" | "ikinci" | null = null) =>
+    sonra(r.ara(0, 40), () => {
+      const k = kartlar.get(id)!;
+      const ikinci = k.ikinciAni !== null;
+      if (soru && k.state.status === "pending" && ikinci === (soru === "ikinci")) gunluk.push({ an: t, tur: "soru", kim: id, ikinci });
+      o.kartGuncellendi(id);
+    });
   let ret = 0;
 
   const eylem = async (id: string, ne: Eylem, sozle: boolean) => {
@@ -85,18 +91,15 @@ export function rastgeleSes(r: Zar) {
     await bekle(r.ara(150, 900));
     k.busy = false;
     k.state = eski;
-    if (r.olasi(ret)) {
-      k.state = { ...eski, message: "Kayıt bu arada değişmiş" };
-      // Reddedilen Kesin yap'ın sorusu ekranda yeniden açılır
-      if (ne === "kesinYap") gunluk.push({ an: t, tur: "soru", kim: id, ikinci: true });
-    } else if (ilk) {
-      k.ikinciAni = t;
-      gunluk.push({ an: t, tur: "soru", kim: id, ikinci: true });
-    } else {
+    const reddedildi = r.olasi(ret);
+    if (reddedildi) k.state = { ...eski, message: "Kayıt bu arada değişmiş" };
+    else if (ilk) k.ikinciAni = t;
+    else {
       k.ikinciAni = null;
       k.state = { ...eski, status: ne === "vazgec" ? "cancelled" : ne === "geriAl" ? "undone" : "done", undoUntil: "2099-01-01T13:00:00.000Z" };
     }
-    bildir(id);
+    // Reddedilen Kesin yap'ın sorusu ekranda yeniden açılır
+    bildir(id, (reddedildi ? ne === "kesinYap" : ilk) ? "ikinci" : null);
   };
   const kumanda = (id: string, sozle: boolean): Kumanda | null => {
     const k = kartlar.get(id);
@@ -117,11 +120,7 @@ export function rastgeleSes(r: Zar) {
       geriAl: () => eylem(id, "geriAl", sozle),
     };
   };
-  const goster = (card: OpCard) => {
-    kartlar.set(card.id, { state: { card, status: "pending" }, busy: false, ikinciAni: null });
-    gunluk.push({ an: t, tur: "soru", kim: card.id, ikinci: false });
-    bildir(card.id);
-  };
+  const ekle = (card: OpCard) => void kartlar.set(card.id, { state: { card, status: "pending" }, busy: false, ikinciAni: null });
 
   let isYaniti: (arac: Is) => Promise<IslemYaniti> = async (arac) => ({ tur: "kart", kart: kart(arac) });
   let kopruYaniti: () => Promise<KopruYaniti> = async () => ({ kart: null, soru: null, metin: "Borcunuz ekranda", hata: null, temiz: true });
@@ -133,7 +132,11 @@ export function rastgeleSes(r: Zar) {
     subeAdi: () => "Marina",
     kartIste: (g) => isYaniti(g.arac as Is),
     kopru: () => kopruYaniti(),
-    kartGoster: goster,
+    kartGoster: (card) => {
+      ekle(card);
+      gunluk.push({ an: t, tur: "soru", kim: card.id, ikinci: false });
+      bildir(card.id);
+    },
     uygula: async (card) => {
       const k = kartlar.get(card.id)!;
       k.busy = true;
@@ -158,23 +161,29 @@ export function rastgeleSes(r: Zar) {
     ilerlet,
     gunluk,
     kart,
-    goster,
     kartlar,
     simdi: () => t,
     dokun: (id: string) => kumanda(id, false)!,
     /** Önceki görüşmeden ekranda duran kart: sorusu bu görüşmeden eskidir */
     eskiKart(tool: Is): string {
       const c = kart(tool);
-      kartlar.set(c.id, { state: { card: c, status: "pending" }, busy: false, ikinciAni: null });
+      ekle(c);
       return c.id;
     },
-    /** Ajanın aracı çağırması; duyulan cümle, içindeki kartın ya da işin sorusudur */
+    /** Görüşme sürerken fişten hazırlanan kart: sorusu çizilince görünür */
+    belgeKarti(tool: Is) {
+      const c = kart(tool);
+      ekle(c);
+      bildir(c.id, "ilk");
+    },
+    /** Ajanın aracı çağırması; duyulan cümle, içindeki kartın ya da işin sorusudur. "Yapılamadı, nedeni ekranda" sonuç bildirir, soru sormaz */
     arac(ad: string, girdi: unknown = {}): { soyle: string | null } {
       const c: { soyle: string | null } = { soyle: null };
       void o.araclar[ad](girdi).then((x) => {
         const y = JSON.parse(x) as { durum: string; soyle: string };
         c.soyle = y.soyle;
         const kim = /K\d+X/.exec(y.soyle)?.[0];
+        if (/^Yapılamadı/.test(y.soyle)) return;
         if (/onay_bekliyor/.test(y.durum) && kim) gunluk.push({ an: t, tur: "soru", kim, ikinci: /^ikinci/.test(y.durum) });
         else if (/^(soru|eksik|ret|hata|yanit_ekranda)$/.test(y.durum)) gunluk.push({ an: t, tur: "soru", kim: ISIN, ikinci: false });
       });

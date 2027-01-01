@@ -11,6 +11,7 @@ import { kartaSabit, tekAcilis } from "../src/lib/asistan-ses/ekran";
 import { ISLEM_UCU } from "../src/lib/asistan-ses/is-istemci";
 import type { OturumOzeti } from "../src/lib/asistan-ses/istemci";
 import { KART_DURUMU_ARACI } from "../src/lib/asistan-ses/op-araclari";
+import { soyleMetin } from "../src/lib/asistan-ses/soyle-metin";
 import type { OpCard, OpCardState, OpOutcome } from "../src/lib/assistant/ops";
 import type { Question } from "../src/lib/assistant/question";
 import { sahne, sahteOrtam, turAdi, yazi } from "./helpers/kanca-sahnesi";
@@ -78,6 +79,7 @@ describe("sesle iş ekranda", () => {
 
   /** Sekmenin iş kısmı: kartlar gerçek OpCardView ile çizilir */
   const kur = () => {
+    let o!: ReturnType<SesliIs["ac"]>;
     const kartlar = new Map<string, ReturnType<typeof sahne<Parameters<typeof OpCardView>[0]>>>();
     const metinler: string[] = [];
     const sorular: Question[] = [];
@@ -96,7 +98,7 @@ describe("sesle iş ekranda", () => {
       return createElement("p", null, is.evre);
     };
     const s = sahne(Sekme, { branch: "marina" });
-    const o = is.ac(OZET, "marina");
+    o = is.ac(OZET, "marina");
     const soyle = async (metin: string) => {
       o.bas();
       await ilerlet(1_000);
@@ -111,7 +113,13 @@ describe("sesle iş ekranda", () => {
       await ilerlet(1_500);
       return y as { durum: string; soyle: string } | null;
     };
-    return { s, o, soyle, arac, metinler, sorular, ayrilan, evre: () => yazi(s.agac), is: () => is, kart: (i = -1) => [...kartlar.values()].at(i)!, kaldir: () => (kartlar.forEach((k) => k.kaldir()), s.kaldir()) };
+    /** Görüşme kapanıp yeniden başlar; kartlar ekranda kalır */
+    const yenidenBaglan = async () => {
+      is.kapat();
+      await ilerlet(50);
+      o = is.ac(OZET, "marina");
+    };
+    return { s, o, yenidenBaglan, soyle, arac, metinler, sorular, ayrilan, evre: () => yazi(s.agac), is: () => is, kart: (i = -1) => [...kartlar.values()].at(i)!, kaldir: () => (kartlar.forEach((k) => k.kaldir()), s.kaldir()) };
   };
   const dugme = (k: ReturnType<ReturnType<typeof kur>["kart"]>, ad: string) => k.bul((e) => turAdi(e) === "button").find((e) => yazi(e).trim().startsWith(ad));
 
@@ -194,6 +202,23 @@ describe("sesle iş ekranda", () => {
     await ilerlet(1_000);
     e.is().nabiz();
     assert.equal(e.is().acik, null, "yeni görüşme eski kartı tanımaz");
+    e.kaldir();
+  });
+
+  test("önceki görüşmenin dokunulmamış kartı ekrandayken evet 'kart yok' demez, ekrana yollar; kartı hiçbir söz onaylamaz", async () => {
+    const e = kur();
+    islem = () => Response.json({ tur: "kart", kart: kart("sayim_miktari", { sinif: "ikiKez" }) });
+    await e.soyle("sütü on iki say");
+    await e.arac("sayim_miktari", {});
+    await e.yenidenBaglan();
+    await ilerlet(1_000);
+    for (const soz of ["evet", "kesin yap", "hayır"]) {
+      await e.soyle(soz);
+      const y = await e.arac(KART_DURUMU_ARACI);
+      assert.deepEqual([y?.durum, y?.soyle], ["onay_bekliyor", soyleMetin("tr").ekrandan], soz);
+    }
+    assert.deepEqual(cagrilar, []);
+    assert.ok(dugme(e.kart(), "Onayla"));
     e.kaldir();
   });
 

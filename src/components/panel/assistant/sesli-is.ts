@@ -134,6 +134,8 @@ export function useSesliIs(o: SesliIsOrtami): SesliIs {
       },
     });
     isRef.current = is;
+    // Ekranda duran kartlar (önceki görüşmeninki, belgeninki) yeni oturuma bildirilir: kart değişmeden `kumanda` bildirmez
+    for (const id of kartlar.current.keys()) is.kartGuncellendi(id);
     return is;
   };
 

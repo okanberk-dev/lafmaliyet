@@ -82,6 +82,12 @@ export function yanitsizHal(state: OpCardState, e: unknown, is: Is, yazar: boole
   return { ...state, status: is === "undo" ? "done" : "pending", message: tasiniyor ? tasiniyorMetin(dil).ileti : m.yanitYok, ...(is === "undo" && !tasiniyor ? { recheck: true } : {}) };
 }
 
+/** Sunucudan okunan durum → kartın yeni hâli. İş orada daha sürüyorsa sonuç belli değildir: kart yeniden denetlenebilir kalır */
+function okunanHal(state: OpCardState, out: OpOutcome): OpCardState {
+  if (!out.current) return { ...state, recheck: undefined, message: out.message };
+  return { ...serverCard(state, out.current, out.message, out.steps), ...(out.current.status === "running" ? { recheck: true } : {}) };
+}
+
 /** "Sonucu denetle" de düştü: kart belirsiz kalır, nedeni yazar; yeniden denetlenebilir */
 function okunamadi(state: OpCardState, e: unknown, dil: Dil): OpCardState {
   const m = kartMetin(dil).kart;
@@ -173,7 +179,7 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
     let live = true;
     readAssistantOp(card.id)
       .then((out) => {
-        if (live) onChange(out.current ? serverCard(state, out.current, out.message, out.steps) : { ...state, recheck: undefined, message: out.message });
+        if (live) onChange(okunanHal(state, out));
       })
       .catch((e) => {
         if (live) onChange(okunamadi(state, e, dil));
@@ -286,8 +292,7 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
       if (busy) return;
       setBusy("check");
       try {
-        const out = await readAssistantOp(card.id);
-        onChange(out.current ? serverCard(state, out.current, out.message, out.steps) : { ...state, recheck: undefined, message: out.message });
+        onChange(okunanHal(state, await sureli(readAssistantOp(card.id))));
       } catch (e) {
         onChange(okunamadi(state, e, dil));
       } finally {
