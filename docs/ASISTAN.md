@@ -149,11 +149,13 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
 ### Kaç kez sorar
 
 - **Söyleyince yapar:** Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, sabit giderden hatırlatıcı, reçete önerisi, fatura ve
-  faturasız alım vadesi, hammaddenin bilgisi ve tahmini işareti, nakit tahminini plana katıp çıkarma, ay notu. Kart "Yapıldı" der ve
-  **Geri al** 1 saat durur.
+  faturasız alım vadesi, hammaddenin bilgisi ve tahmini işareti, nakit tahminini plana katıp çıkarma, bugünün kontrol
+  maddesini "tamam" işaretleme, kendi hatırlatıcınızı kurma. Kart "Yapıldı" der ve **Geri al** 1 saat durur.
 - **Bir kez sorar (Onayla):** hatırlatıcıyı düzenleme ve kapatma, hammaddeyi pasif yapma, fiyat önerisini reddetme, zayi ve ikram, faturasız
   alımın faturasını bekleme, kasa raporunun e-postasını yeniden gönderme, yeni ürün ve hammadde açma, faturayı kontrol edildi sayma, kasadan
-  alımı faturadan ayrı tutma, zam uyarısını kapatma, Paraşüt satırını "hammadde değil" sayma, fatura fotoğrafını okutma.
+  alımı faturadan ayrı tutma, zam uyarısını kapatma, Paraşüt satırını "hammadde değil" sayma, fatura fotoğrafını okutma, ay notu, kritik
+  stok eşiği, "Alım yok (0)" (kapanmış ayda iki kez), Tutarlılık bulgusu, kontrol listesini düzenleme, karaoke sayacını başlatma ve
+  bitirme, kişisel hatırlatıcıyı tamamlama ve erteleme.
 - **Küçük işi de bir kez sorduğu hâller** (kart nedenini yazar):
   - adı son iletinizde açıkça geçmiyorsa, birden çok kayda uyuyorsa ya da yanında başka bir ürün, hammadde, boy ya da "hepsi" geçiyorsa;
   - kartın günü, tutarı ya da metni iletinizde yoksa (asistanın varsaydığı gün sorulmadan yazılmaz);
@@ -162,8 +164,11 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
   - bir şube söylediniz ama iş bütün şubelerde geçerliyse, ya da kaydın şubesi panelde seçili olan ya da söylediğiniz şube değilse;
   - bu sohbette fatura, kasa ya da fiş gibi dışarıdan gelen metin okunduysa (yeni sohbette söylerseniz beklemeden yapılır);
   - işi asistan önerdiyse ya da onun önerdiği cümleye bastıysanız;
-  - kart geri alınamıyorsa, ürünü siz kapatmadıysanız ya da dolu bir not değişecekse.
-- **İki kez sorar (Onayla, sonra Kesin yap):** para, fiyat, borç, kasa, stok miktarı, personel, vardiya, ayar ve toplu iş.
+  - vadeyi "haftaya" ya da "bir ay sonraya" aldırıyorsanız (bugünden mi, vadeden mi belli değil; "22 Ocak yap" ya da "bir hafta ertele"
+    sorulmaz), "her ay" gibi bir tekrar söylediyseniz ya da reçetede malzemenin biriminden başka bir birim söylediyseniz;
+  - kart geri alınamıyorsa, ürünü siz kapatmadıysanız, dolu bir not değişecekse, aynı gün aynı adla hatırlatıcı varsa ya da gün geçmişse;
+  - kontrol maddesine ölçüm, not ya da sorun yazılıyorsa, yanıtı değişiyorsa; kendi hatırlatıcınızın saati iki türlü okunuyorsa ("8'de").
+- **İki kez sorar (Onayla, sonra Kesin yap):** para, fiyat, borç, kasa, stok miktarı, personel, vardiya, ayar, faturanın şubesi, karaoke uzatma ve toplu iş.
   İkinci soru işin adını ve tutarını söyler; Kesin yap başka yerdedir ve ilk iki saniye kapalıdır. İki dakika içinde basılmazsa baştan
   sorulur. Birden çok adımlı planda adımlardan biri iki kez soruluyorsa plan da iki kez sorulur.
 - Kendiliğinden yapılan iş yalnız siz o an yazınca yapılır: eski sohbeti açmak, sayfayı yenilemek ya da İçgörüler'deki öneriyi açmak
@@ -254,7 +259,8 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
 
 21 Aralık 2026'dan şube müdürü de panel asistanını kullanır; asistan **yalnız kendi şubesine** bakar ve yazar (şube seçici
 "Tümü"de olsa da). Müdürün asistanı stok durumu ve son mal girişlerini okur, yalnız müdürün ekranda zaten yaptığı işlerin
-kartını hazırlar: vardiya (tek kişi, hafta, kopyalama, günü boşaltma), zayi / ikram ve sayım miktarı. Kartta tutar ve
+kartını hazırlar: vardiya (tek kişi, hafta, kopyalama, günü boşaltma), zayi / ikram, sayım miktarı, kontrol maddesi, karaoke sayacı ve kendi
+hatırlatıcısı. Kaç kez sorulacağı yöneticideki gibidir: kontrol maddesi ve kendi hatırlatıcısı söyleyince yapılır. Kartta tutar ve
 ücret yazmaz. Başka şubenin işi istenirse kart açılmaz; onay ve Geri al da yalnız kendi şubesinin kartında çalışır.
 Fiş fotoğrafı, sesli sekme ve çok adımlı plan müdürde yok; ayarlar, fiyat, personel ve ödemeler yöneticinin
 ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19).

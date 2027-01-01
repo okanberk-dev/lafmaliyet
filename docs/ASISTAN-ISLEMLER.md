@@ -131,13 +131,14 @@ Doğrulanan dayanaklar:
 Sahibin sözü (31 Aralık 2026): "bir şey diyince çalışsın işlemi yapsın, riskli işlerde sorsun 2 defa ama". Her işin sınıfı
 `sorma-sinifi.ts › SORMA_SINIFI` tablosundadır, gerekçesi satırında; sınıfı yazılmayan iş derlemeyi düşürür, tabloda olmayan ad
 iki kez sorulur. Kural: para, fiyat, borç, stok miktarı, personel ve toplu iş iki kez sorulur, kartla geri alınmıyorsa da. Para
-yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez sorulur.
+yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez sorulur. Kapanmış aya yazan kart sınıfı ne olursa olsun
+iki kez sorulur (`kapaliAy`; bugün yalnız `alim_yok_isaretle`, öteki işler kapalı aya zaten kart açmaz).
 
 | Sınıf | Ne olur | İşler |
 |---|---|---|
-| `hemen` | Söyleyince yapılır; kartta "Yapıldı" ve Geri al | `urun_tukendi_yap`, `urun_satisa_ac`, `hatirlatici_ekle`, `hatirlatici_ertele`, `sabit_giderden_hatirlatici`, `recete_degisikligi_oner`, `fatura_vadesi_ertele`, `fatura_vadesi_ayarla`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `hammadde_tahmini`, `hammadde_bilgisi_duzenle`, `nakit_tahmin_kalemi`, `ay_notu` |
-| `birKez` | Onayla | `fatura_kontrol_edildi`, `aday_fatura_ayri_alim`, `kasa_satiri_ayri_tut`, `zam_uyarisini_kapat`, `parasut_hammadde_degil`, `fatura_okut`, `hatirlatici_duzenle`, `hatirlatici_kapat`, `hammadde_aktiflik`, `fiyat_onerisini_reddet`, `zayi_ikram_ekle`, `faturasiz_alim_bekle`, `kasa_epostasini_yeniden_gonder`, `urun_ac`, `hammadde_ac`; koşulu tutmayan `hemen` işler |
-| `ikiKez` | Onayla, sonra Kesin yap | Kalan 32 iş: para, fiyat, borç, stok miktarı, personel, toplu; adımlarından biri iki kez sorulan plan |
+| `hemen` | Söyleyince yapılır; kartta "Yapıldı" ve Geri al | `urun_tukendi_yap`, `urun_satisa_ac`, `hatirlatici_ekle`, `hatirlatici_ertele`, `sabit_giderden_hatirlatici`, `recete_degisikligi_oner`, `fatura_vadesi_ertele`, `fatura_vadesi_ayarla`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `hammadde_tahmini`, `hammadde_bilgisi_duzenle`, `nakit_tahmin_kalemi`, `kontrol_maddesi_yanitla`, `hatirlaticim_kaydet` |
+| `birKez` | Onayla | `fatura_kontrol_edildi`, `aday_fatura_ayri_alim`, `kasa_satiri_ayri_tut`, `zam_uyarisini_kapat`, `parasut_hammadde_degil`, `fatura_okut`, `hatirlatici_duzenle`, `hatirlatici_kapat`, `hammadde_aktiflik`, `fiyat_onerisini_reddet`, `zayi_ikram_ekle`, `faturasiz_alim_bekle`, `kasa_epostasini_yeniden_gonder`, `urun_ac`, `hammadde_ac`, `ay_notu`, `bulgu_yaz`, `bulgu_cozuldu`, `kritik_stok_esigi`, `alim_yok_isaretle`, `kontrol_listesi_ac`, `kontrol_listesi_duzenle`, `kontrol_listesi_etkinlik`, `kontrol_maddesi_kaydet`, `kontrol_maddesi_tasi`, `kontrol_maddesi_geri_ekle`, `karaoke_sayaci_baslat`, `karaoke_bitir`, `hatirlaticim_tamamla`, `hatirlaticim_ertele`; koşulu tutmayan `hemen` işler |
+| `ikiKez` | Onayla, sonra Kesin yap | Kalan 34 iş: para, fiyat, borç, stok miktarı, personel, toplu, faturanın şubesi, karaoke uzatma (geri kısaltılamaz); adımlarından biri iki kez sorulan plan |
 | `hic` | Kart açılmaz | Bugün yok (kart açılırken ve onayda denetlenir) |
 
 - **`hemen` koşulları** kart açılırken sunucuda hesaplanır ve karta yazılır (`plan.ts`; `card.sinif`, `card.neden`). Biri tutmazsa
@@ -149,9 +150,11 @@ yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez 
   3. **Söylenen şube işin şubesi** (`subeNedeni`, tek yerde, hepsi için): ortak menüyü değiştiren işte sözde şube adı geçiyorsa sorulur
      ("Marina'da latte bitti" bütün şubelerde kapatır; `butunSubeler`). Öteki işlerde kaydın şubesi ya panelde seçili olmalı ya da
      sözde geçmeli; işletme geneli kayıt "Tümü" seçiliyken serbesttir, tek şube seçiliyken ya da sözde şube geçince sorulur (`sube`).
-     Tek şubeli işletmede kural yoktur.
-  4. **Kaydın durumu yükseltmiyor:** kendi kapatmadığı ürünü satışa açmak, hammaddenin sayım grubunu değiştirmek, dolu notu (ayın ya
-     da hammaddenin) değiştirmek sorulur.
+     Tek şubeli işletmede kural yoktur. Kişinin kendi hatırlatıcısının şubesi olmadığı için kural ona bakmaz.
+  4. **Kaydın durumu yükseltmiyor:** kendi kapatmadığı ürünü satışa açmak, hammaddenin sayım grubunu ya da dolu notunu değiştirmek,
+     aynı gün aynı adla açık hatırlatıcı varken ya da geçmiş güne yenisini eklemek sorulur. Kontrol maddesinde yalnız bugünün
+     listesine ilk "Tamam" beklemeden yazılır: ölçüm, not, sorun, değişen yanıt ve 05.00–05.30 arasında dünün listesi sorulur. Kişisel
+     hatırlatıcıda yalnız yenisi: var olanı değiştirmek, olağan dışı ses ve geçmiş saat sorulur.
   5. **Dış metin okunmadı** (`dis-metin.ts`): bu yanıtta ve geçmişinde fatura, kasa, Paraşüt, tedarikçi gibi dışarıdan gelen metni
      döndüren araç çalışmadı, sohbete fiş eklenmedi, 300 karakterden uzun ileti yazılmadı. İzi sunucu tutar, yanıtın sonunda
      `temiz` diye söyler; tarayıcı sonraki soruda `gecmisTemiz` gönderir. İşareti olmayan geçmiş (eski sekme, cihazdaki geçmişten
@@ -190,7 +193,7 @@ yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez 
   (Kapalı tut, yeniden kapatma, düzenlenen ya da ödendi işaretlenen hatırlatıcı) yazmaz, nedenini söyler. Ürünün Geri al'ı panelin
   kopyasına değil, kalemin kilidi altında sitenin canlı listesine bakar (`sold-out-core.ts › BeklenenHal`: kalemin sitedeki
   `updatedAt`'i ve kapatan kaydı kartın bıraktığı gibi mi): sitede elle değişen ürüne, eşitleme henüz gelmemişse de dokunmaz. Canlı
-  liste okunamazsa da yazmaz. `urun_kapali_tut`'un Geri al'ı da böyledir.
+  liste okunamazsa da, site kalemin `updatedAt`'ini göndermediyse de yazmaz (boş an hiçbir hâle eşit değildir). `urun_kapali_tut`'un Geri al'ı da böyledir.
 - **Güvencenin sınırı:** sunucu iki çağrının iki ayrı insan dokunuşu olduğunu kanıtlayamaz. Güvence şudur: iki onay aynı oturumdan,
   soru gösterildikten sonra ve iki ayrı eylemle gelir. `niyet` ve `kanal` tarayıcının sözüdür: `niyet` yalnız yetkiyi daraltır,
   `kanal` karara girmez.
@@ -202,18 +205,39 @@ sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şub
 "yulaflı", "ve americano", emoji).
 
 - **Yön:** kapatma (kapat, bitti, kalmadı, "latte yok", tükendi yap, satma), açma (aç, geldi, var, satışa aç), erteleme (ertele,
-  sonraya ya da haftaya al; "öne al" değil), hatırlatma (hatırlat, hatırlatıcı ekle), vade (vadesini 15 ocak yap), not (nota yaz,
-  not al). İki yönlü işte önizleme yönü verir (`yon`: tahmini işaretle ya da kaldır, nakit planına kat ya da çıkar), hammadde
+  sonraya ya da haftaya al; "öne al" değil), hatırlatma (hatırlat, hatırlatıcı ekle), vade (vadesini 15 ocak yap), yapıldı
+  ("lavabo temizliği tamam", "yaptık"; yalnız kontrol maddesinde). İki yönlü işte önizleme yönü verir (`yon`: tahmini işaretle ya da kaldır, nakit planına kat ya da çıkar), hammadde
   bilgisinde değişen alanları (`alanlar`): hepsinin adı sözde geçmeli. Verilmezse sorulur.
-- **Çekim:** yalnız emir ve rica ("kapat", "kapatın", "kapatalım", "kapatır mısın", "kapatabilirsin", "kapatmak istiyorum").
+- **Çekim:** yalnız emir ve rica ("kapat", "kapatın", "kapatalım", "kapatır mısın", "kapatabilirsin", "kapatmak istiyorum")
+  ve "kapansın", "açılsın", "ertelensin".
   Olumsuz, soru, koşul, geçmiş ve ileri zaman ekleri listede yoktur; "bitti", "kalmadı" gibi durum sözleri sabit biçimlerdir.
-- **Zararsız sözler:** lütfen, hemen, şimdi, artık, bir, onu, merhaba; ortak işte "bütün şubelerde", kaydın kendi şubesinin adı.
-- **Modelin yazdığı metin** (ay notu, hammadde bilgisi, hatırlatıcının adı) sözden yalnız geçtiği gibi çıkar: not ve bilgi ek
-  almadan, aynen; içinde yaz, ekle, yapma, değil gibi bir komut sözü varsa sorulur ("ocak notuna kira arttı yazma").
+- **Zararsız sözler:** lütfen, hemen, şimdi, artık, onu, merhaba; "bir" ve "bi" yalnız adın önünde değilken ("bi latte bitti" bir bardaktır); ortak işte "bütün şubelerde", kaydın kendi şubesinin adı.
+- **Adın eki:** yönelme ve birliktelik ("latteye", "latteyle") ve ürün işinde kişinin malı ("lattem", "latteniz", "lattesi") adı
+  söylemiş saymaz; "lattemiz" sayar. Çoğul ("latteleri", "lattes"), o adı taşıyan başka kayıt varken belirsizdir. Maddenin ve kişisel
+  hatırlatıcının adı cümle olabilir ("Fırını aç"): "fırını açma" olumsuzudur, "fırını açmayı hatırlat" kendisidir.
+- **Vade:** vade yazan iki işte bugünden sayılan süre ("haftaya", "iki hafta sonra") gün sayılmaz: bugünden mi vadeden mi sayıldığı
+  belli değildir. Sözde ertele, ötele ya da sonraya varken yeni gün şimdiki vadeden sonra değilse sorulur (`simdikiGun`; verilmezse de).
+  Hiçbir işte geçmiş bir gün beklemeden yazılmaz.
+- **Tekrar:** "her ay", "aylık", "her gün" kartın tekrarı değilse her işte sordurur; ertelemede "yalnız bu ay" serbesttir.
+- **Birim:** reçete önerisinde sözdeki birim hammaddeninki olmalı (`birim`); "2 adet şeker" gramla yazılan karta uymaz.
+- **Saat** (kişisel hatırlatıcı): "10:00", "saat 10'da", "akşam 8'de". Bölümü söylenmeyen 1–8 iki türlü okunur, bugün için 9–12 de:
+  sorulur. Saat söylenmediyse kart saatsiz olmalıdır.
+- **Modelin yazdığı metin** (hammadde bilgisi, kişisel not, hatırlatıcının adı) sözden yalnız geçtiği gibi çıkar: not ve bilgi ek
+  almadan, aynen; içinde yaz, ekle, yapma, değil gibi bir komut sözü varsa sorulur.
 - `soz-istek.ts`'in kalıpları (soru, olumsuz, koşul, geçmiş ve ileri zaman) ikinci bekçidir; kararı liste verir.
-- **Ölçüm:** `tests/fixtures/asistan-sozleri` altında iki cümle kümesi, kuraldan önce yazıldı. Geliştirme kümesinde (306 sor, 98
-  açık komut) sormadan yapılan 0, gereksiz soru 0; sınama kümesinde (250 ve 80), tek koşumda, 0 ve 1. Kümeler testtir: sormadan
-  yapılan hep 0, gereksiz soru en çok %10. Listeye sözcük eklemek işi sormadan yapılır kılar: önce cümlesi kümeye yazılır,
+- **Ölçüm** (`tests/fixtures/asistan-sozleri`; ay notunun açık komutları artık sorulduğu için ölçülmez):
+
+  | Küme | Sorulmalı | Sormadan yapılan | Açık komut | Gereksiz soru |
+  |---|---|---|---|---|
+  | Geliştirme (kuraldan önce yazıldı, kural buna bakarak kuruldu) | 306 | 0 | 95 | 0 |
+  | Sınama (kuraldan önce yazıldı, yalnız ölçer) | 250 | 0 | 77 | 1 |
+  | Okuyucu (kuralı yazmayan birinin kümesi) | 333 | 0 (ilk koşumda 7/334) | 99 | 5 (ilk koşumda 9/104) |
+  | Günlük işler, geliştirme: kontrol maddesi / kişisel hatırlatıcı | 90 / 90 | 0 / 0 | 25 / 31 | 1 / 1 |
+  | Günlük işler, sınama: kontrol maddesi / kişisel hatırlatıcı | 58 / 60 | 0 / 0 | 18 / 19 | 0 / 0 |
+
+  Okuyucunun kümesindeki kaçanlar kuralı düzeltti, o yüzden bugünkü sıfırı kör ölçüm değildir; ilk koşumun sayısı gerçek kaçırma
+  oranını gösterir. Günlük işlerin iki kümesini de kuralı yazan yazdı. Kümeler testtir: sormadan yapılan hep 0, gereksiz soru en
+  çok %10. Listeye sözcük eklemek işi sormadan yapılır kılar: önce cümlesi kümeye yazılır,
   beklenen yanıt kuralı tutturmak için değiştirilmez.
 
 ### 1.4 Onayda sunucuda yeniden doğrulama
@@ -1011,7 +1035,7 @@ tutarları içerir ([NAKIT-PLANI.md](NAKIT-PLANI.md) § Hatırlatıcı eşleşme
 
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
-| `kontrol_maddesi_yanitla` (**var**) | checklists.ts:answerChecklistItem | Bugünün listesinde tek madde; ekranın kuralıyla (`openRunView`) 05.00–05.30 arasında dünün yarım kalan listesi, kart söyler. Müdür yalnız "Personel doldurabilir" listeleri görür: öteki listenin adı ve maddesi soruya ve iletiye de girmez. **Fotoğraflı maddelerde (type 'photo') yasak**: değişiklik eski fotoğrafı kalıcı siler. Değer ve durumu kullanıcı söyler, asistan uydurmaz. "Hepsini Tamam yap" yasak; bir planda bir listeden tek madde. Sorunda ve aralık dışı ölçümde not zorunlu. Müdür kendi şubesinde. | **Şube, liste, madde, olması gereken aralık, yanıt eski → yeni (yuvarlanmadan), not** (eski not yalnız kartta, modele gitmez); "yalnız gerçekten baktıysanız onaylayın" | Önceki yanıt, yazanı (hesabıyla) ve saatiyle; önceki yoksa op:'clear'. İlk yanıtı sorun olan madde geri alınmaz (sorun kaydı silinmez), kart söyler | HACCP kaydı |
+| `kontrol_maddesi_yanitla` (**var**) | checklists.ts:answerChecklistItem | Bugünün listesinde tek madde; ekranın kuralıyla (`openRunView`) 05.00–05.30 arasında dünün yarım kalan listesi, kart söyler. Müdür yalnız "Personel doldurabilir" listeleri görür: öteki listenin adı ve maddesi soruya ve iletiye de girmez. **Fotoğraflı maddelerde (type 'photo') yasak**: değişiklik eski fotoğrafı kalıcı siler. Değer ve durumu kullanıcı söyler, asistan uydurmaz. "Hepsini Tamam yap" yasak; bir planda bir listeden tek madde. Sorunda ve aralık dışı ölçümde not zorunlu. Müdür kendi şubesinde. | **Şube, liste, madde, olması gereken aralık, yanıt eski → yeni (yuvarlanmadan), not** (eski not yalnız kartta, modele gitmez); "yalnız gerçekten baktığınız maddeyi işaretleyin" | Önceki yanıt, yazanı (hesabıyla) ve saatiyle; önceki yoksa op:'clear'. İlk yanıtı sorun olan madde geri alınmaz (sorun kaydı silinmez), kart söyler | HACCP kaydı |
 | `kontrol_listesi_ac` (**var**) | checklists.ts:createChecklistTemplate | templateSchema; şube ya da açıkça söylenen "bütün şubeler" ("Tümü"de sorulur), aynı ad reddedilir | **Ad, şube, saatler, günler, personel izni, açıklama**; "liste maddesiz açılır" | Liste silinmez, kapatılır (setChecklistTemplateActive) | Yok |
 | `kontrol_listesi_duzenle` (**var**) | checklists.ts:updateChecklistTemplate | Tam nesne, birleştirilir; açık / kapalı bu kartta değişmez | **Alan alan eski → yeni** | Eski değerler ve listenin eski anları (etkinlik, personele açılış) aynı eylemle | Yok |
 | `kontrol_listesi_etkinlik` (**var**) | checklists.ts:setChecklistTemplateActive | (id, bool) | **Liste, durum eski → yeni**; kapanınca Bugün'de ve bildirimlerde görünmediği | Ters değer, listenin eski anlarıyla: geçmişteki "yapılmadı"lar kaybolmaz | Yok |
