@@ -1,5 +1,5 @@
 /*
- * Kişinin sözü düz ve açık bir komut mu (saf; docs/ASISTAN-ISLEMLER.md § 1.3a): izin listesi. Sözden işin adı, söylenen gün,
+ * Kişinin sözü düz ve açık bir komut mu (saf; docs/ASISTAN-ISLEMLER.md § 1.3b): izin listesi. Sözden işin adı, söylenen gün,
  * tutar ve yazılacak metin çıkınca kalan her sözcük o işin kapalı listesinde olmalı ve en az biri işin yönündeki eylem olmalı.
  * Listede olmayan tek sözcük ("burada", "galiba", "dedi", "hariç") kartı sordurur; tanınmayan söz hiçbir zaman istek sayılmaz.
  * Sözcük eklemek kartı sormadan yapılır kılar: önce tests/fixtures/asistan-sozleri'ne cümlesi yazılır.

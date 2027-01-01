@@ -68,7 +68,7 @@ Doğrulanan dayanaklar:
 | Plan satırı (kart açma; çok adımlı planda `planSteps`) | `src/server/assistant-ops/plan.ts`, `store.ts` |
 | Uygulama: mevcut eylemi çağıran ince uyarlayıcılar ve geri al | `src/server/assistant-ops/apply.ts` |
 | Onay, vazgeç, geri al kuralları | `src/server/assistant-ops/confirm.ts` |
-| Kaç kez sorulur (§ 1.3a, saf): işlerin sınıf tablosu ve koşulları; adın sözde geçmesi; düz ve açık komutun izin listesi ile ikinci bekçisi; değerin söylenmesi; dış metin döndüren araçlar | `src/lib/assistant/sorma-sinifi.ts`; `ad-gecer.ts`; `soz-izin.ts`, `soz-istek.ts`; `soz-deger.ts`; `dis-metin.ts` |
+| Kaç kez sorulur (§ 1.3a, § 1.3b, saf): işlerin sınıf tablosu ve koşulları; adın sözde geçmesi; düz ve açık komutun izin listesi ile ikinci bekçisi; değerin söylenmesi; dış metin döndüren araçlar | `src/lib/assistant/sorma-sinifi.ts`; `ad-gecer.ts`; `soz-izin.ts`, `soz-istek.ts`; `soz-deger.ts`; `dis-metin.ts` |
 | Onay zincirinin sorma kapısı (tek karar noktası) | `src/server/assistant-ops/izin-kapisi.ts` |
 | Kartın düğmelerinin sunucu eylemleri | `src/server/actions/assistant-ops.ts` |
 | "Asistan aracılığıyla" bağlamı | `src/server/activity-via.ts` (`runViaAssistant`, `currentVia`) |
@@ -157,24 +157,8 @@ yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez 
      ("latte M") ya da "hepsi, bütün" varsa, aynı ad birden çok kayıttaysa ad belirsizdir. Karşılaştırma bütün ürün adlarıyladır: pasif
      ve siteye bağlı olmayan da. Birden çok ödenmemiş faturası olan tedarikçide fatura numarası da aranır; üç haneden uzun olmayan
      numara ayırt etmez. Seçenekli sorunun düğmesine basarak seçilen kayıt belirsiz sayılmaz.
-  7. **Söz düz ve açık bir komut** (`soz-izin.ts`, izin listesi): son iletiden işin adı, okunan gün, tutar ve yazılacak metin çıkınca
-     kalan sözcüklerin **hepsi** o işin kapalı listesinde olmalı ve en az biri işin yönündeki eylem olmalı. Listede olmayan tek sözcük
-     kartı sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şubede", "galiba", "dedi", "hariç", "kapanışta",
-     "sekizde", "yulaflı", "ve americano", emoji).
-     - **Yön:** kapatma (kapat, bitti, kalmadı, "latte yok", tükendi yap, satma), açma (aç, geldi, var, satışa aç), erteleme (ertele,
-       sonraya ya da haftaya al; "öne al" değil), hatırlatma (hatırlat, hatırlatıcı ekle), vade (vadesini 15 ocak yap), not (nota yaz,
-       not al). İki yönlü işte önizleme yönü verir (`yon`: tahmini işaretle ya da kaldır, nakit planına kat ya da çıkar), hammadde
-       bilgisinde değişen alanları (`alanlar`): hepsinin adı sözde geçmeli. Verilmezse sorulur.
-     - **Çekim:** yalnız emir ve rica ("kapat", "kapatın", "kapatalım", "kapatır mısın", "kapatabilirsin", "kapatmak istiyorum").
-       Olumsuz, soru, koşul, geçmiş ve ileri zaman ekleri listede yoktur; "bitti", "kalmadı" gibi durum sözleri sabit biçimlerdir.
-     - **Zararsız sözler:** lütfen, hemen, şimdi, artık, bir, onu, merhaba; ortak işte "bütün şubelerde", kaydın kendi şubesinin adı.
-     - **Modelin yazdığı metin** (ay notu, hammadde bilgisi, hatırlatıcının adı) sözden yalnız geçtiği gibi çıkar: not ve bilgi ek
-       almadan, aynen; içinde yaz, ekle, yapma, değil gibi bir komut sözü varsa sorulur ("ocak notuna kira arttı yazma").
-     - `soz-istek.ts`'in kalıpları (soru, olumsuz, koşul, geçmiş ve ileri zaman) ikinci bekçidir; kararı liste verir.
-     - **Ölçüm:** `tests/fixtures/asistan-sozleri` altında iki cümle kümesi, kuraldan önce yazıldı. Geliştirme kümesinde (306 sor, 98
-       açık komut) sormadan yapılan 0, gereksiz soru 0; sınama kümesinde (250 ve 80), tek koşumda, 0 ve 1. Kümeler testtir: sormadan
-       yapılan hep 0, gereksiz soru en çok %10. Listeye sözcük eklemek işi sormadan yapılır kılar: önce cümlesi kümeye yazılır,
-       beklenen yanıt kuralı tutturmak için değiştirilmez.
+  7. **Söz düz ve açık bir komut** (`soz-izin.ts`, izin listesi; § 1.3b): ad, gün, tutar ve metin çıkınca kalan sözcüklerin hepsi işin
+     kapalı listesinde, en az biri işin yönündeki eylem. Tanınmayan tek söz kartı sordurur.
   8. **Yazılacak değer söylenmiş** (`soz-deger.ts`): kartın günü, tutarı, erteleme süresi, tekrarı ve metni sözde geçmeli ("12500",
      "12.500", "12 bin 500", "on iki bin beş yüz"; "15 Ocak", "yarın", "ayın 15'i"). Sözde karta uymayan başka bir sayı ya da gün varsa da
      sorulur. Modelin varsaydığı gün ve tutar hiçbir zaman kendiliğinden yazılmaz.
@@ -205,6 +189,27 @@ yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez 
 - **Güvencenin sınırı:** sunucu iki çağrının iki ayrı insan dokunuşu olduğunu kanıtlayamaz. Güvence şudur: iki onay aynı oturumdan,
   soru gösterildikten sonra ve iki ayrı eylemle gelir. `niyet` ve `kanal` tarayıcının sözüdür: `niyet` yalnız yetkiyi daraltır,
   `kanal` karara girmez.
+
+### 1.3b Düz ve açık komut: izin listesi
+`hemen` kararının yedinci koşulu (§ 1.3a; `soz-izin.ts`). Son iletiden işin adı, okunan gün, tutar ve yazılacak metin çıkınca kalan
+sözcüklerin **hepsi** o işin kapalı listesinde olmalı ve en az biri işin yönündeki eylem olmalı. Listede olmayan tek sözcük kartı
+sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şubede", "galiba", "dedi", "hariç", "kapanışta", "sekizde",
+"yulaflı", "ve americano", emoji).
+
+- **Yön:** kapatma (kapat, bitti, kalmadı, "latte yok", tükendi yap, satma), açma (aç, geldi, var, satışa aç), erteleme (ertele,
+  sonraya ya da haftaya al; "öne al" değil), hatırlatma (hatırlat, hatırlatıcı ekle), vade (vadesini 15 ocak yap), not (nota yaz,
+  not al). İki yönlü işte önizleme yönü verir (`yon`: tahmini işaretle ya da kaldır, nakit planına kat ya da çıkar), hammadde
+  bilgisinde değişen alanları (`alanlar`): hepsinin adı sözde geçmeli. Verilmezse sorulur.
+- **Çekim:** yalnız emir ve rica ("kapat", "kapatın", "kapatalım", "kapatır mısın", "kapatabilirsin", "kapatmak istiyorum").
+  Olumsuz, soru, koşul, geçmiş ve ileri zaman ekleri listede yoktur; "bitti", "kalmadı" gibi durum sözleri sabit biçimlerdir.
+- **Zararsız sözler:** lütfen, hemen, şimdi, artık, bir, onu, merhaba; ortak işte "bütün şubelerde", kaydın kendi şubesinin adı.
+- **Modelin yazdığı metin** (ay notu, hammadde bilgisi, hatırlatıcının adı) sözden yalnız geçtiği gibi çıkar: not ve bilgi ek
+  almadan, aynen; içinde yaz, ekle, yapma, değil gibi bir komut sözü varsa sorulur ("ocak notuna kira arttı yazma").
+- `soz-istek.ts`'in kalıpları (soru, olumsuz, koşul, geçmiş ve ileri zaman) ikinci bekçidir; kararı liste verir.
+- **Ölçüm:** `tests/fixtures/asistan-sozleri` altında iki cümle kümesi, kuraldan önce yazıldı. Geliştirme kümesinde (306 sor, 98
+  açık komut) sormadan yapılan 0, gereksiz soru 0; sınama kümesinde (250 ve 80), tek koşumda, 0 ve 1. Kümeler testtir: sormadan
+  yapılan hep 0, gereksiz soru en çok %10. Listeye sözcük eklemek işi sormadan yapılır kılar: önce cümlesi kümeye yazılır,
+  beklenen yanıt kuralı tutturmak için değiştirilmez.
 
 ### 1.4 Onayda sunucuda yeniden doğrulama
 `confirmOp` (`confirm.ts`) sırayla:

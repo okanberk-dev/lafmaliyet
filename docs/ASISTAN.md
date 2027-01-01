@@ -172,7 +172,7 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
   değiştirdiyseniz de geri almaz.
 - Bağlantı kesilip sonuç gelmezse kart "Sonucu belirsiz" der ve işi yinelemez; **Sonucu denetle** ne olduğunu okur.
 
-Asistanın yapabildiği işler:
+### Yapabildiği işler
 
 | İş | Örnek |
 |---|---|
