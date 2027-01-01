@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.219.0 (2 Ocak 2027)
+
+- Yalnız kendi şubelerini gören yönetici de panel asistanını kullanır: şubelerinin gün sonunu, satışını, ödemelerini, vardiyasını, zayi ve stokunu sorar; zayi, sayım miktarı, mal girişi, vardiya, kasadan çıkan ve harcamayı onay kartıyla yazdırır. Şubelerinden en az biri kafe olmalıdır.
+- Asistan bu yöneticiye öbür şubelerin bilgisini ve hiç kimsenin ücretini söylemez. Adı bir çalışanı ya da ücreti çağrıştıran ödemeler yanıtta ve toplamda yer almaz, yanıt bunu yazar. Sesli asistan, fiş fotoğrafı ve hafıza bu hesapta henüz yoktur.
+
 ## 0.218.2 (1 Ocak 2027)
 
 - Şube AsilPOS'a geçtiyse ürün ikramı için asistan artık onayda düşecek kartı açmaz; ikramın kasada işaretlendiğini hemen söyler. Zayi ve hammadde ikramı eskisi gibi girilir.

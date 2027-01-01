@@ -273,8 +273,19 @@ hatırlatıcısı. Kaç kez sorulacağı yöneticideki gibidir: kontrol maddesi 
 Fiş fotoğrafı, sesli sekme ve çok adımlı plan müdürde yok; ayarlar, fiyat, personel ve ödemeler yöneticinin
 ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19).
 
-**Şubelerle sınırlı yöneticiye kapalı** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): asistan bu hesaba henüz açılmadı,
-sekmesi ve düğmesi çizilmez, eylemleri reddedilir. Şubesinin müdürü kendi asistanını kullanmaya devam eder.
+### Şubelerle sınırlı yöneticinin asistanı
+
+2 Ocak 2027'den yalnız kendi şubelerini gören yönetici ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)) de yazılı asistanı kullanır;
+şubelerinden en az biri açık bir kafe olmalı. Asistan **yalnız onun şubelerine** bakar ve yazar; "Tümü" onun şubelerinin toplamıdır.
+Öbür şubenin adı ile hiç olmayan bir ad aynı yanıtı alır.
+
+Sorabildikleri: gün sonu, günlük satış, ay özeti, ödemeler, kasa raporları ve kasadan çıkanlar, vardiya, zayi ve ikram, karaoke, menü
+durumu, stok, bekleyen işler. Yapabildikleri dokuz iştir: zayi / ikram, sayım miktarı, mal girişi, vardiya (tek hücre, hafta, kopyalama,
+günü boşaltma), kasadan çıkan ve harcama. Hepsi onay kartıyla yapılır, sormadan yapılan iş yoktur.
+
+Bir kişinin ücretini söylemez: adı bir çalışanı ya da ücreti çağrıştıran ödeme listede ve toplamda yer almaz, yanıt bunu yazar. Zayi ve
+stokta malzeme maliyetini de söylemez. Fiş fotoğrafı, sesli sekme, çok adımlı plan, hafıza, öneriler ve kalıcı izinler bu hesapta yoktur.
+Yalnız mağazası ya da yalnız online kanalı olan yöneticiye asistan henüz açılmadı.
 
 ## Yanıtın dili
 

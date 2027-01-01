@@ -65,4 +65,6 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
     kaldırmalı. Sonra satış isteyin: ekranda iki ayrı onay olmadan ödeme alınmamalı. Düğmeyi bırakınca mikrofon ışığı sönmeli.
 31. **Kalıcı izinler (panel 0.218.0, isterseniz):** Ayarlar › Asistan › Kalıcı izinler'de akşam Tükendi yaptığınız bir ürün için ertesi sabaha "satışa aç" izni verin
     (Asistan anahtarı açık, Deneme modu kapalı olmalı). Ertesi sabah ürün satışta olmalı, sonuç zilde ve izin satırında yazmalı, kartındaki "Geri al" çalışmalı. Sonra izni kapatın.
-32. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+32. **Sınırlı yöneticinin asistanı (panel 0.219.0):** yalnız bir kafeyi gören yöneticinin hesabıyla girin: asistan düğmesi görünmeli, "dünkü gün sonu nasıldı?" kendi şubesini yanıtlamalı.
+    Öbür kafeyi ve bir çalışanın maaşını sorun: rakam gelmemeli. Küçük bir zayi yazdırın: Onayla'ya basmadan kaydolmamalı. Yalnız mağazayı gören yöneticide düğme olmamalı.
+33. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
