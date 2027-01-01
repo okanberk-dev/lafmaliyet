@@ -85,6 +85,7 @@ test("site şubesiz: tek şube seçili ve birden çok şube açıkken Bütün ş
   assert.equal(siteWideBadge("marina", 2), "Bütün şubeler");
   assert.equal(siteWideBadge(ALL_BRANCHES, 2), null);
   assert.equal(siteWideBadge("marina", 1), null, "tek şube açıkken rozet yok");
+  assert.equal(siteWideBadge(ALL_BRANCHES, 3, "tr", true), "Bütün şubeler", "kişinin Tümü'sü görmediği açık şubeyi saymaz");
   assert.ok(ALWAYS_COMPANY_WIDE.some((x) => /Tükendi/.test(x.title)));
   // Sabah e-postasının önizlemesi: birden çok kasa açıkken seçili kasanın grubu, değilse firmaya giden
   assert.equal(digestPreviewGroup("marina", TILLS)?.id, "marina");
@@ -341,7 +342,7 @@ test("kaynak: dışa aktarımın sekmeleri alanlarının kipiyle; Ayarlar'ın d�
   assert.match(read("src/app/panel/ayarlar/page.tsx"), /\{m\.sube\(exportBranch\.name\)\}/);
   assert.equal(ayarlarMetin.tr.disaAktar.sube("Tuzla"), "Dışa aktar · Tuzla (.xlsx)");
   const page = read("src/app/panel/siparisler/page.tsx");
-  assert.match(page, /const siteWide = siteWideBadge\(view\.scope, view\.branches\.filter\(\(b\) => b\.active\)\.length\);/);
+  assert.match(page, /const siteWide = siteWideBadge\(view\.scope, view\.branches\.filter\(\(b\) => b\.active\)\.length \+ gizliSube, dil, baskaSube\);/);
   assert.match(page, /siteWide=\{siteWide\} \/>/);
   assert.match(read("src/app/panel/siparisler/orders-board.tsx"), /<TableCalls calls=\{calls\} now=\{now\} siteWide=\{siteWide\} \/>/);
 });

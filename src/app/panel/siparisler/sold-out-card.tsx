@@ -48,6 +48,7 @@ export function SoldOutCard({
   entries,
   serverNow,
   branches = [],
+  baskaSube = false,
   lockedStaff = false,
   siteWide = null,
 }: {
@@ -56,6 +57,8 @@ export function SoldOutCard({
   serverNow: number;
   /** Açık şubelerin adları (birden çoksa "Bütün şubelerde kapanır") */
   branches?: string[];
+  /** Kişinin görmediği açık şube de var (şubelerle sınırlı yönetici): adı yazılmadan "Bütün şubelerde kapanır" */
+  baskaSube?: boolean;
   /** Şubesine kilitli personel ve birden çok şube açık: Tükendi önce onay ister */
   lockedStaff?: boolean;
   /** Tek şube seçiliyken "Bütün şubeler" rozeti (site şubeyi göndermiyor; şube ayrımı parça 6, siteWideBadge) */
@@ -66,7 +69,7 @@ export function SoldOutCard({
   const { num } = useBicim();
   // yönetici-kapsamı: isletme düzey sayfadan (isletmeDuzeyi)
   const admin = role === "admin";
-  const allText = soldOutAllBranchesText(branches, dil);
+  const allText = soldOutAllBranchesText(branches, dil, baskaSube);
   const [confirming, setConfirming] = useState<Pick<SoldOutEntry, "id" | "name"> | null>(null);
   const clock = useClock(60_000);
   const now = new Date(clock || serverNow);

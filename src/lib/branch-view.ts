@@ -341,10 +341,11 @@ export function companyWideMarkText(n: number): string | null {
 
 /**
  * Sitenin şubesiz gönderdiği kayıtların rozeti (Tükendi, uygulama siparişleri, masa çağrıları; şube ayrımı parça 6): tek
- * şube seçili ve birden çok şube açıkken "Bütün şubeler" (site şubeyi göndermiyor, liste süzülemez); öteki hâlde yok
+ * şube seçili ve birden çok şube açıkken "Bütün şubeler" (site şubeyi göndermiyor, liste süzülemez); öteki hâlde yok.
+ * `baskaSube`: kişinin görmediği, siteye bağlı açık şube var (şubelerle sınırlı yönetici); onun "Tümü"sü de eksiktir
  */
-export function siteWideBadge(scope: BranchScope, activeBranches: number, dil: Dil = "tr"): string | null {
-  return !tumuMu(scope) && activeBranches >= 2 ? (dil === "en" ? "All branches" : "Bütün şubeler") : null;
+export function siteWideBadge(scope: BranchScope, activeBranches: number, dil: Dil = "tr", baskaSube = false): string | null {
+  return (baskaSube || !tumuMu(scope)) && activeBranches >= 2 ? (dil === "en" ? "All branches" : "Bütün şubeler") : null;
 }
 
 
@@ -460,9 +461,9 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
   },
   {
     id: "icgoru.kisi-adlari",
-    where: "src/server/data/icgoruler.ts#kisiAdlariOku",
+    where: "src/server/data/icgoruler.ts#kisiAdlariOku; src/server/data/kisiye-bagli-hatirlatici.ts#kisiyeBagliHatirlaticilar",
     kind: "butunluk", kapsamli: "sube",
-    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir, asistanın kartında ve okumalarında kişiye bağlı hatırlatıcının tutarı modele gitmez: bütün şubelerin personel ve hesap adları okunur, hiçbir metne girmez",
+    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir, asistanın kartında ve okumalarında kişiye bağlı hatırlatıcının tutarı modele gitmez: bütün şubelerin personel ve hesap adları (hatırlatıcıda vardiyaya elle yazılanlar da) okunur, hiçbir metne girmez",
   },
   {
     id: "hatirlatici.gideri",

@@ -1405,6 +1405,8 @@ const wasteArgs = z.object({
   ingredientId: z.number().int().positive().nullable(),
   qty: z.number().positive().max(10_000),
   reason: z.string().max(60).nullable(),
+  /** Kartın şubesi, formun gönderdiği gibi: bu arada kapanan şubeye yazılmaz. Sürümden önce açılmış bekleyen kartta yok */
+  branchId: z.string().min(1).max(24).optional(),
 });
 
 const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.output<typeof ayHali>> = {
@@ -1452,7 +1454,7 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
         undoable: false,
         warnings: [...(kapali ? [m.ay.kapali(kapali)] : []), ...(target.ingredientId ? [m.zayi.birim(birimAdi(target.unit, dil))] : [])],
       },
-      args: { date, kind: input.tur, productId: target.productId, ingredientId: target.ingredientId, qty: input.miktar, reason },
+      args: { date, kind: input.tur, productId: target.productId, ingredientId: target.ingredientId, qty: input.miktar, reason, branchId: b.id },
       before: { kapali: kapali !== null },
       branch: b.id,
       kapaliAy: kapali !== null,

@@ -1397,6 +1397,22 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       await hatirlatici({ amount: 28_437, title, kind: "odeme" });
       assert.equal((await oku()).kalemler[0].tutar, null, title);
     }
+    // Maaşlar'da ve hesaplarda olmayan, yalnız vardiyaya elle yazılmış çalışan (hangi şubede olursa olsun)
+    await temizle();
+    await kisiyeBagliKur();
+    await db.insert(s.shifts).values({ branchId: "marina", date: "2026-03-02", personRef: "n:cagatay", userId: null, personName: "Çağatay", kind: "work", startMin: 600, endMin: 1080, updatedByName: "Ali" });
+    await hatirlatici({ amount: 28_437, title: "Çağatay'a ödenecek", kind: "odeme" });
+    const vardiyaci = await oku();
+    assert.deepEqual([vardiyaci.kalemler[0].tutar, vardiyaci.kalemler[0].tutarPanelde, vardiyaci.ozet["45gun"].toplam], [null, true, 0]);
+    // Vardiyadaki ad serbest metindir: şubenin adı, sayı ve görev ya da düzen sözcüğü kişi değildir; kişinin adı yine sayılır
+    await db.insert(s.shifts).values(["Ayşegül (Marina)", "Temizlik", "Kasa", "Yedek", "Yeni eleman", "Kerem 10", "Su", "Ali Gündüz"].map((personName, i) => ({ branchId: "marina", date: "2026-03-03", personRef: `n:deneme-${i}`, userId: null, personName, kind: "work" as const, startMin: 600, endMin: 1080, updatedByName: "Ali" })));
+    for (const [title, gorunur] of [["Marina elektrik", true], ["Temizlik malzemesi", true], ["Yazar kasa bakımı", true], ["Yedek parça", true], ["Yeni mağaza taksiti", true], ["Makine 10. taksit", true], ["Su ödemesi", true], ["Ayşegül'e ödenecek", false], ["Kerem'e kalan", false], ["Gündüz Bey'e kalan", false]] as const) {
+      await temizle();
+      await kisiyeBagliKur();
+      await hatirlatici({ amount: 28_437, title, kind: "odeme" });
+      assert.equal((await oku()).kalemler[0].tutar, gorunur ? 28_437 : null, title);
+    }
+    await db.delete(s.shifts);
     // Türü fatura: adı açıkça kişi ödemesiyse gizlenir; personelin adaşı, tedarikçi ve hizmet faturası değil
     const { kisiyeBagliHatirlaticilar } = await import("../src/server/data/kisiye-bagli-hatirlatici");
     const fatura = async (title: string) => (await kisiyeBagliHatirlaticilar([{ title, kind: "fatura" as const, branchId: null }])).length > 0;

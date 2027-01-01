@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.218.1 (1 Ocak 2027)
+
+- Asistanın zayi ya da ikram kartı açıkken şube kapatılırsa onay kaydı yazmaz; Zayi sayfasının formu gibi şubenin kapalı olduğunu söyler.
+- Siteye bağlı şubelerin yalnız bir kısmını gören yönetici Siparişler'de "Bütün şubeler" işaretini görür, Tükendi'ye basınca da ürünün bütün şubelerde kapanacağı söylenip önce sorulur. Öbür şubelerin adı yazılmaz.
+- Tükendi'nin "Bütün şubelerde kapanır" cümlesi yalnız siteye bağlı şubeleri sayar; sitede olmayan mağazanın adı artık yazmaz.
+- Maaşlar'da olmayan, yalnız vardiyaya yazılmış bir çalışana yapılacak ödemenin tutarı da asistana gitmez; tutarı siz kartta ve panelde görürsünüz.
+
 ## 0.218.0 (1 Ocak 2027)
 
 - Asıl yönetici isterse asistana önceden izin verir: Ayarlar › Asistan › Kalıcı izinler'de seçtiği günlerin sabahında asistan, sormadan vardiya haftasının boş yerlerini önceki haftadan doldurur ya da seçilen ürünü Tükendi yapar veya yeniden satışa açar. İzin verilmedikçe hiçbir şey değişmez.
