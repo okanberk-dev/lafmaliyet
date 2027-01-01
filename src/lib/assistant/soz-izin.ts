@@ -64,12 +64,15 @@ const BUTUN_SUBELER = ["(?:butun|tum) subeler(?:de|deki|in|e|imizde|imizdeki)?",
 // dil-sabit: söz tanıma
 const ERTELE = [fiil("ertele", "otele"), `(?:ILERI|sonraya|ileri|ileriye) ${fiil("al", "at", "cek", "tasi", "birak", "kaydir", "ertele", "otele")}`, "postpone", "delay", "defer", "push back", "push @ back", "(?:move|push) (?:the )?@ (?:\\| ILERI|to \\| NEXT)"];
 const ERTELE_AD = ["ILERI", "by", "the", "to \\| NEXT"];
+/** Kaydın kendi günü, tutarı ve numarası: "12 aralık tarihli 1.250 liralık 4417 numaralı fatura" (değeri soz-deger.ts denetledi) */
 // dil-sabit: söz tanıma
-const HATIRLATICI = [iyelik("hatirlatici"), "hatirlatma(?:si|sini|yi)", "reminder"];
+const KAYDIN = ["\\| tarihli", "SAYI(?: (?:lira|liralik|tl))", "₺SAYI", "@ (?:numarali|nolu|no'lu)"];
 // dil-sabit: söz tanıma
-const FATURA = [iyelik("fatura"), iyelik("vade"), iyelik("odeme"), "invoice", "payment", "due date"];
+const HATIRLATICI = [...KAYDIN, iyelik("hatirlatici"), "hatirlatma(?:si|sini|yi)", "reminder"];
 // dil-sabit: söz tanıma
-const ALIM = [iyelik("alim"), iyelik("vade"), iyelik("odeme"), iyelik("borc"), "purchase", "payment", "due date"];
+const FATURA = [...KAYDIN, iyelik("fatura"), iyelik("vade"), iyelik("odeme"), "invoice", "payment", "due date"];
+// dil-sabit: söz tanıma
+const ALIM = [...KAYDIN, iyelik("alim"), iyelik("vade"), iyelik("odeme"), iyelik("borc"), "purchase", "payment", "due date"];
 // dil-sabit: söz tanıma
 const HATIRLAT = [fiil("hatirlat"), `hatirlat(?:ma|ic[iu](?:s[iu])?) (?:${fiil("ekle", "kur", "olustur", "koy", "ac", "yaz", "ayarla")}|olsun|istiyorum)`, "remind me(?: about| of| to pay)?", "(?:add|set|create) (?:a |the )?(?:@ )?reminder(?: for| about)?"];
 /** Günün, tekrarın ve tutarın yanında: "15 ocak günü", "her ay 62 bin liralık", "10 gün sonra başlayan". "{~10}": İngilizce "on" */
@@ -140,7 +143,7 @@ const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
           { eylem: [`(?:nakit )?plan(?:dan|indan) ${fiil("cikar", "cek")}`, "(?:remove|exclude) (?:the )?@ from the cash plan"], ad: ["tahmini(?:ni)?"] },
   // Öneri "ekle" ya da "artır" ile sormadan açılmaz: eklenecek miktar mı, yeni miktar mı belli değil
   // dil-sabit: söz tanıma
-  recete_degisikligi_oner: () => ({ eylem: [`SAYI (?:ml |gr |gram |adet |dilim )?(?:(?:yapmayi|olsun diye|olmasini) ${fiil("oner")}|${fiil("yap")}|olsun)`], ad: ["SAYI(?: (?:ml|gr|gram|adet|dilim))?", "recete(?:si|sini|sinde|sine|sindeki)", "icin"] }),
+  recete_degisikligi_oner: () => ({ eylem: [`SAYI (?:ml |gr |gram |adet |dilim )?(?:(?:yapmayi |olsun diye |olmasini )?${fiil("oner")}|${fiil("yap")}|olsun)`], ad: ["SAYI(?: (?:ml|gr|gram|adet|dilim))?", "recete(?:si|sini|sinde|sine|sindeki)", "miktar(?:i|ini)", "icin"] }),
 };
 
 /** Kapalı listesi olan işler; olmayan iş sormadan yapılmaz (test: her `hemen` işin listesi var) */

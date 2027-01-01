@@ -125,17 +125,11 @@ const soldOut: OpApplier<SoldOutArgs, { isActive: boolean }> = {
   async undo(args, _before, data, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").tukendi;
     const { isActive, hal, tutuluyordu } = soldOutUndo.parse(data);
-    if (hal) {
-      // Sonradan verilen "Kapalı tut", başkasının yeniden kapatması ya da açması kartın değildir
-      const now = await kalemDurumu(args.siteMenuId);
-      if (!now || now.updatedAt !== hal.updatedAt || now.isaret !== hal.isaret) return fail(m.degismis);
-    }
-    if (tutuluyordu) {
-      const r = await holdSoldOut({ siteMenuId: args.siteMenuId });
-      return notOk(r) ? r : { ok: true, message: r.data.message || m.geriAlindi };
-    }
-    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: !args.soldOut });
+    // Sonradan verilen "Kapalı tut", başkasının kapatması ya da açması ve sitede elle yapılan değişiklik kartın değildir.
+    // Çekirdek kalemin kilidi altında sitenin canlı listesine bakar: panelin kopyası değişikliği henüz bilmiyor olabilir
+    const r = tutuluyordu ? await holdSoldOut({ siteMenuId: args.siteMenuId, beklenen: hal }) : await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: !args.soldOut, beklenen: hal });
     if (notOk(r)) return r;
+    if (r.data.degismis) return fail(m.degismis);
     // Doğrulama "değişmemiş" demişti ve hâlâ öyle: geri yazılacak bir şey yok
     if (!r.data.changed && isActive === args.soldOut) return { ok: true, message: m.zatenEski(isActive) };
     if (!r.data.changed) return fail(r.data.message || m.degismis);
@@ -1188,10 +1182,10 @@ const keepSoldOut: OpApplier<{ siteMenuId: string }, { isActive: boolean }> = {
     const m = urunKartMetin(ctx.dil ?? "tr").sonuc;
     const now = await kalemDurumu(args.siteMenuId);
     if (now?.isActive) return { ok: true, message: m.yenidenSatista };
-    // Sonradan açılıp personelce kapatılan ürünün işareti vardır: o kapatma kartın değildir
-    if (!now || now.isaret !== null || now.updatedAt !== kalemAni.parse(data).updatedAt) return fail(m.satisDegismis);
-    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: false });
+    // Sonradan açılıp personelce kapatılan ürünün işareti vardır, sitede elle değişenin anı başkadır: o kapatma kartın değildir
+    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: false, beklenen: { updatedAt: kalemAni.parse(data).updatedAt, isaret: null } });
     if (notOk(r)) return r;
+    if (r.data.degismis) return fail(m.satisDegismis);
     return r.data.changed ? { ok: true, message: r.data.message || m.yenidenSatista } : fail(r.data.message || m.satisDegismis);
   },
 };

@@ -621,6 +621,60 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal((await kalemDurumu("affogato"))!.isaret, null, "personel açamaz");
   });
 
+  test("Geri al: sitede elle değişen ürüne dokunmaz ve söyler; panelin kopyası değişikliği bilmese de", async () => {
+    await siteUrunu("ristretto", "Ristretto");
+    const acik = () => site.get("ristretto")!.isActive;
+    const yap = async (tool: "urun_tukendi_yap" | "urun_satisa_ac" | "urun_kapali_tut") => {
+      const k = await ac(tool, { urun: "Ristretto" }, { soz: "ristretto" });
+      const ilk = await onay(k, 0);
+      const r = ilk.ikinci ? await onay(k, OP_IKINCI_EN_AZ_MS, { anahtar: ilk.ikinci.anahtar }) : ilk;
+      assert.equal(r.status, "done", JSON.stringify(r));
+      return k;
+    };
+    let dk = 0;
+    // Sahip sitede kapatıp açmış ya da fiyatını değiştirmiş: durum aynı, kalemin anı yeni; panel henüz eşitlemedi
+    const elle = (x: Partial<SiteMenuItem> = {}) => site.set("ristretto", { ...site.get("ristretto")!, ...x, updatedAt: new Date(Date.now() + ++dk * 60_000).toISOString() });
+    const geri = async (k: OpCard) => {
+      const once = posts;
+      const r = await confirm.undoOp(ali, k.id);
+      assert.equal(posts, once, "siteye yazılmadı");
+      assert.equal(r.status, "done", JSON.stringify(r));
+      assert.match(r.message, /bu arada/);
+    };
+    const bir = await yap("urun_tukendi_yap");
+    elle();
+    await geri(bir);
+    assert.equal(acik(), false, "Satışa aç'a dönmedi");
+
+    await tazele();
+    const iki = await yap("urun_satisa_ac");
+    elle({ priceMinor: 19_000 });
+    await geri(iki);
+    assert.equal(acik(), true, "Tükendi'ye dönmedi");
+
+    await tazele();
+    const uc = await yap("urun_kapali_tut");
+    elle();
+    await geri(uc);
+    assert.equal(acik(), false);
+
+    // "Kapalı tut"tan açılan: Geri al yeniden kapalı tutardı
+    await tazele();
+    const dort = await yap("urun_satisa_ac");
+    elle();
+    await geri(dort);
+    assert.equal(acik(), true);
+
+    // Arada bir şey olmadıysa üçü de geri alınır
+    await tazele();
+    for (const [tool, satista] of [["urun_tukendi_yap", true], ["urun_kapali_tut", true], ["urun_tukendi_yap", null], ["urun_satisa_ac", false]] as const) {
+      const k = await yap(tool);
+      if (satista === null) continue;
+      assert.equal((await confirm.undoOp(ali, k.id)).status, "undone", tool);
+      assert.equal(acik(), satista, tool);
+    }
+  });
+
   test("Geri al: eklenen hatırlatıcı bu arada düzenlendiyse ya da ödendi işaretlendiyse kapatılmaz", async () => {
     const gun = addDays(todayTR(), 15);
     const ekle = async (tekrar: "none" | "monthly") => {
