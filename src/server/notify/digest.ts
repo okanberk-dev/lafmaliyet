@@ -751,7 +751,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
 
   // Kalan içerik (docs/BILDIRIMLER.md › İki dilde gönderim iki kez gitmez): e-postanın bir dili düştüyse kalemler günlüğe
   // yazılmaz ve yeniden gider; öbür dilde almış olana aldıkları çıkarılır, arada gelen yeni haber ona da gider. Aynı gün
-  // yalnız anahtarlı haber gönderir (onay bekleyenler kutusunu o sabah zaten aldı)
+  // yalnız anahtarlı haber gönderir (onay bekleyenler de günün anahtarıyla: o sabah alan yeniden almaz)
   const kalanIcerik = async (g: SendGroup, alinan: ReadonlyMap<string, Alindi>, imza: string): Promise<SendGroup> => {
     const gitmis = new Set(alinan.keys());
     const ayniGun = [...alinan.values()].some((a) => a.gun === today);
