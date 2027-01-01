@@ -59,10 +59,9 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
    ayında önce süren, sonra hatırlatıcının kendi şubesindeki (şubesizse işletme genelindeki), sonra tutarı aynı, sonra ilk
    eklenen gider. Hatırlatıcının gideri bitince yalnız **o bitince ya da sonra başlayan** ve **başka hatırlatıcının olmayan**
    gidere geçilir (devreden kira); yoksa biten gider kalır ve “sabit gider bitti” uyarısı çıkar, çünkü süren öbür kira ayrı
-   bir ödemedir. Tek istisna: hatırlatıcının tutarı süren giderinkiyle aynıysa (1 ₺ içinde) o giderindir. Seçilmeyen gider
-   yayılmayı sürdürür. Hatırlatıcı tutarlıysa kendi tutarı, tutarsızsa giderin
-   KDV dahil tutarı onun günlerine “tahmini” yazılır. “Sabit giderlerden ekle” hatırlatıcıya ilk ödeme ayındaki
-   sürümün tutarını faturadaki KDV'siyle yazar (160.000 ₺ kira → 192.000 ₺; o aydan geçerli zam dahil; listede seçilen
+   bir ödemedir (aşağıda *Eşleşmenin istisnaları ve bilinen sınırı*). Seçilmeyen gider yayılmayı sürdürür. Hatırlatıcı
+   tutarlıysa kendi tutarı, tutarsızsa giderin KDV dahil tutarı onun günlerine “tahmini” yazılır.
+   “Sabit giderlerden ekle” hatırlatıcıya ilk ödeme ayındaki sürümün tutarını faturadaki KDV'siyle yazar (160.000 ₺ kira → 192.000 ₺; o aydan geçerli zam dahil; listede seçilen
    günün ayındaki tutar ve dönem, “%20 KDV dahil”). Böyle açılmış ve tutarı sıradaki ödeme ayının sürümüne eşit
    hatırlatıcı **gideri izler** (`fixedReminderFollows`): Giderler'de sonraki bir aydan zam girilmişse (“Ocak 2027
    itibarıyla değişiyor: hatırlatıcı yeni tutarı izler”) plan zamdan sonraki dönemlerde sürümün tutarını öder (satırda
@@ -90,6 +89,14 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
    **Aylık harcamalar** (her ay girilen kategori; reklam, influencer) adı aynı hatırlatıcıyla aynı şekilde eşleşir:
    hatırlatıcı tutarsızsa harcamanın beklenen tutarını onun gününde taşır, harcama ayrıca yayılmaz. Sabit gideri aylık
    girişe çevrilmiş (dönemi bitmiş) kaleme bağlı tutarsız hatırlatıcı da Aylık harcamalar'daki tutarı taşır.
+
+### Eşleşmenin istisnaları ve bilinen sınırı
+
+İki istisna bilerek kalır:
+
+- Hatırlatıcının tutarı süren giderinkiyle aynıysa (±1 ₺) hatırlatıcı o giderindir, gider öncekinin devamı olmasa da.
+- Aynı gidere, tutarı o giderden yazılmış iki hatırlatıcı varsa ikisi de gideri izler ve plan ikisinin tutarını da sayar
+  (biri fazlaysa Ödemeler'de kapatın).
 
 **Bilinen sınır:** kişiye bağlı hatırlatıcının (maaş, avans) tutarı planın hafta toplamlarında ve “Maaşlar” gibi
 kalemlerinde kalır; planı okuyan araçlar (`odemeler` `nakitPlani: true`, içgörüler) bu toplamları modele verir. Satırın kendi

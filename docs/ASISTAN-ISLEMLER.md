@@ -845,7 +845,8 @@ olmayan hatırlatıcı kişiye bağlı değildir. `hatirlatici_ekle`'nin tutarı
 asistanı ve Claude bağlantısı): satırda `tutar: null` ve `tutarPanelde: true` yazar, tutar dönem toplamlarına girmez. Panel
 asistanının `bekleyen_isler`'inde zilin ödeme satırı "Ayşe maaşı · tutarı panelde" olur ve hatırlatıcının notu düşer;
 `bugun_ozeti`'nde Ödemeler satırının toplamına girmez, satır bunu söyler ("Toplama 1 ödemenin tutarı girmedi (kişiye bağlı;
-panelde)"; `src/lib/kisiye-bagli-tutar.ts`). Zil ve Bugün ekranı değişmez. Bilinen sınır: nakit planının hafta toplamları bu
+panelde)"; `src/lib/kisiye-bagli-tutar.ts`). Sesli asistana kişinin adı da gitmez ([ASISTAN-SES.md](ASISTAN-SES.md) ›
+Kişisel ücret). Zil ve Bugün ekranı değişmez. Bilinen sınır: nakit planının hafta toplamları bu
 tutarları içerir ([NAKIT-PLANI.md](NAKIT-PLANI.md) § Hatırlatıcı eşleşmesi); hatırlatıcının kişinin yazdığı adında geçen tutar da gider.
 
 ### 2.5 Tedarikçi (cari)
