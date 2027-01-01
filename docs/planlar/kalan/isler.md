@@ -45,9 +45,12 @@ Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are
 ### T37 `asistan-sube-kapsami` (PANEL, large, risk high; after T25)
 **Goal.** Administrators limited to branches (`users.branch_scoped`) can use the assistant, voice and MCP for their own branches.
 **Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches (`kume:` token, never `hepsi`); business-wide figures (tax, salaries of others, cash plan, catalogue cost, suppliers) are refused with a sentence. Another branch and an unknown name get the same answer. Until all readers are covered the feature stays closed as today.
-**State (1 January 2027).** Slices 1–4 are written on the branch (feature closed, not merged, no PR). Being moved onto 0.218.0: `assistant-ops/odemeler.ts` conflicts in two places (keep main's
-`hatirlaticininGideri` lines and the branch's `satirGorunur` filter), and the 29 newer cards, the voice tools and the standing permissions (0.212.0–0.218.0) each need a scope row; until a card has one it stays closed.
-Before slice 6 the chat history must be keyed by the scope, so a narrowed person's old figures never reach the model.
+**State (1 January 2027).** Slices 1–4 are on main (#725), feature closed, no version bump: 27 of the 78 written tools can open for a limited administrator (9 cards, 18 readers), 51 stay closed; the card's branch is asked again at open, confirm,
+undo and read; the chat history is keyed by the scope. The findings of two independent security readings are closed, and today's users get byte-identical answers.
+**Before opening.** (1) Open the closed cards one by one: preview, confirm, undo and a difference test for each, and a gate for `src/server/actions/assistant-ops.ts`. (2) Separate gates for voice, MCP, suggestions and standing
+permissions; the voice readers do not narrow their output yet. (3) An administrator demoted to manager keeps the old chat on the device: give managers a scope signature too (empties every manager's chat once).
+(4) Owner: catalogue cost in the waste and stock answers, staff cards (both closed by default). (5) Settings › AsilPOS shows the business-wide count of unsigned requests to a limited administrator; draw Waste and Stock on
+hand as one. (6) A real model, a real browser, a Vercel preview. Known limits: a person named nowhere in the branch ("Berk 5000"), shared records (app orders, unit approvals, catalogue price, Sold out).
 **Slices (planned 31 December), closed until slice 6.**
 1. A mandatory `kapsam` field on every tool, for cards derived from `KAPSAMLI_EYLEMLER`; a table test. No behaviour change.
 2. Core: the scope also comes from the request holder, not only from the cookie; `=== ALL_BRANCHES` lines in the readers learn the cluster token (a cluster must add its branches up, not read the first one).
