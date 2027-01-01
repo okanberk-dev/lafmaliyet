@@ -33,6 +33,8 @@ interface SesliIsOrtami {
 export interface SesliIs {
   /** Ekrandaki durum cümlesi */
   evre: Evre;
+  /** Bu görüşmede sözle onaylanabilecek kart; önceki görüşmenin kartı değil */
+  acik: AcikKart | null;
   /** Görüşme açılırken: yeni iş oturumu. `sube`: istekle giden ekran şubesi */
   ac: (ozet: OturumOzeti, sube: string | undefined) => IsOturumu;
   /** Süren görüşmenin iş oturumu; olay dinleyicileri okur */
@@ -44,11 +46,18 @@ export interface SesliIs {
   nabiz: () => "sessiz" | "etkin" | null;
 }
 
+interface AcikKart {
+  id: string;
+  /** Kart ikinci kez soruyor */
+  ikinci: boolean;
+}
+
 const izi = (k: Kumanda) => [k.state.status, k.state.message ?? "", k.busy, k.ikinci, k.kesinHazir, k.canUndo].join("|");
 
 export function useSesliIs(o: SesliIsOrtami): SesliIs {
   const dil = useDil();
   const [evre, setEvre] = useState<Evre>("hazir");
+  const [acik, setAcik] = useState<AcikKart | null>(null);
   const isRef = useRef<IsOturumu | null>(null);
   const kartlar = useRef(new Map<string, { k: Kumanda; iz: string }>());
   const subeRef = useRef(o.branch);
@@ -79,6 +88,14 @@ export function useSesliIs(o: SesliIsOrtami): SesliIs {
     son.current.subeAyrildi(g.ad);
   }, [o.branch]);
 
+  /** İş oturumunun hâlini ekrana alır */
+  const tazele = useCallback((is: IsOturumu) => {
+    setEvre(is.evre());
+    const id = is.acikKart();
+    const ikinci = id !== null && kartlar.current.get(id)?.k.ikinci === true;
+    setAcik((x) => (id === null ? null : x?.id === id && x.ikinci === ikinci ? x : { id, ikinci }));
+  }, []);
+
   const kumanda = useCallback((id: string, k: Kumanda | null) => {
     if (!k) {
       kartlar.current.delete(id);
@@ -96,8 +113,10 @@ export function useSesliIs(o: SesliIsOrtami): SesliIs {
     const ad = ozet.sube?.ad ?? sesMetin(dil).butunSubeler;
     gorusmeSubesi.current = { id: sube, ad };
     isRef.current?.kapat();
+    setAcik(null);
     const is = isOturumu({
       dil,
+      kanal: ozet.kanal,
       simdi: () => Date.now(),
       bekle: (ms) => new Promise((coz) => window.setTimeout(coz, ms)),
       subeAyni: () => subeRef.current === sube,
@@ -111,7 +130,7 @@ export function useSesliIs(o: SesliIsOrtami): SesliIs {
       metinGoster: (metin) => son.current.metinEkle(metin),
       olcum: (x) => void olcumGonder(ag, x, oturum),
       degisti: () => {
-        if (isRef.current) setEvre(isRef.current.evre());
+        if (isRef.current) tazele(isRef.current);
       },
     });
     isRef.current = is;
@@ -122,10 +141,12 @@ export function useSesliIs(o: SesliIsOrtami): SesliIs {
     isRef.current?.kapat();
     isRef.current = null;
     setEvre("hazir");
+    setAcik(null);
   }, []);
 
   return {
     evre,
+    acik,
     ac,
     simdiki: useCallback(() => isRef.current, []),
     kapat,
@@ -133,8 +154,8 @@ export function useSesliIs(o: SesliIsOrtami): SesliIs {
     nabiz: useCallback(() => {
       const is = isRef.current;
       if (!is) return null;
-      setEvre(is.evre());
+      tazele(is);
       return is.sessizMi() ? "sessiz" : is.canliTut() ? "etkin" : null;
-    }, []),
+    }, [tazele]),
   };
 }

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState, type ChangeEvent, type
 import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ajanaGonder, type AjanaGiden, type AjanBaglantisi } from "@/lib/asistan-ses/ajan-kapisi";
+import { kartaSabit, tekAcilis } from "@/lib/asistan-ses/ekran";
 import { belgeIste, type BelgeKarti, type BelgeOlayi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
 import { istemciAraclari } from "@/lib/asistan-ses/istemci-araclari";
 import { dogrudanAracMi, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI, yoneticisizAraclar } from "@/lib/asistan-ses/op-araclari";
@@ -89,6 +90,14 @@ const isAraci = (ad: string) => dogrudanAracMi(ad) || ad === PANEL_ASISTANI_ARAC
 /** Onay kartının süresinin bitmesine kalan (ms); tarih okunamazsa NaN */
 const kartinKalani = (expiresAt: string) => Date.parse(expiresAt) - Date.now();
 
+/** Listeyi sona ya da son bekleyen kartın düğmelerine kaydırır */
+function kaydir(el: HTMLElement | null, karta: boolean) {
+  if (!el) return;
+  const onay = karta ? [...el.querySelectorAll<HTMLElement>("[data-kart-onay]")].at(-1) : undefined;
+  const ust = onay ? el.scrollTop + onay.getBoundingClientRect().top - el.getBoundingClientRect().top - 8 : Infinity;
+  el.scrollTop = Math.min(ust, el.scrollHeight);
+}
+
 export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: SesliSekme; sheet: boolean; branch?: string; onGezinme?: (yol: string) => void }) {
   const router = useRouter();
   const dil = useDil();
@@ -112,6 +121,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
   const yazilanlar = useRef<string[]>([]);
   /** Sekme çizili mi: görüşme bağlanırken pano kapanırsa açılan görüşme hemen kapatılır */
   const etkin = useRef(true);
+  const [acilis] = useState(tekAcilis);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const id = useId();
@@ -200,15 +210,16 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
     return () => window.clearInterval(t);
   }, [durum, kanal, bitir, nabiz, m]);
 
-  // Yeni satırda sona kaydır; onay bekleyen kartın sorusu ve düğmeleri görünür kalır (tutarlı işin son onayı onlara dokunarak verilir)
-  const { evre } = is;
+  // Yeni satırda sona kaydır; kart son içerikken sorusu ve düğmeleri görünür kalır (tutarlı işin son onayı onlara dokunarak verilir)
   useEffect(() => {
-    const el = listRef.current;
-    if (!el) return;
-    const onay = [...el.querySelectorAll<HTMLElement>("[data-kart-onay]")].at(-1);
-    const ust = onay ? el.scrollTop + onay.getBoundingClientRect().top - el.getBoundingClientRect().top - 8 : Infinity;
-    el.scrollTop = Math.min(ust, el.scrollHeight);
-  }, [satirlar, durum, evre]);
+    kaydir(listRef.current, kartaSabit(satirlar));
+  }, [satirlar, durum]);
+
+  // İkinci soru açılınca düğmeleri görünür; düğmeye basmak, söz ve durum cümlesi kişinin kaydırdığı yeri bozmaz
+  const ikinciSoru = is.acik?.ikinci ? is.acik.id : null;
+  useEffect(() => {
+    if (ikinciSoru) kaydir(listRef.current, true);
+  }, [ikinciSoru]);
 
   /** Ajana gider; gidenin aynısı yankı listesine yazılır */
   const ilet = useCallback(
@@ -395,7 +406,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
     const metin = yazi.trim();
     if (!metin || durum === "baglaniyor") return;
     ekle({ tur: "kisi", metin });
-    if (!gorusmeRef.current && !(await baslat("yazili"))) return;
+    if (!gorusmeRef.current && !(await acilis.calistir(() => baslat("yazili")))) return;
     // Yazılan da kişinin sözüdür; ajana gitmeden deftere girer
     simdiki()?.yaz(metin);
     ilet({ tur: "yazilan", metin });
@@ -410,13 +421,13 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
   };
 
   const yaziyiGonder = () => {
-    if (durum === "baglaniyor") return;
+    // Görüşme açılırken (izin penceresi dahil) yazı kutuda kalır
+    if (durum === "baglaniyor" || acilis.suruyor()) return;
     setInput("");
     void gonder(input);
   };
 
-  const sesliBaslat = async () => {
-    if (durum === "baglaniyor") return;
+  const sesliAc = async () => {
     // Önce mikrofon izni: yoksa oturum istenmez (günlük görüşme hakkı düşmez)
     setHata(null);
     const izin = await mikrofonIzniAl(navigator.mediaDevices, dil);
@@ -424,10 +435,13 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       setHata(izin);
       return;
     }
+    if (!etkin.current) return;
     // Yazılı görüşme açıksa kapanır: sesli görüşme yeni bir oturumdur
     if (gorusmeRef.current) await bitir(m.not.yaziliKapandi);
     await baslat("sesli");
   };
+  /** İzin beklenirken ya da bağlanırken ikinci dokunuş ikinci görüşme açmaz */
+  const sesliBaslat = () => acilis.calistir(sesliAc);
 
   const mikrofon = (acik: boolean) => {
     const g = gorusmeRef.current;
@@ -459,12 +473,11 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
   const sesliAcik = durum === "bagli" && kanal === "sesli";
   const mesgul = durum === "baglaniyor";
   const sonSoru = satirlar.at(-1)?.tur === "asistan" ? satirlar.length - 2 : satirlar.length - 1;
-  const sonIsKarti = satirlar.flatMap((x) => (x.tur === "kart" && x.is ? [x.state.card.id] : [])).at(-1);
 
-  /** Kart beklerken düğmelerin üstündeki cümle: söz yalnız görüşme açıkken ve yalnız son karta bağlıdır */
+  /** Kart beklerken düğmelerin üstündeki cümle: söz yalnız bu görüşmenin açık kartına bağlıdır, önceki görüşmenin kartı ekrandan */
   const kartIpucu = (card: OpCard, ikinci: boolean): string => {
     const t = m.kartIpucu;
-    const sozle = durum === "bagli" && card.id === sonIsKarti && (ikinci ? sesleKesinlesir(card) : sesleOnaylanir(card));
+    const sozle = durum === "bagli" && card.id === is.acik?.id && (ikinci ? sesleKesinlesir(card) : sesleOnaylanir(card));
     if (!sozle) return ikinci ? t.kesinEkran : t.ekran;
     return sesliAcik ? (ikinci ? t.kesinSoyle : t.soyle) : ikinci ? t.kesinYaz : t.yaz;
   };
