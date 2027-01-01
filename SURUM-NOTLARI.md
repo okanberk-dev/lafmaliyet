@@ -10,6 +10,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Asistan bu yöneticiye öbür şubelerin bilgisini ve hiç kimsenin ücretini söylemez. Adı bir çalışanı ya da ücreti çağrıştıran ödemeler yanıtta ve toplamda yer almaz, yanıt bunu yazar. Sesli asistan, fiş fotoğrafı ve hafıza bu hesapta henüz yoktur.
 - Asistan mağaza şubesinde kafenin zayi, mal girişi ve sayım kartını artık açmaz; o ekranın bu şubede kullanılmadığını baştan söyler. Eskiden kart açılıyor, onayda düşüyordu.
 
+## 0.218.3 (2 Ocak 2027)
+
+- Sitede olmayan, yalnız kasada satılan ürünlere kasadaki görsel verildi: L'Affogato Lotus, Kış Çayı, Papatya Çayı, Yasemin Çayı, Yenilebilir Bardak, Cookie Pie, Waffle, L'af Casata, Beypazarı Soda, Damla Soda ve Su (PET). Menüsünü panelden alan kasalarda bir sonraki menü güncellemesinde görünür. Görseli önceden elle verilmiş ya da siteye bağlı ürüne dokunulmaz; hangilerine verildiği İşlem geçmişi'nde yazar, ürün kartında "Kasadaki görsel"den değiştirilir.
+
 ## 0.218.2 (1 Ocak 2027)
 
 - Şube AsilPOS'a geçtiyse ürün ikramı için asistan artık onayda düşecek kartı açmaz; ikramın kasada işaretlendiğini hemen söyler. Zayi ve hammadde ikramı eskisi gibi girilir.
