@@ -8,6 +8,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 - Yalnız kendi şubelerini gören yönetici de panel asistanını kullanır: şubelerinin gün sonunu, satışını, ödemelerini, vardiyasını, zayi ve stokunu sorar; zayi, sayım miktarı, mal girişi, vardiya, kasadan çıkan ve harcamayı onay kartıyla yazdırır. Şubelerinden en az biri kafe olmalıdır.
 - Asistan bu yöneticiye öbür şubelerin bilgisini ve hiç kimsenin ücretini söylemez. Adı bir çalışanı ya da ücreti çağrıştıran ödemeler yanıtta ve toplamda yer almaz, yanıt bunu yazar. Sesli asistan, fiş fotoğrafı ve hafıza bu hesapta henüz yoktur.
+- Asistan mağaza şubesinde kafenin zayi, mal girişi ve sayım kartını artık açmaz; o ekranın bu şubede kullanılmadığını baştan söyler. Eskiden kart açılıyor, onayda düşüyordu.
 
 ## 0.218.2 (1 Ocak 2027)
 
