@@ -60,6 +60,15 @@ export interface Plan<A, B> {
   keys?: string[];
   touches?: string[];
   reads?: string[];
+  /**
+   * Yalnız `hemen` türden işte okunur (sorma-sinifi.ts › kartSinifi; saklanmaz). `adlar`: kişinin sözünde geçmesi gereken adlar,
+   * hepsi (yoksa kartın `subject`'i); `karisan`: aynı türden öteki kayıtların adları; `belirsiz`: ad birden çok kayıtta; `durum`: kaydın şimdiki hâli yeniden
+   * sormayı gerektiriyor (ürünü başkası kapatmış, sayım grubu değişiyor)
+   */
+  adlar?: string[];
+  karisan?: string[];
+  belirsiz?: boolean;
+  durum?: boolean;
 }
 
 export interface OpPreview<N extends OpName, A, B> {

@@ -367,7 +367,12 @@ test("kaynak: plan sohbet ucunda yalnız önizler; onay her adımı tek kartın 
   for (const must of ["PLAN_KAYDI.safeParse(row.input)", "partsOf(r)", "rows.length !== n", "checkPlan("]) assert.ok(stepsOf.includes(must), must);
   // Adım satırı kendi başına tüketilmez, okunmaz, vazgeçilmez, geri alınmaz
   const store = code("src/server/assistant-ops/store.ts");
-  for (const fn of ["consumePlan", "getPlan", "cancelPlan", "claimUndo", "settleStuck", "expirePlan", "finishPlan", "finishUndo"]) {
+  assert.match(store, /const bekleyen = [\s\S]{0,300}?isNull\(s\.assistantOps\.planId\)/);
+  for (const fn of ["consumePlan", "ilkOnayiYaz", "consumeIkinci"]) {
+    const start = store.indexOf(`export async function ${fn}(`);
+    assert.match(store.slice(start, store.indexOf("export ", start + 10)), /\.where\(\s*(and\(\s*)?bekleyen\(id, userId, now\)/, fn);
+  }
+  for (const fn of ["getPlan", "cancelPlan", "claimUndo", "settleStuck", "expirePlan", "finishPlan", "finishUndo"]) {
     const start = store.indexOf(`export async function ${fn}(`);
     const end = store.indexOf("export ", start + 10);
     assert.match(store.slice(start, end), /isNull\(s\.assistantOps\.planId\)/, fn);

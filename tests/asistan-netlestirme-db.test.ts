@@ -29,6 +29,7 @@ import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
@@ -112,7 +113,7 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     await db.execute(sql`DELETE FROM products`);
     await db.execute(sql`DELETE FROM ingredients`);
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     // Uygulamanın hemen ardından, doğrulamadan önce araya girilir
     const { CONTRACTS } = await import("../src/server/assistant-ops/contract");
     for (const run of new Set(OP_NAMES.map((n) => CONTRACTS[n].run as unknown as { apply: (...a: unknown[]) => Promise<unknown> }))) {

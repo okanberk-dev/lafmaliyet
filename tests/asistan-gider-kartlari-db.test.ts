@@ -22,6 +22,7 @@ import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { FIXED_REMINDER_NOTE } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { raceOnRequest } from "./helpers/lock-race";
 
@@ -91,7 +92,7 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
       k.id = u.id;
     }
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
   });
 
   after(async () => {

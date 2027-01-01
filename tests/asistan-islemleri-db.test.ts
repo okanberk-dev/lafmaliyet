@@ -25,6 +25,7 @@ import { addDays, todayTR } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
@@ -109,7 +110,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       users[k].id = u.id;
     }
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
   });
 
   after(async () => {

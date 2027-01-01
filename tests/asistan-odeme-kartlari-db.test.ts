@@ -19,12 +19,14 @@ import postgres from "postgres";
 
 import { QuestionError } from "../src/lib/assistant/ask";
 import { islemeCevir, OP_GRUPLARI, type OpAracAdi, type OpName } from "../src/lib/assistant/op-specs";
-import { lineText, OP_UNDO_MS, type OpCard, type OpOutcome, type OpVerify } from "../src/lib/assistant/ops";
+import { lineText, OP_IKINCI_EN_AZ_MS, OP_UNDO_MS, type OpCard, type OpOutcome, type OpVerify } from "../src/lib/assistant/ops";
+import { tabloSinifi } from "../src/lib/assistant/sorma-sinifi";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -93,7 +95,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await db.insert(s.expenseCategories).values([{ name: "Market", section: "genel" }, { name: "Onarım", section: "genel" }]).onConflictDoNothing();
     market = (await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.name, "Market")))[0].id;
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     reminders = await import("../src/server/actions/reminders");
     invoices = await import("../src/server/actions/invoices");
     alimlar = await import("../src/server/actions/cash-out-invoices");
@@ -596,7 +598,8 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
         assert.deepEqual(await tablolar(), sonra);
         return;
       }
-      assert.equal(Date.parse(out.undoUntil!), Date.parse(NOW) + OP_UNDO_MS);
+      // Geri al süresi işin yapıldığı andan: iki kez sorulan kartta ikinci onaydan
+      assert.equal(Date.parse(out.undoUntil!), Date.parse(NOW) + (tabloSinifi(kart.tool) === "ikiKez" ? OP_IKINCI_EN_AZ_MS : 0) + OP_UNDO_MS);
       const geri = await geriAl(kart);
       assert.equal(geri.status, "undone", geri.message);
       assert.equal(geri.message, v.ileti.tr[1]);
@@ -648,7 +651,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
         await v.kur();
         const { kart } = await yap(ad, v.girdi);
         const once = await tablolar();
-        const gec = await geriAl(kart, { now: new Date(Date.parse(NOW) + OP_UNDO_MS + 1_000) });
+        const gec = await geriAl(kart, { now: new Date(Date.parse(NOW) + OP_IKINCI_EN_AZ_MS + OP_UNDO_MS + 1_000) });
         assert.equal(gec.status, "refused", gec.message);
         assert.deepEqual(await tablolar(), once);
       });

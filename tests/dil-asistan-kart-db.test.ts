@@ -25,6 +25,7 @@ import { businessDate } from "../src/lib/cash-report";
 import { addDays, FIXED_REMINDER_NOTE, todayTR } from "../src/lib/reminders";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -72,7 +73,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     me.id = u.id;
     await db.insert(s.users).values({ email: "personel@ornek.com", name: "Sam Reed", passwordHash: "x", role: "staff", branchId: "tuzla" });
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
 
     const [milk] = await db.insert(s.ingredients).values({ name: "Whole Milk", category: "Süt", packageDesc: "1 L", packagePrice: 1040.5, packageSize: 1000, unit: "ml", countUnit: "LT", countGroup: "SÜT", priceSource: "manual", sortOrder: 1 }).returning();
     await db.insert(s.ingredients).values({ name: "Cocoa", category: "Kuru", packageDesc: "1 kg", packagePrice: 400, packageSize: 1000, unit: "gr", sortOrder: 2 });

@@ -29,6 +29,7 @@ import { moneyLines, signedPara } from "../src/lib/assistant/op-contract";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
 
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { girisYap, KENYA_IZ, KENYA_TUTAR, kur, SIMDI, type Ortam } from "./helpers/para-altin-db";
 import { kararli, kitapDokumu } from "./helpers/para-altin";
 
@@ -86,8 +87,9 @@ const ONCEKI: Record<string, string> = {
 
 /**
  * (e) Tuzla'nın vardiya kartları (part-time farkı ₺ ile), vardiya kartının şube para birimine bakmasından ÖNCEKİ kodla
- * alınmış özetler. Yeniden üretilmez
+ * alınmış özetler. Yeniden üretilmez: haftalık kartın iki kez sorulunca değişen cümlesi eski hâline çevrilip özetlenir
  */
+const oncekiSoz = <T>(r: T): T => JSON.parse(JSON.stringify(r).replaceAll("Onayınız bütün hücreleri birlikte yazar", "Tek Onayla bütün hücreleri birlikte yazar")) as T;
 const VARDIYA_ONCEKI: Record<string, string> = {
   "vardiyaHucre › tuzla": "e3a558ee919d7436c685fbe69d64c106b417608d53c1d992e37dfcedc8844ab8",
   "vardiyaHucre › hepsi": "e3a558ee919d7436c685fbe69d64c106b417608d53c1d992e37dfcedc8844ab8",
@@ -268,7 +270,7 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
 
   test("(b) Nairobi: onay kaydı Nairobi'ye şilinle yazar; işlem geçmişinde ₺ ve TL yok", async () => {
     const plan = await import("../src/server/assistant-ops/plan");
-    const confirm = await import("../src/server/assistant-ops/confirm");
+    const confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     const onayla = async (op: Parameters<typeof plan.planOp>[1], input: Record<string, unknown>) => {
       await girisYap(o, o.users.admin, "nairobi");
       const card = await plan.planOp({ id: yonetici.id, role: "admin" }, op, input, { scope: "nairobi", now: SIMDI });
@@ -410,7 +412,7 @@ describe("yabancı para birimli şubede işlem kartları ve dışa aktarım (PN1
           // Kartın Para etkisi satırı ekranda signedPara ile yazılır: birimsiz satır Türk lirasıyla
           assert.ok(para.every((m) => signedPara(m.delta, m.birim).endsWith(" ₺")), `${ad} › ${k}`);
           assert.ok("paraEtkisi" in r.ozet, `${ad} › ${k}: ${JSON.stringify(r.ozet)}`);
-          simdi[`${ad} › ${k}`] = ozet(r);
+          simdi[`${ad} › ${k}`] = ozet(oncekiSoz(r));
         }
       }
       assert.deepEqual(simdi, pick(VARDIYA_ONCEKI, Object.keys(simdi)));

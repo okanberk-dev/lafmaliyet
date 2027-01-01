@@ -22,6 +22,7 @@ import { ALL_BRANCHES } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import type { DB } from "../src/server/db";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { seedBranches } from "./helpers/subeler";
 
@@ -105,7 +106,7 @@ describe("asistanın stok araçları: veritabanında", { skip: !SERVER_URL && "A
       await db.insert(s.stockLedgerPeriods).values({ branchId, openingCountMonth: "2026-10", startsOn: "2026-11-01", status: "acik", createdBy: "test" });
     }
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     reads = await import("../src/server/assistant-reads");
     tools = await import("../src/server/ai/assistant/stok-tools");
     runner = await import("../src/server/ai/assistant/tool-adapter");

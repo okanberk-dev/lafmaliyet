@@ -5,6 +5,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { adKosulu } from "@/lib/assistant/ad-gecer";
 import { KartReddi } from "@/lib/assistant/ask";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
 import type { OpCardLine } from "@/lib/assistant/ops";
@@ -155,6 +156,7 @@ const cashEstimate: OpPreview<"nakit_tahmin_kalemi", z.output<typeof tahminArgs>
       args: { key: x.key, excluded: input.katilsin ? excluded.filter((k) => k !== x.key) : [...excluded, x.key], katilsin: input.katilsin },
       before: { excluded },
       branch: ALL_BRANCHES,
+      ...adKosulu(ad, plan.view.plan.estimates.map((r) => r.title)),
     };
   },
   stale: async (_args, before, dil = "tr") => (ayniKalemler(await tahminDisi(), before.excluded) ? null : giderKartMetin(dil).nakit.degisti),
@@ -309,6 +311,8 @@ const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<type
       args: { month: input.ay, branchId: sube.id, note },
       before: { note: once },
       branch: sube.id,
+      // Son on iki aydan eski ayda yıl da, panelde seçili olmayan şubede şube de sözde geçmeli
+      adlar: [input.ay > shiftMonth(buAy(ctx), -12) ? ay.replace(/\s*\d{4}$/, "") : ay, ...(sube.id === ctx.scope ? [] : [sube.name])],
     };
   },
   async stale(args, before, dil = "tr") {

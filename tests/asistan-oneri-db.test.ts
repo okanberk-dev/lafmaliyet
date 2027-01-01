@@ -35,6 +35,7 @@ import { businessDate } from "../src/lib/cash-report";
 import { ANA_PARA_BICIMI } from "../src/lib/para";
 import { addDays } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 
@@ -112,7 +113,7 @@ describe("asistanın önerisi: veritabanında", { skip: !SERVER_URL && "ASISTAN_
     oneri = await import("../src/server/asistan-onerisi");
     actions = await import("../src/server/actions/asistan-onerisi");
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     urunler = await import("../src/server/actions/products");
     scope = await import("../src/server/branch-scope");
     loadIcgoruler = (await import("../src/server/data/icgoruler")).loadIcgoruler;

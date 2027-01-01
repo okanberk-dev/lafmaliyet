@@ -25,6 +25,7 @@ import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { payAt } from "../src/lib/staff-pay";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 
@@ -89,7 +90,7 @@ describe("asistanın personel ve reçete kartları: veritabanında", { skip: !SE
     await db.execute(sql`DELETE FROM products`);
     await db.execute(sql`DELETE FROM ingredients`);
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     opTools = await import("../src/server/ai/assistant/op-tools");
     // Bordronun kendisi (Maaşlar ve Bordro ekranlarının hesabı): kartın para etkisi bununla karşılaştırılır
     const { loadModel } = await import("../src/server/data/dataset");

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { createHash, randomBytes } from "node:crypto";
+
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
 import { unstable_rethrow } from "next/navigation";
@@ -10,10 +12,12 @@ import {
   confirmAmountsOf,
   isVerifyState,
   kartDili,
+  OP_IKINCI_EN_AZ_MS,
   OP_UNDO_MS,
   repeatMessage,
   verifiedMessage,
   planStepsOf,
+  type OnayIstegi,
   type OpCard,
   type OpOutcome,
   type OpPlanStepCard,
@@ -27,13 +31,15 @@ import { planDoneMessage, planRunMessage, planShortId, planUndoMessage, planVeri
 import { checkPlan, runPlan, undoPlan, type AppliedStep, type StepRunner } from "@/lib/assistant/plan-steps";
 import { kartMetin } from "@/lib/assistant/kart-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
+import { ikinciSoru, kisiselTutarVar } from "@/lib/assistant/sorma-sinifi";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { runViaAssistant, runViaAssistantPlan } from "@/server/activity-via";
 import { withBranchScope } from "@/server/branch-scope";
 
 import { canUse, CONTRACTS } from "./contract";
-import { cancelPlan, claimUndo, closeSteps, consumePlan, expirePlan, finishPlan, finishUndo, getPlan, getSteps, parseOpId, saveVerify, setStep, settleStuck, type OpRow } from "./store";
+import { onaySinifi } from "./izin-kapisi";
+import { cancelPlan, claimUndo, closeSteps, consumeIkinci, consumePlan, expirePlan, finishPlan, finishUndo, getPlan, getSteps, ilkOnayiYaz, parseOpId, saveVerify, setStep, settleStuck, type OpRow } from "./store";
 import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
 
 /*
@@ -41,15 +47,19 @@ import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
  * (src/server/actions/assistant-ops.ts) oturumu ve rolü alıp buraya verir; burada sıra:
  *
  * 1. Yalnız yönetici.
- * 2. Plan tek koşullu UPDATE ile tüketilir (sahibi bu kullanıcı, durumu bekliyor, süresi geçmemiş). Satır dönmezse
- *    hiçbir şey yapılmaz: başkasının kartı, ikinci dokunuş ve süresi dolan kart hiçbir şey yazmaz.
- * 3. Girdi aracın zod şemasıyla, sunucunun çözdüğü bağımsız değişkenler ve önceki değerler kendi şemalarıyla yeniden
+ * 2. Sorma sınıfı saklı karttan ve tablodan (izin-kapisi.ts › onaySinifi): kendiliğinden gelen çağrı yalnız `hemen` kartı
+ *    uygular, ötekilerde hiçbir aşama yazılmaz. İki kez sorulan işte anahtarsız çağrı her zaman birinci onaydır: yalnız izi
+ *    yazılır, yanıtta ikinci soru ve tek kullanımlık anahtar döner (saklanan yalnız özeti). Yüksek riskli kartın yeniden
+ *    yazılan tutarı ikinci onayda denetlenir.
+ * 3. Plan tek koşullu UPDATE ile tüketilir (sahibi bu kullanıcı, durumu bekliyor, süresi geçmemiş; ikinci onayda anahtarı ve
+ *    süresi de). Satır dönmezse hiçbir şey yapılmaz: başkasının kartı, ikinci dokunuş ve süresi dolan kart hiçbir şey yazmaz.
+ * 4. Girdi aracın zod şemasıyla, sunucunun çözdüğü bağımsız değişkenler ve önceki değerler kendi şemalarıyla yeniden
  *    ayrıştırılır (veritabanındaki ham değer eyleme gitmez).
- * 4. Bayatlık: önizlemede okunan değer yeniden okunur; farklıysa iş yapılmaz ("değer değişti, yeniden bakın").
- * 5. Asıl eylem planın şubesiyle (withBranchScope) ve "asistan aracılığıyla" bağlamında (runViaAssistant) çağrılır;
+ * 5. Bayatlık: önizlemede okunan değer yeniden okunur; farklıysa iş yapılmaz ("değer değişti, yeniden bakın").
+ * 6. Asıl eylem planın şubesiyle (withBranchScope) ve "asistan aracılığıyla" bağlamında (runViaAssistant) çağrılır;
  *    eylemin kendi yetki ve iş kuralları da çalışır. `ok: false` → failed; beklenmeyen hata → unknown (yazım olmuş
  *    olabilir, aynı plan yeniden onaylanamaz).
- * 6. Doğrulama (AS1-3): plan "done" yazıldıktan sonra yazılan kodla yeniden okunur (verify.ts), sonuç `result.verify`'a
+ * 7. Doğrulama (AS1-3): plan "done" yazıldıktan sonra yazılan kodla yeniden okunur (verify.ts), sonuç `result.verify`'a
  *    eklenir. Tutmazsa ya da okunamazsa kart bunu söyler; iş yine yapılmıştır, plan "failed" olmaz. "done" yazılırken
  *    doğrulama "okunamadı, sürüyor" ile başlar: yarıda kesilen ya da yazılamayan doğrulama "yapıldı" gibi görünmez.
  *
@@ -161,33 +171,63 @@ function already(row: OpRow, ikinci: boolean, now: Date, dil: Dil): OpOutcome {
 /** Planın şubesiyle (şubesiz işte isteğin seçimi) */
 const scoped = <T>(row: OpRow, fn: () => Promise<T>) => (row.branch ? withBranchScope(row.branch, fn) : fn());
 
+/** Planın saklı kartı: sorma sınıfı, ikinci sorunun metni ve tutarlar buradan okunur, tarayıcının gönderdiği karttan değil */
+const sakliKart = (row: OpRow): Partial<OpCard> => ((row.preview ?? {}) as { card?: Partial<OpCard> }).card ?? {};
+
 /**
- * Çift onay (docs/planlar/asistan-2.md § 4.7; AS1-5): yüksek riskli kartta (tek kart ya da planın bir adımı) kullanıcının
- * Onayla'dan sonra yeniden yazdığı tutarlar kartınkiyle kuruşu kuruşuna aynı olmalı; değilse reddin metni (plan tüketilmez,
- * kart yeniden denenebilir). Tutarları sunucu saklı karttan okur: tarayıcının gönderdiği kart değil. Yüksek riskli olup
- * tutarı olmayan (çift onaydan önce açılmış) kart reddedilir. Kart beklemiyorsa (süresi doldu, işlendi) null: tüketim kendi
- * yanıtını verir
+ * Yüksek riskli kartın (tek kart ya da planın bir adımı) yeniden yazılan tutarı (docs/planlar/asistan-2.md § 4.7; AS1-5):
+ * kartınkiyle kuruşu kuruşuna aynı olmalı; değilse reddin metni (plan tüketilmez, kart yeniden denenebilir). Yalnız ikinci
+ * onayda denetlenir; tutarı olmayan (çift onaydan önce açılmış) yüksek riskli kart ise birincide de reddedilir
  */
-async function retypeRefusal(id: string, userId: number, typed: readonly unknown[], now: Date, dil: Dil): Promise<string | null> {
-  const row = await getPlan(id, userId);
-  if (!row || row.status !== "pending" || row.expiresAt <= now) return null;
-  const card: Pick<OpCard, "confirmAmounts" | "steps" | "dil"> = ((row.preview ?? {}) as { card?: Pick<OpCard, "confirmAmounts" | "steps" | "dil"> }).card ?? {};
+function retypeRefusal(row: OpRow, typed: readonly unknown[] | null, dil: Dil): string | null {
+  const card = sakliKart(row);
   const amounts = confirmAmountsOf(card);
   const tools = row.tool === PLAN_TOOL ? planStepsOf(card).map((st) => st.tool) : [row.tool];
   const high = tools.some((t) => isOpName(t) && OP_META[t].risk === "yuksek");
   if (!amounts.length) return high ? soz(dil).eskiKart : null;
-  return amounts.every((a, i) => typedAmountMatches(typed[i], a.amount, kartDili(card))) ? null : soz(dil).tutarFarkli;
+  return !typed || amounts.every((a, i) => typedAmountMatches(typed[i], a.amount, kartDili(card))) ? null : soz(dil).tutarFarkli;
 }
 
-/** `typed`: yüksek riskli kartta kullanıcının yeniden yazdığı tutarlar, kartın sırasıyla (öteki kartlarda boş) */
-export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), typed: readonly unknown[] = [], dil: Dil = "tr"): Promise<OpOutcome> {
+const ozetOf = (anahtar: string) => createHash("sha256").update(anahtar).digest("base64url");
+
+/** Bekleyen planın sorma aşaması: tüketilen satır, hiçbir şey yazılmadan dönülecek yanıt ya da null (tüketilemedi) */
+async function sor(row: OpRow, typed: readonly unknown[], now: Date, dil: Dil, istek: OnayIstegi): Promise<{ row: OpRow | null } | { yanit: OpOutcome }> {
+  const m = soz(dil);
+  const sinif = onaySinifi(row);
+  const iz = { saat: now.getTime(), kanal: istek.kanal ?? "ekran" };
+  if (sinif === "hic") return { yanit: refused(m.hicYapilmaz) };
+  if ((istek.niyet ?? "onay") !== "onay") return sinif === "hemen" ? { row: await consumePlan(row.id, row.userId, now, { kendiliginden: iz }) } : { yanit: { ...refused(m.sorulmali), sorulmali: true } };
+  if (sinif !== "ikiKez") return { row: await consumePlan(row.id, row.userId, now, { onay: iz }) };
+  const no = retypeRefusal(row, istek.anahtar ? typed : null, dil);
+  if (no) return { yanit: refused(no) };
+  if (istek.anahtar) return { row: await consumeIkinci(row.id, row.userId, now, ozetOf(istek.anahtar), iz) };
+  const anahtar = randomBytes(24).toString("base64url");
+  if (!(await ilkOnayiYaz(row.id, row.userId, now, { ...iz, ozet: ozetOf(anahtar) }))) return { row: null };
+  const card = { title: "", ...sakliKart(row) };
+  const soru = ikinciSoru(card, dil);
+  return { yanit: { ...refused(m.ilkOnay(soru)), ikinci: { anahtar, soru, ...(kisiselTutarVar(row.tool, card) ? { kisisel: true as const } : {}) } } };
+}
+
+/** İkinci onay planı tüketemedi ama plan hâlâ bekliyor: yalnız erken gelmişse anahtar geçerlidir, yoksa baştan sorulur */
+function ikinciTutmadi(row: OpRow, anahtar: string, now: Date, dil: Dil): OpOutcome {
+  const onay = ((row.result ?? {}) as { onay?: { saat?: unknown; ozet?: unknown } }).onay;
+  const erken = onay?.ozet === ozetOf(anahtar) && typeof onay.saat === "number" && now.getTime() - onay.saat < OP_IKINCI_EN_AZ_MS;
+  return erken ? refused(soz(dil).erken) : { ...refused(soz(dil).bastan), bastan: true };
+}
+
+/**
+ * Kartın onayı. `typed`: yüksek riskli kartta ikinci onaydan önce yeniden yazılan tutarlar, kartın sırasıyla (öteki kartlarda
+ * boş). `istek`: niyet, ikinci onayın anahtarı ve kanal; verilmezse kişinin dokunuşu, birinci aşama
+ */
+export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = new Date(), typed: readonly unknown[] = [], dil: Dil = "tr", istek: OnayIstegi = {}): Promise<OpOutcome> {
   const m = soz(dil);
   if (!mayUse(me)) return refused(m.yalnizYonetici);
   const id = parseOpId(rawId);
   if (!id) return refused(m.bulunamadi);
-  const retype = await retypeRefusal(id, me.id, typed, now, dil);
-  if (retype) return refused(retype);
-  const row = await consumePlan(id, me.id, now);
+  const plan = await getPlan(id, me.id);
+  const asama = plan?.status === "pending" && plan.expiresAt > now ? await sor(plan, typed, now, dil, istek) : { row: null };
+  if ("yanit" in asama) return asama.yanit;
+  const { row } = asama;
   if (!row) {
     const existing = await getPlan(id, me.id);
     if (!existing) return refused(m.bulunamadi);
@@ -196,6 +236,7 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
       if (existing.tool === PLAN_TOOL) await closeSteps(id, "expired");
       return { status: "expired", message: m.suresiDoldu, undoUntil: null };
     }
+    if (existing.status === "pending" && istek.anahtar) return ikinciTutmadi(existing, istek.anahtar, now, dil);
     return withSteps(existing, already(existing, true, now, dil), now);
   }
   if (row.tool === PLAN_TOOL) return confirmSteps(me, row, now, dil);

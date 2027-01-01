@@ -4,7 +4,8 @@
  * gerçeği src/server/ai/assistant/tools.ts → src/server/assistant-ops/plan.ts; docs/ASISTAN-ISLEMLER.md).
  *
  * İşlem aracı HİÇBİR ŞEY YAZMAZ ve hiçbir eylem çağırmaz: sunucu önizler, planı saklar ve onay kartını sohbete koyar
- * (`emitCard`); Claude'a "kart gösterildi, kullanıcı onaylamadıkça hiçbir şey değişmez" döner. Belirsizlikte kart yerine
+ * (`emitCard`); Claude'a kartın gösterildiği ve nasıl onaylanacağı döner (sorma-sinifi.ts): `hemen` kartı kullanıcının tarayıcısı
+ * uygular, ötekiler onay bekler; model hiçbirine onay veremez. Belirsizlikte kart yerine
  * seçenekli soru çıkar (`emitQuestion`; QuestionError): metni Claude'a, seçenekleri ekrana gider. Bir yanıtta en çok bir
  * kart açılır (toplu işlem yok). `islem_rehberi` asistanın yapmadığı işlerde ekranı ve adımları verir.
  */
@@ -39,6 +40,8 @@ export interface OpToolContext extends ToolContext {
   emitQuestion?: (question: Question) => void;
   turns?: readonly AssistantTurn[];
   cards?: { count: number };
+  /** Bu yanıtta ya da geçmişinde dış metin okundu mu (dis-metin.ts); döngü işaretler, uç kurar. Yoksa okunmuş sayılır */
+  disMetin?: { okundu: boolean };
 }
 
 /** Bir yanıtta en çok bu kadar onay kartı (toplu işlem yok: her işlem ayrı onay) */
@@ -54,8 +57,16 @@ export interface OpToolDeps {
   planSteps?(input: unknown, ctx: OpToolContext): Promise<OpCard>;
 }
 
+/** Kartın nasıl onaylanacağı; hepsinde bu satır yazılırken hiçbir şey değişmemiştir */
+const durumu = (card: Pick<OpCard, "sinif">): string =>
+  card.sinif === "hemen"
+    ? "kart kullanıcının ekranında kendiliğinden uygulanıyor; sonucu burada bilinmiyor, kart yazar"
+    : card.sinif === "ikiKez"
+      ? "iki onay bekliyor (Onayla, sonra Kesin yap); henüz hiçbir şey değişmedi"
+      : "onay bekliyor; henüz hiçbir şey değişmedi";
+
 /**
- * Claude'a dönen kart özeti: yalnız durum verisi (işlem yapılmadı, kullanıcı onaylayacak). Ne söyleneceği araç
+ * Claude'a dönen kart özeti: yalnız durum verisi (kart nasıl onaylanacak, sonucu kart yazar). Ne söyleneceği araç
  * çıktısında değil, sistem isteminde ve aracın açıklamasında (OP_TAIL): araç çıktısı veridir, talimat taşımaz.
  */
 export function cardResult(card: OpCard): Record<string, unknown> {
@@ -63,7 +74,7 @@ export function cardResult(card: OpCard): Record<string, unknown> {
   if (steps.length) return planCardResult(card, steps);
   return {
     kart: "gösterildi",
-    durum: "onay bekliyor; henüz hiçbir şey değişmedi",
+    durum: durumu(card),
     ozet: card.title,
     ...cardBits(card, kartDili(card)),
     sube: card.branch,
@@ -91,7 +102,7 @@ function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">, dil: Dil): Rec
 function planCardResult(card: OpCard, steps: readonly OpPlanStepCard[]): Record<string, unknown> {
   return {
     kart: "gösterildi",
-    durum: "onay bekliyor; henüz hiçbir şey değişmedi",
+    durum: durumu(card),
     ozet: card.title,
     adimlar: steps.map((st, i) => ({ adim: i + 1, islem: st.tool, ozet: st.title, ...cardBits(st, kartDili(card)), sube: st.branch })),
     geriAlma: card.undo,

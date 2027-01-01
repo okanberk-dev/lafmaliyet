@@ -62,10 +62,10 @@ test("ürün eşleştirme istemi: kafede bayt bayt aynı, mağazada kafenin adı
 
 test("asistanın istemi: kafede ve işletme genelinde bayt bayt aynı, mağaza müdüründe kafenin adı ve adresi yok", () => {
   const eski: Record<string, string> = {
-    "admin.tr": "c307e85d52a99e113bdb1a3a917afa19cadfc1668153a38a943813ff147d4eea",
-    "admin.en": "41b522d91be80e806e7a069371e0f9266c561bd437c73c75ea6057f62ca85899",
-    "manager.tr": "baa87abd09c09587a944429b66ceee959da913c642edb5b147a1c66ac89df541",
-    "manager.en": "d7588eb4998ffb3ad879205cecffb14e735fd75487cec08bdebfb0333d5776e4",
+    "admin.tr": "6c939d0d12ec58d6d685abbd5f263df33870ceeaadf53228471fba082ea82bca",
+    "admin.en": "74a1bc25179385bca84630dd368907fc6d79c61ab254215a4208a60bfcb129be",
+    "manager.tr": "f21a37a371ed0d203266b7efd9ded71a3e47a6a9a52afcf0940bc7f9cedfb4c4",
+    "manager.en": "123f467c52521b5cac75ae550b29bf3dac11a44a641741664227eedc9770b179",
   };
   for (const rol of ["admin", "manager"] as const)
     for (const dil of ["tr", "en"] as Dil[]) {

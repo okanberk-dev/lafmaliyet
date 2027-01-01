@@ -28,6 +28,7 @@ import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays, todayTR } from "../src/lib/reminders";
 import { weekStart } from "../src/lib/vardiya";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
@@ -86,7 +87,7 @@ describe("asistanın çok adımlı planı: veritabanında", { skip: !SERVER_URL 
       users[k].id = u.id;
     }
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     apply = await import("../src/server/assistant-ops/apply");
   });
 

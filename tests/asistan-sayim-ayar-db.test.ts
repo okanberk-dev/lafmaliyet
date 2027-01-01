@@ -22,6 +22,7 @@ import type { OpName } from "../src/lib/assistant/op-specs";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 
 const SERVER_URL = process.env.ASISTAN_TEST_DATABASE_URL;
@@ -83,7 +84,7 @@ describe("asistanın sayım, ay bazlı ayar ve müdür kartları: veritabanında
     await db.execute(sql`DELETE FROM products`);
     await db.execute(sql`DELETE FROM ingredients`);
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     opTools = await import("../src/server/ai/assistant/op-tools");
     // Gelir-gider'in kârı: motorun kendisi, işletme geneli ("Tümü")
     const { loadModel } = await import("../src/server/data/dataset");

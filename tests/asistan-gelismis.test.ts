@@ -332,14 +332,14 @@ test("derin analiz: uçtan high gider, sınıra 2 sayılır (kalan hak −2); ha
   assert.deepEqual(d.calls[0].output_config, { effort: "high" });
   assert.equal(d.calls[0].max_tokens, ASSISTANT_DEEP.maxTokens);
   assert.deepEqual(d.started, [[7, { deep: true }]]);
-  assert.deepEqual(ev[ev.length - 1], { type: "done", reason: "end", left: ASSISTANT_DAILY_CAP - 10 - ASSISTANT_DEEP_WEIGHT });
+  assert.deepEqual(ev[ev.length - 1], { type: "done", reason: "end", left: ASSISTANT_DAILY_CAP - 10 - ASSISTANT_DEEP_WEIGHT, temiz: true });
   assert.equal(ASSISTANT_DEEP_WEIGHT, 2);
   // Olağan soru: medium, 1 sayılır
   const n = deps({ statusValue: { state: "on", usedToday: 10, cap: ASSISTANT_DAILY_CAP } });
   const ne = await events(await handleAssistantPost(post({ message: "x" }), n.d));
   assert.deepEqual(n.calls[0].output_config, { effort: "medium" });
   assert.deepEqual(n.started, [[7, { deep: false }]]);
-  assert.deepEqual(ne[ne.length - 1], { type: "done", reason: "end", left: ASSISTANT_DAILY_CAP - 11 });
+  assert.deepEqual(ne[ne.length - 1], { type: "done", reason: "end", left: ASSISTANT_DAILY_CAP - 11, temiz: true });
   // Tek hak kaldı: derin analiz reddedilir (kapı açık kalır), olağan soru gider
   const one = deps({ statusValue: { state: "on", usedToday: ASSISTANT_DAILY_CAP - 1, cap: ASSISTANT_DAILY_CAP } });
   const r = await handleAssistantPost(post({ message: "x", deep: true }), one.d);
