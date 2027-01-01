@@ -34,7 +34,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
   async function tablolar() {
     return {
       listeAni: (await db().select().from(s.checklistTemplates).orderBy(s.checklistTemplates.id)).map((t) => [t.activeFrom, t.inactiveFrom, t.staffSince].map((v) => v?.toISOString() ?? null)),
-      yanitSahibi: (await db().select().from(s.checklistAnswers).orderBy(s.checklistAnswers.itemId)).map((a) => [a.answeredByName, a.answeredAt.toISOString(), a.history]),
+      yanitSahibi: (await db().select().from(s.checklistAnswers).orderBy(s.checklistAnswers.itemId)).map((a) => [a.answeredBy, a.answeredByName, a.answeredAt.toISOString(), a.history]),
       liste: (await db().select().from(s.checklistTemplates).orderBy(s.checklistTemplates.id)).map((t) => [t.name, t.description, t.branchId, t.opensAt, t.dueAt, t.weekdays.join(""), t.staffAllowed, t.active]),
       madde: (await db().select().from(s.checklistItems).orderBy(s.checklistItems.templateId, s.checklistItems.sortOrder, s.checklistItems.id)).map((i) => [i.id, i.label, i.type, i.section, i.hint, i.required, i.unit, i.min, i.max, i.active]),
       yanit: (await db().select().from(s.checklistAnswers).orderBy(s.checklistAnswers.itemId)).map((a) => [a.itemId, a.status, a.value, a.textValue, a.note]),
@@ -66,15 +66,16 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
   const listeYaz = (set: Partial<typeof s.checklistTemplates.$inferInsert>) => () => db().update(s.checklistTemplates).set(set).where(eq(s.checklistTemplates.id, 1));
   const maddeYaz = (set: Partial<typeof s.checklistItems.$inferInsert>, id = 1) => () => db().update(s.checklistItems).set(set).where(eq(s.checklistItems.id, id));
   const listeSil = () => db().delete(s.checklistTemplates);
-  /** Bugünün kaydı açılmış, süt dolabı 3 °C yazılmış */
-  const yanitli = async () => {
+  /** Bugünün (ya da `gun`ün) kaydı açılmış, süt dolabı 3 °C yazılmış */
+  const yanitliGun = async (gun: string) => {
     const t = await liste();
     const items = (await db().select().from(s.checklistItems).orderBy(s.checklistItems.sortOrder))
       .filter((i) => i.active)
       .map(({ id, label, type, section, hint, required, unit, min, max }): ChecklistItemSnap => ({ id, label, type, section, hint, required, unit, min, max }));
-    const [run] = await db().insert(s.checklistRuns).values({ templateId: t.id, date: GUN, branchId: "tuzla", name: t.name, opensAt: "08:00", dueAt: "11:00", items }).returning();
-    await db().insert(s.checklistAnswers).values({ runId: run.id, itemId: 1, value: 3, answeredByName: "Ayşe", answeredAt: an("09:00") });
+    const [run] = await db().insert(s.checklistRuns).values({ templateId: t.id, date: gun, branchId: "tuzla", name: t.name, opensAt: "08:00", dueAt: "11:00", items }).returning();
+    await db().insert(s.checklistAnswers).values({ runId: run.id, itemId: 1, value: 3, answeredBy: x.ayse.id, answeredByName: x.ayse.name, answeredAt: an("09:00") });
   };
+  const yanitli = () => yanitliGun(GUN);
   const yanitYaz = (set: Partial<typeof s.checklistAnswers.$inferInsert>) => () => db().update(s.checklistAnswers).set(set).where(eq(s.checklistAnswers.itemId, 1));
   const yanitSil = () => db().delete(s.checklistAnswers);
 
@@ -334,6 +335,67 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     await x.acilmaz(Y, { madde: "zemin", liste: "ortak", durum: "tamam" }, { kapsam: "nairobi" });
   });
 
+  /** 19 Aralık 2026'nın saati (tezgâhın saati 18 Aralık 12.00) */
+  const ertesiSabah = (saat: number, dakika: number) => x.saat(((12 + saat) * 60 + dakika) * 60_000);
+
+  test("yanıt: 05.00–05.30 arasında dünün yarım kalan listesine yazılır, kart günü söyler; 05.30'dan sonra ve dünkü bitmişse bugüne", async () => {
+    const gunleri = async () => (await db().select().from(s.checklistRuns).orderBy(s.checklistRuns.date)).map((r) => r.date);
+    await yanitli();
+    ertesiSabah(5, 10);
+    const kart = await x.ac(Y, { madde: "zemin", durum: "tamam" });
+    assert.match(kart.day ?? "", /18 Aralık/);
+    assert.match(kart.warnings.join(" "), /Dünün yarım kalan listesi/);
+    assert.match((await x.ac(Y, { madde: "zemin", durum: "tamam" }, { dil: "en" })).warnings.join(" "), /yesterday/i);
+    assert.equal((await x.onayla(kart)).status, "done");
+    assert.deepEqual([await gunleri(), (await tablolar()).yanit.map((a) => a[0])], [[GUN], [1, 3]]);
+    assert.equal((await x.geriAl(kart)).status, "undone");
+    assert.deepEqual((await tablolar()).yanit.map((a) => a[0]), [1]);
+    // Kart açıkken 05.30 geçerse dünün listesi kapanır
+    const gec = await x.ac(Y, { madde: "zemin", durum: "tamam" });
+    ertesiSabah(5, 31);
+    assert.notEqual((await x.onayla(gec)).status, "done");
+    assert.deepEqual((await tablolar()).yanit.map((a) => a[0]), [1]);
+    const bugun = await x.ac(Y, { madde: "zemin", durum: "tamam" });
+    assert.match(bugun.day ?? "", /19 Aralık/);
+    assert.doesNotMatch(bugun.warnings.join(" "), /Dünün/);
+    // Bugünün kaydı açıldıysa ya da dünkü hiç başlamadıysa bugün
+    await x.onayla(bugun);
+    ertesiSabah(5, 10);
+    assert.match((await x.ac(Y, { madde: "meyve", deger: 3 })).day ?? "", /19 Aralık/);
+    await x.temizle();
+    await acilis();
+    assert.match((await x.ac(Y, { madde: "zemin", durum: "tamam" })).day ?? "", /19 Aralık/);
+    // Bugün günü olmayan listenin dünkü kaydı da ekrandaki gibi bitirilir
+    await x.temizle();
+    await yanitli();
+    await listeYaz({ weekdays: [5] })();
+    assert.match((await x.ac(Y, { madde: "zemin", durum: "tamam" })).day ?? "", /18 Aralık/);
+  });
+
+  test("yanıt: ölçüm kartta yuvarlanmaz", async () => {
+    await acilis();
+    await maddeYaz({ max: 5.004 }, 2)();
+    const { kart, out } = await x.yap(Y, { madde: "süt dolabı", deger: 5.004, aciklama: "Kapı açıktı" });
+    assert.deepEqual([kart.title, x.satirlari(kart).at(-2)], ["Açılış · Süt dolabı: 5,004 °C (aralık dışı)", "Yanıt: Yanıtlanmamış → 5,004 °C (aralık dışı)"]);
+    assert.doesNotMatch(out.message, /\b5 °C/);
+    assert.match((await x.acilmaz(Y, { madde: "meyve", deger: 6 })).message, /1–5,004 °C/);
+    const madde = await x.ac("kontrol_listesi_islemi", { is: "madde", liste: "açılış", madde: "meyve", enCok: 5.125 });
+    assert.deepEqual(x.satirlari(madde).slice(-1), ["Olması gereken: 1–5,004 °C → 1–5,125 °C"]);
+  });
+
+  test("yanıt: Geri al önceki yanıtı sahibinin kimliğiyle döndürür; hesap silindiyse adı kalır", async () => {
+    await yanitli();
+    const { kart } = await x.yap(Y, { madde: "süt dolabı", deger: 4 });
+    assert.equal((await x.geriAl(kart)).status, "undone");
+    assert.deepEqual((await db().select().from(s.checklistAnswers)).map((a) => [a.answeredBy, a.answeredByName]), [[x.ayse.id, "Ayşe"]]);
+    const [u] = await db().insert(s.users).values({ email: "gecici@test.local", name: "Deniz Geçici", passwordHash: "x", role: "staff" }).returning({ id: s.users.id });
+    await yanitYaz({ answeredBy: u.id, answeredByName: "Deniz Geçici" })();
+    const { kart: k2 } = await x.yap(Y, { madde: "süt dolabı", deger: 4 });
+    await db().delete(s.users).where(eq(s.users.id, u.id));
+    assert.equal((await x.geriAl(k2)).status, "undone");
+    assert.deepEqual((await db().select().from(s.checklistAnswers)).map((a) => [a.value, a.answeredBy, a.answeredByName]), [[3, null, "Deniz Geçici"]]);
+  });
+
   test("yanıt: bir planda aynı listenin iki maddesi olmaz ('Hepsini Tamam yap' yok)", () => {
     const a = { templateId: 1, day: GUN, branchId: "tuzla", label: "x", op: "ok", value: null, text: null };
     assert.deepEqual(stepKeys(Y, { ...a, itemId: 1 }), stepKeys(Y, { ...a, itemId: 2 }));
@@ -362,6 +424,33 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     const { message } = await x.acilmaz("hatirlaticim_islemi", { is: "tamamla", hatirlatici: "ali" });
     assert.doesNotMatch(message, /Ali'nin/);
     await x.acilmaz("kontrol_listesi_islemi", { is: "etkinlik", liste: "açılış", etkin: false });
+  });
+
+  test("müdür: yalnız yöneticinin doldurduğu liste yok sayılır: kartta, sorunun seçeneklerinde ve iletide adı, maddesi, yanıtı geçmez", async () => {
+    await yanitli();
+    await listeYaz({ staffAllowed: false })();
+    await liste({ name: "Kapanış" }, [{ label: "Işıklar kapandı" }, { label: "Zemin silindi" }]);
+    x.t.me = x.mert;
+    const gizli = /Açılış|Süt dolabı|Meyve|Vitrin|Devir|3 °C|1–5/;
+    for (const girdi of [
+      { madde: "süt dolabı", deger: 3 },
+      { madde: "süt dolabı", deger: 9 },
+      { madde: "süt dolabı", liste: "açılış", deger: 4 },
+      { madde: "dolabı", deger: 4 },
+      { madde: "olmayan", durum: "tamam" },
+      { madde: "olmayan", liste: "kapanış", durum: "tamam" },
+    ]) {
+      const { message, secenek } = await x.acilmaz(Y, girdi);
+      // Sorulan sözün kendisi iletide yinelenir, ötesi yok
+      const geri = message.replace(/“[^”]*”/g, "");
+      assert.doesNotMatch(geri, gizli, JSON.stringify(girdi));
+      assert.equal(secenek, null, JSON.stringify(girdi));
+    }
+    // Aynı ad iki listede: müdüre sorulmaz, gördüğü tek listeye yazılır
+    const kart = await x.ac(Y, { madde: "zemin", durum: "tamam" });
+    assert.deepEqual(x.satirlari(kart).slice(1, 3), ["Liste: Kapanış", "Madde: Zemin silindi"]);
+    x.t.me = x.ali;
+    assert.equal((await x.acilmaz(Y, { madde: "zemin", durum: "tamam" })).secenek?.length, 2);
   });
 
   // ------------------------------------------------ listeler ve maddeler
@@ -477,6 +566,53 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     assert.equal((await tablolar()).seans[0][3], 15);
   });
 
+  test("karaoke: bitirilen oturumun yerine başkası başladıysa ne Geri al ne ekranın Geri aç'ı ikinci oturumu sürdürür", async () => {
+    const { reopenKaraokeSession } = await import("../src/server/actions/karaoke");
+    await seans("11:00", "13:00")();
+    const { kart } = await x.yap(K, { is: "bitir" });
+    x.saat(60_000);
+    const { kart: yeni } = await x.yap(K, { is: "baslat", sure: 60 });
+    const once = await tablolar();
+    const g = await x.geriAl(kart);
+    assert.notEqual(g.status, "undone");
+    assert.match(g.message, /başka bir oturum sürüyor/);
+    const ekran = await reopenKaraokeSession(1);
+    assert.match(String(!ekran.ok && ekran.error), /başka bir oturum sürüyor/);
+    assert.deepEqual(await tablolar(), once);
+    // Oda boşalınca açılır
+    assert.equal((await x.geriAl(yeni)).status, "undone");
+    assert.equal((await reopenKaraokeSession(1)).ok, true);
+    assert.deepEqual((await tablolar()).seans.filter((k) => k[4] === null).length, 1);
+    // İkisi aynı anda: geri açma ile yeni sayaç sıraya girer
+    await x.temizle();
+    x.saat();
+    await seans("11:00", "13:00")();
+    const { kart: k3 } = await x.yap(K, { is: "bitir" });
+    const sayac = await x.ac(K, { is: "baslat", sure: 60 });
+    await Promise.all([x.geriAl(k3), x.onayla(sayac)]);
+    assert.equal((await tablolar()).seans.filter((k) => k[4] === null).length, 1);
+  });
+
+  test("karaoke: süresi dolmuş oturumun yeni bitişi de geçmişte kalıyorsa kart söyler", async () => {
+    await seans("10:00", "11:00")();
+    const kart = await x.ac(K, { is: "uzat", sure: 15 });
+    assert.deepEqual(x.satirlari(kart).at(-1), "Bitiş: 11:00 → 11:15");
+    assert.match(kart.warnings.join(" "), /11:15 de geçti/);
+    assert.match((await x.ac(K, { is: "uzat", sure: 15 }, { dil: "en" })).warnings.join(" "), /11:15 has passed too/);
+    assert.doesNotMatch((await x.ac(K, { is: "uzat", sure: 90 })).warnings.join(" "), /geçti/);
+  });
+
+  test("karaoke: işlem geçmişine misafirin adı yazılmaz (bitirme ve geri açma, uzatma gibi oturumun numarasıyla)", async () => {
+    await seans("11:00", "13:00", { customerName: "Deniz 0500 000 00 00" })();
+    const { kart } = await x.yap(K, { is: "bitir" });
+    assert.equal((await x.geriAl(kart)).status, "undone");
+    assert.deepEqual(
+      (await x.gecmis()).filter((g) => /^Karaoke oturumu/.test(g.action)).map((g) => g.detail),
+      ["Oturum #1 · 18 Ara 11:00–13:00 · bitirildi 12:00 (1 saat erken)", "Oturum #1 · 18 Ara 11:00–13:00 · Ali Yönetici bitirmişti (12:00)"],
+    );
+    assert.doesNotMatch(JSON.stringify(await x.gecmis()), /Deniz|0500/);
+  });
+
   // ------------------------------------------------ kişisel hatırlatıcı
 
   const H = "hatirlaticim_islemi";
@@ -511,6 +647,13 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     x.saat();
     await db().insert(s.userReminders).values(Array.from({ length: 200 }, (_, k) => ({ userId: x.ali.id, title: `İş ${k}`, dueDate: GUN, anchorDate: GUN })));
     assert.match((await x.acilmaz(H, g)).message, /200/);
+  });
+
+  test("aynı başlıkla iki ayrı güne hatırlatıcı bir planda ayrı kayıttır; aynı gün iki kez olmaz", () => {
+    const a = { id: null, userId: 1, title: "Bardak siparişi", note: null, dueDate: "2026-12-21", dueTime: null, repeat: "none", sound: "tek" };
+    assert.notDeepEqual(stepKeys("hatirlaticim_kaydet", a), stepKeys("hatirlaticim_kaydet", { ...a, dueDate: "2026-12-28" }));
+    assert.deepEqual(stepKeys("hatirlaticim_kaydet", a), stepKeys("hatirlaticim_kaydet", { ...a, title: "bardak siparişi", note: "x" }));
+    assert.deepEqual(stepKeys("hatirlaticim_kaydet", { ...a, id: 4 }), stepKeys("hatirlaticim_kaydet", { ...a, id: 4, dueDate: "2026-12-28" }));
   });
 
   test("başkasının hatırlatıcısı bulunmaz, adı da söylenmez; kayıtlı not modele gitmez; tamamlanan düzenlenince yeniden açılır ve Geri al kapatır", async () => {

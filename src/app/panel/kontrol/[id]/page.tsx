@@ -10,14 +10,14 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { Notice } from "@/components/ui/notice";
 import { BRANCH_PARAM } from "@/lib/branches";
-import { ANSWER_GRACE_MIN, branchLockAllows, checklistDay, checklistHref, clockInstant, listTitle, nowBusinessMinute, ortakListeSubeleri, RUN_BRANCH_QUESTION, sharedListName } from "@/lib/checklists";
+import { branchLockAllows, checklistDay, checklistHref, clockInstant, listTitle, ortakListeSubeleri, RUN_BRANCH_QUESTION, sharedListName } from "@/lib/checklists";
 import { cozHata } from "@/lib/dil/hata";
 import { addDays, longDateTR } from "@/lib/reminders";
 import { adminActor } from "@/lib/roles";
 import { kapsamliMi, kontrolKaydiAcik } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { gorunurSubeler, selectedBranchRow } from "@/server/branch-scope";
-import { checklistRunBranch, loadRunView } from "@/server/data/checklists";
+import { checklistRunBranch, loadRunView, openRunView } from "@/server/data/checklists";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 import { photoStorage } from "@/server/storage/photos";
 
@@ -127,10 +127,7 @@ async function RunContent({ params, searchParams }: { params: PageProps<"/panel/
   }
   const chosen = view.branchId;
   // 05:00–05:30: dünün başlamış ama bitmemiş kaydı hâlâ bitirilebilir (lib/checklists.ts canAnswerDay)
-  if (nowBusinessMinute(now) < ANSWER_GRACE_MIN && !view.run) {
-    const yesterday = await loadRunView(tid, addDays(today, -1), now, chosen);
-    if (yesterday?.run && !yesterday.summary.complete && yesterday.summary.lastAt) view = yesterday;
-  }
+  view = await openRunView(view, now);
   const grace = view.day !== today;
   // Bütün şubelerin listesi birden çok şube açıkken şubenin adıyla ("Marina · Açılış listesi")
   const branchName = shared && physical.length > 1 ? (physical.find((b) => b.id === chosen)?.name ?? chosen) : null;

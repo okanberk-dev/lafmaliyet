@@ -13,7 +13,7 @@ import { currentMonthTR } from "@/lib/calc/engine";
 import type { Dil } from "@/lib/dil";
 import { isCountable } from "@/lib/ingredient-usage";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
-import { displayUnit, STOCK_ESTIMATE_PATH, stockQty } from "@/lib/stock-estimate";
+import { displayUnit, esikMetni, STOCK_ESTIMATE_PATH } from "@/lib/stock-estimate";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 import { activeProductsUsing } from "@/server/data/ingredient-usage";
 import { getDb } from "@/server/db";
@@ -55,8 +55,8 @@ const stockThreshold: OpPreview<"kritik_stok_esigi", z.output<typeof esikArgs>, 
     if (!once) throw new ToolInputError(`${ad} bulunamadı. Kart açılmadı.`);
     const birim = displayUnit(ing);
     const qty = input.esik * birim.factor;
-    const yaz = (v: number | null) => (v === null ? yok : stockQty(v, birim, dil));
-    if (once.qty !== null && Math.abs(once.qty - qty) < 1e-9) throw NO_CHANGE(`${ad} kritik eşiği ${b.name} şubesinde zaten ${stockQty(qty, birim)}`);
+    const yaz = (v: number | null) => (v === null ? yok : esikMetni(v, birim, dil));
+    if (once.qty !== null && Math.abs(once.qty - qty) < 1e-9) throw NO_CHANGE(`${ad} kritik eşiği ${b.name} şubesinde zaten ${esikMetni(qty, birim)}`);
     return {
       card: {
         title: esik.baslik(b.name, ad, yaz(qty)),

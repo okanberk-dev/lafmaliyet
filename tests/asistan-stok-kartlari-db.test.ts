@@ -155,6 +155,19 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
     assert.equal(sonuc.filter((r) => r.status === "done").length, 1);
   });
 
+  test("eşik kartta ve sonuçta yuvarlanmaz: yazılan üç hane aynen", async () => {
+    await malzeme();
+    const goster = async (deger: number) => {
+      const { kart, out } = await x.yap("hammadde_islemi", { ...ESIK, esik: deger }, { kapsam: "marina" });
+      return [kart.title, x.satirlari(kart)[2], out.message].map(x.duz);
+    };
+    assert.deepEqual(await goster(0.125), ["Marina · Süt kritik stok eşiği 0,125 LT olacak", "Kritik eşik: Yok → 0,125 LT", "Süt kritik eşiği 0,125 LT."]);
+    assert.equal((await goster(0.004))[1], "Kritik eşik: 0,125 LT → 0,004 LT");
+    await esik(2_500)();
+    assert.equal((await goster(2.504))[1], "Kritik eşik: 2,5 LT → 2,504 LT");
+    assert.match((await x.acilmaz("hammadde_islemi", { ...ESIK, esik: 2.504 }, { kapsam: "marina" })).message, /zaten 2,504 LT/);
+  });
+
   test("eşik yalnız söylenen şubeye; Tümü'de şube sorulur; tahmini stoğu olmayan, kapalı ve olmayan şubede kart açılmaz", async () => {
     await malzeme();
     await esik(5_000)();

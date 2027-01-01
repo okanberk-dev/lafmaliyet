@@ -40,10 +40,10 @@ import { karaokeBranchId } from "@/server/branches";
 import { MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
 
 import {
+  acikListe,
   bolumSirasi,
   gunMaddesi,
   gunMaddesiOku,
-  gununListesi,
   hatirlaticilarim,
   hatirlaticimOku,
   karaokeCakismasi,
@@ -78,6 +78,8 @@ import type { OpPreview, PreviewCtx } from "./types";
  * isteyenin kendi kaydıdır.
  */
 
+/** Ölçüm ve aralık kartta yuvarlanmaz: 5,004 "5" görünüp aralık dışı sayılmasın */
+const TAM = 10;
 const ayni = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const zId = z.number().int().positive();
 
@@ -139,7 +141,7 @@ function yanitIsi(type: ChecklistItemType, input: OpInput<"kontrol_maddesi_yanit
   if (type === "number") {
     if (input.durum) throw new ToolInputError(`${ad} ölçüm maddesi: durum değil deger verilir. Değeri kullanıcıya sor, uydurma.`);
     if (input.deger === undefined) throw new ToolInputError(`${ad} ölçüm maddesi: deger gerekli. Değeri kullanıcıya sor, uydurma.`);
-    if (!text && !inRange(madde, input.deger)) throw new KartReddi(yanit.notGerekir(ad, rangeText(madde, dil)));
+    if (!text && !inRange(madde, input.deger)) throw new KartReddi(yanit.notGerekir(ad, rangeText(madde, dil, TAM)));
     return { op: "value", value: input.deger, text };
   }
   if (input.deger !== undefined) throw new ToolInputError(`${ad} ölçüm maddesi değil: deger verilmez.`);
@@ -161,22 +163,23 @@ const answerItem: OpPreview<"kontrol_maddesi_yanitla", YanitArgs, z.output<typeo
     const { e, dil, dayText } = yazi(ctx.dil);
     const { etiket: et, yanit, yok } = gunlukKartMetin(dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:kontrol_maddesi_yanitla", dil);
-    const day = checklistDay(ctx.now);
-    // Ekranın listeleri: şubenin kendi listeleri ve kafede bütün şubelerin listeleri
-    const aday = (await kontrolListeleri()).filter((t) => t.active && (t.branchId === b.id || (t.branchId === null && ortakListeSubesi(b))));
+    // Ekranın listeleri: şubenin kendi listeleri ve kafede bütün şubelerin listeleri; müdürde yalnız personelin doldurduğu
+    // (öteki hiç yokmuş gibi: adı, maddesi ve yanıtı sorunun seçeneklerine ve iletiye de girmez)
+    const aday = (await kontrolListeleri()).filter((t) => t.active && (ctx.role !== "manager" || t.staffAllowed) && (t.branchId === b.id || (t.branchId === null && ortakListeSubesi(b))));
     const secili = input.liste ? [listeBul(aday, input.liste, dil)] : aday;
-    const acik = (await Promise.all(secili.map(async (t) => ({ t, v: (await gununListesi(t.id, day, b.id))! })))).filter((x) => x.v);
+    const acik = (await Promise.all(secili.map(async (t) => ({ t, v: (await acikListe(t.id, ctx.now, b.id))! })))).filter((x) => x.v);
     if (input.liste && acik[0]?.v.refusal) throw new KartReddi(cozHata(acik[0].v.refusal, dil));
     const rows = acik.filter((x) => !x.v.refusal).flatMap(({ t, v }) => v.items.map((item) => ({ t, v, item, label: item.label, section: [cleanName(v.name, 60), item.section].filter(Boolean).join(" · ") })));
     const { t, v, item } = maddeBul(rows, input.madde, dil);
+    const { day } = v;
     const once = gunMaddesi(v, item);
     const is = yanitIsi(item.type, input, item, dil);
     if (slotLocked(day, item.section, ctx.now)) throw new KartReddi(slotLockedText(item.section, dil));
     const yeni = yeniYanit(is, item);
-    const [liste, ad] = [cleanName(v.name, 60), cleanName(item.label, 120)];
+    const [liste, ad, aralik] = [cleanName(v.name, 60), cleanName(item.label, 120), rangeText(item, dil, TAM)];
     if (ayni(once.yanit, yeni)) throw NO_CHANGE(`${liste} · ${ad} zaten böyle işaretli`);
     const goster = (y: Yanit): string =>
-      y.value !== null ? (y.status === "issue" ? yanit.aralikDisi(valueText(item, y.value, dil)) : valueText(item, y.value, dil)) : y.textValue !== null ? cleanName(y.textValue, 300) : y.status === "issue" ? yanit.sorun : yanit.tamam;
+      y.value !== null ? (y.status === "issue" ? yanit.aralikDisi(valueText(item, y.value, dil, TAM)) : valueText(item, y.value, dil, TAM)) : y.textValue !== null ? cleanName(y.textValue, 300) : y.status === "issue" ? yanit.sorun : yanit.tamam;
     // Sorun kaydı silinmez (HACCP): ilk yanıtı sorun olan madde "yanıtlanmamış"a dönemez
     const geriAlinir = once.yanit !== null || yeni.status === "ok";
     // Eski not ve kısa not başkasının yazdığı serbest metindir, asistana gitmez
@@ -191,14 +194,14 @@ const answerItem: OpPreview<"kontrol_maddesi_yanitla", YanitArgs, z.output<typeo
           { label: e.sube, to: b.name },
           { label: et.liste, to: liste },
           { label: et.madde, to: ad },
-          ...(rangeText(item, dil) ? [{ label: et.aralik, to: rangeText(item, dil) }] : []),
+          ...(aralik ? [{ label: et.aralik, to: aralik }] : []),
           { label: et.yanit, from: once.yanit ? goster(once.yanit) : yanit.yanitsiz, to: goster(yeni), ...(once.yanit?.textValue ? gizli : {}) },
           ...(yeni.note || once.yanit?.note ? [{ label: e.not, from: once.yanit?.note ? cleanName(once.yanit.note, 300) : yok, to: yeni.note ? cleanName(yeni.note, 300) : yok, ...(once.yanit?.note ? gizli : {}) }] : []),
         ],
         effects: [],
         undo: !geriAlinir ? yanit.geriElle : once.yanit ? yanit.geriEski : yanit.geriKaldir,
         undoable: geriAlinir,
-        warnings: [yanit.uyari],
+        warnings: [...(day === checklistDay(ctx.now) ? [] : [yanit.dunku]), yanit.uyari],
       },
       args: { templateId: t.id, day, branchId: b.id, itemId: item.id, label: ad, ...is },
       before: once,
@@ -401,7 +404,7 @@ const checklistItemSave: OpPreview<"kontrol_maddesi_kaydet", z.output<typeof mad
           ...alan(et.bolum, ...f((i) => (i.section ? cleanName(i.section, 40) : madde.bolumsuz))),
           ...alan(et.tur, ...f((i) => itemTypeLabel(i.type, dil))),
           ...alan(et.zorunlu, ...f((i) => yesNo(i.required))),
-          ...varsa(et.aralik, (i) => rangeText(i, dil)),
+          ...varsa(et.aralik, (i) => rangeText(i, dil, TAM)),
           ...varsa(et.birim, (i) => i.unit && cleanName(i.unit, 10)),
           ...varsa(et.ipucu, (i) => i.hint && cleanName(maddeIpucu(i.hint, dil), 200)),
         ],
@@ -594,7 +597,8 @@ const karaokeExtend: OpPreview<"karaoke_uzat", z.output<typeof uzatArgs>, z.outp
         ],
         undo: karaoke.geriElleUzat,
         undoable: false,
-        warnings: [karaoke.uzatUyari],
+        // Ekran da uzatır: süre dolmuş oturumun yeni bitişi hâlâ geride olabilir
+        warnings: [...(yeni <= ctx.now.getTime() ? [karaoke.uzatGecti(trClock(yeni).time)] : []), karaoke.uzatUyari],
       },
       args: { id: x.id, dakika: input.sure },
       before: (await seansOku(x.id))!,

@@ -71,7 +71,7 @@ test("kaynak: doldurma ekranı kilitli personeli başka şubenin, kilitsiz perso
   const guard = page.indexOf('if (!admin && !branchLockAllows(view.template.branchId, lock, gorunur.gizli)) redirect("/panel/kontrol");');
   assert.ok(guard > 0, "şube kilidi denetimi");
   // Hiçbir şey çizilmeden ve dünün kaydına bakılmadan önce
-  assert.ok(guard < page.indexOf("nowBusinessMinute(now) < ANSWER_GRACE_MIN"));
+  assert.ok(guard < page.indexOf("view = await openRunView(view, now)"));
   assert.ok(guard < page.indexOf("<RunForm"));
 });
 

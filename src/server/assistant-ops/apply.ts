@@ -25,7 +25,7 @@ import { geriHatirlaticilar } from "@/server/data/fixed-follow";
 import { valueAt, VERSION_KEY_INFO, versionValueText, type VersionKey } from "@/lib/month-settings";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { todayTR } from "@/lib/reminders";
-import { stockQty } from "@/lib/stock-estimate";
+import { esikMetni } from "@/lib/stock-estimate";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
 import { dismissCashOut, dismissLinkCandidate, payDebt, postponeSupplierDebt, saveSupplierDebt, saveSupplierPayment, setSupplierDebtDueDate, snoozeDebt } from "@/server/actions/cari";
 import { dismissCashOutInvoices, writeCashOutInvoiceExpense } from "@/server/actions/cash-out-invoices";
@@ -1533,7 +1533,7 @@ const stockThreshold: OpApplier<{ branchId: string; ingredientId: number; name: 
     const { dil } = yazi(ctx.dil);
     const r = await saveStockThreshold({ ingredientId: args.ingredientId, value: args.deger, yazim: "tr", branchId: args.branchId }, before);
     if (notOk(r)) return r;
-    return { ok: true, message: stokKartMetin(dil).sonuc.esik(args.name, stockQty(args.qty, { unit: before.birim, factor: args.kat }, dil)), undo: before.qty === null ? null : { yazilan: { qty: args.qty, birim: before.birim } } };
+    return { ok: true, message: stokKartMetin(dil).sonuc.esik(args.name, esikMetni(args.qty, { unit: before.birim, factor: args.kat }, dil)), undo: before.qty === null ? null : { yazilan: { qty: args.qty, birim: before.birim } } };
   },
   async undo(args, before, data, ctx) {
     // Eylem eşiği sayım biriminde alır (Tahmini stok'un kutusu)

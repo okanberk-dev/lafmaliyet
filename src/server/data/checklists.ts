@@ -105,6 +105,11 @@ export function loadRunView(templateId: number, day: string, now: Date = new Dat
   return store.loadRunView(getDb(), templateId, day, ctxOf(now), runBranch);
 }
 
+/** 05:00–05:30'da dünün yarım kalan kaydı, yoksa verilen bugün (store.ts openRunView) */
+export function openRunView(bugun: store.RunViewData, now: Date) {
+  return store.openRunView(getDb(), bugun, now, ctxOf(now));
+}
+
 /** Geçmiş: personel yalnız kendi doldurabildiği listeleri, listenin personele açıldığı günden görür (aralık çağıranın) */
 export async function loadChecklistHistory(from: string, to: string, role: "admin" | "staff", now: Date = new Date(), dil: Dil = "tr") {
   return store.loadHistory(getDb(), from, to, role, { ...(await listCtxOf(now)), dil });

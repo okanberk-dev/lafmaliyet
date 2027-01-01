@@ -229,7 +229,7 @@ export function stepKeys(name: OpName, args: unknown): string[] {
     case "hatirlaticim_kaydet":
     case "hatirlaticim_tamamla":
     case "hatirlaticim_ertele":
-      return [typeof a.id === "number" ? `hatirlaticim:${a.id}` : `yeni-hatirlaticim:${plainName(a.title)}`];
+      return [typeof a.id === "number" ? `hatirlaticim:${a.id}` : `yeni-hatirlaticim:${plainName(a.title)}:${String(a.dueDate)}`];
     default:
       return [];
   }

@@ -5,11 +5,11 @@ import "server-only";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 
-import { inRange, type ChecklistItemSnap } from "@/lib/checklists";
+import { checklistDay, inRange, type ChecklistItemSnap } from "@/lib/checklists";
 import { siteOverlaps } from "@/lib/karaoke/overlap";
 import { noShowAtOf } from "@/lib/karaoke/no-show";
 import { phase, sessionEnd, sessionStart, timeRange, type KaraokeSessionDTO } from "@/lib/karaoke/session";
-import { loadRunView, loadTemplates, type TemplateDTO } from "@/server/checklists/store";
+import { loadRunView, loadTemplates, openRunView, type TemplateDTO } from "@/server/checklists/store";
 import { getDb, schema as s } from "@/server/db";
 import { getSession, liveWindow, loadSessions } from "@/server/karaoke/board";
 import { photoStorage } from "@/server/storage/photos";
@@ -114,8 +114,14 @@ export function tasinmisSira(sira: readonly number[], id: number, yukari: boolea
 }
 
 /** Doldurma ekranının verisi: listenin o gün o şubedeki kaydı */
-export const gununListesi = (templateId: number, day: string, branchId: string) =>
+const gununListesi = (templateId: number, day: string, branchId: string) =>
   loadRunView(getDb(), templateId, day, { today: day, photos: photoStorage().available }, branchId);
+/** Ekranın açtığı gün: bugün, 05.00–05.30 arasında dünün yarım kalan kaydı varsa dün */
+export async function acikListe(templateId: number, now: Date, branchId: string) {
+  const today = checklistDay(now);
+  const bugun = await gununListesi(templateId, today, branchId);
+  return bugun && openRunView(getDb(), bugun, now, { today, photos: photoStorage().available });
+}
 export const gunMaddesi = (v: NonNullable<Awaited<ReturnType<typeof gununListesi>>>, item: ChecklistItemSnap): GunMaddesi => {
   const a = v.answers.find((x) => x.itemId === item.id);
   return zGunMaddesi.parse({ madde: item, yanit: a ?? null, sorunlu: a?.status === "issue" || (a?.history ?? []).some((h) => h.status === "issue") });

@@ -10,6 +10,7 @@ import type { AlertList } from "@/lib/checklist-alerts";
 import { businessDate } from "@/lib/cash-report";
 import {
   absentReason,
+  ANSWER_GRACE_MIN,
   appliesOn,
   branchLockAllows,
   canAnswerDay,
@@ -28,6 +29,7 @@ import {
   sharedListName,
   sharedRunBranches,
   nextVersions,
+  nowBusinessMinute,
   slotLocked,
   slotLockedText,
   snapshotItems,
@@ -438,6 +440,17 @@ export async function loadRunView(db: Db, templateId: number, day: string, ctx: 
   };
 }
 
+/**
+ * Doldurulan günün görünümü (doldurma ekranı ve asistanın kartı): 05:00–05:30 arasında bugünün kaydı yoksa dünün başlamış
+ * ama bitmemiş kaydı (lib/checklists.ts canAnswerDay), yoksa verilen `bugun`
+ */
+export async function openRunView(db: Db, bugun: RunViewData, now: Date, ctx: DayCtx): Promise<RunViewData> {
+  // yönetici-kapsamı: sube bugünün görünümünü çağıran süzdü; dünkü kayıt aynı listenin aynı şubesinde
+  if (bugun.run || !bugun.branchId || nowBusinessMinute(now) >= ANSWER_GRACE_MIN) return bugun;
+  const dun = await loadRunView(db, bugun.template.id, addDays(bugun.day, -1), ctx, bugun.branchId);
+  return dun?.run && !dun.summary.complete && dun.summary.lastAt ? dun : bugun;
+}
+
 /** Bir günün geçmiş görünümündeki listesi: şablon, kayıt (yoksa null), maddeler ve yanıtlar */
 export interface HistoryList {
   template: TemplateDTO;
@@ -761,8 +774,8 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
         note: next.note,
         photoId: next.photoId,
         photoAt: next.photoAt,
-        history: donen && prev!.status === "ok" ? prev!.history.slice(0, -1) : nextVersions(prev, next),
-        answeredBy: donen ? null : me.id,
+        history: donen && prev!.status === "ok" ? prev!.history.slice(0, -1) : nextVersions(prev && { ...prev, byId: prevRow.answeredBy }, next),
+        answeredBy: donen ? await hesapVarsa(tx, donen.byId) : me.id,
         answeredByName: donen?.by ?? me.name,
         answeredAt: donen ? new Date(donen.at) : now,
       };
@@ -794,6 +807,12 @@ export async function writeAnswer(db: DB, me: Me, input: AnswerInput, now: Date,
     }
     return { answer, prev, previousPhotoId, item, run: runRef, summary, completedNow, reopened, changed };
   });
+}
+
+/** Geri dönen yanıtın sahibinin hesabı; silinmişse ya da sürümde kimlik yoksa null (adı kalır) */
+async function hesapVarsa(tx: Db, id: number | null | undefined): Promise<number | null> {
+  const [u] = id ? await tx.select({ id: s.users.id }).from(s.users).where(eq(s.users.id, id)).limit(1) : [];
+  return u?.id ?? null;
 }
 
 /**
