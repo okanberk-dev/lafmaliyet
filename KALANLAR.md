@@ -75,9 +75,10 @@ Tarifler [docs/planlar/kalan/](docs/planlar/kalan/) klasöründe: KALAN = `isler
 
 | Sıra | No | Depo | İş | Tarif, dikkat |
 | --- | --- | --- | --- | --- |
-| 7 | T25 (2) | panel | Asistanın kalan kartları. İlk aile (nakit tahmini, gelir gider, sabit gider, yatırım) `asistan-kalan-kartlar` dalında; kalan: stok, kontrol listeleri, özel günler, karaoke, kişisel hatırlatıcı, en son görünüm kartları | KALAN. Kart açılmayan işte asistan yalnız yolu söyler |
-| 8 | T37 | panel | Sınırlı yöneticiye asistan | KALAN: plan hazır, sekiz dilim. T25'ten sonra; ayrı güvenlik incelemesi olmadan açılmaz |
-| 10 | – | panel | Asistanın sormadan iş yapması (`as1-8-kalici-izin-hafiza` dalının öbür yarısı). **Sahip karar verdi (29 Aralık): yapılacak, en son iş.** Dal birleştirilmez, bugünkü koda yeniden yazılır; göç yeni numarayla ve yalnız ekleme | Varsayılan kapalı; yalnız yönetici Ayarlar'dan açar; para hareketi, ücret ve stok kaydı yasak; en çok 90 gün; her işlem geri alınır ve zilde yazar |
+| 7 | SES | panel, kasa | **Sesli asistan (sahip, 1 Ocak; öncelikli).** Panelde P1 `asistan-iki-kez-sorma`, kasada K1 `kasa-asistani-kur` dalında; model sınavı bitti, karar Opus 5.5 | [devir/sesli-asistan.md](docs/planlar/kalan/devir/sesli-asistan.md): kararlar, sıra, istem |
+| 8 | T25 (2) | panel | Asistanın kalan kartları. İlk aile (nakit tahmini, gelir gider, sabit gider, yatırım) `asistan-kalan-kartlar`, ikinci aile (kritik stok, fatura şubesi, kontrol listeleri, karaoke, kişisel hatırlatıcı) `asistan-isletme-kartlari` dalında; kalan yalnız görünüm kartları | KALAN. Kart açılmayan işte asistan yalnız yolu söyler |
+| 9 | – | panel | Asistanın sormadan iş yapması. **Sahip karar verdi (29 Aralık): yapılacak.** Kodu `asistan-kalici-izin` dalında hazır; P1'in sınıflarının üstüne alınır, ayrı güvenlik incelemesiyle çıkar | Varsayılan kapalı; yalnız yönetici Ayarlar'dan açar; para hareketi, ücret ve stok kaydı yasak; en çok 90 gün; her işlem geri alınır ve zilde yazar |
+| 10 | T37 | panel | Sınırlı yöneticiye asistan: sekiz dilimin dördü `asistan-sube-kapsami` dalında, özellik kapalı. Kalan: kartlar, açılış, Claude bağlantısı, ses | KALAN. Ayrı güvenlik incelemesi olmadan açılmaz; sohbet geçmişi kapsam değişince eski rakamı modele taşımamalı |
 
 Bitenler: T01–T13 (#469), T14 (#470), T15, T16, T17 (#472), T18 (kasa #474), T19 (#652), T20 (0.188.0), T21 (#653), T22, T23, T24 (0.187.0, 0.204.0), T25 (0.206.0), T26, T27, T28 (#473), T29 (#471), T30 (kasa #476), T31 (0.203.0), T32 (0.197.0), T33 (#706), T34 (#708), T35 (0.211.0), T36 (#707 yılbaşı testleri, #712 hesap motorunun bölünmesi), güvenlik uyarısı olan alt kütüphaneler (#713), T44 (0.194.0), T45 (0.196.0), VUK 598'in belge adları (kasa 0.143.2; Token ile Pavo'ya sorulacaklar kasanın `docs/KALANLAR.md` §3'ünde), seyrek açılan sekiz sayfa (0.209.1) ve İngilizcenin P1–P5 dilimleri.
 
@@ -88,6 +89,7 @@ haftalık e-posta takılan bölümü bekler ama gidemezse salı ve çarşamba ke
 
 **1 Ocak provası (31 Aralık):** testler saat 1 Ocak 2027'ye alınarak koşuldu; altı dosya o gün düşecek, yani hiçbir PR birleşemeyecekti (#707 ile düzeldi). Hepsi testin
 kendi tarih varsayımıydı, panelde hata yoktu. Prova doğru çıktı: 1 Ocak'a girilince düzeltmesi olmayan iki dalın denetimleri o dosyalarda düştü, düzeltmeyle geçti.
+Provanın görmediği bir saat vardı: ayın 1'inde 03.00–05.00 arası (UTC'de yeni ay, iş günü hâlâ eski ay) sayım uyarısı testi düşüyordu (#706 ile düzeldi).
 Benzer tuzak: kasa raporunu `todayTR()-1` ile kuran test 00.00–05.00 arasında düşer, iş günü `businessDate()`'tir. Yıl ya da ay dönümünden önce aynı prova yinelenir: `faketime` ile ve ayrı bir Postgres'le.
 
 Bir kez takılan test (`tests/yedek-geri-yukleme.test.ts` › "belgesiz yedek", 26 Aralık'ta #646'nın CI'ında 90 saniyede süre aşımı): 31 Aralık'ta yüklü makinede on iki
