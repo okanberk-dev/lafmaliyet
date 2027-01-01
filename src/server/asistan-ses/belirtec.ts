@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import { createHmac, randomBytes, timingSafeEqual, createHash } from "node:crypto";
 
 import { z } from "zod";
@@ -84,6 +83,9 @@ export function belirtecUret(girdi: BelirtecGirdisi, anahtar: string, now = Date
     uid: girdi.uid,
     rol: girdi.rol,
     sv: girdi.sv,
+    // Sınırlı yöneticiye belirteç verilmez (oturum.ts › oturumIzni). Sonradan sınırlanan hesabın belirteci imzaca geçerli kalır:
+    // her araç çağrısı onu kişiden reddeder (kapi.ts › sesKisisi). Kimlik listesi aynen imzalanır
+    // yönetici-kapsamı: kapali sınırlı yöneticinin belirteci bu kanalda geçmez (kapi.ts › sesKisisi)
     kapsam: girdi.kapsam === ALL_BRANCHES ? ALL_BRANCHES : [...girdi.kapsam],
     kanal: girdi.kanal,
     exp: now + BELIRTEC_OMRU_MS,

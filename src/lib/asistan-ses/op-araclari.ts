@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { AracKapsami } from "@/lib/assistant/arac-kapsami";
 import { OP_INPUTS, OP_NAMES, OP_SPECS, type OpName, TEK_BASINA } from "@/lib/assistant/op-specs";
 import { SORMA_SINIFI } from "@/lib/assistant/sorma-sinifi";
 import type { Dil } from "@/lib/dil";
@@ -78,10 +79,14 @@ export function opAracTanimlari(): OpAracTanimi[] {
   });
 }
 
-/** Köprü ve kart durumu: op-specs'te karşılığı olmayan iki araç */
-export const KOPRU_TANIMLARI: readonly { name: typeof PANEL_ASISTANI_ARACI | typeof KART_DURUMU_ARACI; description: string; inputSchema: z.ZodObject }[] = [
+/**
+ * Köprü ve kart durumu: op-specs'te karşılığı olmayan iki araç. Doğrudan kart araçlarının kapsamı kartın eylemindendir
+ * (arac-kapsami.ts › kartlarinKapsami), burada yazılmaz
+ */
+export const KOPRU_TANIMLARI: readonly { name: typeof PANEL_ASISTANI_ARACI | typeof KART_DURUMU_ARACI; kapsam: AracKapsami; description: string; inputSchema: z.ZodObject }[] = [
   {
     name: PANEL_ASISTANI_ARACI,
+    kapsam: "kapali",
     // dil-sabit: ajan okur
     description:
       "Kendi aracın olmayan her işi ve birden çok adımlı isteği panelin yazılı asistanına iletir: kişinin son sözü aynen gider, yanıt ve onay kartı ekrana gelir. Maaş, ücret ve vardiya işi sesle yapılmaz. Yanıt yarım dakikayı bulabilir: önce kısaca 'bakıyorum' de. " +
@@ -90,6 +95,7 @@ export const KOPRU_TANIMLARI: readonly { name: typeof PANEL_ASISTANI_ARACI | typ
   },
   {
     name: KART_DURUMU_ARACI,
+    kapsam: "kapali",
     // dil-sabit: ajan okur
     description:
       "Ekrandaki onay kartının son durumunu okur; HİÇBİR ŞEY onaylamaz. Kişi açık kart için evet, hayır, kesin yap, vazgeç ya da geri al dediğinde bunu çağır: sözü panel kendisi işler, sen yalnız sonucu söylersin. " + SONUC,

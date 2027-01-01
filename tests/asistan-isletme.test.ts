@@ -8,7 +8,7 @@ import { test } from "node:test";
 
 import { monthDays } from "../src/app/panel/dashboard-daily";
 import { openPayouts, statusBadge } from "../src/app/panel/komisyonlar/texts";
-import { ALL_BRANCHES, DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { ALL_BRANCHES, DEFAULT_BRANCHES, kumeKapsami, type BranchRow } from "../src/lib/branches";
 import type { TillRow } from "../src/lib/cash-month";
 import { cashOutsTotal, teslimTotalOf } from "../src/lib/cash-outs";
 import { branchCommissionShare, buildCommissionReport, groupOf, rowOf, scopeCommissionReport, type CommissionInput, type CommissionReport } from "../src/lib/commission/report";
@@ -213,6 +213,34 @@ const kur = (scope: string, over: Partial<IsletmeToolDeps> = {}) => {
   const durum: Durum = { scope, calls: [] };
   return { durum, tools: isletmeTools(sahte(durum, over)) };
 };
+
+// ---------------------------------------------------------------- Şubelerle sınırlı yöneticinin "Tümü"sü (küme)
+
+test("kümede dört okuma da kümenin bütün şubelerinin toplamı: yanıt, yalnız o şubelerden oluşan işletmenin Tümü'süyle aynı; tek şubeye düşmez", async () => {
+  // Kütük sınırlı yöneticide yalnız onun şubeleridir (listBranches); okuyucuya giden null "Tümü"yü kişinin kümesine çeviren kıskaçtır
+  const S = ["tuzla", "marina"];
+  const rows = BRANCHES.filter((b) => S.includes(b.id));
+  const oku = async (scope: string, ad: string, girdi: unknown) => {
+    const { durum, tools } = kur(scope, { branches: async () => ({ scope, rows }) });
+    return { ...(await call(tools, ad, girdi)), calls: durum.calls };
+  };
+  for (const [ad, girdi] of [["kasadan_cikanlar", AY], ["komisyon_kanallari", {}], ["gunluk_ciro_kiyas", AY], ["bugunun_icgoruleri", {}]] as const) {
+    const hepsi = await oku(ALL_BRANCHES, ad, girdi);
+    for (const ortak of [false, true]) {
+      const kume = await oku(kumeKapsami(S, ortak), ad, girdi);
+      assert.equal(kume.json!.kapsam, "Tümü", ad);
+      assert.deepEqual(kume.json, hepsi.json, ad);
+      assert.deepEqual(kume.calls, hepsi.calls, ad);
+    }
+    // Adla sorulan kendi şubesi kümede de tek şubedir
+    const tek = await oku(kumeKapsami(S, true), ad, { ...girdi, sube: "Marina" });
+    assert.equal(tek.json!.kapsam, "Marina", ad);
+    assert.ok(tek.calls.every((c) => c.endsWith(":marina")), tek.calls.join(" "));
+  }
+  // Toplam eşitliği: Tuzla ile Marina'nın ayrı ayrı toplamı kümenin toplamı
+  const { json } = await oku(kumeKapsami(S, false), "kasadan_cikanlar", AY);
+  assert.deepEqual(json!.toplam, { adet: CIKANLAR.tuzla.length + CIKANLAR.marina.length, tutar: cashOutsTotal([...CIKANLAR.tuzla, ...CIKANLAR.marina]) });
+});
 
 // ---------------------------------------------------------------- kasadan_cikanlar
 

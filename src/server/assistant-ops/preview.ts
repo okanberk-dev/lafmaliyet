@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { and, asc, desc, eq, gt, inArray, isNotNull, max } from "drizzle-orm";
 import { z } from "zod";
 
@@ -13,7 +11,7 @@ import { personelKalemi } from "@/lib/calc/gider-artisi";
 import { COMMISSION_CATEGORY, groupVatRate, PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
 import { INVOICE_SHARED, invoiceBranchOptions } from "@/lib/invoice-branch";
-import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow, type BranchScope } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, kapsamIcerir, toplamaSubeleri, type BranchRow, type BranchScope } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { bicim } from "@/lib/dil/bicim";
 import { birimAdi } from "@/lib/dil/birim";
@@ -491,6 +489,7 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
       before: { maxId: maxId ?? 0 },
       branch: b.scope,
       // İşletme geneli yalnız kişi öyle dediyse: modelin kendi seçtiği kapsam sorulur
+      // yönetici-kapsamı: kapali hatırlatıcı kartı sınırlı yöneticiye kapalı (arac-kapsami.ts)
       ...(b.branchId === null && !isletmeGeneliDedi(kisininSozu(ctx.turns).soz ?? "") ? {} : { kayitSubesi: b.branchId }),
       adlar: [title],
       degerler: { sayi: input.tutar, gun: input.ilkTarih, tekrar: input.tekrar, once: { gun: days, varsayilan: 3 } },
@@ -2387,6 +2386,7 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
     const cur = thisMonth(ctx);
     const prevMonth = shiftMonth(cur, -1);
     const month = input.ay ?? cur;
+    // yönetici-kapsamı: sube sayımın ay kuralı rolden; şube kişinin kütüğünden (physicalBranch)
     const level = adminLevel(ctx.role ?? "admin");
     const red = redMetin(dil);
     if (month > cur) throw new KartReddi(red.sayim.ileri);
@@ -3831,7 +3831,7 @@ async function bekleyenKasaSatiri(input: { gun: string; yer?: string; tutar?: nu
   const { dil, tl, dateTR } = yazi(ctx.dil);
   const scope = input.sube ? physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:kasa_satiri_ayri_tut", dil).id : ctx.scope;
   const subeAdi = (id: string) => ctx.branches.find((b) => b.id === id)?.name ?? id;
-  let hits = bekleyenKasaSatirlari(await loadCariIndex()).filter((r) => r.date === input.gun && (scope === ALL_BRANCHES || r.branchId === scope));
+  let hits = bekleyenKasaSatirlari(await loadCariIndex()).filter((r) => r.date === input.gun && kapsamIcerir(scope, r.branchId));
   if (!hits.length) throw new ToolInputError(`${yazi("tr").dateTR(input.gun)} günü tedarikçi hesabına işlenmeyi bekleyen kasa satırı yok (liste Tedarikçiler'de, son 60 gün).`);
   if (input.yer) hits = hits.filter((r) => foldName(r.store ?? "").includes(foldName(input.yer!)));
   if (input.tutar !== undefined) hits = hits.filter((r) => Math.abs(r.amount - input.tutar!) < 0.01);

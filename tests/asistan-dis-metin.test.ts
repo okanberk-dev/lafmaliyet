@@ -28,6 +28,7 @@ async function sor(turlar: string[][], govde: Record<string, unknown> = {}, over
     name,
     title: name,
     label: name,
+    kapsam: "sube",
     description: name,
     inputSchema: z.object({}).strict(),
     run: async (_a, ctx) => {

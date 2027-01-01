@@ -16,7 +16,7 @@ import { activityViaLine, activityViaView, isActivityVia, isPanelAssistantVia } 
 import { DOGRUDAN_ARACLAR } from "../src/lib/asistan-ses/op-araclari";
 import { OP_NAMES } from "../src/lib/assistant/op-specs";
 import { VIEW_AREA_KEYS } from "../src/lib/branch-view";
-import type { BranchRow } from "../src/lib/branches";
+import { type BranchRow, kumeKapsami } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { paraBicimi } from "../src/lib/format";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
@@ -51,22 +51,23 @@ const SUBELER: BranchRow[] = [
 ];
 
 const KISILER: Record<number, SesKullanici> = {
-  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
+  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true, sinirli: false },
   // Muhasebeci 4 Aralık 2026'da kaldırıldı (belirteci üretilemez): 3 numara yönetici
-  3: { id: 3, name: "Yönetici Can", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
-  5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null },
-  6: { id: 6, name: "Rolü Düşen", role: "staff", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  7: { id: 7, name: "Parolası Değişen", role: "admin", active: true, sessionVersion: 2, branchId: null, branchActive: null },
-  8: { id: 8, name: "Şubesi Kapanan Müdür", role: "manager", active: true, sessionVersion: 1, branchId: "eski", branchActive: false },
+  3: { id: 3, name: "Yönetici Can", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true, sinirli: false },
+  5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  6: { id: 6, name: "Rolü Düşen", role: "staff", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  7: { id: 7, name: "Parolası Değişen", role: "admin", active: true, sessionVersion: 2, branchId: null, branchActive: null, sinirli: false },
+  8: { id: 8, name: "Şubesi Kapanan Müdür", role: "manager", active: true, sessionVersion: 1, branchId: "eski", branchActive: false, sinirli: false },
+  9: { id: 9, name: "Sınırlı Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: true },
 };
 
 const cagrilmaz = () => {
   throw new Error("okuyucu çağrılmamalı");
 };
 const sahteOkuyucular = new Proxy({}, { get: () => cagrilmaz }) as ReadToolDeps;
-const mcpTool = (name: string, inputSchema: z.ZodType): ToolDef => ({ name, title: name, description: `${name} açıklaması`, inputSchema, run: async () => ({}) });
+const mcpTool = (name: string, inputSchema: z.ZodType): ToolDef => ({ name, kapsam: "sube", title: name, description: `${name} açıklaması`, inputSchema, run: async () => ({}) });
 const SAHTE_MCP = [
   mcpTool("ay_ozeti", ayOzetiInput),
   mcpTool("urun_karliligi", urunKarliligiInput),
@@ -280,6 +281,14 @@ test("kapı: kullanıcı veritabanından yeniden okunur: yok, pasif, rolü deği
   assert.deepEqual(new Set(w.uyarilar), new Set(["kullanici"]));
 });
 
+test("kapı: şubelerle sınırlı yöneticinin belirteci (sınırlanmadan önce verilmiş) her araçta 403; okuyucu çalışmaz", async () => {
+  const w = dunya();
+  for (const arac of SES_ARAC_ADLARI) await yasakMi(await aracIstegi(imzali(9), arac, w.deps));
+  for (const kapsam of ["hepsi", ["dogu"]] as const) await yasakMi(await aracIstegi(imzali(9, {}, { kapsam: kapsam === "hepsi" ? kapsam : [...kapsam] }), "vardiya", w.deps));
+  assert.equal(w.calisan.length + w.gunluk.length, 0);
+  assert.deepEqual(new Set(w.uyarilar), new Set(["kullanici"]));
+});
+
 /** Plan §5'in kilidi: rol → izinli araçlar */
 const BEKLENEN: Record<Role, readonly string[]> = {
   admin: SES_ARAC_ADLARI,
@@ -466,6 +475,8 @@ test("şube kapsamı: müdür yalnız kendi şubesi; başka şube, 'hepsi' ve be
   // Görünüm tercihi: tek şubede bütün alanlar şube kipi, "Tümü"de kişinin tercihi aynen
   const tercih = { odemeler: "firma", tedarikciler: "firma" } as const;
   assert.deepEqual(subeGorunumu(tercih, "hepsi"), tercih);
+  // Şubelerle sınırlı yöneticinin "Tümü"sü (küme) tek şube değildir
+  assert.deepEqual(subeGorunumu(tercih, kumeKapsami(["dogu", "bati"], false)), tercih);
   const kilit = subeGorunumu(tercih, "dogu");
   assert.deepEqual(Object.keys(kilit).sort(), [...VIEW_AREA_KEYS].sort());
   assert.ok(Object.values(kilit).every((v) => v === "sube"));
@@ -603,6 +614,11 @@ test("para birimi (P8): şilin \"5.260 Kenya şilini\" okunur, kesirsiz; bilinme
   assert.equal(sesParasi("hepsi", "Nairobi", subeler).kod, "KES");
   assert.equal(sesParasi("hepsi", "Doğu", subeler), ANA_PARA_BICIMI);
   assert.equal(sesParasi("hepsi", "Na", subeler).bilinen, false, "şilinli ve liralı aday: para birimi belirsiz");
+  // Küme "Tümü"dür: ad yoksa ana para birimi, adla sorulan şubenin para birimi
+  const kume = kumeKapsami(["dogu", "bati"], false);
+  assert.equal(sesParasi(kume, undefined, subeler), ANA_PARA_BICIMI);
+  assert.equal(sesParasi(kume, "Doğu", subeler), ANA_PARA_BICIMI);
+  assert.equal(sesParasi(kume, "Nairobi", subeler).kod, "KES");
   // Uçtan uca (gün sonu şilinli şubede açık): Batı şilinli olunca ses yanıtı şilinle okunur; Doğu ve "Tümü" Türk lirası
   const kenyali = SUBELER.map((b) => (b.id === "bati" ? { ...b, currency: "KES" } : { ...b, currency: "TRY" }));
   const tarih = { baslangic: "2026-11-01", bitis: "2026-11-02" };

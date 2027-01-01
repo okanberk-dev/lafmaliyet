@@ -141,15 +141,19 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   const hesap = { role: u.role, branchScoped: u.branchScoped, asil: isAnaAdmin(u) };
   const tutucu = istekTutucusu();
   if (!kapsamliHesapMi(hesap)) {
-    // Kapsamsız hesap: şube kütüğünün süzgeci oturumu yeniden sormaz (src/server/branches.ts › suzulecekKisi)
-    if (tutucu) tutucu.okundu = true;
+    // Kapsamsız hesap: şube kütüğünün süzgeci oturumu yeniden sormaz (src/server/branches.ts › suzulecekKisi). Aynı tutucuda
+    // daha önce sınırlı bir yöneticinin oturumu okunduysa kapsam onda kalmaz: tutucu son okunan oturumundur
+    if (tutucu) {
+      tutucu.kisi = undefined;
+      tutucu.okundu = true;
+    }
     return { ...temel, subeKapsami: null, anaIsletme: false, ...evDiliCoz({ branchId, branchLocale: u.branchLocale, ekranlarTamam: subeEkranlariTamam({ businessType: u.branchBusinessType, country: u.branchCountry }), kapsamDilleri: null }) };
   }
   if (!tutucu) throw new KapsamTutucusuYok();
   const satirlar = await kapsamSatirlari(u.id);
   if (kapsamliYoneticiSubesiz(hesap, satirlar)) return null;
   const kapsam = oturumKapsami(hesap, satirlar)!;
-  tutucu.kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme };
+  tutucu.kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme, ...(u.locale ? { locale: u.locale } : {}) };
   const kapsamDilleri = satirlar.filter((b) => kapsam.subeKapsami.includes(b.id)).map((b) => b.locale);
   return { ...temel, ...kapsam, ...evDiliCoz({ branchId, branchLocale: null, ekranlarTamam: false, kapsamDilleri }) };
 });

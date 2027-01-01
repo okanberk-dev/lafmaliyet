@@ -5,7 +5,7 @@ import { loadAsistanSesAyari } from "@/server/asistan-ses/ayar";
 import { sesliSekmeKarari } from "@/server/asistan-ses/gorunum";
 import { kullanici } from "@/server/asistan-ses/kisi";
 import { getCurrentUser } from "@/server/auth/dal";
-import { kapsamliMi } from "@/lib/yonetici-kapsami";
+import { kapsamImzasi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { branchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { istekDili } from "@/server/dil";
@@ -39,16 +39,18 @@ export async function PanelAssistantGate() {
   const { scope } = await branchScope();
   const { birim } = await seciliParaDurumu(scope);
   const dugmeAdi = kabukMetin(await istekDili()).asistan;
+  // Sohbet kişinin kapsamına bağlı (history.ts › gecmisSahibi): kapsam değişince pencere yeniden kurulur. Öbür hesaplarda yok
+  const kapsam = kapsamImzasi(user);
   if (user.role === "manager")
     return (
       <DilKoku>
-        <PanelAssistant userId={user.id} branch={scope} para={birim} rol="manager" dugmeAdi={dugmeAdi} />
+        <PanelAssistant key={kapsam} userId={user.id} kapsam={kapsam} branch={scope} para={birim} rol="manager" dugmeAdi={dugmeAdi} />
       </DilKoku>
     );
   const sesli = await sesliSekmeKarari({ env: process.env, ayar: loadAsistanSesAyari, kullanici, subeler: () => listBranches() }, user.id);
   return (
     <DilKoku>
-      <PanelAssistant userId={user.id} branch={scope} para={birim} sesli={sesli} dugmeAdi={dugmeAdi} />
+      <PanelAssistant key={kapsam} userId={user.id} kapsam={kapsam} branch={scope} para={birim} sesli={sesli} dugmeAdi={dugmeAdi} />
     </DilKoku>
   );
 }

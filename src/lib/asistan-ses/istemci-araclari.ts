@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { AracKapsami } from "@/lib/assistant/arac-kapsami";
 import type { Role } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { openableHref } from "@/lib/roles";
@@ -40,22 +41,28 @@ export const KARTI_GOSTER_SEMASI = z.object({
   kartId: z.string().min(1).max(80).describe("Kartın kimliği"),
 });
 
-/** ElevenLabs tanımının kaynağı (src/server/asistan-ses/istemci-tanimi.ts): ad, açıklama ve şema tek yerde */
-export const ISTEMCI_ARAC_TANIMLARI: readonly { name: IstemciAracAdi; description: string; inputSchema: z.ZodObject }[] = [
+/**
+ * ElevenLabs tanımının kaynağı (src/server/asistan-ses/istemci-tanimi.ts): ad, açıklama ve şema tek yerde. `kapsam`: sesli kanal
+ * şubelerle sınırlı yöneticiye kapalı (arac-kapsami.ts); hizmete gitmez
+ */
+export const ISTEMCI_ARAC_TANIMLARI: readonly { name: IstemciAracAdi; kapsam: AracKapsami; description: string; inputSchema: z.ZodObject }[] = [
   {
     name: "sayfaAc",
+    kapsam: "kapali",
     description:
       "Panelde bir ekranı açar (yalnız panelin içindeki yollar, ör. /panel/kasa). Kişinin rolünün açamadığı ekran ve dış adres reddedilir. Sonuç: 'açıldı' ya da kısa hata.",
     inputSchema: SAYFA_AC_SEMASI,
   },
   {
     name: "formDoldur",
+    kapsam: "kapali",
     description:
       "O an ekranda görünen ve Kaydet düğmeli bir formdaki alana (etiketi ya da adıyla) değer yazar. KAYDETMEZ ve göndermez: kaydetmek için kişi Kaydet'e kendisi basar. Parola, PIN ve gizli alanlara, formun dışındaki (kendiliğinden kaydeden) seçimlere yazmaz. Sonuç: 'yazıldı' ya da 'alan bulunamadı'.",
     inputSchema: FORM_DOLDUR_SEMASI,
   },
   {
     name: "kartiGoster",
+    kapsam: "kapali",
     description: "Ekrandaki bilinen bir kartı (onay kartı ya da araç sonucu kartı) kimliğiyle bulur, kaydırıp vurgular. Sonuç: 'gösterildi' ya da 'bulunamadı'.",
     inputSchema: KARTI_GOSTER_SEMASI,
   },

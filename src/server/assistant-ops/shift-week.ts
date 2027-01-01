@@ -20,6 +20,7 @@ import { yabanciParada } from "@/lib/yabanci-rapor";
 import { assertPeriodOpen } from "@/server/closed-period";
 import { loadModel } from "@/server/data/dataset";
 import { getDb, schema as s } from "@/server/db";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { UserError } from "@/server/user-error";
 import { loadShiftEntries } from "@/server/vardiya/store";
 
@@ -173,6 +174,8 @@ export const YABANCI_PART_TIME_NOTU: string = onizlemeMetin.tr.vardiya.yabanciPa
  * `note`: kartın uyarısı (etki yoksa neden)
  */
 export async function partTimeMoney(branch: Pick<BranchRow, "id" | "currency">, monday: string, changed: readonly ShiftTarget[], dil: Dil = "tr"): Promise<{ money: OpMoney[]; note: string | null }> {
+  // Şubelerle sınırlı yöneticide de ücret yok (docs/ROLLER.md): asistan bir kişinin ücretini ona söylemez
+  if (kapsamliKisiOf()) return NO_WAGES;
   const m = onizlemeMetin(dil).vardiya;
   if (yabanciParada(subeParasi(branch).birim)) return { money: [], note: m.yabanciPartTime };
   const branchId = branch.id;
@@ -255,7 +258,7 @@ export async function batchPlan(
   const warnings: string[] = [m.tekOnay, m.personel];
   if (note) warnings.push(note);
   // Yabancı para birimli şubede part-time ücreti, yemek kartı ve bordro yok (YABANCI_PART_TIME_NOTU): uyarı onları anmaz
-  const gecmis = !wages || yabanciParada(subeParasi(branch).birim) ? m.gecmis : m.gecmisUcret;
+  const gecmis = !wages || kapsamliKisiOf() || yabanciParada(subeParasi(branch).birim) ? m.gecmis : m.gecmisUcret;
   if (diff.dates.some((d) => d < todayTR(now))) warnings.unshift(gecmis);
   if (diff.clears) warnings.unshift(m.kirmiziHucre);
   return {

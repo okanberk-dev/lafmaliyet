@@ -82,6 +82,11 @@ export const assistantRequest = z
      */
     kanal: z.literal("ses").optional(),
     oturum: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional(),
+    /**
+     * Geçmişin yazıldığı kapsam (kapsamImzasi), yalnız şubelerle sınırlı yöneticide: bugünkü kapsamı değilse geçmiş modele gitmez
+     * (arac-kapisi.ts › gecmisKapsamda). Yetki vermez; bozuksa soru reddedilmez, alan düşer
+     */
+    kapsam: z.string().max(4000).optional().catch(undefined),
   })
   .strict()
   .superRefine((v, ctx) => {

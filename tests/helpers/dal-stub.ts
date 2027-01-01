@@ -1,11 +1,19 @@
 // Oturum taklidi yapan veritabanı testleri için src/server/auth/dal'ın yetenek kapıları (docs/ROLLER.md): requireCan ve
 // requireRole, taklit edilen oturumun rolünü src/lib/roles.ts'in tablosuyla sorar. Yetkisizde hata fırlatır (gerçek kapı
-// kişiyi ana ekranına yönlendirirdi; testte ikisi de eylemi durdurur).
+// kişiyi ana ekranına yönlendirirdi; testte ikisi de eylemi durdurur). Gerçek oturum gibi kapsamsız kişiyi isteğin tutucusuna
+// yazar: asistanın kapısı kişisi okunmamış istekte kapalıdır (src/server/ai/arac-kapisi.ts).
 
 import type { Role } from "../../src/lib/constants";
 import { can, type Capability } from "../../src/lib/roles";
+import { istekTutucusu } from "../../src/server/auth/istek-tutucusu";
 
-export function dalCapabilities<T extends { role: string }>(user: () => T | Promise<T>) {
+export function dalCapabilities<T extends { role: string }>(oturum: () => T | Promise<T>) {
+  const user = async (): Promise<T> => {
+    const u = await oturum();
+    const tutucu = istekTutucusu();
+    if (tutucu && !tutucu.kisi) tutucu.okundu = true;
+    return u;
+  };
   return {
     requireCan: async (cap: Capability): Promise<T> => {
       const u = await user();

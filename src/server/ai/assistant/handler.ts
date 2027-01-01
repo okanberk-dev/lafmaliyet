@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının ucu, bağımlılıkları dışarıdan verilerek (saf: oturum, veritabanı ve Claude istemcisi `deps`'ten;
  * tests/panel-asistani.test.ts sahteleriyle sınar). Gerçek bağımlılıklar src/server/ai/assistant/service.ts'te, yol
@@ -24,6 +23,7 @@ import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { ASSISTANT_LIMITS, assistantRequest, encodeEvent, type AssistantEvent } from "@/lib/assistant/protocol";
 
+import { gecmisKapsamda } from "../arac-kapisi";
 import type { AiErrorCode } from "../run";
 import { ASSISTANT_DEEP, assistantErrorText, runAssistant, type AssistantClient, type AssistantOutcome, type AssistantTiming } from "./loop";
 import type { OpToolContext } from "./op-tools";
@@ -137,6 +137,7 @@ function deepRefusal(s: AssistantStatus, dil: Dil): Response {
 async function admin(deps: AssistantDeps, dil: Dil): Promise<Response | AssistantUser> {
   const user = await deps.user();
   if (!user) return json(401, { error: asistanHata(dil).oturum });
+  // yönetici-kapsamı: kapali sınırlı yöneticide user null döner (service.ts), yukarıda 401 olur
   if (user.role !== "admin" && !(user.role === "manager" && user.branchId)) return json(403, { error: asistanHata(dil).rol });
   return user;
 }
@@ -198,6 +199,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
   // sonuna veri bloğu olarak eklenir (geçmişe gitmez: tarayıcı fotoğrafı sohbette tuttukça her istekte yeniden gelir)
   let attachment = "";
   // Fiş kartları (kasadan çıkan, harcama) yöneticinin: müdürün asistanında fiş eklenmez (düğmesi de çizilmez)
+  // yönetici-kapsamı: muaf müdürün reddi
   if (parsed.data.photo && me.role !== "admin") return json(400, { error: m.fisYonetici, code: "photo" });
   if (parsed.data.photo) {
     const r = deps.receipt ? await deps.receipt(me.id, parsed.data.photo.id, parsed.data.page) : { ok: false as const, error: m.fisKapali };
@@ -235,7 +237,9 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       let outcome: AssistantOutcome | null = null;
       // İşlem araçlarının bağlamı: soran (yönetici ya da müdür), kartı ve seçenekli soruyu akışa koyan işlevler, bu yanıtın kart sayacı
       // (yanıtta en çok bir kart), konuşma (netleştirme kullanıcının sözüne bakar; hiçbir yere yazılmaz)
-      const { history, message, gecmisTemiz, takip } = parsed.data;
+      const { message, gecmisTemiz, takip } = parsed.data;
+      // Şubelerle sınırlı yöneticide başka kapsamda yazılmış geçmiş düşer
+      const history = gecmisKapsamda(parsed.data.kapsam) ? parsed.data.history : [];
       // Dış metin (dis-metin.ts): fiş, işareti olmayan geçmiş ve yapıştırılmış olabilecek uzun ileti baştan sayılır
       const disMetin = {
         okundu: attachment !== "" || ((history.length > 0 || ses !== undefined) && !gecmisTemiz) || ![message, ...history.filter((t) => t.role === "user").map((t) => t.text)].every(kisaSoz),

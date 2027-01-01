@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
 import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
@@ -18,7 +16,9 @@ import { businessDate } from "@/lib/cash-report";
 import type { Dil } from "@/lib/dil";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { todayTR } from "@/lib/reminders";
+import { kartReddi } from "@/server/ai/arac-kapisi";
 import { listBranches } from "@/server/branches";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import { izinKartiAcilir } from "./izin-kapisi";
 import { PREVIEWS } from "./preview";
@@ -63,12 +63,17 @@ export const OWN_BRANCH_ONLY: string = onizlemeMetin.tr.red.kendiSubesi;
  * Rolün önizleme bağlamı (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19). Yönetici: seçili kapsam ve bütün şubeler. Müdür: kapsam
  * ve şube kütüğü kendi şubesine daralır (başka şubenin adı verilse de bulunamaz; "Tümü" sorusu da çıkmaz), önizleme müdürün
  * kurallarıyla çalışır (`role`: sayımda personelin ay kuralı, vardiyada ücretsiz kart). Personel ve şubesi etkin olmayan
- * müdür: ret
+ * müdür: ret.
+ *
+ * Şubelerle sınırlı yöneticide `isler`in (kart, planda planın kendisi ve adımları) her biri ona açık olmalı: kartı hangi kanal açarsa
+ * açsın önizleme okunmadan burada sorulur. Şube kütüğünden sonra: o okuma oturumu da okur, kişi artık bellidir
  */
-async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: BranchScope; branches: BranchRow[]; role: OpRole; subeler: BranchRow[] }> {
+async function roleContext(me: PlanUser, scope: BranchScope, isler: readonly string[], dil: Dil): Promise<{ scope: BranchScope; branches: BranchRow[]; role: OpRole; subeler: BranchRow[] }> {
   const branches = await listBranches();
+  for (const tool of isler) kapidanGecir({ tool }, dil);
   // Sözde geçen şube adı bütün etkin şubelerde aranır: müdür başka şubeyi söylediyse kart onun şubesine sormadan yazılmaz
   const subeler = branches.filter((b) => b.active);
+  // yönetici-kapsamı: sube kütük sınırlı yöneticide yalnız kendi şubeleri (listBranches), kapsam kıskaçlı
   if (me.role === "admin") return { scope, branches, role: "admin", subeler };
   const own = me.role === "manager" && me.branchId ? branches.filter((b) => b.id === me.branchId && b.active) : [];
   if (!own.length) throw new ToolInputError(ROLE_REFUSAL);
@@ -78,15 +83,26 @@ async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: B
 /**
  * Müdürün kartında tutar yok (AS1-6; docs/ROLLER.md › Müdür: maaş, işçilik tutarı ve part-time'ın günlük ücreti ona
  * kapalı): Para etkisi ve kişiye bağlı satır düşer. Önizleme müdürde zaten hesaplamaz (NO_WAGES); bu ikinci kat. Yöneticinin
- * kartı aynı nesne (bayt bayt değişmez)
+ * kartı aynı nesne (bayt bayt değişmez). Şubelerle sınırlı yöneticide kişiye bağlı satır ve kişiye bağlı Para etkisi düşer
  */
-function forRole<C extends Pick<OpCard, "money" | "lines">>(role: OpRole, card: C): C {
-  return role === "admin" ? card : { ...card, money: [], lines: card.lines.filter((l) => !l.personal) };
+function forRole<C extends Pick<OpCard, "money" | "lines">>(role: OpRole, card: C, name: OpName): C {
+  const sinirli = kapsamliKisiOf() !== null;
+  // yönetici-kapsamı: muaf müdürün kartında tutar yok
+  if (role === "admin" && !sinirli) return card;
+  return { ...card, money: sinirli && !OP_META[name].moneyPersonal ? card.money : [], lines: card.lines.filter((l) => !l.personal) };
 }
 
-/** Müdürün kartı yalnız kendi şubesinin: önizlemenin şubesi başka (ya da işletme geneli) ise ret */
-function ownBranch(me: PlanUser, branch: string | null): void {
+/** Kart şubelerle sınırlı yöneticiye kapalıysa (arac-kapisi.ts › kartReddi) ret; öbür hesaplarda hiçbir şey yapmaz */
+function kapidanGecir(kart: Parameters<typeof kartReddi>[0], dil: Dil): void {
+  const ret = kartReddi(kart, dil);
+  if (ret) throw new KartReddi(ret);
+}
+
+/** Kartın şubesi: müdürde yalnız kendi şubesi, şubelerle sınırlı yöneticide kendi şubeleri (işletme geneli yalnız onunsa); başkaysa ret */
+function ownBranch(me: PlanUser, tool: OpName, branch: string | null, dil: Dil): void {
+  // yönetici-kapsamı: sube sınırlı yöneticide kartReddi sorar
   if (me.role !== "admin" && branch !== me.branchId) throw new ToolInputError(OWN_BRANCH_ONLY);
+  kapidanGecir({ tool, branch }, dil);
 }
 
 /** Gruplu araç → kart ve kendi girdisi (op-specs.ts › islemeCevir); çevrilemeyen girdinin metnini model okur */
@@ -122,6 +138,7 @@ export async function planOp(
   const { red } = onizlemeMetin(dil);
   // Rol araç listesi kurulurken de denetlenir (uç personele kapalı, müdüre yalnız kendi araçları); burada ikinci kez,
   // sözleşmenin roles'uyla (AS1-6)
+  // yönetici-kapsamı: muaf personelin reddi
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   const { name, input: girdi } = cevir(arac, raw);
   if (!opAllowed(name, me.role)) throw new KartReddi(red.rolBu);
@@ -134,11 +151,11 @@ export async function planOp(
   if (!parsed.success) throw new ToolInputError(`Girdi geçersiz: ${parsed.error.issues[0]?.message ?? "biçim"}`);
   const input = parsed.data;
   const now = ctx.now ?? new Date();
-  const rc = await roleContext(me, ctx.scope);
+  const rc = await roleContext(me, ctx.scope, [name], dil);
   const previewed = await previewOf(name).preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil, ...(ctx.standing ? { standing: true as const } : {}) });
-  ownBranch(me, previewed.branch);
+  ownBranch(me, name, previewed.branch, dil);
   sesKartDenetimi(name, previewed, ctx, dil);
-  const shown = forRole(rc.role, previewed.card);
+  const shown = forRole(rc.role, previewed.card, name);
   const takvim = todayTR(now);
   const { kayitSubesi, adlar = [shown.subject], karisan, sozluk, belirsiz, secenek, degerler, yon, alanlar, birim, durum, kapaliAy } = previewed;
   const karar = kartSinifi(name, {
@@ -203,6 +220,7 @@ function stepError(e: unknown, k: number, name: OpName): unknown {
  */
 export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; dil?: Dil } & SesKanali): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
+  // yönetici-kapsamı: muaf personelin reddi
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   // dil-sabit: girdinin şeması
   const parsed = PLAN_KAYDI.safeParse(raw);
@@ -238,15 +256,15 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     steps.push({ name: a.islem, input: input.data });
   }
   const now = ctx.now ?? new Date();
-  const rc = await roleContext(me, ctx.scope);
+  const rc = await roleContext(me, ctx.scope, [PLAN_TOOL, ...steps.map((st) => st.name)], dil);
   const built: Built[] = [];
   // Sırayla: soru ilk belirsiz adımdan gelir, kullanıcı tek tek yanıtlar
   for (const [i, st] of steps.entries()) {
     try {
       const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
-      ownBranch(me, b.branch);
+      ownBranch(me, st.name, b.branch, dil);
       sesKartDenetimi(st.name, b, ctx, dil);
-      built.push({ ...b, card: forRole(rc.role, b.card) });
+      built.push({ ...b, card: forRole(rc.role, b.card, st.name) });
       doubleConfirm(st.name, built[i].card, dil);
     } catch (e) {
       throw stepError(e, i + 1, st.name);

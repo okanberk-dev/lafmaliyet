@@ -6,13 +6,12 @@ import { errorTag } from "@/lib/assistant/error-tag";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
-import { managerWithoutBranch } from "@/lib/roles";
 import type { createLimiter } from "@/server/auth/rate-limit";
 
 import { asistanRoluIzinli, asistanSesAyariOku, GORUSME_EN_COK_SN, type AsistanSesAyari } from "./bayrak";
 import { BELIRTEC_OMRU_MS, belirtecUret, type AsistanKanali, type OturumKapsami } from "./belirtec";
 import { OTURUM_DEGISKENI } from "./elevenlabs";
-import type { SesKullanici } from "./kapi";
+import { sesKisisi, type SesKullanici } from "./kapi";
 import type { OturumKaydiGirdisi } from "./kayit";
 import { OTURUM_KIMLIGI_DEGISKENI } from "./webhook";
 
@@ -139,12 +138,12 @@ export type OturumIzni = { ok: true; kullanici: SesKullanici; kapsam: OturumKaps
 
 /**
  * Kişi asistanı açabilir mi (oturum ucunun 4–6. adımları; ekranın "Sesli asistan" sekmesi de aynı kararı okur:
- * src/server/asistan-ses/gorunum.ts). Kişi etkin ve müdürün şubesi etkin olmalı; personel HİÇBİR koşulda; rol ayarda
+ * src/server/asistan-ses/gorunum.ts). Kişi etkin, müdürün şubesi etkin olmalı, hesap şubelerle sınırlı olmamalı; personel HİÇBİR koşulda; rol ayarda
  * izinli (bayrak.ts › asistanRoluIzinli); kapsam kurulabilmeli (deneme modunda yalnız deneme şubesi). Şubeler yalnız rol
  * geçerse okunur
  */
 export async function oturumIzni(ayar: AsistanSesAyari, k: SesKullanici | null, subeler: () => Promise<BranchRow[]>): Promise<OturumIzni> {
-  if (!k || !k.active || managerWithoutBranch(k)) return { ok: false, status: 403, metin: OTURUM_METINLERI.kullanici, neden: "kullanici" };
+  if (!sesKisisi(k)) return { ok: false, status: 403, metin: OTURUM_METINLERI.kullanici, neden: "kullanici" };
   if (k.role === "staff") return { ok: false, status: 403, metin: OTURUM_METINLERI.personel, neden: "personel" };
   if (!asistanRoluIzinli(ayar, k.role)) return { ok: false, status: 403, metin: ayar.deneme ? OTURUM_METINLERI.deneme : OTURUM_METINLERI.rol, neden: "rol" };
   const kapsam = oturumKapsami(ayar, k, await subeler());

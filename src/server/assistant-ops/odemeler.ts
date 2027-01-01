@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { and, asc, eq, gte } from "drizzle-orm";
 import { z } from "zod";
 
@@ -40,6 +38,7 @@ import { kisiyeBagliHatirlaticilar } from "@/server/data/kisiye-bagli-hatirlatic
 import { loadTermDays } from "@/server/data/suppliers";
 import { getDb, schema as s } from "@/server/db";
 import { readInvoiceCategories } from "@/server/invoice-categories";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 import { loadNotifySettings } from "@/server/notify/settings";
 import { PRICE_KEY } from "@/server/parasut/keys";
 import { UserError } from "@/server/user-error";
@@ -112,13 +111,23 @@ export async function giderinHatirlaticilari(ad: string, branchId: string | null
 }
 
 /**
+ * Eşleşmenin kayıtları (eslesmeKayitlari tablonun bütününü okur): şubelerle sınırlı yöneticide öbür şubenin hatırlatıcısı ve sabit
+ * gideri ne eşleşir ne yanıtı değiştirir
+ */
+// yönetici-kapsamı: sube öbür şubenin kaydı satirGorunur ile düşer; bütün şubeleri görende liste aynen
+const gorunenKayitlar = <T extends Awaited<ReturnType<typeof eslesmeKayitlari>>>({ hatirlaticilar, giderler }: T) => ({
+  hatirlaticilar: hatirlaticilar.filter((h) => satirGorunur(h.branchId)),
+  giderler: giderler.filter((f) => satirGorunur(f.branchId)),
+});
+
+/**
  * Kapanan hatırlatıcının ödemesini nakit planı kendi tahmininden saymayı sürdürür mü. Sıra planınkiyle aynı (src/lib/cash-plan.ts
  * classify): sabit gideri (hatirlaticiGiderleri, bu ay ve gelecek ay; yıllığı, biteni, başlamamışı ve başka hatırlatıcının karşıladığı
  * yayılmaz), her ay girilen harcama (bu ay ya da geçen ay girilmişse), maaş ve SGK (bordrodan; sabit giderden açılan bordro değildir)
  */
 export async function planTahminEder(r: HatirlaticiSatiri, ay: string, branches: readonly BranchRow[]): Promise<boolean> {
   const bu = (ad: string) => foldName(ad) === foldName(r.title);
-  const { hatirlaticilar, giderler } = await eslesmeKayitlari(db(), tumuDisindakiSubeIdleri(branches), Number(ay.slice(0, 4)));
+  const { hatirlaticilar, giderler } = gorunenKayitlar(await eslesmeKayitlari(db(), tumuDisindakiSubeIdleri(branches), Number(ay.slice(0, 4))));
   const kalanlar = hatirlaticilar.filter((x) => x.id !== r.id);
   if (giderler.some((f) => ayniOdeme({ ad: r.title, branchId: r.branchId }, { ad: f.name, branchId: f.branchId }))) {
     const [once, sonra] = [hatirlaticiGiderleri([...kalanlar, r], giderler), hatirlaticiGiderleri(kalanlar, giderler)];
@@ -164,7 +173,7 @@ export function notAyir(note: string | null): { bas: string; kisi: string } {
  */
 export async function izlenenSabitGider(id: number, r: HatirlaticiHali, branches: readonly BranchRow[]): Promise<{ ad: string; izlerMi: (h: HatirlaticiHali) => boolean } | null> {
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
-  const { hatirlaticilar, giderler } = await eslesmeKayitlari(db(), tumuDisindakiSubeIdleri(branches), Number(r.dueDate.slice(0, 4)));
+  const { hatirlaticilar, giderler } = gorunenKayitlar(await eslesmeKayitlari(db(), tumuDisindakiSubeIdleri(branches), Number(r.dueDate.slice(0, 4))));
   const digerleri = hatirlaticilar.filter((x) => x.id !== id);
   const createdAt = hatirlaticilar.find((x) => x.id === id)?.createdAt;
   const gideri = (h: HatirlaticiHali) => hatirlaticiGiderleri([...digerleri, { ...h, id, createdAt }], giderler)({ id }, h.dueDate.slice(0, 7));

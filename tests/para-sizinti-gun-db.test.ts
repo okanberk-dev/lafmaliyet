@@ -351,7 +351,7 @@ kenyaDenetle(
         const { fitOutput } = await import("../src/lib/mcp/answers/common");
         const { withBranchScope } = await import("../src/server/branch-scope");
         const { listBranches } = await import("../src/server/branches");
-        const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
+        const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false } as const;
         const araclar = ekAraclar(ekOkuyucular(k, "yazili"));
         const yerler: TlYeri[] = [];
         let okunan = 0;

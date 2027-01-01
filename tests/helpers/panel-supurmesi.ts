@@ -15,6 +15,7 @@ import { BRANCH_COOKIE, DEFAULT_BRANCHES } from "../../src/lib/branches";
 import { businessDate } from "../../src/lib/cash-report";
 import { kasaStokKey } from "../../src/lib/perakende/stok-kasa";
 import { addDays, todayTR } from "../../src/lib/reminders";
+import type { KapsamKisisi } from "../../src/lib/yonetici-kapsami";
 import * as s from "../../src/server/db/schema";
 import { agacMetni, ciz as htmlCiz, coz, istemciKancalari } from "./sunucu-cizimi";
 
@@ -238,6 +239,12 @@ export async function supurmeKur(sunucu: string, ad: string) {
     if (o.cerez) jar.set(BRANCH_COOKIE, o.cerez);
     return tutucu.kisiDeposu.run({}, is);
   };
+  /** İşi çerezsiz istekte koşar (Claude bağlantısı, sesli asistan): kişi yalnız isteğin tutucusunda; `null` kapsamsız hesap */
+  const cerezsiz = <T>(kisi: KapsamKisisi | null, is: () => Promise<T>): Promise<T> => {
+    process.env.LADMIN_ANA_ADMIN = ASIL;
+    jar = new Jar();
+    return tutucu.kisiDeposu.run(kisi ? { kisi } : {}, is);
+  };
   /** Sayfanın sunucu ağacı kişi olarak (istemciye giden prop'lar dahil); kapısı kapalıysa gittiği adres ya da "yok" */
   const ciz = async (k: Kisi, yol: string, o: { cerez?: string | null; sp?: Record<string, string>; id?: string; asil?: boolean } = {}): Promise<Cizim> => {
     return kisiyle(k, o, async () => {
@@ -270,5 +277,5 @@ export async function supurmeKur(sunucu: string, ad: string) {
     await admin.unsafe(`DROP DATABASE IF EXISTS ${ad} WITH (FORCE)`);
     await admin.end();
   };
-  return { db, ids, bugun, dun, ay, gecenAy, kimlik, kafeUrunu, dal, tutucu, kisiyle, ciz, cizHtml, kayitOf, kapat };
+  return { db, ids, bugun, dun, ay, gecenAy, kimlik, kafeUrunu, dal, tutucu, kisiyle, cerezsiz, ciz, cizHtml, kayitOf, kapat };
 }

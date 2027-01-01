@@ -1,9 +1,9 @@
-// yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import type { z } from "zod";
 
+import type { AracKapsami } from "@/lib/assistant/arac-kapsami";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { VIEW_AREA_KEYS, type BranchViewPrefs } from "@/lib/branch-view";
-import { ALL_BRANCHES, type BranchRow, type BranchScope, branchScopeLabel } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope, branchScopeLabel, tumuMu } from "@/lib/branches";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import type { Role } from "@/lib/constants";
 import { paraBicimi, type ParaBicimi } from "@/lib/format";
@@ -28,7 +28,7 @@ import { sesAraciIzinli, sesAraciMi, sesYazmaAraciMi, type SesAracAdi } from "./
  * 4. Araç listede mi (okuma araçları ve TEK yazma aracı `fiyat_onerisi`; yoksa 404). Yazma aracı yalnız matristeki
  *    SES_YAZMA_ARACLARI'nda ve tanımı `yazma` taşıyorsa çalışır; o da yalnız Onaylar'a öneri yazar, fiyatı değiştirmez.
  * 5. Kullanıcı veritabanından YENİDEN okunur: var, etkin, rolü ve oturum sürümü belirteçtekiyle aynı; müdürün şubesi
- *    etkin.
+ *    etkin; hesap şubelerle sınırlı değil (`sesKisisi`; belirteç sınırlanmadan önce verilmiş olabilir).
  * 6. Rol izni: aracın yeteneği (src/server/asistan-ses/matris.ts; src/lib/roles.ts › can).
  * 7. Hız sınırı: kişi + araç başına dakikada `ARAC_SINIRI`.
  * 8. Gövde aracın zod şemasından geçer.
@@ -66,6 +66,19 @@ export interface SesKullanici {
   sessionVersion: number;
   branchId: string | null;
   branchActive: boolean | null;
+  /** Şubelerle sınırlı yönetici (kapsamliHesapMi; kisi.ts): bu kanal ona kapalı (sesKisisi) */
+  sinirli: boolean;
+}
+
+/**
+ * Yeniden okunan kişi bu kanalı kullanabilir mi: var, etkin, müdürün şubesi var ve hesap şubelerle sınırlı değil. Oturum
+ * ucu (oturum.ts › oturumIzni) ve her araç çağrısı (aracIstegi) buradan sorar. Sınırlı hesabın oturum sürümü artmadan
+ * düşmesi gerekir: kişi asıl yöneticiyken belirteç almış, sonra asıl yönetici değişmiş olabilir. Kanal sınırlı yöneticiye
+ * açılırken bu ret onun şube kapsamına dönüşür
+ */
+export function sesKisisi(k: SesKullanici | null): k is SesKullanici {
+  // yönetici-kapsamı: kapali sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
+  return k !== null && k.active && !managerWithoutBranch(k) && !k.sinirli;
 }
 
 /** Aracın bağlamı: `sesKanali` bu kanalda hep verilir (ay özeti yalnız izinli alanlar; src/lib/kisisel-ucret.ts) */
@@ -78,6 +91,8 @@ export interface SesAracBaglami {
 /** Sarılan araç: mevcut tanım (src/server/ai/assistant/read-tools.ts ya da src/server/mcp/tools.ts) */
 export interface SesAraci {
   name: string;
+  /** Şube kapsamı (sarılan aracınki; aracAcik); ElevenLabs tanımına gitmez */
+  kapsam: AracKapsami;
   title: string;
   label?: string;
   description: string;
@@ -140,10 +155,14 @@ const yasak = () => Response.json({ tamam: false, hata: YETKISIZ_METNI }, { stat
  */
 export function gecerliKapsam(belirtec: OturumKapsami, k: SesKullanici): OturumKapsami | null {
   if (k.role === "manager") {
+    // yönetici-kapsamı: muaf müdürün kendi şubesi
     if (!k.branchId || k.branchActive !== true) return null;
+    // yönetici-kapsamı: muaf müdürün kendi şubesi, belirtecin kapsamındaysa
     return belirtec === ALL_BRANCHES || belirtec.includes(k.branchId) ? [k.branchId] : null;
   }
+  // yönetici-kapsamı: kapali sınırlı yönetici buraya gelmez: geçerli belirteci olsa da aracIstegi onu kişiden reddeder (sesKisisi)
   if (!can(k.role, "sube.tumu")) return null;
+  // yönetici-kapsamı: kapali yukarıdaki gibi; "hepsi" belirteç verildiği andaki kapsamdır, hesabın bugünkü hâlini söylemez
   return belirtec === ALL_BRANCHES ? ALL_BRANCHES : [...belirtec];
 }
 
@@ -160,6 +179,7 @@ export function subeSecimi(
   kapsam: OturumKapsami,
   subeler: readonly BranchRow[],
 ): { kapsam: BranchScope; sube?: string } | null {
+  // yönetici-kapsamı: kapali belirtecin kapsamı ("hepsi" ya da kimlik listesi), küme değil; sınırlı yönetici buraya gelmez (sesKisisi)
   if (kapsam === ALL_BRANCHES) return { kapsam: ALL_BRANCHES };
   const izinli = kapsam.filter((id) => subeler.some((b) => b.id === id && b.active));
   if (!izinli.length) return null;
@@ -197,7 +217,7 @@ export function subeAdaylari(sube: string, subeler: readonly BranchRow[]): Branc
  * Birden çok aday varsa biri yabancıysa kapalı (araç onu seçebilirdi)
  */
 export function paraKapisiHedefi(arac: SesAracAdi, kapsam: BranchScope, sube: unknown, subeler: readonly BranchRow[]): { hedef: string; metin: string } | null {
-  const hedefler = kapsam !== ALL_BRANCHES ? [kapsam] : typeof sube === "string" ? subeAdaylari(sube, subeler).map((b) => b.id) : [];
+  const hedefler = !tumuMu(kapsam) ? [kapsam] : typeof sube === "string" ? subeAdaylari(sube, subeler).map((b) => b.id) : [];
   for (const hedef of hedefler) {
     const metin = yabanciKapsamKapali(sesCiktisi(arac), hedef, subeler);
     if (metin) return { hedef, metin };
@@ -211,8 +231,8 @@ export function paraKapisiHedefi(arac: SesAracAdi, kapsam: BranchScope, sube: un
  * tutar "—" (yanlış işaretle okunmaz)
  */
 export function sesParasi(kapsam: BranchScope, sube: unknown, subeler: readonly BranchRow[]): ParaBicimi {
-  const hedefler = kapsam !== ALL_BRANCHES ? subeler.filter((b) => b.id === kapsam) : typeof sube === "string" ? subeAdaylari(sube, subeler) : [];
-  if (kapsam === ALL_BRANCHES && !hedefler.length) return subeParasi(null);
+  const hedefler = !tumuMu(kapsam) ? subeler.filter((b) => b.id === kapsam) : typeof sube === "string" ? subeAdaylari(sube, subeler) : [];
+  if (tumuMu(kapsam) && !hedefler.length) return subeParasi(null);
   const birimler = new Set(hedefler.map((b) => subeParaBirimi(b)));
   return birimler.size === 1 ? subeParasi(hedefler[0]) : paraBicimi(null);
 }
@@ -223,7 +243,7 @@ export function sesParasi(kapsam: BranchScope, sube: unknown, subeler: readonly 
  * olmadığı için kilit (`effectiveView`) burada kurulur
  */
 export function subeGorunumu(prefs: BranchViewPrefs, kapsam: BranchScope): BranchViewPrefs {
-  if (kapsam === ALL_BRANCHES) return prefs;
+  if (tumuMu(kapsam)) return prefs;
   return Object.fromEntries(VIEW_AREA_KEYS.map((a) => [a, "sube"])) as BranchViewPrefs;
 }
 
@@ -280,7 +300,7 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   if (!arac) return yok();
 
   const k = await deps.kullanici(yuk.uid);
-  if (!k || !k.active || k.role !== yuk.rol || k.sessionVersion !== yuk.sv || managerWithoutBranch(k)) return reddet("kullanici", { uid: yuk.uid });
+  if (!sesKisisi(k) || k.role !== yuk.rol || k.sessionVersion !== yuk.sv) return reddet("kullanici", { uid: yuk.uid });
   if (!sesAraciIzinli(k.role, arac)) return reddet("rol", { uid: k.id, rol: k.role });
   // Ayarın ikinci kilidi: rol ayarda izinli mi, deneme modunda belirtecin kapsamı yalnız deneme şubesi mi
   if (!asistanRoluIzinli(ayar, k.role)) return reddet("ayar-rol", { uid: k.id, rol: k.role });
@@ -312,7 +332,7 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
   if (secim.sube !== undefined) args.sube = secim.sube;
   // Tek şubelik okumada "firma" görünümü öteki şubeleri de okurdu: ret (bu kanalın araçlarında görünüm girdisi yok; testle
   // kilitli, ikinci kilit)
-  if (secim.kapsam !== ALL_BRANCHES && args.gorunum === "firma") return reddet("gorunum", { uid: k.id });
+  if (!tumuMu(secim.kapsam) && args.gorunum === "firma") return reddet("gorunum", { uid: k.id });
 
   try {
     const out = await sureli(deps.calistir({ arac: tanim, args, kapsam: secim.kapsam, kullanici: k, base: deps.base(req) }), ARAC_SURESI_MS);
@@ -321,7 +341,7 @@ export async function aracIstegi(req: Request, ad: string, deps: AracDeps): Prom
     const adaylar = adaylarOf(arac, args, ham).map((a) => temizMetin(a, 80));
     try {
       // Yazan aracın satırını okuyucusu yazar (ürün ve öneriyle); okuma satırı yalnız okuyan araçlarda
-      if (!tanim.yazma) await deps.gunluk({ kullanici: k, kanal: yuk.kanal, arac: tanim.label ?? tanim.title, donem: donemOf(args), sube: secim.kapsam === ALL_BRANCHES ? null : secim.kapsam });
+      if (!tanim.yazma) await deps.gunluk({ kullanici: k, kanal: yuk.kanal, arac: tanim.label ?? tanim.title, donem: donemOf(args), sube: tumuMu(secim.kapsam) ? null : secim.kapsam });
     } catch (e) {
       console.error("[asistan-ses] işlem geçmişi", errorTag(e));
     }

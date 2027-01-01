@@ -118,6 +118,12 @@ describe("Mağaza ile kafeler: hesap görünürlüğü süpürmesi", { skip: !SE
     for (const beklenen of ["subesiz vardiya/pdf tuzla", "magazaPersoneli vardiya/pdf nairobi", "magazaPersoneli magaza/sayim/sozluk nairobi", "magazaMuduru zil", "l kontrol/pdf nairobi"]) assert.ok(acilan.has(beklenen), `${beklenen}: ${[...acilan].join(", ")}`);
   });
 
+  /** Aracı ucun sırasıyla çalıştırır: önce oturum okunur (okunmadan kapı kimin sorduğunu bilmez, araç kapalıdır; arac-kapisi.ts) */
+  const oturumla = <T>(is: () => Promise<T>) => async () => {
+    assert.ok(await panel.dal.getCurrentUser(), "oturum");
+    return is();
+  };
+
   test("müdürün asistan araçları: mağazanın müdürüne kafenin kişisi, malzemesi ve şubesi yok", async () => {
     const { MANAGER_TOOLS } = await import("../src/server/ai/assistant/tools");
     const { runToolUse } = await import("../src/server/ai/assistant/tool-adapter");
@@ -143,7 +149,7 @@ describe("Mağaza ile kafeler: hesap görünürlüğü süpürmesi", { skip: !SE
     for (const [name, liste] of Object.entries(girdiler))
       for (const g of liste)
         for (const sube of [undefined, "Nairobi", "Tuzla", "tümü"]) {
-          const r = await panel.kisiyle("magazaMuduru", { cerez: "tuzla" }, () => runToolUse(MANAGER_TOOLS, { id: "t", name, input: { ...g, ...(sube ? { sube } : {}) } }, { ctx: { base: "http://localhost:3000", now: new Date(), user: kime } as never, timeoutMs: 60_000, onError: () => {} }));
+          const r = await panel.kisiyle("magazaMuduru", { cerez: "tuzla" }, oturumla(() => runToolUse(MANAGER_TOOLS, { id: "t", name, input: { ...g, ...(sube ? { sube } : {}) } }, { ctx: { base: "http://localhost:3000", now: new Date(), user: kime } as never, timeoutMs: 60_000, onError: () => {} })));
           const metin = JSON.stringify(r);
           // Müdürün yazdığı şube adı ret cümlesinde aynen döner ("Şube bulunamadı: “Tuzla”")
           sorunlar.push(...sorun("magazaMuduru", metin.replaceAll("“Tuzla”", "")).map((x) => `${name} (${sube}): ${x}`));
@@ -325,7 +331,7 @@ describe("Mağaza ile kafeler: hesap görünürlüğü süpürmesi", { skip: !SE
     const { userRef } = await import("../src/lib/vardiya");
     await panel.db.insert(s.shifts).values((["l", "magazaPersoneli", "subesiz"] as const).map((k) => ({ date: "2027-03-02", branchId: "nairobi", personRef: userRef(panel.ids[k]), userId: panel.ids[k], personName: `Deneme ${k}`, kind: "work" as const, startMin: 600, endMin: 900 })));
     const kime = { id: panel.ids.magazaMuduru, role: "manager", branchId: "nairobi" };
-    const r = await panel.kisiyle("magazaMuduru", {}, () => runToolUse(MANAGER_TOOLS, { id: "t", name: "vardiya_hafta_kopyala", input: { kaynakHafta: "2027-03-02", hedefHafta: "2027-03-09" } }, { ctx: { base: "http://localhost:3000", now: new Date(), user: kime } as never, timeoutMs: 60_000, onError: () => {} }));
+    const r = await panel.kisiyle("magazaMuduru", {}, oturumla(() => runToolUse(MANAGER_TOOLS, { id: "t", name: "vardiya_hafta_kopyala", input: { kaynakHafta: "2027-03-02", hedefHafta: "2027-03-09" } }, { ctx: { base: "http://localhost:3000", now: new Date(), user: kime } as never, timeoutMs: 60_000, onError: () => {} })));
     const metin = JSON.stringify(r);
     for (const kisi of ["l", "magazaPersoneli"]) assert.ok(metin.includes(`Deneme ${kisi} · Sal 9`), `${kisi}: ${metin}`);
     assert.doesNotMatch(metin, KAFE_KISILERI);

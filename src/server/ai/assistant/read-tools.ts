@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının AsilPOS ve operasyon okuma araçları (saf; veri okuyucuları dışarıdan verilir:
  * tests/asistan-okuma.test.ts; gerçekleri src/server/assistant-reads/index.ts; docs/ASISTAN.md › AsilPOS ve operasyon).
@@ -14,7 +13,7 @@
 
 import { z } from "zod";
 
-import { ALL_BRANCHES, selectedChannel, tillBranches, toplamaSubeleri, yabanciKasalar, type BranchRow } from "@/lib/branches";
+import { selectedChannel, tillBranches, toplamaSubeleri, tumuMu, yabanciKasalar, type BranchRow } from "@/lib/branches";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { dateTimeTR, type ParaBicimi } from "@/lib/format";
@@ -26,7 +25,7 @@ import { clearedText, isUnverifiedAfterOk, ASILPOS_RESEND_HINT, asilposCardSumma
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { earliestSwitchDay, switchDayFor, type SwitchDays } from "@/lib/pos/tills";
 import { STOCK_ESTIMATE_OTHER_BRANCH } from "@/lib/stock-estimate";
-import { checkRange, cleanName, foldName, r2, r2n, spanDays, ToolInputError } from "@/lib/mcp/answers/common";
+import { checkRange, cleanName, foldName, r2, r2n, spanDays, SubeYokHatasi, ToolInputError } from "@/lib/mcp/answers/common";
 import { zGun, zLimit } from "@/lib/mcp/schemas";
 import { addDays } from "@/lib/reminders";
 import { daysLeftText, stockQty, STOCK_ESTIMATE_PATH, type StockEstimateLine, type StockEstimate } from "@/lib/stock-estimate";
@@ -229,12 +228,12 @@ export function readBranches(raw: string | undefined, scope: string, rows: reado
   const list = tumuListesi(rows, tumu);
   if (raw) {
     const hit = findPhysical(raw, rows);
-    if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Şubeler: ${all.map((b) => b.name).join(", ")}.`);
+    if (!hit) throw new SubeYokHatasi(`Şube bulunamadı: “${cleanName(raw, 40)}”. Şubeler: ${all.map((b) => b.name).join(", ")}.`);
     return [hit];
   }
   const channel = selectedChannel(scope, rows);
   if (channel) throw new ToolInputError(CHANNEL_READ_ERROR(channel.name, list));
-  const chosen = scope !== ALL_BRANCHES ? all.find((b) => b.id === scope) : undefined;
+  const chosen = tumuMu(scope) ? undefined : all.find((b) => b.id === scope);
   return chosen ? [chosen] : list;
 }
 
@@ -243,6 +242,7 @@ const clip = (s: string, max = 200) => cleanName(s, max);
 /** Okuma yalnız yöneticinin (uç personeli zaten reddeder); isletme-tools.ts da bunu çağırır */
 export function requireAdmin(ctx: ToolContext) {
   const user = (ctx as ReadToolContext).user;
+  // yönetici-kapsamı: muaf müdürün reddi; sınırlı yöneticinin okuması şube kütüğü ve kıskaçla kendi şubelerine iner
   if (user && user.role !== "admin") throw new ToolInputError("Bu bilgi yalnız yöneticiye açıktır.");
 }
 
@@ -382,6 +382,7 @@ function dayEndRow(date: string, branch: BranchRow, end: DayEndRead, ik: DayIkra
 export function gunSonu(deps: ReadToolDeps): AssistantTool<typeof gunSonuInput> {
   return {
     name: "gun_sonu",
+    kapsam: "sube",
     title: "AsilPOS gün sonu",
     label: "Gün sonu",
     description:
@@ -462,6 +463,7 @@ export const gunlukSatislarInput = z
 export function gunlukSatislar(deps: ReadToolDeps): AssistantTool<typeof gunlukSatislarInput> {
   return {
     name: "gunluk_satislar",
+    kapsam: "sube",
     title: "AsilPOS günlük ürün satışları",
     label: "Günlük satışlar",
     description:
@@ -563,6 +565,7 @@ export const asilposDurumuInput = z.object({}).strict();
 export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposDurumuInput> {
   return {
     name: "asilpos_durumu",
+    kapsam: "sube",
     title: "AsilPOS bağlantı durumu",
     label: "AsilPOS durumu",
     description:
@@ -576,7 +579,7 @@ export function asilposDurumu(deps: ReadToolDeps): AssistantTool<typeof asilposD
       const { scope, rows } = await deps.branches();
       const kapali = paraKapisi("arac:asilpos_durumu", undefined, scope, rows);
       if (kapali) return kapali;
-      const chosen = scope !== ALL_BRANCHES ? rows.find((b) => b.id === scope) : undefined;
+      const chosen = tumuMu(scope) ? undefined : rows.find((b) => b.id === scope);
       if (chosen && chosen.posSource !== "asilpos") {
         return { sube: chosen.name, durum: "AsilPOS yok", ozet: `Bu şubede AsilPOS yok: ${chosen.name} ${chosen.kind === "online" ? "bir online kanal, kasası yok" : "eski kasa kullanıyor"}.` };
       }
@@ -662,6 +665,7 @@ export const menuDurumuInput = z.object({}).strict();
 export function menuDurumu(deps: ReadToolDeps): AssistantTool<typeof menuDurumuInput> {
   return {
     name: "menu_durumu",
+    kapsam: "sube",
     title: "Menü durumu: Tükendi ve kasaya işlenecek fiyatlar",
     label: "Menü durumu",
     description:
@@ -718,6 +722,7 @@ const cellText = (c: ShiftCell | null) => (!c ? "—" : c.kind === "off" ? "İzi
 export function vardiya(deps: ReadToolDeps): AssistantTool<typeof vardiyaInput> {
   return {
     name: "vardiya",
+    kapsam: "sube",
     title: "Vardiya: kim çalışıyor",
     label: "Vardiya",
     description:
@@ -773,6 +778,7 @@ const taskOut = (t: TaskRead) => ({ is: clip(t.title, 120), durum: t.badge ?? t.
 export function bugunOzeti(deps: ReadToolDeps): AssistantTool<typeof bugunOzetiInput> {
   return {
     name: "bugun_ozeti",
+    kapsam: "sube",
     title: "Bugün ekranının özeti",
     label: "Bugün",
     description:
@@ -817,6 +823,7 @@ const GROUP_LABEL: Record<string, string> = {
 export function bekleyenIsler(deps: ReadToolDeps): AssistantTool<typeof bekleyenIslerInput> {
   return {
     name: "bekleyen_isler",
+    kapsam: "sube",
     title: "Bekleyen işler ve hatırlatmalar",
     label: "Bekleyen işler",
     description:
@@ -887,6 +894,7 @@ function stockLine(l: StockEstimateLine, detail: boolean) {
 export function stokTahmini(deps: ReadToolDeps): AssistantTool<typeof stokTahminiInput> {
   return {
     name: "stok_tahmini",
+    kapsam: "sube",
     title: "Tahmini stok",
     label: "Stok tahmini",
     description:

@@ -421,7 +421,32 @@ sorusundan önce uygulanır.
   (`/panel/kapsam-disi`) gider, uç 403 döner. Açık yüzeylerin kaydı `KAPSAMLI_YUZEYLER` ve `KAPSAMLI_EYLEMLER`.
 - Kapsam oturumdan kurulur ve isteğin tutucusunda durur (`src/server/auth/istek-tutucusu.ts`): eylemler `attempt` ya da
   `tutucuyla`, uçlar `kapsamliRota` ile sarılır. Tutucusuz bağlamda sınırlı yöneticinin oturumu yoktur; kütük ya da oturum
-  okunamazsa kapsam "Tümü"ye düşmez, istek hata verir.
+  okunamazsa kapsam "Tümü"ye düşmez, istek hata verir. Çerezsiz istekte kişi yalnız tutucudadır; kapsam önce oradan okunur.
+- Asistan sınırlı yöneticiye kapalıdır. Her aracı yine de `kapsam` taşır (kartınki eyleminin kaydından gelir, kayıtsızı
+  kapalı); tek kapı `aracAcik` (`src/lib/assistant/arac-kapsami.ts`), yazılı asistanda liste kurulurken ve araç çalışırken
+  sorulur (`src/server/ai/arac-kapisi.ts`). Sesli asistan ve kalıcı izinler ona ayrıca kapalıdır.
+- Asistanın açılmış kartında işi ve şubesi açılırken, okunurken, onayda, vazgeçmede ve geri almada yeniden sorulur (planın
+  her adımı da): kapsamı daralan kişi eski kartını işletemez. İsteğin kişisi henüz okunmamışsa kart da araç da kapalıdır.
+- Asistanın çıktısı sınırlı yöneticide ücret alanlarını ve onları veren toplamı (gider, kâr) taşımaz
+  (`src/lib/assistant/sinirli-cikti.ts`); tabloda kararı olmayan araç kapalıdır. Zayi ve eldeki stokta malzeme maliyeti ve
+  stok değeri bilerek verilmez: rakam bütün işletmenin katalog fiyatından gelir; iki ekran ona aynı rakamı gösterir, sahip
+  isterse asistanda da açılır. Ay özetinin toplam mal maliyeti bilerek kalır.
+- Serbest yazılmış kalemde (hatırlatıcı, kasadan çıkan, tedarikçi ve kategori adı) ücret kararı asistanda adla ve yazıyla
+  verilir (`src/lib/assistant/kisisel-kalem.ts`, `src/lib/calc/kisi-kalemi.ts`). Türü kira ve vergi olan hatırlatıcıda ada
+  bakılmaz, yalnız muhtasar düşer; türü fatura olanda yalnız açıkça kişi ödemesi yazan düşer.
+- Bu karar güvence değildir, bilinen sınırları: kendi şubelerinin personelinde, hesaplarında ve vardiyasında geçmeyen
+  kişinin adını kalıpsız taşıyan kalem ("Berk 5000") ve adı kayıtta bitişik, kalemde ayrı yazılan kişi ("Alican Demir", "Ali
+  Can 5000") asistanda kalabilir. Panelin Hatırlatıcılar ve Kasa ekranları da ikisini ona gösterir.
+- Bilinen sınır: sınırlı yönetici kendi şubesine işletme geneli bir personel giderinin tam adıyla hatırlatıcı yazarsa kalem
+  asistanın listesinden düşer, yani o adda bir giderin varlığını anlayabilir; giderin tutarı hiçbir yanıtta yoktur. Koşul
+  gevşetilmez: gevşerse o adı taşıyan kalem tutarıyla modele gider.
+- Asistanın istemi ve araç tanımları sınırlı yöneticide ayrıdır ve hiçbir şubenin adını taşımaz
+  (`src/server/ai/assistant/sinirli-istem.ts`); kendi şubeleri yalnız değişken bağlamdadır.
+- Cihazdaki asistan sohbetinin anahtarı sınırlı yöneticinin kapsamının imzasını taşır (`kapsamImzasi`) ve imza her soruyla
+  gider: kapsamı değişince eski sohbet gelmez, başka kapsamda yazılmış ya da imzasız geçmiş modele verilmez
+  (`gecmisKapsamda`).
+- Bilinen sınır: bütün şubeleri gören yönetici müdüre düşürülürse (ya da müdürün şubesi değişirse) kendi cihazında duran
+  eski sohbeti açılır ve sürdürülürse modele gider; Çıkış düğmesi o kaydı siler.
 - Merkezi şube koşulları verilen kapsamı kişinin şubeleriyle kesiştirir. "Tümü" bir **küme belirteci**dir, `hepsi` değil:
   karşılaştırma `tumuMu`, `kapsamIcerir` ve `kumeIdleri` ile yapılır, `=== ALL_BRANCHES` ile değil.
 - Sorguda şubesiyle süzülmeyen satır (Onaylar'ın bekleyen kasa istekleri, AsilPOS'un gün sonları) okunur okunmaz `satirGorunur` ile

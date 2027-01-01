@@ -273,7 +273,7 @@ hatırlatıcısı. Kaç kez sorulacağı yöneticideki gibidir: kontrol maddesi 
 Fiş fotoğrafı, sesli sekme ve çok adımlı plan müdürde yok; ayarlar, fiyat, personel ve ödemeler yöneticinin
 ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.19).
 
-**Şubelerle sınırlı yöneticiye kapalı** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): asistanın araçları bütün işletmeyi okuduğu için
+**Şubelerle sınırlı yöneticiye kapalı** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): asistan bu hesaba henüz açılmadı,
 sekmesi ve düğmesi çizilmez, eylemleri reddedilir. Şubesinin müdürü kendi asistanını kullanmaya devam eder.
 
 ## Yanıtın dili

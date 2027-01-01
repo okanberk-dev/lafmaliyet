@@ -49,7 +49,7 @@ const ENV = {
 const sube = (id: string, name: string, active = true): BranchRow => ({ id, name, kind: "kafe", posSource: "asilpos", active, openedOn: null, sortOrder: 0 }) as unknown as BranchRow;
 const SUBELER = [sube("deneme", "Deneme Şubesi"), sube("ikinci", "İkinci Şube"), sube("eski", "Eski", false)];
 
-const kisi = (id: number, role: Role, over: Partial<SesKullanici> = {}): SesKullanici => ({ id, name: `Kişi ${id}`, role, active: true, sessionVersion: 1, branchId: role === "manager" ? "ikinci" : null, branchActive: role === "manager" ? true : null, ...over });
+const kisi = (id: number, role: Role, over: Partial<SesKullanici> = {}): SesKullanici => ({ id, name: `Kişi ${id}`, role, active: true, sessionVersion: 1, branchId: role === "manager" ? "ikinci" : null, branchActive: role === "manager" ? true : null, sinirli: false, ...over });
 const KISILER: Record<number, SesKullanici> = { 1: kisi(1, "admin"), 2: kisi(2, "manager"), 3: kisi(3, "accountant"), 4: kisi(4, "staff"), 5: kisi(5, "admin", { active: false }) };
 
 const DENEME: AsistanSesAyari = { ...VARSAYILAN_ASISTAN_SES_AYARI, roller: ["admin"], enabled: true, deneme: true, denemeSubesi: "deneme" };

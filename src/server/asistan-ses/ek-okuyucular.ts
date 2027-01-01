@@ -1,11 +1,9 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { and, gte, lte } from "drizzle-orm";
 
 import { isAsilposDay } from "@/lib/asilpos/switch";
-import { ALL_BRANCHES, branchScopeLabel, kapsamKasalari, mcpBranchScope, tillBranches } from "@/lib/branches";
+import { ALL_BRANCHES, branchScopeLabel, isKume, kapsamIcerir, kapsamKasalari, kumeOrtak, mcpBranchScope, tillBranches, tumuMu } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { sesAyOzeti, sesYabanciAyOzeti } from "@/lib/kisisel-ucret";
@@ -35,6 +33,7 @@ import { wasteEntriesBetween } from "@/server/data/waste";
 import { getDb, schema as s } from "@/server/db";
 import { bekleyenFiyatOnerisiSayisi, fiyatOnerisiYaz, GUNLUK_ONERI_SINIRI } from "@/server/fiyat-onerileri";
 import { invoiceScopeWhere } from "@/server/invoice-scope";
+import { kiskac } from "@/server/kapsam-kosulu";
 import { loadUpcoming } from "@/server/notify/digest";
 import { loadSwitchDays } from "@/server/pos/tills";
 import { loadSpecialDays } from "@/server/special-days";
@@ -83,14 +82,16 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
       const [branches, current] = await Promise.all([listBranches(), currentBranchScope()]);
       const picked = mcpBranchScope(sube, branches);
       if ("error" in picked) throw new ToolInputError(picked.error);
-      if (current !== ALL_BRANCHES && picked.scope !== current) throw new ToolInputError(`Bu konuşmada yalnız ${branchScopeLabel(current, branches)} okunabilir`);
+      // "hepsi" şubelerle sınırlı yöneticide kendi şubeleridir (kıskaç); tek şubelik kapsam genişlemez
+      const hedef = kiskac(picked.scope);
+      if (!tumuMu(current) && hedef !== current) throw new ToolInputError(`Bu konuşmada yalnız ${branchScopeLabel(current, branches)} okunabilir`);
       // İkinci para kilidi (P6): kapı adın tutabileceği şubeleri zaten sordu; burada aracın kendi çözücüsünün bulduğu şube
       // yeniden sorulur (çözücüler ayrışsa da tutar taşıyan araç yabancı para birimli şubeyi okumaz)
-      const kapali = arac && sesAraciMi(arac) ? yabanciKapsamKapali(sesCiktisi(arac), picked.scope, branches) : null;
+      const kapali = arac && sesAraciMi(arac) ? yabanciKapsamKapali(sesCiktisi(arac), hedef, branches) : null;
       if (kapali) throw new ToolInputError(kapali);
-      if (picked.scope === ALL_BRANCHES) return withBranchScope(picked.scope, fn);
+      if (tumuMu(hedef)) return withBranchScope(hedef, fn);
       // Tek şubelik okumada bütün alanlar şube kipinde (kapının kuralı: "firma" tercihi okumayı öteki şubelere açmaz)
-      return withBranchView(subeGorunumu({} as Parameters<typeof subeGorunumu>[0], picked.scope), () => withBranchScope(picked.scope, fn));
+      return withBranchView(subeGorunumu({} as Parameters<typeof subeGorunumu>[0], hedef), () => withBranchScope(hedef, fn));
     },
 
     aylar: async (aylar, ctx) => {
@@ -133,7 +134,7 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
 
     urunler: async () => {
       const scope = await currentBranchScope();
-      const [model, subeFiyati] = await Promise.all([loadModel(), scope === ALL_BRANCHES ? Promise.resolve(new Map<number, number>()) : loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>())]);
+      const [model, subeFiyati] = await Promise.all([loadModel(), tumuMu(scope) ? Promise.resolve(new Map<number, number>()) : loadPanelBranchProductPrices(scope).catch(() => new Map<number, number>())]);
       return model.activeProducts.map((p) => {
         const known = p.status !== "Reçete yok";
         return {
@@ -157,9 +158,10 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
       // Mağazanın raporu Raporlar › Kaçak'ın mağaza gövdesi (magazaKacakOku): ayın onaylı sayımlarının kasanın beklenen
       // stoğuyla farkı, Sıfırla / Değiştirme kuralı orada. Tutar şubenin para biriminde, alt birimden ana birime; yalnız
       // yöneticiye (KP-56 S5; araç zaten "yonetim", bu ikinci kilit)
-      const magaza = scope === ALL_BRANCHES ? undefined : branches.find((b) => b.id === scope && isTuruOf(b.businessType) === "perakende");
+      const magaza = tumuMu(scope) ? undefined : branches.find((b) => b.id === scope && isTuruOf(b.businessType) === "perakende");
       if (magaza) {
         const v = await magazaKacakOku(magaza.id, ay ?? null, now);
+        // yönetici-kapsamı: sube müdüre tutar yok; mağaza kapsamın şubesi (kütük ve kıskaç)
         const tutarli = k.role === "admin";
         const ana = (x: number | null) => (tutarli && x !== null ? x / ALT_BIRIM : null);
         const r = v.rapor;
@@ -212,7 +214,7 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
     eldekiStok: async (now) => {
       const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
       // para-kapsamı: eldeki stok miktardır, tutar yok (hammadde_stok parasiz): "Tümü"de bütün fiziksel şubeler (vardiya gibi)
-      const list = tillBranches(branches).filter((b) => scope === ALL_BRANCHES || b.id === scope);
+      const list = tillBranches(branches).filter((b) => kapsamIcerir(scope, b.id));
       return Promise.all(
         list.map(async (b) => {
           const v = await loadLedgerView(b.id, now);
@@ -227,6 +229,7 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
 
     bekleyenOnaylar: async (now) => {
       const scope = await currentBranchScope();
+      // yönetici-kapsamı: sube müdüre reçete ve fiyat önerisi yok; sayımlar kapsamla kıskaçlı
       const yonetici = k.role === "admin";
       const [personel, recete, fiyat] = await Promise.all([pendingByKindInScope(getDb(), scope, now), yonetici ? countPendingRequests(scope) : 0, yonetici && !(await oneriYokSubesi(scope)) ? bekleyenFiyatOnerisiSayisi(getDb(), scope) : 0]);
       return { personel: personel.map((x) => ({ kind: x.kind, count: x.count, oldestAt: x.oldestAt.toISOString() })), recete, fiyat };
@@ -237,7 +240,8 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
       // Müdür yalnız şubesinin hatırlatıcıları (işletme geneli olanlar listede değil); yönetici kapsamın hepsi. Yabancı para
       // birimli şubede (PN08) işletme geneli hatırlatıcı okunmaz: tutarı ana para birimindedir (P4 sharedShownFor)
       const yabanci = yabanciParada(kapsamParasi(scope, branches).birim);
-      const up = await loadUpcoming(todayTR(now), { branch: scope, shared: !yabanci && (scope === ALL_BRANCHES || k.role === "admin") });
+      // yönetici-kapsamı: isletme şubesiz hatırlatıcı sorguda kıskaçlı: sınırlı yöneticiye yalnız işletme geneli de onunsa
+      const up = await loadUpcoming(todayTR(now), { branch: scope, shared: !yabanci && (tumuMu(scope) || k.role === "admin") });
       // Bir kişiye ödenenin adı ve tutarı araca hiç verilmez (kişi başı ücret verisi ElevenLabs'e gitmez)
       const kisiye = new Set((await kisiyeBagliHatirlaticilar(up.reminders)).map((r) => r.id));
       const liste = up.items
@@ -283,10 +287,13 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
 
     fiyatOnerisiYaz: async (g, now) => {
       const scope = await currentBranchScope();
-      const r = await fiyatOnerisiYaz(getDb(), { productId: g.productId, kapsam: scope, oneri: g.oneri, mevcutFiyat: g.mevcutFiyat, gerekce: g.gerekce, kanal, userId: k.id, userName: k.name }, now);
+      // Küme belirteci kayda yazılmaz: işletme geneli de onunsa "Tümü" önerisi işletme genelidir, değilse öneri tek şubenindir
+      if (isKume(scope) && !kumeOrtak(scope)) return { ok: false, mesaj: "Fiyat önerisi bu hesapta tek şube için yazılır: kullanıcıya hangi şube için yazılacağını sor." };
+      const genel = tumuMu(scope);
+      const r = await fiyatOnerisiYaz(getDb(), { productId: g.productId, kapsam: genel ? ALL_BRANCHES : scope, oneri: g.oneri, mevcutFiyat: g.mevcutFiyat, gerekce: g.gerekce, kanal, userId: k.id, userName: k.name }, now);
       if (!r.ok) return { ok: false, mesaj: `Bugün en çok ${GUNLUK_ONERI_SINIRI} farklı ürüne fiyat önerisi yazılabilir; yarın yeniden deneyin ya da Onaylar'daki önerileri gözden geçirin.` };
       await runViaAsistanSes(kanal, () =>
-        logActivity({ id: k.id, name: k.name }, "Asistan fiyat önerisi", `${g.urun}: ${g.mevcutFiyat} → ${g.oneri} TL${r.guncellendi ? " (bekleyen öneri güncellendi)" : ""}`, { branchId: scope === ALL_BRANCHES ? null : scope }),
+        logActivity({ id: k.id, name: k.name }, "Asistan fiyat önerisi", `${g.urun}: ${g.mevcutFiyat} → ${g.oneri} TL${r.guncellendi ? " (bekleyen öneri güncellendi)" : ""}`, { branchId: genel ? null : scope }),
       );
       return { ok: true, guncellendi: r.guncellendi };
     },

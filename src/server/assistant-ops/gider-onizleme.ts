@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
@@ -25,6 +23,7 @@ import { ayniGiderKaydi, giderTutari, zGiderKaydi, type GiderKaydi } from "@/lib
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { hatirlaticiEtkileri } from "@/server/data/fixed-follow";
 import { getDb, schema as s } from "@/server/db";
+import { satirGorunur } from "@/server/kapsam-kosulu";
 import { isEmailConfigured } from "@/server/notify/resend";
 
 import {
@@ -338,15 +337,18 @@ const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<type
 
 /**
  * Var olan kaydın adayları: seçili şubenin ve işletme genelinin Türk lirası kayıtları, "Tümü"de hepsi; şube söylendiyse
- * yalnız o şubeninkiler (kaydın şubesi kartla değişmez)
+ * yalnız o şubeninkiler (kaydın şubesi kartla değişmez). Şubelerle sınırlı yöneticide yalnız onun gördüğü kayıtlar
+ * (`satirGorunur`: tablo süzülmeden okunur)
  */
 function kapsamdakiler<T extends { branchId: string | null }>(rows: readonly T[], sube: string | undefined, cikti: "islem:sabit_gider_kaydet" | "islem:sabit_gider_bitir" | "islem:yatirim_kaydi", ctx: PreviewCtx): T[] {
   const yabanci = new Set(tumuDisindakiSubeIdleri(ctx.branches));
-  const lira = rows.filter((r) => r.branchId === null || !yabanci.has(r.branchId));
+  // yönetici-kapsamı: sube şubesiz kayıt satirGorunur ile (yalnız işletme geneli onunsa)
+  const lira = rows.filter((r) => satirGorunur(r.branchId) && (r.branchId === null || !yabanci.has(r.branchId)));
   if (sube) {
     const { branchId } = expenseBranch(sube, ctx.scope, ctx.branches, cikti, ctx.dil);
     return lira.filter((r) => r.branchId === branchId);
   }
+  // yönetici-kapsamı: sube satırlar yukarıda kişinin gördüklerine indi
   return tumuMu(ctx.scope) ? lira : lira.filter((r) => r.branchId === null || r.branchId === ctx.scope);
 }
 

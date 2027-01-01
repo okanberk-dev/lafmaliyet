@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { cache } from "react";
 
+import type { Dil } from "@/lib/dil";
 import type { KapsamKisisi } from "@/lib/yonetici-kapsami";
 
 /**
@@ -20,7 +21,8 @@ import type { KapsamKisisi } from "@/lib/yonetici-kapsami";
  * giremez (node:async_hooks)
  */
 export interface IstekTutucusu {
-  kisi?: KapsamKisisi;
+  /** Kapsamlı yönetici; dili seçtiyse ret metinleri için o da (src/server/branch-scope.ts › kapsamliKisi) */
+  kisi?: KapsamKisisi & { locale?: Dil };
   /**
    * Bu istekte kapsamsız bir hesabın oturumu (ya da konsol oturumu) okundu. Şube kütüğünün süzgeci (src/server/branches.ts ›
    * listBranches) oturumu ikinci kez okumadan buna bakar

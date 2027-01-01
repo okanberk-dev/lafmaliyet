@@ -554,8 +554,10 @@ test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asist
   assert.match(reads, /return todayFor\(user\);/, "panel asistanının Bugün'ü dar değil (yalnız kişiye bağlı tutar düşer)");
   assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri (yalnız kişiye bağlı tutar düşer)");
   // Testteki Bugün okuması todayFor'un aynısı
-  assert.match(reads, /const facts = opts\.ses \? sesGunOlgulari\(data\.facts\) : kisiTutarsizOlgular\(data\.facts, kisiye\);/);
-  assert.match(reads, /dayTasks\(facts, para\)\.map\(\(t\) => \(opts\.ses \? sesOdemeSatiri\(t, facts\.payments\) : kisiTutarsizSatir\(t, data\.facts\.payments, kisiye\)\)\),/);
+  // Dar biçim bu kanalda ve şubelerle sınırlı yöneticide (T37); asıl yönetici ile müdürün Bugün'ü dar değil
+  assert.match(reads, /const dar = opts\.ses \|\| kapsamliMi\(user\);/);
+  assert.match(reads, /const facts = dar \? sesGunOlgulari\(data\.facts\) : kisiTutarsizOlgular\(data\.facts, kisiye\);/);
+  assert.match(reads, /dayTasks\(facts, para\)\.map\(\(t\) => \(dar \? sesOdemeSatiri\(t, facts\.payments\) : kisiTutarsizSatir\(t, data\.facts\.payments, kisiye\)\)\),/);
   const ses = read("src/server/asistan-ses/varsayilan.ts");
   assert.match(ses, /sesKanali: true/);
   assert.match(ses, /todayFor\(ben, \{ ses: true \}\)/);

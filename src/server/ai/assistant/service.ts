@@ -1,9 +1,7 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { assistantEnabled } from "@/lib/assistant/protocol";
-import { ALL_BRANCHES } from "@/lib/branches";
+import { tumuMu } from "@/lib/branches";
 import { businessDate } from "@/lib/cash-report";
 import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { todayTR } from "@/lib/reminders";
@@ -17,12 +15,15 @@ import { sesKoprusu } from "@/server/asistan-ses/kopru";
 import { withBranchScope } from "@/server/branch-scope";
 import { istekDili } from "@/server/dil";
 import { ekranKapsami } from "@/server/ekran-kapsami";
+import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { sameOrigin } from "@/server/same-origin";
 
 import { assistantClient, assistantStatus, finishAssistantCall, startAssistantCall } from "../claude";
 import { HAFIZA_TOOL } from "./hafiza-tool";
 import type { AssistantDeps } from "./handler";
+import { acikAraclar } from "../arac-kapisi";
 import { contextBlock, sistemIstemi } from "./prompt";
+import { sinirliBaglam, sinirliIstem, sinirliTanimlar } from "./sinirli-istem";
 import { ASSISTANT_TOOLS, MANAGER_TOOLS } from "./tools";
 
 /*
@@ -51,6 +52,7 @@ export const liveAssistantDeps: AssistantDeps = {
     if (!u || kapsamliMi(u)) return null;
     // Müdür kendi şubesiyle (AS1-6; handler şubesiz müdürü reddeder); öteki roller "staff" düzeyinde reddedilir
     if (u.role === "manager") return { id: u.id, role: "manager", branchId: u.branchId ?? null };
+    // yönetici-kapsamı: muaf sınırlı yönetici yukarıda düştü; öbür rollerin düzeyi
     return { id: u.id, role: adminLevel(u.role) };
   },
   status: (userId, opts) => assistantStatus(userId, undefined, opts),
@@ -59,25 +61,32 @@ export const liveAssistantDeps: AssistantDeps = {
   finish: (callId, outcome, ms) => finishAssistantCall(callId, outcome, ms),
   receipt: async (userId, photoId, page) => {
     const { scope, branches } = await ekranKapsami(page?.branch);
-    return chatReceiptBlock(userId, photoId, scope === ALL_BRANCHES ? null : (branches.find((b) => b.id === scope) ?? null), await istekDili());
+    return chatReceiptBlock(userId, photoId, tumuMu(scope) ? null : (branches.find((b) => b.id === scope) ?? null), await istekDili());
   },
   setup: async (page, me, ses) => {
     // Hafıza yalnız yöneticinin (Ayarlar'ı o açar: orada görür ve siler); rolü değişenin eski kayıtları okunmaz. Sesten gelen
     // istekte ne okunur ne yazılır
+    // yönetici-kapsamı: kendi hafıza kişinin kendi notları; sınırlı yönetici buraya gelmez (user)
     const hafiza = me?.role === "admin" && !ses ? memoryBlockFor(me.id) : null;
     // Müdürün kapsamı kilitli şubesi (branchScope ve withBranchScope müdürün kilidini uygular); araçları ve istemi kendi (AS1-6)
     const [branch, dil] = await Promise.all([ekranKapsami(page?.branch), istekDili()]);
     const manager = me?.role === "manager";
+    // Şubelerle sınırlı yönetici: ayrı, adsız istem ve araç tanımları (sinirli-istem.ts); hafıza da yok
+    const sinirli = kapsamliKisiOf() !== null;
     const now = new Date();
+    const gun = { today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.branches.find((b) => b.id === ses?.yalnizSube)?.name ?? branch.label };
+    const tools = acikAraclar(manager ? MANAGER_TOOLS : ses ? ASSISTANT_TOOLS.filter((t) => t.name !== HAFIZA_TOOL) : ASSISTANT_TOOLS);
     return {
       client: assistantClient(),
       // Yanıt soranın dilinde; bilgi tabanı ve araç sonuçları Türkçe (docs/ASISTAN.md › Yanıtın dili). Mağazanın müdüründe
       // istem kafeyi anmaz (docs/DIL.md › Panelin adı)
-      system: sistemIstemi(manager ? "manager" : "admin", dil, hesapMarkasiOf(branch.branches, { branchId: me?.branchId })),
-      tools: manager ? MANAGER_TOOLS : ses ? ASSISTANT_TOOLS.filter((t) => t.name !== HAFIZA_TOOL) : ASSISTANT_TOOLS,
+      system: sinirli ? sinirliIstem(dil) : sistemIstemi(manager ? "manager" : "admin", dil, hesapMarkasiOf(branch.branches, { branchId: me?.branchId })),
+      // Şubelerle sınırlı yöneticide yalnız ona açık araçlar (öbür hesaplarda listenin kendisi)
+      tools: sinirli ? sinirliTanimlar(tools) : tools,
       toolCtx: { base: "", now },
-      context: [contextBlock({ today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.branches.find((b) => b.id === ses?.yalnizSube)?.name ?? branch.label }), ses ? SES_BAGLAMI : ""].filter(Boolean).join("\n"),
-      memory: await hafiza,
+      context: [sinirli ? sinirliBaglam({ ...gun, subeler: branch.branches }) : contextBlock(gun), ses ? SES_BAGLAMI : ""].filter(Boolean).join("\n"),
+      // Hafıza kartı ve hafıza okuması şubelerle sınırlı yöneticiye kapalı: notu, hesabı sınırlanmadan önce yazılmış olabilir
+      memory: sinirli ? null : await hafiza,
       scoped: (fn) => withBranchScope(ses?.yalnizSube ?? branch.scope, fn),
     };
   },

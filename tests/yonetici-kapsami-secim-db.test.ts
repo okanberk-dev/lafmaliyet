@@ -351,18 +351,22 @@ describe("Yöneticinin şube kapsamı: seçim ve okuma çekirdeği", { skip: !SE
     assert.equal(await olarak("n", "marina", () => bozuk("branches", () => secim.currentBranchScope())), N);
     assert.equal(await olarak("genel", "tuzla", () => bozuk("branches", () => secim.currentBranchScope())), ALL_BRANCHES, "öbür hesapta bugünkü gibi");
     await olarak("n", null, () => bozuk("branches", () => assert.rejects(kutuk.listBranches())));
-    // İkinci oturum okuması hata verdi: kütük kapıda bilinen kişiyle süzülür, kimlik kapısı hata verir (izin vermez)
+    // İkinci oturum okuması hata verdi: kütük de kimlik kapısı da kapıda bilinen kişiyle (tutucu) çalışır, öbür şubeye izin yok
     await olarak("n", null, () =>
       bozuk("users", async () => {
         assert.deepEqual((await kutuk.listBranches()).map((b) => b.id), ["tuzla", "marina", "online"]);
-        await assert.rejects(secim.staffBranchRefusal({ role: "admin" }, "nairobi"));
-        await assert.rejects(secim.withBranchScope(ALL_BRANCHES, () => secim.currentBranchScope()));
+        assert.equal(await secim.staffBranchRefusal({ role: "admin" }, "nairobi"), KAPSAM_METINLERI.tr.KAYIT);
+        assert.equal(await secim.staffBranchRefusal({ role: "admin" }, "marina"), null);
+        assert.equal(await secim.withBranchScope(ALL_BRANCHES, () => secim.currentBranchScope()), N);
+        assert.deepEqual(kumeIdleri(await secim.withBranchScope("nairobi", () => secim.currentBranchScope())), []);
         assert.equal(await tutarlar(secim.branchWhere(s.expenseEntries.branchId, ALL_BRANCHES)), 7);
       }),
     );
-    // Oturum hiç okunamadan kütük istendi: süzülmemiş liste yerine hata
+    // Oturum hiç okunamadan istendi: süzülmemiş liste ya da geniş kapsam yerine hata
     await signIn("n");
     await istekte(() => bozuk("users", () => assert.rejects(kutuk.listBranches())));
+    await istekte(() => bozuk("users", () => assert.rejects(secim.staffBranchRefusal({ role: "admin" }, "nairobi"))));
+    await istekte(() => bozuk("users", () => assert.rejects(secim.withBranchScope(ALL_BRANCHES, () => secim.currentBranchScope()))));
   });
 
   test("dosya uçlarının kapsamı (adresKapsami): şube verilmediyse kümenin toplamı", async () => {

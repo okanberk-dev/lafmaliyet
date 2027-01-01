@@ -15,7 +15,7 @@ import { test } from "node:test";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { z } from "zod";
 
-import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { ALL_BRANCHES, type BranchRow, kumeKapsami } from "../src/lib/branches";
 import type { Role } from "../src/lib/constants";
 import { gorusmeTakvimi, TAKVIM_YOK } from "../src/lib/asistan-ses/takvim";
 import { createLimiter } from "../src/server/auth/rate-limit";
@@ -76,11 +76,12 @@ const SUBELER: BranchRow[] = [
 ];
 
 const KISILER: Record<number, SesKullanici> = {
-  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 3, branchId: null, branchActive: null },
-  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "bati", branchActive: true },
-  3: { id: 3, name: "Muhasebeci Can", role: "accountant", active: true, sessionVersion: 1, branchId: null, branchActive: null },
-  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true },
-  5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null },
+  1: { id: 1, name: "Yönetici Ayşe", role: "admin", active: true, sessionVersion: 3, branchId: null, branchActive: null, sinirli: false },
+  2: { id: 2, name: "Müdür Ali", role: "manager", active: true, sessionVersion: 1, branchId: "bati", branchActive: true, sinirli: false },
+  3: { id: 3, name: "Muhasebeci Can", role: "accountant", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  4: { id: 4, name: "Personel Efe", role: "staff", active: true, sessionVersion: 1, branchId: "dogu", branchActive: true, sinirli: false },
+  5: { id: 5, name: "Pasif Yönetici", role: "admin", active: false, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false },
+  6: { id: 6, name: "Sınırlı Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: true },
 };
 
 /** Deneme modu (varsayılan), deneme şubesi Doğu */
@@ -224,6 +225,15 @@ test("oturum ucu: başka köken 403, panel oturumu yok 401, pasif kişi 403", as
   await hataMetni(await oturumIstegi(oturumIstek(), oturumDunyasi({}, 99).deps), 403, OTURUM_METINLERI.kullanici);
 });
 
+test("oturum ucu: kişi yeniden okunurken şubelerle sınırlanmışsa 403; belirteç, kayıt ve ElevenLabs adresi yok", async () => {
+  for (const ayar of [DENEME, ROLLU]) {
+    // Oturum okunduğunda sınırsızdı (`oturum` kişiyi verdi), hemen ardından sınırlandı
+    const w = oturumDunyasi({}, 6, ayar);
+    await hataMetni(await oturumIstegi(oturumIstek(), w.deps), 403, OTURUM_METINLERI.kullanici);
+    assert.equal(w.signedUrlCagrisi + w.kayitlar.length, 0);
+  }
+});
+
 test("oturum ucu: personel hiçbir koşulda oturum alamaz (deneme açık ya da kapalı, listede olsa bile)", async () => {
   const ayarlar: AsistanSesAyari[] = [DENEME, ROLLU, { ...ROLLU, roller: ["admin", "manager", "staff" as "admin"] }];
   for (const ayar of ayarlar) {
@@ -359,8 +369,8 @@ test("oturum ucu: kişi başı hız sınırı 429", async () => {
 
 // ---------------------------------------------------------------- Araç kapısının ikinci kilidi
 
-const ARAC: SesAraci = { name: "ara", title: "Ara", description: "x", inputSchema: z.object({ metin: z.string() }).strict(), run: async () => ({}) };
-const VARDIYA: SesAraci = { name: "vardiya", title: "Vardiya", description: "x", inputSchema: z.object({}).strict(), run: async () => ({}) };
+const ARAC: SesAraci = { name: "ara", kapsam: "isletme", title: "Ara", description: "x", inputSchema: z.object({ metin: z.string() }).strict(), run: async () => ({}) };
+const VARDIYA: SesAraci = { name: "vardiya", kapsam: "sube", title: "Vardiya", description: "x", inputSchema: z.object({}).strict(), run: async () => ({}) };
 
 function kapiDunyasi(ayar: AsistanSesAyari): { deps: AracDeps; calisan: number; uyarilar: string[] } {
   const w = { calisan: 0, uyarilar: [] as string[], deps: undefined as unknown as AracDeps };
@@ -1250,7 +1260,7 @@ test("kurulum SDK katmanı (PEL-5): yetim araç araması adıyla (search) ve say
 
 test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar taşıyan araç çalışmaz, kapalı metin döner; para dışı araç çalışır", async () => {
   const KE = { id: "nairobi", name: "Nairobi", kind: "fiziksel", posSource: "asilpos", active: true, openedOn: null, sortOrder: 4, country: "KE", currency: "KES" } as BranchRow;
-  const AY: SesAraci = { name: "urun_karliligi", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const AY: SesAraci = { name: "urun_karliligi", kapsam: "isletme", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
   const w = kapiDunyasi(ROLLU);
   w.deps = { ...w.deps, subeler: async () => [...SUBELER, KE], araclar: () => [ARAC, VARDIYA, AY] };
   const kapali = { kapsam: "Nairobi", kapali: "Nairobi başka para birimiyle (KES) çalışıyor; ürün kârlılığı henüz bu para biriminde verilmiyor." };
@@ -1267,7 +1277,7 @@ test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar ta�
   assert.equal((await aracIstegi(aracIstek(1, ["dogu"], {}), "urun_karliligi", w.deps)).status, 200);
   assert.equal(w.calisan, 2);
   // Şubenin para biriminde verilen araç (PN08: ay özeti "hazir") Nairobi'de çalışır
-  const AY_OZETI: SesAraci = { name: "ay_ozeti", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const AY_OZETI: SesAraci = { name: "ay_ozeti", kapsam: "sube", title: "Ay özeti", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
   w.deps = { ...w.deps, araclar: () => [ARAC, VARDIYA, AY, AY_OZETI] };
   assert.equal(paraKapisiHedefi("ay_ozeti", "nairobi", undefined, [...SUBELER, KE]), null);
   assert.equal((await aracIstegi(aracIstek(1, ["nairobi"], {}), "ay_ozeti", w.deps)).status, 200);
@@ -1275,7 +1285,7 @@ test("kapı para birimi (P6): başka para birimli şubenin kapsamında tutar ta�
 });
 
 test("kapı para birimi (P6): \"hepsi\" kapsamında şube adı aracın çözücüsüyle ayrışsa da (büyük harf, kimlik ile ad farklı, başıyla) para aracı yabancı şubede çalışmaz", async () => {
-  const AY: SesAraci = { name: "urun_karliligi", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
+  const AY: SesAraci = { name: "urun_karliligi", kapsam: "isletme", title: "Ürün kârlılığı", description: "x", inputSchema: z.object({ sube: z.string().optional() }).strict(), run: async () => ({}) };
   for (const [ke, sorular] of [
     // Kimlik ile ad farklı: kullanıcı "Kenya'nın cirosu" der, ajan kimliği büyük ya da küçük harfle gönderir
     [{ id: "nairobi", name: "Nairobi Westlands" }, ["NAIROBI", "nairobi", "Nairobi Westlands", "nairobi westlands", "Nairobi"]],
@@ -1311,4 +1321,9 @@ test("kapı para birimi (P6): adın tutabileceği şubeler iki çözücünün bi
   assert.equal(paraKapisiHedefi("urun_karliligi", ALL_BRANCHES, "Doğu", liste), null);
   assert.equal(paraKapisiHedefi("urun_karliligi", ALL_BRANCHES, undefined, liste), null);
   assert.equal(paraKapisiHedefi("urun_karliligi", "kenya", undefined, liste)?.hedef, "kenya");
+  // Kümede ("Tümü") ad yine sorulur: yabancı para birimli şube kapıdan kaçmaz
+  const kume = kumeKapsami(["dogu", "kenya"], false);
+  assert.equal(paraKapisiHedefi("urun_karliligi", kume, "KENYA", liste)?.hedef, "kenya");
+  assert.equal(paraKapisiHedefi("urun_karliligi", kume, "Doğu", liste), null);
+  assert.equal(paraKapisiHedefi("urun_karliligi", kume, undefined, liste), null);
 });

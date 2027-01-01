@@ -850,6 +850,14 @@ export function kapsamParmakIzi(secim: KapsamSecimi): string {
   return secim.tur === "tum" ? "tum" : [...new Set(secim.subeler)].sort().join(",");
 }
 
+/**
+ * Kişinin kapsamının imzası: kapsama bağlı saklanan şeyin (asistanın cihazdaki sohbeti) anahtarına girer. Yalnız şubelerle sınırlı
+ * yöneticide; şubeleri ya da işletme geneli değişince değişir. Bütün şubeleri görende ve müdürde yok (undefined)
+ */
+export function kapsamImzasi(kisi: KapsamKisisi | null | undefined): string | undefined {
+  return kisi && kapsamliMi(kisi) ? `${[...new Set(kisi.subeKapsami)].sort().join("+")}.${kisi.anaIsletme ? "isletme" : "sube"}` : undefined;
+}
+
 // ---------------------------------------------------------------- Hesabın kapsamı (konsol listesi, Kullanıcılar)
 
 /**

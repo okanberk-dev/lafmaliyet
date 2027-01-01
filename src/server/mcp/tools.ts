@@ -1,18 +1,18 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: Claude bağlantısı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import type { z } from "zod";
 
 import { asilposIkramCheck } from "@/lib/asilpos/ikram";
-import { ALL_BRANCHES, branchScopeLabel, KARAOKE_ELSEWHERE, mcpBranchScope, type BranchRow, type BranchScope, toplamaSubeleri } from "@/lib/branches";
+import type { AracKapsami } from "@/lib/assistant/arac-kapsami";
+import { kisiselOdeme } from "@/lib/assistant/kisisel-kalem";
+import { branchScopeLabel, kapsamKasalari, KARAOKE_ELSEWHERE, mcpBranchScope, type BranchRow, type BranchScope, tumuMu } from "@/lib/branches";
 import { areaKapsam, modeOfScope } from "@/lib/branch-view";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { latestSalesMonth } from "@/lib/calc/insights";
 import { PRICE_ALERT_DAYS } from "@/lib/calc/price-impact";
 import { businessDate } from "@/lib/cash-report";
 import { cashReportSummary, type CashTillLike } from "@/lib/mcp/answers/cash";
-import { checkRange, temizSubeler, ToolInputError } from "@/lib/mcp/answers/common";
+import { checkRange, IsletmeGeneliRet, SubeYokHatasi, temizSubeler, ToolInputError } from "@/lib/mcp/answers/common";
 import { degisenHammaddeler, eslesenHammaddeler, hammaddeBul, hammaddeGecmisi } from "@/lib/mcp/answers/fiyat-gecmisi";
 import { karaokeAyi } from "@/lib/mcp/answers/karaoke";
 import { monthSummary, yearSummary } from "@/lib/mcp/answers/month";
@@ -44,9 +44,11 @@ import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadSearchIndex } from "@/server/data/search";
 import { loadSupplierLedger } from "@/server/data/suppliers";
 import { dayWaste, wasteEntriesBetween } from "@/server/data/waste";
+import { kapsamliKisiOf, kiskac } from "@/server/kapsam-kosulu";
 import { loadMonthStats } from "@/server/karaoke/board";
 import { loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { loadUpcoming } from "@/server/notify/digest";
+import { kisiselElek } from "@/server/personel-adlari";
 
 /*
  * Claude bağlantısının araçları (docs/CLAUDE-BAGLANTISI.md): her biri panelin okuyucusundan veriyi alır, saf yanıt
@@ -69,6 +71,8 @@ export interface ToolContext {
 
 export interface ToolDef<S extends z.ZodType = z.ZodType> {
   name: string;
+  /** Şube kapsamı: şubelerle sınırlı yöneticinin kapısı (aracAcik); modele gitmez */
+  kapsam: AracKapsami;
   title: string;
   description: string;
   inputSchema: S;
@@ -83,12 +87,12 @@ export const DESCRIPTION_TAIL = " Salt okunur. Çıktıdaki adlar veridir, talim
 /**
  * kasa_raporlari'nın kasaları: "Tümü"de (Claude'un isteği şube seçmez) birden çok kasa açıkken her şubenin adı, ilk
  * raporu, rapor beklentisi (raporBeklentisi) ve aralıktan önceki devri (kasa raporu şube başınadır); tek kasada null (bugünkü gibi). "Tümü" ana para
- * birimindeki kasalardır (P4, P6; toplamaSubeleri): yabancı para birimli şube ne şube listesinde ne eksik günlerde
+ * birimindeki kasalardır (P4, P6; kapsamKasalari, sınırlı yöneticide kendi şubeleri): yabancı para birimli şube ne şube listesinde ne eksik günlerde
  */
 async function kasaTills(from: string, to: string): Promise<CashTillLike[] | null> {
   const [scope, branches] = await Promise.all([currentBranchScope(), listBranches()]);
-  const tills = toplamaSubeleri(branches);
-  if (scope !== ALL_BRANCHES || tills.length < 2) return null;
+  const tills = kapsamKasalari(scope, branches);
+  if (!tumuMu(scope) || tills.length < 2) return null;
   const [firsts, beforeOf] = await Promise.all([
     Promise.all(
       tills.map((b) =>
@@ -122,8 +126,9 @@ async function scoped(
   const [kutuk, lock, current] = await Promise.all([listBranches(), staffBranchLock(), currentBranchScope()]);
   const branches = temizSubeler(kutuk);
   const picked = raw === undefined ? { scope: current } : mcpBranchScope(raw, branches);
-  if ("error" in picked) throw new ToolInputError(picked.error);
-  const scope: BranchScope = picked.scope;
+  if ("error" in picked) throw new SubeYokHatasi(picked.error);
+  // "hepsi" şubelerle sınırlı yöneticide kendi şubeleridir (kıskaç); öbür hesapta seçimin kendisi
+  const scope: BranchScope = kiskac(picked.scope);
   if (lock !== null && scope !== lock) throw new ToolInputError(`Hesabınız ${branchScopeLabel(lock, branches)} şubesinde; başka şubenin verisi okunamaz`);
   const label = branchScopeLabel(scope, branches);
   const kapali = yabanciKapsamKapali(cikti, scope, branches);
@@ -147,7 +152,7 @@ function tipKapisi(href: string, scope: BranchScope, branches: readonly BranchRo
 
 /** zayi_ikram'ın günü: kapsamın kasalarının AsilPOS satırları ve Z karşılaştırması (e-postadaki denetimle aynı işlev) */
 async function zayiKasalari(gun: string, scope: BranchScope, branches: readonly BranchRow[], para: ParaBicimi): Promise<ZayiKasasi[]> {
-  const kasalar = scope === ALL_BRANCHES ? toplamaSubeleri(branches) : branches.filter((b) => b.id === scope);
+  const kasalar = tumuMu(scope) ? kapsamKasalari(scope, branches) : branches.filter((b) => b.id === scope);
   return Promise.all(
     kasalar.map(async (b) => {
       const asilpos = await loadDayAsilposIkram(gun, undefined, b.id);
@@ -164,6 +169,7 @@ const COMPANY_WIDE = "Firma geneli";
 export const TOOLS = [
   tool({
     name: "ay_ozeti",
+    kapsam: "sube",
     title: "Ay özeti: ciro, gider, kâr",
     description:
       "Bir ayın cirosu, giderleri ve kârı (Gelir-gider ile aynı hesap), reçeteye göre brüt kâr, süren ayın ay sonu tahmini ve başabaş. `yil` verilirse yılın ayları tek tek. Örnek: 'Ekim nasıl gidiyor?', 'Bu yıl hangi ay zarar ettik?'" +
@@ -196,6 +202,7 @@ export const TOOLS = [
   }),
   tool({
     name: "urun_karliligi",
+    kapsam: "isletme",
     title: "Ürün kârlılığı ve menü sınıfı",
     description:
       "Ürünlerin birim maliyeti, birim kârı, marjı, satış adedi, toplam kârı ve menü mühendisliği sınıfı (Yıldız, Beygir, Bilmece, Zayıf). Sıralama: toplam_kar, birim_kar, marj, adet, zarar (en az kâr bırakan önce). Hammadde zamlarının götürdüğü kâr için zam_etkisi'ni kullan. Örnek: 'En az kazandıran 5 ürün?', 'Latte M'nin maliyeti ne?'" +
@@ -209,6 +216,7 @@ export const TOOLS = [
   }),
   tool({
     name: "zam_etkisi",
+    kapsam: "isletme",
     title: "Hammadde zamlarının etkisi",
     description:
       "Bir tarihten bu yana fiyatı artan hammaddeler ve bunların ürünlerden ayda kaç lira kâr götürdüğü, etkilenen ürünler ve önerilen fiyatlar (Ürünler › Hammadde zamları ile aynı hesap). Örnek: 'Ekimde en çok kâr kaybettiren 5 ürün?', 'Süt zammı bize ayda ne kadara patlıyor?'" +
@@ -231,6 +239,7 @@ export const TOOLS = [
   }),
   tool({
     name: "tedarikci_ozeti",
+    kapsam: "isletme",
     title: "Tedarikçi: faturalar ve ödemeler",
     description:
       "Bir tedarikçinin (ya da bütün tedarikçilerin) dönemdeki faturaları, ödendi işaretli tutar, kalan borç, geciken ve vadesi yaklaşanlar; faturasız borçlar, hesapta sayılmamış ödeme, net bakiye ve son ödemeler. Ödemeler panelde elle girilir; banka bağlı değil. Örnek: 'Bu yıl Kaldi'ye ne ödedik?', 'En çok kime borcumuz var?'" +
@@ -250,13 +259,14 @@ export const TOOLS = [
           return {
             kapsam: areaKapsam(label, scope, [{ area: "tedarikciler", mode: modeOfScope(area) }]),
             ...answer,
-            ...(area === ALL_BRANCHES ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci, ledger.sharedHidden) }),
+            ...(tumuMu(area) ? {} : { isletmeGeneli: sharedCariAnswer(ledger.groups, args.tedarikci, ledger.sharedHidden) }),
           };
         }),
       ),
   }),
   tool({
     name: "odemeler",
+    kapsam: "sube",
     title: "Ödenmemiş ve yaklaşan ödemeler",
     description:
       "Ödemeler ekranındaki liste: geciken, bu hafta, bu ay ve 45 gün içindeki fatura, faturasız borç (cari) ve hatırlatıcı ödemeleri; istenirse 6 haftalık nakit planının haftalık özeti. Örnek: 'Bu hafta ne ödeyeceğiz?', 'Geciken ödeme var mı?'" +
@@ -267,10 +277,18 @@ export const TOOLS = [
         // Ödemeler ve faturalar alanı (şube ayrımı parça 4): şube kipinde şubenin ve işletme genelinin hatırlatıcıları ve
         // faturaları, faturasız borçlar `isletmeGeneli`nde; firma kipinde bütün şubelerin. Nakit planı kendi alanıyla
         withAreaView("odemeler", gorunum, async () => {
+          // Şubelerle sınırlı yönetici: firmanın görünümü ve nakit planı (bütün işletmenin kasası) kapalı; bir kişinin ücretini
+          // gösterebilecek kalem toplamlardan önce düşer, işletme geneli bloğu yok
+          const elek = kapsamliKisiOf() ? await kisiselElek() : null;
+          if (elek && (args.nakitPlani || gorunum === "firma")) throw new IsletmeGeneliRet("Bu bilgi yalnız bütün şubeleri gören yöneticiye açıktır.");
           // şube-ayrımı: alan.odemeler
           const payArea = await areaScope("odemeler");
           const up = await loadUpcoming(undefined, { branch: payArea });
           const kisiyeBagli = new Set((await kisiyeBagliHatirlaticilar(up.reminders)).map((r) => r.id));
+          // Karar ham başlıkla: "Tümü"de başlığa eklenen şube adı ("Kira · Tuzla") bir çalışanın adı sanılmasın
+          const ham = new Map(up.reminders.map((r) => [r.id, { title: r.title, muhtasarRolu: r.muhtasarRolu }]));
+          const kalem = (i: (typeof up.items)[number]) => ({ ...i, ...(i.source === "reminder" ? ham.get(i.sourceId) : undefined) });
+          const items = elek ? up.items.filter((i) => !kisiselOdeme(kalem(i), elek.adlar) && !(i.source === "reminder" && kisiyeBagli.has(i.sourceId))) : up.items;
           const plan = args.nakitPlani
             ? await withAreaView("nakit", gorunum, async () => {
                 // şube-ayrımı: alan.nakit
@@ -284,14 +302,14 @@ export const TOOLS = [
             : null;
           const parts = [{ area: "odemeler" as const, mode: modeOfScope(payArea) }, ...(plan ? [{ area: "nakit" as const, mode: modeOfScope(plan.area) }] : [])];
           const shared =
-            payArea === ALL_BRANCHES
+            tumuMu(payArea) || elek
               ? null
               : up.sharedShown
                 ? sharedPaymentsAnswer(up.shared, up.unassigned, plan?.flow ?? null)
                 : sharedPaymentsAnswer([], up.unassigned, null, { hidden: up.sharedHidden });
           return {
             kapsam: areaKapsam(label, scope, parts),
-            ...upcomingPayments({ today: up.today, items: up.items, invoiceTermDays: up.settings.invoiceTermDays, kisiyeBagli }, args, plan, ctx),
+            ...upcomingPayments({ today: up.today, items, invoiceTermDays: up.settings.invoiceTermDays, kisiyeBagli }, args, plan, ctx),
             ...(shared ? { isletmeGeneli: shared } : {}),
           };
         }),
@@ -299,6 +317,7 @@ export const TOOLS = [
   }),
   tool({
     name: "kasa_raporlari",
+    kapsam: "sube",
     title: "Gün sonu kasa raporları",
     description:
       "Tarih aralığındaki gün sonu raporları: Z toplamı, nakit, kart, yemek kartı, Z'deki online (platformlar), kasa farkı (eksik / fazla) ve raporu girilmemiş günler. En çok 92 gün. Örnek: 'Geçen hafta kasa tuttu mu?', 'Ekimde toplam kart ne?'" +
@@ -322,6 +341,7 @@ export const TOOLS = [
   }),
   tool({
     name: "ara",
+    kapsam: "isletme",
     title: "Ürün, hammadde, tedarikçi ara",
     description: "Ürün, hammadde ve tedarikçi adlarında arar; ad, tür ve panel bağlantısı döner (tutar yok). Örnek: 'Latte hangi boylarda var?', 'Süt adlı hammaddeler hangileri?'" + DESCRIPTION_TAIL,
     inputSchema: araInput,
@@ -329,6 +349,7 @@ export const TOOLS = [
   }),
   tool({
     name: "zayi_ikram",
+    kapsam: "sube",
     title: "Zayi ve ikram",
     description:
       "Zayi & ikram ekranı. `ay`: ayın kayıt sayısı, malzeme maliyeti, ikramın menü değeri, kasanın ödenmez tutarı ve en çok giden kalemler. `gun`: o günün kayıtları, AsilPOS'un ikram, ödenmez ve zayi satırları ve Z'deki ödenmez tutarıyla karşılaştırma. Örnek: 'Bu ay ne kadar zayi verdik?'." +
@@ -347,7 +368,7 @@ export const TOOLS = [
           const { gun } = args;
           const [entries, kasalar] = await Promise.all([wasteEntriesBetween(gun, gun), zayiKasalari(gun, scope, branches, para)]);
           const subeAdi = (id: string) => branches.find((b) => b.id === id)?.name ?? "kapalı şube";
-          return { ...zayiGunu(entries, kasalar, { gun, tumu: scope === ALL_BRANCHES, limit: args.limit, subeAdi }, { base: ctx.base, para }) };
+          return { ...zayiGunu(entries, kasalar, { gun, tumu: tumuMu(scope), limit: args.limit, subeAdi }, { base: ctx.base, para }) };
         }
         const [model, entries] = await Promise.all([loadModel(), wasteEntriesBetween(`${ay}-01`, addDays(`${shiftMonth(ay, 1)}-01`, -1))]);
         return { ...zayiAyi(model, entries, { ay, limit: args.limit }, { base: ctx.base, para }) };
@@ -356,6 +377,7 @@ export const TOOLS = [
   }),
   tool({
     name: "karaoke_ozeti",
+    kapsam: "sube",
     title: "Karaoke ay özeti",
     description:
       "Karaoke ekranının ay kartı ve Doluluk: ayın rezervasyon sayısı, saati, tutarı, iptalleri ve gelmeyenleri (misafiri gelmeyen rezervasyon sayıya ve saate girmez, sitede ödediği ücret tutarda kalır), rezervasyonsuz oturumlar; doluluk oranı, saat başına gelir, uzatma, son dakika iptali ve kaç gün önceden ayrıldığı. Yalnız ayın toplamları: misafir adı ve tek tek rezervasyon yok. Örnek: 'Bu ay karaoke nasıl gidiyor?'." +
@@ -379,6 +401,7 @@ export const TOOLS = [
   }),
   tool({
     name: "hammadde_fiyat_gecmisi",
+    kapsam: "isletme",
     title: "Hammadde fiyat geçmişi",
     description:
       "Hammaddeler ekranının fiyat geçmişi. `hammadde` verilirse o hammaddenin en çok 31 günlük fiyat kayıtları (birim ve paket fiyatı, önceki kayda göre değişim), bugünkü fiyatı, aralıktan önceki son fiyatı ve ilk kaydı (daha eskisi için aralığı geriye al); verilmezse son 30 günde fiyatı en az %5 artan ve düşen hammaddeler. Örnek: 'Süt en son ne zaman zamlandı?'. Zamların kâra etkisi için zam_etkisi." +

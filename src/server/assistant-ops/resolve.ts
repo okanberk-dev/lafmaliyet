@@ -2,12 +2,14 @@ import "server-only";
 
 import { KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
+import { sinirMetin } from "@/lib/assistant/sinir-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault, tillBranches, toplamaSubeleri, yabanciParaKapsami } from "@/lib/branches";
 import { CIKTI_PARA_SINIFI, yabanciKapsamKapali, type CiktiAdi, type CiktiParaKaydi } from "@/lib/cikti-para";
 import { DILLER, type Dil } from "@/lib/dil";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { kapsamParasi, subeParasi } from "@/lib/para";
 import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI } from "@/lib/yabanci-rapor";
+import { ortakGorunur } from "@/server/kapsam-kosulu";
 
 /*
  * İşlem önizlemelerinin ortak çözücüleri (salt okunur; docs/ASISTAN-ISLEMLER.md › Veri talimat değildir). Model kimlik
@@ -179,6 +181,11 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
   );
 }
 
+/** İşletme geneli kayıt, şubelerle sınırlı yöneticide yalnız işletme geneli onunsa (formlar da seçeneği ona çizmez) */
+function isletmeGeneliKapisi(dil: Dil): void {
+  if (!ortakGorunur()) throw new KartReddi(sinirMetin(dil).isletme);
+}
+
 /**
  * Gider ve hatırlatıcının şubesi: fiziksel şube ya da işletme geneli (null; yalnız kullanıcı açıkça "işletme geneli" dediyse).
  * Verilmezse seçili şube; "Tümü"de tek etkin fiziksel şube varsa o, birden çoksa şube belirsizdir (şube ayrımı 1, 2 Aralık
@@ -191,6 +198,7 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
     // İşletme geneli kayıt Türk lirasıyla: yabancı para birimli şubenin görünümünden yazılmaz (PN10; para kartında
     // önizlemenin kapısı zaten kapatmıştır)
     if (yabanciParaKapsami(scope, branches)) throw new ToolInputError(YABANCI_ISLETME_GENELI);
+    isletmeGeneliKapisi(dil);
     // şube-ayrımı: asistan.isletme-geneli
     return { branchId: null, scope: ALL_BRANCHES, label: isletmeGeneli };
   }
@@ -212,12 +220,14 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
   const physical = soruSubeleri(cikti, branches);
   const d = costBranchDefault(scope, physical);
   if ("ask" in d) {
+    const genel = ortakGorunur();
     throw new QuestionError(
-      `Panelde “Tümü” seçili ve birden çok şube var; bu kayıt hangi şubenin? Kullanıcıya sor (${physical.map((b) => b.name).join(", ")} ya da işletme geneli); kendin seçme.`,
-      question("sube", soru.subenin, [...physical.map((b) => option(b.name)), option(isletmeGeneli)]),
+      `Panelde “Tümü” seçili ve birden çok şube var; bu kayıt hangi şubenin? Kullanıcıya sor (${physical.map((b) => b.name).join(", ")}${genel ? " ya da işletme geneli" : ""}); kendin seçme.`,
+      question("sube", soru.subenin, [...physical.map((b) => option(b.name)), ...(genel ? [option(isletmeGeneli)] : [])]),
     );
   }
   const chosen = physical.find((b) => b.id === d.id);
+  if (!chosen) isletmeGeneliKapisi(dil);
   // şube-ayrımı: asistan.isletme-geneli
   return chosen ? { branchId: chosen.id, scope: chosen.id, label: chosen.name } : { branchId: null, scope: ALL_BRANCHES, label: isletmeGeneli };
 }

@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 /**
  * Panel asistanının stok araçları (ST1-7; tasarım docs/planlar/surekli-stok.md §11, §18 ST1-7; saf: okuyucular dışarıdan
  * verilir, gerçekleri src/server/assistant-reads/index.ts; tests/asistan-stok.test.ts). Üç SALT OKUR araç:
@@ -27,7 +26,7 @@ import { ALL_BRANCHES, selectedChannel, tillBranches, toplamaSubeleri, type Bran
 import { kapaliYanit, yabanciKapsamKapali } from "@/lib/cikti-para";
 import { dateTimeTR, monthLabel, num } from "@/lib/format";
 import { countGroupName } from "@/lib/ingredient-lists";
-import { cleanName, foldName, r2, ToolInputError } from "@/lib/mcp/answers/common";
+import { cleanName, foldName, r2, SubeYokHatasi, ToolInputError } from "@/lib/mcp/answers/common";
 import { zLimit } from "@/lib/mcp/schemas";
 import type { NamedList } from "@/lib/named-list";
 import type { MagazaAzListesi } from "@/lib/az-kalan-haberi";
@@ -111,13 +110,13 @@ export function stockBranch(access: StockAccess, raw: string | undefined): Branc
   const all = raw !== undefined && ["tumu", "hepsi", "tum subeler", "butun subeler", "ikisi", ALL_BRANCHES].includes(foldName(raw));
   if (raw && !all) {
     const hit = find(raw);
-    if (!hit) throw new ToolInputError(`Şube bulunamadı: “${cleanName(raw, 40)}”. Stok tutulan şubeler: ${tills.map((b) => b.name).join(", ")}.`);
+    if (!hit) throw new SubeYokHatasi(`Şube bulunamadı: “${cleanName(raw, 40)}”. Stok tutulan şubeler: ${tills.map((b) => b.name).join(", ")}.`);
     return hit;
   }
   const chosen = all ? undefined : tills.find((b) => b.id === access.scope);
   if (chosen) return chosen;
   if (toplama.length === 1) return toplama[0];
-  const channel = !all && access.scope !== ALL_BRANCHES ? selectedChannel(access.scope, access.branches) : null;
+  const channel = all ? null : selectedChannel(access.scope, access.branches);
   throw new ToolInputError(
     `Stok şube başına tutulur; panelde ${channel ? `${channel.name} (online kanal)` : "Tümü"} seçili. Kullanıcıya hangi şubeyi sorduğunu sor (${toplama.map((b) => b.name).join(" ya da ")}); şubeleri birleştirme.`,
   );
@@ -192,6 +191,7 @@ function magazaAzYaniti(branch: BranchRow, liste: MagazaAzListesi, args: z.infer
 export function stokDurumu(deps: StockToolDeps): AssistantTool<typeof stokDurumuInput> {
   return {
     name: "stok_durumu",
+    kapsam: "sube",
     title: "Eldeki stok",
     label: "Eldeki stok",
     description:
@@ -274,6 +274,7 @@ export const stokDonemiInput = z.object({ sube: zSube }).strict();
 export function stokDonemi(deps: StockToolDeps): AssistantTool<typeof stokDonemiInput> {
   return {
     name: "stok_donemi",
+    kapsam: "sube",
     title: "Stok dönemi ve mühür",
     label: "Stok dönemi",
     description:
@@ -343,6 +344,7 @@ const entryKindText = (r: StockEntryListRow) => (r.transfer ? (r.transfer.dir ==
 export function stokHareketleri(deps: StockToolDeps): AssistantTool<typeof stokHareketleriInput> {
   return {
     name: "stok_hareketleri",
+    kapsam: "sube",
     title: "Son mal girişleri ve transferler",
     label: "Mal girişleri",
     description:

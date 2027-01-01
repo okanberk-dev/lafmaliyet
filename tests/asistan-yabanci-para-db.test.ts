@@ -207,7 +207,7 @@ describe("okuma araçları yabancı para birimli şubede (PN08)", { skip: !URL_ 
   test("(c) sesli asistan: gelir_gider, kacak_kayip, zayi ve hatirlaticilar Nairobi'de açık; tutar şilinle ya da hiç, Türk lirası izi yok", async () => {
     const { ekOkuyucular } = await import("../src/server/asistan-ses/ek-okuyucular");
     const { ekAraclar } = await import("../src/server/asistan-ses/ek-araclar");
-    const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null } as const;
+    const k = { id: o.users.admin, name: "Yönetici", role: "admin", active: true, sessionVersion: 1, branchId: null, branchActive: null, sinirli: false } as const;
     const araclar = ekAraclar(ekOkuyucular(k, "yazili"));
     const calistir = (kapsam: string, name: string, args: Record<string, unknown>) =>
       kapsamda(kapsam, async () => {

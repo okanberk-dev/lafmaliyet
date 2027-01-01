@@ -2,8 +2,6 @@ import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { unstable_rethrow } from "next/navigation";
 
 import type { OnayBicimi } from "@/lib/activity-via";
@@ -40,6 +38,7 @@ import { ikinciSoru, kisiselTutarVar } from "@/lib/assistant/sorma-sinifi";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { runViaAssistant, runViaAssistantPlan } from "@/server/activity-via";
+import { kartKapisiVar, kartReddi } from "@/server/ai/arac-kapisi";
 import { withBranchScope } from "@/server/branch-scope";
 import { kaliciIzinBaglami, siteYazimiBelirsizMi } from "@/server/kalici-izin-baglami";
 
@@ -53,7 +52,9 @@ import type { ApplyCtx, OpApplier, OpPreview, OpVerifier } from "./types";
  * (src/server/actions/assistant-ops.ts) oturumu ve rolü alıp buraya verir; burada sıra:
  *
  * 1. Yönetici ve şubesi olan müdür; rol ve şube denetimi (kartın, planda her adımın) sorma aşamasından öncedir: yetkisi düşen
- *    kişiye ikinci soru ve tutar gitmez, kartta iz kalmaz.
+ *    kişiye ikinci soru ve tutar gitmez, kartta iz kalmaz. Şubelerle sınırlı yöneticide kartın işi ve şubesi her düğmede, her
+ *    şeyden önce bugünkü kapsamıyla sorulur (kapsamRet): kart açıldıktan sonra sınırlanan hesap onu onaylayamaz, geri alamaz, okuyamaz;
+ *    plan tüketilmez, bayatlık iletisi (güncel değeri taşır) kurulmaz, Geri al hakkı durur.
  * 2. Sorma sınıfı saklı karttan ve tablodan (izin-kapisi.ts › onaySinifi): kendiliğinden gelen çağrı yalnız yeni hazırlanmış
  *    (OP_KENDILIGINDEN_EN_COK_MS) `hemen` kartı uygular, ötekilerde hiçbir aşama yazılmaz. İki kez sorulan işte anahtarsız çağrı her zaman birinci onaydır: yalnız izi
  *    yazılır, yanıtta ikinci soru ve tek kullanımlık anahtar döner (saklanan yalnız özeti). Yüksek riskli kartın yeniden
@@ -89,6 +90,7 @@ const refused = (message: string): OpOutcome => ({ status: "refused", message, u
 const soz = (dil: Dil) => sonucMetin(dil).onay;
 
 /** Kart düğmelerine kimler basabilir: yönetici ve şubesi olan müdür (AS1-6); personel hiçbir karta */
+// yönetici-kapsamı: kapali kart düğmelerinin eylemi sınırlı yöneticiyi geri çevirir (src/server/actions/assistant-ops.ts, sınıfsız kapı)
 const mayUse = (me: OpUser | null): me is OpUser => !!me && (me.role === "admin" || (me.role === "manager" && !!me.branchId));
 
 /**
@@ -97,8 +99,26 @@ const mayUse = (me: OpUser | null): me is OpUser => !!me && (me.role === "admin"
  */
 function opRefusal(me: OpUser, name: OpName, branch: string | null, dil: Dil): string | null {
   if (!canUse(name, me.role)) return me.role === "manager" ? soz(dil).mudurIslemi : soz(dil).yalnizYonetici;
+  // yönetici-kapsamı: sube sınırlı yöneticide kapsamRet sorar
   if (me.role !== "admin" && branch !== me.branchId) return soz(dil).mudurSubesi;
   return null;
+}
+
+/**
+ * Kart şubelerle sınırlı yöneticiye bugün kapalı mı (arac-kapisi.ts › kartReddi): nedeni ya da null. Çok adımlı planda planın kendisi
+ * ve her adımı (planın şubesi sorulmaz: adımları ayrı şubelerdeyse boştur). İsteğin kişisi bilinmiyorken de ret; öbür hesaplarda sorgu
+ * açmaz, hep null
+ */
+async function kapsamRet(row: OpRow, dil: Dil): Promise<string | null> {
+  if (!kartKapisiVar()) return null;
+  const isler = row.tool === PLAN_TOOL ? [{ tool: row.tool }, ...(await getSteps(row.id))] : [row];
+  return isler.map((r) => kartReddi(r, dil)).find((neden) => neden !== null) ?? null;
+}
+
+/** Düğmeye basılan kart, şubelerle sınırlı yöneticide kapısıyla; öbür hesaplarda okunmaz (sorgu açmaz) */
+async function sinirliKart(id: string, userId: number, dil: Dil): Promise<string | null> {
+  const row = kartKapisiVar() ? await getPlan(id, userId) : null;
+  return row ? kapsamRet(row, dil) : null;
 }
 
 type Parts = { name: OpName; args: unknown; before: unknown; preview: OpPreview<OpName, unknown, unknown>; applier: OpApplier<unknown, unknown>; verify: OpVerifier<unknown, unknown> };
@@ -262,6 +282,8 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
   const id = parseOpId(rawId);
   if (!id) return refused(m.bulunamadi);
   const plan = await getPlan(id, me.id);
+  const kapsamNo = plan && (await kapsamRet(plan, dil));
+  if (kapsamNo) return refused(kapsamNo);
   const izin = kaliciIzinBaglami();
   // Kalıcı iznin sabah işi: yalnız bu iznin, bu kişinin kartı ve izne açık iş; başkası bekliyor da olsa dokunulmaz
   if (izin && (!plan || !izinKartiOnaylanir(plan))) return refused(m.bulunamadi);
@@ -328,7 +350,7 @@ export async function cancelOp(me: OpUser | null, rawId: unknown, now: Date = ne
   const m = soz(dil);
   if (!mayUse(me)) return refused(m.yalnizYonetici);
   const id = parseOpId(rawId);
-  if (!id) return refused(m.bulunamadi);
+  if (!id || (await sinirliKart(id, me.id, dil))) return refused(m.bulunamadi);
   if (await cancelPlan(id, me.id)) {
     // Planın adımları da kapanır (tek kartta adım satırı yok: hiçbir şey yapmaz)
     await closeSteps(id, "cancelled");
@@ -349,7 +371,8 @@ export async function readOp(me: OpUser | null, rawId: unknown, now: Date = new 
   if (!id) return refused(m.bulunamadi);
   await settleStuck(id, me.id, now);
   const row = await getPlan(id, me.id);
-  if (!row) return refused(m.bulunamadi);
+  // Saklı ileti kartın değerlerini taşır: kişiye kapalı kart yok gibidir
+  if (!row || (await kapsamRet(row, dil))) return refused(m.bulunamadi);
   const result = (row.result ?? {}) as { message?: unknown; undoMessage?: unknown };
   const current = currentOf(row, now);
   const done = typeof result.message === "string" ? result.message : "";
@@ -374,6 +397,8 @@ export async function undoOp(me: OpUser | null, rawId: unknown, now: Date = new 
   if (!mayUse(me)) return refused(m.yalnizYonetici);
   const id = parseOpId(rawId);
   if (!id) return refused(m.bulunamadi);
+  const kapsamNo = await sinirliKart(id, me.id, dil);
+  if (kapsamNo) return refused(kapsamNo);
   const row = await claimUndo(id, me.id, new Date(now.getTime() - OP_UNDO_MS), diffSeen, new Date(now.getTime() - STANDING_CARD_MS));
   if (!row) {
     // Geri alınmadı. Plan ilerlediyse (yanıtı kaybolan ya da süren ilk Geri al) kart gerçek durumu gösterir

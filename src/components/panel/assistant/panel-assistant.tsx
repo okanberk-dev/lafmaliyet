@@ -13,7 +13,7 @@ import { SegmentedHighlight, segmentedItem, segmentedTrack } from "@/components/
 import { useMediaQuery } from "@/components/ui/use-media";
 import { opStateLabel, type OpCardState } from "@/lib/assistant/ops";
 import { splitFollowups } from "@/lib/assistant/followups";
-import { fromStored, loadHistory, newConversationId, removeConversation, saveHistory, upsertConversation, type Conversation, type KeyValueStore } from "@/lib/assistant/history";
+import { fromStored, gecmisSahibi, type GecmisSahibi, loadHistory, newConversationId, removeConversation, saveHistory, sohbetAnahtari, upsertConversation, type Conversation, type KeyValueStore } from "@/lib/assistant/history";
 import { markdownToPlain } from "@/lib/assistant/markdown";
 import { pageFromLocation, suggestionsFor } from "@/lib/assistant/page-context";
 import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, sohbetTemizMi, takipIletisi, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
@@ -103,31 +103,29 @@ interface Gate {
   message: string | null;
 }
 
-const storageKey = (userId: number) => `lafm.asistan.v1.${userId}`;
-
-function loadMessages(userId: number, dil: Dil): ChatMessage[] {
+function loadMessages(userId: GecmisSahibi, dil: Dil): ChatMessage[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = window.sessionStorage.getItem(storageKey(userId));
+    const raw = window.sessionStorage.getItem(sohbetAnahtari(userId));
     return restoreMessages(raw ? JSON.parse(raw) : null, dil);
   } catch {
     return [];
   }
 }
 
-function saveMessages(userId: number, messages: ChatMessage[]) {
+function saveMessages(userId: GecmisSahibi, messages: ChatMessage[]) {
   try {
-    if (messages.length) window.sessionStorage.setItem(storageKey(userId), JSON.stringify(messages.slice(-KEEP)));
-    else window.sessionStorage.removeItem(storageKey(userId));
+    if (messages.length) window.sessionStorage.setItem(sohbetAnahtari(userId), JSON.stringify(messages.slice(-KEEP)));
+    else window.sessionStorage.removeItem(sohbetAnahtari(userId));
   } catch {
     // Gizli sekme ya da dolu depo: sohbet yalnız bu ekranda kalır
   }
 }
 
 /** Etkin sohbetin kimliği (geçmiş listesindeki kaydı; sekmede durur) */
-function loadConversationId(userId: number): string {
+function loadConversationId(userId: GecmisSahibi): string {
   try {
-    const v = window.sessionStorage.getItem(`${storageKey(userId)}.id`);
+    const v = window.sessionStorage.getItem(`${sohbetAnahtari(userId)}.id`);
     if (v && /^[a-z0-9-]{1,64}$/i.test(v)) return v;
   } catch {
     // Depo kapalı
@@ -149,7 +147,8 @@ function localStore(): KeyValueStore | null {
  * işleri, fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da reddeder), sesli sekme yok
  */
 export function PanelAssistant({
-  userId,
+  userId: kisiId,
+  kapsam,
   branch,
   para = null,
   sesli = null,
@@ -157,6 +156,8 @@ export function PanelAssistant({
   dugmeAdi,
 }: {
   userId: number;
+  /** Şubelerle sınırlı yöneticinin kapsamının imzası (kapsamImzasi; assistant-gate.tsx): cihazdaki sohbet ona bağlı */
+  kapsam?: string;
   branch?: string;
   para?: string | null;
   sesli?: SesliSekme | null;
@@ -164,6 +165,8 @@ export function PanelAssistant({
   /** Masaüstündeki düğmenin adı, kabuğun dilinde (assistant-gate.tsx) */
   dugmeAdi: string;
 }) {
+  /** Cihazdaki sohbetin sahibi (history.ts): bütün anahtarlar bundan */
+  const userId = gecmisSahibi(kisiId, kapsam);
   const m = useMetin(pencereMetin);
   const dil = useDil();
   const { num, paraBicimi } = useBicim();
@@ -231,7 +234,7 @@ export function PanelAssistant({
 
   useEffect(() => {
     try {
-      if (convId) window.sessionStorage.setItem(`${storageKey(userId)}.id`, convId);
+      if (convId) window.sessionStorage.setItem(`${sohbetAnahtari(userId)}.id`, convId);
     } catch {
       // Depo kapalı
     }
@@ -531,6 +534,8 @@ export function PanelAssistant({
           // Asistanın önerdiği cümle: hiçbir iş sorulmadan yapılmaz
           ...takip,
           ...(attached ? { photo: { id: attached.id } } : {}),
+          // Sınırlı yöneticide geçmişin kapsamı: bugünkü kapsamı değilse sunucu geçmişi modele yollamaz (açık kalmış sekme)
+          ...(kapsam ? { kapsam } : {}),
         }),
         signal: controller.signal,
       });
