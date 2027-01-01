@@ -182,6 +182,19 @@ describe("iki kez sorulan iş", () => {
     assert.equal(s.kumanda().ikinci, true);
   });
 
+  test("ajan tek evet için kartDurumu'nu iki kez çağırırsa tek onay sayılır: aynı anda da art arda da", async () => {
+    const { s } = await kartAc();
+    await s.ilerlet(1_000);
+    await s.soyle("evet");
+    const ilk = [s.arac(KART_DURUMU_ARACI), s.arac(KART_DURUMU_ARACI)];
+    await s.ilerlet(6_000);
+    const sonra = s.arac(KART_DURUMU_ARACI);
+    await s.ilerlet(6_000);
+    for (const d of [...ilk, sonra]) assert.equal(d.yanit?.durum, "ikinci_onay_bekliyor");
+    assert.deepEqual(s.yazilan, []);
+    assert.equal(s.kumanda().ikinci, true);
+  });
+
   test("ikinci soru okunmadan başlayan basış ikinci onay sayılmaz", async () => {
     const { s } = await kartAc();
     await s.ilerlet(1_000);

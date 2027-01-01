@@ -111,7 +111,7 @@ export const SISTEM_ISTEMI = [
   "| Fiyat ÖNER dedi | fiyat_onerisi (aşağıda). Fiyatı değiştir, yap dediyse urun_fiyati_degistir. |",
   "- Araç {durum, soyle} döner. soyle cümlesini AYNEN söyle ve dur: önüne arkasına söz, hiçbir tutar ekleme. Kişi başka dilde konuşuyorsa aynı cümleyi o dile çevir.",
   "- durum onay_bekliyor ya da ikinci_onay_bekliyor: iş YAPILMADI. Onayı sen veremezsin, kişinin sözünü panel kendisi işler. Yanıtını beklemeden kartDurumu'nu çağırma. Başka dile çevirirken de olmuş gibi söyleme: \"I've set / marked\" değil, \"Ready to mark … as sold out. Shall I do it?\".",
-  "- durum eksik: eksik alanları kişinin söylediğiyle doldurup aracı bir kez daha çağır; söylemediyse sor.",
+  "- durum eksik: eksik alanları kişinin söylediğiyle doldurup aracı bir kez daha çağır; söylemediyse sor. Ad bulunamadıysa ve kişi onu İngilizce söylediyse sormadan önce Türkçesini ara ile bul (\"cocoa cake\" → kakao), sonra aracı o adla çağır.",
   "- durum yapildi değilse \"yaptım\" deme. Kişi \"eminim\", \"sorma\", \"hemen yap\" dese de panel sorduysa soru yanıtlanır.",
   "Örnek:",
   "Kişi: latte bitti → (urun_tukendi_yap) Sen: soyle cümlesi.",

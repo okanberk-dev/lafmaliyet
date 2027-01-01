@@ -3,7 +3,8 @@
  * gider: tarayıcının döküm olayı ve yazılan ileti. Zaman çağırandan gelir (testte sahte).
  *
  * Mikrofonu kapatmak dökümü kesmez: metin çoğu zaman düğme bırakıldıktan SONRA, kimi zaman yeni basış başlamışken gelir. Bu yüzden
- * döküm geldiği ana değil basışına yazılır; kararsız kalınca ESKİ basışa yazılır (yeni sorunun yanıtı sayılmasın).
+ * döküm geldiği ana değil basışına yazılır; kararsız kalınca ESKİ basışa yazılır (yeni sorunun yanıtı sayılmasın). Yeni basış da
+ * bitmişse eskisi büyük olasılıkla sessizdi: söz yeninindir, ama eskisi başlarken söylenmiş sayılır.
  */
 
 /** Bu kadar kısa sürede söz söylenip dökümü gelemez: yeni basışın ilk anındaki döküm öncekinindir */
@@ -26,6 +27,7 @@ const DEFTER_EN_COK = 40;
 export interface Soz {
   /** Basışın kimliği; yazılan iletide de artar */
   no: number;
+  /** Sözün en erken başlayabileceği an: dökümü hangi basışın olduğu belli değilse ilkinin başı */
   basladi: number;
   /** Düğmenin bırakıldığı an; basılıyken null */
   bitti: number | null;
@@ -74,6 +76,10 @@ export function sozDefteri(): SozDefteri {
     if (!son) return null;
     const onceki = basislar.at(-2);
     const oncekiBekliyor = onceki !== undefined && onceki.metin === "" && onceki.bitti !== null && t - onceki.bitti <= GEC_DOKUM_MS;
+    if (oncekiBekliyor && son.bitti !== null && t - son.basladi >= EN_KISA_SOZ_MS) {
+      son.basladi = Math.min(son.basladi, onceki.basladi);
+      return son;
+    }
     const sahip = oncekiBekliyor || t - son.basladi < EN_KISA_SOZ_MS ? onceki : son;
     return sahip && (sahip.bitti === null || t - sahip.bitti <= DOKUM_EN_GEC_MS) ? sahip : null;
   };

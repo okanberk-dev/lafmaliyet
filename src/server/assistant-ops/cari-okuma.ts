@@ -123,10 +123,10 @@ export const alimSecenegi = (d: Pick<CardDebt, "description" | "date" | "amount"
 
 /**
  * Tek alım: ne alındığı, günü ya da tutarı ile. Birden çok uyan alım sorulur; ne alındığı kişinin düğmelerinde yazar, modelin
- * metninde yalnız gün ve tutar vardır. Üç bilgisi de aynı olan alımları asistan ayıramaz
+ * metninde yalnız gün ve tutar vardır. Üç bilgisi de aynı olan alımları asistan ayıramaz. `yok`: havuz boşken neden
  */
-export function tekAlim<D extends CardDebt>(havuz: readonly D[], bul: { alim?: string; alimGunu?: string; tutar?: number }, dil: Dil, yok: string): D {
-  if (!havuz.length) throw new ToolInputError(yok);
+export function tekAlim<D extends CardDebt>(havuz: readonly D[], bul: { alim?: string; alimGunu?: string; tutar?: number }, dil: Dil, yok: () => ToolInputError): D {
+  if (!havuz.length) throw yok();
   let hits = [...havuz];
   if (bul.alim) {
     const q = foldName(bul.alim);

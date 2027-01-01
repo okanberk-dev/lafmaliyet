@@ -35,7 +35,7 @@ export const DOGRUDAN_ARACLAR: readonly OpName[] = OP_NAMES.filter((n) => SORMA_
 export const dogrudanAracMi = (ad: string): ad is OpName => (DOGRUDAN_ARACLAR as readonly string[]).includes(ad);
 
 /** Sese verilmeyen alanlar: modelin serbest notu ve sohbete eklenen fişin kimliği */
-const SESE_KAPALI_ALANLAR = new Set(["not", "fisFotografi"]);
+export const SESE_KAPALI_ALANLAR: ReadonlySet<string> = new Set(["not", "fisFotografi"]);
 
 export interface OpAracTanimi {
   name: OpName;

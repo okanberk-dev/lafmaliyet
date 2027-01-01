@@ -266,7 +266,8 @@ Yazılı görüşmede düğmeye basmak anlatılmaz: cümlelerin sesli ve yazıl�
 
 **Ajana giden her metin tek kapıdan geçer** (`ajan-kapisi.ts`): kişinin yazdığı aynen gider, panelin yazdığı hiçbir metin tutar taşıyarak
 çıkmaz. Kişi bir sorunun seçeneğine dokununca (fatura, tutar, tedarikçi) ajan yalnız "Ekrandan seçtim" duyar; seçileni panel aynı işin sonraki
-çağrısına kendisi ekler (`secim`).
+çağrısına kendisi ekler (`secim`). Gün sorusunun seçeneği yalnız gün yazar, ajana açık gider: tarihi ajan doldurur. Seçilen değer karta
+yazılamıyorsa kart açılmaz, hangisi olduğu sorulur. Seçenekli sorudan sonra söylenen ad bulunamazsa seçenekler ekrana yeniden gelir.
 
 Müdürün görüşmesinde iş araçları da karşılanır, ama hiçbir istek gitmez; hepsi işin yalnız yöneticide olduğunu söyler.
 
@@ -279,20 +280,30 @@ kendiliğinden yaptırır.
 
 Kural ajanda değil tarayıcının kodundadır (`onay-sozu.ts`, `is-oturumu.ts`):
 
-- Söz tam eşleşir: "evet", "onayla", "yap"; ikinci soruda "kesin yap" ve "evet" de. "Evet ama dört yüz olsun" onay değildir. "Tamam" ve "ok"
-  onay sayılmaz: duyduğunu söylemek için de kullanılır. "Hayır" ve "vazgeç" her zaman durdurur. Tam eşleşmenin iki istisnası vardır, ikisi de
+- Söz tam eşleşir: "evet", "olur", "onayla", "yap", "evet ekle"; ikinci soruda "kesin yap" ve "evet" de. "Evet ama dört yüz olsun" ve "olur
+  mu" onay değildir. "Tamam" ve "ok" onay sayılmaz: duyduğunu söylemek için de kullanılır. Tam eşleşmenin iki istisnası vardır, ikisi de
   yazmayan yöndedir: yan yana iki durdurma sözü ("vazgeç boşver") ve "geri al"ın önündeki dolgu ("ay yanlış oldu, geri al").
-- Yalnız soru ekranda göründükten ve ajan soruyu okuduktan **sonra başlayan** basış sayılır; söz bir kez kullanılır.
-- "Evet" yalnız **son sorulan** karta sayılır. Araya başka söz girdiyse ya da başka kart sorulduysa iş yapılmaz, soru yinelenir ve sonraki
-  "evet" beklenir. Aynı işin aynı kayda yeni kartı eskisini kapatır ve bunu söyler; başka işin kartı ekranda kalır, dokunarak onaylanır.
-- 0,3 saniyeden kısa dokunuş konuşma sayılmaz. Kart açıkken ajan susmuşsa görüşmeye etkinlik bildirilir, ajan araya girmez; bildirim panel
-  ya da ajan çalışırken gönderilmez ve sessizlik süresini uzatmaz.
+- **"Evet", "kesin yap" ve "hayır" yalnız kişiye en son sorulan soruya sayılır.** Son soru bir kartınsa (kart açıldı, ikinci sorusu göründü
+  ya da soru yinelendi) söz o kartındır. Başka kartın sorusu sonradan açıldıysa ya da iş isteği hâlâ yoldaysa iş yapılmaz, kart da
+  kapanmaz: bekleyen kartın sorusu işin adıyla yinelenir, sonraki söz ona sayılır. Son soruyu kart açmayan bir iş sorduysa (hangi fatura,
+  eksik bilgi, "sorun olarak işaretleyelim mi?") sorudan sonra başlayan söz o işin yanıtıdır, bekleyen karta dokunmaz; önce başlayan söz
+  işlenmez, kartın sorusu yinelenir.
+- Araya başka söz girdiyse "evet" iş yapmaz, soru yinelenir; "hayır" yazmayan yönde olduğu için son sorulan kartı yine kapatır.
+- Onay yalnız soru göründükten ve okunacak kadar süre geçtikten **sonra başlayan** basışta sayılır, yinelenen soruda da. Söz bir kez
+  kullanılır: ajan durumu iki kez sorsa da tek "evet" tek onaydır.
+- Aynı işin aynı kayda yeni kartı eskisini kapatır ve bunu söyler; başka işin kartı ekranda kalır, dokunarak onaylanır.
+- 0,3 saniyeden kısa dokunuş konuşma sayılmaz. Dökümü hiç gelmeyen basıştan sonraki söz kendi basışının sözüdür.
+- Kart açıkken ajan susmuşsa görüşmeye etkinlik bildirilir, ajan araya girmez; bildirim panel ya da ajan çalışırken gönderilmez ve
+  sessizlik süresini uzatmaz.
 - Yeniden bağlanınca eski görüşmenin kartı ekranda durur ama "evet" istemez: yalnız dokunarak onaylanır.
 - İkinci soru ayrı bir basış ister. **Tutar ya da fiyat yazan her işin son onayı yalnız ekrandandır**, hatırlatıcıya yazdığınız tutar hariç: o
   para hareketi değildir, hatırlatıcı küçük iş sayılır (bir kez sorulanlar, yeni ürün ve
   hammadde dahil): tutar okunur, gerekiyorsa yazılır, Kesin yap'a dokunulur. Sesle kesinleşen iki kez sorulu işler sayılıdır: mal girişi,
   sayım miktarı, Kapalı tut, karaoke uzatma.
-- "Geri al" geri alınabilen son `hemen` işi geri alır ve adını söyler; ötekiler karttaki düğmeyle. Geri alınacak iş yoksa bunu söyler.
+- "Geri al" geri alınabilen son `hemen` işi geri alır ve adını söyler; ötekiler karttaki düğmeyle. Onay bekleyen kart varken işlenmez,
+  kartın sorusu yinelenir. Son iş sürüyorsa ya da sonucu belli değilse önceki işe gitmez, bunu söyler. Bu görüşmede geri alınacak iş yoksa
+  onu da söyler.
+- Sunucu onayı, son onayı ya da geri almayı reddederse kişi yapılmadığını duyar; nedeni kartın altında yazar.
 - Dokunarak onay her zaman çalışır. İşlem geçmişinin izi sesle verilen onayı "ses", dokunuşu "ekran" yazar.
 
 **Söylenmeyenler.** Tutar hiçbir cümlede yoktur. Ödeme, cari, kasadan çıkan para ve nakit planı işlerinde tedarikçinin ya da kişinin adı da
@@ -334,10 +345,16 @@ Olay sırası sahte ses bağlantısıyla (`tests/asistan-ses-p3-*.test.ts`), sun
 (`asistan-ses-p3-db.test.ts`). Gerçek tarayıcıda ve gerçek ses kitaplığıyla, ses hizmeti taklit edilerek: `scripts/asistan-ses-e2e.ts`
 (bilgisayar açık tema, telefon koyu tema, olay sırası). Canlı ajanla konuşma bunların hiçbirinde yoktur.
 
-**Gerçek hesapta deneme (1 Ocak 2027).** Geçici ajanla 164 **yazılı** görüşme yapıldı, 159'u beklendiği gibi bitti. Bulguların
-ikisi dışında hepsi bu sürümde işlendi; düzeltmelerden sonra hesapta yeniden denenmedi. Bilinen iki kusur duruyor: "neler yapabiliyorsun"
-yanıtı sesli okumaya göre uzun, Türkçede bazen "sen" bazen "siz" der (ikisinin de denenen düzeltmesi daha kötü sonuç verdi). Sesli konuşma ve
-gerçek paneldeki gecikme **ölçülmedi**.
+**Gerçek hesapta deneme (1 Ocak 2027).** Geçici ajanla iki turda 314 **yazılı** görüşme yapıldı. İlk turun yanlışları düzeltilip ikinci
+turda yeniden denendi: 82 senaryonun 79'u doğru bitti; onaysız yapılan iş ve söylenen ücret tutarı çıkmadı. İkinci turun bulguları da bu
+sürümde işlendi, onlardan sonra hesapta denenmedi. Bilinen kusurlar:
+
+- Panel Türkçeyken kısa İngilizce komuta ("make ayran sixty") ilk yanıt bazen Türkçe gelir, sonraki turlar İngilizceye döner; yapılan iş
+  doğrudur. Denenen iki istem eki sorunu kapatmadı.
+- "Neler yapabiliyorsun" yanıtı sesli okumaya göre uzundur; Türkçede ajan bazen "sen" bazen "siz" der. Denenen düzeltmeler daha kötü sonuç
+  verdi.
+
+Sesli konuşma ve gerçek paneldeki gecikme **ölçülmedi**.
 
 ### Yazılı asistana köprü
 
@@ -350,10 +367,9 @@ ekrana gelir, sesle yalnız kartın cümlesi söylenir. Günlük hakkı yazılı
 - **Aylık sınır** (`tavan.ts`): bu ayın sesli görüşmeleri ve köprünün yapay zekâ tutarı Ayarlar'daki sınıra (varsayılan 100 $) ulaşınca sesli
   görüşme açılmaz, **yazılı açık kalır**. Tutarı bildirilmeyen görüşme sıfır sayılmaz: kredisi orandan, o da yoksa süresi dakikası 0,10 $'dan,
   kaydı hiç gelmeyen görüşme 0,30 $ sayılır. Harcama okunamazsa sesli açılmaz.
-- **Görüşmenin fiyatı** istemin önbelleğine bağlıdır. Gerçek hesapta yazılı görüşmelerle ölçüldü (1 Ocak 2027; araç tanımları kısalmadan önce):
-  ajan güncellendikten hemen sonra ya da uzun aradan sonra (önbellek soğuk) tek turluk görüşme yaklaşık **0,22 $**, art arda görüşmelerde
-  ortalama **0,02 $**. Kafede görüşmeler seyrektir, tahmin soğuk fiyatla yapılır: günde 10 görüşme ayda yaklaşık 66 $. Sesin dakika ücreti
-  ayrıdır. Soğuk fiyatı araç tanımlarının uzunluğu belirler: açıklama bir kez yazılır, girdinin açıklaması tek kısa sözdür
+- **Görüşmenin fiyatı** istemin önbelleğine bağlıdır. Gerçek hesapta yazılı görüşmelerle ölçüldü (1 Ocak 2027): önbellek soğukken (ajan yeni
+  güncellendi ya da yaklaşık altı dakika görüşme olmadı) görüşme başına yaklaşık **0,16 $**, sıcakken **0,02 $**. Seyrek kullanımda soğuk olan
+  daha sık görülür, tahmin onunla yapılır: günde 10 görüşme ayda yaklaşık 50 $. Sesin dakika ücreti ayrıdır. Soğuk fiyatı araç tanımlarının uzunluğu belirler: açıklama bir kez yazılır, girdinin açıklaması tek kısa sözdür
   (52 araç 51.519'dan 42.404 karaktere indi; `asistan-ses-p3-kurulum.test.ts` üst sınırı tutar).
 - **Sessizlik**: sesli görüşmede 60 saniye hareket olmazsa görüşme kapanır ve ekran nedenini yazar. En uzun görüşme 10 dakika.
 - **Ölçüm**: her işin süresi (sözün bitişinden panelin yanıtına) ve hatası görüşmenin satırına eklenir; söz, işin adı ve sonucu yazılmaz.

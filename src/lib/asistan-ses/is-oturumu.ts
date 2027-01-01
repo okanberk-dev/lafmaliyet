@@ -9,7 +9,7 @@ import { ISTEMCI_ARAC_ADLARI, sadeMetin } from "./istemci-araclari";
 import { geriAlGeciyor, onaySozu, type OnaySozu } from "./onay-sozu";
 import { DOGRUDAN_ARACLAR, dogrudanAracMi, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI } from "./op-araclari";
 import { soyleMetin } from "./soyle-metin";
-import { bekliyorSozu, kartSozu, retSozu, secenekGizli, sesleGeriAlinir, sesleKesinlesir, sesleOnaylanir, soruSozu } from "./soylenen";
+import { bekliyorSozu, kartSozu, reddedildiSozu, retSozu, secenekGizli, sesleGeriAlinir, sesleKesinlesir, sesleOnaylanir, soruSozu } from "./soylenen";
 import { GEC_DOKUM_MS, sozDefteri, type Soz } from "./soz-defteri";
 
 /*
@@ -19,14 +19,16 @@ import { GEC_DOKUM_MS, sozDefteri, type Soz } from "./soz-defteri";
  * - Ajan (dil modeli) yalnız kart İSTER. Kişinin sözü buradaki defterden, yani döküm olayından gider; araç, son basışın dökümü
  *   gelmeden sunucuya istek atmaz.
  * - Onayı ajan vermez, aracın çağrılması da vermez: yalnız kart göründükten SONRA başlayan bir basışta söylenen tam onay sözü
- *   ya da ekrandaki dokunuş verir. Her söz bir kez kullanılır, yalnız son açılan karta bağlanır. Kart sorulduktan sonra araya
- *   başka söz girdiyse "evet" başka bir soruya olabilir: kartın sorusu adıyla yinelenir, ondan sonraki söz sayılır.
+ *   ya da ekrandaki dokunuş verir. Her söz bir kez kullanılır, yalnız son açılan karta bağlanır.
+ * - Onay sözü yalnız kişiye EN SON sorulan soruya sayılır (`sonSoru`). Kart sorulduktan sonra araya başka söz girdiyse, başka kartın
+ *   sorusu ekranda açıldıysa ya da iş isteği yoldaysa kartın sorusu adıyla yinelenir, ondan sonraki söz sayılır; bir iş kendi
+ *   sorusunu sorduysa söz o işin yanıtıdır. Son iş bitmeden "geri al" eskisine gitmez.
  * - Son onayı tutar yazan işte yalnız ekrandan alınır.
  * - Ajana dönen cümle kartın durumundan kurulur (soylenen.ts); ajanın "yaptım" demesi hiçbir şeyi değiştirmez.
  * - Görüşme tek şubeye bağlıdır: ekranın şubesi değişince açık kart ve ilk onay düşer.
  */
 
-/** Kart göründükten sonra ilk onay sayılacak basışın en erken başlayacağı süre */
+/** Soru sorulduktan (ya da yinelendikten) sonra yanıtı sayılacak basışın en erken başlayacağı süre */
 const ILK_ONAY_OKUMA_MS = 800;
 /** Ajan bundan uzun konuşuyorsa soruyu çoktan okumuştur: basış engellenmez */
 const KONUSMA_KILIDI_MS = 12_000;
@@ -151,9 +153,9 @@ export interface IsOturumu {
 /** Sözün sonucu: istek olabilir mi, onay olarak işlendi mi, söylenecek sabit cümle var mı */
 /**
  * `hal`: karar verilirken kartın hâli. Kart sonra ekrandan ilerlediyse kararın cümlesi eskimiştir, söylenmez. `kart`: kararın
- * ilgilendirdiği kart (geri alınan iş); yazmıyorsa son kart
+ * ilgilendirdiği kart (geri alınan iş); yazmıyorsa son kart. `durum`: cümle kartın durumunu anlatmıyorsa
  */
-type SozKarari = { tur: "soz"; islendi: boolean; soyle?: string; hal?: string; kart?: string };
+type SozKarari = { tur: "soz"; islendi: boolean; soyle?: string; hal?: string; kart?: string; durum?: string };
 type Karar = { tur: "yok" } | SozKarari;
 
 interface KartIzi {
@@ -162,8 +164,6 @@ interface KartIzi {
   ikinciAni: number | null;
   /** Kartı açan söz */
   soz: number;
-  /** Kartın sorusunun son söylendiği ya da ekranda açıldığı an */
-  soruldu: number;
 }
 
 const DURUM_ADI: Readonly<Record<OpCardState["status"], string>> = {
@@ -190,10 +190,14 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   const kararlar = new Map<number, Promise<Karar>>();
   const yanitlar = new Map<string, Promise<Yanit>>();
   const izler = new Map<string, KartIzi>();
-  /** Ajan konuşurken başlayan basışlar */
+  /** Ajan konuşurken başlayan basışların anı (`Soz.basladi`) */
   const konusurken = new Set<number>();
   /** Sözle onaylanabilecek tek kart: son açılan */
   let acik: string | null = null;
+  /** Kişiye en son sorulan soru. `kart` null: kart açmadan dönen iş (seçenekli soru, eksik bilgi, ret, yazılı yanıt) */
+  let sonSoru: { kart: string | null; an: number } = { kart: null, an: -Infinity };
+  /** Sırada bekleyen ya da yanıtı gelmemiş iş istekleri */
+  let yolda = 0;
   let kirli = false;
   let kapali = false;
   let konusmaBasi: number | null = null;
@@ -207,7 +211,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   let dusunuyor = false;
   let kuyruk: Promise<unknown> = Promise.resolve();
   /** Ekrandaki son soru. `arac` null: yazılı asistan sordu, hangi işin sorusu olduğu belli değil */
-  let sorulan: { soru: Question; arac: OpName | null; secim: Record<string, string> } | null = null;
+  let sorulan: { soru: Question; arac: OpName | null; secim: Record<string, string>; soz: number; an: number } | null = null;
   /** Son dokunuşun seçtikleri; yalnız o sözün isteğine eklenir */
   let secilen: { soz: number; arac: OpName; secim: Record<string, string> } | null = null;
 
@@ -228,8 +232,8 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     return k ? `${id}|${k.state.status}|${k.ikinci}` : "";
   };
 
-  /** Kart sorulduktan sonra, verilen sözden önce onay olmayan bir söz söylendi mi: söylendiyse o söz bu karta yanıt olmayabilir */
-  const arayaGirdi = (iz: KartIzi, once: number): boolean => defter.arada(iz.soruldu, once).some((x) => onaySozu(x) === null);
+  /** Son sorudan sonra, verilen sözden önce onay olmayan bir söz söylendi mi: söylendiyse söz o soruya yanıt olmayabilir */
+  const arayaGirdi = (once: number): boolean => defter.arada(sonSoru.an, once).some((x) => onaySozu(x) === null);
 
   const kartYaniti = (state: OpCardState, soyle?: string): Yanit => {
     const k = o.kumanda(state.card.id);
@@ -242,10 +246,9 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       soyle: soyle ?? kartSozu(state, { dil: o.dil, ikinci, geriAlinir, yazili }) + (diger && state.status !== "pending" ? m.digerKart : ""),
     };
   };
-  /** Kartın sorusu ajana döndü: araya söz girdiyse evet bundan sonra yeniden sayılır */
+  /** Kartın sorusu ajana döndü. Son soru bu değildiyse yinelenmiştir: evet bundan sonra sayılır */
   const soruldu = (id: string) => {
-    const iz = izler.get(id);
-    if (iz && arayaGirdi(iz, Infinity)) iz.soruldu = o.simdi();
+    if (yolda > 0 || sonSoru.kart !== id || arayaGirdi(Infinity)) sonSoru = { kart: id, an: o.simdi() };
   };
   const subeYaniti = (): Yanit => ({ durum: "sube", soyle: m.subeDegisti(o.subeAdi()) });
   const KAPANDI: Yanit = { durum: "kapandi", soyle: m.agHatasi };
@@ -260,27 +263,45 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     }
   }
 
+  /** Çağrı bitti ama kart eski durumunda: sunucu reddetti, nedeni kartta yazar */
+  const degismedi = (id: string, eski: OpCardState["status"]): boolean => {
+    const k = o.kumanda(id);
+    return !!k && !k.busy && k.state.status === eski;
+  };
+
   async function onayIsle(soz: Soz, anlam: OnaySozu): Promise<SozKarari> {
     const k = acikKumanda();
     const id = acik;
     if (anlam === "geriAl") {
-      if (k) return { tur: "soz", islendi: true };
-      // Sondan başa, geri alınabilen ilk iş; söz söylenirken daha bitmemiş işin yerine eskisi geri alınmaz
-      const son = [...izler.keys()].findLast((x) => halOf(x)?.status === "done" && o.kumanda(x)!.canUndo);
+      if (k && !k.busy) return { tur: "soz", islendi: true };
+      const isler = [...izler.keys()];
+      // Bitmemiş işin yerine eskisi geri alınmaz
+      const suren = isler.some((x) => o.kumanda(x)?.busy || ["running", "undoing"].includes(halOf(x)?.status ?? ""));
+      if (yolda > 0 || suren) return { tur: "soz", islendi: true, soyle: m.sonIsSuruyor, durum: "suruyor" };
+      const sonuncu = isler.at(-1);
+      if (sonuncu && halOf(sonuncu)?.status === "unknown") return { tur: "soz", islendi: true, kart: sonuncu };
+      // Sondan başa, geri alınabilen ilk iş
+      const son = isler.findLast((x) => halOf(x)?.status === "done" && o.kumanda(x)!.canUndo);
       const g = son ? o.kumanda(son) : null;
       if (!son || !g) return { tur: "soz", islendi: true, soyle: m.geriYok };
       if (izler.get(son)!.gosterildi > soz.basladi || !sesleGeriAlinir(g.state.card)) return { tur: "soz", islendi: true, soyle: m.geriEkrandan, kart: son };
+      // Söz, kart açmadan dönen iş daha yoldayken başladı: hangi işin geri alınacağı önce adıyla söylenir
+      if (sonSoru.kart === null && soz.basladi < sonSoru.an) return { tur: "soz", islendi: true, kart: son };
       if (!o.subeAyni()) return { tur: "soz", islendi: true, soyle: m.subeDegisti(o.subeAdi()) };
       if (!defter.kullan(soz.no)) return { tur: "soz", islendi: true };
       await g.geriAl();
       await cizilsin(son, (x) => x.state.status !== "done" && x.state.status !== "undoing");
-      return { tur: "soz", islendi: true, kart: son };
+      return { tur: "soz", islendi: true, kart: son, ...(degismedi(son, "done") ? { soyle: reddedildiSozu(g.state.card, "geri", o.dil) } : {}) };
     }
     // Açık kart yoksa bu bir onay değil, ajanın kendi sorusuna yanıttır: istek olarak gidebilir (sunucu yine sorar)
     if (!k || !id) return { tur: "soz", islendi: false };
     if (!o.subeAyni()) return { tur: "soz", islendi: true, soyle: m.subeDegisti(o.subeAdi()) };
     const bekliyor = () => bekliyorSozu(k.state.card, { dil: o.dil, ikinci: k.ikinci, yazili });
     if (k.busy) return { tur: "soz", islendi: true, soyle: bekliyor() };
+    // Son soru bir işin kendi sorusuysa söz onun yanıtıdır, istek olarak gider; başka kartınkiyse ya da yolda iş varsa kime olduğu
+    // belli değildir: bekleyen kartın sorusu adıyla yinelenir (durumYaniti)
+    if (yolda === 0 && sonSoru.kart === null && soz.basladi >= sonSoru.an) return { tur: "soz", islendi: false };
+    if (yolda > 0 || sonSoru.kart !== id) return { tur: "soz", islendi: true };
     if (anlam === "hayir") {
       defter.kullan(soz.no);
       await k.vazgec();
@@ -290,23 +311,22 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     const iz = izler.get(id)!;
     const { card } = k.state;
     if (!(k.ikinci ? sesleKesinlesir(card) : sesleOnaylanir(card))) return { tur: "soz", islendi: true, soyle: m.ekrandan };
-    // Başka bir sorunun yanıtı olabilir: kartın sorusu adıyla yinelenir (durumYaniti)
-    if (arayaGirdi(iz, soz.no)) return { tur: "soz", islendi: true };
-    if (soz.basladi < iz.soruldu) return { tur: "soz", islendi: true, soyle: mk.erken };
+    if (arayaGirdi(soz.no)) return { tur: "soz", islendi: true };
+    if (soz.basladi < sonSoru.an + ILK_ONAY_OKUMA_MS) return { tur: "soz", islendi: true, soyle: mk.erken };
+    const reddedildi = () => (degismedi(id, "pending") ? { soyle: reddedildiSozu(card, "onay", o.dil) } : {});
     if (!k.ikinci) {
-      if (soz.basladi < iz.gosterildi + ILK_ONAY_OKUMA_MS) return { tur: "soz", islendi: true, soyle: mk.erken };
       if (!defter.kullan(soz.no)) return { tur: "soz", islendi: true, soyle: bekliyor() };
       await k.onayla();
       await cizilsin(id, (x) => x.ikinci || x.state.status !== "pending");
       if (halOf(id)?.status === "done") olc(soz, false);
-      return { tur: "soz", islendi: true };
+      return { tur: "soz", islendi: true, ...(o.kumanda(id)?.ikinci ? {} : reddedildi()) };
     }
-    if (iz.ikinciAni === null || soz.basladi < iz.ikinciAni + OP_KESIN_BEKLE_MS || konusurken.has(soz.no) || !k.kesinHazir) return { tur: "soz", islendi: true, soyle: mk.erken };
+    if (iz.ikinciAni === null || soz.basladi < iz.ikinciAni + OP_KESIN_BEKLE_MS || konusurken.has(soz.basladi) || !k.kesinHazir) return { tur: "soz", islendi: true, soyle: mk.erken };
     if (!defter.kullan(soz.no)) return { tur: "soz", islendi: true, soyle: bekliyor() };
     await k.kesinYap();
     await cizilsin(id, (x) => x.state.status !== "pending" && x.state.status !== "running");
     olc(soz, halOf(id)?.status !== "done");
-    return { tur: "soz", islendi: true };
+    return { tur: "soz", islendi: true, ...reddedildi() };
   }
 
   async function kararVer(no: number): Promise<Karar> {
@@ -362,8 +382,9 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     const eskiHali = eski && eskiId ? halOf(eskiId)?.status : undefined;
     const once = eskiHali === "cancelled" ? m.oncekiKapandi : eskiHali === "pending" ? `${m.digerKart.trim()} ` : "";
     o.kartGoster(kart);
-    izler.set(kart.id, { gosterildi: o.simdi(), ikinciAni: null, soz: soz.no, soruldu: o.simdi() });
+    izler.set(kart.id, { gosterildi: o.simdi(), ikinciAni: null, soz: soz.no });
     acik = kart.id;
+    sonSoru = { kart: kart.id, an: o.simdi() };
     const kendiliginden = kart.sinif === "hemen" && !kapali && !gecti() && o.subeAyni() && defter.son()?.no === soz.no && defter.kullan(soz.no);
     const son = kendiliginden ? await o.uygula(kart) : null;
     const y = kartYaniti(son ?? halOf(kart.id) ?? { card: kart, status: "pending" });
@@ -385,19 +406,26 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     const tekil = `${no}|${anahtar}`;
     const onceki = yanitlar.get(tekil);
     if (onceki) return onceki;
-    const sira = kuyruk.then(async () => {
-      if (kapali) return KAPANDI;
-      if (!o.subeAyni()) return subeYaniti();
-      return calis(defter.soz(no)!, !kirli);
-    });
+    yolda++;
+    const sira = kuyruk
+      .then(async () => {
+        if (kapali) return KAPANDI;
+        if (!o.subeAyni()) return subeYaniti();
+        const kartSayisi = izler.size;
+        const y = await calis(defter.soz(no)!, !kirli);
+        // Kart açılmadı: kişinin duyduğu son soru artık bu işin
+        if (izler.size === kartSayisi) sonSoru = { kart: null, an: o.simdi() };
+        return y;
+      })
+      .finally(() => void yolda--);
     const sonra = () => undefined;
     kuyruk = sira.then(sonra, sonra);
     yanitlar.set(tekil, sira);
     return sira;
   }
 
-  const soruGoster = (soru: Question, arac: OpName | null, secim: Record<string, string> = {}) => {
-    sorulan = { soru, arac, secim };
+  const soruGoster = (soru: Question, arac: OpName | null, soz: Soz, secim: Record<string, string> = {}) => {
+    sorulan = { soru, arac, secim, soz: soz.no, an: o.simdi() };
     o.soruGoster(soru);
   };
 
@@ -419,10 +447,14 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       let yanit: Yanit;
       if (y.tur === "kart") yanit = await kartAc(y.kart, soz, gecti);
       else if (y.tur === "soru") {
-        soruGoster(y.soru, arac, secim);
+        soruGoster(y.soru, arac, soz, secim);
         yanit = { durum: "soru", soyle: soruSozu(y.soru, arac, o.dil) };
-      } else if (y.tur === "eksik") yanit = { durum: "eksik", soyle: y.soyle ?? m.eksik, eksik: y.alanlar };
-      else {
+      } else if (y.tur === "eksik") {
+        // Bu işin az önceki seçenekli sorusuna söylenen ad bulunamadı: seçenekler ekrana yeniden gelir (araya giren söz düğmeleri kapatır)
+        const q = y.soyle === m.kayitYok && sorulan?.arac === arac && !defter.arada(sorulan.an, soz.no).length ? sorulan : null;
+        if (q && q.soz !== soz.no) soruGoster(q.soru, arac, soz, q.secim);
+        yanit = q ? { durum: "soru", soyle: m.secenektenSec } : { durum: "eksik", soyle: y.soyle ?? m.eksik, eksik: y.alanlar };
+      } else {
         o.metinGoster(y.metin);
         yanit = { durum: "ret", soyle: retSozu(y.metin, arac, o.dil) };
       }
@@ -447,7 +479,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
         yanit = { durum: "hata", soyle: m.kopruOlmadi };
       } else if (y.kart) yanit = await kartAc(y.kart, soz, gecti);
       else if (y.soru) {
-        soruGoster(y.soru, null);
+        soruGoster(y.soru, null, soz);
         // Sorunun hangi işe ait olduğu belli değil: seçenekler yalnız ekranda
         yanit = { durum: "soru", soyle: m.secenekEkranda };
       } else yanit = { durum: "yanit_ekranda", soyle: m.yanitEkranda };
@@ -460,11 +492,13 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     const id = (k.tur === "soz" ? k.kart : undefined) ?? sonKart();
     const state = id ? halOf(id) : null;
     const soyle = k.tur === "soz" && k.hal === sonHal(id) ? k.soyle : undefined;
-    if (!id || !state) return { durum: "kart_yok", soyle: soyle ?? m.kartYok };
-    if (soyle) return kartYaniti(state, soyle);
+    const durum = k.tur === "soz" && soyle && k.durum ? { durum: k.durum } : {};
+    if (!id || !state) return { durum: "kart_yok", soyle: soyle ?? m.kartYok, ...durum };
+    if (soyle) return { ...kartYaniti(state, soyle), ...durum };
     const islendi = k.tur === "soz" && k.islendi;
     if (state.status === "pending") {
-      if (k.tur === "yok") return kartYaniti(state, mk.duyamadim);
+      // Dökümü gelmeyen basış sürerken kart ikinci soruya geçtiyse kişi soruyu daha duymadı
+      if (k.tur === "yok") return kartYaniti(state, (izler.get(id)!.ikinciAni ?? 0) > defter.son()!.basladi ? undefined : mk.duyamadim);
       soruldu(id);
       return kartYaniti(state, islendi ? undefined : bekliyorSozu(state.card, { dil: o.dil, ikinci: o.kumanda(id)!.ikinci, yazili }));
     }
@@ -502,9 +536,10 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   return {
     araclar,
     bas() {
-      const no = defter.bas(o.simdi());
+      const t = o.simdi();
+      defter.bas(t);
       kipirda();
-      if (konusmaBasi !== null && o.simdi() - konusmaBasi < KONUSMA_KILIDI_MS) konusurken.add(no);
+      if (konusmaBasi !== null && t - konusmaBasi < KONUSMA_KILIDI_MS) konusurken.add(t);
     },
     birak() {
       const no = defter.birak(o.simdi());
@@ -528,8 +563,9 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       const gizli = !q?.arac || secenekGizli(soru, q.arac);
       const no = defter.yaz(deger, o.simdi());
       dusunuyor = true;
-      // Açık seçeneği ajan görür ve aracı onunla çağırır; gizlisini bilmez
-      secilen = q?.arac && gizli ? { soz: no, arac: q.arac, secim: { ...q.secim, [soru.field]: deger } } : null;
+      // Açık seçeneği ajan görür ve aracı onunla çağırır; gizlisini (önceki sorularınki de) bilmez
+      const secim = { ...q?.secim, ...(gizli ? { [soru.field]: deger } : {}) };
+      secilen = q?.arac && Object.keys(secim).length ? { soz: no, arac: q.arac, secim } : null;
       kipirda();
       void karar(no);
       return { tur: "secenek", metin: deger, gizli };
@@ -552,8 +588,8 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       const iz = izler.get(id);
       const k = o.kumanda(id);
       if (iz && k) {
-        // İkinci soru ekranda açıldı: yeni sorudur
-        if (k.ikinci && iz.ikinciAni === null) iz.soruldu = o.simdi();
+        // İkinci soru ekranda açıldı: hangi kartın olursa olsun son soru odur
+        if (k.ikinci && iz.ikinciAni === null) sonSoru = { kart: id, an: o.simdi() };
         iz.ikinciAni = k.ikinci ? (iz.ikinciAni ?? o.simdi()) : null;
       }
       kipirda();
