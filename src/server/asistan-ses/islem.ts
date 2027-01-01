@@ -11,7 +11,7 @@ import { DOGRUDAN_ARACLAR } from "@/lib/asistan-ses/op-araclari";
 import { sesHata } from "@/lib/asistan-ses/ses-metin";
 import { soyleMetin } from "@/lib/asistan-ses/soyle-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
-import type { Dil } from "@/lib/dil";
+import { DILLER, type Dil } from "@/lib/dil";
 import { cozHata, hataIngilizcesi } from "@/lib/dil/hata";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { createLimiter } from "@/server/auth/rate-limit";
@@ -33,6 +33,8 @@ import { oturumIzni } from "./oturum";
  *
  * İstek kişinin son sözüyle gelir (`soz`; tarayıcının döküm olayından ya da dokunduğu seçenekten, o zaman `secim` de dolu). Önceki sözler yalnız bağlamdır: işi sorulmadan
  * yaptıramaz. Sözün insandan geldiği sunucuda kanıtlanamaz; bu yüzden kart yine sınıfına göre sorar.
+ * Kart, soru ve ret panelin dilindedir. Kişi başka dilde söylediyse (`dil`) eksik bilginin sorusu o dilde, soru ve ret ayrıca
+ * o dilde (`sozlu`) döner.
  *
  * Kapı (sırayla): bayrak (404), aynı köken, panel oturumu, hız, kişi veritabanından yeniden ve yalnız yönetici; sonra
  * görüşme: kişinin kendi açtığı, süresi geçmemiş ve ekranın şubesi hâlâ görüşmenin şubesi. Deneme modunda kapsam deneme
@@ -71,6 +73,8 @@ export interface SesPlanBaglami {
   dil: Dil;
   kanal: "ses";
   yalnizSube?: string;
+  /** İptal edilmişse kart açılmaz, yalnız neden açılamayacağı öğrenilir (planOp) */
+  signal?: AbortSignal;
 }
 
 export interface IslemDeps {
@@ -106,6 +110,7 @@ const GOVDE = z.discriminatedUnion("is", [
       temiz: z.boolean(),
       secim: z.record(z.string().regex(/^[A-Za-z]{1,40}$/), z.string().trim().min(1).max(160)).optional(),
       sube: z.string().max(40).nullable().default(null),
+      dil: z.enum(DILLER).optional(),
     })
     .strict(),
   z.object({ is: z.literal("olcum"), oturum: OTURUM_KIMLIGI, ms: z.number().int().min(0).max(600_000), hata: z.boolean() }).strict(),
@@ -113,8 +118,9 @@ const GOVDE = z.discriminatedUnion("is", [
 
 export type IslemYanitGovdesi =
   | { tur: "kart"; kart: OpCard }
-  | { tur: "soru"; soru: Question }
-  | { tur: "ret"; metin: string }
+  /** `sozlu`: kişinin dilindeki hâli, panelin dilinden ayrıysa */
+  | { tur: "soru"; soru: Question; sozlu?: Question }
+  | { tur: "ret"; metin: string; sozlu?: string }
   /** Girdi eksik ya da biçimsiz: ajana alan adları, kişiye soru (eksik.ts) */
   | { tur: "eksik"; alanlar: string[]; soyle: string };
 
@@ -215,6 +221,9 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
 
   const govde = await govdeOku(req);
   if (!govde) return hata(400, ISLEM_METINLERI.koken);
+  const sozDili = (govde.is === "kart" && govde.dil) || dil;
+  /** Sorunun ve reddin kişinin dilindeki hâli: aynı istek o dilde, kart açmadan yinelenir. Diller aynıysa ya da istek gitmediyse yok */
+  let sozlu = async (): Promise<unknown> => null;
 
   try {
     const g = await deps.gorusme(govde.oturum);
@@ -229,23 +238,34 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
     const kapsam = islemKapsami(izin.kapsam, ekran, subeler);
     if ("hata" in kapsam) return hata(409, kapsam.hata);
     const secilen = secimiYaz(govde.arac, govde.girdi, govde.secim);
-    if (secilen.yazilmayan.length) return yanit({ tur: "eksik", alanlar: secilen.yazilmayan, soyle: soyleMetin(dil).secimYazilmadi });
+    if (secilen.yazilmayan.length) return yanit({ tur: "eksik", alanlar: secilen.yazilmayan, soyle: soyleMetin(sozDili).secimYazilmadi });
     // dil-sabit: girdinin şeması
     const girdi = OP_INPUTS[govde.arac].safeParse(secilen.girdi);
     if (!girdi.success) {
       const { issues } = girdi.error;
-      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { alanlar: [...new Set(issues.map((i) => String(i.path[0] ?? "")))], metin: issues[0].message }, dil) });
+      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { alanlar: [...new Set(issues.map((i) => String(i.path[0] ?? "")))], metin: issues[0].message }, sozDili) });
     }
-    const kart = await deps.planla({ id: ben.id, role: "admin" }, govde.arac, girdi.data, { ...kapsam, turns: konusma(govde.onceki, govde.soz), temiz: govde.temiz, dil, kanal: "ses" });
+    const planla = (ek: Pick<SesPlanBaglami, "dil" | "signal">) => deps.planla({ id: ben.id, role: "admin" }, govde.arac, girdi.data, { ...kapsam, turns: konusma(govde.onceki, govde.soz), temiz: govde.temiz, kanal: "ses", ...ek });
+    if (sozDili !== dil) sozlu = () => planla({ dil: sozDili, signal: AbortSignal.abort() }).catch((e: unknown) => e);
+    const kart = await planla({ dil });
     return yanit({ tur: "kart", kart });
   } catch (e) {
-    if (e instanceof QuestionError) return yanit({ tur: "soru", soru: e.question });
-    if (e instanceof KartReddi) return yanit({ tur: "ret", metin: e.message });
+    if (e instanceof QuestionError) {
+      const s = await sozlu();
+      return yanit({ tur: "soru", soru: e.question, ...(s instanceof QuestionError ? { sozlu: s.question } : {}) });
+    }
+    if (e instanceof KartReddi) {
+      const s = await sozlu();
+      return yanit({ tur: "ret", metin: e.message, ...(s instanceof KartReddi ? { sozlu: s.message } : {}) });
+    }
     // Yalın hatanın metnini model okur; kişiye yalnız kataloğa kayıtlıysa gider
     if (e instanceof ToolInputError && govde.is === "kart") {
       const kayitli = hataIngilizcesi(e.message);
-      if (kayitli !== null) return yanit({ tur: "ret", metin: dil === "en" ? kayitli : e.message });
-      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { metin: e.message }, dil) });
+      if (kayitli !== null) {
+        const metin = { tr: e.message, en: kayitli };
+        return yanit({ tur: "ret", metin: metin[dil], ...(sozDili !== dil ? { sozlu: metin[sozDili] } : {}) });
+      }
+      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { metin: e.message }, sozDili) });
     }
     console.error("[asistan-ses islem]", errorTag(e));
     return hata(500, ISLEM_METINLERI.hata);

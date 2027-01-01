@@ -35,8 +35,8 @@ function islemYaniti(v: unknown): IslemYaniti | null {
   if (!v || typeof v !== "object") return null;
   const y = v as Record<string, unknown>;
   if (y.tur === "kart" && isOpCard(y.kart)) return { tur: "kart", kart: y.kart };
-  if (y.tur === "soru" && isQuestion(y.soru)) return { tur: "soru", soru: y.soru };
-  if (y.tur === "ret" && typeof y.metin === "string") return { tur: "ret", metin: y.metin };
+  if (y.tur === "soru" && isQuestion(y.soru)) return { tur: "soru", soru: y.soru, ...(isQuestion(y.sozlu) ? { sozlu: y.sozlu } : {}) };
+  if (y.tur === "ret" && typeof y.metin === "string") return { tur: "ret", metin: y.metin, ...(typeof y.sozlu === "string" ? { sozlu: y.sozlu } : {}) };
   if (y.tur === "eksik" && Array.isArray(y.alanlar)) return { tur: "eksik", alanlar: y.alanlar.map(String), ...(typeof y.soyle === "string" ? { soyle: y.soyle } : {}) };
   return null;
 }

@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.217.1 (1 Ocak 2027)
+
+- Sesli asistan sorduğunuz dilde yanıt verir, Türkçede hep "siz" der; ekrandaki kart panelin dilinde kalır.
+
 ## 0.217.0 (1 Ocak 2027)
 
 - Yazılı asistana "Marina'yı göster" ya da "bütün şubelere geç" deyince panelde görünen şube değişir; "Geri al" önceki görünüme döner. Açık formda kaydedilmemiş değişiklik varsa önce onu sorar.

@@ -88,6 +88,12 @@ describe("sistem istemi: iş", () => {
     satir(/Ekrandan seçtim.*\| Son çağırdığın aracı AYNI bilgilerle yeniden çağır: seçileni panel ekler/);
   });
 
+  test("kişiye hep siz denir; soyle geldiği dilde aynen söylenir; uzun liste baştan sona okunmaz", () => {
+    satir(/Türkçede kişiye hep "siz" de/);
+    satir(/soyle kişinin dilinde gelir/);
+    satir(/Uzun listede sayıyı ve ilk üçünü söyle/);
+  });
+
   test("denemede yanlış çıkan üç söz: iki ürüne aynı iş, not aldım, çeviride olmuş gibi söylemek", () => {
     satir(/birden çok iş istedi; aynı işi iki ürün için istemek de birden çok iştir \("latteyle ayran bitti"\) \|.*panelAsistani/);
     satir(/^12\. .*Hiçbir yere yazılmadı: "not aldım", "not ettim", "noted" deme; isterse hatırlatıcı kurabileceğini söyle\./m);

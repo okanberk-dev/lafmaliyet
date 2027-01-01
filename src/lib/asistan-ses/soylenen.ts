@@ -3,7 +3,7 @@ import { isOpName, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
 import { confirmAmountsOf, planStepsOf, type OpCard, type OpCardState } from "@/lib/assistant/ops";
 import type { Question } from "@/lib/assistant/question";
 import { tabloSinifi } from "@/lib/assistant/sorma-sinifi";
-import type { Dil } from "@/lib/dil";
+import { DILLER, type Dil } from "@/lib/dil";
 
 import { isAdlari } from "./is-adlari-metin";
 import { birimSozu } from "./miktar-metin";
@@ -124,6 +124,8 @@ export const acanIs = ({ tool, soz }: Pick<OpCard, "tool" | "soz">): boolean => 
 
 export interface SoylemeBaglami {
   dil: Dil;
+  /** Panelin dili: karttaki düğmenin adı ekranda yazdığı gibi söylenir. Verilmezse `dil` */
+  panel?: Dil;
   /** Kart ikinci kez soruyor */
   ikinci: boolean;
   /** Kartta Geri al duruyor */
@@ -132,34 +134,45 @@ export interface SoylemeBaglami {
   yazili?: boolean;
 }
 
+/** Kartın şubesi, söylenecek dilde: kart panelin dilinde yazılır, şubenin kendi adı olduğu gibi kalır */
+function subeSozu(sube: string, dil: Dil): string {
+  const ad = soylenir(sube);
+  const sabit = soyleMetin(dil).sabitSube;
+  const anahtar = DILLER.flatMap((d) => Object.entries(soyleMetin(d).sabitSube)).find(([, x]) => x === ad)?.[0];
+  return anahtar ? sabit[anahtar as keyof typeof sabit] : ad;
+}
+
 /** İş, söylenecek hâliyle: adı, konusu, miktarı ve şubesi */
 function isSozu(card: OpCard, dil: Dil): string {
   const konu = konusuGizli(card.tool) ? "" : soylenir(card.subject);
-  return soyleMetin(dil).is(isAdi(card, dil), [konu, miktarSozu(card, dil), soylenir(card.branch)].filter(Boolean).join(", "));
+  return soyleMetin(dil).is(isAdi(card, dil), [konu, miktarSozu(card, dil), subeSozu(card.branch, dil)].filter(Boolean).join(", "));
 }
 
+/** Dokunulacak düğme, cümledeki hâliyle */
+const dugmeye = (ad: "onayla" | "kesin", dil: Dil, panel: Dil = dil): string => (panel === dil ? soyleMetin(dil).dugmeye[ad] : soyleMetin(dil).baskaDugmeye(soyleMetin(panel).dugmeAdi[ad]));
+
 /** Bekleyen kart, onay olmayan bir sözden sonra: işin adı, henüz yapılmadığı ve onayın nereden verileceği */
-export function bekliyorSozu(card: OpCard, { dil, ikinci, yazili }: Omit<SoylemeBaglami, "geriAlinir">): string {
+export function bekliyorSozu(card: OpCard, { dil, panel, ikinci, yazili }: Omit<SoylemeBaglami, "geriAlinir">): string {
   const m = soyleMetin(dil);
   const is = isSozu(card, dil);
   if (ikinci ? sesleKesinlesir(card) : sesleOnaylanir(card)) return m[yazili ? "yazili" : "sesli"].bekliyor(is);
-  return (ikinci ? m.bekliyorKesin : m.bekliyorEkran)(is);
+  return ikinci ? m.bekliyorKesin(is, dugmeye("kesin", dil, panel)) : m.bekliyorEkran(is, dugmeye("onayla", dil, panel));
 }
 
 /** Onay ya da geri alma sunucuda reddedildi, kart eski hâlinde: yapılmadığı ve nedenin ekranda olduğu */
 export const reddedildiSozu = (card: OpCard, is: "onay" | "geri", dil: Dil): string => soyleMetin(dil)[is === "geri" ? "geriAlinamadi" : "olmadi"](isSozu(card, dil));
 
 /** Kartın o anki durumunun cümlesi: bekliyorsa soru, bittiyse sonuç. Her zaman kartın DURUMUNDAN; ajanın söylediğinden değil */
-export function kartSozu({ card, status, verify }: Pick<OpCardState, "card" | "status" | "verify">, { dil, ikinci, geriAlinir, yazili }: SoylemeBaglami): string {
+export function kartSozu({ card, status, verify }: Pick<OpCardState, "card" | "status" | "verify">, { dil, panel, ikinci, geriAlinir, yazili }: SoylemeBaglami): string {
   const m = soyleMetin(dil);
   const k = m[yazili ? "yazili" : "sesli"];
   const is = isSozu(card, dil);
   switch (status) {
     case "pending":
-      if (ikinci) return (sesleKesinlesir(card) ? k.kesin : m.kesinEkran)(is);
+      if (ikinci) return sesleKesinlesir(card) ? k.kesin(is) : m.kesinEkran(is, dugmeye("kesin", dil, panel));
       // Bir kez sorulan işte bu soru son onaydır: tutar yazıyorsa ekrandan
       if (!ikiKezMi(card) && !sesleKesinlesir(card)) return m.soruEkran(is);
-      return odemeYazar(card) ? m.soruOdeme(soylenir(card.branch)) : m.soru(is);
+      return odemeYazar(card) ? m.soruOdeme(subeSozu(card.branch, dil)) : m.soru(is);
     case "done":
       if (verify === "mismatch" || verify === "unread") return m.yapildi(is) + m.dogrulanamadi;
       return m.yapildi(is) + (geriAlinir && sesleGeriAlinir(card) ? k.geriAlSozu : "");

@@ -154,6 +154,30 @@ describe("iş ucu: kart", () => {
     }
   });
 
+  test("kişi panelin dilinden başka dilde söylediyse: eksik sorusu o dilde, soru ve redde ekrandakinin yanında söylenecek hâli; ikinci kart hazırlanmaz", async () => {
+    const cagrilar: { dil: string; iptal: boolean }[] = [];
+    const iki = (hata: (dil: string) => Error): IslemDeps =>
+      deps({
+        planla: async (...[, , , ctx]) => {
+          cagrilar.push({ dil: ctx.dil, iptal: ctx.signal?.aborted === true });
+          throw hata(ctx.dil);
+        },
+      }).d;
+    const g = { ...KART_ISTEGI, soz: "latte sold out", dil: "en" };
+    assert.deepEqual((await cagir(deps().d, { ...g, girdi: {} })).body, { tur: "eksik", alanlar: ["urun"], soyle: "Which product?" });
+    const soru = (d: string) => ({ field: "urun", text: d === "en" ? "Which latte?" : "Hangi latte?", options: [{ label: "Latte", value: "Latte" }] }) as never;
+    assert.deepEqual((await cagir(iki((d) => new QuestionError("x", soru(d))), g)).body, { tur: "soru", soru: soru("tr"), sozlu: soru("en") });
+    assert.deepEqual((await cagir(iki((d) => new KartReddi(d === "en" ? "No such product." : "Ürün yok.")), g)).body, { tur: "ret", metin: "Ürün yok.", sozlu: "No such product." });
+    // İkinci deneme yalnız cümle içindir: süresi dolmuş sayılır, kayıt açamaz
+    assert.deepEqual(cagrilar, [{ dil: "tr", iptal: false }, { dil: "en", iptal: true }, { dil: "tr", iptal: false }, { dil: "en", iptal: true }]);
+    // Sonuç ikinci denemede başka çıktıysa o dildeki cümle verilmez
+    assert.deepEqual((await cagir(iki((d) => (d === "en" ? new QuestionError("x", soru("en")) : new KartReddi("Ürün yok."))), g)).body, { tur: "ret", metin: "Ürün yok." });
+    cagrilar.length = 0;
+    assert.deepEqual((await cagir(iki(() => new KartReddi("Ürün yok.")), { ...g, dil: "tr" })).body, { tur: "ret", metin: "Ürün yok." });
+    assert.equal(cagrilar.length, 1, "aynı dilde ikinci deneme yok");
+    assert.equal((await cagir(deps().d, { ...g, dil: "de" })).status, 400);
+  });
+
   test("ekrandan seçilen: girdiye panel ekler, ajanın verdiğinin yerine geçer; faturanın düğmesi fatura numarası alanına", async () => {
     const dene = async (arac: string, girdi: object, secim: Record<string, string>) => {
       const { d, plan } = deps();

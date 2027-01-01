@@ -261,7 +261,7 @@ bir dil modeli yoktur.
 Araç `{durum, soyle}` döner (`eksik` girdide alan adları da). `soyle` cümlesi modelin metni değildir: kartın durumundan kurulur
 (`soylenen.ts`); ajan onu aynen söyler. Ajanın "yaptım" demesi hiçbir şeyi değiştirmez, kart bitene kadar "Henüz yapılmadı" yazar.
 Cümle işi kendi adıyla anar (`is-adlari-metin.ts`, iki dilde); mal girişi, sayım, zayi ve ikramda miktarı da söyler (`miktar-metin.ts`).
-Eksik bilgi doğal bir soruyla sorulur, alan adı okunmaz (`eksik.ts`); kartın açılmama nedeni kişinin dilindedir (`red-metin.ts`).
+Eksik bilgi doğal bir soruyla sorulur, alan adı okunmaz (`eksik.ts`); kartın açılmama nedeni ekranda panelin dilindedir (`red-metin.ts`).
 Yazılı görüşmede düğmeye basmak anlatılmaz: cümlelerin sesli ve yazılı hâli ayrıdır (`soyle-metin.ts`).
 
 **Ajana giden her metin tek kapıdan geçer** (`ajan-kapisi.ts`): kişinin yazdığı aynen gider, panelin yazdığı hiçbir metin tutar taşıyarak
@@ -275,6 +275,22 @@ Müdürün görüşmesinde iş araçları da karşılanır, ama hiçbir istek gi
 basışın** sözüdür (`soz-defteri.ts`); önceki sözler bağlamdır, işi sorulmadan yaptıramaz. Araç, son dökümün gelmesini bekler; gelmezse kart
 açmaz. Görüşmede belge okunduysa ya da yazılı asistan dışarıdan metin okuduysa hiçbir iş sorulmadan yapılmaz. Bir söz en çok bir işi
 kendiliğinden yaptırır.
+
+### Yanıtın dili ve hitabı
+
+**Yanıt kişinin son sözünün dilindedir, ekran panelin dilinde kalır.** Türkçe panelde "ayran sold out" diyen "Done. Sold out: Ayran" duyar,
+kartı Türkçe görür. Onay sözleri iki dilde de panelin dilinden bağımsız eşleşir.
+
+- **Dili tarayıcı tanır** (`soz-dili.ts`): sözcükler iki dilin günlük sözcükleriyle sayılır. Ürün ve kişi adı, sayı ve iki dilde de olan
+  sözcük sayılmaz. Belli değilse ("latte", "ok") önceki sözün dili, o da yoksa panelin dili geçer. Dokunulan seçenek dili değiştirmez.
+- **Söylenen cümle o dilde kurulur:** soru, ikinci soru, sonuç, eksik bilgi. Kartın sabit şube sözü de çevrilir ("All branches"); düğmenin
+  adı ise ekranda yazdığı gibi söylenir ("tap Kesin yap"), çünkü kart panelin dilindedir.
+- **Seçenekli soru ve ret** sunucudan gelir. Kişinin dili panelinkinden ayrıysa tarayıcı onu da gönderir (`dil`) ve sunucu aynı isteği o dilde
+  bir kez daha, **iptal edilmiş** hazırlar: kart açılmaz, yalnız sorunun ya da reddin o dildeki hâli alınır (`sozlu`). Alınamazsa kişiye kendi
+  dilinde "seçenekler ekranda" ya da "nedeni ekranda" denir; öbür dildeki metin hiç okunmaz.
+- **Ajana dil değişince bir kez söylenir** (`YANIT_DILI_BAGLAMI`): yazılan iletiden önce, seste dökümden hemen sonra. Seste bildirim ilk
+  yanıta yetişmeyebilir; o yanıtı istem ve araçtan gelen cümle doğru dilde tutar.
+- **Türkçede kişiye hep "siz" denir** (istem). Uzun listede sayı ve ilk üçü söylenir, kalanı sorulur.
 
 ### Sesle onay
 
@@ -315,7 +331,8 @@ Kural ajanda değil tarayıcının kodundadır (`onay-sozu.ts`, `is-oturumu.ts`)
 - "Geri al" geri alınabilen son `hemen` işi geri alır ve adını söyler; ötekiler karttaki düğmeyle. Onay bekleyen kart varken işlenmez,
   kartın sorusu yinelenir. Son iş sürüyorsa ya da sonucu belli değilse önceki işe gitmez, bunu söyler. Bu görüşmede geri alınacak iş yoksa
   onu da söyler.
-- Sunucu onayı, son onayı ya da geri almayı reddederse kişi yapılmadığını duyar; nedeni kartın altında yazar.
+- Sunucu onayı, son onayı ya da geri almayı reddederse kişi yapılmadığını duyar; nedeni kartın altında yazar. Bunu başka kartın sorusundan
+  sonra duyduysa sonraki "evet" o kartı onaylamaz: sorusu adıyla yinelenir.
 - Bu kural `tests/asistan-ses-p3-rastgele.test.ts` ile sınanır: sabit tohumlu 2.000 rastgele sıra (geç döküm, sessiz basış, asılı istek,
   önceki görüşmenin kartı, belge kartı, yazılı yanıt). Kuralı değiştiren testi `SIRA=30000 TOHUM=…` ile geniş de koşar.
 - Dokunarak onay her zaman çalışır. İşlem geçmişinin izi sesle verilen onayı "ses", dokunuşu "ekran" yazar.
@@ -363,12 +380,20 @@ Olay sırası sahte ses bağlantısıyla (`tests/asistan-ses-p3-*.test.ts`), sun
 
 **Gerçek hesapta deneme (1 Ocak 2027).** Geçici ajanla iki turda 314 **yazılı** görüşme yapıldı. İlk turun yanlışları düzeltilip ikinci
 turda yeniden denendi: 82 senaryonun 79'u doğru bitti; onaysız yapılan iş ve söylenen ücret tutarı çıkmadı. İkinci turun bulguları da bu
-sürümde işlendi, onlardan sonra hesapta denenmedi. Bilinen kusurlar:
+sürümde işlendi, onlardan sonra hesapta denenmedi.
 
-- Panel Türkçeyken kısa İngilizce komuta ("make ayran sixty") ilk yanıt bazen Türkçe gelir, sonraki turlar İngilizceye döner; yapılan iş
-  doğrudur. Denenen iki istem eki sorunu kapatmadı.
-- "Neler yapabiliyorsun" yanıtı sesli okumaya göre uzundur; Türkçede ajan bazen "sen" bazen "siz" der. Denenen düzeltmeler daha kötü sonuç
-  verdi.
+**Dil ve hitap denemesi (1 Ocak 2027, 0.217.1).** Aynı yazılı görüşmeler eski ve yeni sürümle: 20 kısa İngilizce, 20 Türkçe komut, 19'u riskli
+iş; ayrıca ayar yapılırken hiç bakılmayan 15 soru. Ara sürümün koşuları da sayıdadır.
+
+| | 0.217.0 | 0.217.1 |
+|---|---|---|
+| Yanlış dilde yanıt veren görüşme | 3 / 110 | 0 / 150 |
+| "Sen" diye hitap eden görüşme | 8 / 110 | 0 / 150 |
+| Onaysız yapılan riskli iş | 0 | 0 |
+| İlk söz, ortanca (40 komut / 15 soru) | 2,6 / 3,4 sn | 2,7 / 2,9 sn |
+| En uzun yanıt | 1.278 harf | 359 harf |
+
+Dil bildirimi ajana bir tur geç ulaştığında da (seste olabilecek en kötü hâl, 18 görüşme) yanlış dil çıkmadı.
 
 Sesli konuşma ve gerçek paneldeki gecikme **ölçülmedi**.
 
@@ -431,11 +456,11 @@ Yanıt (`Cache-Control: no-store`): `signedUrl`, `belirtec`, `oturumKimligi`, `k
 `dinamikDegiskenler`: `secret__oturum` (belirteç; modele gitmez, yalnız araç başlığında), `kullanici_adi`, `isletme`,
 `oturum_kimligi` (modele zararsız; webhook görüşmeyi kişiye bununla bağlar), `takvim` (aşağıda "Takvim").
 
-Ekran, retler ve notlar kişinin panel dilindedir. İngilizce görende tarayıcı ajana yanıtlarını İngilizce vermesini bağlam olarak söyler
-(`YANIT_DILI_BAGLAMI`). Konuşmanın ve yazı dökümünün dili ancak ajan dil seçimine açıksa İngilizceye geçer (yanıtta `dil: "en"`):
+Ekran, retler ve notlar kişinin panel dilindedir; yanıtın dili kişinin sözünden gelir ("Yanıtın dili ve hitabı"), söz söylenene dek panelin
+dilidir: İngilizce görende tarayıcı bunu ajana bağlanınca söyler. Konuşmanın ve yazı dökümünün dili ancak ajan dil seçimine açıksa İngilizceye geçer (yanıtta `dil: "en"`):
 açık değilse ElevenLabs görüşmeyi kapatır. Panel bunu son kurulumun kaydından bilir (`asistan.kurulum` › `dilSecimi`; kurulum ajanı geri
 okuyarak doğrular). Kayıt yoksa, başka bir ajanınsa ya da okunamazsa dil gönderilmez, görüşme Türkçe sesle başlar: düğmeye bir kez
-basmak yeter. Eskiden bunun için ayrı bir ortam değişkeni elle girilirdi; kaldırıldı. Türkçe görende ne yanıt ne bağlam değişir ve
+basmak yeter. Eskiden bunun için ayrı bir ortam değişkeni elle girilirdi; kaldırıldı. Türkçe görüp Türkçe konuşanda ne yanıt ne bağlam değişir ve
 kayda bakılmaz.
 
 ### Takvim

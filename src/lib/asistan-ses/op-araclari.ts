@@ -101,7 +101,7 @@ export const KOPRU_TANIMLARI: readonly { name: typeof PANEL_ASISTANI_ARACI | typ
  * Müdürün görüşmesinde iş araçlarının karşılığı: ajan aynıdır ve bu araçları çağırabilir, karşılığı kurulmazsa bağlantı hata
  * verir. Hiçbir istek gitmez, hepsi aynı cümleyi döndürür (yazılı asistan müdüre açıktır: assistant-gate.tsx)
  */
-export function yoneticisizAraclar(dil: Dil): Readonly<Record<string, (girdi: unknown) => Promise<string>>> {
-  const yanit = JSON.stringify({ durum: "yetki_yok", soyle: soyleMetin(dil).yalnizYonetici });
-  return Object.fromEntries([...DOGRUDAN_ARACLAR, PANEL_ASISTANI_ARACI, KART_DURUMU_ARACI].map((ad) => [ad, async () => yanit]));
+export function yoneticisizAraclar(dil: () => Dil): Readonly<Record<string, (girdi: unknown) => Promise<string>>> {
+  const yanit = async () => JSON.stringify({ durum: "yetki_yok", soyle: soyleMetin(dil()).yalnizYonetici });
+  return Object.fromEntries([...DOGRUDAN_ARACLAR, PANEL_ASISTANI_ARACI, KART_DURUMU_ARACI].map((ad) => [ad, yanit]));
 }
