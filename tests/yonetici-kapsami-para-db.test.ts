@@ -690,11 +690,14 @@ describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar"
           if (r.agac.includes(`"${b}":${!acik}`)) sorunlar.push(`${ne} ${modul}: ${b} ${!acik}`);
         }
         if (acik && bag && !r.adresler.some((a) => bag.test(a))) sorunlar.push(`${ne} ${modul}: açık ekranın bağlantısı yok`);
-        // Sipariş satırının reçete bağlantısı canlı veriyle çizilir: kalemin reçetesi ancak ekran açıksa istemciye gider
         // Site siparişin ve Tükendi'nin şubesini göndermez: tek şubeyi gören yönetici listeyi kendi şubesininki sanmasın
-        if (modul === "siparisler/page" && k === "t" && !r.agac.includes('"siteWide":"Bütün şubeler"')) sorunlar.push(`${ne} ${modul}: "Bütün şubeler" rozeti yok`);
+        if (modul === "siparisler/page" && k === "t" && ne === "tek kafe" && !r.agac.includes('"siteWide":"Bütün şubeler"')) sorunlar.push(`${ne} ${modul}: "Bütün şubeler" rozeti yok`);
         // Tükendi bütün şubelerde kapatır: kart bunu söyler ve önce sorar, öbür şubenin adı sayfaya gitmez
         if (modul === "siparisler/page" && ne === "tek kafe") for (const [iz, olmali] of [['"baskaSube":true', true], ['"lockedStaff":true', true], ["Marina", false]] as const) if (r.agac.includes(iz) !== olmali) sorunlar.push(`${ne} ${modul}: ${iz} ${olmali ? "yok" : "var"}`);
+        // Siteye bağlı şubelerin hepsini gören: görmediği mağaza siteye bağlı değil, ek uyarı ve ön soru yok; mağazanın adı da yazmaz
+        if (modul === "siparisler/page" && (k === "n" || k === "genel")) for (const iz of ['"baskaSube":true', '"lockedStaff":true', '"branches":["Tuzla","Marina","Nairobi"]']) if (r.agac.includes(iz)) sorunlar.push(`${ne} ${modul}: ${iz} var`);
+        if (modul === "siparisler/page" && (k === "n" || k === "genel") && !r.agac.includes('"branches":["Tuzla","Marina"]')) sorunlar.push(`${ne} ${modul}: Tükendi'nin şubeleri yok`);
+        // Sipariş satırının reçete bağlantısı canlı veriyle çizilir: kalemin reçetesi ancak ekran açıksa istemciye gider
         if (modul === "siparisler/page" && r.agac.includes('"deneme-kalemi|M"') !== acik) sorunlar.push(`${ne} ${modul}: reçete bağlantısı ${acik ? "yok" : "var"}`);
       }
     };

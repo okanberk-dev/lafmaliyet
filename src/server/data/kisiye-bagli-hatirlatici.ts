@@ -6,6 +6,7 @@ import { kisiKategorisi, personelKalemi } from "@/lib/calc/gider-artisi";
 import { ayniOdeme } from "@/lib/cash-plan";
 import { aramaKatla } from "@/lib/islem-gecmisi";
 import { reminderCategory, type ReminderKind } from "@/lib/reminders";
+import { listBranchesTam } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 
 import { kisiAdlariOku } from "./icgoruler";
@@ -20,6 +21,13 @@ const HIZMET = /^(muhasebe|musavirlik|yazilim|lisans|abonelik|danismanlik|intern
  */
 const KISI_ODEMESI = /(^| )(maas|ucret|avans(?!as)|bordro|yevmiye|yovmiye|gundeli[kg]|haftaligi|ayligi|harcli[kg]|ikramiye|mesai|kidem|tazminat|huzur hak(ki|lari)|salar|wage|payroll)/;
 const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+/** Vardiyanın serbest ad alanına kişi yerine yazılan iş ve düzen sözcükleri (katlanmış): "Temizlik", "Yedek", "Yeni eleman" */
+const VARDIYA_SOZU = /^(temizlik|kasa|yedek|yeni|eleman|personel|calisan|ekip|depo|mutfak|servis|bar|part|time|full|ek|gece|gunduz|sabah|ogle|aksam|hafta|sonu|ici|gunluk|haftalik|aylik)$/;
+/** Vardiyaya elle yazılmış adların kişi olabilecek sözcükleri: şubenin adı ("Ayşe (Marina)"), sayı ve iki harfli söz ("Su") kişi sayılmaz */
+const vardiyaSozcukleri = (adlar: readonly string[], subeler: readonly string[]): string[] => {
+  const sube = new Set(subeler.flatMap(sozcukleri));
+  return adlar.flatMap(sozcukleri).filter((x) => x.length > 2 && !/\d/.test(x) && !sube.has(x) && !VARDIYA_SOZU.test(x));
+};
 
 /**
  * Tutarı bir kişinin ücreti olabilecek hatırlatıcılar: modele tutarı gitmez (docs/ASISTAN-ISLEMLER.md § 2.4). Türü maaş;
@@ -30,7 +38,7 @@ const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}
 export async function kisiyeBagliHatirlaticilar<T extends { title: string; kind: ReminderKind; branchId: string | null }>(kayitlar: readonly T[]): Promise<T[]> {
   if (kayitlar.every((h) => h.kind === "maas")) return [...kayitlar];
   const f = s.fixedExpenses;
-  const [giderler, adlar, vardiyadakiler] = await Promise.all([
+  const [giderler, adlar, vardiyadakiler, subeler] = await Promise.all([
     // para-kapsamı: küçük tablo, adla eşleşir; tutar okunmaz
     getDb().select({ name: f.name, branchId: f.branchId, section: f.section, panelGroup: f.panelGroup }).from(f),
     kisiAdlariOku(getDb()),
@@ -38,9 +46,11 @@ export async function kisiyeBagliHatirlaticilar<T extends { title: string; kind:
     // yönetici-kapsamı: muaf bütün şubelerin adları; yalnız ad eşleştirmek için, kişiye gösterilmez
     // şube-ayrımı: icgoru.kisi-adlari
     getDb().selectDistinct({ ad: s.shifts.personName }).from(s.shifts),
+    // yönetici-kapsamı: tam-kutuk yalnız adın içindeki şube adını ayıklamak için, kişiye gösterilmez
+    listBranchesTam(),
   ]);
   const personelinki = giderler.filter(personelKalemi);
-  const kisiler = [...adlar, ...vardiyadakiler.map((v) => v.ad)].flatMap(sozcukleri).filter((x) => !HIZMET.test(x));
+  const kisiler = [...adlar.flatMap(sozcukleri), ...vardiyaSozcukleri(vardiyadakiler.map((v) => v.ad), subeler.map((b) => b.name))].filter((x) => !HIZMET.test(x));
   return kayitlar.filter((h) => {
     if (h.kind === "maas" || personelinki.some((g) => ayniOdeme({ ad: h.title, branchId: h.branchId }, { ad: g.name, branchId: g.branchId }))) return true;
     if (UCRET_DISI_TURLER.includes(h.kind) || reminderCategory(h.kind, h.title) === "vergi") return false;

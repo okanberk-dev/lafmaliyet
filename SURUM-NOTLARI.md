@@ -7,7 +7,8 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.218.1 (1 Ocak 2027)
 
 - Asistanın zayi ya da ikram kartı açıkken şube kapatılırsa onay kaydı yazmaz; Zayi sayfasının formu gibi şubenin kapalı olduğunu söyler.
-- Yalnız bir şubeyi gören yönetici Siparişler'de "Bütün şubeler" işaretini görür, Tükendi'ye basınca da ürünün bütün şubelerde kapanacağı söylenip önce sorulur. Öbür şubelerin adı yazılmaz.
+- Şubelerin yalnız bir kısmını gören yönetici Siparişler'de "Bütün şubeler" işaretini görür, Tükendi'ye basınca da ürünün bütün şubelerde kapanacağı söylenip önce sorulur. Öbür şubelerin adı yazılmaz.
+- Tükendi'nin "Bütün şubelerde kapanır" cümlesi yalnız siteye bağlı şubeleri sayar; sitede olmayan mağazanın adı artık yazmaz.
 - Maaşlar'da olmayan, yalnız vardiyaya yazılmış bir çalışana yapılacak ödemenin tutarı da asistana gitmez; tutarı siz kartta ve panelde görürsünüz.
 
 ## 0.218.0 (1 Ocak 2027)
