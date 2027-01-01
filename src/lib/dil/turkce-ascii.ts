@@ -287,11 +287,11 @@ yenilersiniz yenileyebilirsiniz yenileyerek yenileyin yenileyince yenileyip yeni
 yer yerde yerdeki yerden yerdeydi yere yerel yerelde yerelse yeri yerin yerinde yerinden yerindeyse yerine
 yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler yetkileri yetkilerini yetkilerinizi yetkili
 yetkilinin yetkiliye yetkiliyle yetkiniz yetkinizi yetkisi yetkisinden yetkisiz yetkiye yetkiyi yetmedi
-yetmeyebilir yetmiyor yi yine yinelenen yinelenir yinelenmez yla yle yok yokken yoklar yoksa yoktu yoktur yol
-yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam
-zaman zamana zamanda zamandan zamdan zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi
-zayisine zayisini zayiyi zayiyse zeminli zeynep zil zilde zili zilin zinciri zincirinin ziyaret ziyarette
-zorunlu zorunludur zorunluluk zorunluyken
+yetmeyebilir yetmiyor yi yine yinelenen yinelenir yinelenmez yineleyin yla yle yok yokken yoklar yoksa yoktu
+yoktur yol yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada
+yuvarlamayla zam zaman zamana zamanda zamandan zamdan zamla zamlar zarar zarara zararla zaten zayi zayide
+zayiden zayinin zayisi zayisine zayisini zayiyi zayiyse zeminli zeynep zil zilde zili zilin zinciri zincirinin
+ziyaret ziyarette zorunlu zorunludur zorunluluk zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),

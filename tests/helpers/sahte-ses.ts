@@ -65,6 +65,8 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
   };
   /** Sunucunun reddedeceği çağrılar ve yanıtın süresi */
   const reddet = new Set<"onay" | "kesin" | "geri">();
+  /** Geri almanın yanıtı gelmez: kart "yapıldı" kalır, sonucu okunmamıştır */
+  let geriYanitsiz = false;
   let agMs = AG_MS;
   /** `suren`: yazan çağrı sürerken kartın durumu. Ret kartı eski hâline döndürür */
   const cagir = async (id: string, is: () => void, suren?: "running" | "undoing", ret?: "onay" | "kesin" | "geri") => {
@@ -76,7 +78,8 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
     await bekle(agMs);
     k.busy = false;
     k.state = eski;
-    if (ret && reddet.has(ret)) k.state = { ...eski, message: "Kayıt bu arada değişmiş" };
+    if (ret === "geri" && geriYanitsiz) k.state = { ...eski, recheck: true };
+    else if (ret && reddet.has(ret)) k.state = { ...eski, message: "Kayıt bu arada değişmiş" };
     else is();
     o.kartGuncellendi(id);
   };
@@ -203,6 +206,14 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
     kart: (i = -1) => [...kartlar.values()].at(i)?.state ?? null,
     kumanda: (i = -1) => ortam.kumanda([...kartlar.keys()].at(i)!)!,
     kartSayisi: () => kartlar.size,
+    halOf: (id: string) => kartlar.get(id)?.state ?? null,
+    kumandasi: (id: string) => ortam.kumanda(id)!,
+    /** Bu görüşmenin açmadığı kart. `yeni`: görüşme sürerken ekrana geldi (belge); değilse önceki görüşmeden duruyordu */
+    yabanciKart(card: OpCard, yeni = true): string {
+      kartlar.set(card.id, { state: { card, status: "pending" }, busy: false, ikinciAni: null });
+      if (yeni) o.kartGuncellendi(card.id);
+      return card.id;
+    },
     guncelle,
     subeyiDegistir(x: boolean) {
       ayni = x;
@@ -210,6 +221,7 @@ export function sahteSes(over: Partial<IsOrtami> = {}) {
     },
     yanitla: (f: typeof yanit) => void (yanit = f),
     reddet,
+    geriYanitsiz: (x: boolean) => void (geriYanitsiz = x),
     /** Kartın çağrıları bundan sonra bu kadar sürer */
     yavasla: (ms: number) => void (agMs = ms),
     kopruyuYanitla: (f: typeof kopruYaniti) => void (kopruYaniti = f),

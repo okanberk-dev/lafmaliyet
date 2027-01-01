@@ -46,8 +46,17 @@ const FIYAT_YAZAN: ReadonlySet<string> = new Set<OpName>(["urun_ac", "hammadde_a
 export const konusuGizli = (tool: string): boolean => !isOpName(tool) || KONUSU_GIZLI.has(tool) || OP_META[tool].moneyPersonal === true;
 
 // dil-sabit: söz ve ad tanıma
-const PARA_SOZU =
-  /₺|\$|€|£|(?<![\p{L}\d])\d[\d.,]*\s*(?:tl|kes|try|usd|eur|gbp|(?:l[iıİ]ra|kuruş|ş[iİ]l[iİ]n|euro|avro|dolar|m[iİ]lyon|m[iİ]lyar)\p{L}*|b[iİ]n(?:[ei]|[dt]en|[dt]e|l[iİ]k)?|shillings?|dollars?|thousand|million)(?!\p{L})|(?<!\p{L})(?:tl|kes|try|usd|eur|gbp)\s*\d/iu;
+const PARA_KODU = "tl|kes|try|usd|eur|gbp";
+const PARA_BIRIMI = `(?:${PARA_KODU}|(?:l[iıİ]ra|kuruş|ş[iİ]l[iİ]n|euro|avro|dolar|sterl[iİ]n|pound)\\p{L}*|shillings?|dollars?|cents?)(?!\\p{L})`;
+/** Sayıya bitişen büyüklük: "50 bin", "1,2 milyon", "50k" */
+const BUYUKLUK = "(?:k|\\s*(?:b[iİ]n(?:[eiİ]|er|le|den|de|l[iİ]k)?|(?:m[iİ]lyon|m[iİ]lyar)\\p{L}*|thousand|m[iİ]ll[iİ]on))(?!\\p{L})";
+const SAYI_ADI =
+  "(?:b[iİ]r|[iİ]k[iİ]|üç|dört|beş|altı|yed[iİ]|sek[iİ]z|dokuz|on|y[iİ]rm[iİ]|otuz|kırk|ell[iİ]|altmış|yetm[iİ]ş|seksen|doksan|yüz|b[iİ]n|m[iİ]lyon|m[iİ]lyar|buçuk|yarım|one|two|three|four|five|s[iİ]x|seven|e[iİ]ght|n[iİ]ne|ten|twenty|th[iİ]rty|forty|f[iİ]fty|s[iİ]xty|seventy|e[iİ]ghty|n[iİ]nety|hundred|thousand|m[iİ]ll[iİ]on)";
+/** Rakamla ya da yazıyla sayı ve para birimi; yazıyla sayıda birim şart ("Binbir Gıda" ve "iki bin adet" tutar değil) */
+const PARA_SOZU = new RegExp(
+  `[₺$€£]|(?<![\\p{L}\\d])\\d[\\d.,]*(?:\\s*${PARA_BIRIMI}|${BUYUKLUK})|(?<!\\p{L})(?:${PARA_KODU})\\s*\\d|(?<!\\p{L})${SAYI_ADI}+\\s*${PARA_BIRIMI}`,
+  "iu",
+);
 /** Kuruşlu ya da binlik ayraçlı sayı */
 const TUTAR_BICIMI = /\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{2}(?!\d)/;
 /** Ayraçsız büyük sayı ("45000"); yıl ve "KS-2027001" gibi numara değil */
@@ -88,8 +97,10 @@ function miktarSozu({ tool, soz }: Pick<OpCard, "tool" | "soz">, dil: Dil): stri
  * Son onayı sesle verilebilir mi: kart tutar yazmıyor, tutar yazdırmıyor ve para etkisi göstermiyor. İki kez sorulan işte ayrıca
  * işin listede olması gerekir; planda bütün adımlar
  */
-export function sesleKesinlesir(card: Pick<OpCard, "tool" | "money" | "confirmAmounts" | "steps">): boolean {
+export function sesleKesinlesir(card: Pick<OpCard, "tool" | "subject" | "money" | "confirmAmounts" | "steps">): boolean {
   if (confirmAmountsOf(card).length || moneyLines(card.money).length) return false;
+  // Adı söylenemeyen malzemenin ("Bardak 5 binlik") miktarı da sesle kesinleşmez: kişi neyi onayladığını duymaz
+  if (MIKTARLI.has(card.tool) && !soylenir(card.subject)) return false;
   if (card.tool === PLAN_TOOL) {
     const adimlar = planStepsOf(card);
     return adimlar.length > 0 && adimlar.every((a) => a.tool !== PLAN_TOOL && sesleKesinlesir({ ...a, steps: undefined }));
@@ -102,10 +113,14 @@ export function sesleKesinlesir(card: Pick<OpCard, "tool" | "money" | "confirmAm
 const ikiKezMi = (card: Pick<OpCard, "tool" | "sinif">): boolean => (card.sinif ? card.sinif === "ikiKez" : card.tool !== PLAN_TOOL && tabloSinifi(card.tool) === "ikiKez");
 
 /** İlk onayı sesle verilebilir mi: iki kez sorulan işte ilk "evet" hiçbir şey yazmaz; bir kez sorulan işte o "evet" son onaydır */
-export const sesleOnaylanir = (card: Pick<OpCard, "tool" | "sinif" | "money" | "confirmAmounts" | "steps">): boolean => ikiKezMi(card) || sesleKesinlesir(card);
+export const sesleOnaylanir = (card: Pick<OpCard, "tool" | "subject" | "sinif" | "money" | "confirmAmounts" | "steps">): boolean => ikiKezMi(card) || sesleKesinlesir(card);
 
 /** "Geri al" sözüyle geri alınabilir mi: yalnız `hemen` türden iş; ötekiler ekrandan */
 export const sesleGeriAlinir = (card: Pick<OpCard, "tool">): boolean => tabloSinifi(card.tool) === "hemen";
+
+/** Bir şeyi açan, açık duruma getiren işler ("iş" ya da "iş_yön"): "açayım mı?" sorusuna "evet aç" denir */
+const ACAN: ReadonlySet<string> = new Set<OpName | `${OpName}_evet` | `${OpName}_hayir`>(["urun_satisa_ac", "urun_ac", "hammadde_ac", "kontrol_listesi_ac", "kontrol_listesi_etkinlik_evet", "hammadde_aktiflik_evet", "bulgu_cozuldu_hayir"]);
+export const acanIs = ({ tool, soz }: Pick<OpCard, "tool" | "soz">): boolean => ACAN.has(tool) || ACAN.has(`${tool}_${soz?.tur}`);
 
 export interface SoylemeBaglami {
   dil: Dil;

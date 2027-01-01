@@ -280,30 +280,43 @@ kendiliğinden yaptırır.
 
 Kural ajanda değil tarayıcının kodundadır (`onay-sozu.ts`, `is-oturumu.ts`):
 
-- Söz tam eşleşir: "evet", "olur", "onayla", "yap", "evet ekle"; ikinci soruda "kesin yap" ve "evet" de. "Evet ama dört yüz olsun" ve "olur
-  mu" onay değildir. "Tamam" ve "ok" onay sayılmaz: duyduğunu söylemek için de kullanılır. Tam eşleşmenin iki istisnası vardır, ikisi de
+- Söz tam eşleşir: "evet", "olur", "onayla", "yap", "evet ekle"; ikinci soruda "kesin yap" ve "evet" de. "Evet ama dört yüz olsun", "olur
+  mu" ve soru olarak söylenen "olur?" onay değildir. "Evet aç" yalnız bir şeyi açan işin kartında (satışa aç, listeyi aç) onaydır. "Tamam" ve "ok" onay sayılmaz: duyduğunu söylemek için de kullanılır. Tam eşleşmenin iki istisnası vardır, ikisi de
   yazmayan yöndedir: yan yana iki durdurma sözü ("vazgeç boşver") ve "geri al"ın önündeki dolgu ("ay yanlış oldu, geri al").
 - **"Evet", "kesin yap" ve "hayır" yalnız kişiye en son sorulan soruya sayılır.** Son soru bir kartınsa (kart açıldı, ikinci sorusu göründü
-  ya da soru yinelendi) söz o kartındır. Başka kartın sorusu sonradan açıldıysa ya da iş isteği hâlâ yoldaysa iş yapılmaz, kart da
-  kapanmaz: bekleyen kartın sorusu işin adıyla yinelenir, sonraki söz ona sayılır. Son soruyu kart açmayan bir iş sorduysa (hangi fatura,
-  eksik bilgi, "sorun olarak işaretleyelim mi?") sorudan sonra başlayan söz o işin yanıtıdır, bekleyen karta dokunmaz; önce başlayan söz
-  işlenmez, kartın sorusu yinelenir.
-- Araya başka söz girdiyse "evet" iş yapmaz, soru yinelenir; "hayır" yazmayan yönde olduğu için son sorulan kartı yine kapatır.
+  ya da soru yinelendi) söz o kartındır. Başka kartın sorusu sonradan açıldıysa iş yapılmaz, kart da kapanmaz: bekleyen kartın sorusu işin
+  adıyla yinelenir, sonraki söz ona sayılır. Önceki görüşmeden kalan kart ve belgeden hazırlanan kart da başka karttır; ekranda yalnız onlar
+  soruyorsa "evet" ekrana yollar.
+- Son soruyu kart açmayan bir iş sorduysa (hangi fatura, eksik bilgi, "sorun olarak işaretleyelim mi?") sorudan sonra başlayan söz o işin
+  yanıtıdır, bekleyen karta dokunmaz; önce başlayan söz işlenmez, kartın sorusu yinelenir. Yazılı asistanın yanıtı, hata ve süresi dolan
+  istek soru değildir: ardından gelen "evet"te bekleyen kartın sorusu yinelenir. Yalnız "evet" denerek istenen işin yeni sorusundan sonra da
+  öyle. Böylece ajan hangi aracı çağırırsa çağırsın kişi kartı en çok iki fazla basışta bitirir.
+- Ekrandaki sorunun seçeneğine dokunmak ("Evet" yazsa da) o sorunun yanıtıdır, hiçbir kartı onaylamaz ve kapatmaz.
+- **Yolda iş isteği varken** onay sözü sayılmaz ve nedeni söylenir: "Son isteğiniz daha sürüyor." İstek kart için 25, yazılı asistan için 110
+  saniyede yanıtlanmazsa beklenmez: sonucu bilinmiyor sayılır, sıradaki iş başlar. Kartı sonradan gelirse ekranda görünür, kendiliğinden
+  uygulanmaz ve adıyla sorulmadan "evet" sayılmaz. Yazan çağrının yanıtı 60 saniyede gelmezse kart "sonucu belli değil" olur, "yapılmadı"
+  denmez.
+- Araya başka söz girdiyse "evet" iş yapmaz, soru yinelenir; "hayır" yazmayan yönde olduğu için son sorulan kartı yine kapatır. Kart
+  sorulmadan başlamış "hayır" onu kapatmaz.
 - Onay yalnız soru göründükten ve okunacak kadar süre geçtikten **sonra başlayan** basışta sayılır, yinelenen soruda da. Söz bir kez
   kullanılır: ajan durumu iki kez sorsa da tek "evet" tek onaydır.
 - Aynı işin aynı kayda yeni kartı eskisini kapatır ve bunu söyler; başka işin kartı ekranda kalır, dokunarak onaylanır.
 - 0,3 saniyeden kısa dokunuş konuşma sayılmaz. Dökümü hiç gelmeyen basıştan sonraki söz kendi basışının sözüdür.
+  Döküm gecikip hangi basışın olduğu belli olmazsa söz, dökümü beklenen ilk basış kadar eski sayılır: arada sorulan soruya yanıt olmaz.
 - Kart açıkken ajan susmuşsa görüşmeye etkinlik bildirilir, ajan araya girmez; bildirim panel ya da ajan çalışırken gönderilmez ve
   sessizlik süresini uzatmaz.
 - Yeniden bağlanınca eski görüşmenin kartı ekranda durur ama "evet" istemez: yalnız dokunarak onaylanır.
 - İkinci soru ayrı bir basış ister. **Tutar ya da fiyat yazan her işin son onayı yalnız ekrandandır**, hatırlatıcıya yazdığınız tutar hariç: o
   para hareketi değildir, hatırlatıcı küçük iş sayılır (bir kez sorulanlar, yeni ürün ve
   hammadde dahil): tutar okunur, gerekiyorsa yazılır, Kesin yap'a dokunulur. Sesle kesinleşen iki kez sorulu işler sayılıdır: mal girişi,
-  sayım miktarı, Kapalı tut, karaoke uzatma.
+  sayım miktarı, Kapalı tut, karaoke uzatma. Malzemenin adı seste söylenemiyorsa ("Bardak 5 binlik" tutar sanılabilir) mal girişi, sayım,
+  zayi ve ikramın son onayı da ekrandandır: kişi neyi onayladığını duymuyor.
 - "Geri al" geri alınabilen son `hemen` işi geri alır ve adını söyler; ötekiler karttaki düğmeyle. Onay bekleyen kart varken işlenmez,
   kartın sorusu yinelenir. Son iş sürüyorsa ya da sonucu belli değilse önceki işe gitmez, bunu söyler. Bu görüşmede geri alınacak iş yoksa
   onu da söyler.
 - Sunucu onayı, son onayı ya da geri almayı reddederse kişi yapılmadığını duyar; nedeni kartın altında yazar.
+- Bu kural `tests/asistan-ses-p3-rastgele.test.ts` ile sınanır: sabit tohumlu 2.000 rastgele sıra (geç döküm, sessiz basış, asılı istek,
+  önceki görüşmenin kartı, belge kartı, yazılı yanıt). Kuralı değiştiren testi `SIRA=30000 TOHUM=…` ile geniş de koşar.
 - Dokunarak onay her zaman çalışır. İşlem geçmişinin izi sesle verilen onayı "ses", dokunuşu "ekran" yazar.
 
 **Söylenmeyenler.** Tutar hiçbir cümlede yoktur. Ödeme, cari, kasadan çıkan para ve nakit planı işlerinde tedarikçinin ya da kişinin adı da

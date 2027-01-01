@@ -526,7 +526,8 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
               onKaldir={() => setSatirlar((l) => l.filter((x) => x !== s))}
             />
           ) : s.tur === "kart" ? (
-            <OpCardView key={s.state.card.id} state={s.state} onChange={kartDegisti} {...(s.is ? { kumanda, ipucu: (ikinci: boolean) => kartIpucu(s.state.card, ikinci) } : {})} />
+            // Kumanda belge kartında da var: sözle onaylanmaz ama ekrandaki sorusu son soru sayılır (is-oturumu.ts)
+            <OpCardView key={s.state.card.id} state={s.state} onChange={kartDegisti} kumanda={kumanda} {...(s.is ? { ipucu: (ikinci: boolean) => kartIpucu(s.state.card, ikinci) } : {})} />
           ) : s.tur === "metin" ? (
             <MarkdownView key={i} text={s.metin} className="max-lg:text-[16px] max-lg:leading-7" />
           ) : s.tur === "soru" ? (

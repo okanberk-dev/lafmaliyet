@@ -29,7 +29,7 @@ for (const [ad, exports] of [
   require.cache[p] = { id: p, filename: p, loaded: true, exports } as unknown as NodeJS.Module;
 }
 const { OpCardView } = require("../src/components/panel/assistant/op-card") as typeof import("../src/components/panel/assistant/op-card");
-const { kendiligindenUygula } = require("../src/components/panel/assistant/kart-onay") as typeof import("../src/components/panel/assistant/kart-onay");
+const { kendiligindenUygula, YANIT_EN_COK_MS } = require("../src/components/panel/assistant/kart-onay") as typeof import("../src/components/panel/assistant/kart-onay");
 
 let sira = 0;
 const kart = (over: Partial<OpCard> = {}): OpCard => ({
@@ -267,6 +267,51 @@ describe("onay kartının ekranı", () => {
     await g.bas("Kesin yap");
     assert.deepEqual([g.hal()?.status, g.hal()?.message], ["unknown", m.belirsizYanit]);
     assert.deepEqual(g.adlar(), [m.denetle], "yeniden Kesin yap yok");
+    g.s.kaldir();
+  });
+
+  test("yanıtı hiç gelmeyen çağrı süresi dolunca bırakılır: yazan çağrının sonucu belirsizdir, 'yapılmadı' denmez; geç yanıt kartı değiştirmez", async () => {
+    let gec: (o: OpOutcome) => void = () => {};
+    const asili = () => new Promise<OpOutcome>((f) => void (gec = f));
+    const dolsun = async () => {
+      isle(YANIT_EN_COK_MS);
+      for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+    };
+
+    yanit = asili;
+    const gelen: OpCardState[] = [];
+    const hemen = kendiligindenUygula(kart({ sinif: "hemen" }), (x) => void gelen.push(x), "tr");
+    await dolsun();
+    await hemen;
+    assert.deepEqual([gelen.at(-1)?.status, gelen.at(-1)?.message, gelen.at(-1)?.recheck], ["unknown", m.belirsizYanit, true]);
+
+    const g = ac({ card: kart({ sinif: "ikiKez" }), status: "pending" });
+    await g.bas("Onayla");
+    await dolsun();
+    assert.deepEqual([g.hal()?.status, g.hal()?.message], ["pending", m.yanitYok], "birinci onay yazmaz");
+    yanit = async () => ret({ ikinci: { anahtar: "k1", soru: "Emin misiniz?" } });
+    await g.bas("Onayla");
+    isle(OP_KESIN_BEKLE_MS);
+    yanit = asili;
+    await g.bas("Kesin yap");
+    assert.equal(g.hal()?.status, "running");
+    await dolsun();
+    assert.deepEqual([g.hal()?.status, g.hal()?.message], ["unknown", m.belirsizYanit]);
+    gec(yapildi());
+    await dolsun();
+    assert.equal(g.hal()?.status, "unknown");
+    yanit = async () => ret({ message: "Bu kart zaten yapıldı.", current: { status: "done", undoUntil: son() } });
+    await g.bas(m.denetle);
+    assert.equal(g.hal()?.status, "done");
+
+    yanit = asili;
+    await g.bas("Geri al");
+    await dolsun();
+    assert.deepEqual([g.hal()?.status, g.hal()?.message, g.hal()?.recheck], ["done", m.yanitYok, true], "geri alınmış da olabilir");
+    yanit = async () => ({ status: "undone", message: "Geri alındı.", undoUntil: null });
+    await g.bas("Geri al");
+    assert.deepEqual([g.hal()?.status, g.hal()?.recheck], ["undone", undefined]);
+    assert.equal(zaman.acik(YANIT_EN_COK_MS).length, 0, "süre sayacı kapanır");
     g.s.kaldir();
   });
 

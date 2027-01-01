@@ -34,12 +34,22 @@ import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp
  *   yüklenen ya da belgeden hazırlanan kart için ÇAĞRILMAZ; onlar Onayla'yı bekler.
  * - `useKartOnay`: Onayla (iki kez sorulan işte yalnız birinci onay), Kesin yap (tek kullanımlık anahtarla), Vazgeç, Geri al.
  *   Birinci onayın anahtarı yalnız burada, bellekte durur: sayfa yenilenince kart ilk adıma döner.
- * - Yazabilecek bir çağrının yanıtı gelmezse kart "sonucu belirsiz" olur ve çağrı yinelenmez: kişi "Sonucu denetle"ye basar.
+ * - Yazabilecek bir çağrının yanıtı gelmezse (bağlantı koptu ya da YANIT_EN_COK_MS doldu) kart "sonucu belirsiz" olur ve çağrı
+ *   yinelenmez: kişi "Sonucu denetle"ye basar.
  *   Birinci onay hiçbir şey yazmaz, onun yanıtı gelmezse kart beklemeye döner.
  */
 
 /** Doğrulaması ya da geri alması süren kart bu kadar sonra yeniden okunur (doğrulamada sunucu en geç 12 sn'de "doğrulanamadı" der) */
 const CHECK_AGAIN_MS = 3000;
+
+/** Sunucunun yanıtı en çok bu kadar beklenir: asılı kalan çağrı kartı ve görüşmeyi tutmaz, yanıtı gelmemiş sayılır */
+export const YANIT_EN_COK_MS = 60_000;
+
+/** Eylemin yanıtı; süresi dolarsa fırlatır. Geç gelen yanıt okunmaz: kart sonucu sunucudan denetler */
+function sureli<T>(eylem: Promise<T>): Promise<T> {
+  let t: ReturnType<typeof setTimeout>;
+  return Promise.race([eylem, new Promise<never>((_, ret) => (t = setTimeout(() => ret(new Error("timeout")), YANIT_EN_COK_MS)))]).finally(() => clearTimeout(t));
+}
 
 type Is = "confirm" | "cancel" | "undo";
 
@@ -68,7 +78,8 @@ export function yanitsizHal(state: OpCardState, e: unknown, is: Is, yazar: boole
   const m = kartMetin(dil).kart;
   const tasiniyor = tasiniyorKoduMu(e);
   if (is === "confirm" && yazar && !tasiniyor) return { ...state, status: "unknown", message: m.belirsizYanit, recheck: true };
-  return { ...state, status: is === "undo" ? "done" : "pending", message: tasiniyor ? tasiniyorMetin(dil).ileti : m.yanitYok };
+  // Geri almanın sonucu da belli değildir: düğmesi kalır, `recheck` bunu söyler
+  return { ...state, status: is === "undo" ? "done" : "pending", message: tasiniyor ? tasiniyorMetin(dil).ileti : m.yanitYok, ...(is === "undo" && !tasiniyor ? { recheck: true } : {}) };
 }
 
 /** "Sonucu denetle" de düştü: kart belirsiz kalır, nedeni yazar; yeniden denetlenebilir */
@@ -94,7 +105,7 @@ export async function kendiligindenUygula(card: OpCardState["card"], onChange: (
   onChange(state);
   let next: OpCardState;
   try {
-    next = sonucHali(state, await confirmAssistantOp(card.id, [], { niyet: "kendiliginden", kanal }), "confirm");
+    next = sonucHali(state, await sureli(confirmAssistantOp(card.id, [], { niyet: "kendiliginden", kanal })), "confirm");
   } catch (e) {
     next = yanitsizHal(state, e, "confirm", true, dil);
   }
@@ -221,20 +232,23 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
     setBusy(is);
     // İki kez sorulan kartta anahtarsız çağrı yalnız birinci onaydır; sınıfı yazmayan eski kart yazabilir sayılır
     const yazar = is === "confirm" && (anahtar !== undefined || card.sinif !== "ikiKez");
-    const temiz: OpCardState = { ...state, message: undefined };
+    const once: OpCardState = { ...state, recheck: undefined };
+    const temiz: OpCardState = { ...once, message: undefined };
     if (yazar) onChange({ ...temiz, status: "running" });
-    if (is === "undo") onChange({ ...state, status: "undoing" });
+    if (is === "undo") onChange({ ...once, status: "undoing" });
     let out: OpOutcome;
     try {
-      out = await (is === "confirm"
-        ? confirmAssistantOp(card.id, anahtar ? typed : [], { niyet: "onay", kanal: iz, ...(anahtar ? { anahtar } : {}) })
-        : is === "cancel"
-          ? cancelAssistantOp(card.id)
-          : undoAssistantOp(card.id, state.verify === "mismatch"));
+      out = await sureli(
+        is === "confirm"
+          ? confirmAssistantOp(card.id, anahtar ? typed : [], { niyet: "onay", kanal: iz, ...(anahtar ? { anahtar } : {}) })
+          : is === "cancel"
+            ? cancelAssistantOp(card.id)
+            : undoAssistantOp(card.id, state.verify === "mismatch"),
+      );
     } catch (e) {
       setIkinci(null);
       setBusy(null);
-      onChange(yanitsizHal(state, e, is, yazar, dil));
+      onChange(yanitsizHal(once, e, is, yazar, dil));
       return;
     }
     setBusy(null);
@@ -244,7 +258,7 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
       onChange({ ...temiz, status: "pending" });
       return;
     }
-    const next = sonucHali(state, out, is);
+    const next = sonucHali(once, out, is);
     // Anahtarın hâlâ geçerli olduğu retler (tutar tutmadı, çok çabuk basıldı): soru ekranda kalır
     if (out.bastan || next.status !== "pending") setIkinci(null);
     onChange(next);

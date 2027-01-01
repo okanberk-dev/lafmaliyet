@@ -323,15 +323,39 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
       const red_ = redMetin(dil);
       const ertele = (arac: OpName, tedarikci = "mor bahçe") => konus(dil, "mor bahçeyi bir hafta ertele", arac, { tedarikci, sure: "hafta" });
       const fatura = await ertele("fatura_vadesi_ertele");
-      assert.deepEqual(fatura.son, { tur: "ret", metin: red_.acikFaturaYok });
-      assert.equal(fatura.soyle[0], red_.acikFaturaYok);
+      assert.deepEqual(fatura.son, { tur: "ret", metin: red_.acikFaturaYok("Mor Bahçe") });
+      assert.equal(fatura.soyle[0], red_.acikFaturaYok("Mor Bahçe"));
       const alim = await ertele("faturasiz_alim_ertele");
-      assert.deepEqual([alim.son, alim.soyle[0], alim.ekranda], [{ tur: "ret", metin: red_.acikAlimYok }, soyleMetin(dil).ret, [red_.acikAlimYok]]);
+      assert.deepEqual([alim.son, alim.soyle[0], alim.ekranda], [{ tur: "ret", metin: red_.acikAlimYok("Mor Bahçe") }, soyleMetin(dil).ret, [red_.acikAlimYok("Mor Bahçe")]]);
       const odeme = await konus(dil, "mor bahçe faturası ödendi", "fatura_odendi", { tedarikci: "mor bahçe", durum: "odendi" });
-      assert.deepEqual([odeme.son, odeme.soyle[0]], [{ tur: "ret", metin: red_.acikFaturaYok }, soyleMetin(dil).ret]);
+      assert.deepEqual([odeme.son, odeme.soyle[0]], [{ tur: "ret", metin: red_.acikFaturaYok("Mor Bahçe") }, soyleMetin(dil).ret]);
       // Kayıtlı olmayan ad yanlış duyulmuş olabilir
       assert.equal((await ertele("fatura_vadesi_ertele", "Yeşil Vadi")).soyle[0], soyleMetin(dil).adYok("Yeşil Vadi"));
     }
+  });
+
+  test("ödenmemiş faturası tedarikçinin diğer adıyla kayıtlıysa 'fatura yok' denmez, o fatura bulunur", async () => {
+    await db().insert(s.suppliers).values({ key: "manav hasan", name: "Manav Hasan", aliases: ["HASAN YILMAZ TARIM ÜRÜNLERİ"], paymentTermDays: 30, paymentMethod: "havale" });
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "HASAN YILMAZ TARIM ÜRÜNLERİ", invoiceNo: "HY-1", category: "market", amount: 640, payable: 640, unpaid: true, branchId: "tuzla" });
+    for (const dil of ["tr", "en"] as const) {
+      for (const [arac, girdi] of [
+        ["fatura_vadesi_ertele", { tedarikci: "manav hasan", sure: "hafta" }],
+        ["fatura_odendi", { tedarikci: "manav hasan", durum: "odendi" }],
+      ] as const) {
+        const { son } = await konus(dil, "manav hasanın faturasını bir hafta ertele, ödendi", arac, girdi);
+        assert.equal(son.tur, "kart", `${arac}: ${JSON.stringify(son)}`);
+        assert.ok(JSON.stringify((son as { kart: OpCard }).kart.lines).includes("HY-1"), arac);
+      }
+    }
+  });
+
+  test("söylenen ad birden çok tedarikçiye uyuyorsa ya da kartı yoksa kesin 'fatura yok' denmez", async () => {
+    await tedarikciAc("Özsüt Pasta", "ozsut pasta");
+    await tedarikciAc("Süt Dünyası", "sut dunyasi");
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "Kartsız Toptan", invoiceNo: "KT-1", category: "market", amount: 50, payable: 50, unpaid: false, branchId: "tuzla" });
+    const ertele = (tedarikci: string) => konus("tr", `${tedarikci} faturasını bir hafta ertele`, "fatura_vadesi_ertele", { tedarikci, sure: "hafta" });
+    for (const ad of ["süt", "Kartsız Toptan"]) assert.doesNotMatch(JSON.stringify((await ertele(ad)).son), /ödenmemiş fatura yok/, ad);
+    assert.equal((await ertele("Özsüt")).soyle[0], redMetin("tr").acikFaturaYok("Özsüt Pasta"));
   });
 
   test("söylenen ad yapılacak işin yönünü söyler: giderin bitişi kaldırılırken bitirme, ödemesi istenen faturada ödeme denmez", async () => {

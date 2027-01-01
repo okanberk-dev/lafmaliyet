@@ -164,6 +164,7 @@ import {
   cariAlimHali,
   faturaKimlikleri,
   hesaptakiPara,
+  kartininMi,
   kartOku,
   kartVadeGunu,
   kasaSatiriHali,
@@ -717,17 +718,22 @@ function uyanFaturalar<T extends { date: string; supplier: string; invoiceNo: st
   return { hits, tedarikciler };
 }
 
-/** Adı verilen tedarikçi kartlarda ya da (ödenmiş de olsa) bir faturada geçiyor mu */
-async function tedarikciKayitli(ad: string): Promise<boolean> {
-  const q = foldName(ad);
-  const [kartlar, faturalar] = await Promise.all([db().select({ name: s.suppliers.name, aliases: s.suppliers.aliases }).from(s.suppliers), db().selectDistinct({ name: s.invoices.supplier }).from(s.invoices)]);
-  return [...kartlar.flatMap((c) => [c.name, ...(c.aliases ?? [])]), ...faturalar.map((f) => f.name)].some((n) => foldName(n).includes(q));
-}
-
-/** Ödenmemiş tek fatura. Tedarikçi kayıtlı ama ödenmemiş faturası yoksa neden budur: ad yanlış duyulmuş değildir */
-async function odenmemisFatura<T extends Parameters<typeof tekFatura>[0][number]>(rows: readonly T[], input: FaturaBul, dil: Dil, kart: "odendi" | "vade"): Promise<T> {
-  if (!uyanFaturalar(rows, input).tedarikciler.length && (await tedarikciKayitli(input.tedarikci))) throw new KartReddi(redMetin(dil).acikFaturaYok);
-  return tekFatura(rows, input, dil, kart);
+/**
+ * Ödenmemiş tek fatura (`rows` ödenmemişlerin hepsi). Söylenen ad hiçbirinde yoksa ve tek tedarikçi kartına uyuyorsa o kartın
+ * öbür adlarıyla kayıtlı faturalarına bakılır; onlar da yoksa neden budur: ad yanlış duyulmuş değildir
+ */
+async function odenmemisFatura<T extends Parameters<typeof tekFatura>[0][number] & { supplierTaxNumber: string | null }>(rows: readonly T[], input: FaturaBul, dil: Dil, kart: "odendi" | "vade"): Promise<T> {
+  if (uyanFaturalar(rows, input).tedarikciler.length) return tekFatura(rows, input, dil, kart);
+  const t = await tedarikciKarti(input.tedarikci, dil, "").catch((e: unknown) => {
+    if (e instanceof ToolInputError) return null;
+    throw e;
+  });
+  if (!t) return tekFatura(rows, input, dil, kart);
+  const onun = await kartininMi();
+  const faturalari = rows.filter((r) => onun(r, t));
+  if (!faturalari.length) throw new KartReddi(redMetin(dil).acikFaturaYok(cleanName(t.name)));
+  const adiyla = faturalari.map((r) => ({ ...r, supplier: t.name }));
+  return faturalari[adiyla.indexOf(tekFatura(adiyla, { ...input, tedarikci: t.name }, dil, kart))];
 }
 
 const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.output<typeof invoiceState>> = {
@@ -3536,7 +3542,7 @@ const alimTedarikcisi = (input: AlimBul, dil: Dil) => tedarikciKarti(input.tedar
 async function acikAlim(input: AlimBul, dil: Dil) {
   const card = await alimTedarikcisi(input, dil);
   const havuz = (await bagsizAlimlar(card.id)).filter((d) => d.kalan > EPS);
-  return { card: (await kartOku(card.id))!, havuz, d: tekAlim(havuz, input, dil, () => new KartReddi(redMetin(dil).acikAlimYok)) };
+  return { card: (await kartOku(card.id))!, havuz, d: tekAlim(havuz, input, dil, () => new KartReddi(redMetin(dil).acikAlimYok(cleanName(card.name)))) };
 }
 
 const alimSatiri = (d: BagsizAlim, dil: Dil): OpCardLine => ({ label: cariKartMetin(dil).etiket.alim, to: `${alimAdi(d, dil)} · ${yazi(dil).dateTR(d.date)}`, yalnizKart: true });

@@ -93,7 +93,7 @@ export async function bagsizAlimlar(cardId: number): Promise<(CardDebt & { kalan
 }
 
 /** Faturanın tedarikçisi bu kart mı: Tedarikçiler'deki eşleme, o tutmuyorsa şirket eki olmadan aynı ad */
-async function kartininMi() {
+export async function kartininMi() {
   const coz = await cardResolver(db());
   return (f: { supplier: string; supplierTaxNumber: string | null }, kart: { id: number; name: string }) => coz(f.supplier, f.supplierTaxNumber) === kart.id || yalin(firmaCekirdegi(f.supplier)) === yalin(firmaCekirdegi(kart.name));
 }
