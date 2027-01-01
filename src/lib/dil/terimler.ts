@@ -30,7 +30,7 @@ kenya kg kilo kilogram latin latte localhost lock log mac mar market may metre m
 null ok online openssl panel param part password pay per pesa pin plan platform pluxee port post production program rand redis ref resend role salon salt
 say story time run settings logs lira
 self set setcard shift shot site size sku slip spanish tablet tailscale tan ten terminal test tip token transfer true uber update upstash vercel web
-webhook xls xlsx
+webhook webhooks xls xlsx
 add create domain domains franchise key keys verified espresso gr photos spam form ml model resend deployments environment redeploy sensitive variables
 blob haiku cost delivered double food ideal kr limited only orders ping pot report solo top change configuration storage
 admin products refresh

@@ -4,11 +4,14 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { asistanAyarMetin } from "@/lib/asistan-ses/ayar-metin";
+import { asistanKurulumMetin } from "@/lib/asistan-ses/kurulum-metin";
 import { BRANCH_ID_PATTERN } from "@/lib/branches";
 import { dilli, zMetin } from "@/lib/dil/hata";
 import { num } from "@/lib/format"; // dil-sabit: işlem geçmişi
 import { saveAsistanSesAyari } from "@/server/asistan-ses/ayar";
 import { ASISTAN_ROLLERI, GUNLUK_SINIR_EN_AZ, GUNLUK_SINIR_EN_COK, ISLETME_ADI_EN_UZUN, type AsistanSesAyari } from "@/server/asistan-ses/bayrak";
+import { KurulumKapali, kurulumuOnizle, kurulumuUygula, type OnizlemeSonucu, type UygulamaSonucu } from "@/server/asistan-ses/kurulum-dugmesi";
+import { kurulumDugmesiDeps } from "@/server/asistan-ses/kurulum-sunucu";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
 
@@ -18,6 +21,7 @@ import { attempt, UserError } from "./util";
 /*
  * Ayarlar › Asistan (docs/ASISTAN-SES.md › Ayarlar): yalnız yönetici. Kayıt zod'dan geçer (personel rolü seçenekte yok),
  * deneme şubesi panelin etkin bir şubesi olmalı; her kayıt İşlem geçmişi'ne kısa bir satır yazar.
+ * Sesli asistanın kurulumu (önizleme ve uygulama) yalnız asıl yöneticinin: yetki ve ortam kurulum-dugmesi.ts'te denetlenir.
  */
 
 /** Rolün satırdaki adı. dil-sabit-blok: işlem geçmişi */
@@ -65,5 +69,42 @@ export async function updateAsistanSes(input: AsistanSesAyarGirdisi) {
     await logActivity(me, "Asistan ayarı", ozet(saved, sube?.name ?? null));
     refresh();
     return saved;
+  });
+}
+
+/** Yetkisi ya da ortamı uygun olmayan çağrı, kişinin dilinde cümleyle döner */
+async function kapiyla<T>(is: () => Promise<T>): Promise<T> {
+  try {
+    return await is();
+  } catch (e) {
+    if (e instanceof KurulumKapali) throw new UserError(dilli(asistanKurulumMetin, (m) => m.engel[e.neden]));
+    throw e;
+  }
+}
+
+/** Sesli asistanda ne değişecek: ses hizmetine hiçbir şey yazmaz */
+export async function asistanKurulumunuOnizle() {
+  return attempt(async (): Promise<OnizlemeSonucu> => {
+    const me = await requireAdmin();
+    const r = await kapiyla(() => kurulumuOnizle(me, kurulumDugmesiDeps()));
+    // Fark yoksa son kurulumun kaydı yenilenir: kart "Güncel" olsun
+    if (r.durum === "guncel") refresh();
+    return r;
+  });
+}
+
+const parmakIziSemasi = z.string().regex(/^[0-9a-f]{64}$/, zMetin(asistanKurulumMetin, (m) => m.onizlemeEski));
+
+/** Onaylanan önizlemeyi yazar; önizlemeden sonra asistan değiştiyse yazmaz, yeni önizlemeyi döndürür */
+export async function asistanKurulumunuUygula(parmakIzi: string) {
+  return attempt(async (): Promise<UygulamaSonucu> => {
+    const me = await requireAdmin();
+    const onaylanan = parmakIziSemasi.parse(parmakIzi);
+    const r = await kapiyla(() => kurulumuUygula(me, onaylanan, kurulumDugmesiDeps()));
+    // dil-sabit-blok: işlem geçmişi
+    if (r.durum === "tamam") await logActivity(me, "Asistan ayarı", ["sesli asistanın kurulumu güncellendi", r.uygulanamayanlar.length ? `${num(r.uygulanamayanlar.length)} ayar uygulanamadı` : null].filter(Boolean).join(" · "));
+    else if (r.durum === "durdu" && r.yarida) await logActivity(me, "Asistan ayarı", "sesli asistanın kurulumu yarıda kaldı");
+    refresh();
+    return r;
   });
 }
