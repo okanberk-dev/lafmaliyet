@@ -616,6 +616,77 @@ test("nakit planı: hatırlatıcının geçtiği kiradan önceki kirası başka 
   assert.deepEqual(["2026-11", "2026-12"].map((ay) => rems.map((r) => giderOf(r, ay)?.id)), [[2, 1], [2, 4]]);
 });
 
+test("nakit planı: iki şubede aynı ad ve kira yenilemesi birlikte gelince hatırlatıcı kendi kirasının geçmişinde kalır", () => {
+  const izler = { note: "Sabit giderlerden" };
+  // Yenilenen işletme geneli ve Tuzla kiraları: ikisinin hatırlatıcısı da kendi kirasını öder
+  const q = [
+    kiraGideri(1, null, 200_000, { endMonth: "2026-11" }),
+    kiraGideri(2, null, 210_000, { startMonth: "2026-12" }),
+    kiraGideri(3, "tuzla", 80_000, { endMonth: "2026-07" }),
+    kiraGideri(4, "tuzla", 93_000, { startMonth: "2026-08", endMonth: "2026-12" }),
+  ];
+  const qRem = (amount: number | null) => [reminder({ id: 1, amount: 252_000, ...izler, dueDate: "2026-12-18", anchorDate: "2026-09-18" }), reminder({ id: 2, branchId: "tuzla", amount, dueDate: "2026-12-20", anchorDate: "2026-06-20" })];
+  close(planToplami(kiraPlani(q, qRem(null), "2026-12-16")), 1.2 * 513_000, "Q tutarsız", 1e-3);
+  const elle = kiraPlani(q, qRem(108_000), "2026-12-16");
+  close(planToplami(elle), 1.2 * 600_000, "Q elle", 1e-3);
+  assert.deepEqual(uyarilari(elle), [[2, "2026-12", 111_600], [2, "2027-01", "2026-12"]]);
+  // Tuzla'nın hatırlatıcısız kirası, yenilenen işletme geneli kiranın hatırlatıcısına geçmez
+  const v = [kiraGideri(1, null, 100_000, { endMonth: "2026-09" }), kiraGideri(2, null, 155_000, { startMonth: "2026-10" }), kiraGideri(3, "tuzla", 31_000, { endMonth: "2026-10" })];
+  close(planToplami(kiraPlani(v, [reminder({ id: 1, amount: 186_000, ...izler, dueDate: "2026-11-08", anchorDate: "2026-06-08" })], "2026-10-14")), 1.2 * 172_000, "V", 1e-3);
+  // Yeni kiranın ilk ayı
+  const u = [
+    kiraGideri(1, null, 200_000, { startMonth: "2026-08", endMonth: "2026-12" }),
+    kiraGideri(2, null, 210_000, { startMonth: "2027-01" }),
+    kiraGideri(3, "tuzla", 80_000, { endMonth: "2026-08" }),
+    kiraGideri(4, "tuzla", 93_000, { startMonth: "2026-10" }),
+  ];
+  const uRem = [reminder({ id: 1, amount: 252_000, ...izler, dueDate: "2027-02-05", anchorDate: "2026-08-05" }), reminder({ id: 2, branchId: "tuzla", amount: null, dueDate: "2027-02-07", anchorDate: "2026-06-07" })];
+  close(planToplami(kiraPlani(u, uRem, "2027-01-08")), 1.2 * 303_000, "U", 1e-3);
+});
+
+test("nakit planı: gider başlamadan önceki ay açılmış hatırlatıcının günü değişince de biten kira yeniden yayılmaz", () => {
+  const giderler = [kiraGideri(1, null, 310_000, { startMonth: "2026-06", endMonth: "2026-12" }), kiraGideri(2, null, 400_000, { startMonth: "2027-01" })];
+  for (const kayit of ["2026-05-20", "2026-06-02"])
+    for (const gun of ["2027-01-25", "2027-01-15"])
+      close(
+        planToplami(kiraPlani(giderler, [reminder({ id: 1, amount: 480_000, note: "Sabit giderlerden", dueDate: gun, anchorDate: gun, createdAt: new Date(`${kayit}T09:00:00Z`), lastDoneAt: new Date("2026-12-05T09:00:00Z") })], "2026-12-20")),
+        480_000,
+        `${kayit} ${gun}`,
+        1e-3,
+      );
+});
+
+test("nakit planı: ay içinde devreden kirada yeni kira o ay başka hatırlatıcıya geçmez, sonraki ay devredenin olur", () => {
+  const izler = { note: "Sabit giderlerden" };
+  const baskaSube = [kiraGideri(1, null, 100_000, { endMonth: "2027-01" }), kiraGideri(2, null, 150_000, { startMonth: "2027-01" }), kiraGideri(3, "tuzla", 60_000, { endMonth: "2026-11" })];
+  const ayniSube = [kiraGideri(1, null, 100_000, { endMonth: "2026-11" }), kiraGideri(2, null, 200_000, { endMonth: "2027-01" }), kiraGideri(3, null, 240_000, { startMonth: "2027-01" })];
+  for (const [a, b] of [[1, 2], [2, 1]] as const) {
+    const bir = kiraPlani(baskaSube, [reminder({ id: a, amount: 120_000, ...izler, dueDate: "2027-01-10", anchorDate: "2026-06-10" }), reminder({ id: b, branchId: "tuzla", amount: 72_000, ...izler, dueDate: "2027-01-12", anchorDate: "2026-06-12" })], "2026-12-20");
+    close(planToplami(bir), 1.2 * (160_000 + 150_000 * (30 / 31)), `başka şube ${a}`, 1e-3);
+    assert.deepEqual(uyarilari(bir), [[b, "2027-01", "2026-11"]]);
+    const iki = kiraPlani(ayniSube, [reminder({ id: a, amount: 120_000, ...izler, dueDate: "2027-01-12", anchorDate: "2026-06-12" }), reminder({ id: b, amount: 240_000, ...izler, dueDate: "2027-01-12", anchorDate: "2026-06-12" })], "2027-01-06");
+    close(planToplami(iki), 1.2 * (640_000 + 240_000 * (25 / 31)), `aynı şube ${a}`, 1e-3);
+    assert.deepEqual(uyarilari(iki), [[a, "2027-01", "2026-11"]]);
+  }
+});
+
+test("nakit planı: ara veren kiranın hatırlatıcısı işletme geneline geçip kalmaz, kendi şubesinin yeni kirasına döner", () => {
+  const giderler = [kiraGideri(1, "tuzla", 50_000, { endMonth: "2026-07" }), kiraGideri(2, "tuzla", 70_000, { startMonth: "2026-09" }), kiraGideri(3, null, 20_000, { startMonth: "2026-08", endMonth: "2026-11" })];
+  const r = reminder({ id: 1, branchId: "tuzla", amount: 72_000, dueDate: "2027-03-01", anchorDate: "2026-03-01" });
+  close(planToplami(kiraPlani(giderler, [r], "2027-02-22")), 144_000, "iki ödeme", 1e-3);
+});
+
+test("nakit planı: tutarsız hatırlatıcının ertelenen ödemesi asıl ayının kirasıyla sayılır", () => {
+  const giderler = [kiraGideri(1, null, 50_000, { endMonth: "2027-02" }), kiraGideri(2, null, 90_000, { startMonth: "2027-03" })];
+  const rems = [
+    reminder({ id: 1, amount: null, dueDate: "2027-03-26", anchorDate: "2026-06-26" }),
+    reminder({ id: 2, amount: null, repeat: "none", dueDate: "2027-03-05", anchorDate: "2027-03-05", note: "Ertelendi · asıl tarih 26.02.2027" }),
+  ];
+  const plan = kiraPlani(giderler, rems, "2027-02-26");
+  assert.deepEqual([satirlari(plan, 2)[0][2], satirlari(plan, 1)[0][2]], [60_000, 108_000]);
+  close(planToplami(plan), 1.2 * 140_000, "iki dönem", 1e-3);
+});
+
 test("nakit planı: ara vermiş kirada geciken dönem ödeme ayında başlayan kiranın tutarını almaz; tutarlı ve tutarsız hatırlatıcı aynı", () => {
   const giderler = [kiraGideri(1, null, 100_000, { endMonth: "2026-09" }), kiraGideri(2, null, 120_000, { startMonth: "2026-11" })];
   const r = (amount: number | null) => reminder({ id: 1, amount, note: "Sabit giderlerden", dueDate: "2026-10-24", anchorDate: "2026-03-24" });
@@ -683,17 +754,27 @@ function kiraSenaryosu(rnd: () => number, ikiSube: boolean) {
   const subeler = ikiSube ? [null, "tuzla", "marina"] : [null, "tuzla"];
   // Tutarlar birbirinden farklı, birinin KDV'lisi öbürünün KDV'sizine de eşit değil (+ 10): hatırlatıcının tutarı hangi giderden yazıldığını söyler
   const tutarlar = Array.from({ length: 16 }, (_, i) => 1_000 * (i * 12 + 1 + Math.floor(rnd() * 12)) + 10).sort(() => rnd() - 0.5);
-  const giderler: PlanGideri[] = Array.from({ length: 1 + Math.floor(rnd() * 4) }, (_, i) => {
+  const giderler: PlanGideri[] = [];
+  const zam = () => (rnd() < 0.3 ? { zam: { ay: sec(["2026-10", "2026-11", "2026-12"]), amount: tutarlar.pop()! } } : {});
+  for (let i = 0, n = 1 + Math.floor(rnd() * 4); i < n; i++) {
+    // Yenilenen kira: öncekinin bittiği ay, ertesi ay ya da bir ay ara verip başlar
+    const biten = giderler.filter((f) => f.endMonth !== null && f.endMonth < "2026-12");
+    if (biten.length && rnd() < 0.5) {
+      const f = sec(biten);
+      const startMonth = shiftMonth(f.endMonth!, sec([0, 0, 1, 2]));
+      giderler.push(kiraGideri(i + 1, f.branchId, tutarlar.pop()!, { startMonth, endMonth: rnd() < 0.4 ? shiftMonth(startMonth, sec([0, 1, 2, 3])) : null, ...zam() }));
+      continue;
+    }
     const [a, b] = [rnd() < 0.4 ? sec(["2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-06"]) : null, rnd() < 0.5 ? sec(["2026-08", "2026-09", "2026-10", "2026-11", "2026-12"]) : null];
     const ters = a !== null && b !== null && b < a;
-    return kiraGideri(i + 1, sec(subeler), tutarlar.pop()!, { startMonth: ters ? b : a, endMonth: ters ? a : b, ...(rnd() < 0.3 ? { zam: { ay: sec(["2026-10", "2026-11", "2026-12"]), amount: tutarlar.pop()! } } : {}) });
-  });
+    giderler.push(kiraGideri(i + 1, sec(subeler), tutarlar.pop()!, { startMonth: ters ? b : a, endMonth: ters ? a : b, ...zam() }));
+  }
   const ayni = (x: string | null, y: string | null) => x === y || x === null || y === null;
   const rems: { r: ReminderRow; gider: PlanGideri; acilis: string; izler: boolean }[] = [];
   let belirsiz = false;
   for (const f of giderler) {
     // Biri biterken öbürü başlayan ayda açılan hatırlatıcının hangisinden açıldığı kaydından bilinmez: üretilmez
-    const acilislar = aylar.filter((m) => ayda(f, m) && !(f.endMonth === m && giderler.some((g) => g !== f && g.startMonth === m)));
+    const acilislar = aylar.filter((m) => ayda(f, m) && !giderler.some((g) => g !== f && ((f.endMonth === m && g.startMonth === m) || (f.startMonth === m && g.endMonth === m))));
     if (rnd() < 0.35 || !acilislar.length) continue;
     const acilis = sec(acilislar);
     const gun = sec(["05", "25"]);
@@ -702,8 +783,9 @@ function kiraSenaryosu(rnd: () => number, ikiSube: boolean) {
     // Şubesi elle değişmiş hatırlatıcı: o şubenin kendi gideri sürmüyorsa; tutarı elle yazılmış: şubesinin tek gideriyse
     const baska = subeler.filter((b) => b !== f.branchId && ayni(b, f.branchId) && !giderler.some((g) => g.branchId === b && (g.endMonth ?? "9") >= acilis));
     const branchId = rnd() < 0.2 && baska.length ? sec(baska) : f.branchId;
-    const tek = giderler.filter((g) => g.branchId === f.branchId).length === 1 && branchId === f.branchId;
-    const tutar = rnd() < 0.15 && tek ? "elle" : rnd() < 0.15 && tek ? "yok" : rnd() < 0.15 ? "kdvsiz" : "gider";
+    // (devir ayı dışında üst üste binen gideri yoksa)
+    const tek = branchId === f.branchId && !giderler.some((g) => g !== f && g.branchId === f.branchId && !((g.startMonth ?? "") >= (f.endMonth ?? "9") || (f.startMonth ?? "") >= (g.endMonth ?? "9")));
+    const tutar = rnd() < 0.15 && tek ? "elle" : rnd() < 0.2 && tek ? "yok" : rnd() < 0.15 ? "kdvsiz" : "gider";
     const note = tutar !== "kdvsiz" && rnd() < 0.6 ? "Sabit giderlerden" : null;
     const amount = { elle: kdvli(f, acilis) + 300, yok: null, kdvsiz: aydaki(f, acilis), gider: kdvli(f, acilis) }[tutar];
     // Açıldığı ay ödenmeye başlandıktan sonra günü elle değişmiş (çapa da taşınır); üstüne bir kez daha ödenmiş olabilir
@@ -713,12 +795,17 @@ function kiraSenaryosu(rnd: () => number, ikiSube: boolean) {
     // Üstüne ödenince değişikliğin izi kalmaz: yeni günü açıldığından bir ay sonraysa ya da o ay kira başlıyorsa, o ay için
     // önceden açılmış hatırlatıcıdan ayrılmaz
     belirsiz ||= sonraOdendi && (oncekiAy <= shiftMonth(acilis, 1) || giderler.some((g) => g.startMonth === oncekiAy && ayni(g.branchId, branchId)));
+    // İlk ödemesinden en çok bir ay önce açılmış; günü değişince ilk ödediği ay açıldığı günden kestirilir (ayın ilk yarısında
+    // o ay). Kestirim tutmuyor ve o ay kira değişiyorsa kaydından bilinmez
+    const [once, sonra] = [shiftMonth(acilis, -1), shiftMonth(acilis, 1)];
+    const kayit = sec(gun === "05" ? [`${once}-08`, `${once}-20`, `${acilis}-02`] : [`${once}-28`, `${acilis}-09`, `${acilis}-20`]);
+    belirsiz ||= degisti && ((kayit === `${once}-08` && (f.startMonth ?? "") >= once && giderler.some((g) => g !== f && ayda(g, once) && ayni(g.branchId, branchId))) || (kayit === `${acilis}-20` && (f.endMonth ?? "9") <= sonra));
     rems.push({
       r: reminder({
         id: 0, branchId, amount, note,
         dueDate: `${dueAy}-${degisti ? yeniGun : gun}`,
         anchorDate: degisti ? `${sonraOdendi ? oncekiAy : dueAy}-${yeniGun}` : `${acilis}-${gun}`,
-        createdAt: !degisti && rnd() < 0.3 ? undefined : new Date(`${acilis}-01T09:00:00Z`),
+        createdAt: !degisti && rnd() < 0.3 ? undefined : new Date(`${kayit}T09:00:00Z`),
         lastDoneAt: dueAy > acilis ? new Date(`${oncekiAy}-${sonraOdendi ? yeniGun : gun}T09:00:00Z`) : null,
       }),
       gider: f,
@@ -733,20 +820,37 @@ function kiraSenaryosu(rnd: () => number, ikiSube: boolean) {
   // aylarda hangisinin olduğu kaydından bilinmez (`belirsiz`)
   const sahibi = new Map<string, PlanGideri>();
   const simdi = new Map(rems.map((x) => [x.r.id, x.gider]));
+  /** Kendi şubesindeki son gideri; başka şubeninkine geçtiği ay */
+  const kendisi = new Map(rems.filter((x) => x.gider.branchId === x.r.branchId).map((x) => [x.r.id, x.gider]));
+  const gectigi = new Map<number, string>();
   for (const ay of aylar) {
+    const gecen = new Set<number>();
+    const ayrilan = new Set<PlanGideri>();
     for (const kendi of [true, false]) {
-      // Yeni gidere, bitişi onun başlangıcına en yakın olanın hatırlatıcısı geçer
-      const yarisan = rems.flatMap(({ r, acilis }) => {
+      // Yeni gidere, bitişi onun başlangıcına en yakın olanın hatırlatıcısı geçer. Devir ayında iki kira da sürer: o ay eskisi
+      // hatırlatıcının, yenisi kimsenin değildir
+      const yarisan = rems.flatMap(({ r, acilis, izler }) => {
         const f = simdi.get(r.id)!;
-        if (ay < acilis || ayda(f, ay)) return [];
+        if (ay < acilis || gecen.has(r.id)) return [];
+        // Başka şubenin giderine geçmiş olan, tutarı o gideri izlemiyorsa kendi şubesinin yeni kirasına döner
+        const ayrildi = f.branchId !== r.branchId && kendisi.has(r.id) && !(izler && gectigi.get(r.id)! <= r.dueDate.slice(0, 7));
+        const biten = kendi && ayrildi ? kendisi.get(r.id)! : f;
         return giderler
-          .filter((g) => ayda(g, ay) && ayni(g.branchId, r.branchId!) && (g.branchId === r.branchId) === kendi && g.startMonth !== null && g.startMonth >= f.endMonth! && !acildigi.has(g.id))
-          .map((g) => ({ r, f, g, acilis, uzak: ayUzakligi(f.endMonth!, g.startMonth!) }));
+          .filter((g) => (biten !== f || !ayda(f, ay) ? ayda(g, ay) : f.endMonth === ay && g.startMonth === ay))
+          .filter((g) => g !== biten && ayni(g.branchId, r.branchId!) && (g.branchId === r.branchId) === kendi && biten.endMonth !== null && g.startMonth !== null && g.startMonth >= biten.endMonth && !acildigi.has(g.id))
+          .map((g) => ({ r, f, g, acilis, devir: biten === f && ayda(f, ay), uzak: ayUzakligi(biten.endMonth!, g.startMonth!) }));
       });
-      for (const { r, f, g, acilis } of yarisan.sort((a, b) => a.uzak - b.uzak || a.r.id - b.r.id || a.g.id - b.g.id)) {
-        if (simdi.get(r.id) !== f || [...simdi.values()].includes(g)) continue;
+      for (const { r, f, g, acilis, devir } of yarisan.sort((a, b) => a.uzak - b.uzak || a.r.id - b.r.id || a.g.id - b.g.id)) {
+        if (gecen.has(r.id) || ayrilan.has(g) || [...simdi.values()].includes(g)) continue;
+        gecen.add(r.id);
+        ayrilan.add(g);
+        if (devir) continue;
         belirsiz ||= giderler.some((x) => x !== f && ayda(x, acilis) && ayni(x.branchId, r.branchId!) && x.endMonth !== null && x.endMonth <= g.startMonth!);
+        // Geçtiği kira da o ay bitip yerine yenisi başlıyorsa (iki ayda iki devir) ödendikten sonraki hâli ayrılmaz
+        belirsiz ||= g.endMonth === ay && giderler.some((x) => x !== g && x.startMonth === ay && ayni(x.branchId, r.branchId!));
         simdi.set(r.id, g);
+        if (kendi) kendisi.set(r.id, g);
+        else gectigi.set(r.id, ay);
       }
     }
     for (const { r, gider, acilis, izler } of rems) {
@@ -807,7 +911,7 @@ test("nakit planı, rastgele: her gider ayda en çok bir hatırlatıcının, hi�
       for (const r of rems) if (sahibi.has(`${r.id}@${ay}`)) assert.equal(suren(giderOf(r, ay)), suren(sahibi.get(`${r.id}@${ay}`)), `${ay} ${r.id} ${senaryo}`);
     }
   }
-  assert.ok(atlanan < 200, String(atlanan));
+  assert.ok(atlanan < 300, String(atlanan));
 });
 
 test("E-46: sabit gider değişince otomatik tutarlı hatırlatıcı yeni sürümü izler; elle yazılmışa dokunulmaz", () => {

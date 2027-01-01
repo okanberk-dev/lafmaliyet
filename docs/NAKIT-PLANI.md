@@ -103,16 +103,23 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
 Sınır durumlarında kural:
 
 - Yeni başlayan gidere birden çok biten giderin hatırlatıcısı adaysa önce şubesi aynı olan, sonra gideri yenisinin
-  başlangıcına en yakın bitmiş olan geçer; öbürleri “bitti” der. Eklenme sırası yalnız eşitlikte bakılır.
+  başlangıcına en yakın bitmiş olan geçer; öbürleri “bitti” der. Eklenme sırası yalnız eşitlikte bakılır. Başka şubenin (ya
+  da işletme genelinin) giderine, kendi şubesinde yerine başlamış gider varken geçilmez.
+- Bir kira biterken aynı ay yenisi başlıyorsa o ay ikisi de sürer: hatırlatıcı bitenindir, yenisi ay içine yayılır ve ertesi ay
+  hatırlatıcıya geçer. Yeni kirayı o ay başka biten giderin hatırlatıcısı alamaz.
 - Gider ara vermişse (biri Eylül'de bitti, öbürü Kasım'da başladı) Ekim'in gecikmiş dönemi Kasım'ın giderini ikinci kez
   saymaz: tutarlı hatırlatıcıda yazılı tutarla sayılır ve “bitti” denir, tutarsızda tutarı girilmemiş ödemedir. Kasım'da
-  ikisi de yeni giderin tutarını taşır.
+  ikisi de yeni giderin tutarını taşır. Ertelenen tek seferlik ödeme asıl gününün ayındaki gideri öder (`odedigiAy`).
 - Hatırlatıcının günü elle değişince tekrar günü de (`anchorDate`) yeni güne taşınır. İlk ödediği ay bu yüzden kaydın
-  açıldığı günden ve son **Ödendi**'den okunur (`acilisAyi`). Günü değiştikten sonra yeniden ödenen ve yeni gününün ayında
+  açıldığı günden ve son **Ödendi**'den okunur (`acilisAyi`): ayın ilk yarısında açılan o aydan, sonra açılan ertesi aydan,
+  o ay gider sürmüyorsa sürdüğü ilk aydan ödemeye başlamış sayılır. Günü değiştikten sonra yeniden ödenen ve yeni gününün ayında
   gider başlayan hatırlatıcı, o gider için önceden açılmış sayılır: ikisi kayıttan ayırt edilemez.
 - Tutar farkı giderin bittiğini gizlemez; ikisi de varsa iki uyarı çıkar.
 - Giderin adı Giderler'de değişince eski adı taşıyan hatırlatıcıları da yeni adı alır (`followFixedReminders`), yoksa aynı
-  ödeme iki kez sayılırdı.
+  ödeme iki kez sayılırdı. Hatırlatıcı eski adı taşıyan öbür gideri de karşılıyorsa (arka arkaya iki “Kira”) bağların biri
+  kopar: biten giderin adı değişip yerine eski adla başlayan gider varsa hatırlatıcının adı değişmez; yeni giderin adı
+  değişirse hatırlatıcı onunla gider. İki durumda da kaydın iletisi ve asistanın kartı hangi giderin ayrıca sayılacağını
+  söyler; iki gidere de aynı ad verilince plan yine tek sayar.
 
 **Bilinen sınır, aylık olmayan tekrar:** eşleşme giderin ve hatırlatıcının dönemine bakmaz. Aylık gidere bağlı haftalık,
 çeyreklik ya da yıllık hatırlatıcı gideri ufkun her ayında karşılanmış sayar ama yalnız kendi günlerinde öder: çeyreklik

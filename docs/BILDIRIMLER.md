@@ -309,8 +309,8 @@ yanında görünen sonraki dönem de aynı anahtarı kullanır: Ekim kirası gec
 Ekim ödenip Kasım gerçek döneme dönünce aynı e-posta ikinci kez gitmez. Gönderim başarısız olursa anahtar yazılmaz,
 ertesi sabah yeniden denenir; hata ekrandaki "Son gönderimler"de görünür. **Son gönderimler şubeye göre** (şube ayrımı,
 27 Kasım 2026; `notification_log.branch_id`, migration 0101): şube seçiliyken o şubenin gönderimleri (gün sonu e-postası,
-AsilPOS gün sonu, vardiya hatırlatması, şubeye bağlı alıcının düşen sabah e-postası) ve işletme geneli gönderimler
-(sabah ve haftalık e-postası, iş uyarıları, 0101'den önceki kayıtlar); "Tümü"de hepsi.
+AsilPOS gün sonu, vardiya hatırlatması, yalnız o şubenin alıcılarına giden ya da düşen sabah e-postası); "Tümü"de hepsi,
+işletme geneli gönderimler (sabah ve haftalık e-postası, iş uyarıları, 0101'den önceki kayıtlar) yalnız orada.
 
 Resend'e her e-posta içerikten türeyen bir tekil anahtarla (`Idempotency-Key`) gider: aynı iletinin yeniden denemesi
 ve sabah işiyle elle gönderimin çakışması tek e-posta olur. Paraşüt bölümünün anahtarı son Paraşüt bölümlü gönderimin
@@ -341,8 +341,9 @@ baştan denenir. Elle gönderimde bölüm sınırı yoktur: okunamayan fatura b�
 okunamadıysa giden e-postanın iletisi eksiği söyler, gidecek başka haber yoksa "haber yok" yerine yeniden denenmesi
 istenir.
 
-"Son gönderimler"in satırı kalemin anahtarıdır; kalem bütün gruplara gidince yazılır. Kalemlerinin hiçbiri bitmemiş
-e-posta (yalnız onay bekleyenleri taşıyan ve bir dili geri çevrilen de) iletinin kendi satırıyla (`ozet:<gün>:…`) görünür:
+"Son gönderimler"in satırı kalemin anahtarıdır (onay bekleyenlerinki `onaylar:<gün>`); kalem bütün gruplara gidince yazılır.
+Kalem yalnız tek şubenin alıcılarına gittiyse satır o şubenindir, yoksa yalnız Tümü'de görünür. Kalemlerinin hiçbiri bitmemiş
+e-posta (bir dili geri çevrilen de) iletinin kendi satırıyla (`ozet:<gün>:…`) görünür:
 hiçbir kalemi bitirmez. Geri çevrilen iletinin satırında yalnız almayanlar yazar. Ekranda aynı dakikanın aynı konulu satırları
 tektir ve alıcıların hepsini söyler. Haftalık özet, bitmemiş kalemi yalnız özetin anlattığı şubelerin hepsini anlatan
 e-postayla (işletme geneli; yabancı şubede şubenin kendi e-postası) gittiyse "bugün bildirildi" sayar: `kontrol:<gün>` gibi bir
