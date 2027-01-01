@@ -226,7 +226,15 @@ describe("Silinenler: veritabanında", { skip: !SERVER_URL && "SUBE_SILINENLER_T
     assert.deepEqual(await branches.createBranch({ ...bodrum, id: "bodrum-yeni", name: "bodrum" }), { ok: false, error: SILINENLERDE_CAKISMA("ad") });
     assert.deepEqual(await branches.deleteBranch({ id: "bodrum" }), { ok: false, error: "Bodrum zaten Silinenler'de" });
 
-    // Dışa aktarma: satırlar gelir, sırlar yok
+    // Dışa aktarma: satırlar gelir, sırlar yok. Kişisel hatırlatıcının asistan kaydı (notuyla) ve onu taşıyan plan da
+    // girmez: kişinindir, şubenin değil
+    const isle = { userId: ids.ana, branch: "bodrum", status: "done" as const, expiresAt: new Date(Date.now() + 86_400_000) };
+    const kart = (yazi: string) => ({ input: { not: yazi }, preview: { card: { title: yazi }, args: {}, before: { note: yazi } } });
+    const planYaz = async (tool: string, yazi: string, planId?: string) => (await db.insert(s.assistantOps).values({ ...isle, tool, planId, ...kart(yazi) }).returning({ id: s.assistantOps.id }))[0].id;
+    await planYaz("zayi_ikram_ekle", "bardak kırıldı");
+    await planYaz("hatirlaticim_ertele", "kisisel-not-1");
+    await planYaz("hatirlaticim_kaydet", "kisisel-not-3", await planYaz("cok_adimli_plan", "kisisel-not-2"));
+    await planYaz("zayi_ikram_ekle", "süt döküldü", await planYaz("cok_adimli_plan", "iki zayi"));
     let metin = "";
     for await (const parca of aktar.subeKayitlariParcalari(db, "bodrum")) metin += parca;
     const dosya = JSON.parse(metin);
@@ -238,6 +246,9 @@ describe("Silinenler: veritabanında", { skip: !SERVER_URL && "SUBE_SILINENLER_T
     assert.equal(dosya.tablolar.asilpos_installs[0].token_hash, undefined);
     assert.ok(dosya.tablolar.branch_settings.length >= 1 && dosya.tablolar.branch_settings.every((r: Record<string, unknown>) => !("secrets" in r)));
     assert.equal(dosya.tablolar.branches, undefined, "şube satırı 'sube' alanında");
+    assert.deepEqual(dosya.tablolar.assistant_ops.map((r: { input: { not: string } }) => r.input.not).sort(), ["bardak kırıldı", "iki zayi", "süt döküldü"]);
+    assert.equal(dosya.satirSayilari.assistant_ops, 3);
+    assert.doesNotMatch(metin, /kisisel-not/);
     for (const sir of [BODRUM_KEY, "gizli-parola-ozeti", "bekleyen-kod-ozeti", "muhurlu-kod"]) assert.ok(!metin.includes(sir), `dosyada sır: ${sir}`);
     assert.ok(dosya.tablolar.cash_reports.every((r: { branch_id: string }) => r.branch_id === "bodrum"), "başka şubenin raporu yok");
 
