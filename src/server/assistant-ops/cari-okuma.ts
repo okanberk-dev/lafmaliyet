@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { firmaCekirdegi, yalin } from "@/lib/assistant/ad-gecer";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { option, question, QuestionError } from "@/lib/assistant/ask";
 import { debtLabel, debtRemaining, invoiceLabel } from "@/lib/cari/account";
@@ -12,7 +13,7 @@ import { bicim } from "@/lib/dil/bicim";
 import { DILLER } from "@/lib/dil";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { autoAllocation, type BeklenenDagitim, creditShare, readAccountItems } from "@/server/cari/entries";
-import { paymentCredits } from "@/server/cari/settle";
+import { cardResolver, paymentCredits } from "@/server/cari/settle";
 import { type CardDebt, type CariIndex, KASA_AYRI_KEY, loadCardEntries } from "@/server/data/cari";
 import { getDb, schema as s } from "@/server/db";
 import { loadNotifySettings } from "@/server/notify/settings";
@@ -88,6 +89,26 @@ export async function cariAlimBayat(id: number, before: Partial<CariAlimHali>, d
 export async function bagsizAlimlar(cardId: number): Promise<(CardDebt & { kalan: number })[]> {
   const { debts, allocations } = await loadCardEntries([cardId]);
   return debts.filter((d) => d.invoiceId === null).map((d) => ({ ...d, kalan: debtRemaining(d, allocations) }));
+}
+
+/** Faturanın tedarikçisi bu kart mı: Tedarikçiler'deki eşleme, o tutmuyorsa şirket eki olmadan aynı ad */
+async function kartininMi() {
+  const coz = await cardResolver(db());
+  return (f: { supplier: string; supplierTaxNumber: string | null }, kart: { id: number; name: string }) => coz(f.supplier, f.supplierTaxNumber) === kart.id || yalin(firmaCekirdegi(f.supplier)) === yalin(firmaCekirdegi(kart.name));
+}
+
+/** Tedarikçinin, hangi şubenin olursa olsun, ödenmemiş faturası var mı */
+export async function odenmemisFaturasiVar(kart: { id: number; name: string }): Promise<boolean> {
+  // para-kapsamı: yalnız var mı diye bakılır, tutar okunmaz
+  const [onun, rows] = await Promise.all([kartininMi(), db().select({ supplier: s.invoices.supplier, supplierTaxNumber: s.invoices.supplierTaxNumber }).from(s.invoices).where(eq(s.invoices.unpaid, true))]);
+  return rows.some((f) => onun(f, kart));
+}
+
+/** Faturanın tedarikçisinin ödenmemiş faturasız alımı var mı */
+export async function acikAlimiVar(fatura: { supplier: string; supplierTaxNumber: string | null }): Promise<boolean> {
+  const [onun, kartlar] = await Promise.all([kartininMi(), db().select({ id: s.suppliers.id, name: s.suppliers.name }).from(s.suppliers)]);
+  const alimlar = await Promise.all(kartlar.filter((k) => onun(fatura, k)).map((k) => bagsizAlimlar(k.id)));
+  return alimlar.flat().some((d) => d.kalan > EPS);
 }
 
 /** Ne alındığı, kartta: yazılmamışsa "Alım" */

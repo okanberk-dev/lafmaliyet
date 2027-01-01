@@ -191,7 +191,8 @@ export const paidMonthly = (tur: string, baslik: string, dil: Dil = "tr"): boole
 // dil-sabit: söz tanıma
 const TUR_SOZU: readonly (readonly [RegExp, readonly string[]])[] = [
   [/\bkira((s|y|n|d|m|lar)\w*)?\b|\brent\b/, ["kira"]],
-  [/\bmaas|\bucret|\bsalar(?:y|ies)\b|\bwages?\b/, ["maas"]],
+  [/\bmaas|\bsalar(?:y|ies)\b|\bwages?\b/, ["maas"]],
+  [/\bucret/, ["maas", "odeme"]],
   [/\bkdv|\bvergi|\bstopaj|\bmuhtasar|\bbeyanname|\bvat\b|\btax/, ["vergi"]],
   [/\bsgk|\bbagkur/, ["vergi", "odeme"]],
   [/\bfatura|\b(?:invoice|bill)s?\b/, ["fatura", "odeme"]],

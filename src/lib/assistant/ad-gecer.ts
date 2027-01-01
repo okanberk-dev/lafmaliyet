@@ -119,6 +119,17 @@ function adinEkleri(ad: string, soz: string): { ek: string; sonraki: string }[] 
 /** Ad sözde yönelme, bulunma, ayrılma ya da birliktelik ekiyle geçiyor mu ("latteye", "latteyle"): o söz adın kendisine yapılacak işi söylemez */
 export const halEkli = (ad: string, soz: string): boolean => adinEkleri(ad, soz).some(({ ek }) => /^(?:l[ae]r(?:[iu]m[iu]z)?)?(?:[yn]?[ae]|n?[dt][ae]n?|y?l[ae])$/.test(ek));
 
+/**
+ * Kesmesiz yazılmış özel ada yönelme mi ("mehmete toplantıyı hatırlat"): ilk sözcük "-e / -a" ile biter, son sözcük iyelik almamıştır
+ * ("kahve siparişini" bir tamlamadır), iş adı ("sigorta yenilemeyi") da değildir
+ */
+export function adaYonelme(ad: string, soz: string): boolean {
+  const a = sozcukler(ad).map(sade);
+  // dil-sabit: söz tanıma
+  if (a.length < 2 || !/[^aeiouy][ae]$/.test(a[0]) || /^(?:ile|icin|ve)$/.test(a[1]) || /m[ae]$/.test(a.at(-1)!) || !new RegExp(`\\b${a[0]}\\b.*\\bhatirlat`).test(sade(kucuk(soz)))) return false;
+  return adinEkleri(ad, soz).some(({ ek }) => (/[iu]$/.test(a.at(-1)!) ? /^y[iu]$/ : /^(?:y?[iu])?$/).test(ek));
+}
+
 /** Ad sözde çoğul mu ("latteleri", "temizlikler", "lattes") */
 export const cogulEkli = (ad: string, soz: string): boolean => adinEkleri(ad, soz).some(({ ek }) => /^(?:l[ae]r|e?s$)/.test(ek));
 
@@ -147,13 +158,20 @@ export function olumsuzAd(ad: string, soz: string): boolean {
   });
 }
 
-/** Adın son sözcüğü yerine `haller`den biri sözde aynen geçiyorsa adın o hâli, yoksa adın kendisi */
+/** Aynı sözcük ve aynı ek; yalnız birinde kesme yazılmış olabilir ("Metro'yu" ile "metroyu") */
+const ekiyleUyar = (soz: Sozcuk, ad: Sozcuk): boolean => (soz.ek === ad.ek ? tamUyar(soz.yalin, ad.yalin) : (!soz.ek || !ad.ek) && sade(soz.yalin + soz.ek) === sade(ad.yalin + ad.ek));
+
+/** Adın son sözcüğü yerine `haller`den biri sözde aynen geçiyorsa adın o hâli (kişinin yazdığı gibi), yoksa adın kendisi */
 function sondakiHali(ad: string, soz: string, haller: (son: string) => readonly string[]): string {
-  const a = sozcukler(ad);
-  const son = a.at(-1);
+  const a = sozcuklere(ad);
+  const son = a.at(-1)?.yalin;
   if (!son) return ad;
   const w = sozcuklere(soz);
-  return haller(son).map((x) => [...a.slice(0, -1), x].join(" ")).find((x) => aynenYerleri(x, w).length) ?? ad;
+  const i = w.findIndex((_, i) => {
+    const sonu = w[i + a.length - 1];
+    return sonu !== undefined && !sonu.ek && haller(son).some((x) => tamUyar(sonu.yalin, x)) && a.slice(0, -1).every((x, j) => ekiyleUyar(w[i + j], x));
+  });
+  return i < 0 ? ad : w.slice(i, i + a.length).map((x) => (x.ek ? `${x.yalin}'${x.ek}` : x.yalin)).join(" ");
 }
 
 /**

@@ -10,7 +10,7 @@
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 
-import { adGeciyor, aynenYerleri, cogulEkli, dahaUzunAd, halEkli, iyelikEkli, kisaSoz, kucuk, mastarHali, olumsuzAd, sade, sozcukleriGeciyor, sozcuklere, tamlananHali } from "./ad-gecer";
+import { adaYonelme, adGeciyor, adYerleri, aynenYerleri, cogulEkli, dahaUzunAd, firmaCekirdegi, halEkli, iyelikEkli, kisaSoz, kucuk, mastarHali, olumsuzAd, sade, sozcukleriGeciyor, sozcuklere, tamlananHali } from "./ad-gecer";
 import { kartMetin } from "./kart-metin";
 import { moneyLines, OP_META, signedPara } from "./op-contract";
 import { isOpName, type OpName } from "./op-specs";
@@ -236,21 +236,39 @@ function subeNedeni(tool: string, k: SormaKosullari): "butunSubeler" | "sube" | 
 /** Kişi "işletme geneli" ya da "bütün şubeler" dedi mi */
 export const isletmeGeneliDedi = (soz: string): boolean => ISLETME_GENELI.test(sade(kucuk(soz)));
 
+/** Borcun türünü söyleyen sözcükler: fatura ya da faturasız alım ("malı", "mallar"; "maliyet" değil) */
+// dil-sabit: söz tanıma
+const BORC_TURU = /^(?:fatura|alim|mal(?:[iae]|[iu]n(?:[iuae]|[iu]n)?|l[ae]r\p{L}*)?$|invoice|bill|purchase)/u;
+
+/** Vade sözünde kaydın türü söylendi mi (fatura mı, faturasız alım mı); tedarikçinin kendi adında geçen sözcük sayılmaz */
+export function turuSoyledi(soz: string, tedarikci: string): boolean {
+  const w = sozcuklere(soz);
+  const adinda = adYerleri(firmaCekirdegi(tedarikci), w);
+  return w.some((x, i) => BORC_TURU.test(sade(x.yalin)) && !adinda.some(([a, b]) => i >= a && i < b));
+}
+
 /** "-ye / -ya" ile biten, kişiye yönelme olmayan başlangıçlar: adın kendisi ("belediye ruhsatı") ya da yer ("bankaya para yatır") */
 // dil-sabit: söz tanıma
 const KISI_DEGIL = /^(?:belediye|hediye|nakliye|kirtasiye|itfaiye|terbiye|boya|soya|maya|dosya|kimya|dunya|(?:banka|posta|magaza|kargo|depo|kasa)ya|kafeye)$/;
-/** "-ye / -ya" almayan yönelmeler: çoğul ("garsonlara"), ünsüzle biten görevler ve yakınlar */
+/** "-ye / -ya" almayan yönelmeler: çoğul ("garsonlara") */
+const COGULA = /^\p{L}+l[ae]r(?:[iu]m(?:[iu]z)?)?[ae]$/u;
+/** Ünsüzle biten görevler, yakınlar ve adın ardındaki hitaplar ("yeni garsona", "ayşe hanıma"): ilk iki sözcükte aranır */
 // dil-sabit: söz tanıma
-const KISIYE = /^(?:\p{L}+l[ae]r(?:[iu]m(?:[iu]z)?)?[ae]|(?:ekib|garson|barmen|kasiyer|mudur|sef|patron|ortag|personel|calisan)(?:[iu]m(?:[iu]z)?)?[ae]|anneme|babama|ablama|abime|esime|kardesime|herkese|ona|size|bize)$/u;
+const KISIYE = /^(?:(?:ekib|garson|barmen|kasiyer|mudur|sef|patron|ortag|personel|calisan|stajyer|avukat|eleman|hanim|bey|kiz|ogul)(?:[iu]m(?:[iu]z)?)?[ae]|(?:anne|baba|abla|abi|es|kardes|kiz|ogl)(?:[iu]?[mn](?:[iu]z)?|s?[iu]n)[ae]|abiye|ablaya|herkese|hep[iu][mn][iu]ze|ona|size|bize)$/;
 
 /**
- * Hatırlatıcının başlığında başkası var mı ("Ali'ye toplantı", "Muhasebeciye KDV"): kişi haberin ona gideceğini sanır, oysa yalnız
- * kendisine hatırlatılır. Kesmesiz yazılan yönelme yalnız ilk sözcükte aranır; "muhasebeciye uğramayı" kişinin kendi işidir
+ * Kişisel hatırlatıcının başlığında başkası var mı ("Ali'ye toplantı", "Muhasebeciye KDV"): kişi haberin ona gideceğini sanır,
+ * oysa yalnız kendisine hatırlatılır. Kesmesiz yazılan yönelme ilk sözcükte (görev, yakın ve hitap ilk ikisinde) aranır;
+ * "muhasebeciye uğramayı" kişinin kendi işidir. Kesmesiz özel ad: adaYonelme
  */
-function baskasina(baslik: string, mastar: boolean): boolean {
+function baskasina(baslik: string, mastar: boolean, soz: string): boolean {
   const w = sozcuklere(baslik).map((x) => ({ ad: sade(x.yalin), ek: x.ek }));
   if (w.some((x) => /^[yn]?[ae]$/.test(x.ek))) return true;
-  return w.length > (mastar ? 2 : 1) && (KISIYE.test(w[0].ad) || (/[aeiou]y[ae]$/.test(w[0].ad) && !KISI_DEGIL.test(w[0].ad)));
+  const isi = mastar ? 2 : 1;
+  if (w.slice(0, 2).some((x, i) => w.length > i + isi && KISIYE.test(x.ad))) return true;
+  if (w.length <= isi) return false;
+  const ilk = w[0].ad;
+  return COGULA.test(ilk) || (/[aeiou]y[ae]$/.test(ilk) && !KISI_DEGIL.test(ilk)) || (!mastar && adaYonelme(baslik, soz));
 }
 
 /**
@@ -290,7 +308,7 @@ function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | 
   const modelinAdi = ADI_MODELDEN.has(tool) ? kartAdlari.map((a, i) => ({ ad: a, mastar: a !== adlar[i] })) : [];
   const modelinki = [...metinler, ...modelinAdi.map(({ ad, mastar }) => (mastar ? ad.replace(/\s+et(?:mek)?$/i, "") : ad))];
   if (modelinki.some((x) => komutKarismis(sozcuklere(x).map((w) => sade(w.yalin))))) return "istek";
-  if (modelinAdi.some(({ ad, mastar }) => baskasina(ad, mastar))) return "istek";
+  if (tool === "hatirlaticim_kaydet" && modelinAdi.some(({ ad, mastar }) => baskasina(ad, mastar, soz))) return "istek";
   // İki alan birden yazılıyorsa hangi metnin hangisine ait olduğu karışabilir
   if ((k.alanlar?.length ?? 0) > 1) return "deger";
   if (VADE_YAZAN.has(tool) && k.degerler?.simdikiGun === undefined) return "deger";

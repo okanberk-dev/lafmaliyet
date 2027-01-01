@@ -17,7 +17,7 @@ for (const secili of SECILI) {
     kumeTutar(korOlc("kor", secili), 436, 123);
   });
   test(`yönlü küme (${SECILI_AD[secili]} seçili): okuyucunun sonradan bulduğu kaçırmalar sorulur, düzeltilen açık komutlar yapılır`, () => {
-    kumeTutar(korOlc("yonlu", secili), 138, 73);
+    kumeTutar(korOlc("yonlu", secili), 140, 81);
   });
 }
 

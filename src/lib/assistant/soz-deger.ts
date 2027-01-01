@@ -63,8 +63,8 @@ const YUMUSAK = new Set(["bir", "on", "yuz", "bin", "kirk", "one", "alti"]);
 
 type Parca = { rakam: number } | { birim: number } | { carpan: number } | { kesir: number };
 
-/** "onikibin" → parçaları ve ek alıp almadığı; sayı sözü değilse null */
-function sozdenParcalar(w: string): { parcalar: Parca[]; ekli: boolean; yumusak: boolean } | null {
+/** "onikibin" → parçaları ve eki; sayı sözü değilse null */
+function sozdenParcalar(w: string): { parcalar: Parca[]; ek: string; yumusak: boolean } | null {
   const parcalar: Parca[] = [];
   let kalan = w;
   let ilk = "";
@@ -75,7 +75,7 @@ function sozdenParcalar(w: string): { parcalar: Parca[]; ekli: boolean; yumusak:
     parcalar.push(Object.hasOwn(BIRLER, k) ? { birim: BIRLER[k] } : Object.hasOwn(CARPAN, k) ? { carpan: CARPAN[k] } : { kesir: KESIR[k] });
     kalan = kalan.slice(k.length);
   }
-  return parcalar.length && SAYI_EKI.test(kalan) ? { parcalar, ekli: kalan !== "", yumusak: parcalar.length === 1 && YUMUSAK.has(ilk) } : null;
+  return parcalar.length && SAYI_EKI.test(kalan) ? { parcalar, ek: kalan, yumusak: parcalar.length === 1 && YUMUSAK.has(ilk) } : null;
 }
 
 /** "12.500,50", "12,500.50", "12,5", "12500"; okunamayan yazım ("0.200") NaN */
@@ -121,6 +121,11 @@ function topla(parcalar: readonly Parca[]): number[] {
 
 /** Yazılmış sayı: `{12500}`; tek başına sayı olmayabilen `{~1}` */
 const SAYI = String.raw`\{(~?)([\d.]+|NaN)\}`;
+/** Yazılmış sayının ardında durum eki: "19'una" → `{19}»`, "19'undan" → `{19}«`; günü okuyan bakar, sonra silinir */
+const YONELEN = "»";
+const AYRILAN = "«";
+const DURUM_EKI = `[${YONELEN}${AYRILAN}]`;
+const durumEki = (ek: string) => (/^(?:s?[iu]n|[yn])?[ae]$/.test(ek) ? YONELEN : /^(?:s?[iu])?n?[dt][ae]n$/.test(ek) ? AYRILAN : "");
 
 /** Art arda yazılmış sayı sözcükleri; `kapali`: ek aldı, sonraki sözcük yeni sayıdır */
 interface Grup {
@@ -129,6 +134,7 @@ interface Grup {
   parcalar: Parca[];
   yumusak: boolean;
   kapali: boolean;
+  ek: string;
 }
 
 /**
@@ -136,14 +142,14 @@ interface Grup {
  * sayı değildir. Sonraki okumalar (gün, süre, tekrar) bu yazımla çalışır
  */
 function sayilariYaz(ham: string): string {
-  const metin = ham.replace(/[{}~]/g, " ");
+  const metin = ham.replace(/[{}~»«]/g, " ");
   let cikti = "";
   let yer = 0;
   let grup: Grup | null = null;
   const bitir = () => {
     if (!grup) return;
     const sayilar = topla(grup.parcalar).map((n) => `{${grup!.yumusak ? "~" : ""}${Math.round(n * 1000) / 1000}}`);
-    cikti += `${metin.slice(yer, grup.bas)}${sayilar.join(" ")} `;
+    cikti += `${metin.slice(yer, grup.bas)}${sayilar.join(" ")}${durumEki(grup.ek)} `;
     yer = grup.son;
     grup = null;
   };
@@ -157,10 +163,12 @@ function sayilariYaz(ham: string): string {
     const carpan = m[2] && Object.hasOwn(CARPAN, m[2]) ? CARPAN[m[2]] : null;
     // "ayın 20'lerinde": yaklaşık sayı okunmaz
     const parcalar: Parca[] = soz ? soz.parcalar : [{ rakam: /^l[ae]r/.test(m[2] ?? "") ? Number.NaN : rakamdan(m[1]) }, ...(carpan ? [{ carpan }] : [])];
-    if (grup && (grup.kapali || /\S/.test(metin.slice(grup.son, m.index)))) bitir();
-    const kapali = soz ? soz.ekli || !!m[4] : !!m[2] && !carpan;
+    // İngilizce "on 5 march": rakamın önündeki "on" ayrı durur; sayıysa ("on 5 martta") karşılığı bulunmaz, söz yine sorulur
+    if (grup && (grup.kapali || /\S/.test(metin.slice(grup.son, m.index)) || (!soz && metin.slice(grup.bas, grup.son) === "on"))) bitir();
+    const ek = soz ? soz.ek || (m[4] ?? "") : carpan ? "" : (m[2] ?? "");
+    const kapali = ek !== "";
     const onceki = grup as Grup | null;
-    grup = onceki ? { ...onceki, son, parcalar: [...onceki.parcalar, ...parcalar], yumusak: false, kapali } : { bas: m.index, son, parcalar, yumusak: soz?.yumusak === true, kapali };
+    grup = onceki ? { ...onceki, son, parcalar: [...onceki.parcalar, ...parcalar], yumusak: false, kapali, ek } : { bas: m.index, son, parcalar, yumusak: soz?.yumusak === true, kapali, ek };
   }
   bitir();
   return cikti + metin.slice(yer);
@@ -176,7 +184,8 @@ const GUNLER = ["pazartesi", "sali", "carsamba", "persembe", "cuma(?!rtesi)", "c
 const GUNLER_EN = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
 /**
- * `ayrilma`: "15 ocaktan"; eski gündür, yazılacak gün olamaz. `yonelme`: "15 ocağa"; yeni gündür, kaydın şimdiki günü olamaz.
+ * `ayrilma`: "15 ocaktan"; eski gündür, yazılacak gün olamaz. `yonelme`: "15 ocağa", "cumaya"; yeni gündür, kaydın şimdiki günü
+ * olamaz: süreyle birlikte söylenirse ("cumaya bir hafta ertele") çelişir.
  * `sureli`: "iki hafta sonra"; vadeden mi bugünden mi sayıldığı belli değil
  */
 type GunSozu = { uyar: (gun: string) => boolean; haftaGunu?: number; ayrilma?: boolean; yonelme?: boolean; sureli?: boolean };
@@ -195,6 +204,10 @@ const ayIleri = (gun: string, n: number) => {
   return isCalendarDate(g) ? g : ayinSonu(ay);
 };
 const YOK: GunSozu = { uyar: () => false };
+const AYRILMA = new RegExp(`(?:[dt][ae]n|${AYRILAN})$`);
+/** "15 ocağa", "ayın 19'una", "cumaya", "cuma gününe", "ay sonuna", "yarına"; "marta" da yönelmedir, "martta" değil */
+// dil-sabit: söz tanıma
+const YONELME = new RegExp(`${YONELEN}$|^\\{.*(?:mart|[^dt])[ae]$|(?:^|\\s)(?:(?:pazartesi|sali|carsamba|persembe|cuma|cumartesi)y[ae]|pazara|yarin[ae])$|(?:son|bas|gun)[iu]n[ae]$`);
 
 /** Metindeki gün sözleri; okunanlar metinden çıkar. Gün belli değilse ("gelecek ay") hiçbir güne uymayan söz döner */
 function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: GunSozu[]; kalan: string } {
@@ -205,8 +218,7 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
       const g = f(a as unknown as RegExpExecArray);
       if (!g) return a[0] as string;
       const ham = (a[0] as string).trim();
-      // Rakamla söylenen günün ekleri: "15 ocaktan", "15 ocağa" ("marta" da yönelmedir, "martta" değil)
-      gunler.push({ ...g, ayrilma: /[dt][ae]n$/.test(ham), yonelme: ham.startsWith("{") && /(?:mart|[^dt])[ae]$/.test(ham) });
+      gunler.push({ ...g, ayrilma: AYRILMA.test(ham), yonelme: YONELME.test(ham) });
       return " | ";
     });
   };
@@ -229,21 +241,22 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
   const E = SAYI.replace("~?", "");
   const ON_EN = String.raw`(?:\{~10\}\s+)?`;
   const YIL = String.raw`(?:\s*,?\s*\{(20\d\d)\})?`;
+  const EKI = `${DURUM_EKI}?`;
 
   // "15 ocak 2027", "15 ocakta"; İngilizce "january 15", "15 january"
   AYLAR.forEach((ad, i) =>
-    oku(new RegExp(`${N}\\s*${ad}(?!\\p{L}{6})\\p{L}*${YIL}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2]), m[3]) : YOK)),
+    oku(new RegExp(`${N}\\s*${ad}(?!\\p{L}{6})\\p{L}*${YIL}${EKI}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2]), m[3]) : YOK)),
   );
   // "ocağın 15'inde"
-  AYLAR.forEach((ad, i) => oku(new RegExp(`\\b${ad}[iu]n\\s+${N}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2])) : YOK)));
+  AYLAR.forEach((ad, i) => oku(new RegExp(`\\b${ad}[iu]n\\s+${N}${EKI}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2])) : YOK)));
   AYLAR_EN.forEach((ad, i) => {
     oku(new RegExp(`${ON_EN}(?:\\bthe\\s+)?${E}\\s*(?:of\\s+)?${ad}\\b${YIL}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2]), m[3]) : YOK));
     oku(new RegExp(`${ON_EN}\\b${ad}\\s+(?:the\\s+)?${E}${YIL}`, "gu"), (m) => (gunMu(m[2]) ? ayGun(i + 1, tamSayi(m[2]), m[3]) : YOK));
   });
   // dil-sabit: söz tanıma
-  const GELECEK_AY = "(?:gelecek|onumuzdeki|obur|sonraki|haftaya)\\s+ay";
+  const GELECEK_AY = "(?:gelecek|onumuzdeki|haftaya)\\s+ay";
   // dil-sabit: söz tanıma
-  oku(new RegExp(`\\b${GELECEK_AY}in\\s+(?:son(?:u\\p{L}*|\\s+gun\\p{L}*)|${N})|\\b${GELECEK_AY}\\s+sonu\\p{L}*`, "gu"), (m) => {
+  oku(new RegExp(`\\b${GELECEK_AY}in\\s+(?:son(?:u\\p{L}*|\\s+gun\\p{L}*)|${N}${EKI})|\\b${GELECEK_AY}\\s+sonu\\p{L}*`, "gu"), (m) => {
     if (!m[2]) return tam(ayinSonu(ayEkle(ay, 1)));
     return gunMu(m[2]) ? { uyar: (x) => x.slice(0, 7) === ayEkle(ay, 1) && Number(x.slice(8)) === tamSayi(m[2]) } : YOK;
   });
@@ -253,7 +266,7 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
   oku(/\b(?:bu\s+)?yil(?:in)?\s+son(?:u\p{L}*|\s+gun\p{L}*)|\bend\s+of\s+(?:the|this)\s+year\b/gu, () => tam(`${bugun.slice(0, 4)}-12-31`));
   // dil-sabit: söz tanıma
   oku(/\bay(?:in)?\s+(?:bas(?:i|inda|ina)|ilk\s+gun\p{L}*)(?!\p{L})/gu, () => (bugun.endsWith("-01") ? YOK : tam(`${ayEkle(ay, 1)}-01`)));
-  oku(new RegExp(`\\b(bu\\s+)?ayin\\s+${N}`, "gu"), (m) => (gunMu(m[3]) ? ayinGunu(tamSayi(m[3]), !!m[1]) : YOK));
+  oku(new RegExp(`\\b(bu\\s+)?ayin\\s+${N}${EKI}`, "gu"), (m) => (gunMu(m[3]) ? ayinGunu(tamSayi(m[3]), !!m[1]) : YOK));
   oku(new RegExp(`${ON_EN}\\bthe\\s+${E}(?:\\s+of\\s+(next|this|the|every|each)\\s+month)?|${E}\\s+of\\s+(next|this|the|every|each)\\s+month`, "gu"), (m) => {
     const g = tamSayi(m[2] ?? m[5]);
     if (!gunMu(String(g))) return YOK;
@@ -267,6 +280,9 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
   oku(new RegExp(`${N}\\s*${BIRIM}\\s+(?:sonra\\p{L}*|later|from\\s+now)|\\bin\\s+(?:a\\s+)?(?:${N}\\s*)?(days?|weeks?|months?)\\b`, "gu"), (m) => ({ ...ileri(m[2] ? Number(m[2]) : m[5] ? Number(m[5]) : 1, m[3] ?? m[6]), sureli: true }));
   // dil-sabit: söz tanıma
   oku(/\b(?:obur\s+gun|yarindan\s+sonra\p{L}*|day\s+after\s+tomorrow)\b/gu, () => goreli(addDays(bugun, 2)));
+  // "öbür hafta", "öteki ayın 15'i", "sonraki cuma": gelecek olan mı, ondan sonraki mi belli değil
+  // dil-sabit: söz tanıma
+  oku(/\b(?:obur|oteki|sonraki|ertesi)\b(?:\s+(?:gun|hafta|ay|yil)\p{L}*)?/gu, () => YOK);
   // dil-sabit: söz tanıma
   oku(/\bhaftaya\s+bugun\b/gu, () => ({ ...goreli(addDays(bugun, 7)), sureli: true }));
   // dil-sabit: söz tanıma
@@ -299,7 +315,7 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
   // dil-sabit: söz tanıma
   oku(/\bhaftaya\b/gu, () => YOK);
   // dil-sabit: söz tanıma
-  oku(/\b(?:(?:gelecek|onumuzdeki|obur|sonraki)\s+(?:ay|hafta|yil)|next\s+(?:week|month|year)|ertesi\s+gun)\p{L}*/gu, () => YOK);
+  oku(/\b(?:(?:gelecek|onumuzdeki)\s+(?:ay|hafta|yil)|next\s+(?:week|month|year))\p{L}*/gu, () => YOK);
   return { gunler, kalan };
 }
 
@@ -444,10 +460,16 @@ function sureOku(metin: string): { sureler: string[]; takvimli: boolean; kalan: 
   // dil-sabit: söz tanıma
   const yonu = (x = "") => (/^(?:sonraya|ileri|ileriye|later)$/.test(x) ? "ILERI" : x === "daha" ? "" : x && "SONRA");
   const kalan = metin
+    // "bir haftaya ertele": bugünden bir hafta sonra mı, kaydın gününden mi belli değil
+    // dil-sabit: söz tanıma
+    .replace(new RegExp(`(?:${SAYI}|\\bbi)\\s*(?:haftaya|aya)(?!\\p{L})`, "gu"), () => {
+      sureler.push("?");
+      return " ";
+    })
     // dil-sabit: söz tanıma
     .replace(new RegExp(`(?:${SAYI}|\\bbi)\\s*(gun|hafta|ay|days?|weeks?|months?)(?:l[iu]k|l[iu]g[iu]na)?(?:\\s+(sonra\\p{L}*|daha|ileri\\p{L}*|later))?(?!\\p{L})`, "gu"), (_, __, n: string | undefined, b: string, y?: string) => ekle(Number(n ?? 1), b, yonu(y)))
     // dil-sabit: söz tanıma
-    .replace(/\b(?:(?:gelecek|onumuzdeki|obur|sonraki)\s+)?(haftaya|aya)\b|\b(?:gelecek|onumuzdeki|sonraki)\s+(hafta|ay)\b|\b(a|next|another)\s+(week|month)(?:\s+(later))?\b/gu, (_, a?: string, b?: string, on?: string, c?: string, y?: string) => {
+    .replace(/\b(?:(?:gelecek|onumuzdeki)\s+)?(haftaya|aya)\b|\b(?:gelecek|onumuzdeki)\s+(hafta|ay)\b|\b(a|next|another)\s+(week|month)(?:\s+(later))?\b/gu, (_, a?: string, b?: string, on?: string, c?: string, y?: string) => {
       takvimli ||= !!(a ?? b) || on === "next";
       return ekle(1, a ?? b ?? c!, a ? "ILERI" : b ? "SONRA" : on === "next" ? "NEXT" : yonu(y));
     });
@@ -524,7 +546,7 @@ export function degerleriOku(soz: string, k: KartDegerleri, b: DegerBaglami): st
   // "öne" şapkasız yazılınca İngilizce "one" olur: "bir hafta öne al"daki söz "bir" sayılmaz
   const one = /\bone\b/.test(soz);
   // dil-sabit: söz tanıma
-  return g.kalan.replace(new RegExp(SAYI, "g"), (ham, yumusak: string, n: string) => (bilinen.some((y) => esit(Number(n), y)) ? " SAYI " : yumusak && n === "1" && !one ? " bir " : ham));
+  return g.kalan.replace(new RegExp(DURUM_EKI, "g"), "").replace(new RegExp(SAYI, "g"), (ham, yumusak: string, n: string) => (bilinen.some((y) => esit(Number(n), y)) ? " SAYI " : yumusak && n === "1" && !one ? " bir " : ham));
 }
 
 export const degerleriSoyledi = (soz: string, k: KartDegerleri, b: DegerBaglami): boolean => degerleriOku(soz, k, b) !== null;
