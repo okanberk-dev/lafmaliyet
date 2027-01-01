@@ -23,6 +23,7 @@ import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { ASSISTANT_LIMITS, assistantRequest, encodeEvent, type AssistantEvent } from "@/lib/assistant/protocol";
 
+import { gecmisKapsamda } from "../arac-kapisi";
 import type { AiErrorCode } from "../run";
 import { ASSISTANT_DEEP, assistantErrorText, runAssistant, type AssistantClient, type AssistantOutcome, type AssistantTiming } from "./loop";
 import type { OpToolContext } from "./op-tools";
@@ -236,7 +237,9 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       let outcome: AssistantOutcome | null = null;
       // İşlem araçlarının bağlamı: soran (yönetici ya da müdür), kartı ve seçenekli soruyu akışa koyan işlevler, bu yanıtın kart sayacı
       // (yanıtta en çok bir kart), konuşma (netleştirme kullanıcının sözüne bakar; hiçbir yere yazılmaz)
-      const { history, message, gecmisTemiz, takip } = parsed.data;
+      const { message, gecmisTemiz, takip } = parsed.data;
+      // Şubelerle sınırlı yöneticide başka kapsamda yazılmış geçmiş düşer
+      const history = gecmisKapsamda(parsed.data.kapsam) ? parsed.data.history : [];
       // Dış metin (dis-metin.ts): fiş, işareti olmayan geçmiş ve yapıştırılmış olabilecek uzun ileti baştan sayılır
       const disMetin = {
         okundu: attachment !== "" || ((history.length > 0 || ses !== undefined) && !gecmisTemiz) || ![message, ...history.filter((t) => t.role === "user").map((t) => t.text)].every(kisaSoz),

@@ -427,6 +427,9 @@ sorusundan önce uygulanır.
   sorulur (`src/server/ai/arac-kapisi.ts`). Kapının çıktısı ona bir çalışanın ücretini ve onu veren toplamı (gider, kâr)
   taşımaz (`src/lib/assistant/sinirli-cikti.ts`); tabloda kararı olmayan araç kapalıdır. İstemi ve araç tanımları ayrıdır ve
   hiçbir şubenin adını taşımaz (`src/server/ai/assistant/sinirli-istem.ts`); kendi şubeleri yalnız değişken bağlamdadır.
+  Cihazdaki sohbetin anahtarı kapsamının imzasını taşır (`kapsamImzasi`) ve imza her soruyla gider: kapsamı değişince eski
+  sohbet gelmez, başka kapsamda yazılmış ya da imzasız geçmiş modele verilmez (`gecmisKapsamda`). Sesli asistan ve kalıcı
+  izinler ona ayrıca kapalıdır.
 - Merkezi şube koşulları verilen kapsamı kişinin şubeleriyle kesiştirir. "Tümü" bir **küme belirteci**dir, `hepsi` değil:
   karşılaştırma `tumuMu`, `kapsamIcerir` ve `kumeIdleri` ile yapılır, `=== ALL_BRANCHES` ile değil.
 - Sorguda şubesiyle süzülmeyen satır (Onaylar'ın bekleyen kasa istekleri, AsilPOS'un gün sonları) okunur okunmaz `satirGorunur` ile

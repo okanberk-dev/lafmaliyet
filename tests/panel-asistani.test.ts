@@ -975,7 +975,7 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   // Düğme sunucuda yöneticiye ve müdüre (AS1-6: müdürde fiş ve sesli sekme yok); panel düzeninde bir kez, Suspense içinde
   const gate = readFileSync(join(ROOT, "src/components/panel/assistant/assistant-gate.tsx"), "utf8");
   assert.match(gate, /if \(!user \|\| \(user\.role !== "admin" && user\.role !== "manager"\)\) return null;/);
-  assert.match(gate, /if \(user\.role === "manager"\)\s*return \(\s*<DilKoku>\s*<PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} rol="manager" dugmeAdi=\{dugmeAdi\} \/>\s*<\/DilKoku>\s*\);/);
+  assert.match(gate, /if \(user\.role === "manager"\)\s*return \(\s*<DilKoku>\s*<PanelAssistant key=\{kapsam\} userId=\{user\.id\} kapsam=\{kapsam\} branch=\{scope\} para=\{birim\} rol="manager" dugmeAdi=\{dugmeAdi\} \/>\s*<\/DilKoku>\s*\);/);
   // Düğmenin adı kabuğun dilinde, telefondaki sekmeyle aynı metin (docs/DIL.md)
   assert.match(gate, /const dugmeAdi = kabukMetin\(await istekDili\(\)\)\.asistan;/);
   assert.deepEqual([kabukMetin("tr").asistan, kabukMetin("en").asistan], ["Panel asistanı", "Panel assistant"]);

@@ -3,7 +3,8 @@
  *
  * - Son 10 sohbet bu cihazın tarayıcısında (localStorage), KULLANICIYA ÖZEL anahtarla (`lafm.asistan.gecmis.v1.<id>`):
  *   aynı cihazda başka bir yönetici kendi listesini görür. Sunucuya gitmez, başka cihaza geçmez; çıkışta silinir
- *   (sidebar.tsx › forgetAssistantHistory).
+ *   (profile-menu.tsx › forgetAssistantData). Şubelerle sınırlı yöneticide anahtarın sonunda kapsamının imzası da var
+ *   (gecmisSahibi): kapsamı değişince eski sohbet gelmez, rakamı modele gitmez.
  * - Yalnız GÖRÜNEN metin saklanır: soru, yanıtın metni (takip önerileri yok), yanıtın altındaki kısa not. Onay
  *   kartlarının yalnız ÖZETİ: başlığı ve durumu ("[Onay kartı: Latte M fiyatı 90,00 ₺ olacak — yapıldı]"; başlığı kart
  *   yazar, yeni değeri ya da kişinin adını içerebilir). Kartın kimliği, satırları (eski → yeni), uyarıları ve notu
@@ -22,7 +23,16 @@ export const HISTORY_MAX = 10;
 export const HISTORY_MESSAGES = 40;
 export const TITLE_MAX = 60;
 
-export const historyKey = (userId: number) => `lafm.asistan.gecmis.v1.${userId}`;
+/**
+ * Cihazdaki sohbetin sahibi: kişi, şubelerle sınırlı yöneticide kişi ve kapsamının imzası (kapsamImzasi). Bütün şubeleri gören
+ * yöneticide ve müdürde yalnız kişinin kimliği: anahtarları değişmez
+ */
+export type GecmisSahibi = number | `${number}.k.${string}`;
+export const gecmisSahibi = (userId: number, kapsam?: string): GecmisSahibi => (kapsam ? `${userId}.k.${kapsam}` : userId);
+
+export const historyKey = (sahip: GecmisSahibi) => `lafm.asistan.gecmis.v1.${sahip}`;
+/** Etkin sohbet (sekmenin deposu); geçmişteki kimliği `.id` ekiyle */
+export const sohbetAnahtari = (sahip: GecmisSahibi) => `lafm.asistan.v1.${sahip}`;
 
 /** Saklanan mesaj: yalnız görünen metin ve kısa not */
 export interface StoredMessage {
@@ -45,6 +55,9 @@ export interface KeyValueStore {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+  /** Anahtarların sayımı (Storage'da var): çıkışta kişinin her kapsamdaki sohbeti bulunur */
+  readonly length?: number;
+  key?(index: number): string | null;
 }
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
@@ -123,7 +136,7 @@ export function parseConversations(raw: string | null, dil: Dil = "tr"): Convers
   return out;
 }
 
-export function loadHistory(store: KeyValueStore | null | undefined, userId: number, dil: Dil = "tr"): Conversation[] {
+export function loadHistory(store: KeyValueStore | null | undefined, userId: GecmisSahibi, dil: Dil = "tr"): Conversation[] {
   try {
     return store ? parseConversations(store.getItem(historyKey(userId)), dil) : [];
   } catch {
@@ -131,7 +144,7 @@ export function loadHistory(store: KeyValueStore | null | undefined, userId: num
   }
 }
 
-export function saveHistory(store: KeyValueStore | null | undefined, userId: number, list: readonly Conversation[]): void {
+export function saveHistory(store: KeyValueStore | null | undefined, userId: GecmisSahibi, list: readonly Conversation[]): void {
   try {
     if (!store) return;
     if (list.length) store.setItem(historyKey(userId), JSON.stringify(list.slice(0, HISTORY_MAX)));
@@ -146,13 +159,17 @@ export function newConversationId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** Çıkışta: bu kullanıcının cihazdaki asistan verisi (geçmiş listesi, etkin sohbet) silinir */
+/** Çıkışta: bu kullanıcının cihazdaki asistan verisi (geçmiş listesi, etkin sohbet; her kapsamdaki) silinir */
 export function forgetAssistantData(userId: number, stores: readonly (KeyValueStore | null | undefined)[]): void {
   for (const store of stores) {
     try {
       store?.removeItem(historyKey(userId));
-      store?.removeItem(`lafm.asistan.v1.${userId}`);
-      store?.removeItem(`lafm.asistan.v1.${userId}.id`);
+      store?.removeItem(sohbetAnahtari(userId));
+      store?.removeItem(`${sohbetAnahtari(userId)}.id`);
+      // Kapsamlı anahtarlar: önce hepsi okunur (silerken sıra kayar)
+      const kapsamli = [historyKey(`${userId}.k.`), sohbetAnahtari(`${userId}.k.`)];
+      const anahtarlar = Array.from({ length: store?.length ?? 0 }, (_, i) => store?.key?.(i) ?? "");
+      for (const a of anahtarlar) if (kapsamli.some((bas) => a.startsWith(bas))) store?.removeItem(a);
     } catch {
       // Depo kapalı: yapacak bir şey yok
     }

@@ -17,7 +17,7 @@ import { sinirMetin } from "@/lib/assistant/sinir-metin";
 import { acikAdresler, sinirliCikti } from "@/lib/assistant/sinirli-cikti";
 import type { Dil } from "@/lib/dil";
 import { IsletmeGeneliRet, SubeYokHatasi, ToolInputError } from "@/lib/mcp/answers/common";
-import { KAPSAM_METINLERI } from "@/lib/yonetici-kapsami";
+import { KAPSAM_METINLERI, kapsamImzasi } from "@/lib/yonetici-kapsami";
 
 import { istekTutucusu } from "../auth/istek-tutucusu";
 import { kapsamliKisiOf } from "../kapsam-kosulu";
@@ -50,6 +50,16 @@ export function aracReddi(arac: KapsamliArac | null, ctx: KapiBaglami): string |
   const kisi = kapsamliKisiOf();
   if (!kisi || (arac && aracAcik(arac, kisi))) return null;
   return arac?.kapsam === "isletme" ? m.isletme : m.kapali;
+}
+
+/**
+ * Tarayıcının gönderdiği geçmiş bu kişinin bugünkü kapsamında mı yazıldı (`imza`: kapsamImzasi). Kapsamı değişen kişinin eski
+ * sohbetindeki rakam modele gitmez; imzasız geçmiş sınırlı yöneticide de, kişi bilinmiyorken de düşer
+ */
+export function gecmisKapsamda(imza: string | undefined): boolean {
+  if (kisiBilinmiyor()) return false;
+  const kisi = kapsamliKisiOf();
+  return !kisi || imza === kapsamImzasi(kisi);
 }
 
 /** Aracı kapıdan geçirerek çalıştırır; ret ToolInputError'dır (metni soranın dilinde) */

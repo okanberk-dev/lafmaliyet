@@ -161,7 +161,7 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   assert.match(service, /const gun = \{ today: businessDate\(now\), calendarDay: todayTR\(now\), branchLabel: branch\.branches\.find\(\(b\) => b\.id === ses\?\.yalnizSube\)\?\.name \?\? branch\.label \};/);
   assert.match(service, /: contextBlock\(gun\), ses \? SES_BAGLAMI : ""\]/);
   // Kabuk ekranın şubesini asistana verir (kenar çubuğunun seçicisiyle aynı çizim)
-  assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} sesli=\{sesli\} dugmeAdi=\{dugmeAdi\} \/>/);
+  assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant key=\{kapsam\} userId=\{user\.id\} kapsam=\{kapsam\} branch=\{scope\} para=\{birim\} sesli=\{sesli\} dugmeAdi=\{dugmeAdi\} \/>/);
 });
 
 test("sayfa: bağlam satırı ekranın menüdeki adıyla; bozuk sayfa satır yazmaz, istek reddedilmez", () => {
