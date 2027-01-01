@@ -44,20 +44,20 @@ export interface OpAracTanimi {
 }
 
 // dil-sabit: ajan okur
-const SONUC = "Yanıttaki soyle cümlesini aynen söyle.";
+const SONUC = "soyle cümlesini aynen söyle.";
 // dil-sabit: ajan okur
 const SINIF_SOZU = {
-  hemen: "Kişi işi son sözünde adıyla istediyse hemen yapılır; değilse kart ekranda onay bekler.",
-  birKez: "Kart ekranda bir kez sorar; onayı sen veremezsin.",
-  ikiKez: "Riskli iş: kart ekranda iki kez sorar; onayı sen veremezsin.",
+  hemen: "Son sözde adıyla istendiyse hemen yapılır, değilse kart onay bekler.",
+  birKez: "Kart bir kez sorar; onayı sen veremezsin.",
+  ikiKez: "Riskli iş: kart iki kez sorar; onayı sen veremezsin.",
   hic: "",
 } as const;
 
-/** Açıklamanın sesle ilgisiz cümlesi (fiş fotoğrafı) düşer; yazılı asistanın rehberi yerine köprü anılır */
+/** Açıklamanın sesle ilgisiz cümlesi (fiş fotoğrafı) ve `sube` alanının da söylediği cümle düşer; yazılı asistanın rehberi yerine köprü anılır */
 const seseUyarla = (metin: string): string =>
   metin
     .split(/(?<=[.!?])\s+/)
-    .filter((c) => !c.includes("fisFotografi"))
+    .filter((c) => !c.includes("fisFotografi") && !c.startsWith("Şube zorunlu:"))
     .join(" ")
     .replaceAll("islem_rehberi", PANEL_ASISTANI_ARACI);
 

@@ -107,9 +107,13 @@ export function aracUrl(kok: string, ad: string): string {
   return `${k}${ARAC_YOLU}/${encodeURIComponent(ad)}`;
 }
 
+/** Girdinin kendi açıklaması: tek kısa söz. Aracın açıklaması buraya yinelenmez (önbellek soğukken her karakter ücretli) */
+// dil-sabit: ajan okur
+export const girdiAciklamasi = (ad: string) => `${ad} aracının girdisi`;
+
 /** Tek aracın ElevenLabs tanımı */
 export function elevenLabsAraci(arac: { name: string; description: string; inputSchema: z.ZodType }, s: TanimSecenekleri): ElevenLabsAraci {
-  const govde = elevenLabsGovdeSemasi(arac.inputSchema, `${arac.name} aracının girdisi`);
+  const govde = elevenLabsGovdeSemasi(arac.inputSchema, girdiAciklamasi(arac.name));
   return {
     type: "webhook",
     name: arac.name,

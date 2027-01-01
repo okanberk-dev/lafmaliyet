@@ -3,7 +3,7 @@ import { z } from "zod";
 import { ISTEMCI_ARAC_TANIMLARI } from "@/lib/asistan-ses/istemci-araclari";
 import { KOPRU_TANIMLARI, opAracTanimlari, PANEL_ASISTANI_ARACI } from "@/lib/asistan-ses/op-araclari";
 
-import { elevenLabsGovdeSemasi, type ElevenLabsAlan } from "./elevenlabs";
+import { elevenLabsGovdeSemasi, girdiAciklamasi, type ElevenLabsAlan } from "./elevenlabs";
 
 /*
  * Sesli asistanın istemci araçlarının ElevenLabs tanımı ("client" türü araç; docs/ASISTAN-SES.md › Ekran ve Sesle iş yapma).
@@ -44,7 +44,7 @@ function bicimi(sema: z.ZodType): string | null {
 }
 
 function tanim(t: { name: string; description: string; inputSchema: z.ZodObject }, sureSn: number): ElevenLabsIstemciAraci {
-  const govde = elevenLabsGovdeSemasi(t.inputSchema, t.description);
+  const govde = elevenLabsGovdeSemasi(t.inputSchema, girdiAciklamasi(t.name));
   for (const [ad, alan] of Object.entries(govde.properties ?? {})) {
     const bicim = alan.type === "string" && !alan.enum ? bicimi(t.inputSchema.shape[ad] as z.ZodType) : null;
     if (bicim && !alan.description.includes(bicim)) alan.description = `${alan.description} (${bicim})`;

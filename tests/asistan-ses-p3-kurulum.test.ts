@@ -26,6 +26,24 @@ describe("iş araçlarının tanımı", () => {
     assert.equal(new Set([...adlar, ...sunucu]).size, adlar.length + sunucu.length);
   });
 
+  test("tanımlar kısa: açıklama bir kez yazılır, girdide tek kısa söz; aynı cümle iki yerde durmaz", () => {
+    const hepsi = [...TANIMLAR.map((t) => ({ name: t.name, description: t.description, girdi: t.parameters })), ...kurulumTanimi("https://panel.ornek.test").araclar("x").map((t) => ({ name: t.name, description: t.description, girdi: t.api_schema.request_body_schema }))];
+    for (const t of hepsi) {
+      assert.ok(t.girdi.description.length > 0 && t.girdi.description.length <= 50, `${t.name}: ${t.girdi.description}`);
+      // Zorunlu şubeyi alanın açıklaması söyler
+      if (/Şube zorunlu/.test(t.description)) assert.fail(`${t.name}: şube sözü alanın açıklamasında`);
+    }
+    for (const ad of ["zayi_ikram_ekle", "mal_girisi_ekle", "sayim_miktari", "kasadan_cikan_ekle"]) assert.match(bul(ad).parameters.properties!.sube.description, /'Tümü' seçiliyse kullanıcıya sor/, ad);
+    const boy = JSON.stringify(hepsi).length;
+    assert.ok(boy < 44_000, `${boy} karakter: önbellek soğukken görüşmenin fiyatı bu uzunlukla artar (docs/ASISTAN-SES.md › Maliyet)`);
+  });
+
+  test("okuma aracı, aracı olan işi panele yollamaz", () => {
+    const menu = kurulumTanimi("https://panel.ornek.test").araclar("x").find((t) => t.name === "menu_durumu")!.description;
+    assert.match(menu, /Yalnız okur; Tükendi yapmak urun_tukendi_yap, satışa açmak urun_satisa_ac aracıyla\./);
+    assert.doesNotMatch(menu, /panelde Menü ekranında/);
+  });
+
   test("tarayıcı her iş aracını karşılar: ajana bağlanan araç yanıtsız kalmaz", () => {
     const o = isOturumu({ dil: "tr", simdi: () => 0 } as IsOrtami);
     assert.deepEqual(Object.keys(o.araclar).sort(), TANIMLAR.map((t) => t.name).filter((n) => !(ISTEMCI_ARAC_ADLARI as readonly string[]).includes(n)).sort());

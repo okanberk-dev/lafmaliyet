@@ -631,7 +631,7 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
   assert.deepEqual(Object.keys(SES_ACIKLAMALARI).sort(), ["ay_ozeti", "bekleyen_isler", "gun_sonu", "menu_durumu", "vardiya"]);
   // Bu kanalda olmayan yazma araçları ElevenLabs açıklamasında anılmaz (ajan ölü aracı istemesin); bütün açıklamalarda
   for (const t of tanimlar) assert.doesNotMatch(t.description, new RegExp(`\\b(${ASLA_VERILMEYEN.join("|")})\\b`), t.name);
-  assert.match(aciklama("menu_durumu"), /yalnız okur/);
+  assert.match(aciklama("menu_durumu"), /[Yy]alnız okur/);
   assert.match(aciklama("vardiya"), /yalnız okur/);
   assert.match(aciklama("vardiya"), /Ücret ve notlar bu kanalda yok/);
   for (const [ad, metin] of Object.entries(SES_ACIKLAMALARI)) {
