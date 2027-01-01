@@ -1038,12 +1038,11 @@ const branchView: OpVerifier<{ scope: string }, unknown> = async (args, _before,
 
 /** Okunan ayların kaydı yeni mi. Okunamayan ay fark değildir, sonuç iletisi söyler; hangisi okundu bilinmiyorsa (plan adımı) en az biri yeni olmalı */
 const siteSales: OpVerifier<{ aylar: string[] }, { okuma: Record<string, string | null> }> = async (args, before, ctx) => {
-  const { m, monthLabel } = yazi(ctx.dil);
+  const { same, monthLabel } = yazi(ctx.dil);
   const simdi = await sonOkumalar(args.aylar);
-  const eski = args.aylar.filter((ay) => simdi[ay] === null || simdi[ay] === before.okuma[ay]);
-  const { okunan } = (ctx.undo ?? {}) as { okunan?: string[] };
-  const fark = okunan ? eski.filter((ay) => okunan.includes(ay)) : eski.length === args.aylar.length ? eski : [];
-  return fark.map((ay) => m.farkli(`${monthLabel(ay)} · ${gorunumKartMetin(ctx.dil ?? "tr").site.okunma}`));
+  const yeni = (ay: string) => simdi[ay] !== null && simdi[ay] !== before.okuma[ay];
+  const { okunan = args.aylar.some(yeni) ? [] : args.aylar } = (ctx.undo ?? {}) as { okunan?: string[] };
+  return okunan.flatMap((ay) => same(`${monthLabel(ay)} · ${gorunumKartMetin(ctx.dil ?? "tr").site.okunma}`, yeni(ay)));
 };
 
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {

@@ -357,5 +357,5 @@ test("istek: geçmişin temiz işareti isteğe bağlı, yalnız true", () => {
 test("sınıf anahtarları işlem adlarıdır", () => {
   for (const n of Object.keys(SORMA_SINIFI)) assert.ok(isOpName(n), n);
   const hemen: OpName[] = OP_NAMES.filter((n) => SORMA_SINIFI[n] === "hemen");
-  assert.equal(hemen.length, 15);
+  assert.equal(hemen.length, 16);
 });

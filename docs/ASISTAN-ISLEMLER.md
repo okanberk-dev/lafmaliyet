@@ -10,9 +10,9 @@ Geri al'la: vardiya (AS1-2, § 1.7) ve aynı istekteki birden çok işlemi sıra
 
 Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem kodda yeniden okundu, şüpheli olanlar
 "rehber"e indirildi (nedenleri § 3'te). § 2'deki her satırın durumu yazılı: **var** (asistanda çalışıyor) ya da
-**henüz yok** (katalogda risksiz sayıldı ama uyarlayıcısı yazılmadı; asistan bunlarda şimdilik yol gösterir).
+**yapılmayacak** (nedeni satırında ve MANTIKSIZLAR.md'de; asistan bunlarda yol gösterir). Yazılmayı bekleyen kart yok.
 
-Şu an çalışan 79 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
+Şu an çalışan 81 işlem kartı (ve bunlardan en çok 8'ini tek kartta sıralayan çok adımlı plan aracı `cok_adimli_plan`, § 1.17): `urun_tukendi_yap`, `urun_satisa_ac`, `parasut_urun_bagla`, `hatirlatici_ekle`,
 `hatirlatici_odendi`, `fatura_odendi`, `tedarikci_odemesi_ekle`, `hammadde_fiyati_degistir`, `urun_fiyati_degistir`, `kasadan_cikan_ekle`,
 `harcama_ekle`, `zayi_ikram_ekle`, `mal_girisi_ekle`, `vardiya_hucre_yaz`, `vardiya_hafta_yaz`, `vardiya_hafta_kopyala`, `vardiya_gun_bosalt`,
 `personel_ise_giris`, `personel_bitis_ayi`, `personel_ucret_degistir`, `recete_degisikligi_oner` (§ 1.18), `sayim_miktari`, `aylik_ayar_degistir` (§ 1.19),
@@ -25,7 +25,7 @@ Katman kararları 273 eylemin taramasına dayanıyor; "uygula" denen her eylem k
 `sabit_gider_bitir`, `yatirim_kaydi`, `kasa_epostasini_yeniden_gonder` (§ 2.6), `kritik_stok_esigi`, `faturanin_geldigi_sube`,
 `alim_yok_isaretle`, `bulgu_yaz`, `bulgu_cozuldu` (§ 2.7), `kontrol_maddesi_yanitla`, `kontrol_listesi_ac`, `kontrol_listesi_duzenle`,
 `kontrol_listesi_etkinlik`, `kontrol_maddesi_kaydet`, `kontrol_maddesi_tasi`, `kontrol_maddesi_geri_ekle`, `karaoke_sayaci_baslat`, `karaoke_uzat`,
-`karaoke_bitir`, `hatirlaticim_kaydet`, `hatirlaticim_tamamla`, `hatirlaticim_ertele` (§ 2.8). Kırk yedisi modelin araç listesinde on dört gruplu araçtadır: `hatirlatici_islemi`,
+`karaoke_bitir`, `hatirlaticim_kaydet`, `hatirlaticim_tamamla`, `hatirlaticim_ertele` (§ 2.8), `sube_gorunumu`, `site_satislarini_yenile` (§ 2.9). Kırk yedisi modelin araç listesinde on dört gruplu araçtadır: `hatirlatici_islemi`,
 `fatura_islemi`, `kasa_satiri_islemi`, `faturasiz_alim_islemi`, `urun_islemi`, `hammadde_islemi`, `fiyat_onerisi_islemi`, `nakit_plani_islemi`,
 `ay_islemi`, `giderler_islemi`, `bulgu_islemi`, `kontrol_listesi_islemi`, `karaoke_islemi`, `hatirlaticim_islemi` (§ 1.22). Bunlara ek olarak salt okunur `islem_rehberi` (§ 3 ve § 4),
 AsilPOS ile operasyonun 8 okuma aracı (§ 5.2): `gun_sonu`, `gunluk_satislar`, `asilpos_durumu`, `menu_durumu`, `vardiya`,
@@ -51,6 +51,7 @@ Doğrulanan dayanaklar:
 | Nakit planı, ay kaydı, sabit gider, yatırım ve kasa e-postası kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.6, salt okur) | `src/server/assistant-ops/gider-okuma.ts`, `gider-onizleme.ts`, `src/lib/assistant/gider-kart-metin.ts` |
 | Kritik eşik, faturanın şubesi, alım yok ve bulgu kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.7, salt okur; faturanınki `preview.ts`'te) | `src/server/assistant-ops/stok-okuma.ts`, `stok-onizleme.ts`, `src/lib/assistant/stok-kart-metin.ts` |
 | Kontrol listesi, karaoke ve kişisel hatırlatıcı kartlarının okuyucuları, önizlemesi ve metinleri (§ 2.8, salt okur) | `src/server/assistant-ops/gunluk-okuma.ts`, `gunluk-onizleme.ts`, `src/lib/assistant/gunluk-kart-metin.ts` |
+| Şube görünümü ve site satışları kartlarının önizlemesi ve metinleri (§ 2.9, salt okur); görünümün sözdeki adı ve hâli (saf) | `src/server/assistant-ops/gorunum-onizleme.ts`, `src/lib/assistant/gorunum-kart-metin.ts`; `gorunum.ts` |
 | Önizlemelerin ortak yardımcıları (metin, tarih, para, şube, kapalı ay, hammadde bulma) | `src/server/assistant-ops/onizleme-ortak.ts` |
 | Sabit gider kaydının karşılaştırılan biçimi (§ 2.6, saf) | `src/lib/sabit-gider-kaydi.ts` |
 | İşlem sözleşmesinin üst bilgisi (risk, kapsam, roller, eylem, geri alma, para etkisi) ve para etkisinin yazımı (§ 1.14) | `src/lib/assistant/op-contract.ts` |
@@ -132,13 +133,13 @@ Sahibin sözü (31 Aralık 2026): "bir şey diyince çalışsın işlemi yapsın
 `sorma-sinifi.ts › SORMA_SINIFI` tablosundadır, gerekçesi satırında; sınıfı yazılmayan iş derlemeyi düşürür, tabloda olmayan ad
 iki kez sorulur. Kural: para, fiyat, borç, stok miktarı, personel ve toplu iş iki kez sorulur, kartla geri alınmıyorsa da. Para
 yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez sorulur. Kapanmış aya yazan kart sınıfı ne olursa olsun
-iki kez sorulur ve kartın ilk uyarısı bunu söyler (`kapaliAy`; bugün `alim_yok_isaretle` ile `zayi_ikram_ekle`, müdürde de: öteki işler
+iki kez sorulur ve kartın ilk uyarısı bunu söyler (`kapaliAy`; bugün `alim_yok_isaretle`, `site_satislarini_yenile` ile `zayi_ikram_ekle`, müdürde de: öteki işler
 kapalı aya ya kart açmaz ya da zaten iki kez sorulur). Ay kart açıkken kapanırsa kart bayattır, yeniden istenir (`ayKapandi`).
 
 | Sınıf | Ne olur | İşler |
 |---|---|---|
-| `hemen` | Söyleyince yapılır; kartta "Yapıldı" ve Geri al | `urun_tukendi_yap`, `urun_satisa_ac`, `hatirlatici_ekle`, `hatirlatici_ertele`, `sabit_giderden_hatirlatici`, `recete_degisikligi_oner`, `fatura_vadesi_ertele`, `fatura_vadesi_ayarla`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `hammadde_tahmini`, `hammadde_bilgisi_duzenle`, `nakit_tahmin_kalemi`, `kontrol_maddesi_yanitla`, `hatirlaticim_kaydet` |
-| `birKez` | Onayla | `fatura_kontrol_edildi`, `aday_fatura_ayri_alim`, `kasa_satiri_ayri_tut`, `zam_uyarisini_kapat`, `parasut_hammadde_degil`, `fatura_okut`, `hatirlatici_duzenle`, `hatirlatici_kapat`, `hammadde_aktiflik`, `fiyat_onerisini_reddet`, `zayi_ikram_ekle`, `faturasiz_alim_bekle`, `kasa_epostasini_yeniden_gonder`, `urun_ac`, `hammadde_ac`, `ay_notu`, `bulgu_yaz`, `bulgu_cozuldu`, `kritik_stok_esigi`, `alim_yok_isaretle`, `kontrol_listesi_ac`, `kontrol_listesi_duzenle`, `kontrol_listesi_etkinlik`, `kontrol_maddesi_kaydet`, `kontrol_maddesi_tasi`, `kontrol_maddesi_geri_ekle`, `karaoke_sayaci_baslat`, `karaoke_bitir`, `hatirlaticim_tamamla`, `hatirlaticim_ertele`; koşulu tutmayan `hemen` işler |
+| `hemen` | Söyleyince yapılır; kartta "Yapıldı" ve Geri al | `urun_tukendi_yap`, `urun_satisa_ac`, `hatirlatici_ekle`, `hatirlatici_ertele`, `sabit_giderden_hatirlatici`, `recete_degisikligi_oner`, `fatura_vadesi_ertele`, `fatura_vadesi_ayarla`, `faturasiz_alim_ertele`, `faturasiz_alim_vadesi`, `hammadde_tahmini`, `hammadde_bilgisi_duzenle`, `nakit_tahmin_kalemi`, `kontrol_maddesi_yanitla`, `hatirlaticim_kaydet`, `sube_gorunumu` |
+| `birKez` | Onayla | `fatura_kontrol_edildi`, `aday_fatura_ayri_alim`, `kasa_satiri_ayri_tut`, `zam_uyarisini_kapat`, `parasut_hammadde_degil`, `fatura_okut`, `hatirlatici_duzenle`, `hatirlatici_kapat`, `hammadde_aktiflik`, `fiyat_onerisini_reddet`, `zayi_ikram_ekle`, `faturasiz_alim_bekle`, `kasa_epostasini_yeniden_gonder`, `urun_ac`, `hammadde_ac`, `ay_notu`, `bulgu_yaz`, `bulgu_cozuldu`, `kritik_stok_esigi`, `alim_yok_isaretle`, `kontrol_listesi_ac`, `kontrol_listesi_duzenle`, `kontrol_listesi_etkinlik`, `kontrol_maddesi_kaydet`, `kontrol_maddesi_tasi`, `kontrol_maddesi_geri_ekle`, `karaoke_sayaci_baslat`, `karaoke_bitir`, `hatirlaticim_tamamla`, `hatirlaticim_ertele`, `site_satislarini_yenile`; koşulu tutmayan `hemen` işler |
 | `ikiKez` | Onayla, sonra Kesin yap | Kalan 34 iş: para, fiyat, borç, stok miktarı, personel, toplu, faturanın şubesi, karaoke uzatma (geri kısaltılamaz); adımlarından biri iki kez sorulan ya da kapanmış aya yazan plan |
 | `hic` | Kart açılmaz | Bugün yok (kart açılırken ve onayda denetlenir) |
 
@@ -153,7 +154,8 @@ kapalı aya ya kart açmaz ya da zaten iki kez sorulur). Ay kart açıkken kapan
      sözde geçmeli; işletme geneli kayıt "Tümü" seçiliyken serbesttir, tek şube seçiliyken ya da sözde şube geçince sorulur (`sube`).
      Kaydı hiçbir zaman şubeli olmayan işlerde (`SUBESIZ`: hammaddenin bilgisi ve tahmini işareti, nakit planı, faturasız alımın ve
      işletme geneli faturanın vadesi) panelde seçili şube bir şey söylemez: yalnız sözde şube adı geçince sorulur.
-     Tek şubeli işletmede kural yoktur. Kişinin kendi hatırlatıcısının şubesi olmadığı için kural ona bakmaz.
+     Tek şubeli işletmede kural yoktur. Kişinin kendi hatırlatıcısının ve panelin şube görünümünün kaydı şubeli olmadığı için kural
+     onlara bakmaz: görünümde sözde geçen şube işin kendisidir (6. koşul onu arar).
   4. **Kaydın durumu yükseltmiyor:** kendi kapatmadığı ürünü satışa açmak, hammaddenin sayım grubunu ya da dolu notunu değiştirmek,
      aynı gün aynı adla açık hatırlatıcı varken ya da geçmiş güne yenisini eklemek, türü adıyla çelişen hatırlatıcı ("KDV" adıyla maaş;
      türü model yazar, `turuTutuyor`) sorulur. Aynı kişi aynı kaydı son on dakikada aynı süreyle ertelediyse yeni erteleme sorulur:
@@ -237,6 +239,10 @@ sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şub
   gündür, kaydın şimdiki günü olamaz. İngilizce "on 5 march" okunur, "on 5 martta" sorulur.
 - **Tekrar:** "her ay", "aylık", "her gün" ve çoğul hafta günü ("cumaları", "on fridays") kartın tekrarı değilse her işte sordurur;
   ertelemede "yalnız bu ay" serbesttir.
+- **Şube görünümü:** eylem şube adının hâline göredir (`gorunum.ts › gorunumHali`): "Marina'yı göster" ya da "seç", "Marina'ya geç" ya
+  da "dön", "Marina şubesine geç", "paneli Marina'ya al". "Marina'yı geç" atlamaktır, "Marina'nın cirosunu göster" ve "Marina'da göster"
+  rakamdır: sorulur. Bütün şubelerde kişinin söylediği ad aranır ("bütün şubelere geç", "tüm şubeleri göster"); "hepsini göster" neyin
+  hepsi olduğunu söylemez.
 - **Birim:** reçete önerisinde sözdeki birim hammaddeninki olmalı (`birim`); "2 adet şeker" gramla yazılan karta uymaz.
 - **Saat** (kişisel hatırlatıcı): "10:00", "saat 10'da", "akşam 8'de". Bölümü söylenmeyen 1–9 iki türlü okunur, bugün için 10–12 de:
   sorulur. Saat söylenmediyse kart saatsiz olmalıdır.
@@ -574,6 +580,7 @@ işte ya da tek işlemin toplu hâlinde (vardiya) bugünkü araç kullanılır; 
 - **Araç:** `cok_adimli_plan` (`src/lib/assistant/op-specs.ts` `PLAN_INPUT`): `adimlar` = 2–8 adım, her adım `islem` (araç
   listesindeki işlem araçlarından biri; gruplu araç sunucuda karta çevrilir, saklanan adım kartın adını taşır) ve `girdi` (o aracın kendi şemasıyla JSON metni; araç şeması her işlemin şemasını tekrar taşımasın diye).
   Araç da hiçbir şey yazmaz: plan kartı hazırlar. Listede en sondadır (önceki araçların baytları ve önbellek değişmez).
+  `sube_gorunumu` plana girmez (`TEK_BASINA`): görünüm plan uygulanırken değişirse şubesi seçili görünümden gelen adımlar ve açık form karışırdı.
   Sesli asistan planı kendisi kuramaz, yazılı asistandan ister; kart ekrana gelir (ASISTAN-SES.md › Yazılı asistana köprü).
 - **Kart açılırken** (`planSteps`, sohbet ucu; hiçbir eylem içe aktarılmaz): her adımın rolü sözleşmeden, girdisi aracın zod
   şemasıyla, önizlemesi tek kartınkiyle (salt okur). Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) ya da kart
@@ -893,10 +900,10 @@ o alanlar ve ortak kural metni yinelenirdi. Bu yüzden kart ile araç ayrı şey
 - **Kartın bilmediği alan hatadır, yok sayılmaz:** "kapat" deyip süre de veren model isteği yanlış anlamıştır; alanların listesiyle
   döner. Eksik alan kartın kendi şemasından döner.
 - Araç ancak içindeki **her** kart role açıksa listelenir (müdürde yalnız `karaoke_islemi` ve `hatirlaticim_islemi`). Yüksek riskli, çift onaylı kart gruba girmez.
-- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 76 araç ve yaklaşık 95 KB (gruplar olmasa 109 araç;
-  T24'ten önce 53 araç ve 65 KB). Tavan § 2.6'nın dokuz kartıyla 83 000'den 88 000, § 2.7'nin beş kartıyla 89 500, § 2.8'in on üç kartıyla 95 000 bayta çıktı: § 2.7'de beşin üçü var
-  olan araçlara `is` değeri oldu, bulgular (alanları hiçbir gruba uymaz) kendi aracını aldı; § 2.8'de on üç kart dört araç. Strict kümesi (§ 6, 11. not) değişmedi.
-  Yeni kart eklenirken bu tavan bilerek yükseltilir; 96 000 baytı aşacaksa önce açıklamalar kısaltılır.
+- **Boyut** (`tests/asistan-odeme-kartlari.test.ts` denetler): yöneticinin listesi 78 araç ve yaklaşık 96 KB (gruplar olmasa 111 araç;
+  T24'ten önce 53 araç ve 65 KB). Tavan § 2.6'nın dokuz kartıyla 83 000'den 88 000, § 2.7'nin beş kartıyla 89 500, § 2.8'in on üç kartıyla 95 000, § 2.9'un iki kartıyla 96 000 bayta çıktı: § 2.7'de beşin üçü var
+  olan araçlara `is` değeri oldu, bulgular (alanları hiçbir gruba uymaz) kendi aracını aldı; § 2.8'de on üç kart dört araç; § 2.9'un iki kartı hiçbir gruba uymaz, kendi araçlarıdır. Strict kümesi (§ 6, 11. not) değişmedi.
+  Tavan artık yükseltilmez: yeni kart eklenecekse önce açıklamalar kısaltılır.
 
 ### 1.23 Değerlendirme kümesi
 Asistanın ne yapması gerektiği sabit bir kümede yazılı: `tests/helpers/asistan-senaryolar.ts` (120'den çok Türkçe soru). Her senaryoda soru,
@@ -927,8 +934,8 @@ soranın rolü, açık ekranın şubesi, modelin **kayıtlı** araç çağrılar
 
 ## 2) "Uygula" araçları
 
-Her satırda durum: **var** (çalışıyor) ya da henüz yok. "Henüz yok" olan işte asistan bugün yol gösterir
-(islem_rehberi ya da panel_rehberi); uyarlayıcı eklenince bu katalogdaki kurallarla eklenir.
+Her satırda durum: **var** (çalışıyor) ya da **yapılmayacak** (nedeniyle). Yapılmayacak işte asistan yol gösterir
+(islem_rehberi ya da panel_rehberi). Yeni kart bu katalogdaki kurallarla eklenir.
 
 Uygulanan araçlarda bu katalogdan ayrılan ayrıntılar § 6'da (ör. fatura kimlikle değil tedarikçi + numara / tarih /
 tutarla bulunur; tedarikçi ödemesinin kalem kalem tahmini henüz yok; geri al 1 saat).
@@ -1084,8 +1091,16 @@ tutarları içerir ([NAKIT-PLANI.md](NAKIT-PLANI.md) § Hatırlatıcı eşleşme
 
 | Araç | Eylem | Girdi ve sınır | K | GA | DE |
 |---|---|---|---|---|---|
-| `sube_gorunumu` (henüz yok) | branches.ts:chooseBranchScope | Yalnız kullanıcı "Marina'yı göster" gibi açıkça isterse. Asistanın kendi okumaları şubeyi parametre alır; görünümü değiştirmeye gerek yoktur. | Şube eski → yeni | Aynı eylem | Yok (çerez, `cookies().set` Server Action'da) |
-| `site_satislarini_yenile` (henüz yok) | site-sales.ts:refreshSiteSales | months[1–3] | Aylar | Gerekmez (kaynaktan yeniden okuma) | laffogato.net'ten okur |
+| `sube_gorunumu` (**var**) | branches.ts:chooseBranchScope | Yalnız kullanıcı "Marina'yı göster" gibi açıkça isterse; asistanın kendi okumaları şubeyi parametre alır, görünümü değiştirmeye gerek yoktur. Yalnız şube seçicisindeki etkin şubeler ve "Bütün şubeler"; ad belirsizse ya da söylenmediyse adaylar sorulur. Yalnız tek kartla ve ekrandan: çok adımlı plana girmez, sesle yapılmaz (görüşme tek şubeye bağlıdır). | **Şube görünümü eski → yeni** | Önceki görünümle aynı eylem, görünüm hâlâ kartın seçtiğiyse ve eski şube hâlâ açıksa | Yok: veri ve işlem geçmişi yazılmaz, yalnız kişinin kendi görünümü (çerez) değişir |
+| `site_satislarini_yenile` (**var**) | site-sales.ts:refreshSiteSales | 1–3 ay; ileri ay ve Ocak 2026'dan öncesi olmaz. Gelir-gider › Siteden yenile'nin eylemi ve sınırları. Kartı hazırlamak siteye istek göndermez. Kapanmış ay iki kez sorulur; kart açıkken kapanan ya da başka yerden yenilenen ay yeniden istenir. | **Aylar, her birinin son okunuşu → yeniden okunacak**; gelir, KDV, kâr, tüketim ve tahmini stok değişebilir, kasa cirosu değişmez | Kartla geri alınmaz: önceki okuma saklanmaz | laffogato.net'ten okur; okunan ay kayıtlının yerine yazılır, okunamayan ayın kaydı durur ve sonuç hangisi olduğunu söyler |
+
+**Çerez nerede yazılır.** Next'te çerez yalnız Server Action'da ya da Route Handler'ın yanıt başlıkları gitmeden yazılabilir; akan
+yanıtta yazılamaz (`node_modules/next/dist/docs`, `cookies`). Sohbet ucu akar ve yalnız kartı açar; işi kesinleştiren `confirmAssistantOp`
+ve `undoAssistantOp` tarayıcının çağırdığı Server Action'lardır, `hemen` kartta da. `chooseBranchScope` onların içinde çalışır: çerez o
+yanıtla gelir, `refresh()` sayfayı ve seçiciyi yeni görünümle çizdirir, öteki sekmeler seçicideki gibi haber alır.
+
+**Açık form.** Kart uygulanmadan ve geri alınmadan önce tarayıcı, şube seçicisi gibi, açık formu sorar (`BRANCH_LEAVE`; `kart-onay.ts ›
+formDurdurdu`). Kaydedilmemiş değişiklik varsa hiçbir çağrı yapılmaz: formun kendi penceresi açılır, kart bekler ve nedenini yazar.
 
 ---
 

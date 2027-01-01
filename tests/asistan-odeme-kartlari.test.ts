@@ -121,7 +121,7 @@ test("araç listesi: 78 araç, bayt tavanı; strict kümesi değişmedi; müdür
   const p = liste();
   assert.equal(p.length, 78);
   // Her soruda modele giden liste: büyütmek bilerek yapılır (docs/ASISTAN-ISLEMLER.md § 1.22)
-  assert.ok(bayt(p) <= 95_000, `${bayt(p)} bayt`);
+  assert.ok(bayt(p) <= 96_000, `${bayt(p)} bayt`);
   assert.deepEqual(
     p.filter((t) => t.strict).map((t) => t.name).sort(),
     ["ara", "asilpos_durumu", "hammadde_fiyati_degistir", "hatirlatici_odendi", "parasut_urun_bagla", "tedarikci_odemesi_ekle", "urun_satisa_ac", "urun_tukendi_yap"],

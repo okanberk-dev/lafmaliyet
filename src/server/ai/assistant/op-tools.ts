@@ -168,6 +168,9 @@ export function planTool(deps: Required<Pick<OpToolDeps, "planSteps">>): Assista
   };
 }
 
+/** Strict kümesine öncelikle girmeyen araçlar (girdisi kısa, yanlışı kartta hemen görünen) */
+const STRICT_SONRA: ReadonlySet<string> = new Set<OpName>(["parasut_hammadde_degil", "kasa_epostasini_yeniden_gonder", "sube_gorunumu", "site_satislarini_yenile"]);
+
 /** Aracın modelin gördüğü yüzü: kendi adıyla araç olan kart ya da kart grubu (op-specs.ts › OP_GRUPLARI) */
 function aracYuzu(name: OpAracAdi): { title: string; label: string; description: string; input: z.ZodType; kartlar: readonly OpName[] } {
   if (isOpGrup(name)) {
@@ -191,7 +194,7 @@ export function opTools(deps: OpToolDeps, role: OpRole = "admin"): AssistantTool
       title: a.title,
       label: a.label,
       // Şemaları kısa olduğu için hammadde fiyatı kartını strict kümesinden çıkarırlardı; o kartın girdisi daha önemli
-      strictFirst: a.name !== "parasut_hammadde_degil" && a.name !== "kasa_epostasini_yeniden_gonder",
+      strictFirst: !STRICT_SONRA.has(a.name),
       description: a.description + OP_TAIL,
       inputSchema: a.input,
       run: (args: unknown, ctx: ToolContext) => {

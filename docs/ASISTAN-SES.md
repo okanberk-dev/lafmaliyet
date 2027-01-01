@@ -254,7 +254,7 @@ bir dil modeli yoktur.
 
 | Araç | Ne yapar | En çok bekleme (tarayıcı / ajan) |
 |---|---|---|
-| Doğrudan kart araçları (`op-araclari.ts` › `DOGRUDAN_ARACLAR`) | Kartı açar: bütün `hemen` işler ve sık istenen 8 iş (fiyat, ödendi, kasadan çıkan, harcama, mal girişi, sayım, zayi…). Ad, açıklama ve girdi panelin iş kataloğundan üretilir, elle tutulan ikinci liste yoktur | 25 / 30 sn |
+| Doğrudan kart araçları (`op-araclari.ts` › `DOGRUDAN_ARACLAR`) | Kartı açar: bütün `hemen` işler (panelin şube görünümü dışında) ve sık istenen 8 iş (fiyat, ödendi, kasadan çıkan, harcama, mal girişi, sayım, zayi…). Ad, açıklama ve girdi panelin iş kataloğundan üretilir, elle tutulan ikinci liste yoktur | 25 / 30 sn |
 | `panelAsistani` | Kendi aracı olmayan ya da çok adımlı işi yazılı asistana iletir (aşağıda "Yazılı asistana köprü") | 110 / 120 sn |
 | `kartDurumu` | Açık kartın durumunu söyler. Onay vermez | 25 / 30 sn |
 
@@ -285,6 +285,8 @@ söylenmez ("Ekrandaki ödemeyi yazayım mı?"). Yazılı asistanın serbest yan
 yolundan hazırlanır (`planOp`); burada kayıt değişmez. Ses kanalının ek denetimleri (`ses-kanali.ts`):
 
 - Maaş, ücret ve vardiya işi tek kartta da planın adımında da açılmaz; kişiye bağlı satır taşıyan kart da (maaşın nakit tahmini gibi).
+- Panelin şube görünümü (`sube_gorunumu`) sesle değişmez, köprüden gelse de: görüşme başladığı şubeye bağlıdır, görünüm değişse açık kart ve ilk
+  onay düşerdi. Ajana araç olarak verilmez; kart açılmaz, kişi şube seçicisine ya da yazılı asistana yönlendirilir.
 - Deneme modunda başka şubenin kaydına kart açılmaz; işletme geneline yazan iş en az bir kez sorulur. Ekranda başka şube seçiliyse iş yapılmaz.
 - Silme işi hiçbir asistanda yoktur.
 
