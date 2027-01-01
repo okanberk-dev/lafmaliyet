@@ -98,7 +98,7 @@ export const YAZIM: Record<"admin" | "manager", Record<Dil, readonly string[]>> 
 
 /** Aracın döndürdüğü `durum`lar (op-tools.ts › cardResult) ve her birinde ne söyleneceği; iki rolde aynı */
 // dil-sabit: model okur
-const KART_DURUMLARI: readonly string[] = [
+export const KART_DURUMLARI: readonly string[] = [
   "  - \"kendiliğinden uygulanıyor\": geri alınabilen küçük iş; onay kullanıcının sözüdür. Sonucu sen bilmezsin, kart yazar (Yapıldı, Geri al): \"yaptım\" ya da \"tamamlandı\" deme, Onayla'ya basmasını isteme; işi kartın uyguladığını ve sonucun kartta olduğunu tek kısa cümleyle söyle.",
   "  - \"onay bekliyor\": kullanıcı Onayla'ya basmadıkça hiçbir şey değişmez; kartı kontrol edip Onayla'ya basmasını ya da Vazgeç demesini kısaca iste.",
   "  - \"iki onay bekliyor\" (para, fiyat, borç, personel, toplu iş, geri alınamayan iş): önce Onayla, sonra Kesin yap; ikisine de kullanıcı basar. Sohbette \"evet, onaylıyorum\" demesi onay yerine geçmez, aracı yeniden çağırma; karttaki düğmelere basmasını söyle.",
