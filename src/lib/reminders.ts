@@ -659,6 +659,17 @@ export function fixedReminderAt(
 /** Hatırlatıcı tekrarının sabit gider karşılığı (çeyreklik ve tek seferlik yok) */
 const REPEAT_PERIOD: Partial<Record<ReminderRow["repeat"], FixedPeriod>> = { weekly: "haftalik", monthly: "aylik", yearly: "yillik" };
 
+/** Giderin o aydaki tutarı (KDV dahil), hatırlatıcının tekrarıyla aynı dönemdeyse; değilse null */
+export function fixedReminderGross(
+  f: Parameters<typeof fixedReminderAt>[0],
+  versions: Parameters<typeof fixedReminderAt>[1],
+  month: string,
+  repeat: ReminderRow["repeat"],
+): number | null {
+  const at = fixedReminderAt(f, versions, month);
+  return at.period === REPEAT_PERIOD[repeat] && at.gross > 0 ? at.gross : null;
+}
+
 /**
  * Sabit gideri izleyen hatırlatıcı mı: "Sabit giderlerden ekle" ile açılmış (not), dönemi gideriyle aynı ve tutarı
  * sıradaki ödeme ayının sürümüne eşit (KDV dahil, ±1 ₺). Böyle bir hatırlatıcıda nakit planı her dönemin sürümünü öder
@@ -669,25 +680,26 @@ export function fixedReminderFollows(
   f: Parameters<typeof fixedReminderAt>[0],
   versions: Parameters<typeof fixedReminderAt>[1],
 ): boolean {
-  const cadence = REPEAT_PERIOD[r.repeat];
-  if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null || !cadence) return false;
-  const at = fixedReminderAt(f, versions, r.dueDate.slice(0, 7));
-  return at.period === cadence && at.gross > 0 && Math.abs(at.gross - r.amount) <= 1;
+  if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return false;
+  const gross = fixedReminderGross(f, versions, r.dueDate.slice(0, 7), r.repeat);
+  return gross !== null && Math.abs(gross - r.amount) <= 1;
 }
 
 /**
  * Sıradaki dönemi `nextDue` olan izleyen hatırlatıcının yeni tutarı (o ayın sürümü, KDV dahil); izlemiyorsa, dönemi
- * tutmuyorsa ya da tutar aynıysa null ("Ödendi" sabit gideri izleyen tutarı ileri taşır)
+ * tutmuyorsa ya da tutar aynıysa null ("Ödendi" sabit gideri izleyen tutarı ileri taşır). `yeni`: o dönemin gideri başkaysa
+ * (biten kiranın yerine başlayan)
  */
 export function fixedReminderNextAmount(
   r: Pick<ReminderRow, "note" | "amount" | "dueDate" | "repeat">,
   f: Parameters<typeof fixedReminderAt>[0],
   versions: Parameters<typeof fixedReminderAt>[1],
   nextDue: string,
+  yeni: { f: Parameters<typeof fixedReminderAt>[0]; versions: Parameters<typeof fixedReminderAt>[1] } = { f, versions },
 ): number | null {
   if (!fixedReminderFollows(r, f, versions)) return null;
-  const at = fixedReminderAt(f, versions, nextDue.slice(0, 7));
-  return at.period === REPEAT_PERIOD[r.repeat] && at.gross > 0 && Math.abs(at.gross - r.amount!) > 1 ? at.gross : null;
+  const gross = fixedReminderGross(yeni.f, yeni.versions, nextDue.slice(0, 7), r.repeat);
+  return gross !== null && Math.abs(gross - r.amount!) > 1 ? gross : null;
 }
 
 /** Sabit gideri izleyen hatırlatıcının sonraki bir aydan değişen tutarı (sonuç mesajı) */

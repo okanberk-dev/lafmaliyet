@@ -1479,7 +1479,7 @@ const fixedExpense: OpApplier<GiderArgs, { kayit: GiderKaydi | null }> = {
       return notOk(r) ? r : { ok: true, message: m.giderAcildi(args.name), undo: null, made: { id: r.data.id } };
     }
     const r = await saveFixedExpense({ ...alanlar, effectiveFrom: month }, { gorulen: before.kayit });
-    return notOk(r) ? r : { ok: true, message: m.gider(r.data.reminders > 0), undo: r.data.kayit ? { yazilan: r.data.kayit, hatirlaticilar: r.data.hatirlaticilar, sonrakiler: r.data.sonrakiler } : null };
+    return notOk(r) ? r : { ok: true, message: m.gider(r.data.reminders > 0), undo: r.data.kayit ? { yazilan: r.data.kayit, hatirlaticilar: r.data.hatirlaticilar } : null };
   },
   async undo(args, before, data) {
     const { yazilan: beklenen, ...hatirlaticilar } = giderGeri.parse(data);

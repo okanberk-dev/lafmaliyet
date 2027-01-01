@@ -9,6 +9,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { gonderimleriBirlestir } from "../src/lib/notify-recipients";
 import { karaokePullError } from "../src/lib/karaoke/sync-text";
 import {
   blockedBell,
@@ -150,7 +151,8 @@ test("gönderim yolları ortak süzgeçten: kasa e-postası ve denemesi, sabah e
   // Alıcı grupları (şube kapsamı C P1-11): her grubun adresleri ortak süzgeçten
   assert.match(run, /const \[recipientRows, branchRows\] = await Promise\.all\(\[activeDigestRecipients\(db\), listBranches\(db\)\]\);/);
   // Şubelerle sınırlı yöneticinin adresi, adresin kendi şubelerine göre (K19)
-  assert.match(run, /const \{ to: adresler, dropped \} = await sendableRecipients\(db, tam\.emails, \(e\) => adresHedefi\(/);
+  assert.match(run, /gidebilen\.set\(g\.emails, sendableRecipients\(db, g\.emails, \(e\) => adresHedefi\(/);
+  assert.match(run, /const \{ to: adresler, dropped \} = await alicilari\(tam\);/);
   assert.ok(run.indexOf("sendableRecipients(") < run.indexOf("await dileGoreGonder("), "süzgeç gönderimden önce");
   assert.match(run, /const bolumler = kalemeGore\(adresler, /, "aldıklarına göre bölünen, süzülmüş adresler");
   assert.match(run, /off: "norecipient"/);
@@ -331,4 +333,25 @@ test("kasa e-postası: personel nedenini (Resend anahtarı, alıcılar) görmez;
   // davranışı tests/roller-db.test.ts ve tests/bildirim-alicilari-db.test.ts)
   assert.match(read("src/server/data/cash-reports.ts"), /emailError: emailErrorFor\(viewer \?\? "staff", r\.emailError\),/);
   assert.match(read("src/app/panel/kasa/cash-form.tsx"), /text: emailFailedLine\(error\)/);
+});
+
+test("Son gönderimler: kalem başına yazılan satırlar tek satır olur, alıcıların hepsi görünür", () => {
+  const satir = (key: string, recipients: string | null, ek: object = {}) => ({ key, subject: "Sabah özeti", sentAt: "2027-01-01T06:00:05Z", ok: true, recipients, ...ek });
+  const ekran = gonderimleriBirlestir([
+    satir("odeme:1", "firma@example.test"),
+    satir("odeme:2", "firma@example.test, marina@example.test"),
+    satir("ozet:a", "marina@example.test", { subject: "Sabah özeti (Marina)" }),
+    satir("error:1", "en@example.test", { ok: false }),
+    satir("para-atlandi:1", "ke@example.test"),
+    satir("para-atlandi:2", "ke2@example.test"),
+    satir("odeme:3", null, { sentAt: "2026-12-31T06:00:05Z" }),
+  ]);
+  assert.deepEqual(ekran.map((l) => [l.key, l.recipients]), [
+    ["odeme:1", "firma@example.test, marina@example.test"],
+    ["ozet:a", "marina@example.test"],
+    ["error:1", "en@example.test"],
+    ["para-atlandi:1", "ke@example.test"],
+    ["para-atlandi:2", "ke2@example.test"],
+    ["odeme:3", null],
+  ]);
 });

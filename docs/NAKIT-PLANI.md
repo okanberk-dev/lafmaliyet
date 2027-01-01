@@ -52,8 +52,11 @@ başlar.
 
 Her etkin hatırlatıcı bir sınıfa girer, sırayla:
 
-1. **Adı bir sabit giderle aynıysa** (büyük/küçük harf ve Türkçe karakter farkı gözetilmez; Ödemeler'deki “Listede var”
-   eşleşmesi) o giderin yerine geçer: gider ay içine yayılmaz. Hatırlatıcı tutarlıysa kendi tutarı, tutarsızsa giderin
+1. **Adı bir sabit giderle, şubesi de onunla aynıysa** (ya da biri işletme geneliyse; büyük/küçük harf ve Türkçe karakter
+   farkı gözetilmez; `ayniOdeme`, Ödemeler'deki “Listede var” da buna bakar) o giderin yerine geçer: gider ay içine yayılmaz.
+   Birden çok gider uyarsa her ay için biri seçilir (`hatirlaticininGideri`): önce o ay süren, sonra hatırlatıcının kendi
+   şubesindeki (şubesizse işletme genelindeki), sonra ilk eklenen. Biten ya da henüz başlamamış gider ancak süren yoksa
+   seçilir; biten kiranın yerine başlayan kirayı aynı hatırlatıcı karşılar. Seçilmeyen gider yayılmayı sürdürür. Hatırlatıcı tutarlıysa kendi tutarı, tutarsızsa giderin
    KDV dahil tutarı onun günlerine “tahmini” yazılır. “Sabit giderlerden ekle” hatırlatıcıya ilk ödeme ayındaki
    sürümün tutarını faturadaki KDV'siyle yazar (160.000 ₺ kira → 192.000 ₺; o aydan geçerli zam dahil; listede seçilen
    günün ayındaki tutar ve dönem, “%20 KDV dahil”). Böyle açılmış ve tutarı sıradaki ödeme ayının sürümüne eşit
@@ -68,8 +71,8 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
    açılmış, tutarı elle değiştirilmemiş hatırlatıcı uyar (denetim E-46): sıradaki ödeme ayının yeni tutarı yazılır; zam
    daha sonraki bir aydan başlıyorsa bu ayın tutarı kalır, kaydın mesajı zammın ayını ve tutarını söyler (“Ocak 2027
    itibarıyla 240.000 ₺ sayılır”); dönemi değişirse tutar boşalır. Elle başka bir tutar yazılmışsa dokunulmaz, kaydın
-   mesajı uyarır. Bir şubenin gideri başka şubenin aynı adlı hatırlatıcısını değiştirmez: hatırlatıcı önce kendi
-   şubesinin (şubesizse işletme genelinin) giderini izler, plan, Ödemeler'in uyarısı ve **Ödendi** de öyle eşleştirir. Gideri izlemeyen (elle açılmış ya da elle tutar yazılmış) tutarlı hatırlatıcının tutarı o ayın sabit
+   mesajı uyarır. Bir giderin değişikliği yalnız sahibi olduğu hatırlatıcıyı değiştirir: plan, Ödemeler'in uyarısı,
+   **Ödendi** ve gider kaydı sahibi aynı işlevden sorar (`hatirlaticininGideri`). Gideri izlemeyen (elle açılmış ya da elle tutar yazılmış) tutarlı hatırlatıcının tutarı o ayın sabit
    gider tutarından (KDV dahil, aynı dönem) 1 ₺'den fazla farklıysa plan yine hatırlatıcının tutarını öder ama satırda
    söyler (“Sabit giderde Kasım 2026 tutarı 240.000 ₺ (KDV dahil); plan hatırlatıcıdaki 192.000 ₺ tutarını sayar,
    Ödemeler'de güncelleyin”), Nakit planında “Hatırlatıcı tutarı sabit giderden farklı” kartı ve Ödemeler'in üstünde

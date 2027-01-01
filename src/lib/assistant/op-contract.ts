@@ -194,6 +194,11 @@ export interface OpMoney {
    * çıkanı "KES"). Yoksa Türk lirası: Türkiye kartının satırı ve yazısı değişmez
    */
   birim?: string;
+  /**
+   * Kişiye bağlı tutar (maaş hatırlatıcısı): yalnız kartta, modele giden özette değeri yazılmaz. Aracın bütün kartları öyleyse
+   * `OpMeta.moneyPersonal`; bu, yalnız kaydı kişiye bağlı olan kartın satırıdır (OpCardLine.personal'ın para etkisindeki eşi)
+   */
+  personal?: true;
 }
 
 /** "+1.250,00 ₺" / "−80,00 ₺": işaret her zaman yazılır (sıfır işaretsiz) */
