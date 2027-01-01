@@ -110,23 +110,38 @@ export interface SoylemeBaglami {
   ikinci: boolean;
   /** Kartta Geri al duruyor */
   geriAlinir: boolean;
+  /** Yazılı görüşme: konuşma düğmesi yok, kişi yazar */
+  yazili?: boolean;
+}
+
+/** İş, söylenecek hâliyle: adı, konusu, miktarı ve şubesi */
+function isSozu(card: OpCard, dil: Dil): string {
+  const konu = konusuGizli(card.tool) ? "" : soylenir(card.subject);
+  return soyleMetin(dil).is(isAdi(card, dil), [konu, miktarSozu(card, dil), soylenir(card.branch)].filter(Boolean).join(", "));
+}
+
+/** Bekleyen kart, onay olmayan bir sözden sonra: işin adı, henüz yapılmadığı ve onayın nereden verileceği */
+export function bekliyorSozu(card: OpCard, { dil, ikinci, yazili }: Omit<SoylemeBaglami, "geriAlinir">): string {
+  const m = soyleMetin(dil);
+  const is = isSozu(card, dil);
+  if (ikinci ? sesleKesinlesir(card) : sesleOnaylanir(card)) return m[yazili ? "yazili" : "sesli"].bekliyor(is);
+  return (ikinci ? m.bekliyorKesin : m.bekliyorEkran)(is);
 }
 
 /** Kartın o anki durumunun cümlesi: bekliyorsa soru, bittiyse sonuç. Her zaman kartın DURUMUNDAN; ajanın söylediğinden değil */
-export function kartSozu({ card, status, verify }: Pick<OpCardState, "card" | "status" | "verify">, { dil, ikinci, geriAlinir }: SoylemeBaglami): string {
+export function kartSozu({ card, status, verify }: Pick<OpCardState, "card" | "status" | "verify">, { dil, ikinci, geriAlinir, yazili }: SoylemeBaglami): string {
   const m = soyleMetin(dil);
-  const sube = soylenir(card.branch);
-  const konu = konusuGizli(card.tool) ? "" : soylenir(card.subject);
-  const is = m.is(isAdi(card, dil), [konu, miktarSozu(card, dil), sube].filter(Boolean).join(", "));
+  const k = m[yazili ? "yazili" : "sesli"];
+  const is = isSozu(card, dil);
   switch (status) {
     case "pending":
-      if (ikinci) return (sesleKesinlesir(card) ? m.kesin : m.kesinEkran)(is);
+      if (ikinci) return (sesleKesinlesir(card) ? k.kesin : m.kesinEkran)(is);
       // Bir kez sorulan işte bu soru son onaydır: tutar yazıyorsa ekrandan
       if (!ikiKezMi(card) && !sesleKesinlesir(card)) return m.soruEkran(is);
-      return ODEME.has(card.tool) ? m.soruOdeme(sube) : m.soru(is);
+      return ODEME.has(card.tool) ? m.soruOdeme(soylenir(card.branch)) : m.soru(is);
     case "done":
       if (verify === "mismatch" || verify === "unread") return m.yapildi(is) + m.dogrulanamadi;
-      return m.yapildi(is) + (geriAlinir && sesleGeriAlinir(card) ? m.geriAlSozu : "");
+      return m.yapildi(is) + (geriAlinir && sesleGeriAlinir(card) ? k.geriAlSozu : "");
     case "failed":
       return m.olmadi(is);
     case "cancelled":

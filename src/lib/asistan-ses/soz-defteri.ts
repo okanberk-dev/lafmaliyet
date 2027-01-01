@@ -8,6 +8,8 @@
 
 /** Bu kadar kısa sürede söz söylenip dökümü gelemez: yeni basışın ilk anındaki döküm öncekinindir */
 export const EN_KISA_SOZ_MS = 600;
+/** Bundan kısa basışa söz sığmaz: yanlışlıkla dokunuştur, deftere girmez (sonraki sözün dökümünü kapmasın) */
+export const DOKUNUS_MS = 300;
 /** Dökümü gelmemiş basış, bırakıldıktan bu kadar süre sonrasına dek bekler */
 export const GEC_DOKUM_MS = 3_000;
 /** Bırakınca gelen dökümün ardından devamı beklenen süre */
@@ -36,7 +38,7 @@ export interface Soz {
 export interface SozDefteri {
   /** Düğmeye basıldı; basışın kimliği */
   bas(t: number): number;
-  /** Düğme bırakıldı: basışın kimliği; basılı değilse null */
+  /** Düğme bırakıldı: basışın kimliği; basılı değilse ya da söz sığmayacak kadar kısaysa null */
   birak(t: number): number | null;
   /** Ses dökümü geldi: yazıldığı söz; hiçbir basışa ait değilse null */
   dokum(metin: string, t: number): Soz | null;
@@ -46,6 +48,8 @@ export interface SozDefteri {
   soz(no: number): Soz | null;
   /** Düğme bırakıldı, dökümü geldi ve devamı beklenmiyor */
   hazir(no: number, t: number): boolean;
+  /** `t`den sonra biten (ya da hâlâ süren), `once` numaralı sözden önceki sözlerin metni; dökümü gelmeyen yok */
+  arada(t: number, once: number): string[];
   /** Önceki sözler (bağlam): hiçbir işi kendiliğinden yaptırmaz */
   onceki(no: number): string[];
   /** Sözü tüketir; daha önce tüketildiyse false */
@@ -79,6 +83,10 @@ export function sozDefteri(): SozDefteri {
     birak(t) {
       const s = sozler.findLast((x) => !x.yazili);
       if (!s || s.bitti !== null) return null;
+      if (t - s.basladi < DOKUNUS_MS && !s.metin) {
+        sozler = sozler.filter((x) => x !== s);
+        return null;
+      }
       s.bitti = t;
       return s.no;
     },
@@ -98,6 +106,7 @@ export function sozDefteri(): SozDefteri {
       if (s.yazili) return true;
       return (s.sonDokum >= s.bitti && t - s.sonDokum >= OTURMA_MS) || t - s.bitti >= SON_DOKUM_BEKLE_MS;
     },
+    arada: (t, once) => sozler.filter((s) => s.no < once && s.metin && (s.bitti === null || s.bitti > t)).map((s) => s.metin),
     onceki: (no) =>
       sozler
         .filter((s) => s.no < no && s.metin)
