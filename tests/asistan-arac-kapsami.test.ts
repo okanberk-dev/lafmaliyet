@@ -11,7 +11,11 @@ import { before, test } from "node:test";
 
 import { ARAC_KAPSAMLARI, aracAcik, eylemKapsami, kartlarinKapsami, SINIRLI_ARACLAR, type AracKapsami, type KapsamliArac } from "../src/lib/assistant/arac-kapsami";
 import { OP_META } from "../src/lib/assistant/op-contract";
-import { isOpGrup, isOpName, OP_GRUPLARI, OP_NAMES, OP_SPECS, type OpName } from "../src/lib/assistant/op-specs";
+import { isOpGrup, isOpName, OP_GRUPLARI, OP_NAMES, OP_SPECS, type OpName, PLAN_TOOL } from "../src/lib/assistant/op-specs";
+import { STANDING_TOOLS } from "../src/lib/assistant/kalici-izin";
+import { SORMA_SINIFI } from "../src/lib/assistant/sorma-sinifi";
+import { ISTEMCI_ARAC_TANIMLARI } from "../src/lib/asistan-ses/istemci-araclari";
+import { DOGRUDAN_ARACLAR, KOPRU_TANIMLARI, opAracTanimlari } from "../src/lib/asistan-ses/op-araclari";
 import { KAPSAMLI_EYLEMLER, type KapsamKisisi } from "../src/lib/yonetici-kapsami";
 import { turkceKaynak } from "./helpers/turkce-kaynak";
 
@@ -21,6 +25,8 @@ let yonetici: Arac[];
 let mudur: Arac[];
 let mcp: Arac[];
 let ses: Arac[];
+/** Sesli asistanın kişinin tarayıcısında çalışan araçları: ekran araçları, köprü, kart durumu ve doğrudan kart araçları */
+let tarayici: Arac[];
 let toolParams: typeof import("../src/server/ai/assistant/tool-adapter").toolParams;
 let elevenLabsAraclari: typeof import("../src/server/asistan-ses/elevenlabs").elevenLabsAraclari;
 
@@ -35,6 +41,7 @@ before(async () => {
   // Okuyucular çağrılmaz: yalnız tanımlar
   const okuyucu = new Proxy({}, { get: () => () => assert.fail("okuyucu çağrıldı") });
   ses = (await import("../src/server/asistan-ses/araclar")).sesAraclari(okuyucu as never, mcp as never) as unknown as Arac[];
+  tarayici = [...ISTEMCI_ARAC_TANIMLARI, ...KOPRU_TANIMLARI, ...opAracTanimlari().map((t) => ({ ...t, kapsam: kartlarinKapsami([t.name]) }))] as unknown as Arac[];
   ({ toolParams } = await import("../src/server/ai/assistant/tool-adapter"));
   ({ elevenLabsAraclari } = await import("../src/server/asistan-ses/elevenlabs"));
 });
@@ -90,6 +97,12 @@ const TABLO: Readonly<Record<string, AracKapsami>> = {
   ozel_gunler: "sube",
   neden_dustu: "sube",
   fiyat_onerisi: "isletme",
+  // Sesli asistanın tarayıcıda çalışan araçları: kanal sınırlı yöneticiye kapalı; iş ucu ve köprü kişiyi yeniden sorar (islem.ts)
+  sayfaAc: "kapali",
+  formDoldur: "kapali",
+  kartiGoster: "kapali",
+  panelAsistani: "kapali",
+  kartDurumu: "kapali",
 };
 
 /** Asıl eylemi sınıfsız kapıdan geçen, yani sınırlı yöneticiye kapalı kartlar: Tutarlılık'ın bulguları bütün şubelerin ortak defteri */
@@ -97,7 +110,7 @@ const KAPALI_KARTLAR: readonly OpName[] = ["bulgu_yaz", "bulgu_cozuldu"];
 
 const kart = (ad: string) => isOpName(ad) || isOpGrup(ad);
 const kartlari = (ad: string): readonly OpName[] => (isOpGrup(ad) ? (Object.values(OP_GRUPLARI[ad].isler) as OpName[]) : [ad as OpName]);
-const hepsi = () => [...yonetici, ...mudur, ...mcp, ...ses];
+const hepsi = () => [...yonetici, ...mudur, ...mcp, ...ses, ...tarayici];
 
 /** Kapsamı olmayan ya da tanınmayan araçlar (tip denetimini `as` ile aşan tanım da yakalanır) */
 const kapsamsizlar = (araclar: readonly Partial<Arac>[]) => araclar.filter((a) => !(ARAC_KAPSAMLARI as readonly unknown[]).includes(a.kapsam)).map((a) => a.name);
@@ -109,8 +122,8 @@ const MUDUR: KapsamKisisi = { role: "manager", subeKapsami: null, anaIsletme: fa
 const SINIRLI: KapsamKisisi = { role: "admin", subeKapsami: ["tuzla"], anaIsletme: false };
 const BUTUN_TL: KapsamKisisi = { role: "admin", subeKapsami: ["online", "tuzla", "marina"], anaIsletme: true };
 
-test("her araç kapsam taşır (yazılı, müdür, Claude bağlantısı, ses); kapsamsız araç yakalanır", () => {
-  for (const [ad, liste] of Object.entries({ yonetici, mudur, mcp, ses })) {
+test("her araç kapsam taşır (yazılı, müdür, Claude bağlantısı, ses, tarayıcı); kapsamsız araç yakalanır", () => {
+  for (const [ad, liste] of Object.entries({ yonetici, mudur, mcp, ses, tarayici })) {
     assert.ok(liste.length > 0, ad);
     assert.deepEqual(kapsamsizlar(liste), [], ad);
   }
@@ -169,6 +182,27 @@ test("aracAcik: sınırlı yöneticide yalnız ilk sürümün listesi; bütün T
   assert.equal(aracAcik({ name: "gun_sonu", kapsam: undefined as unknown as AracKapsami }, BUTUN_TL), false);
   // Listede olmayan araç kapsamı uygun olsa da kapalı (yeni araç kendiliğinden açılmaz)
   assert.equal(aracAcik({ name: "yeni_arac", kapsam: "sube" }, BUTUN_TL), false);
+});
+
+test("sorulmadan yapılan iş, kalıcı iznin işi ve çok adımlı plan sınırlı yöneticiye kapalı; açılan her kart en az bir kez sorulur", () => {
+  const acikKartlar = [...SINIRLI_ARACLAR].filter(isOpName);
+  assert.equal(acikKartlar.length, 9);
+  for (const n of acikKartlar) assert.notEqual(SORMA_SINIFI[n], "hemen", n);
+  for (const n of OP_NAMES.filter((x) => SORMA_SINIFI[x] === "hemen")) assert.equal(SINIRLI_ARACLAR.has(n), false, n);
+  // İzne açık işin kartı (vardiya kopyası) sohbette açılabilir; izni vermek, çalıştırmak ve kartını açmak asıl yöneticinindir
+  assert.deepEqual(STANDING_TOOLS.filter((n) => SINIRLI_ARACLAR.has(n)), ["vardiya_hafta_kopyala"]);
+  assert.equal(SINIRLI_ARACLAR.has(PLAN_TOOL), false);
+  // Grup aracının içinden kapalı karta yol yok: açık listede grup adı yok
+  assert.deepEqual([...SINIRLI_ARACLAR].filter(isOpGrup), []);
+});
+
+test("sesin doğrudan kart araçları yazılı asistanın kartlarıyla aynı kapsamda; tarayıcı aracının tanımında kapsam yok", async () => {
+  assert.deepEqual(opAracTanimlari().map((t) => t.name), [...DOGRUDAN_ARACLAR]);
+  for (const n of DOGRUDAN_ARACLAR) assert.equal(tarayici.find((t) => t.name === n)!.kapsam, kartlarinKapsami([n]), n);
+  const { istemciAracTanimlari } = await import("../src/server/asistan-ses/istemci-tanimi");
+  const tanimlar = istemciAracTanimlari();
+  assert.deepEqual(tanimlar.map((t) => t.name).sort(), tarayici.map((t) => t.name).sort());
+  for (const t of tanimlar) assert.equal("kapsam" in t, false, t.name);
 });
 
 test("kapsam modele gitmez: yazılı asistanın araç tanımında ve ElevenLabs tanımında alan yok, Claude bağlantısı yalnız kendi alanlarını kaydeder", () => {

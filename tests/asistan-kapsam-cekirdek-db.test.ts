@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { ALL_BRANCHES, BRANCH_COOKIE, KUME_ONEKI, kumeKapsami } from "../src/lib/branches";
@@ -63,6 +63,7 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
       await k.db.update(s.staff).set({ name: `Nermin Kaya${i}` }).where(eq(s.staff.branchId, b));
       await k.db.update(s.users).set({ name: `Selin Korkmaz${i}` }).where(eq(s.users.branchId, b));
     }
+    await k.db.update(s.users).set({ name: "Ferhat Aksoy" }).where(isNull(s.users.branchId));
     // İşletme geneli kayıtlar: yalnız bütün Türk lirası şubeleri onun olan görür
     await k.db.insert(s.reminders).values({ title: `${ORTAK} ödeme`, amount: 70, dueDate: addDays(k.bugun, 1), anchorDate: addDays(k.bugun, 1), repeat: "monthly" });
     await k.db.insert(s.fixedExpenses).values({ name: `${ORTAK} sabit`, section: "genel", amount: 25, sortOrder: 90 });
@@ -293,7 +294,9 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
     const oku = (kisi: KapsamKisisi | null, title: string) =>
       k.cerezsiz(kisi, async () => {
         const subeler = await listBranches();
-        const r = { title, kind: "diger", note: FIXED_REMINDER_NOTE, amount: 40, dueDate: addDays(k.bugun, 1), repeat: "monthly" };
+        const gun = addDays(k.bugun, 1);
+        // Veritabanında olmayan hatırlatıcı: kimliği 0
+        const r = { id: 0, title, kind: "diger" as const, branchId: null, note: FIXED_REMINDER_NOTE, amount: 40, dueDate: gun, anchorDate: gun, repeat: "monthly" as const, createdAt: simdi, lastDoneAt: null };
         return { tahmin: await planTahminEder({ ...r, note: null } as never, k.ay, subeler), izlenen: (await izlenenSabitGider(0, r as never, subeler)) !== null };
       });
     assert.equal((await oku(null, "IZ-tuzla sabit")).tahmin, true, "olumlu denetim");
@@ -417,6 +420,83 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
         for (const is of [() => kart.confirmAssistantOp(plan.id), () => kart.cancelAssistantOp(plan.id), () => kart.readAssistantOp(plan.id), () => kart.undoAssistantOp(plan.id, true)]) await assert.rejects(is, yonlenir, kisi);
       });
     assert.deepEqual((await k.db.select().from(s.assistantOps).where(eq(s.assistantOps.id, plan.id)))[0], plan);
+  });
+
+  test("sesle iş ucu ve köprü: sınırlı yöneticiye kapalı; görüşme açıldıktan sonra sınırlanan hesap da işi yaptıramaz", async () => {
+    const { islemDeps } = await import("../src/server/asistan-ses/islem-varsayilan");
+    const { islemIstegi, kopruIzni } = await import("../src/server/asistan-ses/islem");
+    const { VARSAYILAN_ASISTAN_SES_AYARI } = await import("../src/server/asistan-ses/bayrak");
+    const OTURUM = "oturum-kimligi-aaaaaaaa";
+    const env = { AGENT_TOOL_SECRET: "arac-gizli-degeri-en-az-otuz-iki-karakter-uzun-1", AGENT_SESSION_SECRET: "oturum-imza-anahtari-en-az-otuz-iki-karakter-uzun-2", ELEVENLABS_API_KEY: "sk_sahte", ELEVENLABS_PANEL_AGENT_ID: "agent_ornek_0001" };
+    const planlanan: unknown[] = [];
+    // Gerçek kişi, oturum, şube ve ekran okuması; yalnız ayar, görüşme ve kartı açan işlev sahte
+    const depsOf = (id: number, over: Partial<typeof islemDeps> = {}): typeof islemDeps => ({
+      ...islemDeps,
+      env,
+      ayar: async () => ({ ...VARSAYILAN_ASISTAN_SES_AYARI, enabled: true, deneme: false, roller: ["admin", "manager"], mikrofon: true }),
+      sameOrigin: () => true,
+      gorusme: async () => ({ id: 1, userId: id, sube: "tuzla", createdAt: new Date() }),
+      planla: async (...a) => {
+        planlanan.push(a);
+        return { id: "k1" } as never;
+      },
+      ...over,
+    });
+    const kart = (d: typeof islemDeps) => islemIstegi(new Request("http://panel.test/api/asistan-ses/islem", { method: "POST", body: JSON.stringify({ is: "kart", oturum: OTURUM, arac: "zayi_ikram_ekle", girdi: { sube: "tuzla", urun: "Latte", miktar: 1, tur: "zayi" }, soz: "latte döküldü", temiz: true, sube: "tuzla" }) }), d);
+    const kopru = (id: number) => kopruIzni(id, OTURUM, "tuzla", { ...depsOf(id), tavanDolduMu: async () => false });
+    for (const kisi of SINIRLI)
+      await k.kisiyle(kisi, { cerez: "tuzla" }, async () => {
+        const id = k.ids[kisi];
+        assert.equal((await kart(depsOf(id))).status, 401, kisi);
+        // Oturum sınırlanmadan önce okunmuş olsa da hesap veritabanından yeniden sorulur
+        const res = await kart(depsOf(id, { oturum: async () => ({ id }) }));
+        assert.equal(res.status, 403, kisi);
+        assert.doesNotMatch(JSON.stringify(await res.json()), /tuzla|marina|nairobi|mombasa/i, kisi);
+        const izin = await kopru(id);
+        assert.equal(izin.ok ? 200 : izin.status, 403, kisi);
+      });
+    assert.deepEqual(planlanan, []);
+    // Olumlu denetim: bütün şubeleri gören yöneticide aynı istek kartı açar, köprü geçer
+    await k.kisiyle("genel", { cerez: "tuzla" }, async () => {
+      const res = await kart(depsOf(k.ids.genel));
+      assert.equal(res.status, 200, await res.clone().text());
+      assert.deepEqual(await kopru(k.ids.genel), { ok: true });
+    });
+    assert.equal(planlanan.length, 1);
+  });
+
+  test("kalıcı izin: sınırlı yönetici veremez, kapatamaz, kartını açamaz; asılken verdiği izin sınırlanınca kapanır, hiçbir şey yazılmaz, zilinde satırı yok", async () => {
+    const eylem = await import("../src/server/actions/asistan-izinleri");
+    const { kaliciIzinAdina } = await import("../src/server/kalici-izin-baglami");
+    const { runStandingPermissions } = await import("../src/server/kalici-izin");
+    const { loadPanelNotifications } = await import("../src/server/actions/notifications");
+    const satir = (userId: number) => ({ userId, sessionVersion: 1, tool: "vardiya_hafta_kopyala", template: { hedef: "gelecek_hafta" }, branch: "tuzla", weekdays: [1, 2, 3, 4, 5, 6, 7], maxRecords: 5, maxMoney: 0, expiresAt: new Date(Date.now() + 86_400_000) });
+    const okuIzin = async (id: number) => (await k.db.select().from(s.assistantStanding).where(eq(s.assistantStanding.id, id)))[0];
+    try {
+      // Ayar açık ve deneme kapalı: koşucu izinlere gerçekten bakar
+      await k.db.insert(s.integrationState).values({ key: "asistan.settings", value: { enabled: true, deneme: false } });
+      for (const kisi of SINIRLI) {
+        const [izin] = await k.db.insert(s.assistantStanding).values(satir(k.ids[kisi])).returning();
+        await k.kisiyle(kisi, {}, async () => {
+          const taslak = { tool: "vardiya_hafta_kopyala", template: { hedef: "gelecek_hafta" }, branch: "tuzla", weekdays: [1], maxRecords: 5, maxMoney: 0, days: 7 } as never;
+          for (const is of [() => eylem.kaliciIzinVer(taslak), () => eylem.kaliciIzniKapat(izin.id), () => eylem.kaliciIzinKartiniAc(izin.id)]) await assert.rejects(is, yonlenir, kisi);
+        });
+        assert.deepEqual(await okuIzin(izin.id), izin, `${kisi}: satır değişmedi`);
+        // Koşucunun bağlamında oturum: yalnız asıl yönetici
+        await k.cerezsiz(null, async () => assert.equal(await kaliciIzinAdina({ userId: k.ids[kisi], standingId: izin.id, sessionVersion: 1 }, () => k.dal.getCurrentUser()), null, kisi));
+      }
+      const once = await k.db.select().from(s.shifts);
+      const ozet = await k.cerezsiz(null, () => runStandingPermissions(new Date()));
+      assert.deepEqual(ozet, { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: SINIRLI.length, skipped: 0, errors: 0 });
+      assert.deepEqual(await k.db.select().from(s.shifts), once);
+      assert.deepEqual([...new Set((await k.db.select().from(s.assistantStanding)).map((r) => `${r.active} ${r.closeReason}`))], ["false asil"]);
+      for (const kisi of SINIRLI) await k.kisiyle(kisi, {}, async () => assert.deepEqual((await loadPanelNotifications()).filter((n) => n.id.startsWith("asistan-izni")), [], kisi));
+      // Olumlu denetim: aynı hesap asıl yönetici olsaydı satırı görürdü
+      await k.kisiyle("t", { asil: true }, async () => assert.equal((await loadPanelNotifications()).filter((n) => n.id.startsWith("asistan-izni")).length, 1));
+    } finally {
+      await k.db.delete(s.assistantStanding);
+      await k.db.delete(s.integrationState).where(eq(s.integrationState.key, "asistan.settings"));
+    }
   });
 
   test("şube çerezi kümenin dışını açmaz: kapsam sunucudaki kişiden", async () => {

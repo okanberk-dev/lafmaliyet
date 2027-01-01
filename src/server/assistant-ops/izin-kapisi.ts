@@ -1,7 +1,5 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
-
 import { standingToolRefusal } from "@/lib/assistant/kalici-izin";
 import { OP_META } from "@/lib/assistant/op-contract";
 import { isOpName, PLAN_TOOL } from "@/lib/assistant/op-specs";

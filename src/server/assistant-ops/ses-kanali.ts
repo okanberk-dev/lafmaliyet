@@ -1,4 +1,3 @@
-// yönetici-kapsamı: kapali dosya: panel asistanı ve sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import { KartReddi } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { OP_META } from "@/lib/assistant/op-contract";
@@ -133,6 +132,7 @@ export function sesKartDenetimi(name: OpName, plan: SesPlani, ctx: SesKanali, di
   if (ctx.kanal === "ses" && (card.lines.some((l) => l.personal) || card.money?.some((m) => m.personal))) throw new KartReddi(red.sesUcret);
   const { yalnizSube } = ctx;
   if (yalnizSube === undefined) return;
+  // yönetici-kapsamı: kapali deneme şubesi yalnız sesli kanalda; o kanal sınırlı yöneticiye kapalı (islem.ts)
   const baska = [branch, kayitSubesi, oburSube].some((x) => x !== null && x !== undefined && x !== ALL_BRANCHES && x !== yalnizSube);
   if (baska || (DENEME_SUBESI[name] === "kayitSubesi" && kayitSubesi === undefined)) throw new KartReddi(red.denemeSubesi);
 }
