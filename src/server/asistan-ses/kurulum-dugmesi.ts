@@ -4,11 +4,11 @@ import { isAnaAdmin } from "@/lib/asil-yonetici";
 import type { UyariKodu } from "@/lib/uyari/uyari-metin";
 import { kapsamliMi, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
-import type { AyarGrubu } from "./ajan-ayarlari";
+import { LLM_ADAYLARI, type AyarGrubu } from "./ajan-ayarlari";
 import { anahtarHazir } from "./belirtec";
-import type { KurulumKaydi } from "./kurulum-kaydi";
+import { gizliDegistiMi, gizliOzetiOf, type KurulumKaydi } from "./kurulum-kaydi";
 import type { KurulumTanimi } from "./kurulum-tanimi";
-import { kur, sabitJson, VARSAYILAN_AJAN_ADI, type Degisiklik, type DurmaKodu, type KullanilanModeller, type KurulumIstemcisi, type KurulumNotu, type KurulumSonucu, type Uygulanamayan } from "./kurulum";
+import { kur, sabitJson, VARSAYILAN_AJAN_ADI, type Degisiklik, type DurmaEki, type DurmaKodu, type KullanilanModeller, type KurulumIstemcisi, type KurulumNotu, type KurulumSonucu, type Uygulanamayan, type YazimDurumu } from "./kurulum";
 
 /*
  * Ayarlar › Asistan'daki "Sesli asistanı kur / güncelle" düğmesinin sunucu tarafı (docs/ASISTAN-SES.md › Kurulum). Saf: ağ,
@@ -21,7 +21,10 @@ import { kur, sabitJson, VARSAYILAN_AJAN_ADI, type Degisiklik, type DurmaKodu, t
  * - Ekrana giden sonuçta kimlik, gizli değer ve ElevenLabs'in yanıt gövdesi yoktur: yalnız kodlar, model adları ve sayılar.
  */
 
-/** Yazmaların başlayabileceği en geç an (işlemin başından, ms): Ayarlar sayfasının 60 sn sınırına pay kalır */
+/**
+ * Yazmaların ve okumaların başlayabileceği en geç an (işlemin başından, ms); süren okuma da burada bırakılır. Başlamış son
+ * yazmaya (tek istek en çok 10 sn) ve sonucun ekrana dönmesine Ayarlar sayfasının 60 sn sınırına kadar pay kalır
+ */
 export const KURULUM_YAZMA_SURESI_MS = 40_000;
 /** Kilit kendiliğinden bu kadar sonra düşer (kesilen istek) */
 export const KURULUM_KILIDI_MS = 90_000;
@@ -30,13 +33,25 @@ export type KurulumEngeli = "onizleme" | "apiAnahtari" | "ajanKimligi" | "aracGi
 
 type Env = Record<string, string | undefined>;
 
+/**
+ * Asistan araçlarının gideceği panel adresi: yalnız sunucu ayarından (istekten ve Host başlığından asla). Ayar yoksa Vercel'in
+ * projenin üretim adresi için verdiği değişken; o da yoksa boş döner ve düğme nedeniyle kapanır: adres uydurulmaz
+ */
+export function kurulumKoku(env: Env): string {
+  const uretim = env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
+  return (env.ASISTAN_SES_KOKU?.trim() || env.APP_URL?.trim() || (uretim ? `https://${uretim}` : "")).replace(/\/+$/, "");
+}
+
+/** Adres araç tanımında kullanılabilir mi: https ve yolsuz */
+export const kokGecerli = (kok: string): boolean => /^https:\/\/[^\s/]+$/.test(kok);
+
 /** Düğme neden kapalı; açıksa null. Değerler hiçbir yere yazılmaz */
 export function kurulumEngeli(env: Env, kok: string): KurulumEngeli | null {
   if (env.VERCEL_ENV !== "production") return "onizleme";
   if (!env.ELEVENLABS_API_KEY?.trim()) return "apiAnahtari";
   if (!env.ELEVENLABS_PANEL_AGENT_ID?.trim()) return "ajanKimligi";
   if (!anahtarHazir(env.AGENT_TOOL_SECRET)) return "aracGizlisi";
-  if (!/^https:\/\/[^\s/]+$/.test(kok)) return "kok";
+  if (!kokGecerli(kok)) return "kok";
   return null;
 }
 
@@ -55,6 +70,8 @@ export interface DugmeDeps {
   istemci: () => KurulumIstemcisi;
   /** Dinleme sözcükleri (şube, işletme ve ürün adları) */
   sozcukler: () => Promise<string[]>;
+  /** Son kurulumun kaydı; yoksa null */
+  kayitOku: () => Promise<KurulumKaydi | null>;
   kayitYaz: (k: KurulumKaydi) => Promise<void>;
   /** Kilidi alır; başka bir kurulum sürüyorsa null. Dönen işlev bırakır, hata fırlatmaz */
   kilitle: () => Promise<(() => Promise<void>) | null>;
@@ -66,6 +83,10 @@ export interface DugmeDeps {
 export interface KurulumOnizlemesi {
   durum: "fark";
   parmakIzi: string;
+  /** Yazılacak ajanın ses hizmetindeki bugünkü adı */
+  ajanAdi: string | null;
+  /** Dil modeli daha pahalı modele geçiyor */
+  ucretArtar: boolean;
   degisiklikler: Degisiklik[];
   uygulanamayanlar: Uygulanamayan[];
   notlar: KurulumNotu[];
@@ -83,8 +104,10 @@ export interface DurmaUyarisi {
 interface Durdu {
   durum: "durdu";
   neden: DurmaKodu;
-  /** Bir kısmı yazıldı: yeniden basınca kaldığı yerden sürer */
-  yarida: boolean;
+  /** Duruşun cümlesine giren ad ya da adres */
+  ek?: DurmaEki;
+  /** Ne kadarı yazıldı; yazılan kısım yeniden basınca yinelenmez */
+  yazim: YazimDurumu;
   /** Kişinin düzeltemeyeceği duruşta: hata kaydındaki satırın kodu ve numarası */
   uyari?: DurmaUyarisi;
 }
@@ -105,18 +128,34 @@ function kapi(me: KurulumKisisi, d: DugmeDeps): void {
   if (engel) throw new KurulumKapali(engel);
 }
 
-async function calistir(d: DugmeDeps, tanim: KurulumTanimi, sozcukler: string[], kuru: boolean, basladi: number): Promise<KurulumSonucu> {
+/** Bir basışın girdileri: önizleme ve uygulama aynı girdiyle çalışır */
+interface Girdi {
+  basladi: number;
+  tanim: KurulumTanimi;
+  sozcukler: string[];
+  /** Bu ajanın son kurulum kaydı */
+  eski: KurulumKaydi | null;
+}
+
+async function girdiOf(d: DugmeDeps, basladi: number): Promise<Girdi> {
+  const [sozcukler, kayit] = await Promise.all([d.sozcukler(), d.kayitOku()]);
+  return { basladi, tanim: d.tanim(d.kok), sozcukler, eski: kayit?.ajanKimligi === d.env.ELEVENLABS_PANEL_AGENT_ID!.trim() ? kayit : null };
+}
+
+async function calistir(d: DugmeDeps, g: Girdi, kuru: boolean): Promise<KurulumSonucu> {
   return kur(d.istemci(), {
     kuru,
     agentId: d.env.ELEVENLABS_PANEL_AGENT_ID!.trim(),
     ad: VARSAYILAN_AJAN_ADI,
     kok: d.kok,
     aracGizlisi: d.env.AGENT_TOOL_SECRET,
-    gizliYenile: false,
-    araclar: tanim.araclar,
-    istemciAraclari: tanim.istemciAraclari,
-    sozcukler,
-    sureVar: () => d.now() - basladi < KURULUM_YAZMA_SURESI_MS,
+    // Ortamdaki değer son kurulumdan sonra değiştiyse araçlar panele bağlanamaz: önizleme söyler, onaylanınca yenilenir
+    gizliYenile: gizliDegistiMi(g.eski, gizliOzetiOf(d.env.AGENT_TOOL_SECRET)),
+    araclar: g.tanim.araclar,
+    istemciAraclari: g.tanim.istemciAraclari,
+    sozcukler: g.sozcukler,
+    eskiSozcukler: g.eski?.sozcukler,
+    kalanMs: () => KURULUM_YAZMA_SURESI_MS - (d.now() - g.basladi),
     // Webhook'u düğme oluşturmaz: gizli değeri yalnız bir kez verilir, sunucuda yazılacak dosya yok
     depoIcinde: () => true,
     dosyaYaz: () => {},
@@ -136,18 +175,19 @@ const oldu = (r: KurulumSonucu) => r.kod === 0 || (r.kod === 3 && !r.durma);
 /** Kişinin düzeltemeyeceği duruşlar: hizmetin reti, geri okumanın tutmaması ve kod hatası. Ötekilerde cümle ne yapılacağını söyler */
 const KAYDA: ReadonlySet<DurmaKodu> = new Set(["reddedildi", "dogrulanamadi", "beklenmeyen"]);
 
-function durdu(d: DugmeDeps, r: KurulumSonucu, yazdi: boolean): Durdu {
+function durdu(d: DugmeDeps, r: KurulumSonucu): Durdu {
   const neden = r.durma ?? "beklenmeyen";
   return {
     durum: "durdu",
     neden,
-    yarida: yazdi && r.yazmalar.length > 0,
+    ...(r.durmaEki ? { ek: r.durmaEki } : {}),
+    yazim: r.yazim,
     ...(KAYDA.has(neden) ? { uyari: d.hataYaz(`Sesli asistanın kurulumu durdu (${neden}): ${r.ayrinti ?? "ayrıntı yok"}`) } : {}),
   };
 }
 
-const kayitOf = (d: DugmeDeps, me: KurulumKisisi, imza: string, r: KurulumSonucu): KurulumKaydi => ({
-  imza,
+const kayitOf = (d: DugmeDeps, me: KurulumKisisi, g: Girdi, r: KurulumSonucu): KurulumKaydi => ({
+  imza: g.tanim.imza(),
   ajanKimligi: d.env.ELEVENLABS_PANEL_AGENT_ID!.trim(),
   zaman: new Date(d.now()).toISOString(),
   kisi: me.name,
@@ -155,22 +195,33 @@ const kayitOf = (d: DugmeDeps, me: KurulumKisisi, imza: string, r: KurulumSonucu
   dilSecimi: true,
   kullanilan: r.kullanilan,
   uygulanamayan: [...new Set(r.uygulanamayanlar.map((x) => x.grup as AyarGrubu))],
+  gizliOzeti: gizliOzetiOf(d.env.AGENT_TOOL_SECRET),
+  sozcukler: g.sozcukler,
 });
 
 /** Kuru çalıştırmanın sonucu; fark yoksa ajan zaten güncel: imza saklanır (ElevenLabs'e yazılmaz) */
-async function onizlemeOf(me: KurulumKisisi, d: DugmeDeps, imza: string, r: KurulumSonucu): Promise<OnizlemeSonucu> {
-  if (!oldu(r)) return durdu(d, r, false);
-  if (r.yazmalar.length) return { durum: "fark", parmakIzi: parmakIziOf(r, imza), degisiklikler: r.degisiklikler, uygulanamayanlar: r.uygulanamayanlar, notlar: r.notlar };
-  await d.kayitYaz(kayitOf(d, me, imza, r));
+async function onizlemeOf(me: KurulumKisisi, d: DugmeDeps, g: Girdi, r: KurulumSonucu): Promise<OnizlemeSonucu> {
+  if (!oldu(r)) return durdu(d, r);
+  if (r.yazmalar.length) {
+    return {
+      durum: "fark",
+      parmakIzi: parmakIziOf(r, g.tanim.imza()),
+      ajanAdi: r.ajanAdi,
+      ucretArtar: r.degisiklikler.some((x) => x.kod === "llm" && x.yeni === LLM_ADAYLARI[0] && x.eski !== x.yeni),
+      degisiklikler: r.degisiklikler,
+      uygulanamayanlar: r.uygulanamayanlar,
+      notlar: r.notlar,
+    };
+  }
+  await d.kayitYaz(kayitOf(d, me, g, r));
   return { durum: "guncel", kullanilan: r.kullanilan, uygulanamayanlar: r.uygulanamayanlar, notlar: r.notlar };
 }
 
 /** Fark önizlemesi: ElevenLabs'e hiçbir şey yazmaz */
 export async function kurulumuOnizle(me: KurulumKisisi, d: DugmeDeps): Promise<OnizlemeSonucu> {
   kapi(me, d);
-  const tanim = d.tanim(d.kok);
-  const r = await calistir(d, tanim, await d.sozcukler(), true, d.now());
-  return onizlemeOf(me, d, tanim.imza(), r);
+  const g = await girdiOf(d, d.now());
+  return onizlemeOf(me, d, g, await calistir(d, g, true));
 }
 
 /** Onaylanan önizlemeyi uygular: fark değişmişse yazmaz, yeni önizlemeyi döndürür */
@@ -180,16 +231,14 @@ export async function kurulumuUygula(me: KurulumKisisi, parmakIzi: string, d: Du
   const birak = await d.kilitle();
   if (!birak) return { durum: "mesgul" };
   try {
-    const tanim = d.tanim(d.kok);
-    const sozcukler = await d.sozcukler();
-    const plan = await calistir(d, tanim, sozcukler, true, basladi);
-    const onizleme = await onizlemeOf(me, d, tanim.imza(), plan);
+    const g = await girdiOf(d, basladi);
+    const onizleme = await onizlemeOf(me, d, g, await calistir(d, g, true));
     if (onizleme.durum === "durdu") return onizleme;
     if (onizleme.durum === "guncel") return { ...onizleme, durum: "tamam" };
     if (onizleme.parmakIzi !== parmakIzi) return { durum: "degisti", onizleme };
-    const r = await calistir(d, tanim, sozcukler, false, basladi);
-    if (!oldu(r)) return durdu(d, r, true);
-    await d.kayitYaz(kayitOf(d, me, tanim.imza(), r));
+    const r = await calistir(d, g, false);
+    if (!oldu(r)) return durdu(d, r);
+    await d.kayitYaz(kayitOf(d, me, g, r));
     return { durum: "tamam", kullanilan: r.kullanilan, uygulanamayanlar: r.uygulanamayanlar, notlar: r.notlar };
   } finally {
     await birak();

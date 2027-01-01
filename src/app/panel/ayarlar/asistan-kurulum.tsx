@@ -26,8 +26,9 @@ type Pencere = { tur: "fark"; fark: KurulumOnizlemesi; degisti: boolean } | { tu
 function Uyarilar({ uygulanamayanlar, notlar }: { uygulanamayanlar: Uygulanamayan[]; notlar: KurulumNotu[] }) {
   const m = useMetin(asistanKurulumMetin);
   const cumle = (u: Uygulanamayan) => {
-    if (u.neden === "kabulEdilmedi" || typeof u.istenen !== "string") return m.uygulanamayan.kabulEdilmedi(m.grup[u.grup]);
-    return u.grup === "yedek" ? m.uygulanamayan.yedeksiz(modelAdi(u.istenen)) : m.uygulanamayan.hesaptaYok(m.grup[u.grup], modelAdi(u.istenen));
+    const model = typeof u.istenen === "string" ? modelAdi(u.istenen) : null;
+    if (model && u.yedeksiz) return u.neden === "hesaptaYok" ? m.uygulanamayan.yedeksiz(model) : m.uygulanamayan.yedekReddi(model);
+    return model && u.neden === "hesaptaYok" ? m.uygulanamayan.hesaptaYok(m.grup[u.grup], model) : m.uygulanamayan.kabulEdilmedi(m.grup[u.grup]);
   };
   return (
     <>
@@ -54,7 +55,7 @@ function Modeller({ k }: { k: KullanilanModeller }) {
     <div>
       <p className="text-[13px] font-medium text-ink">{m.kullanilan}</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-ink-soft">
-        <li>{m.llm(ad(k.llm), k.yedek ? modelAdi(k.yedek) : null)}</li>
+        <li>{m.llm(ad(k.llm), k.yedek ? modelAdi(k.yedek) : null, k.yedekHizmetin === true)}</li>
         <li>{m.tts(ad(k.tts))}</li>
         <li>{m.dinleme(ad(k.dinleme))}</li>
         <li>{m.saklama(k.saklamaGun)}</li>
@@ -66,8 +67,26 @@ function Modeller({ k }: { k: KullanilanModeller }) {
 function SonucIci({ sonuc, onceden }: { sonuc: Sonuc; onceden?: boolean }) {
   const dil = useDil();
   const m = useMetin(asistanKurulumMetin);
-  if (sonuc.durum === "mesgul") return <Notice tone="warn" size="sm" live="polite" title={m.sonuc.mesgul} text={m.sonuc.yazilmadi} />;
-  if (sonuc.durum === "durdu") return <Notice tone="bad" size="sm" live="assertive" title={sonuc.uyari ? kodlu(m.durma[sonuc.neden], sonuc.uyari.kod, sonuc.uyari.kayit, dil) : m.durma[sonuc.neden]} text={sonuc.yarida ? m.sonuc.yarida : m.sonuc.yazilmadi} />;
+  if (sonuc.durum === "mesgul") return <Notice tone="warn" size="sm" live="polite" title={m.sonuc.mesgul} text={m.sonuc.yazim.yok} />;
+  if (sonuc.durum === "durdu") {
+    const { neden, ek, uyari } = sonuc;
+    const adresler = ek?.eskiAdres && ek.yeniAdres ? ([ek.eskiAdres, ek.yeniAdres] as const) : null;
+    const cumle = adresler ? m.durmaAdres(...adresler) : ek?.arac ? m.durmaArac(ek.arac) : m.durma[neden];
+    return (
+      <>
+        <Notice tone="bad" size="sm" live="assertive" title={uyari ? kodlu(cumle, uyari.kod, uyari.kayit, dil) : cumle} text={m.sonuc.yazim[sonuc.yazim]} />
+        {adresler ? (
+          <ul className="list-disc space-y-1.5 pl-5 text-sm text-pretty break-words text-ink">
+            {Object.values(m.adimAdres).map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-pretty break-words text-ink">{m.adim[neden]}</p>
+        )}
+      </>
+    );
+  }
   return (
     <>
       <Notice tone="good" size="sm" live="polite" title={onceden ? m.sonuc.guncel : m.sonuc.tamam} text={onceden ? undefined : m.sonuc.tamamAciklama} />
@@ -77,12 +96,37 @@ function SonucIci({ sonuc, onceden }: { sonuc: Sonuc; onceden?: boolean }) {
   );
 }
 
+/** Onay bekleyen fark: hangi asistan, elle yapılmış değişikliklere ne olacağı, değişiklikler ve ücret */
+function Fark({ fark, degisti, oncekiRetler }: { fark: KurulumOnizlemesi; degisti: boolean; oncekiRetler: readonly AyarGrubu[] }) {
+  const m = useMetin(asistanKurulumMetin);
+  const var_ = (...kodlar: string[]) => fark.degisiklikler.some((d) => kodlar.includes(d.kod));
+  const [kural, arac] = [var_("istem"), var_("aracGuncelle", "aracSokulecek")];
+  const elle = kural && arac ? m.onizleme.elle.ikisi : kural ? m.onizleme.elle.kural : arac ? m.onizleme.elle.arac : null;
+  return (
+    <>
+      {degisti ? <Notice tone="warn" size="sm" live="assertive" title={m.onizleme.degisti} /> : null}
+      {elle ? <Notice tone="warn" size="sm" title={elle} /> : null}
+      {fark.ajanAdi ? <p className="text-[13px] text-pretty break-words text-ink-soft">{m.onizleme.hangisi(fark.ajanAdi)}</p> : null}
+      <ul className="list-disc space-y-1.5 pl-5 text-sm break-words text-ink">
+        {fark.degisiklikler.map((d) => (
+          <li key={d.kod}>
+            {m.degisiklik[d.kod](d.eski ?? null, d.yeni ?? null, d.adet ?? 0, d.adlar ?? [])}
+            {oncekiRetler.includes(d.kod as AyarGrubu) ? <span className="text-ink-mute"> ({m.onizleme.oncekiRet})</span> : null}
+          </li>
+        ))}
+      </ul>
+      {fark.ucretArtar ? <Notice tone="neutral" size="sm" title={m.onizleme.ucret.baslik} text={m.onizleme.ucret.metin} /> : null}
+      <Uyarilar uygulanamayanlar={fark.uygulanamayanlar} notlar={fark.notlar} />
+    </>
+  );
+}
+
 /**
  * Ayarlar › Asistan'daki kurulum bölümü (docs/ASISTAN-SES.md › Kurulum): durum (güncel mi), son kurulum ve "Sesli asistanı
  * kur / güncelle". Düğme önce farkı gösterir, onaylanınca yazar, sonucu aynı pencerede söyler. Düğme yalnız asıl yöneticide;
  * ortam uygun değilse kapalı ve nedeni yazılı.
  */
-export function AsistanKurulum({ durum, tarih, kisi, kullanilan, uygulanamayan, engel, yetkili }: Omit<KurulumKarti, "zaman"> & { tarih: string | null }) {
+export function AsistanKurulum({ durum, tarih, kisi, kullanilan, uygulanamayan, gizliDegisti, engel, yetkili }: Omit<KurulumKarti, "zaman"> & { tarih: string | null }) {
   const m = useMetin(asistanKurulumMetin);
   const [pencere, setPencere] = useState<Pencere | null>(null);
   const [acik, setAcik] = useState(false);
@@ -115,7 +159,6 @@ export function AsistanKurulum({ durum, tarih, kisi, kullanilan, uygulanamayan, 
     });
   }
 
-  const oncekiRet = (kod: string) => uygulanamayan.includes(kod as AyarGrubu);
   const fark = pencere?.tur === "fark" ? pencere : null;
   const kapat = () => {
     if (!pending) setAcik(false);
@@ -141,6 +184,7 @@ export function AsistanKurulum({ durum, tarih, kisi, kullanilan, uygulanamayan, 
         {kullanilan?.llm && kullanilan.tts ? <p>{m.kullanilan(modelAdi(kullanilan.llm), modelAdi(kullanilan.tts))}</p> : null}
         {uygulanamayan.length ? <p>{m.eksikAyar(uygulanamayan.map((g) => m.grup[g]).join(", "))}</p> : null}
       </div>
+      {gizliDegisti ? <Notice tone="warn" size="sm" title={m.gizliDegisti.baslik} text={m.gizliDegisti.metin} /> : null}
       {yetkili ? (
         <div className="flex flex-col items-start gap-2">
           <Button
@@ -186,18 +230,7 @@ export function AsistanKurulum({ durum, tarih, kisi, kullanilan, uygulanamayan, 
       >
         <div className="space-y-3">
           {fark ? (
-            <>
-              {fark.degisti ? <Notice tone="warn" size="sm" live="assertive" title={m.onizleme.degisti} /> : null}
-              <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink">
-                {fark.fark.degisiklikler.map((d) => (
-                  <li key={d.kod}>
-                    {m.degisiklik[d.kod](d.eski ?? null, d.yeni ?? null, d.adet ?? 0)}
-                    {oncekiRet(d.kod) ? <span className="text-ink-mute"> ({m.onizleme.oncekiRet})</span> : null}
-                  </li>
-                ))}
-              </ul>
-              <Uyarilar uygulanamayanlar={fark.fark.uygulanamayanlar} notlar={fark.fark.notlar} />
-            </>
+            <Fark fark={fark.fark} degisti={fark.degisti} oncekiRetler={uygulanamayan} />
           ) : pencere?.tur === "sonuc" ? (
             <SonucIci sonuc={pencere.sonuc} onceden={pencere.onceden} />
           ) : null}

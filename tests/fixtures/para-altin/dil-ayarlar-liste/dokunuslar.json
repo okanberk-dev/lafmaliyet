@@ -440,8 +440,8 @@
   ],
   "bildirimler": [],
   "html": {
-   "ozet": "ad1d1fa37e62b08bff56f19b679e8074d7797eb245870cecbbc78727492d1f41",
-   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanda ne değişecek? Henüz hiçbir şey yazılmadı. Onaylayınca asistan bu hâle gelir; süren görüşmeler etkilenmez. Konuşma kuralları yenilenecek Dil modeli: Claude Haiku 4.5 yerine Claude Opus 5.5 1 aracın tanımı yenilenecek 3 yeni araç eklenecek Görüşme geçmişi ses hizmetinde 90 gün saklanacak (şimdi sınırsız) (geçen sefer kabul edilmedi, yeniden denenecek) Dikkat: Kullanılamayan ayarlar Ayrıntı Gizle Claude Sonnet 5.5 hesabınızda yok: asistan yedek dil modeli olmadan çalışır Bilgi: Görüşme kayıtlarının bağlantısı yok: görüşmeler bu panele yazılmaz. Bu düğme bağlantıyı oluşturmaz; kurulum betiği bir kez çalıştırılmalı Vazgeç Güncelle"
+   "ozet": "a539971ec7fab2ddc5229e0fe63bbd71866ff28a97d760f21fae38d4aaf28cea",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanda ne değişecek? Henüz hiçbir şey yazılmadı. Onaylayınca asistan bu hâle gelir; süren görüşmeler etkilenmez. Dikkat: Ses hizmetinde elle yaptığınız kural ve araç değişiklikleri varsa bunlarla değişir Ses hizmetindeki adı: Görüşme Yardımcısı Asistanın ses hizmetindeki adı değişecek: “Görüşme Yardımcısı” yerine “Panel Assistant” Konuşma kuralları yenilenecek Dil modeli: Claude Haiku 4.5 yerine Claude Opus 5.5 1 aracın tanımı yenilenecek 3 yeni araç eklenecek 2 araç asistandan çıkarılacak: ay_ozeti ve orders Şube ve ürün adlarını daha iyi duyması için sözcük listesi yazılacak; elle eklediğiniz 1 sözcük kalır Görüşme geçmişi ses hizmetinde 90 gün saklanacak (şimdi sınırsız) (geçen sefer kabul edilmedi, yeniden denenecek) Bilgi: Konuşma başına dil modeli ücreti artar Ölçümde dakikası yaklaşık 0,03 dolar. Dikkat: Kullanılamayan ayarlar Ayrıntı Gizle Claude Sonnet 5.5 hesabınızda yok: yedek dil modeli olduğu gibi kalır Bilgi: Görüşme kayıtlarının bağlantısı yok: görüşmeler bu panele yazılmaz. Bu düğme bağlantıyı oluşturmaz; kurulum betiği bir kez çalıştırılmalı Vazgeç Güncelle"
   },
   "pencere": null
  },
@@ -468,8 +468,50 @@
   ],
   "bildirimler": [],
   "html": {
-   "ozet": "8e8c0dbdf0b0dfe699f1e59de06b23c4e515a8cbc8566c5ffe6d667d1dcd2de3",
-   "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Bu panelden henüz kurulmadı Sesli asistanı kur Sesli asistanın kurulumu Önemli: Ayarlı ajan bu panelin asistanı değil: kurulum durdu Hiçbir şey yazılmadı. Kapat"
+   "ozet": "9f3eeecc16b68643eeeb9f521f6ace7606179515f6abc1c2a9c4e4bb47626ecc",
+   "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Bu panelden henüz kurulmadı Sesli asistanı kur Sesli asistanın kurulumu Önemli: Ayarlı ajan bu panelin asistanı değil: kurulum durdu Hiçbir şey yazılmadı. Vercel&#x27;deki ELEVENLABS_PANEL_AGENT_ID&#x27;ye bu panelin asistanının kimliğini yazın, sonra paneli yeniden yayınlayın. Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, başka adres": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "ac30dd6bef7684156cc4b68cdf60e7938fb5668cf30f872cf45aa980008c0435",
+   "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Bu panelden henüz kurulmadı Sesli asistanı kur Sesli asistanın kurulumu Önemli: Asistanın araçları https://old.example.test adresine bağlı, bu panelin adresi https://panel.example.test: kurulum durdu Hiçbir şey yazılmadı. Ajan kimliği yanlışsa Vercel&#x27;deki ELEVENLABS_PANEL_AGENT_ID&#x27;yi düzeltin. Panelin adresi değiştiyse kurulum betiğini adres değişikliği seçeneğiyle bir kez çalıştırın. Aracı siz eklediyseniz ses hizmetinde asistandan çıkarın. Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, paylaşılan araç": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "9c7bd6cdc4786c850bb2da24db6e640cba425fa7c5cf4ad3379b907ff7eb2d9b",
+   "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Bu panelden henüz kurulmadı Sesli asistanı kur Sesli asistanın kurulumu Önemli: ay_ozeti aracını başka bir asistan da kullanıyor Hiçbir şey yazılmadı. Ses hizmetinde bu aracı öteki asistandan çıkarın, sonra buradan yeniden deneyin. Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, yanıt gelmedi": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "f28942697495a227137635c7d6494fd6828754c91f01eda1d3a83a10988595c3",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanın kurulumu Önemli: Ses hizmetine ulaşılamadı Yanıt gelmeden kesildi: bir kısmı yazılmış olabilir. Biraz sonra yeniden basın: yazılanlar yinelenmez. Kapat"
   },
   "pencere": null
  },
@@ -482,8 +524,8 @@
   ],
   "bildirimler": [],
   "html": {
-   "ozet": "0db81c5842d628c30c93c41a0245654a27a4baa5b0ef103f362adbbf52ed9295",
-   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanın kurulumu Önemli: Ses hizmeti zorunlu bir ayarı kabul etmedi (P-900, kayıt 483920) Bir kısmı yazıldı. Yeniden bastığınızda kaldığı yerden sürer. Kapat"
+   "ozet": "24716a90479246795240f4e5e4a0b8f5c9ff30b389d7bcbb858606822a757187",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanın kurulumu Önemli: Ses hizmeti zorunlu bir ayarı kabul etmedi (P-900, kayıt 483920) Bir kısmı yazıldı. Bu, panelin içinde düzeltilmeli: kodu geliştiriciye gönderin. Kapat"
   },
   "pencere": null
  },

@@ -233,7 +233,7 @@ export async function GET(request: NextRequest) {
         .then((r) => {
           if (r.durum !== "hata") return r.durum;
           console.error("[asistan-ses] telaffuz", r.hata);
-          return "hata";
+          return `hata: ${r.hata}`;
         })
         .catch((e: Error) => {
           console.error("[asistan-ses] telaffuz", e.name);

@@ -167,76 +167,76 @@ kozmetik kredi kredili kredinin kredisi kritik kruvasan kullan kullanabilecek ku
 kullanamaz kullanan kullanma kullanmak kullanmaya kullanmaz kupon kuponu kuponuyla kur kurabilir kurabilirsiniz
 kural kurala kuralla kurallara kurana kurar kurdu kurduktan kurmadan kurmak kurmaz kurmuyorsa kurtarma kurucu
 kurucusu kurulacak kurulan kurulana kuruldu kurulduysa kurulmadan kurulmak kurulmaz kurulsun kurulu kurulum
-kurulumda kurulumla kurulumluktur kurulumu kurulumun kurulumunda kurulumunuz kurulunca kurulup kurulur
-kuruluyor kurumlar kurun kurunca kurye kuryeye kusurlu kusurluysa kutu kutuda kutular kutulara kutularda
-kutunuza kutusu kutusuna kutusunun kutuya kuyrukta la lar le lekeli ler leri lerini lerinin lerle li limitedle
-liraya lisans lisansa liste listede listedeki listeden listedir listelenemedi listelenen listelenir listelenmez
-listeler listelerde listeleri listelerin listelerinde listelerinden listelerini listelerinin listenin listesi
-listesinde listesindeki listesinden listesine listesini listesinin listesiyle listeye listeyi listeyle litreyle
-madde maddede maddeler maddeleri maddelerini maddeleriyle maddeye maddeyi mahalle mahsubu makbuzu makine
-makinenizin makinesi makinesini mal mali maliyet maliyeti maliyetidir maliyetin maliyetine maliyetini
-maliyetinin maliyetiyle maliyetle maliyetler maliyetlerde maliyetleri maliyetlerine maliyetlerle maliyetsiz
-maliyette mallar malsa malzeme malzemede malzemeler malzemelerde malzemelere malzemelerin malzemelerinin
-malzemeleriniz malzemenin malzemesi malzemesiyle malzemeye malzemeyi marj marja marjlar marketten mart masa
-masada masadaki masalar masaya masraf matrah matrahla mavi mehmet merhaba merkez merkezde mesai mesaj mesajdaki
-mesajlar meslek metin metinde metinler metni metnini metreyle mevcut meyveli mi mikrofon miktar miktara
-miktarfalse miktarlar miktarnull miktarsa miktartrue misafir misafire misafiri misafirin misiniz miydi mn mobil
-mod moddan modele modeli modelin modeline modelinin modelle modeller modelleri modellerin modemde modemden modu
-moduna modunda modunu montaj montlu mu muaf muafiyet muafiyeti muayene muayenesi muhasebe muhasebeci
-muhasebecinin muhasebeciniz muhasebecinize muhasebecinizle muhtasarda muhtasardan muhtasarla mutabakat mutfak
-na nakde nakdi nakdine nakdini nakit nakiti nakitse nakitten nda ndaki ndakiler ndan nde nden ne neden nedene
-nedeni nedeninde nedenini nedeniyle nedenle nedenler negatif neler nerede nereden neredeyse nereye nevresim
-neye neyi neyin ni nin nis nisan nitelik nitelikler nitelikte nokta noktayla normalde nosuyla nota notlar
-notlardan notlu notsuz notu notunu notunuz numara numune numuneyi nun oca oda odada odadaki odaya okan oku
-okuma okumak okumayla okunacak okunamayan okunamazsa okunan okunanlar okundu okunmaz okunmuyorsa okununca
-okunur okunurdur okunurken okunuyor okur okut okutabilir okutan okutanlara okutarak okutma okutmada okutmadaki
-okutmak okutmalar okutmaya okuttu okutulacak okutulamayan okutulan okutulanlar okutulanlarla okutuldu
-okutulduktan okutulduysa okutulmayan okutulmaz okutulunca okutulurken okutuluyor okutun okutup okuturken
-okutuyor okuyabilir okuyabiliyor okuyamaz okuyan okuyor okuyucu okuyucusu okuyucusuyla okuyucuyla okuyun okuyup
-olabilecek olabilir olabilirsiniz olacak olamaz olan olanlar olanlara olarak olay olaylar oldu olduysa olmadan
-olmaktan olmayabilir olmayacak olmayan olmayanlar olmaz olmazsa olsa olsun olun olunan olunca olup olur olursa
-oluyorsa ona onay onaya onayda onaydan onayla onaylama onaylamadan onaylamak onaylanamaz onaylanan onaylanana
-onaylanmaz onaylar onaylarken onaylarsa onaylayabilir onaylayabilirsiniz onaylayacak onaylayamaz onaylayan
-onaylayarak oncesi ondan onlar onlara onlarda onleme onu onun onunkinin onunla operasyon orada oradaki oradan
-oradaysa oralarda oran orana oranda orandaki orandan oranla oranlanmaz oranlar oranlara oranlarla oraya
-orijinal ort orta ortada ortak ortalama ortalamalar ortalamaya ortalamayla ortam ortamda ortamdaki ortamdakinin
-ortanca otomatik oturum oturuma oturumda oturumlar oturumlardan oturumluk oturumu oturumun oturumunuz oysa
-ozeti paket paketi paketin paketinin pakette paleti panelde paneldeki panelden panele paneli panelin panelinde
-panelindeki panelinden paneline panelini panelinin panelinize panelinizi panelinki paneliyle panelle panellerde
-panoya para parametre parasut paraya parayla parlama parola parolada parolalar parolayla parti partiden
-partiler partilerle partisinden pasif pasife pasta patron patrona patronun paya payla paz pazar pazara
-pazartesi pazartesiden pencere pencerede penceredeki penceresi penceresinde penceresinden penceresine
-penceresinin pencereyi pencereyle perakende personel personelde personelden personele personeli personelin
-personeline personelini pik pingi pingiyle plana planda plandaki plandakiyle plandan planla planlanan
-platformda platformdaki platformlar platformlara platformlardan platformu platformun politika pompa porsiyon
-posta postada postadaki postalanacak postalar postaya postayla pota pottan pozitif prim prime primi priminden
-primleri prizdeyken profil profilde profili profilinde profilini profiliyle programdan programlara proje
-projede projedeki projenin projesi projesinde projesine projeye puan puandan pzt raf rafa raflar rafta raftaki
-raftan raftaysa rakam rakama rakamdan rakamla rakamlar rakamlardan rakamlarla rapor rapora raporda rapordaki
-rapordan raporla raporlar raporlarda raporlu raporsuz raporu raporudur raporun raporuna raporunda raporundaki
-raporundakinden raporundan raporunkinden raporunu raporunun raporuyla reddeder reddedildi reddedilecek
-reddedilen reddedilir reddedilsin reddedin reddedip reddediyor reddet reddetti reddi rehberi reklam rengi
-renginizi renk renkler renkleri renkli resmi restoran ret retleri reyon rez rezerv rezervasyon rezervasyona
-rezervasyonda rezervasyondan rezervasyonlar rezervasyonlu rezervasyonsuz rezervasyonu rezervasyonun
-rezervasyonunu rezervasyonunun rezerve riskli rol rolde roldeki rolden rolle roller rollere rozet rozetiyle
-rulo sa saat saate saati saatin saatinde saatinden saatine saatini saatiyle saatle saatler saatlerde saatlerden
-saatlere saatleri saatlerin saatlerindeki saatlerine saatlerini saatleriyle saatli saatlik saatsiz saatte
-saattekidir saatten saattir sabah sabahki sabit sabitken sabitle sabitledi sabitleme sabitlemek sabitlemesi
-sabitlemeyi sabitlemeyle sabitlendi sabitlenir sabitlensin sabitler sabitleyin sahibe sahibi sahibin sahibine
-sahibinin sahibiyle sahip sahipken sahiplenir sahiplik sahiplikten sahipsiz sahiptir sakin sakla saklama
-saklamaz saklanacak saklanan saklanandan saklanmadan saklanmaz saklar sal saniye saniyede sapma sapmada sapmaya
-sarf satan satanlar satir satirlar satmak satmaz sayabilirsiniz sayan sayana sayanlar sayanlara sayar sayarken
-sayfa sayfada sayfadaki sayfadakileri sayfadan sayfalama sayfalar sayfaya sayi sayilan sayma saymak saymamak
-saymaya saymaz sefer seferde seferinde seferlik seferlikti sekiz sekme sekmede sekmeleri sekmesinde sekmesiyle
-sekmeyi senaryo senaryoda senaryodaki senet senkron sepet sepeti sepetler serbest seri seriden serileri seriyi
-sertifika servis servise servisi servisin servisine servisinin ses sesi sesini sesinin sesle sesler sesleri
-seslerinin sesli sessiz seti setleri seviye seviyeler seviyeleri seviyeye si sicil sihirbazlar sil sildi
-silebilir silebilirsiniz silemez silemezsiniz silene siler silerseniz silik silin silindi silindiyse
-silinebilir silinecek silinemedi silinemez silinemiyor silinen silinene silinenler silinince silinir silinirdi
-silinirse silinmeden silinmedi silinmeli silinmesi silinmesini silinmez silinse silinsin silip silme silmeden
-silmedir silmek silmeyi silmeyin silmez simge simgesi simgesinden simgesine sinden sine sini sinin sistem
-sisteme sistemin sitede sitedeki sitedekiyle siteden sitenin sitesinin siteye siteyi siteyle siyah siyle siz
-sizde sizi sizin sizinki sizinkiler sizinse slibi slibindeki slipinde slipindeki slipleri sn sohbet sohbete
+kurulumda kurulumdan kurulumla kurulumluktur kurulumu kurulumun kurulumunda kurulumunuz kurulunca kurulup
+kurulur kuruluyor kurumlar kurun kurunca kurye kuryeye kusurlu kusurluysa kutu kutuda kutular kutulara
+kutularda kutunuza kutusu kutusuna kutusunun kutuya kuyrukta la lar le lekeli ler leri lerini lerinin lerle li
+limitedle liraya lisans lisansa liste listede listedeki listeden listedir listelenemedi listelenen listelenir
+listelenmez listeler listelerde listeleri listelerin listelerinde listelerinden listelerini listelerinin
+listenin listesi listesinde listesindeki listesinden listesine listesini listesinin listesiyle listeye listeyi
+listeyle litreyle madde maddede maddeler maddeleri maddelerini maddeleriyle maddeye maddeyi mahalle mahsubu
+makbuzu makine makinenizin makinesi makinesini mal mali maliyet maliyeti maliyetidir maliyetin maliyetine
+maliyetini maliyetinin maliyetiyle maliyetle maliyetler maliyetlerde maliyetleri maliyetlerine maliyetlerle
+maliyetsiz maliyette mallar malsa malzeme malzemede malzemeler malzemelerde malzemelere malzemelerin
+malzemelerinin malzemeleriniz malzemenin malzemesi malzemesiyle malzemeye malzemeyi marj marja marjlar
+marketten mart masa masada masadaki masalar masaya masraf matrah matrahla mavi mehmet merhaba merkez merkezde
+mesai mesaj mesajdaki mesajlar meslek metin metinde metinler metni metnini metreyle mevcut meyveli mi mikrofon
+miktar miktara miktarfalse miktarlar miktarnull miktarsa miktartrue misafir misafire misafiri misafirin misiniz
+miydi mn mobil mod moddan modele modeli modelin modeline modelini modelinin modelle modeller modelleri
+modellerin modemde modemden modu moduna modunda modunu montaj montlu mu muaf muafiyet muafiyeti muayene
+muayenesi muhasebe muhasebeci muhasebecinin muhasebeciniz muhasebecinize muhasebecinizle muhtasarda muhtasardan
+muhtasarla mutabakat mutfak na nakde nakdi nakdine nakdini nakit nakiti nakitse nakitten nda ndaki ndakiler
+ndan nde nden ne neden nedene nedeni nedeninde nedenini nedeniyle nedenle nedenler negatif neler nerede nereden
+neredeyse nereye nevresim neye neyi neyin ni nin nis nisan nitelik nitelikler nitelikte nokta noktayla normalde
+nosuyla nota notlar notlardan notlu notsuz notu notunu notunuz numara numune numuneyi nun oca oda odada odadaki
+odaya okan oku okuma okumak okumayla okunacak okunamayan okunamazsa okunan okunanlar okundu okunmaz okunmuyorsa
+okununca okunur okunurdur okunurken okunuyor okur okut okutabilir okutan okutanlara okutarak okutma okutmada
+okutmadaki okutmak okutmalar okutmaya okuttu okutulacak okutulamayan okutulan okutulanlar okutulanlarla
+okutuldu okutulduktan okutulduysa okutulmayan okutulmaz okutulunca okutulurken okutuluyor okutun okutup
+okuturken okutuyor okuyabilir okuyabiliyor okuyamaz okuyan okuyor okuyucu okuyucusu okuyucusuyla okuyucuyla
+okuyun okuyup olabilecek olabilir olabilirsiniz olacak olamaz olan olanlar olanlara olarak olay olaylar oldu
+olduysa olmadan olmaktan olmayabilir olmayacak olmayan olmayanlar olmaz olmazsa olsa olsun olun olunan olunca
+olup olur olursa oluyorsa ona onay onaya onayda onaydan onayla onaylama onaylamadan onaylamak onaylanamaz
+onaylanan onaylanana onaylanmaz onaylar onaylarken onaylarsa onaylayabilir onaylayabilirsiniz onaylayacak
+onaylayamaz onaylayan onaylayarak oncesi ondan onlar onlara onlarda onleme onu onun onunkinin onunla operasyon
+orada oradaki oradan oradaysa oralarda oran orana oranda orandaki orandan oranla oranlanmaz oranlar oranlara
+oranlarla oraya orijinal ort orta ortada ortak ortalama ortalamalar ortalamaya ortalamayla ortam ortamda
+ortamdaki ortamdakinin ortanca otomatik oturum oturuma oturumda oturumlar oturumlardan oturumluk oturumu
+oturumun oturumunuz oysa ozeti paket paketi paketin paketinin pakette paleti panelde paneldeki panelden panele
+paneli panelin panelinde panelindeki panelinden paneline panelini panelinin panelinize panelinizi panelinki
+paneliyle panelle panellerde panoya para parametre parasut paraya parayla parlama parola parolada parolalar
+parolayla parti partiden partiler partilerle partisinden pasif pasife pasta patron patrona patronun paya payla
+paz pazar pazara pazartesi pazartesiden pencere pencerede penceredeki penceresi penceresinde penceresinden
+penceresine penceresinin pencereyi pencereyle perakende personel personelde personelden personele personeli
+personelin personeline personelini pik pingi pingiyle plana planda plandaki plandakiyle plandan planla
+planlanan platformda platformdaki platformlar platformlara platformlardan platformu platformun politika pompa
+porsiyon posta postada postadaki postalanacak postalar postaya postayla pota pottan pozitif prim prime primi
+priminden primleri prizdeyken profil profilde profili profilinde profilini profiliyle programdan programlara
+proje projede projedeki projenin projesi projesinde projesine projeye puan puandan pzt raf rafa raflar rafta
+raftaki raftan raftaysa rakam rakama rakamdan rakamla rakamlar rakamlardan rakamlarla rapor rapora raporda
+rapordaki rapordan raporla raporlar raporlarda raporlu raporsuz raporu raporudur raporun raporuna raporunda
+raporundaki raporundakinden raporundan raporunkinden raporunu raporunun raporuyla reddeder reddedildi
+reddedilecek reddedilen reddedilir reddedilsin reddedin reddedip reddediyor reddet reddetti reddi rehberi
+reklam rengi renginizi renk renkler renkleri renkli resmi restoran ret retleri reyon rez rezerv rezervasyon
+rezervasyona rezervasyonda rezervasyondan rezervasyonlar rezervasyonlu rezervasyonsuz rezervasyonu
+rezervasyonun rezervasyonunu rezervasyonunun rezerve riskli rol rolde roldeki rolden rolle roller rollere rozet
+rozetiyle rulo sa saat saate saati saatin saatinde saatinden saatine saatini saatiyle saatle saatler saatlerde
+saatlerden saatlere saatleri saatlerin saatlerindeki saatlerine saatlerini saatleriyle saatli saatlik saatsiz
+saatte saattekidir saatten saattir sabah sabahki sabit sabitken sabitle sabitledi sabitleme sabitlemek
+sabitlemesi sabitlemeyi sabitlemeyle sabitlendi sabitlenir sabitlensin sabitler sabitleyin sahibe sahibi
+sahibin sahibine sahibinin sahibiyle sahip sahipken sahiplenir sahiplik sahiplikten sahipsiz sahiptir sakin
+sakla saklama saklamaz saklanacak saklanan saklanandan saklanmadan saklanmaz saklar sal saniye saniyede sapma
+sapmada sapmaya sarf satan satanlar satir satirlar satmak satmaz sayabilirsiniz sayan sayana sayanlar sayanlara
+sayar sayarken sayfa sayfada sayfadaki sayfadakileri sayfadan sayfalama sayfalar sayfaya sayi sayilan sayma
+saymak saymamak saymaya saymaz sefer seferde seferinde seferlik seferlikti sekiz sekme sekmede sekmeleri
+sekmesinde sekmesiyle sekmeyi senaryo senaryoda senaryodaki senet senkron sepet sepeti sepetler serbest seri
+seriden serileri seriyi sertifika servis servise servisi servisin servisine servisinin ses sesi sesini sesinin
+sesle sesler sesleri seslerinin sesli sessiz seti setleri seviye seviyeler seviyeleri seviyeye si sicil
+sihirbazlar sil sildi silebilir silebilirsiniz silemez silemezsiniz silene siler silerseniz silik silin silindi
+silindiyse silinebilir silinecek silinemedi silinemez silinemiyor silinen silinene silinenler silinince silinir
+silinirdi silinirse silinmeden silinmedi silinmeli silinmesi silinmesini silinmez silinse silinsin silip silme
+silmeden silmedir silmek silmeyi silmeyin silmez simge simgesi simgesinden simgesine sinden sine sini sinin
+sistem sisteme sistemin sitede sitedeki sitedekiyle siteden sitenin sitesinin siteye siteyi siteyle siyah siyle
+siz sizde sizi sizin sizinki sizinkiler sizinse slibi slibindeki slipinde slipindeki slipleri sn sohbet sohbete
 sohbeti sohbetler sohbette sol sola soldaki soldan solu soluk son sona sonda sondaki sonra sonradan sonraki
 sonrakiler sonrakilere sonrakilerin sonraya sonu sonucu sonucun sonuna sonunda sonundaki sonundan sonunu
 sonunun sonuyla sor sorabilirsiniz soran sorar sormak soru sorulan sorular sorulmadan sorulmaz sorulur
@@ -277,18 +277,18 @@ vermezseniz vermiyor veya vitrin vitrinde vitrini webde webin wi ya yan yana yan
 yapabilir yapabilirsin yapabilirsiniz yapacak yapamaz yapan yapana yapar yaparken yaparsam yapay yapma yapmak
 yapmam yapmaz yapsa yasal yatak yatay yaz yazabilir yazabilirsiniz yazabiliyor yazamaz yazan yazanlar yazar
 yazarak yazarkasa yazarkasada yazarkasadan yazarken yazma yazmadan yazmak yazmamak yazmaya yazmayla yazmaz ye
-yedek yedekle yedekler yedekleri yedeklerin yedekte yedekten yedektir yedi yemek yeni yeniden yenile yenileme
-yenilemek yenilemeniz yenilemeyi yenilendi yenilenecek yenilenemedi yenilenen yenilenene yenilenince yenilenir
-yenileniyor yenileniyorsa yenilenmeli yeniler yenileri yenilerini yenilersiniz yenileyebilirsiniz yenileyerek
-yenileyin yenileyince yenileyip yenisi yenisine yenisini yenisiyle yer yerde yerdeki yerden yerdeydi yere yerel
-yerelde yerelse yeri yerin yerinde yerinden yerindeyse yerine yerini yerler yerlerde yerlere yeter yeterli
-yetiyor yetki yetkiler yetkileri yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz
-yetkinizi yetkisi yetkisinden yetkisiz yetkiye yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen
-yinelenir yinelenmez yla yle yok yokken yoklar yoksa yoktu yoktur yol yola yolda yoldan yolla yolu yolunda
-yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamanda zamandan zamdan
-zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi zayisine zayisini zayiyi zayiyse
-zeminli zeynep zil zilde zili zilin zinciri zincirinin ziyaret ziyarette zorunlu zorunludur zorunluluk
-zorunluyken
+yedek yedekle yedekler yedekleri yedeklerin yedeksiz yedekte yedekten yedektir yedi yemek yeni yeniden yenile
+yenileme yenilemek yenilemeniz yenilemeyi yenilendi yenilenecek yenilenemedi yenilenen yenilenene yenilenince
+yenilenir yenileniyor yenileniyorsa yenilenmeli yeniler yenileri yenilerini yenilersiniz yenileyebilirsiniz
+yenileyerek yenileyin yenileyince yenileyip yenisi yenisine yenisini yenisiyle yer yerde yerdeki yerden
+yerdeydi yere yerel yerelde yerelse yeri yerin yerinde yerinden yerindeyse yerine yerini yerler yerlerde
+yerlere yeter yeterli yetiyor yetki yetkiler yetkileri yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye
+yetkiliyle yetkiniz yetkinizi yetkisi yetkisinden yetkisiz yetkiye yetkiyi yetmedi yetmeyebilir yetmiyor yi
+yine yinelenen yinelenir yinelenmez yla yle yok yokken yoklar yoksa yoktu yoktur yol yola yolda yoldan yolla
+yolu yolunda yorum yorumu yu yulaf yurt yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamanda
+zamandan zamdan zamla zamlar zarar zarara zararla zaten zayi zayide zayiden zayinin zayisi zayisine zayisini
+zayiyi zayiyse zeminli zeynep zil zilde zili zilin zinciri zincirinin ziyaret ziyarette zorunlu zorunludur
+zorunluluk zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),

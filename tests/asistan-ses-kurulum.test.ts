@@ -9,12 +9,14 @@ import { test } from "node:test";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 
 import { AJAN_ETIKETI, dinlemeSozcukleri } from "../src/server/asistan-ses/ajan-ayarlari";
-import { kurulumEngeli, kurulumuOnizle, kurulumuUygula, kurulumYetkisi, KurulumKapali, KURULUM_YAZMA_SURESI_MS, type DugmeDeps, type KurulumKisisi } from "../src/server/asistan-ses/kurulum-dugmesi";
-import { kurulumDurumuOf, kurulumKaydiOf, type KurulumKaydi } from "../src/server/asistan-ses/kurulum-kaydi";
+import { asistanKurulumMetin } from "../src/lib/asistan-ses/kurulum-metin";
+import { kurulumEngeli, kurulumKoku, kurulumuOnizle, kurulumuUygula, kurulumYetkisi, KurulumKapali, KURULUM_YAZMA_SURESI_MS, type DugmeDeps, type KurulumKisisi } from "../src/server/asistan-ses/kurulum-dugmesi";
+import { gizliOzetiOf, kurulumDurumuOf, kurulumKaydiOf, type KurulumKaydi } from "../src/server/asistan-ses/kurulum-kaydi";
 import { kurulumTanimi } from "../src/server/asistan-ses/kurulum-tanimi";
 import { ARAC_GIZLI_ADI, kur, KurulumDurdu, SISTEM_ISTEMI, TELEFON_AJANI, VARSAYILAN_AJAN_ADI, YazmaKapisi, type Json, type KurulumSecenekleri } from "../src/server/asistan-ses/kurulum";
 import { sdkIstemcisi } from "../src/server/asistan-ses/sdk-istemci";
 import { SahteElevenLabs } from "./helpers/sahte-elevenlabs";
+import { SahteElevenLabsHttp } from "./helpers/sahte-elevenlabs-http";
 
 const KOK = "https://panel.ornek.test";
 const ARAC_GIZLI = "arac-gizli-degeri-0123456789-abcdefghijklmnop-SIZMAMALI";
@@ -129,20 +131,36 @@ test("hesapta olmayan, kapalı ya da kalkan dil modeli: ajanda çalışan model 
   }
 });
 
-test("yedek model hesapta yoksa ya da reddedilirse yedeksiz kurulur ve söylenir", async () => {
-  const yok = canli();
-  yok.llmListesi = yok.llmListesi.filter((x) => x.llm !== "claude-sonnet-5-5");
-  const r = await kur(yok, secenek());
-  assert.equal(r.kod, 0);
-  assert.deepEqual(istemAyari(yok).backupLlmConfig, { preference: "disabled" });
-  assert.deepEqual(r.uygulanamayanlar, [{ grup: "yedek", neden: "hesaptaYok", istenen: "claude-sonnet-5-5" }]);
-  const red = canli();
-  red.reddet = (g) => (JSON.stringify(g).includes('"preference":"override"') ? 400 : null);
-  const r2 = await kur(red, secenek());
-  assert.equal(r2.kod, 0);
-  assert.deepEqual(istemAyari(red).backupLlmConfig, { preference: "disabled" });
-  assert.equal(istemAyari(red).llm, "claude-opus-5-5");
-  assert.deepEqual(r2.uygulanamayanlar, [{ grup: "yedek", neden: "kabulEdilmedi", istenen: "claude-sonnet-5-5" }]);
+test("yedek model kullanılamazsa ajandaki çalışan yedek kalır; çalışan yedek yoksa yedeksiz kalır ve öyle söylenir", async () => {
+  const calisan = { preference: "override", order: ["claude-haiku-4-5"] };
+  const kur_ = async (yedek: Json | undefined, hesaptaYok: boolean) => {
+    const el = canli();
+    if (yedek) istemAyari(el).backupLlmConfig = yedek;
+    if (hesaptaYok) el.llmListesi = el.llmListesi.filter((x) => x.llm !== "claude-sonnet-5-5");
+    else el.reddet = (g) => (JSON.stringify(g).includes("claude-sonnet-5-5") ? 400 : null);
+    const r = await kur(el, secenek());
+    assert.equal(r.kod, 0);
+    assert.equal(istemAyari(el).llm, "claude-opus-5-5");
+    return { r, yedek: istemAyari(el).backupLlmConfig as Json | undefined };
+  };
+  for (const hesaptaYok of [true, false]) {
+    const neden = hesaptaYok ? "hesaptaYok" : "kabulEdilmedi";
+    const temel = { grup: "yedek", neden, istenen: "claude-sonnet-5-5" };
+    // Ajanda çalışan başka bir yedek var: dokunulmaz
+    const a = await kur_(calisan, hesaptaYok);
+    assert.deepEqual([a.yedek, a.r.uygulanamayanlar, a.r.kullanilan!.yedek], [calisan, [temel], "claude-haiku-4-5"], neden);
+    // Hizmetin kendi yedeği ("default" ya da hiç yazılmamış) da çalışan yedektir
+    for (const v of [{ preference: "default" }, undefined]) {
+      const b = await kur_(v, hesaptaYok);
+      assert.deepEqual([b.yedek, b.r.uygulanamayanlar, b.r.kullanilan!.yedek, b.r.kullanilan!.yedekHizmetin], [v, [temel], null, true], neden);
+    }
+    // Yedek kapalıydı ya da hesapta olmayan bir modele bağlıydı: asistan yedeksiz çalışır
+    for (const v of [{ preference: "disabled" }, { preference: "override", order: ["kalkan-model"] }]) {
+      const c = await kur_(v, hesaptaYok);
+      assert.deepEqual([c.yedek!.preference, c.r.uygulanamayanlar], ["disabled", [{ ...temel, yedeksiz: true }]], neden);
+      assert.equal(c.r.kullanilan!.yedekHizmetin, undefined);
+    }
+  }
 });
 
 test("reddedilen ayar kurulumu düşürmez: yalnız o ayar eski değerinde kalır, ötekiler yazılır", async () => {
@@ -249,7 +267,7 @@ test("aynı adlı araç başka birininse (adresi panelin değil) yetim sanılıp
 
 test("süre dolunca yazmadan durur; yeniden çalıştırınca kaldığı yerden sürer, ikinci araç oluşmaz", async () => {
   const el = canli();
-  const r = await kur(el, secenek({ sureVar: () => el.yazmaSayisi < 5 }));
+  const r = await kur(el, secenek({ kalanMs: () => (el.yazmaSayisi < 5 ? 5_000 : 0) }));
   assert.deepEqual([r.kod, r.durma, el.yazmaSayisi], [1, "sure", 5]);
   assert.equal(istemAyari(el).prompt, "eski istem");
   const r2 = await kur(el, secenek());
@@ -291,6 +309,8 @@ test("istem yalnız bu kanalda var olan araçları anar; dil, sayı, takvim ve '
   assert.doesNotMatch(SISTEM_ISTEMI, /gider_ekle|fiyat_degistir/);
   assert.match(SISTEM_ISTEMI, /\{\{takvim\}\}/);
   assert.match(SISTEM_ISTEMI, /İngilizce/);
+  // Ayın ilk gecesi araçların bir kısmı boş ayı takvim ayından okur: ay hep yazılır. İki araç boş ayda son dolu ayı bulur
+  assert.match(SISTEM_ISTEMI, /ayı HER ZAMAN takvimden yaz.*yalnız kacak_kayip ve urun_karliligi'nde boş bırak/);
 });
 
 test("dinleme sözcükleri: en çok 50, uzun ad atlanır, büyük-küçük harf tekilleşir", () => {
@@ -301,7 +321,7 @@ test("dinleme sözcükleri: en çok 50, uzun ad atlanır, büyük-küçük harf 
 test("imza: aynı kodda aynı, adres değişince farklı; kart kaydı ve ajan kimliğini karşılaştırır", () => {
   assert.equal(kurulumTanimi(KOK).imza(), TANIM.imza());
   assert.notEqual(kurulumTanimi("https://baska.ornek.test").imza(), TANIM.imza());
-  const kayit: KurulumKaydi = { imza: TANIM.imza(), ajanKimligi: AJAN, zaman: "2027-01-01T09:00:00.000Z", kisi: "Ada", dilSecimi: true, kullanilan: null, uygulanamayan: ["saklama"] };
+  const kayit: KurulumKaydi = { imza: TANIM.imza(), ajanKimligi: AJAN, zaman: "2027-01-01T09:00:00.000Z", kisi: "Ada", dilSecimi: true, kullanilan: null, uygulanamayan: ["saklama"], gizliOzeti: gizliOzetiOf(ARAC_GIZLI), sozcukler: ["Merkez"] };
   assert.equal(kurulumDurumuOf(kayit, TANIM.imza(), AJAN), "guncel");
   assert.equal(kurulumDurumuOf({ ...kayit, imza: "eski" }, TANIM.imza(), AJAN), "guncellemeVar");
   assert.equal(kurulumDurumuOf(kayit, TANIM.imza(), "agent_baska"), "kurulmadi");
@@ -330,6 +350,7 @@ function dugme(el: SahteElevenLabs, over: Partial<DugmeDeps> = {}) {
     tanim: kurulumTanimi,
     istemci: () => el,
     sozcukler: async () => ["Merkez"],
+    kayitOku: async () => d.kayitlar.at(-1) ?? null,
     kayitYaz: async (k) => void d.kayitlar.push(k),
     kilitle: async () => {
       if (d.kilit) return null;
@@ -353,7 +374,7 @@ test("düğme: kişinin düzeltemeyeceği duruş hata kaydına gizli değersiz y
     throw Object.assign(new Error("red"), { name: "UnprocessableEntityError", statusCode: 422, body: { detail: `bad prompt ${ARAC_GIZLI} ${API_ANAHTARI}` } });
   };
   const r = await kurulumuUygula(ASIL, o.parmakIzi, d.deps);
-  assert.deepEqual({ ...r, yarida: null }, { durum: "durdu", neden: "reddedildi", yarida: null, uyari: { kod: "P-900", kayit: "483920" } });
+  assert.deepEqual(r, { durum: "durdu", neden: "reddedildi", yazim: "kismen", uyari: { kod: "P-900", kayit: "483920" } });
   assert.equal(d.hatalar.length, 1);
   assert.match(d.hatalar[0], /^Sesli asistanın kurulumu durdu \(reddedildi\): HTTP 422 .*bad prompt \[gizli\] \[gizli\]/);
   // Kod hatası: kendi iletisiyle, kısaltılmış
@@ -362,14 +383,14 @@ test("düğme: kişinin düzeltemeyeceği duruş hata kaydına gizli değersiz y
     throw new TypeError(`x is undefined ${ARAC_GIZLI}`);
   };
   const b = await kurulumuOnizle(ASIL, { ...d.deps, istemci: () => kirik });
-  assert.ok(b.durum === "durdu" && b.neden === "beklenmeyen" && !b.yarida, JSON.stringify(b));
+  assert.ok(b.durum === "durdu" && b.neden === "beklenmeyen" && b.yazim === "yok", JSON.stringify(b));
   assert.match(d.hatalar[1], /TypeError: x is undefined \[gizli\]/);
   // Kişinin düzeltebileceği ya da beklemesi yeten duruş kaydedilmez, kod almaz
   const yogun = canli();
   yogun.ajanGetir = async () => {
     throw Object.assign(new Error("x"), { statusCode: 429 });
   };
-  assert.deepEqual(await kurulumuOnizle(ASIL, { ...d.deps, istemci: () => yogun }), { durum: "durdu", neden: "yogun", yarida: false });
+  assert.deepEqual(await kurulumuOnizle(ASIL, { ...d.deps, istemci: () => yogun }), { durum: "durdu", neden: "yogun", yazim: "yok" });
   assert.equal(d.hatalar.length, 2);
   assert.equal(d.kilit, false);
 });
@@ -457,13 +478,292 @@ test("düğme: yarıda kalınca söyler, imzayı saklamaz ve kilidi bırakır; y
   };
   const o = await kurulumuOnizle(ASIL, d.deps);
   assert.ok(o.durum === "fark");
-  assert.deepEqual(await kurulumuUygula(ASIL, o.parmakIzi, d.deps), { durum: "durdu", neden: "sure", yarida: true });
+  assert.deepEqual(await kurulumuUygula(ASIL, o.parmakIzi, d.deps), { durum: "durdu", neden: "sure", yazim: "kismen" });
   assert.deepEqual([d.kayitlar.length, d.kilit], [0, false]);
   el.aracOlustur = yaz;
   const o2 = await kurulumuOnizle(ASIL, d.deps);
   assert.ok(o2.durum === "fark");
   assert.equal((await kurulumuUygula(ASIL, o2.parmakIzi, d.deps)).durum, "tamam");
   assert.equal(el.araclar.size, 1 + ADET);
+});
+
+// ---------------------------------------------------------------- Sahiplik, paylaşım ve elle yapılan değişiklikler
+
+/** Kurulmuş, güncel bir ajan (kurulumun kendisi kurar) */
+async function kurulu(over: Partial<KurulumSecenekleri> = {}): Promise<SahteElevenLabs> {
+  const el = canli();
+  assert.equal((await kur(el, secenek(over))).kod, 0);
+  return el;
+}
+const aracOf = (el: SahteElevenLabs, ad: string) => [...el.araclar.values()].find((t) => t.toolConfig.name === ad)!;
+const ILK_ARAC = TANIM.araclar("x")[0].name;
+const adresi = (el: SahteElevenLabs, ad: string) => (aracOf(el, ad).toolConfig.apiSchema as Json).url;
+const kodu = (r: { degisiklikler: { kod: string }[] }, kod: string) => r.degisiklikler.find((d) => d.kod === kod);
+
+test("ajana bağlı sunucu aracının adresi panelin değilse hiçbir şey yazmadan durur (adı ya da etiketi tutsa da); adres değişikliği yalnız açık bayrakla", async () => {
+  // Etiketi kopyalanmış başka ajan: araçları başka panele gidiyor
+  const el = canli({ ek: { name: "Komşunun asistanı", tags: [AJAN_ETIKETI] } });
+  el.araclar.set("tool_k", { id: "tool_k", toolConfig: { type: "webhook", name: "stok", description: "k", apiSchema: { url: "https://komsu.ornek.test/api/arac/stok" } }, ajanlar: [] });
+  istemAyari(el).toolIds = ["tool_k"];
+  const s = secenek();
+  const r = await kur(el, s);
+  assert.deepEqual([r.kod, r.durma, r.durmaEki, el.yazmaSayisi], [1, "yabanciAjan", { eskiAdres: "https://komsu.ornek.test", yeniAdres: KOK }, 0]);
+  assert.match(s.satirlar.join("\n"), /--adres-degisti/);
+  // Adresin başı benziyor ama başka site
+  (el.araclar.get("tool_k")!.toolConfig.apiSchema as Json).url = `${KOK}.komsu.test/x`;
+  assert.equal((await kur(el, secenek())).durma, "yabanciAjan");
+  // Panelin adresi gerçekten değişti: bayraksız durur, bayrakla araçlar yeni adrese taşınır ve kaç aracın taşındığı söylenir
+  const YENI = "https://yeni.ornek.test";
+  const tanim = kurulumTanimi(YENI);
+  const e2 = await kurulu();
+  const once = e2.yazmaSayisi;
+  const yeni = { kok: YENI, araclar: tanim.araclar, istemciAraclari: tanim.istemciAraclari };
+  assert.deepEqual([(await kur(e2, secenek(yeni))).durma, e2.yazmaSayisi], ["yabanciAjan", once]);
+  const r2 = await kur(e2, secenek({ ...yeni, adresDegisti: true }));
+  assert.equal(r2.kod, 0);
+  assert.deepEqual(kodu(r2, "aracAdres"), { kod: "aracAdres", eski: KOK, yeni: YENI, adet: TANIM.araclar("x").length });
+  assert.ok(String(adresi(e2, ILK_ARAC)).startsWith(`${YENI}/`));
+  // Bayrak yabancı ajana yazdırmaz
+  const e3 = canli();
+  e3.ajanEkle("agent_komsu", "Komşu İşletme", { agent: { prompt: { prompt: "x", toolIds: [] } } });
+  assert.deepEqual([(await kur(e3, secenek({ agentId: "agent_komsu", adresDegisti: true }))).durma, e3.yazmaSayisi], ["yabanciAjan", 0]);
+});
+
+test("önizleme: ajanın bugünkü adı, asistandan çıkarılacak araçlar (adlarıyla) ve aracın değişen adresi görünür", async () => {
+  const el = await kurulu();
+  el.ajanlar.get(AJAN)!.name = "Başka ad";
+  el.araclar.set("tool_elle", { id: "tool_elle", toolConfig: { type: "client", name: "elleEklenen", description: "x" }, ajanlar: [] });
+  (istemAyari(el).toolIds as string[]).push("tool_elle");
+  (aracOf(el, ILK_ARAC).toolConfig.apiSchema as Json).url = `${KOK}/eski/yol`;
+  const d = dugme(el);
+  const o = await kurulumuOnizle(ASIL, d.deps);
+  assert.ok(o.durum === "fark", o.durum);
+  assert.equal(o.ajanAdi, "Başka ad");
+  assert.deepEqual(kodu(o, "ad"), { kod: "ad", eski: "Başka ad", yeni: VARSAYILAN_AJAN_ADI });
+  assert.deepEqual(kodu(o, "aracSokulecek"), { kod: "aracSokulecek", adet: 1, adlar: ["elleEklenen"] });
+  assert.deepEqual(kodu(o, "aracAdres"), { kod: "aracAdres", eski: KOK, yeni: KOK, adet: 1 });
+  const { tr, en } = asistanKurulumMetin;
+  for (const m of [tr, en]) {
+    assert.match(m.degisiklik.ad("Başka ad", VARSAYILAN_AJAN_ADI), /Başka ad.*Panel Asistanı|Panel Asistanı.*Başka ad/);
+    assert.match(m.degisiklik.aracSokulecek(null, null, 1, ["elleEklenen"]), /1 .*elleEklenen/);
+    assert.match(m.degisiklik.aracSokulecek(null, null, 12, Array.from({ length: 12 }, (_, i) => `arac${i}`)), /arac0/);
+  }
+  assert.equal((await kurulumuUygula(ASIL, o.parmakIzi, d.deps)).durum, "tamam");
+  assert.ok(el.araclar.has("tool_elle"), "araç silinmez, yalnız asistandan çıkar");
+});
+
+test("paylaşılan araç ve paylaşılan gizli değer: ilk yazmadan önce durur", async () => {
+  // Son sıradaki araç başka ajanla paylaşılıyor, ilk aracın tanımı farklı: ilki de yazılmaz
+  const el = await kurulu();
+  const son = TANIM.istemciAraclari.at(-1)!.name;
+  aracOf(el, ILK_ARAC).toolConfig.description = "eski";
+  el.ajanEkle("agent_komsu", "Komşu", { agent: { prompt: { toolIds: [aracOf(el, son).id] } } });
+  let once = el.yazmaSayisi;
+  const r = await kur(el, secenek());
+  assert.deepEqual([r.durma, r.durmaEki, el.yazmaSayisi], ["aracPaylasim", { arac: son }, once]);
+  // Gizli değeri başka bir ajanın aracı kullanıyor
+  const e2 = await kurulu();
+  const gizli = [...e2.gizliler.keys()][0];
+  e2.araclar.set("tool_k", { id: "tool_k", toolConfig: { type: "webhook", name: "k", apiSchema: { url: "https://k.test/x", requestHeaders: { a: { secretId: gizli } } } }, ajanlar: [] });
+  once = e2.yazmaSayisi;
+  assert.equal((await kur(e2, secenek())).durma, null, "hiçbir ajana bağlı olmayan araç engel değil");
+  e2.ajanEkle("agent_komsu", "Komşu", { agent: { prompt: { toolIds: ["tool_k"] } } });
+  assert.deepEqual([(await kur(e2, secenek({ kuru: true }))).durma, (await kur(e2, secenek())).durma, e2.yazmaSayisi], ["gizliPaylasim", "gizliPaylasim", once]);
+  // Gizli değeri doğrudan kullanan (ya da erişilemeyen) ajan
+  for (const a of ["agent_komsu", "?"]) {
+    const e3 = await kurulu();
+    e3.gizliAjanlari = [AJAN, a];
+    assert.equal((await kur(e3, secenek())).durma, "gizliPaylasim", a);
+    e3.gizliAjanlari = [AJAN];
+    assert.equal((await kur(e3, secenek())).kod, 0);
+  }
+});
+
+test("araç güncellenirken canlıda elle yapılan ek ayarlar kalır; panelin yönettiği alan şemasında eski alan kalmaz; ek ayar reddedilirse panelin tanımı yalın yazılır", async () => {
+  const el = await kurulu();
+  const t = aracOf(el, ILK_ARAC);
+  const api = t.toolConfig.apiSchema as Json;
+  Object.assign(t.toolConfig, { description: "elle yazılmış", toolCallSound: "typing" });
+  (api.requestHeaders as Json)["X-Ek"] = "sahibin";
+  ((api.requestBodySchema as Json).properties as Json).kalkan_alan = { type: "string", description: "x" };
+  assert.equal((await kur(el, secenek())).kod, 0);
+  const y = aracOf(el, ILK_ARAC).toolConfig;
+  assert.equal(y.description, TANIM.araclar("x")[0].description);
+  assert.equal(y.toolCallSound, "typing");
+  assert.equal(((y.apiSchema as Json).requestHeaders as Json)["X-Ek"], "sahibin");
+  assert.equal((y.apiSchema as Json).contentType, "application/json");
+  assert.ok(!Object.hasOwn(((y.apiSchema as Json).requestBodySchema as Json).properties as Json, "kalkan_alan"));
+  // Ekran aracında da
+  const ekran = aracOf(el, "sayfaAc");
+  Object.assign(ekran.toolConfig, { description: "elle", disableInterruptions: true });
+  assert.equal((await kur(el, secenek())).kod, 0);
+  assert.equal(aracOf(el, "sayfaAc").toolConfig.disableInterruptions, true);
+  // Hizmet ek ayarı geri kabul etmezse
+  Object.assign(aracOf(el, ILK_ARAC).toolConfig, { description: "elle", toolCallSound: "kalkan-ses" });
+  const guncelle = el.aracGuncelle.bind(el);
+  el.aracGuncelle = async (id, g) => {
+    if (JSON.stringify(g).includes("kalkan-ses")) throw Object.assign(new Error("red"), { statusCode: 422 });
+    return guncelle(id, g);
+  };
+  const r = await kur(el, secenek());
+  assert.equal(r.kod, 0);
+  assert.equal(aracOf(el, ILK_ARAC).toolConfig.toolCallSound, undefined);
+});
+
+test("dinleme sözcükleri: elle eklenen kalır, kurulumun eski sözcüğü çıkar; 50 sınırında elle eklenen önce gelir", async () => {
+  const sozcukleri = (el: SahteElevenLabs) => cc(el).asr.keywords as string[];
+  const el = canli();
+  cc(el).asr.keywords = ["Elle Bir", "merkez"];
+  const r = await kur(el, secenek({ sozcukler: ["Merkez", "Latte"] }));
+  assert.deepEqual(sozcukleri(el), ["Elle Bir", "merkez", "Latte"], "büyük-küçük harf farkı ikinci sözcük olmaz");
+  assert.deepEqual(kodu(r, "sozcukler"), { kod: "sozcukler", adet: 2 });
+  // Kurulumun kendi yazdığı ad (son kayıttan bilinir) panelden kalkınca listeden de kalkar
+  await kur(el, secenek({ sozcukler: ["Merkez"], eskiSozcukler: ["Merkez", "Latte"] }));
+  assert.deepEqual(sozcukleri(el), ["Elle Bir", "Merkez"]);
+  const e2 = canli();
+  cc(e2).asr.keywords = ["Elle"];
+  await kur(e2, secenek({ sozcukler: Array.from({ length: 50 }, (_, i) => `Ürün ${i}`) }));
+  assert.equal(sozcukleri(e2).length, 50);
+  assert.equal(sozcukleri(e2)[0], "Elle");
+  // Düğme yazdığı sözcükleri kayda koyar ve sonraki kuruluma verir
+  const e3 = canli();
+  const d = dugme(e3, { sozcukler: async () => ["Merkez", "Latte"] });
+  const o = await kurulumuOnizle(ASIL, d.deps);
+  assert.ok(o.durum === "fark");
+  await kurulumuUygula(ASIL, o.parmakIzi, d.deps);
+  assert.deepEqual(d.kayitlar.at(-1)!.sozcukler, ["Merkez", "Latte"]);
+  cc(e3).asr.keywords = ["Merkez", "Latte", "Elle"];
+  const o2 = await kurulumuOnizle(ASIL, { ...d.deps, sozcukler: async () => ["Merkez"] });
+  assert.ok(o2.durum === "fark");
+  assert.deepEqual(kodu(o2, "sozcukler"), { kod: "sozcukler", adet: 1 });
+});
+
+test("düğme: araç gizli değeri son kurulumdan sonra değiştiyse önizleme söyler, onaylanınca yeniler; kayıtta yalnız tek yönlü özeti durur", async () => {
+  const el = canli();
+  const d = dugme(el);
+  const bas = async (deps: DugmeDeps) => {
+    const o = await kurulumuOnizle(ASIL, deps);
+    assert.ok(o.durum === "fark", o.durum);
+    return { o, u: await kurulumuUygula(ASIL, o.parmakIzi, deps) };
+  };
+  const ilk = await bas(d.deps);
+  assert.ok(!kodu(ilk.o, "gizliYenile"), "ilk kurulumda değişti denmez");
+  const kayit = d.kayitlar.at(-1)!;
+  assert.equal(kayit.gizliOzeti, gizliOzetiOf(ARAC_GIZLI));
+  assert.ok(!JSON.stringify(kayit).includes(ARAC_GIZLI));
+  const YENI = `${ARAC_GIZLI}-yeni`;
+  assert.equal(kurulumDurumuOf(kayit, kayit.imza, AJAN, gizliOzetiOf(ARAC_GIZLI)), "guncel");
+  assert.equal(kurulumDurumuOf(kayit, kayit.imza, AJAN, gizliOzetiOf(YENI)), "guncellemeVar");
+  assert.equal(kurulumDurumuOf({ ...kayit, gizliOzeti: null }, kayit.imza, AJAN, gizliOzetiOf(YENI)), "guncel", "özeti olmayan eski kayıt uyarmaz");
+  const yeni = { ...d.deps, env: { ...ORTAM, AGENT_TOOL_SECRET: YENI } };
+  const { o, u } = await bas(yeni);
+  assert.deepEqual(o.degisiklikler, [{ kod: "gizliYenile" }]);
+  assert.equal(u.durum, "tamam");
+  assert.equal(el.gizliler.get("sec_var")!.deger, YENI);
+  assert.equal(d.kayitlar.at(-1)!.gizliOzeti, gizliOzetiOf(YENI));
+  assert.equal((await kurulumuOnizle(ASIL, yeni)).durum, "guncel");
+});
+
+// ---------------------------------------------------------------- Duruşun sözü
+
+test("düğme: başarılı yazma yoksa 'bir kısmı yazıldı' denmez; yanıtı gelmeyen yazma belirsiz sayılır", async () => {
+  const dene = async (hata: object, kacinci: number) => {
+    const el = await kurulu({ sozcukler: ["Merkez"] });
+    aracOf(el, ILK_ARAC).toolConfig.description = "eski";
+    aracOf(el, "sayfaAc").toolConfig.description = "eski";
+    const d = dugme(el);
+    const o = await kurulumuOnizle(ASIL, d.deps);
+    assert.ok(o.durum === "fark", o.durum);
+    let n = 0;
+    const guncelle = el.aracGuncelle.bind(el);
+    el.aracGuncelle = async (id, g) => {
+      if (++n >= kacinci) throw Object.assign(new Error("x"), hata);
+      return guncelle(id, g);
+    };
+    const r = await kurulumuUygula(ASIL, o.parmakIzi, d.deps);
+    assert.ok(r.durum === "durdu", r.durum);
+    return [r.neden, r.yazim];
+  };
+  assert.deepEqual(await dene({ statusCode: 403 }, 1), ["izinYok", "yok"]);
+  assert.deepEqual(await dene({ statusCode: 422 }, 1), ["reddedildi", "yok"]);
+  assert.deepEqual(await dene({ statusCode: 403 }, 2), ["izinYok", "kismen"]);
+  assert.deepEqual(await dene({ statusCode: 503 }, 1), ["baglanti", "belirsiz"]);
+  assert.deepEqual(await dene({ name: "TimeoutError" }, 1), ["baglanti", "belirsiz"]);
+});
+
+test("her duruşun kısa adımı iki dilde var; yeniden basmanın düzeltmeyeceği duruşta 'yeniden bas' denmez", () => {
+  for (const m of [asistanKurulumMetin.tr, asistanKurulumMetin.en]) {
+    assert.deepEqual(Object.keys(m.adim).sort(), Object.keys(m.durma).sort());
+    for (const [kod, adim] of Object.entries(m.adim)) assert.match(adim, /^\S.{15,260}\.$/, kod);
+    for (const kod of ["reddedildi", "izinYok", "dogrulanamadi"] as const) assert.doesNotMatch(`${m.durma[kod]} ${m.adim[kod]}`, /yeniden (bas|dene)|try again|press .*again/i, kod);
+    for (const kod of ["sure", "yogun", "baglanti"] as const) assert.match(m.adim[kod], /yeniden bas|again/i, kod);
+    for (const x of Object.values(m.sonuc.yazim)) assert.doesNotMatch(x, /yeniden bas|again/i);
+    assert.match(m.durmaAdres("https://a.test", "https://b.test"), /a\.test.*b\.test/);
+    assert.match(m.adimAdres.adres, /kurulum betiğini|set-up script/);
+    assert.match(m.engel.kok, /APP_URL/);
+  }
+});
+
+// ---------------------------------------------------------------- Süre ve eşzamanlı okuma
+
+test("yetim araçların bağlı olduğu ajanlar eşzamanlı sorulur (en çok 5)", async () => {
+  const el = canli();
+  // Araçlar oluştu, ajan adımı düştü: hepsi yetim
+  const guncelle = el.ajanGuncelle.bind(el);
+  el.ajanGuncelle = async () => Promise.reject(Object.assign(new Error("x"), { statusCode: 500 }));
+  assert.equal((await kur(el, secenek())).durma, "baglanti");
+  el.ajanGuncelle = guncelle;
+  el.sorgu.enCok = 0;
+  const r = await kur(el, secenek());
+  assert.equal(r.kod, 0);
+  assert.equal(el.araclar.size, 1 + ADET, "yetimler yeniden kullanıldı");
+  assert.equal(el.sorgu.enCok, 5);
+});
+
+test("süre sınırı okumaları da keser: yanıt vermeyen okuma beklenmez, sonuç süre dolunca gelir", async () => {
+  for (const kuru of [true, false]) {
+    const el = canli();
+    el.gizliDegerler = () => new Promise(() => {});
+    const basladi = Date.now();
+    const r = await kur(el, secenek({ kuru, kalanMs: () => 120 - (Date.now() - basladi) }));
+    assert.deepEqual([r.kod, r.durma, el.yazmaSayisi], [1, "sure", 0]);
+    assert.ok(Date.now() - basladi < 2_000, `${Date.now() - basladi} ms`);
+  }
+  // Süre dolduktan sonra yeni okuma da başlamaz (sondaki telefon ajanı denetimi dahil)
+  const el = canli();
+  const r = await kur(el, secenek({ kalanMs: () => 0 }));
+  assert.deepEqual([r.durma, el.cagrilar], ["sure", []]);
+  // Düğmenin önizlemesi de aynı sınırla çalışır
+  const e2 = canli();
+  const d = dugme(e2);
+  const getir = e2.ajanGetir.bind(e2);
+  e2.ajanGetir = async (id) => {
+    d.saat += KURULUM_YAZMA_SURESI_MS;
+    return getir(id);
+  };
+  assert.deepEqual(await kurulumuOnizle(ASIL, d.deps), { durum: "durdu", neden: "sure", yazim: "yok" });
+});
+
+// ---------------------------------------------------------------- Ücret ve adres
+
+test("önizleme: dil modeli daha pahalı modele geçiyorsa ücretin artacağını söyler; geçmiyorsa söylemez", async () => {
+  const el = canli();
+  const d = dugme(el);
+  const o = await kurulumuOnizle(ASIL, d.deps);
+  assert.ok(o.durum === "fark" && o.ucretArtar);
+  istemAyari(el).llm = "claude-opus-5-5";
+  const o2 = await kurulumuOnizle(ASIL, d.deps);
+  assert.ok(o2.durum === "fark" && !o2.ucretArtar);
+  assert.match(Object.values(asistanKurulumMetin.tr.onizleme.ucret).join(". "), /dil modeli ücreti artar.*0,03 dolar/);
+  assert.match(Object.values(asistanKurulumMetin.en.onizleme.ucret).join(". "), /0\.03/);
+});
+
+test("panelin adresi: ayar, yoksa APP_URL, yoksa Vercel'in üretim adresi; hiçbiri yoksa düğme kapanır, adres uydurulmaz", () => {
+  assert.equal(kurulumKoku({ ASISTAN_SES_KOKU: " https://a.test/ ", APP_URL: "https://b.test", VERCEL_PROJECT_PRODUCTION_URL: "c.test" }), "https://a.test");
+  assert.equal(kurulumKoku({ ASISTAN_SES_KOKU: "", APP_URL: "https://b.test//", VERCEL_PROJECT_PRODUCTION_URL: "c.test" }), "https://b.test");
+  assert.equal(kurulumKoku({ VERCEL_PROJECT_PRODUCTION_URL: "c.test" }), "https://c.test");
+  assert.equal(kurulumKoku({}), "");
+  assert.equal(kurulumEngeli(ORTAM, kurulumKoku({})), "kok");
 });
 
 // ---------------------------------------------------------------- Gerçek SDK
@@ -503,4 +803,25 @@ test("gerçek SDK: bütün ayarlar API'ye doğru adla gider; sesli model ayrı i
   await assert.rejects(ist.ajanGuncelle(AJAN, { conversationConfig: { conversation: { clientEvents: ["ozel_olay"] } } }), { statusCode: 422 });
   assert.equal(istekler.length, 3);
   assert.equal(((await ist.ajanGetir(AJAN))!.conversationConfig as Json).realtime_model, "sesli-model");
+});
+
+test("gerçek SDK: araç güncellemesi canlıdaki ek ayarlarla birlikte API'nin adlarıyla gider", async () => {
+  const api = new SahteElevenLabsHttp();
+  api.ajanEkle(AJAN, VARSAYILAN_AJAN_ADI, { agent: { language: "tr", prompt: { prompt: "x", llm: "claude-sonnet-5-5", tool_ids: [] } }, tts: { model_id: "eleven_v4_turbo", voice_id: "ses" } });
+  const ist = () => sdkIstemcisi(new ElevenLabsClient({ apiKey: API_ANAHTARI, fetch: api.fetch, maxRetries: 0 }));
+  const s = secenek();
+  assert.equal((await kur(ist(), s)).kod, 0, s.satirlar.join("\n"));
+  const [id, arac] = [...api.araclar.entries()].find(([, t]) => t.name === ILK_ARAC)!;
+  Object.assign(arac, { description: "elle", tool_call_sound: "typing", assignments: [{ source: "response", dynamic_variable: "d", value_path: "a.b" }] });
+  (arac.api_schema as Json).path_params_schema = {};
+  const once = api.yazmalar.length;
+  const s2 = secenek();
+  assert.equal((await kur(ist(), s2)).kod, 0, s2.satirlar.join("\n"));
+  const yeni = api.yazmalar.slice(once);
+  assert.deepEqual(yeni.map((y) => `${y.yontem} ${y.yol}`), [`PATCH /v1/convai/tools/${id}`]);
+  const t = yeni[0].govde!.tool_config as Json;
+  assert.equal(t.tool_call_sound, "typing");
+  assert.deepEqual((t.assignments as Json[]).map((a) => [a.dynamic_variable, a.value_path]), [["d", "a.b"]]);
+  assert.equal(t.description, TANIM.araclar("x")[0].description);
+  assert.deepEqual(Object.keys((t.api_schema as Json).request_headers as Json).sort(), ["X-Agent-Secret", "X-Asistan-Oturum"]);
 });

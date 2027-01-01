@@ -19,6 +19,10 @@ export class SahteElevenLabs implements KurulumIstemcisi {
   yazmaSayisi = 0;
   yazilanAjanlar: string[] = [];
   webhookIzniYok = false;
+  /** Gizli değeri kendi ayarında (araç dışında) kullanan ajanlar */
+  gizliAjanlari: string[] = [];
+  /** Aynı anda süren `aracinAjanlari` sorgusu: şimdiki ve en çok */
+  sorgu = { simdi: 0, enCok: 0 };
   sayac = 0;
   /** Her ağ çağrısı (okuma dahil) */
   cagrilar: string[] = [];
@@ -97,6 +101,10 @@ export class SahteElevenLabs implements KurulumIstemcisi {
     return ids.map((id) => this.araclar.get(id)).filter((x): x is NonNullable<typeof x> => !!x).map((t) => ({ id: t.id, toolConfig: JSON.parse(JSON.stringify(t.toolConfig)) as Json }));
   }
   async aracinAjanlari(toolId: string) {
+    this.cagrilar.push(`aracinAjanlari ${toolId}`);
+    this.sorgu.enCok = Math.max(this.sorgu.enCok, ++this.sorgu.simdi);
+    await new Promise((r) => setImmediate(r));
+    this.sorgu.simdi--;
     const ids: string[] = [];
     for (const a of this.ajanlar.values()) if ((((((a.conversationConfig as Json)?.agent as Json)?.prompt as Json)?.toolIds ?? []) as string[]).includes(toolId)) ids.push(a.agentId);
     return ids;
@@ -105,7 +113,8 @@ export class SahteElevenLabs implements KurulumIstemcisi {
     return [...this.araclar.values()].filter((t) => String(t.toolConfig.name ?? "").startsWith(ad)).map((t) => ({ id: t.id, toolConfig: JSON.parse(JSON.stringify(t.toolConfig)) as Json }));
   }
   async gizliDegerler() {
-    return [...this.gizliler.values()].map((g) => ({ secretId: g.secretId, name: g.name, ajanlar: [], araclar: [] }));
+    const kullanan = (secretId: string) => [...this.araclar.values()].filter((t) => JSON.stringify(t.toolConfig).includes(`"secretId":"${secretId}"`)).map((t) => t.id);
+    return [...this.gizliler.values()].map((g) => ({ secretId: g.secretId, name: g.name, ajanlar: [...this.gizliAjanlari], araclar: kullanan(g.secretId) }));
   }
   async webhooklar() {
     if (this.webhookIzniYok) throw Object.assign(new Error("forbidden"), { statusCode: 403 });

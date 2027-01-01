@@ -33,6 +33,7 @@ export const YAZILAN = {
   tur: "Baharat çeşitleri",
   soru: "Dünkü ciro ne kadar?",
   arac: "ay_ozeti",
+  asistanAdi: "Görüşme Yardımcısı",
 } as const;
 
 // ---------------------------------------------------------------- Sunucunun yerine sahteler
@@ -195,17 +196,23 @@ const KURULUM = {
   kisi: YAZILAN.kisi,
   kullanilan: { llm: "claude-opus-5-5", yedek: "claude-sonnet-5-5", tts: "eleven_v4_turbo", dinleme: "scribe_v3_live", saklamaGun: 90 },
   uygulanamayan: ["saklama"],
+  gizliDegisti: false,
   engel: null,
   yetkili: true,
 };
 const KURULUM_ONIZLEME = {
   durum: "fark",
   parmakIzi: "0".repeat(64),
+  ajanAdi: YAZILAN.asistanAdi,
+  ucretArtar: true,
   degisiklikler: [
+    { kod: "ad", eski: YAZILAN.asistanAdi, yeni: "Panel Assistant" },
     { kod: "istem" },
     { kod: "llm", eski: "claude-haiku-4-5", yeni: "claude-opus-5-5" },
     { kod: "aracGuncelle", adet: 1 },
     { kod: "aracYeni", adet: 3 },
+    { kod: "aracSokulecek", adet: 2, adlar: [YAZILAN.arac, "orders"] },
+    { kod: "sozcukler", adet: 1 },
     { kod: "saklama", eski: -1, yeni: 90 },
   ],
   uygulanamayanlar: [{ grup: "yedek", neden: "hesaptaYok", istenen: "claude-sonnet-5-5" }],
@@ -384,6 +391,7 @@ export async function ayarParcalari(): Promise<Record<string, Parca>> {
   koyParca("kurulum, güncel", AsistanKurulum, kurulum({ durum: "guncel", uygulanamayan: [] }));
   koyParca("kurulum, ilk", AsistanKurulum, kurulum({ durum: "kurulmadi", tarih: null, kisi: "", kullanilan: null, uygulanamayan: [] }));
   for (const engel of ["onizleme", "apiAnahtari", "ajanKimligi", "aracGizlisi", "kok"]) koyParca(`kurulum, engel: ${engel}`, AsistanKurulum, kurulum({ engel }));
+  koyParca("kurulum, gizli değer değişti", AsistanKurulum, kurulum({ gizliDegisti: true }));
   koyParca("kurulum, asıl yönetici değil", AsistanKurulum, kurulum({ yetkili: false }));
   koyParca("okuma formu", PhotoReadingForm, { enabled: true, dailyCap: 40 });
   koyParca("okuma formu, kapalı", PhotoReadingForm, { enabled: false, dailyCap: 0 });
@@ -451,8 +459,11 @@ export function ayarOlaylari(): Record<string, Olay> {
     "hafıza, hepsini sil": ["hafıza", (d) => (d.bas(2), d.onayla()), TAMAM({ deleted: 2 })],
     "kurulum, önizleme": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM(KURULUM_ONIZLEME)],
     "kurulum, fark yok": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM({ ...KURULUM_TAMAM, durum: "guncel", uygulanamayanlar: [] })],
-    "kurulum, başka ajan": ["kurulum, ilk", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "yabanciAjan", yarida: false })],
-    "kurulum, hizmetin reti": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "reddedildi", yarida: true, uyari: { kod: "P-900", kayit: "483920" } })],
+    "kurulum, başka ajan": ["kurulum, ilk", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "yabanciAjan", yazim: "yok" })],
+    "kurulum, başka adres": ["kurulum, ilk", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "yabanciAjan", yazim: "yok", ek: { eskiAdres: "https://old.example.test", yeniAdres: "https://panel.example.test" } })],
+    "kurulum, paylaşılan araç": ["kurulum, ilk", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "aracPaylasim", yazim: "yok", ek: { arac: YAZILAN.arac } })],
+    "kurulum, yanıt gelmedi": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "baglanti", yazim: "belirsiz" })],
+    "kurulum, hizmetin reti": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "reddedildi", yazim: "kismen", uyari: { kod: "P-900", kayit: "483920" } })],
     "kurulum, bakarken ret": ["kurulum, güncelleme var", (d) => d.bas(0), RET],
     "kurulum, engelliyken basılmaz": ["kurulum, engel: onizleme", (d) => d.bas(0)],
     "okumayı kapat": ["okuma formu", (d) => d.cevir(0, false), TAMAM({ enabled: false, dailyCap: 40 })],

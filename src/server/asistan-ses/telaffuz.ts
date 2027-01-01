@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { hataIletisi, TELEFON_AJANI, YazmaKapisi, type Json } from "./kurulum";
+import { hataIletisi, KurulumDurdu, TELEFON_AJANI, TelefonAjaniHatasi, YazmaKapisi, type Json } from "./kurulum";
 
 /*
  * Asistanın telaffuz sözlüğü (docs/ASISTAN-SES.md › Telaffuz sözlüğü). Saf: ağ ve veritabanı dışarıdan verilir (sunucu
@@ -212,8 +212,12 @@ export type TelaffuzSonucu =
   | { durum: "yuklendi"; adet: number; yeniSozluk: boolean }
   | { durum: "hata"; hata: string };
 
-/** Hata özeti: durum kodu, kısa ad ve varsa ElevenLabs'in kısa doğrulama iletisi (yanıt gövdesinin geri kalanı ve anahtar yazılmaz) */
+/**
+ * Hata özeti: panelin kendi duruşunda nedenini söyleyen cümle; ötekilerde durum kodu, kısa ad ve varsa ElevenLabs'in kısa
+ * doğrulama iletisi (yanıt gövdesinin geri kalanı ve anahtar yazılmaz)
+ */
 function hataOzeti(e: unknown): string {
+  if (e instanceof YabanciAjanHatasi || e instanceof KurulumDurdu || e instanceof TelefonAjaniHatasi) return e.message;
   const kod = (e as { statusCode?: unknown })?.statusCode;
   const ozet = [typeof kod === "number" ? `HTTP ${kod}` : null, e instanceof Error ? e.name : "hata"].filter(Boolean).join(" ");
   const ileti = hataIletisi(e);

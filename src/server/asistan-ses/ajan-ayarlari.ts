@@ -72,7 +72,10 @@ export type DegisiklikKodu =
   | "aracYeni"
   | "aracGuncelle"
   | "aracBagi"
+  | "aracAdres"
+  | "aracSokulecek"
   | "gizliDeger"
+  | "gizliYenile"
   | "webhook"
   | "webhookYeni"
   | "sure"
@@ -161,16 +164,43 @@ export const yedekGovdesi = (yedek: string | null): Json =>
 
 export const ttsGovdesi = (modelId: string): Json => ({ conversationConfig: { tts: { modelId } } });
 
-/** Modele bağlı olmayan gruplar. `canli`: ajanın okunan hâli (listeler onun üstüne eklenir), yoksa null */
-export function sabitGruplar(canli: Json | null, sozcukler?: readonly string[]): AyarGrubuTanimi[] {
-  const dizi = (yol: string) => {
-    const v = yoldan(canli, yol);
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
-  };
+/** Ajanın yedeği: kapalı, hizmetin kendi listesi (ayar "default" ya da hiç yok) ya da seçilmiş modeller */
+export type YedekDurumu = { tur: "yok" } | { tur: "hizmet" } | { tur: "model"; modeller: string[] };
+export function yedekDurumu(ajan: Json | null): YedekDurumu {
+  const c = yoldan(ajan, "conversationConfig.agent.prompt.backupLlmConfig");
+  const tercih = nesneMi(c) ? c.preference : undefined;
+  if (!ajan || tercih === "disabled") return { tur: "yok" };
+  if (tercih !== "override") return { tur: "hizmet" };
+  const modeller = metinler((c as Json).order);
+  return modeller.length ? { tur: "model", modeller } : { tur: "yok" };
+}
+
+const metinler = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
+
+const sozcukAnahtari = (x: string) => x.trim().toLocaleLowerCase("tr");
+
+/**
+ * Yazılacak dinleme sözcükleri: ajanda elle eklenmiş olanlar (kurulumun ne şimdi ne son kayıtta yazdığı sözcükler) önce ve
+ * hep kalır, panelin adları sığdığı kadar eklenir. `eski`: son kurulumun yazdıkları; panelden kalkan ad listeden de kalkar
+ */
+export function sozcukleriBirlestir(canli: readonly string[], istenen: readonly string[], eski: readonly string[] = []): { sozcukler: string[]; elle: number } {
+  const yazilan = new Set(eski.map(sozcukAnahtari));
+  const elle = canli.filter((x) => !yazilan.has(sozcukAnahtari(x)));
+  const var_ = new Set(elle.map(sozcukAnahtari));
+  const ekle = istenen.filter((x) => !var_.has(sozcukAnahtari(x))).slice(0, Math.max(0, SOZCUK_EN_COK - elle.length));
+  return { sozcukler: [...elle, ...ekle], elle: elle.length };
+}
+
+/**
+ * Modele bağlı olmayan gruplar. `canli`: ajanın okunan hâli (listeler onun üstüne eklenir), yoksa null. `sozcukler`: panelin
+ * adları (verilmezse ajandakine dokunulmaz); `eskiSozcukler`: son kurulumun yazdıkları
+ */
+export function sabitGruplar(canli: Json | null, sozcukler?: readonly string[], eskiSozcukler?: readonly string[]): AyarGrubuTanimi[] {
+  const dizi = (yol: string) => metinler(yoldan(canli, yol));
   const ekle = (var_: string[], gerekli: readonly string[]) => [...new Set([...var_, ...gerekli])];
   return [
     { ad: "dinleme", adaylar: [{ conversationConfig: { asr: { provider: DINLEME_MODELI } } }] },
-    ...(sozcukler?.length ? [{ ad: "sozcukler" as const, adaylar: [{ conversationConfig: { asr: { keywords: [...sozcukler] } } }] }] : []),
+    ...(sozcukler?.length ? [{ ad: "sozcukler" as const, adaylar: [{ conversationConfig: { asr: { keywords: sozcukleriBirlestir(dizi("conversationConfig.asr.keywords"), sozcukler, eskiSozcukler).sozcukler } } }] }] : []),
     { ad: "sira", adaylar: [{ conversationConfig: { turn: { ...SOZ_SIRASI } } }] },
     { ad: "olaylar", adaylar: [{ conversationConfig: { conversation: { clientEvents: ekle(dizi("conversationConfig.conversation.clientEvents"), ISTEMCI_OLAYLARI) } } }] },
     // Ses kaydı kapalı kalsın diye ikisi birlikte yazılır

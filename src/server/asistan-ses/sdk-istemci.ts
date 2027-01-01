@@ -22,7 +22,7 @@ const durum = (e: unknown) => (e as { statusCode?: unknown })?.statusCode;
  * SDK gövdeyi göndermeden denetler: bilmediği değerde (ör. listesinde olmayan olay) istek çıkmadan JsonError atar. Kurulum
  * bunu ElevenLabs'in reddi gibi karşılasın (ayar atlanır, kurulum düşmez)
  */
-async function ajanYaz<T>(is: () => PromiseLike<T>): Promise<T> {
+async function sdkYaz<T>(is: () => PromiseLike<T>): Promise<T> {
   try {
     return await is();
   } catch (e) {
@@ -95,7 +95,9 @@ export function sdkIstemcisi(el: ElevenLabsClient): KurulumIstemcisi {
         for (const s of r.secrets) {
           const ajanlar = s.usedBy.agents.map((a) => (a.type === "available" ? a.id : "?"));
           if (s.usedBy.agentsHasMore) ajanlar.push("?");
-          out.push({ secretId: s.secretId, name: s.name, ajanlar, araclar: s.usedBy.tools.map((t) => (t.type === "available" ? t.id : "?")) });
+          const araclar = s.usedBy.tools.map((t) => (t.type === "available" ? t.id : "?"));
+          if (s.usedBy.toolsHasMore) araclar.push("?");
+          out.push({ secretId: s.secretId, name: s.name, ajanlar, araclar });
         }
         if (!r.nextCursor) break;
         cursor = r.nextCursor;
@@ -122,11 +124,11 @@ export function sdkIstemcisi(el: ElevenLabsClient): KurulumIstemcisi {
       });
     },
     async ajanOlustur(govde) {
-      const r = await ajanYaz(() => c.agents.create(govde as unknown as ElevenLabs.conversationalAi.BodyCreateAgentV1ConvaiAgentsCreatePost, TEK_DENEME));
+      const r = await sdkYaz(() => c.agents.create(govde as unknown as ElevenLabs.conversationalAi.BodyCreateAgentV1ConvaiAgentsCreatePost, TEK_DENEME));
       return { agentId: r.agentId };
     },
     async ajanGuncelle(agentId, govde) {
-      await ajanYaz(() => c.agents.update(agentId, govde as unknown as ElevenLabs.conversationalAi.UpdateAgentRequest, TEK_DENEME));
+      await sdkYaz(() => c.agents.update(agentId, govde as unknown as ElevenLabs.conversationalAi.UpdateAgentRequest, TEK_DENEME));
     },
     async gercekZamanliKapat(agentId) {
       const r = await el.fetch(
@@ -141,7 +143,7 @@ export function sdkIstemcisi(el: ElevenLabsClient): KurulumIstemcisi {
       return { id: r.id };
     },
     async aracGuncelle(toolId, govde) {
-      await c.tools.update(toolId, govde as unknown as ElevenLabs.ToolRequestModel, TEK_DENEME);
+      await sdkYaz(() => c.tools.update(toolId, govde as unknown as ElevenLabs.ToolRequestModel, TEK_DENEME));
     },
     async gizliOlustur(ad, deger) {
       const r = await c.secrets.create({ name: ad, value: deger }, TEK_DENEME);

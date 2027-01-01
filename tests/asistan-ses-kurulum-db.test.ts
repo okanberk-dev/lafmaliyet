@@ -120,6 +120,13 @@ describe("Asistan kurulumu: düğmenin sunucu tarafı", { skip: !SERVER_URL && "
     await db.update(s.integrationState).set({ value: { ...(kayit.value as object), imza: "eski" } }).where(eq(s.integrationState.key, "asistan.kurulum"));
     assert.equal((await sunucu.kurulumKarti(me)).durum, "guncellemeVar");
     assert.equal(el.istekler.length, istek, "kart ElevenLabs'e sormaz");
+    // Araç gizli değeri değişince kart sormadan uyarır
+    assert.equal(kart.gizliDegisti, false);
+    process.env.AGENT_TOOL_SECRET = `${ARAC_GIZLI}-yeni`;
+    const g = await sunucu.kurulumKarti(me);
+    assert.deepEqual([g.durum, g.gizliDegisti], ["guncellemeVar", true]);
+    process.env.AGENT_TOOL_SECRET = ARAC_GIZLI;
+    assert.equal(el.istekler.length, istek);
     // Yeniden önizleme: fark yok, imza yenilenir
     const o2 = await eylem.asistanKurulumunuOnizle();
     assert.ok(o2.ok && o2.data.durum === "guncel", JSON.stringify(o2));
@@ -148,6 +155,17 @@ describe("Asistan kurulumu: düğmenin sunucu tarafı", { skip: !SERVER_URL && "
     const r = await eylem.asistanKurulumunuOnizle();
     assert.ok(!r.ok && /yalnız canlı panelden/.test(r.error), JSON.stringify(r));
     assert.equal((await sunucu.kurulumKarti(me)).engel, "onizleme");
+    // Hiçbir adres tanımlı değilken kart yine açılır; canlıda düğmeyi "kok" kapatır, adres uydurulmaz
+    const { ASISTAN_SES_KOKU: kok, APP_URL: app, VERCEL_PROJECT_PRODUCTION_URL: uretim } = process.env;
+    for (const k of ["ASISTAN_SES_KOKU", "APP_URL", "VERCEL_PROJECT_PRODUCTION_URL"]) delete process.env[k];
+    assert.equal((await sunucu.kurulumKarti(me)).engel, "onizleme");
+    process.env.VERCEL_ENV = "production";
+    assert.equal((await sunucu.kurulumKarti(me)).engel, "kok");
+    const k = await eylem.asistanKurulumunuOnizle();
+    assert.ok(!k.ok && /APP_URL/.test(k.error), JSON.stringify(k));
+    process.env.ASISTAN_SES_KOKU = kok;
+    if (app !== undefined) process.env.APP_URL = app;
+    if (uretim !== undefined) process.env.VERCEL_PROJECT_PRODUCTION_URL = uretim;
     assert.equal(el.istekler.length, 0);
   });
 

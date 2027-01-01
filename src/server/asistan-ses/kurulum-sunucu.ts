@@ -6,14 +6,13 @@ import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { and, asc, eq, sql } from "drizzle-orm";
 
 import { beklenmeyenHata } from "@/server/actions/util";
-import { appUrl } from "@/server/auth/tokens";
 import { getDb, schema as s } from "@/server/db";
 
 import { dinlemeSozcukleri, type AyarGrubu } from "./ajan-ayarlari";
 import { loadAsistanSesAyari } from "./ayar";
 import type { KullanilanModeller } from "./kurulum";
-import { kurulumEngeli, KURULUM_KILIDI_MS, kurulumYetkisi, type DugmeDeps, type KurulumEngeli, type KurulumKisisi } from "./kurulum-dugmesi";
-import { KURULUM_KAYDI_ANAHTARI, KURULUM_KILIDI_ANAHTARI, kurulumDurumuOf, kurulumKaydiOf, type KurulumDurumu, type KurulumKaydi } from "./kurulum-kaydi";
+import { kokGecerli, kurulumEngeli, KURULUM_KILIDI_MS, kurulumKoku, kurulumYetkisi, type DugmeDeps, type KurulumEngeli, type KurulumKisisi } from "./kurulum-dugmesi";
+import { gizliDegistiMi, gizliOzetiOf, KURULUM_KAYDI_ANAHTARI, KURULUM_KILIDI_ANAHTARI, kurulumDurumuOf, kurulumKaydiOf, type KurulumDurumu, type KurulumKaydi } from "./kurulum-kaydi";
 import { kurulumTanimi } from "./kurulum-tanimi";
 import { sdkIstemcisi } from "./sdk-istemci";
 
@@ -25,11 +24,6 @@ import { sdkIstemcisi } from "./sdk-istemci";
 
 /** Tek ElevenLabs isteğinin en uzun süresi */
 const ISTEK_SURESI_SN = 10;
-
-/** Asistan araçlarının gideceği panel adresi: yalnız sunucu ayarından (istekten ve Host başlığından asla) */
-export function kurulumKoku(): string {
-  return (process.env.ASISTAN_SES_KOKU?.trim() || appUrl()).replace(/\/+$/, "");
-}
 
 /** Son kurulumun kaydı; yoksa ya da bozuksa null */
 export async function kurulumKaydiOku(): Promise<KurulumKaydi | null> {
@@ -82,10 +76,11 @@ async function sozcukler(): Promise<string[]> {
 export function kurulumDugmesiDeps(): DugmeDeps {
   return {
     env: process.env,
-    kok: kurulumKoku(),
+    kok: kurulumKoku(process.env),
     tanim: kurulumTanimi,
     istemci: () => sdkIstemcisi(new ElevenLabsClient({ apiKey: process.env.ELEVENLABS_API_KEY!.trim(), timeoutInSeconds: ISTEK_SURESI_SN, maxRetries: 1 })),
     sozcukler,
+    kayitOku: kurulumKaydiOku,
     kayitYaz,
     kilitle,
     hataYaz: (ayrinti) => {
@@ -103,6 +98,8 @@ export interface KurulumKarti {
   kisi: string;
   kullanilan: KullanilanModeller | null;
   uygulanamayan: AyarGrubu[];
+  /** Araçların gizli değeri son kurulumdan sonra değişmiş: asistan güncellenene dek panele bağlanamaz */
+  gizliDegisti: boolean;
   /** Düğme neden kapalı; açıksa null */
   engel: KurulumEngeli | null;
   /** Düğme yalnız asıl yöneticide */
@@ -111,11 +108,12 @@ export interface KurulumKarti {
 
 /** Kartın durumu: yalnız kayıt ve kodun imzası; ElevenLabs'e istek gitmez */
 export async function kurulumKarti(me: KurulumKisisi): Promise<KurulumKarti> {
-  const kok = kurulumKoku();
+  const kok = kurulumKoku(process.env);
   const engel = kurulumEngeli(process.env, kok);
   const kayit = await kurulumKaydiOku();
   // Adresi bozuk ortamda imza üretilemez; düğme zaten kapalı
-  const durum = engel === "kok" ? "kurulmadi" : kurulumDurumuOf(kayit, kurulumTanimi(kok).imza(), process.env.ELEVENLABS_PANEL_AGENT_ID);
+  const gizliOzeti = gizliOzetiOf(process.env.AGENT_TOOL_SECRET);
+  const durum = !kokGecerli(kok) ? "kurulmadi" : kurulumDurumuOf(kayit, kurulumTanimi(kok).imza(), process.env.ELEVENLABS_PANEL_AGENT_ID, gizliOzeti);
   const gecerli = durum === "kurulmadi" ? null : kayit;
   return {
     durum,
@@ -123,6 +121,7 @@ export async function kurulumKarti(me: KurulumKisisi): Promise<KurulumKarti> {
     kisi: gecerli?.kisi ?? "",
     kullanilan: gecerli?.kullanilan ?? null,
     uygulanamayan: gecerli?.uygulanamayan ?? [],
+    gizliDegisti: gizliDegistiMi(gecerli, gizliOzeti),
     engel,
     yetkili: kurulumYetkisi(me, process.env),
   };

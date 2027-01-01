@@ -103,7 +103,7 @@ export async function asistanKurulumunuUygula(parmakIzi: string) {
     const r = await kapiyla(() => kurulumuUygula(me, onaylanan, kurulumDugmesiDeps()));
     // dil-sabit-blok: işlem geçmişi
     if (r.durum === "tamam") await logActivity(me, "Asistan ayarı", ["sesli asistanın kurulumu güncellendi", r.uygulanamayanlar.length ? `${num(r.uygulanamayanlar.length)} ayar uygulanamadı` : null].filter(Boolean).join(" · "));
-    else if (r.durum === "durdu" && r.yarida) await logActivity(me, "Asistan ayarı", "sesli asistanın kurulumu yarıda kaldı");
+    else if (r.durum === "durdu" && r.yazim !== "yok") await logActivity(me, "Asistan ayarı", "sesli asistanın kurulumu yarıda kaldı");
     refresh();
     return r;
   });

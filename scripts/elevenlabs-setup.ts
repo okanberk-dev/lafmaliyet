@@ -6,8 +6,11 @@
 // ASISTAN_SES_KOKU / APP_URL):
 //   npx tsx --env-file=<ortam dosyası> scripts/elevenlabs-setup.ts --kuru
 //   npx tsx --env-file=<ortam dosyası> scripts/elevenlabs-setup.ts [--kok https://…] [--ad "Panel Asistanı"] [--ses <ses kimliği>]
-//       [--llm <dil modeli>] [--tts <konuşma sesi modeli>] [--gizli-yenile] [--webhooksuz] [--gizli-cikti <depo dışı dosya>]
+//       [--llm <dil modeli>] [--tts <konuşma sesi modeli>] [--gizli-yenile] [--adres-degisti] [--webhooksuz]
+//       [--gizli-cikti <depo dışı dosya>]
 //
+// --adres-degisti: panelin adresi gerçekten değiştiğinde bir kez. Verilmezse araçlarından biri başka adrese giden ajan
+// panelin sayılmaz ve betik hiçbir şey yazmadan durur.
 // --llm / --tts: verilmezse src/server/asistan-ses/ajan-ayarlari.ts'teki modeller; hesapta yoksa ajandaki çalışan model kalır.
 // Açıkça verilen model hesapta yoksa betik durur. --ses verilmezse var olan ajanın sesi korunur.
 //
@@ -59,6 +62,7 @@ async function main() {
     ses: arg("--ses"),
     llm: arg("--llm"),
     tts: arg("--tts"),
+    adresDegisti: bayrak("--adres-degisti"),
     webhooksuz: bayrak("--webhooksuz"),
     araclar: tanim.araclar,
     istemciAraclari: tanim.istemciAraclari,

@@ -39,7 +39,11 @@ test("takvim: gece 00.00–05.00 arası hâlâ önceki iş günü (araçlarla ay
   assert.match(gece, /Bu ay = Aralık 2026 \(2026-12\); geçen ay = Kasım 2026 \(2026-11\)/);
   assert.match(gece, /05\.00/);
   assert.match(gece, /2027-01-01/);
-  assert.match(gorusmeTakvimi(an("2027-01-01T02:00:00"), "en"), /05:00/);
+  // Gün ve ay, iki takvimde de adıyla: araç boş ay verilirse takvim ayını okuyabilir
+  assert.match(gece, /iş günü hâlâ 31 Aralık 2026 \(ay 2026-12\); takvimde 1 Ocak 2027 Cuma \(2027-01-01, ay 2027-01\)/);
+  const geceEn = gorusmeTakvimi(an("2027-01-01T02:00:00"), "en");
+  assert.match(geceEn, /05:00/);
+  assert.match(geceEn, /business day is still 31 December 2026 \(month 2026-12\); on the calendar it is Friday 1 January 2027 \(2027-01-01, month 2027-01\)/);
   assert.doesNotMatch(gorusmeTakvimi(an("2026-12-31T23:59:59"), "tr"), /05\.00/);
 });
 
