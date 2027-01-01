@@ -479,7 +479,9 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       const r = await gonder();
       // Süre, kilit bırakılmadan: takılan sorgular ortak havuzun bağlantılarını tutmaz
       assert.ok(Date.now() - basi < BOLUM_SINIRI_MS * 1.75, `bölümler yan yana beklenir: ${Date.now() - basi} ms`);
-      assert.deepEqual([r.status, "eksik" in r ? r.eksik?.toSorted() : null], ["sent", ["faturalar", "günlük işler", "zamlar"]]);
+      // Ayın ilk on gününde "onay bekleyenler" de geçen ayın sayımı için malzemeleri okur ve takılır: gün teste karışmasın
+      const eksik = "eksik" in r ? r.eksik?.filter((b) => b !== "onay bekleyenler").toSorted() : null;
+      assert.deepEqual([r.status, eksik], ["sent", ["faturalar", "günlük işler", "zamlar"]]);
     } finally {
       birak();
       await kilit.end();
