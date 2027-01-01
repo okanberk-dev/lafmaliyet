@@ -271,7 +271,7 @@ e-postası**, bildirim adreslerine gider. İçinde:
 - **onay bekleyenler** (kontrol listelerinden sonra; mağazanın ve yurt dışı şubesinin kendi e-postasında yalnız o şubenin istekleri, 0.136.0): personelin onay bekleyen istekleri, "2 istek onay bekliyor" ve en
   eskisinin ne zamandan beri beklediği, istek başına yalnız başlık ve isteyenin adı ("22 Ekim kasa düzeltmesi
   (Mehmet)", "Latte M ×2 · 15 Eki (Ayşe)"; en çok 8), Onaylar bağlantısıyla; tutar yok. Karar verilene kadar her sabah
-  listelenir. Kutunun sonunda operasyonun bilgi satırı: "Personelin tükendi yaptığı ürünler: Tiramisu (Selin, 2 gündür)"
+  listelenir, günde bir kez (`onaylar:<gün>`, 0.211.1). Kutunun sonunda operasyonun bilgi satırı: "Personelin tükendi yaptığı ürünler: Tiramisu (Selin, 2 gündür)"
   (yalnız ad, kişi ve süre); ilk 10 günde geçen ayın stok sayımı yarımsa ya da yoksa onun satırı. Bekleyen istek yokken
   bu satırlar kutuyu tek başına açar: yalnız tükendi satırı "Personelden", yalnız sayım satırı "Stok sayımı" (o ayın
   sayımına götürür), ikisi birden "Operasyon" başlığıyla (eski kasa föyünün satırları 29 Kasım 2026'da kaldırıldı).
@@ -309,8 +309,8 @@ yanında görünen sonraki dönem de aynı anahtarı kullanır: Ekim kirası gec
 Ekim ödenip Kasım gerçek döneme dönünce aynı e-posta ikinci kez gitmez. Gönderim başarısız olursa anahtar yazılmaz,
 ertesi sabah yeniden denenir; hata ekrandaki "Son gönderimler"de görünür. **Son gönderimler şubeye göre** (şube ayrımı,
 27 Kasım 2026; `notification_log.branch_id`, migration 0101): şube seçiliyken o şubenin gönderimleri (gün sonu e-postası,
-AsilPOS gün sonu, vardiya hatırlatması, şubeye bağlı alıcının düşen sabah e-postası) ve işletme geneli gönderimler
-(sabah ve haftalık e-postası, iş uyarıları, 0101'den önceki kayıtlar); "Tümü"de hepsi.
+AsilPOS gün sonu, vardiya hatırlatması, yalnız o şubenin alıcılarına giden ya da düşen sabah e-postası); "Tümü"de hepsi,
+işletme geneli gönderimler (sabah ve haftalık e-postası, iş uyarıları, 0101'den önceki kayıtlar) yalnız orada.
 
 Resend'e her e-posta içerikten türeyen bir tekil anahtarla (`Idempotency-Key`) gider: aynı iletinin yeniden denemesi
 ve sabah işiyle elle gönderimin çakışması tek e-posta olur. Paraşüt bölümünün anahtarı son Paraşüt bölümlü gönderimin
@@ -322,6 +322,36 @@ gönderim (ağ hatası ve Resend'in "aynı ileti hâlâ işleniyor" yanıtı da)
 işler'de "Resend yanıt vermedi; e-posta yine de gitmiş olabilir." diye görünür: ileti ulaşmış olabilir, ham hata
 yalnız Vercel günlüğündedir. Aynı gün **Bugünküleri şimdi gönder** aynı tekil anahtarla gider: ilk ileti ulaştıysa
 Resend ikinci kez göndermez.
+
+**Bölüm sınırı** (`src/server/notify/digest.ts` › `BOLUM_SINIRI_MS`, 8 sn): sabah işinde faturalar, zamlar ve günlük
+işlerin sorunları yan yana okunur ve her biri en çok 8 saniye beklenir; her bölüm kendi kısa ömürlü bağlantısıyla
+okur ve süresi dolunca o bağlantı kapanır, panelin ortak bağlantılarını tutmaz (`src/server/db/index.ts` ›
+`ayriBaglantiyla`). Ek kutuların her biri de kendi bağlantısıyla, en çok 4 saniye; okunamayan kutu aynı biçimde
+yazılır ("personel belgeleri"). Ortak havuzun sorgusu iptal edilmez: iptal bağlantıya gider, başka isteğin
+sorgusunu keser. Yanıt vermeyen ya da hata veren bölüm o e-postaya girmez, öbür bölümler zamanında gider; giremeyen
+bölümün kalemleri gitmiş sayılmaz (tekil anahtarı yazılmaz), sonraki gönderimde söylenir. Ayarlar › Günlük işler
+hangi bölümün girmediğini yazar. Okunabilen bölümlerde (yeni) haber yoksa "haber yok" ya da "zaten gönderildi"
+denmez: adım hatalı sayılır; neden süre ya da kesintiyse gün içinde yeniden denenir (Sabah işi yarım kaldıysa),
+sıradan bir hatada denenmez. Bölüm ve kutu alıcı grubu başına sayılır: şubeye bağlı adresin okunamayan kutusundaki
+kalem, öbür gruba gitti diye bitmiş sayılmaz (alanlar kaleme işaretlenir, ertesi sabah yalnız öğrenmeyene gider).
+Komisyon kutusuna sığmayan uyarı (en çok beş) da o grup için söylenmemiştir. Hiçbir e-postaya girmeyecek yükleme
+(alıcısı ya da gidilebilen adresi olmayan grubunki) düşerse adım hatalı sayılmaz, not yazılmaz. Kontrol listeleri kutusu
+yalnız dünü anlatır, ertesi sabah söylenmez: not Kontrol geçmişi'ni gösterir. Veritabanına hiç ulaşılamadıysa adım
+baştan denenir. Elle gönderimde bölüm sınırı yoktur: okunamayan fatura bölümü hata olarak görünür; bir kutu
+okunamadıysa giden e-postanın iletisi eksiği söyler, gidecek başka haber yoksa "haber yok" yerine yeniden denenmesi
+istenir.
+
+"Son gönderimler"in satırı kalemin anahtarıdır (onay bekleyenlerinki `onaylar:<gün>`); kalem bütün gruplara gidince yazılır.
+Kalem yalnız tek şubenin alıcılarına gittiyse satır o şubenindir, yoksa yalnız Tümü'de görünür. Kalemlerinin hiçbiri bitmemiş
+e-posta (bir dili geri çevrilen de) iletinin kendi satırıyla (`ozet:<gün>:…`) görünür:
+hiçbir kalemi bitirmez. Geri çevrilen iletinin satırında yalnız almayanlar yazar. Ekranda aynı dakikanın aynı konulu satırları
+tektir ve alıcıların hepsini söyler. Haftalık özet, bitmemiş kalemi yalnız özetin anlattığı şubelerin hepsini anlatan
+e-postayla (işletme geneli; yabancı şubede şubenin kendi e-postası) gittiyse "bugün bildirildi" sayar: `kontrol:<gün>` gibi bir
+anahtar birden çok şubenindir, yalnız bir şubenin alıcısının aldığı öbürününkini söylemez.
+
+Bilinen dar sınırlar (saniyelik, sonraki sabahlarda da kendiliğinden kapanmaz): gönderim sürerken panele düşen Paraşüt faturası
+sonraki e-postada sayılmaz (bölümün sınırı günlük satırının yazıldığı andır); firmanın kutusu okunduktan sonra, şubeninki
+okunmadan eklenen belge yalnız şubeye gider.
 
 ### Personel belgeleri ve ek kutular
 
@@ -346,7 +376,7 @@ her biri en çok 4 saniye yüklenir; hata veren ya da geciken kutu düşer, e-po
 tek başına gönderir; `news: false` kutu yalnız zaten giden e-postaya eklenir (konuya, başlığa ve düğmeye girmez; bugün
 böyle bir kaynak yok, satış tahmini 4 Kasım 2026'da kalktı). Kutunun anahtarları (`komisyon:<uyarı>`, `kontrol:<gün>`) tekil anahtara girer ve yalnız başarılı
 gönderimden sonra `notification_log`'a yazılır; daha önce bildirileni kaynak kendisi eler (onay bekleyenlerin anahtarı
-yok: karar verilene kadar her sabah). Gövdedeki sıra: sistem uyarıları, ödemeler, faturalar, kontrol bekleyen, fiyat
+günündür, `onaylar:<gün>`: karar verilene kadar her sabah, sabah işi aynı gün yeniden çalışınca bir daha değil). Gövdedeki sıra: sistem uyarıları, ödemeler, faturalar, kontrol bekleyen, fiyat
 onayı, komisyon, kontrol, onay bekleyenler, personel belgeleri, azalan ürünler, zam, düğme. Konuda kutunun
 parçası zamdan sonra eklenir ("Ödeme hatırlatması: 1 bugün · 1 hammaddeye zam · dünkü kapanış listesi eksik"); ödeme,
 sistem uyarısı, fatura ve fiyat onayı yoksa konu "Sabah özeti: <kutunun parçası>" olur, başlık ve düğme kutunun.
@@ -448,8 +478,8 @@ aynıdır. Seçili şubesi kapanan adres hiçbir e-postayı almaz (bütün şube
 "Seçili şubesi kapalı" der). Bütün grupların içeriği gönderimden önce kurulur (bir grubun günlüğe yazdığı
 "kontrol:<gün>" öbür grubun kutusunu düşürmez). Bir grubun gönderimi düşerse öbürleri gider, ama birden çok grubun
 e-postasındaki anahtar (işletme geneli ödeme, faturalar, zam, eşitleme hatası, sistem, "kontrol:<gün>") yalnız onu
-içeren bütün grupların e-postası gidince yazılır: sonraki gönderim düşen gruba yeniden dener, gitmiş gruba aynı içerik
-aynı tekil anahtarla gider (Resend ikinci kez göndermez). Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
+içeren bütün grupların e-postası gidince yazılır; o zamana kadar alanlar kaleme işaretlenir (`dil:kalem:…`): sonraki
+gönderim, ertesi sabah da, yalnız almayan gruba gider. Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
 gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç hata.
 
 ### Başka para birimli şubenin alıcısı
@@ -671,7 +701,8 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
   olabilir (yanıt gelmedi ya da günlük yazılırken veritabanı kapandı). O gün yeniden çalışan iş, içerik aynıysa aynı iletiyi aynı
   anahtarla sorar: gittiyse Resend ikinci kez göndermez, günlük tamamlanır. Araya yeni haber girdiyse yalnız o gider. Ertesi sabah
   bu satıra bakılmaz: gidip gitmediği bilinmeyen kalem kaybolmasın diye yeniden söylenir. Fatura ve zam bölümü bir andan sonrasını
-  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah onunla birlikte yeniden yazılır. Günlük kontrol listesi kutusu
+  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah o adrese onunla birlikte yeniden yazılır (kesin alan öbür
+  adreslere yazılmaz). Günlük kontrol listesi kutusu
   yalnız bir önceki günü anlatır, ertesi sabah o gün yinelenmez. Kalem bütün alıcı gruplarında günlüğe geçmediyse (birinin iletisi
   geri çevrildi) satır gün boyu durur, almış olana o gün ikinci kez gitmez. Resend iletiyi geri çevirdiyse o iletinin satırı
   hemen silinir. Satır yazılamıyorsa (veritabanı kapalı ya da taşınırken salt okunur) e-posta gönderilmez.
@@ -712,6 +743,22 @@ veritabanı adı yanıta girmez (`src/server/db/kapali.ts`):
 | **ayar** | Adres tanımlı değil ya da okunamadı | Veritabanının adresini (`DATABASE_URL`) girip yeniden yayınlayın. `yer: yeni` ise mühürlü adres açılamıyordur (çoğu zaman `AUTH_SECRET` değişmiştir): [YEDEK.md](YEDEK.md) § 15 |
 | **yanit_yok** | Yanıt gelmedi ya da bağlantı koptu (bir kez yeniden denendikten sonra) | Çoğu zaman kendiliğinden geçer; sürerse veritabanı sağlayıcısının durum sayfasına bakın |
 | **baska** | Bunların dışında bir hata | O sırada açılan sayfanın hatası Vercel günlüğünde (Logs) |
+
+#### Veritabanı kapanınca haber
+
+Bildirimlerin alıcıları da veritabanında durduğu için panel kapalıyken hiçbir haber gidemezdi (27 Aralık 2026'da sekiz saat kapalı kaldı). 0.210.0'dan beri
+sahibe e-posta gider (`src/server/notify/kesinti-haberi.ts`):
+
+- **Adres** Vercel'deki `KESINTI_EPOSTA` değişkenindedir (yalnız canlı; depo herkese açık olduğu için adres burada yazmaz). Değişken boşsa ya da adres
+  değilse hiçbir şey gönderilmez. Gönderen `EMAIL_FROM`, o yoksa varsayılan; paneldeki gönderen ayarı da veritabanındadır, okunamaz.
+- **Ne başlatır:** yeni bir zamanlayıcı yok. Kasalar bağlantıyı 10 dakikada bir sorar; panel o soruda veritabanına ulaşamazsa, yanıttan sonra 30 saniye bekleyip
+  bir kez daha bakar, hâlâ kapalıysa gönderir. Kısa kopma haber olmaz. Hiçbir kasa açık değilse sabah işi (08:00) aynı şeyi yapar (15 saniye bekler).
+  Bağlantıyı alıp 10 saniyede yanıt vermeyen veritabanı da kapalı sayılır; giriş yapılıp hiçbir sorguya yanıt verilmeyen ender durumda haber gitmez.
+- **Günde en çok bir.** Aynı günün ikinci e-postasını günün anahtarı (`panel-kesinti-<gün>`) engeller, kaç kasa sorarsa sorsun. Kesinti ertesi güne sarkarsa o gün bir
+  kez daha gider. Gitmeyen, ya da gidip gitmediği belli olmayan e-posta sonraki soruda aynı anahtarla yeniden denenir: ikincisi çıkmaz. Panel açılınca ayrıca haber gitmez.
+- **İçeriği:** nedeni ve kodu (P-101…P-108, [UYARILAR.md](UYARILAR.md)), kasaların satışı sürdürdüğü, ne yapılacağı ve durumu gösteren bağlantı. Türkçedir: alıcının
+  dili de veritabanındadır. Sunucu adı, adres ya da parola yazmaz.
+- Panel yeni sunucusuna **taşınırken** veritabanı kapalı değil, salt okunurdur: haber gitmez.
 
 Açık ekranlar kapalı veritabanını boğmaz: hata ekranı yalnız öndeyken önce 30 saniye, sonra dakikada bir bu adresi sorar,
 yanıt düzelince sayfayı kendisi getirir ([HATA-KAYDI.md](HATA-KAYDI.md) § 2).

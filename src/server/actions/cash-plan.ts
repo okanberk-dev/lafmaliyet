@@ -55,9 +55,11 @@ export async function saveCashBalance(amount: number | null, kart?: z.input<type
     const value = zBalance.parse(amount);
     const { gorulen, eski } = zBakiyeKarti.parse(kart) ?? {};
     const rounded = value === null ? null : kurus(value);
+    // Geri al'ın günü bugünden ileri olamaz
+    const gun = [eski?.balanceDate ?? todayTR(), todayTR()].sort()[0];
     await updateState((st) => {
       if (gorulen && (st.balance !== gorulen.balance || st.balanceDate !== gorulen.balanceDate || st.balanceBy !== gorulen.balanceBy)) throw planDegisti();
-      return { ...st, balance: rounded, balanceDate: rounded === null ? null : (eski?.balanceDate ?? todayTR()), balanceBy: rounded === null ? null : eski ? eski.balanceBy : me.name };
+      return { ...st, balance: rounded, balanceDate: rounded === null ? null : gun, balanceBy: rounded === null ? null : eski ? eski.balanceBy : me.name };
     });
     await logActivity(me, "Nakit planı: bakiye", rounded === null ? "kaldırıldı" : money(rounded));
     refresh();

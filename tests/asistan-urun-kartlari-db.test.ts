@@ -23,6 +23,7 @@ import { ToolInputError } from "../src/lib/mcp/answers/common";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import * as s from "../src/server/db/schema";
 import { supplierMatchKey } from "../src/app/panel/faturalar/rules";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -121,7 +122,7 @@ describe("asistanın ürün, hammadde ve fiyat önerisi kartları: veritabanınd
       k.id = u.id;
     }
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
   });
 
   after(async () => {

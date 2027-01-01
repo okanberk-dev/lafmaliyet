@@ -103,10 +103,10 @@ export const MATCH_REQUEST = { model: AI_MATCH_MODEL, effort: MATCH_EFFORT, maxT
 
 /**
  * ai_calls.feature: okumalar, vardiya taslağı, "eslestirme" (Paraşüt'te ürün → hammadde önerisi), "asistan" (panel
- * asistanı, src/server/ai/assistant), "tarama" (belge taramada köşe ipucu, src/lib/photo-read/scan-hint.ts) ve "kalem"
+ * asistanı, src/server/ai/assistant), "asistan_ses" (sesli asistandan ona gelen soru; kendi sınırı), "tarama" (belge taramada köşe ipucu, src/lib/photo-read/scan-hint.ts) ve "kalem"
  * (fatura kalemine öneri, src/lib/invoice-line-ai.ts); son dördü okuma sınırına sayılmaz, kendi günlük sınırları var
  */
-export type AiFeature = "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem" | "ozet";
+export type AiFeature = "kasa-z" | "kasa-pos" | "kasa-okc" | "fis" | "fatura" | "vardiya" | "eslestirme" | "asistan" | "asistan_ses" | "tarama" | "kalem" | "ozet";
 export type AiErrorCode =
   | "nokey"
   | "off"
@@ -309,9 +309,9 @@ export type RunResult<T> =
 const NO_META: RunMeta = { usage: null, servedModel: null, stopReason: null, requestId: null };
 
 /**
- * API hatasının kendi türü ve metni. SDK'nın `message`'ı yanıt gövdesinin JSON'udur (`400 {"type":"error","error":
- * {"type":…,"message":…},"request_id":…}`; gövde JSON değilse yanıtın metni): isteğin hiçbir parçasını (görsel, istem,
- * şema, anahtar) taşımaz. Yine de yalnız ayrıştırılmış `error.type` ve `error.message` alınır: 300 karaktere neden sığar.
+ * API hatasının kendi türü ve metni. SDK'nın `message`'ı yanıttan kurulur (`400 <API'nin metni> (request_id: …, type: …)`; gövde
+ * JSON değilse yanıtın metni): isteğin hiçbir parçasını (görsel, istem, şema, anahtar) taşımaz. Yine de yalnız ayrıştırılmış
+ * `error.type` ve `error.message` alınır: 300 karaktere neden sığar.
  */
 function apiErrorText(e: InstanceType<typeof Anthropic.APIError>): string {
   const message = (e.error as { error?: { message?: unknown } } | undefined)?.error?.message;

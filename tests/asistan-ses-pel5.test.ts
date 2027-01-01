@@ -26,6 +26,7 @@ import {
   telaffuzEsitle,
   telaffuzMaddeleri,
   xmlKacis,
+  YabanciAjanHatasi,
   type AliasKurali,
   type TelaffuzDeps,
   type TelaffuzDurumu,
@@ -299,6 +300,10 @@ test("telaffuz adımı: hata fırlatmaz, 'hata' döner (durum kodu ve kısa ilet
   const r3 = await telaffuzEsitle(deps(e3).d);
   assert.equal(r3.durum, "hata");
   assert.match((r3 as { hata: string }).hata, /panelin ajanı bulunamadı/);
+  // Ajan panelin değilse nedeni hatanın adı değil cümlesi söyler; ağ hatasının kendi iletisi (gizli taşıyabilir) yazılmaz
+  const e4 = new SahteTelaffuz();
+  e4.ajaninSozlukleri = async () => Promise.reject(new YabanciAjanHatasi());
+  assert.deepEqual(await telaffuzEsitle(deps(e4).d), { durum: "hata", hata: "ELEVENLABS_PANEL_AGENT_ID panelin ajanı değil: sözlük yüklenmedi" });
 });
 
 test("telaffuz adımı: yarıda kalan yükleme birikmez (ajan yokken sözlük açılmaz; son durum yazılamazsa sonraki sabahlar aynı sözlüğe sürüm yükler)", async () => {
@@ -346,6 +351,7 @@ test("sabah işi: telaffuz adımı süre sınırlı, hatası yakalanır (işin g
   const gorev = cron.slice(cron.indexOf("const telaffuzTask"), cron.indexOf("const telaffuzTask") + 700);
   assert.match(gorev, /capped<string>\(/);
   assert.match(gorev, /\.catch\(\(e: Error\) => \{/);
+  assert.match(gorev, /return `hata: \$\{r\.hata\}`;/, "işin yanıtı nedeni de taşır");
   // 20 sn kuyruğun 55 sn sınırından ölçülür (tailStepDeadline adımı 8 sn'ye keserdi)
   assert.match(gorev, /Math\.min\(20_000, jobStart \+ JOB_TAIL_DEADLINE_MS - Date\.now\(\)\)/);
   assert.doesNotMatch(gorev, /tailStepDeadline/);
@@ -540,7 +546,8 @@ test("saklama: sınır tam 90 × 24 saat önce; temizlik bu sınırı kullanır 
 test("aydınlatma metni: tek kaynak; Ayarlar › Asistan'da ve asistan sekmesinde (katlanır); sade Türkçe; işletmeye özel ad ve eski panel adı yok", () => {
   const metin = [ASISTAN_KVKK_BASLIGI, ...ASISTAN_KVKK_METNI].join("\n");
   assert.doesNotMatch(metin, YASAK_ADLAR);
-  assert.match(metin, /90 gün saklanır/);
+  assert.match(metin, /panelde 90 gün saklanır/);
+  assert.match(metin, /Ses hizmetinde.*güncellendikten sonraki.*90 gün sonra silinir; öncekiler orada kalır/);
   assert.match(metin, /ses kaydı saklanmaz/);
   assert.match(metin, /üçüncü taraf ses hizmetine \(ElevenLabs\)/);
   assert.match(metin, /maaş/);
@@ -548,6 +555,11 @@ test("aydınlatma metni: tek kaynak; Ayarlar › Asistan'da ve asistan sekmesind
   assert.doesNotMatch(metin, /ödemeler(?![a-zçğıöşü])/i);
   assert.match(metin, /Kira ve fatura hatırlatıcıları/);
   assert.match(metin, /tedarikçi faturaları/);
+  // Sesle iş: söylenen tutar ve ad ses hizmetine gider, sesle sorulan iş yazılı asistana da gidebilir; "hiç verilmez" denmez
+  assert.match(metin, /Sesle ödeme ya da kasadan çıkan para yazdırırsanız söylediğiniz ad ve tutar da ses hizmetine gider/);
+  assert.match(metin, /yazılı asistanına da \(Anthropic\) gider/);
+  assert.doesNotMatch(metin, /asistana hiç verilmez/);
+  assert.match(sesMetin.en.kvkk.maddeler.join("\n"), /written assistant \(Anthropic\)/);
   assert.ok(Object.isFrozen(ASISTAN_KVKK_METNI));
   const kaynak = read("src/lib/asistan-kvkk.ts");
   assert.deepEqual([...kaynak.matchAll(/^import .* from "([^"]+)";$/gm)].map((m) => m[1]), ["@/lib/asistan-ses/ses-metin", "@/lib/dil"], "istemci güvenli: yalnız metin kataloğu ve dilin türü");

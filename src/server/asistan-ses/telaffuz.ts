@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 
-import { hataIletisi, TELEFON_AJANI, YazmaKapisi, type Json } from "./kurulum";
+import { hataIletisi, KurulumDurdu, TELEFON_AJANI, TelefonAjaniHatasi, YazmaKapisi, type Json } from "./kurulum";
 
 /*
  * Asistanın telaffuz sözlüğü (docs/ASISTAN-SES.md › Telaffuz sözlüğü). Saf: ağ ve veritabanı dışarıdan verilir (sunucu
@@ -171,13 +171,21 @@ export function telaffuzDurumuOf(v: unknown): TelaffuzDurumu | null {
   return { ozet: r.ozet as string, sozlukId: r.sozlukId as string, surumId: r.surumId as string, ajanKimligi: r.ajanKimligi as string, adet: typeof r.adet === "number" ? r.adet : 0, yuklendi: r.yuklendi as string };
 }
 
+/** Kimliği verilen ajan panelin ajanı değil (kurulum.ts › panelinAjaniMi): hesaptaki başka bir ajana sözlük bağlanmaz */
+export class YabanciAjanHatasi extends Error {
+  constructor() {
+    super("ELEVENLABS_PANEL_AGENT_ID panelin ajanı değil: sözlük yüklenmedi");
+    this.name = "YabanciAjanHatasi";
+  }
+}
+
 /** Ağ katmanı (gerçeği telaffuz-sdk.ts, sahtesi testlerde). Yazmalar yalnız YazmaKapisi'ndan */
 export interface TelaffuzIstemcisi {
   /** .pls dosyasıyla yeni sözlük */
   sozlukOlustur(ad: string, pls: string): Promise<{ sozlukId: string; surumId: string }>;
   /** Sözlüğün kurallarını değiştirir (yeni sürüm); sözlük yoksa null */
   kurallariYaz(sozlukId: string, kurallar: AliasKurali[]): Promise<{ sozlukId: string; surumId: string } | null>;
-  /** Ajanın tts ayarındaki sözlük bağları; ajan yoksa null */
+  /** Ajanın tts ayarındaki sözlük bağları; ajan yoksa null. Ajan panelinki değilse YabanciAjanHatasi (hiçbir şey yazılmaz) */
   ajaninSozlukleri(agentId: string): Promise<{ pronunciationDictionaryId: string; versionId?: string }[] | null>;
   /** Ajanın yalnız `conversationConfig.tts.pronunciationDictionaryLocators` alanını yazar */
   ajanaBagla(agentId: string, govde: Json): Promise<void>;
@@ -204,8 +212,12 @@ export type TelaffuzSonucu =
   | { durum: "yuklendi"; adet: number; yeniSozluk: boolean }
   | { durum: "hata"; hata: string };
 
-/** Hata özeti: durum kodu, kısa ad ve varsa ElevenLabs'in kısa doğrulama iletisi (yanıt gövdesinin geri kalanı ve anahtar yazılmaz) */
+/**
+ * Hata özeti: panelin kendi duruşunda nedenini söyleyen cümle; ötekilerde durum kodu, kısa ad ve varsa ElevenLabs'in kısa
+ * doğrulama iletisi (yanıt gövdesinin geri kalanı ve anahtar yazılmaz)
+ */
 function hataOzeti(e: unknown): string {
+  if (e instanceof YabanciAjanHatasi || e instanceof KurulumDurdu || e instanceof TelefonAjaniHatasi) return e.message;
   const kod = (e as { statusCode?: unknown })?.statusCode;
   const ozet = [typeof kod === "number" ? `HTTP ${kod}` : null, e instanceof Error ? e.name : "hata"].filter(Boolean).join(" ");
   const ileti = hataIletisi(e);
@@ -234,6 +246,7 @@ export async function telaffuzEsitle(d: TelaffuzDeps): Promise<TelaffuzSonucu> {
     // Önce ajan (okuma): yoksa hiçbir şey yazılmaz; yoksa her sabah yeni bir sözlük açılırdı
     const mevcut = await istemci.ajaninSozlukleri(agentId);
     if (!mevcut) return { durum: "hata", hata: "panelin ajanı bulunamadı (ELEVENLABS_PANEL_AGENT_ID)" };
+    kapi.izinVer("agents", agentId);
 
     // Tek sürüm: sözlük varsa kuralların yeni sürümü; yoksa (ya da ElevenLabs'te silinmişse) .pls ile yeni sözlük
     let surum: { sozlukId: string; surumId: string } | null = null;

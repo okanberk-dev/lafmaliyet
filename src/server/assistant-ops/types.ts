@@ -1,9 +1,10 @@
 import type { z } from "zod";
 
 import type { BranchRow, BranchScope } from "@/lib/branches";
-import type { OpCard } from "@/lib/assistant/ops";
+import type { KartSozEki, OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
+import type { KartDegerleri } from "@/lib/assistant/soz-deger";
 import type { Dil } from "@/lib/dil";
 
 /*
@@ -62,6 +63,32 @@ export interface Plan<A, B> {
   keys?: string[];
   touches?: string[];
   reads?: string[];
+  /**
+   * Yalnız `hemen` türden işte okunur (sorma-sinifi.ts › kartSinifi; saklanmaz). `kayitSubesi`: kaydın şubesi, işletme geneliyse
+   * null, bütün şubelerin ortak menüsüyse ALL_BRANCHES; verilmezse kart sorar. `adlar`: kişinin sözünde geçmesi gereken adlar,
+   * hepsi (yoksa kartın `subject`'i); `karisan`: aynı türden öteki kayıtların adları; `sozluk`: adın yanında geçince başka kaydı
+   * gösteren öteki adlar; `belirsiz`: ad birden çok kayıtta; `secenek`: kaydın seçenekli sorudaki metni; `degerler`: kartın
+   * yazacağı, kişinin söylemiş olması gereken gün, saat, tutar, süre ve metin; `yon`, `alanlar`: iki yönlü işin yönü ve hammaddenin
+   * değişen alanları, sözdeki eylem bunlara uymalı; `birim`: reçetedeki hammaddenin birimi; `durum`: kaydın şimdiki hâli yeniden sormayı gerektiriyor (ürünü başkası
+   * kapatmış, sayım grubu ya da dolu not değişiyor). `kapaliAy` her sınıfta okunur: kapanmış aya yazan kart iki kez sorulur.
+   * `kayitSubesi` ve kaydı şubeden şubeye taşıyan kartın `oburSube`si (yeni şube) sesli asistanın deneme modunda her sınıfta
+   * okunur (ses-kanali.ts › DENEME_SUBESI)
+   */
+  kayitSubesi?: BranchScope | null;
+  oburSube?: BranchScope | null;
+  adlar?: string[];
+  karisan?: string[];
+  sozluk?: string[];
+  belirsiz?: boolean;
+  secenek?: string[];
+  degerler?: KartDegerleri;
+  yon?: boolean;
+  alanlar?: readonly string[];
+  birim?: string;
+  durum?: boolean;
+  kapaliAy?: boolean;
+  /** Sesli asistanın cümlesine girecekler (OpCard.soz); karta yalnız ses kanalında yazılır */
+  soz?: KartSozEki;
 }
 
 export interface OpPreview<N extends OpName, A, B> {

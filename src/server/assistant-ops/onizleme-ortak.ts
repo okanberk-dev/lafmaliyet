@@ -2,8 +2,10 @@ import "server-only";
 
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
+import { asc } from "drizzle-orm";
 import { z } from "zod";
 
+import { DegisiklikYokReddi } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { businessDate } from "@/lib/cash-report";
 import type { Dil } from "@/lib/dil";
@@ -12,15 +14,20 @@ import { miktarBirimi } from "@/lib/dil/birim";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { longDateTR, todayTR } from "@/lib/reminders";
 import { loadClosedPeriods } from "@/server/closed-period";
+import { getDb, schema as s } from "@/server/db";
 
+import { pickByName } from "./resolve";
 import type { PreviewCtx } from "./types";
 
 /*
- * Önizleme dosyalarının (preview.ts, gider-onizleme.ts) ortak yardımcıları: kartın dili, günü, metin temizliği, kapalı ay.
+ * Önizleme dosyalarının (preview.ts, *-onizleme.ts) ortak yardımcıları: kartın dili, günü, metin temizliği, kapalı ay,
+ * hammaddeyi adıyla bulmak.
  * SALT OKUR.
  */
 
 export const NO_CHANGE = (what: string) => new ToolInputError(`${what}; değişiklik yok, kart açılmadı.`);
+/** Aynı neden, kişinin dilinde ve kişiye gösterilebilir (`ne`: redMetin) */
+export const degisiklikYok = (ne: string, dil: Dil = "tr") => new DegisiklikYokReddi(onizlemeMetin(dil).degisiklikYok(ne));
 
 /**
  * Kartın yazısı ve biçimleri, kartın dilinde (docs/DIL.md › Onay kartları). Hangi kaydın seçildiği, `args` ve `before` bunu
@@ -67,4 +74,19 @@ export const hatirlaticiSubesi = (x: { branchId: string | null }, ctx: PreviewCt
 export async function kapaliAy(day: string, dil: Dil): Promise<string | null> {
   const ay = monthOf(day);
   return Object.hasOwn((await loadClosedPeriods()).months, ay) ? bicim(dil).monthLabel(ay) : null;
+}
+
+/** Kartın `before`'unda: kart açılırken ay kapalıydı (kart iki kez sordu); yazılmamışsa açık sayılır */
+export const ayHali = z.object({ kapali: z.boolean().optional() });
+
+/** Ay kart açıkken kapandıysa neden: kart kapanmış ayın sorusunu sormadan açılmıştı. Ay sonradan açıldıysa kart geçerli kalır */
+export async function ayKapandi(day: string, before: z.output<typeof ayHali>, dil: Dil): Promise<string | null> {
+  const ay = before.kapali ? null : await kapaliAy(day, dil);
+  return ay && onizlemeMetin(dil).ay.kapandi(ay);
+}
+
+/** Var olan tek hammadde, adıyla (pasifler dahil); birden çok aday varsa sorulur */
+export async function hammaddeBul(ad: string, dil: Dil) {
+  const rows = await getDb().select().from(s.ingredients).orderBy(asc(s.ingredients.name));
+  return pickByName(rows, ad, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: onizlemeMetin(dil).soru.hammadde }, dil);
 }

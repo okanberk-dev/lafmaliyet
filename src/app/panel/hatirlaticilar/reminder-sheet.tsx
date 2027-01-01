@@ -107,6 +107,8 @@ export interface FixedRow {
   endMonth: string | null;
   /** "Tümü"de birden çok kasa açıkken kalemin şubesi ("Marina", "İşletme geneli"); tek şubede ya da tek kasada null */
   branchName?: string | null;
+  /** Bu ödemenin hatırlatıcısı var (ayniOdeme: başka şubenin aynı adlısı sayılmaz) */
+  listede: boolean;
 }
 
 /**
@@ -223,7 +225,7 @@ export function ReminderSheet({
     setStep("form");
   };
 
-  if (step === "fixed") return <FixedSheet rows={fixedExpenses} today={today} existing={existing} onBack={() => setStep("pick")} onClose={onClose} />;
+  if (step === "fixed") return <FixedSheet rows={fixedExpenses} today={today} onBack={() => setStep("pick")} onClose={onClose} />;
 
   if (step === "form" && draft)
     return (
@@ -635,7 +637,7 @@ function FormSheet({
   );
 }
 
-function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow[]; today: string; existing: Set<string>; onBack: () => void; onClose: () => void }) {
+function FixedSheet({ rows, today, onBack, onClose }: { rows: FixedRow[]; today: string; onBack: () => void; onClose: () => void }) {
   const dil = useDil();
   const soz = useMetin(odemelerMetin);
   const { money, monthLabel, tarih } = useBicim();
@@ -711,7 +713,6 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
           ) : (
             <ul className="space-y-2">
               {shown.map((f) => {
-                const exists = existing.has(fold(f.name));
                 const category = reminderCategory(f.section === "kira" ? "kira" : f.section === "personel" ? "maas" : "odeme", f.name);
                 return (
                   <li key={f.id} className="flex flex-col gap-3 rounded-card bg-panel p-3 sm:flex-row sm:items-center">
@@ -721,7 +722,7 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
                         <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[15px] font-semibold text-ink">
                           <span className="min-w-0 break-words">{f.name}</span>
                           {f.branchName ? <Badge tone="blue">{f.branchName}</Badge> : null}
-                          {exists && !added[f.id] ? <Badge tone="gray">{soz.listedeVar}</Badge> : null}
+                          {f.listede && !added[f.id] ? <Badge tone="gray">{soz.listedeVar}</Badge> : null}
                         </p>
                         <p className="text-[13px] text-ink-mute tabular">
                           {fixedReminderText({ amount: f.amount, period: f.basePeriod, section: f.section, vatRate: f.vatRate, withholdingRate: f.withholdingRate }, f.versions, (days[f.id] ?? firstFor(f)).slice(0, 7), dil)}
@@ -747,12 +748,12 @@ function FixedSheet({ rows, today, existing, onBack, onClose }: { rows: FixedRow
                         </span>
                       ) : (
                         <Button
-                          variant={exists ? "secondary" : "primary"}
+                          variant={f.listede ? "secondary" : "primary"}
                           disabled={pending || !(days[f.id] ?? firstFor(f))}
                           onClick={() => add(f)}
                           className="max-sm:h-11"
                         >
-                          <Plus size={14} /> {exists ? soz.yineEkle : soz.ekle}
+                          <Plus size={14} /> {f.listede ? soz.yineEkle : soz.ekle}
                         </Button>
                       )}
                     </div>

@@ -62,7 +62,7 @@ export async function setPnlCell(month: string, rowKey: string, amount: number |
     const fixedId = fixedIdOfKey(key);
     // Yabancı para birimli şubenin sabit giderinin hücresi (`fixed:<id>`, `stopaj:<id>`) hiçbir kapsamda yazılmaz ve
     // silinmez (P10b): elle hücre şubesiz ve Türk lirasıdır, Tuzla ya da "Tümü" seçiliyken yazılan lira o şube seçiliyken
-    // şubenin para birimiyle sayılırdı (costs.ts dataMonths, Gelir-gider'in yabancı görünümü)
+    // şubenin para birimiyle sayılırdı (data-months.ts dataMonths, Gelir-gider'in yabancı görünümü)
     if (fixedId !== null) {
       const [sahibi] = await db.select({ branchId: s.fixedExpenses.branchId }).from(s.fixedExpenses).where(eq(s.fixedExpenses.id, fixedId)).limit(1);
       if (sahibi?.branchId && yabanciParaKapsami(sahibi.branchId, await listBranches())) throw new UserError(YABANCI_SABIT_HUCRESI);

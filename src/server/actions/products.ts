@@ -10,7 +10,7 @@ import { dilli, ikiDilde } from "@/lib/dil/hata";
 import { tl } from "@/lib/format";
 import { kararHata } from "@/lib/karar-hata-metin";
 import { productDeleteBlocker } from "@/lib/product-delete";
-import { EMPTY_SNAPSHOT, pendingProposalIssue } from "@/lib/recipe-change";
+import { EMPTY_SNAPSHOT, malzemelerDegisti, pendingProposalIssue } from "@/lib/recipe-change";
 import type { PriceAck } from "@/lib/calc/price-impact";
 import { LINK_CHANGED_TEXT, priceMovedText, priceRefusedText, seenPriceDecision } from "@/lib/prices/seen";
 import { isStaleFailure } from "@/lib/site-menu/push";
@@ -391,7 +391,7 @@ export async function saveRecipe(input: z.input<typeof recipeSchema>) {
               now,
             )
           : { posPending: false };
-      return { ...written, posPending: pos.posPending };
+      return { ...written, posPending: pos.posPending, alerjenBak: !!before.siteMenuId && malzemelerDegisti(recipeBefore, data.items) };
     }).catch(async (e: unknown) => {
       if (push.kind !== "pushed") throw e;
       // Menü durumu siteye gitmediyse kartın "Menüde aktif" ve QR düğmeleri de yazılmayan "öbür değişiklikler"dendir

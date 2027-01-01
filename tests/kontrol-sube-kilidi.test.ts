@@ -71,7 +71,7 @@ test("kaynak: doldurma ekranı kilitli personeli başka şubenin, kilitsiz perso
   const guard = page.indexOf('if (!admin && !branchLockAllows(view.template.branchId, lock, gorunur.gizli)) redirect("/panel/kontrol");');
   assert.ok(guard > 0, "şube kilidi denetimi");
   // Hiçbir şey çizilmeden ve dünün kaydına bakılmadan önce
-  assert.ok(guard < page.indexOf("nowBusinessMinute(now) < ANSWER_GRACE_MIN"));
+  assert.ok(guard < page.indexOf("view = await openRunView(view, now)"));
   assert.ok(guard < page.indexOf("<RunForm"));
 });
 
@@ -104,7 +104,7 @@ test("kaynak: yazım ve fotoğraf hedefi kilidi her çağrıda alır; veritaban�
   assert.match(store, /staffSince: s\.checklistTemplates\.staffSince,\s*branchId: s\.checklistRuns\.branchId,/);
 
   // Her iki giriş yolu da bu sarmalayıcılardan geçer (eylem ve fotoğraf yolu)
-  assert.match(read("src/server/actions/checklists.ts"), /r = await writeChecklistAnswer\(me, op, now\);/);
+  assert.match(read("src/server/actions/checklists.ts"), /r = await writeChecklistAnswer\(me, op, now, zYanitKarti\.parse\(kart\)\);/);
   const route = read("src/app/api/kontrol/foto/route.ts");
   assert.match(route, /await checkPhotoTarget\(me, target, now\);/);
   assert.match(route, /r = await writeChecklistAnswer\(me, \{ op: "photo", photoId, \.\.\.target \}, now\);/);

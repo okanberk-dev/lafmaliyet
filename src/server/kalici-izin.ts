@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 
 import { needsTwoFactorSetup } from "@/lib/admin-security";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
-import { kisiyeRet, QuestionError } from "@/lib/assistant/ask";
+import { DegisiklikYokReddi, kisiyeRet, QuestionError } from "@/lib/assistant/ask";
 import { errorTag } from "@/lib/assistant/error-tag";
 import {
   isProductTool,
@@ -17,7 +17,6 @@ import {
   standingLabel,
   standingRunOf,
   standingTemplateOf,
-  standingToolRefusal,
   type StandingCloseReason,
   type StandingReason,
   type StandingRun,
@@ -38,7 +37,7 @@ import { todayTR } from "@/lib/reminders";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 import { asistanAcik } from "@/server/asistan-acik";
 import { confirmOp, readOp } from "@/server/assistant-ops/confirm";
-import { sormadanYapilirMi } from "@/server/assistant-ops/izin-kapisi";
+import { kaliciIzinleYapilirMi } from "@/server/assistant-ops/izin-kapisi";
 import { planOp } from "@/server/assistant-ops/plan";
 import { cancelPlan, getPlan } from "@/server/assistant-ops/store";
 import { kisiDeposu } from "@/server/auth/istek-tutucusu";
@@ -63,9 +62,9 @@ import { claimStanding, closeStanding, kaleminUrunu, markStandingLate, openStand
  * 3. Kuru çalıştırma: kalıbın bugünkü girdisiyle sohbetin kart yolu (planOp: rol, şema, önizleme; yalnız bekleyen plan satırı).
  * 4. Sınır: değişecek kayıt ya da para etkisi iznin sınırını aşarsa, etki bilinmiyorsa ya da ürünü bir yönetici kapalı tutuyorsa
  *    YAZILMAZ: kart 24 saat onay bekler (zil, Ayarlar › Kartı aç).
- * 5. Uygulama: kartın Onayla'sının yolu (confirmOp): tek kullanımlık tüketim, yeniden ayrıştırma, bayatlık, asıl eylem kendi
- *    yetki, şube, kapalı ay denetimleriyle, ardından doğrulama. İş izni verenin adına çalışır (kaliciIzinAdina) ve işlem geçmişine
- *    "asistan aracılığıyla · kalıcı izin #…" düşer. Geri al 24 saat.
+ * 5. Uygulama: kartın onay yolu (confirmOp; soru aşaması yok, onay iznin kendisidir): tek kullanımlık tüketim, yeniden
+ *    ayrıştırma, bayatlık, asıl eylem kendi yetki, şube, kapalı ay denetimleriyle, ardından doğrulama. İş izni verenin adına
+ *    çalışır (kaliciIzinAdina) ve işlem geçmişine "asistan aracılığıyla · kalıcı izin #…" düşer. Geri al 24 saat.
  *
  * Asistan kapalıyken (ASISTAN_KAPALI=1 ya da Ayarlar'ın genel kapatması) adım hiçbir şey yapmaz. Bir iznin hatası ötekileri ve
  * sabah işinin geri kalanını durdurmaz. Süre yetmediği için başlanamayan izin de iz bırakır.
@@ -111,7 +110,7 @@ export function closeReasonOf(row: Pick<StandingRow, "tool" | "template" | "bran
   if (!owner?.active) return "hesap";
   if (owner.role !== "admin") return "rol";
   if (!isAnaAdmin(owner)) return "asil";
-  if (!sormadanYapilirMi(row.tool) || standingToolRefusal(row.tool) || !standingTemplateOf(row.tool, row.template).ok) return "kalip";
+  if (!kaliciIzinleYapilirMi(row.tool) || !standingTemplateOf(row.tool, row.template).ok) return "kalip";
   if (row.branch && !tills.has(row.branch)) return "sube";
   return null;
 }
@@ -172,8 +171,9 @@ async function runOne(row: StandingRow, owner: Owner, branch: BranchRow | null, 
         } catch (e) {
           // Kart açılmadı: hiçbir şey yazılmadı
           if (e instanceof QuestionError) return son("yapilamadi", neden("soru"));
+          // Ürün zaten istenen hâlinde (kişinin dilinde, türüyle tanınır) ya da haftada boş hücre yok (modelin metni, her dilde Türkçe)
           // dil-sabit: önizlemenin model metni her dilde Türkçedir
-          if (e instanceof ToolInputError) return /değişiklik yok/.test(e.message) ? son("degisiklik-yok", neden("degisiklikYok")) : son("yapilamadi", acilamadi(e, dil));
+          if (e instanceof ToolInputError) return e instanceof DegisiklikYokReddi || /değişiklik yok/.test(e.message) ? son("degisiklik-yok", neden("degisiklikYok")) : son("yapilamadi", acilamadi(e, dil));
           throw e;
         }
         opId = card.id;

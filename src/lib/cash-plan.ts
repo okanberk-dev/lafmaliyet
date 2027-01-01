@@ -289,8 +289,8 @@ export interface CashPlanInput {
       }
     >
   >;
-  /** Bütün sabit giderler (hatırlatıcı eşleşmesi için; `endMonth` biten kalemin hatırlatıcısı söylensin diye) */
-  fixedNames: readonly { id: number; name: string; period: FixedPeriod; endMonth?: string | null }[];
+  /** Bütün sabit giderler (hatırlatıcı eşleşmesi için: hatirlaticiGiderleri; biten kalemin hatırlatıcısı da söylenir) */
+  fixedNames: readonly (EslesenGider & { period: FixedPeriod })[];
   /** Kafe kapalı işaretli günler (Özel günler; denetim E-41): o günlerde satış ve online girişi yazılmaz. Yoksa boş */
   closedDays?: readonly string[];
   /** Bordronun SGK oranları (yasal, elle işveren oranı uygulanmış; planInputFromModel): SGK notu bunlarla */
@@ -407,7 +407,8 @@ export interface CashPlan {
   notIncluded: { title: string; amount: number; period: FixedPeriod }[];
   /**
    * Sabit gidere bağlı tutarlı hatırlatıcının tutarı o ayın sabit gider tutarından (KDV dahil, aynı dönem) 1 ₺'den fazla
-   * farklı (denetim E-46): plan hatırlatıcının tutarını öder; ilk farklı ay ve iki tutar. Ödemeler de gösterir
+   * farklı (denetim E-46): plan hatırlatıcının tutarını öder; ilk farklı ay ve iki tutar. Gider ufukta bitiyorsa o da ayrı
+   * kayıttır. Ödemeler de gösterir
    */
   reminderDrift: ReminderDrift[];
   estimates: EstimateRow[];
@@ -441,6 +442,219 @@ export function foldName(text: string): string {
 export const ayniOdeme = (a: { ad: string; branchId: string | null }, b: { ad: string; branchId: string | null }): boolean =>
   // yönetici-kapsamı: muaf iki kaydın karşılaştırması; kapsamı kaydı okuyan sorar
   foldName(a.ad) === foldName(b.ad) && (a.branchId === b.branchId || a.branchId === null || b.branchId === null);
+
+export interface EslesenGider {
+  id: number;
+  name: string;
+  branchId?: string | null;
+  startMonth?: string | null;
+  endMonth?: string | null;
+  /** Her sürümünün tutarı, ay sırasıyla (giderTutarlari): hatırlatıcının tutarı hangi giderden yazılmış */
+  tutarlar?: readonly GiderTutari[];
+}
+/** Giderin bir sürümü: ayından itibaren ("" baştan) dönemi, KDV dahil ve hariç tutarı */
+export interface GiderTutari {
+  ay: string;
+  period: FixedPeriod;
+  gross: number;
+  net: number;
+}
+export type EslesenHatirlatici = Pick<ReminderRow, "id" | "title" | "branchId" | "amount" | "repeat" | "dueDate" | "anchorDate" | "note" | "createdAt" | "lastDoneAt">;
+
+/** Gider o ay sürüyor mu (başlamış, bitmemiş) */
+export const giderSuruyor = (f: Pick<EslesenGider, "startMonth" | "endMonth">, ay: string): boolean => (!f.startMonth || f.startMonth <= ay) && (!f.endMonth || f.endMonth >= ay);
+
+/** Giderin (oranları paidFixedRatesOf ile) sürümleri */
+export const giderTutarlari = (f: Parameters<typeof fixedReminderAt>[0], versions: Parameters<typeof fixedReminderAt>[1]): GiderTutari[] =>
+  [{ fromMonth: "", amount: f.amount }, ...versions]
+    .sort((a, b) => a.fromMonth.localeCompare(b.fromMonth))
+    .map(({ fromMonth: ay, amount: net }) => ({ ay, period: fixedReminderAt(f, versions, ay).period, gross: fixedReminderAt(f, versions, ay).gross, net }));
+/** Giderin o aydaki sürümü (gider o ay sürmese de son bilineni) */
+const giderSurumu = (f: EslesenGider, ay: string): GiderTutari | undefined => f.tutarlar?.findLast((t) => t.ay <= ay);
+
+/**
+ * Hatırlatıcının ilk ödediği ay. `anchorDate` bunu söyler, ama günü elle değişince o da yeni güne taşınır (saveReminder).
+ * Taşındığı iki izden anlaşılır: son "Ödendi" çapadan önceki dönemindir, ya da kayıt çapadan iki aydan uzun önce açılmıştır
+ * (çapanın ayında başlayan gider varsa onun için önceden açılmış sayılır). Eski günü artık bilinmez: ayın ilk yarısında açılan
+ * o aydan, sonra açılan ertesi aydan ödemeye başlamış sayılır; o ay gider sürmüyorsa (`surer`) sürdüğü ilk aydan
+ */
+function acilisAyi(r: EslesenHatirlatici, baslangiclar: readonly (string | null | undefined)[], surer: (ay: string) => boolean): string {
+  const cipa = r.anchorDate.slice(0, 7);
+  const gunu = (an: Date | string | null | undefined) => (an ? todayTR(new Date(an)) : null);
+  const [kayit, odendi] = [gunu(r.createdAt), gunu(r.lastDoneAt)];
+  if (r.repeat === "none" || (!kayit && !odendi)) return cipa;
+  const adim = r.repeat === "quarterly" ? 3 : r.repeat === "yearly" ? 12 : 1;
+  let ilk = cipa;
+  const ilkOdeme = kayit && shiftMonth(kayit.slice(0, 7), kayit.slice(8) <= "15" ? 0 : 1);
+  while (ilkOdeme && shiftMonth(ilk, -adim) >= ilkOdeme) ilk = shiftMonth(ilk, -adim);
+  let suren = ilk;
+  while (suren < cipa && !surer(suren)) suren = shiftMonth(suren, adim);
+  if (suren < cipa) ilk = suren;
+  if (odendi && r.anchorDate >= r.dueDate) return ilk < cipa ? ilk : odendi.slice(0, 7) < cipa ? odendi.slice(0, 7) : cipa;
+  const onceden = kayit !== null && kayit.slice(0, 7) < shiftMonth(cipa, -adim) && !baslangiclar.includes(cipa);
+  return onceden ? ilk : cipa;
+}
+
+/** Hatırlatıcının o dönemde ödediği ay: ertelenmiş tek seferlik kopyada asıl gününün (31 Ekim'den 2 Kasım'a ertelenen Ekim'indir) */
+export const odedigiAy = (r: Pick<ReminderRow, "repeat" | "note">, due: string): string => ((r.repeat === "none" ? postponedFrom(r.note) : null) ?? due).slice(0, 7);
+
+/**
+ * Açık hatırlatıcıların sabit giderleri: dönen işlev hatırlatıcının verilen aydaki giderini söyler. Tek seçim budur: nakit planı,
+ * tutar uyarısı, "Ödendi", sabit gider değişikliği ve asistanın kartları aynı gideri görür, yoksa aynı kira iki kez sayılır.
+ *
+ * 1. Sıradaki ödeme ayında: aynı ödeme olabilecek (ayniOdeme) giderlerden süren, sonra şubesi aynı, sonra tutarı aynı, sonra
+ *    küçük kimlikli. Bir gider tek hatırlatıcınındır; ikincisi ancak tutarı da o giderden yazılmışsa aynı gideri izler.
+ * 2. Hatırlatıcının gideri bitmişse süren başka gidere ancak o bitince başladıysa ya da hatırlatıcının tutarı onunsa (eski
+ *    kayıtta KDV'siz tutarı da olur) geçilir; yoksa biten gider kalır ("sabit gider bitti" uyarısı).
+ * 3. Öbür aylarda: gider bitince yerine başlayan, hatırlatıcısı olmayan gider; yoksa yine biten. Aynı ay yarışanlardan önce
+ *    şubesi aynı, sonra gideri yenisinin başlangıcına en yakın bitmiş olan geçer; kimlik yalnız eşitliği bozar. Gideri yenisinin
+ *    başladığı ay biten de yarışır: kazanırsa yenisine sonraki ay geçer, o ay yenisi kimsenin değildir. Başka şubenin giderine,
+ *    kendi şubesinde bakılan aya kadar yerine başlamış gider varsa geçilmez.
+ *
+ * Ertelenmiş tek seferlik ödeme serisinin gideriyle sayılır
+ */
+export function hatirlaticiGiderleri<T extends EslesenGider>(hatirlaticilar: readonly EslesenHatirlatici[], giderler: readonly T[]): (r: { id: number }, ay: string) => T | undefined {
+  const adlar = new Map(hatirlaticilar.map((r) => [r.id, foldName(r.title)]));
+  const gruplar = new Map<string, (r: { id: number }, ay: string) => T | undefined>();
+  return (r, ay) => {
+    const ad = adlar.get(r.id);
+    if (ad === undefined) return undefined;
+    if (!gruplar.has(ad))
+      gruplar.set(
+        ad,
+        adinGiderleri(
+          hatirlaticilar.filter((x) => adlar.get(x.id) === ad),
+          giderler.filter((f) => foldName(f.name) === ad),
+        ),
+      );
+    return gruplar.get(ad)!(r, ay);
+  };
+}
+
+/** Aynı adlı hatırlatıcılar ve giderler (hatirlaticiGiderleri) */
+function adinGiderleri<T extends EslesenGider>(hepsi: readonly EslesenHatirlatici[], giderler: readonly T[]): (r: { id: number }, ay: string) => T | undefined {
+  const ayOf = (gun: string) => gun.slice(0, 7);
+  const kendi = (r: EslesenHatirlatici, f: T) => (r.branchId ?? null) === (f.branchId ?? null);
+  const adayi = (r: EslesenHatirlatici, f: T) => ayniOdeme({ ad: r.title, branchId: r.branchId ?? null }, { ad: f.name, branchId: f.branchId ?? null });
+  const tutan = (r: EslesenHatirlatici, f: T, alan: "gross" | "net") =>
+    r.amount !== null && Boolean(f.tutarlar?.some((t) => (r.repeat === "none" || t.period === CADENCE_OF[r.repeat]) && t[alan] > 0 && Math.abs(t[alan] - r.amount!) <= 1));
+  /** Tutarı bu giderden yazılmış; KDV dahil tutan gider yoksa KDV'siz tutar da (23 Ekim 2026'dan önceki kayıtlar) */
+  const tutari = (r: EslesenHatirlatici, f: T) => tutan(r, f, "gross") || (tutan(r, f, "net") && !giderler.some((x) => adayi(r, x) && tutan(r, x, "gross")));
+  const bitti = (f: T, ay: string) => Boolean(f.endMonth && f.endMonth < ay);
+  /** `f`, `biten` bitince ya da sonra başladı */
+  const yerine = (f: T, biten: T) => Boolean(f.startMonth && biten.endMonth && f.startMonth >= biten.endMonth);
+  /** Birinin bitişiyle öbürünün başlangıcı arasındaki ay */
+  const aralik = (a: T, b: T) => {
+    const [once, sonra] = yerine(b, a) ? [a, b] : [b, a];
+    const sira = (ay: string) => Number(ay.slice(0, 4)) * 12 + Number(ay.slice(5, 7));
+    return sira(sonra.startMonth!) - sira(once.endMonth!);
+  };
+  const acilislar = new Map(
+    hepsi.map((r) => {
+      const uyan = giderler.filter((f) => adayi(r, f));
+      const kendisi = uyan.filter((f) => kendi(r, f));
+      return [r.id, acilisAyi(r, uyan.map((f) => f.startMonth), (ay) => (kendisi.length ? kendisi : uyan).some((f) => giderSuruyor(f, ay)))];
+    }),
+  );
+
+  const serisi = new Map<number, number>();
+  for (const r of hepsi) {
+    const seri = r.repeat === "none" && postponedFrom(r.note) ? hepsi.find((x) => x.repeat !== "none" && (x.branchId ?? null) === (r.branchId ?? null)) : undefined;
+    if (seri) serisi.set(r.id, seri.id);
+  }
+  const sirali = hepsi.filter((r) => !serisi.has(r.id)).sort((a, b) => Number(a.repeat === "none") - Number(b.repeat === "none") || a.id - b.id);
+
+  /** Hatırlatıcı açılırken süren gider, sonradan başlayandan önce gelir */
+  const acilirken = (r: EslesenHatirlatici, f: T) => Number(giderSuruyor(f, acilislar.get(r.id)!));
+
+  // Hatırlatıcının kendi gideri (bitmiş de olabilir): en iyi çiftten başlayarak, her gider bir hatırlatıcıya
+  const bitenleri = (r: EslesenHatirlatici) =>
+    giderler
+      .filter((f) => adayi(r, f) && bitti(f, ayOf(r.dueDate)))
+      .sort((a, b) => Number(kendi(r, b)) - Number(kendi(r, a)) || Number(tutari(r, b)) - Number(tutari(r, a)) || acilirken(r, b) - acilirken(r, a) || b.endMonth!.localeCompare(a.endMonth!) || a.id - b.id);
+  const ciftler = sirali.flatMap((r, sira) => {
+    // Gider bittikten sonra açılmış, tutarı da onun olmayan hatırlatıcı biten giderin değildir
+    const bitenler = bitenleri(r).filter((f) => tutari(r, f) || acilislar.get(r.id)! <= f.endMonth!);
+    const surer = (f: T) => giderSuruyor(f, ayOf(r.dueDate));
+    const surenAyni = giderler.some((f) => adayi(r, f) && surer(f) && tutari(r, f));
+    const puani = (f: T): number => {
+      const tam = kendi(r, f);
+      if (tutari(r, f) && (surer(f) || !surenAyni)) return (tam ? 0 : 3) + (surer(f) ? 0 : 1);
+      if (surer(f)) return bitenler.some((b) => kendi(r, b) || !tam) ? 8 : tam ? 2 : 5;
+      return bitenler.includes(f) ? (tam ? 6 : 7) : tam ? 9 : 10;
+    };
+    return giderler.filter((f) => adayi(r, f)).map((f) => ({ r, f, sira, tek: r.repeat === "none", puan: puani(f), bitis: bitenler.indexOf(f), acilirken: acilirken(r, f) }));
+  });
+  ciftler.sort((a, b) => Number(a.tek) - Number(b.tek) || a.puan - b.puan || a.sira - b.sira || a.bitis - b.bitis || b.acilirken - a.acilirken || a.f.id - b.f.id);
+  const asil = new Map<number, T>();
+  const sahipli = new Set<number>();
+  for (const { r, f } of ciftler)
+    if (!asil.has(r.id) && !sahipli.has(f.id)) {
+      asil.set(r.id, f);
+      sahipli.add(f.id);
+    }
+  // Gideri başkasının olan hatırlatıcı: tutarı giderden yazılmışsa aynı giderin ikinci hatırlatıcısı, yoksa biteniyle söylenir
+  for (const r of sirali) {
+    if (asil.has(r.id)) continue;
+    const ayni = ciftler.find((c) => c.r === r && (c.puan === 0 || c.puan === 3));
+    const f = ayni?.f ?? bitenleri(r)[0];
+    if (f) asil.set(r.id, f);
+  }
+
+  const aylar = new Map<string, Map<number, T>>();
+  const ayinki = (ay: string) => {
+    const sonuc = new Map(asil);
+    const dolu = new Set(sahipli);
+    /** Adayların yarışı; `tasi` değilse gider yalnız ayrılır: `tut` ise sonraki yarışlarda da. `bos`: gider kimsenin değil */
+    const gec = (adaylari: (r: EslesenHatirlatici, f: T, bos: (x: T) => boolean) => { yeni: T; tasi: boolean }[], tut = false) => {
+      const gecen = new Set<number>();
+      const ayrilan = new Set<number>();
+      const bos = (x: T) => !dolu.has(x.id) && !ayrilan.has(x.id);
+      for (const sube of [true, false]) {
+        const yarisan = sirali.flatMap((r, sira) => {
+          const f = r.repeat !== "none" ? sonuc.get(r.id) : undefined;
+          return f ? adaylari(r, f, bos).flatMap(({ yeni, tasi }) => (adayi(r, yeni) && kendi(r, yeni) === sube ? [{ r, yeni, tasi, sira, aralik: aralik(f, yeni) }] : [])) : [];
+        });
+        for (const { r, yeni, tasi } of yarisan.sort((a, b) => a.aralik - b.aralik || a.sira - b.sira || a.yeni.id - b.yeni.id)) {
+          if (gecen.has(r.id) || !bos(yeni)) continue;
+          gecen.add(r.id);
+          if (tasi) sonuc.set(r.id, yeni);
+          (tasi || tut ? dolu : ayrilan).add(yeni.id);
+        }
+      }
+    };
+    // Geride kalan ay: hatırlatıcı gideri başlamadan açılmışsa açıldığı gündeki giderdendi, "Ödendi" yerine başlayana geçirdi
+    const oncekisi = (r: EslesenHatirlatici, f: T) => {
+      const acilis = acilislar.get(r.id)!;
+      if (!f.startMonth || acilis >= f.startMonth) return undefined;
+      return giderler.filter((x) => adayi(r, x) && yerine(f, x) && giderSuruyor(x, acilis)).sort((a, b) => Number(kendi(r, b)) - Number(kendi(r, a)) || b.endMonth!.localeCompare(a.endMonth!) || a.id - b.id)[0];
+    };
+    gec((r, f) => {
+      const x = ay <= (f.startMonth ?? "") && ay < ayOf(r.dueDate) ? oncekisi(r, f) : undefined;
+      return x && (ay < f.startMonth! || giderSuruyor(x, ay)) ? [{ yeni: x, tasi: true }] : [];
+    });
+    // Sonraki aylarda önceki gideri yalnız ayrılır: kendi zamanında onundu, başka hatırlatıcı ona geçemez
+    gec((r, f) => {
+      const x = oncekisi(r, f);
+      return x ? [{ yeni: x, tasi: false }] : [];
+    }, true);
+    // Biten giderin yerine başlayan: giderlerin başladığı ve bittiği aylardan sırayla
+    const donemec = giderler.flatMap((f) => [f.startMonth, f.endMonth ? shiftMonth(f.endMonth, 1) : null]).filter((m): m is string => Boolean(m && m < ay));
+    for (const m of [...new Set([...donemec, ay])].sort())
+      gec((r, f, bos) => {
+        const devir = f.endMonth === m;
+        if (!devir && !bitti(f, m)) return [];
+        const yerineBaslayan = giderler.filter((x) => adayi(r, x) && yerine(x, f) && bos(x));
+        const donecegi = yerineBaslayan.some((x) => kendi(r, x) && x.startMonth! <= ay && !(x.endMonth && x.endMonth <= f.endMonth!));
+        return yerineBaslayan.filter((x) => (devir ? x.startMonth === m : giderSuruyor(x, m)) && (kendi(r, x) || !donecegi)).map((yeni) => ({ yeni, tasi: !devir }));
+      });
+    return sonuc;
+  };
+  return (r, ay) => {
+    if (!aylar.has(ay)) aylar.set(ay, ayinki(ay));
+    return aylar.get(ay)!.get(serisi.get(r.id) ?? r.id);
+  };
+}
 
 /**
  * Hatırlatıcının plan içindeki dönemleri. Geciken dönem bugüne yazılır (asıl vadesiyle); sonra bugünden itibaren
@@ -493,14 +707,15 @@ export function reminderDriftText(d: ReminderDrift, dil: Dil = "tr"): string {
 /**
  * Ödemeler için (sayfa nakit planını kurmaz): adı bir sabit giderle aynı, tutarı yazılı, etkin hatırlatıcıların önümüzdeki
  * dönemlerinde (varsayılan bir yıl) sabit giderin o ayki tutarı (sürümüyle, KDV dahil; aynı dönemde) 1 ₺'den fazla farklı mı.
- * Eşleşme nakit planınınkiyle aynı (katlanmış ad, en küçük kimlik). Gideri izleyen hatırlatıcı (fixedReminderFollows)
+ * Eşleşme nakit planınınkiyle aynı (hatirlaticiGiderleri, dönemin ayında). Gideri izleyen hatırlatıcı (fixedReminderFollows)
  * karşılaştırılmaz: plan sürümü öder. Bitmiş kalemin hatırlatıcısı bitişten sonraki ilk dönemde söylenir (`ended`)
  */
 export function fixedReminderDrifts(
-  reminders: readonly Pick<ReminderRow, "id" | "title" | "amount" | "active" | "dueDate" | "repeat" | "anchorDate" | "note">[],
+  reminders: readonly Pick<ReminderRow, "active" | keyof EslesenHatirlatici>[],
   fixed: readonly {
     id: number;
     name: string;
+    branchId?: string | null;
     period: FixedPeriod;
     amount: number;
     section: FixedSection;
@@ -518,29 +733,34 @@ export function fixedReminderDrifts(
   monthlyExpenseNames: readonly string[] = [],
 ): ReminderDrift[] {
   const converted = new Set(monthlyExpenseNames.map(foldName));
-  const byName = new Map<string, (typeof fixed)[number]>();
-  for (const f of [...fixed].sort((a, b) => a.id - b.id)) if (!byName.has(foldName(f.name))) byName.set(foldName(f.name), f);
+  const surumleri = (id: number) => versions.filter((v) => v.fixedExpenseId === id);
+  const giderOf = hatirlaticiGiderleri(
+    reminders.filter((r) => r.active),
+    fixed.map((f) => ({ ...f, tutarlar: giderTutarlari(f, surumleri(f.id)) })),
+  );
   const end = addDays(today, horizonDays);
   const out: ReminderDrift[] = [];
   for (const r of [...reminders].sort((a, b) => a.id - b.id)) {
     if (!r.active || !hasAmount(r)) continue;
-    const f = byName.get(foldName(r.title));
+    const ilk = giderOf(r, r.dueDate.slice(0, 7));
     const cadence = cadenceOf(r.repeat);
-    if (!f || !cadence) continue;
-    const own = versions.filter((v) => v.fixedExpenseId === f.id);
-    const follows = fixedReminderFollows(r, f, own);
+    if (!ilk || !cadence) continue;
+    const follows = fixedReminderFollows(r, ilk, surumleri(ilk.id));
+    let farkli = false;
     for (const o of reminderOccurrences(r, today, end)) {
       const m = o.due.slice(0, 7);
+      const f = giderOf(r, m)!;
       if (f.endMonth && f.endMonth < m) {
         if (converted.has(foldName(r.title))) break;
         out.push({ reminderId: r.id, title: r.title, month: m, reminderAmount: r.amount!, fixedAmount: 0, ended: f.endMonth });
         break;
       }
-      if (follows || (f.startMonth && f.startMonth > m)) continue;
-      const at = fixedReminderAt(f, own, m);
+      // Tutar farkı bir kez söylenir; giderin bittiği de aranır, biri öbürünü gizlemez
+      if (follows || farkli || (f.startMonth && f.startMonth > m)) continue;
+      const at = fixedReminderAt(f, surumleri(f.id), m);
       if (at.period !== cadence || Math.abs(at.gross - r.amount!) <= 1) continue;
       out.push({ reminderId: r.id, title: r.title, month: m, reminderAmount: r.amount!, fixedAmount: at.gross });
-      break;
+      farkli = true;
     }
   }
   return out;
@@ -716,7 +936,18 @@ export function planInputFromModel(
     posMonth: pos ? { month: pos.month, posRevenue: pos.posRevenue!, openDays: pos.openDays! } : null,
     online: onlineBasis(model, today),
     months,
-    fixedNames: model.ds.fixedExpenses.map((f) => ({ id: f.id, name: f.name, period: f.period, endMonth: f.endMonth ?? null })),
+    fixedNames: model.ds.fixedExpenses.map((f) => ({
+      id: f.id,
+      name: f.name,
+      branchId: f.branchId ?? null,
+      period: f.period,
+      startMonth: f.startMonth ?? null,
+      endMonth: f.endMonth ?? null,
+      tutarlar: giderTutarlari(
+        paidFixedRatesOf(f, Number(cur.slice(0, 4))),
+        (model.ds.fixedExpenseVersions ?? []).filter((v) => v.fixedExpenseId === f.id),
+      ),
+    })),
     // Ufuktaki kafe kapalı işaretli günler (E-41)
     closedDays: (model.ds.closedDays ?? []).filter((d) => d >= today && d <= addDays(today, PLAN_DAYS - 1)),
     sgkRates: { year: Number(cur.slice(0, 4)), isveren: rules.sgk.isverenOran.value, issizlik: rules.sgk.isverenIssizlik.value },
@@ -765,7 +996,7 @@ function monthlyOf(f: Pick<FixedItem, "period" | "amount" | "vatRate" | "withhol
 }
 
 type RemClass =
-  | { kind: "fixed"; id: number; endMonth: string | null }
+  | { kind: "fixed" }
   | { kind: "expense"; id: number }
   | { kind: "salary" }
   | { kind: "sgk" }
@@ -919,18 +1150,22 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
   }
 
   // ------------------------------------------------------------ Hatırlatıcılar: sınıf ve dönemler
-  const fixedByName = new Map<string, { id: number; period: FixedPeriod; endMonth: string | null }>();
-  for (const f of [...input.fixedNames].sort((a, b) => a.id - b.id)) {
-    const k = foldName(f.name);
-    if (!fixedByName.has(k)) fixedByName.set(k, { id: f.id, period: f.period, endMonth: f.endMonth ?? null });
-  }
+  // Hatırlatıcının gideri aya göre seçilir: biten kiranın yerine başlayan kirayı aynı hatırlatıcı sürdürür
+  const giderOf = hatirlaticiGiderleri(
+    input.reminders.filter((r) => r.active),
+    input.fixedNames.map((f) => ({
+      ...f,
+      tutarlar: f.tutarlar ?? monthKeys.flatMap((ay) => fixedIn(ay).filter((x) => x.id === f.id).map((x) => ({ ay, period: x.period, gross: kurus(paidOut(x)), net: x.amount }))),
+    })),
+  );
+  const giderAdlari = input.fixedNames.map((f) => ({ ad: f.name, branchId: f.branchId ?? null }));
   // Her ay girilen harcama kategorileri (ufuktaki aylardan): adı aynı hatırlatıcı onun yerine geçer (E-13)
   const expenseByName = new Map<string, number>();
   for (const m of monthKeys) for (const x of input.months[m]?.expenses ?? []) if (!expenseByName.has(foldName(x.name))) expenseByName.set(foldName(x.name), x.id);
   const expenseIn = (m: string, id: number) => input.months[m]?.expenses?.find((x) => x.id === id) ?? null;
   const classify = (r: ReminderRow): RemClass => {
-    const f = fixedByName.get(foldName(r.title));
-    if (f) return { kind: "fixed", id: f.id, endMonth: f.endMonth };
+    // Gideri başka hatırlatıcının olan da sabit giderindir (bordro sayılmaz): kendi tutarıyla girer
+    if (giderAdlari.some((f) => ayniOdeme({ ad: r.title, branchId: r.branchId ?? null }, f))) return { kind: "fixed" };
     const e = expenseByName.get(foldName(r.title));
     if (e !== undefined) return { kind: "expense", id: e };
     const cat = reminderCategory(r.kind, r.title);
@@ -946,7 +1181,9 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
   const active = input.reminders.filter((r) => r.active).sort((a, b) => a.id - b.id);
   const salaryRems: ReminderRow[] = [];
   const sgkRems: ReminderRow[] = [];
-  const covered = new Set<number>();
+  /** Hatırlatıcısı olan giderler: "kimlik@ay" (o ay yayılmaz) */
+  const covered = new Set<string>();
+  const ufukAylari = [...new Set(dates.map((d) => d.slice(0, 7)))];
   const coveredExpense = new Set<number>();
   const drift: ReminderDrift[] = [];
   // Hatırlatıcının ayındaki her ay girilen harcaması (dönemine çevrilmiş; o ay girilmiş olan ödenmiş sayılır): tutarsız
@@ -957,9 +1194,6 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     const left = Math.max(0, x.amount - x.paid);
     return r.repeat === "none" || r.repeat === "monthly" ? left : left * REPEAT_PER_MONTH[r.repeat];
   };
-  // Vergi hatırlatıcısının ayı: ertelenmiş tek seferlik kopyada asıl gününden (31 Ekim'den 2 Kasım'a ertelenen muhtasar
-  // Ekim'indir)
-  const monthOfDue = (r: ReminderRow, due: string) => ((r.repeat === "none" ? postponedFrom(r.note) : null) ?? due).slice(0, 7);
   // Muhtasarın tamamı (tahakkuk fişi) kira stopajını içerir: aynı ayda tutarlı "Kira stopajı" hatırlatıcısı da varsa
   // stopaj muhtasarın satırından düşülür, iki kez sayılmaz; kira stopajı kendi satırında kalır. Ayın kira stopajları toplanır
   const rentWithholding = new Map<string, number>();
@@ -967,7 +1201,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     if (!hasAmount(r) || !isRentWithholdingReminder(r) || classify(r).kind !== "other") continue;
     // Tutarı her dönemde kalır (taxAmountTravels değil): her ayda sayılır
     for (const o of reminderOccurrences(r, today, end)) {
-      const m = monthOfDue(r, o.due);
+      const m = odedigiAy(r, o.due);
       rentWithholding.set(m, r2((rentWithholding.get(m) ?? 0) + r.amount!));
     }
   }
@@ -981,26 +1215,34 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
     else if (c.kind === "sgk") sgkRems.push(r);
     else if (c.kind === "fixed") {
       // Gideri bir hatırlatıcı karşılıyor: ay içine yayılmaz; tutarsızsa hatırlatıcının günlerine giderin tutarı
-      covered.add(c.id);
-      let drifted = false;
+      for (const m of ufukAylari) covered.add(`${giderOf(r, m)?.id}@${m}`);
+      let [farkli, bitti] = [false, false];
       const rep = r.repeat === "none" ? null : r.repeat;
       /** Sabit giderin o ayki sürümü, hatırlatıcının döneminde ve KDV dahil (dönem tutmuyorsa ya da kalem o ay yoksa null) */
       const grossIn = (m: string) => {
-        const f = fixedIn(m).find((x) => x.id === c.id);
+        const f = fixedIn(m).find((x) => x.id === giderOf(r, m)?.id);
         return f && rep && f.period === CADENCE_OF[rep] ? kurus(paidOut(f)) : null;
       };
       // "Sabit giderlerden ekle" ile açılmış, tutarı sıradaki dönemin sürümü olan hatırlatıcı gideri izler: zamdan sonraki
-      // dönemlerde sürümün tutarı ödenir, uyarı çıkmaz (fixedReminderFollows)
-      const dueGross = hasAmount(r) ? grossIn(r.dueDate.slice(0, 7)) : null;
+      // dönemlerde sürümün tutarı ödenir, uyarı çıkmaz (fixedReminderFollows). Gideri o ay bitmişse "Ödendi" gibi son
+      // sürümüne bakılır: yerine başlayanın ayında onun tutarı ödenir
+      const dueAy = r.dueDate.slice(0, 7);
+      const dueGider = hasAmount(r) ? giderOf(r, dueAy) : undefined;
+      const dueSurum = dueGider && giderSurumu(dueGider, dueAy);
+      const dueGross = hasAmount(r) ? (grossIn(dueAy) ?? (rep && dueSurum?.period === CADENCE_OF[rep] ? dueSurum.gross : null)) : null;
       const follows = Boolean(r.note?.startsWith(FIXED_REMINDER_NOTE)) && dueGross !== null && Math.abs(dueGross - r.amount!) <= 1;
       for (const o of reminderOccurrences(r, today, end)) {
-        if (hasAmount(r)) {
-          const m = o.due.slice(0, 7);
+        const m = odedigiAy(r, o.due);
+        const c = giderOf(r, m);
+        if (!c) {
+          if (hasAmount(r)) reminderLine(r, o);
+          else if (r.amount === null) addUnknown(r, o.date);
+        } else if (hasAmount(r)) {
           // Sabit gider bitti: plan hatırlatıcının tutarını saymaya devam eder ama söyler (E-62; Ödemeler'de kapatılır).
           // Aylık girişe çevrilmiş gider (aynı adlı her ay girilen harcama) bitmiş sayılmaz: hatırlatıcı onu karşılar
           if (c.endMonth && m > c.endMonth && e === undefined) {
-            if (!drifted) drift.push({ reminderId: r.id, title: r.title, month: m, reminderAmount: r.amount!, fixedAmount: 0, ended: c.endMonth });
-            drifted = true;
+            if (!bitti) drift.push({ reminderId: r.id, title: r.title, month: m, reminderAmount: r.amount!, fixedAmount: 0, ended: c.endMonth });
+            bitti = true;
             reminderLine(r, o, { detail: metin.giderBitti(monthLabel(c.endMonth), tl(r.amount!)) });
             continue;
           }
@@ -1011,18 +1253,25 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
               reminderLine(r, o, { amount: expected, detail: metin.gideriIzler(monthLabel(m)) });
               continue;
             }
-            if (!drifted) drift.push({ reminderId: r.id, title: r.title, month: m, reminderAmount: r.amount!, fixedAmount: expected });
-            drifted = true;
+            if (!farkli && !bitti) drift.push({ reminderId: r.id, title: r.title, month: m, reminderAmount: r.amount!, fixedAmount: expected });
+            farkli = true;
             reminderLine(r, o, { detail: metin.giderFarkli(monthLabel(m), tl(expected), tl(r.amount!)) });
           } else reminderLine(r, o);
-        } else if (r.amount === null && e !== undefined && !fixedIn(o.due.slice(0, 7)).some((x) => x.id === c.id)) {
+        } else if (r.amount === null && e !== undefined && !fixedIn(m).some((x) => x.id === c.id)) {
           // Sabit gider aylık girişe çevrilmiş (dönemi bitmiş): hatırlatıcı Aylık harcamalar'daki tutarı taşır (o ay girilmiş
           // olan ödenmiş sayılır: 0 kalırsa satır yok)
           const amount = off(`expense:${e}`) ? 0 : expenseForReminder(r, o, e);
           if (amount === null) addUnknown(r, o.date);
           else if (amount > 0) reminderLine(r, o, { kind: "expense", amount, estimated: true, detail: metin.harcamaTutari });
         } else if (r.amount === null && !off(`fixed:${c.id}`)) {
-          const f = fixedIn(o.due.slice(0, 7)).find((x) => x.id === c.id) ?? fixedIn(o.date.slice(0, 7)).find((x) => x.id === c.id);
+          // Plana alınmayan eski bir ayın geciken dönemi: gider o ay sürüyorduysa bugünkü kaydıyla, yoksa o ayki sürümüyle.
+          // Gider o ay sürmüyorsa dönemin tutarı yoktur: ödeme gününün ayında başlayan gidere bakılmaz, kendi döneminde sayılır
+          const suruyor = giderSuruyor(c, m);
+          const eskiSurum = suruyor ? giderSurumu(c, m) : undefined;
+          const f: Omit<FixedItem, "id"> | undefined =
+            fixedIn(m).find((x) => x.id === c.id) ??
+            (suruyor ? fixedIn(o.date.slice(0, 7)).find((x) => x.id === c.id) : undefined) ??
+            (eskiSurum && { name: c.name, period: eskiSurum.period, amount: eskiSurum.gross });
           // O ayın sürümü hatırlatıcının dönemine çevrilir: dönemi sonradan değişen gider (aylık → yıllık) her ayda
           // yıllık tutarı göstermesin; dönemler aynıysa tutar giderinkidir (günlük, aylık hatırlatıcıda ayda açık gün)
           const rep = r.repeat === "none" ? null : r.repeat;
@@ -1056,7 +1305,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
           continue;
         }
         if (!hasAmount(r)) continue;
-        const m = monthOfDue(r, o.due);
+        const m = odedigiAy(r, o.due);
         const rent = total && !rentTaken.has(m) ? rentWithholding.get(m) : undefined;
         if (rent === undefined) {
           reminderLine(r, o);
@@ -1132,12 +1381,12 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
   const fixedParts = new Map<number, { name: string; perDay: number[]; withheld: string | null }>();
   // Faturası KDV'li bir gider yayıldı mı ("Sabit giderler" satırının açıklaması bunu söyler)
   let fixedVat = false;
-  const spreadable = (f: FixedItem) => f.amount > 0 && f.period !== "yillik" && !covered.has(f.id) && !off(`fixed:${f.id}`);
+  const spreadable = (f: FixedItem, m: string) => f.amount > 0 && f.period !== "yillik" && !covered.has(`${f.id}@${m}`) && !off(`fixed:${f.id}`);
   for (let i = 1; i < N; i++) {
     const m = monthOfDay(i);
     const dim = daysInMonth(m);
     for (const f of fixedIn(m)) {
-      if (!spreadable(f)) continue;
+      if (!spreadable(f, m)) continue;
       if (f.vatRate) fixedVat = true;
       const v = paidOut(f, f.period === "aylik" ? f.amount / dim : f.period === "haftalik" ? f.amount / 7 : f.amount * openRatio);
       fixedOut[i] += v;
@@ -1149,9 +1398,15 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
   // Ufuktaki bütün sabit giderler (ilk göründükleri ayın tutarıyla): Tahmine katılanlar ve yıllıklar
   const horizonFixed = new Map<number, FixedItem>();
   for (const m of monthKeys.filter((m) => m >= today.slice(0, 7) && m <= end.slice(0, 7))) for (const f of fixedIn(m)) if (!horizonFixed.has(f.id)) horizonFixed.set(f.id, f);
-  const spreadNow = [...horizonFixed.values()].filter(spreadable);
+  /** Kalem hatırlatıcıda mı: ufukta sürdüğü her ayda (yıllıkta birinde) hatırlatıcının gideriyse */
+  const inReminder = (f: FixedItem) => {
+    const aylar = ufukAylari.filter((m) => fixedIn(m).some((x) => x.id === f.id));
+    const o = (m: string) => covered.has(`${f.id}@${m}`);
+    return f.period === "yillik" ? aylar.some(o) : aylar.every(o);
+  };
+  const spreadNow = [...horizonFixed.values()].filter((f) => ufukAylari.some((m) => fixedIn(m).some((x) => x.id === f.id) && spreadable(f, m)));
   // Yıllık gider günü bilinmediği için plana girmez (Ödemeler'de hatırlatıcısı varsa onun gününde girer)
-  const notIncluded = [...horizonFixed.values()].filter((f) => f.period === "yillik" && f.amount > 0 && !covered.has(f.id)).map((f) => ({ title: f.name, amount: paidOut(f), period: f.period }));
+  const notIncluded = [...horizonFixed.values()].filter((f) => f.period === "yillik" && f.amount > 0 && !inReminder(f)).map((f) => ({ title: f.name, amount: paidOut(f), period: f.period }));
 
   // ------------------------------------------------------------ Her ay girilen harcamalar (yayılan, tahmini, yarından)
   // Aylık harcamalar'da "her ay" kategoriler (reklam, influencer…; E-13): ayın beklenen ödemesinden bugüne kadar
@@ -1415,7 +1670,7 @@ export function buildCashPlan(input: CashPlanInput): CashPlan {
   });
   for (const f of [...horizonFixed.values()].filter((f) => f.amount > 0)) {
     const key = `fixed:${f.id}`;
-    const st2: EstimateRow["status"] = covered.has(f.id) ? "covered" : f.period === "yillik" ? "yearly" : off(key) ? "off" : "on";
+    const st2: EstimateRow["status"] = inReminder(f) ? "covered" : f.period === "yillik" ? "yearly" : off(key) ? "off" : "on";
     const w = withheldParts(f, st.acikGun);
     estimatesRows.push({
       key,

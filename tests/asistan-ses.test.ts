@@ -12,7 +12,8 @@ import { test } from "node:test";
 
 import { z } from "zod";
 
-import { activityViaLine, activityViaView, isActivityVia } from "../src/lib/activity-via";
+import { activityViaLine, activityViaView, isActivityVia, isPanelAssistantVia } from "../src/lib/activity-via";
+import { DOGRUDAN_ARACLAR } from "../src/lib/asistan-ses/op-araclari";
 import { OP_NAMES } from "../src/lib/assistant/op-specs";
 import { VIEW_AREA_KEYS } from "../src/lib/branch-view";
 import type { BranchRow } from "../src/lib/branches";
@@ -629,9 +630,10 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
   // Açıklamalar bu kanalın dar çıktısıyla uyumlu (bu kanala özel kaynak); panel asistanının açıklaması değişmez
   const aciklama = (ad: string) => tanimlar.find((t) => t.name === ad)!.description;
   assert.deepEqual(Object.keys(SES_ACIKLAMALARI).sort(), ["ay_ozeti", "bekleyen_isler", "gun_sonu", "menu_durumu", "vardiya"]);
-  // Bu kanalda olmayan yazma araçları ElevenLabs açıklamasında anılmaz (ajan ölü aracı istemesin); bütün açıklamalarda
-  for (const t of tanimlar) assert.doesNotMatch(t.description, new RegExp(`\\b(${ASLA_VERILMEYEN.join("|")})\\b`), t.name);
-  assert.match(aciklama("menu_durumu"), /yalnız okur/);
+  // Ajanda hiç olmayan yazma araçları ElevenLabs açıklamasında anılmaz (ajan ölü aracı istemesin); kart açan istemci araçları var
+  const ajandaYok = ASLA_VERILMEYEN.filter((ad) => !(DOGRUDAN_ARACLAR as readonly string[]).includes(ad));
+  for (const t of tanimlar) assert.doesNotMatch(t.description, new RegExp(`\\b(${ajandaYok.join("|")})\\b`), t.name);
+  assert.match(aciklama("menu_durumu"), /[Yy]alnız okur/);
   assert.match(aciklama("vardiya"), /yalnız okur/);
   assert.match(aciklama("vardiya"), /Ücret ve notlar bu kanalda yok/);
   for (const [ad, metin] of Object.entries(SES_ACIKLAMALARI)) {
@@ -702,7 +704,12 @@ test("işlem geçmişi: eski 'asistan' aynen görünür; sesli ve yazılı 'Asis
   assert.equal(activityViaLine(null, "Ayşe"), "Ayşe");
   assert.equal(isActivityVia("asistan-yazili"), true);
   const via = readFileSync("src/server/activity-via.ts", "utf8");
-  assert.match(via, /viaStore\.run\("asistan", fn\)/, "panel asistanının değeri değişmedi");
+  assert.match(via, /viaStore\.run\(onay \? `asistan:\$\{onay\}` : "asistan", fn\)/, "panel asistanının eski değeri sürüyor");
+  assert.equal(activityViaLine("asistan:iki-onay", "Ayşe"), "Ayşe (asistan aracılığıyla, iki onayla)");
+  assert.equal(activityViaLine("asistan:sormadan", "Ayşe"), "Ayşe (asistan aracılığıyla, sorulmadan)");
+  assert.equal(isPanelAssistantVia("asistan:bir-onay"), true);
+  assert.equal(isPanelAssistantVia("asistan-sesli"), false);
+  assert.equal(isActivityVia("asistan:uc-onay"), false);
   assert.match(semaKaynagi(), /via: text\("via"\)/, "via metin sütunu: göç gerekmez");
   // Kartın satırı ortak modülde (son 60 kayıt ve Daha eski kayıtlar aynı satırı çizer)
   const sayfa = readFileSync("src/lib/islem-gecmisi.ts", "utf8");

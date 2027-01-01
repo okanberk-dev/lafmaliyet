@@ -22,7 +22,9 @@ import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { FIXED_REMINDER_NOTE } from "../src/lib/reminders";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
+import { raceOnRequest } from "./helpers/lock-race";
 
 const SERVER_URL = process.env.ASISTAN_TEST_DATABASE_URL;
 const DB_NAME = `lm_asistan_gider_${process.pid}`;
@@ -90,7 +92,7 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
       k.id = u.id;
     }
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
   });
 
   after(async () => {
@@ -110,7 +112,7 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
   // ------------------------------------------------ yardımcılar
 
   async function temizle() {
-    await db.execute(sql`truncate fixed_expenses, fixed_expense_versions, investments, pnl_entries, months, commission_months, reminders, cash_reports, assistant_ops, activity_log, integration_state restart identity cascade`);
+    await db.execute(sql`truncate expense_entries, expense_categories, fixed_expenses, fixed_expense_versions, investments, pnl_entries, months, commission_months, reminders, cash_reports, assistant_ops, activity_log, integration_state restart identity cascade`);
     anahtarlar = [];
     epostaDuser = false;
   }
@@ -196,6 +198,16 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
     await db.insert(s.cashReports).values({ date: "2026-12-17", branchId: "tuzla", zNo: "0421", receipts: 80, zTotal: 12_000, cash: 4_000, card: 8_000, openingCash: 1_000, countedCash: 5_000, submittedByName: "Ayşe", emailStatus, emailError: emailStatus === "failed" ? "zaman aşımı" : null });
     await alicilar("muhasebe@ornek.test", "ortak@ornek.test");
   };
+  const hatirlatici = (x: Partial<typeof s.reminders.$inferInsert> = {}) => db.insert(s.reminders).values({ title: "İnternet", kind: "fatura", amount: 600, dueDate: "2026-12-25", anchorDate: "2026-12-25", repeat: "monthly", note: FIXED_REMINDER_NOTE, ...x });
+  const hatirlaticiTutari = async () => (await tablolar()).hatirlatici.map((h) => [h[0], h[1]]);
+  /** Her ay girilen harcama kategorisi, bu ayın kaydıyla (nakit planının `expense:<id>` tahmini) */
+  const harcama = async (name: string, section: "personel" | "genel", amount: number) => {
+    const [k] = await db.insert(s.expenseCategories).values({ name, section, monthly: true }).returning({ id: s.expenseCategories.id });
+    await db.insert(s.expenseEntries).values({ categoryId: k.id, date: "2026-12-05", amount, branchId: "tuzla" });
+  };
+  const sabitHucre = (month: string, amount: number) => db.insert(s.pnlEntries).values({ month, rowKey: "fixed:1", amount });
+  /** Modele dönen kart özeti */
+  const modeleGiden = async (k: OpCard) => duz(JSON.stringify((await import("../src/server/ai/assistant/op-tools")).cardResult(k)));
   const alicilar = async (...recipients: string[]) => (await import("../src/server/data/cash-reports")).saveCashSettings({ emailEnabled: recipients.length > 0, recipients }, "tuzla");
 
   // ------------------------------------------------ ortak kurallar
@@ -268,7 +280,7 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
       arac: "ay_islemi",
       girdi: { is: "not", ay: "2026-12", aciklama: "üç gün kapalıydık" },
       baslik: "Tuzla · Aralık 2026 notu yazılacak",
-      satirlar: ["Şube: Tuzla", "Ay: Aralık 2026", "Not: fırın bozuktu → üç gün kapalıydık"],
+      satirlar: ["Şube: Tuzla", "Ay: Aralık 2026", "Not: fırın bozuktu → fırın bozuktu · üç gün kapalıydık"],
       bayat: [["not", ayNotu("başka")], ["ay kapandı", ayKapat("2026-12")]],
       sonradan: [["not", ayNotu("sonradan")], ["ay kapandı", ayKapat("2026-12")]],
       gecmis: /not/i,
@@ -432,7 +444,6 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
     ["bakiye", "nakit_plani_islemi", { is: "bakiye", tutar: -1_200.5 }, /Bakiyeyi kaldır/, "Bakiye: Yok → -1.200,50 ₺"],
     ["hakediş", "ay_islemi", { is: "hakedis", kanal: "trendyol", ay: "2026-12", satis: 4_000 }, /Düzenle/, "Ekstredeki satış: Yok → 4.000,00 ₺"],
     ["hücre", "ay_islemi", { is: "hucre", ay: "2026-12", satir: "dogalgaz", tutar: 300 }, /tutarı silin/, "Tutar (KDV hariç): Boş → 300,00 ₺"],
-    ["ay notu", "ay_islemi", { is: "not", ay: "2026-12", aciklama: "kapalıydık" }, /Ay notunu düzenle/, "Not: Yok → kapalıydık"],
     ["sabit gider", "giderler_islemi", { is: "sabit_gider", ad: "Güvenlik", bolum: "genel", donem: "aylik", tutar: 750, sube: "Tuzla" }, /Durdur/, "Geçerli olduğu ay: Aralık 2026 ve sonrası"],
     ["yatırım", "giderler_islemi", { is: "yatirim", ad: "Tabela", tutar: 12_000, tarih: "2026-12-05", sube: "Tuzla" }, /Sil\.$/, "Tarih: 5 Aralık Cumartesi 2026"],
   ];
@@ -453,6 +464,27 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
       assert.deepEqual({ ...(await tablolar()), nakit: null }, { ...yazili, nakit: null });
     });
   }
+
+  test("ay notu: ilk not kartla geri alınır; dolu nota eklenir, istenince yerine yazılır; iki kişi aynı anda onaylarsa bir kez yazılır", async () => {
+    const not = async () => (await db.select({ note: s.months.note }).from(s.months).where(eq(s.months.month, "2026-12")))[0]?.note ?? null;
+    const girdi = { is: "not", ay: "2026-12", aciklama: "kapalıydık" };
+    const { kart } = await yap("ay_islemi", girdi);
+    assert.equal(kart.undoable, true);
+    assert.ok(satirlari(kart).includes("Not: Yok → kapalıydık"), satirlari(kart).join(" | "));
+    assert.match((await acilmaz("ay_islemi", girdi)).message, /zaten/);
+    assert.equal((await geriAl(kart)).status, "undone");
+    assert.equal(await not(), null);
+    const [a, b] = [await ac("ay_islemi", girdi), await ac("ay_islemi", girdi)];
+    const sonuc = await Promise.all([onayla(a), onayla(b)]);
+    assert.equal(sonuc.filter((x) => x.status === "done").length, 1, JSON.stringify(sonuc.map((x) => x.message)));
+    assert.equal(await not(), "kapalıydık");
+    await yap("ay_islemi", { ...girdi, aciklama: "fırın bozuktu" });
+    assert.equal(await not(), "kapalıydık · fırın bozuktu");
+    const { kart: yeni } = await yap("ay_islemi", { ...girdi, aciklama: "yenilendi", yerine: true });
+    assert.equal(await not(), "yenilendi");
+    assert.equal((await geriAl(yeni)).status, "undone");
+    assert.equal(await not(), "kapalıydık · fırın bozuktu");
+  });
 
   // ------------------------------------------------ nakit planı
 
@@ -486,7 +518,71 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
     assert.match((await acilmaz("nakit_plani_islemi", { is: "tahmin_kalemi", kalem: "internet", katilsin: false })).message, /karşılığı var/);
   });
 
+  test("bakiye: gece yarısını geçen kart bayattır; gün onayla yazım arasında dönerse doğrulama farkı söyler, Geri al yine çalışır", async () => {
+    const g = { is: "bakiye", tutar: 35_000 };
+    mock.timers.setTime(Date.parse("2026-12-18T23:56:00+03:00"));
+    await bakiye(20_000)();
+    const k = await ac("nakit_plani_islemi", g);
+    assert.ok(satirlari(k).includes("Bakiyenin günü: 10 Aralık Perşembe 2026 → 18 Aralık Cuma 2026"), satirlari(k).join(" | "));
+    const once = await tablolar();
+    mock.timers.setTime(Date.parse("2026-12-19T00:03:00+03:00"));
+    const out = await onayla(k);
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /Hiçbir şey yazılmadı/i);
+    assert.deepEqual(await tablolar(), once);
+    mock.timers.setTime(Date.parse("2026-12-18T23:59:00+03:00"));
+    const k2 = await ac("nakit_plani_islemi", g);
+    const arada = await aradaBuOlurken("nakit_bakiye", async () => mock.timers.setTime(Date.parse("2026-12-19T00:00:30+03:00")), k2);
+    assert.deepEqual([arada.status, arada.verify], ["done", "mismatch"], arada.message);
+    assert.match(duz(JSON.stringify((await planSatiri(k2.id)).result)), /Bakiyenin günü: okunan 19\.12\.2026, beklenen 18\.12\.2026/);
+    assert.equal((await geriAl(k2)).status, "undone");
+    assert.deepEqual(await tablolar(), once);
+  });
+
+  test("bakiye: Geri al'ın yazdığı gün bugünden ileri olamaz", async () => {
+    await bakiye(20_000)();
+    const { saveCashBalance } = await import("../src/server/actions/cash-plan");
+    const r = await saveCashBalance(99_000, { gorulen: { balance: 20_000, balanceDate: "2026-12-10", balanceBy: "Ayşe" }, eski: { balanceDate: "2027-06-01", balanceBy: "Ayşe" } });
+    assert.equal(r.ok, true, JSON.stringify(r));
+    assert.equal(((await tablolar()).nakit as { balanceDate: string }).balanceDate, "2026-12-18");
+  });
+
+  test("tahmin kalemi: personel bölümündeki aylık harcama kategorisinin tutarı da yalnız kartta", async () => {
+    await harcama("Mehmet prim ve mesai", "personel", 7_654);
+    await harcama("Çiçek", "genel", 1_234);
+    const k = await ac("nakit_plani_islemi", { is: "tahmin_kalemi", kalem: "mehmet prim ve mesai", katilsin: false });
+    assert.ok(satirlari(k).includes("Aylık tahmin: 7.654,00 ₺"), satirlari(k).join(" | "));
+    assert.doesNotMatch(await modeleGiden(k), /7\.654/);
+    assert.match(await modeleGiden(await ac("nakit_plani_islemi", { is: "tahmin_kalemi", kalem: "çiçek", katilsin: false })), /1\.234,00 ₺/);
+  });
+
+  test("tahmin kalemi: aynı ad birden çoksa seçenekte ve kartta şubesi yazar, seçenekte tutar yazmaz", async () => {
+    await gider({ name: "Kira", section: "kira", amount: 40_000 });
+    await gider({ name: "Kira", section: "kira", amount: 60_000, branchId: "marina" });
+    await harcama("kira", "genel", 5_000);
+    const g = { is: "tahmin_kalemi", kalem: "kira", katilsin: false };
+    for (const [dil, secenekler, satir] of [
+      ["tr", ["Kira · Tuzla", "Kira · Marina", "kira · İşletme geneli, Aylık harcamalar"], ["Kalemin şubesi: Marina", "Kalemin şubesi: İşletme geneli, Aylık harcamalar"]],
+      ["en", ["Kira · Tuzla", "Kira · Marina", "kira · Whole business, Monthly spending"], ["Branch of the item: Marina", "Branch of the item: Whole business, Monthly spending"]],
+    ] as const) {
+      const soru = await acilmaz("nakit_plani_islemi", g, { dil });
+      assert.deepEqual(soru.secenek?.map((x) => x.label), secenekler, soru.message);
+      assert.doesNotMatch(duz(`${soru.message} ${JSON.stringify(soru.secenek)}`), /₺|\d\.\d{3}/);
+      const marina = await ac("nakit_plani_islemi", { ...g, kalem: secenekler[1] }, { dil });
+      assert.equal(((await planSatiri(marina.id)).preview as { args: { key: string } }).args.key, "fixed:2");
+      assert.ok(satirlari(marina).includes(satir[0]), satirlari(marina).join(" | "));
+      const aylik = await ac("nakit_plani_islemi", { ...g, kalem: secenekler[2] }, { dil });
+      assert.ok(satirlari(aylik).includes(satir[1]), satirlari(aylik).join(" | "));
+    }
+  });
+
   // ------------------------------------------------ ay kayıtları
+
+  test("hakediş: eylemin yazmayacağı kadar büyük ekstre satışında kart açılmaz", async () => {
+    const g = { is: "hakedis", kanal: "trendyol", ay: "2026-12" };
+    assert.match((await acilmaz("ay_islemi", { ...g, satis: 12_500_000 })).message, /Satış çok büyük/);
+    await yap("ay_islemi", { ...g, satis: 10_000_000 });
+  });
 
   test("hakediş: verilmeyen alan korunur; gelecek ay, aralık dışı gün, eksik gün ve boş istek reddedilir", async () => {
     await hakedis()();
@@ -591,15 +687,662 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
     assert.equal((await tablolar()).gider[0].section, "faturalar");
   });
 
-  test("sabit gider: adı değişince hatırlatıcının adı kalır, kart söyler; elle yazılmış tutar değişmez", async () => {
+  test("sabit gider: adı değişince hatırlatıcının adı da değişir, Geri al döndürür; elle yazılmış tutar değişmez", async () => {
     await gider();
     await db.insert(s.reminders).values({ title: "İnternet", kind: "fatura", amount: 555, dueDate: "2026-12-25", anchorDate: "2026-12-25", repeat: "monthly", note: FIXED_REMINDER_NOTE });
     const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", ad: "Fiber internet", tutar: 700 });
-    assert.match(kart.warnings.join(" "), /“İnternet” hatırlatıcısının adı değişmez/);
+    assert.ok(satirlari(kart).includes("Ödemeler'deki hatırlatıcı: İnternet → Fiber internet"), satirlari(kart).join(" | "));
     assert.match(kart.warnings.join(" "), /tutarı elle yazılmış/);
-    assert.deepEqual((await tablolar()).hatirlatici, [["İnternet", 555, true]]);
-    assert.equal((await geriAl(kart)).status, "undone");
+    assert.deepEqual((await tablolar()).hatirlatici, [["Fiber internet", 555, true]]);
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.match(g.message, /“Fiber internet” hatırlatıcısının adı da eski hâline döndü: “İnternet”/);
     assert.deepEqual((await tablolar()).gider.map((x) => [x.name, x.amount]), [["İnternet", 500]]);
+    assert.deepEqual((await tablolar()).hatirlatici, [["İnternet", 555, true]]);
+  });
+
+  test("sabit gider: Geri al kartın dokunmadığı, elle yazılmış hatırlatıcıyı ezmez", async () => {
+    await gider();
+    // Kişi zammı önce hatırlatıcıya yazmış: kartın yeni tutarıyla (650 + KDV) aynı
+    await hatirlatici({ amount: 780 });
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 });
+    assert.deepEqual(await hatirlaticiTutari(), [["İnternet", 780]]);
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticiTutari(), [["İnternet", 780]]);
+    assert.doesNotMatch(g.message, /hatırlatıcı/);
+  });
+
+  test("sabit gider: dönem değişince boşalan hatırlatıcı tutarı Geri al ile döner, ileti söyler", async () => {
+    await gider();
+    await hatirlatici();
+    const once = await tablolar();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", donem: "yillik", tutar: 6_000 });
+    assert.deepEqual(await hatirlaticiTutari(), [["İnternet", null]]);
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await tablolar(), once);
+    assert.match(duz(g.message), /“İnternet” hatırlatıcısı da eski tutarına döndü: 600 ₺/);
+    const { restoredReminderMessage } = await import("../src/server/data/fixed-follow");
+    const en = restoredReminderMessage({ donen: [{ id: 1, title: "İnternet", branchId: null, eski: 600, yazilan: null }], kalan: [{ id: 1, title: "Rent", branchId: null }] }, "en");
+    assert.match(duz(en.join(" ")), /“İnternet” reminder in Payments went back to its old amount too: .*600.*“Rent” reminder in Payments changed in the meantime/);
+  });
+
+  test("sabit gider: kartın onayı ile Giderler'in kaydı aynı kalemde aynı anda: ölü kilit yok, sonraki öncekini ezmez", async () => {
+    await gider();
+    await surum("2026-12", 550)();
+    const { saveFixedExpense } = await import("../src/server/actions/costs");
+    const kart = await ac("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 });
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    // İkisi de sürüm satırını bekler; önce ekranın kaydı, sonra kartın onayı
+    const [ekran, onay] = await raceOnRequest(
+      url.href,
+      1,
+      () => saveFixedExpense({ id: 1, name: "İnternet", section: "faturalar", period: "aylik", amount: 700, note: null, effectiveFrom: "2026-12" }),
+      () => onayla(kart),
+      { tablo: "fixed_expense_versions" },
+    );
+    assert.ok(ekran.status === "fulfilled" && (ekran.value as { ok: boolean }).ok, JSON.stringify(ekran));
+    assert.ok(onay.status === "fulfilled", JSON.stringify(onay));
+    const out = onay.value as OpOutcome;
+    assert.equal(out.status, "failed", out.message);
+    assert.match(out.message, /Sabit gider bu arada değişti/);
+    assert.deepEqual((await tablolar()).surum, [[1, "2026-12", "aylik", 700]]);
+  });
+
+  test("sabit gider: hatırlatıcının tutarı karttan sonra değiştiyse ya da boşaltıldıysa Geri al ona dokunmaz ve söyler; silindiyse geçer", async () => {
+    for (const amount of [900, null]) {
+      await temizle();
+      await gider();
+      await hatirlatici();
+      await hatirlatici({ dueDate: "2027-01-05", anchorDate: "2027-01-05" });
+      const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 });
+      assert.deepEqual(await hatirlaticiTutari(), [["İnternet", 780], ["İnternet", 780]]);
+      await db.update(s.reminders).set({ amount }).where(eq(s.reminders.id, 1));
+      const g = await geriAl(kart);
+      assert.equal(g.status, "undone", g.message);
+      assert.deepEqual(await hatirlaticiTutari(), [["İnternet", amount], ["İnternet", 600]]);
+      assert.match(duz(g.message), /“İnternet · İşletme geneli” hatırlatıcısı da eski tutarına döndü: 600 ₺/);
+      assert.match(g.message, /“İnternet · İşletme geneli” hatırlatıcısının tutarı bu arada değişmiş; ona dokunulmadı/);
+    }
+    await temizle();
+    await gider();
+    await hatirlatici();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 });
+    await db.delete(s.reminders);
+    assert.equal((await geriAl(kart)).status, "undone");
+  });
+
+  test("sabit gider: hatırlatıcı listesi olmayan eski Geri al kaydı hata vermez; tutmayan doğrulama listeyi düşürmez", async () => {
+    await gider();
+    await hatirlatici();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 });
+    const undo = (await planSatiri(kart.id)).undo as { yazilan: unknown; hatirlaticilar: unknown };
+    assert.deepEqual(undo.hatirlaticilar, [{ id: 1, eski: 600, yazilan: 780, vade: "2026-12-25" }]);
+    const { VERIFIERS } = await import("../src/server/assistant-ops/verify");
+    const { args, before } = (await planSatiri(kart.id)).preview as { args: unknown; before: unknown };
+    await db.update(s.fixedExpenses).set({ note: "sonradan" });
+    const v = await (VERIFIERS.sabit_gider_kaydet as unknown as (...a: unknown[]) => Promise<{ diffs: string[]; undo: typeof undo }>)(args, before, { opId: kart.id, branch: "tuzla", made: null, undo });
+    assert.equal(v.diffs.length, 1, v.diffs.join());
+    assert.deepEqual(v.undo.hatirlaticilar, undo.hatirlaticilar);
+    await db.update(s.fixedExpenses).set({ note: null });
+    await db.update(s.assistantOps).set({ undo: { yazilan: undo.yazilan } }).where(eq(s.assistantOps.id, kart.id));
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual((await tablolar()).gider.map((x) => x.amount), [500]);
+    assert.deepEqual(await hatirlaticiTutari(), [["İnternet", 780]]);
+  });
+
+  test("sabit gider: ayın Gelir-gider hücresi elle yazılmışsa para farkı gösterilmez, uyarılır; sonraki aylarınki sayılır", async () => {
+    await gider();
+    const g = { is: "sabit_gider", kayit: "internet", tutar: 650 };
+    await sabitHucre("2026-11", 470);
+    const temiz = await ac("giderler_islemi", g);
+    assert.deepEqual(temiz.money?.map((x) => [x.delta, x.month]), [[150, "2026-12"]]);
+    assert.doesNotMatch(temiz.warnings.join(" "), /elle/);
+    await sabitHucre("2027-01", 490);
+    const sonraki = await ac("giderler_islemi", g);
+    assert.deepEqual(sonraki.money?.map((x) => x.delta), [150]);
+    assert.match(sonraki.warnings.join(" "), /Sonraki aylarda Gelir-gider'e elle yazılmış 1 tutar yine sayılır/);
+    await sabitHucre("2026-12", 480);
+    const k = await ac("giderler_islemi", g);
+    assert.deepEqual(k.money ?? [], []);
+    assert.match(k.warnings.join(" "), /Aralık 2026 için Gelir-gider'e elle tutar yazılmış; o ayın gideri değişmez/);
+    assert.match((await ac("giderler_islemi", g, { dil: "en" })).warnings.join(" "), /December 2026 was entered by hand in Income & expenses; that month’s expense doesn’t change/);
+    // Tutar değişmiyorsa hücrenin sözü edilmez
+    assert.doesNotMatch((await ac("giderler_islemi", { is: "sabit_gider", kayit: "internet", aciklama: "fiber" })).warnings.join(" "), /elle/);
+  });
+
+  test("sabit gider: ileride başlayan giderde kart hatırlatıcının değişeceğini söyler; yazılan kartın gösterdiğidir", async () => {
+    await gider({ name: "Depo kirası", startMonth: "2027-01" });
+    await hatirlatici({ title: "Depo kirası", dueDate: "2026-12-31", anchorDate: "2026-12-31" });
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "depo kirası", tutar: 650 });
+    assert.ok(satirlari(kart).includes("Ödemeler'deki hatırlatıcı: Depo kirası: 600,00 ₺ → 780,00 ₺"), satirlari(kart).join(" | "));
+    assert.deepEqual(await hatirlaticiTutari(), [["Depo kirası", 780]]);
+    assert.deepEqual((await tablolar()).surum, []);
+    // Hesabı olan aydan sonra başlayan değişiklik sürüm yazar: önceki ayın hatırlatıcısı eski tutarda kalır
+    await temizle();
+    await gider();
+    await db.insert(s.months).values({ month: "2026-01", branchId: "tuzla" });
+    await sabitHucre("2026-01", 500);
+    await hatirlatici();
+    const { kart: ileri } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650, ay: "2027-01" });
+    assert.doesNotMatch(satirlari(ileri).join(" | "), /hatırlatıcı/);
+    assert.deepEqual(await hatirlaticiTutari(), [["İnternet", 600]]);
+    assert.deepEqual((await tablolar()).surum, [[1, "2027-01", "aylik", 650]]);
+  });
+
+  test("sabit gider: başka şubenin aynı adlı hatırlatıcısı için uyarı çıkmaz", async () => {
+    await gider({ name: "Kira", section: "genel", amount: 40_000 });
+    await gider({ name: "Kira", section: "genel", amount: 60_000, branchId: "marina" });
+    await hatirlatici({ title: "Kira", amount: 48_000, branchId: "tuzla" });
+    await hatirlatici({ title: "Kira", amount: 72_000, branchId: "marina" });
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "kira", tutar: 50_000, ad: "Dükkân" });
+    assert.ok(satirlari(kart).includes("Ödemeler'deki hatırlatıcı: Kira: 48.000,00 ₺ → 60.000,00 ₺"), satirlari(kart).join(" | "));
+    assert.doesNotMatch(kart.warnings.join(" "), /elle yazılmış/);
+    assert.ok(satirlari(kart).includes("Ödemeler'deki hatırlatıcı: Kira → Dükkân"), satirlari(kart).join(" | "));
+    assert.deepEqual(await hatirlaticiTutari(), [["Dükkân", 60_000], ["Kira", 72_000]]);
+  });
+
+  // ------------------------------------------------ hatırlatıcının gideri ve kişiye bağlı kalem
+
+  /** Hatırlatıcılar, kimlik sırasıyla: şube, tutar ve sıradaki gün */
+  const hatirlaticilar = async () => (await db.select().from(s.reminders).orderBy(s.reminders.id)).map((h) => [h.branchId, h.amount, h.dueDate]);
+  /** Aynı adlı, aynı tutarlı gider iki şubede, her birinin kendi hatırlatıcısıyla */
+  const ikiSube = async () => {
+    for (const branchId of ["tuzla", "marina"]) {
+      await gider({ branchId });
+      await hatirlatici({ branchId });
+    }
+  };
+  const ekrandan = async (id: number, amount: number, x: object = {}) => {
+    const r = await (await import("../src/server/actions/costs")).saveFixedExpense({ id, name: "İnternet", section: "faturalar", period: "aylik", amount, note: null, effectiveFrom: "2026-12", ...x });
+    return r.ok ? duz(r.data.message ?? "") : assert.fail(r.error);
+  };
+  /** Nakit planının ve "Ödendi"nin gördüğü: hatırlatıcıların verilen (boşsa sıradaki ödeme) aydaki gideri */
+  const giderleri = async (ay?: string) => {
+    const { eslesmeKayitlari } = await import("../src/server/data/hatirlatici-giderleri");
+    const { hatirlaticiGiderleri } = await import("../src/lib/cash-plan");
+    const { hatirlaticilar, giderler } = await eslesmeKayitlari(db, [], 2026);
+    return hatirlaticilar.map((r) => hatirlaticiGiderleri(hatirlaticilar, giderler)(r, ay ?? r.dueDate.slice(0, 7))?.id ?? null);
+  };
+
+  test("sabit gider: ödenen hatırlatıcının günü ekrandan değişince biten gider o ay yine karşılanmış sayılır", async () => {
+    await gider({ name: "Kira", section: "genel", amount: 310_000, endMonth: "2026-12" });
+    await gider({ name: "Kira", section: "genel", amount: 400_000, startMonth: "2027-01" });
+    await hatirlatici({ title: "Kira", amount: 372_000, dueDate: "2026-12-05", anchorDate: "2026-12-05", createdAt: new Date("2026-12-02T09:00:00Z") });
+    await odendi(1);
+    const [r] = await db.select().from(s.reminders);
+    assert.deepEqual([r.dueDate, r.amount], ["2027-01-05", 480_000]);
+    const kayit = await (await import("../src/server/actions/reminders")).saveReminder({ id: 1, title: r.title, kind: r.kind, amount: r.amount, dueDate: "2027-01-01", repeat: "monthly", remindDaysBefore: r.remindDaysBefore, note: r.note, active: true });
+    assert.ok(kayit.ok, JSON.stringify(kayit));
+    assert.equal((await db.select().from(s.reminders))[0].anchorDate, "2027-01-01");
+    assert.deepEqual([await giderleri("2026-12"), await giderleri("2027-01")], [[1], [2]]);
+  });
+
+  test("sabit gider: Giderler ekranında adı değişen giderin hatırlatıcıları da yeni adı alır, aynı ödeme iki kez sayılmaz", async () => {
+    await gider();
+    await gider({ branchId: "marina", amount: 800 });
+    // Elle açılmış (notsuz), ertelenmiş kopyası, Marina'nın aynı adlısı ve başka adlısı
+    await hatirlatici({ note: null, amount: 610 });
+    await hatirlatici({ title: "internet", repeat: "none", dueDate: "2026-12-28", anchorDate: "2026-12-28", note: "Ertelendi · asıl tarih 25.11.2026", amount: 610 });
+    await hatirlatici({ branchId: "marina", amount: 960 });
+    await hatirlatici({ title: "Telefon" });
+    const once = await giderleri();
+    assert.deepEqual(once, [1, 1, 2, null]);
+    const ileti = await ekrandan(1, 500, { name: "Fiber internet" });
+    assert.match(ileti, /“İnternet · İşletme geneli” hatırlatıcısının adı da “Fiber internet” oldu/);
+    assert.deepEqual((await hatirlaticiTutari()), [["Fiber internet", 610], ["Fiber internet", 610], ["İnternet", 960], ["Telefon", 600]]);
+    assert.deepEqual(await giderleri(), once);
+    // Yalnız harfleri büyüyen ad eşleşmeyi bozmaz: dokunulmaz
+    await ekrandan(2, 800, { name: "INTERNET" });
+    assert.deepEqual((await hatirlaticiTutari())[2], ["İnternet", 960]);
+  });
+
+  test("sabit gider: Geri al hatırlatıcının adını da döndürür; arada elle değişen ada dokunmaz, sonradan ertelenen kopya da döner", async () => {
+    const kur = async () => {
+      await temizle();
+      await gider();
+      await hatirlatici();
+      return (await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", ad: "Fiber", tutar: 650 })).kart;
+    };
+    let kart = await kur();
+    assert.deepEqual(await hatirlaticiTutari(), [["Fiber", 780]]);
+    const ertelendi = await (await import("../src/server/actions/reminders")).postponeReminder(1, "week");
+    assert.ok(ertelendi.ok, JSON.stringify(ertelendi));
+    let g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticiTutari(), [["İnternet", 600], ["İnternet", 600]]);
+    assert.deepEqual(await giderleri(), [1, 1]);
+
+    kart = await kur();
+    await db.update(s.reminders).set({ title: "Ev interneti" }).where(eq(s.reminders.id, 1));
+    g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual((await hatirlaticiTutari()).map((h) => h[0]), ["Ev interneti"]);
+    assert.match(g.message, /“Ev interneti” hatırlatıcısının adı bu arada değişmiş; ona dokunulmadı/);
+  });
+
+  test("sabit gider: arka arkaya gelen aynı adlı iki giderden birinin adı değişince hatırlatıcının öbürüyle bağı sessizce kopmaz", async () => {
+    const kira = { name: "Kira", section: "genel" as const };
+    const kur = async (x: Partial<typeof s.reminders.$inferInsert> = {}, baslangic = "2027-01") => {
+      await temizle();
+      await gider({ ...kira, amount: 310_000, endMonth: "2026-12" });
+      await gider({ ...kira, amount: 400_000, startMonth: baslangic });
+      await hatirlatici({ title: "Kira", amount: 372_000, dueDate: "2026-12-25", anchorDate: "2026-06-25", ...x });
+    };
+    const adlari = async () => (await hatirlaticiTutari()).map((h) => h[0]);
+    const KALDI = /“Kira” hatırlatıcısının adı değişmedi: aynı adlı öbür gideri de karşılıyor\. Nakit planı “Eski kira” giderini ayrıca sayar/;
+    // Biten kiranın adı değişiyor: hatırlatıcı sıradaki kiranındır, adı taşınmaz (devir aynı ay içindeyken de)
+    await kur();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "Kira · Tuzla · Aralık 2026 sonunda bitti", ad: "Eski kira" });
+    assert.match(kart.warnings.join(" "), KALDI);
+    assert.doesNotMatch(satirlari(kart).join(" | "), /hatırlatıcı/);
+    assert.deepEqual([await adlari(), await giderleri("2027-01")], [["Kira"], [2]]);
+    assert.equal((await geriAl(kart)).status, "undone");
+    for (const baslangic of ["2027-01", "2026-12"]) {
+      await kur({}, baslangic);
+      assert.match(await ekrandan(1, 310_000, { ...kira, name: "Eski kira" }), KALDI);
+      assert.deepEqual([await adlari(), await giderleri("2027-01")], [["Kira"], [2]]);
+    }
+    // Aralık ödenmiş, hatırlatıcı yeni kiraya geçmiş: bu ayın kirası yine onunla karşılanıyordu
+    await kur();
+    await odendi(1);
+    assert.match(await ekrandan(1, 310_000, { ...kira, name: "Eski kira" }), KALDI);
+    assert.deepEqual(await adlari(), ["Kira"]);
+
+    // Yeni kiranın adı değişiyor: hatırlatıcı onunla gider, bu ayın ödenmiş kirasının ayrıca sayılacağı söylenir
+    await kur();
+    await odendi(1);
+    const ileti = await ekrandan(2, 400_000, { ...kira, name: "Dükkân kirası", effectiveFrom: "2027-01" });
+    assert.match(ileti, /hatırlatıcısının adı da “Dükkân kirası” oldu\. .*“Kira” adlı bir gider daha var; nakit planı onu ayrıca sayar/);
+    assert.deepEqual([await adlari(), await giderleri("2027-01")], [["Dükkân kirası"], [2]]);
+    // O gidere de yeni ad verilince bağ tamamlanır, uyarı çıkmaz
+    assert.doesNotMatch(await ekrandan(1, 310_000, { ...kira, name: "Dükkân kirası" }), /ayrıca sayar/);
+    assert.deepEqual([await giderleri("2026-12"), await giderleri("2027-01")], [[1], [2]]);
+
+    // Önceki kira çoktan bittiyse söylenecek bir şey yok
+    await kur({ amount: 480_000 }, "2026-10");
+    await db.update(s.fixedExpenses).set({ endMonth: "2026-09" }).where(eq(s.fixedExpenses.id, 1));
+    assert.doesNotMatch(await ekrandan(2, 400_000, { ...kira, name: "Dükkân kirası" }), /ayrıca sayar|değişmedi/);
+    assert.deepEqual(await adlari(), ["Dükkân kirası"]);
+  });
+
+  test("sabit gider: Geri al, aynı adlı başka hatırlatıcının sonradan ertelenen ödemesinin adını değiştirmez", async () => {
+    await gider();
+    await hatirlatici({ branchId: "tuzla" });
+    await hatirlatici({ title: "Fiber", branchId: "tuzla", amount: 1_080, note: null });
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", ad: "Fiber" });
+    assert.deepEqual(await hatirlaticiTutari(), [["Fiber", 600], ["Fiber", 1_080]]);
+    const ertelendi = await (await import("../src/server/actions/reminders")).postponeReminder(2, "week");
+    assert.ok(ertelendi.ok, JSON.stringify(ertelendi));
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticiTutari(), [["İnternet", 600], ["Fiber", 1_080], ["Fiber", 1_080]]);
+    assert.doesNotMatch(g.message, /ertelenen/);
+  });
+
+  const odendi = async (id: number) => {
+    const r = await (await import("../src/server/actions/reminders")).markReminderDone(id);
+    assert.ok(r.ok, JSON.stringify(r));
+  };
+
+  test("kişiye bağlı kalem: bölümü genel, grubu personel olan giderin ve kategorinin tutarı modele gitmez, Geri al iletisinde de yazılmaz", async () => {
+    const [k] = await db.insert(s.expenseCategories).values({ name: "Mehmet ek ödeme", section: "genel", panelGroup: "personel", monthly: true }).returning({ id: s.expenseCategories.id });
+    await db.insert(s.expenseEntries).values({ categoryId: k.id, date: "2026-12-05", amount: 7_654, branchId: "tuzla" });
+    await gider({ name: "Ayla ücreti", section: "genel", panelGroup: "personel", amount: 4_321 });
+    const tutar = /7\.654|4\.321|5\.185|5\.000|6\.000|679|815/;
+    for (const kalem of ["mehmet ek ödeme", "ayla ücreti"]) {
+      const kart = await ac("nakit_plani_islemi", { is: "tahmin_kalemi", kalem, katilsin: false });
+      assert.match(satirlari(kart).join(" | "), tutar);
+      assert.match(await modeleGiden(kart), /tutar yalnız kartta/);
+      assert.doesNotMatch(await modeleGiden(kart), tutar);
+    }
+    const hatirlat = await ac("sabit_giderden_hatirlatici", { gider: "ayla ücreti", ilkTarih: "2026-12-25" });
+    assert.match(satirlari(hatirlat).join(" | "), /5\.185,20/);
+    assert.doesNotMatch(await modeleGiden(hatirlat), tutar);
+    await hatirlatici({ title: "Ayla ücreti", amount: 5_185.2 });
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "ayla ücreti", tutar: 5_000 });
+    assert.match(satirlari(kart).join(" | "), /hatırlatıcı: Ayla ücreti: 5\.185,20 ₺ → 6\.000,00 ₺/);
+    assert.doesNotMatch(await modeleGiden(kart), tutar);
+    const g = await geriAl(kart);
+    assert.equal(g.message, "Sabit gider değişikliği geri alındı; önceki tutarlar geçerli. Ödemeler'deki “Ayla ücreti” hatırlatıcısı da eski tutarına döndü.");
+    assert.deepEqual(await hatirlaticiTutari(), [["Ayla ücreti", 5_185.2]]);
+  });
+
+  test("sabit gider: başka şubenin aynı adlı, aynı tutarlı hatırlatıcısı değişmez (kart, Giderler ve Ödendi); şubesiz olan izler", async () => {
+    await ikiSube();
+    const once = await tablolar();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 });
+    assert.deepEqual(satirlari(kart).filter((x) => /hatırlatıcı/.test(x)), ["Ödemeler'deki hatırlatıcı: İnternet: 600,00 ₺ → 780,00 ₺"]);
+    assert.deepEqual((await hatirlaticilar()).map((h) => h[1]), [780, 600]);
+    assert.equal((await geriAl(kart)).status, "undone");
+    assert.deepEqual(await tablolar(), once);
+    // Ekranın kaydı da öyle: Marina'nınki değişince Tuzla'nınki kalır
+    assert.equal(await ekrandan(2, 700).then((m) => m.match(/hatırlatıcısı da güncellendi/g)?.length), 1);
+    assert.deepEqual((await hatirlaticilar()).map((h) => h[1]), [600, 840]);
+    // Ödendi de kendi şubesinin giderini izler
+    await ekrandan(2, 750, { effectiveFrom: "2027-01" });
+    await odendi(2);
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [["tuzla", 600, "2027-01-25"], ["marina", 900, "2027-01-25"]]);
+    await temizle();
+    await gider();
+    await hatirlatici();
+    await ekrandan(1, 650);
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2026-12-25"]]);
+  });
+
+  test("sabit gider: iki şubenin aynı adlı gideri tek planda değişir, Geri al ikisini de döndürür", async () => {
+    await ikiSube();
+    const once = await tablolar();
+    const adim = (sube: string) => ({ islem: "sabit_gider_kaydet", girdi: JSON.stringify({ kayit: "internet", tutar: 650, sube }) });
+    const kart = await plan.planSteps(ali as never, { adimlar: [adim("Tuzla"), adim("Marina")] }, { scope: ALL_BRANCHES });
+    const out = await onayla(kart);
+    assert.equal(out.status, "done", out.message);
+    assert.deepEqual((await hatirlaticilar()).map((h) => h[1]), [780, 780]);
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await tablolar(), once);
+  });
+
+  test("sabit gider: birden çok hatırlatıcı değişince kart ve iletiler şubelerini yazar", async () => {
+    await gider({ branchId: null });
+    await hatirlatici({ branchId: "tuzla" });
+    await hatirlatici({ branchId: "marina" });
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650, ad: "Fiber" }, { kapsam: ALL_BRANCHES });
+    assert.deepEqual(satirlari(kart).filter((x) => /hatırlatıcı/.test(x)), [
+      "Ödemeler'deki hatırlatıcı: İnternet · Tuzla → Fiber",
+      "Ödemeler'deki hatırlatıcı: İnternet · Marina → Fiber",
+      "Ödemeler'deki hatırlatıcı: İnternet · Tuzla: 600,00 ₺ → 780,00 ₺",
+      "Ödemeler'deki hatırlatıcı: İnternet · Marina: 600,00 ₺ → 780,00 ₺",
+    ]);
+    const g = await geriAl(kart);
+    assert.match(duz(g.message), /“İnternet · Tuzla” hatırlatıcısı da eski tutarına döndü: 600 ₺\. .*“İnternet · Marina” hatırlatıcısı da eski/);
+    await hatirlatici();
+    const ileti = await ekrandan(1, 700);
+    for (const sube of ["Tuzla", "Marina", "İşletme geneli"]) assert.ok(ileti.includes(`“İnternet · ${sube}” hatırlatıcısı da güncellendi: 600 ₺ → 840 ₺`), ileti);
+  });
+
+  test("sabit gider: ileriki aydan değişen tutarı kart hatırlatıcı için de söyler; arada Ödendi denirse Geri al hatırlatıcıyı döndürür", async () => {
+    const kur = async () => {
+      await temizle();
+      await gider();
+      await sabitHucre("2026-01", 500);
+      await hatirlatici();
+      return (await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650, ay: "2027-01" })).kart;
+    };
+    let kart = await kur();
+    assert.match(duz(kart.warnings.join(" ")), /“İnternet” hatırlatıcısı Ocak 2027 itibarıyla 780,00 ₺ \(KDV dahil\) sayılır/);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2026-12-25"]]);
+    // Hatırlatıcıya hiç dokunulmadıysa iletide sözü edilmez
+    assert.doesNotMatch((await geriAl(kart)).message, /hatırlatıcı/);
+
+    kart = await kur();
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2027-01-25"]]);
+    let g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.match(duz(g.message), /“İnternet” hatırlatıcısı da eski tutarına döndü: 600 ₺/);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-01-25"]]);
+
+    kart = await kur();
+    await odendi(1);
+    await db.update(s.reminders).set({ amount: 900 });
+    g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.match(g.message, /“İnternet” hatırlatıcısının tutarı bu arada değişmiş; ona dokunulmadı/);
+    assert.deepEqual(await hatirlaticilar(), [[null, 900, "2027-01-25"]]);
+  });
+
+  test("sabit gider: onayın değiştirdiği hatırlatıcı arada ödendiyse Geri al o ayın eski tutarını yazar", async () => {
+    await gider();
+    await sabitHucre("2026-01", 500);
+    await surum("2027-01", 700)();
+    await hatirlatici();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 });
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2026-12-25"]]);
+    await odendi(1);
+    // Ocak'ın tutarı karttan önce de 700'dü (KDV dahil 840): Geri al onu 600'e çekmez
+    assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-01-25"]]);
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-01-25"]]);
+    assert.doesNotMatch(g.message, /hatırlatıcı/);
+  });
+
+  test("sabit gider: Geri al ile başka giderin kaydı aynı hatırlatıcılarda aynı anda: ölü kilit yok", async () => {
+    await gider();
+    await gider({ branchId: "marina" });
+    await hatirlatici();
+    await hatirlatici();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 });
+    await ekrandan(2, 650);
+    // Hatırlatıcılar Marina'ya taşındı: artık öbür giderin
+    await db.update(s.reminders).set({ branchId: "marina" });
+    // Satır yeniden yazılınca tablodaki sırası kimlik sırası olmaktan çıkar
+    await db.update(s.reminders).set({ dueDate: "2026-12-26" }).where(eq(s.reminders.id, 1));
+    const url = new URL(SERVER_URL!);
+    url.pathname = `/${DB_NAME}`;
+    const [ekran, geri] = await raceOnRequest(url.href, 2, () => ekrandan(2, 700), () => geriAl(kart), { tablo: "reminders" });
+    assert.ok(ekran.status === "fulfilled", JSON.stringify(ekran));
+    assert.ok(geri.status === "fulfilled" && (geri.value as OpOutcome).status === "undone", JSON.stringify(geri));
+  });
+
+  test("sabit gider: işletme genelinin kendi gideri varken onun hatırlatıcısı şubenin kartında anılmaz ve değişmez", async () => {
+    await gider({ name: "Kira", section: "genel", amount: 40_000 });
+    await gider({ name: "Kira", section: "genel", amount: 60_000, branchId: null });
+    await hatirlatici({ title: "Kira", amount: 48_000, branchId: "tuzla" });
+    await hatirlatici({ title: "Kira", amount: 72_000 });
+    const g = { is: "sabit_gider", kayit: "Kira · Tuzla", tutar: 50_000 };
+    const kart = await ac("giderler_islemi", { ...g, ad: "Dükkân" });
+    assert.doesNotMatch(kart.warnings.join(" "), /elle yazılmış/);
+    assert.equal(satirlari(kart).filter((x) => /hatırlatıcı: Kira( · \S+)? → Dükkân/.test(x)).length, 1, satirlari(kart).join(" | "));
+    // Ekranın iletisi de uyarmaz
+    assert.doesNotMatch(await ekrandan(1, 45_000, { name: "Kira", section: "genel" }), /kontrol edin/);
+    // İşletme genelininki biter: hatırlatıcısı, kendi hatırlatıcısı olan Tuzla'nın giderine geçmez
+    await db.update(s.fixedExpenses).set({ endMonth: "2026-10" }).where(eq(s.fixedExpenses.id, 2));
+    assert.doesNotMatch((await ac("giderler_islemi", { ...g, kayit: "kira" })).warnings.join(" "), /elle yazılmış/);
+    // Elle yazılmış tutar kendi giderinde yine uyarılır
+    await db.update(s.reminders).set({ amount: 55_000 }).where(eq(s.reminders.id, 1));
+    assert.match((await ac("giderler_islemi", { ...g, kayit: "kira" })).warnings.join(" "), /elle yazılmış/);
+  });
+
+  test("sabit gider: şubesiz hatırlatıcı yalnız sahibi olan giderin kartında anılır ve değişir", async () => {
+    await gider();
+    await gider({ branchId: "marina" });
+    await hatirlatici();
+    // Sahibi Tuzla'nınki (küçük kimlik); nakit planı 600 ödemeyi sürdürür
+    const marina = { is: "sabit_gider", kayit: "internet", tutar: 650 };
+    for (const ay of ["2027-01", "2026-12"]) {
+      const { kart } = await yap("giderler_islemi", { ...marina, ay }, { kapsam: "marina" });
+      assert.doesNotMatch([...satirlari(kart), ...kart.warnings].join(" | "), /hatırlatıcı/i);
+      assert.deepEqual(await hatirlaticilar(), [[null, 600, "2026-12-25"]]);
+    }
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-01-25"]]);
+    await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 700, ay: "2026-12" });
+    assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-01-25"]]);
+  });
+
+  test("sabit gider: biten ya da başlayacak gider hatırlatıcının sahibi sayılmaz (kart ve Ödendi); biten giderin yerini başlayan alır", async () => {
+    // Haziran'da başlayacak Tuzla kirası: hatırlatıcı bugün süren işletme geneli kiranın
+    await gider({ name: "Kira", section: "genel", amount: 60_000, startMonth: "2027-06" });
+    await gider({ name: "Kira", section: "genel", amount: 40_000, branchId: null });
+    await hatirlatici({ title: "Kira", amount: 48_000, branchId: "tuzla" });
+    await ekrandan(2, 45_000, { name: "Kira", section: "genel", effectiveFrom: "2026-12" });
+    assert.deepEqual((await hatirlaticilar()).map((h) => h[1]), [54_000]);
+    assert.doesNotMatch(await ekrandan(1, 70_000, { name: "Kira", section: "genel", effectiveFrom: "2027-06" }), /hatırlatıcı/);
+    await ekrandan(2, 50_000, { name: "Kira", section: "genel", effectiveFrom: "2027-01" });
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [["tuzla", 60_000, "2027-01-25"]]);
+
+    // Aralık'ta biten işletme geneli internet, Ocak'ta başlayan Tuzla'nınki: Ödendi yenisinin tutarına geçer
+    await temizle();
+    await gider({ branchId: null, endMonth: "2026-12" });
+    await gider({ amount: 700, startMonth: "2027-01" });
+    await hatirlatici();
+    assert.doesNotMatch(await ekrandan(1, 550, { effectiveFrom: "2027-02" }), /hatırlatıcı/);
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-01-25"]]);
+  });
+
+  test("sabit gider: biten giderin hatırlatıcısı, kendi hatırlatıcısı olan gidere geçmez (Ödendi, kart ve Giderler)", async () => {
+    for (const [biten, suren] of [[null, "tuzla"], ["marina", null]] as const) {
+      await temizle();
+      await gider({ branchId: biten, endMonth: "2026-12" });
+      await gider({ branchId: suren, amount: 1_600 });
+      await hatirlatici({ branchId: biten });
+      await hatirlatici({ branchId: suren, amount: 1_920 });
+      await odendi(1);
+      assert.deepEqual(await hatirlaticilar(), [[biten, 600, "2027-01-25"], [suren, 1_920, "2026-12-25"]]);
+      // Ocak'taki biten giderin hatırlatıcısı süren giderin değişikliğinden etkilenmez
+      const ileti = await ekrandan(2, 1_700, { effectiveFrom: "2026-12" });
+      assert.deepEqual(await hatirlaticilar(), [[biten, 600, "2027-01-25"], [suren, 2_040, "2026-12-25"]]);
+      assert.equal(ileti.match(/hatırlatıcısı/g)?.length, 1, ileti);
+      // Yerine başlayan gider de kendi hatırlatıcısıyla sürüyorsa aynı
+      await temizle();
+      await gider({ branchId: biten, endMonth: "2026-12" });
+      await gider({ branchId: suren, amount: 1_600, startMonth: "2027-01" });
+      await hatirlatici({ branchId: biten });
+      await hatirlatici({ branchId: suren, amount: 1_920, dueDate: "2027-01-05", anchorDate: "2027-01-05", note: null });
+      await odendi(1);
+      assert.deepEqual((await hatirlaticilar())[0], [biten, 600, "2027-01-25"]);
+    }
+  });
+
+  test("sabit gider: dönem ilerlediyse Geri al yalnız o ayın tutarını döndürür; elle yazılan eski tutar ve başka gidere geçen hatırlatıcı kalır", async () => {
+    await gider();
+    await surum("2027-01", 700)();
+    await hatirlatici();
+    let { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 900, ay: "2027-02" });
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-01-25"]]);
+    await db.update(s.reminders).set({ amount: 600 });
+    let g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-01-25"]]);
+
+    // Kartın değiştirdiği ayda da: Ocak'ın tutarı 1.080, kişi 840 yazmış
+    await temizle();
+    await gider();
+    await surum("2027-01", 700)();
+    await hatirlatici();
+    ({ kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 900, ay: "2027-02" }));
+    await odendi(1);
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 1_080, "2027-02-25"]]);
+    await db.update(s.reminders).set({ amount: 840 });
+    g = await geriAl(kart);
+    assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-02-25"]]);
+
+    // Aralık'ta biten giderin yerine Ocak'ta başlayan: Ocak'ın hatırlatıcısı artık onun, Geri al dokunmaz
+    await temizle();
+    await gider({ branchId: null, endMonth: "2026-12" });
+    await gider({ amount: 650, startMonth: "2027-01" });
+    await hatirlatici();
+    ({ kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650, sube: "İşletme geneli" }));
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2026-12-25"]]);
+    await odendi(1);
+    g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2027-01-25"]]);
+    assert.doesNotMatch(g.message, /hatırlatıcı/);
+  });
+
+  test("sabit gider: arada Ödendi denmiş hatırlatıcı, tutarı boşalmış ya da dönemi ileride değişmiş olsa da Geri al'da o ayın eski tutarını alır", async () => {
+    const kur = async (...surumler: [string, number][]) => {
+      await temizle();
+      await gider();
+      await sabitHucre("2026-01", 500);
+      for (const [ay, tutar] of surumler) await surum(ay, tutar)();
+      await hatirlatici();
+    };
+    const durum = async (kart: OpCard, beklenen: unknown[]) => {
+      const g = await geriAl(kart);
+      assert.equal(g.status, "undone", g.message);
+      assert.deepEqual(await hatirlaticilar(), [beklenen]);
+      return duz(g.message);
+    };
+    // Aralık'tan yıllık: tutar boşalır; Ocak'ta eski gider 700'dü (KDV dahil 840)
+    await kur(["2027-01", 700]);
+    let { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", donem: "yillik", tutar: 6_000 });
+    assert.deepEqual(await hatirlaticilar(), [[null, null, "2026-12-25"]]);
+    await odendi(1);
+    assert.match(await durum(kart, [null, 840, "2027-01-25"]), /“İnternet” hatırlatıcısı da eski tutarına döndü: 840 ₺/);
+
+    // Ocak'ın zammı karttan kaldırıldı (Ocak'tan 500), Ödendi: Ocak'ın eski tutarı 840'tı
+    await kur(["2027-01", 700]);
+    ({ kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 500, ay: "2027-01" }));
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-01-25"]]);
+    await durum(kart, [null, 840, "2027-01-25"]);
+
+    // Dönem ileriki aydan değişti (Ocak'tan yıllık): Ödendi tutarı taşıyamaz; Şubat'ın eski tutarı 1.080'di
+    await kur(["2027-02", 900]);
+    ({ kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", donem: "yillik", tutar: 6_000, ay: "2027-01" }));
+    await odendi(1);
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-02-25"]]);
+    assert.match(await durum(kart, [null, 1_080, "2027-02-25"]), /“İnternet” hatırlatıcısı da eski tutarına döndü: 1\.080 ₺/);
+
+    // Hiçbir şey ödenmediyse hatırlatıcının sözü edilmez
+    await kur();
+    ({ kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", donem: "yillik", tutar: 6_000, ay: "2027-01" }));
+    assert.doesNotMatch(await durum(kart, [null, 600, "2026-12-25"]), /hatırlatıcı/);
+  });
+
+  test("sabit gider: Geri al, onaydan sonra ertelenmiş ödemenin tek seferlik kopyasını da döndürür; elle değişmişine ve eskisine dokunmaz", async () => {
+    const ertele = async (id: number) => {
+      const r = await (await import("../src/server/actions/reminders")).postponeReminder(id, "week");
+      assert.ok(r.ok, JSON.stringify(r));
+    };
+    const kur = async () => {
+      await temizle();
+      await gider();
+      await hatirlatici();
+    };
+    const kartYap = async () => (await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650 })).kart;
+    await kur();
+    let kart = await kartYap();
+    await ertele(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2027-01-25"], [null, 780, "2027-01-01"]]);
+    let g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-01-25"], [null, 600, "2027-01-01"]]);
+    assert.match(duz(g.message), /“İnternet” hatırlatıcısı da eski tutarına döndü: 600 ₺\. .*“İnternet \(ertelenen, 1 Ocak 2027\)” hatırlatıcısı da eski tutarına döndü: 600 ₺/);
+
+    // Ertelenenin tutarı elle değişti: dokunulmaz, ileti söyler
+    await kur();
+    kart = await kartYap();
+    await ertele(1);
+    await db.update(s.reminders).set({ amount: 700 }).where(eq(s.reminders.id, 2));
+    g = await geriAl(kart);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-01-25"], [null, 700, "2027-01-01"]]);
+    assert.match(g.message, /“İnternet \(ertelenen, 1 Ocak 2027\)” hatırlatıcısının tutarı bu arada değişmiş; ona dokunulmadı/);
+
+    // Onaydan önce ertelenmiş ödeme kartın değil: ne değişir ne anılır
+    await kur();
+    await ertele(1);
+    kart = await kartYap();
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2027-01-25"], [null, 600, "2027-01-01"]]);
+    await db.update(s.reminders).set({ amount: 610 }).where(eq(s.reminders.id, 2));
+    g = await geriAl(kart);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-01-25"], [null, 610, "2027-01-01"]]);
+    assert.doesNotMatch(g.message, /ertelenen/);
+  });
+
+  test("sabit gider: Geri al, kartın yazdığından bir liradan az farkla elle değişmiş hatırlatıcıyı ezmez", async () => {
+    await gider();
+    await hatirlatici();
+    const { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650.5 });
+    assert.deepEqual((await hatirlaticilar()).map((h) => h[1]), [780.6]);
+    await db.update(s.reminders).set({ amount: 780 });
+    const g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual((await hatirlaticilar()).map((h) => h[1]), [780]);
+    assert.match(g.message, /“İnternet” hatırlatıcısının tutarı bu arada değişmiş; ona dokunulmadı/);
   });
 
   test("sabit gideri bitir: bitiş kalkınca yeniden giren aylar yazılır; kapalı ayı değiştiren, çok eski ve başlangıçtan önceki ay reddedilir", async () => {

@@ -14,6 +14,7 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
+      "aylikTavanUsd": 100,
       "isletmeAdi": ""
      }
     ]
@@ -27,8 +28,8 @@
    }
   ],
   "html": {
-   "ozet": "4dde51e491db47ed6d76803c57b47c2d4994e61d7a582d0c53dfc677a764d3bf",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "3715d70d0611d092c7e829827cfacffa939a699e8b49cdaff069bfd92f6e18bc",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -48,6 +49,7 @@
       "gunlukSinir": 25,
       "mikrofon": true,
       "binKrediUsd": 1250.5,
+      "aylikTavanUsd": 100,
       "isletmeAdi": "Example Ltd"
      }
     ]
@@ -61,8 +63,8 @@
    }
   ],
   "html": {
-   "ozet": "ea635a74648407a89863bbd7cf05c21e8b5a2646e021eddb33e87408b6b2eaa9",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "be27ba7efbfe5cb7c16b18ebb93c72a689b6b4e9d218e4bc5f1863d6bc5001f2",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -81,6 +83,7 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
+      "aylikTavanUsd": 100,
       "isletmeAdi": ""
      }
     ]
@@ -93,8 +96,8 @@
    }
   ],
   "html": {
-   "ozet": "9842187d05211497f17afc1c8b9f355d84a2ed0caf37ba6a6d7738cd0e26687d",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "36b3d3ec61841f06fd3a0bb2357d29c988d5ee9831326e9629b249c4ab3fb9c7",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -102,8 +105,8 @@
   "gonderilen": [],
   "bildirimler": [],
   "html": {
-   "ozet": "08b01b741b84d0d7e5d8f222304e80284809442ad7cd1ddae68d864c1d93bd7a",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "08e9269e1c1ffa556e44083d070c51dd269536bd059c7c1986af8e8d6dc254db",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -111,8 +114,8 @@
   "gonderilen": [],
   "bildirimler": [],
   "html": {
-   "ozet": "338c791b3ac4b3f627c02b2821373fcf572e91208470d4f9a49555ecbc89c15a",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "3bccfc45847e7a0b17a6d9148e157e388923718e371f0e715e6c8f3d3f72466c",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -131,6 +134,7 @@
       "gunlukSinir": 40,
       "mikrofon": false,
       "binKrediUsd": 1250.5,
+      "aylikTavanUsd": 100,
       "isletmeAdi": "Example"
      }
     ]
@@ -144,8 +148,8 @@
    }
   ],
   "html": {
-   "ozet": "90e983ad894d4188bd87093616b7a8241a1a28194d2491788d6f9ce943277403",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "7c0946351dc235145ce9604295ab57333513a356afb4d946d9f18918caa796d1",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -165,6 +169,7 @@
       "gunlukSinir": 25,
       "mikrofon": true,
       "binKrediUsd": 1250.5,
+      "aylikTavanUsd": 100,
       "isletmeAdi": "Example Ltd"
      }
     ]
@@ -178,8 +183,8 @@
    }
   ],
   "html": {
-   "ozet": "7486884914fed491465be3b7695837ceb1c864b4c509ec704eeb5a750e64f4fd",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "f99e76c63f417e20c6f2bd5f51521bdb57947db0b18db4d9e9f5f8eed17fdbe5",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -198,6 +203,7 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": 0.2215,
+      "aylikTavanUsd": 100,
       "isletmeAdi": ""
      }
     ]
@@ -211,8 +217,8 @@
    }
   ],
   "html": {
-   "ozet": "ead0d18622415fcf3c1f8c3826188ba1ecf55ac08543d2a5e17f458719b93332",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "7d070f450e26ae62512730f851fb8eefee99a441c4f67be06f301fe46ca6dfd0",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -231,6 +237,7 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
+      "aylikTavanUsd": 100,
       "isletmeAdi": ""
      }
     ]
@@ -244,8 +251,8 @@
    }
   ],
   "html": {
-   "ozet": "4ea2581e74dd1f304b0da505185dff92fe8a274f388e46c06e9551b3b0fff6d2",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "6760aebe1c59f6c0b9517213da718a3178a4c32f62641db46afb69d3daa4a9bf",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -258,8 +265,8 @@
    }
   ],
   "html": {
-   "ozet": "d0e926321afdf6b15ae34b27bb4a871ff17a36f630bb48fba61d0dbe5adb4bd1",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "bf2d3dcd8a992c9731ea4b89ed1813789a34f993b5b8084e4a815f6adc79561e",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -272,8 +279,8 @@
    }
   ],
   "html": {
-   "ozet": "d168da7577547ac2d3bfa9030f25d2f4a5971594722a244994cf13f447feafcc",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "ecf03734a925b5b1237d09eaf36ceca92fe308d7b54e69a61f7d0a8b1ca336b3",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -286,8 +293,8 @@
    }
   ],
   "html": {
-   "ozet": "1b16a0416375d57402eeb0430ad1d4358eccc3302ba64f4f925ce67da23a574a",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "0192e744044581aa39ca94ca203a3266c2f8ee27b5c38ea0db67c1fc024111ae",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -300,8 +307,8 @@
    }
   ],
   "html": {
-   "ozet": "8fbf17d5d56213443c8b88a874be4c7dfcdc338673a12198e94a13c4d028bea3",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "9cd6d8e838eb84b3be97965894f6a4dba4fa0ab04c8f7fd01c50a64522d0cabb",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -314,8 +321,8 @@
    }
   ],
   "html": {
-   "ozet": "9d668f7314df861abb2625d1b677aeebb4b19e57dc82cba5042ab5201eb9bac6",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "f82d2b92bb633e50e6c61aa24f9bbe5819079120eea567a640c8cc2b0d142cd4",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -431,12 +438,138 @@
    "metin": "Asistanın hafızası 2 / 20 kayıt Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. default branch Kadıköy Şubesi Sil report length short Sil Hepsini sil Hafızadaki bütün kayıtlar silinsin mi? Yalnız sizin kayıtlarınız silinir. Silinen kayıtlar geri gelmez. Vazgeç Hepsini sil"
   }
  },
+ "kurulum, önizleme": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "9a38c6761f43077bed92a0b0d9cc4282c677e55890e1dc90c678a41f7a0cec7e",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanda ne değişecek? Henüz hiçbir şey yazılmadı. Onaylayınca asistan bu hâle gelir; süren görüşmeler etkilenmez. Dikkat: Ses hizmetinde elle yaptığınız kural ve araç değişiklikleri varsa bunlarla değişir Ses hizmetindeki adı: Görüşme Yardımcısı Asistanın ses hizmetindeki adı değişecek: “Görüşme Yardımcısı” yerine “Panel Assistant” Konuşma kuralları yenilenecek Dil modeli: Claude Haiku 4.5 yerine Claude Opus 5.5 1 aracın tanımı yenilenecek 3 yeni araç eklenecek 2 araç asistandan çıkarılacak: ay_ozeti ve orders Şube ve ürün adlarını daha iyi duyması için sözcük listesi yazılacak; elle eklediğiniz 1 sözcük kalır Bundan sonraki görüşmeler ses hizmetinden 90 gün sonra silinecek (şimdi sınırsız saklanıyor); önceki görüşmeler orada kalır (geçen sefer kabul edilmedi, yeniden denenecek) Bilgi: Konuşma başına dil modeli ücreti artar Ölçümde dakikası yaklaşık 0,03 dolar. Dikkat: Kullanılamayan ayarlar Ayrıntı Gizle Claude Sonnet 5.5 hesabınızda yok: yedek dil modeli olduğu gibi kalır Bilgi: Görüşme kayıtlarının bağlantısı yok: görüşmeler bu panele yazılmaz. Bu düğme bağlantıyı oluşturmaz; kurulum betiği bir kez çalıştırılmalı Vazgeç Güncelle"
+  },
+  "pencere": null
+ },
+ "kurulum, fark yok": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "27e77e44faf2dede201271e99185b7f804b8c4302c2fbdc227a8532a78275898",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanın kurulumu Tamam: Fark yok: sesli asistan zaten güncel Kullanılan modeller Dil modeli: Claude Opus 5.5 (yedeği yok) Ses: Eleven v4 Turbo Dinleme: Scribe v3 Live Görüşme geçmişi ses hizmetinde sınırsız saklanıyor Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, başka ajan": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "9f3eeecc16b68643eeeb9f521f6ace7606179515f6abc1c2a9c4e4bb47626ecc",
+   "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Bu panelden henüz kurulmadı Sesli asistanı kur Sesli asistanın kurulumu Önemli: Ayarlı ajan bu panelin asistanı değil: kurulum durdu Hiçbir şey yazılmadı. Vercel&#x27;deki ELEVENLABS_PANEL_AGENT_ID&#x27;ye bu panelin asistanının kimliğini yazın, sonra paneli yeniden yayınlayın. Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, başka adres": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "ac30dd6bef7684156cc4b68cdf60e7938fb5668cf30f872cf45aa980008c0435",
+   "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Bu panelden henüz kurulmadı Sesli asistanı kur Sesli asistanın kurulumu Önemli: Asistanın araçları https://old.example.test adresine bağlı, bu panelin adresi https://panel.example.test: kurulum durdu Hiçbir şey yazılmadı. Ajan kimliği yanlışsa Vercel&#x27;deki ELEVENLABS_PANEL_AGENT_ID&#x27;yi düzeltin. Panelin adresi değiştiyse kurulum betiğini adres değişikliği seçeneğiyle bir kez çalıştırın. Aracı siz eklediyseniz ses hizmetinde asistandan çıkarın. Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, paylaşılan araç": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "9c7bd6cdc4786c850bb2da24db6e640cba425fa7c5cf4ad3379b907ff7eb2d9b",
+   "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Bu panelden henüz kurulmadı Sesli asistanı kur Sesli asistanın kurulumu Önemli: ay_ozeti aracını başka bir asistan da kullanıyor Hiçbir şey yazılmadı. Ses hizmetinde bu aracı öteki asistandan çıkarın, sonra buradan yeniden deneyin. Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, yanıt gelmedi": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "f28942697495a227137635c7d6494fd6828754c91f01eda1d3a83a10988595c3",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanın kurulumu Önemli: Ses hizmetine ulaşılamadı Yanıt gelmeden kesildi: bir kısmı yazılmış olabilir. Biraz sonra yeniden basın: yazılanlar yinelenmez. Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, hizmetin reti": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [],
+  "html": {
+   "ozet": "24716a90479246795240f4e5e4a0b8f5c9ff30b389d7bcbb858606822a757187",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Sesli asistanın kurulumu Önemli: Ses hizmeti zorunlu bir ayarı kabul etmedi (P-900, kayıt 483920) Bir kısmı yazıldı. Bu, panelin içinde düzeltilmeli: kodu geliştiriciye gönderin. Kapat"
+  },
+  "pencere": null
+ },
+ "kurulum, bakarken ret": {
+  "gonderilen": [
+   {
+    "ad": "asistanKurulumunuOnizle",
+    "arg": []
+   }
+  ],
+  "bildirimler": [
+   {
+    "tur": "error",
+    "metin": "Refused"
+   }
+  ],
+  "html": {
+   "ozet": "5bd67c8274e213c9e7ef68c8c16a91cc825322133bcce818aabac559858039c8",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle"
+  },
+  "pencere": null
+ },
+ "kurulum, engelliyken basılmaz": {
+  "gonderilen": [],
+  "bildirimler": [],
+  "html": {
+   "ozet": "571fc046ac9aa229330026d206126e236a8f473601406c4a8dc0508b9b150bb7",
+   "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Kurulum yalnız canlı panelden yapılır: bu bir deneme ortamı"
+  },
+  "pencere": null
+ },
  "izin kapatma sorusu": {
   "gonderilen": [],
   "bildirimler": [],
   "html": {
-   "ozet": "7e186a99b49b4ecd0527316e7379392bd6425d089aedfe3faea3bdffd49461a7",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
+   "ozet": "52ff15a4a0ec4b458936ed18f407917569be5f02d3fea132c8388e389707dd7f",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
   },
   "pencere": null
  },
@@ -456,12 +589,12 @@
    }
   ],
   "html": {
-   "ozet": "28f4a20e85a97872d7d82f2f4e779d107ac8662b87c7ee26fe1a4e0f67e7071c",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
+   "ozet": "88077afef166b087aeaec931f05881ef8823f28303d0fdb2020e6eecb612600f",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
   },
   "pencere": {
-   "ozet": "7e186a99b49b4ecd0527316e7379392bd6425d089aedfe3faea3bdffd49461a7",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
+   "ozet": "52ff15a4a0ec4b458936ed18f407917569be5f02d3fea132c8388e389707dd7f",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
   }
  },
  "izin zaten kapalı": {
@@ -480,12 +613,12 @@
    }
   ],
   "html": {
-   "ozet": "28f4a20e85a97872d7d82f2f4e779d107ac8662b87c7ee26fe1a4e0f67e7071c",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
+   "ozet": "88077afef166b087aeaec931f05881ef8823f28303d0fdb2020e6eecb612600f",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
   },
   "pencere": {
-   "ozet": "7e186a99b49b4ecd0527316e7379392bd6425d089aedfe3faea3bdffd49461a7",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
+   "ozet": "52ff15a4a0ec4b458936ed18f407917569be5f02d3fea132c8388e389707dd7f",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
   }
  },
  "izin kapat, ret": {
@@ -504,12 +637,12 @@
    }
   ],
   "html": {
-   "ozet": "28f4a20e85a97872d7d82f2f4e779d107ac8662b87c7ee26fe1a4e0f67e7071c",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
+   "ozet": "88077afef166b087aeaec931f05881ef8823f28303d0fdb2020e6eecb612600f",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
   },
   "pencere": {
-   "ozet": "7e186a99b49b4ecd0527316e7379392bd6425d089aedfe3faea3bdffd49461a7",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
+   "ozet": "52ff15a4a0ec4b458936ed18f407917569be5f02d3fea132c8388e389707dd7f",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu. Bu izin kapatılsın mı? Asistan bu işi artık kendiliğinden yapmaz. Yapılmış işler değişmez. Vazgeç Kapat"
   }
  },
  "izin kartı, ret": {
@@ -528,8 +661,8 @@
    }
   ],
   "html": {
-   "ozet": "28f4a20e85a97872d7d82f2f4e779d107ac8662b87c7ee26fe1a4e0f67e7071c",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
+   "ozet": "88077afef166b087aeaec931f05881ef8823f28303d0fdb2020e6eecb612600f",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Haftanın vardiyasını önceki haftadan kopyala · Kadıköy Şubesi Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Yapıldı 07.12.2026 08:04 Yapıldı Kartı aç Kapat Haftanın vardiyasını önceki haftadan kopyala · North Gelecek haftanın boş vardiya hücreleri bu haftadan doldurulur. Yazılmış hücreye dokunulmaz. Paz · en çok 20 kayıt · para etkisi en çok 500 ₺ · 01.03.2027 gününe kadar Onayınızı bekliyor 07.12.2026 08:04 Para etkisi 1.250,50 ₺, izninizin sınırı 500 ₺. Yazılmadı; kart onayınızı bekliyor. Kartı aç Kapat Ürünü satışa aç Özel Matcha yeniden satışa açılır (yalnız Tükendi yapılmışsa; elle kapatılan ürün açılmaz). Hafta içi · en çok 1 kayıt · 15.01.2027 gününe kadar · Veren: Ayşe Örnek Yapılacak bir şey yoktu 07.12.2026 08:04 Yapılacak bir şey yoktu; hiçbir şey yazılmadı. Kapat Yeni izin Kapanan izinler (1) Ürünü Tükendi yap Özel Matcha sitede, uygulamada ve QR menüde Tükendi yapılır. Hafta içi · en çok 1 kayıt Süresi doldu · 01.12.2026 İzin kapandı 07.12.2026 08:04 Süresi doldu."
   },
   "pencere": null
  },
@@ -537,8 +670,8 @@
   "gonderilen": [],
   "bildirimler": [],
   "html": {
-   "ozet": "67a6c74b4bd2c7137a33b61eccb40d73475f5c88fe0caa0f9196c2b92ed933d3",
-   "metin": "Kalıcı izinler Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Açık izin yok. Asistan kendiliğinden hiçbir şey yazmaz. İş Haftanın vardiyasını önceki haftadan kopyala Ürünü Tükendi yap Ürünü satışa aç Hangi hafta Gelecek hafta, bu haftadan kopyalanır Bu hafta, geçen haftadan kopyalanır Yalnız boş hücreler dolar. Yazılmış vardiyaya, izne ve geçmiş güne dokunulmaz. Şube – North Kadıköy Şubesi Günler Pzt Sal Çar Per Cum Cmt Paz Seçtiğiniz günlerde sabah bir kez çalışır. En çok kayıt Daha çok hücre değişecekse yazılmaz, onayınızı bekler (1–50). En çok para etkisi (₺) Günlük ücretli çalışanların tahmini tutarı bunu aşarsa yazılmaz, onayınızı bekler. Geçerlilik 7 gün 30 gün 60 gün 90 gün Süre dolunca izin kendiliğinden kapanır. İzni ver Vazgeç"
+   "ozet": "d934535856628e36a2eb1fb39588eb6c046f9e109a5514fc81b06fd47e64741b",
+   "metin": "Kalıcı izinler Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok 90 gün geçerlidir. Açık izin yok. Asistan kendiliğinden hiçbir şey yazmaz. İş Haftanın vardiyasını önceki haftadan kopyala Ürünü Tükendi yap Ürünü satışa aç Hangi hafta Gelecek hafta, bu haftadan kopyalanır Bu hafta, geçen haftadan kopyalanır Yalnız boş hücreler dolar. Yazılmış vardiyaya, izne ve geçmiş güne dokunulmaz. Şube – North Kadıköy Şubesi Günler Pzt Sal Çar Per Cum Cmt Paz Seçtiğiniz günlerde sabah bir kez çalışır. En çok kayıt Daha çok hücre değişecekse yazılmaz, onayınızı bekler (1–50). En çok para etkisi (₺) Günlük ücretli çalışanların tahmini tutarı bunu aşarsa yazılmaz, onayınızı bekler. Geçerlilik 7 gün 30 gün 60 gün 90 gün Süre dolunca izin kendiliğinden kapanır. İzni ver Vazgeç"
   },
   "pencere": null
  },

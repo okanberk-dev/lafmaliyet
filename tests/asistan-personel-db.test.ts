@@ -25,6 +25,7 @@ import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { payAt } from "../src/lib/staff-pay";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 
@@ -89,7 +90,7 @@ describe("asistanın personel ve reçete kartları: veritabanında", { skip: !SE
     await db.execute(sql`DELETE FROM products`);
     await db.execute(sql`DELETE FROM ingredients`);
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     opTools = await import("../src/server/ai/assistant/op-tools");
     // Bordronun kendisi (Maaşlar ve Bordro ekranlarının hesabı): kartın para etkisi bununla karşılaştırılır
     const { loadModel } = await import("../src/server/data/dataset");
@@ -160,7 +161,7 @@ describe("asistanın personel ve reçete kartları: veritabanında", { skip: !SE
     assert.deepEqual([row.branchId, row.kind, row.netSalary, row.extras, row.mealCard, row.startMonth, row.endMonth, row.userId, row.personRef], ["tuzla", "full_time", 31_250, 1_750, false, "2026-12", null, null, null]);
     assert.equal((await db.select().from(s.staff)).length, before + 1);
     const log = await lastLog();
-    assert.deepEqual([log.action, log.via], ["Personel eklendi", "asistan"]);
+    assert.deepEqual([log.action, log.via], ["Personel eklendi", "asistan:iki-onay"]);
     // Para etkisi: yazımdan sonra bordronun okuduğu Aralık maliyeti kartınkine eşit
     assert.equal(card.money!.length, 1, JSON.stringify(card.money));
     assert.equal(card.money![0].label, "Aralık 2026 bordro maliyeti (işveren)");
@@ -230,7 +231,7 @@ describe("asistanın personel ve reçete kartları: veritabanında", { skip: !SE
     // Taban ve Ocak'tan sonrası eski tutar: Aralık sürümü ve Ocak'ta eskiye dönüş
     assert.equal((await staffNamed("Deniz Kaya")).netSalary, 28_000);
     assert.deepEqual(await versionsOf(deniz.id), [["2026-12", 32_000, 0, 0], ["2027-01", 28_000, 0, 0]]);
-    assert.deepEqual((await lastLog()).via, "asistan");
+    assert.deepEqual((await lastLog()).via, "asistan:iki-onay");
     // Para etkisi: bordronun Aralık maliyetindeki fark kartınki
     const costAfter = await costIn("2026-12", deniz.id);
     assert.ok(costAfter > costBefore, `${costAfter} > ${costBefore}`);

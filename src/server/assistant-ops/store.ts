@@ -4,7 +4,7 @@ import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from "
 import { z } from "zod";
 
 import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
-import { OP_UNDO_MS, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
+import { OP_IKINCI_EN_AZ_MS, OP_IKINCI_EN_COK_MS, OP_TTL_MS, OP_UNDO_MS, type OnayIstegi, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
 import { getDb, schema as s } from "@/server/db";
 
 /*
@@ -24,6 +24,9 @@ export const parseOpId = (raw: unknown): string | null => {
   const r = z.uuid().safeParse(raw);
   return r.success ? r.data : null;
 };
+
+/** Var olan sonuca eklenir: onayın izi, iletiyle ve doğrulamayla birlikte durur */
+const sonucaEkle = (x: Record<string, unknown>) => sql`coalesce(${s.assistantOps.result}, '{}'::jsonb) || ${JSON.stringify(x)}::jsonb`;
 
 /** Çok adımlı plan: planın satırı ve sırayla adımlarınınki tek işlemde (biri yazılamazsa hiçbiri) */
 export async function createStepPlan(p: {
@@ -61,7 +64,7 @@ export async function setStep(id: string, p: { status: OpStatus; result?: Record
     .update(s.assistantOps)
     .set({
       status: p.status,
-      ...(p.result ? { result: sql`coalesce(${s.assistantOps.result}, '{}'::jsonb) || ${JSON.stringify(p.result)}::jsonb` } : {}),
+      ...(p.result ? { result: sonucaEkle(p.result) } : {}),
       ...(p.undo === undefined ? {} : { undo: p.undo ?? null }),
       ...(p.doneAt ? { doneAt: p.doneAt } : {}),
       ...(p.undoneAt ? { undoneAt: p.undoneAt } : {}),
@@ -86,14 +89,88 @@ export async function createPlan(p: { userId: number; tool: string; input: unkno
   return row;
 }
 
-/** Onay: bekleyen, süresi geçmemiş ve bu kullanıcının planı "running" olur ve döner; yoksa null (hiçbir şey yapılmaz) */
-export async function consumePlan(id: string, userId: number, now: Date = new Date()): Promise<OpRow | null> {
+/** Bu kullanıcının bekleyen, süresi geçmemiş planı */
+const bekleyen = (id: string, userId: number, now: Date) =>
+  and(eq(s.assistantOps.id, id), eq(s.assistantOps.userId, userId), eq(s.assistantOps.status, "pending"), gt(s.assistantOps.expiresAt, now), isNull(s.assistantOps.planId));
+
+/**
+ * Onayın izi (`result`; sunucunun saati ms, kanal yalnız iz): `onay` kişinin dokunuşu, iki kez sorulan işte birincisi (`ozet`:
+ * ikinci çağrının anahtarının özeti) ve içinde ikincisi (`kesin`); `kendiliginden` hiçbir dokunuş olmadan uygulanan `hemen` kart;
+ * `kaliciIzin` sabah işinin uyguladığı kart (§ 1.24) ve izninin numarası
+ */
+export type OnayIzi = { saat: number; kanal: NonNullable<OnayIstegi["kanal"]> };
+
+/**
+ * Tek aşamalı onay: bekleyen, süresi geçmemiş ve bu kullanıcının planı "running" olur ve döner; yoksa null (hiçbir şey
+ * yapılmaz). İki kez sorulan plan buradan geçmez (confirm.ts): consumeIkinci
+ */
+export async function consumePlan(id: string, userId: number, now: Date = new Date(), iz?: { onay: OnayIzi } | { kendiliginden: OnayIzi } | { kaliciIzin: { saat: number; izin: number } }): Promise<OpRow | null> {
   const [row] = await getDb()
     .update(s.assistantOps)
-    .set({ status: "running" })
-    .where(and(eq(s.assistantOps.id, id), eq(s.assistantOps.userId, userId), eq(s.assistantOps.status, "pending"), gt(s.assistantOps.expiresAt, now), isNull(s.assistantOps.planId)))
+    .set({ status: "running", ...(iz ? { result: sonucaEkle(iz) } : {}) })
+    .where(bekleyen(id, userId, now))
     .returning();
   return row ?? null;
+}
+
+/**
+ * İki kez sorulan planın birinci onayı: plan beklemede kalır, yalnız iz ve anahtarın özeti yazılır. Yeniden gelen birinci onay
+ * öncekinin yerine geçer: eski anahtar tutmaz. Plan beklemiyorsa false
+ */
+export async function ilkOnayiYaz(id: string, userId: number, now: Date, onay: OnayIzi & { ozet: string }): Promise<boolean> {
+  const rows = await getDb()
+    .update(s.assistantOps)
+    .set({ result: sonucaEkle({ onay }) })
+    .where(bekleyen(id, userId, now))
+    .returning({ id: s.assistantOps.id });
+  return rows.length > 0;
+}
+
+/**
+ * İki kez sorulan planın ikinci onayı: anahtarın özeti ve süresi (en az OP_IKINCI_EN_AZ_MS, en çok OP_IKINCI_EN_COK_MS) planı
+ * tüketen UPDATE'in kendi koşuludur; tutmazsa null, hiçbir şey yazılmaz. Birinci onayın izi kalır, yanına ikincisi eklenir
+ */
+export async function consumeIkinci(id: string, userId: number, now: Date, ozet: string, kesin: OnayIzi): Promise<OpRow | null> {
+  const saat = sql`(${s.assistantOps.result} #>> '{onay,saat}')::bigint`;
+  const [row] = await getDb()
+    .update(s.assistantOps)
+    .set({ status: "running", result: sql`jsonb_set(${s.assistantOps.result}, '{onay,kesin}', ${JSON.stringify(kesin)}::jsonb)` })
+    .where(
+      and(
+        bekleyen(id, userId, now),
+        sql`${s.assistantOps.result} #>> '{onay,ozet}' = ${ozet}`,
+        sql`${saat} between ${now.getTime() - OP_IKINCI_EN_COK_MS}::bigint and ${now.getTime() - OP_IKINCI_EN_AZ_MS}::bigint`,
+      ),
+    )
+    .returning();
+  return row ?? null;
+}
+
+/** Yinelenen söz bu kadar süre içinde gelir (ses tanımanın tekrarı, yeniden gönderme): kartın ömrü kadar */
+const AZ_ONCE_MS = OP_TTL_MS;
+
+/**
+ * Bu kişi bu işi aynı değerlerle az önce yaptı mı (planın adımı da; geri alınan ve başarısız olan sayılmaz). `args`: kartın
+ * sakladığı değerlerden aranan alanlar; `kopyaId`: işin açtığı kaydın kimliği de aynı kayıt sayılır (ertelenen dönemin kopyası)
+ */
+export async function azOnceYapildi(userId: number, tool: string, args: { by: string } & Record<string, string | number>, now: Date, kopyaId?: number): Promise<boolean> {
+  const { by, ...kimlik } = args;
+  const iceren = (x: Record<string, string | number>) => sql`${s.assistantOps.preview} -> 'args' @> ${JSON.stringify(x)}::jsonb`;
+  const [r] = await getDb()
+    .select({ id: s.assistantOps.id })
+    .from(s.assistantOps)
+    .where(
+      and(
+        eq(s.assistantOps.userId, userId),
+        eq(s.assistantOps.tool, tool),
+        inArray(s.assistantOps.status, ["done", "unknown"]),
+        gt(s.assistantOps.doneAt, new Date(now.getTime() - AZ_ONCE_MS)),
+        iceren({ by }),
+        kopyaId === undefined ? iceren(kimlik) : or(iceren(kimlik), sql`${s.assistantOps.undo} @> ${JSON.stringify({ createdId: kopyaId })}::jsonb`),
+      ),
+    )
+    .limit(1);
+  return r !== undefined;
 }
 
 /** Bu kullanıcının planı (başkasınınki yokmuş gibi) */
@@ -106,11 +183,11 @@ export async function getPlan(id: string, userId: number): Promise<OpRow | null>
   return row ?? null;
 }
 
-/** Çalışan planı kapatır (yalnız "running" iken) */
+/** Çalışan planı kapatır (yalnız "running" iken); sonuç onayın izini ezmez, yanına yazılır */
 export async function finishPlan(id: string, status: Extract<OpStatus, "done" | "failed" | "unknown">, result: { message: string; verify?: OpVerify }, undo: unknown = null): Promise<void> {
   await getDb()
     .update(s.assistantOps)
-    .set({ status, result, undo: undo ?? null, doneAt: new Date() })
+    .set({ status, result: sonucaEkle(result), undo: undo ?? null, doneAt: new Date() })
     .where(and(eq(s.assistantOps.id, id), eq(s.assistantOps.status, "running"), isNull(s.assistantOps.planId)));
 }
 
@@ -121,7 +198,7 @@ export async function finishPlan(id: string, status: Extract<OpStatus, "done" | 
 export async function saveVerify(id: string, verify: OpVerify, undo?: unknown): Promise<void> {
   await getDb()
     .update(s.assistantOps)
-    .set({ result: sql`coalesce(${s.assistantOps.result}, '{}'::jsonb) || ${JSON.stringify({ verify })}::jsonb`, ...(undo === undefined ? {} : { undo }) })
+    .set({ result: sonucaEkle({ verify }), ...(undo === undefined ? {} : { undo }) })
     .where(eq(s.assistantOps.id, id));
 }
 
@@ -206,7 +283,7 @@ export async function finishUndo(id: string, status: "undone" | "done" | "unknow
     .set({
       status,
       ...(status === "undone" ? { undoneAt: new Date() } : {}),
-      result: sql`coalesce(${s.assistantOps.result}, '{}'::jsonb) || ${JSON.stringify({ undoMessage: message })}::jsonb`,
+      result: sonucaEkle({ undoMessage: message }),
     })
     .where(and(eq(s.assistantOps.id, id), eq(s.assistantOps.status, "undoing"), isNull(s.assistantOps.planId)));
 }

@@ -44,6 +44,11 @@ export const listeMetin = katalog("kontrol listesi ortak", {
     onceFotografiCekin: "Önce fotoğrafı çekin.",
     fotografBulunamadiYenidenCekin: "Fotoğraf bulunamadı; yeniden çekin.",
     sorunBildirilenMaddeGeri: "Sorun bildirilen madde geri alınamaz; yeni hâlini işaretleyin.",
+    /** Asistanın kartı: yazarken bakılır */
+    listeDegisti: "Kontrol listesi bu arada değişti ya da silindi; kartı yeniden isteyin.",
+    maddeDegisti: "Madde ya da listedeki sırası bu arada değişti; kartı yeniden isteyin.",
+    maddeVar: "Bu bölümde aynı adlı bir madde bu arada eklendi; kartı yeniden isteyin.",
+    yanitDegisti: "Maddenin yanıtı ya da kendisi bu arada değişti; kartı yeniden isteyin.",
     fotografDeposuBuOrtamda: "Fotoğraf deposu bu ortamda kurulu değil.",
     // actions/checklists.ts
     notCokUzunEn: "Not çok uzun (en çok 300 karakter)",
@@ -110,6 +115,10 @@ export const listeMetin = katalog("kontrol listesi ortak", {
     onceFotografiCekin: "Take the photo first.",
     fotografBulunamadiYenidenCekin: "The photo wasn’t found; take it again.",
     sorunBildirilenMaddeGeri: "An item with a reported issue can’t be undone; mark its new state.",
+    listeDegisti: "The checklist changed or was deleted in the meantime; ask for the card again.",
+    maddeDegisti: "The item or its place changed in the meantime; ask for the card again.",
+    maddeVar: "An item with the same name was added to this section in the meantime; ask for the card again.",
+    yanitDegisti: "The item or its answer changed in the meantime; ask for the card again.",
     fotografDeposuBuOrtamda: "Photo storage isn’t set up in this environment.",
     notCokUzunEn: "The note is too long (at most 300 characters)",
     sayiyiYazin: "Enter the number",

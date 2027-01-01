@@ -16,6 +16,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import type Anthropic from "@anthropic-ai/sdk";
+
 import { ESKI_URUN_ADI } from "@/lib/asilpos/eski-adlar";
 import { imageSize } from "@/lib/photo-rules";
 import { guessLinkFactor, packEvidence, suggestIngredient } from "@/lib/product-match";
@@ -129,7 +131,7 @@ interface Recorded {
 }
 
 /** Türe ve görsele göre kayıtlı yanıt (fotoğraflar) */
-export function replayAnswer(feature: Exclude<AiFeature, "fatura" | "vardiya" | "eslestirme" | "asistan" | "tarama" | "kalem">, size: { width: number; height: number } | null): Recorded {
+export function replayAnswer(feature: Exclude<AiFeature, "fatura" | "vardiya" | "eslestirme" | "asistan" | "asistan_ses" | "tarama" | "kalem">, size: { width: number; height: number } | null): Recorded {
   const image = size ? IMAGES[`${size.width}x${size.height}`] : undefined;
   const key = image ? `${feature}:${image}` : feature;
   const usage = { input_tokens: 4000, output_tokens: 300, iterations: [{ type: "message", model: null, input_tokens: 4000, output_tokens: 300 }] };
@@ -254,7 +256,7 @@ export function replayLineAnswer(system: string, task: string, model: string): R
 }
 
 /** Kayıtlı yanıtı gerçek bir çağrı gibi (kısa bir beklemeyle) döndüren istemci (asistanınki akışlı: replayAssistantClient) */
-export function replayClient(feature: Exclude<AiFeature, "asistan">): AiClient {
+export function replayClient(feature: Exclude<AiFeature, "asistan" | "asistan_ses">): AiClient {
   return {
     beta: {
       messages: {
@@ -318,7 +320,7 @@ const ASSISTANT_ROUTES: [RegExp, string, (today: string, question: string) => Re
 ];
 
 const textOf = (content: AssistantParams["messages"][number]["content"]) =>
-  typeof content === "string" ? content : content.map((b) => (b.type === "text" ? b.text : "")).join("\n");
+  typeof content === "string" ? content : (content ?? []).map((b) => (b.type === "text" ? b.text : "")).join("\n");
 
 /** Aracın sonucundan ilk rakamlar ve sözler ("toplam.tutar: 1250"): yanıt ekrandakiyle gözle karşılaştırılsın. Listeden ilk iki satır */
 export function replayFigures(v: unknown, max = 24): string[] {
@@ -341,7 +343,8 @@ export function replayFigures(v: unknown, max = 24): string[] {
 export function replayAssistantMessage(params: AssistantParams) {
   const usage = { input_tokens: 3200, output_tokens: 120, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
   const last = params.messages[params.messages.length - 1];
-  const results = last && Array.isArray(last.content) ? last.content.filter((b) => b.type === "tool_result") : [];
+  const icerik: readonly Anthropic.Beta.Messages.BetaContentBlockParam[] = Array.isArray(last?.content) ? last.content : [];
+  const results = icerik.filter((b) => b.type === "tool_result");
   if (results.length || params.tool_choice?.type === "none") {
     const lines = results.map((r) => {
       const raw = typeof r.content === "string" ? r.content : "";

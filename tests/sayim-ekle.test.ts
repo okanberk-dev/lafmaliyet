@@ -258,7 +258,7 @@ test("listeye girdiği ay: sonradan eklenen kalem önceki aylarda, o ay sayılma
   }
   // Sütun modele taşınır; motor yalnız sayım listesinde süzer
   assert.match(read("src/server/data/dataset.ts"), /countFrom: i\.countFrom,/);
-  assert.match(read("src/lib/calc/engine/model.ts"), /countable\.filter\(\(i\) => !i\.countFrom \|\| i\.countFrom <= month \|\| counts\.has\(i\.id\)\)/);
+  assert.match(read("src/lib/calc/engine/model-stok.ts"), /countable\.filter\(\(i\) => !i\.countFrom \|\| i\.countFrom <= month \|\| counts\.has\(i\.id\)\)/);
 });
 
 test("fiyatı girilmemiş malzeme kullanan ürün: 'maliyeti eksik' uyarısı; yalnız ondan oluşan reçete 'reçetesi boş' sayılmaz", () => {
@@ -742,7 +742,7 @@ test("personel kalem ekler (bu ay ve geçen ay); paket fiyatını yalnız yazar,
 
 test("zil: fiyatı girilmemiş hammaddeler yalnız yöneticide, hata zili düşürmez", () => {
   const src = read("src/server/actions/notifications.ts");
-  const staffReturn = src.indexOf('if (user.role !== "admin") return [...failedBellRows(failed, user.role, todayTR()), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...azKalan, ...ops];');
+  const staffReturn = src.indexOf('if (user.role !== "admin") return [...(await dusenler()), ...devices, ...cash, ...kontrol, ...mine, ...recipes, ...magaza, ...azKalan, ...ops];');
   // Hammadde kataloğu işletme genelinin: şubelerle sınırlı yöneticide yalnız bütün Türk lirası şubeleri onunsa
   const call = src.indexOf('safe("fiyatsiz", isletme ? unpricedNotifications() : yok)');
   assert.ok(staffReturn > 0 && call > staffReturn, "personel dalından sonra, yöneticinin Promise.all'ında");

@@ -195,6 +195,7 @@ Proje → **Settings → Environment Variables**. Önizlemeler canlının verita
 | `ADMIN_NAME` | Görünecek ad (ör. Okan) |
 | `CRON_SECRET` | Günlük işlerin anahtarı (Paraşüt eşitlemesi + sabah e-postası): `openssl rand -hex 32`. Yoksa iki iş de çalışmaz; Paraşüt ekranı "CRON_SECRET eksik", zil ve Genel bakış "Günlük işler kapalı" der. Aynı değer GitHub deposuna da **Actions sırrı** olarak girilir (Settings › Secrets and variables › Actions › `CRON_SECRET`): saatlik kontrol listesi hatırlatmalarını o tetikler ([KONTROL-LISTELERI.md](KONTROL-LISTELERI.md) § 6) |
 | `RESEND_API_KEY` | (isteğe bağlı) E-posta gönderimi: sabah e-postası, davet ve parola sıfırlama. Nasıl açılır: aşağıda **E-posta gönderimini açmak**; ayrıntı [BILDIRIMLER.md](BILDIRIMLER.md) |
+| `KESINTI_EPOSTA` | (isteğe bağlı, yalnız Production) Panel veritabanına ulaşamayınca haber verilecek tek e-posta adresi; boşsa haber gitmez ([BILDIRIMLER.md](BILDIRIMLER.md) › Veritabanı kapanınca haber) |
 | `EMAIL_FROM` | (isteğe bağlı) Gönderen, ör. `L'Affogato Panel <bildirim@laffogato.net>`; panelden de değiştirilir |
 | `APP_URL` | (isteğe bağlı) E-posta ve davet bağlantılarındaki adres; yoksa `https://ladmin.laffogato.net` |
 | `KARAOKE_SYNC_SECRET` | (isteğe bağlı) laffogato.net ile karaoke **ve menü** bağlantısı: `openssl rand -base64 48`; **sitedeki değerle aynı** olmalı. Yoksa bağlantı kapalı: hızlı sayaç çalışır, ürünler yalnız panelde. Ayrıntı [KARAOKE.md](KARAOKE.md), [SITE-MENU.md](SITE-MENU.md) (bağlı ürünün fiyatı ve Satışta / Tükendi durumu iki yerde aynı) |
@@ -1008,6 +1009,12 @@ yayındayken de alerjen bilgisi için oraya bağlantı verir. Sitenin adresi `LA
     sürüme bağlayınca ya da bırakınca override satırları, unzipper'ın `serverExternalPackages` girdisi ve test birlikte
     silinir.
 
+- **Bağımlılık açıkları (1 Ocak 2027): `npm audit` yine 0 açık.** 21 Aralık'tan sonra yayımlanan 14 uyarı kapandı. `glob`
+  override'ı `15.0.14` oldu (en küçük yamalı sürüm; Node 18'i bıraktı, `sync` aynı). Yalnız kilit dosyasında yükselenler:
+  `ws` 8.23.4 (dördü yüksek: bozuk çerçeveyle belleği ya da işlemciyi tüketme; panelde yalnız ElevenLabs kütüphanesinin
+  dışarıya açtığı ses bağlantısı kullanır, dışarıdan bağlantı kabul eden bir `ws` sunucusu yok), `minimatch`,
+  `@isaacs/nonrecursive-glob-match` ve geliştirme aracı `js-yaml`. Denetim aynı dosyada: `tests/bagimlilik-guvenlik.test.ts`.
+
   Yeni bir açık bilerek bırakılırsa gerekçesiyle buraya yazılır.
 - Veri yedeği: Neon'un otomatik nokta-zaman geri yüklemesi (point-in-time restore) küçük planlarda yalnız birkaç saat
   ya da gün geriye gider. Uzun süreli yedek: **Ayarlar › Yedek › Yedeği indir** (parolayla) paneldeki bütün veriyi tek
@@ -1136,6 +1143,7 @@ taşınırken yenisi üretilir (anahtar döndürme: `_ONCEKI` desteği olanlarda
 | `PARASUT_CLIENT_ID`, `PARASUT_CLIENT_SECRET`, `PARASUT_COMPANY_ID` | Paraşüt (panelden de girilebilir; `src/lib/parasut/settings.ts`) | Var (Production) | — |
 | `PARASUT_AUTHORIZE_URL`, `PARASUT_TOKEN_URL`, `PARASUT_ISSUER`, `PARASUT_BASE_URL`, `PARASUT_SCOPE` | Paraşüt'ün adresleri (`src/server/parasut/config.ts`) | İlk ikisi var, ötekiler varsayılan | Açık adres, gizli değil |
 | `RESEND_API_KEY`, `EMAIL_FROM` | E-posta (`src/server/notify/resend.ts`) | **Küçük harfle `resend_api_key`** var (kod ikisini de okur); `EMAIL_FROM` yok | Taşırken büyük harfli adla girilmesi önerilir |
+| `KESINTI_EPOSTA` | Veritabanı kapanınca haberin adresi (`src/server/notify/kesinti-haberi.ts`) | Yalnız Production'da var | Taşırken yeni ortama da girilir |
 | `CASH_REPORT_RECIPIENTS` | Kasa raporu alıcıları (panelde kayıt yoksa) | Var | — |
 | `ANTHROPIC_API_KEY` | Fotoğraftan okuma, asistan, içgörü özeti | Var (Production) | — |
 | `ELEVENLABS_API_KEY`, `ELEVENLABS_PANEL_AGENT_ID`, `ELEVENLABS_WEBHOOK_SECRET` | Sesli asistan (`src/server/asistan-ses/*`) | Var (Production, Development) | — |
@@ -1145,9 +1153,9 @@ taşınırken yenisi üretilir (anahtar döndürme: `_ONCEKI` desteği olanlarda
 
 **Davranış anahtarları (hepsi isteğe bağlı, yoksa varsayılan):** `DB_QUOTA_MB`, `MCP_DISABLED`, `MCP_ALLOW_LOCALHOST`,
 `CSP_ENFORCE`, `ERROR_LOG_DISABLED`, `ASISTAN_KAPALI`, `MIGRATE_ON_PREVIEW`, `ALLOW_BRANCH_PRODUCTION`, `SEED_ON_EMPTY`,
-`PHOTO_DIR`, `BACKUP_DIR` (§ 4'teki tablo). Yalnız geliştirme ve betik: `AI_REPLAY`, `ASISTAN_SES_KOKU`,
-`ELEVENLABS_ARAC_GIZLI_KIMLIGI`, `TEST_DATABASE_URL`, `PERSONEL_COOKIE`, `BASE_URL`, `CI_YEREL_SERVER_URL`. Barındırmanın
-kendi verdiği: `VERCEL`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF`, `NODE_ENV` (§ 9.3).
+`PHOTO_DIR`, `BACKUP_DIR` (§ 4'teki tablo), `ASISTAN_SES_KOKU` (sesli asistanın araçlarının gideceği panel adresi; yoksa
+`APP_URL`, o da yoksa `VERCEL_PROJECT_PRODUCTION_URL`). Yalnız geliştirme ve betik: `AI_REPLAY`, `ELEVENLABS_ARAC_GIZLI_KIMLIGI`, `TEST_DATABASE_URL`, `PERSONEL_COOKIE`,
+`BASE_URL`, `CI_YEREL_SERVER_URL`. Barındırmanın kendi verdiği: `VERCEL`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF`, `VERCEL_PROJECT_PRODUCTION_URL`, `NODE_ENV` (§ 9.3).
 
 Kullanılmayan, Vercel'de durabilir: eski `MODPOS_*` (§ 4) ve Neon entegrasyonunun öteki `DATABASE_*` adları
 (`DATABASE_PGHOST` vb.; kod onlardan yalnız `DATABASE_URL` ve `DATABASE_URL_UNPOOLED`'ı okur). Kasa ayarı olan `TRENDYOL_*` ve

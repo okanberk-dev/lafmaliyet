@@ -404,6 +404,15 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     uygula: (id) => sql`update assistant_ops set branch = null, undo = null where branch = ${id}`,
   },
   subeSil("assistant_standing", "asistana bu şube için verilmiş kalıcı izinler (yaptığı işlerin kaydı geçmişte kalır)", "branch"),
+  {
+    tablo: "asistan_oturumlari",
+    sutun: "sube",
+    hedef: "branches",
+    islem: "bosalt",
+    neden: "sesli görüşme kişinindir: satırı, dökümü ve harcaması 90 gün kalır, ekran şubesi boşalır (şubesiz görüşmeyle sesle iş yapılmaz: aynı kimlikle açılan yeni şubeye geçmez)",
+    say: (id) => sql`select count(*)::int as n from asistan_oturumlari where sube = ${id}`,
+    uygula: (id) => sql`update asistan_oturumlari set sube = null where sube = ${id}`,
+  },
   veritabaniBosaltir("activity_log", "branch_id", "branches", "işlem geçmişi kalır, şubesi boşalır (ON DELETE SET NULL)", (id) => sql`select count(*)::int as n from activity_log where branch_id = ${id}`),
   {
     ...veritabaniBosaltir("notification_log", "branch_id", "branches", "gönderim günlüğü kalır, şubesi boşalır (ON DELETE SET NULL); azalan ürün haberinin gitmiş numaraları silinir", (id) => sql`select count(*)::int as n from notification_log where branch_id = ${id} and not ${gitmisAzHaberi(id)}`),

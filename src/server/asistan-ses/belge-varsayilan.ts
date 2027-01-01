@@ -3,7 +3,6 @@ import "server-only";
 import { eq } from "drizzle-orm";
 
 import { kisiyeRet } from "@/lib/assistant/ask";
-import { screenBranch } from "@/lib/assistant/page-context";
 import { BELGE_METINLERI } from "@/lib/asistan-ses/belge";
 import type { Dil } from "@/lib/dil";
 import { planOp } from "@/server/assistant-ops/plan";
@@ -12,7 +11,6 @@ import { getCurrentUser } from "@/server/auth/dal";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { createLimiter } from "@/server/auth/rate-limit";
-import { branchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili } from "@/server/dil";
@@ -20,6 +18,7 @@ import { sameOrigin } from "@/server/same-origin";
 
 import { loadAsistanSesAyari } from "./ayar";
 import { BELGE_SINIRI, type BelgeDeps } from "./belge";
+import { ekranSubesi } from "./ekran-subesi";
 import { kullanici } from "./kisi";
 
 /*
@@ -42,10 +41,7 @@ export const belgeDeps: BelgeDeps = {
   },
   kullanici,
   subeler: () => listBranches(),
-  ekranSubesi: async (raw) => {
-    const cerez = await branchScope();
-    return screenBranch(raw, cerez.branches) ?? cerez.scope;
-  },
+  ekranSubesi,
   fis: async (userId, fotoId, dil) => {
     try {
       // Ana para biriminde: sesli asistanın fişli önizlemesi ve kartı yalnız ana para birimindeki şubede açılır (belge.ts;

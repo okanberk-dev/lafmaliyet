@@ -1,6 +1,7 @@
 import type { ElevenLabs, ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 
-import { PLS_DOSYA_ADI, type TelaffuzIstemcisi } from "./telaffuz";
+import { panelinAjaniMi } from "./kurulum";
+import { PLS_DOSYA_ADI, YabanciAjanHatasi, type TelaffuzIstemcisi } from "./telaffuz";
 
 /*
  * Telaffuz sözlüğünün ElevenLabs istemcisi (src/server/asistan-ses/telaffuz.ts › TelaffuzIstemcisi): ElevenLabs JS SDK'sıyla
@@ -34,6 +35,7 @@ export function telaffuzSdkIstemcisi(el: ElevenLabsClient): TelaffuzIstemcisi {
     async ajaninSozlukleri(agentId) {
       try {
         const a = await el.conversationalAi.agents.get(agentId);
+        if (!panelinAjaniMi(a)) throw new YabanciAjanHatasi();
         const l = a.conversationConfig?.tts?.pronunciationDictionaryLocators ?? [];
         return l.map((x) => ({ pronunciationDictionaryId: x.pronunciationDictionaryId, ...(x.versionId ? { versionId: x.versionId } : {}) }));
       } catch (e) {

@@ -424,7 +424,7 @@ export const KATALOG: Cikti[] = [
   { ad: "sayim-ilerlemesi", firmaGeneli: true, ne: "8. countProgressByBranch (src/server/data/count-progress.ts): şube şube sayım ve açık şubeler", run: (o) => ucKapsam(o, async () => (await import("../../src/server/data/count-progress")).countProgressByBranch(o.ay)) },
   {
     ad: "silme-engelleri",
-    ne: "8. staffDeleteBlockers ve fixedExpenseDeleteBlockers (src/server/actions/costs.ts dataMonths: kapanmış veri ayları), sayfaların verdiği listeyle",
+    ne: "8. staffDeleteBlockers ve fixedExpenseDeleteBlockers (src/server/data/data-months.ts dataMonths: kapanmış veri ayları), sayfaların verdiği listeyle",
     run: (o) =>
       ucKapsam(o, async () => {
         const { staffDeleteBlockers, fixedExpenseDeleteBlockers } = await import("../../src/server/actions/costs");

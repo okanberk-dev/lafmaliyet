@@ -75,6 +75,9 @@ export function optionHits<T>(rows: readonly T[], nameOf: (r: T) => string, deta
   return [];
 }
 
+/** Kaydın sorudaki seçenek metni, iki dilde: kişi düğmesine bastıysa kartı hangi kaydın istediği kesindir */
+export const secenekMetinleri = <T>(rows: readonly T[], r: T, nameOf: (r: T) => string, detail: NameQuestion<T>["detail"]): string[] => DILLER.map((d) => optionTexts(rows, nameOf, detail, d).get(r)!);
+
 /**
  * Adla tek kayıt: önce birebir (büyük / küçük harf, Türkçe harf ve aksan farkı yok), sonra sorunun seçenek metni
  * ("Kira · Tuzla · 15.01.2027"; hangi dilde sorulduysa), sonra adında geçen. Araç çıktısında kısaltılmış ad ("…" ile
@@ -112,6 +115,7 @@ export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) 
 /** "işletme geneli", "genel", "hepsi"; İngilizce seçeneğin sözü ve yakın yazımları */
 // dil-sabit: söz tanıma
 const COMPANY_WIDE = new Set(["isletme geneli", "isletme", "genel", "hepsi", "tumu", "tum subeler", "whole business", "business-wide", "company-wide"]);
+export const isletmeGeneliMi = (raw: string) => COMPANY_WIDE.has(foldName(raw));
 
 /**
  * Kartın şubesi para birimi Türk lirası olmayan şubeyse ve kart tutar taşıyorsa (P6; src/lib/cikti-para.ts) kart açılmaz:

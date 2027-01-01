@@ -8,6 +8,7 @@ import { before, beforeEach, test } from "node:test";
 
 import { KESINTI_ADIMI, KESINTI_KODU, telafiDurumu, telafiZamani } from "../src/lib/gunluk-telafi";
 import { stepTexts, type JobRunLite } from "../src/lib/job-health";
+import { baglantiSinifi } from "../src/server/db/kapali";
 import { birDaha } from "../src/server/jobs/bir-daha";
 
 /** Kapalı veritabanının hatası (Neon'un kotası) ve sıradan sorgu hatası */
@@ -71,6 +72,9 @@ test("telafiyi zaten gelen istekler başlatır, yanıttan sonra; şubelerle sın
   assert.match(oku("canli"), /if \(!kapsamli && claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
   // Kasanın sorusunda imza denetiminden sonra
   assert.match(oku("panel/pos/baglanti"), /if \(!check\.ok[^\n]*return[\s\S]*if \(claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
+  // Veritabanı kapalıyken kasanın sorusu sahibe haberi başlatır (taşınırken değil: salt okunur veritabanının hatası kesinti sınıfında değildir)
+  assert.match(oku("panel/pos/baglanti"), /if \(baglantiSinifi\(e\) !== null\) after\(\(\) => kesintiHaberi\(\)\);\s+return tasiniyorYaniti\(e\) \?\? /);
+  assert.equal(baglantiSinifi(Object.assign(new Error("cannot execute INSERT in a read-only transaction"), { code: "25006" })), null);
   assert.match(oku("cron/kontrol"), /if \(denied\) return denied;[\s\S]*if \(claimGunlukTelafi\(\)\) after\(\(\) => gunlukTelafi\(\)\);/);
 });
 
@@ -84,6 +88,10 @@ let dustu: Record<string, Error[]> = {};
 /** Hiç sonuçlanmayan adımlar (veritabanı yanıt vermiyor) */
 let asili: string[] = [];
 let kayitAcildi = true;
+/** Kaydın açılmasının sürdüğü (ms) */
+let kayitSuresi = 0;
+/** Kayıt açılırken veritabanı katmanından geçen hata */
+let kayitHatasi: (() => Error) | null = null;
 let sonuc: { id: number | null; outcome: { status: string; steps: Record<string, string>; message: string | null } } | null = null;
 let GUNLUK: (r: unknown) => Promise<Response>;
 let PARASUT: (r: unknown) => Promise<Response>;
@@ -118,7 +126,12 @@ before(async () => {
   stub("../src/server/jobs/bir-daha", { ...zaman, birDaha: (is: () => Promise<unknown>, o: Parameters<typeof birDaha>[1]) => birDaha(is, { ...o, ara: 5 }) });
   stub("../src/server/db", { getDb: () => ({}) });
   stub("../src/server/jobs/runs", {
-    startJobRun: async () => (kayitAcildi ? 7 : null),
+    startJobRun: async () => {
+      if (kayitSuresi) await new Promise((r) => setTimeout(r, kayitSuresi));
+      if (kayitAcildi) return 7;
+      if (kayitHatasi) kapaliIsaretle(kayitHatasi());
+      return null;
+    },
     finishJobRun: async (id: number | null, outcome: never) => void (id === null ? null : (sonuc = { id, outcome })),
     recordJobRun: async (_job: string, _at: Date, outcome: never) => void (sonuc = { id: null, outcome }),
     parasutSyncedToday: async () => false,
@@ -132,6 +145,7 @@ before(async () => {
   });
   stub("../src/server/parasut/sync", { syncParasutAccounts: adim("esitleme", { ok: true, summary: "2 fatura" }) });
   stub("../src/server/notify/digest", { runReminderDigest: adim("ozet", { status: "sent", count: 1 }) });
+  stub("../src/server/notify/kesinti-haberi", { kesintiHaberi: adim("kesintiHaberi", "gitti") });
   stub("../src/server/notify/reminder-push", { pushReminderSummaries: adim("hatirlatici", { users: 1, sent: 1, failed: 0 }) });
   stub("../src/server/karaoke/history", { dailyKaraoke: adim("karaoke", { status: "ok" }) });
   stub("../src/server/site-menu/sync", { syncSiteMenu: adim("menu", { status: "ok" }) });
@@ -162,6 +176,7 @@ beforeEach(() => {
   dustu = {};
   asili = [];
   kayitAcildi = true;
+  kayitHatasi = null;
   sonuc = null;
 });
 
@@ -181,6 +196,32 @@ test("sabah işi, olağan gün: her adım bir kez, işaret yok", async () => {
   assert.equal((cagrilar.find((c) => c.ad === "esitleme")!.arg as string), "cron");
   assert.deepEqual([sonuc!.id, sonuc!.outcome.status], [7, "ok"]);
   assert.deepEqual(sonuc!.outcome.steps, { digest: "sent", sync: "ok", reminders: "ok", karaoke: "ok", menu: "ok", sales: "ok", photos: "none" });
+});
+
+test("sabah işi: başlarken veritabanı kapalıysa sahibe haber başlar; başka nedenle açılamayan kayıtta ve olağan günde başlamaz", async () => {
+  kayitAcildi = false;
+  kayitHatasi = kapali;
+  await GUNLUK(iste());
+  assert.equal(sayisi("kesintiHaberi"), 1);
+  const { bekleMs, sonAn } = cagrilar.find((c) => c.ad === "kesintiHaberi")!.arg as { bekleMs: number; sonAn: number };
+  assert.ok(bekleMs > 14_000 && bekleMs + 10_000 <= sonAn - Date.now(), "beklemeden sonra göndermeye süre kalır");
+  // Bağlantıyı alıp yanıt vermeyen veritabanında kaydın açılması uzun sürer: geçen süre beklemeden düşülür
+  cagrilar.length = 0;
+  kayitSuresi = 300;
+  await GUNLUK(iste());
+  const kisa = (cagrilar.find((c) => c.ad === "kesintiHaberi")!.arg as { bekleMs: number }).bekleMs;
+  // Sayaç saatten birkaç milisaniye önce dolabilir: sınır 300 ms'nin az altında
+  assert.ok(kisa <= 14_750, `geçen süre düşülür: ${kisa}`);
+  kayitSuresi = 0;
+  cagrilar.length = 0;
+  await GUNLUK(iste());
+  hepsiBirer();
+  for (const hata of [siradan, null]) {
+    cagrilar.length = 0;
+    kayitHatasi = hata;
+    await GUNLUK(iste());
+    assert.equal(sayisi("kesintiHaberi"), 0);
+  }
 });
 
 test("sabah işi: hesaplar bir kez okunamazsa aynı koşuda yeniden denenir, hiçbir adım atlanmaz", async () => {

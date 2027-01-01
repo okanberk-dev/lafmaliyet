@@ -10,6 +10,9 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { test } from "node:test";
 
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
 import { activityViaLine, activityViaView, assistantStandingVia, isActivityVia, isPanelAssistantVia } from "../src/lib/activity-via";
 import { searchGuides } from "../src/lib/assistant/guides";
 import { izinMesajlari } from "../src/lib/assistant/izin-mesajlari";
@@ -100,34 +103,67 @@ test("listede olmayan her iş ret: para, fiyat, ücret, stok, sayım, silme; sat
   for (const t of ["yok_boyle", 42, null, undefined, "__proto__", "constructor", ["urun_tukendi_yap"]]) assert.equal(ret({ tool: t }), RET.islemYok, String(t));
 });
 
-/** Kararı veren sunucu işlevi ("server-only" sahte) */
-function karar() {
+/** Kararları veren sunucu dosyaları ("server-only" sahte) */
+function kapi() {
   const require = createRequire(import.meta.url);
   const id = require.resolve("server-only");
   require.cache[id] = { id, filename: id, loaded: true, exports: {} } as unknown as NodeJS.Module;
-  return (require("../src/server/assistant-ops/izin-kapisi") as typeof import("../src/server/assistant-ops/izin-kapisi")).sormadanYapilirMi;
+  return {
+    ...(require("../src/server/assistant-ops/izin-kapisi") as typeof import("../src/server/assistant-ops/izin-kapisi")),
+    ...(require("../src/server/kalici-izin-baglami") as typeof import("../src/server/kalici-izin-baglami")),
+  };
 }
 
-test("sormadan yapılır mı: tek işlev, tek tablo; yalnız 'hemen' sınıfı, sınıfı olmayan iş sorulur", () => {
-  const sormadan = karar();
-  assert.deepEqual(OP_NAMES.filter((n) => sormadan(n)).sort(), [...STANDING_TOOLS].sort(), "bugün yalnız izne açık üç iş");
-  assert.deepEqual(Object.keys(SORMA_SINIFI).sort(), [...STANDING_TOOLS].sort(), "öteki işlerin sınıfı yok");
-  // Öteki sınıflar ve sınıfsız iş sorulur
-  for (const sinif of ["ikiKez", "hic", undefined, "HEMEN", true] as unknown as SormaSinifi[]) assert.equal(sormadan("urun_tukendi_yap", { urun_tukendi_yap: sinif }), false, String(sinif));
-  assert.equal(sormadan("urun_tukendi_yap", {}), false);
-  // Tabloya yanlışlıkla "hemen" yazılsa da yüksek riskli ya da kartla geri alınmayan iş sorulur
-  const riskli = OP_NAMES.filter((n) => OP_META[n].risk === "yuksek" || OP_META[n].undo !== "kart");
-  assert.ok(riskli.length > 5);
-  for (const n of riskli) assert.equal(sormadan(n, { [n]: "hemen" }), false, n);
-  for (const n of ["yok_boyle", "", 42, null, undefined, "__proto__", "constructor", ["urun_tukendi_yap"]]) assert.equal(sormadan(n), false, String(n));
+test("kalıcı izinle yapılır mı: ayrı ve tek karar; yalnız üç iş, sohbetin sorusunu değiştirmez", () => {
+  const { kaliciIzinleYapilirMi: izinle, sormadanYapilirMi } = kapi();
+  assert.deepEqual(OP_NAMES.filter((n) => izinle(n)).sort(), [...STANDING_TOOLS].sort());
+  // Vardiya kopyası sohbette iki kez sorulur ve kendiliğinden yapılmaz; izin o sınıfı değiştirmez
+  assert.equal(SORMA_SINIFI.vardiya_hafta_kopyala, "ikiKez");
+  assert.equal(sormadanYapilirMi("vardiya_hafta_kopyala"), false);
+  // Sohbette sorulmadan yapılan öteki işler izne açık değildir
+  const sohbette = OP_NAMES.filter((n) => sormadanYapilirMi(n) && !(STANDING_TOOLS as readonly string[]).includes(n));
+  assert.ok(sohbette.length > 3);
+  for (const n of sohbette) assert.equal(izinle(n), false, n);
+  // Asistanın hiç yapamadığı ya da sınıfı yazılmamış iş listede olsa da geçmez; tabloya ne yazılırsa yazılsın liste genişlemez
+  assert.equal(izinle("urun_tukendi_yap", { urun_tukendi_yap: "hic" }), false);
+  assert.equal(izinle("urun_tukendi_yap", {}), false);
+  for (const sinif of ["hemen", "birKez", "ikiKez"] as SormaSinifi[]) assert.equal(izinle("fatura_odendi", { fatura_odendi: sinif }), false, sinif);
+  for (const n of ["yok_boyle", "", 42, null, undefined, "__proto__", "constructor", ["urun_tukendi_yap"]]) assert.equal(izinle(n), false, String(n));
 });
 
-test("kaynak: kararı izin kapısının ikisi ve sabah işi bu işlevden okur; tabloyu başka dosya okumaz", () => {
-  const kapi = kod("src/server/assistant-ops/izin-kapisi.ts");
-  assert.equal(kapi.match(/sormadanYapilirMi\((row\.)?tool\)/g)?.length, 2, "kart açılırken ve onaylanırken");
-  assert.match(kod("src/server/kalici-izin.ts"), /!sormadanYapilirMi\(row\.tool\)/);
-  const okuyan = walk("src").filter((p) => /\bSORMA_SINIFI\b/.test(kod(p)) && p !== "src/lib/assistant/sorma-sinifi.ts");
-  assert.deepEqual(okuyan, ["src/server/assistant-ops/izin-kapisi.ts"]);
+test("kapı: izinli kart yalnız kendi izninin bağlamında açılır ve onaylanır; bağlam açıkken başka kart geçmez", async () => {
+  const k = kapi();
+  const satir = (o: object = {}) => ({ standingId: 4, userId: 1, tool: "urun_tukendi_yap", ...o });
+  // Olağan istek: izinsiz kart açılır, izinli kart açılamaz; onayda engel yok (bekleyen kartı kişi onaylar)
+  assert.equal(k.izinKartiAcilir("urun_tukendi_yap", undefined), true);
+  assert.equal(k.izinKartiAcilir("urun_tukendi_yap", { id: 4 }), false);
+  assert.equal(k.izinKartiOnaylanir(satir({ standingId: null })), true);
+  await k.kaliciIzinAdina({ userId: 1, standingId: 4 }, async () => {
+    for (const t of STANDING_TOOLS) assert.equal(k.izinKartiAcilir(t, { id: 4 }), true, t);
+    assert.equal(k.izinKartiAcilir("urun_tukendi_yap", undefined), false, "izinsiz kart");
+    assert.equal(k.izinKartiAcilir("urun_tukendi_yap", { id: 5 }), false, "başka izin");
+    for (const t of ["fatura_odendi", "vardiya_hafta_yaz", "hatirlatici_ekle", "sayim_miktari"]) assert.equal(k.izinKartiAcilir(t, { id: 4 }), false, t);
+    assert.equal(k.izinKartiOnaylanir(satir()), true);
+    for (const o of [{ standingId: null }, { standingId: 5 }, { userId: 2 }, { tool: "vardiya_hafta_yaz" }]) assert.equal(k.izinKartiOnaylanir(satir(o)), false, JSON.stringify(o));
+  });
+});
+
+test("bekleyen izinli kart kendiliğinden uygulanmaz: sınıfı en az bir onay, vardiyada iki", () => {
+  const { onaySinifi } = kapi();
+  const kart = (tool: string, sinif: string, o: object = {}) => ({ tool, preview: { card: { sinif, undoable: true } }, ...o });
+  assert.equal(onaySinifi(kart("urun_tukendi_yap", "hemen")), "hemen", "sohbetin kartı");
+  // Kart "hemen" yazılı kalsa da (elle bozulmuş satır) izinli kart sorulur
+  assert.equal(onaySinifi(kart("urun_tukendi_yap", "hemen", { standingId: 4 })), "birKez");
+  assert.equal(onaySinifi(kart("urun_satisa_ac", "birKez", { standingId: 4 })), "birKez");
+  assert.equal(onaySinifi(kart("vardiya_hafta_kopyala", "birKez", { standingId: 4 })), "ikiKez");
+});
+
+test("kaynak: kararı izin kapısının ikisi ve sabah işi aynı işlevden okur; sohbetin 'hemen' kararı izinde kullanılmaz", () => {
+  const src = kod("src/server/assistant-ops/izin-kapisi.ts");
+  assert.equal(src.match(/kaliciIzinleYapilirMi\((row\.)?tool\)/g)?.length, 2, "kart açılırken ve onaylanırken");
+  const kosucu = kod("src/server/kalici-izin.ts");
+  assert.match(kosucu, /!kaliciIzinleYapilirMi\(row\.tool\)/);
+  assert.doesNotMatch(kosucu, /sormadanYapilirMi|SORMA_SINIFI/);
 });
 
 test("taslak: kalıp, şube, gün, kayıt ve para sınırı, en çok 90 gün", () => {
@@ -238,6 +274,11 @@ test("kart: kalıcı iznin kartı 24 saat bekler ve geçmişte öyle anılır; �
   assert.match(yanit.text, /Onayla'ya basmadıkça hiçbir şey değişmez/);
   assert.equal(yanit.cards?.[0].card.izin, 7);
   assert.match(izinMesajlari("Mark a product Sold out", { card: izinli, status: "done" }, "en")[1].text, /Undo/);
+  // Geri al'ın saati ertesi günündür: düğme 24 saati de söyler
+  const { OpCardView } = createRequire(import.meta.url)("../src/components/panel/assistant/op-card") as typeof import("../src/components/panel/assistant/op-card");
+  const ciz = (c: OpCard) => renderToStaticMarkup(createElement(OpCardView, { state: { card: c, status: "done", message: "Yapıldı", undoUntil: new Date(Date.now() + STANDING_CARD_MS - 60_000).toISOString() }, onChange: () => {} }));
+  assert.match(ciz(izinli), /Geri al \(24 saat, son: \d\d[:.]\d\d\)/);
+  assert.match(ciz(card), /Geri al \(son: \d\d[:.]\d\d\)/);
 });
 
 test("sabah işinin adımı: izin çalışmadıysa yazılmaz; süre yetmeyen, yapılamayan ve denetlenemeyen izin görünür", () => {
@@ -316,7 +357,7 @@ test("kural: izin yedeğe girmez (geri yüklenen panel kendiliğinden yazmaz); �
   assert.ok((TABLE_RULES.assistant_standing as { skip?: string } | undefined)?.skip);
   assert.ok(DISA_AKTARMA_TABLOLARI.some((t) => t.tablo === "assistant_standing"));
   assert.match(kod("src/server/sube-kalici-silme.ts"), /subeSil\("assistant_standing", "[^"]+", "branch"\)/);
-  const goc = read("drizzle/0169_asistan_kalici_izin.sql");
+  const goc = read("drizzle/0170_asistan_kalici_izin.sql");
   for (const cumle of goc.split("--> statement-breakpoint")) assert.match(cumle.trim(), /^(CREATE (TABLE|INDEX) |ALTER TABLE "\w+" ADD )/, "yalnız ekleme");
   assert.match(goc, new RegExp(`in \\('${STANDING_TOOLS.join("', ?'")}'\\)`), "tablodaki liste koddakiyle aynı");
 });

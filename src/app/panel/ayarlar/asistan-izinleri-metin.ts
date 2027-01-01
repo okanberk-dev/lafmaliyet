@@ -7,7 +7,7 @@ export const izinKartMetin = katalog("asistanın kalıcı izinleri", {
   tr: {
     baslik: "Kalıcı izinler",
     aciklama: (gun: number) =>
-      `Panel asistanı her işi onayınızla yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok ${gun} gün geçerlidir.`,
+      `Panel asistanı bir işi ancak siz isteyince yapar. Burada izin verirseniz seçtiğiniz işi seçtiğiniz günlerin sabahında size sormadan, sizin adınıza yapar. Sınırı aşan iş yazılmaz, onayınızı bekler. Yapılan işi 24 saat içinde geri alabilirsiniz. İzin en çok ${gun} gün geçerlidir.`,
     yok: "Açık izin yok. Asistan kendiliğinden hiçbir şey yazmaz.",
     okunamadi: "Kalıcı izinler şu an okunamadı. Sayfayı biraz sonra yenileyin.",
     asistanKapali: "Panel asistanı kapalı: açık izinler çalışmaz, yeni izin verilemez.",
@@ -62,7 +62,7 @@ export const izinKartMetin = katalog("asistanın kalıcı izinleri", {
   en: {
     baslik: "Standing permissions",
     aciklama: (gun) =>
-      `The panel assistant asks for your approval for every job. If you give a permission here, it does the job you choose on the mornings you choose, in your name and without asking. A job over the limit isn’t written; it waits for your approval. You can undo a job within 24 hours. A permission lasts at most ${cogul(gun, "day", "days")}.`,
+      `The panel assistant does a job only when you ask for it. If you give a permission here, it does the job you choose on the mornings you choose, in your name and without asking. A job over the limit isn’t written; it waits for your approval. You can undo a job within 24 hours. A permission lasts at most ${cogul(gun, "day", "days")}.`,
     yok: "No open permissions. The assistant writes nothing by itself.",
     okunamadi: "The standing permissions couldn’t be read. Refresh the page in a little while.",
     asistanKapali: "The panel assistant is off: open permissions don’t run and new ones can’t be given.",

@@ -12,7 +12,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { PageSkeleton } from "@/components/ui/misc";
 import { costBranchFormDefault, silinenAdi, tillBranches, toplamaSubeleri, yabanciKasalar, tumuMu } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
-import { fixedReminderDrifts, reminderDriftText } from "@/lib/cash-plan";
+import { ayniOdeme, fixedReminderDrifts, reminderDriftText } from "@/lib/cash-plan";
 import { branchesClosed, emailKey, foreignBranchNote } from "@/lib/notify-recipients";
 import { liveRecentPaid } from "@/lib/recent-paid";
 import { fixedReminderAt } from "@/lib/reminders";
@@ -155,7 +155,7 @@ async function RemindersContent() {
     const own = versions.filter((v) => v.fixedExpenseId === f.id).map((v) => ({ fromMonth: v.fromMonth, period: v.period, amount: v.amount }));
     // "Tümü"de birden çok kasa açıkken kalemin şubesi adıyla ("Marina", "İşletme geneli"); hatırlatıcı kalemin şubesini alır
     const branchName = tumuMu(scope.scope) && tillBranches(allBranches).length > 1 ? (f.branchId ? (allBranches.find((b) => b.id === f.branchId)?.name ?? f.branchId) : m.isletmeGeneli) : null;
-    return { id: f.id, name: f.name, amount: f.amount, basePeriod: f.period, period: fixedReminderAt(f, own, firstMonth).period, section: f.section, vatRate: f.vatRate, withholdingRate: f.withholdingRate, versions: own, endMonth: f.endMonth, branchName };
+    return { listede: reminders.some((r) => ayniOdeme({ ad: r.title, branchId: r.branchId }, { ad: f.name, branchId: f.branchId })), id: f.id, name: f.name, amount: f.amount, basePeriod: f.period, period: fixedReminderAt(f, own, firstMonth).period, section: f.section, vatRate: f.vatRate, withholdingRate: f.withholdingRate, versions: own, endMonth: f.endMonth, branchName };
   });
 
   return (

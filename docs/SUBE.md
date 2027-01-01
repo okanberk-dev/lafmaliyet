@@ -248,6 +248,9 @@ hatırladığı anahtar bağlantının kendisidir (yol + sorgu), seçilen şube 
 (arada seçiciden Tümü seçilmiş olsa bile) ve adreste kalmış eski bir `?sube=` seçiciden sonradan yapılan seçimi geri
 almaz. Şubesi kilitli personelde `?sube=` benimsenmez (seçim zaten kişinin şubesinde).
 
+Yazılı asistan da aynı seçimi yapabilir ("Marina'yı göster"): aynı eylem, aynı form koruması, Geri al önceki görünüm
+([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.9).
+
 **Şubelerle sınırlı yönetici** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): seçicide yalnız kendi şubeleri vardır;
 "Tümü" onların toplamıdır (altında "Şubelerinizin toplamı"). Tek şubelide seçici yoktur, müdür gibi şubesine kilitlidir.
 Çerezdeki ya da `?sube=`'deki başka şube kabul edilmez; dışa aktarım ve muhasebe paketi de şube verilmese kendi şubelerinde
@@ -349,7 +352,7 @@ Her (tablo, sütun) `src/server/sube-kalici-silme.ts`'te bir kez sınıflanır:
 | Sınıf | Neler |
 |---|---|
 | Silinir | Şubenin kendi verisi: kasa raporları ve düzeltmeleri, kasadan çıkanlar, sayımlar, harcamalar, sabit giderler, yatırımlar, personel kartları ve avansları, vardiyalar, hatırlatıcılar, özel günler, kontrol listeleri, ay satırları ve satış listeleri, kasa ve eski kasa günleri, stok girişleri ve sayımları, perakende kataloğu ve stok belgeleri, şube ayarları ve sürümleri, kurulum bağlantıları, platform anahtarları, menünün şube bağları, şube seçiliyken istenen fiyat önerileri, şubenin Paraşüt hesabının eşitleme günlüğü, asistanın onay bekleyen işlemleri, gönderim günlüğünde azalan ürün haberinin şubeye ait numaraları; **durum kayıtları** (sonraki bölüm) |
-| Boşaltılır | Şubenin kayıtlarına (AsilPOS gün sonunun rapor bekleyen fotoğrafları dahil) bağlı, başka bağı kalmayan fotoğraflar (bırakılır, 7 gün sonra dosyasıyla silinir); personel hesabının şubesi (hesap silinmez: şubesiz ve pasif olur, oturumu düşer); yöneticinin şubesi (hesap açık kalır, oturumu sürer); asistanın yaptığı işlerin şubesi ve geri alma kopyası (iş geçmişte kalır, geri alınamaz); tedarikçinin varsayılan şubesi; bildirim alıcısının şube listesi (liste boşalırsa alıcı pasif olur, çünkü boş liste "bütün şubeler" demek); işlem geçmişi ve gönderim günlüğünün şubesi (veritabanı boşaltır) |
+| Boşaltılır | Şubenin kayıtlarına (AsilPOS gün sonunun rapor bekleyen fotoğrafları dahil) bağlı, başka bağı kalmayan fotoğraflar (bırakılır, 7 gün sonra dosyasıyla silinir); personel hesabının şubesi (hesap silinmez: şubesiz ve pasif olur, oturumu düşer); yöneticinin şubesi (hesap açık kalır, oturumu sürer); asistanın yaptığı işlerin şubesi ve geri alma kopyası (iş geçmişte kalır, geri alınamaz); sesli görüşmenin ekran şubesi (görüşme, dökümü ve harcaması kalır; şubesi boş görüşmeyle sesle iş yapılmaz); tedarikçinin varsayılan şubesi; bildirim alıcısının şube listesi (liste boşalırsa alıcı pasif olur, çünkü boş liste "bütün şubeler" demek); işlem geçmişi ve gönderim günlüğünün şubesi (veritabanı boşaltır) |
 | Engel (silme durur, ne yapılacağı yazılı) | Kapanmış ayda para kaydı (şube Silinenler'deyken kapanan ay da: ay açılmadan kalıcı silinmez); şubenin ya da Paraşüt hesabının faturaları; Tedarikçiler'deki borca bağlı harcama; şubenin kasasından ödenen tedarikçi kaydı (Cari); şubeler arası transfer (iptal edilmişi değil); başka şubenin bu şubenin şablonuyla açtığı kontrol listesi; başka şubenin bu şubenin ayarına bağı; müdür hesabı; başka şubenin ya da işletme genelinin bu şubenin kasadan çıkanına bağlı harcaması; başka şubenin stok belgesinde ya da içe aktarmasında bu şubenin kataloğu; **sürekli stok defteri** |
 
 Engeli kaldırmak için şube geri alınır, kayıt düzeltilir (faturanın şubesi değiştirilir, ödeme ayrılır …), şube yeniden
@@ -386,7 +389,9 @@ yazılmış hücreler, Paraşüt hesabının ürün eşlemeleri ve personel iste
 liste `src/lib/sube-disa-aktarma.ts`'te, kapsamı `tests/sube-silinenler-db.test.ts` veritabanına karşı denetler. **Sırlar
 dosyaya girmez:** kasa anahtarı (şube ayarının şifreli alanları), platform anahtarları, kurulum kodunun özeti, parola özeti,
 iki adımlı doğrulamanın sırrı ve kurtarma kodları (bu sütunlar veritabanından hiç okunmaz); `durum`dan Paraşüt ayarı, oturumu ve
-ilk personelin PIN'leri (yedeğe girmeyen kayıtlar); fatura belgesinin dosyası yerine
+ilk personelin PIN'leri (yedeğe girmeyen kayıtlar). **Kişisel hatırlatıcı** şubenin değil kişinindir: müdürün asistanla kurduğu ya da
+değiştirdiği hatırlatıcının işlem kaydı (`assistant_ops`, `hatirlaticim_*`) ve onu taşıyan çok adımlı planın kendi satırı
+dosyaya girmez, planın öteki adımları girer. Fatura belgesinin dosyası yerine
 boyutu girer (`data_boyut`). Dosya akışla yazılır (tablo tablo, sayfalı okuma; bellekte toplanmaz) ve bütünü tek bir salt okur
 işlemin anlık görüntüsünden gelir (REPEATABLE READ): indirme sürerken gün gönderen kasa satır kaydırmaz. `tamam` en sondadır:
 yarıda kesilen dosya geçerli JSON değildir. Biten indirme işlem geçmişine yazılır ("Şube kayıtları indirildi"). Sunucu indirmeyi
@@ -586,7 +591,7 @@ Süzülmeyen: **bütünlük denetimleri**. "Bu ürünün satışı var mı, sili
 Eski kasa döneminden mi" sorusu da işletme genelidir. Ortak veriler (menü, reçete, hammadde, tedarikçi) hiç süzülmez.
 
 Bu kural **ekranlar kadar sunucu eylemleri için de** geçerli ve asıl yeri orası: arayüzün listeyi süzmesi engel
-sayılmaz, çünkü yetki ve bütünlük sunucuda denetlenir. `costs.ts` › `dataMonths` bu yüzden
+sayılmaz, çünkü yetki ve bütünlük sunucuda denetlenir. `data-months.ts` › `dataMonths` bu yüzden
 `withBranchScope(ALL_BRANCHES, …)` içinde okur: çıktısı personelin ve sabit giderin silme / değiştirme engeline
 gider (`staffUsedMonths`). Süzülü kaldığı sürece Marina seçiliyken Tuzla'da maaş hesabına girmiş kişi
 silinebiliyordu; `tests/sube-silme-engeli-db.test.ts` bunu gerçek veritabanında, `tests/subeler.test.ts` ise her
@@ -1597,7 +1602,7 @@ hedefi). Parça 1–5'in `bekliyor` türü (sonraki parçanın kapatacağı okum
 |---|---|
 | `yalniz-firma` | `eposta.firma` (sabah ve haftalık e-postası, önizlemenin okuması, komisyon kutusu), `muhasebe.paket-eposta` (aylık paket e-postası), `nakit.bakiye` (açılış bakiyesi), `vergi.firma` (sade Vergi ekranının verisi: vergi şubeye bölünmez), `asistan.ayar-etkisi` (asistanın ay bazlı ayar kartının net kâr etkisi: ayar işletme geneli, Tümü'yle); eski Vergi bölümünün `vergi.beyan`'ı bölümle 27 Kasım 2026'da kalktı |
 | `alan` | `alan.odemeler`, `alan.nakit`, `alan.tutarlilik`, `alan.tedarikciler`, `alan.stok_degeri`, `alan.komisyon`, `alan.karsilastirma`: her `areaScope` çağrısı. İşletme geneli giderler okumayı değiştirmez (veri kümesinin bayrağı `sharedCostsHidden`), kaydı yok; `alan.mutabakat` Mutabakat bölümüyle 28 Kasım 2026'da kalktı |
-| `butunluk` | `costs.dataMonths` (silme engeli), `icgoru.kisi-adlari` (içgörülerde kişinin adını taşıyan harcama kategorisini eleme; adlar gösterilmez) |
+| `butunluk` | `costs.dataMonths` (silme engeli), `icgoru.kisi-adlari` (içgörülerde kişinin adını taşıyan harcama kategorisini eleme, asistanın kartında ve okumalarında kişiye bağlı hatırlatıcıyı tanıma; adlar gösterilmez), `hatirlatici.gideri` (hatırlatıcının sabit giderini aynı adlı bütün kayıtlardan bulma) |
 | `ortak-veri` | `dataset.companyMonths` (işletmenin günü), `komisyon.oran` (komisyon oranı ve hakediş) |
 | `yazim` | `asistan.isletme-geneli` (asistanın işletme geneli yazımı) |
 

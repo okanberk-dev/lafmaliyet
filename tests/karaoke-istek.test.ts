@@ -23,6 +23,7 @@ import {
   sessionName,
   sessionWhen,
   staffKaraokeResult,
+  startedLogDetail,
 } from "../src/lib/karaoke/timer-requests";
 import { WITHDRAW_LOG } from "../src/lib/staff-requests";
 
@@ -70,18 +71,20 @@ test("geri aç: iptal edilmiş, iade edilen, ödemesi düşen ve süresi dolmuş
 });
 
 test("işlem geçmişi metinleri: oturum, planlanan bitiş ve ne olduğu; geri açta kim bitirmişti", () => {
-  const row = { customerName: "Selin", source: "site" as const, startsAt: START, endsAt: new Date(at(120)), extraMinutes: 0 };
-  assert.equal(endedLogDetail(row, new Date(at(30))), "Selin · 24 Eki 21:00–23:00 · bitirildi 21:30 (1 saat 30 dk erken)");
-  assert.equal(endedLogDetail({ ...row, extraMinutes: 15 }, new Date(at(130))), "Selin · 24 Eki 21:00–23:15 · bitirildi 23:10 (5 dk erken)");
-  assert.equal(endedLogDetail(row, new Date(at(127))), "Selin · 24 Eki 21:00–23:00 · süre dolunca haber verildi 23:07");
-  assert.equal(endedLogDetail(row, new Date(at(-10))), "Selin · 24 Eki 21:00–23:00 · başlamadan bitirildi 20:50");
+  const row = { id: 42, customerName: "Selin", source: "site" as const, startsAt: START, endsAt: new Date(at(120)), extraMinutes: 0 };
+  assert.equal(endedLogDetail(row, new Date(at(30))), "Oturum #42 · 24 Eki 21:00–23:00 · bitirildi 21:30 (1 saat 30 dk erken)");
+  assert.equal(endedLogDetail({ ...row, extraMinutes: 15 }, new Date(at(130))), "Oturum #42 · 24 Eki 21:00–23:15 · bitirildi 23:10 (5 dk erken)");
+  assert.equal(endedLogDetail(row, new Date(at(127))), "Oturum #42 · 24 Eki 21:00–23:00 · süre dolunca haber verildi 23:07");
+  assert.equal(endedLogDetail(row, new Date(at(-10))), "Oturum #42 · 24 Eki 21:00–23:00 · başlamadan bitirildi 20:50");
   // Adsız sayaç ve rezervasyon
-  assert.equal(endedLogDetail({ ...row, customerName: null, source: "panel" }, new Date(at(30))).split(" · ")[0], "Rezervasyonsuz oturum");
+  assert.equal(sessionName({ customerName: null, source: "panel" }), "Rezervasyonsuz oturum");
   assert.equal(sessionName({ customerName: null, source: "site" }), "İsimsiz rezervasyon");
-  assert.equal(reopenLogDetail({ ...row, endedAt: new Date(at(30)), endedBy: "Ayşe" }), "Selin · 24 Eki 21:00–23:00 · Ayşe bitirmişti (21:30)");
-  assert.equal(reopenLogDetail({ ...row, endedAt: null, endedBy: null }), "Selin · 24 Eki 21:00–23:00 · bitirilmemişti");
-  assert.equal(deletedLogDetail({ ...row, source: "panel", createdBy: "Ayşe" }), "Selin · 24 Eki 21:00–23:00 · Ayşe açmıştı");
-  assert.equal(deletedLogDetail({ ...row, source: "panel", createdBy: null }), "Selin · 24 Eki 21:00–23:00");
+  assert.equal(reopenLogDetail({ ...row, endedAt: new Date(at(30)), endedBy: "Ayşe" }), "Oturum #42 · 24 Eki 21:00–23:00 · Ayşe bitirmişti (21:30)");
+  assert.equal(reopenLogDetail({ ...row, endedAt: null, endedBy: null }), "Oturum #42 · 24 Eki 21:00–23:00 · bitirilmemişti");
+  assert.equal(deletedLogDetail({ ...row, createdBy: "Ayşe" }), "Oturum #42 · 24 Eki 21:00–23:00 · Ayşe açmıştı");
+  assert.equal(deletedLogDetail({ ...row, createdBy: null }), "Oturum #42 · 24 Eki 21:00–23:00");
+  assert.equal(startedLogDetail(row, false), "Oturum #42 · 24 Eki 21:00–23:00 · 2 saat");
+  assert.equal(startedLogDetail(row, true), "Oturum #42 · 24 Eki 21:00–23:00 · 2 saat · sitedeki rezervasyonla çakışmasına rağmen");
   // Geri çekmenin izi kardeşleriyle aynı kalıpta ("… silme isteği kapandı"; inceleme K3)
   assert.equal(WITHDRAW_LOG["karaoke-sil"], "Karaoke sayacı silme isteği geri çekildi");
   // Gece yarısını geçen oturum Türkiye günüyle
@@ -149,7 +152,7 @@ test("eylemler: her dışa açık işlev önce oturumu, karar yöneticiyi denetl
   const request = src.slice(src.indexOf("export async function requestKaraokeTimerDelete"));
   assert.match(request, /if \(me\.role === "admin"\) throw new UserError\("Yönetici doğrudan siler; istek gerekmez"\);/);
   // Bitirme, geri açma ve silme çekirdekten (işlem geçmişi aynı işlemde)
-  for (const call of ["endKaraokeCore(getDb(), me, sid)", "reopenKaraokeCore(getDb(), me, sid)", "markNoShowCore(getDb(), me, sid)", "undoNoShowCore(getDb(), me, sid, new Date(), force)", "removeKaraokeTimerCore(getDb(), me, sid)", "proposeKaraokeDelete(getDb(), me, data)", "reviewKaraokeDeleteCore(getDb(), me, data)"])
+  for (const call of ["endKaraokeCore(getDb(), me, sid, new Date(), zGorulen.parse(gorulen))", "reopenKaraokeCore(getDb(), me, sid, new Date(), zGorulen.parse(gorulen))", "markNoShowCore(getDb(), me, sid)", "undoNoShowCore(getDb(), me, sid, new Date(), force)", "removeKaraokeTimerCore(getDb(), me, sid)", "proposeKaraokeDelete(getDb(), me, data)", "reviewKaraokeDeleteCore(getDb(), me, data)"])
     assert.ok(src.includes(call), call);
   assert.doesNotMatch(src, /\.delete\(s\.karaokeSessions\)/, "sayaç eylemde doğrudan silinmez");
   // Bitmiş oturumu uzatmak onu yeniden açar: kim bitirmişti uzatmanın izine yazılır (metin saf yardımcıda, ad yerine
@@ -186,6 +189,10 @@ test("çekirdek: sayaç kilitlenir, sonra istek; her yazım işlem geçmişine a
   const reopen = core.slice(core.indexOf("export async function reopenKaraokeCore"), core.indexOf("async function closeDeleteRequests"));
   assert.ok(reopen.indexOf("reopenRefusal(row, now.getTime())") < reopen.indexOf("endedAt: null, endedBy: null"));
   assert.ok(reopen.indexOf("endedAt: null, endedBy: null") < reopen.indexOf("reopenLogDetail(row)"), "önceki satırla yazılır");
+  // Bitişten sonra başlamış oturum sürüyorsa açılmaz; bakış ile yazım arasına asistanın yeni sayacı giremez (aynı kilit)
+  const kilit = reopen.indexOf("pg_advisory_xact_lock(hashtext('karaoke_sessions'))");
+  const oda = reopen.indexOf("await runningInRoom(tx, row.id, now)");
+  assert.ok(kilit > 0 && kilit < oda && oda < reopen.indexOf("endedAt: null, endedBy: null"));
 });
 
 test("bağlantılar: bar ekranı, canlı uç, geri çekme, zil, Bugün, Onaylar ve personel Yardım'ı isteği görür", () => {

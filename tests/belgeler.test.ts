@@ -32,7 +32,7 @@ test("SITE-SATIS.md: sözleşmeyi okuyan yerler (Gelir-gider'in online geliri ve
   assert.doesNotMatch(doc, /\*\*Nakit planı › KDV\s+tahmini\*\*/);
   // Belgenin söylediği yer gerçekten okuyor: KDV hariç online gelir sitenin KDV'sini düşer
   assert.match(read("src/lib/site-sales/calc.ts"), /vat: siteVat\(s, kdvRate, serviceRate\),/);
-  assert.match(read("src/lib/calc/engine/model.ts"), /siteRevenue\(r, sm\.kdv, sm\.kdvHizmet\)/);
+  assert.match(read("src/lib/calc/engine/model-site-satislari.ts"), /siteRevenue\(r, sm\.kdv, sm\.kdvHizmet\)/);
 });
 
 test("AsilPOS'un deneme günü: \"hiçbir hesaba girmez\" diyen belge, yazılmış Kasa raporunun sayıldığını da söyler", () => {

@@ -49,14 +49,15 @@ Onay ekranında "Bu isteği siz başlatmadıysanız Reddet'e dokunun" uyarısı 
 tahmini (Ay sonu tahmini kartıyla aynı hesap: temkinli / orta / iyimser kâr, bu ayın başabaşı, kalan günlerde günde en
 az; [AY-SONU-TAHMINI.md](AY-SONU-TAHMINI.md)), olağan bir ayda günlük başabaş; ürünlerin maliyeti, kârı, satış adedi, menü sınıfı; hammadde zamlarının aylık etkisi ve önerilen fiyatlar;
 tedarikçilerin fatura toplamları, ödendi / kalan borç, vadeler, fatura numaraları; ödenmemiş ve yaklaşan ödemeler,
-hatırlatıcıların başlıkları ve tutarları, 6 haftalık nakit planının haftalık toplamları; gün sonu kasa raporlarının
+hatırlatıcıların başlıkları ve tutarları (kişiye ödenenin yalnız başlığı), 6 haftalık nakit planının haftalık toplamları; gün sonu kasa raporlarının
 tutarları ve kasa farkları; ürün, hammadde ve tedarikçi adları; 0.169.0'dan beri zayi ve ikramın kalemleri ve maliyeti,
 karaokenin ay toplamları ve doluluğu, hammaddelerin fiyat geçmişi.
 
 **Görmez:** parolalar ve anahtarlar; kimsenin e-postası; tedarikçilerin IBAN'ı, vergi numarası, telefonu, adresi,
 yetkili kişisi; notlar ve açıklamalar (fatura açıklaması, kasa raporu notu, "neye çıktı", hatırlatıcı notu, zayi, ikram ve
 iptalin nedeni, fiyat kaydının notu); kasa raporunu giren, kasayı sayan ya da zayiyi kaydeden personelin adı; müşteri ve
-karaoke misafirinin adları; kişi başına maaş (yalnız toplam personel gideri).
+karaoke misafirinin adları; kişi başına maaş (yalnız toplam personel gideri) ve
+`odemeler`'de kişiye ödenen hatırlatıcının tutarı ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.4; toplamlara da girmez).
 Dışarıdan gelen adlar (ürün, tedarikçi, hammadde, fatura no) satır sonu ve görünmez karakterlerden temizlenir, en çok
 80 karaktere kısalır. Bu kurallar `tests/claude-araclar.test.ts`'in sızıntı taramasıyla sabittir.
 

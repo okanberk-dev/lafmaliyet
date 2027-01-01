@@ -1,5 +1,5 @@
 {
-  "id": "c4e8144f-f8e1-43c9-9310-59adf91fa423",
+  "id": "f00debab-d02d-408e-9d8d-f9270529707b",
   "prevId": "1f1cedd9-d477-4745-b8a4-25bd0a8e1ecd",
   "version": "7",
   "dialect": "postgresql",
@@ -850,6 +850,40 @@
           "primaryKey": false,
           "notNull": true
         },
+        "sube": {
+          "name": "sube",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "islem_sayisi": {
+          "name": "islem_sayisi",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "islem_ms": {
+          "name": "islem_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "islem_en_uzun_ms": {
+          "name": "islem_en_uzun_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "islem_hatasi": {
+          "name": "islem_hatasi",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -1013,12 +1047,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": false
-        },
-        "standing_id": {
-          "name": "standing_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1171,201 +1199,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.assistant_standing": {
-      "name": "assistant_standing",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "tool": {
-          "name": "tool",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "template": {
-          "name": "template",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "branch": {
-          "name": "branch",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "weekdays": {
-          "name": "weekdays",
-          "type": "integer[]",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "max_records": {
-          "name": "max_records",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "max_money": {
-          "name": "max_money",
-          "type": "double precision",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_by": {
-          "name": "closed_by",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "close_reason": {
-          "name": "close_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_run_day": {
-          "name": "last_run_day",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_run": {
-          "name": "last_run",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "assistant_standing_user_idx": {
-          "name": "assistant_standing_user_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "active",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "assistant_standing_active_idx": {
-          "name": "assistant_standing_active_idx",
-          "columns": [
-            {
-              "expression": "active",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "last_run_day",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "assistant_standing_user_id_users_id_fk": {
-          "name": "assistant_standing_user_id_users_id_fk",
-          "tableFrom": "assistant_standing",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "assistant_standing_closed_by_users_id_fk": {
-          "name": "assistant_standing_closed_by_users_id_fk",
-          "tableFrom": "assistant_standing",
-          "tableTo": "users",
-          "columnsFrom": [
-            "closed_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "assistant_standing_tool_ck": {
-          "name": "assistant_standing_tool_ck",
-          "value": "\"assistant_standing\".\"tool\" in ('vardiya_hafta_kopyala', 'urun_tukendi_yap', 'urun_satisa_ac')"
-        },
-        "assistant_standing_sure_ck": {
-          "name": "assistant_standing_sure_ck",
-          "value": "\"assistant_standing\".\"expires_at\" <= \"assistant_standing\".\"created_at\" + interval '2160 hours'"
-        },
-        "assistant_standing_sinir_ck": {
-          "name": "assistant_standing_sinir_ck",
-          "value": "\"assistant_standing\".\"max_records\" between 1 and 50 and \"assistant_standing\".\"max_money\" >= 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.assistant_suggestions": {

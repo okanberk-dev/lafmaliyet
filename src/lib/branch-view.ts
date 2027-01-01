@@ -451,7 +451,7 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     reason: "Vergi şubeye bölünmez (sahibin kararı 27 Kasım 2026): Vergi ekranının KDV'si, kârı, geçici vergisi ve maaş vergileri seçimden bağımsız Tümü'yle (Türk lirası şubeler ve işletme geneli) okunur",
   },
   // Bütünlük ve ortak veri
-  { id: "costs.dataMonths", where: "src/server/actions/costs.ts#dataMonths", kind: "butunluk", kapsamli: "sube", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
+  { id: "costs.dataMonths", where: "src/server/data/data-months.ts#dataMonths", kind: "butunluk", kapsamli: "sube", reason: "Personelin ve sabit giderin silme engeli bütün şubelerin aylarına bakar" },
   {
     id: "costs.kapaliAySurum3",
     where: "src/server/staff-legal-lock.ts#assertLegalClosedKept; src/server/staff-legal-lock.ts#assertPayrollSettingsKeepClosed",
@@ -462,7 +462,13 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     id: "icgoru.kisi-adlari",
     where: "src/server/data/icgoruler.ts#kisiAdlariOku",
     kind: "butunluk", kapsamli: "sube",
-    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir: bütün şubelerin personel ve hesap adları okunur, hiçbir metne girmez",
+    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir, asistanın kartında ve okumalarında kişiye bağlı hatırlatıcının tutarı modele gitmez: bütün şubelerin personel ve hesap adları okunur, hiçbir metne girmez",
+  },
+  {
+    id: "hatirlatici.gideri",
+    where: "src/server/data/hatirlatici-giderleri.ts#eslesmeKayitlari",
+    kind: "butunluk", kapsamli: "sube",
+    reason: "Hatırlatıcının sabit gideri aynı adlı bütün hatırlatıcılara ve giderlere bakılarak bulunur (bir gider tek hatırlatıcının, şubesiz olan her şubeninkiyle eşleşir); gösterilen ve yazılan kayıt kişinin kapsamıyla süzülür",
   },
   { id: "dataset.companyMonths", where: "src/server/data/dataset.ts#loadDataset", kind: "ortak-veri", kapsamli: "sube", reason: "İşletmenin günü: işletme geneli giderler Tümü'nün açık günüyle oranlanır" },
   { id: "asistan.isletme-geneli", where: "src/server/assistant-ops/resolve.ts#expenseBranch", kind: "yazim", kapsamli: "kapali", reason: "Okuma değil: asistanın yazdığı gider ve hatırlatıcının işletme geneli hedefi" },
@@ -471,6 +477,12 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     where: "src/server/assistant-ops/preview.ts#settingProfitDelta",
     kind: "yalniz-firma", kapsamli: "kapali",
     reason: "Asistanın ay bazlı ayar kartı (yalnız yönetici): ayar işletme geneli olduğu için ayın net kârına etkisi seçili şubeden bağımsız Tümü'yle (ana para birimindeki şubeler) hesaplanır",
+  },
+  {
+    id: "asistan.alim-yok",
+    where: "src/server/assistant-ops/stok-okuma.ts#tutarlilikSatiri",
+    kind: "yalniz-firma", kapsamli: "kapali",
+    reason: "Asistanın “alım yok” kartı (yalnız yönetici): elle yazılan alım miktarlarının şubesi yok, Tutarlılık'ın Tümü'deki satırı okunur",
   },
   // Alanlar (kişinin tercihi; areaScope): parça 4 Ödemeler, Nakit planı, Tedarikçiler, Komisyon
   {

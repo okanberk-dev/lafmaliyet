@@ -26,6 +26,7 @@ import { purgeExpiredStatements } from "@/server/mutabakat/store";
 import { pushMonthEndCount } from "@/server/notify/count-push";
 import { runReminderDigest } from "@/server/notify/digest";
 import { birakilanlariTemizle } from "@/server/notify/gunde-bir";
+import { kesintiHaberi } from "@/server/notify/kesinti-haberi";
 import { pushReminderSummaries } from "@/server/notify/reminder-push";
 import { configuredParasutAccounts } from "@/server/parasut/accounts";
 import { syncParasutAccounts } from "@/server/parasut/sync";
@@ -118,6 +119,9 @@ export async function GET(request: NextRequest) {
       return sonuc;
     });
   const runId = await startJobRun("gunluk");
+  // İş başlarken veritabanı kapalıydı: sahibe haber (günde en çok bir e-posta; docs/BILDIRIMLER.md › Veritabanı kapanınca haber). Yanında sürer,
+  // öteki adımları bekletmez. Yanıt vermeyen veritabanında kaydın açılması 20 saniye sürer: beklemeden düşülür, yoksa göndermeye süre kalmaz
+  const haberP = runId === null && kesintiSayisi() !== kesintiBasi ? capped(kesintiHaberi({ bekleMs: Math.max(0, jobStart + 15_000 - Date.now()), sonAn: jobStart + JOB_SEND_DEADLINE_MS }), Math.max(0, jobStart + BACKUP_CAP_MS - Date.now()), "gitmedi" as const) : null;
   // Otomatik günlük yedek (bugünün dosyası depoda yoksa) ve veritabanı kotası: yalnız burada ve bir kez başlar
   // (extras() iki kez çalışabilir), öteki adımları bekletmez; ikisi de hata fırlatmaz
   const backupP = sinirli<AutoBackupResult>(
@@ -237,7 +241,7 @@ export async function GET(request: NextRequest) {
         .then((r) => {
           if (r.durum !== "hata") return r.durum;
           console.error("[asistan-ses] telaffuz", r.hata);
-          return "hata";
+          return `hata: ${r.hata}`;
         })
         .catch((e: Error) => {
           console.error("[asistan-ses] telaffuz", e.name);
@@ -372,6 +376,8 @@ export async function GET(request: NextRequest) {
   try {
     // Sistem bölümü (bu sabahki Paraşüt işi) eşitlemenin bugün yapılıp yapılmadığını söyler
     const result = await birDaha(() => runReminderDigest("cron", { syncedToday: alreadySynced || Boolean(sync?.ok), sendDeadlineAt: jobStart + JOB_SEND_DEADLINE_MS }), { sonAn: jobStart + JOB_SEND_DEADLINE_MS - 10_000 });
+    // Süresi dolan ya da kesintide okunamayan bölüm yüzünden hiçbir e-posta gitmedi: gün içinde yeniden denensin
+    if (result.status === "error" && result.gecici) suresiDoldu = true;
     const ex = await extras();
     outcome = dailyOutcome({ sync: syncStep, digest: digestStep(result), ...ex.steps });
     return NextResponse.json({ ...result, sync, ...ex.body, weekly: ex.weekly }, { status: result.status === "error" ? 500 : 200 });
@@ -383,6 +389,7 @@ export async function GET(request: NextRequest) {
     // Bir adım düştü ve iş sürerken veritabanı kesikti ya da yanıt vermedi (süresi dolan adım): gün içinde yeniden denensin (src/lib/gunluk-telafi.ts)
     if (outcome.status !== "ok" && (suresiDoldu || kesintiSayisi() !== kesintiBasi)) outcome.steps[KESINTI_ADIMI] = KESINTI_KODU;
     await birakilanlariTemizle();
+    await haberP;
     // Kayıt açılamadıysa (veritabanı iş başlarken kapalıydı) sonuç tek satırda yazılır: iş yapıldıysa "çalışmadı" denmesin
     if (runId === null) await recordJobRun("gunluk", new Date(jobStart), outcome);
     else await finishJobRun(runId, outcome);

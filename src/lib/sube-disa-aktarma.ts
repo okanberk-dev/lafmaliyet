@@ -16,6 +16,7 @@ export const DISA_AKTARMA_SURUMU = 1;
 /**
  * Bir tablonun şubeye ait satırları:
  * - `sutun`: sütunlardan biri şubenin kimliği (birden çoksa VEYA: faturanın şubesi ya da Paraşüt hesabı);
+ * - `asistan-isi`: sütunu şubenin kimliği; kişisel hatırlatıcı kartı ve onu taşıyan plan hariç (KISISEL_KART_ONEKI);
  * - `dizi`: dizi sütunu şubenin kimliğini içeriyor (bildirim alıcısının şubeleri);
  * - `cocuk`: yabancı anahtarı listedeki bir ebeveyn tablonun şubeye ait satırına gidiyor (kasa raporunun fotoğrafları…);
  * - `elle-hucre`: Gelir-gider'e elle yazılmış hücre, şubenin sabit giderine adıyla bağlı (sube-kapali-ay.ts subeninElleHucreleri);
@@ -23,6 +24,7 @@ export const DISA_AKTARMA_SURUMU = 1;
  */
 export type DisaAktarmaKosulu =
   | { tur: "sutun"; sutunlar: readonly string[] }
+  | { tur: "asistan-isi"; sutun: string }
   | { tur: "dizi"; sutun: string }
   | { tur: "cocuk"; sutun: string; ebeveyn: string; ebeveynSutun: string }
   | { tur: "elle-hucre" }
@@ -32,6 +34,12 @@ export interface DisaAktarmaTablosu {
   tablo: string;
   kosul: DisaAktarmaKosulu;
 }
+
+/**
+ * Kişisel hatırlatıcı kartlarının ad öneki (`hatirlaticim_kaydet` …). Müdürün kartı şubesiyle yazılır ama başlığı ve notu
+ * kişinindir: user_reminders gibi şubenin dosyasına girmez
+ */
+export const KISISEL_KART_ONEKI = "hatirlaticim_";
 
 const sutun = (tablo: string, ...sutunlar: string[]): DisaAktarmaTablosu => ({ tablo, kosul: { tur: "sutun", sutunlar } });
 const cocuk = (tablo: string, sutunAdi: string, ebeveyn: string, ebeveynSutun = "id"): DisaAktarmaTablosu => ({ tablo, kosul: { tur: "cocuk", sutun: sutunAdi, ebeveyn, ebeveynSutun } });
@@ -47,7 +55,7 @@ export const DISA_AKTARMA_TABLOLARI: readonly DisaAktarmaTablosu[] = [
   sutun("activity_log", "branch_id"),
   sutun("asilpos_day_ends", "branch_id"),
   sutun("asilpos_installs", "branch_id"),
-  sutun("assistant_ops", "branch"),
+  { tablo: "assistant_ops", kosul: { tur: "asistan-isi", sutun: "branch" } },
   sutun("assistant_standing", "branch"),
   sutun("branch_settings", "branch_id"),
   sutun("cash_counts", "branch_id"),

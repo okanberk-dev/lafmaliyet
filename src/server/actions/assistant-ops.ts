@@ -1,15 +1,16 @@
 "use server";
 
-import { CONFIRM_AMOUNTS_MAX, type OpOutcome } from "@/lib/assistant/ops";
+import { CONFIRM_AMOUNTS_MAX, onayIstegi, type OnayIstegi, type OpOutcome } from "@/lib/assistant/ops";
 import { requireRole, type CurrentUser } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { istekDili } from "@/server/dil";
 import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assistant-ops/confirm";
 
 /*
- * Panel asistanının onay kartı düğmeleri (docs/ASISTAN-ISLEMLER.md). Yazım YALNIZ burada olur: kullanıcı karttaki
- * Onayla'ya basınca. Asistan kendi kartını onaylayamaz: bu bir Server Action'dır (Next'in köken denetimi), sohbet ucu
- * bunu çağırmaz. Oturum burada okunur; yönetici ya da şubesinde müdür değilse hiçbir şey yapılmaz (kurallar confirm.ts'te:
+ * Panel asistanının onay kartı düğmeleri (docs/ASISTAN-ISLEMLER.md). Yazım YALNIZ burada olur: kişinin tarayıcısı çağırınca.
+ * `hemen` sınıfındaki işte onay kişinin sözüdür (kart canlı akıştan gelir gelmez tarayıcı çağırır), `birKez` işte Onayla'sı,
+ * `ikiKez` işte Onayla'sı ve Kesin yap'ı; sınıfa sunucu karar verir (izin-kapisi.ts). Model hiçbirini veremez: bu bir Server
+ * Action'dır (Next'in köken denetimi), sohbet ucu bunu çağırmaz. Oturum burada okunur; yönetici ya da şubesinde müdür değilse hiçbir şey yapılmaz (kurallar confirm.ts'te:
  * müdür yalnız kendi işlemlerinde ve şubesinde, AS1-6). Asıl eylemler kendi yetki denetimlerini (`requireAdmin`,
  * `requireCan`, şube kilidi) ve refresh()'lerini çalıştırır: ekran onaydan sonra yenilenir. Şubelerle sınırlı yöneticiye
  * kapalı (docs/ROLLER.md): kapı sınıf vermez, isteğin tutucusu kurulduğu için kapsam dışı sayfasına gider.
@@ -26,13 +27,14 @@ function opUser(me: CurrentUser): OpUser {
 }
 
 /**
- * Kartın Onayla'sı: planı tek kullanımlık tüketir, yeniden doğrular, asıl eylemi çağırır. `typed`: yüksek riskli kartta
- * kullanıcının Onayla'dan sonra yeniden yazdığı tutarlar (çift onay, AS1-5); sunucu saklı kartla karşılaştırır
+ * Kartın onayı: planı tek kullanımlık tüketir, yeniden doğrular, asıl eylemi çağırır. İki kez sorulan işte ilk çağrı yalnız
+ * birinci onaydır (hiçbir şey yazılmaz, yanıtta ikinci soru ve anahtar), ikincisi o anahtarla yazar. `typed`: yüksek riskli
+ * kartta ikinci onaydan önce yeniden yazılan tutarlar (AS1-5); sunucu saklı kartla karşılaştırır. `istek`: ops.ts OnayIstegi
  */
-export async function confirmAssistantOp(opId: string, typed: readonly string[] = []): Promise<OpOutcome> {
+export async function confirmAssistantOp(opId: string, typed: readonly string[] = [], istek: OnayIstegi = {}): Promise<OpOutcome> {
   return tutucuyla(async () => {
     const me = opUser(await requireRole("admin", "manager"));
-    return confirmOp(me, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : [], await istekDili());
+    return confirmOp(me, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : [], await istekDili(), onayIstegi(istek));
   });
 }
 

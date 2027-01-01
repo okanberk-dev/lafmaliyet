@@ -29,6 +29,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 
+import { disMetinOkur, disMetinOkuyanVeri } from "@/lib/assistant/dis-metin";
 import { asistanHata } from "@/lib/assistant/hata-metin";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
@@ -169,6 +170,8 @@ export interface AssistantRun {
   toolCtx: ToolContext;
   history: readonly AssistantTurn[];
   message: string;
+  /** Dış metin izi (dis-metin.ts): toolCtx'teki aynı nesne; dış metin döndüren araç çalışınca burada işaretlenir */
+  disMetin?: { okundu: boolean };
   /** Derin analiz (ASSISTANT_DEEP): efor high, araç turu sınırı 12, süre 42 / 55 sn */
   deep?: boolean;
   emit: (e: AssistantEvent) => void;
@@ -305,7 +308,10 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
       if (message.stop_reason !== "tool_use" || !uses.length) return finish("end");
 
       messages.push({ role: "assistant", content: echoContent(message.content) });
+      // Aynı turda dış metin okuyan araç varsa o turun kartı da kirlidir; işlem aracının kendi sonucu sonraki turu kirletir
+      if (run.disMetin && uses.some((u) => disMetinOkuyanVeri(u.name))) run.disMetin.okundu = true;
       const results = await Promise.all(uses.map((u) => runToolUse(run.tools, u, { ctx: run.toolCtx, signal, onError: run.onToolError })));
+      if (run.disMetin && uses.some((u) => disMetinOkur(u.name))) run.disMetin.okundu = true;
       out.toolCalls += uses.length;
       if (run.signal?.aborted) return finish("aborted");
       if (deadline.signal.aborted) return finish("deadline");

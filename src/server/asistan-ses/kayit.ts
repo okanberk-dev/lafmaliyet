@@ -5,6 +5,7 @@ import type { DB } from "@/server/db";
 import * as s from "@/server/db/schema";
 
 import type { AsistanKanali } from "./belirtec";
+import type { SesAyToplami } from "./tavan";
 import type { GorusmeKaydi } from "./webhook";
 
 /*
@@ -33,6 +34,8 @@ export interface OturumKaydiGirdisi {
   kanal: AsistanKanali;
   /** "hepsi" ya da şube kimlikleri */
   kapsam: "hepsi" | readonly string[];
+  /** Görüşmenin bağlı olduğu ekran şubesi */
+  sube?: string | null;
 }
 
 /** Kişinin bugünkü oturum sayısı */
@@ -58,7 +61,7 @@ export async function oturumKaydet(db: DB, g: OturumKaydiGirdisi, sinir: number,
     if (Number(r?.n ?? 0) >= sinir) return { ok: false as const };
     const [row] = await tx
       .insert(s.asistanOturumlari)
-      .values({ kimlik: g.kimlik, userId: g.userId, userName: g.userName, rol: g.rol, kanal: g.kanal, kapsam: g.kapsam === "hepsi" ? "hepsi" : g.kapsam.join(","), createdAt: now })
+      .values({ kimlik: g.kimlik, userId: g.userId, userName: g.userName, rol: g.rol, kanal: g.kanal, kapsam: g.kapsam === "hepsi" ? "hepsi" : g.kapsam.join(","), sube: g.sube ?? null, createdAt: now })
       .returning({ id: s.asistanOturumlari.id });
     return { ok: true as const, id: row.id };
   });
@@ -80,6 +83,27 @@ export async function oturumBul(db: DB, kimlik: string): Promise<BulunanOturum |
     .where(eq(s.asistanOturumlari.kimlik, kimlik))
     .limit(1);
   return r ?? null;
+}
+
+/** Sesle iş isteğinin görüşmesi (islem.ts): kimin, hangi şube için, ne zaman açıldı; yoksa null */
+export async function sesGorusmesi(db: DB, kimlik: string): Promise<{ id: number; userId: number | null; sube: string | null; createdAt: Date } | null> {
+  const o = s.asistanOturumlari;
+  const [r] = await db.select({ id: o.id, userId: o.userId, sube: o.sube, createdAt: o.createdAt }).from(o).where(eq(o.kimlik, kimlik)).limit(1);
+  return r ?? null;
+}
+
+/** Sesle istenen bir işin süresi ve hatası görüşmenin satırına eklenir (söz, işin adı ya da sonucu yazılmaz) */
+export async function islemOlc(db: DB, oturumId: number, ms: number, hata: boolean): Promise<void> {
+  const o = s.asistanOturumlari;
+  await db
+    .update(o)
+    .set({
+      islemSayisi: sql`${o.islemSayisi} + 1`,
+      islemMs: sql`${o.islemMs} + ${ms}::int`,
+      islemEnUzunMs: sql`greatest(${o.islemEnUzunMs}, ${ms}::int)`,
+      ...(hata ? { islemHatasi: sql`${o.islemHatasi} + 1` } : {}),
+    })
+    .where(eq(o.id, oturumId));
 }
 
 /** Görüşmeyi yazar; aynı conversation_id varsa yazmaz ("vardi") */
@@ -132,6 +156,33 @@ export async function ayMaliyeti(db: DB, now: Date): Promise<AyMaliyeti> {
   return { gorusme: Number(r?.n ?? 0), kredi: Number(r?.kredi ?? 0), usd: Number(r?.usd ?? 0), usdsuz: Number(r?.usdsuz ?? 0) };
 }
 
+/** Bu ayın (İstanbul) sesli görüşmeleri ve sesten yazılı asistana giden sorular: aylık tutar sınırının girdisi (tavan.ts) */
+export async function sesAyToplami(db: DB, now: Date): Promise<SesAyToplami> {
+  const g = s.asistanGorusmeleri;
+  const o = s.asistanOturumlari;
+  const bas = ayBasi(now);
+  const [[r], [k], [c]] = await Promise.all([
+    db
+      .select({
+        usd: sum(g.usd),
+        kredi: sql<number>`coalesce(sum(${g.kredi}) filter (where ${g.usd} is null), 0)`,
+        usdsuzSn: sql<number>`coalesce(sum(${g.sureSn}) filter (where ${g.usd} is null), 0)`,
+        kredisizSn: sql<number>`coalesce(sum(${g.sureSn}) filter (where ${g.usd} is null and ${g.kredi} is null), 0)`,
+      })
+      .from(g)
+      .where(and(gte(g.createdAt, bas), eq(g.kanal, "sesli"))),
+    db
+      .select({ n: count() })
+      .from(o)
+      .where(and(gte(o.createdAt, bas), eq(o.kanal, "sesli"), sql`not exists (select 1 from ${g} where ${g.oturumId} = ${o.id})`)),
+    db
+      .select({ usd: sum(s.aiCalls.costUsd) })
+      .from(s.aiCalls)
+      .where(and(gte(s.aiCalls.at, bas), eq(s.aiCalls.feature, "asistan_ses"))),
+  ]);
+  return { usd: Number(r?.usd ?? 0), kredi: Number(r?.kredi ?? 0), usdsuzSn: Number(r?.usdsuzSn ?? 0), kredisizSn: Number(r?.kredisizSn ?? 0), kayitsiz: Number(k?.n ?? 0), kopruUsd: Number(c?.usd ?? 0) };
+}
+
 /** Kırılımın ham satırı: İstanbul günü, kişi ve kanal başına toplam (Ayarlar › Asistan'ın maliyet ayrıntısı) */
 export interface KirilimSatiri {
   /** YYYY-MM-DD (İstanbul) */
@@ -165,7 +216,22 @@ export async function ayKirilimSatirlari(db: DB, now: Date): Promise<KirilimSati
   return rows.map((r) => ({ gun: r.gun, kisi: r.kisi, kanal: r.kanal, gorusme: Number(r.n ?? 0), kredi: Number(r.kredi ?? 0), usd: Number(r.usd ?? 0), usdsuz: Number(r.usdsuz ?? 0) }));
 }
 
-export type GorusmeSatiri = Omit<typeof s.asistanGorusmeleri.$inferSelect, "dokum">;
+/** Görüşmede sesle istenen işlerin ölçümü (oturum satırından): sözün bitişinden panelin sonucuna; eski görüşmede null */
+export interface IsOlcumu {
+  islemSayisi: number | null;
+  islemMs: number | null;
+  islemEnUzunMs: number | null;
+  islemHatasi: number | null;
+}
+
+const IS_OLCUMU = {
+  islemSayisi: s.asistanOturumlari.islemSayisi,
+  islemMs: s.asistanOturumlari.islemMs,
+  islemEnUzunMs: s.asistanOturumlari.islemEnUzunMs,
+  islemHatasi: s.asistanOturumlari.islemHatasi,
+};
+
+export type GorusmeSatiri = Omit<typeof s.asistanGorusmeleri.$inferSelect, "dokum"> & IsOlcumu;
 
 /** Görüşmeler sayfasının listesi (en yeni önce; döküm yok) */
 export async function gorusmeListesi(db: DB, limit = 100, offset = 0): Promise<GorusmeSatiri[]> {
@@ -189,8 +255,10 @@ export async function gorusmeListesi(db: DB, limit = 100, offset = 0): Promise<G
       durum: g.durum,
       hata: g.hata,
       createdAt: g.createdAt,
+      ...IS_OLCUMU,
     })
     .from(g)
+    .leftJoin(s.asistanOturumlari, eq(s.asistanOturumlari.id, g.oturumId))
     .orderBy(desc(g.createdAt), desc(g.id))
     .limit(limit)
     .offset(offset);

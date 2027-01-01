@@ -26,6 +26,12 @@ export class QuestionError extends ToolInputError {
 export class KartReddi extends ToolInputError {}
 
 /**
+ * Kart açılmadı, çünkü kayıt zaten istenen hâlinde. Kalıcı iznin sabah işi bunu dilden bağımsız tanır: izni verenin dili
+ * İngilizceyken de sonuç "yapılamadı" değil "yapılacak bir şey yoktu"dur (src/server/kalici-izin.ts)
+ */
+export class DegisiklikYokReddi extends KartReddi {}
+
+/**
  * Kartı modelsiz açan yolun (öneri şeridi, sesli belge kartı) kişiye göstereceği neden; girdi sorunu değilse null (çağıran
  * yeniden fırlatır). İngilizcede modelin Türkçe metni gösterilmez: sorunun kendisi, kayıtlı iletinin İngilizcesi ya da `genel`
  */

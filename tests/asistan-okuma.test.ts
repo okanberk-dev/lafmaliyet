@@ -742,6 +742,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     // İşletme okumaları (0.169.0): sayfaların okuyucuları, yalnız okur
     "@/server/ai/assistant/isletme-tools": ["IsletmeToolDeps", "komisyonOkumasi"],
     // İçgörü cümlesine giren ürün ve şube adını temizler (saf metin işlevi)
+    "@/lib/kisiye-bagli-tutar": ["kisiTutarsizOlgular", "kisiTutarsizSatir", "kisiTutarsizZil", "zilHatirlaticisi"],
     "@/lib/mcp/oauth": ["cleanName"],
     "@/lib/branch-features": ["featureInScope", "kapsamSubeTipi"],
     "@/lib/sube-tipi": ["ekranTipteAcik"],
@@ -749,6 +750,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/yabanci-rapor": ["yabanciParada"],
     "@/server/data/commission": ["loadCommissionReports"],
     "@/server/data/cash-reports": ["tillRows"],
+    "@/server/data/kisiye-bagli-hatirlatici": ["kisiyeBagliKayitlar"],
     "@/server/data/kiyas": ["loadKiyas"],
     "@/server/data/dataset": ["loadModel"],
     "@/server/data/icgoruler": ["loadIcgoruler"],
@@ -902,9 +904,9 @@ test("arayüz (telefon 390 / 360 px): yüzen düğme yok, alt menünün üstünd
   assert.match(c, /max-sm:text-\[14px\]/);
   assert.match(c, /max-lg:ring-line /);
   assert.match(c, /<Badge tone="gray">/);
-  // Vazgeç / Geri, Onayla, Geri al ve çift onayın tutar alanı (AS1-5)
-  assert.equal((c.match(/min-h-11/g) ?? []).length, 4);
-  assert.equal((c.match(/pointer-coarse:min-h-12/g) ?? []).length, 3);
+  // Kartın bütün düğmeleri tek biçimden (DUGME); öteki, ikinci sorunun tutar alanı (AS1-5)
+  assert.equal((c.match(/min-h-11[^"]*pointer-coarse:min-h-12/g) ?? []).length, 2);
+  assert.equal((c.match(/<button\b/g) ?? []).length, (c.match(/\b(ANA|IKINCIL)_DUGME\b/g) ?? []).length - 3, "her düğme o biçimde (ikisi tanım, biri Geri al'ın iki hâli)");
   assert.match(c, /grid grid-cols-2 gap-2/);
 });
 

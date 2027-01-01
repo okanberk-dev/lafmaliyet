@@ -223,7 +223,7 @@ test("onaysız yazım yok: uç ve bağımlılıkları kayıt yazmaz; kart yalnı
   assert.doesNotMatch(read("src/server/asistan-ses/varsayilan.ts"), /belge-varsayilan|assistant-ops/);
   // Kartın Onayla'sı mevcut bileşen (op-card.tsx); sekme kartı OpCardView ile çizer
   const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");
-  assert.match(sekme, /<OpCardView key=\{s\.state\.card\.id\} state=\{s\.state\} onChange=\{kartDegisti\} \/>/);
+  assert.match(sekme, /<OpCardView key=\{s\.state\.card\.id\} state=\{s\.state\} onChange=\{kartDegisti\} \{\.\.\.\(s\.is \? \{ kumanda, ipucu:/, "belgenin kartı sözle onaylanmaz");
   assert.match(sekme, /status: "pending" as const/, "kart onay bekler");
 });
 
@@ -444,13 +444,12 @@ test("ElevenLabs: yalnız özet metin; dosya, görsel, tutar, tarih, yer adı ve
   const sahte = { tur: "okundu", kalem: 2, tutar: 245.5, yer: "Migros Gizli Mağaza", fotoId: 7 } as unknown as Parameters<typeof belgeOzeti>[0];
   assert.doesNotMatch(belgeOzeti(sahte), /245|Migros|7\b/);
 
-  // Sekme: ajana giden tek çağrı sendContextualUpdate(belgeOzeti(...)); olaylar yalnız tur ve kalem
+  // Ajana giden bağlam tek kapıdan: belgenin özeti ve yanıt dili (sabit metin); olaylar yalnız tur ve kalem
   const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");
-  const cagrilar = [...sekme.matchAll(/\.sendContextualUpdate\(([^)]*\))/g)].map((m) => m[1]);
-  assert.deepEqual(cagrilar, ["YANIT_DILI_BAGLAMI)", "belgeOzeti(olay)"], "yanıt dili (sabit metin) ve belgenin özeti");
-  assert.equal([...sekme.matchAll(/\bg\.sendUserMessage\(/g)].length, 1, "kullanıcının yazdığı soru dışında mesaj gitmez");
+  assert.match(kod("src/lib/asistan-ses/ajan-kapisi.ts"), /const baglam = x\.tur === "belge" \? belgeOzeti\(x\.olay\) : YANIT_DILI_BAGLAMI;/);
+  assert.deepEqual([...sekme.matchAll(/\bajanaGonder\(([^)]*)\)/g)].map((m) => m[1]), ["g, x", 'g, { tur: "yanitDili" }', 'g, { tur: "belge", olay }'], "ajana giden üç yol");
   for (const m of sekme.matchAll(/ajanaBildir\(([^;]*)\);/g)) assert.doesNotMatch(m[1], /tutar|yer|neAlindi|fotoId|photo|tarih|fisNo|kategori/, m[1]);
-  assert.match(sekme, /if \(!g\) return;\s*try \{\s*g\.sendContextualUpdate/, "görüşme kapalıyken hiçbir şey gönderilmez");
+  assert.match(sekme, /if \(!g\) return;\s*try \{\s*ajanaGonder\(g, \{ tur: "belge"/, "görüşme kapalıyken hiçbir şey gönderilmez");
   // Önizleme bileşeni ve istemci yardımcıları ElevenLabs'e dokunmaz
   for (const f of ["src/components/panel/assistant/belge-onizleme.tsx", "src/lib/asistan-ses/belge.ts", "src/components/panel/assistant/op-card.tsx"]) {
     assert.doesNotMatch(read(f), /@elevenlabs\/client|sendContextualUpdate\(|sendUserMessage\(/, f);

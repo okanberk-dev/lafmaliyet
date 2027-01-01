@@ -5,42 +5,48 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { adKosulu } from "@/lib/assistant/ad-gecer";
 import { KartReddi } from "@/lib/assistant/ask";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import type { OpName } from "@/lib/assistant/op-specs";
+import { redMetin } from "@/lib/assistant/red-metin";
 import { ALL_BRANCHES, tumuDisindakiSubeIdleri, tumuMu } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
+import { personelKalemi } from "@/lib/calc/gider-artisi";
 import { ayniKalemler, foldName } from "@/lib/cash-plan";
 import { CHANNEL_KEYS, channelDef } from "@/lib/commission/channels";
 import type { Dil } from "@/lib/dil";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { kurus } from "@/lib/money";
-import { addDays } from "@/lib/reminders";
+import { ayDegeriMetin } from "@/lib/month-settings-metin";
+import { addDays, todayTR } from "@/lib/reminders";
 import { ayniGiderKaydi, giderTutari, zGiderKaydi, type GiderKaydi } from "@/lib/sabit-gider-kaydi";
 import { loadAreaCashPlan } from "@/server/data/cash-plan";
+import { hatirlaticiEtkileri } from "@/server/data/fixed-follow";
 import { getDb, schema as s } from "@/server/db";
 import { isEmailConfigured } from "@/server/notify/resend";
 
 import {
   ayNotuOku,
   bakiyeHali,
+  elleHucreler,
   etkilenenKapaliAylar,
   giderOku,
+  giderSonrasi,
   hakedisOku,
-  hatirlaticiEtkileri,
   hucreOku,
   kasaEpostasi,
-  sonrakiHucreler,
   tahminDisi,
+  tahminKayitlari,
   yatirimOku,
   yatirimVar,
   zHakedis,
   zYatirim,
 } from "./gider-okuma";
 import { giderinHatirlaticilari } from "./odemeler";
-import { hatirlaticiSubesi, kapaliAy, latestDay, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
-import { expenseBranch, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
+import { degisiklikYok, hatirlaticiSubesi, kapaliAy, latestDay, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
+import { expenseBranch, paraKartiKapisi, physicalBranch, pickByName, secenekMetinleri } from "./resolve";
 import type { OpPreview, PreviewCtx } from "./types";
 
 /*
@@ -55,7 +61,8 @@ const dolu = <T>(v: T | null | undefined): v is T => v !== null && v !== undefin
 
 // ---------------------------------------------------------------- Nakit planı
 
-const bakiyeArgs = z.object({ amount: z.number() });
+/** `day`: kartın yazdığı gün */
+const bakiyeArgs = z.object({ amount: z.number(), day: z.string().optional() });
 const bakiyeBefore = z.object({ balance: z.number().nullable(), balanceDate: z.string().nullable(), balanceBy: z.string().nullable() });
 
 const cashBalance: OpPreview<"nakit_bakiye", z.output<typeof bakiyeArgs>, z.output<typeof bakiyeBefore>> = {
@@ -84,14 +91,17 @@ const cashBalance: OpPreview<"nakit_bakiye", z.output<typeof bakiyeArgs>, z.outp
         undoable: vardi,
         warnings: [nakit.bakiyeUyari],
       },
-      args: { amount },
+      args: { amount, day: gun },
       before: once,
       branch: ALL_BRANCHES,
     };
   },
-  async stale(_args, before, dil = "tr") {
+  async stale(args, before, dil = "tr") {
+    const { nakit } = giderKartMetin(dil);
+    // Eylem bakiyeyi onaylandığı günle yazar: gece yarısını geçen kart gösterdiğinden başka günü yazardı
+    if (args.day !== todayTR()) return nakit.gunDegisti;
     const now = await bakiyeHali();
-    return now.balance === before.balance && now.balanceDate === before.balanceDate && now.balanceBy === before.balanceBy ? null : giderKartMetin(dil).nakit.degisti;
+    return now.balance === before.balance && now.balanceDate === before.balanceDate && now.balanceBy === before.balanceBy ? null : nakit.degisti;
   },
 };
 
@@ -109,18 +119,26 @@ const cashEstimate: OpPreview<"nakit_tahmin_kalemi", z.output<typeof tahminArgs>
     const plan = dil === "tr" ? tr : await loadAreaCashPlan(ALL_BRANCHES, { model: tr.model, dil });
     const adi = new Map(plan.view.plan.estimates.map((x) => [x.key, x.title]));
     const satirlar = tr.view.plan.estimates;
+    const kayitlar = await tahminKayitlari();
+    /** Kalemin şubesi: aynı adlı kalemleri seçenekte ve kartta ayırır; tutar yazılmaz (seçenek modele de gider) */
+    const subesi = (key: string, d: Dil) => {
+      const k = kayitlar.get(key);
+      return k ? (k.aylik ? giderKartMetin(d).nakit.aylikHarcama : hatirlaticiSubesi(k, ctx, d)) : null;
+    };
     // dil-sabit: model okur
     const ipucu = `Plandaki tahminler: ${satirlar.map((x) => cleanName(x.title, 40)).slice(0, 20).join(", ")}.`;
-    const x = pickByName(satirlar, input.kalem, (r) => r.title, "Tahmin kalemi", ipucu, { field: "kalem", text: nakit.hangisi, gosterilen: (r, d) => (d === "tr" ? r.title : (adi.get(r.key) ?? r.title)) }, dil);
+    const detail = (r: { key: string }, d: Dil) => subesi(r.key, d);
+    const gosterilen = (r: { key: string; title: string }, d: Dil) => (d === "tr" ? r.title : (adi.get(r.key) ?? r.title));
+    const x = pickByName(satirlar, input.kalem, (r) => r.title, "Tahmin kalemi", ipucu, { field: "kalem", text: nakit.hangisi, detail, gosterilen }, dil);
     const ad = cleanName(adi.get(x.key) ?? x.title, 60);
     if (x.status === "covered") throw new KartReddi(nakit.karsiligiVar(ad));
     if (x.status === "yearly") throw new KartReddi(nakit.yillik(ad));
     const { excluded } = tr.view.state;
     const katilir = !excluded.includes(x.key);
-    if (katilir === input.katilsin) throw NO_CHANGE(`${ad} zaten ${katilir ? "nakit planına katılıyor" : "nakit planının dışında"}`);
-    // Maaş, SGK ve personel bölümündeki sabit giderin tahmini modele gitmez
-    const id = /^fixed:(\d+)$/.exec(x.key)?.[1];
-    const kisisel = x.key === "salary" || x.key === "sgk" || (id !== undefined && (await giderOku(Number(id)))?.section === "personel");
+    if (katilir === input.katilsin) throw degisiklikYok(redMetin(dil).nakitZaten(ad, katilir), dil);
+    // Maaş, SGK, personelin sabit gideri ve aylık harcama kategorisinin (personelKalemi) tahmini modele gitmez
+    const kisisel = x.key === "salary" || x.key === "sgk" || kayitlar.get(x.key)?.personel === true;
+    const sube = satirlar.some((r) => r.key !== x.key && foldName(r.title) === foldName(x.title)) ? subesi(x.key, dil) : null;
     const durum = (v: boolean) => (v ? nakit.katilir : nakit.katilmaz);
     return {
       card: {
@@ -129,6 +147,7 @@ const cashEstimate: OpPreview<"nakit_tahmin_kalemi", z.output<typeof tahminArgs>
         branch: m.isletmeGeneli,
         day: dayText(today(ctx)),
         lines: [
+          ...(sube ? [{ label: et.kaleminSubesi, to: sube }] : []),
           { label: et.tahmin, from: durum(katilir), to: durum(input.katilsin) },
           { label: et.aylikTahmin, to: tl(x.monthly, 2), ...(kisisel ? { personal: true as const } : {}) },
         ],
@@ -140,6 +159,11 @@ const cashEstimate: OpPreview<"nakit_tahmin_kalemi", z.output<typeof tahminArgs>
       args: { key: x.key, excluded: input.katilsin ? excluded.filter((k) => k !== x.key) : [...excluded, x.key], katilsin: input.katilsin },
       before: { excluded },
       branch: ALL_BRANCHES,
+      kayitSubesi: kayitlar.get(x.key)?.branchId ?? null,
+      ...adKosulu(ad, plan.view.plan.estimates.map((r) => r.title)),
+      secenek: secenekMetinleri(satirlar, x, (r) => gosterilen(r, dil), detail),
+      soz: { tur: input.katilsin ? "evet" : "hayir" },
+      yon: input.katilsin,
     };
   },
   stale: async (_args, before, dil = "tr") => (ayniKalemler(await tahminDisi(), before.excluded) ? null : giderKartMetin(dil).nakit.degisti),
@@ -257,9 +281,12 @@ const pnlCell: OpPreview<"gelir_gider_hucresi", z.output<typeof hucreArgs>, z.ou
   },
 };
 
-const ayNotuArgs = z.object({ month: zYm, branchId: z.string().min(1).max(24), note: z.string().min(1).max(1000) });
+/** Ay notunun en çok uzunluğu (eylemin sınırı) */
+const AY_NOTU_EN_COK = 1000;
+const ayNotuArgs = z.object({ month: zYm, branchId: z.string().min(1).max(24), note: z.string().min(1).max(AY_NOTU_EN_COK) });
 const ayNotuBefore = z.object({ note: z.string().nullable() });
 
+/** Ayın notu. Dolu notun yerine yazılmaz, yenisi sonuna eklenir; kişi "yerine yaz" dediyse (`yerine`) değişir */
 const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<typeof ayNotuBefore>> = {
   args: ayNotuArgs,
   before: ayNotuBefore,
@@ -270,9 +297,12 @@ const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<type
     const kapali = await kapaliAy(input.ay, dil);
     if (kapali) throw new KartReddi(t.kapali(kapali));
     const sube = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:ay_notu", dil);
-    const note = plainText(input.aciklama);
-    if (!note) throw new ToolInputError("Not boş.");
+    const yeni = plainText(input.aciklama);
+    if (!yeni) throw new ToolInputError("Not boş.");
     const once = await ayNotuOku(input.ay, sube.id);
+    // Model eski notu da yazdıysa iki kez yazılmaz
+    const note = !once || input.yerine || foldName(yeni).includes(foldName(once)) ? yeni : foldName(once).includes(foldName(yeni)) ? once : `${once} · ${yeni}`;
+    if (note.length > AY_NOTU_EN_COK) throw new ToolInputError(`Not eskisiyle birlikte ${AY_NOTU_EN_COK} karakteri geçiyor; kısaltın ya da kullanıcı isterse yerine yazın (yerine: true). Kart açılmadı.`);
     const ay = monthLabel(input.ay);
     if (once === note) throw NO_CHANGE(`${sube.name} ${ay} notu zaten bu`);
     return {
@@ -284,12 +314,12 @@ const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<type
         lines: [
           { label: e.sube, to: sube.name },
           { label: t.etiket.ay, to: ay },
-          { label: t.etiket.not, from: once ? cleanName(once, 1000) : t.yok, to: note, yalnizKart: true },
+          { label: t.etiket.not, from: once ? cleanName(once, AY_NOTU_EN_COK) : t.yok, to: note, yalnizKart: true },
         ],
         effects: [],
-        undo: once ? t.ayNotu.geri : t.ayNotu.geriElle,
-        undoable: once !== null,
-        warnings: [...(once ? [t.ayNotu.yerine] : []), t.ayNotu.uyari],
+        undo: once ? t.ayNotu.geri : t.ayNotu.geriBosalt,
+        undoable: true,
+        warnings: [...(!once ? [] : input.yerine ? [t.ayNotu.yerine] : [t.ayNotu.eklenir]), t.ayNotu.uyari],
       },
       args: { month: input.ay, branchId: sube.id, note },
       before: { note: once },
@@ -329,7 +359,7 @@ async function giderSec(ad: string, sube: string | undefined, cikti: "islem:sabi
   const hit = pickByName(adaylar, ad, (r) => r.name, "Sabit gider", "Sabit giderler'deki adıyla yazın; yeni gider açılacaksa kayit yerine ad verilir.", {
     field: "kayit",
     text: giderKartMetin(dil).gider.hangisi,
-    // Tutarı yazılmaz (personel bölümündeki kalemin tutarı modele gitmez)
+    // Tutarı yazılmaz (personelin kaleminin tutarı modele gitmez)
     detail: (r, d) => giderKartMetin(d).gider.secenek(hatirlaticiSubesi(r, ctx, d), r.endMonth ? yazi(d).monthLabel(r.endMonth) : null),
   }, dil);
   paraKartiKapisi(cikti, hit.branchId, ctx.branches);
@@ -399,12 +429,21 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
     if ((!once || foldName(once.name) !== foldName(sonra.name)) && (await ayniAdliGider(sonra.name, eb.branchId, secili?.id ?? null, cur))) {
       throw new ToolInputError(`“${ad}” adlı bir sabit gider bu şubede zaten var; ikincisi açılmaz. Onu değiştirmek için kayit ile ver.`);
     }
-    // Personel bölümündeki kalemin tutarı kişiye bağlı olabilir: yalnız kartta
-    const gizli = sonra.section === "personel" || once?.section === "personel";
+    // Personelin kaleminin tutarı kişiye bağlı olabilir: yalnız kartta. Grubunu kart değiştirmez
+    const gizli = personelKalemi({ ...once, section: sonra.section }) || (once !== null && personelKalemi(once));
     const kisisel = gizli ? { personal: true as const } : {};
-    const yeniKayit: GiderKaydi | null = once && { ...once, name: sonra.name, section: sonra.section, note: sonra.note, surumler: [...once.surumler.filter((v) => v.fromMonth !== ay), { fromMonth: ay, period: sonra.period, amount: sonra.amount }].sort((a, b) => a.fromMonth.localeCompare(b.fromMonth)) };
-    const etkiler = once ? await hatirlaticiEtkileri(once, yeniKayit!) : [];
-    const degisen = etkiler.filter((x) => x.tutar);
+    // Elle yazılmış Gelir-gider hücresi giderin önüne geçer: o ayın gideri tutarla değişmez
+    const elle = secili && tutarDegisti ? await elleHucreler(secili.id, ay) : { buAy: false, sonraki: 0 };
+    const yeni = once && (await giderSonrasi(once, sonra, ay));
+    // Ödemeler'deki hatırlatıcıları (Türk lirası, işletme geneli ekran): onayın yazacağıyla aynı işlevden
+    const etki = secili && yeni ? await hatirlaticiEtkileri(db(), secili.id, secili.kayit, secili.kayit.surumler, yeni, yeni.surumler, tumuDisindakiSubeIdleri(ctx.branches)) : null;
+    const degisen = etki?.updated ?? [];
+    const sonrakiler = (tutarDegisti && etki?.later) || [];
+    const elleYazili = (tutarDegisti && etki?.manual) || [];
+    const adlanan = etki?.adlanan ?? [];
+    const komsulu = etki?.komsulu ?? [];
+    const cokHatirlatici = new Set([...degisen, ...sonrakiler, ...elleYazili, ...adlanan, ...komsulu].map((x) => x.id)).size > 1;
+    const hatirlaticiAdi = (x: { title: string; branchId: string | null }) => `${cleanName(x.title, 60)}${cokHatirlatici ? ` · ${hatirlaticiSubesi(x, ctx, dil)}` : ""}`;
     const satir = (label: string, a: string | null, b: string, ek: Partial<OpCardLine> = {}): OpCardLine => ({ label, ...(once && a !== b ? { from: a ?? t.yok } : {}), to: b, ...ek });
     const lines: OpCardLine[] = [
       satir(t.etiket.ad, once && cleanName(once.name, 120), cleanName(sonra.name, 120)),
@@ -414,14 +453,19 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
       { label: t.etiket.gecerli, to: t.gider.itibaren(monthLabel(ay)) },
       { label: e.sube, to: eb.label },
       ...(sonra.note ? [satir(t.etiket.not, once?.note ? cleanName(once.note, 1000) : null, cleanName(sonra.note, 1000), { yalnizKart: true })] : []),
-      ...degisen.map((x): OpCardLine => ({ label: t.etiket.hatirlatici, from: t.gider.hatirlaticiSatiri(cleanName(x.title, 60), tl(x.tutar!.from, 2)), to: x.tutar!.to === null ? t.gider.tutarsiz : tl(x.tutar!.to, 2), ...kisisel })),
+      ...adlanan.map((x): OpCardLine => ({ label: t.etiket.hatirlatici, from: hatirlaticiAdi(x), to: cleanName(x.yeniAd, 60) })),
+      ...degisen.map((x): OpCardLine => ({ label: t.etiket.hatirlatici, from: t.gider.hatirlaticiSatiri(hatirlaticiAdi(x), tl(x.from, 2)), to: x.to === null ? t.gider.tutarsiz : tl(x.to, 2), ...kisisel })),
     ];
     const planli = once?.surumler.filter((v) => v.fromMonth > ay).map((v) => v.fromMonth)[0];
     const [eskiAylik, yeniAylik] = [simdi ? aylik(simdi) : 0, aylik(sonra)];
     const warnings = [
       ...(planli && tutarDegisti ? [t.gider.planli(monthLabel(planli))] : []),
-      ...(once && foldName(once.name) !== foldName(sonra.name) ? etkiler.map((x) => t.gider.hatirlaticiAdi(cleanName(x.title, 60))) : []),
-      ...(tutarDegisti ? etkiler.filter((x) => x.elle).map((x) => t.gider.elleTutar(cleanName(x.title, 60))) : []),
+      // Tutarı ileriki aydan değişecek hatırlatıcı: ekranın kaydındaki cümle (uyarılar modele gitmez)
+      ...sonrakiler.map((x) => ayDegeriMetin(dil).hatirlaticiSonra(hatirlaticiAdi(x), monthLabel(x.month), tl(x.amount, 2))),
+      ...elleYazili.map((x) => t.gider.elleTutar(hatirlaticiAdi(x))),
+      ...komsulu.map((x) => ayDegeriMetin(dil).hatirlaticiKomsusu(x.tasindi, hatirlaticiAdi(x), cleanName(x.title, 60), cleanName(x.yeniAd, 60))),
+      ...(elle.buAy ? [t.gider.elleHucre(monthLabel(ay))] : []),
+      ...(elle.sonraki ? [t.bitir.elle(elle.sonraki)] : []),
       ...(once ? [t.gider.oncekiAylar] : [t.gider.kdv]),
       ...(once && (once.name !== sonra.name || once.section !== sonra.section || once.note !== sonra.note) ? [t.gider.butunAylar] : []),
       ...(sonra.section === "kira" && once?.section !== "kira" ? [t.gider.kira] : []),
@@ -434,7 +478,7 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
         day: monthLabel(ay),
         lines,
         effects: ["gelirGider", "nakit"],
-        money: !gizli && tutarDegisti && eskiAylik !== null && yeniAylik !== null ? [{ label: t.gider.para, delta: kurus(yeniAylik - eskiAylik), month: ay }] : [],
+        money: !gizli && tutarDegisti && !elle.buAy && eskiAylik !== null && yeniAylik !== null ? [{ label: t.gider.para, delta: kurus(yeniAylik - eskiAylik), month: ay }] : [],
         undo: once ? t.gider.geri : t.gider.geriElle,
         undoable: once !== null,
         warnings,
@@ -442,8 +486,8 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
       args: { id: secili?.id ?? null, ...sonra, month: ay, branchId: eb.branchId },
       before: { kayit: once },
       branch: eb.scope,
-      // Tutarı gideriyle değişecek hatırlatıcı planın başka adımında değişmez
-      ...(degisen.length ? { keys: degisen.map((x) => `hatirlatici:${x.id}`) } : {}),
+      // Tutarı ya da adı gideriyle değişecek hatırlatıcı planın başka adımında değişmez
+      ...(degisen.length + adlanan.length ? { keys: [...new Set([...degisen, ...adlanan].map((x) => `hatirlatici:${x.id}`))] } : {}),
     };
   },
   async stale(args, before, dil = "tr") {
@@ -486,7 +530,7 @@ const fixedExpenseEnd: OpPreview<"sabit_gider_bitir", z.output<typeof bitirArgs>
     if (son && kayit.startMonth && son < kayit.startMonth) throw new KartReddi(t.bitir.baslangic(monthLabel(kayit.startMonth)));
     const kapali = await etkilenenKapaliAylar(kayit, { startMonth: kayit.startMonth, endMonth: son });
     if (kapali.length) throw new KartReddi(t.gider.kapaliAy(kapali.map((x) => monthLabel(x)).join(", ")));
-    const [elle, { acik }] = await Promise.all([son ? sonrakiHucreler(id, son) : 0, giderinHatirlaticilari(kayit.name, kayit.branchId)]);
+    const [elle, { acik }] = await Promise.all([son ? elleHucreler(id, son).then((x) => x.sonraki) : 0, giderinHatirlaticilari(kayit.name, kayit.branchId)]);
     const yeniden = yenidenGiren(kayit.endMonth, son, cur, (x) => monthLabel(x));
     const sonAd = (x: string | null) => (x ? monthLabel(x) : t.suruyor);
     const sube = hatirlaticiSubesi(kayit, ctx, dil);

@@ -253,6 +253,7 @@ test("zil (yönetici): en çok 3 ad, kim ve saat; 24 saatten eski kayıt ya da s
     body: "Personel kapattı: Selin 21:40 · Ali 22:05. Sitede, uygulamada ve QR menüde satışta değil.",
     href: "/panel/siparisler#tukenenler",
   });
+  assert.deepEqual([soldOutBell(items, NOW, "en")!.title, soldOutBell(items, NOW, "en")!.body], ["Sold out: Tiramisu, Cheesecake", "Turned off by staff: Selin 21:40 · Ali 22:05. Not on sale on the site, in the app or in the QR menu."]);
   const many = [...items, { id: "mnu-3", name: "Brownie", by: "Ali", at: at("22:10"), staff: true }, { id: "mnu-4", name: "Kurabiye", by: "Ali", at: at("22:12"), staff: true }];
   const b2 = soldOutBell(many, NOW)!;
   assert.equal(b2.kind, "warning", "saatte 3 ürün");
@@ -318,8 +319,9 @@ test("eylem dosyası: yalnız setSoldOut (requireUser) ve holdSoldOut (requireAd
   assert.match(hold, /await requireAdmin\((?:"\w+")?\)/);
   assert.match(src, /SITE_MENU_ID/);
   assert.match(src, /refresh\(\)/);
-  // Dönüşte yalnız değişti mi, metin ve ad
-  assert.match(src, /return \{ changed: r\.changed, message: r\.message, name: r\.name \};/);
+  // Dönüşte yalnız değişti mi, metin, ad ve Geri al'ın bulduğu kalem artık başka hâlde mi
+  const donus = "return { changed: r.changed, message: r.message, name: r.name, ...(r.degismis ? { degismis: true as const } : {}) };";
+  assert.deepEqual(src.match(/^ {4}return \{.*$/gm), [`    ${donus}`, `    ${donus}`]);
 });
 
 test("çekirdek: fiyat ve active yazılmaz; kayıt damga koşuluna bağlı; açma canlı listeye bakar; tavan kilit altında", () => {

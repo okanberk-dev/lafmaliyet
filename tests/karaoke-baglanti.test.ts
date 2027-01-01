@@ -196,7 +196,7 @@ test("sayaç ve uzatma: çakışmayı sormadan önce kopya tazelenir (onaylı 'y
     assert.ok(body.indexOf("force") < fresh, `${fn}: yine de denince sorulmaz`);
   }
   const extend = actions.slice(actions.indexOf("export async function extendKaraokeSession"), actions.indexOf("export async function endKaraokeSession"));
-  assert.match(extend, /const done = await addExtraMinutes\(db, sid, add\);/);
+  assert.match(extend, /const done = await addExtraMinutes\(db, sid, add, new Date\(\), gorulen\);/);
   assert.doesNotMatch(extend, /extraMinutes: row\.extraMinutes \+ add/, "okunan değerin üstüne yazılmaz");
   const sql = read("src/server/karaoke/extend.ts");
   assert.match(sql, /extraMinutes: sql`\$\{k\.extraMinutes\} \+ \$\{add\}`/);

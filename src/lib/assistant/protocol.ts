@@ -65,13 +65,27 @@ export const assistantRequest = z
     /** Derin analiz (efor high, daha çok araç turu; günlük sınıra 2 soru sayılır; loop.ts ASSISTANT_DEEP) */
     deep: z.boolean().default(false),
     /**
+     * Geçmişteki yanıtların hiçbiri dış metin okumadı ve fiş eklenmedi (sohbetTemizMi). Alan yoksa geçmiş dış metinli sayılır:
+     * hiçbir iş kendiliğinden yapılmaz (eski sekme, cihazdaki geçmişten açılan sohbet)
+     */
+    gecmisTemiz: z.literal(true).optional(),
+    /** İleti asistanın önerdiği cümle (takip önerisi düğmesi; takipIletisi): bu turda hiçbir iş sorulmadan yapılmaz */
+    takip: z.literal(true).optional(),
+    /**
      * Sohbete eklenen fiş fotoğrafı (src/lib/assistant/receipt.ts): yalnız kimlik; fotoğrafı ve okumasını sunucu kendisi
      * okur ve denetler (bu kullanıcının, fiş türünde, bağlanmamış), okunan değerler mesaja veri bloğu olarak eklenir
      */
     photo: z.object({ id: z.number().int().positive() }).strict().optional(),
+    /**
+     * İstek sesli asistandan (docs/ASISTAN-SES.md › Yazılı asistana köprü): hafızasız, ayrı günlük sayaçta, ücret kartı
+     * açılmaz; `oturum` görüşmenin kimliği. Kanal yetki vermez, yalnız daraltır
+     */
+    kanal: z.literal("ses").optional(),
+    oturum: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (v.kanal === "ses" ? !v.oturum || v.deep || v.photo : v.oturum !== undefined) ctx.addIssue({ code: "custom", path: ["kanal"], message: zMetin(sohbetMetin, (m) => m.istek.sesIstegi) });
     v.history.forEach((t, i) => {
       const want = i % 2 === 0 ? "user" : "assistant";
       if (t.role !== want) ctx.addIssue({ code: "custom", path: ["history", i, "role"], message: zMetin(sohbetMetin, (m) => m.istek.gecmisSira) });
@@ -102,9 +116,10 @@ export type AssistantDone =
  * Akışın olayları (application/x-ndjson, satır başına bir JSON):
  * - `text`: yanıt metninin parçası (sırayla eklenir)
  * - `tool`: bir araç çalışıyor ("Tedarikçi özeti"); ekranda durum satırı
- * - `card`: onay kartı (sunucunun yazdığı; docs/ASISTAN-ISLEMLER.md); kullanıcı Onayla'ya basmadıkça hiçbir şey değişmez
+ * - `card`: onay kartı (sunucunun yazdığı; docs/ASISTAN-ISLEMLER.md); akış hiçbir şey yazmaz. `hemen` sınıfındaki kartı
+ *   tarayıcı gelir gelmez uygular (kart-onay.ts), ötekiler kullanıcının onayını bekler
  * - `question`: işlem aracının seçenekli sorusu (question.ts): yanıtın altında düğmeler; kart açılmadı, hiçbir şey değişmedi
- * - `done`: bitti; `left` bugün kalan soru hakkı
+ * - `done`: bitti; `left` bugün kalan soru hakkı; `temiz`: bu yanıtta ve geçmişinde dış metin okunmadı (dis-metin.ts)
  * - `error`: hata; `message` ekranda gösterilecek Türkçe metin (yanıt metni o ana kadar gelenlerdir)
  */
 export type AssistantEvent =
@@ -112,7 +127,7 @@ export type AssistantEvent =
   | { type: "tool"; name: string; label: string }
   | { type: "card"; card: OpCard }
   | { type: "question"; question: Question }
-  | { type: "done"; reason: AssistantDone; left: number | null }
+  | { type: "done"; reason: AssistantDone; left: number | null; temiz?: true }
   | { type: "error"; code: string; message: string; left?: number | null };
 
 export const encodeEvent = (e: AssistantEvent): string => `${JSON.stringify(e)}\n`;
@@ -164,11 +179,21 @@ export interface ChatMessage {
   question?: Question;
   /** Soru derin analizle soruldu (ekranda küçük işaret; geçmişe gitmez) */
   deep?: boolean;
+  /** İletiyi kişi yazmadı, asistanın önerisine bastı (takipIletisi) */
+  takip?: true;
   /** Yanıtın sonundaki takip önerileri (followups.ts; metinden ayrılmış, yalnız ekranda) */
   followups?: string[];
   /** Soruyla gönderilen fiş fotoğrafı (ekranda küçük resmi; geçmişe gitmez, sunucuya istekte ayrı alanla gider) */
   photoId?: number;
+  /** Yanıtta ve o ana kadarki sohbette dış metin okunmadı (sunucu söyler; cihazdaki geçmişe yazılmaz) */
+  temiz?: true;
 }
+
+/**
+ * Gönderilen ileti asistanın önerdiği cümleye mi dayanıyor: öneri düğmesine basıldı (`dugme`) ya da öneriyle başlayan işin
+ * seçenekli sorusu yanıtlanıyor. `base`: iletinin ekleneceği konuşma
+ */
+export const takipIletisi = (base: readonly ChatMessage[], dugme: boolean): boolean => dugme || (base.at(-1)?.question !== undefined && base.at(-2)?.takip === true);
 
 /** Sayfa işlem sürerken yenilendiyse kartın iletisi (durum sunucudan yeniden okunana kadar) */
 export const RESTORED_RUNNING: string = sohbetMetin.tr.yarimKalanKart;
@@ -205,6 +230,20 @@ export function replyText(m: Pick<ChatMessage, "text" | "cards" | "question">): 
 }
 
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+
+/**
+ * Geçmişe giden hiçbir yanıt dış metin okumadı ve hiçbir soruya fiş eklenmedi mi. İşareti olmayan yanıt (eski sekme, geçmişten
+ * açılan sohbet, durdurulan yanıt, asistanın önerisi) okumuş sayılır. Hatayla biten tur geçmişe gitmez, burada da bakılmaz
+ */
+export function sohbetTemizMi(messages: readonly ChatMessage[]): boolean {
+  for (let i = 0; i < messages.length; i++) {
+    const m = messages[i];
+    const yanit = m.role === "user" ? messages[i + 1] : m;
+    if (yanit?.role !== "assistant" || yanit.failed) continue;
+    if (m.role === "user" ? m.photoId !== undefined : m.temiz !== true) return false;
+  }
+  return true;
+}
 
 /**
  * Sonraki isteğe giden geçmiş: hatayla biten turlar (soru ve yanıtı birlikte) ve boş yanıtlar düşer, uzun yanıt
