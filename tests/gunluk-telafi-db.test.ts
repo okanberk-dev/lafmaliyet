@@ -1171,4 +1171,70 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       const r = await o.calistir();
       assert.deepEqual([r.status, "eksik" in r, o.kac("muhasebe", "Belge Bir"), o.kac("marina", "Belge Bir")], ["sent", false, 1, 1]);
     }));
+
+  /** Aynı alıcı grubunda biri Türkçe, biri İngilizce iki adres: dil başına ayrı ileti gider */
+  const ikiDil = async (o: { kisi: (e: string, v: { locale: string }) => Promise<unknown>; alici: (e: string) => Promise<unknown> }, sira: readonly string[]) => {
+    for (const dil of sira) {
+      await o.kisi(`${dil}@example.test`, { locale: dil });
+      await o.alici(`${dil}@example.test`);
+      await new Promise((r) => setTimeout(r, 5)); // ekleme sırası, iletinin dil sırasıdır
+    }
+  };
+
+  for (const sira of [["tr", "en"], ["en", "tr"]]) {
+    test(`bir dili belirsiz kalan sabahta gelen yeni fatura, aynı gün yeniden çalışınca yinelenmez (${sira.join(", ")})`, () =>
+      kutuSabahi(async (o) => {
+        await ikiDil(o, sira);
+        await fatura("BİRİNCİ");
+        kayipAlici = "tr@example.test";
+        await o.calistir();
+        kayipAlici = "";
+        await fatura("İKİNCİ");
+        await odeme("Elektrik");
+        await o.calistir();
+        assert.equal((await o.calistir()).status, "skipped", "yeni bir şey yok");
+        await odeme("Su");
+        await o.calistir();
+        assert.deepEqual([o.kac("tr", "İKİNCİ"), o.kac("en", "İKİNCİ"), o.kac("tr", "Su"), o.kac("en", "Su")], [1, 1, 1, 1]);
+      }));
+
+    test(`ulaşmış ama yanıtı gelmemiş fatura o gün ikinci kez gitmez (${sira.join(", ")})`, () =>
+      kutuSabahi(async (o) => {
+        await ikiDil(o, sira);
+        const asil = globalThis.fetch;
+        o.geriAl.push(() => void (globalThis.fetch = asil));
+        let yanitsiz = true;
+        globalThis.fetch = (async (i: RequestInfo | URL, n?: RequestInit) => {
+          const r = await asil(i, n);
+          if (yanitsiz && String(i).includes("resend") && String(n?.body).includes("tr@example.test")) throw new TypeError("fetch failed");
+          return r;
+        }) as typeof fetch;
+        await fatura("BİRİNCİ");
+        await o.calistir();
+        await fatura("İKİNCİ");
+        await o.calistir();
+        yanitsiz = false;
+        await odeme("Elektrik");
+        await o.calistir();
+        assert.deepEqual([o.kac("tr", "İKİNCİ"), o.kac("en", "İKİNCİ"), o.kac("tr", "Elektrik"), o.kac("en", "Elektrik")], [1, 1, 1, 1]);
+      }));
+  }
+
+  test("ikinci çalışmada giden dil de Son gönderimler'de görünür (öbür grubun e-postası hâlâ geri çevrilirken)", () =>
+    kutuSabahi(async (o) => {
+      const { recentNotifications } = await import("../src/server/notify/digest");
+      await ikiDil(o, ["tr", "en"]);
+      await o.alici("marina@example.test", ["marina"]);
+      await odeme("Kira", { branchId: "marina" });
+      const asil = globalThis.fetch;
+      o.geriAl.push(() => void (globalThis.fetch = asil));
+      let red = ["en@example.test", "marina@example.test"];
+      globalThis.fetch = (async (i: RequestInfo | URL, n?: RequestInit) =>
+        String(i).includes("resend") && red.some((x) => String(n?.body).includes(x)) ? Response.json({ message: "Invalid `to` field." }, { status: 422 }) : asil(i, n)) as typeof fetch;
+      await o.calistir();
+      red = ["marina@example.test"];
+      await o.calistir();
+      const giden = (await recentNotifications(20)).filter((x) => x.key !== "invoices:dun" && x.ok).map((x) => x.recipients);
+      assert.deepEqual(giden.sort(), ["en@example.test", "tr@example.test"]);
+    }));
 });
