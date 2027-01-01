@@ -29,8 +29,8 @@ const ILK_ONAY_OKUMA_MS = 800;
 /** Ajan bundan uzun konuşuyorsa soruyu çoktan okumuştur: basış engellenmez */
 const KONUSMA_KILIDI_MS = 12_000;
 /** Aracın ajana yanıt vermek için beklediği en uzun süre; iş sürerse sonucu ekranda çıkar (araç tanımındaki süreden kısa) */
-const ARAC_EN_COK_MS = 25_000;
-const KOPRU_EN_COK_MS = 110_000;
+export const ARAC_EN_COK_MS = 25_000;
+export const KOPRU_EN_COK_MS = 110_000;
 /** Bu kadar süre hiçbir hareket yoksa görüşme kapanır: açık bağlantının dakikası ücretlidir */
 export const SESSIZLIK_MS = 60_000;
 /** Kart açıkken ajan bu kadar sessiz kaldıysa görüşmeye etkinlik bildirilir: ajan araya "orada mısınız" diye girmesin */

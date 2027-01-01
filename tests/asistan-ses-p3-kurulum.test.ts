@@ -1,0 +1,71 @@
+// Sesli asistanın iş araçlarının ElevenLabs tanımı ve sistem istemi (docs/ASISTAN-SES.md › Kurulum, Sesle iş yapma): araçlar panelin iş
+// kataloğundan üretilir, ücret işi yoktur, süreler tarayıcınınkinden uzundur; istem onayı ajana bırakmaz.
+
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+
+import "./helpers/server-only-yok";
+
+import { isOturumu, KOPRU_EN_COK_MS, ARAC_EN_COK_MS, type IsOrtami } from "../src/lib/asistan-ses/is-oturumu";
+import { ISTEMCI_ARAC_ADLARI } from "../src/lib/asistan-ses/istemci-araclari";
+import { DOGRUDAN_ARACLAR, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI } from "../src/lib/asistan-ses/op-araclari";
+import { OP_META } from "../src/lib/assistant/op-contract";
+import { istemciAracTanimlari } from "../src/server/asistan-ses/istemci-tanimi";
+import { SISTEM_ISTEMI } from "../src/server/asistan-ses/kurulum";
+import { kurulumTanimi } from "../src/server/asistan-ses/kurulum-tanimi";
+
+const TANIMLAR = istemciAracTanimlari();
+const bul = (ad: string) => TANIMLAR.find((t) => t.name === ad)!;
+
+describe("iş araçlarının tanımı", () => {
+  test("ekran araçları, doğrudan kartlar, köprü ve kart durumu; adlar sunucu araçlarıyla çakışmaz", () => {
+    const adlar = TANIMLAR.map((t) => t.name);
+    assert.deepEqual(adlar, [...ISTEMCI_ARAC_ADLARI, ...DOGRUDAN_ARACLAR, PANEL_ASISTANI_ARACI, KART_DURUMU_ARACI]);
+    const sunucu = kurulumTanimi("https://panel.ornek.test").araclar("x").map((t) => t.name);
+    assert.equal(new Set([...adlar, ...sunucu]).size, adlar.length + sunucu.length);
+  });
+
+  test("tarayıcı her iş aracını karşılar: ajana bağlanan araç yanıtsız kalmaz", () => {
+    const o = isOturumu({ dil: "tr", simdi: () => 0 } as IsOrtami);
+    assert.deepEqual(Object.keys(o.araclar).sort(), TANIMLAR.map((t) => t.name).filter((n) => !(ISTEMCI_ARAC_ADLARI as readonly string[]).includes(n)).sort());
+  });
+
+  test("ücret işi, not ve fiş alanı yok; her alanın türü ve açıklaması var", () => {
+    for (const t of TANIMLAR) {
+      if (t.name in OP_META) assert.notEqual(OP_META[t.name as keyof typeof OP_META].moneyPersonal, true, t.name);
+      const alanlar = t.parameters.properties ?? {};
+      assert.ok(!("not" in alanlar) && !("fisFotografi" in alanlar), t.name);
+      for (const [k, v] of Object.entries(alanlar)) assert.ok(v.type && v.description, `${t.name}.${k}`);
+    }
+  });
+
+  test("tarih ve ay alanlarının biçimi açıklamada: hizmetin şeması kalıp taşımaz", () => {
+    assert.match(bul("harcama_ekle").parameters.properties!.tarih.description, /\(YYYY-AA-GG\)$/);
+    assert.match(bul("hatirlaticim_kaydet").parameters.properties!.saat.description, /\(SS:DD\)$/);
+    assert.match(bul("sayim_miktari").parameters.properties!.ay.description, /YYYY-AA/);
+    assert.equal(bul("hatirlatici_ekle").parameters.properties!.ilkTarih.description.match(/YYYY-AA-GG/g)?.length, 1);
+    assert.doesNotMatch(bul("harcama_ekle").parameters.properties!.kategori.description, /YYYY/);
+  });
+
+  test("ajanın beklediği süre tarayıcınınkinden uzun ve hizmetin sınırında", () => {
+    assert.ok(bul(PANEL_ASISTANI_ARACI).response_timeout_secs * 1000 > KOPRU_EN_COK_MS);
+    for (const ad of [...DOGRUDAN_ARACLAR, KART_DURUMU_ARACI]) assert.ok(bul(ad).response_timeout_secs * 1000 > ARAC_EN_COK_MS, ad);
+    for (const t of TANIMLAR) assert.ok(t.expects_response && t.response_timeout_secs >= 1 && t.response_timeout_secs <= 120, t.name);
+  });
+});
+
+describe("sistem istemi: iş", () => {
+  const satir = (re: RegExp) => assert.match(SISTEM_ISTEMI, re);
+  test("ajan işi aracıyla ister, önce kendisi onay sormaz; onayı vermez, sonucu panelin cümlesiyle söyler", () => {
+    satir(/panelAsistani/);
+    satir(/soyle cümlesini AYNEN söyle/);
+    satir(/kartDurumu/);
+    satir(/Onayı sen veremezsin/);
+    satir(/onay_bekliyor ya da ikinci_onay_bekliyor: iş YAPILMADI/);
+    satir(/hiçbir tutar ekleme/);
+  });
+  test("eski 'hiçbir şeyi yazamazsın' kuralı kalktı; olmayan işler sayılı", () => {
+    assert.doesNotMatch(SISTEM_ISTEMI, /Yazabildiğin TEK şey/);
+    satir(/Silme, maaş, ücret ve vardiya işi sesle yapılmaz/);
+  });
+});

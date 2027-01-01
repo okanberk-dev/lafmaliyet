@@ -499,13 +499,13 @@ test("ses işleme modülleri: public/asistan-ses kopyaları kurulu @elevenlabs/c
   }
 });
 
-test("ElevenLabs tanımı: üç istemci aracı, yanıt beklenir, şema zod'dan; SDK gövdesi 'client' türü", () => {
+test("ElevenLabs tanımı: istemci araçları (ilk üçü ekranın), yanıt beklenir, şema zod'dan; SDK gövdesi 'client' türü", () => {
   const t = istemciAracTanimlari();
   assert.deepEqual(
-    t.map((x) => x.name),
+    t.slice(0, 3).map((x) => x.name),
     ["sayfaAc", "formDoldur", "kartiGoster"],
   );
-  assert.deepEqual(t.map((x) => x.name), ISTEMCI_ARAC_TANIMLARI.map((x) => x.name));
+  assert.deepEqual(t.slice(0, 3).map((x) => x.name), ISTEMCI_ARAC_TANIMLARI.map((x) => x.name));
   for (const a of t) {
     assert.equal(a.type, "client");
     assert.equal(a.expects_response, true);

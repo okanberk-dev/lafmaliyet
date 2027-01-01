@@ -324,8 +324,10 @@ test("istem yalnız bu kanalda var olan araçları anar; dil, sayı, takvim ve '
   const adlar = new Set([...TANIM.araclar("x").map((t) => t.name), ...TANIM.istemciAraclari.map((t) => t.name)] as string[]);
   const anilan = [...SISTEM_ISTEMI.replace(/\{\{\w+\}\}/g, "").matchAll(/\b([a-zçğıöşü]+_[a-zçğıöşü_]+|[a-z]+[A-ZÇĞİÖŞÜ]\w+)\b/g)].map((m) => m[1]);
   assert.ok(anilan.includes("fiyat_onerisi"));
+  // Araç yanıtının durum adları (is-oturumu.ts)
+  for (const d of ["onay_bekliyor", "ikinci_onay_bekliyor"]) adlar.add(d);
   for (const a of new Set(anilan)) assert.ok(adlar.has(a), `istemdeki ${a} bu kanalda yok`);
-  assert.doesNotMatch(SISTEM_ISTEMI, /gider_ekle|fiyat_degistir/);
+  assert.doesNotMatch(SISTEM_ISTEMI, /gider_ekle|\bfiyat_degistir/);
   assert.match(SISTEM_ISTEMI, /\{\{takvim\}\}/);
   assert.match(SISTEM_ISTEMI, /İngilizce/);
   // Ayın ilk gecesi araçların bir kısmı boş ayı takvim ayından okur: ay hep yazılır. İki araç boş ayda son dolu ayı bulur
