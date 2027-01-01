@@ -32,7 +32,7 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T25 → T37.
+Tasks that share files go one after the other: T25 (done) → T37.
 Only one task at a time takes the next migration number in a repository.
 
 ## 1. Tasks
@@ -45,6 +45,9 @@ Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are
 ### T37 `asistan-sube-kapsami` (PANEL, large, risk high; after T25)
 **Goal.** Administrators limited to branches (`users.branch_scoped`) can use the assistant, voice and MCP for their own branches.
 **Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches (`kume:` token, never `hepsi`); business-wide figures (tax, salaries of others, cash plan, catalogue cost, suppliers) are refused with a sentence. Another branch and an unknown name get the same answer. Until all readers are covered the feature stays closed as today.
+**State (1 January 2027).** Slices 1–4 are written on the branch (feature closed, not merged, no PR). Being moved onto 0.218.0: `assistant-ops/odemeler.ts` conflicts in two places (keep main's
+`hatirlaticininGideri` lines and the branch's `satirGorunur` filter), and the 29 newer cards, the voice tools and the standing permissions (0.212.0–0.218.0) each need a scope row; until a card has one it stays closed.
+Before slice 6 the chat history must be keyed by the scope, so a narrowed person's old figures never reach the model.
 **Slices (planned 31 December), closed until slice 6.**
 1. A mandatory `kapsam` field on every tool, for cards derived from `KAPSAMLI_EYLEMLER`; a table test. No behaviour change.
 2. Core: the scope also comes from the request holder, not only from the cookie; `=== ALL_BRANCHES` lines in the readers learn the cluster token (a cluster must add its branches up, not read the first one).
