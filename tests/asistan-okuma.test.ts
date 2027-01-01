@@ -902,9 +902,9 @@ test("arayüz (telefon 390 / 360 px): yüzen düğme yok, alt menünün üstünd
   assert.match(c, /max-sm:text-\[14px\]/);
   assert.match(c, /max-lg:ring-line /);
   assert.match(c, /<Badge tone="gray">/);
-  // Vazgeç / Geri, Onayla, Geri al ve çift onayın tutar alanı (AS1-5)
-  assert.equal((c.match(/min-h-11/g) ?? []).length, 4);
-  assert.equal((c.match(/pointer-coarse:min-h-12/g) ?? []).length, 3);
+  // Kartın bütün düğmeleri tek biçimden (DUGME); öteki, ikinci sorunun tutar alanı (AS1-5)
+  assert.equal((c.match(/min-h-11[^"]*pointer-coarse:min-h-12/g) ?? []).length, 2);
+  assert.equal((c.match(/<button\b/g) ?? []).length, (c.match(/\b(ANA|IKINCIL)_DUGME\b/g) ?? []).length - 3, "her düğme o biçimde (ikisi tanım, biri Geri al'ın iki hâli)");
   assert.match(c, /grid grid-cols-2 gap-2/);
 });
 

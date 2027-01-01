@@ -11,12 +11,12 @@ import { gezinmeHedefi, type SesliSekme } from "@/lib/asistan-ses/istemci";
 import { pencereKapandi } from "@/components/ui/pencere-kapandi";
 import { SegmentedHighlight, segmentedItem, segmentedTrack } from "@/components/ui/segmented";
 import { useMediaQuery } from "@/components/ui/use-media";
-import type { OpCardState } from "@/lib/assistant/ops";
+import { opStateLabel, type OpCardState } from "@/lib/assistant/ops";
 import { splitFollowups } from "@/lib/assistant/followups";
 import { fromStored, loadHistory, newConversationId, removeConversation, saveHistory, upsertConversation, type Conversation, type KeyValueStore } from "@/lib/assistant/history";
 import { markdownToPlain } from "@/lib/assistant/markdown";
 import { pageFromLocation, suggestionsFor } from "@/lib/assistant/page-context";
-import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
+import { ASSISTANT_DAILY_CAP, ASSISTANT_DEEP_WEIGHT, ASSISTANT_LIMITS, eventReader, historyForRequest, sohbetTemizMi, type AssistantEvent, type ChatMessage } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
 import { receiptChipStale, receiptChipText } from "@/lib/assistant/receipt";
 import { answerAnnouncement, failReply, onReplyEvent, restoreMessages, stopReply } from "@/lib/assistant/reply";
@@ -30,6 +30,7 @@ import { assistantInboxWaiting, onAssistantInbox, takeAssistantInbox } from "./a
 import { onAssistantOpened, setAssistantOpen, toggleAssistant, useAssistantOpen } from "./assistant-open";
 import { FollowupChips, QuestionChips } from "./followup-chips";
 import { HistoryList } from "./history-list";
+import { kendiligindenUygula } from "./kart-onay";
 import { MarkdownView } from "./markdown-view";
 import { aracAdi } from "./arac-metin";
 import { OpCardView } from "./op-card";
@@ -80,9 +81,10 @@ const SesliAsistan = dynamic(() => import("./sesli-asistan").then((m) => m.Sesli
  *   "Göz yormasın": sayfa zemininde, kenarlık ve gölge yok; soru hafif zeminli bir blok, yanıt düz metin (16 px, geniş
  *   satır aralığı, koyu temada saf beyaz yerine bir ton kısık); dokunulan her düğme en az 44 px; yazı kutusu 16 px
  *   (iOS odakta yakınlaştırmasın).
- * - İşlemler (docs/ASISTAN-ISLEMLER.md): asistan risksiz bir işi onay kartıyla önerir (`card` olayı; op-card.tsx).
- *   Kart yanıtın altında durur; Onayla'ya basılmadıkça hiçbir şey değişmez. Kartların son durumu da sekmede saklanır ve
- *   sonraki sorunun geçmişine kısa bir satır olarak gider.
+ * - İşlemler (docs/ASISTAN-ISLEMLER.md): asistan istenen işi onay kartıyla hazırlar (`card` olayı; op-card.tsx). Kart yanıtın
+ *   altında durur. Geri alınabilen küçük iş (`hemen`) yalnız burada, akıştan geldiği anda bir kez kendiliğinden uygulanır
+ *   (kart-onay.ts › kendiligindenUygula); ötekiler Onayla'yı, risklisi ardından Kesin yap'ı bekler. Kartların son durumu da
+ *   sekmede saklanır ve sonraki sorunun geçmişine kısa bir satır olarak gider.
  * - Asistanın önerisi (AS1-7; docs/ASISTAN-ISLEMLER.md § 1.20): İçgörüler kartındaki "Kartı aç"ın kartı gelen kutusundan
  *   (assistant-inbox.ts) sohbetin sonuna düşer, yanıt akarken bitmesini bekler; model çağrılmaz.
  * - Sesli asistan (docs/ASISTAN-SES.md › Ekran): sunucu izin verdiyse (`sesli`) başlığın altında iki sekme: "Panel
@@ -352,12 +354,19 @@ export function PanelAssistant({
     return () => document.removeEventListener("keydown", onKey);
   }, [open, sheet, close]);
 
-  // Yeni metin gelince sona kaydır (kullanıcı yukarıda okumuyorsa). Boş sohbet (karşılama ve öneriler) baştan görünür
+  // Yeni metin gelince sona kaydır (kullanıcı yukarıda okumuyorsa). Boş sohbet (karşılama ve öneriler) baştan görünür.
+  // Kendiliğinden uygulanan kart boyundan uzun eklenir: kart gelmeden sondaysa sonucu ve Geri al'ı da görünsün (sonaRef)
+  const sonaRef = useRef(false);
+  const sonda = () => {
+    const el = listRef.current;
+    return el !== null && el.scrollHeight - el.scrollTop - el.clientHeight < 160;
+  };
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
     if (!messages.length) el.scrollTop = 0;
-    else if (el.scrollHeight - el.scrollTop - el.clientHeight < 160) el.scrollTop = el.scrollHeight;
+    else if (sonaRef.current || sonda()) el.scrollTop = el.scrollHeight;
+    sonaRef.current = false;
   }, [messages, tool, open, view]);
 
   // Seçenek düğmeleri yanıt bitince (busy kapanınca) çizilir: uzun sohbette ekranın altında kalmasınlar
@@ -464,6 +473,8 @@ export function PanelAssistant({
     let asked: Question | undefined;
     /** Yanıtta hafızaya yazan araç çalıştı (hafiza_ekle) */
     let hafiza = false;
+    /** Kendiliğinden uygulanan kartın sonucu (duyuru için); yanıt daha önce ya da daha sonra bitebilir */
+    let sonuc = "";
     const handle = (e: AssistantEvent) => {
       // Yanıtın kendisi: src/lib/assistant/reply.ts (araç adı yalnız durum satırı)
       if (e.type !== "tool") patchLast((x) => onReplyEvent(x, e, dil));
@@ -474,7 +485,19 @@ export function PanelAssistant({
       }
       else if (e.type === "card") {
         asked = undefined;
-        setAnnounce(m.duyuru.kartHazir);
+        if (e.card.sinif === "hemen") {
+          setAnnounce(m.duyuru.kartUygulaniyor);
+          const takip = sonda();
+          const isle = (next: OpCardState) => {
+            sonaRef.current = takip;
+            patchCard(next);
+          };
+          void kendiligindenUygula(e.card, isle, dil).then((x) => {
+            if (!x) return;
+            sonuc = x.status === "pending" ? m.duyuru.kartHazir : m.duyuru.kartSonucu(e.card.title, opStateLabel(x, dil));
+            setAnnounce(sonuc);
+          });
+        } else setAnnounce(m.duyuru.kartHazir);
       }
       else if (e.type === "question") asked = e.question;
       else if (e.type === "done") {
@@ -482,7 +505,7 @@ export function PanelAssistant({
         setTool(null);
         const split = splitFollowups(lastText.current, false, dil);
         if (e.left !== null) setGate((g) => (g ? { ...g, left: e.left!, ...(e.left! <= 0 ? { state: "cap", message: m.kapi.sinir(g.cap || ASSISTANT_DAILY_CAP) } : {}) } : g));
-        setAnnounce(answerAnnouncement(split.body, asked, dil));
+        setAnnounce([answerAnnouncement(split.body, asked, dil), sonuc].filter(Boolean).join(" "));
       } else if (e.type === "error") {
         ended = true;
         setTool(null);
@@ -501,6 +524,8 @@ export function PanelAssistant({
           history,
           page: pageFromLocation(window.location.pathname, window.location.search, branch) ?? undefined,
           ...(asDeep ? { deep: true } : {}),
+          // Önceki yanıtlarda dış metin okunmadı: söylenen küçük iş sorulmadan yapılabilir (dis-metin.ts)
+          ...(history.length && sohbetTemizMi(base) ? { gecmisTemiz: true } : {}),
           ...(attached ? { photo: { id: attached.id } } : {}),
         }),
         signal: controller.signal,

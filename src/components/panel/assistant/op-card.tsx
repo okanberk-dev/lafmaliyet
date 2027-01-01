@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, type Ref } from "react";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { Badge } from "@/components/ui/badge";
@@ -9,33 +9,28 @@ import { Notice, type NoticeTone } from "@/components/ui/notice";
 import { kartMetin } from "@/lib/assistant/kart-metin";
 import { moneyLines, signedPara, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
-  afterReread,
-  awaitsResult,
-  cardExpired,
   confirmAmountsOf,
   etkiAdi,
   isSettled,
   kartDili,
   planStepsOf,
-  serverCard,
   shownMessage,
   type OpCard,
   type OpCardState,
-  type OpOutcome,
   type OpPlanStepCard,
   type OpStatus,
   type OpStepState,
 } from "@/lib/assistant/ops";
 import type { Dil } from "@/lib/dil";
 import { photoUrl } from "@/lib/photo-rules";
-import { tasiniyorKoduMu, tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { cn } from "@/lib/utils";
-import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
+
+import { useKartOnay } from "./kart-onay";
 
 /**
  * Panel asistanının onay kartı (docs/ASISTAN-ISLEMLER.md › Onay kartı). İçeriği sunucu yazar: ne yapılacak, eski → yeni,
- * şube, gün, kişi / ürün, dış etki rozetleri, geri alma yolu, son geçerlilik (10 dk). Kullanıcı Onayla'ya basmadan
- * hiçbir şey değişmez; Onayla ve Vazgeç sunucu eylemleridir (src/server/actions/assistant-ops.ts). Sonuçtan sonra
+ * şube, gün, kişi / ürün, dış etki rozetleri, geri alma yolu, son geçerlilik (10 dk). Onayın akışı kart-onay.ts'te (üç
+ * sınıf: kendiliğinden uygulanan, bir kez sorulan, iki kez sorulan; § 1.3a), burada yalnız çizimi. Sonuçtan sonra
  * yalnız katalogda geri alması tanımlı işlemde "Geri al" (1 saat). Tek sütun; düğmeler en az 44 px (dokunmatikte 48),
  * yerleri sabit. Telefonda (sm altı) yazılar bir boy büyük, satırların etiketi üstte değeri altta: 360 px'te de okunur.
  * Doğrulama (AS1-3): yazılan kodla yeniden okununca tutmadıysa ya da okunamadıysa sonuç uyarı tonunda; tutmadıysa Geri al
@@ -51,8 +46,10 @@ import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp
 /** 24 saatlik "14:05": iki dilde aynı */
 const saat = (iso: string) => new Date(iso).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Istanbul" });
 
-/** Doğrulaması ya da geri alması süren kart bu kadar sonra yeniden okunur (doğrulamada sunucu en geç 12 sn'de "doğrulanamadı" der) */
-const CHECK_AGAIN_MS = 3000;
+/** Kartın iki düğme biçimi: ana eylem ve yanındaki */
+const DUGME = "inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-[14px] pointer-coarse:min-h-12 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none";
+const ANA_DUGME = `${DUGME} bg-primary font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-offset-2 disabled:opacity-60`;
+const IKINCIL_DUGME = `${DUGME} bg-panel font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep disabled:opacity-50`;
 
 /** Sonucun uyarı tonu (Notice): yapıldı iyi, yapılamadı kötü, belirsiz dikkat, öteki durumlar bilgi */
 const TONE: Partial<Record<OpStatus, NoticeTone>> = { done: "good", failed: "bad", unknown: "warn" };
@@ -64,104 +61,42 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   const cardDil = kartDili(card);
   const money = moneyLines(card.money);
   const steps = planStepsOf(card);
-  const [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState<"confirm" | "cancel" | "undo" | null>(null);
-  // Çift onay (yüksek risk, AS1-5): ilk Onayla tutar alanlarını açar; ikincisi yazılanlarla gider. null: alanlar kapalı
   const amounts = confirmAmountsOf(card);
-  const [retype, setRetype] = useState<string[] | null>(null);
-  const retyped = retype !== null && amounts.every((a, i) => typedAmountMatches(retype[i] ?? "", a.amount, cardDil));
-
-  // Süre ve geri al penceresi: kart açıkken dakikada birkaç kez bakılır (düğmeler zamanında kapansın)
-  useEffect(() => {
-    if (isSettled(status) && !(status === "done" && state.undoUntil)) return;
-    const t = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(t);
-  }, [status, state.undoUntil]);
-
-  // Sekmeden geri yüklenen, işlem sürerken kalmış kart: planın gerçek durumu bir kez sunucudan okunur
-  useEffect(() => {
-    if (!state.recheck) return;
-    let live = true;
-    readAssistantOp(card.id)
-      .then((out) => {
-        if (live) onChange(out.current ? serverCard(state, out.current, out.message, out.steps) : { ...state, recheck: undefined, message: out.message });
-      })
-      .catch(() => {
-        // Okunamadı: kart "sonucu belirsiz" iletisiyle kalır (ekranda denetlenir)
-        if (live) onChange({ ...state, recheck: undefined });
-      });
-    return () => {
-      live = false;
-    };
-    // Yalnız ilk çizimde (kartın kimliği değişmez)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [card.id]);
-
-  // Doğrulama ya da geri alma sürerken okunan kart (yanıtı gelmeyen dokunuş, başka sekme): sonucu çıkınca gösterir
-  const rereads = useRef(0);
-  useEffect(() => {
-    if (busy || !awaitsResult(state)) {
-      rereads.current = 0;
-      return;
-    }
-    let live = true;
-    const t = setTimeout(() => {
-      rereads.current++;
-      // Düşen okuma kartı bitirmez (telefonda bağlantı bir an kesilir): sayaç dolana dek yeniden denenir
-      readAssistantOp(card.id)
-        .catch(() => null)
-        .then((out) => {
-          if (live) onChange(afterReread(state, rereads.current, out, dil));
-        });
-    }, CHECK_AGAIN_MS);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [busy, card.id, state, onChange, dil]);
-
-  const expired = status === "pending" && cardExpired(card, now);
-  const canUndo = status === "done" && card.undoable && !!state.undoUntil && Date.parse(state.undoUntil) > now;
-
-  const run = async (kind: "confirm" | "cancel" | "undo") => {
-    if (busy) return;
-    setBusy(kind);
-    if (kind === "confirm") onChange({ ...state, status: "running", message: undefined });
-    if (kind === "undo") onChange({ ...state, status: "undoing" });
-    let out: OpOutcome;
-    try {
-      out = await (kind === "confirm" ? confirmAssistantOp(card.id, retype ?? []) : kind === "cancel" ? cancelAssistantOp(card.id) : undoAssistantOp(card.id, state.verify === "mismatch"));
-    } catch (e) {
-      // Yanıt gelmedi: plan tek kullanımlık olduğu için yeniden denemek güvenli (yapıldıysa sunucu "zaten" der). Panel
-      // taşınırken plan tüketilemeden düşer, hiçbir şey yapılmamıştır
-      onChange({ ...state, status: kind === "undo" ? "done" : "pending", message: tasiniyorKoduMu(e) ? tasiniyorMetin(dil).ileti : m.kart.yanitYok });
-      setBusy(null);
-      return;
-    }
-    setBusy(null);
-    if (out.status === "refused") {
-      // Hiçbir şey yapılmadı. Plan zaten işlenmişse (ağ hatasından sonra yeniden deneme, başka sekme) sunucu gerçek
-      // durumunu verir: kart onu gösterir (yapıldıysa Geri al da gelir); yoksa önceki durumunda kalır, ileti görünür
-      if (out.current) onChange(serverCard(state, out.current, out.message, out.steps));
-      else onChange({ ...state, status: kind === "undo" ? "done" : state.status === "running" ? "pending" : state.status, message: out.message });
-      return;
-    }
-    onChange({
-      ...state,
-      status: out.status,
-      message: out.message,
-      undoUntil: out.undoUntil ?? (out.status === "done" ? state.undoUntil : null),
-      // Geri alma düşerse kart yapılmış kalır: önceki doğrulama uyarısı da
-      verify: out.status === "done" ? (out.verify ?? state.verify) : undefined,
-      // Çok adımlı planda adımların durumu (yanıtta yoksa öncekiler)
-      ...(out.steps ? { steps: out.steps } : {}),
-    });
-  };
+  const k = useKartOnay(state, onChange);
+  const { busy, ikinci, expired, canUndo } = k;
+  const soruId = useId();
 
   const pending = status === "pending" && !expired;
   const shownStatus = expired ? "expired" : status;
   // Yapıldı ama doğrulama tutmadı, okunamadı ya da sürüyor
   const doubt = status === "done" ? state.verify : undefined;
+  // `hemen` kart uygulanırken düğmesi yoktur: onayı kişinin sözüdür
+  const kendi = status === "running" && busy === null && card.sinif === "hemen";
+
+  // Basılan düğme ekrandan kalkınca odak kaybolmasın: ikinci soruda soruya (tutar isteniyorsa ilk alana), ilk adıma dönünce
+  // Onayla'ya, sonuçta sonuca gider; düğmeleriyle birlikte görünür (telefonda kart ekrandan uzundur). Yalnız kişi bu karta
+  // dokunduysa; kendiliğinden uygulanan kart odağı almaz
+  const soruRef = useRef<HTMLParagraphElement>(null);
+  const tutarRef = useRef<HTMLInputElement>(null);
+  const onaylaRef = useRef<HTMLButtonElement>(null);
+  const ikinciRef = useRef<HTMLDivElement>(null);
+  const sonucRef = useRef<HTMLDivElement>(null);
+  const dokunuldu = useRef(false);
+  const asama = ikinci ? "ikinci" : pending ? "ilk" : isSettled(status) ? "sonuc" : "suruyor";
+  useEffect(() => {
+    if (!dokunuldu.current) return;
+    const gor = (odak: HTMLElement | null, kutu: HTMLElement | null) => {
+      odak?.focus({ preventScroll: true });
+      kutu?.scrollIntoView({ block: "nearest" });
+    };
+    if (asama === "ikinci") gor(tutarRef.current ?? soruRef.current, ikinciRef.current);
+    else if (asama === "ilk") gor(onaylaRef.current, onaylaRef.current);
+    else if (asama === "sonuc") gor(sonucRef.current, sonucRef.current);
+  }, [asama]);
+  const dokun = (is: () => unknown) => () => {
+    dokunuldu.current = true;
+    void is();
+  };
 
   return (
     <section aria-label={card.oneri === true ? m.kart.oneriAdi(card.title) : m.kart.ad(card.title)} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
@@ -241,42 +176,50 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
 
       {cardDil !== dil ? <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">{m.baskaDil(cardDil)}</p> : null}
 
-      {pending || status === "running" ? (
-        <>
-          <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">{m.kart.onaysiz(saat(card.expiresAt))}</p>
-          {retype !== null ? <Retype amounts={amounts} cardDil={cardDil} values={retype} onChange={setRetype} disabled={busy !== null || status === "running"} /> : null}
+      {kendi ? (
+        <p className="mt-3 flex items-center gap-1.5 text-[13px] leading-5 text-ink-soft max-sm:text-[14px]" role="status">
+          <LoaderCircle className="size-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> {m.kart.yapiliyor}
+        </p>
+      ) : null}
+
+      {ikinci ? (
+        // İkinci soru (docs/ASISTAN-ISLEMLER.md § 1.3a): Kesin yap, Onayla'nın yerinde değil soldadır; ilk 2 sn kapalıdır
+        <div ref={ikinciRef} role="group" aria-labelledby={soruId} className="mt-3 scroll-mb-3 rounded-lg bg-warn-soft p-3" data-kart-asama="ikinci">
+          <p className="text-[12px] leading-4 font-medium text-warn-ink max-sm:text-[13px] max-sm:leading-[18px]">{m.kart.kesinBaslik}</p>
+          <p id={soruId} ref={soruRef} tabIndex={-1} className="mt-1 text-[14px] leading-5 font-semibold break-words text-ink outline-none max-sm:text-[15px] max-sm:leading-[22px]">
+            {ikinci.soru}
+          </p>
+          <p className="mt-1 text-[12px] leading-4 text-ink-soft max-sm:text-[13px] max-sm:leading-[18px]">{m.kart.kesinDegismedi}</p>
+          {amounts.length ? <Retype amounts={amounts} cardDil={cardDil} values={k.typed} onChange={k.setTyped} disabled={busy !== null} ilkRef={tutarRef} soruId={soruId} /> : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              // Tutar alanları açıkken sol düğme geri döner (Vazgeç ilk adımda)
-              onClick={() => (retype !== null ? setRetype(null) : void run("cancel"))}
-              disabled={busy !== null || status === "running"}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-panel px-3 text-[14px] font-medium text-ink pointer-coarse:min-h-12 ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
-            >
-              {retype !== null ? (
-                m.kart.geri
-              ) : (
-                <>
-                  <X className="size-4" aria-hidden="true" /> {m.kart.vazgec}
-                </>
-              )}
+            <button type="button" onClick={dokun(k.kesinYap)} disabled={!k.kesinHazir} className={ANA_DUGME}>
+              <Check className="size-4" aria-hidden="true" /> {m.kart.kesinYap}
             </button>
-            <button
-              type="button"
-              // Yüksek riskli kartta ilk dokunuş tutar alanlarını açar; Onayla yazılan tutarlar kartınkiyle aynıyken gider
-              onClick={() => (amounts.length && retype === null ? setRetype(amounts.map(() => "")) : void run("confirm"))}
-              disabled={busy !== null || status === "running" || (retype !== null && !retyped)}
-              className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-primary px-3 pointer-coarse:min-h-12 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
-            >
-              {status === "running" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
-              {status === "running" ? m.kart.isleniyor : m.kart.onayla}
+            <button type="button" onClick={dokun(k.geri)} disabled={busy !== null} className={IKINCIL_DUGME}>
+              {m.kart.geri}
+            </button>
+          </div>
+        </div>
+      ) : pending || (status === "running" && !kendi) ? (
+        <>
+          <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">
+            {card.sinif === "ikiKez" ? `${m.kart.ikiKezNot} ` : card.neden ? `${m.kart.neden[card.neden]} ` : ""}
+            {m.kart.onaysiz(saat(card.expiresAt))}
+          </p>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={dokun(k.vazgec)} disabled={busy !== null || status === "running"} className={IKINCIL_DUGME}>
+              <X className="size-4" aria-hidden="true" /> {m.kart.vazgec}
+            </button>
+            <button type="button" ref={onaylaRef} onClick={dokun(k.onayla)} disabled={busy !== null || status === "running"} className={ANA_DUGME}>
+              {status === "running" || busy === "confirm" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
+              {status === "running" || busy === "confirm" ? m.kart.isleniyor : m.kart.onayla}
             </button>
           </div>
         </>
       ) : null}
 
       {!pending && status !== "running" ? (
-        <div className="mt-3 space-y-2">
+        <div ref={sonucRef} tabIndex={-1} className="mt-3 scroll-mb-3 space-y-2 outline-none">
           <Notice
             size="sm"
             live="polite"
@@ -287,18 +230,21 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
           {canUndo || status === "undoing" ? (
             <button
               type="button"
-              onClick={() => void run("undo")}
+              onClick={dokun(k.geriAl)}
               // Doğrulama sürerken kapalı: okunan değer karta gelmeden ezilmesin
               disabled={busy !== null || status === "undoing" || state.verify === "checking"}
               // Doğrulama tutmadıysa Geri al ana düğmedir (Onayla'nın biçimi)
-              className={`inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full ${
-                state.verify === "mismatch"
-                  ? "bg-primary px-3 text-[14px] font-semibold text-on-primary hover:bg-primary/85 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:outline-none disabled:opacity-60"
-                  : "bg-panel px-3 text-[14px] font-medium text-ink ring-1 ring-line-strong hover:bg-panel-deep focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none disabled:opacity-50"
-              }`}
+              className={cn("w-full", state.verify === "mismatch" ? ANA_DUGME : IKINCIL_DUGME)}
             >
               {status === "undoing" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}
               {status === "undoing" ? m.kart.geriAliniyor : m.kart.geriAl(saat(state.undoUntil!))}
+            </button>
+          ) : null}
+          {status === "unknown" && state.recheck ? (
+            // Yazan çağrının yanıtı gelmedi: kart işi yinelemez, yalnız sonucunu okur
+            <button type="button" onClick={dokun(k.denetle)} disabled={busy !== null} className={cn("w-full", ANA_DUGME)}>
+              {busy === "check" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}
+              {busy === "check" ? m.kart.denetleniyor : m.kart.denetle}
             </button>
           ) : null}
         </div>
@@ -314,14 +260,31 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
 }
 
 /**
- * Çift onayın tutar alanları (AS1-5; docs/planlar/asistan-2.md § 4.7): para ya da ücret yazan kartta Onayla'dan sonra
- * her tutar yeniden yazılır ("12.500", "12500" ya da "12.500,50"). Tutmayan alan kırmızı çizgiyle; Onayla hepsi tutunca açılır.
+ * Yüksek riskli kartın tutar alanları (AS1-5; docs/planlar/asistan-2.md § 4.7): ikinci soruda her tutar yeniden yazılır
+ * ("12.500", "12500" ya da "12.500,50"). Tutmayan alan kırmızı çizgiyle; Kesin yap hepsi tutunca açılır.
  * Sunucu da aynı işlevle ve kartın diliyle denetler (op-contract.ts › typedAmountMatches)
  */
-function Retype({ amounts, cardDil, values, onChange, disabled }: { amounts: ReturnType<typeof confirmAmountsOf>; cardDil: Dil; values: string[]; onChange: (next: string[]) => void; disabled: boolean }) {
+function Retype({
+  amounts,
+  cardDil,
+  values,
+  onChange,
+  disabled,
+  ilkRef,
+  soruId,
+}: {
+  amounts: ReturnType<typeof confirmAmountsOf>;
+  cardDil: Dil;
+  values: string[];
+  onChange: (next: string[]) => void;
+  disabled: boolean;
+  /** İkinci soru açılınca odağın gideceği ilk alan */
+  ilkRef: Ref<HTMLInputElement>;
+  soruId: string;
+}) {
   const m = useMetin(kartMetin);
   return (
-    <fieldset className="mt-3 space-y-2 rounded-lg bg-panel p-2.5" disabled={disabled}>
+    <fieldset className="mt-3 space-y-2" disabled={disabled}>
       <legend className="sr-only">{m.kart.tutariYaz}</legend>
       <p className="text-[12.5px] leading-[18px] text-ink-soft max-sm:text-[13.5px] max-sm:leading-5">{m.kart.tutariYazNot}</p>
       {amounts.map((a, i) => {
@@ -334,7 +297,8 @@ function Retype({ amounts, cardDil, values, onChange, disabled }: { amounts: Ret
               type="text"
               inputMode="decimal"
               autoComplete="off"
-              autoFocus={i === 0}
+              ref={i === 0 ? ilkRef : undefined}
+              aria-describedby={i === 0 ? soruId : undefined}
               value={v}
               aria-invalid={wrong || undefined}
               onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))}
