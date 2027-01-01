@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, notInArray, sql } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
@@ -176,7 +176,30 @@ describe("Ayarlar'ın liste, asistan ve site sınaması eylemleri kaydedenin dil
     await red("asistan: şube yazımı", () => A.updateAsistanSes({ ...ayar, denemeSubesi: "?" }));
     await red("asistan: şube yok", () => A.updateAsistanSes({ ...ayar, denemeSubesi: "yok" }));
     await red("asistan: şube seçilmedi", () => A.updateAsistanSes({ ...ayar, deneme: true }));
-    const saklanan = await ok("asistan: aç", () => A.updateAsistanSes(ayar));
+    await red("asistan: aylık sınır aralığı", () => A.updateAsistanSes({ ...ayar, aylikTavanUsd: 0 }));
+    await red("asistan: aylık sınırı asıl yönetici değiştirir", () => A.updateAsistanSes({ ...ayar, aylikTavanUsd: 250 }));
+    await red("asistan: kredi fiyatını asıl yönetici değiştirir", () => A.updateAsistanSes({ ...ayar, binKrediUsd: 0.5 }));
+    // Değişmeyen sınır ve fiyat öteki yöneticiyi durdurmaz; asıl yönetici değiştirir, öteki yöneticinin kaydı ikisini de korur
+    const asilOlarak = async (girdi: Parameters<typeof A.updateAsistanSes>[0]) => {
+      const asil = process.env.LADMIN_ANA_ADMIN;
+      process.env.LADMIN_ANA_ADMIN = "alex@ornek.com";
+      try {
+        return ((await A.updateAsistanSes(girdi)) as { data: { aylikTavanUsd: number } }).data.aylikTavanUsd;
+      } finally {
+        process.env.LADMIN_ANA_ADMIN = asil;
+      }
+    };
+    const oncekiKayitlar = (await o.db.select({ id: s.activityLog.id }).from(s.activityLog)).map((r) => r.id);
+    assert.equal(await asilOlarak({ ...ayar, aylikTavanUsd: 250 }), 250);
+    const { binKrediUsd: _, ...oteki } = ayar;
+    for (const girdi of [ayar, oteki]) {
+      const { data } = (await A.updateAsistanSes(girdi)) as { data: { aylikTavanUsd: number; binKrediUsd: number | null } };
+      assert.deepEqual([data.aylikTavanUsd, data.binKrediUsd], [250, 0.22]);
+    }
+    for (const binKrediUsd of [0.000001, null]) assert.equal((await A.updateAsistanSes({ ...ayar, binKrediUsd })).ok, false, "fiyatı düşürmek sınırı dolaylı kaldırırdı");
+    assert.equal(await asilOlarak({ ...ayar, aylikTavanUsd: 100 }), 100);
+    await o.db.delete(s.activityLog).where(notInArray(s.activityLog.id, [0, ...oncekiKayitlar]));
+    const saklanan = await ok("asistan: aç", () => A.updateAsistanSes({ ...ayar, aylikTavanUsd: 100 }));
     await ok("asistan: deneme", () => A.updateAsistanSes({ ...ayar, deneme: true, denemeSubesi: "tuzla", mikrofon: false }));
 
     // ---- laffogato.net bağlantıları

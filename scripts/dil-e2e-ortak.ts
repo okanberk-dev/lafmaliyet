@@ -47,8 +47,11 @@ export interface Tarayici {
   version(): string;
 }
 
-/** Tarayıcı: projede ya da NODE_PATH'te kurulu Playwright. E2E_KANAL=chrome bu bilgisayardaki Chrome'u açar (kendi boş profiliyle) */
-export async function tarayiciAc(): Promise<Tarayici> {
+/**
+ * Tarayıcı: projede ya da NODE_PATH'te kurulu Playwright. E2E_KANAL=chrome bu bilgisayardaki Chrome'u açar (kendi boş profiliyle).
+ * `args`: tarayıcının ek başlatma seçenekleri (ör. sahte mikrofon)
+ */
+export async function tarayiciAc(args: string[] = []): Promise<Tarayici> {
   let pw: { chromium: { launch(o?: Record<string, unknown>): Promise<Tarayici> } };
   try {
     pw = createRequire(join(root, "package.json"))("playwright");
@@ -61,7 +64,7 @@ export async function tarayiciAc(): Promise<Tarayici> {
     }
   }
   const kanal = process.env.E2E_KANAL?.trim();
-  return pw.chromium.launch(kanal ? { channel: kanal } : {});
+  return pw.chromium.launch({ ...(kanal ? { channel: kanal } : {}), args });
 }
 
 export const ASIL_EPOSTA = "e2e-dil-asil@ornek.test";

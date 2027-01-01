@@ -31,6 +31,13 @@ export const GUNLUK_SINIR_EN_COK = 100;
 export const GORUSME_EN_COK_SN = 600;
 /** Aylık maliyet uyarı eşiği (USD; sahibin kararı, EL1 planı §12 karar 6) */
 export const AYLIK_UYARI_USD = 100;
+/**
+ * Sesli görüşmenin aylık tutar sınırı (USD) ve aralığı: dolunca o ay sesli görüşme açılmaz, yazılı sürer. Uyarı eşiğinden ayrı:
+ * eşik haber verir, sınır kapatır
+ */
+export const AYLIK_TAVAN_USD = 100;
+export const AYLIK_TAVAN_EN_AZ_USD = 1;
+export const AYLIK_TAVAN_EN_COK_USD = 1000;
 /** İşletme adının en uzun boyu */
 export const ISLETME_ADI_EN_UZUN = 80;
 
@@ -49,6 +56,8 @@ export interface AsistanSesAyari {
   mikrofon: boolean;
   /** 1.000 ElevenLabs kredisinin USD karşılığı (aylık maliyetin tahmini); yoksa yalnız kredi */
   binKrediUsd: number | null;
+  /** Sesli görüşmenin aylık tutar sınırı (USD); yalnız asıl yönetici değiştirir */
+  aylikTavanUsd: number;
   /** Asistanın kullanacağı işletme adı (dinamik değişken `isletme`); boşsa genel ifade */
   isletmeAdi: string;
 }
@@ -61,6 +70,7 @@ export const VARSAYILAN_ASISTAN_SES_AYARI: Readonly<AsistanSesAyari> = Object.fr
   gunlukSinir: 10,
   mikrofon: false,
   binKrediUsd: null,
+  aylikTavanUsd: AYLIK_TAVAN_USD,
   isletmeAdi: "",
 });
 
@@ -72,6 +82,7 @@ export function asistanSesAyariOf(v: unknown): AsistanSesAyari {
   const roller = Array.isArray(r.roller) ? ASISTAN_ROLLERI.filter((x) => (r.roller as unknown[]).includes(x)) : null;
   const sinir = r.gunlukSinir;
   const kur = r.binKrediUsd;
+  const tavan = r.aylikTavanUsd;
   const ad = typeof r.isletmeAdi === "string" ? r.isletmeAdi.replace(/\s+/g, " ").trim() : "";
   return {
     enabled: r.enabled === true,
@@ -81,6 +92,7 @@ export function asistanSesAyariOf(v: unknown): AsistanSesAyari {
     gunlukSinir: typeof sinir === "number" && Number.isInteger(sinir) && sinir >= GUNLUK_SINIR_EN_AZ && sinir <= GUNLUK_SINIR_EN_COK ? sinir : d.gunlukSinir,
     mikrofon: typeof r.mikrofon === "boolean" ? r.mikrofon : d.mikrofon,
     binKrediUsd: typeof kur === "number" && Number.isFinite(kur) && kur > 0 && kur <= 1000 ? kur : null,
+    aylikTavanUsd: typeof tavan === "number" && tavan >= AYLIK_TAVAN_EN_AZ_USD && tavan <= AYLIK_TAVAN_EN_COK_USD ? tavan : d.aylikTavanUsd,
     isletmeAdi: ad.length <= ISLETME_ADI_EN_UZUN ? ad : "",
   };
 }

@@ -9,7 +9,9 @@ import { before, describe, mock, test } from "node:test";
 
 import type { ComponentProps } from "react";
 
+import { izinKartMetin } from "../src/app/panel/ayarlar/asistan-izinleri-metin";
 import { sesMetin } from "../src/lib/asistan-ses/ses-metin";
+import { izinMetin } from "../src/lib/assistant/kalici-izin-metin";
 import type { Dil } from "../src/lib/dil";
 import { cozHata } from "../src/lib/dil/hata";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
@@ -137,6 +139,18 @@ describe("Ayarlar'ın listeleri ve asistan, fotoğraf, paket kartları: Türkçe
     assert.match(k("deneme"), /Assistant conversations/);
   });
 
+  test("kalıcı izin satırı: kapanış nedeni bir kez; oturumu değişmiş açık izinde şimdiden, günsüz ve \"ilk kez çalışır\" demeden", () => {
+    for (const dil of DILLER) {
+      const m = izinMetin(dil).kapanis;
+      const html = soz(kart[dil]["asistan, izinli"]);
+      const say = (parca: string) => html.split(parca).length - 1;
+      assert.equal(say(m.sure), 1, `${dil}: süresi dolan`);
+      assert.equal(say(m.oturum), 1, `${dil}: oturumu değişen`);
+      assert.doesNotMatch(html.slice(html.indexOf(m.oturum) + m.oturum.length, html.indexOf(m.oturum) + m.oturum.length + 4), /·/);
+      assert.equal(say(izinKartMetin(dil).satir.calismadi), 1, `${dil}: yalnız çalışmamış açık izin`);
+    }
+  });
+
   test("aydınlatma metni iki dilde: İngilizcesi okuma yardımı, Türkçesi kayıttaki metin", () => {
     for (const dil of DILLER) {
       const m = sesMetin(dil).kvkk;
@@ -242,6 +256,14 @@ test("kredi oranı kutusu: kayıtlı oran okuyanın yazımıyla, yazılan oran o
   assert.deepEqual(iki("asistan formu, açık", "value"), ["1.250,5", "1250.5"]);
   assert.deepEqual(iki("asistan formu, küçük oran", "value"), ["0,2215", "0.2215"]);
   assert.deepEqual(iki("asistan formu", "placeholder"), ["ör. 0,22", "e.g. 0.22"]);
+  // Fiyat sesin aylık sınırını dolaylı belirler: kutusu asıl yönetici olmayana kilitli, nedeni altında
+  for (const dil of DILLER)
+    for (const degisir of [true, false]) {
+      const props = p["asistan formu, küçük oran"].props(dil) as unknown as P;
+      const s = sahne(AsistanSettingsForm, { ...props, tavan: { ...props.tavan, degisir } } as P, { baglam: dilBaglami(dil) });
+      for (const id of ["asistan-kur", "asistan-tavan"]) assert.equal(s.tek((e) => e.props.id === id && typeof e.props.onChange === "function").props.disabled, !degisir, `${id} ${degisir}`);
+      s.kaldir();
+    }
   const olay = olaylariKur(p, {
     nokta: ["asistan formu, küçük oran", (d) => (d.yaz("asistan-kur", "0.25"), d.bas(0))],
     virgul: ["asistan formu, küçük oran", (d) => (d.yaz("asistan-kur", "1,5"), d.bas(0))],

@@ -289,6 +289,9 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
       await ex(sql`insert into assistant_ops (user_id, tool, input, preview, expires_at, branch, status, undo) values
         (${ids.ana}, 'bekleyen', '{}'::jsonb, '{}'::jsonb, now(), ${b}, 'pending', null),
         (${ids.ana}, 'yapilan', '{}'::jsonb, '{}'::jsonb, now(), ${b}, 'done', '{"geri":1}'::jsonb)`);
+      // Ekranı bu şubedeyken açılan sesli görüşme: dökümü ve harcaması var
+      const [{ id: oturum }] = await rows<{ id: number }>(sql`insert into asistan_oturumlari (kimlik, user_id, user_name, rol, kanal, kapsam, sube, islem_sayisi) values (${`ses-${b}`}, ${ids.ana}, 'Asıl', 'admin', 'sesli', 'hepsi', ${b}, 2) returning id`);
+      await ex(sql`insert into asistan_gorusmeleri (conversation_id, oturum_id, user_id, kanal, usd, dokum) values (${`conv-${b}`}, ${oturum}, ${ids.ana}, 'sesli', 0.12, '[{"rol":"kisi","metin":"ciro kaç"}]'::jsonb)`);
       await ex(sql`insert into parasut_sync_runs (trigger, account, status, started_at) values ('cron', ${b}, 'ok', now() - interval '1 day')`);
       await ex(sql`insert into fiyat_onerileri (product_id, kapsam, oneri, mevcut_fiyat, gerekce, kanal, requested_by_name) values (${urun}, ${b}, 120, 110, 'Maliyet arttı', 'yazili', 'Asıl')`);
       // İptal edilmiş transferin satırı engel değil
@@ -380,6 +383,7 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     assert.equal(silinecek.integration_state, durumlar.subeDurumAnahtarlari("bodrum").length + 4);
     assert.ok(on.data.bosaltilacak.some((r) => r.tablo === "users" && r.sayi === 2));
     assert.ok(on.data.bosaltilacak.some((r) => r.tablo === "assistant_ops" && r.sayi === 1));
+    assert.ok(on.data.bosaltilacak.some((r) => r.tablo === "asistan_oturumlari" && r.sayi === 1));
     assert.ok(await branchRow("bodrum"), "önizleme silmedi");
 
     assert.deepEqual(await branches.purgeBranch({ id: "bodrum", confirmName: "Bodrumm" }), { ok: false, error: AD_TUTMUYOR });
@@ -408,6 +412,11 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
       "yapılan iş geçmişte, şubesiz ve geri alınamaz; bekleyen silindi",
     );
     assert.equal(await n(sql`select count(*)::int as n from assistant_ops where branch in ('tuzla', 'marina')`), 4);
+    assert.deepEqual(
+      [...(await rows(sql`select o.sube, o.islem_sayisi, g.usd, jsonb_array_length(g.dokum) as satir from asistan_oturumlari o join asistan_gorusmeleri g on g.oturum_id = o.id where o.kimlik = 'ses-bodrum'`))],
+      [{ sube: null, islem_sayisi: 2, usd: 0.12, satir: 1 }],
+      "sesli görüşme, dökümü ve harcaması durur; şubesiz görüşmeyle sesle iş yapılmaz",
+    );
     // Durum kayıtları: adı şubenin olan hiçbir kayıt kalmadı, işletme genelindekilerden yalnız parçası çıktı
     const durumu = async (key: string) => (await rows<{ value: unknown }>(sql`select value from integration_state where key = ${key}`))[0]?.value;
     assert.equal(await n(sql`select count(*)::int as n from integration_state where key like '%bodrum%' and key not like 'site_sales_sube:%'`), 0);
@@ -546,6 +555,7 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     await ex(sql`insert into setting_versions (key, branch_id, from_month, value) values ('posCommissionRate', 'foca', '2000-01', 0.05), ('posCommissionRate', 'marina', '2000-01', 0.03)`);
     await ex(sql`insert into notification_recipients (email, branch_ids) values ('foca@ornek.com', '{foca}'), ('foca-marina@ornek.com', '{foca,marina}')`);
     await ex(sql`insert into assistant_ops (user_id, tool, input, preview, expires_at, branch, status) values (${ids.ana}, 'foca-isi', '{}'::jsonb, '{}'::jsonb, now(), 'foca', 'pending')`);
+    await ex(sql`insert into asistan_oturumlari (kimlik, user_id, user_name, rol, kanal, kapsam, sube) values ('ses-foca', ${ids.ana}, 'Asıl', 'admin', 'sesli', 'foca', 'foca')`);
     await ex(sql`insert into fiyat_onerileri (product_id, kapsam, oneri, mevcut_fiyat, gerekce, kanal, requested_by_name) select id, 'foca', 120, 110, 'Maliyet', 'yazili', 'Asıl' from products limit 1`);
     const r = await branches.deleteBranch({ id: "foca" });
     assert.ok(r.ok && r.data.silindi, JSON.stringify(r));
@@ -564,6 +574,7 @@ describe("Kalıcı silme: veritabanında", { skip: !SERVER_URL && "SUBE_KALICI_S
     );
     assert.equal(await n(sql`select count(*)::int as n from assistant_ops where tool = 'foca-isi'`), 0);
     assert.equal(await n(sql`select count(*)::int as n from fiyat_onerileri where kapsam = 'foca'`), 0);
+    assert.deepEqual([...(await rows(sql`select sube from asistan_oturumlari where kimlik = 'ses-foca'`))], [{ sube: null }], "açık kalmış sesli görüşme yeni şubede iş yapamaz");
   });
 
   test("dışa aktarma: durum kayıtları dosyada, sırları (Paraşüt ayarı ve oturumu, PIN'ler) değil", async () => {

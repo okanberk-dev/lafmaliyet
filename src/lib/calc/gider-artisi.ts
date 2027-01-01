@@ -44,12 +44,18 @@ function adTasir(sozcuk: string, ad: string): boolean {
 const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
+ * Kategori ya da sabit gider personelin mi: personel bölümü ya da panelin personel grubu. Tutarı bir kişinin ücreti olabilir;
+ * asistanın kartları da bununla bakar (docs/ASISTAN-ISLEMLER.md § 2.6)
+ */
+export const personelKalemi = (x: { section: string; panelGroup?: string | null }): boolean => x.section === "personel" || x.panelGroup === "personel";
+
+/**
  * Kategori bir kişinin ücretiyle ilgili olabilir mi: adını kişi yazar ("Selin'e ödenen"), tutarı o kişinin maaşı olur. Böyle
  * kategori içgörüye hiç girmez. Personel bölümü ve panelin personel grubu; adında ücret sözcüğü ya da görev adı geçen; `kisiAdlari`ndan birinin
  * (personel ve panel hesapları) adını ya da soyadını ekiyle de olsa taşıyan. Kuşkulu ad elenir: susan not, sızan maaştan iyidir
  */
 export function kisiKategorisi(cat: Pick<ExpenseCategory, "name" | "section" | "panelGroup">, kisiAdlari: readonly string[]): boolean {
-  if (cat.section === "personel" || cat.panelGroup === "personel") return true;
+  if (personelKalemi(cat)) return true;
   const ad = sozcukleri(cat.name);
   if (AYLIK_UCRET.test(ad.join(" ")) || ad.some((x) => UCRET_SOZCUGU.test(x) || GOREVLER.some((g) => adTasir(x, g)))) return true;
   // Tek harf ("M.") ad değil kısaltmadır

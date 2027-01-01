@@ -91,6 +91,7 @@ dosyasında. Vercel kurulumu için [docs/DEPLOY.md](docs/DEPLOY.md).
 | Sesli ve yazılı asistan (ElevenLabs) araç ucu: yalnız okuma araçları, kapalı bayrağın arkasında (ortam değişkenleri ve Ayarlar açık değilse 404); imzalı oturum belirteci, rol matrisi, müdür yalnız kendi şubesi ([docs/ASISTAN-SES.md](docs/ASISTAN-SES.md)) | `/api/asistan-ses/arac/[ad]` |
 | Sesli ve yazılı asistanın oturumu: panel oturumu ve aynı köken; imzalı adres (ElevenLabs) ve oturum belirteci; deneme modu, roller, kişi başı günlük sınır ([docs/ASISTAN-SES.md](docs/ASISTAN-SES.md)) | `/api/asistan-ses/oturum` |
 | Sesli asistan sekmesinde dosya ekleme (yalnız yönetici): fotoğraf `/api/foto` ile okunur, bu uç önizlemeyi kurar ve mevcut onay kartını hazırlar; kayıt yazmaz, ElevenLabs'e belge gitmez ([docs/ASISTAN-SES.md](docs/ASISTAN-SES.md)) | `/api/asistan-ses/belge` |
+| Sesle iş yapma (yalnız yönetici): kişinin son sözüyle onay kartını hazırlar, kayıt değiştirmez; görüşmenin şubesi, deneme modu ve ücret yasağı denetlenir; iş süresini sayar ([docs/ASISTAN-SES.md](docs/ASISTAN-SES.md)) | `/api/asistan-ses/islem` |
 | ElevenLabs'in görüşme sonrası webhook'u: imza (SDK) ve zaman damgası, yalnız panelin ajanının dökümü, conversation_id ile tekil ([docs/ASISTAN-SES.md](docs/ASISTAN-SES.md)) | `/api/asistan-ses/webhook` |
 | Yardım (mağaza seçiliyken mağazanınki, şubenin dilinde; [docs/MAGAZA-STOK.md §17](docs/MAGAZA-STOK.md#17-mağazanın-yardımı-22-aralık-2026)) | `/panel/yardim` |
 | Giriş, davetle parola belirleme, QR menü (`/` panele yönlendirir) | `/giris`, `/davet`, `/menu` |

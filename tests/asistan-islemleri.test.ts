@@ -55,7 +55,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 61);
+  assert.equal(OP_SPECS.length, 81);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -141,16 +141,24 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     // Faturası beklenen kasadan alım (T24): yazılan gideri silen undoCashOutInvoiceExpense ve dropCashOutInvoiceExpense yok
     "cash-out-invoices": ["dismissCashOutInvoices", "writeCashOutInvoiceExpense"],
     "cash-outs": ["saveCashOut"],
+    // Panelin şube görünümü (§ 2.9): seçicinin eylemi; şubenin kendisini değiştiren hiçbir eylem yok
+    branches: ["chooseBranchScope"],
     // Nakit planı, ay kaydı, gider ve kasa e-postası (T25 2. bölüm); kaydı silen deleteFixedExpense ve deleteInvestment yok
     "cash-plan": ["saveCashBalance", "saveCashPlanExcluded"],
     "cash-report": ["resendCashReportEmail"],
+    // Kontrol listeleri (T25, § 2.8): listeyi silen deleteChecklistTemplate yok
+    checklists: ["answerChecklistItem", "createChecklistTemplate", "moveChecklistItem", "saveChecklistItem", "setChecklistItemActive", "setChecklistTemplateActive", "updateChecklistTemplate"],
     commission: ["saveChannelMonth"],
+    // Alım yok ve bulgular (T25 3. bölüm); bulguyu silen deleteFinding ve alımı elle yazan setPurchaseQty yok
+    consistency: ["saveFinding", "setFindingResolved", "setNoPurchase"],
     // Personel kartları (AS1-5): dar eylemler; saveStaff değil. Sabit gider ve yatırım (T25)
     costs: ["endFixedExpense", "endStaff", "hireStaff", "restoreFixedExpense", "restoreStaffPay", "saveFixedExpense", "saveInvestment", "setStaffPay"],
     expenses: ["saveExpenseEntry"],
     ingredients: ["saveIngredient", "setIngredientActive", "setIngredientEstimate", "updateIngredientPrice"],
     "invoice-readings": ["readHoldInvoice"],
-    invoices: ["confirmInvoices", "restoreInvoicePayment", "setInvoiceCategory", "setInvoicePayment"],
+    invoices: ["confirmInvoices", "restoreInvoicePayment", "setInvoiceBranch", "setInvoiceCategory", "setInvoicePayment"],
+    // Sayaç (T25): siteye yazan addDeskKaraoke, gelmedi ve silme yok
+    karaoke: ["endKaraokeSession", "extendKaraokeSession", "reopenKaraokeSession", "startKaraokeTimer"],
     log: ["logActivity"],
     "menu-status": ["holdSoldOut", "setSoldOut"],
     parasut: ["ignoreProduct", "saveProductLink", "unignoreProduct"],
@@ -164,8 +172,13 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     // Ay bazlı ayar (AS1-6): Ayarlar'ın kaydı tek alanla ve kendi Geri al'ı
     settings: ["restoreSettingChanges", "saveSettings"],
     // Sayım satırı (AS1-6): ekranın kaydı tek kalemle
+    // "Siteden yenile"nin eylemi (§ 2.9)
+    "site-sales": ["refreshSiteSales"],
     stock: ["saveStockCounts"],
+    "stock-estimate": ["saveStockThreshold"],
     "stok-girisi": ["addStockEntries"],
+    // Kişinin kendi hatırlatıcısı (T25): silen deleteUserReminder yok
+    "user-reminders": ["completeUserReminder", "postponeUserReminder", "restoreUserReminder", "saveUserReminder"],
     vardiya: ["saveShiftWeekAction"],
     waste: ["addWasteEntry"],
   });
@@ -195,6 +208,10 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
   // sunucunun denetlediği plandan: tests/asistan-fis.test.ts)
   assert.match(apply, /cashOut: null,/);
   assert.match(apply, /photoId: null,/);
+  // Sayaç çakışmayı zorlamaz; madde yalnız geri eklenir; kişisel hatırlatıcı başkasına kurulmaz
+  assert.doesNotMatch(apply, /\bforce:|forUserId/);
+  assert.match(apply, /setChecklistItemActive\(args\.id, true, before\)/);
+  assert.equal((apply.match(/\bsetChecklistItemActive\(/g) ?? []).length, 1);
   // Kişisel sırlar ve öteki ayarlar araç listesinde yok
   for (const bad of ["saveParasutSettings", "savePayrollSettings", "saveStockValuationStart", "saveCalcRuleVersion", "createAccessLink", "prepareBackupDownload", "changePasswordAction", "saveStaff", "saveRecipe", "saveInvoice("]) {
     for (const f of readdirSync(join(ROOT, dir))) assert.equal(code(`${dir}/${f}`).includes(bad), false, `${f}: ${bad}`);
@@ -210,7 +227,7 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
 
 test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın sunucu eyleminde", () => {
   // Plan tarafı (sohbet ucunun çağırdıkları) eylem içe aktarmaz
-  for (const f of ["plan.ts", "preview.ts", "gider-onizleme.ts", "gider-okuma.ts", "onizleme-ortak.ts", "store.ts", "resolve.ts", "types.ts"]) {
+  for (const f of ["plan.ts", "preview.ts", "gider-onizleme.ts", "gider-okuma.ts", "stok-onizleme.ts", "stok-okuma.ts", "gunluk-onizleme.ts", "gunluk-okuma.ts", "gorunum-onizleme.ts", "onizleme-ortak.ts", "store.ts", "resolve.ts", "types.ts"]) {
     const src = read(`src/server/assistant-ops/${f}`);
     assert.doesNotMatch(src, /from "@\/server\/actions\/(?!util")/, f);
     assert.doesNotMatch(src, /from "\.\/(apply|confirm)"/, f);
@@ -228,8 +245,8 @@ test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın 
   // Onay eylemi bir Server Action; onay, vazgeç ve geri al yalnız orada
   const action = read("src/server/actions/assistant-ops.ts");
   assert.match(action, /^"use server";/);
-  // Onayla'nın ikinci değişkeni çift onayın yeniden yazılan tutarları (AS1-5); sunucu saklı kartla karşılaştırır
-  const params: Record<string, string> = { confirmAssistantOp: ", typed: readonly string\\[\\] = \\[\\]", undoAssistantOp: ", diffSeen: boolean" };
+  // Onayla'nın ikinci değişkeni yeniden yazılan tutarlar (AS1-5), üçüncüsü çağrının niteliği (§ 1.3a); sunucu saklı kartla karşılaştırır
+  const params: Record<string, string> = { confirmAssistantOp: ", typed: readonly string\\[\\] = \\[\\], istek: OnayIstegi = \\{\\}", undoAssistantOp: ", diffSeen: boolean" };
   // Oturum her düğmede okunur: kapı yönetici ve müdür (AS1-6; personel kendi ana ekranına döner), müdür şubesiyle
   for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp", "readAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${params[fn] ?? ""}\\)[\\s\\S]*?const me = opUser\\(await requireRole\\("admin", "manager"\\)\\);`), fn);
   assert.match(action, /const role = me\.role === "admin" \? "admin" : me\.role === "manager" \? "manager" : "staff";/);
@@ -462,15 +479,22 @@ test("tarayıcı: kart olayı doğrulanır; kartın durumu sekmede saklanır; ge
 
 test("arayüz: kart Onayla / Vazgeç (≥ 44 px), dış etki rozetleri, geri alma yolu, süre; düğmeler sunucu eylemini çağırır", () => {
   const ui = read("src/components/panel/assistant/op-card.tsx");
-  assert.match(ui, /^"use client";/);
-  assert.match(ui, /from "@\/server\/actions\/assistant-ops"/);
+  const akis = read("src/components/panel/assistant/kart-onay.ts");
+  for (const src of [ui, akis]) assert.match(src, /^"use client";/);
+  // Eylemler yalnız ortak kancada: ses kanalı da aynı akışı kullanır
+  assert.match(akis, /from "@\/server\/actions\/assistant-ops"/);
+  assert.doesNotMatch(ui, /@\/server\//);
   for (const must of ["Onayla", "Vazgeç", "Geri al", "Asistanın notu", "Geri alma:", "son geçerlilik", "min-h-11", "Dış etkiler"]) assert.ok(ui.includes(must), must);
   // Geri al yalnız katalogda tanımlı işlemde (kartın undoable'ı) ve süresi içinde
-  assert.match(ui, /status === "done" && card\.undoable && !!state\.undoUntil/);
+  assert.match(akis, /status === "done" && card\.undoable && !!state\.undoUntil/);
   for (const e of Object.values(OP_EFFECTS)) assert.ok(e.length > 2);
   const widget = read("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(widget, /e\.type === "card"/);
   assert.match(widget, /<OpCardView key=\{c\.card\.id\}/);
+  // Kendiliğinden uygulama yalnız sohbetin ve sesli görüşmenin canlı akışında: kartın çizimi, öneri ve belge kartı çağırmaz
+  const cagiranlar = readdirSync(join(ROOT, "src/components/panel/assistant")).filter((f) => code(`src/components/panel/assistant/${f}`).includes("kendiligindenUygula("));
+  assert.deepEqual(cagiranlar.sort(), ["kart-onay.ts", "panel-assistant.tsx", "sesli-is.ts"]);
+  assert.equal(code("src/components/panel/assistant/panel-assistant.tsx").split("kendiligindenUygula(").length, 2);
 });
 
 // ---------------------------------------------------------------- Rehber
@@ -558,10 +582,12 @@ test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sor
   assert.doesNotMatch(steps, /henüz panelde yok|sonraki adım/);
 });
 
-test("katalog belgesi: depoda, uygulanan araçlar 'uygula', eklenmeyenler 'henüz yok'", () => {
+test("katalog belgesi: her kart belgede; her satırın durumu var ya da yapılmayacak, bekleyen kart kalmadı", () => {
   const doc = read("docs/ASISTAN-ISLEMLER.md");
   for (const n of OP_NAMES) assert.ok(doc.includes(n), n);
-  assert.match(doc, /henüz yok/);
+  const satirlar = [...doc.matchAll(/^\| `([a-z_]+)` \((\*\*var\*\*|henüz yok|yapılmayacak: )/gm)];
+  assert.ok(satirlar.length > OP_NAMES.length, String(satirlar.length));
+  for (const [, ad, durum] of satirlar) assert.equal(durum, OP_NAMES.includes(ad as never) ? "**var**" : "yapılmayacak: ", ad);
   assert.match(doc, /assistant_ops/);
 });
 

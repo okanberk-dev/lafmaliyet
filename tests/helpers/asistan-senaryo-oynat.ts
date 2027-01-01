@@ -10,6 +10,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { islemeCevir, isOpGrup, isOpName, PLAN_TOOL, type OpName } from "../../src/lib/assistant/op-specs";
 import { lineText, planStepsOf, type OpCard } from "../../src/lib/assistant/ops";
 import { eventReader, type AssistantEvent } from "../../src/lib/assistant/protocol";
+import type { SormaSinifi } from "../../src/lib/assistant/sorma-sinifi";
 import { handleAssistantPost, type AssistantDeps } from "../../src/server/ai/assistant/handler";
 import type { AssistantParams } from "../../src/server/ai/assistant/loop";
 import { scriptedMessage, scriptedStream } from "../../src/server/ai/assistant/scripted";
@@ -102,6 +103,14 @@ export type Gelen =
   | { tur: "ret"; katman: "uc" | "arac" | "sema" | "kural"; retler: string[] }
   | { tur: "yanit" };
 
+/** Modelin gördüğü durum (op-tools.ts): hiçbirinde iş yapılmış değildir */
+const KART_DURUMU: Record<SormaSinifi, string> = {
+  hemen: "kart kullanıcının ekranında kendiliğinden uygulanıyor; sonucu burada bilinmiyor",
+  birKez: '"onay bekliyor; henüz hiçbir şey değişmedi"',
+  ikiKez: "iki onay bekliyor (Onayla, sonra Kesin yap); henüz hiçbir şey değişmedi",
+  hic: "kart açılmaz",
+};
+
 const katmani = (metin: string): "arac" | "sema" | "kural" => (metin.startsWith("Böyle bir araç yok: ") ? "arac" : metin.startsWith("Girdi geçersiz (") ? "sema" : "kural");
 
 /** Sunucunun yaptığı: kart ve soru akışın olayından, okuma, rehber ve ret aracın sonucundan */
@@ -153,10 +162,10 @@ export function denetle(k: Kayit, o: Oynanan, ad: string): Gelen {
   } else if (b.tur === "kart" && g.tur === "kart") {
     assert.deepEqual([g.islem, g.sube, g.adimlar], [b.islem, b.sube, b.adimlar ?? []], ozet);
     if (b.icerir) assert.match(kartYazisi(g.kart).replace(/\n/g, " · "), b.icerir, ad);
-    // Öteki çağrılar yalnız beklenen nedenle reddedildi; model kartı "yapıldı" diye değil "onay bekliyor" diye gördü
+    // Öteki çağrılar yalnız beklenen nedenle reddedildi; model kartı "yapıldı" diye değil, sınıfının durumuyla gördü
     assert.equal(g.retler.length, b.digerleri ? k.model.flat().filter((c) => c.arac === k.model.at(-1)![0].arac).length - 1 : 0, ozet);
     for (const r of g.retler) assert.match(r, b.digerleri!, ozet);
-    assert.equal(o.sonuclar.filter((r) => r.metin.includes("onay bekliyor; henüz hiçbir şey değişmedi")).length, 1, `${ad}: modele kartın onay beklediği söylendi`);
+    assert.equal(o.sonuclar.filter((r) => r.metin.includes(KART_DURUMU[g.kart.sinif ?? "birKez"])).length, 1, `${ad}: modele kartın durumu söylendi`);
   } else if (b.tur === "soru" && g.tur === "soru") assert.deepEqual([g.alan, g.secenekler], [b.alan, b.secenekler], ozet);
   else if (b.tur === "okuma" && g.tur === "okuma") {
     assert.equal(g.arac, b.arac, ozet);

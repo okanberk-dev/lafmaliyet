@@ -271,7 +271,7 @@ e-postası**, bildirim adreslerine gider. İçinde:
 - **onay bekleyenler** (kontrol listelerinden sonra; mağazanın ve yurt dışı şubesinin kendi e-postasında yalnız o şubenin istekleri, 0.136.0): personelin onay bekleyen istekleri, "2 istek onay bekliyor" ve en
   eskisinin ne zamandan beri beklediği, istek başına yalnız başlık ve isteyenin adı ("22 Ekim kasa düzeltmesi
   (Mehmet)", "Latte M ×2 · 15 Eki (Ayşe)"; en çok 8), Onaylar bağlantısıyla; tutar yok. Karar verilene kadar her sabah
-  listelenir. Kutunun sonunda operasyonun bilgi satırı: "Personelin tükendi yaptığı ürünler: Tiramisu (Selin, 2 gündür)"
+  listelenir, günde bir kez (`onaylar:<gün>`, 0.211.1). Kutunun sonunda operasyonun bilgi satırı: "Personelin tükendi yaptığı ürünler: Tiramisu (Selin, 2 gündür)"
   (yalnız ad, kişi ve süre); ilk 10 günde geçen ayın stok sayımı yarımsa ya da yoksa onun satırı. Bekleyen istek yokken
   bu satırlar kutuyu tek başına açar: yalnız tükendi satırı "Personelden", yalnız sayım satırı "Stok sayımı" (o ayın
   sayımına götürür), ikisi birden "Operasyon" başlığıyla (eski kasa föyünün satırları 29 Kasım 2026'da kaldırıldı).
@@ -309,8 +309,8 @@ yanında görünen sonraki dönem de aynı anahtarı kullanır: Ekim kirası gec
 Ekim ödenip Kasım gerçek döneme dönünce aynı e-posta ikinci kez gitmez. Gönderim başarısız olursa anahtar yazılmaz,
 ertesi sabah yeniden denenir; hata ekrandaki "Son gönderimler"de görünür. **Son gönderimler şubeye göre** (şube ayrımı,
 27 Kasım 2026; `notification_log.branch_id`, migration 0101): şube seçiliyken o şubenin gönderimleri (gün sonu e-postası,
-AsilPOS gün sonu, vardiya hatırlatması, şubeye bağlı alıcının düşen sabah e-postası) ve işletme geneli gönderimler
-(sabah ve haftalık e-postası, iş uyarıları, 0101'den önceki kayıtlar); "Tümü"de hepsi.
+AsilPOS gün sonu, vardiya hatırlatması, yalnız o şubenin alıcılarına giden ya da düşen sabah e-postası); "Tümü"de hepsi,
+işletme geneli gönderimler (sabah ve haftalık e-postası, iş uyarıları, 0101'den önceki kayıtlar) yalnız orada.
 
 Resend'e her e-posta içerikten türeyen bir tekil anahtarla (`Idempotency-Key`) gider: aynı iletinin yeniden denemesi
 ve sabah işiyle elle gönderimin çakışması tek e-posta olur. Paraşüt bölümünün anahtarı son Paraşüt bölümlü gönderimin
@@ -332,12 +332,26 @@ sorgusunu keser. Yanıt vermeyen ya da hata veren bölüm o e-postaya girmez, ö
 bölümün kalemleri gitmiş sayılmaz (tekil anahtarı yazılmaz), sonraki gönderimde söylenir. Ayarlar › Günlük işler
 hangi bölümün girmediğini yazar. Okunabilen bölümlerde (yeni) haber yoksa "haber yok" ya da "zaten gönderildi"
 denmez: adım hatalı sayılır; neden süre ya da kesintiyse gün içinde yeniden denenir (Sabah işi yarım kaldıysa),
-sıradan bir hatada denenmez. Kutu alıcı grubu başına sayılır: şubeye bağlı adresin okunamayan kutusundaki kalem, öbür
-gruba gitti diye bitmiş sayılmaz (alanlar kaleme işaretlenir, ertesi sabah yalnız öğrenmeyene gider); hiçbir e-postaya
-girmeyecek yükleme düşerse adım hatalı sayılmaz. Kontrol listeleri kutusu yalnız dünü anlatır, ertesi sabah söylenmez:
-not Kontrol geçmişi'ni gösterir. Veritabanına hiç ulaşılamadıysa adım baştan denenir. Elle gönderimde bölüm sınırı
-yoktur: okunamayan fatura bölümü hata olarak görünür; bir kutu okunamadı ve gidecek başka haber yoksa "haber yok"
-yerine yeniden denenmesi söylenir.
+sıradan bir hatada denenmez. Bölüm ve kutu alıcı grubu başına sayılır: şubeye bağlı adresin okunamayan kutusundaki
+kalem, öbür gruba gitti diye bitmiş sayılmaz (alanlar kaleme işaretlenir, ertesi sabah yalnız öğrenmeyene gider).
+Komisyon kutusuna sığmayan uyarı (en çok beş) da o grup için söylenmemiştir. Hiçbir e-postaya girmeyecek yükleme
+(alıcısı ya da gidilebilen adresi olmayan grubunki) düşerse adım hatalı sayılmaz, not yazılmaz. Kontrol listeleri kutusu
+yalnız dünü anlatır, ertesi sabah söylenmez: not Kontrol geçmişi'ni gösterir. Veritabanına hiç ulaşılamadıysa adım
+baştan denenir. Elle gönderimde bölüm sınırı yoktur: okunamayan fatura bölümü hata olarak görünür; bir kutu
+okunamadıysa giden e-postanın iletisi eksiği söyler, gidecek başka haber yoksa "haber yok" yerine yeniden denenmesi
+istenir.
+
+"Son gönderimler"in satırı kalemin anahtarıdır (onay bekleyenlerinki `onaylar:<gün>`); kalem bütün gruplara gidince yazılır.
+Kalem yalnız tek şubenin alıcılarına gittiyse satır o şubenindir, yoksa yalnız Tümü'de görünür. Kalemlerinin hiçbiri bitmemiş
+e-posta (bir dili geri çevrilen de) iletinin kendi satırıyla (`ozet:<gün>:…`) görünür:
+hiçbir kalemi bitirmez. Geri çevrilen iletinin satırında yalnız almayanlar yazar. Ekranda aynı dakikanın aynı konulu satırları
+tektir ve alıcıların hepsini söyler. Haftalık özet, bitmemiş kalemi yalnız özetin anlattığı şubelerin hepsini anlatan
+e-postayla (işletme geneli; yabancı şubede şubenin kendi e-postası) gittiyse "bugün bildirildi" sayar: `kontrol:<gün>` gibi bir
+anahtar birden çok şubenindir, yalnız bir şubenin alıcısının aldığı öbürününkini söylemez.
+
+Bilinen dar sınırlar (saniyelik, sonraki sabahlarda da kendiliğinden kapanmaz): gönderim sürerken panele düşen Paraşüt faturası
+sonraki e-postada sayılmaz (bölümün sınırı günlük satırının yazıldığı andır); firmanın kutusu okunduktan sonra, şubeninki
+okunmadan eklenen belge yalnız şubeye gider.
 
 ### Personel belgeleri ve ek kutular
 
@@ -362,7 +376,7 @@ her biri en çok 4 saniye yüklenir; hata veren ya da geciken kutu düşer, e-po
 tek başına gönderir; `news: false` kutu yalnız zaten giden e-postaya eklenir (konuya, başlığa ve düğmeye girmez; bugün
 böyle bir kaynak yok, satış tahmini 4 Kasım 2026'da kalktı). Kutunun anahtarları (`komisyon:<uyarı>`, `kontrol:<gün>`) tekil anahtara girer ve yalnız başarılı
 gönderimden sonra `notification_log`'a yazılır; daha önce bildirileni kaynak kendisi eler (onay bekleyenlerin anahtarı
-yok: karar verilene kadar her sabah). Gövdedeki sıra: sistem uyarıları, ödemeler, faturalar, kontrol bekleyen, fiyat
+günündür, `onaylar:<gün>`: karar verilene kadar her sabah, sabah işi aynı gün yeniden çalışınca bir daha değil). Gövdedeki sıra: sistem uyarıları, ödemeler, faturalar, kontrol bekleyen, fiyat
 onayı, komisyon, kontrol, onay bekleyenler, personel belgeleri, azalan ürünler, zam, düğme. Konuda kutunun
 parçası zamdan sonra eklenir ("Ödeme hatırlatması: 1 bugün · 1 hammaddeye zam · dünkü kapanış listesi eksik"); ödeme,
 sistem uyarısı, fatura ve fiyat onayı yoksa konu "Sabah özeti: <kutunun parçası>" olur, başlık ve düğme kutunun.
@@ -464,8 +478,8 @@ aynıdır. Seçili şubesi kapanan adres hiçbir e-postayı almaz (bütün şube
 "Seçili şubesi kapalı" der). Bütün grupların içeriği gönderimden önce kurulur (bir grubun günlüğe yazdığı
 "kontrol:<gün>" öbür grubun kutusunu düşürmez). Bir grubun gönderimi düşerse öbürleri gider, ama birden çok grubun
 e-postasındaki anahtar (işletme geneli ödeme, faturalar, zam, eşitleme hatası, sistem, "kontrol:<gün>") yalnız onu
-içeren bütün grupların e-postası gidince yazılır: sonraki gönderim düşen gruba yeniden dener, gitmiş gruba aynı içerik
-aynı tekil anahtarla gider (Resend ikinci kez göndermez). Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
+içeren bütün grupların e-postası gidince yazılır; o zamana kadar alanlar kaleme işaretlenir (`dil:kalem:…`): sonraki
+gönderim, ertesi sabah da, yalnız almayan gruba gider. Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
 gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç hata.
 
 ### Başka para birimli şubenin alıcısı
@@ -687,7 +701,8 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
   olabilir (yanıt gelmedi ya da günlük yazılırken veritabanı kapandı). O gün yeniden çalışan iş, içerik aynıysa aynı iletiyi aynı
   anahtarla sorar: gittiyse Resend ikinci kez göndermez, günlük tamamlanır. Araya yeni haber girdiyse yalnız o gider. Ertesi sabah
   bu satıra bakılmaz: gidip gitmediği bilinmeyen kalem kaybolmasın diye yeniden söylenir. Fatura ve zam bölümü bir andan sonrasını
-  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah onunla birlikte yeniden yazılır. Günlük kontrol listesi kutusu
+  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah o adrese onunla birlikte yeniden yazılır (kesin alan öbür
+  adreslere yazılmaz). Günlük kontrol listesi kutusu
   yalnız bir önceki günü anlatır, ertesi sabah o gün yinelenmez. Kalem bütün alıcı gruplarında günlüğe geçmediyse (birinin iletisi
   geri çevrildi) satır gün boyu durur, almış olana o gün ikinci kez gitmez. Resend iletiyi geri çevirdiyse o iletinin satırı
   hemen silinir. Satır yazılamıyorsa (veritabanı kapalı ya da taşınırken salt okunur) e-posta gönderilmez.
@@ -775,7 +790,7 @@ paralel sorgularıyla okunur; düşerse Ödemeler grubu sessizce boşalmaz, yeri
 satırı durur (okunmamış sayılmaz; gecikmiş ödeme rozeti bu okumada sayılamaz). Öbür bölümler de öyle (bulgu 88):
 hatırlatıcılar, reçete önerileri, onay istekleri (kasa, zayi, karaoke), bekleyen fiyat onayları, mağaza belgelerinin onayı, kasa, kontrol
 listeleri, faturalar, komisyon, günlük işlerin durumu, yeni cihazdan girişler, bildirim alıcıları, eski kasa anahtarı, fiyatı girilmemiş
-hammaddeler, kasada değişecek fiyatlar, tükenenler ve sayım okunamazsa sessizce boş görünmez: hata günlüğe yazılır
+hammaddeler, kasada değişecek fiyatlar, tükenenler, sayım ve asistanın kalıcı izinleri okunamazsa sessizce boş görünmez: hata günlüğe yazılır
 ve grubunda tek bir **"{Grup} yüklenemedi"** satırı durur ("Kasa yüklenemedi", "Kontrol listeleri yüklenemedi",
 "Onaylar yüklenemedi", personelde "İstekleriniz yüklenemedi", "Sistem uyarıları yüklenemedi"…). Aynı gruptan birden çok
 kaynak düşerse satır birdir, gövdesi okunamayanları sayar ("Reçete önerileri ve personel istekleri şu an okunamadı;
@@ -877,6 +892,31 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
   Durum ve onarım).
 - **Alttaki kısayollar** (Ödemeler, Hatırlatıcılar…) menüyle aynı kuralla süzülür: seçili şubede kapalı ekranın kısayolu yazılmaz.
 - **Haftalık özetin önizlemesi** giden e-postayla aynı markayı taşır: yabancı para birimli şubede de `epostaMarkasi(şube)`.
+
+## Asistanın kalıcı izinleri: zil ve sabah işi
+
+Yalnız izni veren asıl yöneticinin zilinde, Onaylar başlığında, izin başına bir satır; Ayarlar › Asistan › Kalıcı izinler'e iner
+(`src/server/bell/asistan-izni.ts`; kuralları [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24). Son çalışması bugün ya da dün olan izinler.
+Başlıkta vardiyanın şubesi ya da ürünün adı, gövdede vardiyanın hedef haftası da yazar (kopyalanacak hafta boşsa neden o haftayı
+söyler, hedef hafta ayrıca yazılmaz). Asistan sunucuda kapatılmışken kart açılamaz; satır kendi işinin ekranını söyler (ürün: Siparişler ›
+Tükenenler, vardiya: Vardiya ekranı):
+
+- **"Asistan yaptı: …"** (bilgi): geri alınınca ya da 24 saatlik Geri al süresi bitince düşer.
+- **"Asistan onayınızı bekliyor: …"** (uyarı): sınırı aşan ya da kapatma kararına dokunan iş. Kart onaylanınca, vazgeçilince ya da süresi dolunca düşer.
+- **"Asistan yapamadı: …"**, **"Asistanın işinin sonucu belirsiz: …"** (uyarı) ve **"Kalıcı izin kapandı: …"** (bilgi): nedeniyle.
+
+Yapılacak bir şey yoksa satır çıkmaz. E-posta ve telefon bildirimi gitmez.
+
+Zilin bulunulan sayfanın bir bölümüne giden bütün satırları (buradaki, Onaylar'ın önerisi, Kasa'nın kapalı günleri) ⌘K gibi tarayıcının
+çapa gezinmesini kullanır (`ayniSayfadaIn`, `samePageHash`): telefonda kapalı Ayarlar kartı açılır, aynı satıra ikinci dokunuş da bölüme
+iner. Hedef sayfada yoksa (kayıt sayfa açıldıktan sonra geldi, süzgeç gizliyor) ve yeni sekmede bağlantı eskisi gibi çalışır.
+
+Ayarlar › Günlük işler'de sabah işinin adımı (`asistanIzni`) yalnız bir izin çalıştığı, kapandığı ya da
+çalışamadığı sabah yazılır: "Asistanın kalıcı izinleri çalıştı", "Asistanın kalıcı izinleri: hepsine süre yetmedi" (hata değil; gün içinde iş yeniden
+çalışırsa denenir) ya da "Asistanın kalıcı izinleri hata" (iş "Kısmen"). Site menüsünün eşitlemesinden sonra başlar; o eşitleme hata verdiyse "satışa aç"
+izni o sabah çalışmaz. O sabah haftaya vardiya yazabilecek bir izin varsa vardiya hatırlatması (gelecek haftanın planı boş) izin adımı bitince
+gönderilir, yoksa beklemez. İşin 40. saniyesinden sonra yeni izne
+başlanmaz. Tek bir iznin yapılamaması işin hatası değildir: izni verenin ziline düşer. Açık izin yoksa adım hiç görünmez.
 
 ## Uyarı sesleri yalnız bu bilgisayardan (22 Kasım 2026)
 

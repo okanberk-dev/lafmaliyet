@@ -22,6 +22,7 @@ import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -84,7 +85,7 @@ describe("asistanın tedarikçi hesabı kartları: veritabanında", { skip: !SER
     await db.insert(s.expenseCategories).values([{ name: "Market", section: "genel" }, { name: "Onarım", section: "genel" }]).onConflictDoNothing();
     market = (await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.name, "Market")))[0].id;
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     cari = await import("../src/server/actions/cari");
   });
 

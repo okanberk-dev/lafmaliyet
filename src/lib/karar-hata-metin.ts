@@ -31,6 +31,7 @@ export const kararHata = katalog("karar hataları", {
     alimHesabiDegisti: "Tedarikçinin hesabı bu arada değişti; kartı yeniden isteyin.",
     alimSilinmis: "Alım bulunamadı; silinmiş olabilir. Sayfayı yenileyin.",
     alimYok: "Alım bulunamadı; sayfayı yenileyin.",
+    vadeDegisti: "Vade ya da ödeme durumu bu arada değişti; kartı yeniden isteyin.",
     vadeAlimdanOnce: "Vade alım gününden önce olamaz",
     alimIleride: "Alım günü ileri bir tarih olamaz",
     alimFaturayaBagli: "Faturaya bağlı; önce bağı kaldırın",
@@ -56,6 +57,8 @@ export const kararHata = katalog("karar hataları", {
       `${kim}Bu faturaya ${gunler.length > 1 ? `${gunler.slice(0, -1).join(", ")} ve ${gunler.at(-1)} ödemelerinden` : `${gunler[0] ?? "cari"} ödemesinden`} ${tutar} sayılmış; ödenmedi yapmak için Hesap hareketleri'nde 'Ödemeden çıkar'.`,
     odemeGunuIleride: "Ödeme günü ileri bir tarih olamaz",
     faturalarGitmis: "Faturalar bulunamadı; silinmiş olabilir. Sayfayı yenileyin.",
+    /** Asistanın kartı: yazarken bakılır */
+    faturaSubesiDegisti: "Faturanın şubesi bu arada değişti; kartı yeniden isteyin.",
     faturalarOdenmis: "Seçilen faturalar zaten ödenmiş; değişiklik yapılmadı.",
     /** Asistanın kartındaki ileti (onizleme-metin.ts hesapDegisti): yazarken bakılır */
     hesapDegisti: "Tedarikçinin hesabından bu faturaya sayılacak ödeme bu arada değişti; kartı yeniden isteyin.",
@@ -170,6 +173,7 @@ export const kararHata = katalog("karar hataları", {
     alimHesabiDegisti: "The supplier’s account changed in the meantime; ask for the card again.",
     alimSilinmis: "Purchase not found; it may have been deleted. Refresh the page.",
     alimYok: "Purchase not found; refresh the page.",
+    vadeDegisti: "The due date or the payment status changed in the meantime; ask for the card again.",
     vadeAlimdanOnce: "The due date can’t be before the purchase date",
     alimIleride: "The purchase date can’t be in the future",
     alimFaturayaBagli: "It is linked to an invoice; remove the link first",
@@ -194,6 +198,7 @@ export const kararHata = katalog("karar hataları", {
       `${kim}${tutar} from ${gunler.length > 1 ? `the payments of ${gunler.slice(0, -1).join(", ")} and ${gunler.at(-1)}` : gunler[0] ? `the payment of ${gunler[0]}` : "a supplier payment"} is counted towards this invoice; to mark it unpaid, remove it from the payment in the supplier’s account entries.`,
     odemeGunuIleride: "The payment date can’t be in the future",
     faturalarGitmis: "Invoices not found; they may have been deleted. Refresh the page.",
+    faturaSubesiDegisti: "The invoice’s branch changed in the meantime; ask for the card again.",
     faturalarOdenmis: "The chosen invoices are already paid; nothing was changed.",
     hesapDegisti: "The payment counted from the supplier’s account towards this invoice changed in the meantime; ask for the card again.",
     geriAlinacakYok: "There is nothing to undo",

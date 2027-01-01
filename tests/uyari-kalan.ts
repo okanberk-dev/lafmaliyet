@@ -150,7 +150,7 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/components/magaza/urun-eslesmesi.tsx": 2,
     "src/components/magaza/urun-formu.tsx": 1,
     "src/components/magaza/use-okutma-kabugu.ts": 2,
-    "src/components/panel/assistant/op-card.tsx": 1,
+    "src/components/panel/assistant/kart-onay.ts": 1,
     "src/components/panel/assistant/panel-assistant.tsx": 5,
     "src/components/panel/assistant/sesli-asistan.tsx": 5,
     "src/components/panel/camera-shot.ts": 3,
@@ -273,7 +273,7 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
   },
   /** Kişinin düzelteceği form iletisi (`// uyari-kodsuz: form`) */
   muaf: {
-    "src/app/panel/ayarlar/asistan-settings.tsx": 4,
+    "src/app/panel/ayarlar/asistan-settings.tsx": 5,
     "src/app/panel/ayarlar/list-editor.tsx": 1,
     "src/app/panel/ayarlar/photo-settings.tsx": 1,
     "src/app/panel/ayarlar/settings-client.tsx": 3,

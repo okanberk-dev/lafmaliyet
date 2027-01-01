@@ -11,8 +11,15 @@ import { createElement, Fragment, type ComponentProps, type Context, type Functi
 import type { IngredientListItem, IngredientPlaceCount } from "../../src/app/panel/ayarlar/ingredient-list-rows";
 import type { InvoiceCategoryItem } from "../../src/app/panel/ayarlar/invoice-category-rows";
 import { DilSaglayici } from "../../src/components/dil/dil-saglayici";
+import { anaAdminEmail } from "../../src/lib/asilpos/kurulum";
+import { describeStanding, STANDING_DAY_CHOICES, STANDING_MAX_DAYS, STANDING_MAX_RECORDS, STANDING_TOOLS, standingBugunText, standingCloseText, standingNeedsBranch, standingRunText, type IzinDuragi, type StandingDurum, type StandingRun, type StandingRunStatus } from "../../src/lib/assistant/kalici-izin";
+import { izinMetin } from "../../src/lib/assistant/kalici-izin-metin";
+import { OP_META } from "../../src/lib/assistant/op-contract";
+import { weekdayShort, weekdaysText } from "../../src/lib/checklists";
+import { ortakBicim } from "../../src/lib/dil/ortak-bicim";
 import type { Dil } from "../../src/lib/dil";
 import type { IngredientListKind } from "../../src/lib/ingredient-lists";
+import type { StandingView } from "../../src/server/kalici-izin-kayit";
 
 import { sahne } from "./kanca-sahnesi";
 import { dildeCiz } from "./kullanici-cizimleri";
@@ -33,6 +40,8 @@ export const YAZILAN = {
   tur: "Baharat çeşitleri",
   soru: "Dünkü ciro ne kadar?",
   arac: "ay_ozeti",
+  asistanAdi: "Görüşme Yardımcısı",
+  urun: "Özel Matcha",
 } as const;
 
 // ---------------------------------------------------------------- Sunucunun yerine sahteler
@@ -40,7 +49,7 @@ export const YAZILAN = {
 let istekDil: Dil = "tr";
 /** Kartın okuduğu veri: çizimden önce konur */
 interface Veri {
-  asistan?: { ayar: object; ay: object | null; satirlar: object[] | null; ortam: Record<string, boolean> };
+  asistan?: { ayar: object; ay: object | null; satirlar: object[] | null; ortam: Record<string, boolean>; kurulum?: object; ses?: object | null };
   foto?: { ayar: object; kullanim: object; kalem: object; kurulu: boolean; depo: { driver: string } | null; sayim: object | null };
   secili?: object | null;
   kisi?: { subeKapsami: string[] } | null;
@@ -50,6 +59,8 @@ interface Veri {
   gruplar?: readonly object[];
   defter?: string[];
   faturaKategorileri?: readonly object[];
+  /** Kalıcı izinler: yalnız asıl yöneticide okunur (`izinler` null: liste okunamadı) */
+  izin?: { izinler: ((dil: Dil) => StandingView[]) | null; durak?: IzinDuragi };
   /** `db.select()` sorgularının yanıtları, sırayla */
   sorgular?: object[][];
 }
@@ -72,8 +83,9 @@ export function ayarListeTaklitleri(): void {
   const require = createRequire(import.meta.url);
   koy("server-only", {});
   bildirimTaklidi();
-  eylemTaklidi("../../src/server/actions/asistan-ses", ["updateAsistanSes"]);
+  eylemTaklidi("../../src/server/actions/asistan-ses", ["updateAsistanSes", "asistanKurulumunuOnizle", "asistanKurulumunuUygula"]);
   eylemTaklidi("../../src/server/actions/asistan-hafiza", ["hafizaKaydiniSil", "hafizayiTemizle"]);
+  eylemTaklidi("../../src/server/actions/asistan-izinleri", ["kaliciIzinVer", "kaliciIzniKapat", "kaliciIzinKartiniAc"]);
   eylemTaklidi("../../src/server/actions/photos", ["updateInsightSummary", "updateInvoiceLineAi", "updatePhotoReading"]);
   eylemTaklidi("../../src/server/actions/site-links", ["testSiteLinks"]);
   eylemTaklidi("../../src/server/actions/ingredient-lists", ["saveIngredientList", "deleteIngredientListItem"]);
@@ -86,7 +98,8 @@ export function ayarListeTaklitleri(): void {
     return v;
   };
   koy("../../src/server/dil", { istekDili: async () => istekDil, sayfaBasligi: async (baslik: (dil: Dil) => string) => ({ title: baslik(istekDil) }) });
-  koy("../../src/server/auth/dal", { requireAdmin: oku("oturum", () => ({ id: 1, name: "Person One", role: "admin" })), requireUser: oku("oturum", () => ({ id: 1, name: "Person One", role: "admin" })) });
+  // Kalıcı izinler yalnız asıl yöneticinin kartında: `veri.izin` varsa oturum onundur
+  koy("../../src/server/auth/dal", { requireAdmin: oku("oturum", () => ({ id: 1, name: "Person One", role: "admin", email: veri.izin ? anaAdminEmail() : "person@ornek.com" })), requireUser: oku("oturum", () => ({ id: 1, name: "Person One", role: "admin" })) });
   koy("../../src/server/db", { getDb: sahteDb, schema: new Proxy({}, { get: () => new Proxy({}, { get: (_, k) => ({ sutun: String(k) }) }) }) });
   koy("../../src/server/branches", { listBranches: oku("şubeler", () => SUBELER) });
   koy("../../src/server/branch-scope", { selectedBranchRow: oku("seçili şube", () => veri.secili ?? null) });
@@ -98,12 +111,22 @@ export function ayarListeTaklitleri(): void {
   });
   koy("../../src/server/asistan-ses/ayar", { loadAsistanSesAyari: oku("asistan ayarı", () => veri.asistan!.ayar) });
   koy("../../src/server/asistan-ses/bayrak", { ...require("../../src/server/asistan-ses/bayrak"), asistanSesOrtamDurumu: () => veri.asistan!.ortam });
+  // Okunamayan kurulum kaydı bölümü gizler (kartın gerisi olduğu gibi); gerçek durum tests/asistan-ses-kurulum-db.test.ts'te
+  koy("../../src/server/asistan-ses/kurulum-sunucu", { kurulumKarti: oku("kurulum", () => yoksaHata(veri.asistan!.kurulum)) });
   koy("../../src/server/asistan-ses/kayit", {
     SAKLAMA_GUN: 90,
     ayMaliyeti: oku("ay maliyeti", () => yoksaHata(veri.asistan!.ay)),
     ayKirilimSatirlari: oku("kırılım", () => yoksaHata(veri.asistan!.satirlar)),
+    sesAyToplami: oku("ses harcaması", () => yoksaHata(veri.asistan!.ses === undefined ? SES_AYI : veri.asistan!.ses)),
     gorusmeListesi: oku("görüşmeler", () => veri.liste ?? []),
     gorusme: oku("görüşme", () => veri.gorusme ?? null),
+  });
+  koy("../../src/server/asistan-acik", { izinDuragi: oku("izinlerin durağı", () => veri.izin!.durak ?? null) });
+  koy("../../src/server/kalici-izin-kayit", {
+    listStanding: oku("kalıcı izinler", () => yoksaHata(veri.izin!.izinler)),
+    standingViews: async (satirlar: (dil: Dil) => StandingView[], _kisi: number, dil: Dil) => satirlar(dil),
+    izinUrunleri: oku("izin ürünleri", () => IZIN_URUNLERI),
+    izinSubeleri: (subeler: { active: boolean }[]) => subeler.filter((b) => b.active),
   });
   koy("../../src/server/ai/claude", {
     aiConfigured: () => veri.foto!.kurulu,
@@ -153,7 +176,8 @@ const FATURA_KATEGORILERI: InvoiceCategoryItem[] = [
 
 const ORTAM_YOK = { apiAnahtari: false, ajanKimligi: false, webhookGizlisi: false, aracGizlisi: false, oturumAnahtari: false };
 const ORTAM_VAR = { apiAnahtari: true, ajanKimligi: true, webhookGizlisi: true, aracGizlisi: true, oturumAnahtari: true };
-const AYAR = { enabled: false, deneme: true, denemeSubesi: null, roller: ["admin"], gunlukSinir: 10, mikrofon: false, binKrediUsd: null, isletmeAdi: "" };
+const AYAR = { enabled: false, deneme: true, denemeSubesi: null, roller: ["admin"], gunlukSinir: 10, mikrofon: false, binKrediUsd: null, aylikTavanUsd: 100, isletmeAdi: "" };
+const SES_AYI = { usd: 1.25, kredi: 0, usdsuzSn: 0, kredisizSn: 0, kayitsiz: 0, kopruUsd: 0.1 };
 const kirilim = (gun: string, kisi: string | null, kanal: string | null, gorusme: number, kredi: number, x: object = {}) => ({ gun, kisi, kanal, gorusme, kredi, usd: 0, usdsuz: gorusme, ...x });
 const KIRILIM = [kirilim("2026-11-24", "Person One", "sesli", 1, 1), kirilim("2026-11-24", YAZILAN.kisi, "yazili", 9, 3449), kirilim("2026-11-02", null, null, 2, 1250.4)];
 
@@ -187,6 +211,35 @@ const DOKUM = [
 
 // ---------------------------------------------------------------- Sunucuda çizilen kartlar ve sayfa
 
+/** Sesli asistanın kurulum bölümü: son kurulumun kaydı ve kodun imzasıyla karşılaştırması (ElevenLabs'e sorulmaz) */
+const KURULUM = {
+  durum: "guncellemeVar",
+  kisi: YAZILAN.kisi,
+  kullanilan: { llm: "claude-opus-5-5", yedek: "claude-sonnet-5-5", tts: "eleven_v4_turbo", dinleme: "scribe_v3_live", saklamaGun: 90 },
+  uygulanamayan: ["saklama"],
+  gizliDegisti: false,
+  engel: null,
+  yetkili: true,
+};
+const KURULUM_ONIZLEME = {
+  durum: "fark",
+  parmakIzi: "0".repeat(64),
+  ajanAdi: YAZILAN.asistanAdi,
+  ucretArtar: true,
+  degisiklikler: [
+    { kod: "ad", eski: YAZILAN.asistanAdi, yeni: "Panel Assistant" },
+    { kod: "istem" },
+    { kod: "llm", eski: "claude-haiku-4-5", yeni: "claude-opus-5-5" },
+    { kod: "aracGuncelle", adet: 1 },
+    { kod: "aracYeni", adet: 3 },
+    { kod: "aracSokulecek", adet: 2, adlar: [YAZILAN.arac, "orders"] },
+    { kod: "sozcukler", adet: 1 },
+    { kod: "saklama", eski: -1, yeni: 90 },
+  ],
+  uygulanamayanlar: [{ grup: "yedek", neden: "hesaptaYok", istenen: "claude-sonnet-5-5" }],
+  notlar: ["webhookYok"],
+};
+const KURULUM_TAMAM = { durum: "tamam", uygulanamayanlar: [{ grup: "sira", neden: "kabulEdilmedi" }], notlar: [], kullanilan: { ...KURULUM.kullanilan, yedek: null, saklamaGun: -1 } };
 const asistan = (ayar: object, x: Partial<NonNullable<Veri["asistan"]>> = {}): Veri => ({ asistan: { ayar: { ...AYAR, ...ayar }, ay: { gorusme: 12, kredi: 3450, usd: 0, usdsuz: 12 }, satirlar: KIRILIM, ortam: ORTAM_VAR, ...x } });
 const foto = (x: Partial<typeof FOTO> | object = {}): Veri => ({ foto: { ...FOTO, ...x } as NonNullable<Veri["foto"]> });
 const LISTELER: Veri = { kategoriler: KATEGORILER, gruplar: GRUPLAR, defter: ["OLD SHELF"], sorgular: [[...YERLER, { category: "Sarf", group: YAZILAN.raf, n: 1 }, { category: "ŞURUP", group: "=x", n: 1 }]] };
@@ -196,6 +249,35 @@ const HAFIZA = [
   { id: 41, key: "default branch", value: YAZILAN.sube },
   { id: 42, key: "report length", value: "short" },
 ];
+
+const IZIN_URUNLERI = [
+  { kalem: "latte", urun: "Latte" },
+  { kalem: "matcha", urun: YAZILAN.urun },
+];
+const izinSatiri = (x: Partial<StandingView>): StandingView => ({ id: 1, owner: "Person One", mine: true, label: "", text: "", konu: null, branch: null, days: "", maxRecords: 1, money: null, expires: "", active: true, closed: null, lastRun: null, ...x });
+/** Kayıt katmanının okuyanın dilinde kurduğu satırlar (standingViews): sonucun her durumu, başkasının izni ve kapananlar */
+const IZINLER = (dil: Dil): StandingView[] => {
+  const m = izinMetin(dil);
+  const gun = ortakBicim(dil).tarih;
+  const vardiya = { label: m.is.vardiya_hafta_kopyala, text: describeStanding("vardiya_hafta_kopyala", { hedef: "gelecek_hafta" }, dil), konu: YAZILAN.sube, branch: YAZILAN.sube, days: weekdaysText([7], dil), maxRecords: 20, money: "500 ₺", expires: gun("2027-03-01") };
+  const urun = (tool: "urun_tukendi_yap" | "urun_satisa_ac") => ({ label: m.is[tool], text: describeStanding(tool, IZIN_URUNLERI[1], dil), konu: YAZILAN.urun, days: weekdaysText([1, 2, 3, 4, 5], dil), expires: gun("2027-01-15") });
+  const kosu = (status: StandingRunStatus, neden?: StandingRun["neden"], card = false) => ({ status, when: ortakBicim(dil).tarihSaat("2026-12-07T05:04:00Z"), text: standingRunText({ status, neden } as StandingRun, dil), card });
+  /** Kartın bugünkü durumu çalıştırmanınkinden sonra değişmiş satır */
+  const sonra = (tool: string, durum: StandingDurum) => ({ ...kosu("kart", undefined, true), status: durum, text: standingBugunText({ status: "kart" } as StandingRun, { durum, mesaj: null }, { tool, acik: true }, dil) });
+  return [
+    izinSatiri({ id: 8, ...vardiya, lastRun: sonra("vardiya_hafta_kopyala", "geriAlindi") }),
+    izinSatiri({ id: 7, ...vardiya, lastRun: sonra("vardiya_hafta_kopyala", "vazgecildi") }),
+    izinSatiri({ id: 6, ...urun("urun_satisa_ac"), lastRun: sonra("urun_satisa_ac", "onaylandi") }),
+    izinSatiri({ id: 5, ...vardiya, lastRun: kosu("yapildi", undefined, true) }),
+    izinSatiri({ id: 4, ...vardiya, konu: "North", branch: "North", lastRun: kosu("kart", { kod: "para", deger: 1250.5, sinir: 500 }, true) }),
+    izinSatiri({ id: 3, ...urun("urun_satisa_ac"), mine: false, owner: YAZILAN.kisi, lastRun: kosu("degisiklik-yok", { kod: "degisiklikYok" }) }),
+    izinSatiri({ id: 2, ...urun("urun_tukendi_yap") }),
+    // Oturumu değişmiş, sabah işinin henüz kapatmadığı izin: kapanış nedeni şimdiden, günü yok
+    izinSatiri({ id: 9, ...vardiya, closed: { neden: standingCloseText("oturum", dil), gun: null } }),
+    izinSatiri({ id: 1, ...urun("urun_tukendi_yap"), active: false, closed: { neden: standingCloseText("sure", dil), gun: gun("2026-12-01") }, lastRun: kosu("kapandi", { kod: "kapandi", kapanis: "sure" }) }),
+    izinSatiri({ id: 0, ...urun("urun_tukendi_yap"), active: false, closed: { neden: standingCloseText("kullanici", dil), gun: gun("2026-11-30") }, lastRun: kosu("yapildi") }),
+  ];
+};
 
 type Kart = "asistan" | "foto" | "paket" | "hammadde" | "fatura";
 const KARTLAR: Record<string, [Kart, Veri]> = {
@@ -209,7 +291,11 @@ const KARTLAR: Record<string, [Kart, Veri]> = {
   "asistan, eşik aşıldı": ["asistan", asistan({ enabled: true, deneme: false, binKrediUsd: 1000 })],
   "asistan, hizmetin bildirdiği": ["asistan", asistan({ enabled: true, deneme: false }, { ay: { gorusme: 12, kredi: 3450, usd: 1.236, usdsuz: 0 }, satirlar: KIRILIM.map((k) => ({ ...k, usd: 0.4, usdsuz: 0 })) })],
   "asistan, görüşmesiz ay": ["asistan", asistan({ enabled: true }, { ay: { gorusme: 0, kredi: 0, usd: 0, usdsuz: 0 }, satirlar: [] })],
+  "asistan, kurulumlu": ["asistan", asistan({ enabled: true }, { kurulum: { ...KURULUM, zaman: "2026-10-05T09:00:00.000Z" } })],
   "asistan, hafızalı": ["asistan", { ...asistan({ enabled: true }), sorgular: [HAFIZA] }],
+  "asistan, izinli": ["asistan", { ...asistan({ enabled: true }), izin: { izinler: IZINLER } }],
+  "asistan, izinler okunamadı": ["asistan", { ...asistan({ enabled: true }), izin: { izinler: null } }],
+  "asistan, izinsiz, kapalı": ["asistan", { ...asistan({}), izin: { izinler: () => [], durak: "anahtar" } }],
   "foto, açık": ["foto", foto()],
   "foto, bir okuma": ["foto", foto({ kullanim: { monthCalls: 1, monthUsd: 0.001, today: 1 }, kalem: { usedToday: 1, cap: 80, monthCalls: 1, monthUsd: 0 }, depo: { driver: "fs" }, sayim: { count: 1, bytes: 512 } })],
   "foto, kapalı, depo dolu": ["foto", foto({ ayar: { ...FOTO_AYAR, enabled: false, insightSummary: true }, sayim: { count: 90_000, bytes: 900 * MB } })],
@@ -334,6 +420,8 @@ const AYLAR = [
 export async function ayarParcalari(): Promise<Record<string, Parca>> {
   const { AsistanSettingsForm } = await import("../../src/app/panel/ayarlar/asistan-settings");
   const { AsistanHafizasi } = await import("../../src/app/panel/ayarlar/asistan-hafiza");
+  const { AsistanKurulum } = await import("../../src/app/panel/ayarlar/asistan-kurulum");
+  const { AsistanIzinleri, YeniIzin } = await import("../../src/app/panel/ayarlar/asistan-izinleri");
   const { PhotoReadingForm, InvoiceLineAiToggle, InsightSummaryToggle } = await import("../../src/app/panel/ayarlar/photo-settings");
   const { PackageDownload } = await import("../../src/app/panel/ayarlar/package-download");
   const { SiteLinksTest } = await import("../../src/app/panel/ayarlar/site-links-test");
@@ -346,12 +434,37 @@ export async function ayarParcalari(): Promise<Record<string, Parca>> {
     out[ad] = { bilesen: bilesen as FunctionComponent<never>, props: () => props };
   };
   const subeler = SUBELER.map(({ id, name }) => ({ id, name }));
-  const form = (x: object = {}) => ({ initial: { ...AYAR, ...x }, subeler }) as unknown as ComponentProps<typeof AsistanSettingsForm>;
+  const form = (x: object = {}) => ({ initial: { ...AYAR, ...x }, subeler, tavan: { enAz: 1, enCok: 1000, degisir: true } }) as unknown as ComponentProps<typeof AsistanSettingsForm>;
   koyParca("asistan formu", AsistanSettingsForm, form());
   koyParca("asistan formu, açık", AsistanSettingsForm, form({ enabled: true, deneme: false, roller: ["admin", "manager"], binKrediUsd: 1250.5, gunlukSinir: 25, mikrofon: true, isletmeAdi: "Example Ltd" }));
   koyParca("asistan formu, küçük oran", AsistanSettingsForm, form({ binKrediUsd: 0.2215, denemeSubesi: "north" }));
   koyParca("hafıza", AsistanHafizasi, { enCok: 20, satirlar: HAFIZA });
   koyParca("hafıza, okunamadı", AsistanHafizasi, { enCok: 20, satirlar: null });
+  const kurulum = (x: object = {}) => ({ ...KURULUM, tarih: "5 October 2026", ...x }) as unknown as ComponentProps<typeof AsistanKurulum>;
+  koyParca("kurulum, güncelleme var", AsistanKurulum, kurulum());
+  koyParca("kurulum, güncel", AsistanKurulum, kurulum({ durum: "guncel", uygulanamayan: [] }));
+  koyParca("kurulum, ilk", AsistanKurulum, kurulum({ durum: "kurulmadi", tarih: null, kisi: "", kullanilan: null, uygulanamayan: [] }));
+  for (const engel of ["onizleme", "apiAnahtari", "ajanKimligi", "aracGizlisi", "kok"]) koyParca(`kurulum, engel: ${engel}`, AsistanKurulum, kurulum({ engel }));
+  koyParca("kurulum, gizli değer değişti", AsistanKurulum, kurulum({ gizliDegisti: true }));
+  koyParca("kurulum, asıl yönetici değil", AsistanKurulum, kurulum({ yetkili: false }));
+  const izin = (subeler = [{ id: "north", name: "North" }, { id: "south", name: YAZILAN.sube }], urunler = IZIN_URUNLERI) => (dil: Dil) => ({
+    isler: STANDING_TOOLS.map((tool) => ({ tool, sube: standingNeedsBranch(tool), para: OP_META[tool].money })),
+    subeler, urunler, gunler: weekdayShort(dil), sureler: STANDING_DAY_CHOICES, enCokKayit: STANDING_MAX_RECORDS, enCokIzin: 3, enCokGun: STANDING_MAX_DAYS, simge: "₺",
+  });
+  const izinParca = (ad: string, izinler: ((dil: Dil) => StandingView[]) | null, durak: IzinDuragi | null = null) => {
+    out[ad] = { bilesen: AsistanIzinleri as unknown as FunctionComponent<never>, props: (dil) => ({ izinler: izinler?.(dil) ?? null, durak, secenekler: izin()(dil) }) };
+  };
+  izinParca("izinler", (dil) => IZINLER(dil).filter((r) => r.id !== 2));
+  izinParca("izinler, dolu", IZINLER);
+  izinParca("izinler, boş", () => []);
+  for (const durak of ["sunucu", "genel", "anahtar", "deneme"] as const) izinParca(`izinler, durak: ${durak}`, IZINLER, durak);
+  izinParca("izinler, okunamadı", null);
+  const izinFormu = (ad: string, secenekler: ReturnType<typeof izin>) => {
+    out[ad] = { bilesen: YeniIzin as unknown as FunctionComponent<never>, props: (dil) => ({ secenekler: secenekler(dil), onDone: () => {} }) };
+  };
+  izinFormu("izin formu", izin());
+  izinFormu("izin formu, tek şube", izin([{ id: "north", name: "North" }]));
+  izinFormu("izin formu, seçeneksiz", izin([], []));
   koyParca("okuma formu", PhotoReadingForm, { enabled: true, dailyCap: 40 });
   koyParca("okuma formu, kapalı", PhotoReadingForm, { enabled: false, dailyCap: 0 });
   koyParca("kalem önerisi", InvoiceLineAiToggle, { enabled: false });
@@ -388,6 +501,9 @@ const sonAlan = (d: Dokunus, onek: string, deger: string) => {
 };
 const rol = (d: Dokunus, n: number, on: boolean) => (d.s.bul(turu("Checkbox"))[n].props.onChange as (e: object) => void)({ target: { checked: on } });
 
+const izinSatirina = (d: Dokunus, n: number, ne: "onKart" | "onKapat") => (d.s.bul(turu("IzinSatiri"))[n].props[ne] as () => void)();
+const formuGonder = (d: Dokunus) => (d.s.tek((e) => e.type === "form").props.onSubmit as (e: object) => void)({ preventDefault: () => {} });
+
 const LISTE_ONEKI = { kategori: "hammadde-kat", "sayim-grubu": "sayim-grubu", "fatura kategorileri": "fatura-kat" } as const;
 /** Bağlantının hatası eylemden sınayanın dilinde gelir (tests/dil-ayarlar-liste-db.test.ts); buradaki sahte metin dilsiz */
 const SITE_SONUCU = (hatalar: Record<string, string | null>) => TAMAM(["karaoke", "menu", "orders", "sales"].map((key) => ({ key, ok: !hatalar[key], error: hatalar[key] ?? null })));
@@ -416,6 +532,25 @@ export function ayarOlaylari(): Record<string, Olay> {
     "hafıza, sil, ret": ["hafıza", (d) => (d.bas(0), d.onayla()), RET],
     "hafıza, hepsini silme sorusu": ["hafıza", (d) => d.bas(2)],
     "hafıza, hepsini sil": ["hafıza", (d) => (d.bas(2), d.onayla()), TAMAM({ deleted: 2 })],
+    "kurulum, önizleme": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM(KURULUM_ONIZLEME)],
+    "kurulum, fark yok": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM({ ...KURULUM_TAMAM, durum: "guncel", uygulanamayanlar: [] })],
+    "kurulum, başka ajan": ["kurulum, ilk", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "yabanciAjan", yazim: "yok" })],
+    "kurulum, başka adres": ["kurulum, ilk", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "yabanciAjan", yazim: "yok", ek: { eskiAdres: "https://old.example.test", yeniAdres: "https://panel.example.test" } })],
+    "kurulum, paylaşılan araç": ["kurulum, ilk", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "aracPaylasim", yazim: "yok", ek: { arac: YAZILAN.arac } })],
+    "kurulum, yanıt gelmedi": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "baglanti", yazim: "belirsiz" })],
+    "kurulum, hizmetin reti": ["kurulum, güncelleme var", (d) => d.bas(0), TAMAM({ durum: "durdu", neden: "reddedildi", yazim: "kismen", uyari: { kod: "P-900", kayit: "483920" } })],
+    "kurulum, bakarken ret": ["kurulum, güncelleme var", (d) => d.bas(0), RET],
+    "kurulum, engelliyken basılmaz": ["kurulum, engel: onizleme", (d) => d.bas(0)],
+    "izin kapatma sorusu": ["izinler", (d) => izinSatirina(d, 0, "onKapat")],
+    "izin kapat": ["izinler", (d) => (izinSatirina(d, 0, "onKapat"), d.onayla()), TAMAM({ closed: true })],
+    "izin zaten kapalı": ["izinler", (d) => (izinSatirina(d, 1, "onKapat"), d.onayla()), TAMAM({ closed: false })],
+    "izin kapat, ret": ["izinler", (d) => (izinSatirina(d, 0, "onKapat"), d.onayla()), RET],
+    "izin kartı, ret": ["izinler", (d) => izinSatirina(d, 0, "onKart"), RET],
+    "izin formunu aç": ["izinler, boş", (d) => d.bas(0)],
+    "vardiya izni ver": ["izin formu", (d) => (d.yaz("izin-hafta", "bu_hafta"), d.yaz("izin-sube", "south"), rol(d, 6, true), rol(d, 0, true), d.yaz("izin-kayit", " 12 "), d.yaz("izin-para", "500"), d.yaz("izin-sure", "90"), formuGonder(d)), TAMAM({ id: 7 })],
+    "tek şubede izin ver": ["izin formu, tek şube", (d) => (rol(d, 2, true), rol(d, 3, true), rol(d, 2, false), formuGonder(d)), TAMAM({ id: 8 })],
+    "ürün izni ver": ["izin formu", (d) => (d.yaz("izin-is", "urun_satisa_ac"), d.yaz("izin-urun", "matcha"), rol(d, 4, true), formuGonder(d)), TAMAM({ id: 9 })],
+    "izin ver, ret": ["izin formu", (d) => (d.yaz("izin-is", "urun_tukendi_yap"), formuGonder(d)), RET],
     "okumayı kapat": ["okuma formu", (d) => d.cevir(0, false), TAMAM({ enabled: false, dailyCap: 40 })],
     "okumayı aç": ["okuma formu, kapalı", (d) => d.cevir(0, true), TAMAM({ enabled: true, dailyCap: 1 })],
     "okumayı kapat, ret": ["okuma formu", (d) => d.cevir(0, false), RET],

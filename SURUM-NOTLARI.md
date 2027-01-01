@@ -4,11 +4,83 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.218.0 (1 Ocak 2027)
+
+- Asıl yönetici isterse asistana önceden izin verir: Ayarlar › Asistan › Kalıcı izinler'de seçtiği günlerin sabahında asistan, sormadan vardiya haftasının boş yerlerini önceki haftadan doldurur ya da seçilen ürünü Tükendi yapar veya yeniden satışa açar. İzin verilmedikçe hiçbir şey değişmez.
+- Asistan izinle yaptığı işi zilde söyler ve iş 24 saat içinde geri alınır. Elle yazdığınız vardiyaya dokunmaz. Aynı izin bir haftaya bir kez yazar: onun yazdığı haftada sildiğiniz hücre yeniden dolmaz; izin o haftaya henüz yazmadıysa ya da aynı şubede ikinci bir hafta izni varsa boş hücre dolar. Sınırı aşan iş yazılmaz, onayınızı bekler; 50'den çok boş vardiya hücresi bir karta sığmaz, o haftayı elle kopyalarsınız.
+- İzinler Asistan anahtarı açık ve Deneme modu kapalıyken çalışır. Parolanız ya da iki adımlı doğrulamanız değişince ya da oturumlarınız kapatılınca izinler de kapanır; isterseniz yeniden verirsiniz.
+- Zildeki bir satır açık olduğunuz sayfanın bir bölümüne gidiyorsa telefonda kapalı kart da açılır, aynı satıra ikinci dokunuş da bölüme iner.
+
+## 0.217.1 (1 Ocak 2027)
+
+- Sesli asistan sorduğunuz dilde yanıt verir, Türkçede hep "siz" der; ekrandaki kart panelin dilinde kalır.
+
+## 0.217.0 (1 Ocak 2027)
+
+- Yazılı asistana "Marina'yı göster" ya da "bütün şubelere geç" deyince panelde görünen şube değişir; "Geri al" önceki görünüme döner. Açık formda kaydedilmemiş değişiklik varsa önce onu sorar.
+- Yazılı asistan online satışları siteden yeniden okur ("Aralık'ın site satışlarını yenile", en çok üç ay). Önce neyin değişebileceğini gösterip sorar, kapanmış ayda iki kez sorar.
+
+## 0.216.0 (1 Ocak 2027)
+
+- Sesli asistana artık iş de yaptırırsınız: "latte bitti", "kirayı bir hafta ertele", "ayranı altmış yap" deyin, kart ekrana gelir. Küçük işi hemen yapar, para yazmayan işi bir kez, fiyat, ödeme, kasa ve stok işini iki kez sorar.
+- Onayı düğmeye yeniden basıp "evet" diyerek ya da karta dokunarak verirsiniz. Tutar ya da fiyat yazan işin son onayı her zaman ekrandadır (hatırlatıcıya yazdığınız tutar hariç); bitene kadar kart "Henüz yapılmadı" yazar.
+- "Evet" yalnız asistanın son sorduğu işe sayılır: araya başka bir şey söylediyseniz asistan soruyu yineler.
+- Asistanın yaptığı işin yanıtı bir dakikada gelmezse kart "Sonucu belirsiz" olur; yapılıp yapılmadığını karttaki düğmeyle denetlersiniz.
+- "Geri al" demek son yapılan küçük işi geri alır.
+- Deneme modu açıkken bütün şubeleri etkileyen işi (Tükendi, işletmenin fatura vadesi gibi) asistan bir kez sorar.
+- Sesli asistan ödeme ve kasadan çıkan paranın tutarını ve kime gittiğini söylemez, ekranda gösterir. Maaş, ücret ve vardiya işini sesle yapmaz.
+- Sesli asistanın kendi yapamadığı ya da birkaç adımlı işi yazılı asistan hazırlar; yanıtı ve kartı aynı ekranda görürsünüz.
+- Sesli görüşme başladığı şubeye bağlıdır; ekranda şubeyi değiştirirseniz açık kart düşer ve asistan yeniden başlatmanızı ister.
+- Bir dakika konuşulmazsa sesli görüşme kendiliğinden kapanır. Ayarlar › Asistan'da sesin aylık harcama sınırı vardır (100 dolar, yalnız asıl yönetici değiştirir): dolunca sesli görüşme ay sonuna kadar açılmaz, yazılı asistan çalışır.
+- Asistan görüşmeleri listesi sesle istenen işlerin ne kadar sürdüğünü ve görüşmenin tutarını da gösterir.
+- Bu işlerin çalışması için yayından sonra Ayarlar › Asistan'daki "Sesli asistanı güncelle" düğmesine bir kez basılır.
+
+## 0.215.0 (1 Ocak 2027)
+
+- Sesli asistan artık panelden güncellenir: Ayarlar › Asistan'daki "Sesli asistanı güncelle" önce ne değişeceğini gösterir, siz onaylayınca yazar, yazdığını geri okuyup doğrular ve sonucu söyler. Yalnız asıl yönetici kullanır; yeni bir sürüm geldiğinde kartta "Güncelleme var" yazar.
+- Güncelleyince sesli asistan en gelişmiş model ve sese geçer; hesabınızda olmayan ya da kabul edilmeyen bir ayar güncellemeyi durdurmaz, eskisi kalır ve kart bunu söyler. Konuşma başına ücret bir miktar artar; pencere bunu onaydan önce söyler.
+- Sesli asistan "dün", "geçen salı", "gelecek ay" gibi günleri artık hesaplamaz, panelin takviminden okur; panelin öteki ekranlarındaki gibi yeni gün 05.00'te başlar.
+- Sesli asistana İngilizce soran bütünüyle İngilizce yanıt alır; bunun için ayrıca bir ayar gerekmez, güncellemek yeter.
+- Güncelledikten sonraki sesli asistan görüşmeleri ses hizmetinden 90 gün sonra silinir; önceki görüşmeler orada kalır.
+
+## 0.214.0 (1 Ocak 2027)
+
+- Asistan söylediğiniz küçük işi artık beklemeden yapar: Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, fatura vadesi, hammadde bilgisi, bugünün kontrol maddesini "tamam" işaretleme ve kendi hatırlatıcınızı kurma gibi geri alınabilen işlerde kart "Yapıldı" der ve Geri al düğmesi bir saat durur.
+- Hatırlatıcıyı düzenleme ve kapatma, zayi ve ikram, yeni ürün ve hammadde açma, fiyat önerisini reddetme, ay notu, kritik stok eşiği, Tutarlılık bulgusu, kontrol listesi düzenleme ve karaoke sayacı gibi para yazmayan işlerde asistan bir kez sorar.
+- Fiyat, ödeme, borç, kasa, stok, personel, vardiya ve toplu işlerde, faturanın şubesini değiştirirken, karaokeyi uzatırken ve kapanmış bir aya yazarken asistan iki kez sorar: önce Onayla, sonra işin adını ve tutarını söyleyen ikinci soruda Kesin yap. İkisine de basmadan hiçbir şey değişmez; tutarı yeniden yazmanız istenen kartlarda yazma ikinci soruya geçti.
+- Asistan küçük işi yalnız düz ve açık söylediğinizde beklemeden yapar ("latte bitti", "kirayı bir hafta ertele"); anlamadığı bir söz varsa, söylediğiniz ad birden çok kayda uyuyorsa, gün ya da tutar iletinizde geçmiyorsa, söylediğiniz şubeden fazlası etkilenecekse ya da sohbette fatura ve fiş gibi dışarıdan gelen bir metin okunduysa küçük işi de önce sorar ve nedenini kartta yazar.
+- "Haftaya al" gibi bugünden mi vadeden mi sayıldığı belli olmayan vade sözlerini, "öbür hafta" gibi hangi hafta olduğu belli olmayanları, "her ay ertele" gibi tekrarları, aynı gün aynı adla ikinci hatırlatıcıyı, az önce yapılan ertelemenin yinelenmesini ve geçmiş bir günü asistan önce sorar.
+- Bir tedarikçinin hem ödenmemiş faturası hem faturasız alımı varsa asistan, sözünüzde "fatura" ya da "alım" geçmedikçe vadeyi sormadan değiştirmez.
+- Zayi ve ikram kapanmış bir aya yazılacaksa asistanın kartı ayın kapalı olduğunu söyler; kart açıkken ay kapanırsa ya da vadeyi başkası değiştirirse hiçbir şey yazılmaz, kart yeniden istenir.
+- Müdürün asistanı da aynı kuralla çalışır: kendi şubesindeki bugünün kontrol maddesini ve kendi hatırlatıcısını söyleyince yapar, öteki işlerini sorar.
+- Asistanın Geri al düğmesi arada başkasının değiştirdiği kaydı ezmez; ürünü yönetici "Kapalı tut" dediyse, sitede elle değiştirildiyse ya da hatırlatıcı düzenlendiyse geri almaz, nedenini söyler.
+- Ay notu doluysa asistan yenisini sonuna ekler; eskisinin yerine yazmasını ayrıca istersiniz.
+- İşlem geçmişi, asistanla yapılan her işte kaç kez sorulduğunu da yazar: sorulmadan, bir onayla ya da iki onayla.
+- Onay sırasında bağlantı kesilirse kart işi kendiliğinden yinelemez; "Sonucu denetle" düğmesi işin yapılıp yapılmadığını söyler.
+
+## 0.213.0 (1 Ocak 2027)
+
+- Asistan artık kritik stok eşiğini, faturanın şubesini, "Alım yok (0)" işaretini ve Tutarlılık bulgularını onay kartıyla hazırlar.
+- Asistan bugünün kontrol maddesini yanıtlar, kontrol listelerini düzenler, karaoke sayacını yönetir ve kendi hatırlatıcınızı kurar; kontrol maddesini yanıtlama, karaoke ve kişisel hatırlatıcı müdüre de açıktır.
+- Karaokede yanlışlıkla bitirilen oturum, bittikten sonra odada yeni bir oturum başlamadıysa geri açılır; o sırada yan yana süren başka oturum buna engel olmaz.
+- Karaoke sayacını başlatma, silme, bitirme ve yeniden açma satırları işlem geçmişine misafirin adı olmadan, oturumun numarasıyla yazılır.
+- Şubenin indirilen kayıtlarına kişisel hatırlatıcılar girmez.
+
 ## 0.212.0 (1 Ocak 2027)
 
 - Asistan artık nakit planının bakiyesini, Gelir-gider'in elle yazılan tutarlarını, yemek kartı ve platform hakedişlerini ve ay notunu onay kartıyla yazar; kapanmış aya tutar ve not yazmaz.
 - Sabit gider açmayı, tutarını bu aydan ya da ileri bir aydan itibaren değiştirmeyi, bitirmeyi, yatırım eklemeyi ve gitmeyen kasa raporu e-postasını yeniden göndermeyi de asistandan isteyebilirsiniz; siz Onayla'ya basmadan hiçbir şey değişmez.
 - Gelir-gider'de komisyon tedarikçileri Türkçe alfabeyle dizilir (Ç, İ ve Ş ile başlayanlar sona düşmez).
+- Bir şubenin sabit gider tutarı değişince başka şubenin aynı adlı hatırlatıcısı artık değişmez; nakit planı da her hatırlatıcıyı kendi şubesinin, o ay süren gideriyle eşleştirir. Biten ya da henüz başlamamış bir kira yüzünden aynı ödeme iki kez sayılmaz; biten kiranın hatırlatıcısı yalnız onun yerine başlayan kiraya geçer, yoksa panel kapatmanızı hatırlatır.
+- Sabit giderin adını değiştirince Ödemeler'deki hatırlatıcısının adı da değişir; nakit planı aynı ödemeyi iki kez saymaz. Arka arkaya aynı adla iki kira varsa panel hangisinin ayrıca sayılacağını söyler. Asistanın kartında Geri al ikisini de döndürür.
+- Hatırlatıcının gününü değiştirmek, iki kira arasında boş ay kalması ya da birinin bittiği ay öbürünün başlaması nakit planında kirayı iki kez saydırmaz. Tutarı farklı hatırlatıcının kirası da bitiyorsa panel ikisini de söyler.
+- Ödemeler'de "Sabit giderlerden ekle" listesindeki "Listede var" artık şubeye de bakar: başka şubenin aynı adlı hatırlatıcısı sayılmaz.
+- Maaş ya da avans gibi bir kişiye ödenen hatırlatıcının tutarını asistan yapay zekâya göndermez: kartta, ödeme listesinde (Claude bağlantısındaki dahil), günün özetinde ve bekleyen işlerde. Tutar ekranda ve zilde görünür.
+- Sesli asistan kişiye ödenen hatırlatıcının kişi adını da söylemez: “bir personel ödemesi, tutarı panelde” der ve yalnız gününü verir.
+
+## 0.211.1 (1 Ocak 2027)
+
+- Sabah işi bir kesinti yüzünden aynı gün yeniden çalışırsa, yalnız onay bekleyenleri ya da yarım sayımı söyleyen ikinci bir e-posta gelmez.
 
 ## 0.211.0 (1 Ocak 2027)
 

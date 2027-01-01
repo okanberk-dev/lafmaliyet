@@ -15,10 +15,12 @@ import { test } from "node:test";
 import { acikIsler, daySummary, dayTasks, splitTasks, type CashLite, type DayFacts, type DayTask } from "../src/app/panel/bugun/logic";
 import { posZSchema } from "../src/lib/asilpos/day";
 import { DEFAULT_BRANCHES, type BranchRow } from "../src/lib/branches";
+import { paymentBellRows } from "../src/lib/bell-payments";
 import { createModel, isPartTime } from "../src/lib/calc/engine";
 import type { Dataset } from "../src/lib/calc/types";
 import type { ChecklistLite, IssueLite } from "../src/lib/checklists";
 import { KASA_CIKIS_OZETI, SES_DAR_CIKTI, SES_KASA_SAYIMI, sesAyOzeti, sesBekleyenIsler, sesGunOlgulari, sesGunSonu, sesOdemeSatiri, sesYilOzeti, YIL_OZETI_NOTU, ZIL_YOK } from "../src/lib/kisisel-ucret";
+import { kisiTutarsizOlgular, kisiTutarsizSatir, kisiTutarsizZil, zilHatirlaticisi } from "../src/lib/kisiye-bagli-tutar";
 import { cashReportSummary } from "../src/lib/mcp/answers/cash";
 import { monthSummary, yearSummary } from "../src/lib/mcp/answers/month";
 import { daysBetween, type ReminderKind, type UpcomingItem, type UpcomingStatus } from "../src/lib/reminders";
@@ -132,11 +134,15 @@ function gun(o: Partial<DayFacts> = {}): DayFacts {
 const taskRead = (t: DayTask): TaskRead => ({ title: t.title, status: t.status, ...(t.badge ? { badge: t.badge } : {}), detail: t.detail, href: t.href });
 
 /** src/server/assistant-reads/index.ts › todayFor'un aynısı (kaynak bekçisi aşağıda); şube Türk lirasıyla, tipi seçilmemiş */
-function bugun(f: DayFacts, ses: boolean) {
-  const facts = ses ? sesGunOlgulari(f) : f;
+function bugun(f: DayFacts, ses: boolean, kisiye: ReadonlySet<number> = new Set()) {
+  const facts = ses ? sesGunOlgulari(f) : kisiTutarsizOlgular(f, kisiye);
   const para = ANA_PARA_BICIMI;
   const [tip, birim] = [null, para.birim];
-  const tasks = acikIsler(ses ? dayTasks(facts, para).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, para), tip, birim);
+  const tasks = acikIsler(
+    dayTasks(facts, para).map((t) => (ses ? sesOdemeSatiri(t, facts.payments) : kisiTutarsizSatir(t, f.payments, kisiye))),
+    tip,
+    birim,
+  );
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, 0);
   return { headline: summary.headline, next: split.next ? taskRead(split.next) : null, now: split.now.map(taskRead), later: split.later.map(taskRead), done: split.done.map(taskRead), cafe: [], reminders: 0 };
@@ -146,9 +152,9 @@ const cagrilmaz = () => {
   throw new Error("okuyucu çağrılmamalı");
 };
 /** Panel asistanının okuma aracı (bugun_ozeti) verilen Bugün okumasıyla; ses kanalında yanıt biçimleyiciden geçer */
-async function bugunOzeti(f: DayFacts, ses: boolean) {
+async function bugunOzeti(f: DayFacts, ses: boolean, kisiye?: ReadonlySet<number>) {
   // Para kapısı (P6): bu sınamanın şubeleri Türk lirasıyla çalışır
-  const deps = new Proxy({ today: async () => bugun(f, ses), kapali: async () => null }, { get: (t, k) => (k in t ? t[k as "today"] : cagrilmaz) }) as unknown as ReadToolDeps;
+  const deps = new Proxy({ today: async () => bugun(f, ses, kisiye), kapali: async () => null }, { get: (t, k) => (k in t ? t[k as "today"] : cagrilmaz) }) as unknown as ReadToolDeps;
   const tool = readTools(deps).find((t) => t.name === "bugun_ozeti")!;
   const out = await tool.run({} as never, { ...ctx, now: NOON, ...(ses ? { sesKanali: true as const } : {}) });
   return ses ? sesVerisi(JSON.parse(JSON.stringify(out)), ANA_PARA_BICIMI, "bugun_ozeti") : out;
@@ -190,6 +196,47 @@ test("bugun_ozeti (ses): Ödemeler satırı yalnız sayı; kasa notu, ret notu, 
   assert.ok(ses.includes(`1 kasadan faturalı alım Faturalar'da yok (${KASA_CIKIS_OZETI})`), ses);
   assert.match(ses, /Bar buzdolabı: sorun bildirildi/);
   assert.match(ses, /Efe · Z 12\.400/, "kasa satırı notsuz kalır");
+});
+
+test("bugun_ozeti: panel asistanında kişiye bağlı hatırlatıcının tutarı satırda ve toplamında yok, satır bunu söyler; geri kalanı aynen", async () => {
+  const kisiye = new Set(ODEMELER.filter((i) => i.source === "reminder" && /maaş|Barista|Kasiyer|avansı/.test(i.title)).map((i) => i.sourceId));
+  const satir = async (f: DayFacts, k?: ReadonlySet<number>) => {
+    const o = (await bugunOzeti(f, false, k)) as { siradakiIs: { is: string; ayrinti: string } | null; simdi: { is: string; ayrinti: string }[]; tamamlanan: string[] };
+    return [o.siradakiIs, ...o.simdi].find((t) => t?.is === "Ödemeler")?.ayrinti.replace(/\u00a0/g, " ");
+  };
+  const f = gun();
+  const once = JSON.stringify(f);
+  // Geciken: Ayşe ikramiye 5.432 ve Kasiyer 26.543; bugünkülerin de kişiye bağlı olanı düşer
+  const bugunku = ODEMELER.filter((i) => i.status === "today" && !(i.source === "reminder" && kisiye.has(i.sourceId))).reduce((a, i) => a + i.amount!, 0);
+  const dusen = ODEMELER.filter((i) => i.source === "reminder" && kisiye.has(i.sourceId)).length;
+  assert.equal(
+    await satir(f, kisiye),
+    `2 ödeme gecikti (5.432 ₺). Ödendiyse işaretleyin. Bugün: ${BUGUN_SAYISI} ödeme (${bugunku.toLocaleString("tr-TR")} ₺). Toplama ${dusen} ödemenin tutarı girmedi (kişiye bağlı; panelde).`,
+  );
+  assert.equal(JSON.stringify(f), once, "ekranın olguları değişmez");
+  // Kişiye bağlısı yoksa satır ekrandakinin aynısı
+  assert.equal(await satir(f, new Set()), await satir(f));
+  assert.match((await satir(f))!, /^2 ödeme gecikti \(31\.975 ₺\)/);
+  // Aynı kimlikli fatura hatırlatıcı değildir; yalnız bugünkü, hepsi kişiye bağlı: toplam yazılmaz
+  const tek = gun({ payments: [kalem("Barista", "maas", 28_001)] });
+  assert.equal(await satir(tek, new Set([tek.payments![0].sourceId])), "1 ödeme bugün: Barista. Tutarı kişiye bağlı; yalnız panelde.");
+  const fatura = gun({ payments: [kalem("Elektrik", "fatura", 900, "today", { source: "invoice" })] });
+  assert.match((await satir(fatura, new Set([fatura.payments![0].sourceId])))!, /^1 ödeme bugün \(900 ₺\): Elektrik\.?$/);
+});
+
+test("bekleyen_isler: zilin ödeme satırında kişiye bağlı hatırlatıcının tutarı yerine panelde", () => {
+  const sat = (i: UpcomingItem) => paymentBellRows([i], ANA_PARA_BICIMI)[0];
+  const maas = kalem("Ayşe · prim", "maas", 5_000);
+  assert.equal(zilHatirlaticisi(sat(maas).id), maas.sourceId);
+  assert.equal(zilHatirlaticisi(sat({ ...maas, ref: `${maas.ref}@2026-11-28`, dueDate: "2026-11-28", status: "soon" }).id), maas.sourceId);
+  for (const i of [kalem("Elektrik", "fatura", 1, "today", { source: "invoice", ref: "invoice:12" }), kalem("Süt", "odeme", 1, "today", { source: "cari", ref: "cari:7" })]) assert.equal(zilHatirlaticisi(sat(i).id), null);
+  assert.equal(zilHatirlaticisi("odeme-diger-reminder:4-2026-11-28"), null);
+  const notlu = sat({ ...maas, detail: "5.000 elden" });
+  assert.match(notlu.body, / · 5\.000 elden/);
+  const govde = notlu.body.replace(" · 5.000 elden", "");
+  assert.deepEqual(kisiTutarsizZil({ title: notlu.title, body: notlu.body }, { title: "Ayşe · prim", amount: 5_000, note: "5.000 elden" }), { title: "Ayşe · prim · tutarı panelde", body: govde });
+  // Tutarı hiç yazılmamış: başlık aynen
+  assert.deepEqual(kisiTutarsizZil({ title: "Ayşe · prim", body: govde }, { title: "Ayşe · prim", amount: null, note: null }), { title: "Ayşe · prim", body: govde });
 });
 
 test("bugun_ozeti: Claude bağlantısı ve panel asistanı yolunda (ses yok) Ödemeler, kasa notu ve kasa çıkışı main'deki gibi aynen", async () => {
@@ -504,13 +551,13 @@ test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asist
   assert.doesNotMatch(read("src/lib/upcoming-scope.ts"), /unassignedItems: UpcomingItem/);
   assert.doesNotMatch(read("src/server/mcp/server.ts"), /sesKanali|kisisel-ucret/);
   const reads = read("src/server/assistant-reads/index.ts");
-  assert.match(reads, /return todayFor\(user\);/, "panel asistanının Bugün'ü dar değil");
-  assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri aynen");
+  assert.match(reads, /return todayFor\(user\);/, "panel asistanının Bugün'ü dar değil (yalnız kişiye bağlı tutar düşer)");
+  assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri (yalnız kişiye bağlı tutar düşer)");
   // Testteki Bugün okuması todayFor'un aynısı
   // Dar biçim bu kanalda ve şubelerle sınırlı yöneticide (T37); asıl yönetici ile müdürün Bugün'ü dar değil
   assert.match(reads, /const dar = opts\.ses \|\| kapsamliMi\(user\);/);
-  assert.match(reads, /const facts = dar \? sesGunOlgulari\(data\.facts\) : data\.facts;/);
-  assert.match(reads, /const tasks = acikIsler\(dar \? dayTasks\(facts, para\)\.map\(\(t\) => sesOdemeSatiri\(t, facts\.payments\)\) : dayTasks\(facts, para\), tip, birim\);/);
+  assert.match(reads, /const facts = dar \? sesGunOlgulari\(data\.facts\) : kisiTutarsizOlgular\(data\.facts, kisiye\);/);
+  assert.match(reads, /dayTasks\(facts, para\)\.map\(\(t\) => \(dar \? sesOdemeSatiri\(t, facts\.payments\) : kisiTutarsizSatir\(t, data\.facts\.payments, kisiye\)\)\),/);
   const ses = read("src/server/asistan-ses/varsayilan.ts");
   assert.match(ses, /sesKanali: true/);
   assert.match(ses, /todayFor\(ben, \{ ses: true \}\)/);

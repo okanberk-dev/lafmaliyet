@@ -74,6 +74,7 @@ export const sohbetMetin = katalog("asistan sohbeti", {
       gecmisSira: "Geçmiş soru ve yanıt sırasıyla gelmeli",
       gecmisMesaj: (n: number) => `Geçmişteki mesaj en çok ${n} karakter olabilir`,
       gecmisSon: "Geçmiş bir yanıtla bitmeli",
+      sesIstegi: "Sesli istek geçersiz",
     },
   },
   en: {
@@ -145,6 +146,7 @@ export const sohbetMetin = katalog("asistan sohbeti", {
       gecmisSira: "The history must alternate between questions and answers",
       gecmisMesaj: (n) => `A message in the history can be at most ${cogul(n, "character", "characters")}`,
       gecmisSon: "The history must end with an answer",
+      sesIstegi: "Invalid voice request",
     },
   },
 });

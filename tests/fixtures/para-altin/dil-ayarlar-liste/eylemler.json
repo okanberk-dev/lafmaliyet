@@ -53,6 +53,9 @@
   "asistan: şube yazımı": "Şube seçin",
   "asistan: şube yok": "Deneme şubesi bulunamadı ya da kapalı",
   "asistan: şube seçilmedi": "Deneme modunda asistanı açmak için deneme şubesini seçin",
+  "asistan: aylık sınır aralığı": "1 ile 1000 arası",
+  "asistan: aylık sınırı asıl yönetici değiştirir": "Sesin aylık harcama sınırını yalnız asıl yönetici değiştirir",
+  "asistan: kredi fiyatını asıl yönetici değiştirir": "Kredi fiyatını yalnız asıl yönetici değiştirir",
   "site: kurulmamış": "laffogato.net bağlantısı kurulmamış (iki projede de aynı KARAOKE_SYNC_SECRET)"
  },
  "saglam": [
@@ -110,6 +113,7 @@
   "gunlukSinir": 12,
   "mikrofon": true,
   "binKrediUsd": 0.22,
+  "aylikTavanUsd": 100,
   "isletmeAdi": "Example Ltd"
  },
  "kayit": [

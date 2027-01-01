@@ -137,6 +137,10 @@ describe("Mağaza ile kafeler: hesap görünürlüğü süpürmesi", { skip: !SE
       vardiya_hafta_yaz: ["Deneme", "IZ"].map((kisi) => ({ kisiler: [{ kisi, gunler: [hafta] }] })),
       vardiya_hafta_kopyala: [{ kaynakHafta: panel.bugun, hedefHafta: "2027-02-01" }],
       vardiya_gun_bosalt: [{ gun: panel.bugun }],
+      // Madde, liste, karaoke oturumu ve hatırlatıcı başka şubenin ya da kişinin adıyla aranınca da iz dönmez
+      kontrol_maddesi_yanitla: [...["IZ", "Deneme", "madde"].map((madde) => ({ madde, durum: "tamam" })), { madde: "madde", liste: "IZ", durum: "tamam" }],
+      karaoke_islemi: [{ is: "bitir" }, { is: "uzat", sure: 30 }, { is: "baslat", sure: 60 }],
+      hatirlaticim_islemi: [{ is: "tamamla", hatirlatici: "IZ" }, { is: "ertele", hatirlatici: "Deneme", kadar: "gun" }],
     };
     assert.deepEqual(MANAGER_TOOLS.map((t) => t.name).sort(), Object.keys(girdiler).sort(), "yeni araç süpürmeye girsin");
     const kime = { id: panel.ids.magazaMuduru, role: "manager", branchId: "nairobi" };

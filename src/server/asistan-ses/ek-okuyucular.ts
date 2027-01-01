@@ -26,6 +26,7 @@ import { loadPanelBranchProductPrices } from "@/server/data/branch-prices";
 import { cashReportsBetween } from "@/server/data/cash-reports";
 import { loadModel } from "@/server/data/dataset";
 import { leakReportOf } from "@/server/data/kacak";
+import { kisiyeBagliHatirlaticilar } from "@/server/data/kisiye-bagli-hatirlatici";
 import { countPendingRequests, oneriYokSubesi } from "@/server/data/recipe-requests";
 import { loadLedgerView } from "@/server/data/stok-defteri";
 import { wasteEntriesBetween } from "@/server/data/waste";
@@ -63,7 +64,7 @@ import { sesAraciMi } from "./matris";
  * - onaylar: Bugün'ün Onaylar satırının sayımı (pendingByKindInScope), reçete önerileri ve fiyat önerileri;
  * - hatırlatıcılar: Ödemeler'in listesi (loadUpcoming), yalnız hatırlatıcı satırları; müdürde ve yabancı para birimli
  *   şubenin kapsamında yalnız şubenin kendi hatırlatıcıları (işletme geneli olanlar ana para birimindedir; yabancı kapsamı
- *   araca söyler: Ödemeler orada kapalı, bağlantı yok);
+ *   araca söyler: Ödemeler orada kapalı, bağlantı yok); bir kişiye ödenenin (kisiyeBagliHatirlaticilar) adı ve tutarı yok;
  * - özel günler: Özel günler ekranının okuması (loadSpecialDays), başlık ve not okunmaz;
  * - neden düştü: kasa raporları (cashReportsBetween) ve AsilPOS'un gün gün ürün satışı (panel asistanının okuyucusu,
  *   geçiş gününden sonraki günler).
@@ -241,7 +242,11 @@ export function ekOkuyucular(k: SesKullanici, kanal: AsistanKanali): EkOkuyucula
       const yabanci = yabanciParada(kapsamParasi(scope, branches).birim);
       // yönetici-kapsamı: isletme şubesiz hatırlatıcı sorguda kıskaçlı: sınırlı yöneticiye yalnız işletme geneli de onunsa
       const up = await loadUpcoming(todayTR(now), { branch: scope, shared: !yabanci && (tumuMu(scope) || k.role === "admin") });
-      const liste = up.items.filter((i) => i.source === "reminder").map((i) => ({ tur: i.kind, ad: i.title, tutar: i.amount, vade: i.dueDate, durum: i.status }));
+      // Bir kişiye ödenenin adı ve tutarı araca hiç verilmez (kişi başı ücret verisi ElevenLabs'e gitmez)
+      const kisiye = new Set((await kisiyeBagliHatirlaticilar(up.reminders)).map((r) => r.id));
+      const liste = up.items
+        .filter((i) => i.source === "reminder")
+        .map((i) => ({ tur: i.kind, vade: i.dueDate, durum: i.status, ...(kisiye.has(i.sourceId) ? { ad: "", tutar: null, kisiye: true as const } : { ad: i.title, tutar: i.amount }) }));
       // Yabancı para birimli şubede Ödemeler ekranı kapalı (işletme geneli, "para"): araç bağlantı vermez
       return yabanci ? { liste, yabanci: true as const } : { liste };
     },

@@ -32,7 +32,7 @@ import { AI_MODEL, OKC_EFFORT, OKC_MAX_TOKENS, runExtraction, type AiClient, typ
 interface Case {
   name: string;
   image: string;
-  feature: Exclude<AiFeature, "asistan">;
+  feature: Exclude<AiFeature, "asistan" | "asistan_ses">;
   day: string;
   prevZNo?: string | null;
   /** Yazarkasa bölümü: "kisa" AsilPOS gününün ucuz okuması (OKC_SHORT_TASK, ucuz model); yoksa OKC_TASK */
@@ -145,7 +145,7 @@ async function main() {
   }
 
   const anthropic = recorded ? null : new Anthropic();
-  const clientFor = (feature: Exclude<AiFeature, "asistan">): AiClient =>
+  const clientFor = (feature: Exclude<AiFeature, "asistan" | "asistan_ses">): AiClient =>
     anthropic ? { beta: { messages: { create: (params, options) => anthropic.beta.messages.create(params, options) } } } : replayClient(feature);
   let totalUsd = 0;
   let failed = 0;

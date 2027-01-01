@@ -1,6 +1,5 @@
 "use server";
 
-import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
@@ -12,18 +11,22 @@ import { requireAdmin, requireCan } from "@/server/auth/dal";
 import { kafeIsiKapisi } from "@/server/branch-features";
 import { listBranches } from "@/server/branches";
 import { istekDili } from "@/server/dil";
+import { refresh } from "@/server/ekran-yenile";
 import { holdSoldOutCore, setSoldOutCore } from "@/server/site-menu/sold-out-core";
 
 import { attempt, UserError } from "./util";
 
 /*
  * Siparişler ekranının Tükenenler kartı (dalga 10 §2.1; docs/SITE-MENU.md › Personel: Tükendi / Satışa aç). Kurallar
- * çekirdekte (src/server/site-menu/sold-out-core.ts). Dönüşte yalnız değişti mi, metin ve ürünün adı: fiyat yok.
+ * çekirdekte (src/server/site-menu/sold-out-core.ts). Dönüşte yalnız değişti mi, metin, ürünün adı ve
+ * Geri al için kalemin başka hâlde olduğu (`degismis`): fiyat yok.
  */
 
 const zSiteMenuId = z.string().regex(SITE_MENU_ID, zMetin(siparisMetin, (m) => m.gecersizUrun));
-const zSet = z.object({ siteMenuId: zSiteMenuId, soldOut: z.boolean() });
-const zHold = z.object({ siteMenuId: zSiteMenuId });
+/** Yalnız asistan kartının Geri al'ı gönderir: kalem hâlâ kartın bıraktığı hâldeyse yazılır */
+const zBeklenen = z.object({ updatedAt: z.string().max(40), isaret: z.string().max(40).nullable() }).optional();
+const zSet = z.object({ siteMenuId: zSiteMenuId, soldOut: z.boolean(), beklenen: zBeklenen });
+const zHold = z.object({ siteMenuId: zSiteMenuId, beklenen: zBeklenen });
 
 /** Biten ürünü sitede, uygulamada ve QR menüde "Tükendi" yapar ya da satışa açar (personel ve yönetici; onaysız) */
 export async function setSoldOut(input: z.input<typeof zSet>) {
@@ -35,7 +38,7 @@ export async function setSoldOut(input: z.input<typeof zSet>) {
     if (kapsamliMi(me) && !siparisSubeleri(await listBranches()).length) throw new UserError(KAPSAM_METINLERI.tr.YAZIM);
     const r = await setSoldOutCore({ id: me.id, name: me.name, role: isletmeDuzeyi(me) }, data, undefined, await istekDili());
     refresh();
-    return { changed: r.changed, message: r.message, name: r.name };
+    return { changed: r.changed, message: r.message, name: r.name, ...(r.degismis ? { degismis: true as const } : {}) };
   });
 }
 
@@ -46,6 +49,6 @@ export async function holdSoldOut(input: z.input<typeof zHold>) {
     const data = zHold.parse(input);
     const r = await holdSoldOutCore({ id: me.id, name: me.name, role: "admin" }, data, undefined, await istekDili());
     refresh();
-    return { changed: r.changed, message: r.message, name: r.name };
+    return { changed: r.changed, message: r.message, name: r.name, ...(r.degismis ? { degismis: true as const } : {}) };
   });
 }

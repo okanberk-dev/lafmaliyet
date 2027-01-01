@@ -150,16 +150,16 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   assert.equal(screenBranch(undefined, branches), null);
   // Uç sayfayı kuruluma verir; kurulum ekranın şubesini çerezden önce, "bugün"ü iş günüyle yazar
   // Soran da verilir (müdürün araçları, istemi ve şubesi; AS1-6)
-  assert.match(code("src/server/ai/assistant/handler.ts"), /deps\.setup\(parsed\.data\.page, me\)/);
+  assert.match(code("src/server/ai/assistant/handler.ts"), /deps\.setup\(parsed\.data\.page, me, ses\)/);
   const service = code("src/server/ai/assistant/service.ts");
   // Ekranın kapsamı tek yerde çözülür (araçlar, fişin veri bloğu ve asistanın fiş yüklemesi aynı kuralı kullanır)
   assert.match(service, /const \[branch, dil\] = await Promise\.all\(\[ekranKapsami\(page\?\.branch\), istekDili\(\)\]\);/);
   const kapsam = code("src/server/ekran-kapsami.ts");
   assert.match(kapsam, /const shown = screenBranch\(sube, cookie\.branches\);/);
   assert.match(kapsam, /return shown !== null && shown !== cookie\.scope \? branchScope\(shown\) : cookie;/);
-  assert.match(service, /withBranchScope\(branch\.scope, fn\)/);
-  assert.match(service, /const gun = \{ today: businessDate\(now\), calendarDay: todayTR\(now\), branchLabel: branch\.label \};/);
-  assert.match(service, /: contextBlock\(gun\),/);
+  assert.match(service, /withBranchScope\(ses\?\.yalnizSube \?\? branch\.scope, fn\)/);
+  assert.match(service, /const gun = \{ today: businessDate\(now\), calendarDay: todayTR\(now\), branchLabel: branch\.branches\.find\(\(b\) => b\.id === ses\?\.yalnizSube\)\?\.name \?\? branch\.label \};/);
+  assert.match(service, /: contextBlock\(gun\), ses \? SES_BAGLAMI : ""\]/);
   // Kabuk ekranın şubesini asistana verir (kenar çubuğunun seçicisiyle aynı çizim)
   assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} sesli=\{sesli\} dugmeAdi=\{dugmeAdi\} \/>/);
 });
@@ -333,14 +333,14 @@ test("derin analiz: uçtan high gider, sınıra 2 sayılır (kalan hak −2); ha
   assert.deepEqual(d.calls[0].output_config, { effort: "high" });
   assert.equal(d.calls[0].max_tokens, ASSISTANT_DEEP.maxTokens);
   assert.deepEqual(d.started, [[7, { deep: true }]]);
-  assert.deepEqual(ev[ev.length - 1], { type: "done", reason: "end", left: ASSISTANT_DAILY_CAP - 10 - ASSISTANT_DEEP_WEIGHT });
+  assert.deepEqual(ev[ev.length - 1], { type: "done", reason: "end", left: ASSISTANT_DAILY_CAP - 10 - ASSISTANT_DEEP_WEIGHT, temiz: true });
   assert.equal(ASSISTANT_DEEP_WEIGHT, 2);
   // Olağan soru: medium, 1 sayılır
   const n = deps({ statusValue: { state: "on", usedToday: 10, cap: ASSISTANT_DAILY_CAP } });
   const ne = await events(await handleAssistantPost(post({ message: "x" }), n.d));
   assert.deepEqual(n.calls[0].output_config, { effort: "medium" });
   assert.deepEqual(n.started, [[7, { deep: false }]]);
-  assert.deepEqual(ne[ne.length - 1], { type: "done", reason: "end", left: ASSISTANT_DAILY_CAP - 11 });
+  assert.deepEqual(ne[ne.length - 1], { type: "done", reason: "end", left: ASSISTANT_DAILY_CAP - 11, temiz: true });
   // Tek hak kaldı: derin analiz reddedilir (kapı açık kalır), olağan soru gider
   const one = deps({ statusValue: { state: "on", usedToday: ASSISTANT_DAILY_CAP - 1, cap: ASSISTANT_DAILY_CAP } });
   const r = await handleAssistantPost(post({ message: "x", deep: true }), one.d);
@@ -420,7 +420,7 @@ test("derin analiz: ekranda varsayılan kapalı, bir soruluk; hak 2'den azsa kap
   assert.match(read("src/server/ai/assistant/loop.ts"), /Maliyet notu: high eforda/);
   const claude = read("src/server/ai/claude.ts");
   assert.match(claude, /case when \$\{s\.aiCalls\.effort\} = \$\{ASSISTANT_DEEP\.effort\} then \$\{ASSISTANT_DEEP\.weight\} else 1 end/);
-  assert.match(claude, /if \(Number\(row\?\.n \?\? 0\) \+ weight > cap\) return null;/);
+  assert.match(claude, /if \(Number\(row\?\.n \?\? 0\) \+ weight > sinir\) return null;/);
   assert.match(read("docs/ASISTAN.md"), /## Derin analiz/);
 });
 
@@ -547,7 +547,7 @@ test("telefon: boş sohbet baştan, kısa karşılama; çipten sonra odak listed
   assert.ok(short && /lg:hidden/.test(short[1]) && short[2].trim().length < 140, short?.[2]);
   // Çipten soru: odak boşa düşmez (telefonda konuşma listesi, masaüstünde yazı alanı)
   assert.match(w, /\(sheet \? listRef\.current : inputRef\.current\)\?\.focus\(\{ preventScroll: true \}\)/);
-  assert.match(w, /onClick=\{\(\) => sendChip\(s\)\}/);
+  assert.match(w, /onClick=\{\(\) => sendChip\(s, true\)\}/);
   assert.match(w, /onPick=\{sendChip\}/);
   assert.match(w, /<div ref=\{listRef\} tabIndex=\{-1\}/);
   // Derin analiz satırı klavye açıkken gizli; anahtar açıksa görünür kalır (unutulmasın)
@@ -662,7 +662,7 @@ test("Kopyala: düz metin (bağlantının etiketi, işaretsiz, madde ve tablo); 
   assert.match(w, /navigator\.clipboard\.writeText\(markdownToPlain\(text\)\)/);
   // Yeniden sor: son soru ve yanıtı çıkar, geçmiş ondan kurulur (aynı soru iki kez gitmez)
   // Derin analizle sorulduysa yine derin (hak yetmiyorsa olağan: send'de `&& deepAllowed`)
-  assert.match(w, /void send\(messages\[at\]\.text, messages\.slice\(0, at\), \{ deep: messages\[at\]\.deep === true \}\);/);
+  assert.match(w, /void send\(messages\[at\]\.text, messages\.slice\(0, at\), \{ deep: messages\[at\]\.deep === true, takip: messages\[at\]\.takip === true \}\);/);
   assert.match(w, /const asDeep = \(opts\.deep \?\? deep\) && deepAllowed;/);
   assert.match(w, /const history = historyForRequest\(base\);/);
   // Yeniden sor yalnız son yanıtta; hata ve kesintide de (Kopyala'dan bağımsız), onay kartlı yanıtta yok

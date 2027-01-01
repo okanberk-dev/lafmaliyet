@@ -24,7 +24,9 @@ import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays, todayTR } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import { weekStart } from "../src/lib/vardiya";
+import { isPanelAssistantVia } from "../src/lib/activity-via";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
@@ -109,7 +111,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
       users[k].id = u.id;
     }
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
   });
 
   after(async () => {
@@ -219,7 +221,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal((await db.select().from(s.ingredients).where(eq(s.ingredients.id, ing.id)))[0].packagePrice, 48);
     const afterFirst = await logs();
     assert.equal(afterFirst.length, 1);
-    assert.equal(afterFirst[0].via, "asistan");
+    assert.equal(afterFirst[0].via, "asistan:iki-onay");
     assert.equal(afterFirst[0].userId, users.ali.id);
     assert.match(afterFirst[0].action, /Hammadde fiyatı/);
     const history = await db.select().from(s.ingredientPrices).where(eq(s.ingredientPrices.ingredientId, ing.id));
@@ -245,7 +247,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal((await opRow(card.id)).status, "undone");
     // Bütün kayıtlar asistan aracılığıyla ve onaylayan yöneticinin adına
     for (const l of await logs()) {
-      assert.equal(l.via, "asistan", l.action);
+      assert.ok(isPanelAssistantVia(l.via), `${l.action}: ${l.via}`);
       assert.equal(l.userName, users.ali.name);
     }
   });
@@ -334,7 +336,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal(site.get("ice-latte")!.isActive, true);
     const [l] = (await logs()).filter((x) => /Tükendi|satışa/i.test(x.action));
     assert.ok(l, "işlem geçmişinde Tükendi satırı");
-    assert.equal(l.via, "asistan");
+    assert.equal(l.via, "asistan:bir-onay");
   });
 
   test("Paraşüt ürünü → hammadde: yeni bağlantı (geri alma rehber), var olanı değiştirme ve geri al", async () => {
@@ -1108,7 +1110,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     ]);
     assert.equal((await cellsOf("n:selin")).length, 1, "karta girmeyen kişiye dokunulmadı");
     const [log] = await db.select().from(s.activityLog).orderBy(sql`${s.activityLog.id} desc`).limit(1);
-    assert.equal(log.via, "asistan");
+    assert.equal(log.via, "asistan:iki-onay");
     assert.match(log.action, /Vardiya planı/);
 
     // Tek Geri al: iki kişi birden eski hâline
@@ -1183,7 +1185,7 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
   test("işlem geçmişi: onaydan gelen her satır asistan aracılığıyla; ekrandan yapılan iş öyle işaretlenmez", async () => {
     const all = await logs();
     assert.ok(all.length >= 10, String(all.length));
-    const notVia = all.filter((l) => l.via !== "asistan");
+    const notVia = all.filter((l) => !isPanelAssistantVia(l.via));
     assert.deepEqual(
       notVia.map((l) => l.action),
       [],

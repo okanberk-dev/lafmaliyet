@@ -66,11 +66,26 @@ function serverActions(): string[] {
 }
 
 
-/** Önizlemelerin kaynağı: preview.ts ve ailesinin kendi dosyası (nakit planı, ay kaydı, gider) */
-const onizleme = () => ["preview.ts", "gider-onizleme.ts"].map((f) => read(`src/server/assistant-ops/${f}`)).join("\n");
+/** Önizlemelerin kaynağı: preview.ts ve ailesinin kendi dosyası (nakit planı, ay kaydı, gider; stok ve tutarlılık; günlük işler; şube görünümü ve site satışları) */
+const onizleme = () => ["preview.ts", "gider-onizleme.ts", "stok-onizleme.ts", "gunluk-onizleme.ts", "gorunum-onizleme.ts"].map((f) => read(`src/server/assistant-ops/${f}`)).join("\n");
 
 /** Müdüre açık işlemler (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19): tek tek seçildi; liste değişirse bu test de değişmeli */
-const MANAGER_OPS: readonly OpName[] = ["zayi_ikram_ekle", "vardiya_hucre_yaz", "vardiya_hafta_yaz", "vardiya_hafta_kopyala", "vardiya_gun_bosalt", "sayim_miktari"];
+const MANAGER_OPS: readonly OpName[] = [
+  "zayi_ikram_ekle",
+  "vardiya_hucre_yaz",
+  "vardiya_hafta_yaz",
+  "vardiya_hafta_kopyala",
+  "vardiya_gun_bosalt",
+  "sayim_miktari",
+  // T25, § 2.8
+  "kontrol_maddesi_yanitla",
+  "karaoke_sayaci_baslat",
+  "karaoke_uzat",
+  "karaoke_bitir",
+  "hatirlaticim_kaydet",
+  "hatirlaticim_tamamla",
+  "hatirlaticim_ertele",
+];
 
 test("katalog: tarama 'use server' dosyasını yorumlu başta, sayfanın yanında ve Türkçe adla da bulur", () => {
   assert.equal(isServerFile('// not\n/* blok */\n"use server";\nexport async function a() {}'), true);

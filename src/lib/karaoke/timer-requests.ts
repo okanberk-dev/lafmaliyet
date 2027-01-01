@@ -119,9 +119,9 @@ export function extendLogDetail(
 
 /**
  * "Bitti"nin işlem geçmişi ayrıntısı: oturum, planlanan bitiş ve ne olduğu. Erken bitirme kaç dakika erken olduğunu,
- * süre dolduktan sonra "Haber verdim" o anı, başlamadan bitirme bunu söyler.
+ * süre dolduktan sonra "Haber verdim" o anı, başlamadan bitirme bunu söyler. Uzatma gibi misafirin adı yazılmaz.
  */
-export function endedLogDetail(s: { customerName: string | null; source: "site" | "panel"; startsAt: Date; endsAt: Date; extraMinutes: number }, now: Date): string {
+export function endedLogDetail(s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number }, now: Date): string {
   const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
   const end = s.endsAt.getTime() + s.extraMinutes * 60_000;
   const at = trClock(now.getTime()).time;
@@ -131,14 +131,14 @@ export function endedLogDetail(s: { customerName: string | null; source: "site" 
       : now.getTime() < end
         ? `bitirildi ${at} (${durationLabel(Math.ceil((end - now.getTime()) / 60_000))} erken)`
         : `süre dolunca haber verildi ${at}`;
-  return `${sessionName(s)} · ${when} · ${what}`;
+  return `${sessionLogRef(s.id)} · ${when} · ${what}`;
 }
 
-/** "Geri aç"ın ayrıntısı: kimin ne zaman bitirdiği (temizlenmeden önce okunur) */
-export function reopenLogDetail(s: { customerName: string | null; source: "site" | "panel"; startsAt: Date; endsAt: Date; extraMinutes: number; endedAt: Date | null; endedBy: string | null }): string {
+/** "Geri aç"ın ayrıntısı, adsız: kimin ne zaman bitirdiği (temizlenmeden önce okunur) */
+export function reopenLogDetail(s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; endedAt: Date | null; endedBy: string | null }): string {
   const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
   const ended = s.endedAt ? `${s.endedBy ?? "Biri"} bitirmişti (${trClock(s.endedAt.getTime()).time})` : "bitirilmemişti";
-  return `${sessionName(s)} · ${when} · ${ended}`;
+  return `${sessionLogRef(s.id)} · ${when} · ${ended}`;
 }
 
 type NoShowLogRow = { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; guests: number | null };
@@ -152,10 +152,17 @@ export const noShowLogDetail = (s: NoShowLogRow, now: Date): string => `${noShow
 export const noShowUndoLogDetail = (s: NoShowLogRow & { noShowAt: Date | null; noShowBy: string | null }): string =>
   `${noShowLogHead(s)}${s.noShowAt ? ` · ${s.noShowBy ?? "Biri"} işaretlemişti (${trClock(s.noShowAt.getTime()).time})` : ""}`;
 
-/** Silinen sayacın işlem geçmişi ayrıntısı: "Mehmet · 24 Eki 21:00–23:00 · Ayşe açmıştı" */
-export function deletedLogDetail(s: { customerName: string | null; source: "site" | "panel"; startsAt: Date; endsAt: Date; extraMinutes: number; createdBy: string | null }): string {
+/** "Karaoke sayacı başlatıldı"nın ayrıntısı, etiketsiz (misafirin adı olabilir): "Oturum #42 · 24 Eki 21:00–23:00 · 2 saat" */
+export function startedLogDetail(s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number }, force: boolean): string {
   const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
-  return [sessionName(s), when, s.createdBy ? `${s.createdBy} açmıştı` : null].filter(Boolean).join(" · ");
+  const sure = durationLabel(Math.round((s.endsAt.getTime() - s.startsAt.getTime()) / 60_000));
+  return `${sessionLogRef(s.id)} · ${when} · ${sure}${force ? " · sitedeki rezervasyonla çakışmasına rağmen" : ""}`;
+}
+
+/** Silinen sayacın (ve silme isteğinin) işlem geçmişi ayrıntısı, etiketsiz: "Oturum #42 · 24 Eki 21:00–23:00 · Ayşe açmıştı" */
+export function deletedLogDetail(s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; createdBy: string | null }): string {
+  const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
+  return [sessionLogRef(s.id), when, s.createdBy ? `${s.createdBy} açmıştı` : null].filter(Boolean).join(" · ");
 }
 
 /**

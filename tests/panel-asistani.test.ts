@@ -964,8 +964,8 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   const finish = claude.slice(claude.indexOf("export async function finishAssistantCall"), claude.indexOf("/** Ayarlar kartı"));
   assert.match(finish, /result: \{ apiCalls: outcome\.apiCalls, toolCalls: outcome\.toolCalls \}/);
   assert.doesNotMatch(finish, /message|history|text/);
-  assert.match(claude, /eq\(s\.aiCalls\.feature, ASSISTANT_FEATURE\), eq\(s\.aiCalls\.userId, userId\)/);
-  assert.match(claude, /usedToday >= ASSISTANT_DAILY_CAP \? "cap"/);
+  assert.match(claude, /eq\(s\.aiCalls\.feature, feature\), eq\(s\.aiCalls\.userId, userId\)/);
+  assert.match(claude, /const cap = ses \? VOICE_DAILY_CAP : ASSISTANT_DAILY_CAP;[\s\S]*?usedToday >= cap \? "cap"/);
   // İstemci dosyaları sunucu modülü içe aktarmaz
   for (const f of ["panel-assistant.tsx", "markdown-view.tsx"]) {
     const s = read(`src/components/panel/assistant/${f}`);

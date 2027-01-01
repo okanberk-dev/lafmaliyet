@@ -70,6 +70,8 @@ test("araçlar yalnız izinli okuyucuları çağırır; hiçbiri yazmaz, eşitle
     "@/server/data/cash-plan": ["loadAreaCashPlan"],
     "@/server/data/cash-reports": ["cashReportsBetween", "firstCashReportDate", "previousCarryOver", "previousCarryOverByBranch"],
     "@/server/data/dataset": ["loadModel"],
+    // odemeler: tutarı bir kişinin ücreti olabilecek hatırlatıcılar (tutarları yanıta girmez)
+    "@/server/data/kisiye-bagli-hatirlatici": ["kisiyeBagliHatirlaticilar"],
     "@/server/data/price-alerts": ["loadPriceAlerts"],
     "@/server/data/search": ["loadSearchIndex"],
     "@/server/data/suppliers": ["loadSupplierLedger"],

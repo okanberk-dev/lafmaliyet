@@ -135,6 +135,12 @@ export const zMonth = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, M.gecersizAy);
 export const zSettingEffective = z.object({ mode: z.enum(["from", "only"]), month: zMonth });
 /** Takvimde var olan gün (YYYY-MM-DD): 2026-02-30 ve 2026-00-10 reddedilir (KP-09) */
 export const zDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, M.gecersizTarih).refine(isCalendarDate, M.gecersizTarih);
+/**
+ * Asistanın kartının gördüğü vade (ekran göndermez): vade bu arada değiştiyse ya da kayıt ödendiyse yazım hiçbir satıra
+ * dokunmaz, `vadeDegisti` söylenir
+ */
+export const zGorulenVade = z.object({ dueDate: zDate.nullable() }).optional();
+export type GorulenVade = z.input<typeof zGorulenVade>;
 /** Zorunlu metin; alanın adı Türkçe ya da iki dilli (`dilli(katalog, (m) => m.alan)`: İngilizce gören kişide ileti de çevrilir) */
 export const zText = (label: string | DilliMetin, max = 200) => {
   const ileti = (tur: "gerekli" | "uzun") =>

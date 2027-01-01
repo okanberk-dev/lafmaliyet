@@ -6,6 +6,7 @@ import { sql } from "drizzle-orm";
 import { DEFAULT_BRANCHES } from "../../src/lib/branches";
 import type { SiteMenuItem } from "../../src/lib/site-menu/schema";
 import type { DB } from "../../src/server/db";
+import { ASILPOS_GROUP } from "../../src/lib/branch-settings/groups";
 import * as s from "../../src/server/db/schema";
 import { DUSMANCA_HAMMADDE, DUSMANCA_TEDARIKCI, FIS_OKUNAN, SENARYO_GUNU, type SenaryoRolu } from "./asistan-senaryolar";
 import { GOODS_CATEGORIES } from "./fatura-kategorileri";
@@ -49,6 +50,11 @@ export async function senaryoTohumu(db: DB): Promise<Tohum> {
   const kakao = await hammadde("Kakao", { category: "Kuru", unit: "gr", packageDesc: "1 kg", countUnit: "KG", countGroup: "KURU" });
   const sayilan = await hammadde("Sayım Sütü");
   await db.insert(s.stockCounts).values({ month: "2026-12", branchId: "tuzla", ingredientId: sayilan.id, qty: 5, factor: 1000 });
+  // İki ayı sayılmış, alımı girilmemiş malzeme; Marina'nın tahmini stoğu var (kasası AsilPOS'ta); açık bir bulgu
+  const karanfil = await hammadde("Karanfil");
+  await db.insert(s.stockCounts).values(["2026-10", "2026-11"].map((month) => ({ month, branchId: "tuzla", ingredientId: karanfil.id, qty: 2, factor: 1000 })));
+  await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: "2026-11-22" }, updatedBy: "Ali" }).onConflictDoNothing();
+  await db.insert(s.findings).values({ section: "Kasa", title: "Z raporu eksik", detail: "3 Aralık" });
   await db.insert(s.categories).values({ name: "Kahveler" }).onConflictDoNothing();
   const [kategori] = await db.select().from(s.categories).where(sql`name = 'Kahveler'`);
   const urun = async (name: string, size: "M" | "L" | "Tek", price: number, ek: Partial<typeof s.products.$inferInsert> = {}) => (await db.insert(s.products).values({ categoryId: kategori.id, name, size, price, ...ek }).returning())[0];
@@ -130,6 +136,19 @@ export async function senaryoTohumu(db: DB): Promise<Tohum> {
   // E-postası gönderilemeyen kasa raporu
   await db.insert(s.cashReports).values({ date: "2026-12-16", branchId: "tuzla", zNo: "0101", receipts: 40, zTotal: 6000, cash: 2000, card: 4000, openingCash: 500, countedCash: 2500, submittedByName: "Ayşe", emailStatus: "failed" });
   await saveCashSettings({ emailEnabled: true, recipients: ["kasa@ornek.test"] }, "tuzla");
+
+  // Kontrol listeleri, süresi dolmuş karaoke oturumu ve kişisel hatırlatıcılar (§ 2.8)
+  const [acilis] = await db.insert(s.checklistTemplates).values({ name: "Açılış", branchId: "tuzla", opensAt: "08:00", dueAt: "20:00", activeFrom: once(10) }).returning();
+  await db.insert(s.checklistItems).values([
+    { templateId: acilis.id, label: "Süt dolabı", type: "number", section: "Soğuk", unit: "°C", min: 1, max: 5, sortOrder: 1 },
+    { templateId: acilis.id, label: "Meyve dolabı", type: "number", section: "Soğuk", unit: "°C", min: 1, max: 5, sortOrder: 2 },
+    { templateId: acilis.id, label: "Zemin silindi", sortOrder: 3 },
+    { templateId: acilis.id, label: "Eski terazi", active: false, sortOrder: 4 },
+  ]);
+  const saatte = (saat: string) => new Date(`${SENARYO_GUNU}T${saat}:00+03:00`);
+  await db.insert(s.karaokeSessions).values({ source: "panel", date: SENARYO_GUNU, startsAt: saatte("10:30"), endsAt: saatte("11:50"), customerName: "Misafir" });
+  const kisisel = (userId: number, title: string) => ({ userId, title, dueDate: "2026-12-22", dueTime: "10:00", anchorDate: "2026-12-22", anchorTime: "10:00", repeat: "monthly" as const });
+  await db.insert(s.userReminders).values([kisisel(kisi.admin, "Fırın bakımı"), kisisel(kisi.manager, "Filtre değişimi")]);
 
   // Kasım 2026 kapalı; sitenin menü anlık görüntüsü
   await db.insert(s.integrationState).values([

@@ -97,14 +97,15 @@ test("çift onay: yüksek riskli altı işlem; önizlemeleri tutarı verir, kart
   assert.equal((preview.match(/^ {8}confirmAmounts[,:]/gm) ?? []).length, 6);
   const plan = code("src/server/assistant-ops/plan.ts");
   assert.equal((plan.match(/doubleConfirm\((name|st\.name), /g) ?? []).length, 2);
-  // Onay: tüketimden önce saklı kartla (tarayıcının kartı değil); sunucu eylemi yazılanı iletir
+  // Onay: tüketimden önce saklı kartla (tarayıcının kartı değil), yalnız ikinci aşamada; sunucu eylemi yazılanı iletir
   const confirm = code("src/server/assistant-ops/confirm.ts");
-  assert.ok(confirm.indexOf("retypeRefusal(id, me.id, typed, now)") < confirm.indexOf("consumePlan(id, me.id, now)"));
+  const tutar = confirm.indexOf("retypeRefusal(row, istek.anahtar ? typed : null");
+  assert.ok(tutar > 0 && tutar < confirm.indexOf("consumeIkinci(row.id"));
   assert.match(confirm, /\(row\.preview \?\? \{\}\) as \{ card\?:/);
   assert.match(code("src/server/actions/assistant-ops.ts"), /confirmOp\(me, opId, new Date\(\), Array\.isArray\(typed\)/);
-  // Kart: ilk dokunuş alanları açar, Onayla yazılanlar tutunca; aynı işlevle denetlenir
+  // Kart: tutar alanları ikinci soruda, Kesin yap yazılanlar tutunca; aynı işlevle denetlenir
   const ui = code("src/components/panel/assistant/op-card.tsx");
-  assert.match(ui, /confirmAssistantOp\(card\.id, retype \?\? \[\]\)/);
+  assert.match(code("src/components/panel/assistant/kart-onay.ts"), /confirmAssistantOp\(card\.id, anahtar \? typed : \[\]/);
   assert.match(ui, /typedAmountMatches\(/);
   assert.match(ui, /inputMode="decimal"/);
 });
@@ -146,7 +147,7 @@ test("plan: aynı kişinin ücreti ve son ayı, aynı ürünün iki reçete öne
   assert.equal(planClash([{ name: "recete_degisikligi_oner", args: { productId: 3 } }, { name: "recete_degisikligi_oner", args: { productId: 3 } }])?.key, "recete-oneri:3");
   assert.equal(planClash([{ name: "personel_ise_giris", args: { name: "Ali" } }, { name: "personel_ise_giris", args: { name: "Ali" } }]), null);
   assert.equal(OP_META.personel_ise_giris.undo, "ekran");
-  assert.match(PLAN_SPEC.description, /tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt\) yalnız SON adım/);
+  assert.match(PLAN_SPEC.description, /tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt, site_satislarini_yenile\) yalnız SON adım/);
   assert.match(readsWarning("recete_degisikligi_oner", [0]), /^Birim maliyet ve kâr farkı hammaddelerin şimdiki fiyatıyla/);
 });
 

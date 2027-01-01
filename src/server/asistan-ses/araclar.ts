@@ -29,7 +29,7 @@ export const SES_ACIKLAMALARI: Readonly<Partial<Record<SesAracAdi, string>>> = {
     "Bir ayın KDV hariç cirosu, mal maliyeti (tutar ve ciroya oranı), toplam gideri, kârı ve kâr marjı (Gelir-gider ile aynı hesap); süren ayda ay sonu kâr tahmini (tek sayı). `yil` verilirse yılın ayları tek tek yalnız ciro, toplam gider ve kâr. Gider kırılımı bu kanalda yok (panelde Gelir-gider'de). Örnek: 'Ekim nasıl gidiyor?', 'Bu yıl hangi ay zarar ettik?'" +
     KUYRUK,
   menu_durumu:
-    "Sitedeki menünün durumu: Tükendi kartıyla kapatılan ürünler (kim, ne zaman), sitede kapalı duran öteki ürünler, satışta olan sayısı ve kasada eski fiyatı duran ürün sayısı. Siteye gitmez, son kopyayı okur. Bu kanal yalnız okur: Tükendi yapmak ya da satışa açmak panelde Menü ekranında. Örnek: 'Ne tükendi?', 'Tiramisu satışta mı?'" +
+    "Sitedeki menünün durumu: Tükendi kartıyla kapatılan ürünler (kim, ne zaman), sitede kapalı duran öteki ürünler, satışta olan sayısı ve kasada eski fiyatı duran ürün sayısı. Siteye gitmez, son kopyayı okur. Yalnız okur; Tükendi yapmak urun_tukendi_yap, satışa açmak urun_satisa_ac aracıyla. Örnek: 'Ne tükendi?', 'Tiramisu satışta mı?'" +
     KUYRUK,
   vardiya:
     "Vardiya planı: bir gün kim hangi saatlerde çalışıyor (varsayılan bugün) ya da `hafta: true` ile o haftanın planı kişi kişi (gün gün saat, izin, haftalık saat). Ücret ve notlar bu kanalda yok. Bu kanal yalnız okur: plan değişikliği panelde Vardiya ekranında. Örnek: 'Bugün kim çalışıyor?', 'Yarın hangi şubede kim var?', 'Bu haftanın vardiyası?'" +

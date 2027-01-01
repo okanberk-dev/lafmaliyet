@@ -372,11 +372,13 @@ test("oturum: yazılı varsayılan; dinamik değişkenler aynen ve yalnız başl
     assert.equal(s.textOnly, true, "yazılı kanal: yalnız metin");
     assert.equal(s.connectionType, "websocket");
     assert.deepEqual(s.dynamicVariables, YANIT.dinamikDegiskenler, "dinamik değişkenler aynen (secret__oturum dahil)");
-    assert.equal(s.clientTools, araclar);
+    // Yanıtları ajana giden metnin kapısından geçer (tests/asistan-ses-p3-kapi.test.ts)
+    assert.deepEqual(Object.keys(s.clientTools), Object.keys(araclar));
+    assert.equal(await s.clientTools.kartiGoster({ kartId: "?" }), await araclar.kartiGoster({ kartId: "?" }));
     assert.deepEqual(s.workletPaths, SES_ISLEME_YOLLARI);
     // Ekranın tuttuğu özet belirteci ve imzalı adresi taşımaz
     const ozet = oturumOzeti(r.yanit);
-    assert.deepEqual(ozet, { kanal: "yazili", enCokSureSn: 600 });
+    assert.deepEqual(ozet, { kanal: "yazili", enCokSureSn: 600, oturumKimligi: YANIT.oturumKimligi, sube: null, tavan: false });
     assert.equal(JSON.stringify(ozet).includes(BELIRTEC), false);
     assert.equal(JSON.stringify(ozet).includes("conversation_signature"), false);
     // Sesli kanalda (sunucu izin verdiyse) ses kipi
@@ -499,13 +501,13 @@ test("ses işleme modülleri: public/asistan-ses kopyaları kurulu @elevenlabs/c
   }
 });
 
-test("ElevenLabs tanımı: üç istemci aracı, yanıt beklenir, şema zod'dan; SDK gövdesi 'client' türü", () => {
+test("ElevenLabs tanımı: istemci araçları (ilk üçü ekranın), yanıt beklenir, şema zod'dan; SDK gövdesi 'client' türü", () => {
   const t = istemciAracTanimlari();
   assert.deepEqual(
-    t.map((x) => x.name),
+    t.slice(0, 3).map((x) => x.name),
     ["sayfaAc", "formDoldur", "kartiGoster"],
   );
-  assert.deepEqual(t.map((x) => x.name), ISTEMCI_ARAC_TANIMLARI.map((x) => x.name));
+  assert.deepEqual(t.slice(0, 3).map((x) => x.name), ISTEMCI_ARAC_TANIMLARI.map((x) => x.name));
   for (const a of t) {
     assert.equal(a.type, "client");
     assert.equal(a.expects_response, true);
@@ -519,5 +521,5 @@ test("ElevenLabs tanımı: üç istemci aracı, yanıt beklenir, şema zod'dan; 
   assert.deepEqual(Object.keys(govde.toolConfig).sort(), ["description", "expectsResponse", "name", "parameters", "responseTimeoutSecs", "type"]);
   assert.equal(govde.toolConfig.type, "client");
   // Kurulum betiği istemci araçlarını ajana bağlar
-  assert.match(read("scripts/elevenlabs-setup.ts"), /istemciAraclari: istemciAracTanimlari\(\),/);
+  assert.match(read("scripts/elevenlabs-setup.ts"), /istemciAraclari: tanim\.istemciAraclari,/);
 });

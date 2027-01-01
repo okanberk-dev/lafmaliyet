@@ -459,6 +459,41 @@ describe("Asistan araç ucu: veritabanıyla kapı ve okuma", { skip: !SERVER_URL
     }
   });
 
+  test("kişiye bağlı hatırlatıcının adı ve tutarı bu kanalın hiçbir aracında yok; günü kalır, olağan kira ve fatura aynen", async () => {
+    await ayar(true);
+    const ekle = await db
+      .insert(s.reminders)
+      .values([
+        // Türü fatura seçilmiş kişi ödemesi: ad + tutarla okunan türlerden
+        { title: "Selin avansı", kind: "fatura", amount: 13_579, dueDate: takvim, anchorDate: takvim, branchId: branch() },
+        // Kira türünde ama personel kaleminin kendisi
+        { title: "Selin Ak", kind: "kira", amount: 24_680, dueDate: takvim, anchorDate: takvim },
+        { title: "Su faturası", kind: "fatura", amount: 975, dueDate: takvim, anchorDate: takvim },
+      ])
+      .returning({ id: s.reminders.id });
+    const [kalem] = await db.insert(s.fixedExpenses).values({ section: "personel", name: "Selin Ak", amount: 24_680 }).returning({ id: s.fixedExpenses.id });
+    try {
+      for (const [uid, rol] of [
+        [ids.admin, "admin"],
+        [ids.manager, "manager"],
+      ] as const)
+        for (const arac of ["hatirlaticilar", "bekleyen_isler", "bugun_ozeti", "onaylar_bekleyen"]) {
+          const res = await cagir(arac, uid, rol);
+          const metin = await res.text();
+          assert.equal(res.status, 200, `${rol} ${arac}: ${metin}`);
+          assert.doesNotMatch(metin, /Selin|avans|13\.?579|24\.?680/i, `${rol} ${arac}`);
+        }
+      const veri = ((await (await cagir("hatirlaticilar", ids.admin, "admin")).json()) as { veri: { kiraVeFatura: { tur: string; ad: string; tutar: number | null; vade: string }[]; bilgi: string } }).veri;
+      const gizli = veri.kiraVeFatura.filter((h) => h.ad === "Bir personel ödemesi, tutarı panelde");
+      assert.deepEqual(gizli.map((h) => [h.tur, h.tutar, h.vade]).sort(), [["Fatura", null, takvim], ["Kira", null, takvim]]);
+      assert.match(veri.bilgi, /2 personel ödemesinin/);
+      for (const [ad, tutar] of [["Su faturası", 975], ["Birinci aidat", 1500]] as const) assert.ok(veri.kiraVeFatura.some((h) => h.ad.startsWith(ad) && h.tutar === tutar), ad);
+    } finally {
+      for (const r of ekle) await db.delete(s.reminders).where(eq(s.reminders.id, r.id));
+      await db.delete(s.fixedExpenses).where(eq(s.fixedExpenses.id, kalem.id));
+    }
+  });
+
   test("müdür: kendi şubesinin vardiyası ve kasa raporu; öteki şubenin kaydı yanıtta yok", async () => {
     await ayar(true);
     const vardiya = await (await cagir("vardiya", ids.manager, "manager", {})).text();

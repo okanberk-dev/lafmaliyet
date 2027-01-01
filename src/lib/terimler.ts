@@ -182,12 +182,12 @@ export const TERIMLER = {
   "asistan aracılığıyla": {
     ad: "Asistan aracılığıyla",
     aciklama:
-      "İşlemi kişi, panel asistanının hazırladığı onay kartında Onayla'ya basarak yaptı. Kayıt yine o kişinin adına yazılır; asistan kendi başına hiçbir şey değiştirmez.",
+      "İşlemi kişi, panel asistanının hazırladığı kartla yaptı; kaç kez sorulduğu yanında yazar (sorulmadan, bir onayla, iki onayla). Kayıt yine o kişinin adına yazılır; asistan kendi başına hiçbir şey değiştirmez.",
     bolum: "İşlem geçmişi",
     en: {
       ad: "Via the assistant",
       aciklama:
-        "The person did this by pressing Approve on a card prepared by the panel assistant. The record is still in that person’s name; the assistant changes nothing on its own.",
+        "The person did this with a card prepared by the panel assistant; the line also says how many times they were asked (without asking, confirmed once, confirmed twice). The record is still in that person’s name; the assistant changes nothing on its own.",
     },
   },
 } as const satisfies Record<string, TerimTanimi>;

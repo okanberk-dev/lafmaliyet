@@ -322,6 +322,13 @@ export const asistanOturumlari = pgTable(
     kanal: text("kanal", { enum: ["sesli", "yazili"] }).notNull(),
     /** Belirtecin şube kapsamı: "hepsi" ya da virgülle şube kimlikleri */
     kapsam: text("kapsam").notNull(),
+    /** Görüşmenin bağlı olduğu ekran şubesi ("hepsi": Tümü); sesle iş yalnız ekran hâlâ oradayken. Boş: iş yapılamayan eski görüşme */
+    sube: text("sube"),
+    /** Sesle istenen işlerin ölçümü: sayısı, konuşmanın bitişinden sonuca geçen sürelerin toplamı ve en uzunu (ms), hata sayısı */
+    islemSayisi: integer("islem_sayisi").notNull().default(0),
+    islemMs: integer("islem_ms").notNull().default(0),
+    islemEnUzunMs: integer("islem_en_uzun_ms").notNull().default(0),
+    islemHatasi: integer("islem_hatasi").notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("asistan_oturumlari_kimlik_uq").on(t.kimlik), index("asistan_oturumlari_kisi_idx").on(t.userId, t.createdAt)],
@@ -464,6 +471,59 @@ export const assistantPrefs = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [uniqueIndex("assistant_prefs_uq").on(t.userId, t.key)],
+);
+
+// ---------------------------------------------------------------- Asistanın kalıcı izni
+/**
+ * Asistanın kalıcı izni (docs/ASISTAN-ISLEMLER.md § 1.24): asıl yöneticinin Ayarlar › Asistan'da açıkça verdiği izin.
+ * Tablo boş başlar: satır yoksa asistan kendiliğinden hiçbir şey yazmaz. İzin üç işten birine ve onun girdi kalıbına bağlıdır
+ * (src/lib/assistant/kalici-izin.ts STANDING_TOOLS); CHECK'ler listeyi, 90 günü ve kayıt sınırını veritabanında da tutar.
+ * Sabah işi (src/server/kalici-izin.ts) seçili günde bir kez çalıştırır: `last_run_day` tek koşullu UPDATE ile üstlenilir.
+ * Yedeğe girmez: geri yüklenen panel kendiliğinden yazmaya başlamasın
+ */
+export const assistantStanding = pgTable(
+  "assistant_standing",
+  {
+    id: serial("id").primaryKey(),
+    /** İzni veren asıl yönetici: iş onun adına ve bugünkü yetkisiyle çalışır */
+    userId: integer("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    /** Verilirken hesabın `users.session_version`'ı: parola değişince ya da oturumlar kapatılınca izin de geçmez */
+    sessionVersion: integer("session_version").notNull(),
+    /** İşin sözleşmesi (src/lib/assistant/op-specs.ts) */
+    tool: text("tool").notNull(),
+    /** Girdi kalıbı: `{hedef}` (vardiya) ya da `{kalem, urun}` (site menüsünün kalemi ve adı) */
+    template: jsonb("template").notNull(),
+    /** Şubeye bağlı işte şube; menü ortak: boş. Yabancı anahtar yok (`assistant_ops.branch` gibi), kalıcı silme kendisi temizler */
+    branch: text("branch"),
+    /** Çalıştığı günler, 1 pazartesi … 7 pazar */
+    weekdays: integer("weekdays").array().notNull(),
+    /** Bir çalıştırmada en çok değişecek kayıt; aşılırsa yazılmaz, kart onay bekler */
+    maxRecords: integer("max_records").notNull(),
+    /** Bir çalıştırmanın para etkisinin mutlak toplamı (TL); aşılırsa yazılmaz, kart onay bekler */
+    maxMoney: doublePrecision("max_money").notNull().default(0),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    active: boolean("active").notNull().default(true),
+    createdAt: createdAt(),
+    closedAt: timestamp("closed_at", { withTimezone: true }),
+    /** Kapatan kişi; kendiliğinden kapandıysa boş */
+    closedBy: integer("closed_by").references(() => users.id, { onDelete: "set null" }),
+    /** Kapanış nedeninin kodu (STANDING_CLOSE_REASONS) */
+    closeReason: text("close_reason"),
+    /** Son üstlenilen takvim günü (YYYY-MM-DD): aynı gün ikinci kez çalışmaz */
+    lastRunDay: text("last_run_day"),
+    /** Son çalıştırmanın sonucu (StandingRun) */
+    lastRun: jsonb("last_run"),
+  },
+  (t) => [
+    index("assistant_standing_user_idx").on(t.userId, t.active),
+    index("assistant_standing_active_idx").on(t.active, t.lastRunDay),
+    check("assistant_standing_tool_ck", sql`${t.tool} in ('vardiya_hafta_kopyala', 'urun_tukendi_yap', 'urun_satisa_ac')`),
+    // 90 gün, saatle: oturumun saat diliminden bağımsız
+    check("assistant_standing_sure_ck", sql`${t.expiresAt} <= ${t.createdAt} + interval '2160 hours'`),
+    check("assistant_standing_sinir_ck", sql`${t.maxRecords} between 1 and 50 and ${t.maxMoney} >= 0`),
+  ],
 );
 
 // ---------------------------------------------------------------- Özel günler

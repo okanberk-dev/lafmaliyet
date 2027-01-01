@@ -143,6 +143,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Kayıt o kişinin olur; atayan onu sonradan göremez ve silemez.",
     path: "/panel/hatirlaticilarim",
     steps: ["Hatırlatıcılarım › Ekle.", "“Kime” alanından kişiyi seçin, başlığı ve günü yazın › Kaydet."],
+    instead: "Kullanıcının kendi hatırlatıcısını asistan onay kartıyla kurabilir, erteleyebilir ya da tamamlayabilir (hatirlaticim_islemi).",
     actions: ["saveUserReminder(forUserId)"],
   },
   // ---------------------------------------------------------------- Ödeme, tedarikçi, fatura
@@ -180,7 +181,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Borç, KDV, cari dağıtım ve aynı numara denetimi; Paraşüt'ten gelen faturanın kilitli alanları.",
     path: "/panel/faturalar",
     steps: ["Faturalar › Fatura ekle (ya da satır › Düzenle).", "Tedarikçi, tarih, tutar ve KDV'yi girin › Kaydet."],
-    instead: "Tek faturayı ödendi işaretlemeyi (fatura_odendi), vadesini, kategorisini ve kontrol edildi işaretini (fatura_islemi) asistan onay kartıyla hazırlayabilir.",
+    instead: "Tek faturayı ödendi işaretlemeyi (fatura_odendi), vadesini, kategorisini, şubesini ve kontrol edildi işaretini (fatura_islemi) asistan onay kartıyla hazırlayabilir.",
     actions: ["saveInvoice"],
   },
   // ---------------------------------------------------------------- Kasa
@@ -309,6 +310,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Ekranda adı “Kaldır”; silme gibi algılanır.",
     path: "/panel/kontrol/duzenle",
     steps: ["Kontrol listeleri › Düzenle › listeyi açın.", "Madde › Kaldır."],
+    instead: "Madde eklemeyi, düzeltmeyi, sırasını değiştirmeyi ve kaldırılmış maddeyi geri eklemeyi asistan onay kartıyla yapabilir (kontrol_listesi_islemi).",
     actions: ["setChecklistItemActive(false)"],
   },
   // ---------------------------------------------------------------- Hammadde, Paraşüt, stok
@@ -320,6 +322,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Satır elle yazılınca Paraşüt eşitlemesi artık üzerine yazmaz; geri alınamaz.",
     path: "/panel/tutarlilik",
     steps: ["Tutarlılık › ayı seçin.", "Kalemin “Alınan” hücresine miktarı yazın › Kaydet.", "Not: bundan sonra Paraşüt bu satırı güncellemez."],
+    instead: "O ay hiç alınmayan malzemeye 'Alım yok (0)' yazmayı asistan onay kartıyla hazırlayabilir (hammadde_islemi).",
     actions: ["setPurchaseQty"],
   },
   {
@@ -462,6 +465,7 @@ export const OP_GUIDES: readonly OpGuide[] = [
     why: "Halka açık site takvimine yazar, misafirin kişisel verisi, misafire e-posta gider.",
     path: "/panel/karaoke",
     steps: ["Karaoke › Elle ekle.", "Günü, saati ve kişi sayısını girin › Kaydet."],
+    instead: "Rezervasyonsuz grubun sayacını asistan onay kartıyla başlatabilir; süren oturumu uzatabilir ya da bitirebilir (karaoke_islemi).",
     actions: ["addDeskKaraoke", "removeDeskKaraoke"],
   },
   {
@@ -805,6 +809,17 @@ export const OP_GUIDES: readonly OpGuide[] = [
     ],
     password: true,
     actions: ["yoneticiKapsaminiKaydet", "subeyiYoneticiyeEkle", "yoneticiyiSubedenCikar", "yoneticiyiSubeyleSinirla", "subeyeYoneticiDavetEt"],
+  },
+  {
+    id: "asistan-kalici-izin",
+    kind: "haric",
+    topic: "Asistana kalıcı izin: bir işi her seferinde sormadan yapması",
+    keywords: ["kalıcı izin", "sormadan yap", "her hafta kendin yap", "her sabah kendin yap", "otomatik yap", "onaysız yap"],
+    why: "Asistan izni kendine veremez, süresini uzatamaz ve sınırını genişletemez; izni yalnız asıl yönetici Ayarlar'da verir ve kapatır. Yalnız üç iş için verilebilir: vardiya haftasını boş hücrelere kopyalamak, bir ürünü Tükendi yapmak, Tükendi ürünü yeniden satışa açmak.",
+    path: "/panel/ayarlar#asistan",
+    steps: ["Ayarlar › Asistan › Kalıcı izinler › Yeni izin.", "İşi, günleri ve sınırları seçin › İzni ver.", "Kapatmak için aynı yerde Kapat; son çalışmanın kartı Kartı aç ile gelir."],
+    actions: ["kaliciIzinVer", "kaliciIzniKapat", "kaliciIzinKartiniAc"],
+    instead: "Asistan bu işlerin her birini şimdi, bir kereliğine yapabilir; vardiyada iki kez sorar.",
   },
   {
     id: "davet-baglantisi",

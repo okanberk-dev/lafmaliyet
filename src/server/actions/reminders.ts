@@ -1,13 +1,13 @@
 "use server";
 
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, tumuDisindakiSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
-import { ayniOdeme, foldName, paidFixedRatesOf } from "@/lib/cash-plan";
+import { ayniOdeme, foldName, giderSuruyor, hatirlaticiGiderleri, paidFixedRatesOf } from "@/lib/cash-plan";
 import { kapsaminMarkasi } from "@/lib/eposta-marka";
 import type { Dil } from "@/lib/dil";
 import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
@@ -50,6 +50,7 @@ import { iletiDiliOf, istekDili } from "@/server/dil";
 import { deleteRecentPayment, NeedsPastConfirm } from "@/server/cari/entries";
 import { undoConversion, type ConvertSnapshot } from "@/server/cari/kasa";
 import { dropAllocations } from "@/server/cari/settle";
+import { eslesmeKayitlari } from "@/server/data/hatirlatici-giderleri";
 import { forgetChangedReminder, forgetPaid, loadRecentPaid, rememberPaid } from "@/server/data/recent-paid";
 import { loadTermDays } from "@/server/data/suppliers";
 import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/server/branch-scope";
@@ -81,7 +82,7 @@ import { activeDigestRecipients, adresHedefi, blockedAccounts, sabahGruplari, si
 import { loadNotifySettings, saveNotifySettings, type NotifySettings } from "@/server/notify/settings";
 
 import { logActivity } from "./log";
-import { attempt, UserError, zDate, zMonth, zOptText, zText } from "./util";
+import { attempt, UserError, zDate, zGorulenVade, zMonth, zOptText, zText, type GorulenVade } from "./util";
 
 const zId = z.number().int().positive();
 /** Ödemeler: kapının ekranı (src/lib/ekran-para.ts; işletme geneli, Türk lirası) */
@@ -312,21 +313,17 @@ async function reminderPara(branchId: string | null): Promise<ParaBicimi> {
 async function followedAmount(r: ReminderDbRow, nextDue: string): Promise<number | null> {
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
   const db = getDb();
-  const [fixed, kutuk] = await Promise.all([db.select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id)), listBranches(db)]);
-  // Eşleşme nakit planınınkiyle aynı: katlanmış ad, en küçük kimlik. Hatırlatıcı Türk lirası: yabancı para birimli şubenin
-  // kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
-  const yabanci = new Set(tumuDisindakiSubeIdleri(kutuk));
-  // yönetici-kapsamı: isletme şubesiz kalem yalnız işletme geneli onunsa (satirGorunur)
-  const f = fixed.find((x) => satirGorunur(x.branchId) && (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
-  if (!f) return null;
-  const versions = await db
-    .select({ fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
-    .from(s.fixedExpenseVersions)
-    .where(eq(s.fixedExpenseVersions.fixedExpenseId, f.id));
-  if (f.endMonth && nextDue.slice(0, 7) > f.endMonth) return null;
+  // Hatırlatıcı Türk lirası: yabancı para birimli şubenin kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
+  const { hatirlaticilar, giderler } = await eslesmeKayitlari(db, tumuDisindakiSubeIdleri(await listBranches(db)), Number(r.dueDate.slice(0, 4)));
+  // Eşleşme nakit planınınkiyle aynı (hatirlaticiGiderleri), her dönem kendi ayında: başka şubenin aynı adlı gideri izlenmez,
+  // biten giderin yerine başlayan izlenir (kendi hatırlatıcısı yoksa), sıradaki ayda süren gider yoksa tutar kalır
+  const giderOf = hatirlaticiGiderleri([...hatirlaticilar.filter((x) => x.id !== r.id), r], giderler);
+  const simdiki = giderOf(r, r.dueDate.slice(0, 7));
+  const siradaki = giderOf(r, nextDue.slice(0, 7));
+  if (!simdiki || !siradaki || !giderSuruyor(siradaki, nextDue.slice(0, 7)) || !satirGorunur(simdiki.branchId) || !satirGorunur(siradaki.branchId)) return null;
   // Stopajlı kalemde tutar bankadan çıkan nettir (stopajı muhasebeci muhtasarla öder); yurt dışı hizmette KDV yok
-  const rated = paidFixedRatesOf(f, Number(nextDue.slice(0, 4)));
-  return fixedReminderNextAmount({ note: r.note, amount: r.amount, dueDate: r.dueDate, repeat: r.repeat as ReminderRepeat }, rated, versions, nextDue);
+  const [eski, yeni] = [{ g: simdiki, gun: r.dueDate }, { g: siradaki, gun: nextDue }].map(({ g, gun }) => ({ f: paidFixedRatesOf(g, Number(gun.slice(0, 4))), versions: g.surumler }));
+  return fixedReminderNextAmount({ note: r.note, amount: r.amount, dueDate: r.dueDate, repeat: r.repeat as ReminderRepeat }, eski.f, eski.versions, nextDue, yeni);
 }
 
 function snapshot(r: ReminderDbRow) {
@@ -585,15 +582,20 @@ export async function postponeReminder(id: number, by: "week" | "month", gorulen
   });
 }
 
+/** Fatura hâlâ kartın gördüğü gibi mi: ödenmemiş ve vadesi o; koşul yazımın kendisinde, denetimle yazım arası boşluk kalmaz */
+const gorulenFatura = (gordu: z.output<typeof zGorulenVade>) => gordu && and(eq(s.invoices.unpaid, true), gordu.dueDate === null ? isNull(s.invoices.dueDate) : eq(s.invoices.dueDate, gordu.dueDate));
+
 /**
  * Ödenmemiş faturanın vadesini ertele; vadesizse tahmini vadeden (fatura tarihi + tedarikçinin kartındaki ya da
- * ayardaki vade günü; kart Tedarikçiler'deki gibi adla ve vergi noyla bulunur) ileri alınır
+ * ayardaki vade günü; kart Tedarikçiler'deki gibi adla ve vergi noyla bulunur) ileri alınır. `gorulen`: yalnız asistanın
+ * kartından (zGorulenVade)
  */
-export async function postponeInvoice(id: number, by: "week" | "month") {
+export async function postponeInvoice(id: number, by: "week" | "month", gorulen?: GorulenVade) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const iid = zId.parse(id);
     const step = zPostpone.parse(by);
+    const gordu = zGorulenVade.parse(gorulen);
     const db = getDb();
     await kapsamKayitlariKapisi(db, s.invoices, [iid], me);
     const [inv] = await db
@@ -607,20 +609,23 @@ export async function postponeInvoice(id: number, by: "week" | "month") {
     const current = inv.dueDate ?? addDays(inv.date, termDays(inv.supplier, inv.supplierTaxNumber) ?? settings.invoiceTermDays);
     // Gecikmiş vade bugünden ertelenir (eski vadeden sayılsa yine geçmişte kalırdı)
     const target = postponeDate(current, step, todayTR());
-    await db.update(s.invoices).set({ dueDate: target }).where(eq(s.invoices.id, iid));
+    const yazilan = await db.update(s.invoices).set({ dueDate: target }).where(and(eq(s.invoices.id, iid), gorulenFatura(gordu))).returning({ id: s.invoices.id });
+    if (gordu && !yazilan.length) throw new UserError(dilli(kararHata, (m) => m.vadeDegisti));
     await logActivity(me, "Fatura vadesi ertelendi", `${inv.supplier} · ${dateTR(current)} → ${dateTR(target)}`);
     refresh();
     return { dueDate: target, prev: inv.dueDate };
   });
 }
 
-/** Ödenmemiş faturanın vadesi (Faturalar ve hatırlatıcılar ekranından) */
-export async function setInvoiceDueDate(id: number, dueDate: string | null) {
+/** Ödenmemiş faturanın vadesi (Faturalar ve hatırlatıcılar ekranından). `gorulen`: yalnız asistanın kartından (zGorulenVade) */
+export async function setInvoiceDueDate(id: number, dueDate: string | null, gorulen?: GorulenVade) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const parsed = dueDate === null ? null : zDate.parse(dueDate);
+    const gordu = zGorulenVade.parse(gorulen);
     await kapsamKayitlariKapisi(getDb(), s.invoices, [zId.parse(id)], me);
-    const [d] = await getDb().update(s.invoices).set({ dueDate: parsed }).where(eq(s.invoices.id, zId.parse(id))).returning();
+    const [d] = await getDb().update(s.invoices).set({ dueDate: parsed }).where(and(eq(s.invoices.id, zId.parse(id)), gorulenFatura(gordu))).returning();
+    if (gordu && !d) throw new UserError(dilli(kararHata, (m) => m.vadeDegisti));
     if (d) await logActivity(me, "Fatura vadesi", `${d.supplier} · ${parsed ? dateTR(parsed) : "vade kaldırıldı"}`);
     refresh();
     return null;

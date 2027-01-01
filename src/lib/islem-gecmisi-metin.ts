@@ -17,10 +17,19 @@ export const islemGecmisiMetin = katalog("işlem geçmişi", {
     dun: "Dün",
     isletmeGeneli: "İşletme geneli",
     sistem: "Sistem",
-    araci: { asistan: "asistan aracılığıyla", sesli: "sesli", yazili: "yazılı" },
+    araci: {
+      asistan: "asistan aracılığıyla",
+      sormadan: "asistan aracılığıyla, sorulmadan",
+      birOnay: "asistan aracılığıyla, bir onayla",
+      ikiOnay: "asistan aracılığıyla, iki onayla",
+      sesli: "sesli",
+      yazili: "yazılı",
+    },
     /** Kişi adına asistan; satırda adın iki yanına, düz metinde bütün */
     adina: { bas: "Asistan (adına: ", son: ")" },
     planAdimi: (plan: string, adim: string) => `plan #${plan} · adım ${adim}`,
+    /** Asistanın kalıcı izniyle sabah işinde yapılan iş */
+    kaliciIzin: (izin: string) => `kalıcı izin #${izin}`,
     tur: {
       silme: "Silinenler",
       karaoke: "Karaoke",
@@ -71,9 +80,17 @@ export const islemGecmisiMetin = katalog("işlem geçmişi", {
     dun: "Yesterday",
     isletmeGeneli: "Whole business",
     sistem: "System",
-    araci: { asistan: "via the assistant", sesli: "voice", yazili: "typed" },
+    araci: {
+      asistan: "via the assistant",
+      sormadan: "via the assistant, without asking",
+      birOnay: "via the assistant, confirmed once",
+      ikiOnay: "via the assistant, confirmed twice",
+      sesli: "voice",
+      yazili: "typed",
+    },
     adina: { bas: "Assistant (for ", son: ")" },
     planAdimi: (plan, adim) => `plan #${plan} · step ${adim}`,
+    kaliciIzin: (izin) => `standing permission #${izin}`,
     tur: {
       silme: "Deleted items",
       karaoke: "Karaoke",

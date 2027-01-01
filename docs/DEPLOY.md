@@ -1153,9 +1153,9 @@ taşınırken yenisi üretilir (anahtar döndürme: `_ONCEKI` desteği olanlarda
 
 **Davranış anahtarları (hepsi isteğe bağlı, yoksa varsayılan):** `DB_QUOTA_MB`, `MCP_DISABLED`, `MCP_ALLOW_LOCALHOST`,
 `CSP_ENFORCE`, `ERROR_LOG_DISABLED`, `ASISTAN_KAPALI`, `MIGRATE_ON_PREVIEW`, `ALLOW_BRANCH_PRODUCTION`, `SEED_ON_EMPTY`,
-`PHOTO_DIR`, `BACKUP_DIR` (§ 4'teki tablo). Yalnız geliştirme ve betik: `AI_REPLAY`, `ASISTAN_SES_KOKU`,
-`ELEVENLABS_ARAC_GIZLI_KIMLIGI`, `TEST_DATABASE_URL`, `PERSONEL_COOKIE`, `BASE_URL`, `CI_YEREL_SERVER_URL`. Barındırmanın
-kendi verdiği: `VERCEL`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF`, `NODE_ENV` (§ 9.3).
+`PHOTO_DIR`, `BACKUP_DIR` (§ 4'teki tablo), `ASISTAN_SES_KOKU` (sesli asistanın araçlarının gideceği panel adresi; yoksa
+`APP_URL`, o da yoksa `VERCEL_PROJECT_PRODUCTION_URL`). Yalnız geliştirme ve betik: `AI_REPLAY`, `ELEVENLABS_ARAC_GIZLI_KIMLIGI`, `TEST_DATABASE_URL`, `PERSONEL_COOKIE`,
+`BASE_URL`, `CI_YEREL_SERVER_URL`. Barındırmanın kendi verdiği: `VERCEL`, `VERCEL_ENV`, `VERCEL_GIT_COMMIT_SHA`, `VERCEL_GIT_COMMIT_REF`, `VERCEL_PROJECT_PRODUCTION_URL`, `NODE_ENV` (§ 9.3).
 
 Kullanılmayan, Vercel'de durabilir: eski `MODPOS_*` (§ 4) ve Neon entegrasyonunun öteki `DATABASE_*` adları
 (`DATABASE_PGHOST` vb.; kod onlardan yalnız `DATABASE_URL` ve `DATABASE_URL_UNPOOLED`'ı okur). Kasa ayarı olan `TRENDYOL_*` ve

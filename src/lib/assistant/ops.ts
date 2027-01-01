@@ -4,7 +4,8 @@
  * okumasından); modelin açıklaması kartta ayrı, "Asistanın notu" diye durur.
  *
  * Akış: model bir işlem aracını çağırır → sunucu salt okuyarak önizler, planı `assistant_ops`'a yazar ve kartı sohbete
- * koyar (hiçbir şey değişmez) → kullanıcı Onayla'ya basar → sunucu eylemi (`confirmAssistantOp`) planı tek kullanımlık
+ * koyar (hiçbir şey değişmez) → kart `hemen` sınıfındaysa kendisi, değilse kullanıcının Onayla'sı (iki kez sorulan işte
+ * ardından Kesin yap; sorma-sinifi.ts) → sunucu eylemi (`confirmAssistantOp`) planı tek kullanımlık
  * tüketir, girdiyi yeniden ayrıştırır, önceki değeri yeniden okur, asıl eylemi çağırır, yazılanı kodla yeniden okur
  * (doğrulama; model çağrısı yok).
  */
@@ -15,6 +16,7 @@ import type { Dil } from "@/lib/dil";
 
 import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
+import type { SormaNedeni, SormaSinifi } from "./sorma-sinifi";
 
 export const OP_TTL_MS = 10 * 60_000;
 /** Sonuç kartındaki "Geri al" bu kadar süre durur (katalogda geri alması tanımlı işlemlerde) */
@@ -104,10 +106,39 @@ export interface OpCard {
    */
   oneri?: true;
   /**
+   * Kartı kalıcı izin açtı (docs/ASISTAN-ISLEMLER.md § 1.24): sabah işi izni kuru çalıştırdı. Sınır içindeyse kart izni verenin
+   * adına uygulanmıştır (Geri al 24 saat), sınırı aştıysa onay bekler (süresi 24 saat). Değer iznin kimliği; kartın üstünde
+   * "Kalıcı izin #…" yazar. Öteki kartlarda yok
+   */
+  izin?: number;
+  /**
    * Kartın hazırlandığı dil: yalnız İngilizce kartta yazılır (alan yoksa Türkçe; eski kartlar ve Türkçe kartlar aynı).
    * Kartın sayıları ve çift onayda yazılan tutar bu dilde okunur, okuyanın diline bakılmaz (docs/ASISTAN-ISLEMLER.md)
    */
   dil?: "en";
+  /**
+   * Kartın sorma sınıfı (sorma-sinifi.ts; sunucu hesaplar, onayda yeniden bakılır): `hemen` kart canlı akıştan gelince
+   * kendiliğinden uygulanır, `ikiKez` kart Onayla'dan sonra Kesin yap ister. Eski kartlarda yok: hiçbiri kendiliğinden uygulanmaz
+   */
+  sinif?: SormaSinifi;
+  /**
+   * Yalnız şube görünümü kartında: panelde görünen şube, önce ve sonra ("hepsi": bütün şubeler). Kart uygulanınca ekran yeniden
+   * okunur; tarayıcı önce açık formu sorar (kart-onay.ts)
+   */
+  gorunum?: { once: string; sonra: string };
+  /** `hemen` türden işin neden tek dokunuş istediği (kart söyler); öteki kartlarda yok */
+  neden?: SormaNedeni | SesNedeni;
+  /** Sesli asistanın kartında (kanal "ses"): kişi kartı görmeden onay verirken cümlede duyacakları. Yazılı kartta yok */
+  soz?: KartSozEki;
+}
+
+/** Sesli asistanın deneme modunda sorulan `hemen` iş: kural değil, kanalın ek sorusu (src/server/assistant-ops/ses-kanali.ts) */
+export type SesNedeni = "deneme";
+
+/** `tur`: işin söylenen adının eki (src/lib/asistan-ses/is-adlari-metin.ts: "zayi", "evet"); `miktar`: kartın yazacağı miktar, kayıtlı birimiyle */
+export interface KartSozEki {
+  tur?: string;
+  miktar?: { sayi: string; birim: string };
 }
 
 /** Kartın hazırlandığı dil */
@@ -200,6 +231,49 @@ export interface OpOutcome {
   current?: { status: OpStatus; undoUntil: string | null; verify?: OpVerifyState };
   /** Çok adımlı planda adımların durumu (sırayla); tek kartta yok */
   steps?: OpStepState[];
+  /**
+   * Yalnız `refused`'ta, iki kez sorulan işte birinci onay alındı: hiçbir şey yapılmadı. İkinci çağrı bu tek kullanımlık
+   * anahtarla gelir (OP_IKINCI_EN_AZ_MS – OP_IKINCI_EN_COK_MS arası). `kisisel`: soruda kişiye bağlı tutar var, sesli okunmaz
+   */
+  ikinci?: { anahtar: string; soru: string; kisisel?: true };
+  /** Yalnız `refused`'ta: anahtar tutmadı ya da süresi geçti, birinci onaydan başlanır */
+  bastan?: true;
+  /** Yalnız `refused`'ta: kendiliğinden gelen çağrı uygulanmadı, kart onay bekliyor (hiçbir aşama yazılmadı) */
+  sorulmali?: true;
+}
+
+/** İkinci onay, birincisinden en az bu kadar sonra gelir (soru okunmadan basılan ikinci dokunuş geçmez) */
+export const OP_IKINCI_EN_AZ_MS = 1_500;
+/** İkinci onay, birincisinden en çok bu kadar sonra gelir; sonrası baştan sorulur */
+export const OP_IKINCI_EN_COK_MS = 120_000;
+/** Sorulmadan uygulama yalnız yeni hazırlanmış kartta: hazırlandıktan bu kadar sonra gelen çağrı sorulur */
+export const OP_KENDILIGINDEN_EN_COK_MS = 60_000;
+/** Kartta "Kesin yap" bu kadar süre kapalı durur (sunucunun alt sınırından uzun: saat farkı reddetmesin) */
+export const OP_KESIN_BEKLE_MS = 2_000;
+
+/**
+ * Onay çağrısının niteliği. `niyet` yoksa "onay": eski sekme bugünkü gibi çalışır, iki kez sorulan işte birinci aşamada kalır.
+ * `kanal` yalnız izdir (kaydın yanında durur), karara girmez
+ */
+export interface OnayIstegi {
+  /** `kendiliginden`: kart canlı akıştan geldi, kimse dokunmadı; yalnız `hemen` işi uygular, birinci onay sayılmaz */
+  niyet?: "kendiliginden" | "onay";
+  /** İkinci onayın anahtarı (OpOutcome.ikinci) */
+  anahtar?: string;
+  kanal?: "ekran" | "ses";
+}
+
+/**
+ * Eylemin aldığı istek (tarayıcıdan gelir, biçimi bilinmez): tanınmayan niyet en yetkisizi sayılır (`kendiliginden`: yalnız
+ * `hemen` kart), metin olmayan anahtar yok sayılır (birinci aşama)
+ */
+export function onayIstegi(v: unknown): OnayIstegi {
+  const x = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return {
+    niyet: x.niyet === undefined || x.niyet === "onay" ? "onay" : "kendiliginden",
+    ...(typeof x.anahtar === "string" && x.anahtar ? { anahtar: x.anahtar.slice(0, 200) } : {}),
+    kanal: x.kanal === "ses" ? "ses" : "ekran",
+  };
 }
 
 /** Tarayıcıdaki kart: kart + son durum */
@@ -285,6 +359,9 @@ export const cardExpired = (card: Pick<OpCard, "expiresAt">, now: number = Date.
 /** Asistanın önerisinin kartının (AS1-7) geçmiş satırının sonu */
 // dil-sabit: model okur
 export const ONERI_HISTORY_TAIL = "; asistanın önerisi";
+/** Kalıcı iznin kartının geçmiş satırının sonu */
+// dil-sabit: model okur
+export const IZIN_HISTORY_TAIL = "; kalıcı izin";
 
 /**
  * Sonraki sorunun geçmişine giden kısa satır: asistan bir sonraki turda kartın ne olduğunu bilsin ("Onay kartı:
@@ -297,8 +374,11 @@ export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "messag
   // Asistanın önerisinin kartı (AS1-7) sonunda öyle anılır; satır yine "[Onay kartı:" ile başlar: netleştirme kuralları
   // (ambiguity.ts) kartı bu sözle tanır ("son onay kartından sonraki sözler"). Öteki kartların satırı aynı
   // dil-sabit: model okur
-  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s, "tr")}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}]`;
+  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s, "tr")}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}${cardStanding(s.card) !== null ? IZIN_HISTORY_TAIL : ""}]`;
 }
+
+/** Kartı kalıcı izin açtıysa iznin kimliği (tarayıcıdan geri yüklenen bozuk kartta yok) */
+export const cardStanding = (card: Pick<OpCard, "izin">): number | null => (Number.isInteger(card.izin) && (card.izin as number) > 0 ? (card.izin as number) : null);
 
 /** Kişiye bağlı satırın modele giden metni (değer yok) */
 // dil-sabit: model okur

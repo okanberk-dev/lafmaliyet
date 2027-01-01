@@ -8,7 +8,7 @@ import { type BranchRow, type BranchScope, tumuDisindakiSubeIdleri } from "@/lib
 import { debtLabel, invoiceLabel } from "@/lib/cari/account";
 import { round2 } from "@/lib/cari/balance";
 import { linkedInvoiceProblem, linkedInvoiceRefusal } from "@/lib/cari/match";
-import { ayniOdeme, paidFixedRatesOf } from "@/lib/cash-plan";
+import { ayniOdeme, giderSuruyor, hatirlaticiGiderleri, paidFixedRatesOf } from "@/lib/cash-plan";
 import { COMMISSION_CATEGORY } from "@/lib/constants";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
@@ -33,6 +33,8 @@ import {
 import { assertPeriodOpen } from "@/server/closed-period";
 import { loadHandledCashOuts, loadPendingCashOutInvoices, type PendingCashOutInvoice, scopeCashOutInvoiceState } from "@/server/data/cash-out-invoices";
 import { loadSplitLines } from "@/server/data/invoice-split";
+import { eslesmeKayitlari } from "@/server/data/hatirlatici-giderleri";
+import { kisiyeBagliHatirlaticilar } from "@/server/data/kisiye-bagli-hatirlatici";
 import { loadTermDays } from "@/server/data/suppliers";
 import { getDb, schema as s } from "@/server/db";
 import { readInvoiceCategories } from "@/server/invoice-categories";
@@ -109,18 +111,31 @@ export async function giderinHatirlaticilari(ad: string, branchId: string | null
 }
 
 /**
- * Kapanan hatırlatıcının ödemesini nakit planı kendi tahmininden saymayı sürdürür mü. Sıra planınkiyle aynı (src/lib/cash-plan.ts
- * classify): adını taşıyan sabit gider (yıllığı ve biteni yayılmaz), her ay girilen harcama (bu ay ya da geçen ay girilmişse),
- * maaş ve SGK (bordrodan; sabit giderden açılan bordro değildir)
+ * Eşleşmenin kayıtları (eslesmeKayitlari tablonun bütününü okur): şubelerle sınırlı yöneticide öbür şubenin hatırlatıcısı ve sabit
+ * gideri ne eşleşir ne yanıtı değiştirir
  */
-export async function planTahminEder(r: Pick<HatirlaticiHali, "title" | "kind" | "note">, ay: string, branches: readonly BranchRow[]): Promise<boolean> {
-  const yabanci = new Set(tumuDisindakiSubeIdleri(branches));
+// yönetici-kapsamı: sube öbür şubenin kaydı satirGorunur ile düşer; bütün şubeleri görende liste aynen
+const gorunenKayitlar = <T extends Awaited<ReturnType<typeof eslesmeKayitlari>>>({ hatirlaticilar, giderler }: T) => ({
+  hatirlaticilar: hatirlaticilar.filter((h) => satirGorunur(h.branchId)),
+  giderler: giderler.filter((f) => satirGorunur(f.branchId)),
+});
+
+/**
+ * Kapanan hatırlatıcının ödemesini nakit planı kendi tahmininden saymayı sürdürür mü. Sıra planınkiyle aynı (src/lib/cash-plan.ts
+ * classify): sabit gideri (hatirlaticiGiderleri, bu ay ve gelecek ay; yıllığı, biteni, başlamamışı ve başka hatırlatıcının karşıladığı
+ * yayılmaz), her ay girilen harcama (bu ay ya da geçen ay girilmişse), maaş ve SGK (bordrodan; sabit giderden açılan bordro değildir)
+ */
+export async function planTahminEder(r: HatirlaticiSatiri, ay: string, branches: readonly BranchRow[]): Promise<boolean> {
   const bu = (ad: string) => foldName(ad) === foldName(r.title);
-  // para-kapsamı: küçük tablo, adla eşleşir; yabancı para birimli şubenin kalemi aşağıda düşer
-  const giderler = await db().select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id));
-  // yönetici-kapsamı: sube tablo süzülmeden okunur, öbür şubenin kalemi satirGorunur ile düşer
-  const f = giderler.find((x) => satirGorunur(x.branchId) && (x.branchId === null || !yabanci.has(x.branchId)) && bu(x.name));
-  if (f) return f.amount > 0 && f.period !== "yillik" && (f.endMonth === null || f.endMonth >= ay);
+  const { hatirlaticilar, giderler } = gorunenKayitlar(await eslesmeKayitlari(db(), tumuDisindakiSubeIdleri(branches), Number(ay.slice(0, 4))));
+  const kalanlar = hatirlaticilar.filter((x) => x.id !== r.id);
+  if (giderler.some((f) => ayniOdeme({ ad: r.title, branchId: r.branchId }, { ad: f.name, branchId: f.branchId }))) {
+    const [once, sonra] = [hatirlaticiGiderleri([...kalanlar, r], giderler), hatirlaticiGiderleri(kalanlar, giderler)];
+    return [ay, shiftMonth(ay, 1)].some((m) => {
+      const f = once(r, m);
+      return f !== undefined && f.amount > 0 && f.period !== "yillik" && giderSuruyor(f, m) && !kalanlar.some((x) => sonra(x, m)?.id === f.id);
+    });
+  }
   const girilen = await db()
     .selectDistinct({ ad: s.expenseCategories.name, bolum: s.expenseCategories.section })
     // para-kapsamı: yalnız kategorinin adı okunur, tutar toplanmaz
@@ -130,6 +145,9 @@ export async function planTahminEder(r: Pick<HatirlaticiHali, "title" | "kind" |
   if (girilen.some((x) => x.bolum !== "mal" && bu(x.ad))) return true;
   return ["maas", "sgk"].includes(reminderCategory(r.kind, r.title)) && !r.note?.startsWith(FIXED_REMINDER_NOTE);
 }
+
+/** Kartın hatırlatıcısı kişiye bağlı mı (kisiyeBagliHatirlaticilar): kart tutarı gösterir, modele gitmez. Birden çok hâl verilirse biri yeter */
+export const kisiyeBagliHatirlatici = async (...haller: Pick<HatirlaticiHali, "title" | "kind" | "branchId">[]): Promise<boolean> => (await kisiyeBagliHatirlaticilar(haller)).length > 0;
 
 /**
  * Notun panelin yazdığı başı (ertelemenin "Ertelendi · asıl tarih …"i ve "Sabit giderlerden") ile kişinin kendi yazısı.
@@ -151,19 +169,19 @@ export function notAyir(note: string | null): { bas: string; kisi: string } {
 /**
  * Hatırlatıcının izlediği sabit gider ("Sabit giderlerden ekle" ile açılmış, tutarı ve dönemi gideriyle aynı): giderin
  * tutarı değişince hatırlatıcınınki de değişir. Eşleşme "Ödendi"ninkiyle aynı (src/server/actions/reminders.ts
- * followedAmount): katlanmış ad, en küçük kimlik, yabancı para birimli şubenin kalemi dışında
+ * followedAmount): hatirlaticiGiderleri, sıradaki dönemin ayında; yabancı para birimli şubenin kalemi dışında
  */
-export async function izlenenSabitGider(r: HatirlaticiHali, branches: readonly BranchRow[]): Promise<{ ad: string; izlerMi: (h: HatirlaticiHali) => boolean } | null> {
+export async function izlenenSabitGider(id: number, r: HatirlaticiHali, branches: readonly BranchRow[]): Promise<{ ad: string; izlerMi: (h: HatirlaticiHali) => boolean } | null> {
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
-  const yabanci = new Set(tumuDisindakiSubeIdleri(branches));
-  // para-kapsamı: küçük tablo, adla eşleşir; yabancı para birimli şubenin kalemi aşağıda düşer
-  const kalemler = await db().select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id));
-  // yönetici-kapsamı: sube tablo süzülmeden okunur, öbür şubenin kalemi satirGorunur ile düşer
-  const f = kalemler.find((x) => satirGorunur(x.branchId) && (x.branchId === null || !yabanci.has(x.branchId)) && foldName(x.name) === foldName(r.title));
-  if (!f) return null;
-  const surumler = await sabitGiderSurumleri(f.id);
-  const izlerMi = (h: HatirlaticiHali) => foldName(h.title) === foldName(f.name) && fixedReminderFollows(h, paidFixedRatesOf(f, Number(h.dueDate.slice(0, 4))), surumler);
-  return izlerMi(r) ? { ad: f.name, izlerMi } : null;
+  const { hatirlaticilar, giderler } = gorunenKayitlar(await eslesmeKayitlari(db(), tumuDisindakiSubeIdleri(branches), Number(r.dueDate.slice(0, 4))));
+  const digerleri = hatirlaticilar.filter((x) => x.id !== id);
+  const createdAt = hatirlaticilar.find((x) => x.id === id)?.createdAt;
+  const gideri = (h: HatirlaticiHali) => hatirlaticiGiderleri([...digerleri, { ...h, id, createdAt }], giderler)({ id }, h.dueDate.slice(0, 7));
+  const izlerMi = (h: HatirlaticiHali) => {
+    const f = gideri(h);
+    return f !== undefined && fixedReminderFollows(h, paidFixedRatesOf(f, Number(h.dueDate.slice(0, 4))), f.surumler);
+  };
+  return izlerMi(r) ? { ad: gideri(r)!.name, izlerMi } : null;
 }
 
 const sabitGiderSurumleri = (id: number) =>

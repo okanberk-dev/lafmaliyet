@@ -165,6 +165,8 @@ before(async () => {
   stub("../src/server/backup/auto", { runAutoBackup: adim("yedek", { status: "skip" }) });
   stub("../src/server/db-quota/check", { runQuotaCheck: adim("kota", { status: "ok", pct: 10, level: 0, notified: null, mail: "none" }) });
   stub("../src/server/stok-defteri-gunluk", { runLedgerDailyStep: adim("defter", { branches: [] }) });
+  stub("../src/server/kalici-izin-kayit", { standingWeekDue: async () => false });
+  stub("../src/server/kalici-izin", { runStandingPermissions: adim("izin", { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0, errors: 0 }) });
   GUNLUK = (await import("../src/app/api/cron/gunluk/route")).GET as unknown as typeof GUNLUK;
   PARASUT = (await import("../src/app/api/cron/parasut/route")).GET as unknown as typeof PARASUT;
 });
@@ -184,7 +186,7 @@ const duser = (e: () => Error) => async () => {
   kapaliIsaretle(hata);
   throw hata;
 };
-const ADIMLAR = ["ozet", "hatirlatici", "karaoke", "menu", "satis", "foto", "mcp", "mutabakat", "hatalar", "asistan", "telaffuz", "anahtar", "sayim", "haftalik", "istekler", "gunSonu", "vardiya", "yedek", "kota", "defter"];
+const ADIMLAR = ["ozet", "hatirlatici", "karaoke", "menu", "satis", "foto", "mcp", "mutabakat", "hatalar", "asistan", "telaffuz", "anahtar", "sayim", "haftalik", "istekler", "gunSonu", "vardiya", "yedek", "kota", "defter", "izin"];
 const hepsiBirer = () => assert.deepEqual(ADIMLAR.filter((a) => sayisi(a) !== 1), [], "her adım tam bir kez");
 
 test("sabah işi, olağan gün: her adım bir kez, işaret yok", async () => {
@@ -209,7 +211,8 @@ test("sabah işi: başlarken veritabanı kapalıysa sahibe haber başlar; başka
   kayitSuresi = 300;
   await GUNLUK(iste());
   const kisa = (cagrilar.find((c) => c.ad === "kesintiHaberi")!.arg as { bekleMs: number }).bekleMs;
-  assert.ok(kisa <= 14_700, `geçen süre düşülür: ${kisa}`);
+  // Sayaç saatten birkaç milisaniye önce dolabilir: sınır 300 ms'nin az altında
+  assert.ok(kisa <= 14_750, `geçen süre düşülür: ${kisa}`);
   kayitSuresi = 0;
   cagrilar.length = 0;
   await GUNLUK(iste());
@@ -268,6 +271,17 @@ test("sabah işi: süresi dolan iş adımı da işaretlenir (yanıt vermeyen ver
   dustu = { esitleme: [new Error("Paraşüt yanıt vermedi"), new Error("Paraşüt yanıt vermedi")] };
   await GUNLUK(iste());
   assert.deepEqual([sonuc!.outcome.status, sonuc!.outcome.steps.sync, sonuc!.outcome.steps[KESINTI_ADIMI]], ["partial", "error", undefined]);
+});
+
+test("sabah işi: asistanın kalıcı izinleri menü eşitlemesinden sonra, bir kez; kesintide düşerse yinelenmez, telafi işaretlenir, öteki adımlar etkilenmez", async () => {
+  await GUNLUK(iste());
+  const sira = cagrilar.map((c) => c.ad);
+  assert.ok(sira.indexOf("izin") > sira.indexOf("menu"), "önce menü");
+  cagrilar.length = 0;
+  dustu = { izin: [kapali()] };
+  await GUNLUK(iste());
+  hepsiBirer();
+  assert.deepEqual([sonuc!.outcome.status, sonuc!.outcome.steps.asistanIzni, sonuc!.outcome.steps[KESINTI_ADIMI]], ["partial", "error", KESINTI_KODU]);
 });
 
 test("sabah işi: kaydı açılamadıysa (veritabanı başta kapalıydı) sonuç sonunda tek satır yazılır", async () => {

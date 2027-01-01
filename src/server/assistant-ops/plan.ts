@@ -1,27 +1,41 @@
 import "server-only";
 
 import { KartReddi, QuestionError } from "@/lib/assistant/ask";
+import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
+import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
+import { kartSinifi, kisininSozu, planSinifi, tabloSinifi, yuksekSinif } from "@/lib/assistant/sorma-sinifi";
 import { islemeCevir, IslemHatasi, OP_INPUTS, PLAN_KAYDI, PLAN_TOOL, type OpAracAdi, type OpName } from "@/lib/assistant/op-specs";
 import { clashMessage, planCardBody, planClash, planReads, planShortId, readsWarning, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan } from "@/lib/assistant/plan-steps";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { BranchRow, BranchScope } from "@/lib/branches";
+import { businessDate } from "@/lib/cash-report";
 import type { Dil } from "@/lib/dil";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
+import { todayTR } from "@/lib/reminders";
 import { listBranches } from "@/server/branches";
 import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
+import { izinKartiAcilir } from "./izin-kapisi";
 import { PREVIEWS } from "./preview";
+import { denemeNedeni, sesIsDenetimi, sesKartDenetimi, type SesKanali } from "./ses-kanali";
 import { createPlan, createStepPlan } from "./store";
+import type { Plan } from "./types";
 
 /*
  * Sohbetin işlem aracı → plan ve onay kartı (docs/ASISTAN-ISLEMLER.md › Öneri ile yazım ayrıdır). Burada hiçbir eylem
  * çağrılmaz ve içe aktarılmaz (kaynak testi): önizleme salt okur, yalnız plan satırı yazılır. Yazım yalnız kartın
- * Onayla düğmesinin sunucu eyleminde (src/server/actions/assistant-ops.ts → confirm.ts).
+ * sunucu eyleminde (src/server/actions/assistant-ops.ts → confirm.ts). Kartın sorma sınıfı burada hesaplanır ve karta yazılır
+ * (sorma-sinifi.ts): `hemen` için konuşma (`turns`) ve `temiz` gerekir; ikisi de verilmezse kart en az tek onay ister.
  */
+
+/** `hic` sınıfındaki işin kartı açılmaz */
+function hicDenetimi(name: OpName, dil: Dil): void {
+  if (tabloSinifi(name) === "hic") throw new KartReddi(onizlemeMetin(dil).red.hicYapilmaz);
+}
 
 /**
  * Yüksek riskli işlemin kartı çift onaysız açılmaz (docs/planlar/asistan-2.md § 4.7; AS1-5): önizleme yeniden yazılacak
@@ -50,13 +64,15 @@ export const OWN_BRANCH_ONLY: string = onizlemeMetin.tr.red.kendiSubesi;
  * kurallarıyla çalışır (`role`: sayımda personelin ay kuralı, vardiyada ücretsiz kart). Personel ve şubesi etkin olmayan
  * müdür: ret
  */
-async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: BranchScope; branches: BranchRow[]; role: OpRole }> {
+async function roleContext(me: PlanUser, scope: BranchScope): Promise<{ scope: BranchScope; branches: BranchRow[]; role: OpRole; subeler: BranchRow[] }> {
   const branches = await listBranches();
+  // Sözde geçen şube adı bütün etkin şubelerde aranır: müdür başka şubeyi söylediyse kart onun şubesine sormadan yazılmaz
+  const subeler = branches.filter((b) => b.active);
   // yönetici-kapsamı: sube kütük sınırlı yöneticide yalnız kendi şubeleri (listBranches), kapsam kıskaçlı
-  if (me.role === "admin") return { scope, branches, role: "admin" };
+  if (me.role === "admin") return { scope, branches, role: "admin", subeler };
   const own = me.role === "manager" && me.branchId ? branches.filter((b) => b.id === me.branchId && b.active) : [];
   if (!own.length) throw new ToolInputError(ROLE_REFUSAL);
-  return { scope: own[0].id, branches: own, role: "manager" };
+  return { scope: own[0].id, branches: own, role: "manager", subeler };
 }
 
 /**
@@ -92,13 +108,19 @@ function cevir(arac: OpAracAdi, raw: unknown): { name: OpName; input: unknown } 
  * yok) ToolInputError: metni asistana döner. Belirsizlikte (birden çok aday, şube, hafta sınırında gün, tekrar) onun alt
  * sınıfı QuestionError: seçenekli soruyu da taşır (src/lib/assistant/ask.ts). `turns`: konuşma, yalnız netleştirme için.
  * `dil`: kartın dili (isteyenin panel dili); İngilizce kart bunu `card.dil`de taşır, Türkçe kart eskisiyle aynıdır.
- * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle
+ * `oneri`: kartı asistanın önerisi açıyor (AS1-7; src/server/asistan-onerisi.ts): kart aynı yoldan, üstünde işaretiyle.
+ * `temiz`: bu yanıtta ve geçmişinde dış metin okunmadı (dis-metin.ts); verilmezse okunmuş sayılır, kart kendiliğinden uygulanmaz.
+ * `takip`: son ileti asistanın önerdiği cümleydi (takip önerisi düğmesi): kişinin sözü sayılmaz. `kanal`, `yalnizSube`: istek
+ * sesli asistandan (ses-kanali.ts: ücret işi yok, deneme şubesi dışı yok)
+ * `standing`: kartı kalıcı izin açıyor (§ 1.24; src/server/kalici-izin.ts): kart aynı yoldan, üstünde iznin kimliği; süresi 24
+ * saat (sabah açılan kart gün içinde görülür), plan satırı izne bağlı (`standing_id`). Yalnız koşucunun bağlamında ve izne açık
+ * üç işte (izin-kapisi.ts); sınıfı en az `birKez` yazılır, beklerse kişiye her zaman sorulur
  */
 export async function planOp(
   me: PlanUser,
   arac: OpAracAdi,
   raw: unknown,
-  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; oneri?: true; dil?: Dil },
+  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; temiz?: boolean; oneri?: true; takip?: true; standing?: { id: number }; dil?: Dil } & SesKanali,
 ): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
   const { red } = onizlemeMetin(dil);
@@ -108,6 +130,9 @@ export async function planOp(
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
   const { name, input: girdi } = cevir(arac, raw);
   if (!opAllowed(name, me.role)) throw new KartReddi(red.rolBu);
+  hicDenetimi(name, dil);
+  if (!izinKartiAcilir(name, ctx.standing)) throw new KartReddi(izinMetin(dil).ret.kapali);
+  sesIsDenetimi(name, ctx, dil);
   // dil-sabit: girdinin şeması
   const parsed = OP_INPUTS[name].safeParse(girdi);
   // Şemanın iletisini yalnız model okur (planSteps'te de öyle): İngilizce görene kisiyeRet'in genel sözü gider
@@ -115,16 +140,45 @@ export async function planOp(
   const input = parsed.data;
   const now = ctx.now ?? new Date();
   const rc = await roleContext(me, ctx.scope);
-  const preview = PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<{ card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null }> };
-  const previewed = await preview.preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
+  const previewed = await previewOf(name).preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil, ...(ctx.standing ? { standing: true as const } : {}) });
   ownBranch(me, previewed.branch);
+  sesKartDenetimi(name, previewed, ctx, dil);
   const shown = forRole(rc.role, previewed.card, name);
-  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil) } };
+  const takvim = todayTR(now);
+  const { kayitSubesi, adlar = [shown.subject], karisan, sozluk, belirsiz, secenek, degerler, yon, alanlar, birim, durum, kapaliAy } = previewed;
+  const karar = kartSinifi(name, {
+    geriAlinir: shown.undoable,
+    temiz: ctx.temiz,
+    durum,
+    kapaliAy,
+    oneri: ctx.oneri,
+    takip: ctx.takip,
+    kayitSubesi,
+    secili: rc.scope,
+    subeler: rc.subeler,
+    adlar,
+    karisan,
+    sozluk,
+    belirsiz,
+    secenek,
+    degerler,
+    yon,
+    alanlar,
+    birim,
+    gun: { bugun: takvim, gece: businessDate(now) !== takvim },
+    ingilizce: dil === "en",
+    ...kisininSozu(ctx.turns),
+  });
+  // Ses kanalı sınıfı yalnız yükseltir: deneme modunda bütün işletmeyi etkileyen kayıt sorulmadan yazılmaz
+  const neden = karar.sinif === "hemen" ? denemeNedeni(name, previewed, ctx) : null;
+  // Kalıcı iznin kartı onay beklerse kişiye sorulur; nedeni kişinin sözü değil, kartın üstündeki izin satırı söyler
+  const sorma = ctx.standing ? { sinif: yuksekSinif(karar.sinif, "birKez") } : neden ? { sinif: yuksekSinif(karar.sinif, "birKez"), neden } : karar;
+  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...(ctx.standing ? { izin: ctx.standing.id } : {}), ...cardDil(dil), ...sorma, ...(ctx.kanal === "ses" && previewed.soz ? { soz: previewed.soz } : {}) } };
   doubleConfirm(name, plan.card, dil);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new KartReddi(red.zaman);
-  const expiresAt = new Date(now.getTime() + OP_TTL_MS);
-  const { id } = await createPlan({ userId: me.id, tool: name, input, preview: { card: plan.card, args: plan.args, before: plan.before }, branch: plan.branch, expiresAt });
+  const expiresAt = new Date(now.getTime() + (ctx.standing ? STANDING_CARD_MS : OP_TTL_MS));
+  const { id } = await createPlan({ userId: me.id, tool: name, input, preview: { card: plan.card, args: plan.args, before: plan.before }, branch: plan.branch, expiresAt, standingId: ctx.standing?.id });
   const note = (input as { not?: string }).not;
   return { ...plan.card, id, tool: name, note: note ? cleanName(note, 200) : null, expiresAt: expiresAt.toISOString() };
 }
@@ -132,7 +186,7 @@ export async function planOp(
 /** Kartın dili yalnız İngilizcede yazılır: Türkçe kartın kaydı ve ekrana gideni eskisiyle bayt bayt aynı */
 const cardDil = (dil: Dil): Pick<OpCard, "dil"> => (dil === "en" ? { dil } : {});
 
-type Built = { card: Omit<OpCard, "id" | "expiresAt" | "note" | "tool">; args: unknown; before: unknown; branch: string | null; keys?: string[]; touches?: string[]; reads?: string[] };
+type Built = Plan<unknown, unknown>;
 const previewOf = (name: OpName) => PREVIEWS[name] as unknown as { preview(i: unknown, c: unknown): Promise<Built> };
 
 /** Adımın hatası planın hatası olur: hangi adım olduğu öne eklenir (soru seçenekleriyle kalır) */
@@ -152,7 +206,7 @@ function stepError(e: unknown, k: number, name: OpName): unknown {
  * üstte uyarır (ürün fiyatı ve reçetesindeki hammaddenin fiyatı). Planın satırı ve adımlarınınki tek işlemde yazılır.
  * Burada da hiçbir eylem çağrılmaz.
  */
-export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; dil?: Dil }): Promise<OpCard> {
+export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; dil?: Dil } & SesKanali): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
   // yönetici-kapsamı: muaf personelin reddi
   if (me.role !== "admin" && me.role !== "manager") throw new ToolInputError(ROLE_REFUSAL);
@@ -179,6 +233,8 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
       throw e instanceof IslemHatasi ? new ToolInputError(`${k}. adımın girdisi geçersiz (${adim.islem}): ${e.message}`) : e;
     }
     if (!opAllowed(a.islem, me.role)) throw new ToolInputError(`${k}. adım (${a.islem}): bu işlemin kartını bu rol açamaz.`);
+    hicDenetimi(a.islem, dil);
+    sesIsDenetimi(a.islem, ctx, dil);
     // dil-sabit: girdinin şeması
     const input = OP_INPUTS[a.islem].safeParse(json);
     if (!input.success) {
@@ -195,6 +251,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     try {
       const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
       ownBranch(me, b.branch);
+      sesKartDenetimi(st.name, b, ctx, dil);
       built.push({ ...b, card: forRole(rc.role, b.card, st.name) });
       doubleConfirm(st.name, built[i].card, dil);
     } catch (e) {
@@ -215,7 +272,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     ...(reads[i].length ? { warnings: [readsWarning(steps[i].name, reads[i], dil), ...b.card.warnings] } : {}),
     tool: steps[i].name,
   }));
-  const body = { ...planCardBody(stepCards, dil), ...cardDil(dil) };
+  const body = { ...planCardBody(stepCards, dil), ...cardDil(dil), sinif: yuksekSinif(planSinifi(steps.map((st) => st.name)), built.some((b) => b.kapaliAy) ? "ikiKez" : "birKez") };
   const expiresAt = new Date(now.getTime() + OP_TTL_MS);
   const common = new Set(built.map((b) => b.branch));
   const { id } = await createStepPlan({

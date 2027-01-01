@@ -294,7 +294,7 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
       k.cerezsiz(kisi, async () => {
         const subeler = await listBranches();
         const r = { title, kind: "diger", note: FIXED_REMINDER_NOTE, amount: 40, dueDate: addDays(k.bugun, 1), repeat: "monthly" };
-        return { tahmin: await planTahminEder({ ...r, note: null } as never, k.ay, subeler), izlenen: (await izlenenSabitGider(r as never, subeler)) !== null };
+        return { tahmin: await planTahminEder({ ...r, note: null } as never, k.ay, subeler), izlenen: (await izlenenSabitGider(0, r as never, subeler)) !== null };
       });
     assert.equal((await oku(null, "IZ-tuzla sabit")).tahmin, true, "olumlu denetim");
     assert.equal((await oku(IKI, "IZ-tuzla sabit")).tahmin, true);

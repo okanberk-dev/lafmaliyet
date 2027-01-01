@@ -175,11 +175,13 @@ export interface BekleyenOnayOku {
 
 export interface HatirlaticiOku {
   tur: ReminderKind;
-  /** Hatırlatıcının adı ("Tümü"de şubesi eklenmiş) */
+  /** Hatırlatıcının adı ("Tümü"de şubesi eklenmiş); kişiye bağlıysa boş */
   ad: string;
   tutar: number | null;
   vade: string;
   durum: UpcomingStatus;
+  /** Bir kişiye ödenen (kisiyeBagliHatirlaticilar): adı ve tutarı bu kanala gitmez, günü gider */
+  kisiye?: true;
 }
 
 /** Hatırlatıcıların okuması: liste ve kapsamın para birimi */
@@ -777,7 +779,7 @@ function hatirlaticilar(d: EkOkuyucular): SesAraci {
     kapsam: "sube",
     title: "Ödeme hatırlatıcıları",
     description:
-      "Önümüzdeki günlerin (varsayılan 14) ve gecikmiş ödeme hatırlatıcıları: kira ve fatura hatırlatıcıları ad, tutar ve vadeyle (yalnız yöneticiye); maaş, vergi, ödeme ve diğerleri yalnız türüne göre sayı. Ayrıntı panelde Ödemeler'de. Örnek: 'Bu hafta kira var mı?', 'Kaç ödeme gecikti?'" +
+      "Önümüzdeki günlerin (varsayılan 14) ve gecikmiş ödeme hatırlatıcıları: kira ve fatura hatırlatıcıları ad, tutar ve vadeyle (yalnız yöneticiye); maaş, vergi, ödeme ve diğerleri yalnız türüne göre sayı. Personel ödemesinin kişi adı ve tutarı yok, yalnız günü. Ayrıntı panelde Ödemeler'de. Örnek: 'Bu hafta kira var mı?', 'Kaç ödeme gecikti?'" +
       KUYRUK,
     inputSchema: hatirlaticilarInput,
     run: async (raw, ctx) => {
@@ -786,8 +788,13 @@ function hatirlaticilar(d: EkOkuyucular): SesAraci {
       const ufuk = addDays(todayTR(ctx.now), args.gun);
       const okunan = await d.hatirlaticilar(ctx.now);
       const hepsi = okunan.liste.filter((h) => h.durum === "overdue" || h.vade <= ufuk);
-      const adli = yonetici ? hepsi.filter((h) => ADLI_HATIRLATICI_TURLERI.includes(h.tur)) : [];
-      const sayilan = hepsi.filter((h) => !adli.includes(h));
+      // Kişi başı ücret verisi bu kanala gitmez: okuyucu adı ve tutarı vermez, araç da yazmaz (ikinci kilit)
+      const adli = (yonetici ? hepsi.filter((h) => ADLI_HATIRLATICI_TURLERI.includes(h.tur)) : []).map((h) =>
+        h.kisiye ? { ...h, ad: okunan.yabanci ? "Bir personel ödemesi" : "Bir personel ödemesi, tutarı panelde", tutar: null } : h,
+      );
+      const personel = adli.filter((h) => h.kisiye).length;
+      const personelBilgisi = personel ? ` Listedeki ${personel} personel ödemesinin kişi adı ve tutarı bu kanalda yok; listedeki tutarların toplamı onu içermez, toplam söylerken bunu belirt.` : "";
+      const sayilan = yonetici ? hepsi.filter((h) => !ADLI_HATIRLATICI_TURLERI.includes(h.tur)) : hepsi;
       const sayilar = new Map<ReminderKind, number>();
       for (const h of sayilan) sayilar.set(h.tur, (sayilar.get(h.tur) ?? 0) + 1);
       return {
@@ -805,9 +812,9 @@ function hatirlaticilar(d: EkOkuyucular): SesAraci {
         // Yabancı para birimli şube (PN08): yalnız şubenin kendi hatırlatıcıları; Ödemeler ekranı o para biriminde kapalı,
         // bağlantı verilmez
         bilgi: okunan.yabanci
-          ? `${yonetici ? "Kira ve fatura hatırlatıcıları ad ve tutarla; maaş, vergi, ödeme ve diğer türler bu kanalda yalnız sayı" : "Bu kanalda hatırlatıcılar yalnız türüne göre sayı"}. Bu şubede yalnız şubenin kendi hatırlatıcıları (işletme geneli olanlar ana para birimiyle tutulur); Ödemeler ekranı bu şubede açık değil.`
+          ? `${yonetici ? "Kira ve fatura hatırlatıcıları ad ve tutarla; maaş, vergi, ödeme ve diğer türler bu kanalda yalnız sayı" : "Bu kanalda hatırlatıcılar yalnız türüne göre sayı"}. Bu şubede yalnız şubenin kendi hatırlatıcıları (işletme geneli olanlar ana para birimiyle tutulur); Ödemeler ekranı bu şubede açık değil.${personelBilgisi}`
           : yonetici
-            ? "Kira ve fatura hatırlatıcıları ad ve tutarla; maaş, vergi, ödeme ve diğer türler bu kanalda yalnız sayı. Ayrıntı panelde Ödemeler'de."
+            ? `Kira ve fatura hatırlatıcıları ad ve tutarla; maaş, vergi, ödeme ve diğer türler bu kanalda yalnız sayı. Ayrıntı panelde Ödemeler'de.${personelBilgisi}`
             : "Bu kanalda hatırlatıcılar yalnız türüne göre sayı.",
         ...(okunan.yabanci ? {} : { panelAdresi: "/panel/hatirlaticilar" }),
       };

@@ -12,7 +12,7 @@ import { before, test } from "node:test";
 
 import { odemeKartMetin } from "../src/lib/assistant/odeme-kart-metin";
 import { OP_META, opAllowed } from "../src/lib/assistant/op-contract";
-import { ARAC_ADLARI, IslemHatasi, islemeCevir, OP_GRUPLARI, OP_INPUTS, OP_NAMES, OP_SPECS, type OpName, PLAN_SPEC, tekArac } from "../src/lib/assistant/op-specs";
+import { ARAC_ADLARI, IslemHatasi, islemeCevir, OP_GRUPLARI, OP_INPUTS, OP_NAMES, OP_SPECS, type OpName, PLAN_INPUT, PLAN_KAYDI, PLAN_SPEC, tekArac } from "../src/lib/assistant/op-specs";
 import { CARD_ONLY_LINE_TEXT, type OpCard } from "../src/lib/assistant/ops";
 import { elleGeriYolu, planClash, stepKeys } from "../src/lib/assistant/plan-card";
 import { CIKTI_PARA_SINIFI } from "../src/lib/cikti-para";
@@ -72,7 +72,7 @@ test("katalog: on kart listenin sonunda, hepsi yalnız yöneticide; ses kanalın
 });
 
 test("gruplu araç: `is` karta çevrilir; öteki alanlar kartın kendi girdisidir; kartın bilmediği alan yok sayılmaz, hata olur", () => {
-  assert.deepEqual(ARAC_ADLARI.slice(-18), ["hatirlatici_duzenle", "hatirlatici_islemi", "sabit_giderden_hatirlatici", "fatura_islemi", "kasa_satiri_islemi", "tedarikci_borcu_ekle", "faturasiz_alim_odendi", "faturasiz_alim_islemi", "urun_islemi", "urun_ac", "hammadde_islemi", "hammadde_ac", "fiyat_onerisi_islemi", "parasut_hammadde_degil", "nakit_plani_islemi", "ay_islemi", "giderler_islemi", "kasa_epostasini_yeniden_gonder"]);
+  assert.deepEqual(ARAC_ADLARI.slice(-25), ["hatirlatici_duzenle", "hatirlatici_islemi", "sabit_giderden_hatirlatici", "fatura_islemi", "kasa_satiri_islemi", "tedarikci_borcu_ekle", "faturasiz_alim_odendi", "faturasiz_alim_islemi", "urun_islemi", "urun_ac", "hammadde_islemi", "hammadde_ac", "fiyat_onerisi_islemi", "parasut_hammadde_degil", "nakit_plani_islemi", "ay_islemi", "giderler_islemi", "kasa_epostasini_yeniden_gonder", "bulgu_islemi", "kontrol_maddesi_yanitla", "kontrol_listesi_islemi", "karaoke_islemi", "hatirlaticim_islemi", "sube_gorunumu", "site_satislarini_yenile"]);
   // Her kart ya kendi adıyla araçtır ya tek bir grupta; grubun alanları kartlarının alanlarının birleşimidir
   for (const n of OP_NAMES) {
     const gruplar = Object.entries(OP_GRUPLARI).filter(([, g]) => (Object.values(g.isler) as string[]).includes(n));
@@ -94,7 +94,7 @@ test("gruplu araç: `is` karta çevrilir; öteki alanlar kartın kendi girdisidi
   const hata = (ad: string, girdi: unknown, metin: RegExp) => assert.throws(() => islemeCevir(ad, girdi), (e: unknown) => e instanceof IslemHatasi && metin.test(e.message), `${ad} ${JSON.stringify(girdi)}`);
   hata("hatirlatici_islemi", { is: "kapat", hatirlatici: "Aidat", sure: "ay" }, /“sure” bu işte kullanılmaz \(is=kapat: hatirlatici, not\)/);
   hata("fatura_islemi", { is: "kontrol_edildi", tedarikci: "Kuzey Süt", kategori: "Demirbaş" }, /“kategori” bu işte kullanılmaz/);
-  hata("fatura_islemi", { tedarikci: "Kuzey Süt" }, /“is” gerekli \(vade_ertele, vade_ayarla, kategori, kontrol_edildi\)/);
+  hata("fatura_islemi", { tedarikci: "Kuzey Süt" }, /“is” gerekli \(vade_ertele, vade_ayarla, kategori, sube, kontrol_edildi\)/);
   hata("fatura_islemi", { is: "sil", tedarikci: "Kuzey Süt" }, /“is” gerekli/);
   hata("fatura_islemi", null, /“is” gerekli/);
   hata("fatura_islemi", { is: "constructor" }, /“is” gerekli/);
@@ -117,34 +117,44 @@ test("girdi şemaları: kimlik, silme, boşaltma, şube değiştirme ve kapatma 
   assert.equal(ok("kasadan_alim_listeden_cikar", { gun: "2026-12-04", geriAl: true }), false);
 });
 
-test("araç listesi: 71 araç, bayt tavanı; strict kümesi değişmedi; müdürün listesi ve istemi aynı", () => {
+test("araç listesi: 78 araç, bayt tavanı; strict kümesi değişmedi; müdürde yalnız kendi işleri", () => {
   const p = liste();
-  assert.equal(p.length, 71);
+  assert.equal(p.length, 78);
   // Her soruda modele giden liste: büyütmek bilerek yapılır (docs/ASISTAN-ISLEMLER.md § 1.22)
-  assert.ok(bayt(p) <= 88_000, `${bayt(p)} bayt`);
+  assert.ok(bayt(p) <= 96_000, `${bayt(p)} bayt`);
   assert.deepEqual(
     p.filter((t) => t.strict).map((t) => t.name).sort(),
     ["ara", "asilpos_durumu", "hammadde_fiyati_degistir", "hatirlatici_odendi", "parasut_urun_bagla", "tedarikci_odemesi_ekle", "urun_satisa_ac", "urun_tukendi_yap"],
   );
   // Gruptaki kartların adı araç adı değildir, ama açıklamalardaki araç adları gerçek araçlardır
   for (const n of KARTLAR.filter((x) => !tekArac(x))) assert.ok(!p.some((t) => t.name === n), n);
-  for (const t of p) for (const m of (t.description ?? "").matchAll(/\b(?:hatirlatici|fatura|kasa_satiri|faturasiz_alim|urun|hammadde|fiyat_onerisi|nakit_plani|ay|giderler)_islemi\b/g)) assert.ok(p.some((x) => x.name === m[0]), `${t.name}: ${m[0]}`);
-  // Müdür: aynı sekiz araç; yeni kartların hiçbiri yok
+  for (const t of p) for (const m of (t.description ?? "").matchAll(/\b(?:hatirlatici|fatura|kasa_satiri|faturasiz_alim|urun|hammadde|fiyat_onerisi|nakit_plani|ay|giderler|bulgu|kontrol_listesi|karaoke|hatirlaticim)_islemi\b/g)) assert.ok(p.some((x) => x.name === m[0]), `${t.name}: ${m[0]}`);
+  // Müdür: on bir araç; ödeme, ürün, gider ve liste düzenleme kartlarının hiçbiri yok (§ 1.19)
+  const mudurun = ["karaoke_islemi", "hatirlaticim_islemi"];
   const mudur = toolParams(managerAssistantTools(bos));
-  assert.equal(mudur.length, 8);
-  for (const n of [...KARTLAR, ...Object.keys(OP_GRUPLARI)]) {
+  assert.equal(mudur.length, 11);
+  for (const n of [...KARTLAR, ...Object.keys(OP_GRUPLARI).filter((x) => !mudurun.includes(x))]) {
     assert.ok(!mudur.some((t) => t.name === n), n);
     assert.ok(!MANAGER_PROMPT.includes(n), n);
   }
   const mudurIslem = opTools({ plan: async () => assert.fail("çağrılmaz") }, "manager").map((t) => t.name);
-  assert.deepEqual(mudurIslem.filter((n) => (KARTLAR as readonly string[]).includes(n) || Object.hasOwn(OP_GRUPLARI, n)), []);
+  assert.deepEqual(mudurIslem.filter((n) => (KARTLAR as readonly string[]).includes(n) || Object.hasOwn(OP_GRUPLARI, n)), mudurun);
+});
+
+test("çok adımlı plana girmeyen iş: şube görünümü; adı ne modelin gördüğü ne saklanan planda geçer", () => {
+  const plan = (islem: string) => ({ adimlar: [{ islem, girdi: "{}" }, { islem: "hatirlatici_ekle", girdi: "{}" }] });
+  for (const sema of [PLAN_INPUT, PLAN_KAYDI]) {
+    assert.equal(sema.safeParse(plan("sube_gorunumu")).success, false);
+    assert.equal(sema.safeParse(plan("site_satislarini_yenile")).success, true);
+  }
+  assert.ok(ARAC_ADLARI.includes("sube_gorunumu"));
 });
 
 test("istem: yeni araçlar ve `is` değerleri kart cümlesinde; planın açıklaması adımın adını söyler", () => {
   const cumle = SYSTEM_PROMPT.split("\n").find((l) => l.startsWith("- Onay kartı hazırlayan işlem araçları:")) ?? "";
-  for (const n of ARAC_ADLARI.slice(-18)) assert.ok(cumle.includes(n), n);
+  for (const n of ARAC_ADLARI.slice(-25)) assert.ok(cumle.includes(n), n);
   for (const [ad, g] of Object.entries(OP_GRUPLARI)) assert.ok(cumle.includes(`is: ${Object.keys(g.isler).join(" | ")}`), ad);
-  assert.match(PLAN_SPEC.description, /personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt\) yalnız SON adım/);
+  assert.match(PLAN_SPEC.description, /personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt, site_satislarini_yenile\) yalnız SON adım/);
 });
 
 // ---------------------------------------------------------------- Kaynak: silen ve boşaltan yol yok
@@ -163,7 +173,7 @@ test("kaynak: hiçbir kart silen, bağı koparan ya da günü boşaltan bir ça�
   assert.ok(geri.length >= 4, String(geri.length));
   for (const g of geri) assert.match(g, /^args\.reminderId, (geriGoruntu\(before\)|prev as Parameters<typeof restoreReminder>\[1\])$/, g);
   // Vade hiçbir yoldan boşaltılmaz: yazılan gün kartın günü, geri alınan gün null olmadığı denetlenmiş eski gün
-  assert.deepEqual([...apply.matchAll(/setInvoiceDueDate\(([^;]*)\);/g)].map((m) => m[1]).sort(), ["args.invoiceId, args.dueDate", "args.invoiceId, before.dueDate"]);
+  assert.deepEqual([...apply.matchAll(/setInvoiceDueDate\(([^;]*)\);/g)].map((m) => m[1]).sort(), ["args.invoiceId, args.dueDate, { dueDate: before.dueDate }", "args.invoiceId, before.dueDate, { dueDate: now.dueDate }"]);
   assert.match(apply, /if \(before\.dueDate === null\) return fail\(vade\.geriElle\);\s*const \{ after \} = faturaGeri\.parse\(data\);/);
   // Kapalı hatırlatıcı "aç" ile açılmaz: gecikmiş dönem bugünden sonraya atılır, ödendi kaydı silinirdi
   assert.doesNotMatch(apply, /setReminderActive\([^)]*true\)/);

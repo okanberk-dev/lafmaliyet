@@ -7,6 +7,7 @@ import { ALL_BRANCHES, branchScopeLabel, tumuMu } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { todayShiftText, VARDIYA_PATH } from "@/lib/vardiya";
 import { sesGunOlgulari, sesOdemeSatiri } from "@/lib/kisisel-ucret";
+import { kisiTutarsizOlgular, kisiTutarsizSatir, kisiTutarsizZil, zilHatirlaticisi } from "@/lib/kisiye-bagli-tutar";
 import { dueGroup } from "@/lib/user-reminders";
 import { posMatchKey } from "@/lib/calc/pos-paste";
 import { cleanName } from "@/lib/mcp/oauth";
@@ -37,6 +38,7 @@ import { loadDayAsilposIkram } from "@/server/data/asilpos-ikram";
 import { loadAsilposDayEnd, loadAsilposZTotals } from "@/server/data/asilpos-day-end";
 import { loadModel } from "@/server/data/dataset";
 import { loadIcgoruler } from "@/server/data/icgoruler";
+import { kisiyeBagliKayitlar } from "@/server/data/kisiye-bagli-hatirlatici";
 import { loadKiyas } from "@/server/data/kiyas";
 import { loadSoldOut } from "@/server/data/menu-status";
 import { posPendingSummaries } from "@/server/data/prices";
@@ -94,8 +96,14 @@ export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): Re
   const [data, shifts, tip, birim, para] = await Promise.all([loadToday(user), safe(todayShifts()), seciliSubeTipi(), seciliParaBirimi(), seciliPara()]);
   // Şubelerle sınırlı yöneticide de dar: ödeme başlığı ve tutarı bir çalışanın ücreti olabilir (docs/ROLLER.md)
   const dar = opts.ses || kapsamliMi(user);
-  const facts = dar ? sesGunOlgulari(data.facts) : data.facts;
-  const tasks = acikIsler(dar ? dayTasks(facts, para).map((t) => sesOdemeSatiri(t, facts.payments)) : dayTasks(facts, para), tip, birim);
+  // Kişiye bağlı hatırlatıcının tutarı modele gitmez (dar biçimde satırın hiç tutarı yok)
+  const kisiye = new Set(dar ? [] : (await kisiyeBagliKayitlar((data.facts.payments ?? []).filter((i) => i.source === "reminder").map((i) => i.sourceId))).map((r) => r.id));
+  const facts = dar ? sesGunOlgulari(data.facts) : kisiTutarsizOlgular(data.facts, kisiye);
+  const tasks = acikIsler(
+    dayTasks(facts, para).map((t) => (dar ? sesOdemeSatiri(t, facts.payments) : kisiTutarsizSatir(t, data.facts.payments, kisiye))),
+    tip,
+    birim,
+  );
   const kart = bugunKartlari(tip, birim);
   const split = splitTasks(tasks);
   const summary = daySummary(tasks, data.reminders?.length ?? 0);
@@ -118,13 +126,19 @@ export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): Re
 
 /**
  * Bekleyen işler verilen kişi için: zilin satırları `notifications`'tan (panel asistanında oturumun zili
- * loadPanelNotifications; oturumsuz ElevenLabs asistanında verilmez), kişinin geciken ve bugünkü hatırlatıcıları
+ * loadPanelNotifications; oturumsuz ElevenLabs asistanında verilmez), kişinin geciken ve bugünkü hatırlatıcıları. Kişiye
+ * bağlı ödeme hatırlatıcısının tutarı satırdan düşer (zilin kendisi değişmez)
  */
 export async function pendingFor(user: ReadUser, notificationsOf: () => Promise<Awaited<ReturnType<typeof loadPanelNotifications>>>): ReturnType<ReadToolDeps["pending"]> {
   const now = new Date();
   const [notifications, due] = await Promise.all([notificationsOf(), loadDueReminders(user.id)]);
+  const kisiye = new Map((await kisiyeBagliKayitlar(notifications.flatMap((n) => zilHatirlaticisi(n.id) ?? []))).map((r) => [r.id, r]));
+  const zil = notifications.map((n) => {
+    const h = kisiye.get(zilHatirlaticisi(n.id) ?? 0);
+    return h ? kisiTutarsizZil(n, h) : n;
+  });
   return {
-    notifications: notifications.map((n) => ({ kind: n.kind, title: n.title, body: n.group === "hatirlatici" ? "" : n.body, timeLabel: n.timeLabel, href: n.href, ...(n.group ? { group: n.group } : {}) })),
+    notifications: zil.map((n) => ({ kind: n.kind, title: n.title, body: n.group === "hatirlatici" ? "" : n.body, timeLabel: n.timeLabel, href: n.href, ...(n.group ? { group: n.group } : {}) })),
     // Notu (serbest metin) okunmaz
     reminders: due.filter((r) => ["overdue", "today"].includes(dueGroup(r, now))).map((r) => ({ title: r.title, dueDate: r.dueDate, dueTime: r.dueTime })),
   };

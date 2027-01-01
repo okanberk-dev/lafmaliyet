@@ -92,6 +92,9 @@ const TABLO: Readonly<Record<string, AracKapsami>> = {
   fiyat_onerisi: "isletme",
 };
 
+/** Asıl eylemi sınıfsız kapıdan geçen, yani sınırlı yöneticiye kapalı kartlar: Tutarlılık'ın bulguları bütün şubelerin ortak defteri */
+const KAPALI_KARTLAR: readonly OpName[] = ["bulgu_yaz", "bulgu_cozuldu"];
+
 const kart = (ad: string) => isOpName(ad) || isOpGrup(ad);
 const kartlari = (ad: string): readonly OpName[] => (isOpGrup(ad) ? (Object.values(OP_GRUPLARI[ad].isler) as OpName[]) : [ad as OpName]);
 const hepsi = () => [...yonetici, ...mudur, ...mcp, ...ses];
@@ -124,12 +127,12 @@ test("tablo: kart olmayan her aracın kapsamı; listede olmayan araç testi dü�
 });
 
 test("işlem kartı: kapsamı asıl eylemin kayıtlı sınıfı; kaydı olmayan eylem kapalı ve testi düşürür", () => {
-  assert.deepEqual(kayitsizKartlar(OP_META), [], "asıl eylemi KAPSAMLI_EYLEMLER'de olmayan kart");
+  assert.deepEqual(kayitsizKartlar(OP_META), KAPALI_KARTLAR, "asıl eylemi KAPSAMLI_EYLEMLER'de olmayan kart");
   assert.deepEqual(kayitsizKartlar({ yeni_kart: { action: "yok.ts:olmayan" } }), ["yeni_kart"]);
   for (const ad of ["yok.ts:olmayan", "", "cash-outs.ts", "cash-outs.ts:", "__proto__", "constructor"]) assert.equal(eylemKapsami(ad), "kapali", ad);
   for (const n of OP_NAMES) {
     const [dosya, eylem] = OP_META[n].action.split(":");
-    assert.equal(kartlarinKapsami([n]), KAPSAMLI_EYLEMLER[`src/server/actions/${dosya}#${eylem}`], n);
+    assert.equal(kartlarinKapsami([n]), KAPSAMLI_EYLEMLER[`src/server/actions/${dosya}#${eylem}`] ?? "kapali", n);
   }
   const kartAraclari = yonetici.filter((a) => kart(a.name));
   assert.ok(kartAraclari.length > 30, `${kartAraclari.length} kart aracı`);

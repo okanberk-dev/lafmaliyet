@@ -1,8 +1,9 @@
 import { randomBytes } from "node:crypto";
 
 import { sesHata } from "@/lib/asistan-ses/ses-metin";
+import { gorusmeTakvimi, TAKVIM_DEGISKENI } from "@/lib/asistan-ses/takvim";
 import { errorTag } from "@/lib/assistant/error-tag";
-import type { BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import type { createLimiter } from "@/server/auth/rate-limit";
@@ -30,10 +31,11 @@ import { OTURUM_KIMLIGI_DEGISKENI } from "./webhook";
  * 8. ElevenLabs'ten imzalı adres (signed URL; API anahtarı yalnız sunucuda). Hata anlaşılır Türkçe metinle 502; anahtar
  *    ve ElevenLabs'in yanıtı sızmaz.
  * 9. Oturum satırı (kişi, rol, kanal, kapsam, rastgele oturum kimliği; belirteç SAKLANMAZ) günlük sınırla tek işlemde
- *    yazılır; sonra imzalı oturum belirteci (belirtec.ts). Kanal: mikrofon ayarı kapalıysa yalnız "yazili".
+ *    yazılır; sonra imzalı oturum belirteci (belirtec.ts). Kanal: mikrofon ayarı kapalıysa ya da sesin aylık tutar sınırı
+ *    dolduysa (tavan.ts) yalnız "yazili". Satır ekranın şubesini de taşır: sesle iş yalnız ekran hâlâ oradayken (islem.ts).
  *
  * Yanıt `Cache-Control: no-store`: imzalı adres, belirteç, kanal, kişinin adı, işletme adı (ayardan; koda gömülü ad yok),
- * bitiş, görüşme başına en çok süre ve tarayıcının ajana vereceği dinamik değişkenler.
+ * bitiş, görüşme başına en çok süre ve tarayıcının ajana vereceği dinamik değişkenler (takvim dahil: takvim.ts).
  */
 
 /** Kişi başı dakikada en çok oturum isteği */
@@ -78,6 +80,15 @@ export interface OturumDeps {
   kaydet: (g: OturumKaydiGirdisi, sinir: number, now: Date) => Promise<{ ok: true; id: number } | { ok: false }>;
   /** ElevenLabs'ten imzalı adres (hata fırlatabilir) */
   signedUrl: (agentId: string) => Promise<string>;
+  /**
+   * Ajan görüşme dilinin tarayıcıdan seçilmesine açık mı (son kurulumun kaydı; geri okunarak doğrulanmış). ElevenLabs izin
+   * verilmeyen geçersiz kılmada görüşmeyi kapatır: bilinmiyorsa dil gönderilmez. Yalnız İngilizce görende sorulur
+   */
+  dilSecimi?: (agentId: string) => Promise<boolean>;
+  /** Ekranın şubesi: tarayıcının gönderdiği (tanınırsa) ya da çerezdeki seçim. Verilmezse görüşme şubeye bağlanmaz, sesle iş yapılmaz */
+  ekranSubesi?: (raw: string | null) => Promise<BranchScope>;
+  /** Sesin aylık tutar sınırı doldu mu (yalnız sesli istekte sorulur); okunamazsa dolmuş sayılır */
+  tavanDolduMu?: (ayar: AsistanSesAyari, now: Date) => Promise<boolean>;
   /** İsteyenin dili (istekDili): hata metni ve ajanın konuşma dili. Verilmezse Türkçe */
   dil?: () => Promise<Dil>;
   now: () => number;
@@ -99,19 +110,17 @@ export interface OturumYaniti {
   enCokSureSn: number;
   /** Tarayıcının ajana vereceği dinamik değişkenler (`secret__oturum` modele gitmez, yalnız araç başlığında) */
   dinamikDegiskenler: Record<string, string>;
-  /** Ses ve yazı dökümü İngilizce: yalnız İngilizce görende ve ajan dil seçimine açıksa (DIL_SECIMI_DEGISKENI) */
+  /** Ses ve yazı dökümü İngilizce: yalnız İngilizce görende ve ajan dil seçimine açıksa (son kurulumun kaydı) */
   dil?: "en";
+  /** Görüşmenin bağlı olduğu ekran şubesi; "Tümü"de adı yok */
+  sube: { id: BranchScope; ad: string | null } | null;
+  /** Sesli istendi ama aylık tutar sınırı dolu: görüşme yazılı açıldı */
+  tavan?: true;
 }
 
 const BASLIK = { "Cache-Control": "no-store" } as const;
 /** Ret yanıtı kişinin dilinde */
 const retci = (dil: Dil) => (status: number, metin: string) => Response.json({ hata: cozHata(metin, dil) }, { status, headers: BASLIK });
-
-/**
- * Ajan görüşme dilinin tarayıcıdan seçilmesine açık mı (kurulum.ts istenenOverride). ElevenLabs izin verilmeyen geçersiz
- * kılmada görüşmeyi kapatır: kurulum betiği yeniden çalıştırılıp bu ortam değişkeni "1" yapılmadan dil gönderilmez
- */
-export const DIL_SECIMI_DEGISKENI = "ELEVENLABS_PANEL_AGENT_DIL_SECIMI";
 
 /** Kişinin oturum kapsamı; kapsam kurulamıyorsa Türkçe hata (409) */
 export function oturumKapsami(ayar: AsistanSesAyari, k: SesKullanici, subeler: readonly BranchRow[]): { kapsam: OturumKapsami } | { hata: string } {
@@ -142,7 +151,7 @@ export async function oturumIzni(ayar: AsistanSesAyari, k: SesKullanici | null, 
   return { ok: true, kullanici: k, kapsam: kapsam.kapsam };
 }
 
-async function kanalOku(req: Request): Promise<{ ok: true; kanal: AsistanKanali | null } | { ok: false }> {
+async function govdeOku(req: Request): Promise<{ ok: true; kanal: AsistanKanali | null; sube: string | null } | { ok: false }> {
   const len = Number(req.headers.get("content-length") ?? "0");
   if (Number.isFinite(len) && len > OTURUM_GOVDE_EN_UZUN) return { ok: false };
   let text: string;
@@ -152,13 +161,13 @@ async function kanalOku(req: Request): Promise<{ ok: true; kanal: AsistanKanali 
     return { ok: false };
   }
   if (text.length > OTURUM_GOVDE_EN_UZUN) return { ok: false };
-  if (!text.trim()) return { ok: true, kanal: null };
+  if (!text.trim()) return { ok: true, kanal: null, sube: null };
   try {
     const v = JSON.parse(text) as unknown;
     if (!v || typeof v !== "object" || Array.isArray(v)) return { ok: false };
-    const k = (v as Record<string, unknown>).kanal;
-    if (k === undefined || k === null) return { ok: true, kanal: null };
-    return k === "sesli" || k === "yazili" ? { ok: true, kanal: k } : { ok: false };
+    const { kanal: k = null, sube = null } = v as Record<string, unknown>;
+    if ((sube !== null && (typeof sube !== "string" || sube.length > 40)) || (k !== null && k !== "sesli" && k !== "yazili")) return { ok: false };
+    return { ok: true, kanal: k, sube };
   } catch {
     return { ok: false };
   }
@@ -187,10 +196,19 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
 
   const now = new Date(nowMs);
   if ((await deps.bugunkuSayi(k.id, now)) >= ayar.gunlukSinir) return hata(429, OTURUM_METINLERI.gunlukSinir(ayar.gunlukSinir));
-  const govde = await kanalOku(req);
+  const govde = await govdeOku(req);
   if (!govde.ok) return hata(400, OTURUM_METINLERI.govde);
   // Mikrofon kapalıyken yalnız yazılı; açıkken istenen (varsayılan yazılı)
-  const kanal: AsistanKanali = ayar.mikrofon && govde.kanal === "sesli" ? "sesli" : "yazili";
+  const sesliIstendi = ayar.mikrofon && govde.kanal === "sesli";
+  const tavan =
+    sesliIstendi &&
+    deps.tavanDolduMu !== undefined &&
+    (await deps.tavanDolduMu(ayar, now).catch((e) => {
+      console.error("[asistan-ses oturum] aylık sınır okunamadı; sesli açılmadı", errorTag(e));
+      return true;
+    }));
+  const kanal: AsistanKanali = sesliIstendi && !tavan ? "sesli" : "yazili";
+  const ekran = deps.ekranSubesi ? await deps.ekranSubesi(govde.sube) : null;
 
   let signedUrl: string;
   try {
@@ -206,7 +224,7 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
   const oturumKimligi = randomBytes(18).toString("base64url");
   let kayit: { ok: true; id: number } | { ok: false };
   try {
-    kayit = await deps.kaydet({ kimlik: oturumKimligi, userId: k.id, userName: k.name, rol: k.role, kanal, kapsam }, ayar.gunlukSinir, now);
+    kayit = await deps.kaydet({ kimlik: oturumKimligi, userId: k.id, userName: k.name, rol: k.role, kanal, kapsam, sube: ekran }, ayar.gunlukSinir, now);
   } catch (e) {
     console.error("[asistan-ses oturum] kayıt", errorTag(e));
     return hata(500, OTURUM_METINLERI.kayit);
@@ -215,6 +233,9 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
 
   const belirtec = belirtecUret({ uid: k.id, rol: k.role, sv: k.sessionVersion, kapsam, kanal }, deps.env.AGENT_SESSION_SECRET ?? "", nowMs);
   const isletmeAdi = ayar.isletmeAdi || GENEL_ISLETME_ADI;
+  const ingilizce = dil === "en" && deps.dilSecimi ? await deps.dilSecimi(agentId).catch(() => false) : false;
+  // yönetici-kapsamı: kapali sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
+  const sube = ekran === null ? null : { id: ekran, ad: ekran === ALL_BRANCHES ? null : ((await deps.subeler()).find((b) => b.id === ekran)?.name ?? null) };
   const body: OturumYaniti = {
     signedUrl,
     belirtec,
@@ -224,8 +245,10 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
     isletmeAdi,
     bitis: new Date(nowMs + BELIRTEC_OMRU_MS).toISOString(),
     enCokSureSn: GORUSME_EN_COK_SN,
-    dinamikDegiskenler: { [OTURUM_DEGISKENI]: belirtec, kullanici_adi: k.name, isletme: isletmeAdi, [OTURUM_KIMLIGI_DEGISKENI]: oturumKimligi },
-    ...(dil === "en" && deps.env[DIL_SECIMI_DEGISKENI]?.trim() === "1" ? { dil } : {}),
+    dinamikDegiskenler: { [OTURUM_DEGISKENI]: belirtec, kullanici_adi: k.name, isletme: isletmeAdi, [OTURUM_KIMLIGI_DEGISKENI]: oturumKimligi, [TAKVIM_DEGISKENI]: gorusmeTakvimi(now, dil) },
+    ...(ingilizce ? { dil: "en" as const } : {}),
+    sube,
+    ...(tavan ? { tavan: true as const } : {}),
   };
   return Response.json(body, { headers: BASLIK });
 }
