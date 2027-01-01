@@ -240,12 +240,12 @@ export function digestStep(r: {
 }): StepResult {
   const step = digestStepCode(r);
   const eksik = r.eksik ?? [];
-  const sonra = eksik.filter((ad) => ad !== KONTROL_KUTUSU);
+  // Bölümleri kendi sayan hata iletisi (`okunamayan bölüm var: …`) yinelenmez; gönderim hatası onları söylemez
+  const sonra = eksik.filter((ad) => ad !== KONTROL_KUTUSU && !r.error?.includes(ad));
   const note = [
     r.epostasiz,
-    // Hata iletisi bölümleri zaten sayar
-    sonra.length && r.status !== "error" ? `okunamayan bölüm e-postaya girmedi, sonrakinde söylenir: ${sonra.join(", ")}` : null,
-    eksik.length > sonra.length ? "dünün kontrol listeleri bir alıcı grubunun e-postasına giremedi, yarın söylenmez: Kontrol geçmişi'ne bakın" : null,
+    sonra.length ? `okunamayan bölüm e-postaya girmedi, sonrakinde söylenir: ${sonra.join(", ")}` : null,
+    eksik.includes(KONTROL_KUTUSU) ? "dünün kontrol listeleri bir alıcı grubunun e-postasına giremedi, yarın söylenmez: Kontrol geçmişi'ne bakın" : null,
   ]
     .filter(Boolean)
     .join(" · ");

@@ -342,8 +342,15 @@ okunamadıysa giden e-postanın iletisi eksiği söyler, gidecek başka haber yo
 istenir.
 
 "Son gönderimler"in satırı kalemin anahtarıdır; kalem bütün gruplara gidince yazılır. Kalemlerinin hiçbiri bitmemiş
-e-posta iletinin kendi satırıyla (`ozet:<gün>:…`) görünür: hiçbir kalemi bitirmez. Haftalık özet, bu sabah yalnız bir
-gruba giden kalemi de "bugün bildirildi" sayar.
+e-posta (yalnız onay bekleyenleri taşıyan ve bir dili geri çevrilen de) iletinin kendi satırıyla (`ozet:<gün>:…`) görünür:
+hiçbir kalemi bitirmez. Geri çevrilen iletinin satırında yalnız almayanlar yazar. Ekranda aynı dakikanın aynı konulu satırları
+tektir ve alıcıların hepsini söyler. Haftalık özet, bitmemiş kalemi yalnız özetin anlattığı şubelerin hepsini anlatan
+e-postayla (işletme geneli; yabancı şubede şubenin kendi e-postası) gittiyse "bugün bildirildi" sayar: `kontrol:<gün>` gibi bir
+anahtar birden çok şubenindir, yalnız bir şubenin alıcısının aldığı öbürününkini söylemez.
+
+Bilinen dar sınırlar (saniyelik, sonraki sabahlarda da kendiliğinden kapanmaz): gönderim sürerken panele düşen Paraşüt faturası
+sonraki e-postada sayılmaz (bölümün sınırı günlük satırının yazıldığı andır); firmanın kutusu okunduktan sonra, şubeninki
+okunmadan eklenen belge yalnız şubeye gider.
 
 ### Personel belgeleri ve ek kutular
 
@@ -693,7 +700,8 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
   olabilir (yanıt gelmedi ya da günlük yazılırken veritabanı kapandı). O gün yeniden çalışan iş, içerik aynıysa aynı iletiyi aynı
   anahtarla sorar: gittiyse Resend ikinci kez göndermez, günlük tamamlanır. Araya yeni haber girdiyse yalnız o gider. Ertesi sabah
   bu satıra bakılmaz: gidip gitmediği bilinmeyen kalem kaybolmasın diye yeniden söylenir. Fatura ve zam bölümü bir andan sonrasını
-  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah onunla birlikte yeniden yazılır. Günlük kontrol listesi kutusu
+  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah o adrese onunla birlikte yeniden yazılır (kesin alan öbür
+  adreslere yazılmaz). Günlük kontrol listesi kutusu
   yalnız bir önceki günü anlatır, ertesi sabah o gün yinelenmez. Kalem bütün alıcı gruplarında günlüğe geçmediyse (birinin iletisi
   geri çevrildi) satır gün boyu durur, almış olana o gün ikinci kez gitmez. Resend iletiyi geri çevirdiyse o iletinin satırı
   hemen silinir. Satır yazılamıyorsa (veritabanı kapalı ya da taşınırken salt okunur) e-posta gönderilmez.
