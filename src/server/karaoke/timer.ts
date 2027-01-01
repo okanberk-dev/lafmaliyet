@@ -86,7 +86,8 @@ export async function endKaraokeCore(db: DB, me: KaraokeActor, id: number, now =
 }
 
 /**
- * "Geri aç" (yanlışlıkla bitirildi): iptal edilmiş ya da süresi dolmuş oturum açılmaz. Kimin ne zaman bitirdiği
+ * "Geri aç" (yanlışlıkla bitirildi): iptal edilmiş ya da süresi dolmuş oturum açılmaz; odada başka oturum sürüyorsa da
+ * (yeni sayaçla aynı kilidi alır: src/server/actions/karaoke.ts › startKaraokeTimer). Kimin ne zaman bitirdiği
  * temizlenmeden önce okunur ve işlem geçmişine yazılır. Bitmemişse (başka cihaz açtı) bir şey yapmaz (null). `gorulen`:
  * asistanın kartının bitirdiği hâl; değiştiyse açmaz ve söyler.
  */
@@ -100,6 +101,8 @@ export async function reopenKaraokeCore(db: DB, me: KaraokeActor, id: number, no
     const refusal = reopenRefusal(row, now.getTime());
     if (refusal) throw new UserError(refusal);
     if (!row.endedAt) return null;
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('karaoke_sessions'))`);
+    if ((await runningInRoom(tx, row.id, now)).length) throw new UserError(dilli(karaokeOrtakMetin, (m) => m.geriAcOdaDolu));
     await tx.update(s.karaokeSessions).set({ endedAt: null, endedBy: null, updatedAt: now }).where(eq(s.karaokeSessions.id, row.id));
     await logIn(tx, me, "Karaoke oturumu yeniden açıldı", reopenLogDetail(row));
     await bumpKaraokeVersion(tx);

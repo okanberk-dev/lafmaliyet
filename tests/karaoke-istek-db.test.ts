@@ -278,7 +278,9 @@ describe("Karaoke sayacı: silme isteği ve bitirme izi (veritabanında)", { ski
     assert.equal((await requestOf(b.row.id)).status, "approved");
   });
 
-  test("bitir ve geri aç işlem geçmişine yazılır; geri aç kimin bitirdiğini yazar; iptal ve süresi dolmuş oturum açılmaz", async () => {
+  test("bitir ve geri aç işlem geçmişine misafirin adı olmadan yazılır; geri aç kimin bitirdiğini yazar; iptal ve süresi dolmuş oturum açılmaz", async () => {
+    // Önceki testlerin aynı saatteki sayaçları odayı tutar
+    await db.delete(s.karaokeSessions).where(inArray(s.karaokeSessions.id, sessionIds));
     const id = await timer({ source: "site", externalId: `krk3-${tag}`, customerName: "Selin", createdBy: null, paymentStatus: "paid" });
     // 30. dakikada erken bitirme
     const ended = await core.endKaraokeCore(db, users.ayse, id, at(30));
@@ -288,12 +290,18 @@ describe("Karaoke sayacı: silme isteği ve bitirme izi (veritabanında)", { ski
     assert.equal(row.endedAt?.getTime(), at(30).getTime());
     let [log] = await logsOf(users.ayse);
     assert.equal(log.action, "Karaoke oturumu bitirildi");
-    assert.equal(log.detail, "Selin · 14 Mar 21:00–23:00 · bitirildi 21:30 (1 saat 30 dk erken)");
+    assert.equal(log.detail, `Oturum #${id} · 14 Mar 21:00–23:00 · bitirildi 21:30 (1 saat 30 dk erken)`);
     // Başka cihazda ikinci basış bir şey yapmaz (iz de yazmaz)
     const endsOf = async (who: Who) => (await logsOf(who)).filter((l) => l.action === "Karaoke oturumu bitirildi").length;
     const endsBefore = await endsOf(users.mehmet);
     assert.equal(await core.endKaraokeCore(db, users.mehmet, id, at(31)), null);
     assert.equal(await endsOf(users.mehmet), endsBefore);
+
+    // Odada başka oturum sürüyorsa açılmaz (bitti işareti ve kimin bitirdiği kalır)
+    const other = await timer({ startsAt: at(32), createdBy: "Mehmet" });
+    await refused(core.reopenKaraokeCore(db, users.mehmet, id, at(35)), /başka bir oturum sürüyor/);
+    assert.equal((await sessionOf(id)).endedBy, "Ayşe");
+    await core.endKaraokeCore(db, users.veli, other, at(34));
 
     // Geri aç: önce kimin bitirdiği okunur ve yazılır, sonra temizlenir
     assert.ok(await core.reopenKaraokeCore(db, users.mehmet, id, at(35)));
@@ -302,14 +310,14 @@ describe("Karaoke sayacı: silme isteği ve bitirme izi (veritabanında)", { ski
     assert.equal(open.endedBy, null);
     [log] = await logsOf(users.mehmet);
     assert.equal(log.action, "Karaoke oturumu yeniden açıldı");
-    assert.equal(log.detail, "Selin · 14 Mar 21:00–23:00 · Ayşe bitirmişti (21:30)");
+    assert.equal(log.detail, `Oturum #${id} · 14 Mar 21:00–23:00 · Ayşe bitirmişti (21:30)`);
     // Açık oturumu yeniden açmak bir şey yapmaz
     assert.equal(await core.reopenKaraokeCore(db, users.mehmet, id, at(36)), null);
 
     // Süre dolunca "Haber verdim"
     await core.endKaraokeCore(db, users.ayse, id, at(127));
     [log] = await logsOf(users.ayse);
-    assert.equal(log.detail, "Selin · 14 Mar 21:00–23:00 · süre dolunca haber verildi 23:07");
+    assert.equal(log.detail, `Oturum #${id} · 14 Mar 21:00–23:00 · süre dolunca haber verildi 23:07`);
     // Süresi dolmuş oturum geri açılmaz (alarm çalardı)
     await refused(core.reopenKaraokeCore(db, users.ayse, id, at(130)), KARAOKE_REQUEST_TEXT.pastReopen);
     assert.ok((await sessionOf(id)).endedAt, "bitti işareti kalır");

@@ -119,9 +119,9 @@ export function extendLogDetail(
 
 /**
  * "Bitti"nin işlem geçmişi ayrıntısı: oturum, planlanan bitiş ve ne olduğu. Erken bitirme kaç dakika erken olduğunu,
- * süre dolduktan sonra "Haber verdim" o anı, başlamadan bitirme bunu söyler.
+ * süre dolduktan sonra "Haber verdim" o anı, başlamadan bitirme bunu söyler. Uzatma gibi misafirin adı yazılmaz.
  */
-export function endedLogDetail(s: { customerName: string | null; source: "site" | "panel"; startsAt: Date; endsAt: Date; extraMinutes: number }, now: Date): string {
+export function endedLogDetail(s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number }, now: Date): string {
   const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
   const end = s.endsAt.getTime() + s.extraMinutes * 60_000;
   const at = trClock(now.getTime()).time;
@@ -131,14 +131,14 @@ export function endedLogDetail(s: { customerName: string | null; source: "site" 
       : now.getTime() < end
         ? `bitirildi ${at} (${durationLabel(Math.ceil((end - now.getTime()) / 60_000))} erken)`
         : `süre dolunca haber verildi ${at}`;
-  return `${sessionName(s)} · ${when} · ${what}`;
+  return `${sessionLogRef(s.id)} · ${when} · ${what}`;
 }
 
-/** "Geri aç"ın ayrıntısı: kimin ne zaman bitirdiği (temizlenmeden önce okunur) */
-export function reopenLogDetail(s: { customerName: string | null; source: "site" | "panel"; startsAt: Date; endsAt: Date; extraMinutes: number; endedAt: Date | null; endedBy: string | null }): string {
+/** "Geri aç"ın ayrıntısı, adsız: kimin ne zaman bitirdiği (temizlenmeden önce okunur) */
+export function reopenLogDetail(s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; endedAt: Date | null; endedBy: string | null }): string {
   const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
   const ended = s.endedAt ? `${s.endedBy ?? "Biri"} bitirmişti (${trClock(s.endedAt.getTime()).time})` : "bitirilmemişti";
-  return `${sessionName(s)} · ${when} · ${ended}`;
+  return `${sessionLogRef(s.id)} · ${when} · ${ended}`;
 }
 
 type NoShowLogRow = { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; guests: number | null };

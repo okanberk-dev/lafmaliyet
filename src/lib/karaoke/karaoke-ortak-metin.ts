@@ -204,6 +204,7 @@ export const karaokeOrtakMetin = katalog("karaoke ortak", {
     /** Asistanın kartı: yazarken bakılır */
     kartDegisti: "Karaoke oturumu bu arada değişti; kartı yeniden isteyin.",
     kartOdaDolu: "Odada bu arada bir oturum başladı; önce onu bitirin ya da uzatın.",
+    geriAcOdaDolu: "Odada başka bir oturum sürüyor; bu oturumu yeniden açmak için önce onu bitirin.",
     adAlani: "ad",
     telefonAlani: "telefon",
     ePostaAlani: "e-posta",
@@ -413,6 +414,7 @@ export const karaokeOrtakMetin = katalog("karaoke ortak", {
     oturumBulunamadi: "The session wasn’t found",
     kartDegisti: "The karaoke session changed in the meantime; ask for the card again.",
     kartOdaDolu: "A session started in the room in the meantime; end it or extend it first.",
+    geriAcOdaDolu: "Another session is running in the room; end it first to reopen this one.",
     adAlani: "name",
     telefonAlani: "phone",
     ePostaAlani: "email",
