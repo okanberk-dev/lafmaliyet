@@ -55,7 +55,7 @@ const card = (over: Partial<OpCard> = {}): OpCard => ({
 
 test("şema: her işlem aracının girdisi strict zod; fazla alan, yanlış tür, ileri biçim reddedilir", () => {
   assert.deepEqual([...OP_NAMES].sort(), Object.keys(OP_INPUTS).sort());
-  assert.equal(OP_SPECS.length, 79);
+  assert.equal(OP_SPECS.length, 81);
   // Fazla alan (model "id" ya da "silinsin" eklese de) geçmez
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: 90, urunId: 5 }).success, false);
   assert.equal(OP_INPUTS.urun_fiyati_degistir.safeParse({ urun: "Latte", yeniFiyat: -1 }).success, false);
@@ -141,6 +141,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     // Faturası beklenen kasadan alım (T24): yazılan gideri silen undoCashOutInvoiceExpense ve dropCashOutInvoiceExpense yok
     "cash-out-invoices": ["dismissCashOutInvoices", "writeCashOutInvoiceExpense"],
     "cash-outs": ["saveCashOut"],
+    // Panelin şube görünümü (§ 2.9): seçicinin eylemi; şubenin kendisini değiştiren hiçbir eylem yok
+    branches: ["chooseBranchScope"],
     // Nakit planı, ay kaydı, gider ve kasa e-postası (T25 2. bölüm); kaydı silen deleteFixedExpense ve deleteInvestment yok
     "cash-plan": ["saveCashBalance", "saveCashPlanExcluded"],
     "cash-report": ["resendCashReportEmail"],
@@ -170,6 +172,8 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
     // Ay bazlı ayar (AS1-6): Ayarlar'ın kaydı tek alanla ve kendi Geri al'ı
     settings: ["restoreSettingChanges", "saveSettings"],
     // Sayım satırı (AS1-6): ekranın kaydı tek kalemle
+    // "Siteden yenile"nin eylemi (§ 2.9)
+    "site-sales": ["refreshSiteSales"],
     stock: ["saveStockCounts"],
     "stock-estimate": ["saveStockThreshold"],
     "stok-girisi": ["addStockEntries"],
@@ -223,7 +227,7 @@ test("kaynak: araç listesinde silme, toplu işlem ve şifre onayı yok; uygulay
 
 test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın sunucu eyleminde", () => {
   // Plan tarafı (sohbet ucunun çağırdıkları) eylem içe aktarmaz
-  for (const f of ["plan.ts", "preview.ts", "gider-onizleme.ts", "gider-okuma.ts", "stok-onizleme.ts", "stok-okuma.ts", "gunluk-onizleme.ts", "gunluk-okuma.ts", "onizleme-ortak.ts", "store.ts", "resolve.ts", "types.ts"]) {
+  for (const f of ["plan.ts", "preview.ts", "gider-onizleme.ts", "gider-okuma.ts", "stok-onizleme.ts", "stok-okuma.ts", "gunluk-onizleme.ts", "gunluk-okuma.ts", "gorunum-onizleme.ts", "onizleme-ortak.ts", "store.ts", "resolve.ts", "types.ts"]) {
     const src = read(`src/server/assistant-ops/${f}`);
     assert.doesNotMatch(src, /from "@\/server\/actions\/(?!util")/, f);
     assert.doesNotMatch(src, /from "\.\/(apply|confirm)"/, f);
@@ -578,10 +582,12 @@ test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sor
   assert.doesNotMatch(steps, /henüz panelde yok|sonraki adım/);
 });
 
-test("katalog belgesi: depoda, uygulanan araçlar 'uygula', eklenmeyenler 'henüz yok'", () => {
+test("katalog belgesi: her kart belgede; her satırın durumu var ya da yapılmayacak, bekleyen kart kalmadı", () => {
   const doc = read("docs/ASISTAN-ISLEMLER.md");
   for (const n of OP_NAMES) assert.ok(doc.includes(n), n);
-  assert.match(doc, /henüz yok/);
+  const satirlar = [...doc.matchAll(/^\| `([a-z_]+)` \((\*\*var\*\*|henüz yok|yapılmayacak: )/gm)];
+  assert.ok(satirlar.length > OP_NAMES.length, String(satirlar.length));
+  for (const [, ad, durum] of satirlar) assert.equal(durum, OP_NAMES.includes(ad as never) ? "**var**" : "yapılmayacak: ", ad);
   assert.match(doc, /assistant_ops/);
 });
 

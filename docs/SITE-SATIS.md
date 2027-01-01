@@ -228,6 +228,7 @@ işlem geçmişine yazılır ("laffogato.net online satışları çekildi · Eki
 | Günlük iş (`/api/cron/gunluk`, sabah; ayrı ve yalıtılmış bir adım, hata öteki adımları durdurmaz) | Bu ay ve önceki iki ay, her gün (`salesMonthsToPull`) |
 | Gelir-gider › **Siteden yenile** | Aynı üç ay |
 | Ay satırındaki ↻ ya da **Başka bir ay › Siteden çek** | O ay (bu yılın Ocak 2026'dan bu aya kadarki ayları; istek başına en çok 3) |
+| Asistan: "Kasım'ın site satışlarını yenile" ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.9) | Söylenen 1–3 ay; aynı eylem, aynı sınırlar. En az bir kez, kapanmış ayda iki kez sorar |
 | Tahmini stok › **Siteden al** (ekranın şubesinin kaydı) | Tahminin gerektirdiği ama kaydı olmayan aylar (en çok 6; `refreshStockOnline`) |
 
 Günlük iş ve **Siteden yenile** aynı üç ayı Marina için de ayrıca, aynı anda sorar (`syncBranchSiteSales`, `&branch=marina`;

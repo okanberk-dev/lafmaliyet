@@ -150,12 +150,12 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
 
 - **Söyleyince yapar:** Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, sabit giderden hatırlatıcı, reçete önerisi, fatura ve
   faturasız alım vadesi, hammaddenin bilgisi ve tahmini işareti, nakit tahminini plana katıp çıkarma, bugünün kontrol
-  maddesini "tamam" işaretleme, kendi hatırlatıcınızı kurma. Kart "Yapıldı" der ve **Geri al** 1 saat durur.
+  maddesini "tamam" işaretleme, kendi hatırlatıcınızı kurma, panelde görünen şubeyi değiştirme. Kart "Yapıldı" der ve **Geri al** 1 saat durur.
 - **Bir kez sorar (Onayla):** hatırlatıcıyı düzenleme ve kapatma, hammaddeyi pasif yapma, fiyat önerisini reddetme, zayi ve ikram, faturasız
   alımın faturasını bekleme, kasa raporunun e-postasını yeniden gönderme, yeni ürün ve hammadde açma, faturayı kontrol edildi sayma, kasadan
   alımı faturadan ayrı tutma, zam uyarısını kapatma, Paraşüt satırını "hammadde değil" sayma, fatura fotoğrafını okutma, ay notu, kritik
   stok eşiği, "Alım yok (0)" (kapanmış ayda iki kez), Tutarlılık bulgusu, kontrol listesini düzenleme, karaoke sayacını başlatma ve
-  bitirme, kişisel hatırlatıcıyı tamamlama ve erteleme. Zayi ve ikram da kapanmış aya yazılıyorsa iki kez sorulur, kart ayın kapalı
+  bitirme, kişisel hatırlatıcıyı tamamlama ve erteleme, site satışlarını yenileme (kapanmış ayda iki kez). Zayi ve ikram da kapanmış aya yazılıyorsa iki kez sorulur, kart ayın kapalı
   olduğunu yazar.
 - **Küçük işi de bir kez sorduğu hâller** (kart nedenini yazar):
   - adı son iletinizde açıkça geçmiyorsa, birden çok kayda uyuyorsa ya da yanında başka bir ürün, hammadde, boy ya da "hepsi" geçiyorsa;
@@ -202,6 +202,8 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
 | Kontrol listesi açmak, düzenlemek, açıp kapatmak; listeye madde eklemek, maddeyi düzeltmek, bir sıra taşımak, kaldırılmış maddeyi geri eklemek | "Kapanış listesinin bitişi 23.30 olsun", "Açılış'a dondurma dolabı ölçümü ekle" |
 | Rezervasyonsuz grup için karaoke sayacını başlatmak, süren oturumu uzatmak ya da bitirmek. Müdür de yapar | "Beş kişilik grup için bir saatlik karaoke başlat" |
 | Kendi kişisel hatırlatıcınızı kurmak, düzenlemek, tamamlamak, ertelemek (başkasına kurulmaz). Müdür de yapar | "Yarın 9.30'da bardak siparişini bana hatırlat" |
+| Panelde görünen şubeyi değiştirmek (yalnız kendi görünümünüz; açık formda kaydedilmemiş değişiklik varsa önce onu sorar) | "Marina'yı göster", "Bütün şubelere geç" |
+| Online satışları siteden yeniden okumak (en çok 3 ay; Gelir-gider › Siteden yenile'nin aynısı) | "Kasım'ın site satışlarını yenile" |
 | Faturayı ödendi (ya da ödemesi talep edildi) işaretlemek | "Sütaş'ın 12 Kasım faturası havaleyle ödendi" |
 | Ödenmemiş faturanın vadesini ertelemek ya da yazmak; faturanın kategorisini değiştirmek; kontrol bekleyen faturayı kontrol edildi saymak | "Ambalajcı'nın faturasının vadesi 20 Ocak olsun", "Bu fatura demirbaş olacak" |
 | Faturanın hangi şubeye (ya da işletme geneline) sayılacağını yazmak | "Bardakçı'nın 2 Aralık faturası Marina'nın" |
@@ -231,9 +233,9 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
   değişti, yeniden bakın" der.
 - **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, fatura vadesi ve kategorisi, kontrol edildi işareti, Paraşüt bağlantısı
   değişikliği, vardiya, ücret değişikliği, son çalıştığı ay, reçete önerisi, sayım miktarı, ay bazlı ayar, sabit gider, yatırım,
-  ay kaydı, nakit planı, kritik eşik, faturanın şubesi, alım yok, bulgu, kontrol listesi, maddesi ve yanıtı, karaoke oturumunu bitirme ve kişisel hatırlatıcı değişikliğinde sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi, ödeme
+  ay kaydı, nakit planı, kritik eşik, faturanın şubesi, alım yok, bulgu, kontrol listesi, maddesi ve yanıtı, karaoke oturumunu bitirme, kişisel hatırlatıcı ve şube görünümü değişikliğinde sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi, ödeme
   kaydı, işe giriş, yeni sabit gider ve yatırım, boş yere ilk kez yazılan tutar silinerek geri alınır: asistan silmez, kart ekranı
-  gösterir. Gönderilen e-posta geri alınmaz. Yazılı vadesi olmayan faturanın vadesi de ekrandan geri alınır. Ertelenen dönemin ayrı hatırlatıcısı Geri al'da
+  gösterir. Gönderilen e-posta ve siteden yeniden okunan ay geri alınmaz. Yazılı vadesi olmayan faturanın vadesi de ekrandan geri alınır. Ertelenen dönemin ayrı hatırlatıcısı Geri al'da
   silinmez, kapatılır; yeni bulgu çözüldü, yeni kişisel hatırlatıcı tamamlandı işaretlenir, yeni kontrol listesi kapatılır, yeni karaoke
   sayacı bitirilir. İlk yanıtı sorun olan kontrol maddesi, yeni madde ve karaoke uzatması kartla geri alınmaz.
 - **İşlem geçmişi:** yapılan iş sizin adınıza yazılır ve Ayarlar › İşlem geçmişi'nde "… (asistan aracılığıyla, iki onayla)" diye, kaç kez sorulduğuyla
@@ -426,7 +428,7 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   yanıtlar kısa tutulur). Fiyat: milyon token başına girdi 2 $, çıktı 10 $, önbellekten okuma 0,10 $.
 - Sabit kısım (yönergeler, ekran listesi, kavramlar, araç tanımları) her istekte aynıdır ve önbellekten okunur; bir
   sorunun araç turları da önceki turu önbellekten okur.
-- Sabit önek (76 araç tanımı ve sistem istemi) yaklaşık 115 bin karakterdir (Türkçe ve JSON; sistem istemi ~26 bini).
+- Sabit önek (78 araç tanımı ve sistem istemi) yaklaşık 115 bin karakterdir (Türkçe ve JSON; sistem istemi ~26 bini).
   Token ve tutarlar bu karakter sayısından **tahmindir, ölçülmedi** (anahtarsız ortamda `count_tokens` çağrılamadı):
   yaklaşık 29–34 bin token. Var olan hatırlatıcı, fatura ve kasadan alım kartlarının beş aracı öneki ~86 bin karakterden %7
   büyüttü; ilk soruya tahminen ≈ 0,005 $ ekler (öncesi ≈ 0,08–0,10 $). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre

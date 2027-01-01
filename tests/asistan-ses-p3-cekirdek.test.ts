@@ -9,12 +9,12 @@ import { dogrudanAracMi, DOGRUDAN_ARACLAR, opAracTanimlari, SIK_ISLER } from "..
 import { DOKUM_EN_GEC_MS, OTURMA_MS, sozDefteri, SON_DOKUM_BEKLE_MS } from "../src/lib/asistan-ses/soz-defteri";
 import { acanIs, kartSozu, retSozu, sesleKesinlesir, sesleOnaylanir, soruSozu, tutarli } from "../src/lib/asistan-ses/soylenen";
 import { OP_META } from "../src/lib/assistant/op-contract";
-import { OP_INPUTS, OP_NAMES, PLAN_TOOL, type OpName } from "../src/lib/assistant/op-specs";
+import { OP_INPUTS, OP_NAMES, PLAN_TOOL, TEK_BASINA, type OpName } from "../src/lib/assistant/op-specs";
 import type { OpCard, OpCardState } from "../src/lib/assistant/ops";
 import { SORMA_SINIFI } from "../src/lib/assistant/sorma-sinifi";
 import { elevenLabsGovdeSemasi } from "../src/server/asistan-ses/elevenlabs";
 
-const HEMEN = OP_NAMES.filter((n) => SORMA_SINIFI[n] === "hemen");
+const HEMEN = OP_NAMES.filter((n) => SORMA_SINIFI[n] === "hemen" && !TEK_BASINA.has(n));
 
 describe("doğrudan kart araçları", () => {
   test("bütün hemen işler ve 6-8 sık iş; ücret işi yok", () => {
@@ -25,6 +25,14 @@ describe("doğrudan kart araçları", () => {
     for (const n of SIK_ISLER) assert.notEqual(SORMA_SINIFI[n], "hemen", n);
     assert.ok(dogrudanAracMi("urun_tukendi_yap"));
     assert.ok(!dogrudanAracMi("personel_ise_giris") && !dogrudanAracMi("toString") && !dogrudanAracMi(PLAN_TOOL));
+  });
+
+  test("panelin şube görünümü sesle değişmez: görüşme tek şubeye bağlı", () => {
+    assert.deepEqual([...TEK_BASINA], ["sube_gorunumu"]);
+    assert.equal(SORMA_SINIFI.sube_gorunumu, "hemen", "ekranda açık söylenince hemen");
+    assert.ok(!dogrudanAracMi("sube_gorunumu") && !DOGRUDAN_ARACLAR.includes("sube_gorunumu"));
+    assert.ok(!dogrudanAracMi("site_satislarini_yenile"));
+    assert.ok(!opAracTanimlari().some((t) => /sube_gorunumu/.test(t.description)));
   });
 
   test("tanım OP_INPUTS'tan üretilir: aynı alanlar, yalnız modelin notu ve fiş fotoğrafı yok", () => {

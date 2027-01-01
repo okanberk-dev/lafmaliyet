@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.217.0 (1 Ocak 2027)
+
+- Yazılı asistana "Marina'yı göster" ya da "bütün şubelere geç" deyince panelde görünen şube değişir; "Geri al" önceki görünüme döner. Açık formda kaydedilmemiş değişiklik varsa önce onu sorar.
+- Yazılı asistan online satışları siteden yeniden okur ("Aralık'ın site satışlarını yenile", en çok üç ay). Önce neyin değişebileceğini gösterip sorar, kapanmış ayda iki kez sorar.
+
 ## 0.216.0 (1 Ocak 2027)
 
 - Sesli asistana artık iş de yaptırırsınız: "latte bitti", "kirayı bir hafta ertele", "ayranı altmış yap" deyin, kart ekrana gelir. Küçük işi hemen yapar, para yazmayan işi bir kez, fiyat, ödeme, kasa ve stok işini iki kez sorar.

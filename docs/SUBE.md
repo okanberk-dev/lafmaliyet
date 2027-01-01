@@ -248,6 +248,9 @@ hatırladığı anahtar bağlantının kendisidir (yol + sorgu), seçilen şube 
 (arada seçiciden Tümü seçilmiş olsa bile) ve adreste kalmış eski bir `?sube=` seçiciden sonradan yapılan seçimi geri
 almaz. Şubesi kilitli personelde `?sube=` benimsenmez (seçim zaten kişinin şubesinde).
 
+Yazılı asistan da aynı seçimi yapabilir ("Marina'yı göster"): aynı eylem, aynı form koruması, Geri al önceki görünüm
+([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.9).
+
 **Şubelerle sınırlı yönetici** ([ROLLER.md](ROLLER.md#şubelerle-sınırlı-yönetici)): seçicide yalnız kendi şubeleri vardır;
 "Tümü" onların toplamıdır (altında "Şubelerinizin toplamı"). Tek şubelide seçici yoktur, müdür gibi şubesine kilitlidir.
 Çerezdeki ya da `?sube=`'deki başka şube kabul edilmez; dışa aktarım ve muhasebe paketi de şube verilmese kendi şubelerinde

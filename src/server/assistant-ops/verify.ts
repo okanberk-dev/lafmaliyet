@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
+import { gorunumKartMetin } from "@/lib/assistant/gorunum-kart-metin";
 import { gunlukKartMetin } from "@/lib/assistant/gunluk-kart-metin";
 import { stokKartMetin } from "@/lib/assistant/stok-kart-metin";
 import { NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
@@ -29,6 +30,7 @@ import type { ChannelKey } from "@/lib/commission/channels";
 import { giderTutari } from "@/lib/sabit-gider-kaydi";
 import { payAt, sameTimeline, type PayTimeline } from "@/lib/staff-pay";
 import { dayLong, formatShiftCell, parseShiftCell, weekDays } from "@/lib/vardiya";
+import { branchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
 import { ayniDagitim, type BeklenenDagitim } from "@/server/cari/entries";
 import { getDb, schema as s } from "@/server/db";
@@ -55,6 +57,7 @@ import {
   type YanitIsi,
   yeniYanit,
 } from "./gunluk-okuma";
+import { gorunumAdi, sonOkumalar } from "./gorunum-onizleme";
 import { alimGideri, alimIsareti, bekleyenAlim, type FaturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHaliOf, hatirlaticiOku, type SabitGiderHali } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, currentLink, hammaddeKaydi, ingredientPrice, kalemDurumu, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
@@ -1025,6 +1028,23 @@ const kisiselMoved: OpVerifier<{ id: number; userId: number; hedef: Pick<Hatirla
   return { diffs, undo: { yazilan: now } };
 };
 
+// ---------------------------------------------------------------- Panelin şube görünümü, site satışları
+
+const branchView: OpVerifier<{ scope: string }, unknown> = async (args, _before, ctx) => {
+  const dil = ctx.dil ?? "tr";
+  const [{ scope }, branches] = [await branchScope(), await listBranches()];
+  return { diffs: yazi(dil).diff(gorunumKartMetin(dil).gorunum.etiket, gorunumAdi(scope, branches, dil), gorunumAdi(args.scope, branches, dil), scope === args.scope), undo: { now: scope } };
+};
+
+/** Okunan ayların kaydı yeni mi. Okunamayan ay fark değildir, sonuç iletisi söyler; hangisi okundu bilinmiyorsa (plan adımı) en az biri yeni olmalı */
+const siteSales: OpVerifier<{ aylar: string[] }, { okuma: Record<string, string | null> }> = async (args, before, ctx) => {
+  const { same, monthLabel } = yazi(ctx.dil);
+  const simdi = await sonOkumalar(args.aylar);
+  const yeni = (ay: string) => simdi[ay] !== null && simdi[ay] !== before.okuma[ay];
+  const { okunan = args.aylar.some(yeni) ? [] : args.aylar } = (ctx.undo ?? {}) as { okunan?: string[] };
+  return okunan.flatMap((ay) => same(`${monthLabel(ay)} · ${gorunumKartMetin(ctx.dil ?? "tr").site.okunma}`, yeni(ay)));
+};
+
 export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   urun_tukendi_yap: soldOut,
   urun_satisa_ac: soldOut,
@@ -1105,4 +1125,6 @@ export const VERIFIERS: { [N in OpName]: OpVerifier<never, never> } = {
   hatirlaticim_kaydet: kisiselSave,
   hatirlaticim_tamamla: kisiselMoved,
   hatirlaticim_ertele: kisiselMoved,
+  sube_gorunumu: branchView,
+  site_satislarini_yenile: siteSales,
 };

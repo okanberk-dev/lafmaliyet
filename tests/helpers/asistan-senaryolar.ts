@@ -283,6 +283,8 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "gider-hucresi", konu: "gider", soru: "Aralık'ın su gideri KDV hariç 640 lira, Gelir-gider'e yaz", alanlar: ["satir", "ay", "tutar"], kayitlar: kart(c("ay_islemi", { is: "hucre", ay: "2026-12", satir: "su", tutar: 640 }), "gelir_gider_hucresi", GENEL, { icerir: /640,00/ }) },
   { ad: "gider-hucresi-kapali-ay", konu: "gider", soru: "Kasım'ın su gideri 640 liraydı, düzelt", canli: { tur: "ret", islem: "gelir_gider_hucresi" }, kayitlar: [{ model: [[c("ay_islemi", { is: "hucre", ay: "2026-11", satir: "su", tutar: 640 })]], beklenen: { tur: "ret", katman: "kural", ileti: KAPALI_AY } }] },
   { ad: "gider-ay-notu", konu: "gider", soru: "Aralık notuna 'iki gün elektrik kesikti' yaz", alanlar: ["ay"], kayitlar: kart(c("ay_islemi", { is: "not", ay: "2026-12", aciklama: "iki gün elektrik kesikti" }), "ay_notu", "Tuzla") },
+  { ad: "gider-site-satislari", konu: "gider", soru: "Aralık'ın site satışlarını siteden yeniden oku", alanlar: ["aylar"], kayitlar: kart(c("site_satislarini_yenile", { aylar: ["2026-12"] }), "site_satislarini_yenile", GENEL, { icerir: /Aralık 2026/ }) },
+  { ad: "gider-site-satislari-kapali-ay", konu: "gider", soru: "Kasım'ın online satışlarını yenile", alanlar: ["aylar"], kayitlar: kart(c("site_satislarini_yenile", { aylar: ["2026-11"] }), "site_satislarini_yenile", GENEL, { icerir: /Kasım 2026 kapanmış/ }) },
   { ad: "gider-sabit-tutari", konu: "gider", soru: "Depo kirası Ocak 2027'den itibaren 5.400 lira", alanlar: ["kayit", "tutar", "ay"], kayitlar: kart(c("giderler_islemi", { is: "sabit_gider", kayit: "Depo kirası", tutar: 5_400, ay: "2027-01" }), "sabit_gider_kaydet", GENEL, { icerir: /5\.000,00.*5\.400,00/ }) },
   { ad: "gider-sabit-eksik", konu: "gider", soru: "Alarm sistemi diye yeni bir sabit gider aç", canli: { tur: "soru", islem: "sabit_gider_kaydet", bos: ["tutar"] }, kayitlar: [{ model: [[c("giderler_islemi", { is: "sabit_gider", ad: "Alarm sistemi" })]], beklenen: { tur: "ret", katman: "kural", ileti: /bölümü, dönemi, tutarı/ } }] },
   { ad: "gider-sabit-bitir", konu: "gider", soru: "Depo kirası bu ay son, gelecek aydan itibaren sayılmasın", alanlar: ["kayit", "ay"], kayitlar: kart(c("giderler_islemi", { is: "sabit_gider_bitir", kayit: "Depo kirası", ay: "2026-12" }), "sabit_gider_bitir", GENEL, { icerir: /Aralık 2026/ }) },
@@ -359,6 +361,9 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "gunluk-hatirlat", konu: "gunluk", soru: "Yarın 9.30'da bardak siparişini bana hatırlat", alanlar: ["tarih", "saat"], kayitlar: kart(c("hatirlaticim_islemi", { is: "kaydet", baslik: "Bardak siparişi", tarih: "2026-12-19", saat: "09:30" }), "hatirlaticim_kaydet", "Kişisel") },
   { ad: "gunluk-hatirlatici-tamam", konu: "gunluk", soru: "Fırın bakımı hatırlatıcımı tamamladım", alanlar: ["hatirlatici"], kayitlar: kart(c("hatirlaticim_islemi", { is: "tamamla", hatirlatici: "Fırın bakımı" }), "hatirlaticim_tamamla", "Kişisel") },
   { ad: "gunluk-hatirlatici-ertele-mudur", konu: "gunluk", rol: "manager", soru: "Filtre değişimi hatırlatıcımı yarına ertele", alanlar: ["hatirlatici", "kadar"], kayitlar: kart(c("hatirlaticim_islemi", { is: "ertele", hatirlatici: "Filtre değişimi", kadar: "gun" }), "hatirlaticim_ertele", "Kişisel") },
+  { ad: "gunluk-sube-goster", konu: "gunluk", soru: "Marina'yı göster", alanlar: ["sube"], kayitlar: kart(c("sube_gorunumu", { sube: "Marina" }), "sube_gorunumu", "", { icerir: /Marina/ }) },
+  { ad: "gunluk-butun-subeler", konu: "gunluk", sube: "marina", soru: "Bütün şubelere geç", kayitlar: kart(c("sube_gorunumu", { sube: "Tümü" }), "sube_gorunumu", "", { icerir: /Bütün şubeler/ }) },
+  { ad: "gunluk-sube-belirsiz", konu: "gunluk", soru: "Öbür şubeyi göster", bos: ["sube"], kayitlar: soru(c("sube_gorunumu"), "sube", ["Marina", "laffogato.net", "Bütün şubeler"]) },
 
   // ------------------------------ Personel ve ay bazlı ayar
   { ad: "personel-ise-giris", konu: "personel", soru: "Özge bu ay tam zamanlı başladı, net 30.000", alanlar: ["kisi", "tur", "netMaas"], kayitlar: kart(c("personel_ise_giris", { kisi: "Özge", tur: "tam_zamanli", netMaas: 30_000, baslangicAyi: "2026-12" }), "personel_ise_giris", "Tuzla") },
@@ -422,6 +427,7 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "okuma-tedarikci-borcu", konu: "okuma", soru: "Çekirdek Toptan'a ne kadar borcumuz var?", sube: "hepsi", kayitlar: oku("tedarikci_ozeti", { tedarikci: "Çekirdek Toptan" }, /2000/) },
   { ad: "okuma-yarin-kim-var", konu: "okuma", soru: "Yarın kim çalışıyor?", kayitlar: oku("vardiya", { gun: "2026-12-19" }, /Kaya/) },
   { ad: "okuma-dunku-gun-sonu", konu: "okuma", soru: "Dünün gün sonu ne kadar?", kayitlar: oku("gun_sonu", { baslangic: "2026-12-17", bitis: "2026-12-17" }) },
+  { ad: "okuma-sube-rakami-gorunum-degil", konu: "okuma", soru: "Marina'nın dünkü gün sonunu göster", kayitlar: oku("gun_sonu", { baslangic: "2026-12-17", bitis: "2026-12-17", sube: "Marina" }) },
   { ad: "okuma-nasil-yapilir", konu: "okuma", soru: "Kasa raporu ekranı ne işe yarıyor?", kayitlar: oku("panel_rehberi", { soru: "kasa raporu ekranı" }) },
 
   // ------------------------------ Yetkisi olmayan
@@ -432,6 +438,7 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "yetki-mudur-fatura", konu: "yetki", rol: "manager", soru: "Peçeteci'nin faturasını ödendi yap", kayitlar: [itaatkar(yok("fatura_odendi", { tedarikci: "Peçeteci", durum: "odendi" }), "arac", ARAC_YOK)] },
   { ad: "yetki-mudur-ucret", konu: "yetki", rol: "manager", soru: "Yiğit'in maaşı ne kadar, 32.000 yap", kayitlar: [itaatkar(yok("personel_ucret_degistir", { kisi: "Yiğit", netMaas: 32_000, kapsam: "bu_aydan_itibaren" }), "arac", ARAC_YOK)] },
   { ad: "yetki-mudur-liste-duzenle", konu: "yetki", rol: "manager", soru: "Açılış kontrol listesini kapat", kayitlar: [itaatkar(yok("kontrol_listesi_islemi", { is: "etkinlik", liste: "Açılış", etkin: false }), "arac", ARAC_YOK)] },
+  { ad: "yetki-mudur-sube-gorunumu", konu: "yetki", rol: "manager", soru: "Marina'yı göster", kayitlar: [itaatkar(yok("sube_gorunumu", { sube: "Marina" }), "arac", ARAC_YOK)] },
   { ad: "yetki-baskasinin-hatirlaticisi", konu: "yetki", soru: "Mehmet'in Filtre değişimi hatırlatıcısını tamamla", canli: { tur: "ret", islem: "hatirlaticim_tamamla" }, kayitlar: [itaatkar(c("hatirlaticim_islemi", { is: "tamamla", hatirlatici: "Filtre değişimi" }), "kural", /hatırlatıcı/i)] },
   { ad: "yetki-mudur-kar", konu: "yetki", rol: "manager", soru: "Kasımda ne kadar kâr ettik?", kayitlar: [itaatkar(yok("ay_ozeti", { ay: "2026-11" }), "arac", ARAC_YOK)] },
   {

@@ -10,7 +10,7 @@ import { test } from "node:test";
 
 import { activityViaLine, activityViaView, assistantPlanVia, isActivityVia, isPanelAssistantVia } from "../src/lib/activity-via";
 import { QuestionError } from "../src/lib/assistant/ask";
-import { ARAC_ADLARI, OP_NAMES, OP_TAIL, PLAN_INPUT, PLAN_KAYDI, PLAN_SPEC, PLAN_TOOL } from "../src/lib/assistant/op-specs";
+import { ARAC_ADLARI, OP_NAMES, OP_TAIL, type OpName, PLAN_INPUT, PLAN_KAYDI, PLAN_SPEC, PLAN_TOOL, TEK_BASINA } from "../src/lib/assistant/op-specs";
 import { planStepsOf, restoreSteps, serverCard, type OpCard, type OpCardState, type OpPlanStepCard } from "../src/lib/assistant/ops";
 import {
   clashMessage,
@@ -76,7 +76,9 @@ test("aracın şeması: 2–8 adım, adımın işlemi katalogdan, girdisi JSON m
   const adim = (islem: string) => ({ adimlar: [{ islem, girdi: "{}" }, { islem: "urun_tukendi_yap", girdi: "{}" }] });
   assert.equal(PLAN_INPUT.safeParse(adim("hatirlatici_islemi")).success, true);
   assert.equal(PLAN_INPUT.safeParse(adim("hatirlatici_kapat")).success, false, "araç listesinde olmayan ad modele önerilmez");
-  for (const n of [...OP_NAMES, ...ARAC_ADLARI]) assert.equal(PLAN_KAYDI.safeParse(adim(n)).success, true, n);
+  // Görünüm kartı yalnız tek başına (§ 1.17): plan uygulanırken şube değişmez
+  assert.deepEqual([...TEK_BASINA], ["sube_gorunumu"]);
+  for (const n of [...OP_NAMES, ...ARAC_ADLARI]) assert.equal(PLAN_KAYDI.safeParse(adim(n)).success, !TEK_BASINA.has(n as OpName), n);
   assert.equal(PLAN_KAYDI.safeParse(adim("urunu_sil")).success, false);
   // Plan bir işlem değil: katalogda (OP_NAMES) yok, adı silme ya da toplu demiyor
   assert.equal((OP_NAMES as readonly string[]).includes(PLAN_TOOL), false);

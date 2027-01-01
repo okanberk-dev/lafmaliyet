@@ -119,6 +119,8 @@ export const isAdlari = katalog<Adlar>("işlerin söylenen adı", {
     hatirlaticim_kaydet: "Kişisel hatırlatıcı",
     hatirlaticim_tamamla: "Kişisel hatırlatıcıyı tamamlama",
     hatirlaticim_ertele: "Kişisel hatırlatıcıyı erteleme",
+    sube_gorunumu: "Panelde gösterilen şube",
+    site_satislarini_yenile: "Site satışlarını yeniden okuma",
   },
   en: {
     urun_tukendi_yap: "Sold out",
@@ -214,5 +216,7 @@ export const isAdlari = katalog<Adlar>("işlerin söylenen adı", {
     hatirlaticim_kaydet: "Personal reminder",
     hatirlaticim_tamamla: "Completing a personal reminder",
     hatirlaticim_ertele: "Putting off a personal reminder",
+    sube_gorunumu: "Branch shown in the panel",
+    site_satislarini_yenile: "Reading the website sales again",
   },
 });

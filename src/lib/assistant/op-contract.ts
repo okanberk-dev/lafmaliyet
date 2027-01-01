@@ -158,6 +158,9 @@ export const OP_META: { readonly [N in OpName]: OpMeta } = {
   hatirlaticim_kaydet: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "user-reminders.ts:saveUserReminder", undo: "kart", money: false },
   hatirlaticim_tamamla: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "user-reminders.ts:completeUserReminder", undo: "kart", money: false },
   hatirlaticim_ertele: { risk: "dusuk", scope: "sube", roles: MANAGER, action: "user-reminders.ts:postponeUserReminder", undo: "kart", money: false },
+  // § 2.9: panelin şube görünümü (veri yazmaz) ve siteden yeniden okuma (yerine yazılan ayın eski değeri saklanmaz: geri alınmaz)
+  sube_gorunumu: { risk: "dusuk", scope: "isletme", roles: ADMIN, action: "branches.ts:chooseBranchScope", undo: "kart", money: false },
+  site_satislarini_yenile: { risk: "orta", scope: "isletme", roles: ADMIN, action: "site-sales.ts:refreshSiteSales", undo: "ekran", money: false },
 };
 
 /** Rol bu işlemin kartını açıp onaylayabilir mi (sözleşmenin `roles`'u; personel ve tanınmayan rol hiçbirinde) */

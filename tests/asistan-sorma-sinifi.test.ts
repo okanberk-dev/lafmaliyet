@@ -47,6 +47,16 @@ test("sahibin kararıyla hemen listesinden çıkan beş iş tek dokunuş ister",
   for (const n of ["fatura_kontrol_edildi", "aday_fatura_ayri_alim", "kasa_satiri_ayri_tut", "zam_uyarisini_kapat", "parasut_hammadde_degil"] as const) assert.equal(SORMA_SINIFI[n], "birKez", n);
 });
 
+test("şube görünümü açık sözle hemen; site satışları en az bir kez, kapanmış ayda iki kez sorulur", () => {
+  assert.equal(SORMA_SINIFI.sube_gorunumu, "hemen");
+  // Panelde seçili şube ve kaydın şubesi bu işte aranmaz: kayıt yok, hedef şubenin adı sözde geçmeli
+  const k: SormaKosullari = { geriAlinir: true, temiz: true, secili: "tuzla", subeler: SUBELER, adlar: ["Marina"], karisan: ["Tuzla"], soz: "Marina'yı göster" };
+  assert.deepEqual(kartSinifi("sube_gorunumu", k), { sinif: "hemen" });
+  for (const x of [{ temiz: false }, { oneri: true }, { takip: true }, { soz: "Tuzla'yı göster" }, { soz: "Marina'nın cirosunu göster" }, { kapaliAy: true }]) assert.notEqual(kartSinifi("sube_gorunumu", { ...k, ...x }).sinif, "hemen", JSON.stringify(x));
+  assert.equal(SORMA_SINIFI.site_satislarini_yenile, "birKez");
+  assert.deepEqual(kartSinifi("site_satislarini_yenile", { geriAlinir: false, kapaliAy: true }), { sinif: "ikiKez" });
+});
+
 test("para yazmayan dokuz iş bir kez sorulur; sayım miktarı iki kez", () => {
   const bir = ["hatirlatici_duzenle", "hatirlatici_kapat", "hammadde_aktiflik", "fiyat_onerisini_reddet", "zayi_ikram_ekle", "faturasiz_alim_bekle", "kasa_epostasini_yeniden_gonder", "urun_ac", "hammadde_ac"] as const;
   for (const n of bir) assert.equal(SORMA_SINIFI[n], "birKez", n);
@@ -347,5 +357,5 @@ test("istek: geçmişin temiz işareti isteğe bağlı, yalnız true", () => {
 test("sınıf anahtarları işlem adlarıdır", () => {
   for (const n of Object.keys(SORMA_SINIFI)) assert.ok(isOpName(n), n);
   const hemen: OpName[] = OP_NAMES.filter((n) => SORMA_SINIFI[n] === "hemen");
-  assert.equal(hemen.length, 15);
+  assert.equal(hemen.length, 16);
 });

@@ -115,6 +115,11 @@ export interface OpCard {
    * kendiliğinden uygulanır, `ikiKez` kart Onayla'dan sonra Kesin yap ister. Eski kartlarda yok: hiçbiri kendiliğinden uygulanmaz
    */
   sinif?: SormaSinifi;
+  /**
+   * Yalnız şube görünümü kartında: panelde görünen şube, önce ve sonra ("hepsi": bütün şubeler). Kart uygulanınca ekran yeniden
+   * okunur; tarayıcı önce açık formu sorar (kart-onay.ts)
+   */
+  gorunum?: { once: string; sonra: string };
   /** `hemen` türden işin neden tek dokunuş istediği (kart söyler); öteki kartlarda yok */
   neden?: SormaNedeni | SesNedeni;
   /** Sesli asistanın kartında (kanal "ses"): kişi kartı görmeden onay verirken cümlede duyacakları. Yazılı kartta yok */

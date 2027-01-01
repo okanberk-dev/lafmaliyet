@@ -11,6 +11,7 @@ import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 
 import { adaYonelme, adGeciyor, adYerleri, aynenYerleri, cogulEkli, dahaUzunAd, firmaCekirdegi, halEkli, iyelikEkli, kisaSoz, kucuk, mastarHali, olumsuzAd, sade, sozcukleriGeciyor, sozcuklere, tamlananHali } from "./ad-gecer";
+import { gorunumHali } from "./gorunum";
 import { kartMetin } from "./kart-metin";
 import { moneyLines, OP_META, signedPara } from "./op-contract";
 import { isOpName, type OpName } from "./op-specs";
@@ -116,6 +117,10 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   hatirlaticim_tamamla: "birKez", // tekrarlayanı sonraki gününe geçirir
   hatirlaticim_ertele: "birKez",
 
+  // Panelin görünümü ve siteden okunan satış
+  sube_gorunumu: "hemen", // kayıt yazmaz, yalnız ekranda hangi şubenin göründüğü; Geri al önceki görünüm
+  site_satislarini_yenile: "birKez", // kaynaktan yeniden okur ama ayın gelirini ve kârını değiştirebilir; kapanmış ayda iki kez (kapaliAy)
+
   // Personel ve vardiya
   vardiya_hucre_yaz: "ikiKez", // personel, ücret
   vardiya_hafta_yaz: "ikiKez", // personel, toplu
@@ -219,7 +224,8 @@ function subeGeciyorMu(ad: string, soz: string): boolean {
  */
 function subeNedeni(tool: string, k: SormaKosullari): "butunSubeler" | "sube" | null {
   // Kişinin kendi hatırlatıcısının şubesi yok; sözdeki şube adı hatırlatıcının adında değilse izin listesi zaten sorar
-  if (tool === "hatirlaticim_kaydet") return null;
+  // Şube görünümünün kaydı yok: sözde geçen şube hedefin kendisidir, adını sozNedeni arar
+  if (tool === "hatirlaticim_kaydet" || tool === "sube_gorunumu") return null;
   const { kayitSubesi, secili, subeler = [], soz = "" } = k;
   if (kayitSubesi === undefined || secili === undefined) return "sube";
   if (subeler.filter((b) => b.kind === "fiziksel").length === 1) return null;
@@ -314,7 +320,7 @@ function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | 
   if (VADE_YAZAN.has(tool) && k.degerler?.simdikiGun === undefined) return "deger";
   const kalan = !DEGERLI.has(tool) ? adsizSoz(cozulmus) : k.degerler && k.gun && metinler.every((x) => aynenYerleri(x, sozcuklere(soz)).length) ? degerleriOku(adsizSoz(cozulmus), k.degerler, k.gun) : null;
   if (kalan === null) return "deger";
-  return acikKomut(tool, soz, kalan, k) ? null : "istek";
+  return acikKomut(tool, soz, kalan, tool === "sube_gorunumu" ? { ...k, hal: gorunumHali(adlar[0], soz) } : k) ? null : "istek";
 }
 
 /** Kartın sınıfı: tablo, sonra koşullar. Kapanmış aya yazan kart iki kez sorulur; öteki koşullara yalnız `hemen` işte bakılır, tutmayan ilk koşul `neden`dir */

@@ -206,6 +206,8 @@ export const CIKTI_PARA_SINIFI = {
   "islem:hatirlaticim_kaydet": parasiz("kişisel hatırlatıcı kartı", "islem"),
   "islem:hatirlaticim_tamamla": parasiz("kişisel hatırlatıcı kartı", "islem"),
   "islem:hatirlaticim_ertele": parasiz("kişisel hatırlatıcı kartı", "islem"),
+  "islem:sube_gorunumu": parasiz("şube görünümü kartı", "islem"),
+  "islem:site_satislarini_yenile": parasiz("site satışları kartı", "islem"),
   "islem:aylik_ayar_degistir": para("ay bazlı ayar kartı", "islem", "Ayın net kârı (Türk lirası, Tümü); ayarlar işletme geneli", true),
 
   // ---- Belge döndüren uçlar (src/app/api)

@@ -1,7 +1,7 @@
 // "Söyleyince yapılır" kararının cümle kümeleri (tests/fixtures/asistan-sozleri; docs/ASISTAN-ISLEMLER.md § 1.3a). `sor`: kart
 // tek dokunuş istemeli; `hemen`: düz ve açık komut. Kümeler kuraldan önce yazıldı: geliştirme kümesi kuralı yazarken okunur,
 // sınama kümesi yalnız ölçer. Beklenen yanıt kuralı tutturmak için değiştirilmez. `gunluk-`: kontrol maddesi ve kişisel
-// hatırlatıcının kümeleri. `okuyucu`: kuralı yazmayan bir okuyucunun kümesi; kartların koşulları bir "dünya"dan, önizlemenin
+// hatırlatıcının, `gorunum-`: panelin şube görünümünün kümeleri. `okuyucu`: kuralı yazmayan bir okuyucunun kümesi; kartların koşulları bir "dünya"dan, önizlemenin
 // verdiği alanlarla kurulur. `kor`: ikinci okuyucunun, kuralı okumadan yazdığı küme ve kuralı okuduktan sonra bulduğu kaçırmalar
 // (`yonlu`). Her küme panelde "Tümü" ve tek şube seçiliyken ayrı ölçülür (`secili`); sorulması gereken söz ikisinde de sorulur.
 
@@ -11,6 +11,7 @@ import { join } from "node:path";
 
 import { adKosulu, firmaCekirdegi } from "@/lib/assistant/ad-gecer";
 import { turuTutuyor } from "@/lib/assistant/ambiguity";
+import { tumuSozu } from "@/lib/assistant/gorunum";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { isletmeGeneliDedi, kartSinifi, type SormaKosullari } from "@/lib/assistant/sorma-sinifi";
 import type { KartDegerleri } from "@/lib/assistant/soz-deger";
@@ -18,7 +19,7 @@ import { ALL_BRANCHES } from "@/lib/branches";
 
 type Kume = { [D in "tr" | "en"]: Record<string, { sor: string[]; hemen: string[] }> };
 type Senaryo = [OpName, SormaKosullari];
-export type KumeAdi = "gelistirme" | "sinama" | "gunluk-gelistirme" | "gunluk-sinama";
+export type KumeAdi = "gelistirme" | "sinama" | "gunluk-gelistirme" | "gunluk-sinama" | "gorunum-gelistirme" | "gorunum-sinama";
 /**
  * Panelde seçili şube. `tumu`: işletme geneli kayıtta "Tümü"; şubesi olan kaydın kendi şubesi (Tümü'de o kart zaten sorulur).
  * `tek`: her kartta tek şube
@@ -47,6 +48,9 @@ const hafta = (tool: OpName, ad: string, x: Partial<SormaKosullari> = {}) => is(
 const madde = (ad: string) => is("kontrol_maddesi_yanitla", [ad]);
 const kisisel = (ad: string, gun: string, saat: string | null, tekrar: "none" | "daily" | "weekly" | "monthly" = "none") =>
   is("hatirlaticim_kaydet", [ad], { kayitSubesi: undefined, degerler: { gun, saat, tekrar } });
+
+/** Panelin şube görünümü: kaydın şubesi yoktur, hedef şubenin adı aranır */
+const gorunum = (ad: string, karisan: string[]) => is("sube_gorunumu", [ad], { kayitSubesi: undefined, karisan });
 
 /** Kartın koşulları: modelin açtığı kart her cümlede aynı, değişen yalnız kişinin sözü */
 export const SENARYOLAR: Readonly<Record<string, Senaryo>> = {
@@ -109,7 +113,14 @@ export const SENARYOLAR: Readonly<Record<string, Senaryo>> = {
   kiraYatir: kisisel("Kirayı yatır", OCAK15, null),
   suGunluk: kisisel("Su", "2027-01-01", "11:00", "daily"),
   beyanname20: kisisel("Vergi beyannamesi", OCAK20, null, "monthly"),
+  marinaGor: gorunum("Marina", ["Tuzla"]),
+  tuzlaGor: gorunum("Tuzla", ["Marina"]),
+  // Adında nokta olan şube: "laffogato neti" ciro rakamı da olabilir
+  netGor: gorunum("laffogato.net", ["Tuzla", "Marina"]),
+  tumuGor: gorunum("Tümü", ["Tuzla", "Marina"]),
 };
+/** Hedef bütün şubelerse önizleme, adı kişinin söylediği gibi arar ("bütün şubeler", "all branches") */
+const sozunAdi = (senaryo: string, k: SormaKosullari, soz: string): SormaKosullari => (senaryo === "tumuGor" ? { ...k, adlar: [tumuSozu(soz)] } : k);
 
 /** Kümeler yazıldıktan sonra sahibin kararıyla bir kez sorulan işler: açık komutları da sorulur, ölçülmez */
 const ARTIK_SORULAN: ReadonlySet<string> = new Set<OpName>(["ay_notu"]);
@@ -140,11 +151,11 @@ export function kumeOlc(ad: KumeAdi, secili: Secili, yalniz?: OpName) {
       for (const soz of sozler.sor) {
         sonuc.sor++;
         // Sorulması gereken söz panelin dili ve seçili şubesi ne olursa olsun sorulur
-        if (HER_DURUM.some((x) => kartSinifi(tool, { ...k, secili: seciliSube(x.secili, k), soz, ingilizce: x.ingilizce }).sinif === "hemen")) sonuc.sormadanYapildi.push(`${senaryo}: ${soz}`);
+        if (HER_DURUM.some((x) => kartSinifi(tool, { ...sozunAdi(senaryo, k, soz), secili: seciliSube(x.secili, k), soz, ingilizce: x.ingilizce }).sinif === "hemen")) sonuc.sormadanYapildi.push(`${senaryo}: ${soz}`);
       }
       for (const soz of ARTIK_SORULAN.has(tool) ? [] : sozler.hemen) {
         sonuc.hemen++;
-        const { sinif, neden } = kartSinifi(tool, { ...k, ...KATALOG, secili: seciliSube(secili, k), soz, ingilizce: dil === "en" });
+        const { sinif, neden } = kartSinifi(tool, { ...sozunAdi(senaryo, k, soz), ...KATALOG, secili: seciliSube(secili, k), soz, ingilizce: dil === "en" });
         if (sinif !== "hemen") sonuc.gereksizSoru.push(`${senaryo}: ${soz} (${neden})`);
       }
     }

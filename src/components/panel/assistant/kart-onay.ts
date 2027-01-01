@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { useDil } from "@/components/dil/dil-saglayici";
+import { BRANCH_LEAVE } from "@/components/ui/leave-guard";
 import { kartMetin } from "@/lib/assistant/kart-metin";
 import { typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
@@ -20,6 +21,7 @@ import {
   type OpOutcome,
 } from "@/lib/assistant/ops";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
+import { BRANCH_PARAM } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { tasiniyorKoduMu, tasiniyorMetin } from "@/lib/tasiniyor-metin";
 import { istekCumlesi, kodlu } from "@/lib/uyari/cumle";
@@ -37,6 +39,9 @@ import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp
  * - Yazabilecek bir çağrının yanıtı gelmezse (bağlantı koptu ya da YANIT_EN_COK_MS doldu) kart "sonucu belirsiz" olur ve çağrı
  *   yinelenmez: kişi "Sonucu denetle"ye basar.
  *   Birinci onay hiçbir şey yazmaz, onun yanıtı gelmezse kart beklemeye döner.
+ * - Şube görünümünü değiştiren kart (ve geri alması) şube seçicisi gibi önce açık formu sorar: kaydedilmemiş değişiklik varsa
+ *   hiçbir şey çağrılmaz, formun kendi penceresi açılır. Görünüm değişmeyecekse sorulmaz; "Kaydetmeden geç" görünümü kartın
+ *   dışından değiştirir, kart onu panelin şubesinden (`sube`) anlar.
  */
 
 /** Doğrulaması ya da geri alması süren kart bu kadar sonra yeniden okunur (doğrulamada sunucu en geç 12 sn'de "doğrulanamadı" der) */
@@ -97,6 +102,27 @@ function okunamadi(state: OpCardState, e: unknown, dil: Dil): OpCardState {
   return { ...state, message: `${m.denetlenemedi} ${neden}` };
 }
 
+/** Görünümü değiştirecek karttan önce açık form sorulur (branch-picker.tsx'teki olay ve adres). `true`: form geçişi durdurdu */
+function formDurdurdu(card: OpCardState["card"], hedef: "once" | "sonra"): boolean {
+  if (!card.gorunum) return false;
+  const q = new URLSearchParams(window.location.search);
+  q.set(BRANCH_PARAM, card.gorunum[hedef]);
+  return !window.dispatchEvent(new CustomEvent(BRANCH_LEAVE, { cancelable: true, detail: `${window.location.pathname}?${q}` }));
+}
+
+/**
+ * Basınca görünüm değişmeyecek: panel zaten hedefte, ya da arada başka görünüme geçildi ve sunucu geri almayı reddedecek
+ * (doğrulaması tutmayan kartı okuduğu görünümden geri alır). Emin olunamayan her durumda form sorulur
+ */
+const gorunumAyni = ({ card: { gorunum }, verify }: OpCardState, is: Is, sube: string | undefined): boolean =>
+  !!gorunum && sube !== undefined && (sube === gorunum[is === "undo" ? "once" : "sonra"] || (is === "undo" && verify !== "mismatch" && sube !== gorunum.sonra));
+
+/** Kartın iletisi: form bırakılıp görünüm değiştiyse artık formu söylemez */
+export function kartIletisi({ card: { gorunum }, status, message }: OpCardState, sube: string | undefined, dil: Dil): string | undefined {
+  if (!gorunum || sube !== gorunum[status === "done" ? "once" : "sonra"]) return message;
+  return message === kartMetin.tr.kart.kaydedilmemis || message === kartMetin.en.kart.kaydedilmemis ? kartMetin(dil).kart.gorunumDegisti : message;
+}
+
 /** Bu sayfada kendiliğinden uygulanmış kartlar: aynı kart ikinci kez gelse de yeniden çağrılmaz */
 const uygulananlar = new Set<string>();
 
@@ -107,6 +133,11 @@ const uygulananlar = new Set<string>();
 export async function kendiligindenUygula(card: OpCardState["card"], onChange: (next: OpCardState) => void, dil: Dil, kanal: OnayIstegi["kanal"] = "ekran"): Promise<OpCardState | null> {
   if (card.sinif !== "hemen" || cardExpired(card) || uygulananlar.has(card.id)) return null;
   uygulananlar.add(card.id);
+  if (formDurdurdu(card, "sonra")) {
+    const bekleyen: OpCardState = { card, status: "pending", message: kartMetin(dil).kart.kaydedilmemis };
+    onChange(bekleyen);
+    return bekleyen;
+  }
   const state: OpCardState = { card, status: "running" };
   onChange(state);
   let next: OpCardState;
@@ -149,7 +180,8 @@ export interface KartOnay {
   denetle: () => Promise<void>;
 }
 
-export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) => void, kanal: OnayIstegi["kanal"] = "ekran"): KartOnay {
+/** `sube`: panelin o anki görünümü; bilinmiyorsa görünüm kartı formu her zaman sorar */
+export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) => void, kanal: OnayIstegi["kanal"] = "ekran", sube?: string): KartOnay {
   const { card, status } = state;
   const dil = useDil();
   const [now, setNow] = useState(() => Date.now());
@@ -235,6 +267,10 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
 
   const cagir = async (is: Is, anahtar?: string, iz: OnayIstegi["kanal"] = kanal) => {
     if (busy) return;
+    if (is !== "cancel" && !gorunumAyni(state, is, sube) && formDurdurdu(card, is === "undo" ? "once" : "sonra")) {
+      onChange({ ...state, message: kartMetin(dil).kart.kaydedilmemis });
+      return;
+    }
     setBusy(is);
     // İki kez sorulan kartta anahtarsız çağrı yalnız birinci onaydır; sınıfı yazmayan eski kart yazabilir sayılır
     const yazar = is === "confirm" && (anahtar !== undefined || card.sinif !== "ikiKez");

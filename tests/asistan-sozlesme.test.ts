@@ -66,8 +66,8 @@ function serverActions(): string[] {
 }
 
 
-/** Önizlemelerin kaynağı: preview.ts ve ailesinin kendi dosyası (nakit planı, ay kaydı, gider; stok ve tutarlılık; günlük işler) */
-const onizleme = () => ["preview.ts", "gider-onizleme.ts", "stok-onizleme.ts", "gunluk-onizleme.ts"].map((f) => read(`src/server/assistant-ops/${f}`)).join("\n");
+/** Önizlemelerin kaynağı: preview.ts ve ailesinin kendi dosyası (nakit planı, ay kaydı, gider; stok ve tutarlılık; günlük işler; şube görünümü ve site satışları) */
+const onizleme = () => ["preview.ts", "gider-onizleme.ts", "stok-onizleme.ts", "gunluk-onizleme.ts", "gorunum-onizleme.ts"].map((f) => read(`src/server/assistant-ops/${f}`)).join("\n");
 
 /** Müdüre açık işlemler (AS1-6, docs/ASISTAN-ISLEMLER.md § 1.19): tek tek seçildi; liste değişirse bu test de değişmeli */
 const MANAGER_OPS: readonly OpName[] = [
