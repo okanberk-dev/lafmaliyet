@@ -941,5 +941,5 @@ test("alt menü: Asistan sekmesi yöneticide ve müdürde, asistan açıkken; a�
   assert.match(nav, /bottomNavActive\(items, pathname, menuOpen, assistant && assistantOpen\)/);
   // Kenar çubuğu yöneticide ve müdürde (AS1-6) geçirir; düzen sunucuda asistanın kapısıyla aynı koşulu verir
   assert.match(code("src/components/panel/sidebar.tsx"), /assistant=\{\(isAdmin \|\| user\.role === "manager"\) && assistant\}/);
-  assert.match(code("src/app/panel/layout.tsx"), /assistant=\{\(user\.role === "admin" \|\| user\.role === "manager"\) && (?:!kapsamli && )?assistantEnabled\(\)\}/);
+  assert.match(code("src/app/panel/layout.tsx"), /assistant=\{\(user\.role === "admin" \|\| user\.role === "manager"\) && assistantEnabled\(\) && \(await kanalAcik\("yazili", user\)\)\}/);
 });

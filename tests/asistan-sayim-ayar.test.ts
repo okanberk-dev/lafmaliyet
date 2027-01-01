@@ -208,7 +208,7 @@ test("kaynak: müdür planda kendi şubesine daralır, kartı tutarsız; onay ve
   const handler = code("src/server/ai/assistant/handler.ts");
   assert.match(handler, /if \(parsed\.data\.photo && me\.role !== "admin"\) return json\(400,/);
   assert.match(handler, /system: setup\.system \?\? SYSTEM_PROMPT,/);
-  // Ekran: müdürde kamera düğmesi ve sesli sekme yok
+  // Ekran: müdürde (ve şubelerle sınırlı yöneticide) kamera düğmesi ve sesli sekme yok
   const widget = code("src/components/panel/assistant/panel-assistant.tsx");
-  assert.match(widget, /\{rol === "manager" \? null : \(\s*<>\s*<button/);
+  assert.match(widget, /\{rol !== "admin" \? null : \(\s*<>\s*<button/);
 });

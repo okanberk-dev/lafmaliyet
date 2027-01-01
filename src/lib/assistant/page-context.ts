@@ -21,6 +21,7 @@ import { z } from "zod";
 import { mobileTitleFor } from "@/components/panel/nav";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
+import { anaParaBiriminde } from "@/lib/ekran-para";
 
 import { sohbetMetin } from "./sohbet-metin";
 
@@ -62,7 +63,7 @@ export function pageFromLocation(pathname: string, search: string, branch?: stri
  */
 export function screenBranch(raw: string | null | undefined, branches: readonly Pick<BranchRow, "id" | "active">[]): BranchScope | null {
   if (!raw) return null;
-  // yönetici-kapsamı: kapali panel asistanı kapsamlı yöneticiye kapalı (K12)
+  // yönetici-kapsamı: sube yalnız ekranın seçimi; "hepsi"yi sunucu kişinin kümesine çevirir (branch-scope.ts)
   if (raw === ALL_BRANCHES) return ALL_BRANCHES;
   return branches.some((b) => b.id === raw && b.active) ? raw : null;
 }
@@ -90,7 +91,7 @@ export function pageContextLine(page: AssistantPage | null | undefined): string 
 }
 
 /** Ekrana özel öneriler: yol öneki → 3–4 soru. Sıra önemsiz; en uzun eşleşen önek kazanır. Soru kişinin dilinde gider */
-const ekranOnerileri = (dil: Dil): { path: string; items: readonly string[] }[] => Object.entries(sohbetMetin(dil).oneriler).map(([path, items]) => ({ path, items }));
+const ekranOnerileri = (dil: Dil, liste: "oneriler" | "sinirliOneriler" = "oneriler"): { path: string; items: readonly string[] }[] => Object.entries(sohbetMetin(dil)[liste]).map(([path, items]) => ({ path, items }));
 export const PAGE_SUGGESTIONS: readonly { path: string; items: readonly string[] }[] = ekranOnerileri("tr");
 
 /** Ekranın eşleşmediği yerde (ya da sayfa bilinmezken) */
@@ -104,14 +105,15 @@ export const MANAGER_SUGGESTIONS: readonly string[] = sohbetMetin.tr.mudurOneril
 
 /**
  * Açık ekranın önerileri: en uzun eşleşen yol (alt sayfa da: /panel/urunler/12 → Ürünler); "/panel" yalnız tam eşleşir.
- * Müdürde her ekranda MANAGER_SUGGESTIONS
+ * Müdürde her ekranda MANAGER_SUGGESTIONS. Şubelerle sınırlı yöneticide kendi listesi (`sinirliOneriler`: konusu ona kapalı
+ * ekranda genel liste); ekran yabancı para birimli şubedeyse (`para`) hep genel liste, ödeme ve stok araçları orada kapalı
  */
-export function suggestionsFor(pathname: string | null | undefined, rol: "admin" | "manager" = "admin", dil: Dil = "tr"): readonly string[] {
+export function suggestionsFor(pathname: string | null | undefined, rol: "admin" | "manager" | "sinirli" = "admin", dil: Dil = "tr", para?: string | null): readonly string[] {
   if (rol === "manager") return sohbetMetin(dil).mudurOnerileri;
-  if (!pathname) return sohbetMetin(dil).genelOneriler;
+  if (!pathname || (rol === "sinirli" && !anaParaBiriminde(para))) return sohbetMetin(dil).genelOneriler;
   const path = pathname.length > 1 ? pathname.replace(/[?#].*$/, "").replace(/\/+$/, "") : pathname;
   let best: (typeof PAGE_SUGGESTIONS)[number] | null = null;
-  for (const s of ekranOnerileri(dil)) {
+  for (const s of ekranOnerileri(dil, rol === "sinirli" ? "sinirliOneriler" : "oneriler")) {
     const hit = s.path === "/panel" ? path === "/panel" : path === s.path || path.startsWith(`${s.path}/`);
     if (hit && (!best || s.path.length > best.path.length)) best = s;
   }

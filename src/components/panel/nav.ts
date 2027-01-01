@@ -931,7 +931,7 @@ export const ASSISTANT_TAB: BottomNavItem = { id: "asistan", label: E.asistan, i
 export function bottomNavFor(role: Role, opts: { assistant?: boolean; features?: readonly BranchFeature[]; tip?: SubeTipi | null; para?: string | null } = {}): BottomNavItem[] {
   const items = magazaninSayimi(role, withSpares(BOTTOM_NAV[role], BOTTOM_SPARES[role], opts.features, opts.tip, opts.para), opts);
   if (role === "manager" && opts.assistant) return [...items.slice(0, 2), ASSISTANT_TAB, ...items.slice(2)].slice(0, BOTTOM_NAV.manager.length);
-  // yönetici-kapsamı: kapali asistan sekmesi sınırlı yöneticide yok (layout)
+  // yönetici-kapsamı: sube asistan sekmesi sınırlı yöneticide yazılı kanalı açıksa (layout › kanalAcik)
   if (role !== "admin" || !opts.assistant) return items;
   const rest = items.filter((i) => i.id !== "genel");
   const out = [...rest.slice(0, 2), ASSISTANT_TAB, ...rest.slice(2)];

@@ -19,6 +19,7 @@ import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { kabukSubeleri, magazadaSubesiz } from "@/lib/perakende/magaza-yetkileri";
 import { canOpenFor, KAPSAM_METINLERI, kapsamliMi, yuzeyAcik } from "@/lib/yonetici-kapsami";
 import type { PanelUser } from "@/components/panel/profile-menu";
+import { kanalAcik } from "@/server/ai/asistan-kanali";
 import { requireUser, type CurrentUser } from "@/server/auth/dal";
 import { companyWideScreens } from "@/lib/branch-view";
 import { branchScope, userBranchView } from "@/server/branch-scope";
@@ -83,10 +84,10 @@ async function SidebarWithUser() {
       kapsam={kapsamli ? { subeKapsami: user.subeKapsami, anaIsletme: user.anaIsletme } : null}
       index={index}
       branch={{ scope: istemciSecimi(branch.scope), branches, locked: branch.locked, companyWide, subesiz, kapsamIpucu: kapsamli ? KAPSAM_METINLERI(dil).TUMU_IPUCU : null }}
-      // Telefonda alt menünün "Asistan" sekmesi: asistanın kapısıyla aynı koşul (yönetici ya da müdür, ASISTAN_KAPALI değil)
-      // Şubelerle sınırlı yöneticiye asistan kapalı (K12)
-      // yönetici-kapsamı: kapali asistan
-      assistant={(user.role === "admin" || user.role === "manager") && !kapsamli && assistantEnabled()}
+      // Telefonda alt menünün "Asistan" sekmesi: asistanın kapısıyla aynı koşul (yönetici ya da müdür, ASISTAN_KAPALI değil,
+      // şubelerle sınırlı yöneticide yazılı kanal açık: kanalAcik)
+      // yönetici-kapsamı: sube asistan sekmesi
+      assistant={(user.role === "admin" || user.role === "manager") && assistantEnabled() && (await kanalAcik("yazili", user))}
     />
   );
 }
