@@ -18,6 +18,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
     isletmeGeneli: "İşletme geneli",
     butunSubeler: "Bütün şubeler (menü ortak)",
     tekBoy: "Tek boy",
+    azOnceErtelendi: "Bu kaydı az önce aynı süreyle ertelediniz; onaylarsanız bir kez daha ertelenir.",
     boy: (kod: string) => `${kod} boy`,
     kisi: (n: number) => `${n} kişi`,
     kisiHucre: (n: number, hucre: number) => `${n} kişi · ${hucre} hücre`,
@@ -162,6 +163,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       oGun: "O gün",
       uyari: "Sabah e-postasında ve nakit planında görünür; ödendi işaretini Ödemeler'den koyarsınız.",
       ayni: "Aynı gün aynı adla açık bir hatırlatıcı zaten var: iki kez eklemediğinizden emin olun.",
+      turCelisir: (tur: string) => `Tür (${tur}) başlıkla uyuşmuyor gibi: nakit planı ve vergi takvimi hatırlatıcıyı türünden de tanır, kontrol edin.`,
       gecmis: "İlk tarih geçmişte: hatırlatıcı hemen gecikmiş görünür.",
       geri: "Sonuç kartındaki Geri al hatırlatıcıyı kapatır (silmez); Ödemeler › Hatırlatıcılar'da kapalılar arasında kalır.",
     },
@@ -293,6 +295,10 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       geri: "Asistan geri almaz (silmek gerekir): Aylık harcamalar › kayıt › Sil (bildirimde Geri al).",
       kategoriYok: "Kategori bu arada pasife alındı ya da silindi.",
       kategoriBulunamadi: (ad: string) => `Gider kategorisi bulunamadı: “${ad}”. Kategoriler Aylık harcamalar › Kategoriler'de.`,
+    },
+    ay: {
+      kapali: (ay: string) => `${ay} kapalı: kayıt kapanmış aya yazılır.`,
+      kapandi: (ay: string) => `${ay} bu arada kapandı; kartı yeniden isteyin.`,
     },
     zayi: {
       zayi: "Zayi",
@@ -440,6 +446,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
     isletmeGeneli: "Whole business",
     butunSubeler: "All branches (shared menu)",
     tekBoy: "One size",
+    azOnceErtelendi: "You postponed this by the same amount a moment ago; approving postpones it once more.",
     boy: (kod) => `Size ${kod}`,
     kisi: (n) => cogul(n, "person", "people"),
     kisiHucre: (n, hucre) => `${cogul(n, "person", "people")} · ${cogul(hucre, "cell", "cells")}`,
@@ -581,6 +588,7 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       oGun: "On the day",
       uyari: "It appears in the morning email and in the cash plan; you mark it as paid in Payments.",
       ayni: "There is already an open reminder with the same name on the same day: make sure you aren’t adding it twice.",
+      turCelisir: (tur) => `The type (${tur}) doesn’t seem to match the name: the cash plan and the tax calendar also go by the type, so check it.`,
       gecmis: "The first date is in the past: the reminder will show as overdue at once.",
       geri: "Undo on the result card closes the reminder (doesn’t delete it); it stays among the closed ones in Payments › Reminders.",
     },
@@ -711,6 +719,10 @@ export const onizlemeMetin = katalog("asistan kart içeriği", {
       geri: "The assistant can’t undo this (it has to be deleted): Monthly spending › entry › Delete (Undo in the notification).",
       kategoriYok: "The category was deactivated or deleted in the meantime.",
       kategoriBulunamadi: (ad) => `Expense category not found: “${ad}”. The categories are in Monthly spending › Categories.`,
+    },
+    ay: {
+      kapali: (ay) => `${ay} is closed: the entry goes into a closed month.`,
+      kapandi: (ay) => `${ay} was closed in the meantime; ask for the card again.`,
     },
     zayi: {
       zayi: "Waste",

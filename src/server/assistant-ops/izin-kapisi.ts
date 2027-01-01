@@ -30,7 +30,9 @@ export function sormadanYapilirMi(tool: unknown, tablo: SormaTablosu = SORMA_SIN
  */
 export function onaySinifi(row: Pick<OpRow, "tool" | "preview">): SormaSinifi {
   const card = ((row.preview ?? {}) as { card?: Partial<OpCard> }).card ?? {};
-  if (row.tool === PLAN_TOOL) return planSinifi(planStepsOf(card).map((st) => st.tool));
-  const sinif = yuksekSinif(tabloSinifi(row.tool), isSormaSinifi(card.sinif) ? card.sinif : "birKez");
+  // Saklı sınıf kart açılırken bilinen koşulu da taşır (kapanmış aya yazan adım); tablodan düşük olamaz
+  const sakli = isSormaSinifi(card.sinif) ? card.sinif : "birKez";
+  if (row.tool === PLAN_TOOL) return yuksekSinif(planSinifi(planStepsOf(card).map((st) => st.tool)), sakli);
+  const sinif = yuksekSinif(tabloSinifi(row.tool), sakli);
   return sinif !== "hemen" || (card.undoable === true && card.oneri !== true && sormadanYapilirMi(row.tool)) ? sinif : "birKez";
 }

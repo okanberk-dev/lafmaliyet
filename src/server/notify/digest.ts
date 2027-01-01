@@ -791,7 +791,9 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   // sığmadı) alanlar kaleme işaretlenir, sonraki gönderim yalnız almayana gider. Fatura ve zam anahtarı gönderim anını taşır: mantıksal adı
   // ("inv", "zam") üzerinden eşlenir. Yabancı para birimli kasanın e-postasının ek kutu anahtarları şube eklidir
   // ("kontrol:<gün>:<şube>"; PN09-eksik): firmaya giden e-postanınkiyle ortak sayılmaz, biri düşerse öbürü kalemi yinelemez
-  const planned = new Map<string, { key: string; subject: string; to: string[]; groups: number; ok: number }>();
+  const planned = new Map<string, { key: string; subject: string; to: string[]; groups: number; ok: number; subeler: Set<string | null> }>();
+  /** Grubun iletisi tek şubenin kaydıysa o şube; işletme geneli ve birden çok şubeli grupta null */
+  const tekSube = (g: { branchIds: readonly string[] }) => (g.branchIds.length === 1 ? g.branchIds[0] : null);
   /** Giden e-postalar: kalemlerinden biri bile kendi satırını almazsa "Son gönderimler"de iletinin satırı olur */
   const gidenler: { anahtar: string; ids: string[]; subject: string; to: readonly string[]; branchId: string | null }[] = [];
   const kesin = await alinanKalemler(db);
@@ -852,8 +854,8 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
           // Fatura ve zamda daha önce kesin alınmış olması, sonradan belirsiz kalan kısmı kapsamaz
           if (!belkiAn || (kesinAn && !(anli && belkiAn > kesinAn))) continue;
           if (anli) aniBilinmeyen.set(id, new Set([...(aniBilinmeyen.get(id) ?? []), ...b.to.map(emailKey)]));
-          const p = planned.get(id) ?? { key: tamKeys.get(id) ?? id, subject: "", to: [], groups: 0, ok: 0 };
-          planned.set(id, { ...p, groups: p.groups + 1 });
+          const p = planned.get(id) ?? { key: tamKeys.get(id) ?? id, subject: "", to: [], groups: 0, ok: 0, subeler: new Set() };
+          planned.set(id, { ...p, groups: p.groups + 1, subeler: new Set([...p.subeler, tekSube(g)]) });
         }
       }
     }
@@ -884,7 +886,7 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
           hesapsiz: hesapsizDili(g.branchIds),
           ileti,
           idempotencyKey: `digest-${today}-${anahtar}`,
-          branchId: g.branchIds.length === 1 ? g.branchIds[0] : null,
+          branchId: tekSube(g),
           // Kalemler gönderimden ÖNCE yazılır: günlük aşağıda, bütün gruplar gidince yazılır; arada veritabanı kapanırsa o günün
           // ikinci çalışması gideni bilsin
           sahiplen: async (konu) => (await belkiYaz(db, today, anahtar, keys.map(([id]) => id), { subject: konu, to }), true),
@@ -892,8 +894,9 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
         ctx.sendDeadlineAt === undefined ? undefined : { deadlineAt: ctx.sendDeadlineAt },
       );
       for (const [id, key] of keys) {
-        const p = planned.get(id) ?? { key, subject, to: [], groups: 0, ok: 0 };
+        const p = planned.get(id) ?? { key, subject, to: [], groups: 0, ok: 0, subeler: new Set<string | null>() };
         p.groups += 1;
+        p.subeler.add(tekSube(g));
         p.subject ||= subject;
         p.to.push(...alanlar);
         planned.set(id, p);
@@ -910,14 +913,14 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
         await db
           .insert(s.notificationLog)
           // Tek şubeye bağlı grubun düşen e-postası o şubenin kaydı (Son gönderimler şube seçiliyken; şube ayrımı)
-          .values({ key: `error:${today}:${Date.now()}${g.branchIds.length ? `:${g.branchIds.join(",")}` : ""}`, subject, recipients: to.filter((e) => !alanlar.includes(e)).join(", "), ok: false, error: failed, branchId: g.branchIds.length === 1 ? g.branchIds[0] : null })
+          .values({ key: `error:${today}:${Date.now()}${g.branchIds.length ? `:${g.branchIds.join(",")}` : ""}`, subject, recipients: to.filter((e) => !alanlar.includes(e)).join(", "), ok: false, error: failed, branchId: tekSube(g) })
           .onConflictDoNothing();
         // Bir dili giden ileti: gidenler kendi satırıyla görünür (kalemi bitirmez)
-        if (alanlar.length) gidenler.push({ anahtar, ids: [], subject, to: alanlar, branchId: g.branchIds.length === 1 ? g.branchIds[0] : null });
+        if (alanlar.length) gidenler.push({ anahtar, ids: [], subject, to: alanlar, branchId: tekSube(g) });
         continue;
       }
       for (const [id] of keys) planned.get(id)!.ok += 1;
-      gidenler.push({ anahtar, ids: keys.map(([id]) => id), subject, to, branchId: g.branchIds.length === 1 ? g.branchIds[0] : null });
+      gidenler.push({ anahtar, ids: keys.map(([id]) => id), subject, to, branchId: tekSube(g) });
       await logActivity(null, trigger === "cron" ? "Sabah e-postası (otomatik)" : "Sabah e-postası", `${subject} → ${to.length} adres${droppedLogSuffix(dropped)}`);
       recipients += to.length;
       for (const f of g.fresh) sentFresh.add(f.key);
@@ -927,8 +930,9 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   // Bir grup kalemi öğrenmediyse anahtar bütün gruplar için bitmiş sayılmaz
   for (const [id, p] of planned) p.groups += ogrenilmeyen.filter((o) => o(id)).length;
   const bitti = (id: string) => planned.get(id)!.ok === planned.get(id)!.groups;
+  // Kalem yalnız tek şubenin alıcılarına gittiyse o şubenin kaydı (Son gönderimler şube seçiliyken; şube ayrımı)
   const logRows = [
-    ...[...planned.values()].filter((p) => p.ok === p.groups).map((p) => ({ key: p.key, subject: p.subject, recipients: [...new Set(p.to)].join(", "), ok: true, branchId: null as string | null })),
+    ...[...planned.values()].filter((p) => p.ok === p.groups).map((p) => ({ key: p.key, subject: p.subject, recipients: [...new Set(p.to)].join(", "), ok: true, branchId: p.subeler.size === 1 ? [...p.subeler][0] : null })),
     // Kalemlerinin hiçbiri bitmemiş e-posta da gitti: "Son gönderimler" onu iletinin kendi satırıyla gösterir (kalemi bitirmez)
     // Anahtarda an var: aynı ileti sonraki çalışmada kalan adrese gidince o da kendi satırıyla görünür
     ...gidenler.filter((g) => !g.ids.some(bitti)).map((g) => ({ key: `ozet:${today}:${g.anahtar}:${Date.now()}`, subject: g.subject, recipients: g.to.join(", "), ok: true, branchId: g.branchId })),

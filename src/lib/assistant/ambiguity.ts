@@ -187,6 +187,24 @@ const PAYMENT = /\bkira((s|y|n|d|m|lar)\w*)?\b|\bmaas|\bsgk|\baidat|\baboneli[kg
 /** Hatırlatıcı aylık ödeme mi: kira ve maaş türü, ödeme türlerinde adında kira, maaş, SGK, aidat ya da abonelik geçen */
 export const paidMonthly = (tur: string, baslik: string, dil: Dil = "tr"): boolean => tur === "kira" || tur === "maas" || (tur !== "diger" && ikisi(dil, PAYMENT, EN.payment).test(fold(baslik)));
 
+/** Başlıkta geçen sözün hatırlatıcı türleri; sözü geçmeyen başlık her ödeme türünde olabilir */
+// dil-sabit: söz tanıma
+const TUR_SOZU: readonly (readonly [RegExp, readonly string[]])[] = [
+  [/\bkira((s|y|n|d|m|lar)\w*)?\b|\brent\b/, ["kira"]],
+  [/\bmaas|\bsalar(?:y|ies)\b|\bwages?\b/, ["maas"]],
+  [/\bucret/, ["maas", "odeme"]],
+  [/\bkdv|\bvergi|\bstopaj|\bmuhtasar|\bbeyanname|\bvat\b|\btax/, ["vergi"]],
+  [/\bsgk|\bbagkur/, ["vergi", "odeme"]],
+  [/\bfatura|\b(?:invoice|bill)s?\b/, ["fatura", "odeme"]],
+];
+
+/** Hatırlatıcının türü başlığıyla çelişmiyor mu: türü kişi söylemez, model yazar ("KDV" maaş olamaz, "Baca temizliği" kira olamaz) */
+export function turuTutuyor(tur: string, baslik: string): boolean {
+  const ad = fold(baslik);
+  const olur = TUR_SOZU.filter(([r]) => r.test(ad)).flatMap(([, t]) => t);
+  return olur.length ? olur.includes(tur) : !["kira", "maas", "vergi"].includes(tur);
+}
+
 /** Ücret değişikliği (AS1-5): maaş, ücret, yevmiye ya da zam söylenmiş */
 export const PAY_CHANGE = /\bmaas|\bucret|\byevmiye|\bzam(?:[imdlt]\w*)?\b/;
 /** Ücret isteğinin sade sözleri (yalnız ücret kartı; hatırlatıcının sözlüğü değişmez): "Ahmet'in net maaşı 40 bin olsun" */

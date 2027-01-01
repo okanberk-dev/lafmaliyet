@@ -6,7 +6,7 @@ import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
-import { kartSinifi, kisininSozu, planSinifi, tabloSinifi } from "@/lib/assistant/sorma-sinifi";
+import { kartSinifi, kisininSozu, planSinifi, tabloSinifi, yuksekSinif } from "@/lib/assistant/sorma-sinifi";
 import { islemeCevir, IslemHatasi, OP_INPUTS, PLAN_KAYDI, PLAN_TOOL, type OpAracAdi, type OpName } from "@/lib/assistant/op-specs";
 import { clashMessage, planCardBody, planClash, planReads, planShortId, readsWarning, stepRecords } from "@/lib/assistant/plan-card";
 import { checkPlan } from "@/lib/assistant/plan-steps";
@@ -249,7 +249,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     ...(reads[i].length ? { warnings: [readsWarning(steps[i].name, reads[i], dil), ...b.card.warnings] } : {}),
     tool: steps[i].name,
   }));
-  const body = { ...planCardBody(stepCards, dil), ...cardDil(dil), sinif: planSinifi(steps.map((st) => st.name)) };
+  const body = { ...planCardBody(stepCards, dil), ...cardDil(dil), sinif: yuksekSinif(planSinifi(steps.map((st) => st.name)), built.some((b) => b.kapaliAy) ? "ikiKez" : "birKez") };
   const expiresAt = new Date(now.getTime() + OP_TTL_MS);
   const common = new Set(built.map((b) => b.branch));
   const { id } = await createStepPlan({
