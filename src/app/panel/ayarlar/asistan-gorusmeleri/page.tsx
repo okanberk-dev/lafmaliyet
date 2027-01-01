@@ -13,11 +13,12 @@ import { Table, TableWrap, TD, TH, THead, TR } from "@/components/ui/table";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { rolMetin } from "@/lib/rol-metin";
-import { gorusme, gorusmeListesi, SAKLAMA_GUN } from "@/server/asistan-ses/kayit";
+import { gorusme, gorusmeListesi, SAKLAMA_GUN, type IsOlcumu } from "@/server/asistan-ses/kayit";
 import { requireAdmin } from "@/server/auth/dal";
 import { getDb } from "@/server/db";
 import { istekDili, sayfaBasligi } from "@/server/dil";
 
+import { usdText } from "../summaries";
 import { gorusmeMetin } from "./gorusme-metin";
 
 export const generateMetadata = (): Promise<Metadata> => sayfaBasligi((dil) => gorusmeMetin(dil).sayfa.baslik);
@@ -30,6 +31,13 @@ const sureMetni = (sn: number | null, dil: Dil): string => (sn === null ? "–" 
 const rolAdi = (rol: string, dil: Dil): string => (rolMetin(dil) as Record<string, string>)[rol] ?? rol;
 const kanalAdi = (kanal: string, dil: Dil): string | undefined => (gorusmeMetin(dil).kanal as Record<string, string>)[kanal];
 
+/** Sesle istenen işlerin ortalama süresi, sayısı ve hatası; iş yoksa "–" */
+function isMetni(g: IsOlcumu, dil: Dil): string {
+  const { num } = ortakBicim(dil);
+  if (!g.islemSayisi) return "–";
+  return gorusmeMetin(dil).isler(num((g.islemMs ?? 0) / g.islemSayisi / 1000, 1), num(g.islemSayisi), g.islemHatasi ? num(g.islemHatasi) : null);
+}
+
 function Durum({ durum, hata, dil }: { durum: string | null; hata: string | null; dil: Dil }) {
   const m = gorusmeMetin(dil);
   if (hata || durum === "failed") return <Badge tone="red">{m.durum.hata}</Badge>;
@@ -39,7 +47,7 @@ function Durum({ durum, hata, dil }: { durum: string | null; hata: string | null
 
 /**
  * Asistan görüşmeleri (docs/ASISTAN-SES.md › Görüşme kaydı): yalnız yönetici. ElevenLabs'in görüşme sonrası webhook'unun
- * yazdığı satırlar (yalnız panelin ajanı): tarih, kişi, kanal, süre, araç sayısı, kredi, durum; bir satır seçilince
+ * yazdığı satırlar (yalnız panelin ajanı): tarih, kişi, kanal, süre, araç sayısı, işlerin süresi, kredi, tutar, durum; bir satır seçilince
  * dökümü (yalnız rol, metin ve araç adı). Saklama 90 gün (günlük iş siler); ses saklanmaz.
  */
 export default function AsistanGorusmeleriPage({ searchParams }: PageProps<"/panel/ayarlar/asistan-gorusmeleri">) {
@@ -126,7 +134,9 @@ async function Icerik({ searchParams }: { searchParams: PageProps<"/panel/ayarla
                   <TH>{m.sutun.kanal}</TH>
                   <TH numeric>{m.sutun.sure}</TH>
                   <TH numeric>{m.sutun.arac}</TH>
+                  <TH numeric>{m.sutun.isSuresi}</TH>
                   <TH numeric>{m.sutun.kredi}</TH>
+                  <TH numeric>{m.sutun.tutar}</TH>
                   <TH>{m.sutun.durum}</TH>
                 </tr>
               </THead>
@@ -142,7 +152,9 @@ async function Icerik({ searchParams }: { searchParams: PageProps<"/panel/ayarla
                     <TD>{g.kanal ? kanalAdi(g.kanal, dil) : "–"}</TD>
                     <TD numeric>{sureMetni(g.sureSn, dil)}</TD>
                     <TD numeric>{num(g.aracSayisi)}</TD>
+                    <TD numeric>{isMetni(g, dil)}</TD>
                     <TD numeric>{g.kredi === null ? "–" : num(Math.round(g.kredi))}</TD>
+                    <TD numeric>{g.usd === null ? "–" : usdText(g.usd, dil)}</TD>
                     <TD>
                       <Durum durum={g.durum} hata={g.hata} dil={dil} />
                     </TD>

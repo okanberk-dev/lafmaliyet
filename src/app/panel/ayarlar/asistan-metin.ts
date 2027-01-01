@@ -6,7 +6,7 @@ import { katalog } from "@/lib/dil/katalog";
 export const asistanKartMetin = katalog("asistan kartı", {
   tr: {
     baslik: "Asistan (sesli ve yazılı)",
-    aciklama: "Panelde sesli ya da yazılı soru sorulan asistan: rakamları okur, hiçbir şey yazmaz. Maaş, ödeme ve tedarikçi ayrıntısını görmez.",
+    aciklama: "Panelde sesli ya da yazılı konuşulan asistan: rakamları okur, istediğiniz işi ekrandaki kartla yapar, riskli işi iki kez sorar. Maaş, ödeme ve tedarikçi ayrıntısını söylemez.",
     ozet: {
       kapali: "Kapalı",
       acik: "Açık",
@@ -24,6 +24,9 @@ export const asistanKartMetin = katalog("asistan kartı", {
       yakinlik: "Aylık uyarı eşiğine yakınlık",
       yaklasiyor: (esik: string) => `Bu ayki asistan maliyeti ${esik} $ eşiğine yaklaşıyor`,
       gecti: (esik: string) => `Bu ayki asistan maliyeti ${esik} $ eşiğini geçti`,
+      ses: (tutar: string, sinir: string) => `Sesin bu ayki harcaması: yaklaşık ${tutar} · aylık sınır ${sinir} $`,
+      sesOkunamadi: "Sesin bu ayki harcaması okunamadı: okunana kadar sesli görüşme açılmaz, yazılı asistan açık kalır.",
+      sesDoldu: (sinir: string) => `Sesli asistan bu ay kapalı: ${sinir} $ sınırı doldu. Yazılı asistan açık.`,
     },
     kirilim: {
       baslik: "Bu ayın ayrıntısı: gün, kişi ve kanal",
@@ -50,7 +53,7 @@ export const asistanKartMetin = katalog("asistan kartı", {
     gorusmeler: "Asistan görüşmeleri",
     form: {
       asistan: { baslik: "Asistan", aciklama: "Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez." },
-      deneme: { baslik: "Deneme modu", aciklama: "Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur." },
+      deneme: { baslik: "Deneme modu", aciklama: "Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz." },
       denemeSubesi: { etiket: "Deneme şubesi", ipucu: "Deneme modunda asistan bu seçilmeden açılmaz.", secilmedi: "Seçilmedi" },
       sinir: { etiket: "Kişi başı günlük görüşme", ipucu: "Sınır dolunca o gün yeni görüşme başlamaz.", hata: "Günlük görüşme sınırı: 1 ile 100 arası bir tam sayı yazın" },
       roller: {
@@ -70,6 +73,12 @@ export const asistanKartMetin = katalog("asistan kartı", {
         hata: "Kredi oranı: sıfırdan büyük bir sayı yazın ya da boş bırakın",
         belirsiz: (neden: string) => `Kredi oranı: ${neden}`,
       },
+      tavan: {
+        etiket: "Sesin aylık harcama sınırı ($)",
+        ipucu: "Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır.",
+        yetki: "Bu sınırı yalnız asıl yönetici değiştirir.",
+        hata: (enAz: number, enCok: number) => `Aylık harcama sınırı: ${enAz} ile ${enCok} arası bir tam sayı yazın`,
+      },
       sure: "Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez).",
       kaydet: "Kaydet",
       kaydediliyor: "Kaydediliyor…",
@@ -81,7 +90,7 @@ export const asistanKartMetin = katalog("asistan kartı", {
   },
   en: {
     baslik: "Assistant (voice and text)",
-    aciklama: "The assistant people ask in the panel, by voice or in writing: it reads the figures and changes nothing. It doesn’t see salary, payment or supplier details.",
+    aciklama: "The assistant people talk to in the panel, by voice or in writing: it reads the figures, does the job you ask for with a card on screen, and asks twice before anything risky. It doesn’t say salary, payment or supplier details.",
     ozet: {
       kapali: "Off",
       acik: "On",
@@ -99,6 +108,9 @@ export const asistanKartMetin = katalog("asistan kartı", {
       yakinlik: "How close this month is to the warning limit",
       yaklasiyor: (esik) => `This month’s assistant cost is getting close to the ${esik} $ limit`,
       gecti: (esik) => `This month’s assistant cost has passed the ${esik} $ limit`,
+      ses: (tutar, sinir) => `Spent on voice this month: estimated ${tutar} · monthly limit ${sinir} $`,
+      sesOkunamadi: "This month’s spending on voice couldn’t be read: until it can, no voice conversation starts; the written assistant stays on.",
+      sesDoldu: (sinir) => `The voice assistant is off for this month: the ${sinir} $ limit has been reached. The written assistant is on.`,
     },
     kirilim: {
       baslik: "This month in detail: day, person and channel",
@@ -124,7 +136,7 @@ export const asistanKartMetin = katalog("asistan kartı", {
     gorusmeler: "Assistant conversations",
     form: {
       asistan: { baslik: "Assistant", aciklama: "The voice and text assistant in the panel. While it is off, it can’t be reached at all and nothing is sent to the voice service." },
-      deneme: { baslik: "Trial mode", aciklama: "While it is on, only an admin can use the assistant, and it reads only the figures of the trial branch you choose." },
+      deneme: { baslik: "Trial mode", aciklama: "While it is on, only an admin can use the assistant, and it reads only the figures of the trial branch you choose. It doesn’t change another branch’s records, and always asks before a job that applies to all branches." },
       denemeSubesi: { etiket: "Trial branch", ipucu: "In trial mode the assistant can’t be used until you choose this.", secilmedi: "Not chosen" },
       sinir: { etiket: "Conversations per person per day", ipucu: "Once the limit is reached, no new conversation starts that day.", hata: "Daily conversation limit: enter a whole number between 1 and 100" },
       roller: {
@@ -143,6 +155,12 @@ export const asistanKartMetin = katalog("asistan kartı", {
         ornek: "e.g. 0.22",
         hata: "Credit rate: enter a number above zero or leave it empty",
         belirsiz: (neden) => `Credit rate: ${neden}`,
+      },
+      tavan: {
+        etiket: "Monthly spending limit for voice ($)",
+        ipucu: "Once it is reached, no voice conversation starts until the end of the month; the written assistant stays on.",
+        yetki: "Only the primary admin can change this limit.",
+        hata: (enAz, enCok) => `Monthly spending limit: enter a whole number between ${enAz} and ${enCok}`,
       },
       sure: "A conversation can last 10 minutes at most (the agent’s setting; it can’t be changed).",
       kaydet: "Save",

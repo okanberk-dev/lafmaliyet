@@ -216,7 +216,22 @@ export async function ayKirilimSatirlari(db: DB, now: Date): Promise<KirilimSati
   return rows.map((r) => ({ gun: r.gun, kisi: r.kisi, kanal: r.kanal, gorusme: Number(r.n ?? 0), kredi: Number(r.kredi ?? 0), usd: Number(r.usd ?? 0), usdsuz: Number(r.usdsuz ?? 0) }));
 }
 
-export type GorusmeSatiri = Omit<typeof s.asistanGorusmeleri.$inferSelect, "dokum">;
+/** Görüşmede sesle istenen işlerin ölçümü (oturum satırından): sözün bitişinden panelin sonucuna; eski görüşmede null */
+export interface IsOlcumu {
+  islemSayisi: number | null;
+  islemMs: number | null;
+  islemEnUzunMs: number | null;
+  islemHatasi: number | null;
+}
+
+const IS_OLCUMU = {
+  islemSayisi: s.asistanOturumlari.islemSayisi,
+  islemMs: s.asistanOturumlari.islemMs,
+  islemEnUzunMs: s.asistanOturumlari.islemEnUzunMs,
+  islemHatasi: s.asistanOturumlari.islemHatasi,
+};
+
+export type GorusmeSatiri = Omit<typeof s.asistanGorusmeleri.$inferSelect, "dokum"> & IsOlcumu;
 
 /** Görüşmeler sayfasının listesi (en yeni önce; döküm yok) */
 export async function gorusmeListesi(db: DB, limit = 100, offset = 0): Promise<GorusmeSatiri[]> {
@@ -240,8 +255,10 @@ export async function gorusmeListesi(db: DB, limit = 100, offset = 0): Promise<G
       durum: g.durum,
       hata: g.hata,
       createdAt: g.createdAt,
+      ...IS_OLCUMU,
     })
     .from(g)
+    .leftJoin(s.asistanOturumlari, eq(s.asistanOturumlari.id, g.oturumId))
     .orderBy(desc(g.createdAt), desc(g.id))
     .limit(limit)
     .offset(offset);

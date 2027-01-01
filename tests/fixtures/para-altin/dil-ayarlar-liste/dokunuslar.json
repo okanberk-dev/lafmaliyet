@@ -14,7 +14,8 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
-      "isletmeAdi": ""
+      "isletmeAdi": "",
+      "aylikTavanUsd": 100
      }
     ]
    }
@@ -27,8 +28,8 @@
    }
   ],
   "html": {
-   "ozet": "4dde51e491db47ed6d76803c57b47c2d4994e61d7a582d0c53dfc677a764d3bf",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "3715d70d0611d092c7e829827cfacffa939a699e8b49cdaff069bfd92f6e18bc",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -48,7 +49,8 @@
       "gunlukSinir": 25,
       "mikrofon": true,
       "binKrediUsd": 1250.5,
-      "isletmeAdi": "Example Ltd"
+      "isletmeAdi": "Example Ltd",
+      "aylikTavanUsd": 100
      }
     ]
    }
@@ -61,8 +63,8 @@
    }
   ],
   "html": {
-   "ozet": "ea635a74648407a89863bbd7cf05c21e8b5a2646e021eddb33e87408b6b2eaa9",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "be27ba7efbfe5cb7c16b18ebb93c72a689b6b4e9d218e4bc5f1863d6bc5001f2",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -81,7 +83,8 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
-      "isletmeAdi": ""
+      "isletmeAdi": "",
+      "aylikTavanUsd": 100
      }
     ]
    }
@@ -93,8 +96,8 @@
    }
   ],
   "html": {
-   "ozet": "9842187d05211497f17afc1c8b9f355d84a2ed0caf37ba6a6d7738cd0e26687d",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "36b3d3ec61841f06fd3a0bb2357d29c988d5ee9831326e9629b249c4ab3fb9c7",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -102,8 +105,8 @@
   "gonderilen": [],
   "bildirimler": [],
   "html": {
-   "ozet": "08b01b741b84d0d7e5d8f222304e80284809442ad7cd1ddae68d864c1d93bd7a",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "08e9269e1c1ffa556e44083d070c51dd269536bd059c7c1986af8e8d6dc254db",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -111,8 +114,8 @@
   "gonderilen": [],
   "bildirimler": [],
   "html": {
-   "ozet": "338c791b3ac4b3f627c02b2821373fcf572e91208470d4f9a49555ecbc89c15a",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "3bccfc45847e7a0b17a6d9148e157e388923718e371f0e715e6c8f3d3f72466c",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -131,7 +134,8 @@
       "gunlukSinir": 40,
       "mikrofon": false,
       "binKrediUsd": 1250.5,
-      "isletmeAdi": "Example"
+      "isletmeAdi": "Example",
+      "aylikTavanUsd": 100
      }
     ]
    }
@@ -144,8 +148,8 @@
    }
   ],
   "html": {
-   "ozet": "90e983ad894d4188bd87093616b7a8241a1a28194d2491788d6f9ce943277403",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "7c0946351dc235145ce9604295ab57333513a356afb4d946d9f18918caa796d1",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -165,7 +169,8 @@
       "gunlukSinir": 25,
       "mikrofon": true,
       "binKrediUsd": 1250.5,
-      "isletmeAdi": "Example Ltd"
+      "isletmeAdi": "Example Ltd",
+      "aylikTavanUsd": 100
      }
     ]
    }
@@ -178,8 +183,8 @@
    }
   ],
   "html": {
-   "ozet": "7486884914fed491465be3b7695837ceb1c864b4c509ec704eeb5a750e64f4fd",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "f99e76c63f417e20c6f2bd5f51521bdb57947db0b18db4d9e9f5f8eed17fdbe5",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -198,7 +203,8 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": 0.2215,
-      "isletmeAdi": ""
+      "isletmeAdi": "",
+      "aylikTavanUsd": 100
      }
     ]
    }
@@ -211,8 +217,8 @@
    }
   ],
   "html": {
-   "ozet": "ead0d18622415fcf3c1f8c3826188ba1ecf55ac08543d2a5e17f458719b93332",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "7d070f450e26ae62512730f851fb8eefee99a441c4f67be06f301fe46ca6dfd0",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -231,7 +237,8 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
-      "isletmeAdi": ""
+      "isletmeAdi": "",
+      "aylikTavanUsd": 100
      }
     ]
    }
@@ -244,8 +251,8 @@
    }
   ],
   "html": {
-   "ozet": "4ea2581e74dd1f304b0da505185dff92fe8a274f388e46c06e9551b3b0fff6d2",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "6760aebe1c59f6c0b9517213da718a3178a4c32f62641db46afb69d3daa4a9bf",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -258,8 +265,8 @@
    }
   ],
   "html": {
-   "ozet": "d0e926321afdf6b15ae34b27bb4a871ff17a36f630bb48fba61d0dbe5adb4bd1",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "bf2d3dcd8a992c9731ea4b89ed1813789a34f993b5b8084e4a815f6adc79561e",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -272,8 +279,8 @@
    }
   ],
   "html": {
-   "ozet": "d168da7577547ac2d3bfa9030f25d2f4a5971594722a244994cf13f447feafcc",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "ecf03734a925b5b1237d09eaf36ceca92fe308d7b54e69a61f7d0a8b1ca336b3",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -286,8 +293,8 @@
    }
   ],
   "html": {
-   "ozet": "1b16a0416375d57402eeb0430ad1d4358eccc3302ba64f4f925ce67da23a574a",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "0192e744044581aa39ca94ca203a3266c2f8ee27b5c38ea0db67c1fc024111ae",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -300,8 +307,8 @@
    }
   ],
   "html": {
-   "ozet": "8fbf17d5d56213443c8b88a874be4c7dfcdc338673a12198e94a13c4d028bea3",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "9cd6d8e838eb84b3be97965894f6a4dba4fa0ab04c8f7fd01c50a64522d0cabb",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Deneme modunda asistan bu seçilmeden açılmaz. Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Deneme modu açıkken bu seçim uygulanmaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },
@@ -314,8 +321,8 @@
    }
   ],
   "html": {
-   "ozet": "9d668f7314df861abb2625d1b677aeebb4b19e57dc82cba5042ab5201eb9bac6",
-   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
+   "ozet": "f82d2b92bb633e50e6c61aa24f9bbe5819079120eea567a640c8cc2b0d142cd4",
+   "metin": "Asistan Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez. Deneme modu Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz. Deneme şubesi Seçilmedi North Kadıköy Şubesi Closed one Kişi başı günlük görüşme Sınır dolunca o gün yeni görüşme başlamaz. Deneme kapalıyken kullanabilecek roller Yönetici Müdür (yalnız kendi şubesi) Personel asistanı hiçbir koşulda kullanamaz. Mikrofon Kapalıyken yalnız yazılı sohbet. Açıkken kişi sesli de konuşabilir (ses kaydı saklanmaz). İşletmenin adı (asistan söyler) Boşsa asistan &quot;işletmeniz&quot; der. 1.000 kredinin USD karşılığı Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan). Sesin aylık harcama sınırı ($) Dolunca sesli görüşme ay sonuna kadar açılmaz; yazılı asistan açık kalır. Görüşme başına en çok süre 10 dakika (ajanın ayarı; değiştirilemez). Kaydet"
   },
   "pencere": null
  },

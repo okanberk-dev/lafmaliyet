@@ -16,7 +16,7 @@ import { OP_META } from "../src/lib/assistant/op-contract";
 import { OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import { ALL_BRANCHES } from "../src/lib/branches";
-import { islemOlc, oturumKaydet, sesAyToplami, sesGorusmesi } from "../src/server/asistan-ses/kayit";
+import { gorusmeListesi, islemOlc, oturumKaydet, sesAyToplami, sesGorusmesi } from "../src/server/asistan-ses/kayit";
 import * as s from "../src/server/db/schema";
 import { kartTezgahi } from "./helpers/kart-db";
 
@@ -126,5 +126,9 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
     await Promise.all([islemOlc(db(), o.id, 1200, false), islemOlc(db(), o.id, 3400, true), islemOlc(db(), o.id, 800, false)]);
     const [r] = await db().select().from(s.asistanOturumlari).where(eq(s.asistanOturumlari.id, o.id));
     assert.deepEqual([r.islemSayisi, r.islemMs, r.islemEnUzunMs, r.islemHatasi], [3, 5400, 3400, 1]);
+    // Görüşmeler ekranı ölçümü oturumdan okur; oturumu silinmiş eski görüşme de listede kalır
+    await db().insert(s.asistanGorusmeleri).values([{ conversationId: "olcum-1", oturumId: o.id, kanal: "sesli", createdAt: now }, { conversationId: "olcum-2", kanal: "sesli", createdAt: now }]);
+    const liste = (await gorusmeListesi(db(), 10)).filter((l) => l.conversationId.startsWith("olcum-"));
+    assert.deepEqual(liste.map((l) => [l.conversationId, l.islemSayisi, l.islemMs, l.islemHatasi]), [["olcum-2", null, null, null], ["olcum-1", 3, 5400, 1]]);
   });
 });

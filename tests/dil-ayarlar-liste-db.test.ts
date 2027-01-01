@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, describe, test } from "node:test";
 
-import { eq, sql } from "drizzle-orm";
+import { eq, notInArray, sql } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import type { Dil } from "../src/lib/dil";
@@ -176,7 +176,21 @@ describe("Ayarlar'ın liste, asistan ve site sınaması eylemleri kaydedenin dil
     await red("asistan: şube yazımı", () => A.updateAsistanSes({ ...ayar, denemeSubesi: "?" }));
     await red("asistan: şube yok", () => A.updateAsistanSes({ ...ayar, denemeSubesi: "yok" }));
     await red("asistan: şube seçilmedi", () => A.updateAsistanSes({ ...ayar, deneme: true }));
-    const saklanan = await ok("asistan: aç", () => A.updateAsistanSes(ayar));
+    await red("asistan: aylık sınır aralığı", () => A.updateAsistanSes({ ...ayar, aylikTavanUsd: 0 }));
+    await red("asistan: aylık sınırı asıl yönetici değiştirir", () => A.updateAsistanSes({ ...ayar, aylikTavanUsd: 250 }));
+    // Değişmeyen sınır öteki yöneticiyi durdurmaz; asıl yönetici değiştirir, öteki yöneticinin kaydı o sınırı korur
+    const asil = process.env.LADMIN_ANA_ADMIN;
+    const oncekiKayitlar = (await o.db.select({ id: s.activityLog.id }).from(s.activityLog)).map((r) => r.id);
+    process.env.LADMIN_ANA_ADMIN = "alex@ornek.com";
+    try {
+      assert.equal(((await A.updateAsistanSes({ ...ayar, aylikTavanUsd: 250 })) as { data: { aylikTavanUsd: number } }).data.aylikTavanUsd, 250);
+    } finally {
+      process.env.LADMIN_ANA_ADMIN = asil;
+    }
+    assert.equal(((await A.updateAsistanSes(ayar)) as { data: { aylikTavanUsd: number } }).data.aylikTavanUsd, 250);
+    await o.db.delete(s.activityLog).where(notInArray(s.activityLog.id, [0, ...oncekiKayitlar]));
+    await o.db.delete(s.integrationState).where(eq(s.integrationState.key, "asistan.settings"));
+    const saklanan = await ok("asistan: aç", () => A.updateAsistanSes({ ...ayar, aylikTavanUsd: 100 }));
     await ok("asistan: deneme", () => A.updateAsistanSes({ ...ayar, deneme: true, denemeSubesi: "tuzla", mikrofon: false }));
 
     // ---- laffogato.net bağlantıları
