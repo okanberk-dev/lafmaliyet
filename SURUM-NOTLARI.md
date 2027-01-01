@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.213.0 (1 Ocak 2027)
+
+- Asistan artık kritik stok eşiğini, faturanın şubesini, "Alım yok (0)" işaretini ve Tutarlılık bulgularını onay kartıyla hazırlar.
+- Asistan bugünün kontrol maddesini yanıtlar, kontrol listelerini düzenler, karaoke sayacını yönetir ve kendi hatırlatıcınızı kurar; kontrol maddesini yanıtlama, karaoke ve kişisel hatırlatıcı müdüre de açıktır.
+- Karaokede yanlışlıkla bitirilen oturum, bittikten sonra odada yeni bir oturum başlamadıysa geri açılır; o sırada yan yana süren başka oturum buna engel olmaz.
+- Karaoke sayacını başlatma, silme, bitirme ve yeniden açma satırları işlem geçmişine misafirin adı olmadan, oturumun numarasıyla yazılır.
+- Şubenin indirilen kayıtlarına kişisel hatırlatıcılar girmez.
+
 ## 0.212.0 (1 Ocak 2027)
 
 - Asistan artık nakit planının bakiyesini, Gelir-gider'in elle yazılan tutarlarını, yemek kartı ve platform hakedişlerini ve ay notunu onay kartıyla yazar; kapanmış aya tutar ve not yazmaz.
