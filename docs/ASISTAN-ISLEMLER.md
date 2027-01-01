@@ -1087,6 +1087,10 @@ kartını açar (yazım kartın Onayla'sında), "Kapat" yalnız kişinin öneri 
 "Hepsini sil"i, onay penceresiyle; kişi yalnız kendi kayıtlarını siler. Asistan çağıramaz, yerini söyler; `islem_rehberi`'nde girdi
 yok (aracın kendi açıklaması yolu verir).
 
+**Sesli asistanın kurulum düğmesi (tablonun dışında; [ASISTAN-SES.md](ASISTAN-SES.md) › Kurulum):** asistanKurulumunuOnizle,
+asistanKurulumunuUygula. Ayarlar › Asistan'daki "Sesli asistanı güncelle"nin önizlemesi ve onayı; yalnız asıl yönetici. Ajanın kendi
+talimatını, araçlarını ve modellerini yazar: asistan kendini kuramaz ve değiştiremez; `islem_rehberi`'nde girdi yok.
+
 **Mağaza stok belgesi (KP-46a; tablonun dışında):** stokBelgesiAc, stokOkutmalariGonder, stokAdetDuzelt, stokSayiminiBitir, stokBelgesiniTamamla, stokSaymayaDevam, stokSayiminiOnayla, stokSayimBelgesiniYanitla (sayımdan sonra tamamlanan belgenin sorusu), stokSayiminiAcilisaCevir, stokSayiminiAcilisIsaretle, stokIptalOzeti (iptal penceresinin okutma sayıları), stokBelgesiniIptalEt, stokBelgesiniGeriCek, stokBelgeleriniListele, stokBelgesiniGetir; mağazanın Sayım aç ekranının magazaSayimiAc'i (KP-48a); Bitir penceresinin okutan cihazlar listesi stokSayimCihazlari (KP-48b); mal kabul ve stok çıkışının Tamamla penceresi stokTamamlamaOnizlemesi ve aynı belge numarası uyarısı stokAyniBelgeNo (KP-49); açılış sayımının dosyadan yüklenmesi magazaSayimDosyasiOnizle, magazaSayimDosyasiYukle, magazaSayimDosyalari, magazaSayimDosyasiniGeriAl (KP-48c); mal kabule dosyadan ekleme magazaMalKabulDosyasiOnizle, magazaMalKabulDosyasiYukle, magazaMalKabulDosyalari, magazaMalKabulDosyasiniGeriAl. Sayım, mal kabul ve çıkış rafta barkod okutularak yapılır, onay kasanın farkına
 bakar; asistan okutmaz, onaylamaz, kör sayımı bozacak beklenen miktarı okumaz. Asistan kafeye kurulu: mağaza belgesi onun
 bilgi tabanına ve araçlarına girmez. Bu yüzden `islem_rehberi`'nde `haric` girdisi de yok (girdi kafenin "sayım" sorusunun
