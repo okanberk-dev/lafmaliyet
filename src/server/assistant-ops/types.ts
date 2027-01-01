@@ -4,6 +4,7 @@ import type { BranchRow, BranchScope } from "@/lib/branches";
 import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
+import type { KartDegerleri } from "@/lib/assistant/soz-deger";
 import type { Dil } from "@/lib/dil";
 
 /*
@@ -61,13 +62,20 @@ export interface Plan<A, B> {
   touches?: string[];
   reads?: string[];
   /**
-   * Yalnız `hemen` türden işte okunur (sorma-sinifi.ts › kartSinifi; saklanmaz). `adlar`: kişinin sözünde geçmesi gereken adlar,
-   * hepsi (yoksa kartın `subject`'i); `karisan`: aynı türden öteki kayıtların adları; `belirsiz`: ad birden çok kayıtta; `durum`: kaydın şimdiki hâli yeniden
-   * sormayı gerektiriyor (ürünü başkası kapatmış, sayım grubu değişiyor)
+   * Yalnız `hemen` türden işte okunur (sorma-sinifi.ts › kartSinifi; saklanmaz). `kayitSubesi`: kaydın şubesi, işletme geneliyse
+   * null, bütün şubelerin ortak menüsüyse ALL_BRANCHES; verilmezse kart sorar. `adlar`: kişinin sözünde geçmesi gereken adlar,
+   * hepsi (yoksa kartın `subject`'i); `karisan`: aynı türden öteki kayıtların adları; `sozluk`: adın yanında geçince başka kaydı
+   * gösteren öteki adlar; `belirsiz`: ad birden çok kayıtta; `secenek`: kaydın seçenekli sorudaki metni; `degerler`: kartın
+   * yazacağı, kişinin söylemiş olması gereken gün, tutar, süre ve metin; `durum`: kaydın şimdiki hâli yeniden sormayı
+   * gerektiriyor (ürünü başkası kapatmış, sayım grubu ya da dolu not değişiyor)
    */
+  kayitSubesi?: BranchScope | null;
   adlar?: string[];
   karisan?: string[];
+  sozluk?: string[];
   belirsiz?: boolean;
+  secenek?: string[];
+  degerler?: KartDegerleri;
   durum?: boolean;
 }
 

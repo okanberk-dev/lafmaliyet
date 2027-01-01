@@ -30,7 +30,7 @@ export const DIS_METIN: { readonly [N in AracAnahtari]: boolean } = {
   gun_sonu: true,
   gunluk_satislar: true,
   asilpos_durumu: true,
-  menu_durumu: true,
+  menu_durumu: false, // yöneticinin menüsü: ürün adı, satışta mı, fiyat
   vardiya: false, // yöneticinin yazdığı ad ve saatler; not yok
   bugun_ozeti: true,
   bekleyen_isler: true,

@@ -215,7 +215,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
       let outcome: AssistantOutcome | null = null;
       // İşlem araçlarının bağlamı: soran (yönetici ya da müdür), kartı ve seçenekli soruyu akışa koyan işlevler, bu yanıtın kart sayacı
       // (yanıtta en çok bir kart), konuşma (netleştirme kullanıcının sözüne bakar; hiçbir yere yazılmaz)
-      const { history, message, gecmisTemiz } = parsed.data;
+      const { history, message, gecmisTemiz, takip } = parsed.data;
       // Dış metin (dis-metin.ts): fiş, işareti olmayan geçmiş ve yapıştırılmış olabilecek uzun ileti baştan sayılır
       const disMetin = {
         okundu: attachment !== "" || (history.length > 0 && !gecmisTemiz) || ![message, ...history.filter((t) => t.role === "user").map((t) => t.text)].every(kisaSoz),
@@ -228,6 +228,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
         emitQuestion: (question) => send({ type: "question", question }),
         cards: { count: 0 },
         turns: [...history, { role: "user", text: message }],
+        ...(takip ? { takip } : {}),
         disMetin,
       };
       try {

@@ -93,7 +93,8 @@ export async function bagsizAlimlar(cardId: number): Promise<(CardDebt & { kalan
 /** Ne alındığı, kartta: yazılmamışsa "Alım" */
 export const alimAdi = (d: { description: string | null }, dil: Dil, uzunluk = 60) => (d.description?.trim() ? cleanName(d.description, uzunluk) : cariKartMetin(dil).alim.adsiz);
 
-const alimSecenegi = (d: Pick<CardDebt, "description" | "date" | "amount">, dil: Dil) => {
+/** Alımın seçenekli sorudaki metni: ne alındığı, günü, tutarı */
+export const alimSecenegi = (d: Pick<CardDebt, "description" | "date" | "amount">, dil: Dil) => {
   const f = bicim(dil);
   return `${alimAdi(d, dil, 40)} · ${f.tarih(d.date)} · ${f.tl(d.amount, 2)}`;
 };

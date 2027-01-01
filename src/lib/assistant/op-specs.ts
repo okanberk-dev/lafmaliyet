@@ -106,6 +106,7 @@ const zArti = zMoney("Tutar").positive("Tutar sıfırdan büyük olmalı");
 /** Kanalın ekstre satışı; üst sınır eylemin (commission.ts zTL) */
 const zEkstre = zMoney("Satış").min(0, "Satış eksi olamaz").max(10_000_000, "Satış çok büyük");
 const zAciklama = zKisa(1000);
+const zYerine = z.boolean().optional().describe("Yalnız kullanıcı eski notun yerine yazılmasını isterse true; yoksa not sonuna eklenir");
 const zKayit = zName("Kayıt adı").describe("Var olan kaydın adı; yeni kayıtta verme");
 const zGiderSubesi = zKisa(40).describe("Şube adı ya da 'işletme geneli'");
 /** Gelir-gider'in elle yazılan satırları (constants.ts › MANUAL_PNL_ROWS, "manual:" öneki olmadan) */
@@ -485,7 +486,7 @@ export const OP_INPUTS = {
     .object({ kanal: z.enum(CHANNEL_KEYS), ay: zMonth, tutar: zArti.max(10_000_000, "Tutar çok büyük").optional(), gun: zDay.optional(), satis: zEkstre.optional(), aciklama: zKisa(200).optional(), not: zNote })
     .strict(),
   gelir_gider_hucresi: z.object({ ay: zMonth, satir: zSatir, tutar: zMoney("Tutar").min(0, "Eksi tutar kartla yazılmaz; Gelir-gider'den yazılır"), aciklama: zKisa(500).optional(), not: zNote }).strict(),
-  ay_notu: z.object({ ay: zMonth, aciklama: zAciklama, sube: zSube, not: zNote }).strict(),
+  ay_notu: z.object({ ay: zMonth, aciklama: zAciklama, yerine: zYerine, sube: zSube, not: zNote }).strict(),
   sabit_gider_kaydet: z
     .object({
       kayit: zKayit.optional(),
@@ -745,7 +746,7 @@ export const OP_SPECS: readonly OpSpec[] = [
   { name: "nakit_tahmin_kalemi", label: "Nakit planı kartı", title: "Tahmin kalemini nakit planına kat ya da çıkar", description: "Nakit planının tahminlerinden birini açar ya da kapatır." },
   { name: "hakedis_ay_kaydi", label: "Hakediş kartı", title: "Kanalın aylık hakedişini kaydet", description: "Yemek kartının ya da platformun o ayki hakedişini, ekstre satışını ya da notunu yazar." },
   { name: "gelir_gider_hucresi", label: "Gelir-gider kartı", title: "Gelir-gider'e elle tutar yaz", description: "Gelir-gider'in elle yazılan bir satırına o ayın tutarını yazar." },
-  { name: "ay_notu", label: "Ay notu kartı", title: "Ayın notunu yaz", description: "Şubenin o ayki notunu yazar; eski notun yerine geçer." },
+  { name: "ay_notu", label: "Ay notu kartı", title: "Ayın notunu yaz", description: "Şubenin o ayki notunu yazar; not doluysa sonuna ekler." },
   { name: "sabit_gider_kaydet", label: "Sabit gider kartı", title: "Sabit gider ekle ya da değiştir", description: "Yeni sabit gider açar ya da var olanın tutarını ve bilgilerini bir aydan itibaren değiştirir." },
   { name: "sabit_gider_bitir", label: "Sabit gider kartı", title: "Sabit giderin bitiş ayını yaz", description: "Sabit giderin sayılacağı son ayı yazar ya da bitişini kaldırır." },
   { name: "yatirim_kaydi", label: "Yatırım kartı", title: "Tek seferlik yatırımı kaydet", description: "Yeni yatırım yazar ya da var olanı düzeltir." },
@@ -928,6 +929,7 @@ export const OP_GRUPLARI = {
         gun: zDay.optional().describe("Hakedişin geldiği gün"),
         satis: zEkstre.optional().describe("Kanalın ekstresindeki satış"),
         aciklama: zAciklama.optional(),
+        yerine: zYerine,
         sube: zSube.describe("Yalnız not; verilmezse seçili şube"),
         not: zNote,
       })

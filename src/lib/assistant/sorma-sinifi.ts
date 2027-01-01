@@ -3,16 +3,22 @@
  * `sormadanYapilirMi` ve `onaySinifi` (src/server/assistant-ops/izin-kapisi.ts) verir. Yeni işlem satırsız eklenemez: derleme
  * düşer. Karttaki koşullar (kartSinifi) sınıfı yalnız yükseltir, hiçbir zaman düşürmez.
  *
- * Kural: `hemen` işte onay kişinin sözüdür, `birKez` işte bir, `ikiKez` işte iki dokunuşudur; model hiçbirini veremez.
+ * Kural: `hemen` işte onay kişinin sözüdür, `birKez` işte bir, `ikiKez` işte iki dokunuşudur; model hiçbirini veremez. İki kez
+ * sorulanlar para, fiyat, stok miktarı, personel ve toplu iştir; para yazmayan ve kartla geri alınmayan iş bir kez sorulur.
  */
 
+import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 
-import { adGeciyor } from "./ad-gecer";
+import { adGeciyor, dahaUzunAd, kisaSoz, kucuk, sade, sozcukleriGeciyor, sozcuklere } from "./ad-gecer";
 import { kartMetin } from "./kart-metin";
 import { moneyLines, OP_META, signedPara } from "./op-contract";
 import { isOpName, type OpName } from "./op-specs";
 import { confirmAmountsOf, kartDili, planStepsOf, type OpCard } from "./ops";
+import type { AssistantTurn } from "./protocol";
+import { QUESTION_MARK } from "./question";
+import { degerleriSoyledi, type DegerBaglami, type KartDegerleri } from "./soz-deger";
+import { adsizSoz, ayniMetin, baskasiniGosterir, istekDegil, sozuCoz } from "./soz-istek";
 
 /**
  * - `hemen`: kart gelir gelmez uygulanır, sonuç kartında Geri al durur
@@ -30,7 +36,7 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   urun_satisa_ac: "hemen", // Geri al kapatır; başkasının kapattığını açmak tek dokunuş ister (durum)
   urun_kapali_tut: "ikiKez", // bütün şubelerde personelin açmasını da kapatır
   urun_fiyati_degistir: "ikiKez", // fiyat, ortak menü
-  urun_ac: "ikiKez", // yeni kayıt, kartla geri alınmaz, ortak menü
+  urun_ac: "birKez", // yeni kayıt, para yazmaz; kartla geri alınmaz, ortak menü
   zam_uyarisini_kapat: "birKez", // yalnız uyarı, ama kapanınca maliyet artışı görünmez olur
   recete_degisikligi_oner: "hemen", // reçete değişmez: öneri Onaylar'a düşer, orada ayrıca onaylanır
 
@@ -38,8 +44,8 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   hatirlatici_ekle: "hemen", // yalnız hatırlatma; Geri al kapatır
   hatirlatici_ertele: "hemen", // Geri al eski gününe döner
   sabit_giderden_hatirlatici: "hemen", // yalnız hatırlatma; gider değişmez
-  hatirlatici_duzenle: "ikiKez", // tutarı ve tekrarı değiştirebilir
-  hatirlatici_kapat: "ikiKez", // ödemenin hatırlatması kaybolur
+  hatirlatici_duzenle: "birKez", // yalnız hatırlatma; tutarı ve tekrarı değiştirebilir
+  hatirlatici_kapat: "birKez", // ödeme değişmez ama hatırlatması kaybolur
   hatirlatici_odendi: "ikiKez", // ödeme kaydı
 
   // Fatura ve tedarikçi
@@ -47,7 +53,7 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   fatura_vadesi_ayarla: "hemen", // yalnız gün; yazılı vadesi yoksa geri alınamaz, tek dokunuş ister
   faturasiz_alim_ertele: "hemen", // yalnız gün
   faturasiz_alim_vadesi: "hemen", // yalnız gün
-  faturasiz_alim_bekle: "ikiKez", // uyarıyı 45 gün susturur, erken geri alması yok
+  faturasiz_alim_bekle: "birKez", // para yazmaz; uyarıyı 45 gün susturur, erken geri alması yok
   fatura_kontrol_edildi: "birKez", // inceleme işareti: bakıldığını kişi söyler
   aday_fatura_ayri_alim: "birKez", // yanlışsa aynı alım iki kez sayılır
   fatura_kategorisi: "ikiKez", // Gelir-gider satırları değişir, tedarikçinin sonraki faturalarını da etkiler
@@ -63,7 +69,7 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   kasadan_alim_listeden_cikar: "ikiKez", // o alım gidere yazılmadan listeden çıkar
   kasadan_cikan_ekle: "ikiKez", // para hareketi, yalnız ekrandan geri alınır
   harcama_ekle: "ikiKez", // gider yazar, yalnız ekrandan geri alınır
-  kasa_epostasini_yeniden_gonder: "ikiKez", // giden e-posta geri alınmaz
+  kasa_epostasini_yeniden_gonder: "birKez", // para yazmaz; giden e-posta geri alınmaz
   sabit_gider_kaydet: "ikiKez", // her ayın gideri
   sabit_gider_bitir: "ikiKez", // her ayın gideri
   yatirim_kaydi: "ikiKez", // para kaydı
@@ -71,21 +77,21 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   hakedis_ay_kaydi: "ikiKez", // gelen para kaydı
   nakit_bakiye: "ikiKez", // nakit planının başladığı para
   nakit_tahmin_kalemi: "hemen", // yalnız tahmin; Geri al eski hâline döner
-  ay_notu: "hemen", // yalnız not; ayın ilk notu geri alınamaz, tek dokunuş ister
+  ay_notu: "hemen", // yalnız not; dolu notu değiştirmek tek dokunuş ister (durum)
   aylik_ayar_degistir: "ikiKez", // bütün şubelerin hesabı
 
   // Hammadde, stok, sayım
   hammadde_tahmini: "hemen", // yalnız işaret
-  hammadde_bilgisi_duzenle: "hemen", // yazılı bilgi; sayım grubu değişiyorsa tek dokunuş ister (durum)
+  hammadde_bilgisi_duzenle: "hemen", // yazılı bilgi; sayım grubu ya da dolu not değişiyorsa tek dokunuş ister (durum)
   hammadde_fiyati_degistir: "ikiKez", // fiyat, bütün maliyetler
-  hammadde_aktiflik: "ikiKez", // sayımdan ve listelerden düşürür
-  hammadde_ac: "ikiKez", // yeni kayıt, kartla geri alınmaz
+  hammadde_aktiflik: "birKez", // para yazmaz; sayımdan ve listelerden düşürür, Geri al açar
+  hammadde_ac: "birKez", // yeni kayıt, kartla geri alınmaz
   parasut_urun_bagla: "ikiKez", // sonraki faturalar hammaddenin fiyatını yazar
   parasut_hammadde_degil: "birKez", // yanlışsa ürünün faturaları stok ve maliyete hiç girmez
   fiyat_onerisini_onayla: "ikiKez", // fiyat yazar
-  fiyat_onerisini_reddet: "ikiKez", // fiyat kararı, sonrakileri de kapatabilir
+  fiyat_onerisini_reddet: "birKez", // fiyat değişmez; sonraki önerileri de kapatabilir
   fiyat_kararini_geri_al: "ikiKez", // fiyat kararı, kartla geri alınmaz
-  zayi_ikram_ekle: "ikiKez", // stok ve maliyet, yalnız ekrandan geri alınır
+  zayi_ikram_ekle: "birKez", // kasanın günlük işi; yalnız ekrandan geri alınır
   mal_girisi_ekle: "ikiKez", // stok, yalnız ekrandan geri alınır
   sayim_miktari: "ikiKez", // stok ve ayın maliyeti
 
@@ -109,11 +115,18 @@ export const yuksekSinif = (a: SormaSinifi, b: SormaSinifi): SormaSinifi => (SIR
 export const tabloSinifi = (tool: string, tablo: SormaTablosu = SORMA_SINIFI): SormaSinifi => (isOpName(tool) && Object.hasOwn(tablo, tool) ? (tablo[tool] ?? "ikiKez") : "ikiKez");
 
 /** `hemen` işin neden tek dokunuş istediği (kart söyler) */
-export const SORMA_NEDENLERI = ["oneri", "geriAlinamaz", "durum", "disMetin", "ad"] as const;
+export const SORMA_NEDENLERI = ["oneri", "takip", "geriAlinamaz", "butunSubeler", "durum", "disMetin", "sube", "ad", "istek", "deger"] as const;
 export type SormaNedeni = (typeof SORMA_NEDENLERI)[number];
 export const isSormaNedeni = (v: unknown): v is SormaNedeni => typeof v === "string" && (SORMA_NEDENLERI as readonly string[]).includes(v);
 
-/** Kartın sorma koşulları: hepsini sunucu hesaplar (plan.ts), model veremez */
+/** Gün taşıyan işler: sözdeki gün ileri zaman değil, kartın günüdür */
+const GUNLU: ReadonlySet<string> = new Set<OpName>(["hatirlatici_ekle", "hatirlatici_ertele", "sabit_giderden_hatirlatici", "fatura_vadesi_ertele", "fatura_vadesi_ayarla", "faturasiz_alim_ertele", "faturasiz_alim_vadesi"]);
+/** Kişinin sözünden değer yazan işler: önizleme değerlerini (`degerler`) vermek zorunda */
+const DEGERLI: ReadonlySet<string> = new Set<OpName>([...(GUNLU as ReadonlySet<OpName>), "recete_degisikligi_oner", "ay_notu", "hammadde_bilgisi_duzenle"]);
+/** Menüdeki ürünün ya da hammaddenin işleri: adın yanındaki sözcüğe ve boya bakılır ("latte sütü", "latte M") */
+const URUNLU: ReadonlySet<string> = new Set<OpName>(["urun_tukendi_yap", "urun_satisa_ac", "hammadde_tahmini", "hammadde_bilgisi_duzenle"]);
+
+/** Kartın sorma koşulları: hepsini sunucu hesaplar (plan.ts), model veremez. Verilmeyen koşul tutmuyor sayılır */
 export interface SormaKosullari {
   /** Sonuç kartında Geri al olacak mı */
   geriAlinir: boolean;
@@ -123,29 +136,120 @@ export interface SormaKosullari {
   durum?: boolean;
   /** Kartı asistanın önerisi açtı */
   oneri?: boolean;
+  /** İleti asistanın önerdiği cümleydi (takip önerisi düğmesi) */
+  takip?: boolean;
   /** İşin adı ya da adları: hepsi kişinin sözünde geçmeli */
   adlar?: readonly string[];
   /** Aynı türden öteki kayıtların adları: sözde kartın adını içeren daha uzun bir ad geçiyorsa hangisi olduğu kesin değil */
   karisan?: readonly string[];
+  /** Adın yanında geçince başka bir kaydı gösteren öteki adlar (üründe hammaddeler) */
+  sozluk?: readonly string[];
   /** Aynı adla birden çok kayıt var: söz hangisi olduğunu söylemez */
   belirsiz?: boolean;
-  /** Kişinin o anki iletisi */
+  /** Kaydın seçenekli sorudaki metni: kişi düğmesine bastıysa kayıt belirsiz değildir */
+  secenek?: readonly string[];
+  /** Kaydın şubesi: kimliği, işletme geneliyse null, bütün şubelerin ortak menüsüyse ALL_BRANCHES */
+  kayitSubesi?: BranchScope | null;
+  /** Panelde seçili şube ("Tümü" ise ALL_BRANCHES) ve işletmenin etkin şubeleri */
+  secili?: BranchScope;
+  subeler?: readonly Pick<BranchRow, "id" | "name" | "kind">[];
+  /** Kartın yazacağı, kişinin söylemiş olması gereken değerler */
+  degerler?: KartDegerleri;
+  gun?: DegerBaglami;
+  ingilizce?: boolean;
+  /** Kişinin o anki sözü: son iletisi; seçenekli soruyu yanıtladıysa önceki isteğiyle birlikte (kisininSozu) */
   soz?: string;
+  /** Seçenekli soruya verdiği yanıt */
+  secim?: string;
 }
 
-/** Kişinin sözü işin adını (karışmadan) söylüyor mu */
-function adiSoyledi(k: SormaKosullari): boolean {
-  const { adlar = [], soz } = k;
-  if (!soz || k.belirsiz || !adlar.length || !adlar.every((a) => adGeciyor(a, soz))) return false;
-  return !(k.karisan ?? []).some((x) => !adlar.includes(x) && adlar.some((a) => adGeciyor(a, x)) && adGeciyor(x, soz));
+// dil-sabit: söz tanıma
+const SUBE_GENEL = new Set(["sube", "subesi", "magaza", "magazasi", "kafe", "cafe", "coffee", "the", "branch"]);
+// dil-sabit: söz tanıma
+const ISLETME_GENELI = /\b(?:isletme\s*gene|butun\s+sube|tum\s+sube|whole\s+business|business-?\s*wide|company-?\s*wide|all\s+(?:the\s+)?(?:branches|locations|shops))/;
+
+/** Şube adı sözde geçiyor olabilir mi: ek aranmaz ("marinadakini"), fazladan yakalamak yalnız bir kez sordurur */
+function subeGeciyorMu(ad: string, soz: string): boolean {
+  const s = sozcuklere(soz).map((w) => sade(w.yalin));
+  const a = sozcuklere(ad).map((w) => sade(w.yalin)).filter((w) => w.length > 2 && !SUBE_GENEL.has(w));
+  return a.length ? a.some((w) => s.some((x) => x.startsWith(w))) : adGeciyor(ad, soz);
+}
+
+/**
+ * Şube kuralı, bütün `hemen` işlerde tek yerde: söz bir şubeyi söylüyor, iş başkasını ya da hepsini etkiliyorsa; kaydın şubesi ne
+ * panelde seçili ne sözde geçiyorsa; panelde tek şube seçiliyken kayıt işletme geneliyse sorulur. Tek şubeli işletmede kural yok
+ */
+function subeNedeni(k: SormaKosullari): "butunSubeler" | "sube" | null {
+  const { kayitSubesi, secili, subeler = [], soz = "" } = k;
+  if (kayitSubesi === undefined || secili === undefined) return "sube";
+  if (subeler.filter((b) => b.kind === "fiziksel").length === 1) return null;
+  const gecen = subeler.filter((b) => subeGeciyorMu(b.name, soz)).map((b) => b.id);
+  // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+  if (kayitSubesi === ALL_BRANCHES) return gecen.length ? "butunSubeler" : null;
+  // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+  if (kayitSubesi === null) return secili !== ALL_BRANCHES || gecen.length ? "sube" : null;
+  if (gecen.some((id) => id !== kayitSubesi)) return "sube";
+  const ad = subeler.find((b) => b.id === kayitSubesi)?.name;
+  return secili === kayitSubesi || (ad !== undefined && adGeciyor(ad, soz)) ? null : "sube";
+}
+
+/** Kişi "işletme geneli" ya da "bütün şubeler" dedi mi */
+export const isletmeGeneliDedi = (soz: string): boolean => ISLETME_GENELI.test(sade(kucuk(soz)));
+
+/** Kişinin sözü işin adını (karışmadan) söylüyor mu, açık bir istek mi ve kartın yazacağı değerleri söylüyor mu */
+function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | null {
+  const { adlar = [], karisan = [], soz } = k;
+  const secildi = k.secim !== undefined && (k.secenek ?? []).some((x) => ayniMetin(x, k.secim!));
+  if (!soz || !kisaSoz(soz) || (k.belirsiz && !secildi) || !adlar.length || !adlar.every((a) => adGeciyor(a, soz))) return "ad";
+  const baska = karisan.filter((x) => !adlar.includes(x));
+  if (baska.some((x) => adlar.some((a) => (dahaUzunAd(x, a) && sozcukleriGeciyor(x, soz)) || (adGeciyor(a, x) && adGeciyor(x, soz))))) return "ad";
+  const metinler = k.degerler?.metinler ?? [];
+  // Seçilen kaydın düğmesindeki gün ve tutar kişinin yazdığı değer değildir
+  const cozulmus = sozuCoz(soz, adlar, [...metinler, ...(k.degerler?.bilinenMetinler ?? []), ...(secildi ? [k.secim!] : [])]);
+  // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+  if (baskasiniGosterir(cozulmus, { sozluk: [...baska, ...(k.sozluk ?? [])], urun: URUNLU.has(tool), ortakMenu: k.kayitSubesi === ALL_BRANCHES })) return "ad";
+  if (istekDegil(cozulmus, { gunlu: GUNLU.has(tool), ingilizce: k.ingilizce === true, kapatir: tool === "urun_tukendi_yap" })) return "istek";
+  if (!DEGERLI.has(tool)) return null;
+  return k.degerler && k.gun && metinler.every((x) => adGeciyor(x, soz)) && degerleriSoyledi(adsizSoz(cozulmus), k.degerler, k.gun) ? null : "deger";
 }
 
 /** Kartın sınıfı: tablo, sonra koşullar. Yalnız `hemen` işte koşullara bakılır, tutmayan ilk koşul `neden`dir */
 export function kartSinifi(tool: string, k: SormaKosullari): { sinif: SormaSinifi; neden?: SormaNedeni } {
   const sinif = tabloSinifi(tool);
   if (sinif !== "hemen") return { sinif };
-  const neden: SormaNedeni | null = k.oneri ? "oneri" : !k.geriAlinir ? "geriAlinamaz" : k.durum ? "durum" : k.temiz !== true ? "disMetin" : adiSoyledi(k) ? null : "ad";
+  const sube = subeNedeni(k);
+  const neden: SormaNedeni | null = k.oneri
+    ? "oneri"
+    : k.takip
+      ? "takip"
+      : !k.geriAlinir
+        ? "geriAlinamaz"
+        : sube === "butunSubeler"
+          ? sube
+          : k.durum
+            ? "durum"
+            : k.temiz !== true
+              ? "disMetin"
+              : (sube ?? sozNedeni(tool, k));
   return neden ? { sinif: "birKez", neden } : { sinif };
+}
+
+/** Seçenekli soru zincirinde en çok bu kadar ileti geriye bakılır */
+const SORU_ZINCIRI = 3;
+
+/**
+ * Kişinin o anki sözü. Son ileti asistanın seçenekli sorusunun yanıtıysa ("Kira · Tuzla · 15.01.2027") istek bir önceki
+ * iletisindedir: ikisi birlikte okunur
+ */
+export function kisininSozu(turns: readonly AssistantTurn[] | undefined): { soz?: string; secim?: string } {
+  const son = turns?.at(-1);
+  if (son?.role !== "user") return {};
+  const parcalar = [son.text.trim()];
+  for (let i = turns!.length - 2; i > 0 && parcalar.length <= SORU_ZINCIRI; i -= 2) {
+    if (turns![i].role !== "assistant" || !turns![i].text.includes(QUESTION_MARK) || turns![i - 1].role !== "user") break;
+    parcalar.unshift(turns![i - 1].text.trim());
+  }
+  return { soz: parcalar.join(", "), ...(parcalar.length > 1 ? { secim: son.text.trim() } : {}) };
 }
 
 /** Çok adımlı planın sınıfı: adımların en çok soranı, en az tek dokunuş; adımı okunamayan plan iki kez sorulur */
@@ -155,15 +259,18 @@ export const planSinifi = (tools: readonly string[]): SormaSinifi => (tools.leng
 const SORU_TUTAR = 3;
 
 /**
- * "Kesin yap"tan önceki soru: kartın başlığı (işin adı) ve tutarı. Metni sunucu yazar (kartın saklı hâlinden); şablon okuyanın,
- * tutarlar kartın dilinde. Kişiye bağlı tutar (maaş) kartta zaten yazılı olduğu için burada da yazılır: sesli okunmaz
- * (`kisiselTutarVar`)
+ * "Kesin yap"tan önceki soru: kartın başlığı (işin adı) ve tutarı; başlıkta zaten yazan tutar yinelenmez. Metni sunucu yazar
+ * (kartın saklı hâlinden); şablon okuyanın, tutarlar kartın dilinde. Kişiye bağlı tutar (maaş) kartta zaten yazılı olduğu için
+ * burada da yazılır ama sesli okunmaz (`kisiselTutarVar`); `tutarsiz`: okunabilecek iletiye giren, tutarsız soru
  */
-export function ikinciSoru(card: Pick<OpCard, "title" | "confirmAmounts" | "money" | "steps" | "dil">, dil: Dil = "tr"): string {
+export function ikinciSoru(card: Pick<OpCard, "title" | "confirmAmounts" | "money" | "steps" | "dil">, dil: Dil = "tr", { tutarsiz = false }: { tutarsiz?: boolean } = {}): string {
   const kd = kartDili(card);
-  const yazilan = confirmAmountsOf(card).map((a) => `${a.label}: ${signedPara(a.amount, undefined, kd).replace(/^\+/, "")}`);
-  const etki = [...moneyLines(card.money), ...planStepsOf(card).flatMap((s) => moneyLines(s.money))].map((m) => `${m.label}: ${signedPara(m.delta, m.birim, kd)}`);
-  const tutarlar = yazilan.length ? yazilan : etki;
+  const yazilan = confirmAmountsOf(card).map((a) => ({ ad: a.label, tutar: signedPara(a.amount, undefined, kd).replace(/^\+/, "") }));
+  const etki = [...moneyLines(card.money), ...planStepsOf(card).flatMap((s) => moneyLines(s.money))].map((m) => ({ ad: m.label, tutar: signedPara(m.delta, m.birim, kd) }));
+  const yalinTutar = (x: string) => x.replace(/\s/g, " ").replace(/^[+−-]/, "");
+  // "250,00 ₺" "1.250,00 ₺"nin içinde sayılmaz
+  const basliktaYok = ({ tutar }: { tutar: string }) => !yalinTutar(card.title).split(yalinTutar(tutar)).slice(0, -1).some((once) => !/[\d.,]$/.test(once));
+  const tutarlar = tutarsiz ? [] : (yazilan.length ? yazilan : etki).filter(basliktaYok).map((x) => `${x.ad}: ${x.tutar}`);
   return kartMetin(dil).kart.kesinSoru(card.title.replace(/[.\s]+$/, ""), tutarlar.slice(0, SORU_TUTAR).join("; "), Math.max(0, tutarlar.length - SORU_TUTAR));
 }
 

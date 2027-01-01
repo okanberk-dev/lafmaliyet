@@ -39,6 +39,8 @@ export interface OpToolContext extends ToolContext {
   emitCard?: (card: OpCard) => void;
   emitQuestion?: (question: Question) => void;
   turns?: readonly AssistantTurn[];
+  /** Son ileti asistanın önerdiği cümle (takip önerisi düğmesi): kart sorulmadan uygulanmaz */
+  takip?: true;
   cards?: { count: number };
   /** Bu yanıtta ya da geçmişinde dış metin okundu mu (dis-metin.ts); döngü işaretler, uç kurar. Yoksa okunmuş sayılır */
   disMetin?: { okundu: boolean };

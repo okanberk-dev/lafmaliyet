@@ -224,6 +224,8 @@ export interface OpOutcome {
 export const OP_IKINCI_EN_AZ_MS = 1_500;
 /** İkinci onay, birincisinden en çok bu kadar sonra gelir; sonrası baştan sorulur */
 export const OP_IKINCI_EN_COK_MS = 120_000;
+/** Sorulmadan uygulama yalnız yeni hazırlanmış kartta: hazırlandıktan bu kadar sonra gelen çağrı sorulur */
+export const OP_KENDILIGINDEN_EN_COK_MS = 60_000;
 /** Kartta "Kesin yap" bu kadar süre kapalı durur (sunucunun alt sınırından uzun: saat farkı reddetmesin) */
 export const OP_KESIN_BEKLE_MS = 2_000;
 

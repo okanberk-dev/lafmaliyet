@@ -12,11 +12,19 @@ import { disMetinOkur, disMetinOkuyanVeri, DIS_METIN } from "../src/lib/assistan
 import { OP_META } from "../src/lib/assistant/op-contract";
 import { isOpName, OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
 import type { OpCard } from "../src/lib/assistant/ops";
+import { questionLine } from "../src/lib/assistant/question";
 import { assistantRequest, historyForRequest, sohbetTemizMi, type ChatMessage } from "../src/lib/assistant/protocol";
 import { onReplyEvent, restoreMessages } from "../src/lib/assistant/reply";
-import { ikinciSoru, kartSinifi, planSinifi, SORMA_SINIFI, tabloSinifi, yuksekSinif, type SormaKosullari } from "../src/lib/assistant/sorma-sinifi";
+import { ikinciSoru, isletmeGeneliDedi, kartSinifi, kisininSozu, planSinifi, SORMA_SINIFI, tabloSinifi, yuksekSinif, type SormaKosullari } from "../src/lib/assistant/sorma-sinifi";
+import { ALL_BRANCHES } from "../src/lib/branches";
 
-const TEMIZ: SormaKosullari = { geriAlinir: true, temiz: true, adlar: ["Latte"], soz: "Latte bitti, tükendi yap" };
+const SUBELER = [
+  { id: "tuzla", name: "Tuzla", kind: "fiziksel" as const },
+  { id: "marina", name: "Marina", kind: "fiziksel" as const },
+];
+const TEMIZ: SormaKosullari = { geriAlinir: true, temiz: true, adlar: ["Latte"], kayitSubesi: ALL_BRANCHES, secili: "tuzla", subeler: SUBELER, soz: "Latte bitti, tükendi yap" };
+const GUN = { bugun: "2027-01-01", gece: false };
+const neden = (tool: string, k: SormaKosullari) => kartSinifi(tool, k).neden ?? "hemen";
 
 test("sınıf tablosunda her iş var, fazlası yok", () => {
   assert.deepEqual(Object.keys(SORMA_SINIFI).sort(), [...OP_NAMES].sort());
@@ -36,6 +44,12 @@ test("yüksek riskli, para yazan ve kartla geri alınmayan iş hiçbir zaman ken
 
 test("sahibin kararıyla hemen listesinden çıkan beş iş tek dokunuş ister", () => {
   for (const n of ["fatura_kontrol_edildi", "aday_fatura_ayri_alim", "kasa_satiri_ayri_tut", "zam_uyarisini_kapat", "parasut_hammadde_degil"] as const) assert.equal(SORMA_SINIFI[n], "birKez", n);
+});
+
+test("para yazmayan dokuz iş bir kez sorulur; sayım miktarı iki kez", () => {
+  const bir = ["hatirlatici_duzenle", "hatirlatici_kapat", "hammadde_aktiflik", "fiyat_onerisini_reddet", "zayi_ikram_ekle", "faturasiz_alim_bekle", "kasa_epostasini_yeniden_gonder", "urun_ac", "hammadde_ac"] as const;
+  for (const n of bir) assert.equal(SORMA_SINIFI[n], "birKez", n);
+  for (const n of ["sayim_miktari", "mal_girisi_ekle", "hammadde_fiyati_degistir", "urun_kapali_tut"] as const) assert.equal(SORMA_SINIFI[n], "ikiKez", n);
 });
 
 test("tabloda olmayan ad iki kez sorulur", () => {
@@ -58,6 +72,69 @@ test("koşul tutmayınca hemen işi tek dokunuşa çıkar; neden karta yazılır
   // Sözde kartın adını içeren daha uzun bir ürün adı geçiyor: hangisi olduğu kesin değil
   assert.deepEqual(f({ soz: "Buzlu Latte bitti", karisan: ["Buzlu Latte"] }), { sinif: "birKez", neden: "ad" });
   assert.deepEqual(f({ soz: "Latte bitti", karisan: ["Buzlu Latte"] }), { sinif: "hemen" });
+});
+
+test("şube: söz bir şubeyi söylüyor, iş bütün şubeleri etkiliyorsa sorulur", () => {
+  const f = (soz: string, k: Partial<SormaKosullari> = {}) => neden("urun_tukendi_yap", { ...TEMIZ, soz, ...k });
+  for (const soz of ["Marina'da latte bitti", "marinada latte bitti", "marinadaki latte bitti", "tuzla latte bitti"]) assert.equal(f(soz), "butunSubeler", soz);
+  assert.equal(f("bütün şubelerde latteyi kapat"), "hemen");
+  assert.equal(f("Marina'da latte bitti", { subeler: [SUBELER[1]] }), "hemen", "tek şubeli işletme");
+});
+
+test("şube: kaydın şubesi ne panelde seçili ne sözde geçiyorsa sorulur; işletme geneli kayıt yalnız Tümü seçiliyken sorulmaz", () => {
+  const f = (kayitSubesi: string | null | undefined, secili: string, soz = "kirayı bir hafta ertele") => neden("hatirlatici_ertele", { ...TEMIZ, adlar: ["Kira"], kayitSubesi, secili, soz, degerler: { sure: "hafta" }, gun: GUN });
+  assert.equal(f("tuzla", "tuzla"), "hemen");
+  assert.equal(f("marina", "tuzla"), "sube");
+  assert.equal(f("marina", ALL_BRANCHES), "sube");
+  assert.equal(f("marina", "tuzla", "marinadaki kirayı bir hafta ertele"), "hemen");
+  assert.equal(f("marina", ALL_BRANCHES, "Marina'nın kirasını bir hafta ertele"), "hemen");
+  assert.equal(f("tuzla", "tuzla", "Marina'nın kirasını bir hafta ertele"), "sube", "söz başka şubeyi söylüyor");
+  assert.equal(f(null, ALL_BRANCHES), "hemen");
+  assert.equal(f(null, "tuzla"), "sube");
+  assert.equal(f(null, ALL_BRANCHES, "tuzla kirasını bir hafta ertele"), "sube");
+  assert.equal(f("silinmis", ALL_BRANCHES), "sube");
+  assert.equal(f(undefined, "tuzla"), "sube", "önizleme şubeyi vermediyse");
+  assert.equal(isletmeGeneliDedi("kira için işletme geneli hatırlatıcı ekle"), true);
+  assert.equal(isletmeGeneliDedi("kira için hatırlatıcı ekle"), false);
+});
+
+test("karışan ad: kartın adını içeren daha uzun adın sözcükleri sırasız da olsa sözdeyse sorulur", () => {
+  const f = (ad: string, soz: string, karisan: string[]) => neden("urun_tukendi_yap", { ...TEMIZ, adlar: [ad], soz, karisan });
+  assert.equal(f("Cheesecake", "çilekli cheesecake bitti", ["Çilekli Cheesecake"]), "ad");
+  assert.equal(f("Cheesecake", "cheesecake'in çileklisi bitti", ["Çilekli Cheesecake"]), "ad");
+  assert.equal(f("Çay", "büyük çayı kapat", ["Çay (Büyük)"]), "ad");
+  assert.equal(f("Latte", "vanilyalı latte bitti", ["Vanilyalı Latte"]), "ad");
+  assert.equal(f("Cheesecake", "cheesecake bitti", ["Çilekli Cheesecake"]), "hemen");
+});
+
+test("adın yanındaki sözcük, boy ya da hepsi başka bir kaydı gösterebilir", () => {
+  const f = (ad: string, soz: string) => neden("urun_tukendi_yap", { ...TEMIZ, adlar: [ad], soz, karisan: ["Americano", "Sıcak Çikolata"], sozluk: ["Süt", "Karton Bardak"] });
+  for (const soz of ["latte M bitti", "M latte bitti", "latte'nin büyüğü bitti", "latte sütü bitti", "latte bardağı bitti", "latte makinesi bozuldu", "sıcak latte bitti", "latte dahil tatlıların hepsini kapat", "bütün latteleri kapat"]) assert.equal(f("Latte", soz), "ad", soz);
+  assert.equal(f("Çay", "çay bardağı bitti"), "ad");
+  for (const soz of ["latte bitti", "latte ve americano bitti", "latte, sıcak çikolata bitti", "bugün latte yok", "lattenin satışını kapat", "latteyi menüden kaldır"]) assert.equal(f("Latte", soz), "hemen", soz);
+});
+
+test("seçenekli sorunun düğmesiyle seçilen kayıt belirsiz değildir; istek bir önceki iletidedir", () => {
+  const secenekler = ["Kira · Tuzla · 15.01.2027", "Kira · Tuzla · 20.01.2027"];
+  const soru = questionLine({ field: "hatirlatici", text: "Hangi hatırlatıcı?", options: secenekler.map((x) => ({ label: x, value: x })) });
+  const turns = (ilk: string, son: string) => [{ role: "user" as const, text: ilk }, { role: "assistant" as const, text: `Hangisi?\n${soru}` }, { role: "user" as const, text: son }];
+  const f = (ilk: string, son: string) => neden("hatirlatici_ertele", { ...TEMIZ, adlar: ["Kira"], belirsiz: true, secenek: [secenekler[0]], kayitSubesi: "tuzla", degerler: { sure: "hafta" }, gun: GUN, ...kisininSozu(turns(ilk, son)) });
+  assert.equal(f("kirayı bir hafta ertele", secenekler[0]), "hemen");
+  assert.equal(f("kirayı bir hafta ertele", secenekler[1]), "ad", "seçilen öteki kayıt");
+  assert.equal(f("kirayı ertelesek mi", secenekler[0]), "istek", "soru düğmeye basınca isteğe dönmez");
+  assert.equal(f("kirayı bir ay ertele", secenekler[0]), "deger");
+  assert.deepEqual(kisininSozu([{ role: "user", text: "merhaba" }, { role: "assistant", text: "Buyurun" }, { role: "user", text: "latte bitti" }]), { soz: "latte bitti" });
+  assert.deepEqual(kisininSozu([]), {});
+});
+
+test("soru, olumsuz, koşul, geçmiş ve ileri zaman istek değildir; söylenmeyen değer sorulur", () => {
+  for (const soz of ["latteyi kapatma", "latte tükendi mi?", "latteyi kapatsam ne olur", "yarın süt gelmezse latteyi kapatırız", "dün latteyi kapatmıştık", "latteyi akşam 8'de kapat"]) assert.equal(neden("urun_tukendi_yap", { ...TEMIZ, soz }), "istek", soz);
+  const ekle = (soz: string, sayi?: number) => neden("hatirlatici_ekle", { ...TEMIZ, adlar: ["Kira"], kayitSubesi: "tuzla", soz, degerler: { gun: "2027-01-15", tekrar: "none", sayi }, gun: GUN });
+  assert.equal(ekle("15 ocakta kirayı hatırlat"), "hemen");
+  assert.equal(ekle("15 ocakta kirayı hatırlat", 98_765), "deger", "model tutarı uydurdu");
+  assert.equal(ekle("kirayı hatırlat"), "deger", "model günü uydurdu");
+  assert.equal(neden("hatirlatici_ekle", { ...TEMIZ, adlar: ["Kira"], kayitSubesi: "tuzla", soz: "15 ocakta kirayı hatırlat" }), "deger", "önizleme değerleri vermediyse");
+  assert.equal(neden("urun_tukendi_yap", { ...TEMIZ, takip: true }), "takip");
 });
 
 test("koşullar sınıfı yalnız yükseltir, hiç düşürmez", () => {
@@ -97,6 +174,13 @@ test("işin adı sözde geçiyor mu: Türkçe ek ve büyük/küçük harf", () =
     ["Elektrik faturası", "elektrik faturasını her ayın 10'unda hatırlat"],
     ["Iced Latte", "ICED LATTE bitti"],
     ["Su 0,5 L", "su 0,5 l bitti"],
+    ["Türk Kahvesi", "türk kahvemiz bitti"],
+    ["Türk Kahvesi", "türk kahveleri bitti"],
+    ["Bitki Çayı", "bitki çayları kalmadı"],
+    ["Çay", "çayımız bitti"],
+    ["V60", "v60ı kapat"],
+    ["Iced Latte", "iced lattes are out"],
+    ["Cookie", "cookies sold out"],
   ];
   for (const [ad, soz] of gecer) assert.equal(adGeciyor(ad, soz), true, `${ad} ← ${soz}`);
 });
@@ -107,6 +191,9 @@ test("kararsız kalınca ad geçmiyor sayılır", () => {
     ["Latte", ""],
     ["Latte", "lattemsi bir şey"],
     ["Buzlu Latte", "latte bitti"],
+    ["Latte", "late bitti"],
+    ["Türk Kahvesi", "türk kahvaltısı bitti"],
+    ["Su", "sus"],
     ["Buzlu Latte", "buzlu çay ve latte bitti"],
     ["Su", "şunu tükendi yap"],
     ["Su", "şu bitti"],
@@ -135,7 +222,7 @@ test("dış metin tablosunda her araç var; tanınmayan araç dış metin sayıl
   assert.equal(disMetinOkur("yeni_arac"), true);
   assert.equal(disMetinOkur("toString"), true);
   for (const ad of ["parasut_bekleyenler", "tedarikci_ozeti", "odemeler", "bekleyen_isler", "bugun_ozeti", "ara", "asilpos_durumu", "zayi_ikram"]) assert.equal(disMetinOkur(ad), true, ad);
-  for (const ad of ["panel_rehberi", "islem_rehberi", "karaoke_ozeti"]) assert.equal(disMetinOkur(ad), false, ad);
+  for (const ad of ["menu_durumu", "panel_rehberi", "islem_rehberi", "karaoke_ozeti"]) assert.equal(disMetinOkur(ad), false, ad);
   // İşlem aracı kendi kartından önce sayılmaz, sonucu sonraki turda sayılır
   assert.equal(disMetinOkuyanVeri("fatura_islemi"), false);
   assert.equal(disMetinOkur("fatura_islemi"), true);
@@ -165,7 +252,12 @@ test("ikinci soru işin adını ve tutarını söyler", () => {
   assert.equal(ikinciSoru(kart({ money: [{ label: "Aralık gideri", delta: 1250 }] })), "Metro Gıda faturası ödendi (Aralık gideri: +1.250,00 ₺). Kesin yapılsın mı?");
   assert.equal(ikinciSoru(kart()), "Metro Gıda faturası ödendi. Kesin yapılsın mı?");
   const en = ikinciSoru(kart({ title: "Metro Gıda invoice paid.", dil: "en", confirmAmounts: [{ label: "Invoice amount", amount: 12500.5 }] }), "en");
-  assert.equal(en.replace(/\u00a0/g, " "), "Metro Gıda invoice paid (Invoice amount: 12,500.50 ₺). Do it for sure?");
+  assert.equal(en.replace(/\u00a0/g, " "), "Metro Gıda invoice paid (Invoice amount: 12,500.50 ₺). Are you sure?");
+  // Başlıkta yazan tutar yinelenmez; başka bir tutarın parçası sayılmaz
+  const tutarli = kart({ title: "Latte fiyatı 250,00 ₺ olacak", confirmAmounts: [{ label: "Fiyat", amount: 250 }] });
+  assert.equal(ikinciSoru(tutarli), "Latte fiyatı 250,00 ₺ olacak. Kesin yapılsın mı?");
+  assert.match(ikinciSoru({ ...tutarli, title: "Latte fiyatı 1.250,00 ₺ olacak" }), /\(Fiyat: 250,00 ₺\)/);
+  assert.equal(ikinciSoru(kart({ title: "Deniz'in ücreti değişecek", confirmAmounts: [{ label: "Ücret", amount: 45_000 }] }), "tr", { tutarsiz: true }), "Deniz'in ücreti değişecek. Kesin yapılsın mı?");
 });
 
 test("sohbet yalnız her yanıtı temiz diye işaretliyken temiz sayılır", () => {
