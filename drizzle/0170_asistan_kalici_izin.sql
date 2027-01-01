@@ -1,6 +1,7 @@
 CREATE TABLE "assistant_standing" (
 	"id" serial PRIMARY KEY NOT NULL,
 	"user_id" integer NOT NULL,
+	"session_version" integer NOT NULL,
 	"tool" text NOT NULL,
 	"template" jsonb NOT NULL,
 	"branch" text,

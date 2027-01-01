@@ -6,7 +6,7 @@ import { eq } from "drizzle-orm";
 
 import { needsTwoFactorSetup } from "@/lib/admin-security";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
-import { DegisiklikYokReddi, kisiyeRet, QuestionError } from "@/lib/assistant/ask";
+import { DegisiklikYokReddi, HaftaKopyaReddi, kisiyeRet, QuestionError } from "@/lib/assistant/ask";
 import { errorTag } from "@/lib/assistant/error-tag";
 import {
   isProductTool,
@@ -23,6 +23,7 @@ import {
   type StandingRunStatus,
   type StandingTool,
   type UrunKalibi,
+  type YalinNeden,
 } from "@/lib/assistant/kalici-izin";
 import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
 import { OP_INPUTS } from "@/lib/assistant/op-specs";
@@ -35,7 +36,7 @@ import { ToolInputError } from "@/lib/mcp/answers/common";
 import { subeParasi } from "@/lib/para";
 import { todayTR } from "@/lib/reminders";
 import { yabanciParada } from "@/lib/yabanci-rapor";
-import { asistanAcik } from "@/server/asistan-acik";
+import { izinDuragi } from "@/server/asistan-acik";
 import { confirmOp, readOp } from "@/server/assistant-ops/confirm";
 import { kaliciIzinleYapilirMi } from "@/server/assistant-ops/izin-kapisi";
 import { planOp } from "@/server/assistant-ops/plan";
@@ -46,18 +47,19 @@ import { listBranches } from "@/server/branches";
 import { soldOutNoteFor } from "@/server/data/menu-status";
 import { getDb, schema as s } from "@/server/db";
 import { iletiDiliOf } from "@/server/dil";
-import { kaliciIzinAdina } from "@/server/kalici-izin-baglami";
+import { kaliciIzinAdina, siteYazimiBelirsizMi } from "@/server/kalici-izin-baglami";
 
-import { claimStanding, closeStanding, kaleminUrunu, markStandingLate, openStanding, saveStandingRun, standingActive, type StandingRow } from "./kalici-izin-kayit";
+import { claimStanding, closeStanding, haftayaYazdi, kaleminUrunu, markStandingLate, openStanding, saveStandingRun, standingActive, type StandingRow } from "./kalici-izin-kayit";
 
 /*
  * Kalıcı iznin sabah işi (docs/ASISTAN-ISLEMLER.md § 1.24; tasarım docs/planlar/asistan-2.md § 4.9). cron/gunluk her sabah
  * çağırır. İzin tablosu boş başlar: asıl yönetici Ayarlar'da izin vermedikçe burada hiçbir şey yazılmaz.
  *
  * Her açık izin için sırayla:
- * 1. Kapanış: süresi (en çok 90 gün) dolan, veren hesabı kapanan ya da artık asıl yönetici olmayan, şubesi kapanan, kalıbı bozuk
- *    izin kapanır (günü gelmese de). Kapanış zile düşer.
- * 2. Gün: haftanın günü seçili değilse ya da bugün çalıştıysa geçilir. Çalıştırma tek koşullu UPDATE ile üstlenilir: aynı izin
+ * 1. Kapanış: süresi (en çok 90 gün) dolan, veren hesabı kapanan ya da artık asıl yönetici olmayan, parolası değişen ya da
+ *    oturumları kapatılan, şubesi kapanan, kalıbı bozuk izin kapanır (günü gelmese de). Kapanış zile düşer.
+ * 2. Gün: haftanın günü seçili değilse, bugün çalıştıysa ya da vardiya izni bu hedef haftaya zaten yazdıysa geçilir (iz
+ *    bırakmaz). O sabahki menü eşitlemesi hata verdiyse "satışa aç" üstlenilmez, nedeni yazılır. Çalıştırma tek koşullu UPDATE ile üstlenilir: aynı izin
  *    aynı gün iki kez çalışmaz (iki örnek, gün içindeki telafi). Üstlenirken "yarıda kesildi" yazılır; sonuç üzerine yazılır.
  * 3. Kuru çalıştırma: kalıbın bugünkü girdisiyle sohbetin kart yolu (planOp: rol, şema, önizleme; yalnız bekleyen plan satırı).
  * 4. Sınır: değişecek kayıt ya da para etkisi iznin sınırını aşarsa, etki bilinmiyorsa ya da ürünü bir yönetici kapalı tutuyorsa
@@ -66,8 +68,8 @@ import { claimStanding, closeStanding, kaleminUrunu, markStandingLate, openStand
  *    ayrıştırma, bayatlık, asıl eylem kendi yetki, şube, kapalı ay denetimleriyle, ardından doğrulama. İş izni verenin adına
  *    çalışır (kaliciIzinAdina) ve işlem geçmişine "asistan aracılığıyla · kalıcı izin #…" düşer. Geri al 24 saat.
  *
- * Asistan kapalıyken (ASISTAN_KAPALI=1 ya da Ayarlar'ın genel kapatması) adım hiçbir şey yapmaz. Bir iznin hatası ötekileri ve
- * sabah işinin geri kalanını durdurmaz. Süre yetmediği için başlanamayan izin de iz bırakır.
+ * Asistan kapalıyken (ASISTAN_KAPALI=1, Ayarlar'ın genel kapatması ya da Asistan kartının anahtarı) ve deneme modunda adım hiçbir
+ * şey yapmaz. Bir iznin hatası ötekileri ve sabah işinin geri kalanını durdurmaz. Süre yetmediği için başlanamayan izin de iz bırakır.
  */
 
 export interface StandingSummary {
@@ -92,12 +94,13 @@ interface Owner {
   email: string;
   role: string;
   active: boolean;
+  sessionVersion: number;
   totpEnabled: boolean;
 }
 
 async function ownerOf(userId: number): Promise<Owner | null> {
   const [u] = await getDb()
-    .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, totpEnabled: s.users.totpEnabled })
+    .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, sessionVersion: s.users.sessionVersion, totpEnabled: s.users.totpEnabled })
     .from(s.users)
     .where(eq(s.users.id, userId))
     .limit(1);
@@ -105,11 +108,17 @@ async function ownerOf(userId: number): Promise<Owner | null> {
 }
 
 /** İzin kapanmalı mı: nedeni ya da null. `tills`: etkin fiziksel şubelerin kimlikleri */
-export function closeReasonOf(row: Pick<StandingRow, "tool" | "template" | "branch" | "createdAt" | "expiresAt">, owner: Pick<Owner, "active" | "role" | "email"> | null, now: Date, tills: ReadonlySet<string>): StandingCloseReason | null {
+export function closeReasonOf(
+  row: Pick<StandingRow, "tool" | "template" | "branch" | "createdAt" | "expiresAt" | "sessionVersion">,
+  owner: Pick<Owner, "active" | "role" | "email" | "sessionVersion"> | null,
+  now: Date,
+  tills: ReadonlySet<string>,
+): StandingCloseReason | null {
   if (standingEnd(row).getTime() <= now.getTime()) return "sure";
   if (!owner?.active) return "hesap";
   if (owner.role !== "admin") return "rol";
   if (!isAnaAdmin(owner)) return "asil";
+  if (owner.sessionVersion !== row.sessionVersion) return "oturum";
   if (!kaliciIzinleYapilirMi(row.tool) || !standingTemplateOf(row.tool, row.template).ok) return "kalip";
   if (row.branch && !tills.has(row.branch)) return "sube";
   return null;
@@ -117,7 +126,7 @@ export function closeReasonOf(row: Pick<StandingRow, "tool" | "template" | "bran
 
 type Sonuc = { neden: StandingReason } | { message: string };
 const run = (day: string, now: Date, status: StandingRunStatus, sonuc: Sonuc, opId?: string): StandingRun => ({ day, at: now.toISOString(), status, ...sonuc, ...(opId ? { opId } : {}) });
-const neden = (kod: Exclude<StandingReason["kod"], "kayit" | "para" | "kapandi">): Sonuc => ({ neden: { kod } });
+const neden = (kod: YalinNeden): Sonuc => ({ neden: { kod } });
 const ileti = (v: string): Sonuc => ({ message: v.slice(0, 300) });
 
 /** Kart açılamamasının kişiye metni: modele yazılmış metin (araç adı, "Kullanıcıya sor") gösterilmez */
@@ -163,7 +172,7 @@ async function runOne(row: StandingRow, owner: Owner, branch: BranchRow | null, 
     if (!OP_INPUTS[tool].safeParse(input).success) return son("yapilamadi", neden("kalip"));
     const scope = row.branch ?? ALL_BRANCHES;
     const me = { id: owner.id, name: owner.name, role: "admin" as const };
-    return await kaliciIzinAdina({ userId: owner.id, standingId: row.id }, () =>
+    return await kaliciIzinAdina({ userId: owner.id, standingId: row.id, sessionVersion: row.sessionVersion }, () =>
       withBranchScope(scope, async () => {
         let card: OpCard;
         try {
@@ -171,6 +180,7 @@ async function runOne(row: StandingRow, owner: Owner, branch: BranchRow | null, 
         } catch (e) {
           // Kart açılmadı: hiçbir şey yazılmadı
           if (e instanceof QuestionError) return son("yapilamadi", neden("soru"));
+          if (e instanceof HaftaKopyaReddi) return son("yapilamadi", { neden: e.neden });
           // Ürün zaten istenen hâlinde (kişinin dilinde, türüyle tanınır) ya da haftada boş hücre yok (modelin metni, her dilde Türkçe)
           // dil-sabit: önizlemenin model metni her dilde Türkçedir
           if (e instanceof ToolInputError) return e instanceof DegisiklikYokReddi || /değişiklik yok/.test(e.message) ? son("degisiklik-yok", neden("degisiklikYok")) : son("yapilamadi", acilamadi(e, dil));
@@ -188,14 +198,14 @@ async function runOne(row: StandingRow, owner: Owner, branch: BranchRow | null, 
         const engel = (kalem ? await acmaEngeli(tool, kalem, now) : null) ?? standingBreach(row, plan ? stepRecords(tool, stored.args, stored.before) : null, card.money ?? [], !branch || !yabanciParada(subeParasi(branch).birim));
         if (engel) return son("kart", { neden: engel }, opId);
         // Yazımın hemen öncesi: izin ya da asistan bu sırada kapatıldıysa kart da kapanır
-        if (!(await standingActive(row.id)) || !(await asistanAcik())) {
+        if (!(await standingActive(row.id)) || (await izinDuragi())) {
           await cancelPlan(opId, owner.id);
           return son("yapilamadi", neden("durduruldu"), opId);
         }
         yaziliyor = true;
         const out = await confirmOp(me, opId, now, [], dil);
         if (out.status === "done") return son(out.verify === "mismatch" || out.verify === "unread" ? "belirsiz" : "yapildi", ileti(out.message), opId);
-        return son(out.status === "unknown" ? "belirsiz" : "yapilamadi", ileti(out.message), opId);
+        return son(out.status === "unknown" ? "belirsiz" : "yapilamadi", siteYazimiBelirsizMi() ? neden("siteBelirsiz") : ileti(out.message), opId);
       }),
     );
   } catch (e) {
@@ -206,14 +216,19 @@ async function runOne(row: StandingRow, owner: Owner, branch: BranchRow | null, 
 }
 
 /** Bir iznin sabahki sırası: kapanış, gün, üstlenme, çalıştırma */
-async function sirasi(row: StandingRow, branches: readonly BranchRow[], day: string, now: Date, summary: StandingSummary): Promise<void> {
+async function sirasi(row: StandingRow, branches: readonly BranchRow[], day: string, now: Date, summary: StandingSummary, menuHatasi: boolean): Promise<void> {
   const owner = await ownerOf(row.userId);
   const reason = closeReasonOf(row, owner, now, new Set(tillBranches(branches).map((b) => b.id)));
   if (reason) {
     if (await closeStanding(row.id, reason, null, now, run(day, now, "kapandi", { neden: { kod: "kapandi", kapanis: reason } }, standingRunOf(row.lastRun)?.opId))) summary.closed++;
     return;
   }
-  if (!owner || !standingDue(row, day)) return;
+  if (!owner || !standingDue(row, day) || (await haftayaYazdi(row, day, now))) return;
+  // Panelin kopyası eski: yöneticinin sitede kapattığı ürün hâlâ "personelin Tükendi'si" görünebilir
+  if (menuHatasi && row.tool === "urun_satisa_ac") {
+    summary.failed += await markStandingLate([row.id], day, run(day, now, "yapilamadi", neden("menuOkunamadi")));
+    return;
+  }
   const claimed = await claimStanding(row.id, day, run(day, now, "belirsiz", neden("yarida")));
   if (!claimed) return;
   summary.ran++;
@@ -228,14 +243,15 @@ async function sirasi(row: StandingRow, branches: readonly BranchRow[], day: str
 
 /**
  * Sabah işinin adımı: bugünün (İstanbul takvim günü) izinleri, sırayla. `deadline` (Date.now ölçeğinde) geçince yeni izne
- * başlanmaz (başlamış olan biter): günü gelmiş kalanlar "yapılamadı: süre yetmedi" olur, sayısı `skipped`
+ * başlanmaz (başlamış olan biter): günü gelmiş kalanlar "yapılamadı: süre yetmedi" olur, sayısı `skipped`. `menuHatasi`: o
+ * sabahki menü eşitlemesi hata verdi; "satışa aç" izinleri çalışmaz (gün üstlenilmez, telafi yeniden dener)
  */
-export async function runStandingPermissions(now: Date = new Date(), opts: { deadline?: number } = {}): Promise<StandingSummary> {
+export async function runStandingPermissions(now: Date = new Date(), opts: { deadline?: number; menuHatasi?: boolean } = {}): Promise<StandingSummary> {
   const day = todayTR(now);
   const summary: StandingSummary = { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0, errors: 0 };
-  if (!(await asistanAcik())) return summary;
+  // İzin yoksa tek okuma: ayara bile bakılmaz
   const rows = await openStanding(day);
-  if (!rows.length) return summary;
+  if (!rows.length || (await izinDuragi())) return summary;
   const branches = await listBranches();
   for (const [i, row] of rows.entries()) {
     if (opts.deadline !== undefined && Date.now() > opts.deadline) {
@@ -250,7 +266,7 @@ export async function runStandingPermissions(now: Date = new Date(), opts: { dea
     }
     try {
       // Her izin kendi tutucusuyla: oturum, şube süzgeci ve dil önceki iznin kişisinden kalmaz
-      await kisiDeposu.run({}, () => sirasi(row, branches, day, now, summary));
+      await kisiDeposu.run({}, () => sirasi(row, branches, day, now, summary, opts.menuHatasi === true));
     } catch (e) {
       console.error("[kalıcı izin]", row.id, errorTag(e));
       summary.errors++;

@@ -11,7 +11,8 @@
  * reddedilir.
  *
  * Sınırlar: en çok 90 gün, kişi başına en çok 10 açık izin, çalıştırma başına değişecek kayıt (en çok 50) ve para etkisinin
- * mutlak toplamı (Türk lirası). Sınırı aşan ya da etkisi hesaplanamayan çalıştırma yazmaz, onay bekleyen kart bırakır.
+ * mutlak toplamı (Türk lirası). Sınırı aşan ya da etkisi hesaplanamayan çalıştırma yazmaz, onay bekleyen kart bırakır. 50'den
+ * çok hücre bir karta sığmaz: kart da açılmaz, nedeni yazılır. Vardiya izni aynı haftaya bir kez yazar.
  */
 
 import { z } from "zod";
@@ -22,6 +23,7 @@ import { kurus } from "@/lib/money";
 import { anaParaBicimi } from "@/lib/para";
 import { addDays } from "@/lib/reminders";
 import { SITE_MENU_ID } from "@/lib/site-menu/schema";
+import { weekLabel, weekStart } from "@/lib/vardiya";
 
 import { izinMetin } from "./kalici-izin-metin";
 import { OP_META, type OpMoney } from "./op-contract";
@@ -189,6 +191,22 @@ export function standingInput(tool: StandingTool, template: unknown, day: string
   return templateOf(tool).input(template, day);
 }
 
+/** Çalışma gününün hedef haftası (pazartesi, YYYY-MM-DD); haftaya yazmayan işte ve bozuk kalıpta null */
+export function standingWeek(tool: string, template: unknown, day: string): string | null {
+  const t = standingTemplateOf(tool, template);
+  const hedef = t.ok ? standingInput(tool as StandingTool, t.value, day).hedefHafta : null;
+  return typeof hedef === "string" ? weekStart(hedef) : null;
+}
+
+/**
+ * Sabah işinin sırası: bu haftayı dolduran izinler önce. Gelecek hafta bu haftadan kopyalanır; aynı sabah ikisi de çalışırsa
+ * dolmuş haftadan kopyalansın. Gerisi verildiği sırayla
+ */
+export function standingOrder<T extends { tool: string; template: unknown }>(rows: readonly T[]): T[] {
+  const sonra = (r: T) => ((r.template as Partial<HaftaKalibi> | null)?.hedef === "bu_hafta" ? 0 : 1);
+  return [...rows].sort((a, b) => sonra(a) - sonra(b));
+}
+
 /** İşin adı; listede olmayan (elle yazılmış) satırda aracın adı ekrana düşmez */
 export const standingLabel = (tool: string, dil: Dil = "tr"): string => (isStandingTool(tool) ? izinMetin(dil).is[tool] : "–");
 
@@ -213,8 +231,14 @@ export const STANDING_RUN_STATUSES = ["yapildi", "kart", "degisiklik-yok", "yapi
 export type StandingRunStatus = (typeof STANDING_RUN_STATUSES)[number];
 
 /** İznin kapanış nedeni (`assistant_standing.close_reason`): kod saklanır, okuyanın dilinde yazılır */
-export const STANDING_CLOSE_REASONS = ["kullanici", "sure", "hesap", "rol", "asil", "kalip", "sube"] as const;
+export const STANDING_CLOSE_REASONS = ["kullanici", "sure", "hesap", "rol", "asil", "oturum", "kalip", "sube"] as const;
 export type StandingCloseReason = (typeof STANDING_CLOSE_REASONS)[number];
+
+/**
+ * İzinler neden çalışmıyor (src/server/asistan-acik.ts): `sunucu` acil kapatma (ASISTAN_KAPALI=1), `genel` Ayarlar'ın genel
+ * kapatması, `anahtar` Asistan kartının anahtarı, `deneme` deneme modu
+ */
+export type IzinDuragi = "sunucu" | "genel" | "anahtar" | "deneme";
 
 /** Sayı taşımayan nedenler */
 const YALIN_NEDENLER = [
@@ -233,14 +257,21 @@ const YALIN_NEDENLER = [
   "durduruldu",
   "kalip",
   "urunYok",
+  "menuOkunamadi",
+  "siteBelirsiz",
 ] as const;
 
 const zNeden = z.union([
-  z.object({ kod: z.enum(["kayit", "para"]), deger: z.number(), sinir: z.number() }),
+  z.object({ kod: z.enum(["kayit", "para", "cokHucre"]), deger: z.number(), sinir: z.number() }),
+  z.object({ kod: z.literal("kaynakBos"), hafta: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }),
   z.object({ kod: z.literal("kapandi"), kapanis: z.enum(STANDING_CLOSE_REASONS) }),
   z.object({ kod: z.enum(YALIN_NEDENLER) }),
 ]);
 export type StandingReason = z.output<typeof zNeden>;
+/** Yanında sayı, hafta ya da kapanış nedeni taşımayan kod */
+export type YalinNeden = (typeof YALIN_NEDENLER)[number];
+/** Haftanın kopyası kart açılamadan durdu (src/lib/assistant/ask.ts › HaftaKopyaReddi) */
+export type HaftaNedeni = { kod: "cokHucre"; deger: number; sinir: number } | { kod: "kaynakBos"; hafta: string };
 
 const zRun = z.object({
   /** Takvim günü (YYYY-MM-DD) */
@@ -270,9 +301,53 @@ export function standingRunText(run: StandingRun, dil: Dil): string {
   const n = run.neden;
   if (!n) return m.durum[run.status];
   if (n.kod === "kapandi") return `${m.kapanis[n.kapanis]}.`;
-  if (n.kod === "kayit") return m.neden.kayit(ortakBicim(dil).num(n.deger), ortakBicim(dil).num(n.sinir));
+  if (n.kod === "kaynakBos") return m.neden.kaynakBos(weekLabel(n.hafta, dil));
+  if (n.kod === "kayit" || n.kod === "cokHucre") return m.neden[n.kod](ortakBicim(dil).num(n.deger), ortakBicim(dil).num(n.sinir));
   if (n.kod === "para") return m.neden.para(anaParaBicimi(dil).money(n.deger), anaParaBicimi(dil).money(n.sinir));
   return m.neden[n.kod];
+}
+
+/** Son çalıştırmanın bugünkü hâli: kartı sonradan onaylanan, vazgeçilen, süresi dolan ya da geri alınan iş de okunur */
+export type StandingDurum = StandingRunStatus | "onaylandi" | "vazgecildi" | "doldu" | "geriAlindi";
+
+/** Son çalıştırmanın kartı (`assistant_ops`) */
+export interface StandingOp {
+  status: string;
+  expiresAt: Date;
+  result: unknown;
+}
+
+/**
+ * Ayarlar'ın satırı ve zil son sonucu buradan okur: `last_run` çalıştığı anı, kart bugünü söyler. `mesaj`: kartın kendi
+ * sonucu (o iş yapıldıysa ya da yapılamadıysa); yoksa çalıştırmanın metni geçerlidir. Sonucu belirsiz kalmış iş kartında
+ * yapılmış görünüyorsa yapılmıştır; doğrulaması tutmayan ya da okunamayan kart belirsiz kalır
+ */
+export function standingBugun(run: StandingRun, op: StandingOp | undefined, now: Date): { durum: StandingDurum; mesaj: string | null } {
+  const ayni = { durum: run.status, mesaj: null };
+  // Kapanış önceki çalışmanın kartını taşır (Kartı aç hâlâ açar); son sonuç yine kapanıştır
+  if (!op || run.status === "kapandi") return ayni;
+  const sonuc = (op.result ?? {}) as { message?: unknown; verify?: { state?: unknown } };
+  const mesaj = typeof sonuc.message === "string" ? sonuc.message : null;
+  if (op.status === "undone") return { durum: "geriAlindi", mesaj: null };
+  if (run.status === "belirsiz") return op.status === "done" && sonuc.verify?.state !== "mismatch" && sonuc.verify?.state !== "unread" ? { durum: "yapildi", mesaj } : ayni;
+  if (run.status !== "kart") return ayni;
+  if (op.status === "done") return { durum: "onaylandi", mesaj };
+  if (op.status === "cancelled") return { durum: "vazgecildi", mesaj: null };
+  if (op.status === "expired" || (op.status === "pending" && op.expiresAt <= now)) return { durum: "doldu", mesaj: null };
+  if (op.status === "failed") return { durum: "yapilamadi", mesaj };
+  if (op.status === "unknown") return { durum: "belirsiz", mesaj };
+  return ayni;
+}
+
+/** Bugünkü hâlin okunuşu. `acik`: izin hâlâ açık (kapanmış iznin "yine çalışır"ı yazılmaz) */
+export function standingBugunText(run: StandingRun, bugun: { durum: StandingDurum; mesaj: string | null }, izin: { tool: string; acik: boolean }, dil: Dil): string {
+  const m = izinMetin(dil);
+  if (bugun.mesaj) return bugun.mesaj;
+  if (bugun.durum === run.status) return standingRunText(run, dil);
+  if (bugun.durum !== "geriAlindi" && bugun.durum !== "vazgecildi" && bugun.durum !== "doldu") return m.durum[bugun.durum];
+  // Süresi dolan kartın işi sıradaki günde yeniden denenir; vardiya izni geri alınan ve vazgeçilen haftaya bir daha yazmaz
+  const sonra = !izin.acik ? null : isProductTool(izin.tool) || bugun.durum === "doldu" ? m.sonra.yine : m.sonra.hafta;
+  return [m.bugun[bugun.durum], sonra].filter(Boolean).join(" ");
 }
 
 /** Kapanış nedeninin sözü (bilinmeyen kodda "Kapatıldı") */

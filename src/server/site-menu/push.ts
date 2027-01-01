@@ -9,6 +9,7 @@ import { errorCode, errorField, errorMessage, parseSiteMenuAnswer, type SiteMenu
 import { fromMinor, slotPriceMinor, visibilityFromSite, type SiteMenuSlot } from "@/lib/site-menu/slot";
 import { UserError } from "@/server/actions/util";
 import { getDb, schema as s } from "@/server/db";
+import { siteYazimiBelirsiz } from "@/server/kalici-izin-baglami";
 import { siteLinkSecret } from "@/server/site-link";
 
 import {
@@ -57,7 +58,7 @@ const PULL_SOON_DEDUPE_MS = 30_000;
 let pullQueuedAt = 0;
 
 /**
- * Sitenin menüsünü yanıttan sonra yeniden okur (zaman aşımı: site yazmış olabilir; işlem içindeki 409 `stale`). İstek
+ * Sitenin menüsünü yanıttan sonra yeniden okur (zaman aşımı, kopan bağlantı: site yazmış olabilir; işlem içindeki 409 `stale`). İstek
  * dışında (test, betik: `after` yok) hemen ve beklenerek; çağıran bir işlemin (ve kalemin kilidinin) içindeyse
  * (`inTx`) havuzdan ikinci bir bağlantı açılmaz, çekme atlanır (sonraki çekme düzeltir). Çekmenin hatası yalnız
  * günlüğe: kullanıcının hatası zaten gösteriliyor.
@@ -130,7 +131,7 @@ async function reloadAfterStale(inTx: boolean): Promise<boolean> {
  * Çakışma (docs/planlar/senkron.md P1): site son çekmede `writes.expect` duyurduysa gövde yazılan alanların kopyadaki
  * değerini `expect` olarak taşır. Site 409 `stale` derse (alan sitede bu arada değişmiş) hiçbir şey yazılmaz, panel
  * sitenin güncel menüsünü okur ve kullanıcı "bu arada değişti" görür. Site `expect`'i tanımazsa (400 `field:"body"`
- * ya da `"expect"`; geri alınmış site) bir kez `expect`'siz denenir ve bayrak sonraki çekmeye kadar kapanır. Zaman aşımında site yazmış olabilir: panel yanıttan sonra okur.
+ * ya da `"expect"`; geri alınmış site) bir kez `expect`'siz denenir ve bayrak sonraki çekmeye kadar kapanır. Zaman aşımında ve kopan bağlantıda site yazmış olabilir: panel yanıttan sonra okur.
  */
 export async function pushSaleChange(
   user: { name: string },
@@ -163,8 +164,12 @@ export async function pushSaleChange(
       return await callSite(secret, "/api/panel/menu", { method: "POST", body: JSON.stringify(body) });
     } catch (e) {
       if (!(e instanceof SiteRequestError)) throw e;
-      // Zaman aşımı: istek siteye varmış, site yazmış olabilir; panel yanıttan sonra siteyi yeniden okur
-      if (e.failure.kind === "timeout") await pullSoon(db !== undefined);
+      // Zaman aşımı ya da kopan bağlantı: istek siteye varmış, site yazmış olabilir; panel yanıttan sonra siteyi yeniden
+      // okur. Kalıcı izinde sonuç "belirsiz"dir (ekrandaki metin aynı kalır: kişi bakıp yeniden dener)
+      if (e.failure.kind === "timeout" || e.failure.kind === "network") {
+        siteYazimiBelirsiz();
+        await pullSoon(db !== undefined);
+      }
       throw new UserError(pushFailureMessage(e.failure, consequence), { cause: e.failure });
     }
   };
@@ -194,7 +199,9 @@ export async function pushSaleChange(
     }
     throw new UserError(pushFailureMessage(failure, consequence), { cause: failure });
   }
-  return { kind: "pushed", item: parseSiteMenuAnswer(res.json), body, price: plan.price, visibility: plan.visibility, ...link };
+  const item = parseSiteMenuAnswer(res.json);
+  if (!item) siteYazimiBelirsiz();
+  return { kind: "pushed", item, body, price: plan.price, visibility: plan.visibility, ...link };
 }
 
 /**

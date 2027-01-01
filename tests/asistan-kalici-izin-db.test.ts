@@ -89,6 +89,8 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
 
   // ------------------------------------------------ sahte site
   const site = new Map<string, SiteMenuItem>();
+  /** Yazmanın sonu: "kopuk" site yazar, bağlantı kopar; "html" site yazar, yanıtı okunmaz; "okunmaz" menü hiç okunmaz */
+  let siteHali: "ok" | "kopuk" | "html" | "okunmaz" = "ok";
   let damga = 0;
   const stamp = () => new Date((damga = Math.max(damga + 1, Date.now()))).toISOString();
   const kalem = (id: string, name: string, o: Partial<SiteMenuItem> = {}): SiteMenuItem => ({
@@ -110,6 +112,7 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
       ag.push(u.href);
       throw new Error("Testte ağ yok");
     }
+    if ((init?.method ?? "GET") === "GET" && siteHali === "okunmaz") throw new TypeError("fetch failed");
     if ((init?.method ?? "GET") === "GET") return json(200, { version: 1, now: new Date().toISOString(), items: [...site.values()] });
     const req = JSON.parse(String(init?.body)) as { id: string; isActive?: boolean };
     const cur = site.get(req.id);
@@ -117,6 +120,8 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
     if (req.isActive === undefined || req.isActive === cur.isActive) return json(200, { item: cur });
     const item = { ...cur, isActive: req.isActive, updatedAt: stamp() };
     site.set(req.id, item);
+    if (siteHali === "kopuk") throw new TypeError("fetch failed");
+    if (siteHali === "html") return new Response("<html>502</html>", { status: 200, headers: { "content-type": "text/html" } });
     return json(200, { item });
   }
   /** Panelin kopyası sitenin şimdiki hâline gelir (menü eşitlemesi) */
@@ -210,11 +215,15 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
     jar = new Jar();
     ag.length = 0;
     site.clear();
+    siteHali = "ok";
     delete process.env.ASISTAN_KAPALI;
     for (const t of ["assistant_standing", "assistant_ops", "activity_log", "shifts", "integration_state", "product_prices"]) await db.execute(sql.raw(`delete from ${t}`));
     await db.delete(s.products).where(eq(s.products.categoryId, kategori));
     await db.update(s.users).set({ role: "admin", active: true, branchId: null, locale: null }).where(eq(s.users.id, ids.asil));
     await db.update(s.branches).set({ active: true }).where(eq(s.branches.id, "tuzla"));
+    await db.delete(s.staff).where(eq(s.staff.userId, ids.ayse));
+    await db.update(s.staff).set({ startMonth: "2026-01", endMonth: null }).where(eq(s.staff.personRef, "n:zeynep"));
+    await asistanAyari({ enabled: true, deneme: false });
     // Bu hafta (kaynak): Ayşe pazartesi, Zeynep salı
     await db.insert(s.shifts).values([
       { branchId: "tuzla", date: SRC(0), personRef: `u:${ids.ayse}`, userId: ids.ayse, personName: "Ayşe", kind: "work", startMin: 540, endMin: 1080, updatedByName: "Ada" },
@@ -230,6 +239,10 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
     const [u] = await db.select().from(s.users).where(eq(s.users.id, ids[k]));
     await dal.startSession(u);
   };
+  /** Ayarlar › Asistan'ın anahtarları (kayıt yoksa asistan kapalı, deneme modu açıktır) */
+  async function asistanAyari(value: { enabled: boolean; deneme: boolean }) {
+    await db.insert(s.integrationState).values({ key: "asistan.settings", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  }
   const ben = () => ({ id: ids.asil, name: "Ada Asıl", role: "admin" as const });
   const grant = (o: Partial<StandingGrant> = {}): StandingGrant => ({
     tool: "vardiya_hafta_kopyala",
@@ -244,7 +257,7 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
   const urunIzni = (tool: "urun_tukendi_yap" | "urun_satisa_ac", id: string, urun: string, weekdays = [1]) => grant({ tool, template: { kalem: id, urun }, branch: null, maxRecords: 1, maxMoney: 0, weekdays });
   const ver = (o: Partial<StandingGrant> = {}) => kayit.createStanding(ids.asil, grant(o));
   /** Sabah işinin adımı: çerez yok, refresh() fırlatır */
-  async function sabah(opts: { deadline?: number } = {}) {
+  async function sabah(opts: { deadline?: number; menuHatasi?: boolean } = {}) {
     jar = new Jar();
     cron = true;
     try {
@@ -334,7 +347,7 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
     assert.equal(fazla.length, 0);
     assert.match(z.title, /^Asistan yaptı: Haftanın vardiyasını/);
     assert.match(z.body, /24 saat/);
-    assert.deepEqual([z.href, z.group], ["/panel/ayarlar#asistan", "onay"]);
+    assert.deepEqual([z.href, z.group], ["/panel/ayarlar#asistan-izinleri", "onay"]);
     assert.match((await zil("asil", "en"))[0].title, /^Done by the assistant: Copy the week/);
     assert.deepEqual(await zil("veli"), []);
     // Telafi ya da ikinci sabah işi aynı gün hiçbir şey yapmaz
@@ -481,7 +494,7 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
   // ------------------------------------------------ kapanış
 
   test("süresi dolan izin çalışmaz ve kapanır; 90 günden uzun izin tabloya da yazılamaz", async () => {
-    const satir = (gun: number, verildi: Date) => ({ userId: ids.asil, tool: "vardiya_hafta_kopyala", template: { hedef: "gelecek_hafta" }, branch: "tuzla", weekdays: [1], maxRecords: 5, maxMoney: 2000, createdAt: verildi, expiresAt: new Date(verildi.getTime() + gun * DAY) });
+    const satir = (gun: number, verildi: Date) => ({ userId: ids.asil, sessionVersion: 1, tool: "vardiya_hafta_kopyala", template: { hedef: "gelecek_hafta" }, branch: "tuzla", weekdays: [1], maxRecords: 5, maxMoney: 2000, createdAt: verildi, expiresAt: new Date(verildi.getTime() + gun * DAY) });
     const [eski] = await db.insert(s.assistantStanding).values(satir(90, new Date(Date.now() - 91 * DAY))).returning();
     await assert.rejects(db.insert(s.assistantStanding).values(satir(91, new Date())));
     const once = await counts();
@@ -542,7 +555,7 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
     assert.equal((await actions.kaliciIzinVer({ ...grant(), tool: "yok_boyle" })).ok, false);
     assert.equal((await db.select().from(s.assistantStanding)).length, 0);
     // Tablo: listede olmayan iş ve sınırsız izin elle de yazılamaz
-    const satir = { userId: ids.asil, template: {}, branch: "tuzla", weekdays: [1], maxRecords: 5, maxMoney: 0, createdAt: new Date(), expiresAt: new Date(Date.now() + DAY) };
+    const satir = { userId: ids.asil, sessionVersion: 1, template: {}, branch: "tuzla", weekdays: [1], maxRecords: 5, maxMoney: 0, createdAt: new Date(), expiresAt: new Date(Date.now() + DAY) };
     await assert.rejects(db.insert(s.assistantStanding).values({ ...satir, tool: "fatura_odendi" }));
     await assert.rejects(db.insert(s.assistantStanding).values({ ...satir, tool: "vardiya_hafta_kopyala", maxRecords: 51 }));
     // Kart: koşucunun bağlamında listede olmayan iş açılamaz; bağlam dışında izinli kart açılamaz
@@ -550,13 +563,13 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
     const once = await counts();
     const hucre = { sube: "tuzla", kisi: "Zeynep", tarih: DST(0), baslangic: "10:00", bitis: "18:00" };
     const kapsam = { scope: "tuzla", now: new Date() };
-    await assert.rejects(baglam.kaliciIzinAdina({ userId: ids.asil, standingId: row.id }, () => plan.planOp(ben(), "vardiya_hucre_yaz", hucre, { ...kapsam, standing: { id: row.id } })));
-    await assert.rejects(baglam.kaliciIzinAdina({ userId: ids.asil, standingId: row.id }, () => plan.planOp(ben(), "vardiya_hafta_kopyala", { sube: "tuzla", kaynakHafta: SRC(0), hedefHafta: DST(0) }, kapsam)));
+    await assert.rejects(baglam.kaliciIzinAdina({ userId: ids.asil, standingId: row.id, sessionVersion: row.sessionVersion }, () => plan.planOp(ben(), "vardiya_hucre_yaz", hucre, { ...kapsam, standing: { id: row.id } })));
+    await assert.rejects(baglam.kaliciIzinAdina({ userId: ids.asil, standingId: row.id, sessionVersion: row.sessionVersion }, () => plan.planOp(ben(), "vardiya_hafta_kopyala", { sube: "tuzla", kaynakHafta: SRC(0), hedefHafta: DST(0) }, kapsam)));
     await assert.rejects(plan.planOp(ben(), "vardiya_hafta_kopyala", { sube: "tuzla", kaynakHafta: SRC(0), hedefHafta: DST(0) }, { ...kapsam, standing: { id: row.id } }));
     assert.deepEqual(await counts(), once);
     // Onay: bağlam yalnız kendi izninin kartını onaylar (sohbetten kalan bekleyen kart onaylanamaz)
     const sohbet = await plan.planOp(ben(), "vardiya_hafta_kopyala", { sube: "tuzla", kaynakHafta: SRC(0), hedefHafta: DST(0) }, kapsam);
-    const out = await baglam.kaliciIzinAdina({ userId: ids.asil, standingId: row.id }, () => confirm.confirmOp(ben(), sohbet.id));
+    const out = await baglam.kaliciIzinAdina({ userId: ids.asil, standingId: row.id, sessionVersion: row.sessionVersion }, () => confirm.confirmOp(ben(), sohbet.id));
     assert.equal(out.status, "refused", out.message);
     assert.equal((await op(sohbet.id)).status, "pending");
     assert.deepEqual(await hedef(), []);
@@ -763,7 +776,7 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
     assert.ok(await kayit.claimStanding(row.id, BUGUN, { day: BUGUN, at: new Date().toISOString(), status: "belirsiz", neden: { kod: "yarida" } }), "üstlenildi");
     const [z] = await zil();
     assert.match(z.title, /^Asistanın işinin sonucu belirsiz: /);
-    assert.equal(z.body, NEDEN.yarida);
+    assert.ok(z.body.endsWith(`: ${NEDEN.yarida}`), z.body);
     assert.deepEqual(await sabah(), SIFIR);
     assert.deepEqual(await hedef(), []);
     mock.timers.setTime(Date.now() + 7 * DAY);
@@ -877,5 +890,401 @@ describe("asistanın kalıcı izni: veritabanında", { skip: !SERVER_URL && "ASI
       }
     }
     assert.deepEqual([site.get("latte")?.isActive, site.get("kek")?.isActive], [true, false]);
+  });
+
+  // ------------------------------------------------ oturum sürümü
+
+  test("işi geri alınmış izin sonradan kapanınca zil ve satır kapanışı söyler (eski kartın 'geri alındı'sı örtmez)", async () => {
+    const row = await ver();
+    assert.equal((await sabah()).applied, 1);
+    await signIn("asil");
+    assert.equal((await confirm.undoOp(ben(), (await sonuc(row.id)).opId)).status, "undone");
+    assert.deepEqual(await zil(), [], "geri alınan işin satırı düşer");
+    await urunEkle("latte", "Latte");
+    await kayit.createStanding(ids.asil, urunIzni("urun_tukendi_yap", "latte", "Latte", [5]));
+    await db.update(s.products).set({ name: "Sütlü Kahve" }).where(eq(s.products.siteMenuId, "latte"));
+    await oturumuDusur();
+    mock.timers.setTime(Date.now() + DAY);
+    assert.deepEqual(await sabah(), { ...SIFIR, closed: 2 });
+    // Hangi izin: vardiyada şube, menü işinde ürünün bugünkü adı
+    assert.deepEqual((await zil()).map((z) => z.title).sort(), ["Kalıcı izin kapandı: Haftanın vardiyasını önceki haftadan kopyala · Tuzla", "Kalıcı izin kapandı: Ürünü Tükendi yap · Sütlü Kahve"]);
+    assert.equal((await satir(row.id)).lastRun?.status, "kapandi");
+  });
+
+  const oturumuDusur = () => db.update(s.users).set({ sessionVersion: sql`${s.users.sessionVersion} + 1` }).where(eq(s.users.id, ids.asil));
+
+  test("parola değişince ya da oturumlar kapatılınca izin kapanır: hiçbir şey yazılmaz, nedeni zilde; yeniden verilen izin çalışır", async () => {
+    const row = await ver();
+    await oturumuDusur();
+    const once = await counts();
+    assert.deepEqual(await sabah(), { ...SIFIR, closed: 1 });
+    assert.deepEqual(await counts(), once);
+    assert.deepEqual([(await izin(row.id)).active, (await izin(row.id)).closeReason], [false, "oturum"]);
+    const [z] = await zil();
+    assert.match(z.title, /^Kalıcı izin kapandı: /);
+    assert.match(z.body, /oturumlar.*yeniden verin/);
+    assert.match((await zil("asil", "en"))[0].body, /give the permission again/);
+    await ver();
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, applied: 1 });
+  });
+
+  test("iş sürerken oturumlar kapatılırsa asıl eylem yazmaz", async () => {
+    const row = await ver();
+    await db.execute(sql.raw(`create function test_surum() returns trigger language plpgsql as $$ begin if new.status = 'running' then update users set session_version = session_version + 1 where id = ${ids.asil}; end if; return new; end $$`));
+    await db.execute(sql`create trigger test_surum after update on assistant_ops for each row execute function test_surum()`);
+    try {
+      assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, failed: 1 });
+    } finally {
+      await db.execute(sql`drop trigger test_surum on assistant_ops`);
+      await db.execute(sql`drop function test_surum()`);
+    }
+    assert.equal(await metin(row.id), NEDEN.yetki);
+    assert.deepEqual(await hedef(), []);
+  });
+
+  test("yazarken kesilen izin kartı 15 dakika sonra 'sonucu belirsiz'dir; saatler sonra onaylanan kart onay anından sayılır", async () => {
+    const row = await ver({ maxRecords: 1 });
+    await sabah();
+    const id = (await sonuc(row.id)).opId!;
+    const t0 = new Date(NOW).getTime();
+    const DK = 60_000;
+    const durum = async (dk: number) => (await confirm.readOp(ben(), id, new Date(t0 + dk * DK))).current?.status;
+    const kes = (result: object) => db.update(s.assistantOps).set({ status: "running", result }).where(eq(s.assistantOps.id, id));
+    await kes({ kaliciIzin: { saat: t0, izin: row.id } });
+    assert.equal(await durum(14), "running");
+    assert.equal(await durum(16), "unknown");
+    await kes({ onay: { saat: t0 + 300 * DK, kanal: "ekran" } });
+    assert.equal(await durum(314), "running", "beş saat sonra onaylandı, hâlâ sürüyor");
+    assert.equal(await durum(316), "unknown");
+    await kes({ onay: { saat: t0 + 300 * DK, kanal: "ekran", ozet: "x", kesin: { saat: t0 + 310 * DK, kanal: "ekran" } } });
+    assert.equal(await durum(320), "running", "ikinci onayın anı");
+    assert.equal(await durum(326), "unknown");
+  });
+
+  // ------------------------------------------------ satışa aç: panelin kopyası eskiyken
+
+  test("satışa aç: gece sitede elle kapatılan ürün, panelin kopyası eskiyken de açılmaz", async () => {
+    await urunEkle("latte", "Latte");
+    mock.timers.setTime(new Date(NOW).getTime() - 14 * HOUR);
+    await signIn("ayse");
+    assert.ok((await menu.setSoldOut({ siteMenuId: "latte", soldOut: true })).ok);
+    // Yönetici 23:00'te sitenin kendi panelinden kapattı: damga değişti, panelin kopyası bilmiyor
+    mock.timers.setTime(new Date(NOW).getTime() - 9 * HOUR);
+    site.set("latte", { ...site.get("latte")!, isActive: false, updatedAt: stamp() });
+    mock.timers.setTime(new Date(NOW).getTime());
+    const row = await kayit.createStanding(ids.asil, urunIzni("urun_satisa_ac", "latte", "Latte"));
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, failed: 1 }, await metin(row.id).catch(() => ""));
+    assert.equal(site.get("latte")?.isActive, false);
+    assert.match(await metin(row.id), /bu arada değişmiş; satışa açılmadı/);
+  });
+
+  test("o sabahki menü eşitlemesi hata verdiyse 'satışa aç' çalışmaz, nedeni yazılır; öteki izinler çalışır, aynı gün telafide dener", async () => {
+    await urunEkle("latte", "Latte");
+    await urunEkle("kek", "Havuçlu Kek");
+    mock.timers.setTime(new Date(NOW).getTime() - 14 * HOUR);
+    await signIn("ayse");
+    assert.ok((await menu.setSoldOut({ siteMenuId: "latte", soldOut: true })).ok);
+    mock.timers.setTime(new Date(NOW).getTime());
+    const ac = await kayit.createStanding(ids.asil, urunIzni("urun_satisa_ac", "latte", "Latte"));
+    await kayit.createStanding(ids.asil, urunIzni("urun_tukendi_yap", "kek", "Havuçlu Kek"));
+    await ver();
+    assert.deepEqual(await sabah({ menuHatasi: true }), { ...SIFIR, ran: 2, applied: 2, failed: 1 });
+    assert.equal(site.get("latte")?.isActive, false);
+    assert.equal(await metin(ac.id), NEDEN.menuOkunamadi);
+    assert.match((await zil()).find((z) => z.id.startsWith(`asistan-izni-${ac.id}-`))!.title, /^Asistan yapamadı: /);
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, applied: 1 }, "telafi");
+    assert.equal(site.get("latte")?.isActive, true);
+  });
+
+  // ------------------------------------------------ vardiya: kim ve ne kopyalanır
+
+  test("notlu izin (rapor, yıllık izin) kopyalanmaz; notsuz haftalık izin günü kopyalanır", async () => {
+    const izinli = (i: number, note: string | null) => db.insert(s.shifts).values({ branchId: "tuzla", date: SRC(i), personRef: `u:${ids.ayse}`, userId: ids.ayse, personName: "Ayşe", kind: "off", note, updatedByName: "Ada" });
+    await izinli(1, "rapor");
+    await izinli(2, "yıllık izin");
+    await izinli(3, null);
+    await ver();
+    assert.equal((await sabah()).applied, 1);
+    assert.deepEqual(await hedef(), [...beklenen(), [`u:${ids.ayse}`, DST(3), "off", null, null]]);
+  });
+
+  test("işe giriş ve ayrılış ayı dışındaki güne kişi yazılmaz, kartın uyarısında adı geçer; Maaşlar'da olmayan yazılır", async () => {
+    const calis = (i: number, ref: string, name: string, userId: number | null = null) => db.insert(s.shifts).values({ branchId: "tuzla", date: SRC(i), personRef: ref, userId, personName: name, kind: "work", startMin: 600, endMin: 1080, updatedByName: "Ada" });
+    // Zeynep aralıkta ayrıldı: 29 Aralık yazılır, 1 Ocak yazılmaz. Ayşe (hesabı açık) kasımda ayrıldı. Kerem'in maaş satırı yok
+    await db.update(s.staff).set({ endMonth: "2026-12" }).where(eq(s.staff.personRef, "n:zeynep"));
+    await db.insert(s.staff).values({ branchId: "tuzla", name: "Ayşe", kind: "full_time", userId: ids.ayse, startMonth: "2026-01", endMonth: "2026-11" });
+    await calis(4, "n:zeynep", "Zeynep");
+    await calis(5, "n:kerem", "Kerem");
+    const row = await ver({ maxMoney: 5000 });
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, applied: 1 }, await metin(row.id).catch(() => ""));
+    assert.deepEqual(await hedef(), [
+      ["n:zeynep", DST(1), "work", 600, 1080],
+      ["n:kerem", DST(5), "work", 600, 1080],
+    ]);
+    const kart = ((await op((await sonuc(row.id)).opId)).preview as { card: { warnings: string[] } }).card;
+    assert.ok(kart.warnings.some((w) => /ayrılış ayı/.test(w) && /Ayşe/.test(w) && /Zeynep/.test(w) && !/Kerem/.test(w)), kart.warnings.join(" | "));
+    // İşe girişi şubatta olan kişi de yazılmaz; sohbetin kartı (insan görür) aynı kalır
+    await db.update(s.staff).set({ startMonth: "2027-02", endMonth: null }).where(eq(s.staff.personRef, "n:zeynep"));
+    const sohbet = await plan.planOp(ben(), "vardiya_hafta_kopyala", { sube: "tuzla", kaynakHafta: SRC(0), hedefHafta: DST(7) }, { scope: "tuzla", now: new Date() });
+    assert.equal(sohbet.subject, "3 kişi · 4 hücre");
+  });
+
+  test("aynı izin aynı haftaya bir kez yazar: silinen hücre, geri alınan, vazgeçilen ve bekleyen hafta ertesi gün yeniden yazılmaz", async () => {
+    const ertesi = () => mock.timers.setTime(Date.now() + DAY);
+    const gunler = { weekdays: [1, 2, 3] };
+    // Pazartesi dolar; müdür bir hücreyi siler; salı yeniden dolmaz, son sonuç ve kartı durur
+    const a = await ver(gunler);
+    assert.equal((await sabah()).applied, 1);
+    await db.delete(s.shifts).where(eq(s.shifts.date, DST(0)));
+    const ilk = await izin(a.id);
+    ertesi();
+    const once = await counts();
+    assert.deepEqual(await sabah(), SIFIR);
+    assert.deepEqual(await counts(), once);
+    assert.deepEqual(await izin(a.id), ilk);
+    assert.deepEqual(await hedef(), [beklenen()[1]]);
+    await kayit.closeStanding(a.id, "kullanici", ids.asil);
+    // Yeni verilen izin o hücreyi doldurur; geri alınan hafta ertesi gün yazılmaz, sonraki haftanın pazartesisi yazılır
+    const b = await ver({ weekdays: [1, 2, 3] });
+    assert.equal((await sabah()).applied, 1);
+    await signIn("asil");
+    assert.equal((await confirm.undoOp(ben(), (await sonuc(b.id)).opId)).status, "undone");
+    ertesi();
+    assert.deepEqual(await sabah(), SIFIR);
+    assert.deepEqual(await hedef(), [beklenen()[1]]);
+    await yazHucre(DST(0), "ayse", 540, 1080);
+    mock.timers.setTime(new Date(NOW).getTime() + 7 * DAY);
+    assert.equal((await sabah()).applied, 1, "yeni hafta");
+  });
+
+  test("aynı haftaya bir kez: bekleyen ve vazgeçilen kart durdurur; süresi dolan, yapılamayan ve başka iznin kartı durdurmaz", async () => {
+    const row = await ver({ weekdays: [1, 2, 3, 4], maxRecords: 1 });
+    assert.equal((await sabah()).cards, 1);
+    const ilk = (await sonuc(row.id)).opId!;
+    // Ertesi sabah kart hâlâ bekliyorsa (sabah işi erken geldi) yeni kart açılmaz, eskisi erişilir kalır
+    mock.timers.setTime(Date.now() + 23 * HOUR);
+    assert.deepEqual(await sabah(), SIFIR);
+    assert.equal((await sonuc(row.id)).opId, ilk);
+    // Süresi doldu: yeni kart
+    mock.timers.setTime(Date.now() + 2 * HOUR);
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, cards: 1 });
+    await signIn("asil");
+    assert.equal((await confirm.cancelOp(ben(), (await sonuc(row.id)).opId)).status, "cancelled");
+    mock.timers.setTime(Date.now() + DAY);
+    assert.deepEqual(await sabah(), SIFIR, "vazgeçilen hafta");
+    // Yapılamayan kart durdurmaz; yeni verilen izin kendi sayar
+    await db.update(s.assistantOps).set({ status: "failed" }).where(eq(s.assistantOps.standingId, row.id));
+    assert.equal((await sabah()).cards, 1);
+    const yeni = await ver({ weekdays: [3] });
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, applied: 1 }, await metin(yeni.id).catch(() => ""));
+  });
+
+  test("izin numarası baştan başlasa da eski iznin kartı yeni izni durdurmaz", async () => {
+    const row = await ver({ weekdays: [1, 2, 3, 4, 5] });
+    assert.equal((await sabah()).applied, 1);
+    await db.delete(s.assistantStanding);
+    await db.delete(s.shifts).where(gte(s.shifts.date, DST(0)));
+    mock.timers.setTime(Date.now() + 2 * DAY);
+    const yeni = await ver({ weekdays: [1, 2, 3, 4, 5] });
+    await db.update(s.assistantStanding).set({ id: row.id }).where(eq(s.assistantStanding.id, yeni.id));
+    assert.equal((await sabah()).applied, 1);
+  });
+
+  test("50'den çok boş hücre: kart da açılmaz; nedeni ve boş kaynak hafta okuyanın dilinde", async () => {
+    await db.insert(s.shifts).values(Array.from({ length: 54 }, (_, n) => ({ branchId: "tuzla", date: SRC(n % 6), personRef: `n:kisi${Math.floor(n / 6)}`, userId: null, personName: `Kişi${Math.floor(n / 6)}`, kind: "work" as const, startMin: 600, endMin: 1080, updatedByName: "Ada" })));
+    const row = await ver({ maxRecords: 50, maxMoney: 1e6 });
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, failed: 1 });
+    assert.equal((await db.select().from(s.assistantOps)).length, 0);
+    assert.deepEqual(await hedef(), []);
+    assert.match(await metin(row.id), /^56 boş hücre .*en çok 50.*onay kartı da açılmadı.*“Geçen haftayı kopyala”/);
+    const en = standingRunText(await sonuc(row.id), "en");
+    assert.match(en, /^56 empty cells .*50.*no card.*Shift/i);
+    // Sohbette aynı istek eskisi gibi modelin metniyle reddedilir
+    await assert.rejects(plan.planOp(ben(), "vardiya_hafta_kopyala", { sube: "tuzla", kaynakHafta: SRC(0), hedefHafta: DST(0) }, { scope: "tuzla", now: new Date() }), /Bu istek 56 hücreyi değiştirir; bir kartta en çok 50/);
+    await kayit.closeStanding(row.id, "kullanici", ids.asil);
+    await db.delete(s.shifts);
+    const bos = await ver();
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, failed: 1 });
+    assert.match(await metin(bos.id), /^21–27 Aralık 2026 haftasının vardiyası boş/);
+    assert.match(standingRunText(await sonuc(bos.id), "en"), /^The shift plan for 21–27 December 2026 is empty/);
+  });
+
+  test("aynı sabah iki hafta izni: önce bu hafta dolar, gelecek hafta dolan haftadan kopyalanır", async () => {
+    await db.delete(s.shifts);
+    await db.insert(s.shifts).values([0, 1, 2].map((i) => ({ branchId: "tuzla", date: addDays(SRC(i), -7), personRef: `u:${ids.ayse}`, userId: ids.ayse, personName: "Ayşe", kind: "work" as const, startMin: 540, endMin: 1080, updatedByName: "Ada" })));
+    await yazHucre(SRC(0), "ayse", 540, 1080);
+    await ver();
+    await ver({ template: { hedef: "bu_hafta" } });
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 2, applied: 2 });
+    assert.deepEqual((await hedef()).map((r) => r[1]), [DST(0), DST(1), DST(2)]);
+  });
+
+  // ------------------------------------------------ sonucu belirsiz site yazımı
+
+  test("site yazıp bağlantı koparsa ya da yanıtı okunmazsa sonuç 'belirsiz'dir, kart da öyle; okuma hatasında hiçbir şey yazılmamıştır", async () => {
+    for (const hal of ["kopuk", "html"] as const) {
+      await urunEkle(hal, `Ürün ${hal}`);
+      siteHali = hal;
+      const row = await kayit.createStanding(ids.asil, urunIzni("urun_tukendi_yap", hal, `Ürün ${hal}`));
+      assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, failed: 1 }, hal);
+      siteHali = "ok";
+      assert.equal(site.get(hal)?.isActive, false, "site yazdı");
+      const r = await sonuc(row.id);
+      assert.deepEqual([r.status, standingRunText(r, "tr")], ["belirsiz", NEDEN.siteBelirsiz], hal);
+      assert.equal(standingRunText(r, "en"), izinMetin.en.neden.siteBelirsiz);
+      const o = await op(r.opId);
+      assert.deepEqual([o.status, (o.result as { message?: string }).message], ["unknown", NEDEN.siteBelirsiz]);
+      assert.match((await zil())[0].title, /sonucu belirsiz/);
+    }
+    await urunEkle("latte", "Latte");
+    siteHali = "okunmaz";
+    const row = await kayit.createStanding(ids.asil, urunIzni("urun_tukendi_yap", "latte", "Latte"));
+    await sabah();
+    assert.equal((await sonuc(row.id)).status, "yapilamadi");
+    assert.equal(site.get("latte")?.isActive, true);
+  });
+
+  test("elle yolda (Siparişler) bağlantı kopunca ileti eskisi gibi", async () => {
+    await urunEkle("latte", "Latte");
+    siteHali = "kopuk";
+    await signIn("asil");
+    const r = await menu.setSoldOut({ siteMenuId: "latte", soldOut: true });
+    assert.deepEqual([r.ok, !r.ok && r.error], [false, "Siteye ulaşılamadı; ürün tükendi yapılmadı. Tekrar dene."]);
+  });
+
+  // ------------------------------------------------ Ayarlar › Asistan'ın anahtarları
+
+  test("Ayarlar'daki Asistan anahtarı kapalıyken ve deneme modunda hiçbir izin çalışmaz, yeni izin verilmez", async () => {
+    const row = await ver();
+    for (const [ayar, ret] of [
+      [{ enabled: false, deneme: false }, RET.asistanKapali],
+      [{ enabled: true, deneme: true }, RET.denemede],
+    ] as const) {
+      await asistanAyari(ayar);
+      const once = await counts();
+      assert.deepEqual(await sabah(), SIFIR);
+      assert.deepEqual(await counts(), once);
+      assert.deepEqual([(await izin(row.id)).active, (await izin(row.id)).lastRunDay], [true, null]);
+      await signIn("asil");
+      assert.deepEqual(await actions.kaliciIzinVer(grant()), { ok: false, error: ret });
+    }
+    // Hiç ayar kaydı yoksa asistan kapalıdır
+    await db.delete(s.integrationState).where(eq(s.integrationState.key, "asistan.settings"));
+    assert.deepEqual(await sabah(), SIFIR);
+    await asistanAyari({ enabled: true, deneme: false });
+    assert.deepEqual(await sabah(), { ...SIFIR, ran: 1, applied: 1 });
+  });
+
+  // ------------------------------------------------ Ayarlar'ın satırı ve zil: kartın bugünkü durumu
+
+  const satir = async (id: number, dil: "tr" | "en" = "tr") => (await kayit.standingViews(await kayit.listStanding(), ids.asil, dil, new Date())).find((v) => v.id === id)!;
+
+  test("satır kartın bugünkü durumunu okur: geri alındı, onaylandı, vazgeçildi, süresi doldu", async () => {
+    await urunEkle("latte", "Latte");
+    const urun = await kayit.createStanding(ids.asil, urunIzni("urun_tukendi_yap", "latte", "Latte"));
+    const hafta = await ver();
+    assert.equal((await sabah()).applied, 2);
+    assert.equal((await satir(urun.id)).lastRun?.status, "yapildi");
+    mock.timers.setTime(Date.now() + HOUR);
+    await signIn("asil");
+    for (const id of [urun.id, hafta.id]) assert.equal((await confirm.undoOp(ben(), (await sonuc(id)).opId)).status, "undone");
+    assert.deepEqual([(await satir(urun.id)).lastRun?.status, (await satir(hafta.id)).lastRun?.status], ["geriAlindi", "geriAlindi"]);
+    assert.match((await satir(urun.id)).lastRun!.text, /İzin açık: seçili günlerde yine çalışır/);
+    assert.match((await satir(hafta.id)).lastRun!.text, /aynı haftaya yeniden yazmaz/);
+    assert.match((await satir(urun.id, "en")).lastRun!.text, /still open/);
+    await kayit.closeStanding(urun.id, "kullanici", ids.asil);
+    assert.doesNotMatch((await satir(urun.id)).lastRun!.text, /İzin açık/);
+    await kayit.closeStanding(hafta.id, "kullanici", ids.asil);
+    // Sınırı aşan üç kart: biri onaylanır, birinden vazgeçilir, birinin süresi dolar
+    mock.timers.setTime(new Date(NOW).getTime());
+    await db.delete(s.shifts).where(gte(s.shifts.date, DST(0)));
+    const [onay, vazgec, dolan] = [await ver({ maxRecords: 1 }), await ver({ maxRecords: 1 }), await ver({ maxRecords: 1 })];
+    assert.equal((await sabah()).cards, 3);
+    assert.equal((await satir(onay.id)).lastRun?.status, "kart");
+    await signIn("asil");
+    const kartOnay = (await sonuc(onay.id)).opId;
+    const ilk = await confirm.confirmOp(ben(), kartOnay);
+    mock.timers.setTime(Date.now() + OP_IKINCI_EN_AZ_MS + 1000);
+    assert.equal((await confirm.confirmOp(ben(), kartOnay, new Date(), [], "tr", { anahtar: ilk.ikinci!.anahtar })).status, "done");
+    await confirm.cancelOp(ben(), (await sonuc(vazgec.id)).opId);
+    mock.timers.setTime(new Date(NOW).getTime() + 25 * HOUR);
+    const durumlar = await Promise.all([onay, vazgec, dolan].map(async (r) => (await satir(r.id)).lastRun!));
+    assert.deepEqual(durumlar.map((d) => d.status), ["onaylandi", "vazgecildi", "doldu"]);
+    for (const d of durumlar) assert.doesNotMatch(d.text, /onayınızı bekliyor/);
+    assert.match(durumlar[0].text, /Vardiya kaydedildi/);
+  });
+
+  test("sonucu yazılamayan ama yapılmış iş zilde ve satırda 'yapıldı'dır; geri alınınca zilden düşer", async () => {
+    const row = await ver();
+    await sabah();
+    const r = await sonuc(row.id);
+    await kayit.saveStandingRun(row.id, { day: r.day, at: r.at, status: "belirsiz", neden: { kod: "yarida" }, opId: r.opId });
+    const [z] = await zil();
+    assert.match(z.title, /^Asistan yaptı: /);
+    assert.match(z.body, /Vardiya kaydedildi/);
+    assert.equal((await satir(row.id)).lastRun?.status, "yapildi");
+    // Doğrulaması tutmayan iş yapılmış olsa da belirsiz kalır
+    await db.update(s.assistantOps).set({ result: sql`jsonb_set(result, '{verify}', '{"state":"mismatch","diffs":["x"]}')` }).where(eq(s.assistantOps.id, r.opId!));
+    assert.match((await zil())[0].title, /sonucu belirsiz/);
+    await db.update(s.assistantOps).set({ result: sql`jsonb_set(result, '{verify}', '{"state":"match"}')` }).where(eq(s.assistantOps.id, r.opId!));
+    mock.timers.setTime(Date.now() + HOUR);
+    await signIn("asil");
+    assert.equal((await confirm.undoOp(ben(), r.opId)).status, "undone");
+    assert.deepEqual(await zil(), []);
+    assert.equal((await satir(row.id)).lastRun?.status, "geriAlindi");
+  });
+
+  test("zil: vardiya satırı şubeyi ve haftayı söyler, cümleler bitişmez, izinlerin yerine götürür; asistan sunucuda kapalıysa ekranı söyler", async () => {
+    await urunEkle("latte", "Latte");
+    const hafta = await ver();
+    const urun = await kayit.createStanding(ids.asil, urunIzni("urun_tukendi_yap", "latte", "Latte"));
+    await sabah();
+    const bul = async (id: number, dil: "tr" | "en" = "tr") => (await zil("asil", dil)).find((z) => z.id.startsWith(`asistan-izni-${id}-`))!;
+    const v = await bul(hafta.id);
+    assert.match(v.title, / · Tuzla$/);
+    assert.match(v.body, /^28 Aralık 2026 – 3 Ocak 2027: Vardiya kaydedildi/);
+    assert.equal(v.href, "/panel/ayarlar#asistan-izinleri");
+    assert.match((await bul(hafta.id, "en")).body, /^28 December 2026 – 3 January 2027: /);
+    assert.match((await bul(urun.id)).body, /[^.]\. Geri almak için/);
+    assert.match((await bul(urun.id, "en")).body, /[^.]\. To undo it/);
+    process.env.ASISTAN_KAPALI = "1";
+    for (const dil of ["tr", "en"] as const) {
+      const z = await bul(urun.id, dil);
+      assert.doesNotMatch(z.body, /Kartı aç|Open card/);
+      assert.match(z.body, dil === "tr" ? /Ürünler.*Vardiya/ : /Products.*Shift/);
+    }
+  });
+
+  test("satır ürünün bugünkü adını yazar; bağlı ürün kalmadıysa verildiği adı", async () => {
+    await urunEkle("kek", "Frambuazlı Cheesecake");
+    const row = await kayit.createStanding(ids.asil, urunIzni("urun_tukendi_yap", "kek", "Frambuazlı Cheesecake"));
+    await db.update(s.products).set({ name: "San Sebastian Cheesecake" }).where(eq(s.products.siteMenuId, "kek"));
+    assert.match((await satir(row.id)).text, /^San Sebastian Cheesecake sitede/);
+    await db.update(s.products).set({ siteMenuId: null, siteMenuSlot: null }).where(eq(s.products.siteMenuId, "kek"));
+    assert.match((await satir(row.id)).text, /^Frambuazlı Cheesecake sitede/);
+  });
+
+  // ------------------------------------------------ izin yokken davranış bire bir aynı
+
+  test("izin yokken adım hiçbir yazma sorgusu çalıştırmaz, siteye gitmez, tek okuma yapar", async () => {
+    const yazilan: string[] = [];
+    const okunan: string[] = [];
+    const casuslar = (["insert", "update", "delete", "execute", "transaction"] as const).map((ad) =>
+      mock.method(db, ad, () => {
+        yazilan.push(ad);
+        throw new Error("izin yokken yazma");
+      }),
+    );
+    const sec = db.select.bind(db) as (...a: unknown[]) => unknown;
+    casuslar.push(mock.method(db, "select", ((...a: unknown[]) => (okunan.push("select"), sec(...a))) as never) as never);
+    try {
+      assert.deepEqual(await sabah(), SIFIR);
+      assert.equal(await kayit.standingWeekDue(new Date()), false);
+    } finally {
+      for (const c of casuslar) c.mock.restore();
+    }
+    assert.deepEqual(yazilan, []);
+    assert.deepEqual(okunan, ["select", "select"], "adımın ve hatırlatmanın birer okuması");
+    assert.deepEqual(ag, []);
   });
 });

@@ -14,13 +14,15 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Checkbox, Field, NumberInput, Select } from "@/components/ui/form";
 import { izinMesajlari } from "@/lib/assistant/izin-mesajlari";
 import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
-import type { StandingRunStatus, StandingTool } from "@/lib/assistant/kalici-izin";
+import type { IzinDuragi, StandingDurum, StandingTool } from "@/lib/assistant/kalici-izin";
 import { ortakBicim, sayiYa } from "@/lib/dil/ortak-bicim";
 import { taslakSayisi } from "@/lib/dil/taslak-sayi";
 import { kaliciIzinKartiniAc, kaliciIzinVer, kaliciIzniKapat } from "@/server/actions/asistan-izinleri";
+import { cn } from "@/lib/utils";
 import type { StandingView } from "@/server/kalici-izin-kayit";
 
 import { izinKartMetin } from "./asistan-izinleri-metin";
+import { SECTION_SCROLL_MARGIN } from "./sections";
 
 /** Formun seçenekleri; kuralların sayıları sunucudan gelir (src/lib/assistant/kalici-izin.ts istemciye inmez) */
 export interface IzinSecenekleri {
@@ -37,7 +39,21 @@ export interface IzinSecenekleri {
   simge: string;
 }
 
-const RUN_TONE: Record<StandingRunStatus, Tone> = { yapildi: "green", kart: "amber", "degisiklik-yok": "gray", yapilamadi: "red", belirsiz: "red", kapandi: "gray" };
+const RUN_TONE: Record<StandingDurum, Tone> = {
+  yapildi: "green",
+  onaylandi: "green",
+  kart: "amber",
+  "degisiklik-yok": "gray",
+  vazgecildi: "gray",
+  doldu: "gray",
+  geriAlindi: "gray",
+  yapilamadi: "red",
+  belirsiz: "red",
+  kapandi: "gray",
+};
+
+/** İş ve hangisi: "Ürünü Tükendi yap · Latte", "Haftanın vardiyasını … · Tuzla" */
+const izinAdi = (r: StandingView) => [r.label, r.konu].filter(Boolean).join(" · ");
 
 /** Dokunma hedefi en az 44 px */
 const BTN = "min-h-11";
@@ -46,9 +62,10 @@ const ALAN = "h-11";
 /**
  * Ayarlar › Asistan'daki kalıcı izinler (docs/ASISTAN-ISLEMLER.md § 1.24): açık ve kapanan izinler, son çalışmaları (Kartı aç
  * kartı sohbete getirir; Onayla ve Geri al kartın düğmeleridir), kapatma ve yeni izin formu. Yalnız asıl yöneticide çizilir;
- * kapıyı sunucu ayrıca denetler. `izinler` null ise liste okunamamıştır; `acik` asistanın açık olup olmadığı
+ * kapıyı sunucu ayrıca denetler. `izinler` null ise liste okunamamıştır; `durak` izinlerin neden çalışmadığı (null: çalışır).
+ * Zilin satırı bölümün kendi kimliğine iner (#asistan-izinleri; section-card.tsx)
  */
-export function AsistanIzinleri({ izinler, secenekler, acik }: { izinler: StandingView[] | null; secenekler: IzinSecenekleri; acik: boolean }) {
+export function AsistanIzinleri({ izinler, secenekler, durak }: { izinler: StandingView[] | null; secenekler: IzinSecenekleri; durak: IzinDuragi | null }) {
   const m = useMetin(izinKartMetin);
   const dil = useDil();
   const [form, setForm] = useState(false);
@@ -56,6 +73,8 @@ export function AsistanIzinleri({ izinler, secenekler, acik }: { izinler: Standi
   const [pending, start] = useActionTransition();
   const acikIzinler = izinler?.filter((r) => r.active) ?? [];
   const kapananlar = izinler?.filter((r) => !r.active) ?? [];
+  // Acil kapatmada sohbet paneli yoktur: kart açılamaz (ötekilerde açılır)
+  const kartla = durak !== "sunucu";
   const dolu = acikIzinler.filter((r) => r.mine).length >= secenekler.enCokIzin;
 
   const kapat = (r: StandingView) =>
@@ -74,12 +93,12 @@ export function AsistanIzinleri({ izinler, secenekler, acik }: { izinler: Standi
     });
 
   return (
-    <section aria-label={m.baslik} className="space-y-3 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line" data-component="asistan-izinleri">
+    <section id="asistan-izinleri" aria-label={m.baslik} className={cn(SECTION_SCROLL_MARGIN, "space-y-3 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line")} data-component="asistan-izinleri">
       <div className="space-y-1">
         <h3 className="font-medium text-ink">{m.baslik}</h3>
-        <p className="text-[13px] leading-5 text-pretty text-ink-mute">{m.aciklama(secenekler.enCokGun)}</p>
+        <p className="text-[13px] leading-5 text-pretty text-ink-mute">{m.aciklama(secenekler.enCokGun, secenekler.enCokKayit)}</p>
       </div>
-      {!acik ? <p className="text-ink">{m.asistanKapali}</p> : null}
+      {durak ? <p className="text-ink">{m.durak[durak]}</p> : null}
       {izinler === null ? (
         <p className="text-ink">{m.okunamadi}</p>
       ) : (
@@ -87,7 +106,7 @@ export function AsistanIzinleri({ izinler, secenekler, acik }: { izinler: Standi
           {acikIzinler.length ? (
             <ul className="divide-y divide-line">
               {acikIzinler.map((r) => (
-                <IzinSatiri key={r.id} r={r} pending={pending} onKart={() => kartiAc(r)} onKapat={() => setKonu(r)} />
+                <IzinSatiri key={r.id} r={r} pending={pending} onKart={kartla ? () => kartiAc(r) : undefined} onKapat={() => setKonu(r)} />
               ))}
             </ul>
           ) : (
@@ -95,7 +114,7 @@ export function AsistanIzinleri({ izinler, secenekler, acik }: { izinler: Standi
           )}
           {form ? (
             <YeniIzin secenekler={secenekler} onDone={() => setForm(false)} />
-          ) : acik && !dolu ? (
+          ) : !durak && !dolu ? (
             <Button variant="secondary" size="sm" className={BTN} onClick={() => setForm(true)}>
               <Plus aria-hidden="true" />
               {m.yeni}
@@ -107,21 +126,38 @@ export function AsistanIzinleri({ izinler, secenekler, acik }: { izinler: Standi
               <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-medium text-ink">{m.kapananlar(kapananlar.length)}</summary>
               <ul className="divide-y divide-line">
                 {kapananlar.map((r) => (
-                  <IzinSatiri key={r.id} r={r} pending={pending} onKart={() => kartiAc(r)} />
+                  <IzinSatiri key={r.id} r={r} pending={pending} onKart={kartla ? () => kartiAc(r) : undefined} />
                 ))}
               </ul>
             </details>
           ) : null}
         </>
       )}
-      <ConfirmDialog open={konu !== null} onClose={() => setKonu(null)} onConfirm={() => konu && kapat(konu)} pending={pending} title={m.onay.baslik} description={m.onay.metin} confirmLabel={m.satir.kapat} />
+      <ConfirmDialog
+        open={konu !== null}
+        onClose={() => setKonu(null)}
+        onConfirm={() => konu && kapat(konu)}
+        pending={pending}
+        title={m.onay.baslik}
+        description={
+          konu ? (
+            <span className="block space-y-2">
+              <span className="block font-medium wrap-anywhere text-ink">{izinAdi(konu)}</span>
+              <span className="block wrap-anywhere">{konu.text}</span>
+              <span className="block">{m.onay.metin}</span>
+            </span>
+          ) : null
+        }
+        confirmLabel={m.satir.kapat}
+      />
     </section>
   );
 }
 
-function IzinSatiri({ r, pending, onKart, onKapat }: { r: StandingView; pending: boolean; onKart: () => void; onKapat?: () => void }) {
+function IzinSatiri({ r, pending, onKart, onKapat }: { r: StandingView; pending: boolean; onKart?: () => void; onKapat?: () => void }) {
   const m = useMetin(izinKartMetin).satir;
   const durum = useMetin(izinMetin).durum;
+  const kart = r.mine && r.lastRun?.card ? onKart : undefined;
   const ayrinti = [r.days, m.kayit(r.maxRecords), r.money ? m.para(r.money) : null, r.closed ? null : m.bitis(r.expires), r.mine ? null : m.veren(r.owner)].filter(Boolean).join(" · ");
   return (
     <li className="space-y-1.5 py-3">
@@ -145,15 +181,15 @@ function IzinSatiri({ r, pending, onKart, onKapat }: { r: StandingView; pending:
       ) : r.active ? (
         <p className="text-[13px] text-ink-mute">{m.calismadi}</p>
       ) : null}
-      {(r.mine && r.lastRun?.card) || onKapat ? (
+      {kart || onKapat ? (
         <div className="flex flex-wrap gap-2 pt-1">
-          {r.mine && r.lastRun?.card ? (
-            <Button variant="secondary" size="sm" className={BTN} disabled={pending} onClick={onKart} aria-label={m.kartiAcEtiketi(r.label)}>
+          {kart ? (
+            <Button variant="secondary" size="sm" className={BTN} disabled={pending} onClick={kart} aria-label={m.kartiAcEtiketi(izinAdi(r))}>
               {m.kartiAc}
             </Button>
           ) : null}
           {onKapat ? (
-            <Button variant="ghost" size="sm" className={BTN} disabled={pending} onClick={onKapat} aria-label={m.kapatEtiketi(r.label)}>
+            <Button variant="ghost" size="sm" className={BTN} disabled={pending} onClick={onKapat} aria-label={m.kapatEtiketi(izinAdi(r))}>
               {m.kapat}
             </Button>
           ) : null}

@@ -34,13 +34,14 @@ import { planDoneMessage, planRunMessage, planShortId, planUndoMessage, planVeri
 import { checkPlan, runPlan, undoPlan, type AppliedStep, type StepRunner } from "@/lib/assistant/plan-steps";
 import { kartMetin } from "@/lib/assistant/kart-metin";
 import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
+import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
 import { ikinciSoru, kisiselTutarVar } from "@/lib/assistant/sorma-sinifi";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { runViaAssistant, runViaAssistantPlan } from "@/server/activity-via";
 import { withBranchScope } from "@/server/branch-scope";
-import { kaliciIzinBaglami } from "@/server/kalici-izin-baglami";
+import { kaliciIzinBaglami, siteYazimiBelirsizMi } from "@/server/kalici-izin-baglami";
 
 import { canUse, CONTRACTS } from "./contract";
 import { izinKartiOnaylanir, onaySinifi } from "./izin-kapisi";
@@ -299,9 +300,11 @@ export async function confirmOp(me: OpUser | null, rawId: unknown, now: Date = n
     }
     const r = await runViaAssistant(() => scoped(row, () => parts.applier.apply(parts.args, parts.before, ctx)), onay);
     if (!r.ok) {
-      const message = cozHata(r.error, dil);
-      await finishPlan(id, "failed", { message });
-      return { status: "failed", message, undoUntil: null };
+      // Kalıcı izin: site yazmış ama yanıtı gelmemiş olabilir. Ekranda kişi iletiyi okuyup bakar, sabah kimse yoktur
+      const status = siteYazimiBelirsizMi() ? "unknown" : "failed";
+      const message = status === "unknown" ? izinMetin(dil).neden.siteBelirsiz : cozHata(r.error, dil);
+      await finishPlan(id, status, { message });
+      return { status, message, undoUntil: null };
     }
     const undo = parts.applier.undo && r.undo !== null && r.undo !== undefined ? r.undo : null;
     await finishPlan(id, "done", { message: r.message, verify: { state: "unread", running: true } }, undo);

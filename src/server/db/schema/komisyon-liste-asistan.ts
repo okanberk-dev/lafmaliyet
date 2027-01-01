@@ -489,6 +489,8 @@ export const assistantStanding = pgTable(
     userId: integer("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
+    /** Verilirken hesabın `users.session_version`'ı: parola değişince ya da oturumlar kapatılınca izin de geçmez */
+    sessionVersion: integer("session_version").notNull(),
     /** İşin sözleşmesi (src/lib/assistant/op-specs.ts) */
     tool: text("tool").notNull(),
     /** Girdi kalıbı: `{hedef}` (vardiya) ya da `{kalem, urun}` (site menüsünün kalemi ve adı) */

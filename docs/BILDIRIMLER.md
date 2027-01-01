@@ -895,8 +895,9 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
 
 ## Asistanın kalıcı izinleri: zil ve sabah işi
 
-Yalnız izni veren asıl yöneticinin zilinde, Onaylar başlığında, izin başına bir satır; Ayarlar › Asistan'a götürür
-(`src/server/bell/asistan-izni.ts`; kuralları [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24). Son çalışması bugün ya da dün olan izinler:
+Yalnız izni veren asıl yöneticinin zilinde, Onaylar başlığında, izin başına bir satır; Ayarlar › Asistan › Kalıcı izinler'e iner
+(`src/server/bell/asistan-izni.ts`; kuralları [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24). Son çalışması bugün ya da dün olan izinler.
+Başlıkta vardiyanın şubesi ya da ürünün adı, gövdede vardiyanın hedef haftası da yazar:
 
 - **"Asistan yaptı: …"** (bilgi): geri alınınca ya da 24 saatlik Geri al süresi bitince düşer.
 - **"Asistan onayınızı bekliyor: …"** (uyarı): sınırı aşan ya da kapatma kararına dokunan iş. Kart onaylanınca, vazgeçilince ya da süresi dolunca düşer.
@@ -906,7 +907,9 @@ Yapılacak bir şey yoksa satır çıkmaz. E-posta ve telefon bildirimi gitmez.
 
 Ayarlar › Günlük işler'de sabah işinin adımı (`asistanIzni`) yalnız bir izin çalıştığı, kapandığı ya da
 çalışamadığı sabah yazılır: "Asistanın kalıcı izinleri çalıştı", "Asistanın kalıcı izinleri: hepsine süre yetmedi" (hata değil; gün içinde iş yeniden
-çalışırsa denenir) ya da "Asistanın kalıcı izinleri hata" (iş "Kısmen"). Site menüsünün eşitlemesinden sonra başlar; işin 40. saniyesinden sonra yeni izne
+çalışırsa denenir) ya da "Asistanın kalıcı izinleri hata" (iş "Kısmen"). Site menüsünün eşitlemesinden sonra başlar; o eşitleme hata verdiyse "satışa aç"
+izni o sabah çalışmaz. O sabah haftaya vardiya yazabilecek bir izin varsa vardiya hatırlatması (gelecek haftanın planı boş) izin adımı bitince
+gönderilir, yoksa beklemez. İşin 40. saniyesinden sonra yeni izne
 başlanmaz. Tek bir iznin yapılamaması işin hatası değildir: izni verenin ziline düşer. Açık izin yoksa adım hiç görünmez.
 
 ## Uyarı sesleri yalnız bu bilgisayardan (22 Kasım 2026)

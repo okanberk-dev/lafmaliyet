@@ -31,7 +31,7 @@ import type { SiteMenuSlot } from "@/lib/site-menu/slot";
 import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { monthAmbiguity, paidMonthly, PAY_CHANGE, PAY_WORDS, SETTING_CHANGE, settingScopeQuestion, turuTutuyor, weekAmbiguity } from "@/lib/assistant/ambiguity";
 import { adKosulu, firmaCekirdegi } from "@/lib/assistant/ad-gecer";
-import { ask, KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
+import { ask, HaftaKopyaReddi, KartReddi, option, question, QuestionError } from "@/lib/assistant/ask";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { stokKartMetin } from "@/lib/assistant/stok-kart-metin";
@@ -183,7 +183,7 @@ import { STOK_VE_TUTARLILIK } from "./stok-onizleme";
 import { GORUNUM_VE_SITE } from "./gorunum-onizleme";
 import { GUNLUK_ISLER } from "./gunluk-onizleme";
 import { faturaSubesiOku, zFaturaSubesi } from "./stok-okuma";
-import { batchPlan, changedDates, closedMonthRefusal, izinHucreleri, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
+import { batchPlan, calismaAyi, changedDates, closedMonthRefusal, izinHucreleri, NO_WAGES, partTimeMoney, weekCellsByRef, weekTexts, type ShiftTarget } from "./shift-week";
 import { payrollCosts, staffAsModel, staffOfBranches, staffPayOf, type StaffRow } from "./staff";
 import { azOnceYapildi } from "./store";
 import type { OpPreview, Plan, PreviewCtx } from "./types";
@@ -1737,7 +1737,7 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
     const monday = weekStart(input.hedefHafta);
     if (from === monday) throw new ToolInputError("Kaynak ve hedef aynı hafta; kopyalanacak bir şey yok.");
     const [source, target, people] = await Promise.all([weekCellsByRef(b.id, from), weekCellsByRef(b.id, monday), shiftPeople(b, monday)]);
-    if (![...source.values()].some((r) => r.cells.some(Boolean))) throw new ToolInputError(`${weekLabel(from)} haftasının planı boş (${b.name}); kopyalanacak bir şey yok.`);
+    if (![...source.values()].some((r) => r.cells.some(Boolean))) throw new HaftaKopyaReddi(`${weekLabel(from)} haftasının planı boş (${b.name}); kopyalanacak bir şey yok.`, { kod: "kaynakBos", hafta: from });
     // Hesabı artık bu şubede vardiyaya yazılamayan kişi (pasif, başka şubeye kilitli, vardiya rolü değil) kopyalanmaz: geçen
     // haftanın planı onu bugün çalışabilir kılmaz ("Kişi ekle" ve taslakla aynı kural, shiftCandidate)
     const ids = [...source.keys()].flatMap((r) => refUserId(r) ?? []);
@@ -1745,7 +1745,11 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
     const sube = await vardiyaSubesi(db(), b.id);
     const allowed = new Set(accounts.filter((u) => u.active && shiftCandidate(u, sube, kapsamliKisiOf())).map((u) => u.id));
     const current = new Map(people.map((p) => [p.ref, p.name]));
+    // Kalıcı izin: işe giriş ve ayrılış ayı dışındaki güne kişi yazılmaz (sabah kartı gören yok; sohbette kişi görür)
+    const calisir = ctx.standing ? await calismaAyi(b.id, [...source.keys()]) : null;
+    const days = weekDays(monday);
     const skipped: string[] = [];
+    const ayDisi: string[] = [];
     const targets: ShiftTarget[] = [];
     for (const [ref, row] of source) {
       if (!row.cells.some(Boolean)) continue;
@@ -1755,11 +1759,16 @@ const shiftWeekCopy: OpPreview<"vardiya_hafta_kopyala", BatchArgs, BatchBefore> 
         continue;
       }
       const old = target.get(ref)?.cells ?? Array<ShiftCell | null>(7).fill(null);
-      const next = ctx.standing ? izinHucreleri(row.cells, old, monday, ctx.now) : row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
+      let next = ctx.standing ? izinHucreleri(row.cells, old, monday, ctx.now) : row.cells.map((c, i) => c ?? (input.bosOlanlarBosaltilsin ? null : old[i]));
+      if (calisir && next.some((c, i) => c && !old[i] && !calisir(ref, days[i]))) {
+        ayDisi.push(cleanName(row.name));
+        next = next.map((c, i) => old[i] ?? (calisir(ref, days[i]) ? c : null));
+      }
       targets.push({ ref, name: uid !== null ? (current.get(ref) ?? row.name) : row.name, old, next });
     }
     const plan = await batchPlan(b, monday, targets, `${weekLabel(monday)} haftası zaten ${weekLabel(from)} gibi`, ctx.now, `Bütün haftayı kopyalamak için Vardiya ekranındaki “Geçen haftayı kopyala”yı kullanın (yalnız boş hücrelere kopyalar)${ctx.standing ? "" : " ya da vardiya_hafta_yaz ile kişi kişi isteyin"}.`, ctx.role !== "manager", dil);
     if (skipped.length) plan.warnings.unshift(skipped.length > 5 ? m.vardiya.kopyalanmayanFazla(skipped.slice(0, 5).join(", "), skipped.length - 5) : m.vardiya.kopyalanmayan(skipped.join(", ")));
+    if (ayDisi.length) plan.warnings.unshift(ayDisi.length > 5 ? m.vardiya.ayDisiFazla(ayDisi.slice(0, 5).join(", "), ayDisi.length - 5) : m.vardiya.ayDisi(ayDisi.join(", ")));
     if (!input.bosOlanlarBosaltilsin) plan.warnings.push(m.vardiya.kaynakBos);
     const n = plan.diff.changed.length;
     return {

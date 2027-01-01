@@ -944,7 +944,7 @@ soranın rolü, açık ekranın şubesi, modelin **kayıtlı** araç çağrılar
 ### 1.24 Kalıcı izin (Asistan 2, AS1-8)
 Sohbette ve sesli görüşmede her işi bir kişi o an ister; kimse istemeden yazmanın tek yolu budur. Asıl yönetici Ayarlar › Asistan ›
 Kalıcı izinler'de açıkça izin verirse sabah işi üç dar işten seçileni, seçilen günlerde, izni verenin adına yapar. **Varsayılan olarak hiç izin yoktur; izin
-yokken adım tek okuma yapar ve hiçbir şey yazmaz.** Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.9; göç
+yokken sabah işi yalnız açık izin var mı diye okur, hiçbir şey yazmaz.** Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.9; göç
 `0170_asistan_kalici_izin` (yalnız ekleme: `assistant_standing` tablosu ve `assistant_ops.standing_id`).
 
 - **İzne açık işler elle sayılır** (`STANDING_TOOLS`): `vardiya_hafta_kopyala` (bir şubede; gelecek hafta bu haftadan ya da bu hafta geçen
@@ -967,10 +967,16 @@ yokken adım tek okuma yapar ve hiçbir şey yazmaz.** Tasarım [planlar/asistan
   kaleme bakar; açılan kartın kalemi iznin kalemi değilse kart kapanır, yazılmaz.
 - **Sınırlar:** en çok 90 gün (şema, tablodaki CHECK ve koşucu), kişi başına en çok 10 açık izin, çalıştırma başına en çok 50 kayıt
   (izinde yazan sayı), para etkisinin mutlak toplamı (₺; günlük ücretli çalışanın tahmini tutarı). Para birimi Türk lirası olmayan
-  şubeye vardiya izni verilmez (para etkisi orada hesaplanmaz).
-- **Sabah işi** (`cron/gunluk` › `asistanIzni`, site menüsü eşitlemesinden sonra; [docs/BILDIRIMLER.md](BILDIRIMLER.md)) açık izinleri sırayla ele alır:
+  şubeye vardiya izni verilmez (para etkisi orada hesaplanmaz). Sınır aşılınca kart onay bekler; yalnız 50'den çok boş hücre dolacaksa
+  **kart da açılmaz** (bir karta 50 hücreden çoğu sığmaz): neden satırda ve zilde yazar, hafta Vardiya ekranındaki "Geçen haftayı
+  kopyala" ile elle doldurulur.
+- **Sabah işi** (`cron/gunluk` › `asistanIzni`, site menüsü eşitlemesinden sonra; [docs/BILDIRIMLER.md](BILDIRIMLER.md)) açık izinleri sırayla ele alır;
+  bu haftayı dolduran izin gelecek haftayı doldurandan önce gelir (gelecek hafta bu haftadan kopyalanır):
   1. *Kapanış:* süresi dolan, veren hesabı kapanan, yöneticiliği ya da asıl yöneticiliği biten, şubesi kapanan ya da kalıbı bozuk
-     izin günü gelmese de kapanır, nedeni yazılır ve zile düşer.
+     izin günü gelmese de kapanır, nedeni yazılır ve zile düşer. İzin verildiği andaki **oturum sürümüne** bağlıdır
+     (`assistant_standing.session_version`): hesabın sürümü değişince (parola değişimi, sıfırlama ya da kurtarma, oturumları kapatma,
+     iki adımlı doğrulamanın sıfırlanması, rol ya da kapsam değişimi) o hesabın bütün izinleri kapanır. Oturumu ele geçiren kişinin
+     verdiği izin, parola değişince sürmez; asıl yönetici isterse yeniden verir.
   2. *Üstlenme:* bugün seçili günse izin tek koşullu UPDATE ile üstlenilir (`last_run_day`). İki örnek ya da gün içindeki telafi
      ([BILDIRIMLER.md](BILDIRIMLER.md) › Sabah işi yarım kaldıysa) aynı izni aynı gün ikinci kez çalıştıramaz. Üstlenirken "yarıda kesildi" yazılır: işlev
      ortada ölürse iz kalır.
@@ -980,17 +986,30 @@ yokken adım tek okuma yapar ve hiçbir şey yazmaz.** Tasarım [planlar/asistan
      eylemin kendi yetki denetimi, ardından doğrulama (§ 1.16). Ayrı bir yazım yolu yoktur; yalnız soru aşaması yoktur, onay iznin
      kendisidir (planda `result.kaliciIzin`).
 - **Vardiya yalnız boş hücrelere yazılır** (`izinHucreleri`): yazılmış vardiya, izin ve tatil hücresi ile geçmiş gün olduğu gibi kalır, hiçbir
-  hücre boşalmaz. (Sohbetteki kopyalama kartı eskisi gibi dolu hücreyi de değiştirir: onu bir insan görüp onaylar.)
+  hücre boşalmaz. Notlu izin (rapor, yıllık izin) o haftanındır, kopyalanmaz; notsuz haftalık izin günü kopyalanır. Maaşlar'daki işe giriş
+  ve ayrılış ayları dışında kalan kişi yazılmaz, kartın uyarısında adı geçer (`calismaAyi`; Maaşlar'da bağlı kaydı olmayan kişi yazılır). (Sohbetteki kopyalama kartı eskisi gibi dolu hücreyi de değiştirir: onu bir insan görüp onaylar.)
+- **Aynı izin aynı haftaya bir kez yazar** (`haftayaYazdi`): o hedef hafta için yapılmış, geri alınmış, vazgeçilmiş, sonucu belirsiz ya da
+  bekleyen kartı varsa izin o sabah çalışmaz, son sonucu olduğu gibi kalır. Elle silinen hücre ve geri alınan hafta bu yüzden yeniden
+  dolmaz. Yazılamayan ya da süresi dolan kartın haftası sıradaki seçili günde yeniden denenir.
 - **Satışa aç, kapatma kararını geri çevirmez:** "Kapalı tut" denmiş ya da sitede kapatılmış ürün ile bugün Tükendi yapılan ürün
-  açılmaz, kart onay bekler. İzin yalnız önceki günden kalan Tükendi'yi kaldırır.
+  açılmaz, kart onay bekler. İzin yalnız önceki günden kalan Tükendi'yi kaldırır. O sabahki site menüsü eşitlemesi hata verdiyse satışa aç
+  hiç çalışmaz, nedeni yazılır: panelin kopyası eskidir, gece sitede kapatılan ürün açılabilirdi. Yazarken siteye beklenen durum da
+  gönderilir; ürün o arada değiştiyse site reddeder, ürün açılmaz.
+- **Site yanıt vermezse** (zaman aşımı, ağ hatası, okunamayan yanıt) sonuç "Yapılamadı" değil **"Sonucu belirsiz"**dir: değişiklik sitede
+  yapılmış olabilir. Panel menüyü yeniden okur; kişi ürünün durumuna Siparişler › Tükenenler'de bakar.
 - **Her çalıştırma iz bırakır** (`last_run`): Yapıldı, Onayınızı bekliyor, Yapılacak bir şey yok, Yapılamadı, Sonucu belirsiz, İzin
   kapandı; nedeniyle, okuyanın dilinde. Yeri: Ayarlar'daki izin satırı ("Kartı aç" kartı sohbete getirir; Onayla, Vazgeç ve Geri
   al kartın kendi düğmeleridir), izni verenin zili ve yapılan işte işlem geçmişi (§ 1.6). İzni vermek ve kapatmak da geçmişe yazılır.
+  Satır ve zil kartın bugünkü durumunu okur (`standingBugun`): sonradan onaylanan, vazgeçilen, süresi dolan ya da geri alınan iş
+  öyle yazar. Neden kodla saklanır, metni okuyanın dilinde kurulur.
   Süre yetmediği için başlanamayan izin üstlenilmez: "yapılamadı" yazılır; sabah işi o gün yeniden çalışırsa denenir.
 - **Geri al 24 saattir**, bir kez. Arada elle değiştirilen vardiya ya da ürün ezilmez: geri alma reddedilir, kayıt olduğu gibi kalır. Geri
-  almak izni kapatmaz: izin seçili bir sonraki günde yine çalışır; bir daha yapmasın diye izni kapatın.
-- **Durdurmak:** `ASISTAN_KAPALI=1` ve Ayarlar'daki genel kapatma sabah işinin adımını da durdurur (izinler kapanmaz, asistan
-  açılınca sürer); asistan kapalıyken yeni izin verilmez, var olan kapatılabilir. İki adımlı doğrulaması zorunlu olup kurmamış
+  almak izni kapatmaz: satır "izin açık, seçili günlerde yine çalışır" der (vardiyada aynı haftaya yeniden yazmaz); bir daha
+  yapmasın diye izni kapatın.
+- **Durdurmak** (`izinDuragi`, `src/server/asistan-acik.ts`): `ASISTAN_KAPALI=1`, Ayarlar'daki genel kapatma (Fotoğraftan okuma), Asistan
+  kartının **Asistan** anahtarının kapalı olması ve **Deneme modu**nun açık olması izinleri durdurur. Dördünde de hiçbir izin çalışmaz,
+  yeni izin verilmez, bölüm nedenini söyler; var olan izin kapanmaz, kapatılabilir, durak kalkınca sürer. Anahtar başta kapalı, deneme modu
+  başta açıktır: izinler ancak ikisi de değiştirilince çalışır. İki adımlı doğrulaması zorunlu olup kurmamış
   asıl yöneticinin izni çalışmaz.
 - **Kimin adına:** sabah işinde oturum çerezi yoktur. Koşucu `kaliciIzinAdina` bağlamını açar; `dal.ts` bağlam açıkken oturumu iznin
   sahibinden, veritabanından ve yalnız hâlâ etkin asıl yöneticiyse verir. Bağlamı başka hiçbir dosya açamaz (kaynak testi). Bağlam
@@ -1000,7 +1019,8 @@ yokken adım tek okuma yapar ve hiçbir şey yazmaz.** Tasarım [planlar/asistan
   Şubenin dışa aktarması o şubenin izinlerini de taşır; şube kalıcı silinirken izinleri de silinir.
 - Testler: `tests/asistan-kalici-izin.test.ts` (kurallar, metinler, kaynak taraması), `tests/asistan-kalici-izin-db.test.ts` (Postgres: izin
   dışı iş, sınır, bekleyen kartın sorulması, süre, yetkisi kalkan veren, kapanan şube, elle yazılmış hücre, ikinci çalışma, iki
-  örnek, geri alma, arada elle değişen kayıt).
+  örnek, geri alma, arada elle değişen kayıt, aynı haftaya bir kez, oturum sürümü, duraklar, yanıtsız site),
+  `tests/gunluk-izin-adimi.test.ts` (sabah işinde izin yokken öteki adımların sırası ve sonucu aynı).
 
 ---
 

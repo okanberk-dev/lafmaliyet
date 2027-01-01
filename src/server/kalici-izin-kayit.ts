@@ -2,25 +2,33 @@ import "server-only";
 
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
 import {
   describeStanding,
   isProductTool,
+  STANDING_CARD_MS,
   STANDING_MAX_ACTIVE,
+  standingBugun,
+  standingBugunText,
   standingCloseText,
+  standingDue,
   standingExpiresAt,
   standingLabel,
   standingNeedsBranch,
+  standingOrder,
   standingRunOf,
-  standingRunText,
+  standingTemplateOf,
+  standingWeek,
   type StandingCloseReason,
+  type StandingDurum,
   type StandingGrant,
+  type StandingOp,
   type StandingRun,
-  type StandingRunStatus,
   type UrunKalibi,
 } from "@/lib/assistant/kalici-izin";
 import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
+import { yalnizAsilYonetici } from "@/lib/asil-yonetici";
 import { type BranchRow, tillBranches } from "@/lib/branches";
 import { weekdaysText } from "@/lib/checklists";
 import type { Dil } from "@/lib/dil";
@@ -30,6 +38,7 @@ import { cleanName } from "@/lib/mcp/answers/common";
 import { anaParaBicimi, subeParasi } from "@/lib/para";
 import { todayTR } from "@/lib/reminders";
 import { notListedAtHome } from "@/lib/site-menu/schema";
+import { weekStart } from "@/lib/vardiya";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 import { listBranches } from "@/server/branches";
 import { getDb, schema as s } from "@/server/db";
@@ -53,6 +62,8 @@ export interface StandingView {
   label: string;
   /** İznin bir cümlelik okunuşu */
   text: string;
+  /** Aynı işin izinlerini ayıran ad: vardiyada şube, menü işinde ürün (düğmelerin adı ve kapatma penceresi) */
+  konu: string | null;
   /** Şube, günler, sınırlar (hazır yazı parçaları) */
   branch: string | null;
   days: string;
@@ -63,7 +74,8 @@ export interface StandingView {
   active: boolean;
   /** Kapanış: nedeni ve günü */
   closed: { neden: string; gun: string } | null;
-  lastRun: { status: StandingRunStatus; when: string; text: string; card: boolean } | null;
+  /** Son çalıştırma, kartının bugünkü durumuyla (geri alındı, onaylandı, vazgeçildi, süresi doldu) */
+  lastRun: { status: StandingDurum; when: string; text: string; card: boolean } | null;
 }
 
 /** Ayarlar'ın listesi: açık izinler (en yeni üstte), sonra son kapananlar (en çok 20) */
@@ -77,29 +89,63 @@ export async function listStanding(): Promise<StandingRow[]> {
   return [...open, ...closed];
 }
 
+/** Son çalıştırmaların kartları (`last_run.opId`), izni verenin kendi kartlarıyla sınırlı */
+export async function standingOps(rows: readonly Pick<StandingRow, "userId" | "lastRun">[]): Promise<(row: Pick<StandingRow, "userId" | "lastRun">) => StandingOp | undefined> {
+  const ids = [...new Set(rows.flatMap((r) => standingRunOf(r.lastRun)?.opId ?? []))];
+  const t = s.assistantOps;
+  const ops = ids.length ? await getDb().select({ id: t.id, userId: t.userId, status: t.status, expiresAt: t.expiresAt, result: t.result }).from(t).where(inArray(t.id, ids)) : [];
+  const byId = new Map(ops.map((o) => [o.id, o]));
+  return (row) => {
+    const op = byId.get(standingRunOf(row.lastRun)?.opId ?? "");
+    return op?.userId === row.userId ? op : undefined;
+  };
+}
+
+/** Menü izinlerinin kalıbı, kaleme bugün bağlı ürünün adıyla (ad değişmiş olabilir); bağlı ürün kalmadıysa verildiği adla */
+export async function bugunkuKaliplar(rows: readonly StandingRow[]): Promise<(row: StandingRow) => UrunKalibi | null> {
+  const kalipOf = (row: StandingRow) => {
+    const t = isProductTool(row.tool) ? standingTemplateOf(row.tool, row.template) : null;
+    return t?.ok ? (t.value as UrunKalibi) : null;
+  };
+  const adlar = await kalemAdlari([...new Set(rows.flatMap((r) => kalipOf(r)?.kalem ?? []))]);
+  return (row) => {
+    const kalip = kalipOf(row);
+    return kalip && { kalem: kalip.kalem, urun: adlar.get(kalip.kalem) ?? kalip.urun };
+  };
+}
+
 /** Satırların ekrandaki hâli */
-export async function standingViews(rows: readonly StandingRow[], meId: number, dil: Dil): Promise<StandingView[]> {
+export async function standingViews(rows: readonly StandingRow[], meId: number, dil: Dil, now: Date = new Date()): Promise<StandingView[]> {
   if (!rows.length) return [];
   const ids = [...new Set(rows.map((r) => r.userId))];
-  const [people, branches] = await Promise.all([getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, ids)), listBranches()]);
+  const [people, branches, opOf, kalipOf] = await Promise.all([
+    getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, ids)),
+    listBranches(),
+    standingOps(rows),
+    bugunkuKaliplar(rows),
+  ]);
   const names = new Map(people.map((p) => [p.id, p.name]));
   const { tarih, tarihSaat } = ortakBicim(dil);
   return rows.map((r) => {
     const run = standingRunOf(r.lastRun);
+    const bugun = run && standingBugun(run, opOf(r), now);
+    const urun = kalipOf(r);
+    const branch = r.branch ? (branches.find((b) => b.id === r.branch)?.name ?? r.branch) : null;
     return {
       id: r.id,
       owner: names.get(r.userId) ?? "–",
       mine: r.userId === meId,
       label: standingLabel(r.tool, dil),
-      text: describeStanding(r.tool, r.template, dil),
-      branch: r.branch ? (branches.find((b) => b.id === r.branch)?.name ?? r.branch) : null,
+      text: describeStanding(r.tool, urun ?? r.template, dil),
+      konu: urun?.urun ?? branch,
+      branch,
       days: weekdaysText(r.weekdays, dil),
       maxRecords: r.maxRecords,
       money: r.branch ? anaParaBicimi(dil).money(r.maxMoney) : null,
       expires: tarih(todayTR(r.expiresAt)),
       active: r.active,
       closed: r.active ? null : { neden: standingCloseText(r.closeReason, dil), gun: r.closedAt ? tarih(todayTR(r.closedAt)) : "" },
-      lastRun: run ? { status: run.status, when: tarihSaat(run.at), text: standingRunText(run, dil), card: !!run.opId } : null,
+      lastRun: run && bugun ? { status: bugun.durum, when: tarihSaat(run.at), text: standingBugunText(run, bugun, { tool: r.tool, acik: r.active }, dil), card: !!run.opId } : null,
     };
   });
 }
@@ -127,20 +173,24 @@ export async function izinUrunleri(): Promise<UrunKalibi[]> {
   return [...out.values()].sort((a, b) => a.urun.localeCompare(b.urun, "tr"));
 }
 
-/** Kalemin bugünkü ürün adı (izin kaleme bağlıdır; ürünün adı değişmiş olabilir); etkin bağlı ürün yoksa null */
-export async function kaleminUrunu(kalem: string): Promise<string | null> {
-  const [row] = await getDb()
-    .select({ name: s.products.name })
+/** Kalemlerin bugünkü ürün adları (kaleme bağlı etkin ürün, M ve L'nin ilki); bağlı ürünü olmayan kalem yok */
+async function kalemAdlari(kalemler: readonly string[]): Promise<Map<string, string>> {
+  if (!kalemler.length) return new Map();
+  const rows = await getDb()
+    .select({ kalem: s.products.siteMenuId, name: s.products.name })
     .from(s.products)
-    .where(and(eq(s.products.active, true), eq(s.products.siteMenuId, kalem)))
-    .orderBy(asc(s.products.id))
-    .limit(1);
-  return row?.name ?? null;
+    .where(and(eq(s.products.active, true), inArray(s.products.siteMenuId, [...kalemler])))
+    .orderBy(desc(s.products.id));
+  return new Map(rows.map((r) => [r.kalem ?? "", r.name]));
 }
+
+/** Kalemin bugünkü ürün adı (izin kaleme bağlıdır; ürünün adı değişmiş olabilir); etkin bağlı ürün yoksa null */
+export const kaleminUrunu = async (kalem: string): Promise<string | null> => (await kalemAdlari([kalem])).get(kalem) ?? null;
 
 /**
  * İzin verir (Ayarlar'ın eylemi; taslağı checkStandingDraft denetlemiştir). Şube ve ürün kütükten yeniden doğrulanır, ürünün
- * adını istemci değil kütük verir. Kişi başına en çok STANDING_MAX_ACTIVE açık izin
+ * adını istemci değil kütük verir. Hesabın oturum sürümü satıra yazılır: sürüm değişince izin kapanır. Kişi başına en çok
+ * STANDING_MAX_ACTIVE açık izin
  */
 export async function createStanding(userId: number, grant: StandingGrant, now: Date = new Date()): Promise<StandingRow> {
   let template = grant.template;
@@ -162,10 +212,13 @@ export async function createStanding(userId: number, grant: StandingGrant, now: 
       .from(s.assistantStanding)
       .where(and(eq(s.assistantStanding.userId, userId), eq(s.assistantStanding.active, true)));
     if (n >= STANDING_MAX_ACTIVE) throw new UserError(dilli(izinMetin, (m) => m.ret.cok(String(STANDING_MAX_ACTIVE))));
+    const [hesap] = await tx.select({ sessionVersion: s.users.sessionVersion }).from(s.users).where(eq(s.users.id, userId)).limit(1);
+    if (!hesap) throw new UserError(yalnizAsilYonetici("asistanIzni"));
     const [row] = await tx
       .insert(s.assistantStanding)
       .values({
         userId,
+        sessionVersion: hesap.sessionVersion,
         tool: grant.tool,
         template,
         branch: grant.branch,
@@ -193,9 +246,49 @@ export async function closeStanding(id: number, reason: StandingCloseReason, by:
 /** Açık ve bugün üstlenilmemiş satır */
 const notClaimed = (day: string) => and(eq(s.assistantStanding.active, true), or(isNull(s.assistantStanding.lastRunDay), ne(s.assistantStanding.lastRunDay, day)));
 
-/** Sabah işinin izinleri: açık ve bugün çalışmamış olanlar, sırayla */
+/** Sabah işinin izinleri: açık ve bugün çalışmamış olanlar, sırayla (bu haftayı dolduranlar önce, sonra verildiği sırayla) */
 export async function openStanding(day: string): Promise<StandingRow[]> {
-  return getDb().select().from(s.assistantStanding).where(notClaimed(day)).orderBy(asc(s.assistantStanding.id));
+  return standingOrder(await getDb().select().from(s.assistantStanding).where(notClaimed(day)).orderBy(asc(s.assistantStanding.id)));
+}
+
+/**
+ * Bu sabah haftaya vardiya yazabilecek izin var mı: "gelecek haftanın vardiyası yazılmadı" hatırlatması yalnız o zaman izin
+ * adımını bekler (cron/gunluk). Günü bugün olan izin adımdan önce de sonra da sayılır
+ */
+export async function standingWeekDue(now: Date = new Date()): Promise<boolean> {
+  const t = s.assistantStanding;
+  const day = todayTR(now);
+  const rows = await getDb().select({ weekdays: t.weekdays }).from(t).where(and(eq(t.active, true), eq(t.tool, "vardiya_hafta_kopyala")));
+  return rows.some((r) => standingDue({ active: true, weekdays: r.weekdays, lastRunDay: null }, day));
+}
+
+/**
+ * Bu izin bugünün hedef haftasına kart açmış mı: yapılmış, geri alınmış, vazgeçilmiş, bekleyen ya da sonucu belirsiz kart
+ * varsa izin o haftaya bir daha yazmaz (elle silinen hücre ve geri alınan hafta yeniden dolmasın). Yapılamayan ve süresi
+ * dolan kart sayılmaz. Yedekten sonra izin numaraları baştan başlayabilir: kartın açılışı (süresi 24 saat) iznin verilişinden
+ * eskiyse o kart bu iznin değildir
+ */
+export async function haftayaYazdi(row: Pick<StandingRow, "id" | "userId" | "tool" | "template" | "createdAt">, day: string, now: Date): Promise<boolean> {
+  const hafta = standingWeek(row.tool, row.template, day);
+  if (!hafta) return false;
+  const t = s.assistantOps;
+  const rows = await getDb()
+    .select({ input: t.input })
+    .from(t)
+    .where(
+      and(
+        eq(t.userId, row.userId),
+        eq(t.standingId, row.id),
+        eq(t.tool, row.tool),
+        gte(t.expiresAt, new Date(row.createdAt.getTime() + STANDING_CARD_MS)),
+        notInArray(t.status, ["failed", "expired"]),
+        or(ne(t.status, "pending"), gt(t.expiresAt, now)),
+      ),
+    );
+  return rows.some((r) => {
+    const hedef = (r.input as { hedefHafta?: unknown } | null)?.hedefHafta;
+    return typeof hedef === "string" && weekStart(hedef) === hafta;
+  });
 }
 
 /** İzin hâlâ açık mı (yazımın hemen öncesinde) */
@@ -219,7 +312,7 @@ export async function claimStanding(id: number, day: string, pending: StandingRu
 }
 
 /**
- * Sabah işinin süresi yetmediği için başlanamayan izinlerin sonucu (tek UPDATE). Gün üstlenilmez: aynı gün yeniden çalışan
+ * Başlanamayan izinlerin sonucu (süre yetmedi, sitenin menüsü okunamadı; tek UPDATE). Gün üstlenilmez: aynı gün yeniden çalışan
  * sabah işi dener. Bu arada başka bir koşunun üstlendiği satırın sonucu ezilmez. Yazılan satır sayısı
  */
 export async function markStandingLate(ids: readonly number[], day: string, result: StandingRun): Promise<number> {

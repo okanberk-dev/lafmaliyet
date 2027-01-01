@@ -19,7 +19,7 @@ import { KAPSAM_METINLERI, kapsamliHesapMi, kapsamliYoneticiSubesiz, oturumKapsa
 import { getDb, schema as s } from "@/server/db";
 import { oturumDiliniSil, oturumDiliniYaz } from "@/server/dil-cerez";
 import { istekAni } from "@/server/istek-ani";
-import { kaliciIzinBaglami } from "@/server/kalici-izin-baglami";
+import { kaliciIzinBaglami, type StandingActor } from "@/server/kalici-izin-baglami";
 import { UserError } from "@/server/user-error";
 
 import { istekTutucusu, KapsamTutucusuYok } from "./istek-tutucusu";
@@ -157,16 +157,17 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
 /**
  * Kalıcı iznin sahibi (src/server/kalici-izin-baglami.ts): sabah işinin isteğinde çerez yoktur, iş izni verenin adına çalışır.
  * Çerezin yerini iznin kimliği tutar; hesap bugünkü satırdan okunur ve yalnız etkin ASIL yöneticiyse geçer (kapsamlı yönetici,
- * müdür, rolü ya da adresi değişen hesap hiç). Bellek yok: her çağrı yeniden okur
+ * müdür, rolü ya da adresi değişen hesap hiç) ve oturum sürümü izin verilirkenki gibiyse: parola değişince ya da oturumlar
+ * kapatılınca çerez gibi izin de geçmez. Bellek yok: her çağrı yeniden okur
  */
-async function standingUser(userId: number): Promise<SessionUser | null> {
+async function standingUser({ userId, sessionVersion }: Pick<StandingActor, "userId" | "sessionVersion">): Promise<SessionUser | null> {
   const [u] = await getDb()
-    .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, totpEnabled: s.users.totpEnabled, locale: s.users.locale })
+    .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, sessionVersion: s.users.sessionVersion, totpEnabled: s.users.totpEnabled, locale: s.users.locale })
     .from(s.users)
     .where(eq(s.users.id, userId))
     .limit(1);
   // yönetici-kapsamı: muaf izni yalnız asıl yönetici verir ve onun adına çalışır
-  if (!u?.active || u.role !== "admin" || !isAnaAdmin(u)) return null;
+  if (!u?.active || u.role !== "admin" || !isAnaAdmin(u) || u.sessionVersion !== sessionVersion) return null;
   const tutucu = istekTutucusu();
   if (tutucu && !tutucu.kisi) tutucu.okundu = true;
   return { id: u.id, name: u.name, email: u.email, role: u.role, branchId: null, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled, subeKapsami: null, anaIsletme: false, ...(u.locale ? { locale: u.locale } : {}) };
@@ -175,7 +176,7 @@ async function standingUser(userId: number): Promise<SessionUser | null> {
 /** Oturumun kullanıcısı: kalıcı iznin bağlamında iznin sahibi, değilse çerezin oturumu */
 async function sessionUser(): Promise<SessionUser | null> {
   const izin = kaliciIzinBaglami();
-  return izin ? standingUser(izin.userId) : readSessionUser();
+  return izin ? standingUser(izin) : readSessionUser();
 }
 
 /**

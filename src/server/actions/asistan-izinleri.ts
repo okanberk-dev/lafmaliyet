@@ -9,7 +9,7 @@ import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
 import type { OpCardState } from "@/lib/assistant/ops";
 import { weekdaysText } from "@/lib/checklists";
 import { dilli } from "@/lib/dil/hata";
-import { asistanAcik } from "@/server/asistan-acik";
+import { izinDuragi } from "@/server/asistan-acik";
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili } from "@/server/dil";
@@ -40,7 +40,8 @@ async function asilKapisi(): Promise<CurrentUser> {
 export async function kaliciIzinVer(raw: StandingDraft): Promise<ActionResult<{ id: number }>> {
   return attempt(async () => {
     const me = await asilKapisi();
-    if (!(await asistanAcik())) throw new UserError(dilli(izinMetin, (m) => m.ret.asistanKapali));
+    const durak = await izinDuragi();
+    if (durak) throw new UserError(dilli(izinMetin, (m) => (durak === "deneme" ? m.ret.denemede : m.ret.asistanKapali)));
     const checked = checkStandingDraft(raw ?? ({} as StandingDraft));
     if (!checked.ok) throw new UserError(checked.error);
     const g = checked.grant;

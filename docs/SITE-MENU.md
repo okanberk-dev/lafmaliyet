@@ -596,7 +596,7 @@ ve kasaya işlenecekler listesine eklenir; yalnız menü durumu değişen satır
 
 | Mesaj | Ne yapılır |
 |-------|------------|
-| Siteye ulaşılamadı; fiyat değişmedi. Tekrar dene. | İstek siteye gitmedi (ağ) ya da site 5xx verdi; panelde hiçbir şey yazılmadı. Biraz sonra tekrar deneyin |
+| Siteye ulaşılamadı; fiyat değişmedi. Tekrar dene. | İstek siteye gitmedi (ağ) ya da site 5xx verdi; panelde hiçbir şey yazılmadı. Bağlantı istek gittikten sonra koptuysa site yazmış olabilir: panel siteyi yeniden okur. Biraz sonra tekrar deneyin |
 | Siteye ulaşılamadı; değişiklik sitede yapılmış olabilir, panelde … | Site 8 saniyede yanıt vermedi: yazmış olabilir. Panel siteyi hemen yeniden okur; birkaç saniye sonra ürün kartına ya da Site menüsü ekranına bakın, değişiklik görünmüyorsa yeniden yapın |
 | Bu ürün sitede bu arada değişti (sitede şimdi …) | Site `expect`'i tutmadı (409 `stale`): biri sitede az önce değiştirdi, ping henüz gelmemişti. Panel sitenin değerini aldı; kartta güncel değere bakıp gerekiyorsa yeniden yazın |
 | Fiyat bu arada başka bir yerde değişti: şimdi … (kart açıldığında …) | Kart açıkken fiyat sitede, toplu Fiyatlar'da ya da başka bir sekmede değişti ve kartta da değiştirildi: hiçbir şey yazılmadı. Fiyat alanının altındaki "… kalsın" / "… yazılsın" ile seçip yeniden kaydedin |

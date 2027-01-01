@@ -52,6 +52,7 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       acildi: "Ürün satışa açıldı.",
       zatenEski: (satista: boolean) => `Ürün zaten eski durumunda (${satista ? "satışta" : "Tükendi"}).`,
       degismis: "Ürün bu arada sitede ya da panelde değişmiş; geri alınmadı. Siparişler › Tükenenler'e bakın.",
+      acilmadi: "Ürün bu arada değişmiş; satışa açılmadı. Siparişler › Tükenenler'e bakın.",
       geriAlindi: "Geri alındı.",
     },
     bagla: {
@@ -250,6 +251,7 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       acildi: "The product is back on sale.",
       zatenEski: (satista) => `The product is already as it was (${satista ? "on sale" : "Sold out"}).`,
       degismis: "The product changed on the website or in the panel in the meantime; nothing was undone. Check Orders › Sold-out items.",
+      acilmadi: "The product changed in the meantime, so it wasn’t put back on sale. Check Orders › Sold-out items.",
       geriAlindi: "Undone.",
     },
     bagla: {

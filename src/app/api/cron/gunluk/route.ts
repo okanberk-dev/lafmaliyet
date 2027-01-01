@@ -16,6 +16,7 @@ import { kesintiSayisi } from "@/server/db/kapali";
 import { pruneErrorLog } from "@/server/errors/store";
 import { finishJobRun, parasutSyncedToday, recordJobRun, startJobRun } from "@/server/jobs/runs";
 import { runStandingPermissions, type StandingSummary } from "@/server/kalici-izin";
+import { standingWeekDue } from "@/server/kalici-izin-kayit";
 import { dailyKaraoke } from "@/server/karaoke/history";
 import { sinaAnahtarlar } from "@/server/asilpos/anahtar-uyumu";
 import { asistanKayitlariniTemizle } from "@/server/asistan-ses/kayit";
@@ -302,30 +303,39 @@ export async function GET(request: NextRequest) {
     );
   };
   // Vardiya (docs/VARDIYA.md › Bildirimler): Cuma–Pazar sabahı gelecek haftanın planı yazılmamış şube için yöneticilere
-  // bildirim (şube ve gün başına bir kez); en çok 5 sn, kuyruğun 55 sn'sini aşmadan. Adım yalnız bildirim denenince yazılır
-  const vardiyaTask = () =>
-    sinirli(
+  // bildirim (şube ve gün başına bir kez); en çok 5 sn, kuyruğun 55 sn'sini aşmadan. Adım yalnız bildirim denenince yazılır.
+  // Haftaya bu sabah vardiya yazabilecek kalıcı izin varsa önce o biter: izin haftayı doldururken "planı boş" denmesin. Öyle
+  // bir izin yoksa beklenmez; izin adımı uzarsa hatırlatmaya kendi 5 sn'si kalacak kadar beklenir
+  const vardiyaTask = async (izinSonu: () => Promise<unknown>) => {
+    const izinVar = await capped(standingWeekDue(new Date()).catch(() => false), 3_000, false);
+    if (izinVar) await capped(izinSonu(), jobStart + JOB_TAIL_DEADLINE_MS - 5_000 - Date.now(), null);
+    return sinirli(
       dene(() => pushPlanReminders(getDb(), new Date())).catch((e: Error) => ({ error: e.message })),
       Math.min(5_000, tailStepDeadline(jobStart) - Date.now()),
       { error: "süre doldu" },
     );
+  };
   // Asistanın kalıcı izinleri (docs/ASISTAN-ISLEMLER.md § 1.24; src/server/kalici-izin.ts): menü eşitlemesinden SONRA başlar
   // (izin ürünü Tükendi yapabilir; menünün çekimi eski durumu onun üstüne yazmasın) ve bir kez (extras() iki kez çalışabilir).
+  // Eşitleme hata verdiyse "satışa aç" izni çalışmaz: panelin kopyası eskidir, yöneticinin gece kapattığı ürün açılabilirdi.
   // Aynı izin aynı gün iki kez çalışmaz: gün satırda üstlenilir, telafi yalnız çalışmamış olanı alır
   let izinP: Promise<StandingSummary | { error: string }> | null = null;
-  const izinTask = () =>
+  const izinTask = (menu: { status: string }) =>
     (izinP ??= sinirli<StandingSummary | { error: string }>(
-      runStandingPermissions(new Date(), { deadline: jobStart + STANDING_START_DEADLINE_MS }).catch((e: Error) => ({ error: e.message })),
+      runStandingPermissions(new Date(), { deadline: jobStart + STANDING_START_DEADLINE_MS, menuHatasi: menu.status === "error" }).catch((e: Error) => ({ error: e.message })),
       jobStart + JOB_TAIL_DEADLINE_MS - Date.now(),
       { error: "süre doldu" },
     ));
   const extras = async () => {
+    const remindersP = dene(() => pushReminderSummaries()).catch((e: Error) => ({ error: e.message }));
+    // Karaoke eşitlemesi ve KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (docs/KARAOKE.md › KVKK); ardından
+    // karaoke e-postaları (misafirin hatırlatması, personelin sabah listesi), kuyruğun 55 sn'sini aşmadan
+    const karaokeP = dailyKaraoke({ mailDeadlineAt: jobStart + JOB_TAIL_DEADLINE_MS - 1_000 }).catch((e: Error) => ({ status: "error" as const, error: e.message }));
     const menuP = dene(() => syncSiteMenu("cron")).catch((e: Error) => ({ status: "error" as const, error: e.message }));
+    const izinSonu = menuP.then(izinTask);
     const [reminders, karaoke, menu, sales, photos, mcp, count, weekly, requests, gunSonu, vardiya, backup, quota, ledger, mutabakat, hatalar, anahtar, izin, telaffuz, asistan] = await Promise.all([
-      dene(() => pushReminderSummaries()).catch((e: Error) => ({ error: e.message })),
-      // Karaoke eşitlemesi ve KVKK: 3 × 366 günden eski oturumların adı ve notu silinir (docs/KARAOKE.md › KVKK); ardından
-      // karaoke e-postaları (misafirin hatırlatması, personelin sabah listesi), kuyruğun 55 sn'sini aşmadan
-      dailyKaraoke({ mailDeadlineAt: jobStart + JOB_TAIL_DEADLINE_MS - 1_000 }).catch((e: Error) => ({ status: "error" as const, error: e.message })),
+      remindersP,
+      karaokeP,
       menuP,
       dene(() => syncSiteSales()).catch((e: Error) => ({ status: "error" as const, error: e.message })),
       photosTask(),
@@ -334,14 +344,14 @@ export async function GET(request: NextRequest) {
       weeklyTask(),
       requestsTask(),
       gunSonuTask(),
-      vardiyaTask(),
+      vardiyaTask(() => izinSonu),
       backupP,
       quotaP,
       ledgerP,
       reconTask(),
       errorsTask(),
       anahtarTask(),
-      menuP.then(izinTask),
+      izinSonu,
       telaffuzTask(),
       asistanTask(),
     ]);

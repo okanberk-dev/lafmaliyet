@@ -252,14 +252,17 @@ export const STUCK_AFTER_MS = 15 * 60_000;
 
 /**
  * Yarıda kalan planlar (sunucu eylemi kesildi, süreç yeniden başladı): süresi (onay) ya da geri al penceresi bittikten
- * STUCK_AFTER_MS sonra hâlâ "running" / "undoing" olan plan "unknown" olur (yazım olmuş olabilir). Yalnız bu
- * kullanıcının bu planı; kartın durumu okunurken çağrılır.
+ * STUCK_AFTER_MS sonra hâlâ "running" / "undoing" olan plan "unknown" olur (yazım olmuş olabilir). Kalıcı iznin kartı 24
+ * saat geçerlidir: onda süre değil onayın anı (`result`: kişinin kesin ya da tek onayı, yoksa iznin sabahki onayı) sayılır.
+ * Yalnız bu kullanıcının bu planı; kartın durumu okunurken çağrılır.
  */
 export async function settleStuck(id: string, userId: number, now: Date = new Date()): Promise<void> {
   const runningSince = new Date(now.getTime() - STUCK_AFTER_MS);
   const undoingSince = new Date(now.getTime() - OP_UNDO_MS - STUCK_AFTER_MS);
   // Kalıcı iznin kartında pencere 24 saat: pencere içinde süren geri alma yarıda kalmış sayılmaz
   const standingUndoingSince = new Date(now.getTime() - STANDING_CARD_MS - STUCK_AFTER_MS);
+  const sonuc = s.assistantOps.result;
+  const onayAni = sql`coalesce(${sonuc} #>> '{onay,kesin,saat}', ${sonuc} #>> '{onay,saat}', ${sonuc} #>> '{kaliciIzin,saat}')::numeric`;
   await getDb()
     .update(s.assistantOps)
     .set({ status: "unknown" })
@@ -270,6 +273,7 @@ export async function settleStuck(id: string, userId: number, now: Date = new Da
         isNull(s.assistantOps.planId),
         or(
           and(eq(s.assistantOps.status, "running"), lt(s.assistantOps.expiresAt, runningSince)),
+          and(eq(s.assistantOps.status, "running"), isNotNull(s.assistantOps.standingId), sql`${onayAni} < ${runningSince.getTime()}::numeric`),
           and(eq(s.assistantOps.status, "undoing"), lt(s.assistantOps.doneAt, undoingSince), or(isNull(s.assistantOps.standingId), lt(s.assistantOps.doneAt, standingUndoingSince))),
         ),
       ),

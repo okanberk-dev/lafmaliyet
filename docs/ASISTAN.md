@@ -341,13 +341,18 @@ Asistan › Kalıcı izinler (/panel/ayarlar#asistan). Sohbetten izin verilemez;
 - **İzin verirken** işi, günleri, en çok kaç kaydın değişebileceğini, vardiyada para etkisinin üst sınırını ve geçerliliği (7, 30, 60
   ya da 90 gün) seçersiniz. Aynı anda en çok 10 açık izniniz olur.
 - **Sınırı aşan iş yazılmaz:** kart 24 saat onayınızı bekler (ürün işinde bir, vardiyada iki kez sorar). Zildeki satır sizi Ayarlar'a götürür, "Kartı aç" kartı asistana getirir.
-- **Yazdıklarınıza dokunmaz:** vardiyada elle yazılmış hücre, izin ve geçmiş gün olduğu gibi kalır. "Kapalı tut" dediğiniz ya da o
-  gün Tükendi yapılan ürün kendiliğinden satışa açılmaz.
+  50'den çok boş vardiya hücresi dolacaksa kart da açılmaz; o haftayı Vardiya ekranındaki "Geçen haftayı kopyala" ile doldurun.
+- **Yazdıklarınıza dokunmaz:** vardiyada elle yazılmış hücre, izin ve geçmiş gün olduğu gibi kalır. Notlu izin (rapor, yıllık izin)
+  kopyalanmaz, işe giriş ve ayrılış ayları dışındaki kişi yazılmaz. Aynı haftaya bir kez yazar: sildiğiniz hücre ya da geri
+  aldığınız hafta yeniden dolmaz. "Kapalı tut" dediğiniz ya da o
+  gün Tükendi yapılan ürün kendiliğinden satışa açılmaz. O sabah sitenin menüsü okunamadıysa satışa açma hiç denenmez.
 - **Sonucu görmek ve geri almak:** her çalışmanın sonucu Ayarlar'daki izin satırında ve zilinizde yazar; yapılan iş işlem geçmişinde "asistan
   aracılığıyla · kalıcı izin #…" diye durur. Kartın Geri al düğmesi 24 saat açıktır. Arada elle
   değiştirdiğiniz vardiya ya da ürün ezilmez, geri alma yapılmaz. Geri almak izni kapatmaz: bir daha yapılmasın isterseniz izni de kapatın.
-- **Kendiliğinden kapanır:** süresi dolunca, şube kapanınca ya da izni veren artık asıl yönetici değilse. Asistan kapalıyken izinler
-  çalışmaz.
+- **Kendiliğinden kapanır:** süresi dolunca, şube kapanınca, izni veren artık asıl yönetici değilse, parolanız değişince ya da
+  oturumlarınız kapatılınca. İsterseniz izni yeniden verirsiniz.
+- **Çalışmadığı zaman:** Ayarlar › Asistan'daki Asistan anahtarı kapalıyken, Deneme modu açıkken ya da Fotoğraftan okuma kapalıyken hiçbir izin
+  çalışmaz ve yeni izin verilemez; bölüm nedenini yazar. İzinler silinmez, engel kalkınca sürer.
 
 Kuralları ve sınırları: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24.
 
@@ -543,7 +548,8 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   pencere "kapalı" der). Okuma da kapanır.
 - **Yalnız asistanı kapatmak:** Vercel'de ortam değişkeni `ASISTAN_KAPALI=1` (yeniden yayın gerekir). Düğme kimseye
   çizilmez, uç 404 döner; fotoğraftan okuma açık kalır.
-- İki yol da asistanın kalıcı izinlerini durdurur: sabah işi hiçbir izni çalıştırmaz. İzinler silinmez, asistan açılınca sürer.
+- İki yol da asistanın kalıcı izinlerini durdurur: sabah işi hiçbir izni çalıştırmaz. Ayarlar › Asistan'daki Asistan anahtarını kapatmak ve
+  Deneme modunu açmak da izinleri durdurur. İzinler silinmez, asistan açılınca sürer.
 - `ANTHROPIC_API_KEY` yoksa (yerel, önizleme) pencere "Asistan bu ortamda kurulu değil" der.
 
 ## Bilgi tabanı

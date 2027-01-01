@@ -165,6 +165,7 @@ before(async () => {
   stub("../src/server/backup/auto", { runAutoBackup: adim("yedek", { status: "skip" }) });
   stub("../src/server/db-quota/check", { runQuotaCheck: adim("kota", { status: "ok", pct: 10, level: 0, notified: null, mail: "none" }) });
   stub("../src/server/stok-defteri-gunluk", { runLedgerDailyStep: adim("defter", { branches: [] }) });
+  stub("../src/server/kalici-izin-kayit", { standingWeekDue: async () => false });
   stub("../src/server/kalici-izin", { runStandingPermissions: adim("izin", { ran: 0, applied: 0, cards: 0, idle: 0, failed: 0, closed: 0, skipped: 0, errors: 0 }) });
   GUNLUK = (await import("../src/app/api/cron/gunluk/route")).GET as unknown as typeof GUNLUK;
   PARASUT = (await import("../src/app/api/cron/parasut/route")).GET as unknown as typeof PARASUT;

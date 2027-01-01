@@ -12,7 +12,7 @@ import type { IngredientListItem, IngredientPlaceCount } from "../../src/app/pan
 import type { InvoiceCategoryItem } from "../../src/app/panel/ayarlar/invoice-category-rows";
 import { DilSaglayici } from "../../src/components/dil/dil-saglayici";
 import { anaAdminEmail } from "../../src/lib/asilpos/kurulum";
-import { describeStanding, STANDING_DAY_CHOICES, STANDING_MAX_DAYS, STANDING_MAX_RECORDS, STANDING_TOOLS, standingCloseText, standingNeedsBranch, standingRunText, type StandingRun, type StandingRunStatus } from "../../src/lib/assistant/kalici-izin";
+import { describeStanding, STANDING_DAY_CHOICES, STANDING_MAX_DAYS, STANDING_MAX_RECORDS, STANDING_TOOLS, standingBugunText, standingCloseText, standingNeedsBranch, standingRunText, type IzinDuragi, type StandingDurum, type StandingRun, type StandingRunStatus } from "../../src/lib/assistant/kalici-izin";
 import { izinMetin } from "../../src/lib/assistant/kalici-izin-metin";
 import { OP_META } from "../../src/lib/assistant/op-contract";
 import { weekdayShort, weekdaysText } from "../../src/lib/checklists";
@@ -60,7 +60,7 @@ interface Veri {
   defter?: string[];
   faturaKategorileri?: readonly object[];
   /** Kalıcı izinler: yalnız asıl yöneticide okunur (`izinler` null: liste okunamadı) */
-  izin?: { izinler: ((dil: Dil) => StandingView[]) | null; acik: boolean };
+  izin?: { izinler: ((dil: Dil) => StandingView[]) | null; durak?: IzinDuragi };
   /** `db.select()` sorgularının yanıtları, sırayla */
   sorgular?: object[][];
 }
@@ -121,7 +121,7 @@ export function ayarListeTaklitleri(): void {
     gorusmeListesi: oku("görüşmeler", () => veri.liste ?? []),
     gorusme: oku("görüşme", () => veri.gorusme ?? null),
   });
-  koy("../../src/server/asistan-acik", { asistanAcik: oku("asistan açık mı", () => veri.izin!.acik) });
+  koy("../../src/server/asistan-acik", { izinDuragi: oku("izinlerin durağı", () => veri.izin!.durak ?? null) });
   koy("../../src/server/kalici-izin-kayit", {
     listStanding: oku("kalıcı izinler", () => yoksaHata(veri.izin!.izinler)),
     standingViews: async (satirlar: (dil: Dil) => StandingView[], _kisi: number, dil: Dil) => satirlar(dil),
@@ -254,17 +254,22 @@ const IZIN_URUNLERI = [
   { kalem: "latte", urun: "Latte" },
   { kalem: "matcha", urun: YAZILAN.urun },
 ];
-const izinSatiri = (x: Partial<StandingView>): StandingView => ({ id: 1, owner: "Person One", mine: true, label: "", text: "", branch: null, days: "", maxRecords: 1, money: null, expires: "", active: true, closed: null, lastRun: null, ...x });
+const izinSatiri = (x: Partial<StandingView>): StandingView => ({ id: 1, owner: "Person One", mine: true, label: "", text: "", konu: null, branch: null, days: "", maxRecords: 1, money: null, expires: "", active: true, closed: null, lastRun: null, ...x });
 /** Kayıt katmanının okuyanın dilinde kurduğu satırlar (standingViews): sonucun her durumu, başkasının izni ve kapananlar */
 const IZINLER = (dil: Dil): StandingView[] => {
   const m = izinMetin(dil);
   const gun = ortakBicim(dil).tarih;
-  const vardiya = { label: m.is.vardiya_hafta_kopyala, text: describeStanding("vardiya_hafta_kopyala", { hedef: "gelecek_hafta" }, dil), branch: YAZILAN.sube, days: weekdaysText([7], dil), maxRecords: 20, money: "500 ₺", expires: gun("2027-03-01") };
-  const urun = (tool: "urun_tukendi_yap" | "urun_satisa_ac") => ({ label: m.is[tool], text: describeStanding(tool, IZIN_URUNLERI[1], dil), days: weekdaysText([1, 2, 3, 4, 5], dil), expires: gun("2027-01-15") });
+  const vardiya = { label: m.is.vardiya_hafta_kopyala, text: describeStanding("vardiya_hafta_kopyala", { hedef: "gelecek_hafta" }, dil), konu: YAZILAN.sube, branch: YAZILAN.sube, days: weekdaysText([7], dil), maxRecords: 20, money: "500 ₺", expires: gun("2027-03-01") };
+  const urun = (tool: "urun_tukendi_yap" | "urun_satisa_ac") => ({ label: m.is[tool], text: describeStanding(tool, IZIN_URUNLERI[1], dil), konu: YAZILAN.urun, days: weekdaysText([1, 2, 3, 4, 5], dil), expires: gun("2027-01-15") });
   const kosu = (status: StandingRunStatus, neden?: StandingRun["neden"], card = false) => ({ status, when: ortakBicim(dil).tarihSaat("2026-12-07T05:04:00Z"), text: standingRunText({ status, neden } as StandingRun, dil), card });
+  /** Kartın bugünkü durumu çalıştırmanınkinden sonra değişmiş satır */
+  const sonra = (tool: string, durum: StandingDurum) => ({ ...kosu("kart", undefined, true), status: durum, text: standingBugunText({ status: "kart" } as StandingRun, { durum, mesaj: null }, { tool, acik: true }, dil) });
   return [
+    izinSatiri({ id: 8, ...vardiya, lastRun: sonra("vardiya_hafta_kopyala", "geriAlindi") }),
+    izinSatiri({ id: 7, ...vardiya, lastRun: sonra("vardiya_hafta_kopyala", "vazgecildi") }),
+    izinSatiri({ id: 6, ...urun("urun_satisa_ac"), lastRun: sonra("urun_satisa_ac", "onaylandi") }),
     izinSatiri({ id: 5, ...vardiya, lastRun: kosu("yapildi", undefined, true) }),
-    izinSatiri({ id: 4, ...vardiya, branch: "North", lastRun: kosu("kart", { kod: "para", deger: 1250.5, sinir: 500 }, true) }),
+    izinSatiri({ id: 4, ...vardiya, konu: "North", branch: "North", lastRun: kosu("kart", { kod: "para", deger: 1250.5, sinir: 500 }, true) }),
     izinSatiri({ id: 3, ...urun("urun_satisa_ac"), mine: false, owner: YAZILAN.kisi, lastRun: kosu("degisiklik-yok", { kod: "degisiklikYok" }) }),
     izinSatiri({ id: 2, ...urun("urun_tukendi_yap") }),
     izinSatiri({ id: 1, ...urun("urun_tukendi_yap"), active: false, closed: { neden: standingCloseText("sure", dil), gun: gun("2026-12-01") }, lastRun: kosu("kapandi", { kod: "kapandi", kapanis: "sure" }) }),
@@ -285,9 +290,9 @@ const KARTLAR: Record<string, [Kart, Veri]> = {
   "asistan, görüşmesiz ay": ["asistan", asistan({ enabled: true }, { ay: { gorusme: 0, kredi: 0, usd: 0, usdsuz: 0 }, satirlar: [] })],
   "asistan, kurulumlu": ["asistan", asistan({ enabled: true }, { kurulum: { ...KURULUM, zaman: "2026-10-05T09:00:00.000Z" } })],
   "asistan, hafızalı": ["asistan", { ...asistan({ enabled: true }), sorgular: [HAFIZA] }],
-  "asistan, izinli": ["asistan", { ...asistan({ enabled: true }), izin: { izinler: IZINLER, acik: true } }],
-  "asistan, izinler okunamadı": ["asistan", { ...asistan({ enabled: true }), izin: { izinler: null, acik: true } }],
-  "asistan, izinsiz, kapalı": ["asistan", { ...asistan({}), izin: { izinler: () => [], acik: false } }],
+  "asistan, izinli": ["asistan", { ...asistan({ enabled: true }), izin: { izinler: IZINLER } }],
+  "asistan, izinler okunamadı": ["asistan", { ...asistan({ enabled: true }), izin: { izinler: null } }],
+  "asistan, izinsiz, kapalı": ["asistan", { ...asistan({}), izin: { izinler: () => [], durak: "anahtar" } }],
   "foto, açık": ["foto", foto()],
   "foto, bir okuma": ["foto", foto({ kullanim: { monthCalls: 1, monthUsd: 0.001, today: 1 }, kalem: { usedToday: 1, cap: 80, monthCalls: 1, monthUsd: 0 }, depo: { driver: "fs" }, sayim: { count: 1, bytes: 512 } })],
   "foto, kapalı, depo dolu": ["foto", foto({ ayar: { ...FOTO_AYAR, enabled: false, insightSummary: true }, sayim: { count: 90_000, bytes: 900 * MB } })],
@@ -443,13 +448,13 @@ export async function ayarParcalari(): Promise<Record<string, Parca>> {
     isler: STANDING_TOOLS.map((tool) => ({ tool, sube: standingNeedsBranch(tool), para: OP_META[tool].money })),
     subeler, urunler, gunler: weekdayShort(dil), sureler: STANDING_DAY_CHOICES, enCokKayit: STANDING_MAX_RECORDS, enCokIzin: 3, enCokGun: STANDING_MAX_DAYS, simge: "₺",
   });
-  const izinParca = (ad: string, izinler: ((dil: Dil) => StandingView[]) | null, acik = true) => {
-    out[ad] = { bilesen: AsistanIzinleri as unknown as FunctionComponent<never>, props: (dil) => ({ izinler: izinler?.(dil) ?? null, acik, secenekler: izin()(dil) }) };
+  const izinParca = (ad: string, izinler: ((dil: Dil) => StandingView[]) | null, durak: IzinDuragi | null = null) => {
+    out[ad] = { bilesen: AsistanIzinleri as unknown as FunctionComponent<never>, props: (dil) => ({ izinler: izinler?.(dil) ?? null, durak, secenekler: izin()(dil) }) };
   };
   izinParca("izinler", (dil) => IZINLER(dil).filter((r) => r.id !== 2));
   izinParca("izinler, dolu", IZINLER);
   izinParca("izinler, boş", () => []);
-  izinParca("izinler, asistan kapalı", IZINLER, false);
+  for (const durak of ["sunucu", "genel", "anahtar", "deneme"] as const) izinParca(`izinler, durak: ${durak}`, IZINLER, durak);
   izinParca("izinler, okunamadı", null);
   const izinFormu = (ad: string, secenekler: ReturnType<typeof izin>) => {
     out[ad] = { bilesen: YeniIzin as unknown as FunctionComponent<never>, props: (dil) => ({ secenekler: secenekler(dil), onDone: () => {} }) };

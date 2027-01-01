@@ -13,6 +13,7 @@ import { test } from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 
+import { izinKartMetin } from "../src/app/panel/ayarlar/asistan-izinleri-metin";
 import { activityViaLine, activityViaView, assistantStandingVia, isActivityVia, isPanelAssistantVia } from "../src/lib/activity-via";
 import { searchGuides } from "../src/lib/assistant/guides";
 import { izinMesajlari } from "../src/lib/assistant/izin-mesajlari";
@@ -30,6 +31,8 @@ import {
   STANDING_RUN_STATUSES,
   STANDING_TOOLS,
   standingBreach,
+  standingBugun,
+  standingBugunText,
   standingCloseText,
   standingDue,
   standingEnd,
@@ -37,11 +40,14 @@ import {
   standingInput,
   standingLabel,
   standingNeedsBranch,
+  standingOrder,
   standingRunOf,
   standingRunText,
   standingTemplateOf,
   standingToolRefusal,
+  standingWeek,
   type StandingDraft,
+  type StandingRun,
 } from "../src/lib/assistant/kalici-izin";
 import { izinMetin } from "../src/lib/assistant/kalici-izin-metin";
 import { OP_META } from "../src/lib/assistant/op-contract";
@@ -138,7 +144,7 @@ test("kapı: izinli kart yalnız kendi izninin bağlamında açılır ve onaylan
   assert.equal(k.izinKartiAcilir("urun_tukendi_yap", undefined), true);
   assert.equal(k.izinKartiAcilir("urun_tukendi_yap", { id: 4 }), false);
   assert.equal(k.izinKartiOnaylanir(satir({ standingId: null })), true);
-  await k.kaliciIzinAdina({ userId: 1, standingId: 4 }, async () => {
+  await k.kaliciIzinAdina({ userId: 1, standingId: 4, sessionVersion: 1 }, async () => {
     for (const t of STANDING_TOOLS) assert.equal(k.izinKartiAcilir(t, { id: 4 }), true, t);
     assert.equal(k.izinKartiAcilir("urun_tukendi_yap", undefined), false, "izinsiz kart");
     assert.equal(k.izinKartiAcilir("urun_tukendi_yap", { id: 5 }), false, "başka izin");
@@ -248,6 +254,73 @@ test("sonuç: bozuk kayıt okunmaz; her durum, neden ve kapanış iki dilde yaz�
     const metinler = JSON.stringify(izinMetin(dil), (_, v) => (typeof v === "function" ? v("5", "6") : v));
     assert.doesNotMatch(metinler, /Claude|Anthropic|model|cron|assistant_|lafmaliyet/i, dil);
   }
+});
+
+test("neden kodla saklanır: 50'yi aşan hafta, boş kaynak hafta, okunamayan menü ve yanıtsız site iki dilde okunur", () => {
+  const oku = (neden: object, dil: "tr" | "en") => {
+    const run = standingRunOf({ day: "2026-12-21", at: "x", status: "yapilamadi", neden });
+    assert.ok(run, JSON.stringify(neden));
+    return standingRunText(run, dil);
+  };
+  const cok = { kod: "cokHucre", deger: 63, sinir: 50 };
+  assert.match(oku(cok, "tr"), /^63 boş hücre dolacaktı; bir kartta en çok 50\. Yazılmadı, onay kartı da açılmadı/);
+  assert.match(oku(cok, "en"), /63 empty cells.*50/);
+  assert.match(oku({ kod: "kaynakBos", hafta: "2026-12-14" }, "tr"), /^14.* haftasının vardiyası boş/);
+  assert.doesNotMatch(oku({ kod: "kaynakBos", hafta: "2026-12-14" }, "en"), /haftası|Aralık/);
+  for (const kod of ["menuOkunamadi", "siteBelirsiz"]) for (const dil of ["tr", "en"] as const) assert.equal(oku({ kod }, dil), izinMetin(dil).neden[kod as "siteBelirsiz"]);
+  assert.equal(standingRunOf({ day: "", at: "", status: "yapilamadi", neden: { kod: "kaynakBos", hafta: "bu hafta" } }), null, "bozuk hafta");
+});
+
+test("satır kartın bugünkü hâlini okur: geri alınan, onaylanan, vazgeçilen, süresi dolan; kapanmış izin 'yine çalışır' demez", () => {
+  const now = new Date("2026-12-22T05:00:00Z");
+  const run = (status: StandingRun["status"]): StandingRun => ({ day: "2026-12-21", at: "x", status });
+  const op = (status: string, result: unknown = null, kalan = 1) => ({ status, result, expiresAt: new Date(now.getTime() + kalan * 3_600_000) });
+  const durum = (s: StandingRun["status"], o?: ReturnType<typeof op>) => standingBugun(run(s), o, now).durum;
+  assert.equal(durum("yapildi", op("done")), "yapildi");
+  assert.equal(durum("yapildi", op("undone")), "geriAlindi");
+  assert.equal(durum("kart", op("pending")), "kart");
+  assert.equal(durum("kart", op("pending", null, 0)), "doldu", "sınırın kendisi dolmuştur");
+  assert.equal(durum("kart", op("expired")), "doldu");
+  assert.equal(durum("kart", op("cancelled")), "vazgecildi");
+  assert.equal(durum("kart", op("done", { message: "3 hücre yazıldı" })), "onaylandi");
+  assert.equal(durum("kart", op("failed")), "yapilamadi");
+  assert.equal(durum("kart", op("unknown")), "belirsiz");
+  assert.equal(durum("belirsiz", op("done", { verify: { state: "ok" } })), "yapildi");
+  for (const state of ["mismatch", "unread"]) assert.equal(durum("belirsiz", op("done", { verify: { state } })), "belirsiz", state);
+  assert.equal(durum("yapildi"), "yapildi", "kart silinmiş");
+  // Kapanış önceki çalışmanın kartını taşır: geri alınmış ya da yapılmış kart "İzin kapandı"yı örtmez
+  for (const k of ["undone", "done", "cancelled"]) assert.equal(durum("kapandi", op(k)), "kapandi", k);
+  const metin = (d: "geriAlindi" | "vazgecildi" | "doldu", tool: string, acik: boolean) => standingBugunText(run("yapildi"), { durum: d, mesaj: null }, { tool, acik }, "tr");
+  assert.equal(metin("geriAlindi", "urun_tukendi_yap", true), "Yapılan iş karttan geri alındı. İzin açık: seçili günlerde yine çalışır.");
+  assert.equal(metin("geriAlindi", "vardiya_hafta_kopyala", true), "Yapılan iş karttan geri alındı. İzin açık: seçili günlerde yine çalışır, ama aynı haftaya yeniden yazmaz.");
+  assert.match(metin("doldu", "vardiya_hafta_kopyala", true), /yine çalışır\.$/, "süresi dolan kartın haftası yeniden denenir");
+  assert.equal(metin("geriAlindi", "urun_tukendi_yap", false), "Yapılan iş karttan geri alındı.");
+});
+
+test("sıra: bu haftanın kopyası gelecek haftanınkinden önce; hedef hafta pazartesisiyle bilinir", () => {
+  const v = (id: number, hedef: string) => ({ id, tool: "vardiya_hafta_kopyala", template: { hedef } });
+  const u = { id: 1, tool: "urun_tukendi_yap", template: URUN };
+  assert.deepEqual(standingOrder([v(2, "gelecek_hafta"), v(3, "bu_hafta"), u]).map((r) => r.id), [3, 2, 1]);
+  assert.equal(standingWeek("vardiya_hafta_kopyala", { hedef: "gelecek_hafta" }, "2026-12-27"), "2026-12-28");
+  assert.equal(standingWeek("vardiya_hafta_kopyala", { hedef: "bu_hafta" }, "2026-12-27"), "2026-12-21");
+  assert.equal(standingWeek("urun_tukendi_yap", URUN, "2026-12-27"), null);
+});
+
+test("ekranın sözleri: durak nedenini, 50 hücreyi, notlu izni ve aynı haftayı iki dilde söyler", () => {
+  for (const dil of ["tr", "en"] as const) {
+    const m = izinKartMetin(dil);
+    for (const d of ["sunucu", "genel", "anahtar", "deneme"] as const) assert.match(m.durak[d], dil === "tr" ? /izinler çalışmaz, yeni izin verilemez/ : /permissions don’t run/, d);
+    assert.match(m.form.kayitNotu(50), /50[\s\S]*50/);
+    assert.match(m.form.haftaNotu, dil === "tr" ? /Notlu izin.*Aynı haftaya bir kez/ : /with a note.*only once/);
+    assert.match(m.aciklama(90, 50), /50[\s\S]*90/);
+    const hepsi = JSON.stringify(m, (_, v) => (typeof v === "function" ? v("5", "6") : v));
+    assert.doesNotMatch(hepsi, /Claude|Anthropic|model|cron|assistant_|lafmaliyet/i, dil);
+  }
+  // Zilin satırı bölümün kendisine iner; bölüm kapalıysa açılır (section-card.tsx IC_CAPALAR)
+  assert.match(kod("src/app/panel/ayarlar/asistan-izinleri.tsx"), /id="asistan-izinleri"/);
+  assert.match(kod("src/app/panel/ayarlar/section-card.tsx"), /asistan: \["asistan-izinleri"\]/);
+  assert.match(kod("src/app/panel/ayarlar/section-card.tsx"), /document\.getElementById\(icCapa\.current\)[\s\S]*?if \(ic\) return pinSection\(ic\);/);
+  assert.match(kod("src/server/bell/asistan-izni.ts"), /"\/panel\/ayarlar#asistan-izinleri"/);
 });
 
 test("işlem geçmişinin aracısı 'kalıcı izin #N'; panel asistanının işi sayılır", () => {

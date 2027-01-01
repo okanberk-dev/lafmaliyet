@@ -1,5 +1,5 @@
 {
-  "id": "e2eb3e19-b5ba-4a9b-85ad-affa369caa7e",
+  "id": "94cf20d4-ae2c-4ff0-bd2e-df5439d2128b",
   "prevId": "f00debab-d02d-408e-9d8d-f9270529707b",
   "version": "7",
   "dialect": "postgresql",
@@ -1219,6 +1219,12 @@
         },
         "user_id": {
           "name": "user_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "session_version": {
+          "name": "session_version",
           "type": "integer",
           "primaryKey": false,
           "notNull": true

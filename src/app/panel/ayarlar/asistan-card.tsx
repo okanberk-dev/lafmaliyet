@@ -20,7 +20,7 @@ import { ayKirilimSatirlari, ayMaliyeti, sesAyToplami } from "@/server/asistan-s
 import { kurulumYetkisi } from "@/server/asistan-ses/kurulum-dugmesi";
 import { kurulumKarti } from "@/server/asistan-ses/kurulum-sunucu";
 import { maliyetKarti, maliyetKirilimi, type KirilimKalemi } from "@/server/asistan-ses/maliyet";
-import { asistanAcik } from "@/server/asistan-acik";
+import { izinDuragi } from "@/server/asistan-acik";
 import { sesHarcamasi, tavanDoldu } from "@/server/asistan-ses/tavan";
 import { listMemory } from "@/server/asistan-hafiza";
 import { requireAdmin } from "@/server/auth/dal";
@@ -71,17 +71,19 @@ async function KaliciIzinler({ meId, subeler, dil }: { meId: number; subeler: re
     console.error("Asistanın kalıcı izinleri okunamadı", e instanceof Error ? e.name : "hata");
     return null;
   };
-  const [izinler, urunler, acik] = await Promise.all([
+  const [izinler, urunler, hal] = await Promise.all([
     listStanding()
       .then((rows) => standingViews(rows, meId, dil))
       .catch(okunamadi),
     izinUrunleri().catch(okunamadi),
-    asistanAcik().catch(() => false),
+    izinDuragi()
+      .then((durak) => ({ durak }))
+      .catch(okunamadi),
   ]);
   return (
     <AsistanIzinleri
-      izinler={izinler}
-      acik={acik}
+      izinler={hal && izinler}
+      durak={hal?.durak ?? null}
       secenekler={{
         isler: STANDING_TOOLS.map((tool) => ({ tool, sube: standingNeedsBranch(tool), para: OP_META[tool].money })),
         subeler: izinSubeleri(subeler).map((b) => ({ id: b.id, name: b.name })),
