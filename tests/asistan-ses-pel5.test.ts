@@ -546,7 +546,8 @@ test("saklama: sınır tam 90 × 24 saat önce; temizlik bu sınırı kullanır 
 test("aydınlatma metni: tek kaynak; Ayarlar › Asistan'da ve asistan sekmesinde (katlanır); sade Türkçe; işletmeye özel ad ve eski panel adı yok", () => {
   const metin = [ASISTAN_KVKK_BASLIGI, ...ASISTAN_KVKK_METNI].join("\n");
   assert.doesNotMatch(metin, YASAK_ADLAR);
-  assert.match(metin, /90 gün saklanır/);
+  assert.match(metin, /panelde 90 gün saklanır/);
+  assert.match(metin, /Ses hizmetinde.*güncellendikten sonraki.*90 gün sonra silinir; öncekiler orada kalır/);
   assert.match(metin, /ses kaydı saklanmaz/);
   assert.match(metin, /üçüncü taraf ses hizmetine \(ElevenLabs\)/);
   assert.match(metin, /maaş/);

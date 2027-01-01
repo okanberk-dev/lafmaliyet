@@ -166,7 +166,7 @@ async function calistir(d: DugmeDeps, g: Girdi, kuru: boolean): Promise<KurulumS
 
 const parmakIziOf = (r: KurulumSonucu, imza: string) =>
   createHash("sha256")
-    .update(sabitJson({ imza, degisiklikler: r.degisiklikler, uygulanamayanlar: r.uygulanamayanlar, yazmalar: r.yazmalar }))
+    .update(sabitJson({ imza, degisiklikler: r.degisiklikler, uygulanamayanlar: r.uygulanamayanlar, yazmalar: r.yazmalar, canli: r.canliOzeti }))
     .digest("hex");
 
 /** Telefon ajanını o sırada başkası değiştirmiş olabilir (kod 3): kurulum ona yazmadı, sonuç geçerlidir */

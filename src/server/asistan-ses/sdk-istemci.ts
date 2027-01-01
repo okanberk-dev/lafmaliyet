@@ -31,9 +31,22 @@ async function sdkYaz<T>(is: () => PromiseLike<T>): Promise<T> {
   }
 }
 
+/** SDK alan adı → API alan adı ("firstMessage" → "first_message"; API'nin adıyla kalmış alan değişmez) */
+const apiAdlari = (v: unknown): unknown =>
+  v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k.replace(/[A-Z]/g, (h) => `_${h.toLowerCase()}`), apiAdlari(x)])) : v;
+
 /** ElevenLabs JS SDK'sıyla ince istemci: her yöntem tek SDK çağrısı (sayfalı listeler sonuna dek) */
 export function sdkIstemcisi(el: ElevenLabsClient): KurulumIstemcisi {
   const c = el.conversationalAi;
+  /** SDK'nın tanımadığı ajan alanı: gövde API'nin adlarıyla, aynı anahtar ve adresle gider */
+  const ajanaHam = async (agentId: string, govde: Json, hata: string) => {
+    const r = await el.fetch(
+      `${ElevenLabsEnvironment.Production}/v1/convai/agents/${encodeURIComponent(agentId)}`,
+      { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(govde) },
+      TEK_DENEME,
+    );
+    if (!r.ok) throw Object.assign(new Error(hata), { statusCode: r.status, body: await r.json().catch((e) => ({ detail: `yanıt okunamadı (${e instanceof Error ? e.name : "hata"})` })) });
+  };
   return {
     async ajanGetir(agentId) {
       try {
@@ -131,12 +144,10 @@ export function sdkIstemcisi(el: ElevenLabsClient): KurulumIstemcisi {
       await sdkYaz(() => c.agents.update(agentId, govde as unknown as ElevenLabs.conversationalAi.UpdateAgentRequest, TEK_DENEME));
     },
     async gercekZamanliKapat(agentId) {
-      const r = await el.fetch(
-        `${ElevenLabsEnvironment.Production}/v1/convai/agents/${encodeURIComponent(agentId)}`,
-        { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversation_config: { realtime_model: null } }) },
-        TEK_DENEME,
-      );
-      if (!r.ok) throw Object.assign(new Error("Sesli model kapatılamadı"), { statusCode: r.status, body: await r.json().catch((e) => ({ detail: `yanıt okunamadı (${e instanceof Error ? e.name : "hata"})` })) });
+      await ajanaHam(agentId, { conversation_config: { realtime_model: null } }, "Sesli model kapatılamadı");
+    },
+    async izinleriKapat(agentId, izinler) {
+      await ajanaHam(agentId, { platform_settings: { overrides: { conversation_config_override: apiAdlari(izinler) } } }, "İzinler kapatılamadı");
     },
     async aracOlustur(govde) {
       const r = await c.tools.create(govde as unknown as ElevenLabs.ToolRequestModel, TEK_DENEME);

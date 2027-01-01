@@ -117,17 +117,17 @@ harfe harfiyle harfle harfleri harfli harici harita hasar hata hava havale haval
 hedef hedefe hedefi hedefin hedefte hedefteyken hediye hediyesi hem hemen hep hepsi hepsinde hepsine hepsini
 hepsinin herkes herkese herkesin herkeste hesaba hesap hesapla hesaplanamaz hesaplanan hesaplanana hesaplanmaz
 hesaplar hesaplara hesaplarda hesaplatmaz hesapta hesaptaki hesaptan hf hijyen hizmet hizmeti hizmetinde
-hizmetindeki hizmetine hizmetinin hizmetler iade iadede iadeler iadeleri iadelerinin iadenin iadesi iadesinde
-iadesini iadesinin idaresine idi idir ihlal ihlalden ihlalinden iki ikinci ikincisi ikisi ikisinde ikisinden
-ikisini ikisinin ikiye ikiz ikram ikramdan ikramla ile ileri ileride ilerisi ileriye ilerledi ilerlemesi
-ilerlemez ilerlenir ilerler ilerletilmedi ilerletin ilerletme ileti iletilmedi iletin iletinizde iletir
-iletirsiniz iletisi iletisiz iletiyi iletmeniz ilgileniyor ilgili ilk ilkesiyle imalat imi imza incelemede
-inceleyip inde indeki inden indi indir indirebilir indirebilirsiniz indirildi indirilecek indirilemedi
-indirilir indiriliyor indirilmedi indirilmesi indirim indirimden indirime indirimi indirimin indirimini
-indirimler indirimleri indirimli indirimsiz indirin indirip indirme indirmek indirmesi ine inen inene iner ini
-inilmez iniyor iniz inizi inizle inmeyen inse internete internetine internetini internetinizi internetteki
-iptal iptalde iptali iptalin iptaline iptaller iptalleri iptallerin ipucu ipucuna iscilik ise isim iskonto
-istasyon istasyonlar iste istedi istediniz istek istekle istekler istekleri isteklerini isteklerinin
+hizmetindeki hizmetinden hizmetine hizmetinin hizmetler iade iadede iadeler iadeleri iadelerinin iadenin iadesi
+iadesinde iadesini iadesinin idaresine idi idir ihlal ihlalden ihlalinden iki ikinci ikincisi ikisi ikisinde
+ikisinden ikisini ikisinin ikiye ikiz ikram ikramdan ikramla ile ileri ileride ilerisi ileriye ilerledi
+ilerlemesi ilerlemez ilerlenir ilerler ilerletilmedi ilerletin ilerletme ileti iletilmedi iletin iletinizde
+iletir iletirsiniz iletisi iletisiz iletiyi iletmeniz ilgileniyor ilgili ilk ilkesiyle imalat imi imza
+incelemede inceleyip inde indeki inden indi indir indirebilir indirebilirsiniz indirildi indirilecek
+indirilemedi indirilir indiriliyor indirilmedi indirilmesi indirim indirimden indirime indirimi indirimin
+indirimini indirimler indirimleri indirimli indirimsiz indirin indirip indirme indirmek indirmesi ine inen
+inene iner ini inilmez iniyor iniz inizi inizle inmeyen inse internete internetine internetini internetinizi
+internetteki iptal iptalde iptali iptalin iptaline iptaller iptalleri iptallerin ipucu ipucuna iscilik ise isim
+iskonto istasyon istasyonlar iste istedi istediniz istek istekle istekler istekleri isteklerini isteklerinin
 isteklerinizin istekleriyle istekte istekten istemedi istemediniz istemeyi istemez istemezseniz istemine
 istendi istendikten istenen istenir istenirse istenmeyen istenmez istenmiyor istensin ister isterse istersen
 isterseniz isteyen isteyenin isteyenler isteyin istiyor istiyorum ithalat itibaren itmedi iyi iyle iz izi izin

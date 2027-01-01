@@ -7,8 +7,9 @@
 import { cogul } from "@/lib/dil/cogul";
 import { katalog } from "@/lib/dil/katalog";
 
-/** Model kimliğinin okunur adı: "claude-opus-5-5" → "Claude Opus 5.5", "eleven_v4_turbo" → "Eleven v4 Turbo" */
+/** Model kimliğinin okunur adı: "claude-opus-5-5" → "Claude Opus 5.5", "eleven_v4_turbo" → "Eleven v4 Turbo"; virgüllü liste de olur */
 export function modelAdi(kimlik: string): string {
+  if (kimlik.includes(", ")) return kimlik.split(", ").map(modelAdi).join(", ");
   return kimlik
     .split(/[-_]/)
     .map((p) => (/^v?\d/.test(p) ? p : p === "gpt" ? "GPT" : p.charAt(0).toUpperCase() + p.slice(1)))
@@ -92,7 +93,7 @@ export const asistanKurulumMetin = katalog("asistan kurulumu", {
       sozcukler: (_e: Deger, _y: Deger, elle: number) => `Şube ve ürün adlarını daha iyi duyması için sözcük listesi yazılacak${elle ? `; elle eklediğiniz ${elle} sözcük kalır` : ""}`,
       sira: () => "Kişi sözünü bitirene kadar beklenecek",
       olaylar: () => "Asistan ekranda sayfa açıp form doldurabilecek",
-      saklama: (eski: Deger, yeni: Deger) => `Görüşme geçmişi ses hizmetinde ${ad(yeni, "")} gün saklanacak (şimdi ${typeof eski === "number" && eski >= 0 ? `${eski} gün` : "sınırsız"})`,
+      saklama: (eski: Deger, yeni: Deger) => `Bundan sonraki görüşmeler ses hizmetinden ${ad(yeni, "")} gün sonra silinecek (şimdi ${typeof eski === "number" && eski >= 0 ? `${eski} gün` : "sınırsız saklanıyor"}); önceki görüşmeler orada kalır`,
       etiket: () => "Asistan, panelin asistanı olarak işaretlenecek",
     },
     /** Ayar gruplarının adı (ajan-ayarlari.ts › AYAR_GRUPLARI) */
@@ -129,7 +130,7 @@ export const asistanKurulumMetin = katalog("asistan kurulumu", {
       llm: (model: string, yedek: string | null, hizmetin: boolean) => `Dil modeli: ${model} (${yedek ? `yedeği ${yedek}` : hizmetin ? "yedeği ses hizmetinin seçtiği" : "yedeği yok"})`,
       tts: (model: string) => `Ses: ${model}`,
       dinleme: (model: string) => `Dinleme: ${model}`,
-      saklama: (gun: number | null) => (gun === null || gun < 0 ? "Görüşme geçmişi ses hizmetinde sınırsız saklanıyor" : `Görüşme geçmişi ses hizmetinde ${gun} gün saklanır`),
+      saklama: (gun: number | null) => (gun === null || gun < 0 ? "Görüşme geçmişi ses hizmetinde sınırsız saklanıyor" : `Bundan sonraki görüşmeler ses hizmetinden ${gun} gün sonra silinir; önceki görüşmeler orada kalır`),
       bilinmiyor: "bilinmiyor",
       mesgul: "Başka bir kurulum sürüyor: bir iki dakika sonra yeniden deneyin",
       /** Duruşta ne kadarı yazıldı (kurulum.ts › YazimDurumu) */
@@ -256,7 +257,7 @@ export const asistanKurulumMetin = katalog("asistan kurulumu", {
       sozcukler: (_e, _y, elle) => `A word list will be written so it hears branch and product names better${elle ? `; the ${cogul(elle, "word", "words")} you added by hand will stay` : ""}`,
       sira: () => "It will wait until the person has finished speaking",
       olaylar: () => "The assistant will be able to open pages and fill in forms on the screen",
-      saklama: (eski, yeni) => `The voice service will keep conversation history for ${typeof yeni === "number" ? cogul(yeni, "day", "days") : "a limited time"} (now ${typeof eski === "number" && eski >= 0 ? cogul(eski, "day", "days") : "without a limit"})`,
+      saklama: (eski, yeni) => `Conversations from now on will be deleted from the voice service after ${typeof yeni === "number" ? cogul(yeni, "day", "days") : "a limited time"} (now ${typeof eski === "number" && eski >= 0 ? cogul(eski, "day", "days") : "kept without a limit"}); earlier conversations stay there`,
       etiket: () => "The assistant will be marked as this panel’s assistant",
     },
     grup: {
@@ -292,7 +293,7 @@ export const asistanKurulumMetin = katalog("asistan kurulumu", {
       llm: (model, yedek, hizmetin) => `Language model: ${model} (${yedek ? `backup: ${yedek}` : hizmetin ? "backup chosen by the voice service" : "no backup"})`,
       tts: (model) => `Voice: ${model}`,
       dinleme: (model) => `Listening: ${model}`,
-      saklama: (gun) => (gun === null || gun < 0 ? "The voice service keeps conversation history without a limit" : `The voice service keeps conversation history for ${cogul(gun, "day", "days")}`),
+      saklama: (gun) => (gun === null || gun < 0 ? "The voice service keeps conversation history without a limit" : `Conversations from now on are deleted from the voice service after ${cogul(gun, "day", "days")}; earlier conversations stay there`),
       bilinmiyor: "unknown",
       mesgul: "Another set-up is running: try again in a minute or two",
       yazim: {

@@ -19,6 +19,7 @@ export class SahteElevenLabsHttp {
   modeller: Json[] = [
     { ...MODEL, llm: "claude-opus-5-5", available_reasoning_efforts: ["low", "medium", "high"] },
     { ...MODEL, llm: "claude-sonnet-5-5", available_reasoning_efforts: ["none", "low", "medium", "high"] },
+    { ...MODEL, llm: "gpt-6.2-sol", available_reasoning_efforts: ["low", "medium", "high"] },
   ];
   /** Ajan gövdesi reddedilsin mi */
   reddet: (govde: Json) => boolean = () => false;

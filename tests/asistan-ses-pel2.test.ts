@@ -804,8 +804,8 @@ test("kurulum: telefon ajanına hiçbir yazma gidemez (kimlik, ad, paylaşılan 
   assert.equal(kapi.yazmalar.length, 0);
   // Kaynakta her yazma yöntemi yalnız kapının içinden çağrılır; çalışma alanı geneli ayara (convai settings) yazan çağrı yok
   const kaynak = read("src/server/asistan-ses/kurulum.ts");
-  const yazmalar = [...kaynak.matchAll(/istemci\.(ajanOlustur|ajanGuncelle|gercekZamanliKapat|aracOlustur|aracGuncelle|gizliOlustur|gizliGuncelle|webhookOlustur)\(/g)];
-  assert.equal(yazmalar.length, 8);
+  const yazmalar = [...kaynak.matchAll(/istemci\.(ajanOlustur|ajanGuncelle|gercekZamanliKapat|izinleriKapat|aracOlustur|aracGuncelle|gizliOlustur|gizliGuncelle|webhookOlustur)\(/g)];
+  assert.equal(yazmalar.length, 9);
   for (const m of yazmalar) assert.match(kaynak.slice(Math.max(0, m.index! - 6), m.index!), /\(\) => $/, `${m[1]} kapının dışında`);
   assert.match(kaynak, /export const TELEFON_AJANI = "agent_8701m8q76jzre71bxj10eyv6ak10";/);
   const betik = read("scripts/elevenlabs-setup.ts") + read("src/server/asistan-ses/sdk-istemci.ts");

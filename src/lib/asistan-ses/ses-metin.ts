@@ -76,7 +76,7 @@ export const sesMetin = katalog("sesli asistan", {
       baslik: "Asistan ve kişisel veriler",
       maddeler: [
         "Asistana yazdıklarınız ya da söyledikleriniz ve asistanın panelden okuduğu yanıtlar, konuşmayı yürüten üçüncü taraf ses hizmetine (ElevenLabs) ve onun dil modeline gider.",
-        "Görüşmenin yazı dökümü 90 gün saklanır, sonra kendiliğinden silinir; ses kaydı saklanmaz. Dökümleri yalnız yönetici görür.",
+        "Görüşmenin yazı dökümü panelde 90 gün saklanır, sonra kendiliğinden silinir; ses kaydı saklanmaz. Dökümleri yalnız yönetici görür. Ses hizmetinde de sesli asistan güncellendikten sonraki görüşmeler 90 gün sonra silinir; öncekiler orada kalır.",
         "Kişi başı ücret, maaş ve maaş ödemeleri, PIN, ödeme listesi ve kasadan çıkan para asistana hiç verilmez. Kira ve fatura hatırlatıcıları ile tedarikçi faturaları (tutar, vade, ödendi bilgisi) yöneticiye yanıt verirken asistana gider.",
         "Ayrıntılı analiz için Panel asistanını kullanın.",
       ],
@@ -183,7 +183,7 @@ export const sesMetin = katalog("sesli asistan", {
       baslik: "The assistant and personal data",
       maddeler: [
         "What you type or say to the assistant, and the answers it reads from the panel, go to the third-party voice service that runs the conversation (ElevenLabs) and to its language model.",
-        "The written transcript of the conversation is kept for 90 days, then deleted automatically; no audio is kept. Only an admin sees the transcripts.",
+        "The written transcript of the conversation is kept in the panel for 90 days, then deleted automatically; no audio is kept. Only an admin sees the transcripts. In the voice service too, conversations held after the voice assistant is updated are deleted after 90 days; earlier ones stay there.",
         "Pay per person, salaries and salary payments, PINs, the payment list and cash-outs are never given to the assistant. Rent and invoice reminders and supplier invoices (amount, due date, paid or not) go to the assistant when it answers an admin.",
         "Use the Panel assistant for detailed analysis.",
       ],

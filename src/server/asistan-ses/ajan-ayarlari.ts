@@ -18,8 +18,11 @@ export const AJAN_ETIKETI = "panel-asistani";
 export const LLM_ADAYLARI = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"] as const;
 /** Düşünme düzeyi: "low"da yanıta anlamsız metin karıştı, "medium"da karışmadı (1 Ocak 2027 denemesi) */
 export const AKIL_YURUTME = "medium";
-/** Asıl model yanıt vermezse konuşmayı sürdüren model */
-export const YEDEK_LLM = "claude-sonnet-5-5";
+/**
+ * Asıl model yanıt vermezse konuşmayı sürdüren modeller, sırayla. İkincisi bilerek başka sağlayıcıda: birincinin sağlayıcısı
+ * kesilirse asıl model de susmuştur
+ */
+export const YEDEK_LLMLER = ["claude-sonnet-5-5", "gpt-6.2-sol"] as const;
 /** Yedeğe geçmeden önce asıl modele tanınan süre (sn; ElevenLabs'in üst sınırı). Kısa kalırsa düşünen model yarıda kesilir */
 export const YEDEK_BEKLEME_SN = 15;
 /** Konuşma sesi modeli: ilki istenen; sonrakiler yalnız ajan yeni oluşturulurken */
@@ -159,8 +162,9 @@ export function llmGovdesi(llm: string, duzeyler: readonly string[] | null, canl
   });
 }
 
-export const yedekGovdesi = (yedek: string | null): Json =>
-  prompt({ backupLlmConfig: yedek ? { preference: "override", order: [yedek] } : { preference: "disabled" }, cascadeTimeoutSeconds: YEDEK_BEKLEME_SN });
+/** Yedek modellerin gövdesi (sırayla denenir); boşsa yedek kapalı */
+export const yedekGovdesi = (yedekler: readonly string[]): Json =>
+  prompt({ backupLlmConfig: yedekler.length ? { preference: "override", order: [...yedekler] } : { preference: "disabled" }, cascadeTimeoutSeconds: YEDEK_BEKLEME_SN });
 
 export const ttsGovdesi = (modelId: string): Json => ({ conversationConfig: { tts: { modelId } } });
 

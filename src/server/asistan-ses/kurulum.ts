@@ -14,7 +14,7 @@ import {
   sozcukleriBirlestir,
   TTS_ADAYLARI,
   ttsGovdesi,
-  YEDEK_LLM,
+  YEDEK_LLMLER,
   yedekDurumu,
   yedekGovdesi,
   yoldan,
@@ -145,6 +145,8 @@ export interface KurulumIstemcisi {
   ajanGuncelle(agentId: string, govde: Json): Promise<void>;
   /** Ajanın sesli modelini (`conversation_config.realtime_model`) kapatır; SDK alanı tanımadığı için ayrı istek */
   gercekZamanliKapat(agentId: string): Promise<void>;
+  /** Verilen geçersiz kılma izinlerini kapatır: SDK tanımadığı izni gövdeden sessizce düşürür, bu yüzden ham istek */
+  izinleriKapat(agentId: string, izinler: Json): Promise<void>;
   aracOlustur(govde: Json): Promise<{ id: string }>;
   aracGuncelle(toolId: string, govde: Json): Promise<void>;
   gizliOlustur(ad: string, deger: string): Promise<{ secretId: string }>;
@@ -396,6 +398,20 @@ export function istenenOverride(gercek: unknown): Json {
   return { ...kapali, agent, conversation };
 }
 
+/** Ajanda açık olup kapanması gereken izinler (hepsi `false` değerle); yoksa null */
+export function acikIzinler(gercek: unknown): Json | null {
+  const sec = (v: unknown, istenen: unknown): unknown => {
+    if (v === true) return istenen === true ? undefined : false;
+    if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+    const ic = Object.entries(v as Json).flatMap(([k, x]) => {
+      const y = sec(x, (istenen as Json | undefined)?.[k]);
+      return y === undefined ? [] : [[k, y]];
+    });
+    return ic.length ? Object.fromEntries(ic) : undefined;
+  };
+  return (sec(gercek, istenenOverride(gercek)) as Json | undefined) ?? null;
+}
+
 export interface KurulumSecenekleri {
   kuru: boolean;
   /** ELEVENLABS_PANEL_AGENT_ID (varsa). Verilirse yeni ajan hiç oluşturulmaz: bulunamazsa ya da panelin ajanı değilse durur */
@@ -458,7 +474,7 @@ export interface Uygulanamayan {
 /** Ajanda şu an geçerli olan modeller (yazdıktan sonra okunan; kuruda bugünkü) */
 export interface KullanilanModeller {
   llm: string | null;
-  /** Seçilmiş yedek model; seçilmemişse null */
+  /** Seçilmiş yedek modeller, sırayla (virgülle ayrılır); seçilmemişse null */
   yedek: string | null;
   /** Yedek seçilmemiş ama hizmetin kendi yedek listesi açık */
   yedekHizmetin?: true;
@@ -488,6 +504,8 @@ export interface KurulumSonucu {
   dogrulanmayan: DegisiklikKodu[];
   durma: DurmaKodu | null;
   durmaEki: DurmaEki | null;
+  /** Yazılacak alanların bugünkü değerlerinin özeti (sha256; değerin kendisi değil): önizlemenin parmak izine girer */
+  canliOzeti: string;
   /** Duruşun teşhisi (hata kaydına; ekrana gitmez): durum kodu, kısa ad ve hizmetin kısa iletisi, gizli değerler gizlenmiş */
   ayrinti: string | null;
 }
@@ -557,7 +575,7 @@ export function kullanilanModeller(ajan: Json | null): KullanilanModeller | null
   const gun = yoldan(ajan, "platformSettings.privacy.retentionDays");
   return {
     llm: metinMi(yoldan(ajan, "conversationConfig.agent.prompt.llm")),
-    yedek: yedek.tur === "model" ? yedek.modeller[0] : null,
+    yedek: yedek.tur === "model" ? yedek.modeller.join(", ") : null,
     ...(yedek.tur === "hizmet" ? { yedekHizmetin: true as const } : {}),
     tts: metinMi(yoldan(ajan, "conversationConfig.tts.modelId")),
     dinleme: metinMi(yoldan(ajan, "conversationConfig.asr.provider")),
@@ -652,6 +670,8 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
   let durmaEki: DurmaEki | null = null;
   let ajanAdi: string | null = null;
   let ayrinti: string | null = null;
+  const canliDegerler: unknown[] = [];
+  const canliyiAl = (kimlik: string, canliHali: Json, f: string[]) => void canliDegerler.push([kimlik, alanAdlari(f).map((y) => [y, yoldan(canliHali, y)])]);
   const sonuc = (kod: KurulumSonucu["kod"]): KurulumSonucu => ({
     kod,
     agentId,
@@ -665,6 +685,7 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
     dogrulanmayan,
     durma,
     durmaEki,
+    canliOzeti: createHash("sha256").update(sabitJson(canliDegerler)).digest("hex"),
     ayrinti,
   });
 
@@ -734,17 +755,19 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
       if (adaylar.length) llmGrubu(adaylar);
     }
     // Yedek model kullanılamazsa ajanda çalışan yedek kalır; çalışan yedek yoksa asistan yedeksizdir
-    const yedekVar = llmVar(YEDEK_LLM);
+    const yedekler = YEDEK_LLMLER.filter((x) => x !== asilLlm && llmVar(x));
     const calisanYedek = (a: Json | null) => {
       const y = yedekDurumu(a);
       return y.tur === "hizmet" || (y.tur === "model" && y.modeller.some((x) => x !== asilLlm && llmVar(x)));
     };
     const yedekKalir = calisanYedek(ajan);
-    if (!yedekVar) {
-      uygulanamayanlar.push({ grup: "yedek", neden: "hesaptaYok", istenen: YEDEK_LLM });
-      yaz(`uyarı: yedek model ${YEDEK_LLM} hesapta yok ya da kapalı; ${yedekKalir ? "ajandaki yedek kalır" : "asistan yedeksiz çalışır"}`);
+    const yokYedekler = YEDEK_LLMLER.filter((x) => !llmVar(x));
+    if (yokYedekler.length) {
+      if (!yedekler.length) uygulanamayanlar.push({ grup: "yedek", neden: "hesaptaYok", istenen: yokYedekler.join(", ") });
+      yaz(`uyarı: yedek model ${yokYedekler.join(", ")} hesapta yok ya da kapalı; ${yedekler.length ? `yedek ${yedekler.join(", ")}` : yedekKalir ? "ajandaki yedek kalır" : "asistan yedeksiz çalışır"}`);
     }
-    const yedekAdaylari = [...(yedekVar && asilLlm !== YEDEK_LLM ? [yedekGovdesi(YEDEK_LLM)] : []), ...(yedekKalir ? [] : [yedekGovdesi(null)])];
+    // İkisi birlikte kabul edilmezse tek tek denenir
+    const yedekAdaylari = [...(yedekler.length ? [yedekler] : []), ...(yedekler.length > 1 ? yedekler.map((x) => [x]) : []), ...(yedekKalir ? [] : [[]])].map(yedekGovdesi);
     if (yedekAdaylari.length) gruplar.push({ ad: "yedek", adaylar: yedekAdaylari });
     const verilenTts = s.tts?.trim();
     gruplar.push({ ad: "tts", adaylar: (verilenTts ? [verilenTts] : ajan ? TTS_ADAYLARI.slice(0, 1) : TTS_ADAYLARI).map(ttsGovdesi), kesin: Boolean(verilenTts) });
@@ -828,6 +851,7 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
       const tanim = g.toolConfig as Json;
       const f = farklar(tanim, canliTanim);
       if (!f.length) return;
+      canliyiAl(id, canliTanim, f);
       kapi.izinVer("tools", id);
       try {
         await aracaYaz(id, { toolConfig: ekleriKoru(tanim, canliTanim) }, f);
@@ -968,20 +992,24 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
       let izinReddi = 0;
       let red = 0;
       for (const g of gruplar) {
+        let ret: Uygulanamayan | null = null;
         for (const [i, aday] of g.adaylar.entries()) {
           const f = farklar(aday, canli);
           try {
             if (f.length) await ajanYaz(farkGovdesi(aday, f), f);
             beklenen = birlestir(beklenen, aday);
+            // Yedeklerden biri kabul edildiyse asistan yedeksiz değildir
+            if (g.ad === "yedek" && istenenDeger("yedek", aday) !== null) ret = null;
             break;
           } catch (e) {
             if (!ayarReddi(e) || g.kesin) throw e;
             red++;
             if (durumKodu(e) === 403) izinReddi++;
             redBildir(e, `"${g.ad}" ayarını`);
-            if (i === 0) uygulanamayanlar.push({ grup: g.ad, neden: "kabulEdilmedi", istenen: istenenDeger(g.ad, aday) });
+            if (i === 0) ret = { grup: g.ad, neden: "kabulEdilmedi", istenen: istenenDeger(g.ad, aday) };
           }
         }
+        if (ret) uygulanamayanlar.push(ret);
       }
       if (red > 1 && red === izinReddi) throw new KurulumDurdu("ElevenLabs API anahtarının ajana yazma izni yok", "izinYok");
     };
@@ -1023,8 +1051,24 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
           uygulanamayanlar.push({ grup: "gercekZamanli", neden: "kabulEdilmedi", istenen: null });
         }
       }
+      // Açık kalmış izinler önce ham istekle kapanır (SDK'nın tanımadığı izin aşağıdaki gövdeden sessizce düşer)
+      const kapanacak = acikIzinler(gercekOverride);
+      if (kapanacak) {
+        try {
+          await kapi.yaz(
+            { yontem: "PATCH", yol: `/v1/convai/agents/${agentId}`, ajanKimligi: agentId, alanlar: ["platformSettings.overrides"], govde: { platformSettings: { overrides: { conversationConfigOverride: kapanacak } } } },
+            () => istemci.izinleriKapat(agentId!, kapanacak),
+            undefined,
+          );
+        } catch (e) {
+          // Kapanmadıysa geri okuma tutmaz ve hangi izin olduğu hata kaydına yazılır
+          if (!ayarReddi(e)) throw e;
+          redBildir(e, "açık izinlerin kapatılmasını");
+        }
+      }
       const istenen = ilkAday(zorunlu);
       const f = farklar(istenen, ajan);
+      canliyiAl("ajan", ajan, f);
       degisiklikler.push(...ajanDegisiklikleri(f, istenen, ajan, elleSozcuk));
       if (f.length) {
         try {
@@ -1049,7 +1093,8 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
     if (!s.kuru && kapi.yazmalar.length) {
       const sonra = await oku.ajanGetir(agentId!);
       if (!sonra) throw new KurulumDurdu("Yazıldıktan sonra ajan geri okunamadı: yeniden çalıştırın", "dogrulanamadi");
-      const kalan = degisiklikKodlari(farklar(beklenen, sonra));
+      const tutmayan = alanAdlari(farklar(beklenen, sonra));
+      const kalan = degisiklikKodlari(tutmayan);
       if (gercekZamanliModel(sonra) && !uygulanamayanlar.some((x) => x.grup === "gercekZamanli")) kalan.push("gercekZamanli");
       for (const kod of kalan) {
         const g = gruplar.find((x) => x.ad === kod);
@@ -1061,7 +1106,7 @@ export async function kur(istemci: KurulumIstemcisi, s: KurulumSecenekleri): Pro
       dogrulanmayan = [...new Set(dogrulanmayan)];
       kullanilan = kullanilanModeller(sonra);
       sonAjan = sonra;
-      if (dogrulanmayan.length) throw new KurulumDurdu(`Geri okuma tutmadı (${dogrulanmayan.join(", ")}): ElevenLabs bu ayarları uygulamamış`, "dogrulanamadi");
+      if (dogrulanmayan.length) throw new KurulumDurdu(`Geri okuma tutmadı (${[...dogrulanmayan, ...tutmayan].join(", ")}): ElevenLabs bu ayarları uygulamamış`, "dogrulanamadi");
       yaz("geri okuma: ajan ve araçlar yazıldığı gibi");
     }
     for (const u of uygulanamayanlar) if (u.grup === "yedek" && !calisanYedek(sonAjan)) u.yedeksiz = true;

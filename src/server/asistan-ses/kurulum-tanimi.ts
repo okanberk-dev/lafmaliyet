@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 
 import { TOOLS, type ToolDef } from "@/server/mcp/tools";
 
-import { AKIL_YURUTME, LLM_ADAYLARI, sabitGruplar, TTS_ADAYLARI, YEDEK_BEKLEME_SN, YEDEK_LLM } from "./ajan-ayarlari";
+import { AKIL_YURUTME, LLM_ADAYLARI, sabitGruplar, TTS_ADAYLARI, YEDEK_BEKLEME_SN, YEDEK_LLMLER } from "./ajan-ayarlari";
 import { sesAraclari } from "./araclar";
 import { GORUSME_EN_COK_SN } from "./bayrak";
 import { elevenLabsAraclari, GIZLI_KIMLIK_YER_TUTUCU, type ElevenLabsAraci } from "./elevenlabs";
@@ -40,7 +40,7 @@ export function kurulumTanimi(kok: string): KurulumTanimi {
           degiskenler: DEGISKEN_YER_TUTUCULARI,
           araclar: araclar(GIZLI_KIMLIK_YER_TUTUCU),
           istemciAraclari,
-          modeller: { llm: LLM_ADAYLARI[0], duzey: AKIL_YURUTME, yedek: YEDEK_LLM, bekleme: YEDEK_BEKLEME_SN, tts: TTS_ADAYLARI[0] },
+          modeller: { llm: LLM_ADAYLARI[0], duzey: AKIL_YURUTME, yedek: YEDEK_LLMLER, bekleme: YEDEK_BEKLEME_SN, tts: TTS_ADAYLARI[0] },
           ayarlar: sabitGruplar(null).map((g) => g.adaylar[0]),
           izinler: istenenOverride(null),
           sure: GORUSME_EN_COK_SN,

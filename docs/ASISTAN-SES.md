@@ -378,9 +378,11 @@ tablo).
 - **Ses saklanmaz**: panel ses almaz ve saklamaz; ajanda ses kaydı kapalı (`privacy.record_voice = false`), görüşme sonrası
   webhook'ta ses gönderimi kapalı (`send_audio = false`) ve gelen ses olayı (`post_call_audio`) saklanmadan 200 ile yok
   sayılır. Sesli görüşmenin yalnız yazıya dökülmüş metni (döküm) saklanır.
-- **ElevenLabs'teki görüşme geçmişi de 90 gün**: kurulum ajanın `privacy.retention_days` ayarını 90 yapar (`ajan-ayarlari.ts` ›
-  `ELEVENLABS_SAKLAMA_GUN`; önceden sınırsızdı). Ayar kabul edilmezse kart "Uygulanamayan ayar: saklama süresi" der. Panelin anahtarı
-  geçmişi okumaz (History izni yok).
+- **ElevenLabs'te bundan sonraki görüşmeler 90 gün**: kurulum ajanın `privacy.retention_days` ayarını 90 yapar (`ajan-ayarlari.ts` ›
+  `ELEVENLABS_SAKLAMA_GUN`; önceden sınırsızdı). Süre yalnız ayardan sonraki görüşmelere uygulanır: önceki görüşmeler ses hizmetinde
+  kalır. ElevenLabs eskileri de silebilir (`apply_to_existing_conversations`) ama bu geri alınamaz ve sahibin kararıdır: kurulum onu
+  göndermez, metinler de söz vermez. Ayar kabul edilmezse kart "Uygulanamayan ayar: saklama süresi" der. Panelin anahtarı geçmişi
+  okumaz (History izni yok).
 
 ## Aydınlatma metni
 
@@ -388,7 +390,7 @@ Kısa aydınlatma metni (KVKK) tek kaynakta: `src/lib/asistan-kvkk.ts` (`ASISTAN
 istemci güvenli). İki yerde aynı metin görünür: **Ayarlar › Asistan** kartının altında ve **asistan sekmesinde** (sağ
 panonun "Sesli asistan" sekmesi; görüşme başlamadan tanıtım metninin altında katlanır not, tarayıcı deposu yok). Metin:
 yazılan ve söylenen ile panelden okunan yanıtların üçüncü taraf ses hizmetine (ElevenLabs) ve dil modeline gittiği; yazı
-dökümünün 90 gün saklanıp kendiliğinden silindiği, sesin saklanmadığı, dökümleri yalnız yöneticinin gördüğü; kişi başı
+dökümünün panelde 90 gün saklanıp kendiliğinden silindiği, ses hizmetinde yalnız güncellemeden sonraki görüşmelerin silindiği, sesin saklanmadığı, dökümleri yalnız yöneticinin gördüğü; kişi başı
 ücret, maaş ve maaş ödemeleri, PIN, ödeme listesi ve kasadan çıkan paranın asistana hiç verilmediği; kira ve fatura
 hatırlatıcıları ile tedarikçi faturalarının (tutar, vade, ödendi; `hatirlaticilar`, `faturalar` araçları) yöneticiye yanıt
 verirken asistana gittiği; ayrıntılı analiz için Panel asistanı. Görünen
@@ -443,14 +445,19 @@ vardır: Ayarlar › Asistan'daki düğme (olağan güncelleme) ve betik (ilk ku
 `kurulum-dugmesi.ts` (saf), `kurulum-sunucu.ts` (gerçek bağımlılıklar), ekran `src/app/panel/ayarlar/asistan-kurulum.tsx`, metinler
 `src/lib/asistan-ses/kurulum-metin.ts`.
 
-**Durum (1 Ocak 2027)**: kabul denendi, canlıda düğme denenmedi. Aşağıdaki ayarların hepsi gerçek hesapta geçici bir ajana yazıldı, kabul
-edildi ve geri okununca tuttu. Canlı ajanda yalnız `--kuru` çalıştırıldı: 4 yazma, 27 araç, telefon ajanına dokunulmuyor.
+**Durum (1 Ocak 2027)**: kabul denendi, canlıda düğme denenmedi. Düğmenin göndereceği gövdelerin kendisi gerçek hesapta geçici ajan,
+geçici gizli değer ve dört geçici araçla denendi: araç güncellemeleri, ajan gövdesi (istemin bugünkü hâli, 50 dinleme sözcüğü, iki yedek
+model), sesli modelin ve SDK'nın tanımadığı iznin ham istekle kapatılması, gizli değerin yenilenmesi. Hepsi kabul edildi, geri okununca
+tuttu, geçiciler silindi. Canlı ajanda yalnız `--kuru` çalıştırıldı: 4 yazma, 27 araç, telefon ajanına dokunulmuyor. Canlı ajanla bu
+ayarlarla konuşma henüz denenmedi.
 
 1. **Önizleme**: ajan, araçlar, modeller okunur; ne değişeceği sade cümlelerle gösterilir. ElevenLabs'e hiçbir şey yazılmaz. Fark yoksa
    "zaten güncel" der ve kaydı yeniler. Pencere ajanın ElevenLabs'teki bugünkü adını, asistandan çıkarılacak araçları (sayısı ve adları;
    araç silinmez) ve adresi değişen araçları yazar. İstem ya da araç tanımı değişiyorsa başta elle yapılan kural ve araç değişikliklerinin
    bunlarla değişeceğini söyler. Dil modeli Opus'a geçiyorsa ücretin artacağını yazar (ölçümde dakikası yaklaşık 0,03 dolar).
-2. **Onay**: fark yeniden çıkarılır; önizlemedekiyle aynı değilse (parmak izi) yazmaz, yeni farkı gösterir. Aynıysa yazar.
+2. **Onay**: fark yeniden çıkarılır; önizlemedekiyle aynı değilse (parmak izi) yazmaz, yeni farkı gösterir. Aynıysa yazar. Parmak izine
+   değişecek alanların bugünkü değerlerinin özeti de girer: istem zaten farklıyken biri onu ElevenLabs'te bir daha değiştirirse o
+   değişiklik görülmeden ezilmez.
 3. **Geri okuma**: ajan ve araçlar yeniden okunup yazılanla karşılaştırılır. Zorunlu alan tutmazsa "geri okununca tutmadı" der ve kayıt
    yazılmaz; tutmayan ayar grubu "kabul edilmedi" sayılır.
 4. Sonuç penceresi kullanılan modelleri, uygulanamayan ayarları ve eksik webhook'u söyler.
@@ -506,12 +513,13 @@ Hepsi `src/server/asistan-ses/ajan-ayarlari.ts`'te. Fark her zaman ajandan okuna
 |---|---|---|
 | Dil modeli | `claude-opus-5-5`, düşünme `medium` | Gizli karşılaştırmada seçildi; `low`da yanıta anlamsız metin karıştı |
 | Sesli model (`realtime_model`) | kapalı | Beyin dil modeli, ses ElevenLabs'in sesi. SDK alanı tanımadığı için ayrı istekle kapatılır |
-| Yedek dil modeli | `claude-sonnet-5-5`, 15 sn bekleme | Asıl model yanıt vermezse görüşme sürsün. Kullanılamazsa ajanda çalışan yedek kalır |
+| Yedek dil modeli | `claude-sonnet-5-5`, sonra `gpt-6.2-sol`; 15 sn bekleme | Asıl model yanıt vermezse görüşme sürsün. İkincisi bilerek başka sağlayıcıda: asıl modelin sağlayıcısı kesilirse ilk yedek de susar. Hesapta olmayan atlanır; ikisi de kullanılamazsa ajanda çalışan yedek kalır |
 | Ses modeli | `eleven_v4_turbo` | Ses (voice) sahibin seçtiği kalır |
 | Dinleme | `scribe_v3_live`, sözcük listesi | En çok 50 ad, her biri en çok 20 harf: şubeler, işletme adı, ürünler. Kişi ve tedarikçi adı gönderilmez. Elle eklenen sözcük kalır ve yeri önce ayrılır; yalnız kurulumun son yazdığı, panelden kalkan ad çıkar |
 | Söz sırası | `turn_v3`, `patient`, tahmin (`speculative_turn`) kapalı | Yarım söze göre araç çağrılmasın |
 | Tarayıcı olayları (`client_events`) | ajandakiler + istemcinin dinledikleri (`client_tool_call` dahil) | `client_tool_call` olmadan ekran araçları çalışmaz |
-| Saklama | 90 gün, ses kaydı kapalı | Panelin dökümüyle aynı süre |
+| Saklama | bundan sonraki görüşmeler 90 gün, ses kaydı kapalı | Panelin dökümüyle aynı süre; eski görüşmelere dokunulmaz (§ Saklama) |
+| İzinler (`overrides`) | yalnız `text_only` ve `agent.language` açık | Açık bulunan her öteki izin ayrı, ham bir istekle kapatılır: SDK'nın tanımadığı izin (bugün `tts.gain_db`, `agent.silence_end_call_message`) onun gövdesinden sessizce düşer |
 | Etiket | `panel-asistani` | Yazma izninin dayanağı |
 
 **Kabul edilmeyen ayar kurulumu düşürmez**: önce hepsi birlikte yazılır; ElevenLabs reddederse zorunlu alanlar (istem, araçlar, kimlik

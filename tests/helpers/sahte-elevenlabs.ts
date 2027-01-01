@@ -35,6 +35,7 @@ export class SahteElevenLabs implements KurulumIstemcisi {
   llmListesi: LlmSatiri[] = [
     { llm: "claude-opus-5-5", eskiyor: false, duzeyler: ["low", "medium", "high"] },
     { llm: "claude-sonnet-5-5", eskiyor: false, duzeyler: ["none", "low", "medium", "high"] },
+    { llm: "gpt-6.2-sol", eskiyor: false, duzeyler: ["low", "medium", "high"] },
     { llm: "claude-haiku-4-5", eskiyor: false, duzeyler: [] },
     { llm: "gpt-eski", eskiyor: true },
   ];
@@ -146,6 +147,9 @@ export class SahteElevenLabs implements KurulumIstemcisi {
     this.red({ conversationConfig: { realtime_model: null } });
     const a = this.ajanlar.get(id)!;
     (a.conversationConfig as Json).realtime_model = null;
+  }
+  async izinleriKapat(id: string, izinler: Json) {
+    await this.ajanGuncelle(id, { platformSettings: { overrides: { conversationConfigOverride: izinler } } });
   }
   async aracOlustur(govde: Json) {
     this.yazmaSayisi++;

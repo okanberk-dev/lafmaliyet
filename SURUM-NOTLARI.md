@@ -10,7 +10,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Güncelleyince sesli asistan en gelişmiş model ve sese geçer; hesabınızda olmayan ya da kabul edilmeyen bir ayar güncellemeyi durdurmaz, eskisi kalır ve kart bunu söyler. Konuşma başına ücret bir miktar artar; pencere bunu onaydan önce söyler.
 - Sesli asistan "dün", "geçen salı", "gelecek ay" gibi günleri artık hesaplamaz, panelin takviminden okur; panelin öteki ekranlarındaki gibi yeni gün 05.00'te başlar.
 - Sesli asistana İngilizce soran bütünüyle İngilizce yanıt alır; bunun için ayrıca bir ayar gerekmez, güncellemek yeter.
-- Ses hizmetindeki görüşme geçmişi de artık 90 gün sonra silinir.
+- Güncelledikten sonraki sesli asistan görüşmeleri ses hizmetinden 90 gün sonra silinir; önceki görüşmeler orada kalır.
 
 ## 0.214.0 (1 Ocak 2027)
 
