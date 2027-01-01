@@ -6,7 +6,7 @@ ekran (panel ve AsilPOS Uzaktan), kasa panelden alır". Bu belge o planın **1. 
 dayanan şube işlerini kapsar: Ş-E3, Ş-E4, Ş-E5, Ş-E7, Ş-E8, Ş-E9, Ş-E10, Ş-E11, Ş-E12, M-C1, M-C2, M-C3, M-E1 ve
 M-A4'ün kalanı (`KALANLAR.md` §4 madde 6–14 ve 25).
 
-Yalnız tasarımdır; **kod değişmedi**. Koda bakılarak yazıldı: panel main `cf7fd29b`, kasa (`okanberk-dev/lafpos`) main
+Tasarım belgesidir; işleri sonradan yapıldı, bugünkü davranış [ASILPOS.md](../ASILPOS.md) ve [SUBE.md](../SUBE.md)'dedir. Koda bakılarak yazıldı: panel main `cf7fd29b`, kasa (`okanberk-dev/lafpos`) main
 `66fdc87` (kasa #212), site (`okanberk-dev/laffogato`) main `916a8243` (site #305). Dosya yolları üç depoya göredir:
 "panel", "kasa", "site" diye anılır. Belgedeki fiyatlar, adlar ve kimlikler uydurma örnektir; hiçbir sır değeri yoktur.
 İstek sayıları koddaki aralıklardan **hesaplanmıştır, ölçülmemiştir** (§3.5). Sahibe soru sorulmadı: her açık noktada

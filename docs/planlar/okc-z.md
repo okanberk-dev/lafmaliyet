@@ -1,7 +1,7 @@
 # Dalga 13: Kasa raporunda yazarkasa Z raporu (mali Z) ve doğru okuma
 
 Grup: `okc-z`. Dallar: `claude/dalga-13a-okc-kapi`, `claude/dalga-13-okc-z`, (gerekirse) `claude/dalga-13c-okc-yakin`.
-Tarih: 24 Ekim 2026. Durum: plan, eleştiri işlendi (sonda "Eleştiri kaydı"), henüz uygulanmadı.
+Tarih: 24 Ekim 2026. Durum: uygulandı (26 Ekim 2026, #33 ve #35); belge planın kendisidir (sonda "Eleştiri kaydı").
 
 **Teslim üç PR'dır (§1b):** PR-a hemen ve migration'sız (yanlış bölüm kapıları, başlıklar: A ve B yollarını kapatır);
 PR-b yazarkasa Z'sinin kendi bölümü (şema, sütunlar, kimlikler, temkinli doldurma; tek okuma); PR-c farklı girdiyle
