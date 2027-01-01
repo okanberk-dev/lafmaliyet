@@ -67,7 +67,7 @@ export interface Plan<A, B> {
    * hepsi (yoksa kartın `subject`'i); `karisan`: aynı türden öteki kayıtların adları; `sozluk`: adın yanında geçince başka kaydı
    * gösteren öteki adlar; `belirsiz`: ad birden çok kayıtta; `secenek`: kaydın seçenekli sorudaki metni; `degerler`: kartın
    * yazacağı, kişinin söylemiş olması gereken gün, saat, tutar, süre ve metin; `yon`, `alanlar`: iki yönlü işin yönü ve hammaddenin
-   * değişen alanları, sözdeki eylem bunlara uymalı; `durum`: kaydın şimdiki hâli yeniden sormayı gerektiriyor (ürünü başkası
+   * değişen alanları, sözdeki eylem bunlara uymalı; `birim`: reçetedeki hammaddenin birimi; `durum`: kaydın şimdiki hâli yeniden sormayı gerektiriyor (ürünü başkası
    * kapatmış, sayım grubu ya da dolu not değişiyor). `kapaliAy` her sınıfta okunur: kapanmış aya yazan kart iki kez sorulur
    */
   kayitSubesi?: BranchScope | null;
@@ -79,6 +79,7 @@ export interface Plan<A, B> {
   degerler?: KartDegerleri;
   yon?: boolean;
   alanlar?: readonly string[];
+  birim?: string;
   durum?: boolean;
   kapaliAy?: boolean;
 }

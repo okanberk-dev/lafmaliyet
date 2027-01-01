@@ -10,7 +10,7 @@
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 
-import { adGeciyor, aynenYerleri, dahaUzunAd, halEkli, kisaSoz, kucuk, mastarHali, olumsuzAd, sade, sozcukleriGeciyor, sozcuklere } from "./ad-gecer";
+import { adGeciyor, aynenYerleri, cogulEkli, dahaUzunAd, halEkli, iyelikEkli, kisaSoz, kucuk, mastarHali, olumsuzAd, sade, sozcukleriGeciyor, sozcuklere } from "./ad-gecer";
 import { kartMetin } from "./kart-metin";
 import { moneyLines, OP_META, signedPara } from "./op-contract";
 import { isOpName, type OpName } from "./op-specs";
@@ -144,6 +144,8 @@ export const isSormaNedeni = (v: unknown): v is SormaNedeni => typeof v === "str
 const GUNLU: ReadonlySet<string> = new Set<OpName>(["hatirlatici_ekle", "hatirlatici_ertele", "sabit_giderden_hatirlatici", "fatura_vadesi_ertele", "fatura_vadesi_ayarla", "faturasiz_alim_ertele", "faturasiz_alim_vadesi", "hatirlaticim_kaydet"]);
 /** Kişinin sözünden değer yazan işler: önizleme değerlerini (`degerler`) vermek zorunda */
 const DEGERLI: ReadonlySet<string> = new Set<OpName>([...(GUNLU as ReadonlySet<OpName>), "recete_degisikligi_oner", "hammadde_bilgisi_duzenle"]);
+/** Vade yazan işler: kaydın şimdiki vadesi bilinmeden karar verilmez (soz-deger.ts › simdikiGun) */
+const VADE_YAZAN: ReadonlySet<string> = new Set<OpName>(["fatura_vadesi_ayarla", "faturasiz_alim_vadesi"]);
 /** Menüdeki ürünün ya da hammaddenin işleri: adın yanındaki sözcüğe ve boya bakılır ("latte sütü", "latte M") */
 const URUNLU: ReadonlySet<string> = new Set<OpName>(["urun_tukendi_yap", "urun_satisa_ac", "hammadde_tahmini", "hammadde_bilgisi_duzenle"]);
 /** Adını modelin yazdığı kayıtlar: adda komut geçiyorsa kişinin sözü ada karışmış olabilir */
@@ -185,6 +187,8 @@ export interface SormaKosullari {
   /** İki yönlü işin yönü ve hammadde kartının değiştirdiği alanlar: sözdeki eylem ve alan bunlara uymalı (soz-izin.ts) */
   yon?: boolean;
   alanlar?: readonly string[];
+  /** Reçete önerisinde hammaddenin birimi: sözde başka birim geçerse sorulur */
+  birim?: string;
   gun?: DegerBaglami;
   ingilizce?: boolean;
   /** Kişinin o anki sözü: son iletisi; seçenekli soruyu yanıtladıysa önceki isteğiyle birlikte (kisininSozu) */
@@ -228,12 +232,6 @@ function subeNedeni(tool: string, k: SormaKosullari): "butunSubeler" | "sube" | 
 /** Kişi "işletme geneli" ya da "bütün şubeler" dedi mi */
 export const isletmeGeneliDedi = (soz: string): boolean => ISLETME_GENELI.test(sade(kucuk(soz)));
 
-/** Ürünün çoğulu: menüde o adı taşıyan başka ürün de varsa hepsi kastedilmiş olabilir ("latteleri kapat") */
-const cogul = (ad: string, soz: string): boolean => {
-  const son = sade(sozcuklere(ad).at(-1)?.yalin ?? "");
-  return sozcuklere(soz).map((w) => sade(w.yalin)).some((w) => w.startsWith(son) && /^l[ae]r/.test(w.slice(son.length)));
-};
-
 /**
  * Kişinin sözü işin adını (karışmadan) söylüyor mu, kartın yazacağı değerleri söylüyor mu ve düz, açık bir komut mu. Kararı izin
  * listesi verir (soz-izin.ts); soz-istek.ts'in kalıpları ikinci bekçidir
@@ -246,7 +244,8 @@ function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | 
   const baska = karisan.filter((x) => !adlar.includes(x));
   if (baska.some((x) => adlar.some((a) => (dahaUzunAd(x, a) && sozcukleriGeciyor(x, soz)) || (adGeciyor(a, x) && adGeciyor(x, soz))))) return "ad";
   const urunlu = URUNLU.has(tool);
-  if ((urunlu || tool === "kontrol_maddesi_yanitla") && adlar.some((a) => cogul(a, soz) && baska.some((x) => dahaUzunAd(x, a)))) return "ad";
+  // Çoğul ad, onu taşıyan başka kayıt da varsa hepsi demek olabilir ("latteleri kapat", "close lattes")
+  if (adlar.some((a) => cogulEkli(a, soz) && baska.some((x) => dahaUzunAd(x, a)))) return "ad";
   const metinler = k.degerler?.metinler ?? [];
   const sube = k.subeler?.filter((b) => b.kind === "fiziksel");
   // Seçilen kaydın düğmesindeki gün ve tutar kişinin yazdığı değer değildir
@@ -254,6 +253,8 @@ function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | 
     bilinen: [...(k.degerler?.bilinenMetinler ?? []), ...(secildi ? [k.secim!] : [])],
     sube: (sube?.length === 1 ? sube[0] : sube?.find((b) => b.id === k.kayitSubesi))?.name,
   });
+  // "lattem geldi", "latteniz bitti": masadaki bardaktır, menüdeki ürün değil
+  if (tool.startsWith("urun_") && adlar.some((a) => iyelikEkli(a, soz))) return "istek";
   // "latteye", "latteyle": ürünün kendisi kapanmıyor
   if ((tool.startsWith("urun_") || tool === "kontrol_maddesi_yanitla") && adlar.some((a) => halEkli(a, soz))) return "istek";
   if (ADI_CUMLE.has(tool) && adlar.some((a) => olumsuzAd(a, soz))) return "istek";
@@ -263,6 +264,7 @@ function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | 
   // Modelin yazdığı metin (hatırlatıcının adı da) yalnız AYNEN söylenmişse sözden çıkar; içinde komut varsa sorulur
   const modelinki = [...metinler, ...(ADI_MODELDEN.has(tool) ? adlar : [])];
   if (modelinki.some((x) => komutKarismis(sozcuklere(x).map((w) => sade(w.yalin))))) return "istek";
+  if (VADE_YAZAN.has(tool) && k.degerler?.simdikiGun === undefined) return "deger";
   const kalan = !DEGERLI.has(tool) ? adsizSoz(cozulmus) : k.degerler && k.gun && metinler.every((x) => aynenYerleri(x, sozcuklere(soz)).length) ? degerleriOku(adsizSoz(cozulmus), k.degerler, k.gun) : null;
   if (kalan === null) return "deger";
   return acikKomut(tool, soz, kalan, k) ? null : "istek";

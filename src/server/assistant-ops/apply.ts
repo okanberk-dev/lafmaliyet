@@ -156,6 +156,8 @@ const soldOut: OpApplier<SoldOutArgs, { isActive: boolean }> = {
   async undo(args, _before, data, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").tukendi;
     const { isActive, hal, tutuluyordu } = soldOutUndo.parse(data);
+    // Site kalemin anını göndermediyse arada değişip değişmediği bilinmez
+    if (hal && !hal.updatedAt) return fail(m.degismis);
     // Sonradan verilen "Kapalı tut", başkasının kapatması ya da açması ve sitede elle yapılan değişiklik kartın değildir.
     // Çekirdek kalemin kilidi altında sitenin canlı listesine bakar: panelin kopyası değişikliği henüz bilmiyor olabilir
     const r = tutuluyordu ? await holdSoldOut({ siteMenuId: args.siteMenuId, beklenen: hal }) : await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: !args.soldOut, beklenen: hal });

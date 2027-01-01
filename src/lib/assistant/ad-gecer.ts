@@ -103,14 +103,37 @@ export function aynenYerleri(metin: string, soz: readonly Pick<Sozcuk, "yalin" |
   return yer;
 }
 
-/** Ad sözde yönelme, bulunma, ayrılma ya da birliktelik ekiyle geçiyor mu ("latteye", "latteyle"): o söz adın kendisine yapılacak işi söylemez */
-export function halEkli(ad: string, soz: string): boolean {
+/** Adın sözdeki ekleri: kesmeden sonraki ya da adın (tamlamada iyeliği düşmüş, sert ünsüzü yumuşamış hâlinin) ardındaki */
+function adinEkleri(ad: string, soz: string): { ek: string; sonraki: string }[] {
   const w = sozcuklere(soz);
-  const son = sade(sozcukler(ad).at(-1) ?? "");
-  return adYerleri(ad, w).some(([, j]) => {
-    const { yalin: y, ek } = w[j - 1];
-    const s = sade(y);
-    return /^(?:l[ae]r(?:[iu]m[iu]z)?)?(?:[yn]?[ae]|n?[dt][ae]n?|y?l[ae])$/.test(ek || (s.startsWith(son) ? s.slice(son.length) : ""));
+  const a = sozcukler(ad);
+  const son = a.at(-1) ?? "";
+  const govdeler = [son, ...(a.length > 1 ? iyeliksiz(son) : [])].flatMap((g) => [g, ...(YUMUSAR[g.at(-1)!] ?? []).map((y) => g.slice(0, -1) + y)]).map(sade).sort((x, y) => y.length - x.length);
+  return adYerleri(ad, w).map(([, j]) => {
+    const s = sade(w[j - 1].yalin);
+    const govde = govdeler.find((g) => s.startsWith(g));
+    return { ek: w[j - 1].ek || (govde === undefined ? "" : s.slice(govde.length)), sonraki: sade(w[j]?.yalin ?? "") };
+  });
+}
+
+/** Ad sözde yönelme, bulunma, ayrılma ya da birliktelik ekiyle geçiyor mu ("latteye", "latteyle"): o söz adın kendisine yapılacak işi söylemez */
+export const halEkli = (ad: string, soz: string): boolean => adinEkleri(ad, soz).some(({ ek }) => /^(?:l[ae]r(?:[iu]m[iu]z)?)?(?:[yn]?[ae]|n?[dt][ae]n?|y?l[ae])$/.test(ek));
+
+/** Ad sözde çoğul mu ("latteleri", "temizlikler", "lattes") */
+export const cogulEkli = (ad: string, soz: string): boolean => adinEkleri(ad, soz).some(({ ek }) => /^(?:l[ae]r|e?s$)/.test(ek));
+
+/**
+ * Ad sözde kişinin ya da karşısındakinin malı olarak mı geçiyor ("lattem", "latteniz", "lattesi", "çayın bitti"); "lattemiz" işletmenindir.
+ * Tamlamanın kendi iyeliği ("türk kahvesini") ve tamlayan ("çayın satışını") sayılmaz
+ */
+export function iyelikEkli(ad: string, soz: string): boolean {
+  const a = sozcukler(ad);
+  const son = sade(a.at(-1) ?? "");
+  const tamlama = a.length > 1 && /[iu]$/.test(son);
+  return adinEkleri(ad, soz).some(({ ek, sonraki }) => {
+    if (/^(?:l[ae]r[iu])?[iu]?m(?![iu]z)|^(?:l[ae]r)?[iu]?n[iu]z/.test(ek)) return true;
+    if (!tamlama && /^(?:s[iu]|n[iu]?$)/.test(ek)) return true;
+    return !UNLU.test(son) && /^[iu]n$/.test(ek) && !/^(?:sati[sc]|urun)/.test(sonraki);
   });
 }
 

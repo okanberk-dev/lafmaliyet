@@ -258,7 +258,8 @@ async function beklenenCanli(tx: Tx, me: Actor, id: string, secret: string, bekl
   const c = await context(tx, id);
   const live = await liveItem(me, secret, id, consequence);
   const kayit = c.record.items[id];
-  if (live && live.updatedAt === beklenen.updatedAt && (markerValid(kayit, live) ? kayit!.at : null) === beklenen.isaret) return { live };
+  // Boş damga (site göndermedi) hiçbir hâle eşit değildir
+  if (live?.updatedAt && live.updatedAt === beklenen.updatedAt && (markerValid(kayit, live) ? kayit!.at : null) === beklenen.isaret) return { live };
   return { degismis: { changed: false, degismis: true, name: c.name, message: "" } };
 }
 

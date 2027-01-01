@@ -15,6 +15,8 @@ export interface IzinKosulu {
   yon?: boolean;
   /** Hammadde kartının değiştirdiği alanlar: hepsinin adı sözde geçmeli */
   alanlar?: readonly string[];
+  /** Hammaddenin birimi: sözdeki miktar yalnız bununla söylenebilir */
+  birim?: string;
   kayitSubesi?: BranchScope | null;
 }
 
@@ -50,7 +52,7 @@ const iyelik = (ad: string) => `${ad}(?:(?:s?[iu])?(?:n?[iu]n|[yn]?[iu]|[yn]?[ae
 // ---------------------------------------------------------------- Her işte geçebilen sözler. `@`: kartın adı ya da metni, `#`: kaydın şubesi, `|`: okunan gün ya da süre
 
 // dil-sabit: söz tanıma
-const DOLGU = ["@", "\\|", "lutfen", "hemen(?! hemen)", "simdi", "artik", "bir(?! @)", "bi", "onu", "sunu", "hadi", "haydi", "merhaba", "selam", "gunaydin", "tesekkurler", "sagol"];
+const DOLGU = ["@", "\\|", "lutfen", "hemen(?! hemen)", "simdi", "artik", "bir?(?! @)", "onu", "sunu", "hadi", "haydi", "merhaba", "selam", "gunaydin", "tesekkurler", "sagol"];
 const DOLGU_EN = ["please", "now", "right away", "(?:can|could|will|would) you", "hi", "hello", "hey", "thanks", "thank you"];
 /** Yalnız kaydın şubesi: başka şube zaten sorulur (sorma-sinifi.ts › subeNedeni) */
 // dil-sabit: söz tanıma
@@ -62,7 +64,7 @@ const BUTUN_SUBELER = ["(?:butun|tum) subeler(?:de|deki|in|e|imizde|imizdeki)?",
 
 /** Bir hafta ya da bir ay ileri: süreyi soz-deger.ts okur, yönü `ILERI` diye bırakır ("bir hafta sonraya al", "haftaya al") */
 // dil-sabit: söz tanıma
-const ERTELE = [fiil("ertele", "otele"), `(?:ILERI|sonraya|ileri|ileriye) ${fiil("al", "at", "cek", "tasi", "birak", "kaydir", "ertele", "otele")}`, "postpone", "delay", "defer", "push back", "push @ back", "(?:move|push) (?:the )?@ (?:\\| ILERI|to \\| NEXT)"];
+const ERTELE = [fiil("ertele", "otele"), "(?:er|o)telensin", `(?:ILERI|sonraya|ileri|ileriye) ${fiil("al", "at", "cek", "tasi", "birak", "kaydir", "ertele", "otele")}`, "postpone", "delay", "defer", "push back", "push @ back", "(?:move|push) (?:the )?@ (?:\\| ILERI|to \\| NEXT)"];
 const ERTELE_AD = ["ILERI", "by", "the", "to \\| NEXT"];
 /** Kaydın kendi günü, tutarı ve numarası: "12 aralık tarihli 1.250 liralık 4417 numaralı fatura" (değeri soz-deger.ts denetledi) */
 // dil-sabit: söz tanıma
@@ -98,7 +100,7 @@ const YAPILDI = [
 // dil-sabit: söz tanıma
 const KAPAT = [
   // dil-sabit: söz tanıma
-  "bitti", "bitmis", "tukendi", "tukenmis", "kalmadi", "kalmamis", "@ (?:artik )?yok", `(?:satisa )?${fiil("kapat", "kapa")}`, `satistan ${fiil("kaldir", "cek", "al", "cikar")}`, `satis(?:i|ini) ${fiil("kapat", "durdur")}`,
+  "bitti", "bitmis", "tukendi", "tukenmis", "kalmadi", "kalmamis", "@ (?:artik )?yok", `(?:satisa )?(?:${fiil("kapat", "kapa")}|kapansin|kapatilsin)`, `satistan ${fiil("kaldir", "cek", "al", "cikar")}`, `satis(?:i|ini) ${fiil("kapat", "durdur")}`,
   // dil-sabit: söz tanıma
   `(?:tukendi|bitti)(?: olarak)? ${fiil("yap", "isaretle")}`, `tukendiye ${fiil("al", "cek", "gecir")}`, "satma(?:yin(?:iz)?|yalim)?",
   "@ (?:is |are )?(?:now |all )?(?:sold out|out|finished|gone)", "(?:we are |we're )?(?:all )?out of @", "(?:we )?ran out of @", "we(?:'ve| have) run out of @", "(?:there is |there's |we have )?no (?:more )?@ left", "(?:there is|there's|we have) no (?:more )?@", "no more @",
@@ -107,13 +109,17 @@ const KAPAT = [
 // dil-sabit: söz tanıma
 const AC = [
   // dil-sabit: söz tanıma
-  "geldi", "gelmis", "@ (?:artik )?var", `(?:(?:satisa|tekrar|yeniden|geri|yine) )*${fiil("ac")}`, `satisa ${fiil("koy", "al", "sun", "cikar")}`, `satis(?:i|ini) ${fiil("ac", "baslat")}`, `tukendiden ${fiil("cikar", "al", "kaldir")}`, `tukendi isaretini ${fiil("kaldir", "sil")}`,
+  "geldi", "gelmis", "@ (?:(?:artik|yine) )?var", `(?:(?:satisa|tekrar|yeniden|geri|yine) )*(?:${fiil("ac")}|acilsin)`, `satisa ${fiil("koy", "al", "sun", "cikar")}`, `satis(?:i|ini) ${fiil("ac", "baslat")}`, `tukendiden ${fiil("cikar", "al", "kaldir")}`, `tukendi isaretini ${fiil("kaldir", "sil")}`,
   "(?:open|reopen) (?:the )?@(?: again)?", "@ is back(?: in stock| on sale)?", "@ is (?:available|in stock)(?: again)?", "put (?:the )?@ back on sale", "bring (?:back (?:the )?@|(?:the )?@ back)",
 ];
 
 /** Hammadde alanlarının sözdeki adları (önizlemenin `alanlar`ı) */
 // dil-sabit: söz tanıma
 const ALANLAR: Readonly<Record<string, string>> = { name: "(?:adi|adini|ismi|ismini|name)", category: `(?:${iyelik("kategori")}|category)`, supplier: `(?:${iyelik("tedarikci")}|supplier)`, packageDesc: "(?:paket aciklamasi(?:ni|na)?|package description)", countGroup: "(?:sayim grubu(?:nu|na)?|count group)", note: "(?:not(?:u|unu|una)|aciklamasi(?:ni|na)?|note)" };
+
+/** Hammadde biriminin sözdeki yazılışları */
+// dil-sabit: söz tanıma
+const BIRIMLER: Readonly<Record<string, string>> = { ml: "ml", gr: "(?:gr|gram)", adet: "adet", dilim: "dilim" };
 
 const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
   // dil-sabit: söz tanıma
@@ -156,7 +162,11 @@ const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
           { eylem: [`(?:nakit )?plan(?:dan|indan) ${fiil("cikar", "cek")}`, "(?:remove|exclude) (?:the )?@ from the cash plan"], ad: ["tahmini(?:ni)?"] },
   // Öneri "ekle" ya da "artır" ile sormadan açılmaz: eklenecek miktar mı, yeni miktar mı belli değil
   // dil-sabit: söz tanıma
-  recete_degisikligi_oner: () => ({ eylem: [`SAYI (?:ml |gr |gram |adet |dilim )?(?:(?:yapmayi |olsun diye |olmasini )?${fiil("oner")}|${fiil("yap")}|olsun)`], ad: ["SAYI(?: (?:ml|gr|gram|adet|dilim))?", "recete(?:si|sini|sinde|sine|sindeki)", "miktar(?:i|ini)", "icin"] }),
+  recete_degisikligi_oner: ({ birim = "" }) => {
+    const miktar = Object.hasOwn(BIRIMLER, birim) ? `SAYI(?: ${BIRIMLER[birim]})?` : "SAYI";
+    // dil-sabit: söz tanıma
+    return { eylem: [`${miktar} (?:(?:yapmayi |olsun diye |olmasini )?${fiil("oner")}|${fiil("yap")}|olsun)`], ad: [miktar, "recete(?:si|sini|sinde|sine|sindeki)", "miktar(?:i|ini)", "icin"] };
+  },
 };
 
 /** Kapalı listesi olan işler; olmayan iş sormadan yapılmaz (test: her `hemen` işin listesi var) */

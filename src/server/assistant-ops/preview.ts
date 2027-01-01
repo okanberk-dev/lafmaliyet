@@ -445,8 +445,10 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
       .from(s.reminders)
       .where(and(eq(s.reminders.active, true), eq(s.reminders.dueDate, input.ilkTarih)));
     const warnings = [m.hatirlatici.uyari];
-    if (same.some((r) => foldName(r.title) === foldName(title))) warnings.push(m.hatirlatici.ayni);
-    if (input.ilkTarih < today(ctx)) warnings.push(m.hatirlatici.gecmis);
+    const ikizi = same.some((r) => foldName(r.title) === foldName(title));
+    const gecmiste = input.ilkTarih < today(ctx);
+    if (ikizi) warnings.push(m.hatirlatici.ayni);
+    if (gecmiste) warnings.push(m.hatirlatici.gecmis);
     const days = input.kacGunOnce ?? 3;
     return {
       card: {
@@ -482,6 +484,7 @@ const reminderAdd: OpPreview<"hatirlatici_ekle", z.output<typeof reminderArgs>, 
       ...(b.branchId === null && !isletmeGeneliDedi(kisininSozu(ctx.turns).soz ?? "") ? {} : { kayitSubesi: b.branchId }),
       adlar: [title],
       degerler: { sayi: input.tutar, gun: input.ilkTarih, tekrar: input.tekrar, once: { gun: days, varsayilan: 3 } },
+      durum: ikizi || gecmiste,
     };
   },
   stale: async () => null,
@@ -2278,6 +2281,7 @@ const recipeProposal: OpPreview<"recete_degisikligi_oner", z.output<typeof recip
       kayitSubesi: ALL_BRANCHES,
       // Eski miktar sözde geçiyorsa hangisinin yazılacağı belli değil ("200'den 180'e"): sorulur
       degerler: { sayi: input.miktar },
+      birim: ing.unit,
     };
   },
   async stale(args, before, dil = "tr") {
@@ -2994,7 +2998,7 @@ const invoiceDue: OpPreview<"fatura_vadesi_ayarla", z.output<typeof invoiceDueAr
     if (input.vade > `${Number(bugun.slice(0, 4)) + 2}${bugun.slice(4)}`) throw new ToolInputError("Vade en çok iki yıl sonrası olabilir. Kart açılmadı.");
     if (input.vade === r.dueDate) throw NO_CHANGE("Bu faturanın vadesi zaten bu gün");
     const simdiki = await vadeTahmini(r);
-    return { card: vadeKarti(r, simdiki, input.vade, ctx), args: { invoiceId: r.id, dueDate: input.vade }, before: vadeHali(r), branch: null, touches: await faturaninHesabi(r), ...(await vadeKosulu(r, simdiki, { gun: input.vade })) };
+    return { card: vadeKarti(r, simdiki, input.vade, ctx), args: { invoiceId: r.id, dueDate: input.vade }, before: vadeHali(r), branch: null, touches: await faturaninHesabi(r), ...(await vadeKosulu(r, simdiki, { gun: input.vade, simdikiGun: simdiki })) };
   },
   stale: (args, before, dil = "tr") => vadeBayat(args.invoiceId, before, dil),
 };
@@ -3605,7 +3609,7 @@ const debtDue: OpPreview<"faturasiz_alim_vadesi", z.output<typeof alimVadeArgs>,
     if (input.vade > enUzakVade(ctx)) throw new ToolInputError("Vade en çok iki yıl sonrası olabilir. Kart açılmadı.");
     if (input.vade === d.dueDate) throw NO_CHANGE("Bu alımın vadesi zaten bu gün");
     const simdiki = dueOf(d, await kartVadeGunu(card)).date;
-    return { ...alimVadeKarti(card, d, simdiki, input.vade, ctx), args: { debtId: d.id, dueDate: input.vade }, branch: null, touches: [`acik:${card.id}`], ...(await alimKosulu(card, d, havuz, simdiki, { gun: input.vade })) };
+    return { ...alimVadeKarti(card, d, simdiki, input.vade, ctx), args: { debtId: d.id, dueDate: input.vade }, branch: null, touches: [`acik:${card.id}`], ...(await alimKosulu(card, d, havuz, simdiki, { gun: input.vade, simdikiGun: simdiki })) };
   },
   stale: (args, before, dil = "tr") => cariAlimBayat(args.debtId, before, dil),
 };

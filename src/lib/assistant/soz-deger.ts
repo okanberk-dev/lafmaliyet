@@ -14,6 +14,8 @@ export interface KartDegerleri {
   sayi?: number;
   /** Yazılacak gün (YYYY-AA-GG) */
   gun?: string;
+  /** Vade yazan işte kaydın şimdiki vadesi: bugünden sayılan süre ("haftaya", "bir ay sonra") gün sayılmaz, erteleme vadeyi öne çekemez */
+  simdikiGun?: string;
   /** Erteleme süresi */
   sure?: "hafta" | "ay";
   tekrar?: "none" | "daily" | "weekly" | "monthly" | "quarterly" | "yearly";
@@ -169,8 +171,8 @@ const AYLAR_EN = ["january", "february", "march", "april", "may", "june", "july"
 const GUNLER = ["pazartesi", "sali", "carsamba", "persembe", "cuma(?!rtesi)", "cumartesi", "pazar(?!tesi)"];
 const GUNLER_EN = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 
-/** `ayrilma`: "15 ocaktan"; eski gündür, yazılacak gün olamaz */
-type GunSozu = { uyar: (gun: string) => boolean; haftaGunu?: number; ayrilma?: boolean };
+/** `ayrilma`: "15 ocaktan"; eski gündür, yazılacak gün olamaz. `sureli`: "haftaya", "iki hafta sonra"; vadeden mi bugünden mi sayıldığı belli değil */
+type GunSozu = { uyar: (gun: string) => boolean; haftaGunu?: number; ayrilma?: boolean; sureli?: boolean };
 
 const ayinSonu = (ay: string) => addDays(`${ayEkle(ay, 1)}-01`, -1);
 function ayEkle(ay: string, n: number): string {
@@ -248,7 +250,7 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
   // dil-sabit: söz tanıma
   const BIRIM = "(gun|hafta|ay|days?|weeks?|months?)";
   const ileri = (n: number, b: string): GunSozu => (n < 1 || n % 1 ? YOK : goreli(/^(?:gun|day)/.test(b) ? addDays(bugun, n) : /^(?:hafta|week)/.test(b) ? addDays(bugun, n * 7) : ayIleri(bugun, n)));
-  oku(new RegExp(`${N}\\s*${BIRIM}\\s+(?:sonra\\p{L}*|later|from\\s+now)|\\bin\\s+(?:a\\s+)?(?:${N}\\s*)?(days?|weeks?|months?)\\b`, "gu"), (m) => ileri(m[2] ? Number(m[2]) : m[5] ? Number(m[5]) : 1, m[3] ?? m[6]));
+  oku(new RegExp(`${N}\\s*${BIRIM}\\s+(?:sonra\\p{L}*|later|from\\s+now)|\\bin\\s+(?:a\\s+)?(?:${N}\\s*)?(days?|weeks?|months?)\\b`, "gu"), (m) => ({ ...ileri(m[2] ? Number(m[2]) : m[5] ? Number(m[5]) : 1, m[3] ?? m[6]), sureli: true }));
   // dil-sabit: söz tanıma
   oku(/\b(?:obur\s+gun|yarindan\s+sonra\p{L}*|day\s+after\s+tomorrow)\b/gu, () => goreli(addDays(bugun, 2)));
   // dil-sabit: söz tanıma
@@ -278,7 +280,7 @@ function gunleriOku(metin: string, { bugun, gece }: DegerBaglami): { gunler: Gun
     ),
   );
   // dil-sabit: söz tanıma
-  oku(/\bhaftaya(?:\s+bugun)?\b/gu, () => goreli(addDays(bugun, 7)));
+  oku(/\bhaftaya(?:\s+bugun)?\b/gu, () => ({ ...goreli(addDays(bugun, 7)), sureli: true }));
   // dil-sabit: söz tanıma
   oku(/\b(?:(?:gelecek|onumuzdeki|obur|sonraki)\s+(?:ay|hafta|yil)|next\s+(?:week|month|year)|ertesi\s+gun)\p{L}*/gu, () => YOK);
   return { gunler, kalan };
@@ -424,11 +426,18 @@ function sureOku(metin: string): { sureler: string[]; kalan: string } {
 
 // ---------------------------------------------------------------- Karar
 
+/** Erteleme sözü: yeni gün şimdikinden sonra olmalı */
+// dil-sabit: söz tanıma
+const ERTELEME = /\b(?:ertele|otele|sonraya|ileri|postpone|delay|defer|push)/;
+
 /**
  * Kartın değerleri sözde geçiyor ve sözde karta uymayan sayı ya da gün kalmıyorsa sözün kalanı, yoksa null. `soz`: adsizSoz'un
  * çıktısı. Kalanda okunan gün ve süre `|`, tutar `SAYI`, "bir" olduğu gibi yazılır; öteki sayı sözleri `{~10}` kalır
  */
 export function degerleriOku(soz: string, k: KartDegerleri, b: DegerBaglami): string | null {
+  // Yazılacak gün geçmişte olamaz: "28 aralıkta" geçen ayın değil, gelecek aralığın günüdür
+  if (k.gun !== undefined && k.gun < b.bugun) return null;
+  if (k.gun !== undefined && k.simdikiGun !== undefined && k.gun <= k.simdikiGun && ERTELEME.test(soz)) return null;
   const yazilmis = yazilmisGunler(soz, b.bugun);
   let ham = yazilmis.kalan;
   if (k.saat !== undefined) {
@@ -443,7 +452,8 @@ export function degerleriOku(soz: string, k: KartDegerleri, b: DegerBaglami): st
   if (k.tekrar !== undefined) {
     const soylenen = [...t.tekrar];
     if (k.tekrar === "none" ? soylenen.some((x) => x !== "none") : soylenen.length !== 1 || soylenen[0] !== k.tekrar) return null;
-  } else if (k.gun !== undefined && [...t.tekrar].some((x) => x !== k.bilinenTekrar)) return null;
+    // Kartta tekrar yok: "her ay" söylenen iş kartın yazacağından başkadır. "yalnız bu ay" ertelemenin kendisidir
+  } else if ([...t.tekrar].some((x) => x !== k.bilinenTekrar && !(x === "none" && k.sure !== undefined))) return null;
 
   let once: number | undefined;
   // dil-sabit: söz tanıma
@@ -466,7 +476,7 @@ export function degerleriOku(soz: string, k: KartDegerleri, b: DegerBaglami): st
 
   const g = gunleriOku(metin, b);
   const gunler = [...yazilmis.gunler, ...g.gunler];
-  const tutan = k.gun === undefined ? [] : gunler.filter((x) => !x.ayrilma && x.uyar(k.gun!));
+  const tutan = k.gun === undefined ? [] : gunler.filter((x) => !x.ayrilma && !(x.sureli && k.simdikiGun !== undefined) && x.uyar(k.gun!));
   // "her gün ilacı hatırlat": ilk gün söylenmez, bugün ya da yarındır
   const herGun = k.tekrar === "daily" && !gunler.length && !b.gece && (k.gun === b.bugun || k.gun === addDays(b.bugun, 1));
   if (k.gun !== undefined && !tutan.length && !herGun) return null;

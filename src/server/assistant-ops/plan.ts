@@ -129,7 +129,7 @@ export async function planOp(
   ownBranch(me, previewed.branch);
   const shown = forRole(rc.role, previewed.card);
   const takvim = todayTR(now);
-  const { kayitSubesi, adlar = [shown.subject], karisan, sozluk, belirsiz, secenek, degerler, yon, alanlar, durum, kapaliAy } = previewed;
+  const { kayitSubesi, adlar = [shown.subject], karisan, sozluk, belirsiz, secenek, degerler, yon, alanlar, birim, durum, kapaliAy } = previewed;
   const sorma = kartSinifi(name, {
     geriAlinir: shown.undoable,
     temiz: ctx.temiz,
@@ -148,6 +148,7 @@ export async function planOp(
     degerler,
     yon,
     alanlar,
+    birim,
     gun: { bugun: takvim, gece: businessDate(now) !== takvim },
     ingilizce: dil === "en",
     ...kisininSozu(ctx.turns),
