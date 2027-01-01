@@ -957,7 +957,7 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
 
   test("mağaza şubesi: kafenin zayi, mal girişi ve sayım kartı hiç açılmaz; Türk lirasında eylemin metninin aynısı", async () => {
     const ing = await hammadde();
-    await db.update(s.ingredients).set({ countUnit: "L", countFrom: businessDate(T0).slice(0, 7) }).where(eq(s.ingredients.id, ing.id));
+    await db.update(s.ingredients).set({ countUnit: "LT", countFrom: businessDate(T0).slice(0, 7) }).where(eq(s.ingredients.id, ing.id));
     const { withBranchScope } = await import("../src/server/branch-scope");
     const { addWasteEntry } = await import("../src/server/actions/waste");
     const { addStockEntries } = await import("../src/server/actions/stok-girisi");
@@ -973,7 +973,7 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     try {
       for (const [id, sube] of [["vitrin", "Vitrin"], ["nairobi", "Nairobi"]])
         for (const [ad, [girdi, eylemi]] of Object.entries(isler)) {
-          const r = (await withBranchScope(id, () => eylemi(id))) as { ok: boolean; error?: string };
+          const r: { ok: boolean; error?: string } = await withBranchScope<{ ok: boolean; error?: string }>(id, () => eylemi(id));
           assert.equal(r.ok, false, `${ad} ${sube}: eylem`);
           // Başka para biriminde kartı şubesi seçilirken para kapısı durdurur; Türk lirasında eylemin metninin aynısı
           const beklenen = id === "vitrin" ? (e: Error) => e.message === r.error && /bu şubede kullanılmıyor$/.test(e.message) : /başka para birimiyle/;
