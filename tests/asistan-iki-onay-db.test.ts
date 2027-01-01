@@ -442,11 +442,11 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
   // ------------------------------------------------ Kimin kaydı, hangi kayıt, hangi değer
 
   test("şube: bütün şubeleri etkileyen işte sözde şube adı geçerse sorulur", async () => {
-    await siteUrunu("flat", "Zencefilli Kakao");
+    await siteUrunu("flat", "Flat White");
     const soz = ["Marina'da flat white bitti", "tuzlada flat white bitti", "marinadaki flat white bitti"];
-    for (const x of soz) assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Zencefilli Kakao" }, { soz: x, kapsam: "tuzla" })), "butunSubeler", x);
-    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Zencefilli Kakao" }, { soz: "flat white bitti", kapsam: "tuzla" })), "hemen");
-    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Zencefilli Kakao" }, { soz: "bütün şubelerde flat white'ı kapat" })), "hemen");
+    for (const x of soz) assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: x, kapsam: "tuzla" })), "butunSubeler", x);
+    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: "flat white bitti", kapsam: "tuzla" })), "hemen");
+    assert.equal(sinifi(await ac("urun_tukendi_yap", { urun: "Flat White" }, { soz: "bütün şubelerde flat white'ı kapat" })), "hemen");
   });
 
   test("şube: her hemen işte kaydın şubesi ne seçili ne sözde geçiyorsa sorulur; şubesi olmayan işte seçili şubeye bakılmaz, söz şube söylüyorsa sorulur", async () => {
@@ -1012,7 +1012,12 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
         // Serinin ertelenen dönemi ayrı kayıttır; aynı adla iki kayıt varken hangisi olduğu sorulur
         const ilk = await ertele("hafta");
         assert.equal((await onay(ilk, 0, { niyet: "kendiliginden" })).status, "done", ilk.neden);
-        await assert.rejects(ertele("hafta"), /hangi|birden çok|uyan/i);
+        const soru = await ertele("hafta").then(
+          () => assert.fail("iki kayıttan hangisi olduğu sorulmalı"),
+          (e: { question?: { options: { value: string }[] } }) => e.question!,
+        );
+        assert.equal(soru.options.length, 2);
+        for (const { value } of soru.options) assert.equal(sinifi(await ac(ad, { hatirlatici: value, sure: "hafta" }, { soz: `${kim} bir hafta ertele`, kapsam: "marina" })), "durum", value);
         continue;
       }
       const ilk = await ertele("hafta");

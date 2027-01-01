@@ -73,6 +73,15 @@ export async function kapaliAy(day: string, dil: Dil): Promise<string | null> {
   return Object.hasOwn((await loadClosedPeriods()).months, ay) ? bicim(dil).monthLabel(ay) : null;
 }
 
+/** Kartın `before`'unda: kart açılırken ay kapalıydı (kart iki kez sordu); yazılmamışsa açık sayılır */
+export const ayHali = z.object({ kapali: z.boolean().optional() });
+
+/** Ay kart açıkken kapandıysa neden: kart kapanmış ayın sorusunu sormadan açılmıştı. Ay sonradan açıldıysa kart geçerli kalır */
+export async function ayKapandi(day: string, before: z.output<typeof ayHali>, dil: Dil): Promise<string | null> {
+  const ay = before.kapali ? null : await kapaliAy(day, dil);
+  return ay && onizlemeMetin(dil).ay.kapandi(ay);
+}
+
 /** Var olan tek hammadde, adıyla (pasifler dahil); birden çok aday varsa sorulur */
 export async function hammaddeBul(ad: string, dil: Dil) {
   const rows = await getDb().select().from(s.ingredients).orderBy(asc(s.ingredients.name));

@@ -911,7 +911,7 @@ async function vadeGeriAl(args: { invoiceId: number; dueDate: string }, before: 
   const { after } = faturaGeri.parse(data);
   const now = await faturaOku(args.invoiceId);
   if (!now?.unpaid || now.dueDate !== (after ? after.dueDate : args.dueDate)) return fail(m.vadeDegismis);
-  const r = await setInvoiceDueDate(args.invoiceId, before.dueDate);
+  const r = await setInvoiceDueDate(args.invoiceId, before.dueDate, { dueDate: now.dueDate });
   return notOk(r) ? r : { ok: true, message: m.vadeGeri(tarih(before.dueDate)) };
 }
 
@@ -921,7 +921,7 @@ const vadeGoruntu = async (invoiceId: number, before: VadeBefore) => (before.due
 const invoicePostpone: OpApplier<{ invoiceId: number; by: "week" | "month"; dueDate: string }, VadeBefore> = {
   async apply(args, before, ctx) {
     const { tarih } = yazi(ctx.dil);
-    const r = await postponeInvoice(args.invoiceId, args.by);
+    const r = await postponeInvoice(args.invoiceId, args.by, { dueDate: before.dueDate });
     if (notOk(r)) return r;
     return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(r.data.dueDate)), undo: await vadeGoruntu(args.invoiceId, before) };
   },
@@ -933,7 +933,7 @@ const invoicePostpone: OpApplier<{ invoiceId: number; by: "week" | "month"; dueD
 const invoiceDue: OpApplier<{ invoiceId: number; dueDate: string }, VadeBefore> = {
   async apply(args, before, ctx) {
     const { tarih } = yazi(ctx.dil);
-    const r = await setInvoiceDueDate(args.invoiceId, args.dueDate);
+    const r = await setInvoiceDueDate(args.invoiceId, args.dueDate, { dueDate: before.dueDate });
     if (notOk(r)) return r;
     return { ok: true, message: odemeKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(args.dueDate)), undo: await vadeGoruntu(args.invoiceId, before) };
   },
@@ -1118,14 +1118,14 @@ async function alimVadeGeriAl(args: { debtId: number; dueDate: string }, before:
   const now = await cariAlimOku(args.debtId);
   const ayni = now && (["date", "amount", "description", "invoiceId", "kalan"] as const).every((k) => now[k] === before[k]);
   if (!ayni || now.dueDate !== (after === undefined ? args.dueDate : after)) return fail(m.alimDegismis);
-  const r = await setSupplierDebtDueDate(args.debtId, before.dueDate);
+  const r = await setSupplierDebtDueDate(args.debtId, before.dueDate, { dueDate: now.dueDate });
   return notOk(r) ? r : { ok: true, message: m.vadeGeri(tarih(before.dueDate)) };
 }
 
 const debtPostpone: OpApplier<{ debtId: number; by: "week" | "month"; dueDate: string }, AlimVadeBefore> = {
   async apply(args, before, ctx) {
     const { tarih } = yazi(ctx.dil);
-    const r = await postponeSupplierDebt(args.debtId, args.by);
+    const r = await postponeSupplierDebt(args.debtId, args.by, { dueDate: before.dueDate });
     if (notOk(r)) return r;
     return { ok: true, message: cariKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(r.data.dueDate)), undo: alimVadeGoruntu(before, r.data.dueDate) };
   },
@@ -1137,7 +1137,7 @@ const debtPostpone: OpApplier<{ debtId: number; by: "week" | "month"; dueDate: s
 const debtDue: OpApplier<{ debtId: number; dueDate: string }, AlimVadeBefore> = {
   async apply(args, before, ctx) {
     const { tarih } = yazi(ctx.dil);
-    const r = await setSupplierDebtDueDate(args.debtId, args.dueDate);
+    const r = await setSupplierDebtDueDate(args.debtId, args.dueDate, { dueDate: before.dueDate });
     if (notOk(r)) return r;
     return { ok: true, message: cariKartMetin(ctx.dil ?? "tr").sonuc.vadeYazildi(tarih(args.dueDate)), undo: alimVadeGoruntu(before, args.dueDate) };
   },

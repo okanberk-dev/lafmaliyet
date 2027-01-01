@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
-import { OP_IKINCI_EN_AZ_MS, OP_IKINCI_EN_COK_MS, OP_UNDO_MS, type OnayIstegi, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
+import { OP_IKINCI_EN_AZ_MS, OP_IKINCI_EN_COK_MS, OP_TTL_MS, OP_UNDO_MS, type OnayIstegi, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
 import { getDb, schema as s } from "@/server/db";
 
 /*
@@ -141,6 +141,33 @@ export async function consumeIkinci(id: string, userId: number, now: Date, ozet:
     )
     .returning();
   return row ?? null;
+}
+
+/** Yinelenen söz bu kadar süre içinde gelir (ses tanımanın tekrarı, yeniden gönderme): kartın ömrü kadar */
+const AZ_ONCE_MS = OP_TTL_MS;
+
+/**
+ * Bu kişi bu işi aynı değerlerle az önce yaptı mı (planın adımı da; geri alınan ve başarısız olan sayılmaz). `args`: kartın
+ * sakladığı değerlerden aranan alanlar; `kopyaId`: işin açtığı kaydın kimliği de aynı kayıt sayılır (ertelenen dönemin kopyası)
+ */
+export async function azOnceYapildi(userId: number, tool: string, args: { by: string } & Record<string, string | number>, now: Date, kopyaId?: number): Promise<boolean> {
+  const { by, ...kimlik } = args;
+  const iceren = (x: Record<string, string | number>) => sql`${s.assistantOps.preview} -> 'args' @> ${JSON.stringify(x)}::jsonb`;
+  const [r] = await getDb()
+    .select({ id: s.assistantOps.id })
+    .from(s.assistantOps)
+    .where(
+      and(
+        eq(s.assistantOps.userId, userId),
+        eq(s.assistantOps.tool, tool),
+        inArray(s.assistantOps.status, ["done", "unknown"]),
+        gt(s.assistantOps.doneAt, new Date(now.getTime() - AZ_ONCE_MS)),
+        iceren({ by }),
+        kopyaId === undefined ? iceren(kimlik) : or(iceren(kimlik), sql`${s.assistantOps.undo} @> ${JSON.stringify({ createdId: kopyaId })}::jsonb`),
+      ),
+    )
+    .limit(1);
+  return r !== undefined;
 }
 
 /** Bu kullanıcının planı (başkasınınki yokmuş gibi) */
