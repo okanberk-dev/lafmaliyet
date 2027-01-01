@@ -519,5 +519,5 @@ test("ElevenLabs tanımı: üç istemci aracı, yanıt beklenir, şema zod'dan; 
   assert.deepEqual(Object.keys(govde.toolConfig).sort(), ["description", "expectsResponse", "name", "parameters", "responseTimeoutSecs", "type"]);
   assert.equal(govde.toolConfig.type, "client");
   // Kurulum betiği istemci araçlarını ajana bağlar
-  assert.match(read("scripts/elevenlabs-setup.ts"), /istemciAraclari: istemciAracTanimlari\(\),/);
+  assert.match(read("scripts/elevenlabs-setup.ts"), /istemciAraclari: tanim\.istemciAraclari,/);
 });

@@ -1,16 +1,35 @@
-// Kurulum betiğinin (scripts/elevenlabs-setup.ts) ElevenLabs istemcisi: ElevenLabs JS SDK'sıyla ince katman
-// (src/server/asistan-ses/kurulum.ts › KurulumIstemcisi). Her yöntem tek SDK çağrısı; sayfalı listeler sonuna dek okunur.
-// Gövdeler SDK'nın alan adlarıyla (camelCase) verilir, SDK API'nin snake_case biçimine çevirir. Testler (tests/asistan-ses-
-// pel2.test.ts) bu katmanı gerçek SDK ve sahte `fetch` ile çalıştırıp API'ye giden alan adlarını sınar.
+/*
+ * Kurulumun ElevenLabs istemcisi: ElevenLabs JS SDK'sıyla ince katman (kurulum.ts › KurulumIstemcisi). Betik
+ * (scripts/elevenlabs-setup.ts) ve Ayarlar › Asistan'daki düğme (kurulum-sunucu.ts) aynı katmanı kullanır; "server-only"
+ * yok: testler gerçek SDK ve sahte `fetch` ile çalıştırıp API'ye giden alan adlarını sınar. Her yöntem tek SDK çağrısı;
+ * sayfalı listeler sonuna dek okunur. Gövdeler SDK'nın alan adlarıyla (camelCase) verilir, SDK API'nin snake_case biçimine
+ * çevirir (tanımadığı alanı sessizce atar: kurulum bu yüzden yazdıktan sonra geri okur).
+ */
 
-import type { ElevenLabs, ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
+import { ElevenLabsEnvironment, type ElevenLabs, type ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 
-import type { Json, KurulumIstemcisi } from "../src/server/asistan-ses/kurulum";
+import type { Json, KurulumIstemcisi } from "./kurulum";
 
 /** SDK'nın yanıt nesnesi → düz JSON (Date ISO olur) */
 const duz = (v: unknown): Json => JSON.parse(JSON.stringify(v ?? null)) as Json;
 
+/** Yazma yeniden denenmez: yanıtı kaybolan oluşturma ikinci bir araç ya da ajan doğurmasın */
+const TEK_DENEME = { maxRetries: 0 } as const;
+
 const durum = (e: unknown) => (e as { statusCode?: unknown })?.statusCode;
+
+/**
+ * SDK gövdeyi göndermeden denetler: bilmediği değerde (ör. listesinde olmayan olay) istek çıkmadan JsonError atar. Kurulum
+ * bunu ElevenLabs'in reddi gibi karşılasın (ayar atlanır, kurulum düşmez)
+ */
+async function ajanYaz<T>(is: () => PromiseLike<T>): Promise<T> {
+  try {
+    return await is();
+  } catch (e) {
+    if (e instanceof Error && e.name === "JsonError") throw Object.assign(new Error("SDK"), { statusCode: 422, body: { detail: { message: e.message } } });
+    throw e;
+  }
+}
 
 /** ElevenLabs JS SDK'sıyla ince istemci: her yöntem tek SDK çağrısı (sayfalı listeler sonuna dek) */
 export function sdkIstemcisi(el: ElevenLabsClient): KurulumIstemcisi {
@@ -89,31 +108,50 @@ export function sdkIstemcisi(el: ElevenLabsClient): KurulumIstemcisi {
     },
     async llmler() {
       const r = await c.llm.list();
-      return r.llms.map((x) => ({ llm: String(x.llm), eskiyor: Boolean(x.deprecationInfo?.isDeprecated || x.deprecationInfo?.isInWarningPeriod) }));
+      return r.llms.map((x) => {
+        // SDK'nın türünde olmayan alanlar yanıtta API'nin adıyla kalır
+        const ham = x as unknown as Json;
+        const duzeyler = ham.availableReasoningEfforts ?? ham.available_reasoning_efforts;
+        const izin = ham.isApprovedForWorkspace ?? ham.is_approved_for_workspace;
+        return {
+          llm: String(x.llm),
+          eskiyor: Boolean(x.deprecationInfo?.isDeprecated || x.deprecationInfo?.isInWarningPeriod),
+          kapali: izin === false,
+          ...(duzeyler === undefined ? {} : { duzeyler: Array.isArray(duzeyler) ? duzeyler.map(String) : [] }),
+        };
+      });
     },
     async ajanOlustur(govde) {
-      const r = await c.agents.create(govde as unknown as ElevenLabs.conversationalAi.BodyCreateAgentV1ConvaiAgentsCreatePost);
+      const r = await ajanYaz(() => c.agents.create(govde as unknown as ElevenLabs.conversationalAi.BodyCreateAgentV1ConvaiAgentsCreatePost, TEK_DENEME));
       return { agentId: r.agentId };
     },
     async ajanGuncelle(agentId, govde) {
-      await c.agents.update(agentId, govde as unknown as ElevenLabs.conversationalAi.UpdateAgentRequest);
+      await ajanYaz(() => c.agents.update(agentId, govde as unknown as ElevenLabs.conversationalAi.UpdateAgentRequest, TEK_DENEME));
+    },
+    async gercekZamanliKapat(agentId) {
+      const r = await el.fetch(
+        `${ElevenLabsEnvironment.Production}/v1/convai/agents/${encodeURIComponent(agentId)}`,
+        { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ conversation_config: { realtime_model: null } }) },
+        TEK_DENEME,
+      );
+      if (!r.ok) throw Object.assign(new Error("Sesli model kapatılamadı"), { statusCode: r.status, body: await r.json().catch((e) => ({ detail: `yanıt okunamadı (${e instanceof Error ? e.name : "hata"})` })) });
     },
     async aracOlustur(govde) {
-      const r = await c.tools.create(govde as unknown as ElevenLabs.ToolRequestModel);
+      const r = await c.tools.create(govde as unknown as ElevenLabs.ToolRequestModel, TEK_DENEME);
       return { id: r.id };
     },
     async aracGuncelle(toolId, govde) {
-      await c.tools.update(toolId, govde as unknown as ElevenLabs.ToolRequestModel);
+      await c.tools.update(toolId, govde as unknown as ElevenLabs.ToolRequestModel, TEK_DENEME);
     },
     async gizliOlustur(ad, deger) {
-      const r = await c.secrets.create({ name: ad, value: deger });
+      const r = await c.secrets.create({ name: ad, value: deger }, TEK_DENEME);
       return { secretId: r.secretId };
     },
     async gizliGuncelle(secretId, ad, deger) {
-      await c.secrets.update(secretId, { name: ad, value: deger });
+      await c.secrets.update(secretId, { name: ad, value: deger }, TEK_DENEME);
     },
     async webhookOlustur(ad, url) {
-      const r = await el.webhooks.create({ settings: { authType: "hmac", name: ad, webhookUrl: url } });
+      const r = await el.webhooks.create({ settings: { authType: "hmac", name: ad, webhookUrl: url } }, TEK_DENEME);
       return { webhookId: r.webhookId, gizli: r.webhookSecret ?? null };
     },
   };

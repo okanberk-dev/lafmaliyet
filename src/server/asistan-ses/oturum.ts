@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 
 import { sesHata } from "@/lib/asistan-ses/ses-metin";
+import { gorusmeTakvimi, TAKVIM_DEGISKENI } from "@/lib/asistan-ses/takvim";
 import { errorTag } from "@/lib/assistant/error-tag";
 import type { BranchRow } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
@@ -34,7 +35,7 @@ import { OTURUM_KIMLIGI_DEGISKENI } from "./webhook";
  *    yazılır; sonra imzalı oturum belirteci (belirtec.ts). Kanal: mikrofon ayarı kapalıysa yalnız "yazili".
  *
  * Yanıt `Cache-Control: no-store`: imzalı adres, belirteç, kanal, kişinin adı, işletme adı (ayardan; koda gömülü ad yok),
- * bitiş, görüşme başına en çok süre ve tarayıcının ajana vereceği dinamik değişkenler.
+ * bitiş, görüşme başına en çok süre ve tarayıcının ajana vereceği dinamik değişkenler (takvim dahil: takvim.ts).
  */
 
 /** Kişi başı dakikada en çok oturum isteği */
@@ -79,6 +80,11 @@ export interface OturumDeps {
   kaydet: (g: OturumKaydiGirdisi, sinir: number, now: Date) => Promise<{ ok: true; id: number } | { ok: false }>;
   /** ElevenLabs'ten imzalı adres (hata fırlatabilir) */
   signedUrl: (agentId: string) => Promise<string>;
+  /**
+   * Ajan görüşme dilinin tarayıcıdan seçilmesine açık mı (son kurulumun kaydı; geri okunarak doğrulanmış). ElevenLabs izin
+   * verilmeyen geçersiz kılmada görüşmeyi kapatır: bilinmiyorsa dil gönderilmez. Yalnız İngilizce görende sorulur
+   */
+  dilSecimi?: (agentId: string) => Promise<boolean>;
   /** İsteyenin dili (istekDili): hata metni ve ajanın konuşma dili. Verilmezse Türkçe */
   dil?: () => Promise<Dil>;
   now: () => number;
@@ -100,19 +106,13 @@ export interface OturumYaniti {
   enCokSureSn: number;
   /** Tarayıcının ajana vereceği dinamik değişkenler (`secret__oturum` modele gitmez, yalnız araç başlığında) */
   dinamikDegiskenler: Record<string, string>;
-  /** Ses ve yazı dökümü İngilizce: yalnız İngilizce görende ve ajan dil seçimine açıksa (DIL_SECIMI_DEGISKENI) */
+  /** Ses ve yazı dökümü İngilizce: yalnız İngilizce görende ve ajan dil seçimine açıksa (son kurulumun kaydı) */
   dil?: "en";
 }
 
 const BASLIK = { "Cache-Control": "no-store" } as const;
 /** Ret yanıtı kişinin dilinde */
 const retci = (dil: Dil) => (status: number, metin: string) => Response.json({ hata: cozHata(metin, dil) }, { status, headers: BASLIK });
-
-/**
- * Ajan görüşme dilinin tarayıcıdan seçilmesine açık mı (kurulum.ts istenenOverride). ElevenLabs izin verilmeyen geçersiz
- * kılmada görüşmeyi kapatır: kurulum betiği yeniden çalıştırılıp bu ortam değişkeni "1" yapılmadan dil gönderilmez
- */
-export const DIL_SECIMI_DEGISKENI = "ELEVENLABS_PANEL_AGENT_DIL_SECIMI";
 
 /** Kişinin oturum kapsamı; kapsam kurulamıyorsa Türkçe hata (409) */
 export function oturumKapsami(ayar: AsistanSesAyari, k: SesKullanici, subeler: readonly BranchRow[]): { kapsam: OturumKapsami } | { hata: string } {
@@ -216,6 +216,7 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
 
   const belirtec = belirtecUret({ uid: k.id, rol: k.role, sv: k.sessionVersion, kapsam, kanal }, deps.env.AGENT_SESSION_SECRET ?? "", nowMs);
   const isletmeAdi = ayar.isletmeAdi || GENEL_ISLETME_ADI;
+  const ingilizce = dil === "en" && deps.dilSecimi ? await deps.dilSecimi(agentId).catch(() => false) : false;
   const body: OturumYaniti = {
     signedUrl,
     belirtec,
@@ -225,8 +226,8 @@ export async function oturumIstegi(req: Request, deps: OturumDeps): Promise<Resp
     isletmeAdi,
     bitis: new Date(nowMs + BELIRTEC_OMRU_MS).toISOString(),
     enCokSureSn: GORUSME_EN_COK_SN,
-    dinamikDegiskenler: { [OTURUM_DEGISKENI]: belirtec, kullanici_adi: k.name, isletme: isletmeAdi, [OTURUM_KIMLIGI_DEGISKENI]: oturumKimligi },
-    ...(dil === "en" && deps.env[DIL_SECIMI_DEGISKENI]?.trim() === "1" ? { dil } : {}),
+    dinamikDegiskenler: { [OTURUM_DEGISKENI]: belirtec, kullanici_adi: k.name, isletme: isletmeAdi, [OTURUM_KIMLIGI_DEGISKENI]: oturumKimligi, [TAKVIM_DEGISKENI]: gorusmeTakvimi(now, dil) },
+    ...(ingilizce ? { dil: "en" as const } : {}),
   };
   return Response.json(body, { headers: BASLIK });
 }
