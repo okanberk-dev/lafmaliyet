@@ -243,13 +243,13 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
     const g = gorusmeRef.current;
     const yeni = simdiki()?.dil();
     if (!g || !yeni || yeni === ajanDili.current) return;
-    ajanDili.current = yeni;
     try {
       ajanaGonder(g, { tur: "yanitDili", dil: yeni }, yeni);
+      ajanDili.current = yeni;
     } catch {
-      // Görüşme kapanmış: sonraki söz zaten hata gösterir
+      setHata(baglantiHatasi);
     }
-  }, [simdiki]);
+  }, [simdiki, baglantiHatasi]);
 
   /** Görüşmeyi açar; açılamazsa null (hata ekranda) */
   const baslat = async (istenen: SesliKanal): Promise<Gorusme | null> => {
