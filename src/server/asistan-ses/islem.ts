@@ -1,7 +1,7 @@
 // yönetici-kapsamı: kapali dosya: sesli asistan şubelerle sınırlı yöneticiye kapalı (K12)
 import { z } from "zod";
 
-import { kisiyeRet, QuestionError } from "@/lib/assistant/ask";
+import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { OP_INPUTS, type OpName } from "@/lib/assistant/op-specs";
 import type { OpCard } from "@/lib/assistant/ops";
@@ -11,11 +11,13 @@ import { DOGRUDAN_ARACLAR } from "@/lib/asistan-ses/op-araclari";
 import { sesHata } from "@/lib/asistan-ses/ses-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
-import { cozHata } from "@/lib/dil/hata";
+import { cozHata, hataIngilizcesi } from "@/lib/dil/hata";
+import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { createLimiter } from "@/server/auth/rate-limit";
 
 import { asistanSesAyariOku, GORUSME_EN_COK_SN, type AsistanSesAyari } from "./bayrak";
 import type { OturumKapsami } from "./belirtec";
+import { eksikBilgi } from "./eksik";
 import type { SesKullanici } from "./kapi";
 import { oturumIzni } from "./oturum";
 
@@ -112,8 +114,8 @@ export type IslemYanitGovdesi =
   | { tur: "kart"; kart: OpCard }
   | { tur: "soru"; soru: Question }
   | { tur: "ret"; metin: string }
-  /** Modelin girdisi eksik ya da biçimsiz: kişiye değil ajana, yalnız alan adları */
-  | { tur: "eksik"; alanlar: string[] };
+  /** Girdi eksik ya da biçimsiz: ajana alan adları, kişiye soru (eksik.ts) */
+  | { tur: "eksik"; alanlar: string[]; soyle: string };
 
 const BASLIK = { "Cache-Control": "no-store" } as const;
 
@@ -223,13 +225,21 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
     if ("hata" in kapsam) return hata(409, kapsam.hata);
     // dil-sabit: girdinin şeması
     const girdi = OP_INPUTS[govde.arac].safeParse(secimiYaz(govde.arac, govde.girdi, govde.secim));
-    if (!girdi.success) return yanit({ tur: "eksik", alanlar: [...new Set(girdi.error.issues.map((i) => String(i.path[0] ?? i.code)))] });
+    if (!girdi.success) {
+      const { issues } = girdi.error;
+      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { alanlar: [...new Set(issues.map((i) => String(i.path[0] ?? "")))], metin: issues[0].message }, dil) });
+    }
     const kart = await deps.planla({ id: ben.id, role: "admin" }, govde.arac, girdi.data, { ...kapsam, turns: konusma(govde.onceki, govde.soz), temiz: govde.temiz, dil, kanal: "ses" });
     return yanit({ tur: "kart", kart });
   } catch (e) {
     if (e instanceof QuestionError) return yanit({ tur: "soru", soru: e.question });
-    const metin = kisiyeRet(e, dil, ISLEM_METINLERI.hata);
-    if (metin) return yanit({ tur: "ret", metin });
+    if (e instanceof KartReddi) return yanit({ tur: "ret", metin: e.message });
+    // Yalın hatanın metnini model okur; kişiye yalnız kataloğa kayıtlıysa gider
+    if (e instanceof ToolInputError && govde.is === "kart") {
+      const kayitli = hataIngilizcesi(e.message);
+      if (kayitli !== null) return yanit({ tur: "ret", metin: dil === "en" ? kayitli : e.message });
+      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { metin: e.message }, dil) });
+    }
     console.error("[asistan-ses islem]", errorTag(e));
     return hata(500, ISLEM_METINLERI.hata);
   }

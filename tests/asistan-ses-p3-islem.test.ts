@@ -7,6 +7,7 @@ import { describe, test } from "node:test";
 
 import { KartReddi, QuestionError } from "../src/lib/assistant/ask";
 import type { OpCard } from "../src/lib/assistant/ops";
+import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { kisininSozu } from "../src/lib/assistant/sorma-sinifi";
 import { ALL_BRANCHES, type BranchRow } from "../src/lib/branches";
 import { createLimiter } from "../src/server/auth/rate-limit";
@@ -133,7 +134,10 @@ describe("iş ucu: kart", () => {
   test("eksik alan ajana alan adıyla döner; ret ve seçenekli soru kişiye", async () => {
     const eksik = await cagir(deps().d, { ...KART_ISTEGI, girdi: {} });
     assert.equal(eksik.body.tur, "eksik");
-    assert.deepEqual(eksik.body.alanlar, ["urun"]);
+    assert.deepEqual(eksik.body, { tur: "eksik", alanlar: ["urun"], soyle: "Hangi ürün?" });
+    // Model için yazılmış hata kişiye gitmez: ajana alan adı, kişiye soru
+    const model = await cagir(deps({ planla: async () => Promise.reject(new ToolInputError("Yeni hatırlatıcının baslik ve tarih alanları gerekli. Eksik olanı kullanıcıya sor.")) }).d, { ...KART_ISTEGI, arac: "hatirlaticim_kaydet", girdi: { baslik: "Sütçüyü ara" } });
+    assert.deepEqual(model, { status: 200, body: { tur: "eksik", alanlar: ["tarih"], soyle: "Hangi gün hatırlatayım?" } });
     const ret = await cagir(deps({ planla: async () => Promise.reject(new KartReddi("Menüde 'Late' yok.")) }).d);
     assert.deepEqual(ret, { status: 200, body: { tur: "ret", metin: "Menüde 'Late' yok." } });
     const soru = { text: "Hangi latte?", options: [{ label: "Latte", value: "Latte" }] };

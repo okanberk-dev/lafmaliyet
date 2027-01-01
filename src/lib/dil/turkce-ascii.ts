@@ -80,36 +80,36 @@ ekleyin ekleyince ekleyip ekli ekran ekrana ekranda ekrandaki ekrandakinden ekra
 ekranlarda eksi eksiden eksik eksikle eksikler eksikleri eksikse eksiksiz eksikti eksisi eksiye ekstra ekstre
 ekstredeki ekstreler ekstresi ekte ekten el eldeki elden ele elektrik eline elinizde elinizdeki elle emin
 eminim emniyet engel engeli engelleme engellendi engellenirdi engelleri entegrasyonu envanter erdi erer erken
-ertele ertelediniz erteleme ertelemek ertelendi ertelenecek ertelenemez ertelenen ertelenir erteleyin ertesi
-esas eski eskiler eskileri eskilerini eskisi eskisinden eskisine eskisini eskisinin eskiye et etiket etiketi
-etiketinde etiketini etiketiyle etiketle etiketler etiketleri etikette etkiledi etkilemez etkilenen etkilenmedi
-etkilenmez etkiler etkileyebilir etkileyen etkiliyor etkiliyorsa etkin etkinlik etkisi etkisine etkisini
-etkisizdir etkiyi etme etmedi etmek etmemek etmez etmezse etmiyor etti ettir ettiriyor ev evdeki evet eyl eylem
-eylemi eylemler eylemleri ezmez fark farka farkla farklar farkta fatura faturada faturadaki faturadan faturalar
-faturalara faturalarda faturalardaki faturalardan faturalarla faturaya faturayla fazla fazlaysa feneri fi
-filtre fincan fireden firenin fireyi firma firmaya fiyat fiyata fiyatla fiyatlar fiyatlara fiyatlarla fiyatta
-fiyattan fiziksel forma formda formdaki formlara formu formun formuna formunda formundan formuyla foto
-fotokopisi galeriden garson garsona gece geceler gecenin gecesi gecikebilir geciken gecikenler gecikince
-gecikti gel geldi geldiniz geldiyse gelebilir gelecek gelecekse gelecekte gelemez gelen gelene geleni gelenler
-gelenleri gelince gelip gelir gelirdi gelire geliri gelirse geliyor geliyorsa gelmeden gelmedi gelmediyse
-gelmeli gelmesi gelmeye gelmeyen gelmeyenler gelmez gelmezse gelmiyor gelse gelsin genel genelde geneli
-genelidir genelinde genelinden geneline genelinin genellikle gerek gereken gerekenden gerekenler gerekir
-gerekirse gerekiyor gerekiyordu gerekiyorsa gerekli gerekmez gerekmiyor gerekmiyorsa gerektiren gerektirir
-gerektirmeyen geri geriye getirebilirsiniz getiren getirildi getirilecek getirilen getirilir getirin getirip
-getirir getirmedi getirmez gezin gibi gibidir gidecek gidemedi gidemeyecek gidemez giden gidenden gidenler
-gider giderde giderdeki giderden gidere gideri giderildi giderin giderinde giderine giderini giderle giderler
-giderlerde giderlerdeki giderlerden giderlere giderleri giderlerin giderlerinden giderlerini giderlerle giderse
-gidince gidip gidiyor gir girdi girdiklerini girdikten girdirin girdiyse girdiyseniz girebilir girebilirsiniz
-girecek giremez giren girene girenler girer girerse girerseniz girersiniz girildi girildiyse girilebilen
-girilebilenler girilebilir girilecek girilecekler girilemez girilemiyor girilen girilene girilenler
-girilenlerin girilince girilip girilir girilirse giriliyor giriliyorsa girilmeden girilmedi girilmediyse
-girilmeli girilmesine girilmeyen girilmeyenler girilmez girilmezse girilsin girin girince girintili girip
-giriyor girme girmeden girmedi girmediyse girmek girmesi girmeye girmeyecek girmeyecekse girmeyen girmeyenler
-girmeyi girmeyin girmez girmiyor girsin git gitmeden gitmedi gitmeli gitmesin gitmeye gitmeyecek gitmez
-gitmezse gitmiyor gitti giyim gizle gizlemeyi gizlendi gizlenecek gizlenir gizleyebilirsiniz gizli grafik
-grafikte gram gri gruba grubu grubun grubuna grubunda grubundaki grubundakiler grubunu grubunun grup gruplamak
-gruplar gruplara grupta gruptaki gruptan gunluk haber hafta haftada haftadan haftaki haftalar haftalara
-haftalarda haftam haftaya haftayla hak haldeyken halka halkayla ham hammadde hammaddede hammaddeler
+ertele ertelediniz erteleme ertelemek ertelendi ertelenecek ertelenemez ertelenen ertelenir erteleyeyim
+erteleyin ertesi esas eski eskiler eskileri eskilerini eskisi eskisinden eskisine eskisini eskisinin eskiye et
+etiket etiketi etiketinde etiketini etiketiyle etiketle etiketler etiketleri etikette etkiledi etkilemez
+etkilenen etkilenmedi etkilenmez etkiler etkileyebilir etkileyen etkiliyor etkiliyorsa etkin etkinlik etkisi
+etkisine etkisini etkisizdir etkiyi etme etmedi etmek etmemek etmez etmezse etmiyor etti ettir ettiriyor ev
+evdeki evet eyl eylem eylemi eylemler eylemleri ezmez fark farka farkla farklar farkta fatura faturada
+faturadaki faturadan faturalar faturalara faturalarda faturalardaki faturalardan faturalarla faturaya faturayla
+fazla fazlaysa feneri fi filtre fincan fireden firenin fireyi firma firmaya fiyat fiyata fiyatla fiyatlar
+fiyatlara fiyatlarla fiyatta fiyattan fiziksel forma formda formdaki formlara formu formun formuna formunda
+formundan formuyla foto fotokopisi galeriden garson garsona gece geceler gecenin gecesi gecikebilir geciken
+gecikenler gecikince gecikti gel geldi geldiniz geldiyse gelebilir gelecek gelecekse gelecekte gelemez gelen
+gelene geleni gelenler gelenleri gelince gelip gelir gelirdi gelire geliri gelirse geliyor geliyorsa gelmeden
+gelmedi gelmediyse gelmeli gelmesi gelmeye gelmeyen gelmeyenler gelmez gelmezse gelmiyor gelse gelsin genel
+genelde geneli genelidir genelinde genelinden geneline genelinin genellikle gerek gereken gerekenden gerekenler
+gerekir gerekirse gerekiyor gerekiyordu gerekiyorsa gerekli gerekmez gerekmiyor gerekmiyorsa gerektiren
+gerektirir gerektirmeyen geri geriye getirebilirsiniz getiren getirildi getirilecek getirilen getirilir getirin
+getirip getirir getirmedi getirmez gezin gibi gibidir gidecek gidemedi gidemeyecek gidemez giden gidenden
+gidenler gider giderde giderdeki giderden gidere gideri giderildi giderin giderinde giderine giderini giderle
+giderler giderlerde giderlerdeki giderlerden giderlere giderleri giderlerin giderlerinden giderlerini
+giderlerle giderse gidince gidip gidiyor gir girdi girdiklerini girdikten girdirin girdiyse girdiyseniz
+girebilir girebilirsiniz girecek giremez giren girene girenler girer girerse girerseniz girersiniz girildi
+girildiyse girilebilen girilebilenler girilebilir girilecek girilecekler girilemez girilemiyor girilen girilene
+girilenler girilenlerin girilince girilip girilir girilirse giriliyor giriliyorsa girilmeden girilmedi
+girilmediyse girilmeli girilmesine girilmeyen girilmeyenler girilmez girilmezse girilsin girin girince
+girintili girip giriyor girme girmeden girmedi girmediyse girmek girmesi girmeye girmeyecek girmeyecekse
+girmeyen girmeyenler girmeyi girmeyin girmez girmiyor girsin git gitmeden gitmedi gitmeli gitmesin gitmeye
+gitmeyecek gitmez gitmezse gitmiyor gitti giyim gizle gizlemeyi gizlendi gizlenecek gizlenir gizleyebilirsiniz
+gizli grafik grafikte gram gri gruba grubu grubun grubuna grubunda grubundaki grubundakiler grubunu grubunun
+grup gruplamak gruplar gruplara grupta gruptaki gruptan gunluk haber hafta haftada haftadan haftaki haftalar
+haftalara haftalarda haftam haftaya haftayla hak haldeyken halka halkayla ham hammadde hammaddede hammaddeler
 hammaddelerde hammaddelere hammaddeleri hammaddelerin hammaddenin hammaddeye hammaddeyi hane haneli hanelidir
 hanesi hangi hangileri hangilerinin hangisi hangisinde hangisine hangisinin harcama harcamada harcamalar
 harcamalara harcamalarda harcamaya harcanan hareket hareketi hareketinden hareketler hareketleri

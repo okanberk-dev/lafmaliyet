@@ -59,6 +59,29 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
     assert.equal((await ac(HATIRLATICI, [soz, "bugünkü ciro kaç"])).sinif, "birKez");
   });
 
+  test("kart açılmayınca kişi nedenini kendi dilinde duyar; model için yazılmış hata kişiye gitmez", async () => {
+    const { planOp } = await plan();
+    const { DOGRUDAN_ARACLAR } = await import("../src/lib/asistan-ses/op-araclari");
+    const { retSozu } = await import("../src/lib/asistan-ses/soylenen");
+    const neden = async (arac: OpName, girdi: Record<string, unknown>, dil: "tr" | "en") => {
+      assert.ok(DOGRUDAN_ARACLAR.includes(arac));
+      const e = await planOp(x.t.me, arac, girdi, { scope: "tuzla", kanal: "ses", temiz: true, dil, turns: [{ role: "user", text: "yap" }] }).then(() => assert.fail(`${arac} kart açtı`), (h: unknown) => h);
+      assert.ok(e instanceof KartReddi, `${arac}: ${e instanceof Error ? e.message : ""}`);
+      return retSozu(e.message, arac, dil);
+    };
+    await db().insert(s.ingredients).values({ name: "Deneme Şurubu", category: "şurup", unit: "ml", packageSize: 1000, packagePrice: 100 });
+    const [hammadde] = await db().select({ name: s.ingredients.name, tahmini: s.ingredients.isEstimate }).from(s.ingredients).where(eq(s.ingredients.name, "Deneme Şurubu"));
+    const tahmini = { hammadde: hammadde.name, tahmini: hammadde.tahmini };
+    assert.match(await neden("hammadde_tahmini", tahmini, "tr"), /zaten tahmini/);
+    assert.match(await neden("hammadde_tahmini", tahmini, "en"), /is already (?:an|not an) estimate; nothing to change/);
+    const mal = { hammadde: hammadde.name, miktar: 2, tarih: "2090-01-02" };
+    assert.match(await neden("mal_girisi_ekle", mal, "tr"), /Kart açılmadı/);
+    assert.match(await neden("mal_girisi_ekle", mal, "en"), /No card was opened/);
+    const gecmis = { gider: "Kira", ilkTarih: "2020-01-02" };
+    assert.match(await neden("sabit_giderden_hatirlatici", gecmis, "tr"), /geçmişte olamaz/);
+    assert.match(await neden("sabit_giderden_hatirlatici", gecmis, "en"), /can’t be in the past/);
+  });
+
   test("deneme modunda başka şubeye kart yok; işletme geneli sorulmadan yazılmaz", async () => {
     const soz = "8 Ocak için çay al hatırlatıcısı ekle";
     const d = { yalnizSube: "tuzla" };

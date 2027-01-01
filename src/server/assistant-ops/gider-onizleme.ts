@@ -10,6 +10,7 @@ import { KartReddi } from "@/lib/assistant/ask";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
 import type { OpCardLine } from "@/lib/assistant/ops";
 import type { OpName } from "@/lib/assistant/op-specs";
+import { redMetin } from "@/lib/assistant/red-metin";
 import { ALL_BRANCHES, tumuDisindakiSubeIdleri, tumuMu } from "@/lib/branches";
 import { currentMonthTR, shiftMonth } from "@/lib/calc/engine";
 import { personelKalemi } from "@/lib/calc/gider-artisi";
@@ -44,7 +45,7 @@ import {
   zYatirim,
 } from "./gider-okuma";
 import { giderinHatirlaticilari } from "./odemeler";
-import { hatirlaticiSubesi, kapaliAy, latestDay, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
+import { degisiklikYok, hatirlaticiSubesi, kapaliAy, latestDay, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
 import { expenseBranch, paraKartiKapisi, physicalBranch, pickByName, secenekMetinleri } from "./resolve";
 import type { OpPreview, PreviewCtx } from "./types";
 
@@ -134,7 +135,7 @@ const cashEstimate: OpPreview<"nakit_tahmin_kalemi", z.output<typeof tahminArgs>
     if (x.status === "yearly") throw new KartReddi(nakit.yillik(ad));
     const { excluded } = tr.view.state;
     const katilir = !excluded.includes(x.key);
-    if (katilir === input.katilsin) throw NO_CHANGE(`${ad} zaten ${katilir ? "nakit planına katılıyor" : "nakit planının dışında"}`);
+    if (katilir === input.katilsin) throw degisiklikYok(redMetin(dil).nakitZaten(ad, katilir), dil);
     // Maaş, SGK, personelin sabit gideri ve aylık harcama kategorisinin (personelKalemi) tahmini modele gitmez
     const kisisel = x.key === "salary" || x.key === "sgk" || kayitlar.get(x.key)?.personel === true;
     const sube = satirlar.some((r) => r.key !== x.key && foldName(r.title) === foldName(x.title)) ? subesi(x.key, dil) : null;

@@ -55,7 +55,7 @@ export interface KartIstegi {
   secim?: Record<string, string>;
 }
 
-export type IslemYaniti = { tur: "kart"; kart: OpCard } | { tur: "soru"; soru: Question } | { tur: "ret"; metin: string } | { tur: "eksik"; alanlar: string[] };
+export type IslemYaniti = { tur: "kart"; kart: OpCard } | { tur: "soru"; soru: Question } | { tur: "ret"; metin: string } | { tur: "eksik"; alanlar: string[]; soyle?: string };
 
 export interface KopruYaniti {
   kart: OpCard | null;
@@ -385,7 +385,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       else if (y.tur === "soru") {
         soruGoster(y.soru, arac, secim);
         yanit = { durum: "soru", soyle: soruSozu(y.soru, arac, o.dil) };
-      } else if (y.tur === "eksik") yanit = { durum: "eksik", soyle: m.eksik, eksik: y.alanlar };
+      } else if (y.tur === "eksik") yanit = { durum: "eksik", soyle: y.soyle ?? m.eksik, eksik: y.alanlar };
       else {
         o.metinGoster(y.metin);
         yanit = { durum: "ret", soyle: retSozu(y.metin, arac, o.dil) };
