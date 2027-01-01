@@ -23,7 +23,7 @@ import {
 import { extensionWindow, noShowUndoConflict, overlapConflict, siteOverlaps, type OverlapAction, type OverlapConflict } from "@/lib/karaoke/overlap";
 import { NO_SHOW_TEXT, noShowAtOf } from "@/lib/karaoke/no-show";
 import { reminderPlanned } from "@/lib/karaoke/reminder";
-import { DESK_BLOCK_CHANNEL, durationLabel, trClock } from "@/lib/karaoke/session";
+import { DESK_BLOCK_CHANNEL, trClock } from "@/lib/karaoke/session";
 import { KARAOKE_ELSEWHERE } from "@/lib/branches";
 import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
 import { karaokeOrtakMetin } from "@/lib/karaoke/karaoke-ortak-metin";
@@ -37,7 +37,7 @@ import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { paraAcikOlmali } from "@/server/ekran-tipi";
 import { bumpKaraokeVersion, getSession, toSessionDTO } from "@/server/karaoke/board";
 import { cancelDeskBooking, createDeskBooking } from "@/server/karaoke/desk";
-import { extendLogDetail, sessionWhen } from "@/lib/karaoke/timer-requests";
+import { extendLogDetail, sessionWhen, startedLogDetail } from "@/lib/karaoke/timer-requests";
 import { onayMetin } from "@/lib/onaylar-metin";
 import { istekDili } from "@/server/dil";
 import { addExtraMinutes, MAX_EXTRA_MINUTES } from "@/server/karaoke/extend";
@@ -171,14 +171,10 @@ export async function startKaraokeTimer(input: z.input<typeof timerSchema>): Pro
           paymentStatus: "none",
           createdBy: me.name,
         })
-        .returning({ id: s.karaokeSessions.id });
+        .returning();
     });
     await bumpKaraokeVersion();
-    await logActivity(
-      me,
-      "Karaoke sayacı başlatıldı",
-      `${data.label ?? "Rezervasyonsuz"} · ${durationLabel(data.minutes, "tr")}${data.force ? " · sitedeki rezervasyonla çakışmasına rağmen" : ""}`, // dil-sabit: işlem geçmişi Türkçe
-    );
+    await logActivity(me, "Karaoke sayacı başlatıldı", startedLogDetail(row, Boolean(data.force)));
     refresh();
     return { id: row.id };
   });

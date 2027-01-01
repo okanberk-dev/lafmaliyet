@@ -23,6 +23,7 @@ import {
   sessionName,
   sessionWhen,
   staffKaraokeResult,
+  startedLogDetail,
 } from "../src/lib/karaoke/timer-requests";
 import { WITHDRAW_LOG } from "../src/lib/staff-requests";
 
@@ -80,8 +81,10 @@ test("işlem geçmişi metinleri: oturum, planlanan bitiş ve ne olduğu; geri a
   assert.equal(sessionName({ customerName: null, source: "site" }), "İsimsiz rezervasyon");
   assert.equal(reopenLogDetail({ ...row, endedAt: new Date(at(30)), endedBy: "Ayşe" }), "Oturum #42 · 24 Eki 21:00–23:00 · Ayşe bitirmişti (21:30)");
   assert.equal(reopenLogDetail({ ...row, endedAt: null, endedBy: null }), "Oturum #42 · 24 Eki 21:00–23:00 · bitirilmemişti");
-  assert.equal(deletedLogDetail({ ...row, source: "panel", createdBy: "Ayşe" }), "Selin · 24 Eki 21:00–23:00 · Ayşe açmıştı");
-  assert.equal(deletedLogDetail({ ...row, source: "panel", createdBy: null }), "Selin · 24 Eki 21:00–23:00");
+  assert.equal(deletedLogDetail({ ...row, createdBy: "Ayşe" }), "Oturum #42 · 24 Eki 21:00–23:00 · Ayşe açmıştı");
+  assert.equal(deletedLogDetail({ ...row, createdBy: null }), "Oturum #42 · 24 Eki 21:00–23:00");
+  assert.equal(startedLogDetail(row, false), "Oturum #42 · 24 Eki 21:00–23:00 · 2 saat");
+  assert.equal(startedLogDetail(row, true), "Oturum #42 · 24 Eki 21:00–23:00 · 2 saat · sitedeki rezervasyonla çakışmasına rağmen");
   // Geri çekmenin izi kardeşleriyle aynı kalıpta ("… silme isteği kapandı"; inceleme K3)
   assert.equal(WITHDRAW_LOG["karaoke-sil"], "Karaoke sayacı silme isteği geri çekildi");
   // Gece yarısını geçen oturum Türkiye günüyle
@@ -186,7 +189,7 @@ test("çekirdek: sayaç kilitlenir, sonra istek; her yazım işlem geçmişine a
   const reopen = core.slice(core.indexOf("export async function reopenKaraokeCore"), core.indexOf("async function closeDeleteRequests"));
   assert.ok(reopen.indexOf("reopenRefusal(row, now.getTime())") < reopen.indexOf("endedAt: null, endedBy: null"));
   assert.ok(reopen.indexOf("endedAt: null, endedBy: null") < reopen.indexOf("reopenLogDetail(row)"), "önceki satırla yazılır");
-  // Odada başka oturum sürüyorsa açılmaz; bakış ile yazım arasına asistanın yeni sayacı giremez (aynı kilit)
+  // Bitişten sonra başlamış oturum sürüyorsa açılmaz; bakış ile yazım arasına asistanın yeni sayacı giremez (aynı kilit)
   const kilit = reopen.indexOf("pg_advisory_xact_lock(hashtext('karaoke_sessions'))");
   const oda = reopen.indexOf("await runningInRoom(tx, row.id, now)");
   assert.ok(kilit > 0 && kilit < oda && oda < reopen.indexOf("endedAt: null, endedBy: null"));

@@ -575,9 +575,9 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     const once = await tablolar();
     const g = await x.geriAl(kart);
     assert.notEqual(g.status, "undone");
-    assert.match(g.message, /başka bir oturum sürüyor/);
+    assert.match(g.message, /bittikten sonra odada başka bir oturum başladı/);
     const ekran = await reopenKaraokeSession(1);
-    assert.match(String(!ekran.ok && ekran.error), /başka bir oturum sürüyor/);
+    assert.match(String(!ekran.ok && ekran.error), /bittikten sonra odada başka bir oturum başladı/);
     assert.deepEqual(await tablolar(), once);
     // Oda boşalınca açılır
     assert.equal((await x.geriAl(yeni)).status, "undone");
@@ -591,6 +591,32 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     const sayac = await x.ac(K, { is: "baslat", sure: 60 });
     await Promise.all([x.geriAl(k3), x.onayla(sayac)]);
     assert.equal((await tablolar()).seans.filter((k) => k[4] === null).length, 1);
+  });
+
+  test("karaoke: bitmeden önce zaten yan yana süren oturum Geri al'ı ve ekranın Geri aç'ını engellemez; saati sonradan gelen rezervasyon engeller", async () => {
+    const { endKaraokeSession, reopenKaraokeSession } = await import("../src/server/actions/karaoke");
+    const acik = async () => (await tablolar()).seans.filter((k) => k[4] === null).map((k) => k[0]);
+    await seans("11:00", "13:00")();
+    await rezervasyon("11:30", "13:30")();
+    const { kart } = await x.yap(K, { is: "bitir", saat: "11:00" });
+    assert.match(kart.undo, /bittikten sonra odada başka oturum başlamadıysa/);
+    x.saat(60_000);
+    assert.equal((await x.geriAl(kart)).status, "undone");
+    assert.deepEqual(await acik(), ["panel", "site"]);
+    assert.equal((await endKaraokeSession(1)).ok, true);
+    x.saat(2 * 60_000);
+    assert.equal((await reopenKaraokeSession(1)).ok, true);
+    assert.deepEqual(await acik(), ["panel", "site"]);
+
+    await x.temizle();
+    x.saat();
+    await seans("11:00", "13:00")();
+    await rezervasyon("12:15", "13:15")();
+    const { kart: k2 } = await x.yap(K, { is: "bitir", saat: "11:00" });
+    x.saat(20 * 60_000);
+    assert.match((await x.geriAl(k2)).message, /bittikten sonra odada başka bir oturum başladı/);
+    assert.equal((await reopenKaraokeSession(1)).ok, false);
+    assert.deepEqual(await acik(), ["site"]);
   });
 
   test("karaoke: süresi dolmuş oturumun yeni bitişi de geçmişte kalıyorsa kart söyler", async () => {
@@ -609,6 +635,21 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     assert.deepEqual(
       (await x.gecmis()).filter((g) => /^Karaoke oturumu/.test(g.action)).map((g) => g.detail),
       ["Oturum #1 · 18 Ara 11:00–13:00 · bitirildi 12:00 (1 saat erken)", "Oturum #1 · 18 Ara 11:00–13:00 · Ali Yönetici bitirmişti (12:00)"],
+    );
+    // Sayacın etiketi de ad olabilir: başlatma ve silme satırları da oturumun numarasıyla
+    await x.temizle();
+    const { deleteKaraokeTimer, startKaraokeTimer } = await import("../src/server/actions/karaoke");
+    await x.yap(K, { is: "baslat", sure: 60, etiket: "Deniz 0500 000 00 00" });
+    assert.equal((await deleteKaraokeTimer(1)).ok, true);
+    await rezervasyon("12:30", "14:00")();
+    assert.equal((await startKaraokeTimer({ minutes: 60, label: "Deniz 0500 000 00 00", force: true })).ok, true);
+    assert.deepEqual(
+      (await x.gecmis()).filter((g) => /^Karaoke sayacı/.test(g.action)).map((g) => `${g.action}: ${g.detail}`),
+      [
+        "Karaoke sayacı başlatıldı: Oturum #1 · 18 Ara 12:00–13:00 · 1 saat",
+        "Karaoke sayacı silindi: Oturum #1 · 18 Ara 12:00–13:00 · Ali Yönetici açmıştı",
+        "Karaoke sayacı başlatıldı: Oturum #3 · 18 Ara 12:00–13:00 · 1 saat · sitedeki rezervasyonla çakışmasına rağmen",
+      ],
     );
     assert.doesNotMatch(JSON.stringify(await x.gecmis()), /Deniz|0500/);
   });

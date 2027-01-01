@@ -130,7 +130,7 @@ describe("Karaoke sayacı: silme isteği ve bitirme izi (veritabanında)", { ski
     const [log] = await logsOf(users.ayse);
     assert.equal(log.action, "Karaoke sayacı silindi");
     assert.equal(log.userName, "Ayşe");
-    assert.match(log.detail ?? "", new RegExp(`^Deniz ${tag} · 14 Mar 21:00–23:00 · Ayşe açmıştı$`));
+    assert.match(log.detail ?? "", new RegExp(`^Oturum #${early} · 14 Mar 21:00–23:00 · Ayşe açmıştı$`));
 
     const late = await timer();
     assert.deepEqual(await core.removeKaraokeTimerCore(db, users.ayse, late, at(11)), { status: "ask" });
@@ -159,7 +159,7 @@ describe("Karaoke sayacı: silme isteği ve bitirme izi (veritabanında)", { ski
     assert.ok(await sessionOf(id), "sayaç onaya kadar durur");
     const [log] = await logsOf(users.ayse);
     assert.equal(log.action, "Karaoke sayacının silinmesi istendi");
-    assert.match(log.detail ?? "", /· Yanlışlıkla iki kez açıldı$/);
+    assert.equal(log.detail, `Oturum #${id} · 14 Mar 21:00–23:00 · Ayşe açmıştı · Yanlışlıkla iki kez açıldı`);
     // Çift dokunuş: aynı anahtar var olanı döner, yazmaz
     const again = await ask(users.ayse, id, at(12), k);
     assert.equal(again.row.id, out.row.id);
@@ -297,9 +297,11 @@ describe("Karaoke sayacı: silme isteği ve bitirme izi (veritabanında)", { ski
     assert.equal(await core.endKaraokeCore(db, users.mehmet, id, at(31)), null);
     assert.equal(await endsOf(users.mehmet), endsBefore);
 
-    // Odada başka oturum sürüyorsa açılmaz (bitti işareti ve kimin bitirdiği kalır)
+    // Bittikten sonra başlamış oturum sürüyorsa açılmaz (bitti işareti ve kimin bitirdiği kalır); bitmeden önce yan yana
+    // süren engellemez
+    await timer({ startsAt: at(20), createdBy: "Mehmet" });
     const other = await timer({ startsAt: at(32), createdBy: "Mehmet" });
-    await refused(core.reopenKaraokeCore(db, users.mehmet, id, at(35)), /başka bir oturum sürüyor/);
+    await refused(core.reopenKaraokeCore(db, users.mehmet, id, at(35)), /bittikten sonra odada başka bir oturum başladı/);
     assert.equal((await sessionOf(id)).endedBy, "Ayşe");
     await core.endKaraokeCore(db, users.veli, other, at(34));
 

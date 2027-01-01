@@ -152,10 +152,17 @@ export const noShowLogDetail = (s: NoShowLogRow, now: Date): string => `${noShow
 export const noShowUndoLogDetail = (s: NoShowLogRow & { noShowAt: Date | null; noShowBy: string | null }): string =>
   `${noShowLogHead(s)}${s.noShowAt ? ` · ${s.noShowBy ?? "Biri"} işaretlemişti (${trClock(s.noShowAt.getTime()).time})` : ""}`;
 
-/** Silinen sayacın işlem geçmişi ayrıntısı: "Mehmet · 24 Eki 21:00–23:00 · Ayşe açmıştı" */
-export function deletedLogDetail(s: { customerName: string | null; source: "site" | "panel"; startsAt: Date; endsAt: Date; extraMinutes: number; createdBy: string | null }): string {
+/** "Karaoke sayacı başlatıldı"nın ayrıntısı, etiketsiz (misafirin adı olabilir): "Oturum #42 · 24 Eki 21:00–23:00 · 2 saat" */
+export function startedLogDetail(s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number }, force: boolean): string {
   const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
-  return [sessionName(s), when, s.createdBy ? `${s.createdBy} açmıştı` : null].filter(Boolean).join(" · ");
+  const sure = durationLabel(Math.round((s.endsAt.getTime() - s.startsAt.getTime()) / 60_000));
+  return `${sessionLogRef(s.id)} · ${when} · ${sure}${force ? " · sitedeki rezervasyonla çakışmasına rağmen" : ""}`;
+}
+
+/** Silinen sayacın (ve silme isteğinin) işlem geçmişi ayrıntısı, etiketsiz: "Oturum #42 · 24 Eki 21:00–23:00 · Ayşe açmıştı" */
+export function deletedLogDetail(s: { id: number; startsAt: Date; endsAt: Date; extraMinutes: number; createdBy: string | null }): string {
+  const when = sessionWhen({ startsAt: s.startsAt.toISOString(), endsAt: s.endsAt.toISOString(), extraMinutes: s.extraMinutes });
+  return [sessionLogRef(s.id), when, s.createdBy ? `${s.createdBy} açmıştı` : null].filter(Boolean).join(" · ");
 }
 
 /**
