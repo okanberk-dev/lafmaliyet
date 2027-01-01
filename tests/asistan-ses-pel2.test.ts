@@ -117,6 +117,7 @@ test("ayar: PEL-1'in eski { enabled } kaydı okunur; eksik, bilinmeyen ve bozuk 
     gunlukSinir: 25,
     mikrofon: true,
     binKrediUsd: 0.22,
+    aylikTavanUsd: 100,
     isletmeAdi: "Örnek Kafe",
   });
 });

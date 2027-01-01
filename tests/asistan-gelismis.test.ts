@@ -157,7 +157,7 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   const kapsam = code("src/server/ekran-kapsami.ts");
   assert.match(kapsam, /const shown = screenBranch\(sube, cookie\.branches\);/);
   assert.match(kapsam, /return shown !== null && shown !== cookie\.scope \? branchScope\(shown\) : cookie;/);
-  assert.match(service, /withBranchScope\(branch\.scope, fn\)/);
+  assert.match(service, /withBranchScope\(ses\?\.yalnizSube \?\? branch\.scope, fn\)/);
   assert.match(service, /contextBlock\(\{ today: businessDate\(now\), calendarDay: todayTR\(now\)/);
   // Kabuk ekranın şubesini asistana verir (kenar çubuğunun seçicisiyle aynı çizim)
   assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant userId=\{user\.id\} branch=\{scope\} para=\{birim\} sesli=\{sesli\} dugmeAdi=\{dugmeAdi\} \/>/);
