@@ -437,10 +437,10 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
   const refs = ["n:vera", "n:yiğit", "n:zuhal"];
   const name3 = (base: string) => [0, 1, 2].map((i) => `${base} ${["bir", "iki", "üç"][i]}`);
   const tamperShift = (ref: string, date: string) => db.update(s.shifts).set({ startMin: 660 }).where(and(eq(s.shifts.personRef, ref), eq(s.shifts.date, date)));
+  /** Sitede elle çevrilmiş ve panele eşitlenmiş kalem */
   const flipSite = async (id: string, isActive: boolean) => {
-    const [row] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "menu_site_items"));
-    const value = row.value as { items: SiteMenuItem[] };
-    await snapshot(value.items.map((x) => (x.id === id ? { ...x, isActive } : x)));
+    site.set(id, { ...site.get(id)!, isActive, updatedAt: new Date(Date.now() + ++posts).toISOString() });
+    await snapshot([...site.values()]);
     await db.update(s.products).set({ showOnMenu: isActive }).where(eq(s.products.siteMenuId, id));
   };
   const siteSetup = (prefix: string, names: string[], isActive: boolean) => async () => {

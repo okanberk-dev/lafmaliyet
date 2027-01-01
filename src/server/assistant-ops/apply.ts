@@ -1183,7 +1183,9 @@ const keepSoldOut: OpApplier<{ siteMenuId: string }, { isActive: boolean }> = {
     const now = await kalemDurumu(args.siteMenuId);
     if (now?.isActive) return { ok: true, message: m.yenidenSatista };
     // Sonradan açılıp personelce kapatılan ürünün işareti vardır, sitede elle değişenin anı başkadır: o kapatma kartın değildir
-    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: false, beklenen: { updatedAt: kalemAni.parse(data).updatedAt, isaret: null } });
+    const { updatedAt } = kalemAni.parse(data);
+    if (!updatedAt) return fail(m.satisDegismis);
+    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: false, beklenen: { updatedAt, isaret: null } });
     if (notOk(r)) return r;
     if (r.data.degismis) return fail(m.satisDegismis);
     return r.data.changed ? { ok: true, message: r.data.message || m.yenidenSatista } : fail(r.data.message || m.satisDegismis);

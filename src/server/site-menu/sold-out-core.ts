@@ -340,7 +340,7 @@ export async function holdSoldOutCore(me: Actor, input: { siteMenuId: string; be
   if (!secret) throw new UserError(SOLD_OUT_TEXT.off);
   const c = await withItemLock(input.siteMenuId, async (tx) => {
     const b = input.beklenen && (await beklenenCanli(tx, me, input.siteMenuId, secret, input.beklenen, YAPILMADI));
-    if (b && "degismis" in b) return b.degismis;
+    if (b && "degismis" in b) return b;
     const c = await context(tx, input.siteMenuId);
     if (c.snap.isActive) await closeOnSite(tx, me, c, now, { marker: false, liveBefore: b?.live });
     else {
@@ -350,7 +350,7 @@ export async function holdSoldOutCore(me: Actor, input: { siteMenuId: string; be
     }
     return c;
   });
-  if ("degismis" in c) return c;
+  if ("degismis" in c) return c.degismis;
   await logActivity(me, SOLD_OUT_ACTIONS.hold, `${c.name}${sizesText(c.rows)} · satışa yalnız yönetici açar`);
   return { changed: true, name: c.name, message: siparisMetin(dil).kapaliTutuluyor(c.name) };
 }

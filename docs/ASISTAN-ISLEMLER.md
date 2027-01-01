@@ -68,7 +68,7 @@ Doğrulanan dayanaklar:
 | Plan satırı (kart açma; çok adımlı planda `planSteps`) | `src/server/assistant-ops/plan.ts`, `store.ts` |
 | Uygulama: mevcut eylemi çağıran ince uyarlayıcılar ve geri al | `src/server/assistant-ops/apply.ts` |
 | Onay, vazgeç, geri al kuralları | `src/server/assistant-ops/confirm.ts` |
-| Kaç kez sorulur (§ 1.3a, saf): işlerin sınıf tablosu ve koşulları; adın sözde geçmesi; cümlenin istek olması; değerin söylenmesi; dış metin döndüren araçlar | `src/lib/assistant/sorma-sinifi.ts`; `ad-gecer.ts`; `soz-istek.ts`; `soz-deger.ts`; `dis-metin.ts` |
+| Kaç kez sorulur (§ 1.3a, saf): işlerin sınıf tablosu ve koşulları; adın sözde geçmesi; düz ve açık komutun izin listesi ile ikinci bekçisi; değerin söylenmesi; dış metin döndüren araçlar | `src/lib/assistant/sorma-sinifi.ts`; `ad-gecer.ts`; `soz-izin.ts`, `soz-istek.ts`; `soz-deger.ts`; `dis-metin.ts` |
 | Onay zincirinin sorma kapısı (tek karar noktası) | `src/server/assistant-ops/izin-kapisi.ts` |
 | Kartın düğmelerinin sunucu eylemleri | `src/server/actions/assistant-ops.ts` |
 | "Asistan aracılığıyla" bağlamı | `src/server/activity-via.ts` (`runViaAssistant`, `currentVia`) |
@@ -82,7 +82,7 @@ Doğrulanan dayanaklar:
 | Hafıza (§ 1.21): istek satırı ve saklanacak söz, kaydın adı, gizli bilgi, isteğe giren blok (saf) | `src/lib/assistant/hafiza.ts`; retler `hafiza-metin.ts` |
 | Hafızanın aracı, kaydı, silme eylemleri ve Ayarlar'daki listesi | `src/server/ai/assistant/hafiza-tool.ts`; `src/server/asistan-hafiza.ts`; `src/server/actions/asistan-hafiza.ts`; `src/app/panel/ayarlar/asistan-hafiza.tsx` |
 | Değerlendirme kümesi (§ 1.23): senaryolar, tohum, oynatıcı; canlı değerlendirme betiği | `tests/helpers/asistan-senaryolar.ts`, `asistan-senaryo-tohumu.ts`, `asistan-senaryo-oynat.ts`; `tests/asistan-2-senaryolar.test.ts`, `tests/asistan-2-senaryolar-db.test.ts`; `scripts/asistan-degerlendir.ts` (`tests/asistan-degerlendir.test.ts`) |
-| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); kaç kez sorulur `tests/asistan-sorma-sinifi.test.ts` (saf: tablo, koşullar, ad), `tests/asistan-soz.test.ts` (saf: istek cümlesi, söylenen değer), `tests/asistan-dis-metin.test.ts` (uç ve döngü), `tests/asistan-kart-onay.test.ts` (kartın ekranı), `tests/asistan-iki-onay-db.test.ts` (Postgres: iki aşama, anahtar, eşzamanlılık); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); hafıza `tests/asistan-hafiza.test.ts` (saf: istek, gizli bilgi, blok, araç listesi, kanallar, kaynak taraması), `tests/asistan-hafiza-db.test.ts` (Postgres; kişiye özel, 20 sınırı ve yarış, silme, kullanıcı silme, yedek) |
+| Testler | `tests/asistan-sozlesme.test.ts` (sözleşme, katalog testi, Geri al çekirdeği; sınıflandırılmamış eylemlerin tabanı `tests/fixtures/asistan-siniflanmamis.json`), `tests/asistan-islemleri.test.ts` (saf, kaynak taraması), `tests/asistan-islemleri-db.test.ts` (Postgres); kaç kez sorulur `tests/asistan-sorma-sinifi.test.ts` (saf: tablo, koşullar, ad), `tests/asistan-soz.test.ts` (saf: istek cümlesi, söylenen değer), `tests/asistan-soz-gelistirme.test.ts` ve `tests/asistan-soz-sinama.test.ts` (saf: izin listesi, `tests/fixtures/asistan-sozleri` cümle kümeleri), `tests/asistan-dis-metin.test.ts` (uç ve döngü), `tests/asistan-kart-onay.test.ts` (kartın ekranı), `tests/asistan-iki-onay-db.test.ts` (Postgres: iki aşama, anahtar, eşzamanlılık); okuma araçları ve rehber `tests/asistan-okuma.test.ts`, `tests/asistan-okuma-db.test.ts`; fiş fotoğrafı `tests/asistan-fis.test.ts`; netleştirme ve doğrulama `tests/asistan-netlestirme.test.ts` (saf), `tests/asistan-netlestirme-db.test.ts` (Postgres; her işlemde tutan, tutmayan, okunamayan); çok adımlı plan `tests/asistan-plan.test.ts` (saf, kaynak taraması), `tests/asistan-plan-db.test.ts` (Postgres; telafi, bayatlık, yetki, kapalı ay, "Tümü"de soru); personel, reçete satırı ve çift onay `tests/asistan-personel.test.ts` (saf), `tests/asistan-personel-db.test.ts` (Postgres); sayım satırı, ay bazlı ayar ve müdür `tests/asistan-sayim-ayar.test.ts` (saf, kaynak taraması), `tests/asistan-sayim-ayar-db.test.ts` (Postgres; yetkisiz rol, müdür başka şube, kapalı ay, "Tümü"de soru, kapsam sorusu, müdürün ay kuralı, mühürlü ay, Geri al'ın rol ve şube denetimi); asistanın önerisi `tests/asistan-oneri.test.ts` (saf: taslak, sınır, susturma, mesajlar, kaynak taraması), `tests/asistan-oneri-db.test.ts` (Postgres; kart açılır, onaysız yazım yok, sınır ve susturma, rol, asistan kapalı); hafıza `tests/asistan-hafiza.test.ts` (saf: istek, gizli bilgi, blok, araç listesi, kanallar, kaynak taraması), `tests/asistan-hafiza-db.test.ts` (Postgres; kişiye özel, 20 sınırı ve yarış, silme, kullanıcı silme, yedek) |
 
 ---
 
@@ -157,9 +157,24 @@ yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez 
      ("latte M") ya da "hepsi, bütün" varsa, aynı ad birden çok kayıttaysa ad belirsizdir. Karşılaştırma bütün ürün adlarıyladır: pasif
      ve siteye bağlı olmayan da. Birden çok ödenmemiş faturası olan tedarikçide fatura numarası da aranır; üç haneden uzun olmayan
      numara ayırt etmez. Seçenekli sorunun düğmesine basarak seçilen kayıt belirsiz sayılmaz.
-  7. **Cümle bir istek** (`soz-istek.ts`): soru, olumsuz, koşul, geçmiş ya da ileri zaman işareti varsa sorulur ("latteyi kapatma",
-     "latte bitti mi?", "yarın kapat"). Adlar cümleden çıkarılıp bakılır: "dondurma" ve "salsa" işaret sayılmaz. Yanlış alarm yalnız bir
-     kez sorar.
+  7. **Söz düz ve açık bir komut** (`soz-izin.ts`, izin listesi): son iletiden işin adı, okunan gün, tutar ve yazılacak metin çıkınca
+     kalan sözcüklerin **hepsi** o işin kapalı listesinde olmalı ve en az biri işin yönündeki eylem olmalı. Listede olmayan tek sözcük
+     kartı sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şubede", "galiba", "dedi", "hariç", "kapanışta",
+     "sekizde", "yulaflı", "ve americano", emoji).
+     - **Yön:** kapatma (kapat, bitti, kalmadı, "latte yok", tükendi yap, satma), açma (aç, geldi, var, satışa aç), erteleme (ertele,
+       sonraya ya da haftaya al; "öne al" değil), hatırlatma (hatırlat, hatırlatıcı ekle), vade (vadesini 15 ocak yap), not (nota yaz,
+       not al). İki yönlü işte önizleme yönü verir (`yon`: tahmini işaretle ya da kaldır, nakit planına kat ya da çıkar), hammadde
+       bilgisinde değişen alanları (`alanlar`): hepsinin adı sözde geçmeli. Verilmezse sorulur.
+     - **Çekim:** yalnız emir ve rica ("kapat", "kapatın", "kapatalım", "kapatır mısın", "kapatabilirsin", "kapatmak istiyorum").
+       Olumsuz, soru, koşul, geçmiş ve ileri zaman ekleri listede yoktur; "bitti", "kalmadı" gibi durum sözleri sabit biçimlerdir.
+     - **Zararsız sözler:** lütfen, hemen, şimdi, artık, bir, onu, merhaba; ortak işte "bütün şubelerde", kaydın kendi şubesinin adı.
+     - **Modelin yazdığı metin** (ay notu, hammadde bilgisi, hatırlatıcının adı) sözden yalnız geçtiği gibi çıkar: not ve bilgi ek
+       almadan, aynen; içinde yaz, ekle, yapma, değil gibi bir komut sözü varsa sorulur ("ocak notuna kira arttı yazma").
+     - `soz-istek.ts`'in kalıpları (soru, olumsuz, koşul, geçmiş ve ileri zaman) ikinci bekçidir; kararı liste verir.
+     - **Ölçüm:** `tests/fixtures/asistan-sozleri` altında iki cümle kümesi, kuraldan önce yazıldı. Geliştirme kümesinde (306 sor, 98
+       açık komut) sormadan yapılan 0, gereksiz soru 0; sınama kümesinde (250 ve 80), tek koşumda, 0 ve 1. Kümeler testtir: sormadan
+       yapılan hep 0, gereksiz soru en çok %10. Listeye sözcük eklemek işi sormadan yapılır kılar: önce cümlesi kümeye yazılır,
+       beklenen yanıt kuralı tutturmak için değiştirilmez.
   8. **Yazılacak değer söylenmiş** (`soz-deger.ts`): kartın günü, tutarı, erteleme süresi, tekrarı ve metni sözde geçmeli ("12500",
      "12.500", "12 bin 500", "on iki bin beş yüz"; "15 Ocak", "yarın", "ayın 15'i"). Sözde karta uymayan başka bir sayı ya da gün varsa da
      sorulur. Modelin varsaydığı gün ve tutar hiçbir zaman kendiliğinden yazılmaz.
@@ -183,7 +198,10 @@ yazmayan ama kartla geri alınmayan ya da etkisi kolay görünmeyen iş bir kez 
   uygulanan kartta yerine `result.kendiliginden` vardır. Sonuç yazılırken bunlar silinmez. Kaç kez sorulduğunu İşlem geçmişi de
   yazar (§ 1.6).
 - **Geri al ezmez:** `hemen` işlerin hepsinde Geri al, kaydın kartın yazdığı hâlde durup durmadığına bakar; arada başkası değiştirdiyse
-  (Kapalı tut, yeniden kapatma, düzenlenen ya da ödendi işaretlenen hatırlatıcı) yazmaz, nedenini söyler.
+  (Kapalı tut, yeniden kapatma, düzenlenen ya da ödendi işaretlenen hatırlatıcı) yazmaz, nedenini söyler. Ürünün Geri al'ı panelin
+  kopyasına değil, kalemin kilidi altında sitenin canlı listesine bakar (`sold-out-core.ts › BeklenenHal`: kalemin sitedeki
+  `updatedAt`'i ve kapatan kaydı kartın bıraktığı gibi mi): sitede elle değişen ürüne, eşitleme henüz gelmemişse de dokunmaz. Canlı
+  liste okunamazsa da yazmaz. `urun_kapali_tut`'un Geri al'ı da böyledir.
 - **Güvencenin sınırı:** sunucu iki çağrının iki ayrı insan dokunuşu olduğunu kanıtlayamaz. Güvence şudur: iki onay aynı oturumdan,
   soru gösterildikten sonra ve iki ayrı eylemle gelir. `niyet` ve `kanal` tarayıcının sözüdür: `niyet` yalnız yetkiyi daraltır,
   `kanal` karara girmez.

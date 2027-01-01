@@ -157,7 +157,8 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
 - **Küçük işi de bir kez sorduğu hâller** (kart nedenini yazar):
   - adı son iletinizde açıkça geçmiyorsa, birden çok kayda uyuyorsa ya da yanında başka bir ürün, hammadde, boy ya da "hepsi" geçiyorsa;
   - kartın günü, tutarı ya da metni iletinizde yoksa (asistanın varsaydığı gün sorulmadan yazılmaz);
-  - iletiniz soru, olumsuz, koşullu ya da başka bir zamana aitse ("latteyi kapatma", "yarın kapat");
+  - iletiniz düz ve açık bir komut değilse: soru, olumsuz, başka bir zaman ("yarın kapat") ya da asistanın tanımadığı herhangi bir söz
+    ("burada latte bitti", "latte bitti galiba", "latte ve americano bitti"). Anlamadığında yapmaz, sorar;
   - bir şube söylediniz ama iş bütün şubelerde geçerliyse, ya da kaydın şubesi panelde seçili olan ya da söylediğiniz şube değilse;
   - bu sohbette fatura, kasa ya da fiş gibi dışarıdan gelen metin okunduysa (yeni sohbette söylerseniz beklemeden yapılır);
   - işi asistan önerdiyse ya da onun önerdiği cümleye bastıysanız;
@@ -167,7 +168,8 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
   sorulur. Birden çok adımlı planda adımlardan biri iki kez soruluyorsa plan da iki kez sorulur.
 - Kendiliğinden yapılan iş yalnız siz o an yazınca yapılır: eski sohbeti açmak, sayfayı yenilemek ya da İçgörüler'deki öneriyi açmak
   hiçbir işi başlatmaz. Sohbette "evet, onaylıyorum" yazmak düğmenin yerine geçmez.
-- **Geri al** başkasının sonradan yaptığını ezmez: kayıt arada değiştiyse yazmaz, nedenini söyler.
+- **Geri al** başkasının sonradan yaptığını ezmez: kayıt arada değiştiyse yazmaz, nedenini söyler. Ürünü bu arada sitede elle
+  değiştirdiyseniz de geri almaz.
 - Bağlantı kesilip sonuç gelmezse kart "Sonucu belirsiz" der ve işi yinelemez; **Sonucu denetle** ne olduğunu okur.
 
 Asistanın yapabildiği işler:
