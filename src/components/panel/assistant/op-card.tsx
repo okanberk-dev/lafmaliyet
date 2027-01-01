@@ -76,7 +76,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   // Basılan düğme ekrandan kalkınca odak kaybolmasın: ikinci soruda soruya (tutar isteniyorsa ilk alana), ilk adıma dönünce
   // Onayla'ya, sonuçta sonuca gider; düğmeleriyle birlikte görünür (telefonda kart ekrandan uzundur). Yalnız kişi bu karta
   // dokunduysa; kendiliğinden uygulanan kart odağı almaz
-  const soruRef = useRef<HTMLParagraphElement>(null);
+  const soruRef = useRef<HTMLSpanElement>(null);
   const tutarRef = useRef<HTMLInputElement>(null);
   const onaylaRef = useRef<HTMLButtonElement>(null);
   const ikinciRef = useRef<HTMLDivElement>(null);
@@ -184,12 +184,17 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
 
       {ikinci ? (
         // İkinci soru (docs/ASISTAN-ISLEMLER.md § 1.3a): Kesin yap, Onayla'nın yerinde değil soldadır; ilk 2 sn kapalıdır
-        <div ref={ikinciRef} role="group" aria-labelledby={soruId} className="mt-3 scroll-mb-3 rounded-lg bg-warn-soft p-3" data-kart-asama="ikinci">
-          <p className="text-[12px] leading-4 font-medium text-warn-ink max-sm:text-[13px] max-sm:leading-[18px]">{m.kart.kesinBaslik}</p>
-          <p id={soruId} ref={soruRef} tabIndex={-1} className="mt-1 text-[14px] leading-5 font-semibold break-words text-ink outline-none max-sm:text-[15px] max-sm:leading-[22px]">
-            {ikinci.soru}
-          </p>
-          <p className="mt-1 text-[12px] leading-4 text-ink-soft max-sm:text-[13px] max-sm:leading-[18px]">{m.kart.kesinDegismedi}</p>
+        <div ref={ikinciRef} role="group" aria-labelledby={soruId} className="mt-3 scroll-mb-3" data-kart-asama="ikinci">
+          <Notice
+            size="sm"
+            tone="warn"
+            title={
+              <span id={soruId} ref={soruRef} tabIndex={-1} className="break-words outline-none">
+                {ikinci.soru}
+              </span>
+            }
+            text={m.kart.kesinDegismedi}
+          />
           {amounts.length ? <Retype amounts={amounts} cardDil={cardDil} values={k.typed} onChange={k.setTyped} disabled={busy !== null} ilkRef={tutarRef} soruId={soruId} /> : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={dokun(k.kesinYap)} disabled={!k.kesinHazir} className={ANA_DUGME}>

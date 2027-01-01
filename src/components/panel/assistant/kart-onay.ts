@@ -22,6 +22,8 @@ import {
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
 import type { Dil } from "@/lib/dil";
 import { tasiniyorKoduMu, tasiniyorMetin } from "@/lib/tasiniyor-metin";
+import { istekCumlesi } from "@/lib/uyari/cumle";
+import { istekHatasi } from "@/lib/uyari/siniflandir";
 import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
 
 /**
@@ -68,6 +70,9 @@ export function yanitsizHal(state: OpCardState, e: unknown, is: Is, yazar: boole
   if (is === "confirm" && yazar && !tasiniyor) return { ...state, status: "unknown", message: m.belirsizYanit, recheck: true };
   return { ...state, status: is === "undo" ? "done" : "pending", message: tasiniyor ? tasiniyorMetin(dil).ileti : m.yanitYok };
 }
+
+/** "Sonucu denetle" de düştü: kart belirsiz kalır, nedeni yazar; yeniden denetlenebilir */
+const okunamadi = (state: OpCardState, e: unknown, dil: Dil): OpCardState => ({ ...state, message: `${kartMetin(dil).kart.denetlenemedi} ${istekCumlesi(istekHatasi(e, { gitmedi: false }), "oku", dil)}` });
 
 /** Bu sayfada kendiliğinden uygulanmış kartlar: aynı kart ikinci kez gelse de yeniden çağrılmaz */
 const uygulananlar = new Set<string>();
@@ -147,8 +152,9 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
       .then((out) => {
         if (live) onChange(out.current ? serverCard(state, out.current, out.message, out.steps) : { ...state, recheck: undefined, message: out.message });
       })
-      // Okunamadı: kart "sonucu belirsiz" iletisiyle ve "Sonucu denetle" düğmesiyle kalır
-      .catch(() => {});
+      .catch((e) => {
+        if (live) onChange(okunamadi(state, e, dil));
+      });
     return () => {
       live = false;
     };
@@ -250,9 +256,14 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
     denetle: async () => {
       if (busy) return;
       setBusy("check");
-      const out = await readAssistantOp(card.id).catch(() => null);
-      setBusy(null);
-      if (out) onChange(out.current ? serverCard(state, out.current, out.message, out.steps) : { ...state, recheck: undefined, message: out.message });
+      try {
+        const out = await readAssistantOp(card.id);
+        onChange(out.current ? serverCard(state, out.current, out.message, out.steps) : { ...state, recheck: undefined, message: out.message });
+      } catch (e) {
+        onChange(okunamadi(state, e, dil));
+      } finally {
+        setBusy(null);
+      }
     },
   };
 }

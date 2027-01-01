@@ -138,6 +138,11 @@ describe("onay kartının ekranı", () => {
     const g = ac(gelen.at(-1)!);
     await g.s.bekle();
     assert.equal(cagrilar.filter((c) => c[0] === "onay").length, 1, "iş yinelenmez, yalnız okunur");
+    // Denetleme de düşerse kart bunu söyler, belirsiz kalır ve yeniden denetlenebilir
+    assert.ok(g.hal()?.message?.startsWith(m.denetlenemedi), g.hal()?.message);
+    await g.bas(m.denetle);
+    assert.equal(g.hal()?.status, "unknown");
+    assert.ok(g.hal()?.message?.startsWith(m.denetlenemedi), g.hal()?.message);
     yanit = async () => ret({ message: "Bu kart zaten yapıldı.", current: { status: "done", undoUntil: son() } });
     await g.bas(m.denetle);
     assert.equal(g.hal()?.status, "done");
@@ -153,7 +158,9 @@ describe("onay kartının ekranı", () => {
     await g.bas("Onayla");
     assert.deepEqual(cagrilar, [["onay", card.id, [], { niyet: "onay", kanal: "ekran" }]]);
     assert.ok(g.gecmis.every((x) => x.status === "pending"), "birinci onayda kart işleniyor görünmez");
-    assert.match(yazi(g.s.agac), /Süt 40 ₺ olsun\. Kesin yapılsın mı\?/);
+    const soru = g.s.bul((e) => turAdi(e) === "Notice")[0];
+    assert.equal(yazi(soru.props.title as Parameters<typeof yazi>[0]), "Süt 40 ₺ olsun. Kesin yapılsın mı?");
+    assert.equal(soru.props.text, m.kesinDegismedi);
     assert.deepEqual(g.dugmeler().map((d) => [d.ad, d.kapali]), [["Kesin yap", true], ["Geri", false]]);
     isle(OP_KESIN_BEKLE_MS);
     assert.equal(g.dugmeler()[0].kapali, false);

@@ -2894,6 +2894,7 @@ function vadeKarti(r: FaturaSatiri, simdiki: string, hedef: string, ctx: Preview
 
 /** Sözde aranacak ad: tedarikçi (şirket eki olmadan); birden çok ödenmemiş faturası varsa faturanın numarası da */
 async function vadeAdi(r: FaturaSatiri) {
+  // para-kapsamı: para okumaz, yalnız ödenmemiş faturaların tedarikçi adları (sözde geçen ad karışıyor mu)
   const rows = (await db().select({ supplier: s.invoices.supplier }).from(s.invoices).where(eq(s.invoices.unpaid, true))).map((x) => firmaCekirdegi(x.supplier));
   const ad = firmaCekirdegi(r.supplier);
   const { adlar, karisan, belirsiz } = adKosulu(ad, rows);
