@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.218.2 (1 Ocak 2027)
+
+- Şube AsilPOS'a geçtiyse ürün ikramı için asistan artık onayda düşecek kartı açmaz; ikramın kasada işaretlendiğini hemen söyler. Zayi ve hammadde ikramı eskisi gibi girilir.
+- Asistanın mal girişi kartı, gün kapanmış bir aydaysa bunu uyarı olarak yazar. Kart açıkken ay kapanırsa kayıt yazılmaz, kart yeniden istenir.
+
 ## 0.218.1 (1 Ocak 2027)
 
 - Asistanın zayi ya da ikram kartı açıkken şube kapatılırsa onay kaydı yazmaz; Zayi sayfasının formu gibi şubenin kapalı olduğunu söyler.
