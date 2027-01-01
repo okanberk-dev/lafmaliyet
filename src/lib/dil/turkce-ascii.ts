@@ -129,7 +129,7 @@ indirimli indirimsiz indirin indirip indirme indirmek indirmesi ine inen inene i
 inizi inizle inmeyen inse internete internetine internetini internetinizi internetteki iptal iptalde iptali
 iptalin iptaline iptaller iptalleri iptallerin ipucu ipucuna iscilik ise isim iskonto istasyon istasyonlar iste
 istedi istediniz istek istekle istekler istekleri isteklerini isteklerinin isteklerinizin istekleriyle istekte
-istekten istemedi istemediniz istemeyi istemez istemezseniz istemine istendi istendikten istenen istenir
+istekten isteme istemedi istemediniz istemeyi istemez istemezseniz istemine istendi istendikten istenen istenir
 istenirse istenmeyen istenmez istenmiyor istensin ister isterse istersen isterseniz isteyen isteyenin
 isteyenler isteyin isteyince istiyor istiyorum ithalat itibaren itmedi iyi iyle iz izi izin izinler izinleri
 izinli izlemek izlenen izlenir izlenmeyen izlenmeyenler izlenmiyor izler izleyen izliyordu izne izni iznin
@@ -288,11 +288,11 @@ yeniler yenileri yenilerini yenilersiniz yenileyebilirsiniz yenileyerek yenileyi
 yenisine yenisini yenisiyle yer yerde yerdeki yerden yerdeydi yere yerel yerelde yerelse yeri yerin yerinde
 yerinden yerindeyse yerine yerini yerler yerlerde yerlere yeter yeterli yetiyor yetki yetkiler yetkileri
 yetkilerini yetkilerinizi yetkili yetkilinin yetkiliye yetkiliyle yetkiniz yetkinizi yetkisi yetkisinden
-yetkisiz yetkiye yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yinelenmez yla yle yok
-yokken yoklar yoksa yoktu yoktur yol yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt yuvarla
-yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamanda zamandan zamdan zamla zamlar zarar zarara zararla
-zaten zayi zayide zayiden zayinin zayisi zayisine zayisini zayiyi zayiyse zeminli zeynep zil zilde zili zilin
-zinciri zincirinin ziyaret ziyarette zorunlu zorunludur zorunluluk zorunluyken
+yetkisiz yetkiye yetkiyi yetmedi yetmeyebilir yetmiyor yi yine yinelenen yinelenir yinelenmez yineleyin yla yle
+yok yokken yoklar yoksa yoktu yoktur yol yola yolda yoldan yolla yolu yolunda yorum yorumu yu yulaf yurt
+yuvarla yuvarlama yuvarlamada yuvarlamayla zam zaman zamana zamanda zamandan zamdan zamla zamlar zarar zarara
+zararla zaten zayi zayide zayiden zayinin zayisi zayisine zayisini zayiyi zayiyse zeminli zeynep zil zilde zili
+zilin zinciri zincirinin ziyaret ziyarette zorunlu zorunludur zorunluluk zorunluyken
 `
     .split(/\s+/)
     .filter(Boolean),
