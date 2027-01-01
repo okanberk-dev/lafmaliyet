@@ -76,9 +76,16 @@ export const assistantRequest = z
      * okur ve denetler (bu kullanıcının, fiş türünde, bağlanmamış), okunan değerler mesaja veri bloğu olarak eklenir
      */
     photo: z.object({ id: z.number().int().positive() }).strict().optional(),
+    /**
+     * İstek sesli asistandan (docs/ASISTAN-SES.md › Yazılı asistana köprü): hafızasız, ayrı günlük sayaçta, ücret kartı
+     * açılmaz; `oturum` görüşmenin kimliği. Kanal yetki vermez, yalnız daraltır
+     */
+    kanal: z.literal("ses").optional(),
+    oturum: z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional(),
   })
   .strict()
   .superRefine((v, ctx) => {
+    if (v.kanal === "ses" ? !v.oturum || v.deep || v.photo : v.oturum !== undefined) ctx.addIssue({ code: "custom", path: ["kanal"], message: zMetin(sohbetMetin, (m) => m.istek.sesIstegi) });
     v.history.forEach((t, i) => {
       const want = i % 2 === 0 ? "user" : "assistant";
       if (t.role !== want) ctx.addIssue({ code: "custom", path: ["history", i, "role"], message: zMetin(sohbetMetin, (m) => m.istek.gecmisSira) });

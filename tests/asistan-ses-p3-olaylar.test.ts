@@ -438,6 +438,19 @@ describe("köprü ve ret", () => {
     assert.equal(s.kartSayisi(), 0);
   });
 
+  test("eksik alan ajana adıyla döner; düzeltilmiş çağrı aynı sözle yeniden gider", async () => {
+    const s = sahteSes();
+    s.yanitla((g) => (Object.keys(g.girdi as object).length ? { tur: "kart", kart: sesKarti(g.arac) } : { tur: "eksik", alanlar: ["urun"] }));
+    await s.soyle("latte bitti");
+    const c = s.arac("urun_tukendi_yap", {});
+    await s.ilerlet(2_000);
+    assert.deepEqual(c.yanit, { durum: "eksik", soyle: m.eksik, eksik: ["urun"] });
+    assert.deepEqual(s.ekranda, []);
+    s.arac("urun_tukendi_yap", { urun: "Latte" });
+    await s.ilerlet(2_000);
+    assert.deepEqual(s.yazilan, ["hemen:urun_tukendi_yap"]);
+  });
+
   test("yanıt uzun sürerse ajan beklemez, sonuç ekranda çıkar", async () => {
     const s = sahteSes();
     s.yanitla(() => new Promise(() => {}));

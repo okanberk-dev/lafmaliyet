@@ -150,7 +150,7 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   assert.equal(screenBranch(undefined, branches), null);
   // Uç sayfayı kuruluma verir; kurulum ekranın şubesini çerezden önce, "bugün"ü iş günüyle yazar
   // Soran da verilir (müdürün araçları, istemi ve şubesi; AS1-6)
-  assert.match(code("src/server/ai/assistant/handler.ts"), /deps\.setup\(parsed\.data\.page, me\)/);
+  assert.match(code("src/server/ai/assistant/handler.ts"), /deps\.setup\(parsed\.data\.page, me, ses\)/);
   const service = code("src/server/ai/assistant/service.ts");
   // Ekranın kapsamı tek yerde çözülür (araçlar, fişin veri bloğu ve asistanın fiş yüklemesi aynı kuralı kullanır)
   assert.match(service, /const \[branch, dil\] = await Promise\.all\(\[ekranKapsami\(page\?\.branch\), istekDili\(\)\]\);/);
@@ -419,7 +419,7 @@ test("derin analiz: ekranda varsayılan kapalı, bir soruluk; hak 2'den azsa kap
   assert.match(read("src/server/ai/assistant/loop.ts"), /Maliyet notu: high eforda/);
   const claude = read("src/server/ai/claude.ts");
   assert.match(claude, /case when \$\{s\.aiCalls\.effort\} = \$\{ASSISTANT_DEEP\.effort\} then \$\{ASSISTANT_DEEP\.weight\} else 1 end/);
-  assert.match(claude, /if \(Number\(row\?\.n \?\? 0\) \+ weight > cap\) return null;/);
+  assert.match(claude, /if \(Number\(row\?\.n \?\? 0\) \+ weight > sinir\) return null;/);
   assert.match(read("docs/ASISTAN.md"), /## Derin analiz/);
 });
 

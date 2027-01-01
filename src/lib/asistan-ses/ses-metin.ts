@@ -256,6 +256,14 @@ export const sesHata = katalog("sesli asistan hataları", {
       denemeSubesiKapali: "Deneme şubesi bulunamadı ya da kapalı: Ayarlar › Asistan'dan başka bir şube seçin.",
       gunlukSinir: (n: number) => `Bugünkü görüşme sınırınız doldu (${n}). Yarın yeniden deneyebilirsiniz.`,
     },
+    islem: {
+      yonetici: "Sesle iş yapma yalnız yöneticiye açık.",
+      gorusmeBitti: "Bu görüşme bitmiş; yeni bir görüşme başlatıp yeniden söyleyin.",
+      subeDegisti: "Ekranın şubesi görüşme sırasında değişti; görüşmeyi bitirip yeniden başlatın.",
+      denemeFarkli: (sube: string) => `Deneme modunda iş yalnız deneme şubesinde (${sube}) yapılır; üstteki şube seçiciden onu ya da Tümü'nü seçin.`,
+      tavan: "Bu ayın ses harcaması sınırına ulaşıldı; yazılı asistan açık.",
+      hata: "İstek şu an işlenemedi, hiçbir şey değişmedi. Biraz sonra yeniden deneyin.",
+    },
     belge: {
       yonetici: "Dosya ekleme yalnız yöneticiye açık.",
       subeSec: "Kayıt tek bir şubeye yazılır: önce üstteki şube seçiciden şubeyi seçin.",
@@ -296,6 +304,14 @@ export const sesHata = katalog("sesli asistan hataları", {
       denemeSubesiYok: "The trial branch isn’t chosen: choose the trial branch in Settings › Assistant.",
       denemeSubesiKapali: "The trial branch wasn’t found or is closed: choose another branch in Settings › Assistant.",
       gunlukSinir: (n) => `You’ve reached today’s limit of ${cogul(n, "conversation", "conversations")}. You can try again tomorrow.`,
+    },
+    islem: {
+      yonetici: "Only an admin can do jobs by voice.",
+      gorusmeBitti: "This conversation has ended; start a new one and say it again.",
+      subeDegisti: "The branch on screen changed during the conversation; end it and start again.",
+      denemeFarkli: (sube) => `In trial mode jobs are only done in the trial branch (${sube}); choose it or All in the branch picker at the top.`,
+      tavan: "This month’s voice spending limit has been reached; the written assistant is still open.",
+      hata: "The request couldn’t be handled right now, nothing has changed. Try again in a little while.",
     },
     belge: {
       yonetici: "Only an admin can add files.",

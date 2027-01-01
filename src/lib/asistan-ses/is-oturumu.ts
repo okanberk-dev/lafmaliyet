@@ -47,7 +47,7 @@ export interface KartIstegi {
   temiz: boolean;
 }
 
-export type IslemYaniti = { tur: "kart"; kart: OpCard } | { tur: "soru"; soru: Question } | { tur: "ret"; metin: string };
+export type IslemYaniti = { tur: "kart"; kart: OpCard } | { tur: "soru"; soru: Question } | { tur: "ret"; metin: string } | { tur: "eksik"; alanlar: string[] };
 
 export interface KopruYaniti {
   kart: OpCard | null;
@@ -97,10 +97,12 @@ export interface IsOrtami {
 interface Yanit {
   durum: string;
   soyle: string;
+  /** Ajanın vermediği ya da biçimini tutturamadığı alanlar (yalnız ad) */
+  eksik?: string[];
 }
 
 export interface IsOturumu {
-  /** Ajanın çağıracağı araçlar; dönen metin JSON `{durum, soyle}` */
+  /** Ajanın çağıracağı araçlar; dönen metin JSON `{durum, soyle}` (eksik girdide alan adları da) */
   araclar: Readonly<Record<string, (girdi: unknown) => Promise<string>>>;
   bas: () => void;
   birak: () => void;
@@ -335,7 +337,8 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       else if (y.tur === "soru") {
         o.soruGoster(y.soru);
         yanit = { durum: "soru", soyle: soruSozu(y.soru, arac, o.dil) };
-      } else {
+      } else if (y.tur === "eksik") yanit = { durum: "eksik", soyle: m.eksik, eksik: y.alanlar };
+      else {
         o.metinGoster(y.metin);
         yanit = { durum: "ret", soyle: retSozu(y.metin, arac, o.dil) };
       }

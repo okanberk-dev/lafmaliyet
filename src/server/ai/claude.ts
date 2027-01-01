@@ -140,6 +140,11 @@ OWN_CAP[SUMMARY_FEATURE] = INSIGHT_SUMMARY_DAILY_CAP;
 const OWN_CAP_FEATURES = Object.keys(OWN_CAP);
 /** Panel asistanı (docs/ASISTAN.md): okuma sınırına sayılmaz, yönetici başına kendi sınırı vardır (ASSISTANT_DAILY_CAP) */
 const ASSISTANT_FEATURE = "asistan" satisfies AiFeature;
+/** Sesli asistandan gelen sorular: yazılı hakkı yemez, kendi günlük sınırı vardır (docs/ASISTAN-SES.md › Harcama) */
+const VOICE_FEATURE = "asistan_ses" satisfies AiFeature;
+/** Kişi başına günde en çok bu kadar sesli soru yazılı asistana gider */
+export const VOICE_DAILY_CAP = 40;
+const assistantFeature = (ses?: boolean) => (ses ? VOICE_FEATURE : ASSISTANT_FEATURE);
 /**
  * Fatura okuması (Hammaddeler, Paraşüt): Ayarlar'daki günlük sınır kadar KENDİ havuzu vardır (25 Kasım 2026). Eskiden
  * fotoğraflarla ortaktı: gündüz okunan faturalar sınırı doldurunca akşam çekilen Z ve gün sonu fotoğrafı yapay zekâyla
@@ -159,7 +164,7 @@ async function readingsSince(since: Date, q: Q = getDb()): Promise<number> {
   const [row] = await q
     .select({ n: count() })
     .from(s.aiCalls)
-    .where(and(gte(s.aiCalls.at, since), notInArray(s.aiCalls.feature, [...OWN_CAP_FEATURES, ASSISTANT_FEATURE, INVOICE_FEATURE]), ne(s.aiCalls.model, OCR_MODEL)));
+    .where(and(gte(s.aiCalls.at, since), notInArray(s.aiCalls.feature, [...OWN_CAP_FEATURES, ASSISTANT_FEATURE, VOICE_FEATURE, INVOICE_FEATURE]), ne(s.aiCalls.model, OCR_MODEL)));
   return row?.n ?? 0;
 }
 
@@ -206,11 +211,11 @@ export async function shiftDraftStatus(now = new Date()): Promise<{ state: AiSta
 const assistantWeight = () => sql<number>`coalesce(sum(case when ${s.aiCalls.effort} = ${ASSISTANT_DEEP.effort} then ${ASSISTANT_DEEP.weight} else 1 end), 0)::int`;
 
 /** Yöneticinin bugünkü asistan soruları (hata ve ret dahil: her soru bir satır; derin analiz 2 sayılır) */
-async function assistantCallsSince(userId: number, since: Date): Promise<number> {
+async function assistantCallsSince(userId: number, since: Date, feature: AiFeature): Promise<number> {
   const [row] = await getDb()
     .select({ n: assistantWeight() })
     .from(s.aiCalls)
-    .where(and(gte(s.aiCalls.at, since), eq(s.aiCalls.feature, ASSISTANT_FEATURE), eq(s.aiCalls.userId, userId)));
+    .where(and(gte(s.aiCalls.at, since), eq(s.aiCalls.feature, feature), eq(s.aiCalls.userId, userId)));
   return Number(row?.n ?? 0);
 }
 
@@ -218,11 +223,12 @@ async function assistantCallsSince(userId: number, since: Date): Promise<number>
  * Panel asistanı (docs/ASISTAN.md): soru sorulabilir mi. Anahtar ve Ayarlar › Fotoğraftan okuma anahtarı okumayla
  * ortaktır (kapalıyken Claude'a hiçbir istek gitmez); günlük sınır yönetici başınadır (ASSISTANT_DAILY_CAP)
  */
-export async function assistantStatus(userId: number, now = new Date()): Promise<{ state: AiState; usedToday: number; cap: number }> {
-  if (!aiConfigured()) return { state: "nokey", usedToday: 0, cap: ASSISTANT_DAILY_CAP };
-  const [settings, usedToday] = await Promise.all([loadAiSettings(), assistantCallsSince(userId, dayStart(now))]);
-  const state: AiState = !settings.enabled ? "off" : usedToday >= ASSISTANT_DAILY_CAP ? "cap" : "on";
-  return { state, usedToday, cap: ASSISTANT_DAILY_CAP };
+export async function assistantStatus(userId: number, now = new Date(), { ses }: { ses?: boolean } = {}): Promise<{ state: AiState; usedToday: number; cap: number }> {
+  const cap = ses ? VOICE_DAILY_CAP : ASSISTANT_DAILY_CAP;
+  if (!aiConfigured()) return { state: "nokey", usedToday: 0, cap };
+  const [settings, usedToday] = await Promise.all([loadAiSettings(), assistantCallsSince(userId, dayStart(now), assistantFeature(ses))]);
+  const state: AiState = !settings.enabled ? "off" : usedToday >= cap ? "cap" : "on";
+  return { state, usedToday, cap };
 }
 
 let liveAssistant: AssistantClient | null = null;
@@ -242,18 +248,20 @@ export function assistantClient(): AssistantClient {
  * (pg_advisory_xact_lock): aynı anda gelen sorular günlük sınırı aşamaz. Sınır dolduysa satır açılmaz, null döner.
  * Derin analiz (`deep`) satırı eforu "high" ile açılır ve sınıra 2 sayılır: 2 hak kalmadıysa açılmaz.
  */
-export async function startAssistantCall(userId: number, cap: number = ASSISTANT_DAILY_CAP, now: Date = new Date(), opts: { deep?: boolean } = {}): Promise<number | null> {
+export async function startAssistantCall(userId: number, cap: number | undefined = undefined, now: Date = new Date(), opts: { deep?: boolean; ses?: boolean } = {}): Promise<number | null> {
+  const feature = assistantFeature(opts.ses);
+  const sinir = cap ?? (opts.ses ? VOICE_DAILY_CAP : ASSISTANT_DAILY_CAP);
   const weight = opts.deep ? ASSISTANT_DEEP.weight : 1;
   return getDb().transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext('ai_calls.asistan'), ${userId})`);
     const [row] = await tx
       .select({ n: assistantWeight() })
       .from(s.aiCalls)
-      .where(and(gte(s.aiCalls.at, dayStart(now)), eq(s.aiCalls.feature, ASSISTANT_FEATURE), eq(s.aiCalls.userId, userId)));
-    if (Number(row?.n ?? 0) + weight > cap) return null;
+      .where(and(gte(s.aiCalls.at, dayStart(now)), eq(s.aiCalls.feature, feature), eq(s.aiCalls.userId, userId)));
+    if (Number(row?.n ?? 0) + weight > sinir) return null;
     const [call] = await tx
       .insert(s.aiCalls)
-      .values({ feature: ASSISTANT_FEATURE, model: ASSISTANT_MODEL, effort: opts.deep ? ASSISTANT_DEEP.effort : ASSISTANT_EFFORT, status: "running", userId, photoId: null })
+      .values({ feature, model: ASSISTANT_MODEL, effort: opts.deep ? ASSISTANT_DEEP.effort : ASSISTANT_EFFORT, status: "running", userId, photoId: null })
       .returning({ id: s.aiCalls.id });
     return call.id;
   });
@@ -354,7 +362,7 @@ const STATUS: Partial<Record<AiErrorCode, "refusal" | "incomplete" | "invalid">>
 
 interface ExtractCall<T> {
   /** Okuma ya da vardiya taslağı (asistanın kendi yolu var: startAssistantCall) */
-  feature: Exclude<AiFeature, "asistan">;
+  feature: Exclude<AiFeature, "asistan" | "asistan_ses">;
   /** İsteyen kişi; null: kasanın imzalı ucundan gelen gün sonu fotoğrafının okunuşu (kişi yok) */
   userId: number | null;
   photoId: number | null;

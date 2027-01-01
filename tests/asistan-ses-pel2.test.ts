@@ -91,7 +91,7 @@ const ROLLU: AsistanSesAyari = { ...DENEME, deneme: false, roller: ["admin", "ma
 // ---------------------------------------------------------------- Ayar
 
 test("ayar: PEL-1'in eski { enabled } kaydı okunur; eksik, bilinmeyen ve bozuk alan varsayılana düşer", () => {
-  assert.deepEqual(VARSAYILAN_ASISTAN_SES_AYARI, { enabled: false, deneme: true, denemeSubesi: null, roller: ["admin"], gunlukSinir: 10, mikrofon: false, binKrediUsd: null, isletmeAdi: "" });
+  assert.deepEqual(VARSAYILAN_ASISTAN_SES_AYARI, { enabled: false, deneme: true, denemeSubesi: null, roller: ["admin"], gunlukSinir: 10, mikrofon: false, binKrediUsd: null, aylikTavanUsd: 100, isletmeAdi: "" });
   assert.deepEqual(asistanSesAyariOf({ enabled: true }), { ...VARSAYILAN_ASISTAN_SES_AYARI, enabled: true });
   assert.deepEqual(asistanSesAyariOf(null), VARSAYILAN_ASISTAN_SES_AYARI);
   assert.deepEqual(asistanSesAyariOf("açık"), VARSAYILAN_ASISTAN_SES_AYARI);
@@ -269,7 +269,7 @@ test("oturum ucu: yönetici deneme modunda yalnız deneme şubesinin kapsamını
   assert.equal(b.belirtec.includes(b.oturumKimligi), false, "oturum kimliği belirteçten türemez");
   // Kayıt: kişi, rol, kanal, kapsam, oturum kimliği; belirteç saklanmaz
   assert.equal(w.kayitlar.length, 1);
-  assert.deepEqual(w.kayitlar[0], { kimlik: b.oturumKimligi, userId: 1, userName: "Yönetici Ayşe", rol: "admin", kanal: "yazili", kapsam: ["dogu"] });
+  assert.deepEqual(w.kayitlar[0], { kimlik: b.oturumKimligi, userId: 1, userName: "Yönetici Ayşe", rol: "admin", kanal: "yazili", kapsam: ["dogu"], sube: null });
   assert.equal(JSON.stringify(w.kayitlar).includes(b.belirtec), false);
   // İşletme adı ayarda yoksa genel ifade (koda gömülü ad yok)
   const genel = (await (await oturumIstegi(oturumIstek(), oturumDunyasi({}, 1, DENEME).deps)).json()) as OturumYaniti;

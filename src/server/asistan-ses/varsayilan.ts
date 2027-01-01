@@ -17,6 +17,8 @@ import { TOOLS, type ToolDef } from "@/server/mcp/tools";
 import { sameOrigin } from "@/server/same-origin";
 
 import { sesAraclari } from "./araclar";
+import { ekranSubesi } from "./ekran-subesi";
+import { sesTavaniDolduMu } from "./tavan-varsayilan";
 import { loadAsistanSesAyari } from "./ayar";
 import type { AsistanKanali } from "./belirtec";
 import { ekOkuyucular } from "./ek-okuyucular";
@@ -101,6 +103,8 @@ export const sesOturumDeps: OturumDeps = {
     const k = await kurulumKaydiOku();
     return k?.ajanKimligi === agentId && k.dilSecimi;
   },
+  ekranSubesi,
+  tavanDolduMu: sesTavaniDolduMu,
   now: () => Date.now(),
   sinir: createLimiter(OTURUM_SINIRI),
 };

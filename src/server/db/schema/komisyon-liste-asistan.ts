@@ -322,6 +322,13 @@ export const asistanOturumlari = pgTable(
     kanal: text("kanal", { enum: ["sesli", "yazili"] }).notNull(),
     /** Belirtecin şube kapsamı: "hepsi" ya da virgülle şube kimlikleri */
     kapsam: text("kapsam").notNull(),
+    /** Görüşmenin bağlı olduğu ekran şubesi ("hepsi": Tümü); sesle iş yalnız ekran hâlâ oradayken. Boş: iş yapılamayan eski görüşme */
+    sube: text("sube"),
+    /** Sesle istenen işlerin ölçümü: sayısı, konuşmanın bitişinden sonuca geçen sürelerin toplamı ve en uzunu (ms), hata sayısı */
+    islemSayisi: integer("islem_sayisi").notNull().default(0),
+    islemMs: integer("islem_ms").notNull().default(0),
+    islemEnUzunMs: integer("islem_en_uzun_ms").notNull().default(0),
+    islemHatasi: integer("islem_hatasi").notNull().default(0),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex("asistan_oturumlari_kimlik_uq").on(t.kimlik), index("asistan_oturumlari_kisi_idx").on(t.userId, t.createdAt)],
