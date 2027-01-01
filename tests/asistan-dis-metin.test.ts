@@ -15,6 +15,7 @@ import { restoreMessages } from "../src/lib/assistant/reply";
 import type { SormaSinifi } from "../src/lib/assistant/sorma-sinifi";
 import { handleAssistantPost, type AssistantDeps } from "../src/server/ai/assistant/handler";
 import type { AssistantParams } from "../src/server/ai/assistant/loop";
+import { MANAGER_PROMPT, SYSTEM_PROMPT } from "../src/server/ai/assistant/prompt";
 import { scriptedStream } from "../src/server/ai/assistant/scripted";
 import type { AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 import { cagriMesaji, metinMesaji } from "./helpers/asistan-senaryo-oynat";
@@ -115,6 +116,10 @@ test("modele dönen durum sınıfa göredir; hiçbiri işin yapıldığını sö
     String(cardResult({ id: "x", tool: "hatirlatici_ekle", title: "Kart", subject: "a", branch: "Marina", day: "", lines: [], effects: [], undo: "", undoable: true, warnings: [], note: null, expiresAt: "", sinif } as OpCard).durum);
   assert.match(durum("hemen"), /kendiliğinden uygulanıyor; sonucu burada bilinmiyor/);
   assert.match(durum("ikiKez"), /iki onay bekliyor.*hiçbir şey değişmedi/);
+  // İki rolün istemi de üç durumu anlatır: müdürün de söyleyince yapılan işi var
+  for (const [rol, istem] of [["yönetici", SYSTEM_PROMPT], ["müdür", MANAGER_PROMPT]] as const) {
+    for (const d of ["kendiliğinden uygulanıyor", "onay bekliyor", "iki onay bekliyor"]) assert.ok(istem.includes(`- "${d}"`), `${rol}: ${d}`);
+  }
   for (const s of ["birKez", undefined] as const) assert.match(durum(s), /^onay bekliyor; henüz hiçbir şey değişmedi$/);
   for (const s of ["hemen", "birKez", "ikiKez", undefined] as const) assert.doesNotMatch(durum(s), /yapıldı|tamamlandı/);
 });

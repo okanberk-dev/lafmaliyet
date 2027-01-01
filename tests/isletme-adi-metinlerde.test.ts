@@ -64,8 +64,8 @@ test("asistanın istemi: kafede ve işletme genelinde bayt bayt aynı, mağaza m
   const eski: Record<string, string> = {
     "admin.tr": "0783a986029b7dbf523b8ee8c577b088a43d35d790b5c452feea373d89b52f3f",
     "admin.en": "9b1e4c9f04845ddb38beac5446eb5fecc23c4db6da9f3927f0be6beb46701662",
-    "manager.tr": "904fd8fdf5fec41ddaee532cf03f5029030ac90b7341ae556dab8588eddcac1a",
-    "manager.en": "4c096458ade4b5e41e14a67bc600079054f0d1f6e01c5b3b10c52c26ea392b52",
+    "manager.tr": "23e43895e7c9bb43474fc803ab0036fa1cfa6d951d5ec22d976af22f33636e1b",
+    "manager.en": "f1804c8aa299a209ffd4c4e1d253aca3742971fe07e809f66cb9067ec4bc8937",
   };
   for (const rol of ["admin", "manager"] as const)
     for (const dil of ["tr", "en"] as Dil[]) {
