@@ -131,7 +131,7 @@ describe("site satışlarını yenileme kartı: veritabanında", { skip: !URL_ &
   });
 
   test("düğmenin sınırları: ileri ay, siparişlerden önceki ay, üçten çok ay ve kurulmamış bağlantıda kart açılmaz", async () => {
-    assert.match((await acilmaz(arac, { aylar: ["2027-01"] })).message, /ileri/i);
+    assert.match((await acilmaz(arac, { aylar: ["2027-01"] })).message, /İleri bir ay/);
     assert.match((await acilmaz(arac, { aylar: ["2025-12"] })).message, /Ocak 2026/);
     await acilmaz(arac, { aylar: [] });
     await acilmaz(arac, { aylar: [AR, KA, EK, "2026-09"] });

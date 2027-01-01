@@ -23,15 +23,16 @@ const kavanoz = new Map<string, string>();
 const yazilan: { ad: string; deger: string; secenek: Record<string, unknown> }[] = [];
 {
   const require = createRequire(import.meta.url);
-  const jar = {
+  // Her okumada yeni kap: oturum okuması kaba göre hatırlanır (istek-kullanicisi.ts), kişi değişince eskisi kalmamalı
+  const jar = () => ({
     get: (ad: string) => (kavanoz.has(ad) ? { name: ad, value: kavanoz.get(ad)! } : undefined),
     set: (ad: string, deger: string, secenek: Record<string, unknown>) => {
       yazilan.push({ ad, deger, secenek });
       kavanoz.set(ad, deger);
     },
-  };
+  });
   const p = require.resolve("next/headers");
-  require.cache[p] = { id: p, filename: p, loaded: true, exports: { cookies: async () => jar, headers: async () => new Headers() } } as unknown as NodeJS.Module;
+  require.cache[p] = { id: p, filename: p, loaded: true, exports: { cookies: async () => jar(), headers: async () => new Headers() } } as unknown as NodeJS.Module;
 }
 const secili = () => kavanoz.get(BRANCH_COOKIE) ?? null;
 const sec = (sube: string) => void kavanoz.set(BRANCH_COOKIE, sube);
