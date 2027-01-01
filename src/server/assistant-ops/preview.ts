@@ -13,7 +13,7 @@ import { personelKalemi } from "@/lib/calc/gider-artisi";
 import { COMMISSION_CATEGORY, groupVatRate, PACKAGING_CATEGORY, PACKAGING_COUNT_GROUP } from "@/lib/constants";
 import { businessDate } from "@/lib/cash-report";
 import { INVOICE_SHARED, invoiceBranchOptions } from "@/lib/invoice-branch";
-import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, anaParaSubesi, toplamaSubeleri, type BranchRow, type BranchScope } from "@/lib/branches";
 import { isAsilposDay } from "@/lib/asilpos/switch";
 import { bicim } from "@/lib/dil/bicim";
 import { birimAdi } from "@/lib/dil/birim";
@@ -573,6 +573,7 @@ const reminderPaid: OpPreview<"hatirlatici_odendi", z.output<typeof reminderPaid
       args: { reminderId: r.id, title: r.title },
       before: { dueDate: r.dueDate, active: r.active, amount: r.amount },
       branch: null,
+      kayitSubesi: r.branchId,
     };
   },
   async stale(args, before, dil = "tr") {
@@ -735,6 +736,8 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
         ledgerBase: s.invoices.ledgerBase,
         allocated: s.invoices.allocated,
         outstanding: s.invoices.outstanding,
+        branchId: s.invoices.branchId,
+        companyWide: s.invoices.companyWide,
       })
       // para-kapsamı: faturanın şubesi yabancı para birimli şube olamaz (P3, src/lib/invoice-branch.ts); ödenmemiş faturalar Türk lirasıdır
       .from(s.invoices)
@@ -795,6 +798,7 @@ const invoicePaid: OpPreview<"fatura_odendi", z.output<typeof invoiceArgs>, z.ou
       args: { invoiceId: inv.id, status, date, via: status === "paid" ? (input.odemeSekli ?? null) : null, separately: Boolean(input.ayricaOdendi) },
       before: { unpaid: inv.unpaid, paidAt: inv.paidAt, paidVia: inv.paidVia, paymentRequestedAt: inv.paymentRequestedAt, payable: inv.payable, open: kalan, credit },
       branch: null,
+      kayitSubesi: faturaninSubesi(inv),
       // Hesaptaki parayı harcar: aynı plandaki ikinci adımın kartı bu parayı yeniden sayardı (planda çakışma)
       ...(credit ? { keys: [`cari:${credit.cardId}`] } : {}),
       ...(status === "paid" ? { touches: await faturaninHesabi(inv) } : {}),
@@ -2898,6 +2902,8 @@ const faturaSatirlari = () =>
     .from(s.invoices)
     .$dynamic();
 type FaturaSatiri = Awaited<ReturnType<typeof faturaSatirlari>>[number];
+/** Faturanın şubesi; işletme geneli ya da seçilmemişse null */
+const faturaninSubesi = (r: Pick<FaturaSatiri, "branchId" | "companyWide">): BranchScope | null => (r.companyWide ? null : r.branchId);
 
 /** Kartın "Fatura" satırı: numarası (yoksa adı) ve günü */
 function faturaAdi(r: { invoiceNo: string | null; date: string }, dil: Dil): string {
@@ -2971,7 +2977,7 @@ async function vadeKosulu(r: FaturaSatiri, simdiki: string, yeni: KartDegerleri)
   const { adlar, karisan, belirsiz } = adKosulu(firmaCekirdegi(r.supplier), rows.map((x) => firmaCekirdegi(x.supplier)));
   const no = r.invoiceNo && !KISA_NUMARA.test(r.invoiceNo.trim()) ? r.invoiceNo : null;
   return {
-    kayitSubesi: r.companyWide ? null : r.branchId,
+    kayitSubesi: faturaninSubesi(r),
     adlar: belirsiz && no ? [...adlar, no] : adlar,
     karisan,
     belirsiz: belirsiz && !no,
@@ -3125,6 +3131,7 @@ const invoiceCategory: OpPreview<"fatura_kategorisi", z.output<typeof invoiceCat
       args: { invoiceId: r.id, supplier: cleanName(r.supplier), category: hedef.key },
       before: { ...kategoriHali(r), ...(fiyat ? { fiyat } : {}) },
       branch: null,
+      kayitSubesi: faturaninSubesi(r),
     };
   },
   async stale(args, before, dil = "tr") {
@@ -3179,6 +3186,9 @@ const invoiceBranch: OpPreview<"faturanin_geldigi_sube", z.output<typeof subeArg
       args: { invoiceId: r.id, supplier: cleanName(r.supplier), value: hedef.value, sube: hedef.value === INVOICE_SHARED ? null : hedef.label },
       before: once,
       branch: ALL_BRANCHES,
+      // Kaydın eski ve yeni şubesi
+      kayitSubesi: faturaninSubesi(r),
+      oburSube: hedef.value === INVOICE_SHARED ? null : hedef.value,
     };
   },
   async stale(args, before, dil = "tr") {
@@ -3221,6 +3231,7 @@ const invoiceCheck: OpPreview<"fatura_kontrol_edildi", z.output<typeof invoiceCh
       args: { invoiceId: r.id, supplier: cleanName(r.supplier) },
       before: kategoriHali(r),
       branch: null,
+      kayitSubesi: faturaninSubesi(r),
     };
   },
   stale: (args, before, dil = "tr") => kategoriBayat(args.invoiceId, before, dil),
@@ -4472,6 +4483,7 @@ const holdRead: OpPreview<"fatura_okut", z.output<typeof okutArgs>, OneriHali> =
     const { oneri, etiket: et } = urunKartMetin(dil);
     const r = await gecerliOneri(input, dil);
     const ad = cleanName(r.ingredient.name);
+    const [fatura] = await faturaSatirlari().where(eq(s.invoices.id, r.invoiceId)).limit(1);
     return {
       card: {
         title: oneri.okutBaslik(ad),
@@ -4490,6 +4502,7 @@ const holdRead: OpPreview<"fatura_okut", z.output<typeof okutArgs>, OneriHali> =
       args: { holdId: r.id, ingredientId: r.ingredientId, yeniden: input.yeniden ?? false, invoiceId: r.invoiceId, productKey: r.productKey },
       before: oneriHaliOf(r),
       branch: null,
+      kayitSubesi: fatura ? faturaninSubesi(fatura) : undefined,
     };
   },
   stale: (args, before, dil = "tr") => oneriBayat(args.holdId, before, dil),

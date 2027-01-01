@@ -130,7 +130,7 @@ export async function planOp(
   const rc = await roleContext(me, ctx.scope);
   const previewed = await previewOf(name).preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
   ownBranch(me, previewed.branch);
-  sesKartDenetimi(previewed.card, [previewed.branch, previewed.kayitSubesi], ctx, dil);
+  sesKartDenetimi(name, previewed, ctx, dil);
   const shown = forRole(rc.role, previewed.card);
   const takvim = todayTR(now);
   const { kayitSubesi, adlar = [shown.subject], karisan, sozluk, belirsiz, secenek, degerler, yon, alanlar, birim, durum, kapaliAy } = previewed;
@@ -236,7 +236,7 @@ export async function planSteps(me: PlanUser, raw: unknown, ctx: { scope: Branch
     try {
       const b = await previewOf(st.name).preview(st.input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
       ownBranch(me, b.branch);
-      sesKartDenetimi(b.card, [b.branch, b.kayitSubesi], ctx, dil);
+      sesKartDenetimi(st.name, b, ctx, dil);
       built.push({ ...b, card: forRole(rc.role, b.card) });
       doubleConfirm(st.name, built[i].card, dil);
     } catch (e) {

@@ -339,6 +339,8 @@ const checklistEdit: OpPreview<"kontrol_listesi_duzenle", z.output<typeof listeA
       args: { id: t.id, ...yeni },
       before: zListeKaydi.parse(t),
       branch: listeSubesi(yeni.branchId),
+      // Listenin eski şubesi
+      kayitSubesi: listeSubesi(eski.branchId),
     };
   },
   stale: async (args, before, dil = "tr") => (ayni(await listeOku(args.id), before) ? null : gunlukKartMetin(dil).liste.degisti),
