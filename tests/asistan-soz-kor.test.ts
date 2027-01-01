@@ -4,6 +4,7 @@
 // Çalıştırma: npx tsx --test tests/asistan-soz-kor.test.ts
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { turuTutuyor } from "@/lib/assistant/ambiguity";
@@ -155,4 +156,25 @@ test("ertelemede kaydın günü hedef olarak söylenirse sorulur (\"20 ekime bir
   const kart: Kart = { is: "hatirlatici_ertele", girdi: { hatirlatici: "Kira", sure: "hafta" }, varlik: { sube: "Tuzla", tarih: "2026-10-20", tutar: 45_000 } };
   sorulur(kart, "kirayı 20 ekime bir hafta ertele", "20 ekime kirayı bir hafta ertele");
   yapilir(kart, "20 ekim kirasını bir hafta ertele", "20 ekimdeki kirayı bir hafta ertele");
+});
+
+test("Tükendi ve satışa açma: bitmiş zamanlı İngilizce söz ve hitap sormadan yapılır; soru, olumsuzluk ve kararsızlık sorulur", () => {
+  const tukendi: Kart = { is: "urun_tukendi_yap", girdi: { urun: "Latte" } };
+  const ac: Kart = { is: "urun_satisa_ac", girdi: { urun: "Latte" } };
+  yapilir(tukendi, "the latte has run out", "latte has run out", "the latte is finished", "latte is finished", "the latte is sold out");
+  yapilir(tukendi, "abi latte bitti", "latte bitti abi", "hocam latte kalmadı", "latteyi kapat hocam", "ya latte bitti", "ya abi latte bitti", "abi ya latteyi kapat abi", "abi, latteyi kapatır mısın");
+  yapilir(ac, "abi latte geldi", "latteyi satışa aç hocam", "ya hocam latteyi geri aç");
+  sorulur(tukendi, "has the latte run out", "the latte hasn't run out", "the latte has almost run out", "the latte has not run out", "if the latte has run out", "the latte has run out of milk", "is the latte finished", "the latte is almost finished", "the latte isn't finished");
+  sorulur(tukendi, "latte bitti ya", "latte kalmadı yani", "latte bitti yani abi", "latte bitti ya abi", "abi latte bitti mi", "latte bitmedi abi", "abi latteyi kapatma", "latteyi kapatma hocam", "abi latte bitti dedi", "hocam latte bitti diyor", "latteyi kapat abi boşver", "abi", "latte abi");
+  sorulur(ac, "latte geldi ya", "latte gelmedi abi", "abi latteyi açma", "latte geldi mi hocam", "hocam dedi latteyi aç");
+  // Hitap yalnız bu iki işte: ötekilerin listesi aynı
+  sorulur(kira("2026-10-16"), "abi cuma günü kirayı hatırlat", "cuma günü kirayı hatırlat hocam");
+});
+
+test("hitap sorulması gereken sözü sormadan yaptırmaz: kör ve yönlü kümenin Tükendi ve satışa açma sözleri hitapla", () => {
+  const kume = JSON.parse(readFileSync("tests/fixtures/asistan-sozleri/kor.json", "utf8")) as Record<"kor" | "yonlu", KorCumle[]>;
+  const sozler = [...kume.kor, ...kume.yonlu].filter((c) => c.beklenen === "sor" && (c.is === "urun_tukendi_yap" || c.is === "urun_satisa_ac"));
+  assert.ok(sozler.length >= 60, String(sozler.length));
+  const hitapli = sozler.flatMap((c) => [`abi ${c.soz}`, `ya hocam ${c.soz}`, `abi ya ${c.soz}`, `${c.soz} abi`, `hocam ${c.soz} hocam`].map((soz) => ({ ...c, soz })));
+  assert.deepEqual(hitapli.filter((c) => HER.some((x) => korKarari(c, x).sinif === "hemen")).map((c) => `${c.soz} (${c.neden ?? c.kume})`), []);
 });
