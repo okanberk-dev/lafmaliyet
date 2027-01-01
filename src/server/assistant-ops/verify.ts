@@ -1033,7 +1033,7 @@ const kisiselMoved: OpVerifier<{ id: number; userId: number; hedef: Pick<Hatirla
 const branchView: OpVerifier<{ scope: string }, unknown> = async (args, _before, ctx) => {
   const dil = ctx.dil ?? "tr";
   const [{ scope }, branches] = [await branchScope(), await listBranches()];
-  return yazi(dil).diff(gorunumKartMetin(dil).gorunum.etiket, gorunumAdi(scope, branches, dil), gorunumAdi(args.scope, branches, dil), scope === args.scope);
+  return { diffs: yazi(dil).diff(gorunumKartMetin(dil).gorunum.etiket, gorunumAdi(scope, branches, dil), gorunumAdi(args.scope, branches, dil), scope === args.scope), undo: { now: scope } };
 };
 
 /** Okunan ayların kaydı yeni mi. Okunamayan ay fark değildir, sonuç iletisi söyler; hangisi okundu bilinmiyorsa (plan adımı) en az biri yeni olmalı */

@@ -25,7 +25,7 @@ import { verifiedMessage, type OpCard, type OpVerify } from "../src/lib/assistan
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import { isQuestion, QUESTION_OPTIONS_MAX, questionLine, type Question } from "../src/lib/assistant/question";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
-import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
@@ -34,6 +34,7 @@ import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
+import { siteSatisYaniti } from "./helpers/site-satis-yaniti";
 
 const SERVER_URL = process.env.ASISTAN_TEST_DATABASE_URL;
 const DB_NAME = `lm_asistan_soru_${process.pid}`;
@@ -55,6 +56,8 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
   let readsOff: false | "fail" | "hang" = false;
 
   const site = new Map<string, SiteMenuItem>();
+  /** İsteğin çerezleri: yalnız panelin şube görünümü kartı okur ve yazar */
+  const cerezler = new Map<string, string>();
   let posts = 0;
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   async function fakeSite(input: string | URL | Request, init?: RequestInit): Promise<Response> {
@@ -62,6 +65,7 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     // Kasa raporunun e-postası: ileti gitmez, sağlayıcı kabul etti sayılır
     if (url.hostname === "api.resend.com") return json(200, { id: "ileti" });
     if (url.origin !== SITE) return realFetch(input, init);
+    if (url.pathname === "/api/panel/sales") return json(200, siteSatisYaniti(url.searchParams.get("month")!, 50_000));
     if ((init?.method ?? "GET") === "GET") return json(200, { version: 1, now: new Date().toISOString(), items: [...site.values()] });
     posts++;
     const req = JSON.parse(String(init?.body)) as { id: string; isActive?: boolean };
@@ -94,6 +98,11 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     };
     stub("server-only", {});
     stub("next/cache", { ...require("next/cache"), refresh: () => {}, revalidatePath: () => {}, revalidateTag: () => {}, cacheTag: () => {}, cacheLife: () => {} });
+    const kap = () => ({
+      get: (ad: string) => (cerezler.has(ad) ? { name: ad, value: cerezler.get(ad)! } : undefined),
+      set: (ad: string, deger: string) => void cerezler.set(ad, deger),
+    });
+    stub("next/headers", { cookies: async () => kap(), headers: async () => new Headers() });
     const session = async () => ({ ...me, branchId: null });
     stub(require.resolve("../src/server/auth/dal"), { requireAdmin: session, requireUser: session, getCurrentUser: session, ...dalCapabilities(session) });
     // Faturayı okuyan model: okumayı gerçek tabloya yazar, istek gitmez
@@ -1128,6 +1137,19 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       tamper: kisiselYaz("Kireç temizliği", { dueDate: "2026-12-25" }),
       diff: /^Zaman/,
       undo: true,
+    },
+    sube_gorunumu: {
+      before: async () => void cerezler.set(BRANCH_COOKIE, "tuzla"),
+      input: () => ({ sube: "Marina" }),
+      tamper: async () => void cerezler.set(BRANCH_COOKIE, ALL_BRANCHES),
+      diff: /^Şube görünümü: okunan Bütün şubeler, beklenen Marina$/,
+      undo: true,
+    },
+    site_satislarini_yenile: {
+      input: (i) => ({ aylar: [["2026-12", "2026-11", "2026-10"][i]] }),
+      tamper: () => db.delete(s.integrationState).where(eq(s.integrationState.key, "site_sales:2026-11")),
+      diff: /^Kasım 2026 · son okuma/i,
+      undo: false,
     },
   };
 

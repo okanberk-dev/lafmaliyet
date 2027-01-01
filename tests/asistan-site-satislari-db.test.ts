@@ -11,30 +11,15 @@ import { like } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { CLOSED_PERIODS_KEY } from "../src/lib/closed-period";
-import { monthRange, SITE_SALES_VERSION } from "../src/lib/site-sales/schema";
 import * as s from "../src/server/db/schema";
 import { kartTezgahi } from "./helpers/kart-db";
+import { siteSatisYaniti } from "./helpers/site-satis-yaniti";
 
 const URL_ = process.env.ASISTAN_TEST_DATABASE_URL;
 const NOW = "2026-12-18T12:00:00+03:00";
 
 /** Sitenin sahte satış ucu: ay başına ciro ya da hata kodu */
 const site = { netMinor: 120_000, dusen: {} as Record<string, number>, sorulan: [] as string[] };
-function yanit(ay: string) {
-  const sifir = { grossMinor: 0, discountMinor: 0, deliveryMinor: 0, refundedMinor: 0, netMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 };
-  return {
-    version: SITE_SALES_VERSION,
-    now: new Date().toISOString(),
-    ...monthRange(ay),
-    closed: false,
-    cafe: { orders: 4, ...sifir, grossMinor: site.netMinor, netMinor: site.netMinor, lines: [] },
-    shop: { orders: 0, ...sifir },
-    karaoke: { bookings: 0, collectedMinor: 0, refundedMinor: 0, netMinor: 0, refundPendingMinor: 0, kdvMinor: 0, unknownKdvNetMinor: 0 },
-    manual: { orders: 0, grossMinor: 0, netMinor: 0 },
-    counter: { orders: 0, grossMinor: 0, netMinor: 0 },
-  };
-}
-
 describe("site satışlarını yenileme kartı: veritabanında", { skip: !URL_ && "ASISTAN_TEST_DATABASE_URL yok" }, () => {
   const kayitlar = async () => (await x.t.db.select({ key: s.integrationState.key, value: s.integrationState.value }).from(s.integrationState).where(like(s.integrationState.key, "site\\_sales:%")).orderBy(s.integrationState.key)).map((r) => ({ key: r.key, ...(r.value as { pulledAt: string; cafe: { netMinor: number } }) }));
   const ozet = async () => (await kayitlar()).map((r) => [r.key.slice(-7), r.cafe.netMinor, r.pulledAt]);
@@ -52,7 +37,7 @@ describe("site satışlarını yenileme kartı: veritabanında", { skip: !URL_ &
       assert.equal(`${url.origin}${url.pathname}`, "http://site.test/api/panel/sales");
       const ay = url.searchParams.get("month")!;
       site.sorulan.push(ay);
-      return site.dusen[ay] ? Response.json({ error: "x" }, { status: site.dusen[ay] }) : Response.json(yanit(ay));
+      return site.dusen[ay] ? Response.json({ error: "x" }, { status: site.dusen[ay] }) : Response.json(siteSatisYaniti(ay, site.netMinor));
     }) as typeof fetch;
   });
 

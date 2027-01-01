@@ -1855,20 +1855,23 @@ const kisiselPostpone: OpApplier<HedefArgs, Hatirlaticim> = {
 
 // ---------------------------------------------------------------- Panelin şube görünümü, site satışları
 
+/** `now`: yalnız doğrulama tutmadığında, yazımdan sonra okunan görünüm (verify.ts) */
+const gorunumUndo = z.object({ now: z.string().optional() });
+
 /** Şube seçicisinin eylemi: çerezi yazar, ekran kendiliğinden yenilenir. Geri al yalnız görünüm hâlâ kartınkiyse önceki görünüme döner */
 const branchView: OpApplier<{ scope: BranchScope }, { scope: BranchScope }> = {
-  async apply(args, before, ctx) {
+  async apply(args, _before, ctx) {
     const dil = ctx.dil ?? "tr";
     const r = await chooseBranchScope({ scope: args.scope });
     if (notOk(r)) return r;
     const ad = gorunumAdi(args.scope, await listBranches(), dil);
     const t = gorunumKartMetin(dil).gorunum;
-    return r.data.scope === args.scope ? { ok: true, message: t.yapildi(ad), undo: { scope: before.scope } } : fail(t.subeKapali(ad));
+    return r.data.scope === args.scope ? { ok: true, message: t.yapildi(ad), undo: {} } : fail(t.subeKapali(ad));
   },
-  async undo(args, before, _data, ctx) {
+  async undo(args, before, data, ctx) {
     const dil = ctx.dil ?? "tr";
     const t = gorunumKartMetin(dil).gorunum;
-    if ((await branchScope()).scope !== args.scope) return fail(t.geriDegisti);
+    if ((await branchScope()).scope !== (gorunumUndo.parse(data ?? {}).now ?? args.scope)) return fail(t.geriDegisti);
     const kapali = await gorunumKapali(before.scope, dil);
     if (kapali) return fail(kapali);
     const r = await chooseBranchScope({ scope: before.scope });
