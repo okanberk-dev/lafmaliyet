@@ -1300,6 +1300,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     ["türü diğer, adı personelin", { title: "Selin'in payı", kind: "diger" }],
     ["bağlı gider personel bölümünde", { title: "Dış hizmet", kind: "odeme" }],
     ["bağlı gider personel grubunda, türü fatura", { title: "Danışman", kind: "fatura" }],
+    ["türü fatura, adı açıkça avans", { title: "Derya avansı", kind: "fatura" }],
   ];
   const KISIYE_BAGLI_DEGIL: typeof KISIYE_BAGLI = [
     ["muhtasar (türü vergi)", { title: "Muhtasar ve SGK", kind: "vergi" }],
@@ -1308,6 +1309,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     ["ödeme", { title: "Güvenlik", kind: "odeme" }],
     // Hizmetin ücreti; "Muhasebe" adlı hesap da kişi adı değildir
     ["hizmetin ücreti", { title: "Ortak muhasebe ücreti", kind: "odeme" }],
+    ["hizmetin ücreti (türü fatura)", { title: "Muhasebe ücreti", kind: "fatura" }],
   ];
   async function kisiyeBagliKur() {
     await db.delete(s.staff);
@@ -1390,6 +1392,11 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       await hatirlatici({ amount: 28_437, title, kind: "odeme" });
       assert.equal((await oku()).kalemler[0].tutar, null, title);
     }
+    // Türü fatura: adı açıkça kişi ödemesiyse gizlenir; personelin adaşı, tedarikçi ve hizmet faturası değil
+    const { kisiyeBagliHatirlaticilar } = await import("../src/server/data/kisiye-bagli-hatirlatici");
+    const fatura = async (title: string) => (await kisiyeBagliHatirlaticilar([{ title, kind: "fatura" as const, branchId: null }])).length > 0;
+    for (const title of ["Zeynep maaşı", "Ekim ücretleri", "Ali telefon avansı", "Ekim bordrosu", "Derya haftalığı", "October wages"]) assert.equal(await fatura(title), true, title);
+    for (const title of ["Selin Tekstil", "Avansas", "Elektrik ücreti", "Personel yemeği", "Yazılım ücreti", "Aylık bakım"]) assert.equal(await fatura(title), false, title);
   });
 
   test("kişiye bağlı olmayan hatırlatıcının (muhtasar, kira, başka şubenin personel kaleminin adaşı) tutarı modele yine gider", async () => {

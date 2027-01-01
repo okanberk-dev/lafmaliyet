@@ -1,5 +1,7 @@
 import "server-only";
 
+import { inArray } from "drizzle-orm";
+
 import { kisiKategorisi, personelKalemi } from "@/lib/calc/gider-artisi";
 import { ayniOdeme } from "@/lib/cash-plan";
 import { aramaKatla } from "@/lib/islem-gecmisi";
@@ -9,15 +11,17 @@ import { getDb, schema as s } from "@/server/db";
 import { kisiAdlariOku } from "./icgoruler";
 
 /** Türü bunlardan biri seçilmiş hatırlatıcı ücret değildir: adına bakılmaz (dükkân sahibi bir çalışanın adaşı olabilir) */
-const UCRET_DISI_TURLER: readonly ReminderKind[] = ["kira", "vergi", "fatura"];
+const UCRET_DISI_TURLER: readonly ReminderKind[] = ["kira", "vergi"];
 /** Hizmetin sözcükleri (katlanmış): "Muhasebe ücreti" bir hizmetin bedelidir; "Muhasebeci ücreti" kişinindir */
-const HIZMET = /^(muhasebe|musavirlik|yazilim|lisans|abonelik|danismanlik|internet|sigorta|reklam|ilaclama|kargo|banka)(?!c[iu])/;
+const HIZMET = /^(muhasebe|musavirlik|yazilim|lisans|abonelik|danismanlik|internet|telefon|elektrik|dogalgaz|sigorta|reklam|ilaclama|kargo|banka)(?!c[iu])/;
+/** Türü yanlışlıkla fatura seçilmiş kişi ödemesi: adında açıkça yazar (katlanmış; "Avansas" bir tedarikçidir) */
+const KISI_ODEMESI = /^(maas|ucret|avans(?!as)|bordro|yevmiye|yovmiye|gundeli[kg]|haftaligi|ayligi|harcli[kg]|ikramiye|mesai|kidem|salar|wage|payroll)/;
 const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
  * Tutarı bir kişinin ücreti olabilecek hatırlatıcılar: modele tutarı gitmez (docs/ASISTAN-ISLEMLER.md § 2.4). Türü maaş;
- * bağlanabileceği bir sabit gider personelin (ayniOdeme, personelKalemi; ayına bakılmaz); ya da türü ödeme veya diğer olup adı
- * ücreti ya da bir kişiyi anıyor (kisiKategorisi; kuşkulu ad gizlenir). Muhtasar ve öteki vergiler kişinin değildir. Adında
+ * bağlanabileceği bir sabit gider personelin (ayniOdeme, personelKalemi; ayına bakılmaz); türü ödeme veya diğer olup adı ücreti
+ * ya da bir kişiyi anıyor (kisiKategorisi; kuşkulu ad gizlenir); ya da türü fatura olup adında açıkça kişi ödemesi yazıyor. Muhtasar ve öteki vergiler kişinin değildir. Adında
  * hizmet geçiyorsa "ücret" sözcüğü yetmez; "Muhasebe" adlı hesap da kişi adı sayılmaz. Yalnız okur
  */
 export async function kisiyeBagliHatirlaticilar<T extends { title: string; kind: ReminderKind; branchId: string | null }>(kayitlar: readonly T[]): Promise<T[]> {
@@ -33,8 +37,16 @@ export async function kisiyeBagliHatirlaticilar<T extends { title: string; kind:
   return kayitlar.filter((h) => {
     if (h.kind === "maas" || personelinki.some((g) => ayniOdeme({ ad: h.title, branchId: h.branchId }, { ad: g.name, branchId: g.branchId }))) return true;
     if (UCRET_DISI_TURLER.includes(h.kind) || reminderCategory(h.kind, h.title) === "vergi") return false;
-    const ad = sozcukleri(h.title);
-    const name = (ad.some((x) => HIZMET.test(x)) ? ad.filter((x) => !x.startsWith("ucret")) : ad).join(" ");
-    return kisiKategorisi({ name, section: "genel", panelGroup: "diger" }, kisiler);
+    const hepsi = sozcukleri(h.title);
+    const ad = hepsi.some((x) => HIZMET.test(x)) ? hepsi.filter((x) => !x.startsWith("ucret")) : hepsi;
+    if (h.kind === "fatura") return ad.some((x) => KISI_ODEMESI.test(x));
+    return kisiKategorisi({ name: ad.join(" "), section: "genel", panelGroup: "diger" }, kisiler);
   });
+}
+
+/** Verilen kimliklerden kişiye bağlı olanların kayıtları (Bugün özeti ve bekleyen işler: kalemde şube yok) */
+export async function kisiyeBagliKayitlar(kimlikler: readonly number[]) {
+  if (!kimlikler.length) return [];
+  const r = s.reminders;
+  return kisiyeBagliHatirlaticilar(await getDb().select({ id: r.id, title: r.title, kind: r.kind, branchId: r.branchId, amount: r.amount, note: r.note }).from(r).where(inArray(r.id, [...new Set(kimlikler)])));
 }

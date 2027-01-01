@@ -837,12 +837,16 @@ Vardiyada boşaltma silme sayılmaz, hücre değişikliğidir. Ama kullanıcı a
 | `kasadan_alim_listeden_cikar` (**var**) | cash-out-invoices.ts:dismissCashOutInvoices | {ids:[1]}, yalnız faturası beklenen satır | Satır; fatura bekliyor → çıkarıldı; "hiçbir hesapta görünmez" | Kartın Geri al'ı (1 saat): aynı eylem, undo:true; satır bu arada faturasına bağlandıysa, düzeltildiyse, silindiyse ya da Aylık harcamalar'a yazıldıysa geri alınmaz; faturası gelmişse ileti alımın listeye dönmediğini söyler | Yok |
 
 **Kişiye bağlı hatırlatıcı** (`kisiyeBagliHatirlaticilar`, `src/server/data/kisiye-bagli-hatirlatici.ts`): türü maaş, bağlanabileceği
-bir sabit gider personelin (`ayniOdeme`, `personelKalemi`), ya da türü ödeme veya diğer olup adı ücreti ya da bir personeli anıyor
-(`kisiKategorisi`). Adında hizmet geçiyorsa "ücret" sözcüğü yetmez ("Muhasebe ücreti"; "Muhasebeci ücreti" kişinindir). Ödendi, düzenle, ertele, kapat ve sabit giderden hatırlatıcı kartları tutarı kişiye gösterir; modele giden
+bir sabit gider personelin (`ayniOdeme`, `personelKalemi`), türü ödeme veya diğer olup adı ücreti ya da bir personeli anıyor
+(`kisiKategorisi`), ya da türü fatura olup adında açıkça kişi ödemesi yazıyor (maaş, ücret, avans, bordro, haftalık…). Adında hizmet geçiyorsa "ücret" sözcüğü yetmez ("Muhasebe ücreti"; "Muhasebeci ücreti" kişinindir). Ödendi, düzenle, ertele, kapat ve sabit giderden hatırlatıcı kartları tutarı kişiye gösterir; modele giden
 özette tutar satırı ve para etkisi "(tutar yalnız kartta)" olur. Düzenlemede eski ya da yeni hâlinden birinin kişiye bağlı olması
-yeter. Muhtasar ve öteki vergiler, türü kira ya da fatura olan ve bağlı gideri personelin olmayan hatırlatıcı kişiye bağlı
-değildir. `hatirlatici_ekle`'nin tutarını kullanıcı sohbette yazmıştır, saklanmaz. Aynı kural `odemeler` okumasında da geçer (panel
-asistanı ve Claude bağlantısı): satırda `tutar: null` ve `tutarPanelde: true` yazar, tutar dönem toplamlarına girmez.
+yeter. Muhtasar ve öteki vergiler, türü kira olan, türü fatura olup adında kişi ödemesi yazmayan ve bağlı gideri personelin
+olmayan hatırlatıcı kişiye bağlı değildir. `hatirlatici_ekle`'nin tutarını kullanıcı sohbette yazmıştır, saklanmaz. Aynı kural `odemeler` okumasında da geçer (panel
+asistanı ve Claude bağlantısı): satırda `tutar: null` ve `tutarPanelde: true` yazar, tutar dönem toplamlarına girmez. Panel
+asistanının `bekleyen_isler`'inde zilin ödeme satırı "Ayşe maaşı · tutarı panelde" olur ve hatırlatıcının notu düşer;
+`bugun_ozeti`'nde Ödemeler satırının toplamına girmez, satır bunu söyler ("Toplama 1 ödemenin tutarı girmedi (kişiye bağlı;
+panelde)"; `src/lib/kisiye-bagli-tutar.ts`). Zil ve Bugün ekranı değişmez. Bilinen sınır: nakit planının hafta toplamları bu
+tutarları içerir ([NAKIT-PLANI.md](NAKIT-PLANI.md) § Hatırlatıcı eşleşmesi); hatırlatıcının kişinin yazdığı adında geçen tutar da gider.
 
 ### 2.5 Tedarikçi (cari)
 
@@ -1245,12 +1249,13 @@ listesinde `stok_durumu` ve `stok_hareketleri`); personel kuralları araçta yin
 18. **Sabit giderin hatırlatıcıları.** Tutarını sabit giderden izleyen hatırlatıcılar kartta eski → yeni yazar ve planın başka adımında
     değiştirilemez; tutarı ileriki bir aydan değişecek olanı kart not olarak yazar. Kişinin elle yazdığı tutar değişmez, kart uyarır.
     Kart yalnız sahibi bu gider olan hatırlatıcıdan söz eder ve yalnız onu değiştirir: sahibi nakit planının kuralı seçer
-    (`src/lib/cash-plan.ts` › `hatirlaticininGideri`: önce o ay süren, sonra kendi şubesi, sonra ilk eklenen). Birden çok hatırlatıcı yazılırsa adın yanında şubesi durur.
+    (`src/lib/cash-plan.ts` › `hatirlaticiGiderleri`: bir gider tek hatırlatıcının; önce o ay süren, sonra kendi şubesi, sonra tutarı
+    aynı olan, sonra ilk eklenen; biten giderden yalnız yerine başlayana geçer). Birden çok hatırlatıcı yazılırsa adın yanında şubesi durur.
     Kart da eylem de aynı işlevi sorar (`src/server/data/fixed-follow.ts` › `hatirlaticiEtkileri`); tutarın tabana mı o ayın sürümüne mi
     yazılacağı da ortak (`src/server/data/data-months.ts` › `fixedAmountPlan`). Onay, gideri izleyen hatırlatıcıları tutarları ve günleriyle
     (`hatirlaticilar`) Geri al kaydına koyar. Geri al yalnız onlara ve onaydan sonra ertelenmiş tek seferlik ödemelerine bakar: tutar kartın
-    ya da arada "Ödendi"nin yazdığıysa (kuruşu kuruşuna) önceki giderin o dönemdeki tutarı yazılır, elle değişmişse dokunulmaz ve iletide
-    söylenir. Personel bölümü ya da
+    yazdığıysa, dönem ilerlediyse "Ödendi"nin o döneme taşıdığıysa (kuruşu kuruşuna; taşıyamadıysa önceki dönemin tutarı) önceki giderin o
+    dönemdeki tutarı yazılır. Elle değişmişse dokunulmaz ve iletide söylenir; biten giderin yerine başlayana geçmiş hatırlatıcıya da dokunulmaz. Personel bölümü ya da
     grubundaki kalemde iletiye tutar yazılmaz. Listesi olmayan eski kayıtta hiçbir hatırlatıcıya dokunulmaz.
 19. **Kasa raporunun e-postası.** Yalnız son gönderimi düşmüş raporda açılır. Kart alıcı sayısını yazar, adresleri plana da koymaz (özeti
     saklar); sağlayıcının hata metni adres taşıyabildiğinden iletiye girmez, nedeni Kasa'da raporun yanındadır.

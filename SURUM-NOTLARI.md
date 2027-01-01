@@ -9,9 +9,9 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Asistan artık nakit planının bakiyesini, Gelir-gider'in elle yazılan tutarlarını, yemek kartı ve platform hakedişlerini ve ay notunu onay kartıyla yazar; kapanmış aya tutar ve not yazmaz.
 - Sabit gider açmayı, tutarını bu aydan ya da ileri bir aydan itibaren değiştirmeyi, bitirmeyi, yatırım eklemeyi ve gitmeyen kasa raporu e-postasını yeniden göndermeyi de asistandan isteyebilirsiniz; siz Onayla'ya basmadan hiçbir şey değişmez.
 - Gelir-gider'de komisyon tedarikçileri Türkçe alfabeyle dizilir (Ç, İ ve Ş ile başlayanlar sona düşmez).
-- Bir şubenin sabit gider tutarı değişince başka şubenin aynı adlı hatırlatıcısı artık değişmez; nakit planı da her hatırlatıcıyı kendi şubesinin, o ay süren gideriyle eşleştirir. Biten ya da henüz başlamamış bir kira yüzünden aynı ödeme iki kez sayılmaz.
+- Bir şubenin sabit gider tutarı değişince başka şubenin aynı adlı hatırlatıcısı artık değişmez; nakit planı da her hatırlatıcıyı kendi şubesinin, o ay süren gideriyle eşleştirir. Biten ya da henüz başlamamış bir kira yüzünden aynı ödeme iki kez sayılmaz; biten kiranın hatırlatıcısı yalnız onun yerine başlayan kiraya geçer, yoksa panel kapatmanızı hatırlatır.
 - Ödemeler'de "Sabit giderlerden ekle" listesindeki "Listede var" artık şubeye de bakar: başka şubenin aynı adlı hatırlatıcısı sayılmaz.
-- Maaş gibi bir kişiye ödenen hatırlatıcının tutarını asistanın kartı ve ödeme listesi (Claude bağlantısındaki dahil) yapay zekâya göndermez; tutar ekranda görünür.
+- Maaş ya da avans gibi bir kişiye ödenen hatırlatıcının tutarını asistan yapay zekâya göndermez: kartta, ödeme listesinde (Claude bağlantısındaki dahil), günün özetinde ve bekleyen işlerde. Tutar ekranda ve zilde görünür.
 
 ## 0.211.0 (1 Ocak 2027)
 

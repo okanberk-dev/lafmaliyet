@@ -990,8 +990,11 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
     assert.equal(kart.warnings.filter((w) => /adı değişmez/.test(w)).length, 1, kart.warnings.join(" | "));
     // Ekranın iletisi de uyarmaz
     assert.doesNotMatch(await ekrandan(1, 45_000, { name: "Kira", section: "genel" }), /kontrol edin/);
-    // Elle yazılmış tutar kendi giderinde yine uyarılır; biten işletme geneli gider sahibi sayılmaz
+    // İşletme genelininki biter: hatırlatıcısı, kendi hatırlatıcısı olan Tuzla'nın giderine geçmez
     await db.update(s.fixedExpenses).set({ endMonth: "2026-10" }).where(eq(s.fixedExpenses.id, 2));
+    assert.doesNotMatch((await ac("giderler_islemi", { ...g, kayit: "kira" })).warnings.join(" "), /elle yazılmış/);
+    // Elle yazılmış tutar kendi giderinde yine uyarılır
+    await db.update(s.reminders).set({ amount: 55_000 }).where(eq(s.reminders.id, 1));
     assert.match((await ac("giderler_islemi", { ...g, kayit: "kira" })).warnings.join(" "), /elle yazılmış/);
   });
 
@@ -1032,6 +1035,69 @@ describe("asistanın nakit planı, ay kaydı, sabit gider ve kasa e-postası kar
     assert.doesNotMatch(await ekrandan(1, 550, { effectiveFrom: "2027-02" }), /hatırlatıcı/);
     await odendi(1);
     assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-01-25"]]);
+  });
+
+  test("sabit gider: biten giderin hatırlatıcısı, kendi hatırlatıcısı olan gidere geçmez (Ödendi, kart ve Giderler)", async () => {
+    for (const [biten, suren] of [[null, "tuzla"], ["marina", null]] as const) {
+      await temizle();
+      await gider({ branchId: biten, endMonth: "2026-12" });
+      await gider({ branchId: suren, amount: 1_600 });
+      await hatirlatici({ branchId: biten });
+      await hatirlatici({ branchId: suren, amount: 1_920 });
+      await odendi(1);
+      assert.deepEqual(await hatirlaticilar(), [[biten, 600, "2027-01-25"], [suren, 1_920, "2026-12-25"]]);
+      // Ocak'taki biten giderin hatırlatıcısı süren giderin değişikliğinden etkilenmez
+      const ileti = await ekrandan(2, 1_700, { effectiveFrom: "2026-12" });
+      assert.deepEqual(await hatirlaticilar(), [[biten, 600, "2027-01-25"], [suren, 2_040, "2026-12-25"]]);
+      assert.equal(ileti.match(/hatırlatıcısı/g)?.length, 1, ileti);
+      // Yerine başlayan gider de kendi hatırlatıcısıyla sürüyorsa aynı
+      await temizle();
+      await gider({ branchId: biten, endMonth: "2026-12" });
+      await gider({ branchId: suren, amount: 1_600, startMonth: "2027-01" });
+      await hatirlatici({ branchId: biten });
+      await hatirlatici({ branchId: suren, amount: 1_920, dueDate: "2027-01-05", anchorDate: "2027-01-05", note: null });
+      await odendi(1);
+      assert.deepEqual((await hatirlaticilar())[0], [biten, 600, "2027-01-25"]);
+    }
+  });
+
+  test("sabit gider: dönem ilerlediyse Geri al yalnız o ayın tutarını döndürür; elle yazılan eski tutar ve başka gidere geçen hatırlatıcı kalır", async () => {
+    await gider();
+    await surum("2027-01", 700)();
+    await hatirlatici();
+    let { kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 900, ay: "2027-02" });
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-01-25"]]);
+    await db.update(s.reminders).set({ amount: 600 });
+    let g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticilar(), [[null, 600, "2027-01-25"]]);
+
+    // Kartın değiştirdiği ayda da: Ocak'ın tutarı 1.080, kişi 840 yazmış
+    await temizle();
+    await gider();
+    await surum("2027-01", 700)();
+    await hatirlatici();
+    ({ kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 900, ay: "2027-02" }));
+    await odendi(1);
+    await odendi(1);
+    assert.deepEqual(await hatirlaticilar(), [[null, 1_080, "2027-02-25"]]);
+    await db.update(s.reminders).set({ amount: 840 });
+    g = await geriAl(kart);
+    assert.deepEqual(await hatirlaticilar(), [[null, 840, "2027-02-25"]]);
+
+    // Aralık'ta biten giderin yerine Ocak'ta başlayan: Ocak'ın hatırlatıcısı artık onun, Geri al dokunmaz
+    await temizle();
+    await gider({ branchId: null, endMonth: "2026-12" });
+    await gider({ amount: 650, startMonth: "2027-01" });
+    await hatirlatici();
+    ({ kart } = await yap("giderler_islemi", { is: "sabit_gider", kayit: "internet", tutar: 650, sube: "İşletme geneli" }));
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2026-12-25"]]);
+    await odendi(1);
+    g = await geriAl(kart);
+    assert.equal(g.status, "undone", g.message);
+    assert.deepEqual(await hatirlaticilar(), [[null, 780, "2027-01-25"]]);
+    assert.doesNotMatch(g.message, /hatırlatıcı/);
   });
 
   test("sabit gider: arada Ödendi denmiş hatırlatıcı, tutarı boşalmış ya da dönemi ileride değişmiş olsa da Geri al'da o ayın eski tutarını alır", async () => {
