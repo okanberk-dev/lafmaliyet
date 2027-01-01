@@ -30,13 +30,16 @@ const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}
 export async function kisiyeBagliHatirlaticilar<T extends { title: string; kind: ReminderKind; branchId: string | null }>(kayitlar: readonly T[]): Promise<T[]> {
   if (kayitlar.every((h) => h.kind === "maas")) return [...kayitlar];
   const f = s.fixedExpenses;
-  const [giderler, adlar] = await Promise.all([
+  const [giderler, adlar, vardiyadakiler] = await Promise.all([
     // para-kapsamı: küçük tablo, adla eşleşir; tutar okunmaz
     getDb().select({ name: f.name, branchId: f.branchId, section: f.section, panelGroup: f.panelGroup }).from(f),
     kisiAdlariOku(getDb()),
+    // Maaşlar'da ve hesaplarda olmayan, yalnız vardiyaya elle yazılmış çalışan (ayrılan da: alacağı sonra ödenir)
+    // yönetici-kapsamı: muaf bütün şubelerin adları; yalnız ad eşleştirmek için, kişiye gösterilmez
+    getDb().selectDistinct({ ad: s.shifts.personName }).from(s.shifts),
   ]);
   const personelinki = giderler.filter(personelKalemi);
-  const kisiler = adlar.flatMap(sozcukleri).filter((x) => !HIZMET.test(x));
+  const kisiler = [...adlar, ...vardiyadakiler.map((v) => v.ad)].flatMap(sozcukleri).filter((x) => !HIZMET.test(x));
   return kayitlar.filter((h) => {
     if (h.kind === "maas" || personelinki.some((g) => ayniOdeme({ ad: h.title, branchId: h.branchId }, { ad: g.name, branchId: g.branchId }))) return true;
     if (UCRET_DISI_TURLER.includes(h.kind) || reminderCategory(h.kind, h.title) === "vergi") return false;

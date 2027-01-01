@@ -68,6 +68,10 @@ test("Aylık harcamalar: şubenin toplamı Gelir-gider'in harcama hücresiyle ay
 
 test("Tükendi: birden çok şube açıkken bütün şubelerde kapandığı söylenir; tek şubede metin yok", () => {
   assert.equal(soldOutAllBranchesText(["Tuzla"]), null);
+  // Şubelerle sınırlı yönetici: öbür şubenin adı yazılmaz, kapsam yine söylenir
+  assert.equal(soldOutAllBranchesText(["Tuzla"], "tr", true), "Bütün şubelerde kapanır: sitede şube başına durum yok.");
+  assert.equal(soldOutAllBranchesText(["Tuzla", "Marina"], "tr", true), "Bütün şubelerde kapanır: sitede şube başına durum yok.");
+  assert.equal(soldOutAllBranchesText(["Tuzla"], "en", true), "It’s sold out at every branch: the site has no per-branch status.");
   assert.equal(soldOutAllBranchesText(["Tuzla", "Marina"]), "Bütün şubelerde kapanır (Tuzla ve Marina): sitede şube başına durum yok.");
   assert.equal(soldOutAllBranchesText(["Tuzla", "Marina", "Kadıköy"]), "Bütün şubelerde kapanır (Tuzla, Marina ve Kadıköy): sitede şube başına durum yok.");
   const card = read("src/app/panel/siparisler/sold-out-card.tsx");

@@ -1397,6 +1397,14 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       await hatirlatici({ amount: 28_437, title, kind: "odeme" });
       assert.equal((await oku()).kalemler[0].tutar, null, title);
     }
+    // Maaşlar'da ve hesaplarda olmayan, yalnız vardiyaya elle yazılmış çalışan (hangi şubede olursa olsun)
+    await temizle();
+    await kisiyeBagliKur();
+    await db.insert(s.shifts).values({ branchId: "marina", date: "2026-03-02", personRef: "n:cagatay", userId: null, personName: "Çağatay", kind: "work", startMin: 600, endMin: 1080, updatedByName: "Ali" });
+    await hatirlatici({ amount: 28_437, title: "Çağatay'a ödenecek", kind: "odeme" });
+    const vardiyaci = await oku();
+    assert.deepEqual([vardiyaci.kalemler[0].tutar, vardiyaci.kalemler[0].tutarPanelde, vardiyaci.ozet["45gun"].toplam], [null, true, 0]);
+    await db.delete(s.shifts);
     // Türü fatura: adı açıkça kişi ödemesiyse gizlenir; personelin adaşı, tedarikçi ve hizmet faturası değil
     const { kisiyeBagliHatirlaticilar } = await import("../src/server/data/kisiye-bagli-hatirlatici");
     const fatura = async (title: string) => (await kisiyeBagliHatirlaticilar([{ title, kind: "fatura" as const, branchId: null }])).length > 0;

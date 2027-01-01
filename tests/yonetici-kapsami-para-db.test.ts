@@ -680,7 +680,10 @@ describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar"
     const sorunlar: string[] = [];
     const bak = async (k: Key, acik: boolean, ne: string) => {
       for (const { modul, sp = {}, bayraklar = [], bag } of EKRANLAR) {
+        // Tükenenler kartı yalnız site bağlıyken çizilir (kayıttan okunur, siteye istek gitmez)
+        if (modul === "siparisler/page") process.env.KARAOKE_SYNC_SECRET = SECRET;
         const r = await cizili(k, modul, sp);
+        delete process.env.KARAOKE_SYNC_SECRET;
         sorunlar.push(...r.kapali.map((a) => `${ne} ${modul}: kapalı ekrana bağlantı ${a}`));
         for (const b of bayraklar) {
           if (!r.agac.includes(`"${b}":${acik}`)) sorunlar.push(`${ne} ${modul}: ${b} ${acik} değil`);
@@ -688,6 +691,10 @@ describe("Yöneticinin şube kapsamı: raporlar, para, kafe kataloğu, dosyalar"
         }
         if (acik && bag && !r.adresler.some((a) => bag.test(a))) sorunlar.push(`${ne} ${modul}: açık ekranın bağlantısı yok`);
         // Sipariş satırının reçete bağlantısı canlı veriyle çizilir: kalemin reçetesi ancak ekran açıksa istemciye gider
+        // Site siparişin ve Tükendi'nin şubesini göndermez: tek şubeyi gören yönetici listeyi kendi şubesininki sanmasın
+        if (modul === "siparisler/page" && k === "t" && !r.agac.includes('"siteWide":"Bütün şubeler"')) sorunlar.push(`${ne} ${modul}: "Bütün şubeler" rozeti yok`);
+        // Tükendi bütün şubelerde kapatır: kart bunu söyler ve önce sorar, öbür şubenin adı sayfaya gitmez
+        if (modul === "siparisler/page" && ne === "tek kafe") for (const [iz, olmali] of [['"baskaSube":true', true], ['"lockedStaff":true', true], ["Marina", false]] as const) if (r.agac.includes(iz) !== olmali) sorunlar.push(`${ne} ${modul}: ${iz} ${olmali ? "yok" : "var"}`);
         if (modul === "siparisler/page" && r.agac.includes('"deneme-kalemi|M"') !== acik) sorunlar.push(`${ne} ${modul}: reçete bağlantısı ${acik ? "yok" : "var"}`);
       }
     };

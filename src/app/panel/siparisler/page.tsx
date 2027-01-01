@@ -20,6 +20,7 @@ import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
+import { listBranchesTam } from "@/server/branches";
 import { loadSoldOut } from "@/server/data/menu-status";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili, sayfaBasligi } from "@/server/dil";
@@ -130,7 +131,10 @@ async function SiparislerContent() {
   // kilitli personel onaylar (şube kapsamı C P1-7)
   const view = scoped;
   const branchNames = tillBranches(view.branches).map((b) => b.name);
-  const locked = view.locked && branchNames.length > 1;
+  // yönetici-kapsamı: tam-kutuk site şubeyi göndermez: açık şubelerin yalnız sayısı sorulur, adları sınırlı yöneticiye gitmez
+  const kutuk = kapsamliMi(user) ? await listBranchesTam() : view.branches;
+  const baskaSube = tillBranches(kutuk).length > branchNames.length;
+  const locked = view.locked && (branchNames.length > 1 || baskaSube);
   // Şube özellikleri (docs/SUBE.md › Şube özellikleri; şube kapsamı C P1-8): uygulama siparişi ve garson çağır seçili
   // şubede kullanılmıyorsa liste gelmez (canlı uç süzer); ikisi de kapalıysa bar ekranı yerine "Bu şubede kullanılmıyor".
   // Tükenenler kartı kalır: Tükendi sitenin menüsünde, bütün şubelerde
@@ -139,7 +143,7 @@ async function SiparislerContent() {
   const on = [...featureBranches(view.branches, "siparis"), ...featureBranches(view.branches, "garson")].filter((b, i, all) => all.findIndex((x) => x.id === b.id) === i);
   // Site siparişin, çağrının ve Tükendi'nin şubesini göndermiyor (şube ayrımı parça 6; sözleşme): tek şube seçiliyken
   // kartlar "Bütün şubeler" rozetiyle (site değişene kadar)
-  const siteWide = siteWideBadge(view.scope, view.branches.filter((b) => b.active).length, dil);
+  const siteWide = siteWideBadge(view.scope, kutuk.filter((b) => b.active).length, dil);
   // Reçete defteri şubelerle sınırlı yöneticiye kapalıysa satırlarda reçete bağlantısı da yok (öbür hesaplarda bugünkü gibi)
   const receteAcik = !kapsamliMi(user) || acikAdres(user, "/panel/receteler") !== null;
   const recipes = Object.fromEntries((receteAcik ? linked : []).filter((p) => p.siteMenuId && p.siteMenuSlot).map((p) => [`${p.siteMenuId}|${p.siteMenuSlot}`, p.name]));
@@ -167,7 +171,7 @@ async function SiparislerContent() {
           // yönetici-kapsamı: sube görünüm düzeyi
           <FeatureOff dil={dil} title={m.siparislerBuSubedeKullanilmiyor} path="/panel/siparisler" on={on} locked={view.locked} admin={user.role === "admin"} />
         )}
-        {soldOut?.configured ? <SoldOutCard role={isletmeDuzeyi(user)} entries={soldOut.entries} serverNow={now} branches={branchNames} lockedStaff={locked} siteWide={siteWide} /> : null}
+        {soldOut?.configured ? <SoldOutCard role={isletmeDuzeyi(user)} entries={soldOut.entries} serverNow={now} branches={branchNames} baskaSube={baskaSube} lockedStaff={locked} siteWide={siteWide} /> : null}
         <div className="max-w-xl">
           {/* Karaoke alarmlarının satırları yalnız karaoke bu kapsamda açıkken (şube özelliği). Rol gerçeği: müdür "Onay
               bildirimleri"ni görsün (sayfanın düzeyinde "staff" sayılır) */}
