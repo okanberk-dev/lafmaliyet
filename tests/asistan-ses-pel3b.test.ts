@@ -223,7 +223,7 @@ test("onaysız yazım yok: uç ve bağımlılıkları kayıt yazmaz; kart yalnı
   assert.doesNotMatch(read("src/server/asistan-ses/varsayilan.ts"), /belge-varsayilan|assistant-ops/);
   // Kartın Onayla'sı mevcut bileşen (op-card.tsx); sekme kartı OpCardView ile çizer
   const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");
-  assert.match(sekme, /<OpCardView key=\{s\.state\.card\.id\} state=\{s\.state\} onChange=\{kartDegisti\} \/>/);
+  assert.match(sekme, /<OpCardView key=\{s\.state\.card\.id\} state=\{s\.state\} onChange=\{kartDegisti\} \{\.\.\.\(s\.is \? \{ kumanda, ipucu:/, "belgenin kartı sözle onaylanmaz");
   assert.match(sekme, /status: "pending" as const/, "kart onay bekler");
 });
 

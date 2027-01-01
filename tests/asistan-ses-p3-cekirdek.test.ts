@@ -239,7 +239,7 @@ describe("seste söylenen cümle", () => {
     assert.equal(sesleKesinlesir(kart("mal_girisi_ekle", yalin)), true);
     assert.equal(sesleKesinlesir(kart("zayi_ikram_ekle", yalin)), true);
     for (const t of OP_NAMES.filter((n) => OP_META[n].money)) assert.equal(sesleKesinlesir(kart(t, yalin)), false, t);
-    for (const t of ["nakit_bakiye", "hakedis_ay_kaydi", "sabit_gider_bitir", "yatirim_kaydi", "fiyat_onerisini_onayla", "fiyat_kararini_geri_al"]) assert.equal(sesleKesinlesir(kart(t, yalin)), false, t);
+    for (const t of ["nakit_bakiye", "hakedis_ay_kaydi", "sabit_gider_bitir", "yatirim_kaydi", "fiyat_onerisini_onayla", "fiyat_kararini_geri_al", "urun_ac", "hammadde_ac"]) assert.equal(sesleKesinlesir(kart(t, yalin)), false, t);
     assert.equal(sesleKesinlesir(kart("mal_girisi_ekle")), false, "para etkisi satırı var");
     assert.equal(sesleKesinlesir(kart("mal_girisi_ekle", { ...yalin, confirmAmounts: [{ label: "Tutar", amount: 10 }] })), false);
     const adim = (tool: OpName) => ({ ...kart(tool, yalin), steps: undefined });
@@ -250,6 +250,7 @@ describe("seste söylenen cümle", () => {
 
   test("bir kez sorulan tutarlı işte ilk onay da ekrandan; iki kez sorulanda ilk onay sesle", () => {
     assert.equal(sesleOnaylanir(kart("fatura_odendi")), true);
+    assert.equal(sesleOnaylanir(kart("harcama_ekle", { sinif: "birKez" })), false, "sunucu bir kez soruyorsa o onay sondur");
     assert.equal(sesleOnaylanir(kart("hatirlatici_kapat", { sinif: "birKez" })), false);
     assert.match(kartSozu({ card: kart("hatirlatici_kapat", { sinif: "birKez" }), status: "pending" }, { dil: "tr", ikinci: false, geriAlinir: false }), /ekrandan onaylayın/);
     assert.equal(sesleOnaylanir(kart("zayi_ikram_ekle", { sinif: "birKez", money: undefined })), true);

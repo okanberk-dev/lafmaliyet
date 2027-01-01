@@ -37,6 +37,9 @@ const ODEME: ReadonlySet<string> = new Set<OpName>(["fatura_odendi", "tedarikci_
 /** İki kez sorulup SON onayı da sesle verilebilen işler: miktar ya da durum yazar, tutar yazmaz. Burada olmayanın son onayı ekrandan */
 const SESLE_KESIN: ReadonlySet<string> = new Set<OpName>(["mal_girisi_ekle", "sayim_miktari", "urun_kapali_tut", "karaoke_uzat"]);
 
+/** Fiyat yazan ama para etkisi göstermeyen işler (yeni ürün, yeni hammadde): onayı ekrandan */
+const FIYAT_YAZAN: ReadonlySet<string> = new Set<OpName>(["urun_ac", "hammadde_ac"]);
+
 const konusuGizli = (tool: string): boolean => !isOpName(tool) || KONUSU_GIZLI.has(tool) || OP_META[tool].moneyPersonal === true;
 
 // dil-sabit: söz ve ad tanıma
@@ -69,11 +72,12 @@ export function sesleKesinlesir(card: Pick<OpCard, "tool" | "money" | "confirmAm
     const adimlar = planStepsOf(card);
     return adimlar.length > 0 && adimlar.every((a) => a.tool !== PLAN_TOOL && sesleKesinlesir({ ...a, steps: undefined }));
   }
-  if (!isOpName(card.tool) || OP_META[card.tool].money) return false;
+  if (!isOpName(card.tool) || OP_META[card.tool].money || FIYAT_YAZAN.has(card.tool)) return false;
   return tabloSinifi(card.tool) !== "ikiKez" || SESLE_KESIN.has(card.tool);
 }
 
-const ikiKezMi = (card: Pick<OpCard, "tool" | "sinif">): boolean => card.sinif === "ikiKez" || (card.tool !== PLAN_TOOL && tabloSinifi(card.tool) === "ikiKez");
+/** Sınıfı sunucu yazar; yazmadıysa tablodan */
+const ikiKezMi = (card: Pick<OpCard, "tool" | "sinif">): boolean => (card.sinif ? card.sinif === "ikiKez" : card.tool !== PLAN_TOOL && tabloSinifi(card.tool) === "ikiKez");
 
 /** İlk onayı sesle verilebilir mi: iki kez sorulan işte ilk "evet" hiçbir şey yazmaz; bir kez sorulan işte o "evet" son onaydır */
 export const sesleOnaylanir = (card: Pick<OpCard, "tool" | "sinif" | "money" | "confirmAmounts" | "steps">): boolean => ikiKezMi(card) || sesleKesinlesir(card);

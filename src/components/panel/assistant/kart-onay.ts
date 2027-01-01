@@ -120,10 +120,10 @@ export interface KartOnay {
   setTyped: (next: string[]) => void;
   expired: boolean;
   canUndo: boolean;
-  /** İlk onay. İki kez sorulan işte yazmaz: `ikinci` dolar */
-  onayla: () => Promise<void>;
+  /** İlk onay. İki kez sorulan işte yazmaz: `ikinci` dolar. `kanal` verilmezse kancanınki */
+  onayla: (kanal?: OnayIstegi["kanal"]) => Promise<void>;
   /** İkinci onay: yazan çağrı */
-  kesinYap: () => Promise<void>;
+  kesinYap: (kanal?: OnayIstegi["kanal"]) => Promise<void>;
   /** İkinci sorudan ilk adıma döner (yazılan tutarlar kalır) */
   geri: () => void;
   vazgec: () => Promise<void>;
@@ -216,7 +216,7 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
     };
   }, [ikinci, dil]);
 
-  const cagir = async (is: Is, anahtar?: string) => {
+  const cagir = async (is: Is, anahtar?: string, iz: OnayIstegi["kanal"] = kanal) => {
     if (busy) return;
     setBusy(is);
     // İki kez sorulan kartta anahtarsız çağrı yalnız birinci onaydır; sınıfı yazmayan eski kart yazabilir sayılır
@@ -227,7 +227,7 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
     let out: OpOutcome;
     try {
       out = await (is === "confirm"
-        ? confirmAssistantOp(card.id, anahtar ? typed : [], { niyet: "onay", kanal, ...(anahtar ? { anahtar } : {}) })
+        ? confirmAssistantOp(card.id, anahtar ? typed : [], { niyet: "onay", kanal: iz, ...(anahtar ? { anahtar } : {}) })
         : is === "cancel"
           ? cancelAssistantOp(card.id)
           : undoAssistantOp(card.id, state.verify === "mismatch"));
@@ -261,9 +261,9 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
     setTyped,
     expired,
     canUndo: status === "done" && card.undoable && !!state.undoUntil && Date.parse(state.undoUntil) > now,
-    onayla: () => cagir("confirm"),
-    kesinYap: async () => {
-      if (sorulan) await cagir("confirm", sorulan.anahtar);
+    onayla: (iz) => cagir("confirm", undefined, iz),
+    kesinYap: async (iz) => {
+      if (sorulan) await cagir("confirm", sorulan.anahtar, iz);
     },
     geri: () => setIkinci(null),
     vazgec: () => cagir("cancel"),

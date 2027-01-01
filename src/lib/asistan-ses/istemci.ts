@@ -10,7 +10,7 @@ import { sesHata, sesMetin } from "./ses-metin";
  *
  * Belirteç (oturum ucunun `belirtec` alanı ve `dinamikDegiskenler.secret__oturum`) YALNIZ görüşmeyi başlatan seçeneklere
  * gider: ekranın durumuna, günlüğe, konsola ve tarayıcı deposuna (localStorage, sessionStorage) yazılmaz. Ekranın tuttuğu
- * tek şey `oturumOzeti`dir (kanal, süre; belirteç ve imzalı adres yok).
+ * tek şey `oturumOzeti`dir (kanal, süre, görüşmenin kimliği ve şubesi; belirteç ve imzalı adres yok).
  */
 
 /** Ekranın "Sesli asistan" sekmesi: sunucu izin verdiyse (src/server/asistan-ses/gorunum.ts) dolu, yoksa sekme yok */
@@ -35,12 +35,21 @@ export interface OturumYaniti {
   dinamikDegiskenler: Record<string, string>;
   /** Sesin ve yazı dökümünün dili: yalnız İngilizce görende ve ajan dil seçimine açıksa (oturum.ts); yoksa ajanın kendi dili */
   dil?: "en";
+  /** Görüşmenin kimliği (gizli değil; iş isteğinde gider). Yoksa görüşmede iş yapılmaz */
+  oturumKimligi?: string;
+  /** Görüşmenin bağlandığı ekran şubesi; `ad` null: bütün şubeler */
+  sube?: { id: string; ad: string | null } | null;
+  /** Sesin aylık tutar sınırı doldu: görüşme yazılı açıldı */
+  tavan?: true;
 }
 
 /** Ekranın tuttuğu özet: belirteç ve imzalı adres YOK */
 export interface OturumOzeti {
   kanal: SesliKanal;
   enCokSureSn: number;
+  oturumKimligi: string | null;
+  sube: { id: string; ad: string | null } | null;
+  tavan: boolean;
 }
 
 export const OTURUM_UCU = "/api/asistan-ses/oturum";
@@ -83,10 +92,10 @@ function yanitMi(v: unknown): v is OturumYaniti {
 export type OturumSonucu = { ok: true; yanit: OturumYaniti } | { ok: false; status: number; metin: string };
 
 /** Oturum ucunu çağırır (panelin kendi sayfasından, çerez oturumu). Ağ hatası da sade metne döner */
-export async function oturumIste(fetcher: typeof fetch, kanal: SesliKanal, dil: Dil = "tr"): Promise<OturumSonucu> {
+export async function oturumIste(fetcher: typeof fetch, kanal: SesliKanal, dil: Dil = "tr", sube?: string): Promise<OturumSonucu> {
   let res: Response;
   try {
-    res = await fetcher(OTURUM_UCU, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kanal }), cache: "no-store", credentials: "same-origin" });
+    res = await fetcher(OTURUM_UCU, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kanal, ...(sube ? { sube } : {}) }), cache: "no-store", credentials: "same-origin" });
   } catch {
     return { ok: false, status: 0, metin: sesHata(dil).ag };
   }
@@ -98,7 +107,14 @@ export async function oturumIste(fetcher: typeof fetch, kanal: SesliKanal, dil: 
 
 /** Ekranın tuttuğu özet (belirteç ve imzalı adres dışarıda kalır) */
 export function oturumOzeti(y: OturumYaniti): OturumOzeti {
-  return { kanal: y.kanal, enCokSureSn: y.enCokSureSn };
+  const s = y.sube;
+  return {
+    kanal: y.kanal,
+    enCokSureSn: y.enCokSureSn,
+    oturumKimligi: typeof y.oturumKimligi === "string" ? y.oturumKimligi : null,
+    sube: s && typeof s.id === "string" ? { id: s.id, ad: typeof s.ad === "string" ? s.ad : null } : null,
+    tavan: y.tavan === true,
+  };
 }
 
 /**

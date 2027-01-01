@@ -376,7 +376,7 @@ test("oturum: yazılı varsayılan; dinamik değişkenler aynen ve yalnız başl
     assert.deepEqual(s.workletPaths, SES_ISLEME_YOLLARI);
     // Ekranın tuttuğu özet belirteci ve imzalı adresi taşımaz
     const ozet = oturumOzeti(r.yanit);
-    assert.deepEqual(ozet, { kanal: "yazili", enCokSureSn: 600 });
+    assert.deepEqual(ozet, { kanal: "yazili", enCokSureSn: 600, oturumKimligi: YANIT.oturumKimligi, sube: null, tavan: false });
     assert.equal(JSON.stringify(ozet).includes(BELIRTEC), false);
     assert.equal(JSON.stringify(ozet).includes("conversation_signature"), false);
     // Sesli kanalda (sunucu izin verdiyse) ses kipi

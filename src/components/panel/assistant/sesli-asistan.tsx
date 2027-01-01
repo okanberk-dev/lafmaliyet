@@ -8,6 +8,7 @@ import { PhotoStatus, usePhotoUpload } from "@/components/panel/photo-picker";
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { belgeIste, belgeOzeti, type BelgeKarti, type BelgeOlayi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
 import { istemciAraclari } from "@/lib/asistan-ses/istemci-araclari";
+import { dogrudanAracMi, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI } from "@/lib/asistan-ses/op-araclari";
 import {
   baslatSecenekleri,
   kalanSure,
@@ -22,13 +23,18 @@ import {
   type SesliSekme,
 } from "@/lib/asistan-ses/istemci";
 import { sesHata, sesMetin } from "@/lib/asistan-ses/ses-metin";
+import { sesleKesinlesir, sesleOnaylanir } from "@/lib/asistan-ses/soylenen";
 import type { OpCard, OpCardState } from "@/lib/assistant/ops";
+import type { Question } from "@/lib/assistant/question";
 import { businessDate } from "@/lib/cash-report";
 import { cn } from "@/lib/utils";
 
 import { BelgeOnizlemeKarti } from "./belge-onizleme";
+import { QuestionChips } from "./followup-chips";
+import { MarkdownView } from "./markdown-view";
 import { OpCardView } from "./op-card";
 import { alanaYaz, gorunurFormAlanlari, kartiVurgula } from "./sesli-dom";
+import { useSesliIs } from "./sesli-is";
 
 /**
  * Sesli asistan sekmesi (ElevenLabs ajanı; docs/ASISTAN-SES.md › Ekran). Panel asistanının sağ panosunda ikinci sekme
@@ -44,7 +50,11 @@ import { alanaYaz, gorunurFormAlanlari, kartiVurgula } from "./sesli-dom";
  *   dinleyicisi kitaplık yüklenince kurulur ve "Sesli başlat" dokunuşundan önce hazır olmalıdır (yoksa ilk ses duyulmaz).
  * - Görüşme `enCokSureSn` dolunca kapanır; pano kapanınca ya da sekmeden çıkılınca da kapanır (mikrofon açık kalmaz).
  * - Belirteç yalnız `Conversation.startSession`'a gider: durumda, konsolda ve tarayıcı deposunda yok (istemci.ts).
- * - İstemci araçları (sayfa aç, form doldur, kart göster) kaydetmez; yaptığı her şey sohbette kısa notla görünür.
+ * - Sesle iş (yalnız yönetici; docs/ASISTAN-SES.md › Sesle iş yapma): ajan yalnız kart ister; kişinin sözü buradaki döküm
+ *   olayından ya da yazılan iletiden gider, onayı sözü ya da dokunuşu verir (sesli-is.ts, is-oturumu.ts). Kart bu sekmede
+ *   açılır, sınıfına göre hemen uygulanır ya da sorar. Yazılı asistana giden isteğin metni yalnız ekrana yazılır.
+ * - Görüşme ekranın şubesine bağlıdır. Sesli görüşme 1 dakika sessizlikte kapanır.
+ * - Öteki istemci araçları (sayfa aç, form doldur, kart göster) kaydetmez; yaptığı her şey sohbette kısa notla görünür.
  * - Ekran okuyucu: gelen yanıt `aria-live` ile okunur; düğmelerin etiketi var.
  * - Dosya ekleme (yalnız yönetici; docs/ASISTAN-SES.md › Dosya ekleme): fotoğraf panelin fiş okumasıyla yüklenip okunur
  *   (`/api/foto`, tür fis; sınırlar ve hata metinleri oradaki), önizleme ve onay kartı `/api/asistan-ses/belge`'den.
@@ -58,7 +68,11 @@ type Satir =
   | { tur: "kisi" | "asistan" | "not"; metin: string; hata?: boolean }
   | { tur: "arac"; kartId: string; ad: string; hata: boolean }
   | { tur: "belge"; onizleme: BelgeOnizleme; hazir: boolean }
-  | { tur: "kart"; state: OpCardState };
+  /** `is`: sesle istenen işin kartı (sözle de onaylanır); yoksa belgenin kartı */
+  | { tur: "kart"; state: OpCardState; is?: true }
+  /** Yazılı asistanın yanıtı: yalnız ekranda */
+  | { tur: "metin"; metin: string }
+  | { tur: "soru"; soru: Question };
 
 type Durum = "bos" | "baglaniyor" | "bagli";
 
@@ -68,7 +82,11 @@ interface Gorusme {
   sendUserMessage(text: string): void;
   setMicMuted(muted: boolean): void;
   sendContextualUpdate(text: string): void;
+  sendUserActivity(): void;
 }
+
+/** İş araçlarının sonucu kart ya da metin olarak zaten ekranda: ayrıca araç satırı yazılmaz */
+const isAraci = (ad: string) => dogrudanAracMi(ad) || ad === PANEL_ASISTANI_ARACI || ad === KART_DURUMU_ARACI;
 
 /** Onay kartının süresinin bitmesine kalan (ms); tarih okunamazsa NaN */
 const kartinKalani = (expiresAt: string) => Date.parse(expiresAt) - Date.now();
@@ -84,6 +102,8 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
   const [input, setInput] = useState("");
   const [hata, setHata] = useState<string | null>(null);
   const [kalan, setKalan] = useState<number | null>(null);
+  /** Görüşmenin bağlandığı şube; sunucu bildirmediyse boş */
+  const [gorusmeSubesi, setGorusmeSubesi] = useState("");
   const [konusuyor, setKonusuyor] = useState(false);
   const [duyuru, setDuyuru] = useState("");
   const gorusmeRef = useRef<Gorusme | null>(null);
@@ -107,6 +127,32 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
   const [kartMesgul, setKartMesgul] = useState(false);
 
   const ekle = useCallback((s: Satir) => setSatirlar((l) => [...l, s].slice(-80)), []);
+
+  /** Kartın durumu; Vazgeç, yapılamadı ya da süresi dolduysa önizlemenin düğmeleri geri gelir (fotoğraf kayda bağlanmadı) */
+  const kartDegisti = useCallback((next: OpCardState) => {
+    const acilir = next.status === "cancelled" || next.status === "failed" || next.status === "expired";
+    setSatirlar((l) =>
+      l.map((x) =>
+        x.tur === "kart" && x.state.card.id === next.card.id ? { ...x, state: next } : acilir && x.tur === "belge" && x.onizleme.fotoId === next.card.photoId ? { ...x, hazir: false } : x,
+      ),
+    );
+  }, []);
+
+  const is = useSesliIs({
+    branch,
+    kartEkle: (state) => {
+      ekle({ tur: "kart", state, is: true });
+      setDuyuru(m.duyuru.isKarti(state.card.title));
+    },
+    kartDegisti,
+    metinEkle: (metin) => ekle({ tur: "metin", metin }),
+    soruEkle: (soru) => {
+      ekle({ tur: "soru", soru });
+      setDuyuru(m.duyuru.soru(soru.text));
+    },
+    subeAyrildi: (sube) => ekle({ tur: "not", metin: m.not.subeAyrildi(sube) }),
+  });
+  const { simdiki, nabiz, kapat: isKapat, kumanda } = is;
 
   const bitir = useCallback(async (not: string | null) => {
     const g = gorusmeRef.current;
@@ -137,18 +183,24 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
     if (sesliDugme) void import("@elevenlabs/client").catch(() => {});
   }, [sesliDugme]);
 
-  // Kalan süre: her saniye; dolunca görüşme kapanır
+  // Kalan süre, sessizlik ve durum cümlesi: her saniye
   useEffect(() => {
     if (durum !== "bagli") return;
     const t = window.setInterval(() => {
       const b = bitisRef.current;
       if (!b) return;
+      const n = nabiz();
+      if (kanal === "sesli" && n === "sessiz") {
+        void bitir(m.not.sessizlik);
+        return;
+      }
+      if (kanal === "sesli" && n === "etkin") gorusmeRef.current?.sendUserActivity();
       const sn = Math.ceil((b - Date.now()) / 1000);
       setKalan(sn);
       if (sn <= 0) void bitir(m.not.sureDoldu);
     }, 1000);
     return () => window.clearInterval(t);
-  }, [durum, bitir, m]);
+  }, [durum, kanal, bitir, nabiz, m]);
 
   // Yeni satırda sona kaydır
   useEffect(() => {
@@ -160,14 +212,15 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
   const baslat = async (istenen: SesliKanal): Promise<Gorusme | null> => {
     setHata(null);
     setDurum("baglaniyor");
-    const r = await oturumIste(window.fetch.bind(window), istenen, dil);
+    const r = await oturumIste(window.fetch.bind(window), istenen, dil, branch);
     if (!r.ok) {
       setDurum("bos");
       setHata(r.metin);
       return null;
     }
     const ozet = oturumOzeti(r.yanit);
-    const araclar = istemciAraclari({
+    const isler = is.ac(ozet, branch);
+    const ekranAraclari = istemciAraclari({
       rol: sesli.rol,
       git: (yol) => {
         onGezinme?.(yol);
@@ -179,6 +232,8 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       bildir: (metin) => ekle({ tur: "not", metin }),
       dil,
     });
+    // Sesle iş yalnız yöneticide ve sunucu görüşmenin kimliğini verdiyse (sunucu da denetler)
+    const araclar = sesli.rol === "admin" && ozet.oturumKimligi ? { ...ekranAraclari, ...isler.araclar } : ekranAraclari;
     try {
       const { Conversation } = await import("@elevenlabs/client");
       const g: Gorusme = await Conversation.startSession(
@@ -192,20 +247,28 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
                 yazilanlar.current.splice(i, 1);
                 return;
               }
+              // Kişinin sözü: iş isteği ve onay yalnız buradan (ajanın metninden değil)
+              isler.dokum(metin);
               ekle({ tur: "kisi", metin });
               return;
             }
+            isler.ajanSoyledi(metin);
             ekle({ tur: "asistan", metin });
             setDuyuru(m.duyuru.asistan(metin.slice(0, 200)));
           },
           onAgentToolResponse: (p: { tool_name?: string; tool_call_id?: string; is_error?: boolean }) => {
             if (!p.tool_name || !p.tool_call_id) return;
+            isler.aracOkudu(p.tool_name);
+            if (isAraci(p.tool_name)) return;
             ekle({ tur: "arac", kartId: p.tool_call_id, ad: p.tool_name, hata: p.is_error === true });
           },
+          onModeChange: ({ mode }: { mode: "speaking" | "listening" }) => isler.konusuyor(mode === "speaking"),
           onError: () => setHata(baglantiHatasi),
           onDisconnect: (d: { reason: "user" | "agent" | "error" }) => {
             gorusmeRef.current = null;
             bitisRef.current = null;
+            isler.kapat();
+            if (simdiki() === isler) isKapat();
             setDurum("bos");
             setKanal(null);
             setKalan(null);
@@ -225,14 +288,16 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       bitisRef.current = Date.now() + ozet.enCokSureSn * 1000;
       setKalan(ozet.enCokSureSn);
       setKanal(ozet.kanal);
+      setGorusmeSubesi(ozet.sube ? (ozet.sube.ad ?? m.butunSubeler) : "");
       setDurum("bagli");
       if (ozet.kanal === "sesli") g.setMicMuted(true);
       // Türkçe görende hiçbir şey gitmez: ajan bugünkü gibi kendi dilinde
       // dil-sabit: ajan okur
       if (dil === "en") g.sendContextualUpdate(YANIT_DILI_BAGLAMI);
-      if (istenen === "sesli" && ozet.kanal !== "sesli") ekle({ tur: "not", metin: m.not.mikrofonKapali });
+      if (istenen === "sesli" && ozet.kanal !== "sesli") ekle({ tur: "not", metin: ozet.tavan ? m.not.tavan : m.not.mikrofonKapali });
       return g;
     } catch (e) {
+      isKapat();
       setDurum("bos");
       setHata(mikrofonHataMetni(e, dil) ?? baglantiHatasi);
       return null;
@@ -241,6 +306,8 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
 
   /** Görüşme açıksa ajana yalnız belgenin özet metni (durum ve kalem sayısı); kapalıysa hiçbir şey gitmez */
   const ajanaBildir = (olay: BelgeOlayi) => {
+    // Belge dış metindir: bu görüşmede artık hiçbir iş sorulmadan yapılmaz
+    simdiki()?.kirlet();
     const g = gorusmeRef.current;
     if (!g) return;
     try {
@@ -308,29 +375,26 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
     ajanaBildir({ tur: "taslak" });
   };
 
-  /** Kartın durumu; Vazgeç, yapılamadı ya da süresi dolduysa önizlemenin düğmeleri geri gelir (fotoğraf kayda bağlanmadı) */
-  const kartDegisti = useCallback((next: OpCardState) => {
-    const acilir = next.status === "cancelled" || next.status === "failed" || next.status === "expired";
-    setSatirlar((l) =>
-      l.map((x) =>
-        x.tur === "kart" && x.state.card.id === next.card.id ? { ...x, state: next } : acilir && x.tur === "belge" && x.onizleme.fotoId === next.card.photoId ? { ...x, hazir: false } : x,
-      ),
-    );
-  }, []);
-
-  const gonder = async () => {
-    const metin = input.trim();
+  const gonder = async (yazi: string) => {
+    const metin = yazi.trim();
     if (!metin || durum === "baglaniyor") return;
-    setInput("");
     ekle({ tur: "kisi", metin });
     const g = gorusmeRef.current ?? (await baslat("yazili"));
     if (!g) return;
     yazilanlar.current = [...yazilanlar.current.slice(-9), metin];
+    // Yazılan da kişinin sözüdür; ajana gitmeden deftere girer
+    simdiki()?.yaz(metin);
     try {
       g.sendUserMessage(metin);
     } catch {
       setHata(baglantiHatasi);
     }
+  };
+
+  const yaziyiGonder = () => {
+    if (durum === "baglaniyor") return;
+    setInput("");
+    void gonder(input);
   };
 
   const sesliBaslat = async () => {
@@ -351,6 +415,8 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
     const g = gorusmeRef.current;
     if (!g || kanal !== "sesli") return;
     setKonusuyor(acik);
+    if (acik) simdiki()?.bas();
+    else simdiki()?.birak();
     try {
       g.setMicMuted(!acik);
     } catch {
@@ -368,12 +434,22 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
   const onInputKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      void gonder();
+      yaziyiGonder();
     }
   };
 
   const sesliAcik = durum === "bagli" && kanal === "sesli";
   const mesgul = durum === "baglaniyor";
+  const sonSoru = satirlar.at(-1)?.tur === "asistan" ? satirlar.length - 2 : satirlar.length - 1;
+  const sonIsKarti = satirlar.flatMap((x) => (x.tur === "kart" && x.is ? [x.state.card.id] : [])).at(-1);
+
+  /** Kart beklerken düğmelerin üstündeki cümle: söz yalnız görüşme açıkken ve yalnız son karta bağlıdır */
+  const kartIpucu = (card: OpCard, ikinci: boolean): string => {
+    const t = m.kartIpucu;
+    const sozle = durum === "bagli" && card.id === sonIsKarti && (ikinci ? sesleKesinlesir(card) : sesleOnaylanir(card));
+    if (!sozle) return ikinci ? t.kesinEkran : t.ekran;
+    return sesliAcik ? (ikinci ? t.kesinSoyle : t.soyle) : ikinci ? t.kesinYaz : t.yaz;
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-component="sesli-asistan">
@@ -419,7 +495,15 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
               onKaldir={() => setSatirlar((l) => l.filter((x) => x !== s))}
             />
           ) : s.tur === "kart" ? (
-            <OpCardView key={s.state.card.id} state={s.state} onChange={kartDegisti} />
+            <OpCardView key={s.state.card.id} state={s.state} onChange={kartDegisti} {...(s.is ? { kumanda, ipucu: (ikinci: boolean) => kartIpucu(s.state.card, ikinci) } : {})} />
+          ) : s.tur === "metin" ? (
+            <MarkdownView key={i} text={s.metin} className="max-lg:text-[16px] max-lg:leading-7" />
+          ) : s.tur === "soru" ? (
+            // Seçim kişinin yeni sözüdür; yalnız son soru seçilebilir
+            <div key={i}>
+              <p className="text-[14px] leading-6 break-words text-ink max-lg:text-[16px] max-lg:leading-7">{s.soru.text}</p>
+              {i === sonSoru ? <QuestionChips question={s.soru} onPick={(v) => void gonder(v)} disabled={mesgul} /> : null}
+            </div>
           ) : s.tur === "arac" ? (
             <p key={i} data-kart-id={s.kartId} className="flex items-center gap-1.5 rounded-lg px-1 text-[12.5px] leading-5 text-ink-mute ring-brand-500 data-[vurgu]:ring-2 max-lg:text-[14px]">
               <Wrench className="size-3.5 shrink-0" aria-hidden="true" />
@@ -453,6 +537,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
           <div className="mb-1.5 flex items-center gap-2 px-1 text-[12px] leading-4 text-ink-mute max-lg:text-[13px]">
             <span className="flex-1">
               {kanal === "sesli" ? m.sesliGorusme : m.yaziliGorusme}
+              {gorusmeSubesi ? ` · ${gorusmeSubesi}` : ""}
               {kalan !== null ? m.kalan(kalanSure(kalan)) : ""}
             </span>
             <button
@@ -463,6 +548,15 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
               <PhoneOff className="size-3.5" aria-hidden="true" /> {m.bitir}
             </button>
           </div>
+        ) : null}
+        {durum === "bagli" && is.evre !== "hazir" ? (
+          <p
+            data-ses-evre={is.evre}
+            className={cn("mb-1.5 flex items-center gap-1.5 px-1 text-[13px] leading-5 max-lg:text-[15px]", is.evre === "onay" || is.evre === "ikinciOnay" ? "font-medium text-ink" : "text-ink-mute")}
+          >
+            {is.evre === "yaziliyor" || is.evre === "calisiyor" ? <LoaderCircle className="size-3.5 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+            {m.evre[is.evre]}
+          </p>
         ) : null}
         {sesliAcik ? (
           <button
@@ -493,7 +587,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
           className="flex items-end gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            void gonder();
+            yaziyiGonder();
           }}
         >
           {sesliDugme && !sesliAcik ? (
@@ -532,7 +626,10 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             id={`${id}-soru`}
             ref={inputRef}
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={(e) => {
+              setInput(e.target.value);
+              simdiki()?.kipirdadi();
+            }}
             onKeyDown={onInputKey}
             rows={1}
             maxLength={1000}

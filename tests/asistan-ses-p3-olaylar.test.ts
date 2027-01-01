@@ -476,3 +476,97 @@ describe("sessizlik", () => {
     assert.equal(s.o.sessizMi(), false);
   });
 });
+
+describe("ekrandaki durum ve görüşmeyi etkin tutma", () => {
+  test("durum cümlesi: dinliyor, yazıya çevriliyor, çalışıyor, onay, ikinci onay, hazır", async () => {
+    const s = sahteSes();
+    assert.equal(s.o.evre(), "hazir");
+    s.o.bas();
+    assert.equal(s.o.evre(), "dinliyor");
+    await s.ilerlet(1_000);
+    s.o.birak();
+    assert.equal(s.o.evre(), "yaziliyor");
+    s.yanitla(ikiKez("sayim_miktari"));
+    s.arac("sayim_miktari", {});
+    s.o.dokum("sütü on iki say");
+    await s.ilerlet(200);
+    assert.equal(s.o.evre(), "calisiyor");
+    await s.ilerlet(3_000);
+    assert.equal(s.o.evre(), "onay");
+    await s.soyle("evet");
+    await s.ilerlet(1_500);
+    assert.equal(s.o.evre(), "ikinciOnay");
+    s.o.konusuyor(true);
+    assert.equal(s.o.evre(), "konusuyor");
+    s.o.konusuyor(false);
+    await s.ilerlet(2_500);
+    await s.soyle("evet");
+    await s.ilerlet(3_000);
+    assert.deepEqual(s.yazilan, ["kesin:sayim_miktari"]);
+    assert.equal(s.o.evre(), "hazir");
+  });
+
+  test("dökümü hiç gelmeyen sözden sonra durum takılı kalmaz", async () => {
+    const s = sahteSes();
+    s.o.bas();
+    await s.ilerlet(1_000);
+    s.o.birak();
+    await s.ilerlet(3_500);
+    assert.equal(s.o.evre(), "hazir");
+  });
+
+  test("her değişiklik ekrana haber verilir", async () => {
+    let n = 0;
+    const s = sahteSes({ degisti: () => void n++ });
+    s.o.bas();
+    assert.equal(n, 1);
+    await s.ilerlet(1_000);
+    s.o.birak();
+    assert.equal(n, 2);
+    s.o.dokum("latte bitti");
+    s.arac("urun_tukendi_yap", {});
+    const once = n;
+    await s.ilerlet(3_000);
+    assert.ok(n > once);
+  });
+
+  test("kart açıkken ajan soruyu okuduktan sonra etkin tutulur; okumadan önce, basılıyken ve kart yokken tutulmaz", async () => {
+    const s = sahteSes();
+    assert.equal(s.o.canliTut(), false);
+    s.yanitla(ikiKez("sayim_miktari"));
+    await s.soyle("sütü on iki say");
+    s.arac("sayim_miktari", {});
+    await s.ilerlet(2_000);
+    await s.ilerlet(6_000);
+    assert.equal(s.o.canliTut(), false, "ajan daha konuşmadı: susturulmaz");
+    s.o.konusuyor(true);
+    await s.ilerlet(3_000);
+    assert.equal(s.o.canliTut(), false);
+    s.o.konusuyor(false);
+    await s.ilerlet(4_000);
+    assert.equal(s.o.canliTut(), false);
+    await s.ilerlet(1_500);
+    assert.equal(s.o.canliTut(), true);
+    assert.equal(s.o.canliTut(), false, "aynı anda iki kez gönderilmez");
+    await s.ilerlet(2_000);
+    assert.equal(s.o.canliTut(), true);
+    s.o.bas();
+    await s.ilerlet(6_000);
+    assert.equal(s.o.canliTut(), false);
+  });
+
+  test("etkin tutma sessizliği uzatmaz; yazı yazmak uzatır", async () => {
+    const s = sahteSes();
+    s.yanitla(ikiKez("sayim_miktari"));
+    await s.soyle("sütü on iki say");
+    s.arac("sayim_miktari", {});
+    await s.ilerlet(3_000);
+    for (let i = 0; i < 31; i++) {
+      await s.ilerlet(2_000);
+      s.o.canliTut();
+    }
+    assert.equal(s.o.sessizMi(), true);
+    s.o.kipirdadi();
+    assert.equal(s.o.sessizMi(), false);
+  });
+});

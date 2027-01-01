@@ -33,6 +33,11 @@ const ARAC_EN_COK_MS = 25_000;
 const KOPRU_EN_COK_MS = 110_000;
 /** Bu kadar süre hiçbir hareket yoksa görüşme kapanır: açık bağlantının dakikası ücretlidir */
 export const SESSIZLIK_MS = 60_000;
+/** Kart açıkken ajan bu kadar sessiz kaldıysa görüşmeye etkinlik bildirilir: ajan araya "orada mısınız" diye girmesin */
+const ETKINLIK_BOSLUGU_MS = 5_000;
+const ETKINLIK_ARASI_MS = 1_500;
+/** Aracın yanıtından sonra ajanın konuşmaya başlaması için tanınan süre: etkinlik bildirimi onu susturur */
+const SORU_OKUMA_PAYI_MS = 12_000;
 /** Onaydan sonra kartın yeni hâlinin çizilmesi için beklenen en uzun süre */
 const CIZIM_EN_COK_MS = 1_000;
 
@@ -92,7 +97,12 @@ export interface IsOrtami {
   metinGoster: (metin: string) => void;
   /** Konuşmanın bitişinden sonuca geçen süre (kişisel veri yok) */
   olcum: (x: { ms: number; hata: boolean }) => void;
+  /** Ekrandaki durum değişmiş olabilir (`evre`) */
+  degisti?: () => void;
 }
+
+/** Ekrandaki durum cümlesi */
+export type Evre = "hazir" | "dinliyor" | "yaziliyor" | "calisiyor" | "konusuyor" | "onay" | "ikinciOnay";
 
 interface Yanit {
   durum: string;
@@ -120,8 +130,11 @@ export interface IsOturumu {
   subeDegisti: () => void;
   /** Görüşme bitti: kartlar ekranda kalır, sözle onay ve kendiliğinden uygulama biter */
   kapat: () => void;
-  /** Kart açık: görüşme sunucuda da etkin tutulur */
-  kartAcik: () => boolean;
+  /** Kişi yazı yazıyor: yalnız hareket */
+  kipirdadi: () => void;
+  evre: () => Evre;
+  /** Kart açık ve ajan sustu: görüşmeye şimdi etkinlik bildirilsin mi (evetse bir süre yeniden istenmez). Sessizliği uzatmaz */
+  canliTut: () => boolean;
   sessizMi: () => boolean;
 }
 
@@ -166,9 +179,16 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   let konusmaBasi: number | null = null;
   let hareket = o.simdi();
   let suren = 0;
+  /** Son etkinlik bildirimi */
+  let bildirildi = 0;
+  /** Araç yanıtladı, ajan daha konuşmadı */
+  let okunacak = false;
   let kuyruk: Promise<unknown> = Promise.resolve();
 
-  const kipirda = () => void (hareket = o.simdi());
+  const kipirda = () => {
+    hareket = o.simdi();
+    o.degisti?.();
+  };
   const halOf = (id: string): OpCardState | null => o.kumanda(id)?.state ?? null;
   const acikKumanda = (): Kumanda | null => {
     const k = acik ? o.kumanda(acik) : null;
@@ -313,7 +333,8 @@ export function isOturumu(o: IsOrtami): IsOturumu {
       if (!o.subeAyni()) return subeYaniti();
       return calis(defter.soz(no)!, !kirli);
     });
-    kuyruk = sira.catch(() => null);
+    const sonra = () => undefined;
+    kuyruk = sira.then(sonra, sonra);
     yanitlar.set(tekil, sira);
     return sira;
   }
@@ -392,10 +413,12 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   const arac = (enCokMs: number, calis: (girdi: unknown, gecti: () => boolean) => Promise<Yanit>) => async (girdi: unknown) => {
     let gecti = false;
     suren++;
+    kipirda();
     try {
       return JSON.stringify(await enCok(calis(girdi, () => gecti), enCokMs, () => void (gecti = true)));
     } finally {
       suren--;
+      okunacak = true;
       kipirda();
     }
   };
@@ -409,28 +432,33 @@ export function isOturumu(o: IsOrtami): IsOturumu {
   return {
     araclar,
     bas() {
-      kipirda();
       const no = defter.bas(o.simdi());
+      kipirda();
       if (konusmaBasi !== null && o.simdi() - konusmaBasi < KONUSMA_KILIDI_MS) konusurken.add(no);
     },
     birak() {
-      kipirda();
       const no = defter.birak(o.simdi());
+      kipirda();
       if (no !== null) void karar(no);
     },
     dokum(metin) {
-      kipirda();
       const s = defter.dokum(metin, o.simdi());
+      kipirda();
       if (s && s.bitti !== null) void karar(s.no);
     },
     yaz(metin) {
+      const no = defter.yaz(metin, o.simdi());
       kipirda();
-      void karar(defter.yaz(metin, o.simdi()));
+      void karar(no);
     },
-    ajanSoyledi: kipirda,
-    konusuyor(evet) {
+    ajanSoyledi() {
+      okunacak = false;
       kipirda();
+    },
+    konusuyor(evet) {
       konusmaBasi = evet ? (konusmaBasi ?? o.simdi()) : null;
+      if (evet) okunacak = false;
+      kipirda();
     },
     aracOkudu(ad) {
       kipirda();
@@ -438,12 +466,10 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     },
     kirlet: () => void (kirli = true),
     kartGuncellendi(id) {
-      kipirda();
       const iz = izler.get(id);
       const k = o.kumanda(id);
-      if (!iz || !k) return;
-      if (!k.ikinci) iz.ikinciAni = null;
-      else iz.ikinciAni ??= o.simdi();
+      if (iz && k) iz.ikinciAni = k.ikinci ? (iz.ikinciAni ?? o.simdi()) : null;
+      kipirda();
     },
     subeDegisti() {
       if (o.subeAyni()) return;
@@ -456,7 +482,24 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     kapat() {
       kapali = true;
     },
-    kartAcik: () => !kapali && acikKumanda() !== null,
+    kipirdadi: kipirda,
+    evre() {
+      if (kapali) return "hazir";
+      const son = defter.son();
+      if (son?.bitti === null) return "dinliyor";
+      if (suren > 0) return "calisiyor";
+      if (konusmaBasi !== null) return "konusuyor";
+      if (son && !son.metin && o.simdi() - son.bitti! < GEC_DOKUM_MS) return "yaziliyor";
+      const k = acikKumanda();
+      return !k ? "hazir" : k.ikinci ? "ikinciOnay" : "onay";
+    },
+    canliTut() {
+      const t = o.simdi();
+      if (kapali || suren > 0 || konusmaBasi !== null || defter.son()?.bitti === null || !acikKumanda()) return false;
+      if (t - hareket < (okunacak ? SORU_OKUMA_PAYI_MS : ETKINLIK_BOSLUGU_MS) || t - bildirildi < ETKINLIK_ARASI_MS) return false;
+      bildirildi = t;
+      return true;
+    },
     sessizMi: () => suren === 0 && konusmaBasi === null && defter.son()?.bitti !== null && o.simdi() - hareket >= SESSIZLIK_MS,
   };
 }
