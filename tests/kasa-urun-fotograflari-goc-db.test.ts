@@ -1,7 +1,7 @@
 // Yalnız kasada satılan ürünlerin fotoğrafları (göç `*_kasa_urun_fotograflari.sql`; kural src/server/menu/sale-items.ts ›
 // setSaleItemImage), gerçek Postgres'te:
 // - kimliği ve adı tutan ürünün satış kalemi adresi alır; kalemin `rev`'i, şubelerinin menü sayacı ve İşlem geçmişi aynı işlemde;
-// - adı başka olan kimlik, elle görsel verilmiş kalem, arşivli kalem ve listede olmayan ürün bayt bayt aynı kalır;
+// - adı başka olan kimlik, elle görsel verilmiş, siteye bağlı ya da arşivli kalem ve listede olmayan ürün aynı kalır;
 // - her adres panelin kendi denetiminden geçer (gorselAdresiSorunu);
 // - ikinci göç bir şey yapmaz; kaldırılan görsel geri gelmez. Boş veritabanında hiçbir şey yazılmaz.
 //
@@ -34,9 +34,7 @@ const BAGLANIR: [number, string, string, string[]][] = [
   [209, "PAPATYA ÇAYI", "chamomile-tea", ["tuzla"]],
   [210, "Yasemin  Çayı", "jasmine-tea", ["tuzla"]],
   [103, "Yenilebilir Bardak", "edible-cup", ["tuzla"]],
-  [139, "Cookie Pie", "cookie-pie", ["tuzla"]],
   [183, "L’af Casata", "laf-casata", ["tuzla"]],
-  [133, "Beypazarı Soda", "soda-bottle", ["tuzla"]],
   [100, "Su (PET)", "water-bottle", ["tuzla"]],
 ];
 
@@ -56,8 +54,8 @@ describe("kasa ürünlerinin fotoğrafları, veritabanında", { skip: !SERVER_UR
   const kalem = async (urun: number) =>
     (await pg`select si.image_url, si.rev, si.updated_by from sale_items si join products p on p.sale_item_id = si.id where p.id = ${urun}`)[0]!;
   const sayac = async (sube: string) => (await pg`select value from integration_state where key = ${`pos_menu:${sube}`}`)[0]?.value as { n: number; at: string } | undefined;
-  const urunAc = async (id: number, ad: string, subeler: string[], ek: { gorsel?: string; arsiv?: boolean } = {}) => {
-    const [si] = await pg`insert into sale_items (name, origin, image_url, archived_at) values (${ad}, 'panel', ${ek.gorsel ?? null}, ${ek.arsiv ? new Date() : null}) returning id`;
+  const urunAc = async (id: number, ad: string, subeler: string[], ek: { gorsel?: string; arsiv?: boolean; site?: string } = {}) => {
+    const [si] = await pg`insert into sale_items (name, origin, image_url, archived_at, site_menu_id) values (${ad}, 'panel', ${ek.gorsel ?? null}, ${ek.arsiv ? new Date().toISOString() : null}, ${ek.site ?? null}) returning id`;
     await pg`insert into products (id, category_id, name, size, price, sale_item_id) values (${id}, ${kategori}, ${ad}, 'Tek', 90, ${si!.id})`;
     for (const s of subeler) await pg`insert into sale_item_branches (sale_item_id, branch_id) values (${si!.id}, ${s})`;
   };
@@ -102,6 +100,8 @@ describe("kasa ürünlerinin fotoğrafları, veritabanında", { skip: !SERVER_UR
     for (const [id, ad, , subeler] of BAGLANIR) await urunAc(id, ad, subeler);
     await urunAc(182, "Supangle", ["tuzla"]); // kimlik tutar, ad tutmaz
     await urunAc(102, "Damla Soda", ["tuzla"], { gorsel: adres("elle-verilen") });
+    await urunAc(139, "Cookie Pie", ["tuzla"], { site: "mnu-0071" }); // siteye bağlı: görseli siteden gelir
+    await urunAc(133, "Beypazarı Soda", ["tuzla"], { arsiv: true });
     await urunAc(500, "Papatya Demeti", ["marina"]); // ad benzer, listede değil
     await pg`insert into integration_state (key, value) values ('pos_menu:tuzla', '{"n":41,"at":"2026-12-31T00:00:00.000Z","digest":"eski"}'::jsonb)
              on conflict (key) do update set value = excluded.value`;
@@ -116,6 +116,8 @@ describe("kasa ürünlerinin fotoğrafları, veritabanında", { skip: !SERVER_UR
     }
     assert.deepEqual({ ...(await kalem(182)) }, { image_url: null, rev: 1, updated_by: null }, "adı başka");
     assert.deepEqual({ ...(await kalem(102)) }, { image_url: adres("elle-verilen"), rev: 1, updated_by: null }, "elle verilen ezilmez");
+    assert.deepEqual({ ...(await kalem(139)) }, { image_url: null, rev: 1, updated_by: null }, "siteye bağlı");
+    assert.deepEqual({ ...(await kalem(133)) }, { image_url: null, rev: 1, updated_by: null }, "arşivli");
     assert.deepEqual({ ...(await kalem(500)) }, { image_url: null, rev: 1, updated_by: null }, "listede değil");
 
     const tuzla = (await sayac("tuzla"))!;
@@ -124,10 +126,13 @@ describe("kasa ürünlerinin fotoğrafları, veritabanında", { skip: !SERVER_UR
     assert.match(tuzla.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
     assert.equal((await sayac("marina"))!.n, marinaOnce + 1);
 
-    const kayitlar = await pg`select user_name, action, detail from activity_log order by id offset ${kayitOnce}`;
+    const kayitlar = await pg`select user_name, action, detail, branch_id from activity_log order by id offset ${kayitOnce}`;
     assert.equal(kayitlar.length, BAGLANIR.length);
     assert.ok(kayitlar.every((k) => k.user_name === "Sistem" && k.action === "Ürünün kasadaki görseli verildi"));
-    assert.ok(kayitlar.some((k) => k.detail === `Kış Çayı · ${adres("winter-tea")}`));
+    const kaydi = (ad: string) => kayitlar.find((k) => String(k.detail).startsWith(`${ad} · `));
+    assert.equal(kaydi("Kış Çayı")?.detail, `Kış Çayı · ${adres("winter-tea")}`);
+    assert.equal(kaydi("Kış Çayı")?.branch_id, null, "iki şubenin ürünü: işletme geneli");
+    assert.equal(kaydi("Yenilebilir Bardak")?.branch_id, "tuzla", "tek şubenin ürünü: o şubenin kaydı");
 
     // Yönetici görseli kaldırır: sonraki yayın geri koymaz
     await pg`update sale_items set image_url = null where name = 'Kış Çayı'`;

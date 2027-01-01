@@ -3,8 +3,9 @@
 -- Kural src/server/menu/sale-items.ts › setSaleItemImage ile aynı: kalemin `rev`'i ve üyesi olduğu şubelerin menü
 -- sayacı (integration_state › `pos_menu:<şube>`) aynı işlemde artar, İşlem geçmişine ürün başına bir satır girer. Kasa
 -- değişikliği kendi bağlantı sorusunda öğrenir. Fiyat, ad ve site değişmez.
--- Bir ürüne yalnız şu üçü birden tutarsa yazılır: kimliği listedeki kimlik, adı beklenen sözcüğü taşıyor (büyük / küçük
--- harf, Türkçe harf, boşluk ve kesme gözetmeden) ve elle verilmiş görseli yok. Tutmayan ürün atlanır, derleme durmaz.
+-- Bir ürüne yalnız şu dördü birden tutarsa yazılır: kimliği listedeki kimlik, adı beklenen sözcüğü taşıyor (büyük / küçük
+-- harf, Türkçe harf, boşluk ve kesme gözetmeden), elle verilmiş görseli yok ve siteye bağlı değil (bağlı ürünün görseli
+-- siteden gelir, üstünü örtmesin). Tutmayan ürün atlanır, derleme durmaz.
 -- Geri alma: ürün kartında "Kasadaki görsel" kaldırılır (şema değişmedi).
 SELECT pg_advisory_xact_lock(hashtext('menu-sync'));--> statement-breakpoint
 WITH "foto" ("product_id", "ad", "dosya") AS (
@@ -27,7 +28,7 @@ WITH "foto" ("product_id", "ad", "dosya") AS (
   JOIN "products" p ON p."id" = f."product_id"
     AND regexp_replace(lower(translate(p."name", 'ÇĞİIÖŞÜıÂÎÛâîûçğöşü', 'cgiiosuiaiuaiucgosu')), '[^a-z0-9]', '', 'g') ~ f."ad"
   JOIN "sale_items" si ON si."id" = p."sale_item_id"
-  WHERE si."archived_at" IS NULL AND NULLIF(btrim(si."image_url"), '') IS NULL
+  WHERE si."archived_at" IS NULL AND si."site_menu_id" IS NULL AND NULLIF(btrim(si."image_url"), '') IS NULL
 ),
 "yazilan" AS (
   UPDATE "sale_items" s SET "image_url" = h."url", "updated_by" = 'Sistem', "rev" = s."rev" + 1, "updated_at" = now()
@@ -47,5 +48,8 @@ WITH "foto" ("product_id", "ad", "dosya") AS (
     "updated_at" = now()
   RETURNING "key"
 )
-INSERT INTO "activity_log" ("user_name", "action", "detail")
-SELECT 'Sistem', 'Ürünün kasadaki görseli verildi', y."name" || ' · ' || y."image_url" FROM "yazilan" y ORDER BY y."id";
+INSERT INTO "activity_log" ("user_name", "action", "detail", "branch_id")
+SELECT 'Sistem', 'Ürünün kasadaki görseli verildi', y."name" || ' · ' || y."image_url",
+  -- Tek şubenin ürünüyse o şubenin kaydı, değilse işletme geneli (src/server/actions/urun-gorseli.ts ile aynı)
+  (SELECT CASE WHEN count(*) = 1 THEN min(sb."branch_id") END FROM "sale_item_branches" sb WHERE sb."sale_item_id" = y."id")
+FROM "yazilan" y ORDER BY y."id";

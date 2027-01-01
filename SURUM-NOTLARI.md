@@ -6,7 +6,7 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 
 ## 0.218.3 (2 Ocak 2027)
 
-- Yalnız kasada satılan 11 ürünün kasadaki görseli verildi: L'Affogato Lotus, Kış Çayı, Papatya Çayı, Yasemin Çayı, Yenilebilir Bardak, Cookie Pie, Waffle, L'af Casata, Beypazarı Soda, Damla Soda ve Su. Elle görsel verdiğiniz ürüne dokunulmaz; görseli ürün kartında "Kasadaki görsel"den değiştirir ya da kaldırırsınız.
+- Sitede olmayan, yalnız kasada satılan ürünlere kasadaki görsel verildi: L'Affogato Lotus, Kış Çayı, Papatya Çayı, Yasemin Çayı, Yenilebilir Bardak, Cookie Pie, Waffle, L'af Casata, Beypazarı Soda, Damla Soda ve Su (PET). Menüsünü panelden alan kasalarda bir sonraki menü güncellemesinde görünür. Görseli önceden elle verilmiş ya da siteye bağlı ürüne dokunulmaz; hangilerine verildiği İşlem geçmişi'nde yazar, ürün kartında "Kasadaki görsel"den değiştirilir.
 
 ## 0.218.2 (1 Ocak 2027)
 
