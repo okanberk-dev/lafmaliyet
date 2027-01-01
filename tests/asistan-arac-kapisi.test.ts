@@ -219,7 +219,7 @@ test("kişisel kalem, yazıdan: birine ödenecek ya da verilecek para, adı hiç
     // Araya tutar ya da gün girer, boşluk iki kez basılır, kesme yerine benzeri yazılır, ad bir kalemin sözcüğüne benzer
     "Berk'e 5.000 ödenecek", "Berk'e ay sonu ödenecek", "Berk'e (yarın) 3000 TL ödenecek", "Berk'in 3000 alacağı", "Berk'e olan borç", "Berk'e  ödenecek", "Berk´e ödenecek", "Berk`e ödenecek", "Berk‘e ödenecek", "Bulut'a ödenecek", "Kiraz'a ödenecek", "Banka'ya değil Berk'e ödenecek"];
   const OLAGAN = ["Kira ödemesi", "Kredi kartı borcu", "Fatura ödenecek", "Vergi borcu", "Sigorta ödemesi", "Can suyu", "Deniz ürünleri", "Kira ödenecek", "Zemin cilası", "Site aidatı", "Reklam ödemesi",
-    "Bankaya ödenecek", "Banka'ya 5000 ödenecek", "Ziraat Bankası'na ödenecek", "Kredi kartına ödenecek", "Belediyeye ödenecek", "Vergi dairesi'ne ödenecek", "Haftaya ödenecek", "15 Ocak'a kadar ödenecek taksit", "Muhasebe ücreti", "İnternet ücreti", "Kargo ücreti"];
+    "Bankaya ödenecek", "Banka'ya 5000 ödenecek", "Ziraat'in Banka'sı'na ödenecek", "Kart'ı'na ödenecek", "Ziraat Bankası'na ödenecek", "Kredi kartına ödenecek", "Belediyeye ödenecek", "Vergi dairesi'ne ödenecek", "Haftaya ödenecek", "15 Ocak'a kadar ödenecek taksit", "Muhasebe ücreti", "İnternet ücreti", "Kargo ücreti"];
   for (const t of KISININ) {
     for (const tur of ["diger", "odeme"]) assert.equal(h(t, tur), true, `${t} ${tur}`);
     for (const x of [{ categoryName: t }, { description: t }, { kind: "teslim" as const, store: t }]) assert.equal(c(x), true, JSON.stringify(x));

@@ -41,7 +41,7 @@ function birinePara(soz: string): boolean {
   const s = soz.split(/\s+/).map((x) => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")).filter(Boolean);
   const ardinda = (i: number, fiil: RegExp, ara: number) => s.slice(i + 1, i + 2 + ara).some((x) => fiil.test(x));
   return s.some((x, i) => {
-    if (KISI_DEGIL.test(x.replace("'", ""))) return false;
+    if (KISI_DEGIL.test(x.replaceAll("'", ""))) return false;
     if (/\p{L}'[yn]?[ae]$/u.test(x)) return s[i + 1] !== "kadar" && ardinda(i, /^(odenecek|verilecek|odeme|borc)/, 3);
     if (/\p{L}'n?[iu]n$/u.test(x)) return ardinda(i, /^(borcu|alacagi|parasi|kalani|odemesi)/, 3);
     return /^\p{L}{2,}[ae]$/u.test(x) && ardinda(i, /^(odenecek|verilecek)/, 0);
