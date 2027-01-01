@@ -350,7 +350,7 @@ export function mergeGroupExtras(results: readonly DigestExtrasResult[]): Digest
 }
 
 /** Kutunun günlük anahtarlarının başı: kutusu okunamayan gruba söylenmemiş kalem, öbür grubun gönderimiyle bitmiş sayılmasın */
-export const DIGEST_EXTRA_ANAHTARI: Record<keyof DigestExtras, string | null> = { commission: "komisyon:", kontrol: "kontrol:", approvals: null, staffDocs: "belge:", azKalan: "azkalan:" };
+export const DIGEST_EXTRA_ANAHTARI: Record<keyof DigestExtras, string | null> = { commission: "komisyon:", kontrol: "kontrol:", approvals: "onaylar:", staffDocs: "belge:", azKalan: "azkalan:" };
 
 /** Kaynakların toplu sonucu: e-postanın kutuları, "yeni bir şey var mı"ya katkısı, tekil anahtara ve günlüğe giden anahtarlar */
 export interface DigestExtrasResult {

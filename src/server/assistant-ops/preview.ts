@@ -2617,7 +2617,7 @@ const reminderEdit: OpPreview<"hatirlatici_duzenle", z.output<typeof reminderEdi
     const capaGunu = after.anchorDate.slice(8, 10);
     if ((tarihDegisti || values.repeat !== r.repeat) && (values.repeat === "monthly" || values.repeat === "quarterly") && isLastDayOfMonth(values.dueDate) && capaGunu === values.dueDate.slice(8, 10) && capaGunu !== "31") warnings.push(h.aySonu);
     if (tarihDegisti && values.dueDate < today(ctx)) warnings.push(h.gecmis);
-    const gider = await izlenenSabitGider(before, ctx.branches);
+    const gider = await izlenenSabitGider(r.id, before, ctx.branches);
     if (gider && !gider.izlerMi(after)) warnings.push(h.izlemez(cleanName(gider.ad, 60)));
     if (takvimTanir(before) && !takvimTanir(after)) warnings.push(h.vergiAdi);
     // Bekleyen ödemelere etkisi: eski ve yeni günün ayında beklenen dönemlerin tutarı, önce ve sonra (aylık seri Ocak'tan
@@ -2669,7 +2669,7 @@ const reminderPostpone: OpPreview<"hatirlatici_ertele", z.output<typeof reminder
     if (r.dueDate < latestDay(ctx)) warnings.push(h.gecikmis);
     const bosalir = next !== null && taxAmountTravels(r);
     if (bosalir) warnings.push(h.tutarBosalir);
-    const gider = next ? await izlenenSabitGider(before, ctx.branches) : null;
+    const gider = next ? await izlenenSabitGider(r.id, before, ctx.branches) : null;
     if (next && gider && !gider.izlerMi({ ...before, dueDate: next, amount: bosalir ? null : before.amount })) warnings.push(h.izlemez(cleanName(gider.ad, 60)));
     return {
       card: {

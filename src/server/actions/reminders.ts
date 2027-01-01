@@ -7,7 +7,7 @@ import { z } from "zod";
 import { ALL_BRANCHES, anaParaSubesi, BRANCH_ID_MAX, BRANCH_REQUIRED, EXPENSE_SHARED, tillBranches, toplamaSubeleri, yabanciKasalar, tumuDisindakiSubeIdleri, type BranchRow } from "@/lib/branches";
 import { yabanciKapsamKapali } from "@/lib/cikti-para";
 import { epostasizKalemler, epostasizNotu } from "@/lib/ozet-para";
-import { ayniOdeme, foldName, giderSuruyor, hatirlaticininGideri, paidFixedRatesOf } from "@/lib/cash-plan";
+import { ayniOdeme, foldName, giderSuruyor, hatirlaticiGiderleri, paidFixedRatesOf } from "@/lib/cash-plan";
 import { kapsaminMarkasi } from "@/lib/eposta-marka";
 import type { Dil } from "@/lib/dil";
 import { cozHata, dilli, ikiDilde, zMetin } from "@/lib/dil/hata";
@@ -50,6 +50,7 @@ import { iletiDiliOf, istekDili } from "@/server/dil";
 import { deleteRecentPayment, NeedsPastConfirm } from "@/server/cari/entries";
 import { undoConversion, type ConvertSnapshot } from "@/server/cari/kasa";
 import { dropAllocations } from "@/server/cari/settle";
+import { eslesmeKayitlari } from "@/server/data/hatirlatici-giderleri";
 import { forgetChangedReminder, forgetPaid, loadRecentPaid, rememberPaid } from "@/server/data/recent-paid";
 import { loadTermDays } from "@/server/data/suppliers";
 import { currentBranchScope, currentExpenseBranch, withBranchScope } from "@/server/branch-scope";
@@ -312,22 +313,16 @@ async function reminderPara(branchId: string | null): Promise<ParaBicimi> {
 async function followedAmount(r: ReminderDbRow, nextDue: string): Promise<number | null> {
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
   const db = getDb();
-  const [fixed, kutuk] = await Promise.all([db.select().from(s.fixedExpenses).orderBy(asc(s.fixedExpenses.id)), listBranches(db)]);
-  // Eşleşme nakit planınınkiyle aynı (hatirlaticininGideri), her dönem kendi ayında: başka şubenin aynı adlı gideri izlenmez,
-  // biten giderin yerine başlayan izlenir, sıradaki ayda süren gider yoksa tutar kalır.
   // Hatırlatıcı Türk lirası: yabancı para birimli şubenin kalemi (P10b) aynı adı taşısa da eşleşmez (şilin tutarı liraya yazılmaz)
-  const yabanci = new Set(tumuDisindakiSubeIdleri(kutuk));
-  // yönetici-kapsamı: muaf eşleşme; görünmeyen gider aşağıda satirGorunur ile düşer
-  const giderler = fixed.filter((x) => x.branchId === null || !yabanci.has(x.branchId));
-  const simdiki = hatirlaticininGideri(r, giderler, r.dueDate.slice(0, 7));
-  const siradaki = hatirlaticininGideri(r, giderler, nextDue.slice(0, 7));
+  const { hatirlaticilar, giderler } = await eslesmeKayitlari(db, tumuDisindakiSubeIdleri(await listBranches(db)), Number(r.dueDate.slice(0, 4)));
+  // Eşleşme nakit planınınkiyle aynı (hatirlaticiGiderleri), her dönem kendi ayında: başka şubenin aynı adlı gideri izlenmez,
+  // biten giderin yerine başlayan izlenir (kendi hatırlatıcısı yoksa), sıradaki ayda süren gider yoksa tutar kalır
+  const giderOf = hatirlaticiGiderleri([...hatirlaticilar.filter((x) => x.id !== r.id), r], giderler);
+  const simdiki = giderOf(r, r.dueDate.slice(0, 7));
+  const siradaki = giderOf(r, nextDue.slice(0, 7));
   if (!simdiki || !siradaki || !giderSuruyor(siradaki, nextDue.slice(0, 7)) || !satirGorunur(simdiki.branchId) || !satirGorunur(siradaki.branchId)) return null;
-  const versions = await db
-    .select({ fixedExpenseId: s.fixedExpenseVersions.fixedExpenseId, fromMonth: s.fixedExpenseVersions.fromMonth, period: s.fixedExpenseVersions.period, amount: s.fixedExpenseVersions.amount })
-    .from(s.fixedExpenseVersions)
-    .where(inArray(s.fixedExpenseVersions.fixedExpenseId, [simdiki.id, siradaki.id]));
   // Stopajlı kalemde tutar bankadan çıkan nettir (stopajı muhasebeci muhtasarla öder); yurt dışı hizmette KDV yok
-  const [eski, yeni] = [{ g: simdiki, gun: r.dueDate }, { g: siradaki, gun: nextDue }].map(({ g, gun }) => ({ f: paidFixedRatesOf(g, Number(gun.slice(0, 4))), versions: versions.filter((v) => v.fixedExpenseId === g.id) }));
+  const [eski, yeni] = [{ g: simdiki, gun: r.dueDate }, { g: siradaki, gun: nextDue }].map(({ g, gun }) => ({ f: paidFixedRatesOf(g, Number(gun.slice(0, 4))), versions: g.surumler }));
   return fixedReminderNextAmount({ note: r.note, amount: r.amount, dueDate: r.dueDate, repeat: r.repeat as ReminderRepeat }, eski.f, eski.versions, nextDue, yeni);
 }
 

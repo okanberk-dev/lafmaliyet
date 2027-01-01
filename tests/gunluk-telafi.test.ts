@@ -209,7 +209,8 @@ test("sabah işi: başlarken veritabanı kapalıysa sahibe haber başlar; başka
   kayitSuresi = 300;
   await GUNLUK(iste());
   const kisa = (cagrilar.find((c) => c.ad === "kesintiHaberi")!.arg as { bekleMs: number }).bekleMs;
-  assert.ok(kisa <= 14_700, `geçen süre düşülür: ${kisa}`);
+  // Sayaç saatten birkaç milisaniye önce dolabilir: sınır 300 ms'nin az altında
+  assert.ok(kisa <= 14_750, `geçen süre düşülür: ${kisa}`);
   kayitSuresi = 0;
   cagrilar.length = 0;
   await GUNLUK(iste());
