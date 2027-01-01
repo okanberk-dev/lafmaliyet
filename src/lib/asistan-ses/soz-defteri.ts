@@ -4,7 +4,7 @@
  *
  * Mikrofonu kapatmak dökümü kesmez: metin çoğu zaman düğme bırakıldıktan SONRA, kimi zaman yeni basış başlamışken gelir. Bu yüzden
  * döküm geldiği ana değil basışına yazılır; kararsız kalınca ESKİ basışa yazılır (yeni sorunun yanıtı sayılmasın). Yeni basış da
- * bitmişse eskisi büyük olasılıkla sessizdi: söz yeninindir, ama eskisi başlarken söylenmiş sayılır.
+ * bitmişse eskisi büyük olasılıkla sessizdi: söz yeninindir. Dökümü beklenen basış birden çoksa söz ilki başlarken söylenmiş sayılır.
  */
 
 /** Bu kadar kısa sürede söz söylenip dökümü gelemez: yeni basışın ilk anındaki döküm öncekinindir */
@@ -69,18 +69,20 @@ export function sozDefteri(): SozDefteri {
   };
   const soz = (no: number) => sozler.find((s) => s.no === no) ?? null;
 
-  /** Dökümün basışı: önceki basış hâlâ bekliyorsa ya da yenisi daha söz sığmayacak kadar yeniyse öncekinin */
+  /**
+   * Dökümün basışı: önceki basış hâlâ bekliyorsa ya da yenisi daha söz sığmayacak kadar yeniyse öncekinin. Bekleyenlerin hangisinde
+   * söylendiği belli değildir: söz ilkinin başı kadar eskidir
+   */
   const sahibi = (t: number): Soz | null => {
     const basislar = sozler.filter((s) => !s.yazili);
     const son = basislar.at(-1);
     if (!son) return null;
     const onceki = basislar.at(-2);
-    const oncekiBekliyor = onceki !== undefined && onceki.metin === "" && onceki.bitti !== null && t - onceki.bitti <= GEC_DOKUM_MS;
-    if (oncekiBekliyor && son.bitti !== null && t - son.basladi >= EN_KISA_SOZ_MS) {
-      son.basladi = Math.min(son.basladi, onceki.basladi);
-      return son;
-    }
-    const sahip = oncekiBekliyor || t - son.basladi < EN_KISA_SOZ_MS ? onceki : son;
+    const bekleyen = basislar.slice(0, -1).filter((s) => s.metin === "" && s.bitti !== null && t - s.bitti <= GEC_DOKUM_MS);
+    const yeni = t - son.basladi < EN_KISA_SOZ_MS;
+    const oncekinin = yeni || (son.bitti === null && onceki !== undefined && bekleyen.includes(onceki));
+    const sahip = oncekinin ? onceki : son;
+    if (sahip) sahip.basladi = Math.min(sahip.basladi, ...bekleyen.map((s) => s.basladi));
     return sahip && (sahip.bitti === null || t - sahip.bitti <= DOKUM_EN_GEC_MS) ? sahip : null;
   };
 

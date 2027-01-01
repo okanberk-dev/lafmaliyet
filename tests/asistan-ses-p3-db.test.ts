@@ -323,14 +323,76 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
       const red_ = redMetin(dil);
       const ertele = (arac: OpName, tedarikci = "mor bahçe") => konus(dil, "mor bahçeyi bir hafta ertele", arac, { tedarikci, sure: "hafta" });
       const fatura = await ertele("fatura_vadesi_ertele");
-      assert.deepEqual(fatura.son, { tur: "ret", metin: red_.acikFaturaYok });
-      assert.equal(fatura.soyle[0], red_.acikFaturaYok);
+      assert.deepEqual(fatura.son, { tur: "ret", metin: red_.acikFaturaYok("Mor Bahçe") });
+      assert.equal(fatura.soyle[0], red_.acikFaturaYok("Mor Bahçe"));
       const alim = await ertele("faturasiz_alim_ertele");
-      assert.deepEqual([alim.son, alim.soyle[0], alim.ekranda], [{ tur: "ret", metin: red_.acikAlimYok }, soyleMetin(dil).ret, [red_.acikAlimYok]]);
+      assert.deepEqual([alim.son, alim.soyle[0], alim.ekranda], [{ tur: "ret", metin: red_.acikAlimYok("Mor Bahçe") }, soyleMetin(dil).ret, [red_.acikAlimYok("Mor Bahçe")]]);
       const odeme = await konus(dil, "mor bahçe faturası ödendi", "fatura_odendi", { tedarikci: "mor bahçe", durum: "odendi" });
-      assert.deepEqual([odeme.son, odeme.soyle[0]], [{ tur: "ret", metin: red_.acikFaturaYok }, soyleMetin(dil).ret]);
+      assert.deepEqual([odeme.son, odeme.soyle[0]], [{ tur: "ret", metin: red_.acikFaturaYok("Mor Bahçe") }, soyleMetin(dil).ret]);
       // Kayıtlı olmayan ad yanlış duyulmuş olabilir
       assert.equal((await ertele("fatura_vadesi_ertele", "Yeşil Vadi")).soyle[0], soyleMetin(dil).adYok("Yeşil Vadi"));
+    }
+  });
+
+  test("ödenmemiş faturası tedarikçinin diğer adıyla kayıtlıysa 'fatura yok' denmez, o fatura bulunur", async () => {
+    await db().insert(s.suppliers).values({ key: "manav hasan", name: "Manav Hasan", aliases: ["HASAN YILMAZ TARIM ÜRÜNLERİ"], paymentTermDays: 30, paymentMethod: "havale" });
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "HASAN YILMAZ TARIM ÜRÜNLERİ", invoiceNo: "HY-1", category: "market", amount: 640, payable: 640, unpaid: true, branchId: "tuzla" });
+    for (const dil of ["tr", "en"] as const) {
+      for (const [arac, girdi] of [
+        ["fatura_vadesi_ertele", { tedarikci: "manav hasan", sure: "hafta" }],
+        ["fatura_odendi", { tedarikci: "manav hasan", durum: "odendi" }],
+      ] as const) {
+        const { son } = await konus(dil, "manav hasanın faturasını bir hafta ertele, ödendi", arac, girdi);
+        assert.equal(son.tur, "kart", `${arac}: ${JSON.stringify(son)}`);
+        assert.ok(JSON.stringify((son as { kart: OpCard }).kart.lines).includes("HY-1"), arac);
+      }
+    }
+  });
+
+  test("söylenen ad birden çok tedarikçiye uyuyorsa ya da kartı yoksa kesin 'fatura yok' denmez", async () => {
+    await tedarikciAc("Özsüt Pasta", "ozsut pasta");
+    await tedarikciAc("Süt Dünyası", "sut dunyasi");
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "Kartsız Toptan", invoiceNo: "KT-1", category: "market", amount: 50, payable: 50, unpaid: false, branchId: "tuzla" });
+    const ertele = (tedarikci: string) => konus("tr", `${tedarikci} faturasını bir hafta ertele`, "fatura_vadesi_ertele", { tedarikci, sure: "hafta" });
+    for (const ad of ["süt", "Kartsız Toptan"]) assert.doesNotMatch(JSON.stringify((await ertele(ad)).son), /ödenmemiş fatura yok/, ad);
+    assert.equal((await ertele("Özsüt")).soyle[0], redMetin("tr").acikFaturaYok("Özsüt Pasta"));
+  });
+
+  const FATURA_ISLERI = [
+    ["fatura_vadesi_ertele", { sure: "hafta" }],
+    ["fatura_vadesi_ayarla", { vade: "2027-01-20" }],
+    ["fatura_odendi", { durum: "odendi" }],
+  ] as const;
+
+  test("adı yalnız şirket ekiyle ayrılan öbür tedarikçinin faturasına kart açılmaz", async () => {
+    const ortak = { paymentTermDays: 30, paymentMethod: "havale" } as const;
+    await db().insert(s.suppliers).values([
+      { key: "yilmaz gida", name: "Yılmaz Gıda", aliases: ["Peynirci"], taxNumber: "2222222220", ...ortak },
+      { key: "yilmaz gida as", name: "Yılmaz Gıda A.Ş.", taxNumber: "1111111111", ...ortak },
+    ]);
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "YILMAZ GIDA A.Ş.", supplierTaxNumber: "1111111111", invoiceNo: "YG-1", category: "sut", amount: 900, payable: 900, unpaid: true, branchId: "tuzla" });
+    for (const [arac, girdi] of FATURA_ISLERI) {
+      const { son } = await konus("tr", "peynircinin faturası", arac, { tedarikci: "peynirci", ...girdi });
+      assert.deepEqual(son, { tur: "ret", metin: redMetin("tr").acikFaturaYok("Yılmaz Gıda") }, arac);
+    }
+  });
+
+  test("iki tedarikçinin diğer adı aynıysa hangisi olduğu sorulur, seçilenin faturasına kart açılır", async () => {
+    const ortak = { aliases: ["Halci"], paymentTermDays: 30, paymentMethod: "havale" as const };
+    await db().insert(s.suppliers).values([{ key: "kasap veli", name: "Kasap Veli", ...ortak }, { key: "bakkal ali", name: "Bakkal Ali", ...ortak }]);
+    const fatura = (supplier: string, invoiceNo: string) => ({ date: "2027-01-02", supplier, invoiceNo, category: "market" as const, amount: 300, payable: 300, unpaid: true, branchId: "tuzla" });
+    await db().insert(s.invoices).values([fatura("KASAP VELİ", "KV-1"), fatura("BAKKAL ALİ", "BA-1")]);
+    for (const [arac, girdi] of FATURA_ISLERI) {
+      const istek = { tedarikci: "halci", ...girdi };
+      const { son } = await konus("tr", "halcinin faturası", arac, istek);
+      assert.equal(son.tur, "soru", `${arac}: ${JSON.stringify(son)}`);
+      const adlar = (son as { soru: { options: { value: string }[] } }).soru.options.map((o) => o.value);
+      assert.deepEqual([...adlar].sort(), ["Bakkal Ali", "Kasap Veli"], arac);
+      for (const [i, ad] of adlar.entries()) {
+        const secilen = await konus("tr", "halcinin faturası", arac, istek, i, (gordugu) => ({ ...istek, ...(gordugu ? { tedarikci: gordugu } : {}) }));
+        assert.equal(secilen.son.tur, "kart", `${arac} ${ad}: ${JSON.stringify(secilen.son)}`);
+        assert.ok(JSON.stringify((secilen.son as { kart: OpCard }).kart.lines).includes(ad === "Bakkal Ali" ? "BA-1" : "KV-1"), `${arac} ${ad}`);
+      }
     }
   });
 

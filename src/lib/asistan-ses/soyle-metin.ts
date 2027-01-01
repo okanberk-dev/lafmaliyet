@@ -103,6 +103,8 @@ export const soyleMetin = katalog("sesli asistanın söyledikleri", {
     geriYok: "Bu görüşmede geri alınacak iş yok. Önceki işi ekrandaki kartından geri alabilirsiniz.",
     geriAlinamadi: (is: string) => `Geri alınamadı. ${is}. Nedeni ekranda.`,
     sonIsSuruyor: "Son iş daha bitmedi, bitince geri al deyin.",
+    /** Kart beklerken başka istek yolda: onay sözü sayılmadı */
+    istekSuruyor: "Son isteğiniz daha sürüyor. Bitince yanıtınızı yineleyin ya da karta dokunun.",
     digerKart: " Ekranda bekleyen başka kart da var.",
     subeDegisti: (sube: string) => `Ekranın şubesi değişti; bu görüşme ${sube} için açıldı. Görüşmeyi bitirip yeniden başlatın.`,
     yanitEkranda: "Yanıtı ekrana yazdım.",
@@ -197,6 +199,7 @@ export const soyleMetin = katalog("sesli asistanın söyledikleri", {
     geriYok: "There’s nothing to undo in this conversation. You can undo an earlier job from its card on screen.",
     geriAlinamadi: (is) => `It couldn’t be undone. ${is}. The reason is on screen.`,
     sonIsSuruyor: "The last job isn’t finished yet; once it is, say undo.",
+    istekSuruyor: "Your last request is still running. Repeat your answer when it’s done, or tap the card.",
     digerKart: " There’s another card waiting on screen too.",
     subeDegisti: (sube) => `The branch on screen has changed; this conversation was opened for ${sube}. End it and start again.`,
     yanitEkranda: "I’ve written the answer on screen.",

@@ -43,7 +43,7 @@ ve kasa/site hattının kullandığı dallar dışarıda tutulur. Worktree'ler (
 
 | Dosya | Satır | Bölme önerisi |
 | --- | --- | --- |
-| `src/lib/calc/engine.ts` | 45 | **Bölündü** (`src/lib/calc/engine/`); kalan: `model.ts` (2.816 satır) içindeki `createModel` (T36). İlk öneri: Ürün ekonomisi, satış ayı, Gelir-gider satırları, stok/FIFO ayrı modüllere; `createModel` dışa açtığı API'yi korur (EX1 PR 6'nın `priceEconomics` / `pnlYearValue` çıkarımı ilk adımdı) |
+| `src/lib/calc/engine.ts` | 45 | **Bölündü** (`src/lib/calc/engine/`); `createModel` de 1 Ocak 2027'de on üç bölüme ayrıldı (`model-*.ts`; #712). Kalan: `pnlMonth` tek uzun işlev, ara toplamları adım adım değiştirdiği için saf taşımayla bölünmez |
 | `src/server/db/schema.ts` | 175 | **Bölündü** (`src/server/db/schema/`, dokuz dosya). İlk öneri: Alan alan dosyalara (drizzle birden çok şema dosyasını okur); göç üretmediği `drizzle-kit generate` ile kanıtlanır (L6'nın CI adımı) |
 | `src/app/panel/sayim/stock-form.tsx` | 2.462 | Satır, ek kalem, özet ve sıfırlama bileşenleri ayrı dosyalara |
 | `src/app/panel/kasa/cash-form.tsx` | 2.140 | Bölüm bölüm (açılış, ödemeler, kasadan çıkanlar, ÖKC) |

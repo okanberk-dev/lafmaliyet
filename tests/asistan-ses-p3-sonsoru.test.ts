@@ -48,8 +48,8 @@ async function kur(b: Bekleyen): Promise<Ses> {
   return s;
 }
 
-/** Bekleyen karttan sonra kişiye sorulan soru. `kimin`: "is" yanıtı o işe gider; "kart" bekleyen kartın sorusu yinelenir */
-type Sonra = { kimin: "is" | "kart"; sor: (s: Ses, b: Bekleyen) => Promise<void>; bitir?: (s: Ses) => Promise<void> };
+/** Bekleyen karttan sonra olan. `kimin`: "is" yanıt o işe gider; "kart" bekleyen kartın sorusu yinelenir; "yolda" neden söylenir */
+type Sonra = { kimin: "is" | "kart" | "yolda"; sor: (s: Ses, b: Bekleyen) => Promise<void>; bitir?: (s: Ses) => Promise<void> };
 const isSorusu = (yanit: IslemYaniti, ayniSoz: boolean): Sonra => ({
   kimin: "is",
   async sor(s, b) {
@@ -75,7 +75,7 @@ const SONRA: Record<string, Sonra> = {
   "yeni sözdeki işin eksik bilgisi": isSorusu(EKSIK, false),
   "aynı sözdeki işin soruyla biten reddi": isSorusu(RET, true),
   "yazılı asistanın yanıtı": {
-    kimin: "is",
+    kimin: "kart",
     async sor(s) {
       await s.soyle("borcumuz ne kadar");
       s.arac("panelAsistani");
@@ -83,7 +83,7 @@ const SONRA: Record<string, Sonra> = {
     },
   },
   "yanıtı beklenen iş isteği": {
-    kimin: "kart",
+    kimin: "yolda",
     async sor(s, b) {
       const coz: { f?: (y: IslemYaniti) => void } = {};
       s.yanitla(() => new Promise<IslemYaniti>((f) => void (coz.f = f)));
@@ -114,7 +114,8 @@ describe("bekleyen kart × sonradan sorulan soru × söz", () => {
           assert.equal(s.kumanda(1).ikinci, b.ikinci, `${soz}: bekleyen kart ilerlemez`);
           assert.equal(s.kart(0)?.status, "pending", `${soz}: öteki kart sözden etkilenmez`);
           // Ajan kartı sordu: bekleyen kartın sorusu adıyla yinelendi
-          assert.match(d.soyle, b.ad.source.endsWith("Kesin") && sonra.kimin === "is" && soz !== "geri al" ? /^Mal girişi: Mocha, Marina\. Henüz/ : b.ad, soz);
+          if (sonra.kimin === "yolda" && soz !== "geri al") assert.equal(d.soyle, m.istekSuruyor, soz);
+          else assert.match(d.soyle, b.ad.source.endsWith("Kesin") && sonra.kimin === "is" && soz !== "geri al" ? /^Mal girişi: Mocha, Marina\. Henüz/ : b.ad, soz);
           assert.match(d.durum, b.ikinci ? /^ikinci_onay_bekliyor$/ : /^onay_bekliyor$/);
           if (sonra.bitir) {
             await sonra.bitir(s);
@@ -209,6 +210,266 @@ describe("yinelenen soru", () => {
   });
 });
 
+describe("bu görüşmenin açmadığı kart (önceki görüşmeninki, belgeninki)", () => {
+  const zayi = async (s: Ses) => {
+    s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: "Mocha" }) }));
+    await iste(s, "iki mocha zayi", "zayi_ikram_ekle");
+    await s.ilerlet(2_000);
+  };
+
+  test("ekranda Onayla'sına dokunulup sorusu açılınca söylenen evet ve hayır öbür kartı ilerletmez, sorusunu yineler", async () => {
+    for (const soz of ["evet", "hayır", "kesin yap"]) {
+      const s = sahteSes();
+      const eski = s.yabanciKart(sesKarti("mal_girisi_ekle", { sinif: "ikiKez", subject: "Yulaf sütü" }), false);
+      await zayi(s);
+      void s.kumandasi(eski).onayla();
+      await s.ilerlet(1_500);
+      assert.equal(s.kumandasi(eski).ikinci, true);
+      const d = await de(s, soz);
+      assert.deepEqual(s.yazilan, [], soz);
+      assert.equal(s.kart()?.status, "pending", soz);
+      assert.match(d.soyle, /^Zayi ya da ikram: Mocha, Marina\. Ekranda hazır, yapayım mı/);
+      await de(s, soz === "hayır" ? soz : "evet");
+      assert.deepEqual(s.yazilan, soz === "hayır" ? [] : ["onay:zayi_ikram_ekle"]);
+      assert.equal(s.halOf(eski)?.status, "pending");
+    }
+  });
+
+  test("bekleyen kart varken belge kartı açılırsa evet hiçbirine sayılmaz", async () => {
+    const s = sahteSes();
+    await zayi(s);
+    s.yabanciKart(sesKarti("fisten_gider_ekle", { sinif: "ikiKez", subject: "Market" }));
+    await s.ilerlet(1_500);
+    assert.match((await de(s, "evet")).soyle, /^Zayi ya da ikram: Mocha/);
+    assert.deepEqual(s.yazilan, []);
+    await de(s, "evet");
+    assert.deepEqual(s.yazilan, ["onay:zayi_ikram_ekle"]);
+  });
+
+  test("belgenin ve önceki görüşmenin kartını hiçbir söz onaylamaz, kesinleştirmez, kapatmaz ve geri almaz", async () => {
+    for (const sinif of ["birKez", "ikiKez"] as const) {
+      for (const yeni of [true, false]) {
+        const s = sahteSes();
+        const id = s.yabanciKart(sesKarti("zayi_ikram_ekle", { sinif, subject: "Market" }), yeni);
+        for (const soz of ["evet", "evet", "kesin yap", "hayır", "geri al"]) await de(s, soz);
+        assert.deepEqual([s.halOf(id)?.status, s.kumandasi(id).ikinci], ["pending", false]);
+        if (sinif === "ikiKez") {
+          void s.kumandasi(id).onayla();
+          await s.ilerlet(3_000);
+          assert.equal(s.kumandasi(id).ikinci, true);
+          for (const soz of ["evet", "kesin yap", "evet", "hayır"]) await de(s, soz);
+          assert.equal(s.halOf(id)?.status, "pending");
+        }
+        assert.deepEqual(s.yazilan, []);
+        void (sinif === "ikiKez" ? s.kumandasi(id).kesinYap() : s.kumandasi(id).onayla());
+        await s.ilerlet(1_500);
+        assert.equal(s.halOf(id)?.status, "done");
+        await de(s, "geri al");
+        assert.equal(s.halOf(id)?.status, "done");
+      }
+    }
+  });
+
+  test("bekleyen başka kart yoksa evet iş istemez, ekrana yollar; bitmiş işin sonucu söylenmez", async () => {
+    for (const dil of ["tr", "en"] as const) {
+      const s = sahteSes({ dil });
+      await iste(s, "latte bitti", "urun_tukendi_yap");
+      const belge = s.yabanciKart(sesKarti("fisten_gider_ekle", { sinif: "ikiKez", subject: "Market" }));
+      await s.ilerlet(1_500);
+      const evet = dil === "tr" ? "evet" : "yes";
+      const d = await iste(s, evet, "urun_tukendi_yap");
+      assert.deepEqual([d?.soyle, d?.durum], [soyleMetin(dil).ekrandan, "onay_bekliyor"]);
+      assert.equal(s.istekler.length, 1);
+      void s.kumandasi(belge).vazgec();
+      await s.ilerlet(1_500);
+      await iste(s, evet, "urun_tukendi_yap");
+      assert.equal(s.istekler.length, 2, "belge kapandı: söz yeniden istek olarak gider");
+    }
+  });
+});
+
+describe("ajan kartDurumu yerine başka araç çağırırsa", () => {
+  const BEKLE = { "bir kez sorulan kart": 1, "iki kez sorulan kart, ilk soruda": 2 } as const;
+  for (const [ad, gereken] of Object.entries(BEKLE))
+    for (const arac of ["panelAsistani", "kasadan_cikan_ekle"])
+      test(`${ad}; ${arac}: evet en çok ${gereken + 2}, hayır 3 basışta biter`, async () => {
+        for (const soz of ["evet", "hayır"]) {
+          const s = await kur(BEKLEYEN[ad as keyof typeof BEKLE]);
+          s.yanitla(() => EKSIK);
+          await iste(s, "borcumuz ne kadar", arac);
+          await s.ilerlet(6_000);
+          let basis = 0;
+          while (s.kart(1)?.status === "pending" && basis < 9) {
+            basis++;
+            await s.soyle(soz);
+            s.arac(arac, { basis });
+            await s.ilerlet(6_000);
+          }
+          assert.ok(basis <= (soz === "evet" ? gereken + 2 : 3), `${soz}: ${basis}`);
+          assert.equal(s.kart(0)?.status, "pending");
+        }
+      });
+});
+
+test("ajan aynı aracı aynı girdiyle yeniden çağırırsa kişi önceki kartın sorusunu duyar: evet bekleyen kartı yazmaz, sorusunu yineler", async () => {
+  const s = sahteSes();
+  s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, g.arac === "mal_girisi_ekle" ? { sinif: "ikiKez", subject: "Yulaf sütü" } : { sinif: "birKez", subject: "Mocha" }) }));
+  await s.soyle("yulaf geldi üç litre, bir de iki mocha zayi yaz");
+  for (const arac of ["mal_girisi_ekle", "zayi_ikram_ekle"]) {
+    s.arac(arac, { n: 1 });
+    await s.ilerlet(2_000);
+  }
+  const yine = s.arac("mal_girisi_ekle", { n: 1 });
+  await s.ilerlet(2_000);
+  assert.match(yine.yanit!.soyle, /^Mal girişi: Yulaf sütü/);
+  assert.equal(s.istekler.length, 2, "yinelenen çağrı yeni istek değildir");
+  assert.match((await de(s, "evet")).soyle, /^Zayi ya da ikram: Mocha, Marina\. Ekranda hazır, yapayım mı/);
+  assert.deepEqual(s.yazilan, []);
+  await de(s, "evet");
+  assert.deepEqual(s.yazilan, ["onay:zayi_ikram_ekle"]);
+});
+
+test("aynı aracın yinelenmesi arada başka soru yoksa bir şey değiştirmez: ilk evet yazar", async () => {
+  const s = sahteSes();
+  s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: "Mocha" }) }));
+  await s.soyle("iki mocha zayi");
+  for (let i = 0; i < 2; i++) {
+    s.arac("zayi_ikram_ekle", { n: 1 });
+    await s.ilerlet(2_000);
+  }
+  await de(s, "evet");
+  assert.deepEqual(s.yazilan, ["onay:zayi_ikram_ekle"]);
+});
+
+describe("yanıtı geciken istek", () => {
+  const asili = () => new Promise<never>(() => {});
+
+  test("süresi dolunca sonucu belirsiz söylenir, sıradaki iş başlar ve bekleyen kart sözle bitirilebilir", async () => {
+    for (const dil of ["tr", "en"] as const) {
+      const k = soyleMetin(dil);
+      const s = sahteSes({ dil });
+      s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: "Mocha" }) }));
+      await iste(s, "iki mocha zayi", "zayi_ikram_ekle");
+      s.yanitla(asili);
+      await s.soyle("iki yüz lira kasadan çıktı");
+      const c = s.arac("kasadan_cikan_ekle");
+      await s.ilerlet(20_000);
+      const evet = dil === "tr" ? "evet" : "yes";
+      assert.equal((await de(s, evet)).soyle, k.istekSuruyor);
+      await s.ilerlet(6_000);
+      assert.deepEqual(c.yanit, { durum: "suruyor", soyle: k.suruyor(k.istek) });
+      await de(s, evet);
+      await de(s, evet);
+      assert.deepEqual(s.yazilan, ["onay:zayi_ikram_ekle"]);
+      s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac) }));
+      assert.equal((await iste(s, "latte bitti", "urun_tukendi_yap"))?.durum, "yapildi");
+    }
+  });
+
+  test("kartı sonradan gelirse ekranda görünür, kendiliğinden uygulanmaz ve sorulmadan evet sayılmaz", async () => {
+    for (const sinif of ["hemen", "birKez"] as const) {
+      const s = sahteSes();
+      let gel = () => {};
+      s.yanitla((g) => new Promise((f) => void (gel = () => f({ tur: "kart", kart: sesKarti(g.arac, { sinif, subject: "Mocha" }) }))));
+      await s.soyle("iki mocha zayi");
+      s.arac("zayi_ikram_ekle");
+      await s.ilerlet(27_000);
+      assert.equal(s.kartSayisi(), 0);
+      gel();
+      await s.ilerlet(2_000);
+      assert.equal(s.kart()?.status, "pending");
+      assert.match((await de(s, "evet")).soyle, /^Zayi ya da ikram: Mocha/);
+      assert.deepEqual(s.yazilan, []);
+      await de(s, "evet");
+      assert.deepEqual(s.yazilan, ["onay:zayi_ikram_ekle"]);
+    }
+  });
+
+  test("asılı kalan hayırdan sonra başka iş soru sorduysa evet vazgeçilen kartı yazmaz", async () => {
+    const s = sahteSes();
+    s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: "Mocha" }) }));
+    await iste(s, "iki mocha zayi", "zayi_ikram_ekle");
+    s.yavasla(40_000);
+    s.reddet.add("vazgec");
+    await s.soyle("vazgeç");
+    const c = s.arac("kartDurumu");
+    await s.ilerlet(27_000);
+    assert.equal(c.yanit?.durum, "suruyor");
+    s.yanitla(() => EKSIK);
+    await iste(s, "iki yüz lira kasadan çıktı", "kasadan_cikan_ekle");
+    await s.ilerlet(15_000);
+    assert.equal(s.kart()?.status, "pending", "vazgeçme sonuçsuz kaldı, kart beklemeye döndü");
+    s.yavasla(AG_MS);
+    assert.match((await de(s, "evet")).soyle, /^Zayi ya da ikram: Mocha/);
+    assert.deepEqual(s.yazilan, []);
+  });
+
+  test("eksik bilgi sonradan gelirse cümlesi ekrana yazılır; yazılı asistanın asılı isteği de sırayı bırakır", async () => {
+    const s = sahteSes({ kopru: asili });
+    let gel = () => {};
+    s.yanitla(() => new Promise((f) => void (gel = () => f(EKSIK))));
+    await s.soyle("iki yüz lira kasadan çıktı");
+    s.arac("kasadan_cikan_ekle");
+    await s.ilerlet(27_000);
+    gel();
+    await s.ilerlet(1_000);
+    assert.ok(s.ekranda.includes("Aylık harcamalara da yazayım mı?"));
+    await s.soyle("borcumuz ne kadar");
+    s.arac("panelAsistani");
+    await s.ilerlet(112_000);
+    s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac) }));
+    assert.equal((await iste(s, "latte bitti", "urun_tukendi_yap"))?.durum, "yapildi");
+    assert.equal(s.istekler.at(-1)?.temiz, false, "asılı kalan iş dış metin okumuş olabilir");
+  });
+});
+
+test("eski sorunun Evet ya da Hayır seçeneğine dokunmak sonradan sorulan kartı onaylamaz ve kapatmaz, o soruya yanıttır", async () => {
+  for (const deger of ["evet", "hayır"]) {
+    const s = sahteSes();
+    s.yanitla(() => SORU);
+    await iste(s, "iki yüz lira kasadan çıktı", "kasadan_cikan_ekle");
+    s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: "Mocha" }) }));
+    await iste(s, "iki mocha zayi", "zayi_ikram_ekle");
+    await s.ilerlet(2_000);
+    s.yanitla(() => EKSIK);
+    s.o.sec(s.sorular[0], deger);
+    s.arac("kasadan_cikan_ekle", { harcamalaraYaz: true });
+    await s.ilerlet(3_500);
+    assert.deepEqual(s.yazilan, []);
+    assert.equal(s.kart()?.status, "pending");
+    assert.equal(s.istekler.at(-1)?.soz, deger);
+  }
+});
+
+test("hayır, kart açılmadan başladıysa kartı kapatmaz: sorusu sorulur", async () => {
+  const s = sahteSes();
+  s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: "Mocha" }) }));
+  await s.soyle("iki mocha zayi");
+  s.arac("zayi_ikram_ekle");
+  s.o.bas();
+  await s.ilerlet(1_200);
+  s.o.birak();
+  await s.ilerlet(300);
+  s.o.dokum("hayır");
+  const c = s.arac("kartDurumu");
+  await s.ilerlet(3_500);
+  assert.equal(s.kart()?.status, "pending");
+  assert.match(c.yanit!.soyle, /^Zayi ya da ikram: Mocha/);
+  await de(s, "hayır");
+  assert.equal(s.kart()?.status, "cancelled");
+});
+
+test("evet aç, kapatan işin kartını onaylamaz; açan işinkini onaylar", async () => {
+  for (const [arac, yazilan] of [["urun_tukendi_yap", []], ["urun_satisa_ac", ["onay:urun_satisa_ac"]]] as const) {
+    const s = sahteSes();
+    s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez" }) }));
+    await iste(s, "latte", arac);
+    await s.ilerlet(2_000);
+    await de(s, "evet aç");
+    assert.deepEqual(s.yazilan, yazilan);
+  }
+});
+
 describe("iş sürerken geri al", () => {
   const ekle = (s: Ses, ad: string) => {
     s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { subject: ad }) }));
@@ -288,6 +549,15 @@ describe("sunucu reddedince", () => {
       s.reddet.clear();
       assert.match((await de(s, dil === "tr" ? "geri al" : "undo")).soyle, dil === "tr" ? /^Geri aldım/ : /^I took it back/);
     }
+  });
+
+  test("geri almanın yanıtı gelmezse alınamadı denmez, sonucunun belli olmadığı söylenir", async () => {
+    const s = sahteSes();
+    await iste(s, "latte bitti", "urun_tukendi_yap");
+    s.geriYanitsiz(true);
+    const d = await de(s, "geri al");
+    assert.match(d.soyle, /^Tükendi: Latte, Marina\. Sonucu belli değil/);
+    assert.equal(d.durum, "belirsiz");
   });
 
   test("onay ve kesin yap reddi de söylenir, soru yeni sorulmuş gibi yinelenmez", async () => {

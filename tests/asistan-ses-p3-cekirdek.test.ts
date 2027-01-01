@@ -7,7 +7,7 @@ import { describe, test } from "node:test";
 import { onaySozu } from "../src/lib/asistan-ses/onay-sozu";
 import { dogrudanAracMi, DOGRUDAN_ARACLAR, opAracTanimlari, SIK_ISLER } from "../src/lib/asistan-ses/op-araclari";
 import { DOKUM_EN_GEC_MS, OTURMA_MS, sozDefteri, SON_DOKUM_BEKLE_MS } from "../src/lib/asistan-ses/soz-defteri";
-import { kartSozu, retSozu, sesleKesinlesir, sesleOnaylanir, soruSozu, tutarli } from "../src/lib/asistan-ses/soylenen";
+import { acanIs, kartSozu, retSozu, sesleKesinlesir, sesleOnaylanir, soruSozu, tutarli } from "../src/lib/asistan-ses/soylenen";
 import { OP_META } from "../src/lib/assistant/op-contract";
 import { OP_INPUTS, OP_NAMES, PLAN_TOOL, TEK_BASINA, type OpName } from "../src/lib/assistant/op-specs";
 import type { OpCard, OpCardState } from "../src/lib/assistant/ops";
@@ -65,7 +65,6 @@ describe("onay sözü: yalnız tam eşleşen söz", () => {
     ["Onaylıyorum", "evet"],
     ["Olur.", "evet"],
     ["Evet, ekle", "evet"],
-    ["evet aç", "evet"],
     ["EVET İŞARETLE", "evet"],
     ["evet kaydet", "evet"],
     ["Yes, add it.", "evet"],
@@ -81,8 +80,15 @@ describe("onay sözü: yalnız tam eşleşen söz", () => {
     ["Undo that.", "geriAl"],
   ];
   for (const [soz, karar] of tutar) test(`"${soz}" → ${karar}`, () => assert.equal(onaySozu(soz), karar));
-  for (const soz of ["evet ama dört yüz olsun", "evet mi", "evet değil", "latte bitti", "", "tamam", "ok", "evet hayır", "geri al sonra latteyi kapat", "onaylandı", "yapıldı", "evet latte", "olur mu", "olur mu?", "olur ama yarın", "tamam olur", "evet tamam", "ekle", "aç", "kaydet", "add it", "evet ekle bir de süt", "yes but make it four hundred"])
+  for (const soz of ["evet ama dört yüz olsun", "evet mi", "evet değil", "latte bitti", "", "tamam", "ok", "evet hayır", "geri al sonra latteyi kapat", "onaylandı", "yapıldı", "evet latte", "olur mu", "olur mu?", "Olur?", "olur ?", "Olur? Olur.", "evet aç", "olur ama yarın", "tamam olur", "evet tamam", "ekle", "aç", "kaydet", "add it", "evet ekle bir de süt", "yes but make it four hundred"])
     test(`"${soz}" onay değil`, () => assert.equal(onaySozu(soz), null));
+
+  test("evet aç yalnız açan işin kartında onay", () => {
+    assert.equal(onaySozu("Evet, aç.", true), "evet");
+    assert.equal(onaySozu("aç", true), null);
+    for (const is of [{ tool: "urun_satisa_ac" }, { tool: "kontrol_listesi_ac" }, { tool: "hammadde_aktiflik", soz: { tur: "evet" } }] as const) assert.ok(acanIs(is), is.tool);
+    for (const is of [{ tool: "urun_tukendi_yap" }, { tool: "urun_kapali_tut" }, { tool: "hammadde_aktiflik", soz: { tur: "hayir" } }, { tool: "hammadde_aktiflik" }] as const) assert.ok(!acanIs(is), is.tool);
+  });
 });
 
 describe("basış ve döküm defteri", () => {
@@ -124,6 +130,19 @@ describe("basış ve döküm defteri", () => {
     d.dokum("evet", 2_600);
     assert.equal(d.soz(a)?.metin, "evet");
     assert.equal(d.soz(b)?.metin, "");
+  });
+
+  test("dökümü gelmeyen birkaç basış varsa söz ilkinin başında söylenmiş sayılır: sorudan önceki evet sonraki sessiz basışa kapılmaz", () => {
+    for (const suren of [true, false]) {
+      const d = sozDefteri();
+      d.bas(0); // "evet"
+      d.birak(1_200);
+      d.bas(1_500); // sessiz
+      d.birak(2_000);
+      d.bas(2_300);
+      if (!suren) d.birak(3_300);
+      assert.equal(d.dokum("evet", 3_500)?.basladi, 0, String(suren));
+    }
   });
 
   test("yeni basışın ilk anında gelen döküm öncekinin devamıdır", () => {
@@ -280,7 +299,7 @@ describe("seste söylenen cümle", () => {
   });
 
   test("sesle kesinleşme yalnız tutar yazmayan kartta", () => {
-    const yalin = { money: undefined, lines: [] };
+    const yalin = { subject: "Süt", money: undefined, lines: [] };
     assert.equal(sesleKesinlesir(kart("mal_girisi_ekle", yalin)), true);
     assert.equal(sesleKesinlesir(kart("zayi_ikram_ekle", yalin)), true);
     for (const t of OP_NAMES.filter((n) => OP_META[n].money)) assert.equal(sesleKesinlesir(kart(t, yalin)), false, t);
@@ -298,12 +317,26 @@ describe("seste söylenen cümle", () => {
     assert.equal(sesleOnaylanir(kart("harcama_ekle", { sinif: "birKez" })), false, "sunucu bir kez soruyorsa o onay sondur");
     assert.equal(sesleOnaylanir(kart("hatirlatici_kapat", { sinif: "birKez" })), false);
     assert.match(kartSozu({ card: kart("hatirlatici_kapat", { sinif: "birKez" }), status: "pending" }, { dil: "tr", ikinci: false, geriAlinir: false }), /ekrandan onaylayın/);
-    assert.equal(sesleOnaylanir(kart("zayi_ikram_ekle", { sinif: "birKez", money: undefined })), true);
+    assert.equal(sesleOnaylanir(kart("zayi_ikram_ekle", { sinif: "birKez", subject: "Süt", money: undefined })), true);
+  });
+
+  test("adı söylenemeyen malzemenin miktarı sesle kesinleşmez: kişi neyi onayladığını duymuyor", () => {
+    const k = (tool: OpName, over: Partial<OpCard> = {}) => kart(tool, { subject: "Bardak 5 binlik", money: undefined, lines: [], soz: { miktar: { sayi: "2", birim: "kg" } }, ...over });
+    for (const tool of ["mal_girisi_ekle", "sayim_miktari"] as const) {
+      assert.equal(sesleOnaylanir(k(tool, { sinif: "ikiKez" })), true, `${tool}: ilk onay yazmaz`);
+      assert.equal(sesleKesinlesir(k(tool)), false, tool);
+      assert.match(kartSozu({ card: k(tool), status: "pending" }, { dil: "tr", ikinci: true, geriAlinir: false }), /ekrandan/i);
+    }
+    assert.equal(sesleOnaylanir(k("zayi_ikram_ekle", { sinif: "birKez" })), false);
+    assert.equal(sesleKesinlesir(k(PLAN_TOOL as OpName, { steps: [k("zayi_ikram_ekle")] })), false);
+    assert.equal(sesleKesinlesir(k("mal_girisi_ekle", { subject: "Bardak 8 oz" })), true);
   });
 
   test("tutar tanıma", () => {
     for (const x of ["4.500 ₺", "₺120", "150 lira", "12.500,50", "1,250.00", "2500 KES", "450 TL", "85,50"]) assert.ok(tutarli(x), x);
     for (const x of ["Usta avansı 480 liralık", "480 liraya", "480 LİRA", "50 kuruş", "50 kuruş kaldı", "50 KURUŞ", "480 euro", "480 dolar", "480 dolarlık", "480 dollars", "Usta avansı 50 bin", "50 bine", "50 BİN", "1,2 milyon", "2 million", "KES 480", "TRY 480", "TL 480", "480 TL'ye", "480 şilinlik"]) assert.ok(tutarli(x), x);
+    for (const x of ["Depozito 200 sterlin", "480 pound", "480 STERLİNLİK", "Depozito 50k", "50K", "1,5k", "50 binle", "50 biner", "Depozito bin beş yüz lira", "İKİ YÜZ DOLAR", "yüz elli liralık", "beşyüz TL", "yarım milyon lira", "two hundred dollars", "fifty pounds"]) assert.ok(tutarli(x), x);
+    for (const x of ["Binbir Gıda", "iki bin adet bardak", "Milyoner kek", "Lira Kırtasiye", "dolar yeşili", "Poundcake", "5 kilo", "On Numara Lira Kırtasiye", "Beş Yıldız Otel"]) assert.ok(!tutarli(x), x);
     for (const x of ["Latte", "Latte 300 ml", "V60", "2 litre süt", "1 Ocak", "3 bina", "Kesme şeker 2", "5 kesme", "Trypan 3", "2 kurulum"]) assert.ok(!tutarli(x), x);
   });
 
