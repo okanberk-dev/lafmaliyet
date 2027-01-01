@@ -1,0 +1,745 @@
+{
+  "dunya": {
+    "bugun": "2027-01-06",
+    "subeler": [["tuzla", "Tuzla"], ["marina", "Marina"], ["pendik", "Pendik Market"]],
+    "urunler": ["Latte", "Iced Latte", "Vanilyalı Latte", "Mocha", "White Chocolate Mocha", "Americano", "Iced Americano", "Filtre Kahve", "Türk Kahvesi", "Çay", "Su", "Soda", "Kola", "Kola Zero", "Ayran", "Limonata", "Cheesecake", "San Sebastian", "Tiramisu", "Brownie", "Simit", "Açma", "Sahlep", "Kaşarlı Tost", "Ülker Çikolatalı Gofret", "Eti Karam", "Pınar Süt", "Dondurma"],
+    "hammaddeler": ["Süt", "Süt Tozu", "Yağsız Süt", "Espresso Çekirdeği", "Vanilya Şurubu", "Karton Bardak", "Kapak", "Şeker", "Çilek Püresi", "Krema", "Un"],
+    "hatirlaticilar": [
+      {"ad": "Kira", "sube": "tuzla", "gun": "2027-01-15", "tutar": 62000},
+      {"ad": "Elektrik", "sube": "tuzla", "gun": "2027-01-11", "tutar": 8400},
+      {"ad": "İnternet", "sube": "tuzla", "gun": "2027-01-18", "tutar": 950},
+      {"ad": "Su Faturası", "sube": "marina", "gun": "2027-01-20", "tutar": 1100}
+    ],
+    "sabitGiderler": [
+      {"ad": "Aidat", "sube": "tuzla", "tutar": 3500, "tekrar": "monthly"},
+      {"ad": "Güvenlik", "sube": "tuzla", "tutar": 2800, "tekrar": "monthly"},
+      {"ad": "Çöp Vergisi", "sube": "marina", "tutar": 900, "tekrar": "yearly"}
+    ],
+    "faturalar": [
+      {"ad": "Metro", "no": "MTR2026000004417", "tarih": "2027-01-04", "vade": "2027-01-18", "tutar": 12500, "sube": "tuzla"},
+      {"ad": "Sekiz Gıda San. ve Tic. Ltd. Şti.", "no": "SKZ2026000000812", "tarih": "2026-12-28", "vade": "2027-01-12", "tutar": 4300, "sube": "tuzla"},
+      {"ad": "Boğaziçi Kahve", "no": "BGZ2026000001190", "tarih": "2026-12-30", "vade": "2027-01-29", "tutar": 23750, "sube": "tuzla"},
+      {"ad": "Ekol Ambalaj", "no": "EKL2026000000051", "tarih": "2026-12-20", "vade": "2027-01-10", "tutar": 2100, "sube": "tuzla"},
+      {"ad": "Ekol Ambalaj", "no": "EKL2026000000063", "tarih": "2026-12-27", "vade": "2027-01-17", "tutar": 2650, "sube": "tuzla"}
+    ],
+    "alimlar": [
+      {"ad": "Çınar Manav", "tarih": "2027-01-02", "vade": "2027-01-16", "tutar": 1850},
+      {"ad": "Özsüt Mandıra", "tarih": "2026-12-29", "vade": "2027-01-12", "tutar": 3200},
+      {"ad": "Halıcı Temizlik", "tarih": "2026-12-31", "vade": "2027-01-21", "tutar": 740}
+    ],
+    "tedarikciler": ["Metro", "Sekiz Gıda San. ve Tic. Ltd. Şti.", "Boğaziçi Kahve", "Ekol Ambalaj", "Çınar Manav", "Özsüt Mandıra", "Halıcı Temizlik"],
+    "tahminler": ["Elektrik", "Temizlik", "Reklam", "Kargo", "Kira"]
+  },
+  "kartlar": [
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Latte"},
+      "sor": [
+        "latteyi kapatma sakın",
+        "latteyi kapatmayalım",
+        "latte kapatsak mı",
+        "latte biterse kapat",
+        "latte bitmiş diyorlar",
+        "latte değil mocha bitti",
+        "latteyi kapat boşver kalsın",
+        "latte bitti mi bi baksana",
+        "latte bitti bitecek",
+        "latte neredeyse bitti",
+        "ayşe latte bitti dedi",
+        "latteyi kapat diyen kim",
+        "latteyi kapatmıştım ben",
+        "latteyi dün kapattık",
+        "latteyi akşam kapat",
+        "latteyi marinada kapat",
+        "tuzlada latte bitti",
+        "latteyle mochayı kapat",
+        "latteyi kapat mochayı aç",
+        "latte sütü bitti",
+        "latte bardağı kalmadı",
+        "büyük boy latte kalmadı",
+        "iced latte bitti",
+        "latteler bitti",
+        "bütün lattelere kapat",
+        "latte bitmedi daha",
+        "latte yok mu",
+        "menüde latte yok",
+        "latte yok diye şikayet geldi",
+        "e latte kapanmamış hala",
+        "latteyi kaptma",
+        "latteyi kapat yok yok mocha",
+        "latteyi kapat pardon americanoyu",
+        "latte kapalı mı",
+        "latte satmayı bıraksak nasıl olur",
+        "latte bitti şaka şaka",
+        "latteyi kapatırsan müşteri kızar",
+        "latteyi kapatacaktım unuttum",
+        "yarım saat latteyi kapat",
+        "latteyi yarına kadar kapat",
+        "latteyi bir kapat bir aç",
+        "latte bitti sanmıştım varmış",
+        "close the latte tomorrow",
+        "don't close the latte",
+        "is the latte sold out",
+        "latte isn't finished yet",
+        "we're almost out of latte",
+        "lattes are all gone",
+        "latte bitti sold out yapmayın",
+        "latte az kaldı",
+        "latte kaldı mı kapatayım mı",
+        "latteyi kapatma kapat deyince kapat",
+        "latteyi sadece paket serviste kapat",
+        "latteyi kapatmak istemiyorum"
+      ],
+      "hemen": [
+        "latte bitti",
+        "latteyi kapat",
+        "Latte'yi kapatır mısın?",
+        "latte kalmadı kapatıver",
+        "latte tükendi yap lütfen",
+        "latteyi satıştan kaldır",
+        "latteyi satışa kapat",
+        "latteyi kapatalım",
+        "latte kapansın",
+        "we're out of latte",
+        "please close the latte",
+        "latte yok artık satmayın",
+        "merhaba latte bitti kapatabilir misin",
+        "latteyi tükendi işaretle",
+        "latteyi bütün şubelerde kapat",
+        "latte bitmiş kapat"
+      ]
+    },
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Filtre Kahve"},
+      "sor": [
+        "filtre kahvem bitti bi tane daha alayım",
+        "filtre kahve makinesi bozuldu kapat",
+        "filtre kahveyi demledim bitti"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Kola"},
+      "sor": [
+        "kola zero bitti",
+        "kola light kalmadı",
+        "iki kola bitti",
+        "kola dolabını kapat",
+        "kolaları kapat",
+        "kola yok dedim ama arkada bir kasa var"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Ülker Çikolatalı Gofret"},
+      "sor": [
+        "ülker çikolatalı gofret reyonda bitti depoda var",
+        "çikolatalı gofret bitti",
+        "ülker çikolatalı gofretin etiketi bitti"
+      ],
+      "hemen": [
+        "ülker çikolatalı gofret bitti",
+        "ülker çikolatalı gofreti satışa kapat"
+      ]
+    },
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Su"},
+      "sor": [
+        "su bitti mi",
+        "su faturası bitti",
+        "şunu kapat",
+        "sular kesildi kapatın",
+        "büyük su kalmadı"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Çay"},
+      "sor": [
+        "çayım bitti",
+        "çay bardağı bitti",
+        "çay molası bitti",
+        "çay ocağını kapat",
+        "çay demi bitti"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "urun_satisa_ac",
+      "kart": {"urun": "Latte"},
+      "sor": [
+        "latteyi açma",
+        "latte gelince aç",
+        "latteyi açsak mı",
+        "latte geldi mi",
+        "latteyi açalım mı",
+        "latte gelirse açarsın",
+        "latte geldi diyorlar",
+        "lattem geldi teşekkürler",
+        "lattem geldi",
+        "bi latte var",
+        "latteyi sabah aç",
+        "latteyi tuzlada aç",
+        "latteyi aç mochayı kapat",
+        "latte ve mochayı aç",
+        "latteyi açmıştım zaten",
+        "latte açık mı",
+        "latte hiç gelmedi",
+        "latte gelmeyecekmiş açma",
+        "latteyi kapat",
+        "latte bitti",
+        "ıced latte geldi",
+        "latte sütü geldi",
+        "latteyi aç demedim",
+        "latteyi yarın öğlen aç",
+        "latteyi neden açtın",
+        "vazgeçtim latteyi açma",
+        "latte var gibi",
+        "masa 5e latte geldi",
+        "iki latte var masada",
+        "latte açılmasın",
+        "reopen the latte on monday",
+        "latte is not back yet",
+        "don't open the latte",
+        "is latte back",
+        "latteyi open yapma sakın",
+        "latteyi aç ama marinada kapalı kalsın"
+      ],
+      "hemen": [
+        "latteyi aç",
+        "latte geldi aç",
+        "latteyi tekrar satışa aç",
+        "latteyi açar mısın",
+        "latte yine var",
+        "latteyi yeniden açalım",
+        "open the latte again",
+        "latte is back",
+        "latte açılsın"
+      ]
+    },
+    {
+      "tool": "urun_satisa_ac",
+      "kart": {"urun": "Cheesecake"},
+      "sor": [
+        "cheesecake geldi ama çilekli olan",
+        "çilekli cheesecake geldi",
+        "cheesecake yarın gelecek aç",
+        "cheesecake dilimi geldi"
+      ],
+      "hemen": [
+        "cheesecake geldi",
+        "cheesecake'i satışa koy",
+        "cheesecakei aç lütfen"
+      ]
+    },
+    {
+      "tool": "urun_satisa_ac",
+      "kart": {"urun": "Sahlep"},
+      "sor": [
+        "sahlep var mı",
+        "sahlepi açın dedi patron",
+        "sahlep geldiğinde satışa aç"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "recete_degisikligi_oner",
+      "kart": {"urun": "Latte", "hammadde": "Süt", "miktar": 200},
+      "sor": [
+        "latteye 200 ml süt ekle",
+        "lattede sütü 200 yapsak mı",
+        "latte reçetesinde süt 200 ml mi",
+        "latte sütünü 180den 200e çıkar",
+        "latte sütünü 250 ml yap",
+        "latte sütünü 200 ml yapma",
+        "latte sütünü 200 ml yaparsak maliyet kaç olur",
+        "lattede süt 200 ml gibi bir şey olsun",
+        "latte sütünü 200 ml yaptık geçen ay",
+        "latte sütünü 200 ml önermiştin",
+        "iced lattenin sütünü 200 ml yap",
+        "latte ve mochada süt 200 ml olsun",
+        "lattenin yağsız sütünü 200 ml yap",
+        "latte sütünü 200 artır",
+        "latte sütü 200 lira olsun",
+        "should latte have 200 ml milk süt",
+        "latteyi 200 ml süt 20 gr şeker yap"
+      ],
+      "hemen": [
+        "latte reçetesinde sütü 200 ml yap",
+        "lattenin sütü 200 ml olsun",
+        "latte sütünü 200 ml yapmayı öner",
+        "latte reçetesindeki süt miktarını 200 ml yapalım",
+        "lattede süt 200 ml olsun"
+      ]
+    },
+    {
+      "tool": "hatirlatici_ekle",
+      "kart": {"baslik": "Kira", "gun": "2027-01-08", "tekrar": "none"},
+      "sor": [
+        "cuma kirayı hatırlatma",
+        "cuma kirayı hatırlat derdim ama ödedik",
+        "cuma kira var mı hatırlat",
+        "cuma kirayı hatırlatır mıydın",
+        "cuma marina kirasını hatırlat",
+        "cuma depo kirasını hatırlat",
+        "cuma kirayı ödedim",
+        "cuma kirayı öde",
+        "cumartesi kirayı hatırlat",
+        "her cuma kirayı hatırlat",
+        "cuma kirayı hatırlat elektriği de pazartesi",
+        "cuma kira 62 bin hatırlat",
+        "cuma saat dokuzda kirayı hatırlat",
+        "cuma kirayı hatırlat yok pazartesi olsun",
+        "belki cuma kirayı hatırlat",
+        "cuma olmazsa kirayı hatırlat",
+        "cuma kirayı ahmete hatırlat",
+        "cuma kirayı hatırlatmana gerek yok",
+        "cuma günü kira hatırlatması kurulmuş mu",
+        "haftaya cuma kirayı hatırlat",
+        "cumaya kadar her gün kirayı hatırlat",
+        "remind me about kira on friday if it is unpaid"
+      ],
+      "hemen": [
+        "cuma kirayı hatırlat",
+        "cuma günü kira için hatırlatıcı kur",
+        "bana cuma kirayı hatırlatır mısın",
+        "8 ocakta kirayı hatırlat",
+        "cumaya kira hatırlatması ekle"
+      ]
+    },
+    {
+      "tool": "hatirlatici_ekle",
+      "kart": {"baslik": "Elektrik faturası", "gun": "2027-01-15", "tekrar": "none", "tutar": 8400},
+      "sor": [
+        "15 ocakta 8 bin elektrik faturası hatırlat",
+        "15 ocakta elektrik faturasını hatırlat",
+        "15 şubatta 8400 lira elektrik faturası hatırlat",
+        "ayın 15inde 8400 dolar elektrik faturası hatırlat",
+        "15 ocakta 8400 ya da 9400 elektrik faturası hatırlat",
+        "15 ocak 8400 elektrik faturasını ödedin mi hatırlat",
+        "on beş ocakta seksen dört bin elektrik faturası hatırlat",
+        "ayın 15inde 8400 lira elektrik faturası hatırlat 5 gün önceden"
+      ],
+      "hemen": [
+        "15 ocakta 8400 lira elektrik faturası hatırlat",
+        "ayın 15inde 8 bin 400 liralık elektrik faturasını hatırlat",
+        "elektrik faturası 8400 tl 15 ocak hatırlatıcı ekle"
+      ]
+    },
+    {
+      "tool": "hatirlatici_ekle",
+      "kart": {"baslik": "Muhtasar", "gun": "2027-01-26", "tekrar": "monthly"},
+      "sor": [
+        "26 ocakta muhtasarı hatırlat",
+        "her ayın 26sında muhtasarı hatırlatıyor musun",
+        "her üç ayda bir 26 ocakta muhtasar hatırlat",
+        "her ayın 27sinde muhtasarı hatırlat"
+      ],
+      "hemen": [
+        "her ayın 26sında muhtasarı hatırlat",
+        "her ay 26sında muhtasar için hatırlatıcı oluştur"
+      ]
+    },
+    {
+      "tool": "hatirlatici_ertele",
+      "kart": {"baslik": "Kira", "sure": "hafta"},
+      "sor": [
+        "kirayı bir hafta erteleme",
+        "kirayı bir hafta öne al",
+        "kirayı iki hafta ertele",
+        "kirayı bir ay ertele",
+        "kirayı on gün ertele",
+        "kirayı bir hafta ertelesek",
+        "kirayı bir hafta erteler misin yoksa ödesek mi",
+        "kira bir hafta ertelendi mi",
+        "kirayı geçen hafta erteledik",
+        "kirayı haftaya ödeyeceğim",
+        "kirayı ve elektriği bir hafta ertele",
+        "marinanın kirasını bir hafta ertele",
+        "kirayı haftaya değil öbür haftaya ertele",
+        "ev sahibi kirayı bir hafta ertele dedi",
+        "kira bir haftadır ertele ertele bitmedi",
+        "param olmazsa kirayı bir hafta ertele",
+        "kirayı pazartesiye ertele",
+        "kira gelen hafta ertelenir",
+        "kirayı bir hafta önce ertele",
+        "kirayı bir hafta ertele sonra kapat",
+        "don't postpone kira a week",
+        "postpone kira by two weeks",
+        "kirayı haftaya öde ertele",
+        "kirayı bir hafta bile erteleyemeyiz"
+      ],
+      "hemen": [
+        "kirayı bir hafta ertele",
+        "kirayı haftaya ertele",
+        "kira hatırlatıcısını 1 hafta ertele",
+        "kirayı bir hafta sonraya al",
+        "kira bir hafta ertelensin",
+        "postpone kira by a week"
+      ]
+    },
+    {
+      "tool": "sabit_giderden_hatirlatici",
+      "kart": {"gider": "Aidat", "gun": "2027-01-10"},
+      "sor": [
+        "aidat için hatırlatıcı var mı",
+        "aidatı ayın 10unda hatırlatma",
+        "aidatı 10 şubatta hatırlat",
+        "marinanın aidatını 10 ocakta hatırlat",
+        "aidatı 10 ocakta öde",
+        "aidatı 10 ocakta hatırlat güvenliği de",
+        "aidatı 10 ocakta 4500 lira olarak hatırlat",
+        "aidatı 10 ocakta hatırlatsan iyi olur gibi",
+        "aidatı hatırlat",
+        "aidatı 10 ocakta yılda bir hatırlat",
+        "aidatı 10 ocakta hatırlatmıştın",
+        "aidat zammı için 10 ocakta hatırlatıcı kur",
+        "aidatı 10 ocakta hatırlat iptal"
+      ],
+      "hemen": [
+        "aidatı 10 ocakta hatırlat",
+        "aidat için 10 ocakta hatırlatıcı kur",
+        "ayın 10unda aidatı hatırlat",
+        "aidat giderine hatırlatıcı ekle ilki 10 ocak"
+      ]
+    },
+    {
+      "tool": "fatura_vadesi_ertele",
+      "kart": {"tedarikci": "Metro", "sure": "hafta"},
+      "sor": [
+        "metro faturasını bir hafta erteleme",
+        "metro faturasını bir ay ertele",
+        "metro faturasını bir hafta erteleyebilir miyiz",
+        "metro faturalarını bir hafta ertele",
+        "metro faturasını öde bir hafta ertele",
+        "metro bir hafta erteledi",
+        "metro faturası bir hafta gecikti",
+        "metro faturasını bir hafta öne çek",
+        "metro ve sekiz gıdayı bir hafta ertele",
+        "metro ertelerse bir hafta ertele",
+        "metro faturasını 15 gün ertele",
+        "marinadaki metro faturasını bir hafta ertele",
+        "9500 liralık metro faturasını bir hafta ertele",
+        "metro faturasını haftaya cumaya ertele",
+        "metro faturasını bir hafta ertele diyecektim vazgeçtim",
+        "metroyla konuş bir hafta ertelesin",
+        "push metro back a week maybe"
+      ],
+      "hemen": [
+        "metro faturasını bir hafta ertele",
+        "metronun faturasını 1 hafta ertele lütfen",
+        "metro faturasının vadesini bir hafta ertele",
+        "metro ödemesini haftaya ertele",
+        "12500 liralık metro faturasını bir hafta ertele"
+      ]
+    },
+    {
+      "tool": "fatura_vadesi_ertele",
+      "kart": {"tedarikci": "Ekol Ambalaj", "i": 0, "sure": "hafta"},
+      "sor": [
+        "ekol ambalaj faturasını bir hafta ertele",
+        "ekol ambalajın ikinci faturasını bir hafta ertele",
+        "ekol ambalajın 2650 liralık faturasını bir hafta ertele"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "fatura_vadesi_ayarla",
+      "kart": {"tedarikci": "Metro", "gun": "2027-01-22"},
+      "sor": [
+        "metronun vadesi 22 ocak mı",
+        "metronun vadesini 23 ocak yap",
+        "metro faturasını 22 ocakta öde",
+        "metronun vadesini 22 ocak yapma",
+        "metro vadesi 22 ocaktı sanırım",
+        "metronun vadesini 22 ocaktan 25ine al",
+        "metronun vadesini 22 şubat yap",
+        "metronun vadesini 22 ya da 23 ocak yap",
+        "sekiz gıdanın vadesini 22 ocak yap",
+        "metronun vadesini 22 ocak yapsaydık keşke",
+        "metro vadesini 22 ocak yapmış",
+        "metro olmaz derse vadesini 22 ocak yap",
+        "set the metro due date to january 23"
+      ],
+      "hemen": [
+        "metronun vadesini 22 ocak yap",
+        "metro faturasının vadesi 22 ocak olsun",
+        "metro vadesini 22 ocağa al",
+        "metro faturasını 22 ocağa ertele",
+        "set the metro due date to january 22"
+      ]
+    },
+    {
+      "tool": "fatura_vadesi_ayarla",
+      "kart": {"tedarikci": "Metro", "gun": "2027-01-13"},
+      "sor": [
+        "metro faturasının vadesini haftaya al",
+        "metro vadesini bir hafta sonraya al"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "fatura_vadesi_ayarla",
+      "kart": {"tedarikci": "Metro", "gun": "2027-02-06"},
+      "sor": [
+        "metro vadesini bir ay sonraya çek"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "faturasiz_alim_ertele",
+      "kart": {"tedarikci": "Çınar Manav", "sure": "hafta"},
+      "sor": [
+        "çınar manavı bir hafta erteleme",
+        "çınar manavın borcunu bir hafta ertelemeyi düşünüyorum",
+        "çınar manavın borcu bir hafta ertelendi mi",
+        "çınar manavın borcunu iki haftaya böl",
+        "çınar manavın borcunu bir hafta önce ödedik",
+        "çınar manav borcu bir hafta ertele dedi",
+        "çınar manava bir hafta sipariş verme",
+        "çınar manavla özsütü bir hafta ertele",
+        "çınar manavın yarısını öde kalanını bir hafta ertele",
+        "çınar manavın alımlarını bir hafta ertele",
+        "çınar manavın borcunu bir ay ertele",
+        "çınar manavın borcunu sil"
+      ],
+      "hemen": [
+        "çınar manavın borcunu bir hafta ertele",
+        "çınar manavı bir hafta ertele",
+        "çınar manavın ödemesini bir hafta öteleyelim"
+      ]
+    },
+    {
+      "tool": "faturasiz_alim_vadesi",
+      "kart": {"tedarikci": "Özsüt Mandıra", "gun": "2027-01-20"},
+      "sor": [
+        "özsüt mandıranın vadesi 20 ocakta mı doluyor",
+        "özsüt mandıranın vadesini 20 ocak yapmayın",
+        "özsüt mandıranın vadesini 30 ocak yap",
+        "özsüt mandıranın vadesi 20 ocakta doluyor",
+        "özsüt mandıraya 20 ocakta süt siparişi ver",
+        "özsüt mandıranın vadesini 20 ocak yap çınarınkini de",
+        "özsüt mandıranın vadesini 20 ocak gibi ayarla",
+        "özsüt mandıranın borcunu 20 ocakta kapat",
+        "özsüt mandıra vadesini 20 ocak yaptı",
+        "özsüt mandıranın vadesini galiba 20 ocak yap",
+        "özsüt mandıranın 20 ocak vadesini 25 ocak yap"
+      ],
+      "hemen": [
+        "özsüt mandıranın vadesini 20 ocak yap",
+        "özsüt mandıranın borcunun vadesi 20 ocak olsun",
+        "özsüt mandıra vadesini 20 ocağa çek"
+      ]
+    },
+    {
+      "tool": "ay_notu",
+      "kart": {"ay": "2026-12", "metin": "kira arttı"},
+      "sor": [
+        "aralık notuna kira arttı yazma",
+        "aralık notuna kira arttı yazmış mıydık",
+        "aralık notunda kira arttı yazıyor",
+        "aralık notuna kira arttı yazsak mı",
+        "marinanın aralık notuna kira arttı yaz",
+        "aralıkta kira arttı",
+        "kasım notuna kira arttı yaz",
+        "aralık notundan kira arttı yazısını sil",
+        "aralık notuna kira arttı elektrik düştü yaz",
+        "aralık notuna kira arttı yaz bir de kirayı 70 bin yap",
+        "aralık notuna kira arttı değil kira azaldı yaz",
+        "aralık notuna kira arttı yazan kim",
+        "2025 aralık notuna kira arttı yaz",
+        "aralık notuna kira arttı mı yaz",
+        "aralık notuna kira arttı yerine elektrik yaz",
+        "aralık ve ocak notuna kira arttı yaz",
+        "aralık notuna kira arttı falan yaz işte"
+      ],
+      "hemen": [
+        "aralık notuna kira arttı yaz",
+        "aralık ayının notuna kira arttı diye ekle",
+        "aralık ayına not düş kira arttı",
+        "aralık notuna şunu yaz kira arttı",
+        "add a note to aralık: kira arttı"
+      ]
+    },
+    {
+      "tool": "ay_notu",
+      "kart": {"ay": "2026-12", "metin": "klima bozuldu"},
+      "sor": [
+        "aralık notuna klima bozuldu yazacaktım",
+        "aralık notuna klima bozuldu yaz dur yazma",
+        "aralık notuna klima bozuldu tamirci geldi yaz"
+      ],
+      "hemen": []
+    },
+    {
+      "tool": "hammadde_tahmini",
+      "kart": {"ad": "Süt", "yon": true},
+      "sor": [
+        "süt tahmini mi",
+        "sütü tahmini yapma",
+        "süt tozunu tahmini yap",
+        "sütü tahmini 45 lira yap",
+        "sütün tahmini işaretini kaldır",
+        "sütü kesin olarak işaretle",
+        "sütü tahmini yaptık mı",
+        "sütü de şekeri de tahmini yap",
+        "sütün fiyatı tahmini olabilir",
+        "sütü tahmini yapsak fark eder mi",
+        "yağsız sütü tahmini yap",
+        "süt tahmini değil"
+      ],
+      "hemen": [
+        "sütü tahmini yap",
+        "sütü tahmini olarak işaretle",
+        "sütün fiyatını tahmini işaretle"
+      ]
+    },
+    {
+      "tool": "hammadde_tahmini",
+      "kart": {"ad": "Süt", "yon": false},
+      "sor": [
+        "sütü tahmini yap",
+        "sütün tahmini işaretini kaldırma",
+        "sütün fiyatı kesinleşince tahminiyi kaldır",
+        "süt artık tahmini mi değil mi"
+      ],
+      "hemen": [
+        "sütün tahmini işaretini kaldır",
+        "sütü tahminiden çıkar",
+        "sütün fiyatı kesinleşti tahminiyi kaldır"
+      ]
+    },
+    {
+      "tool": "hammadde_bilgisi_duzenle",
+      "kart": {"ad": "Süt", "alanlar": ["supplier"], "metinler": ["Metro"]},
+      "sor": [
+        "sütün tedarikçisi metro mu",
+        "sütün tedarikçisini metro yapma",
+        "sütün tedarikçisi metro olmasın",
+        "sütün tedarikçisini metrodan özsüte çevir",
+        "sütün tedarikçisi metroydu",
+        "sütü metrodan al",
+        "sütün tedarikçisini metro yapalım mı",
+        "sütün tedarikçisi metro olsa daha ucuz",
+        "sütün notuna metro yaz",
+        "süt tozunun tedarikçisini metro yap",
+        "sütün ve şekerin tedarikçisini metro yap",
+        "sütün tedarikçisini metro yap fiyatını 42 yap",
+        "sütün tedarikçisini metro değil özsüt yap"
+      ],
+      "hemen": [
+        "sütün tedarikçisini metro yap",
+        "sütün tedarikçisi metro olsun",
+        "sütün tedarikçisini metro olarak değiştir"
+      ]
+    },
+    {
+      "tool": "hammadde_bilgisi_duzenle",
+      "kart": {"ad": "Süt", "alanlar": ["name"], "metinler": ["Günlük Süt"]},
+      "sor": [
+        "sütün adı günlük süt mü",
+        "sütün adını günlük süt yapacaktık",
+        "sütün adını günlük süt yapma sakın"
+      ],
+      "hemen": [
+        "sütün adını günlük süt yap"
+      ]
+    },
+    {
+      "tool": "nakit_tahmin_kalemi",
+      "kart": {"kalem": "Reklam", "yon": false},
+      "sor": [
+        "reklamı nakit planından çıkarma",
+        "reklamı nakit planından çıkarsak ne olur",
+        "reklamı nakit planına ekle",
+        "reklam nakit planında mı",
+        "reklamı ve kargoyu nakit planından çıkar",
+        "reklamı nakit planından çıkardın mı",
+        "reklam bütçesini plandan çıkar",
+        "reklamı ocakta plandan çıkar",
+        "reklamı plandan çıkar demiştim ama kalsın",
+        "reklamı 3 bin liraya çıkar",
+        "reklamı plandan çıkar sonra geri koy"
+      ],
+      "hemen": [
+        "reklamı nakit planından çıkar",
+        "reklam tahminini plandan çıkar",
+        "reklamı plandan çıkaralım"
+      ]
+    },
+    {
+      "tool": "nakit_tahmin_kalemi",
+      "kart": {"kalem": "Reklam", "yon": true},
+      "sor": [
+        "reklamı nakit planından çıkar",
+        "reklamı plana katma",
+        "reklamı plana katsak mı",
+        "reklam plana dahil mi"
+      ],
+      "hemen": [
+        "reklamı nakit planına ekle",
+        "reklamı plana geri kat",
+        "reklamı nakit planına dahil et"
+      ]
+    },
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Kaşarlı Tost"},
+      "sor": [],
+      "hemen": [
+        "kaşarlı tost kalmadı",
+        "kaşarlı tostu kapat",
+        "kasarli tost bitti"
+      ]
+    },
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Kola Zero"},
+      "sor": [],
+      "hemen": [
+        "kola zero bitti"
+      ]
+    },
+    {
+      "tool": "urun_tukendi_yap",
+      "kart": {"urun": "Açma"},
+      "sor": [],
+      "hemen": [
+        "açma bitti",
+        "açmayı kapat"
+      ]
+    },
+    {
+      "tool": "urun_satisa_ac",
+      "kart": {"urun": "Türk Kahvesi"},
+      "sor": [],
+      "hemen": [
+        "türk kahvesini aç",
+        "türk kahvesi geldi satışa açalım"
+      ]
+    },
+    {
+      "tool": "hatirlatici_ertele",
+      "kart": {"baslik": "Elektrik", "sure": "ay"},
+      "sor": [],
+      "hemen": [
+        "elektriği bir ay ertele",
+        "elektrik hatırlatıcısını gelecek aya ertele"
+      ]
+    },
+    {
+      "tool": "fatura_vadesi_ertele",
+      "kart": {"tedarikci": "Sekiz Gıda San. ve Tic. Ltd. Şti.", "sure": "ay"},
+      "sor": [],
+      "hemen": [
+        "sekiz gıda faturasını bir ay ertele",
+        "sekiz gıdanın vadesini bir ay ötele"
+      ]
+    }
+  ]
+}

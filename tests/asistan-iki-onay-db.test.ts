@@ -45,19 +45,22 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
 
   const site = new Map<string, SiteMenuItem>();
   let posts = 0;
+  /** Site kalemin anını göndermiyor (eski sürüm ya da bozuk kayıt): panel onu "" okur */
+  let damgasiz = false;
+  const damgasi = (i: SiteMenuItem): SiteMenuItem => (damgasiz ? { ...i, updatedAt: "" } : i);
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   async function fakeSite(input: string | URL | Request, init?: RequestInit): Promise<Response> {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     if (url.origin !== SITE) return realFetch(input, init);
-    if ((init?.method ?? "GET") === "GET") return json(200, { version: 1, now: new Date().toISOString(), items: [...site.values()] });
+    if ((init?.method ?? "GET") === "GET") return json(200, { version: 1, now: new Date().toISOString(), items: [...site.values()].map(damgasi) });
     posts++;
     const req = JSON.parse(String(init?.body)) as { id: string; isActive?: boolean };
     const cur = site.get(req.id);
     if (!cur) return json(404, { error: "not_found" });
-    if (req.isActive === undefined || req.isActive === cur.isActive) return json(200, { item: cur });
+    if (req.isActive === undefined || req.isActive === cur.isActive) return json(200, { item: damgasi(cur) });
     const item = { ...cur, isActive: req.isActive, updatedAt: new Date(Date.now() + posts).toISOString() };
     site.set(req.id, item);
-    return json(200, { item });
+    return json(200, { item: damgasi(item) });
   }
 
   before(async () => {
@@ -525,6 +528,25 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal(await ekle("asansör bakımını hatırlat"), "deger", "söylenmeyen gün");
   });
 
+  test("aynı gün aynı adla açık hatırlatıcı varken ya da gün geçmişteyken yeni hatırlatıcı sorulur", async () => {
+    const gun = addDays(todayTR(), 16);
+    const ekle = (baslik: string, ilkTarih: string, soz: string) => ac("hatirlatici_ekle", { baslik, tur: "odeme", ilkTarih, tekrar: "none" }, { soz, kapsam: "tuzla" });
+    const soz = `çatı tamirini ${gunSozu(gun)} günü hatırlat`;
+    const ilk = await ekle("Çatı tamiri", gun, soz);
+    assert.equal(sinifi(ilk), "hemen");
+    assert.equal((await onay(ilk, 0, { niyet: "kendiliginden" })).status, "done");
+    // Aynı söz yinelendi
+    const iki = await ekle("çatı tamiri", gun, soz);
+    assert.equal(sinifi(iki), "durum");
+    assert.equal((await onay(iki, 0, { niyet: "kendiliginden" })).sorulmali, true);
+    assert.equal(sinifi(await ekle("Çatı tamiri", addDays(gun, 1), `çatı tamirini ${gunSozu(addDays(gun, 1))} günü hatırlat`)), "hemen", "başka gün");
+    const gecmis = addDays(todayTR(), -4);
+    assert.equal(sinifi(await ekle("Baca temizliği", gecmis, `baca temizliğini ${gunSozu(gecmis)} günü hatırlat`)), "durum");
+    // Kapatılan kayıt ikiz sayılmaz
+    assert.equal((await confirm.undoOp(ali, ilk.id)).status, "undone");
+    assert.equal(sinifi(await ekle("Çatı tamiri", gun, soz)), "hemen");
+  });
+
   test("seçenekli sorunun düğmesiyle seçilen kayıt yeniden sorulmaz", async () => {
     const [a] = [await hatirlatici({ title: "Ortak Aidat", branchId: "tuzla" }), await hatirlatici({ title: "Ortak Aidat", branchId: "tuzla", dueDate: addDays(todayTR(), 30) })];
     const bu = `Ortak Aidat · Tuzla · ${gunSozu(a.dueDate)}`;
@@ -670,6 +692,24 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
       if (satista === null) continue;
       assert.equal((await confirm.undoOp(ali, k.id)).status, "undone", tool);
       assert.equal(acik(), satista, tool);
+    }
+  });
+
+  test("Geri al: site kalemin anını göndermiyorsa değişip değişmediği bilinmez, yazılmaz", async () => {
+    await siteUrunu("freddo", "Freddo");
+    const menu = await import("../src/server/actions/menu-status");
+    await menu.holdSoldOut({ siteMenuId: "freddo" });
+    damgasiz = true;
+    try {
+      const k = await ac("urun_satisa_ac", { urun: "Freddo" }, { soz: "freddoyu satışa aç" });
+      assert.equal((await onay(k, 0)).status, "done");
+      site.set("freddo", { ...site.get("freddo")!, priceMinor: 19_500 });
+      const once = posts;
+      const r = await confirm.undoOp(ali, k.id);
+      assert.deepEqual([r.status, posts, site.get("freddo")!.isActive], ["done", once, true], JSON.stringify(r));
+      assert.match(r.message, /bu arada/);
+    } finally {
+      damgasiz = false;
     }
   });
 

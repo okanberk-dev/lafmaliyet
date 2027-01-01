@@ -1,11 +1,13 @@
 // "Söyleyince yapılır" kararının cümle kümeleri (tests/fixtures/asistan-sozleri; docs/ASISTAN-ISLEMLER.md § 1.3a). `sor`: kart
 // tek dokunuş istemeli; `hemen`: düz ve açık komut. Kümeler kuraldan önce yazıldı: geliştirme kümesi kuralı yazarken okunur,
 // sınama kümesi yalnız ölçer. Beklenen yanıt kuralı tutturmak için değiştirilmez. `gunluk-`: kontrol maddesi ve kişisel
-// hatırlatıcının kümeleri.
+// hatırlatıcının kümeleri. `okuyucu`: kuralı yazmayan bir okuyucunun kümesi; kartların koşulları bir "dünya"dan, önizlemenin
+// verdiği alanlarla kurulur.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
+import { adKosulu, firmaCekirdegi } from "@/lib/assistant/ad-gecer";
 import { kartSinifi, type SormaKosullari } from "@/lib/assistant/sorma-sinifi";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { ALL_BRANCHES } from "@/lib/branches";
@@ -18,6 +20,7 @@ const SUBELER = [
   { id: "tuzla", name: "Tuzla", kind: "fiziksel" as const },
   { id: "marina", name: "Marina", kind: "fiziksel" as const },
 ];
+const OCAK8 = "2027-01-08";
 const OCAK15 = "2027-01-15";
 const OCAK20 = "2027-01-20";
 const ORTAK: SormaKosullari = { geriAlinir: true, temiz: true, secili: "tuzla", kayitSubesi: "tuzla", subeler: SUBELER, gun: { bugun: "2027-01-01", gece: false } };
@@ -52,10 +55,10 @@ export const SENARYOLAR: Readonly<Record<string, Senaryo>> = {
   ofisGider20: is("sabit_giderden_hatirlatici", ["Ofis interneti"], { degerler: { gun: OCAK20, bilinenTekrar: "monthly" } }),
   metroHafta: hafta("fatura_vadesi_ertele", "Metro Gıda"),
   ekolHafta: hafta("fatura_vadesi_ertele", "Ekol"),
-  metro15: is("fatura_vadesi_ayarla", ["Metro Gıda"], { degerler: { gun: OCAK15 } }),
-  ekol20: is("fatura_vadesi_ayarla", ["Ekol"], { degerler: { gun: OCAK20 } }),
+  metro15: is("fatura_vadesi_ayarla", ["Metro Gıda"], { degerler: { gun: OCAK15, simdikiGun: OCAK8 } }),
+  ekol20: is("fatura_vadesi_ayarla", ["Ekol"], { degerler: { gun: OCAK20, simdikiGun: OCAK8 } }),
   kaldiHafta: hafta("faturasiz_alim_ertele", "Kaldi"),
-  kaldi15: is("faturasiz_alim_vadesi", ["Kaldi"], { degerler: { gun: OCAK15 } }),
+  kaldi15: is("faturasiz_alim_vadesi", ["Kaldi"], { degerler: { gun: OCAK15, simdikiGun: OCAK8 } }),
   ocakNotu: is("ay_notu", ["Ocak"], { degerler: { metinler: ["kira arttı"] } }),
   // Model, kişinin "yazma" sözünü de nota yazmış
   ocakNotuYazma: is("ay_notu", ["Ocak"], { degerler: { metinler: ["kira arttı yazma"] } }),
@@ -69,8 +72,8 @@ export const SENARYOLAR: Readonly<Record<string, Senaryo>> = {
   elektrikKat: is("nakit_tahmin_kalemi", ["Elektrik"], { yon: true }),
   suCikar: is("nakit_tahmin_kalemi", ["Su"], { yon: false }),
   suKat: is("nakit_tahmin_kalemi", ["Su"], { yon: true }),
-  latteSut200: is("recete_degisikligi_oner", ["Latte", "Süt"], { kayitSubesi: ALL_BRANCHES, degerler: { sayi: 200 } }),
-  mochaSut180: is("recete_degisikligi_oner", ["Mocha", "Süt"], { kayitSubesi: ALL_BRANCHES, degerler: { sayi: 180 } }),
+  latteSut200: is("recete_degisikligi_oner", ["Latte", "Süt"], { kayitSubesi: ALL_BRANCHES, degerler: { sayi: 200 }, birim: "ml" }),
+  mochaSut180: is("recete_degisikligi_oner", ["Mocha", "Süt"], { kayitSubesi: ALL_BRANCHES, degerler: { sayi: 180 }, birim: "ml" }),
   // Kontrol listesinin maddesi: kartın yanıtı her zaman "Tamam"
   lavaboTamam: madde("Lavabo temizliği"),
   tezgahTamam: madde("Bar tezgahını sil"),
@@ -128,6 +131,102 @@ export function kumeOlc(ad: KumeAdi, yalniz?: OpName) {
         const { sinif, neden } = kartSinifi(tool, { ...k, ...KATALOG, soz, ingilizce: dil === "en" });
         if (sinif !== "hemen") sonuc.gereksizSoru.push(`${senaryo}: ${soz} (${neden})`);
       }
+    }
+  }
+  return sonuc;
+}
+
+// ---------------------------------------------------------------- Okuyucunun kümesi
+
+interface Dunya {
+  bugun: string;
+  subeler: [string, string][];
+  urunler: string[];
+  hammaddeler: string[];
+  hatirlaticilar: { ad: string; sube: string; gun: string; tutar: number }[];
+  sabitGiderler: { ad: string; sube: string; tutar: number; tekrar: string }[];
+  faturalar: { ad: string; no: string; tarih: string; vade: string; tutar: number; sube: string }[];
+  alimlar: { ad: string; tarih: string; vade: string; tutar: number }[];
+  tedarikciler: string[];
+  tahminler: string[];
+}
+type Kart = { urun?: string; hammadde?: string; miktar?: number; baslik?: string; gun?: string; tekrar?: "none" | "monthly"; tutar?: number; sure?: "hafta" | "ay"; gider?: string; tedarikci?: string; i?: number; ay?: string; metin?: string; ad?: string; yon?: boolean; alanlar?: string[]; metinler?: string[]; kalem?: string };
+type OkuyucuKumesi = { dunya: Dunya; kartlar: { tool: OpName; kart: Kart; sor: string[]; hemen: string[] }[] };
+
+const OKUYUCU: OkuyucuKumesi = JSON.parse(readFileSync(join(__dirname, "..", "fixtures/asistan-sozleri/okuyucu.json"), "utf8"));
+/** Kümedeki reçete kartlarının hammadde birimleri */
+const BIRIM: Readonly<Record<string, string>> = { Şeker: "gr", Un: "gr", "Karton Bardak": "adet" };
+
+/** Önizlemenin kart için verdiği koşullar (preview.ts); kayıtlar kümenin dünyasından */
+function okuyucuKosulu(tool: OpName, k: Kart): Partial<SormaKosullari> {
+  const d = OKUYUCU.dunya;
+  const bul = <T extends { ad: string }>(rows: readonly T[], ad: string, i = 0) => rows.filter((x) => x.ad === ad)[i];
+  const vade = (r: { tarih: string; vade: string; tutar: number }) => ({ ...(k.sure ? { sure: k.sure } : { gun: k.gun, simdikiGun: r.vade }), bilinenGunler: [r.tarih, r.vade], bilinenSayilar: [r.tutar] });
+  const isletme = { kayitSubesi: null, secili: ALL_BRANCHES };
+  switch (tool) {
+    case "urun_tukendi_yap":
+    case "urun_satisa_ac":
+      return { ...adKosulu(k.urun!, d.urunler), secenek: [k.urun!], kayitSubesi: ALL_BRANCHES, sozluk: d.hammaddeler, durum: false };
+    case "recete_degisikligi_oner":
+      return { adlar: [k.urun!, k.hammadde!], karisan: [...d.urunler, ...d.hammaddeler], kayitSubesi: ALL_BRANCHES, degerler: { sayi: k.miktar }, birim: BIRIM[k.hammadde!] ?? "ml" };
+    case "hatirlatici_ekle":
+      return { adlar: [k.baslik!], durum: false, degerler: { sayi: k.tutar, gun: k.gun, tekrar: k.tekrar, once: { gun: 3, varsayilan: 3 } } };
+    case "hatirlatici_ertele": {
+      const r = bul(d.hatirlaticilar, k.baslik!);
+      return { ...adKosulu(r.ad, d.hatirlaticilar.map((x) => x.ad)), secenek: [r.ad], kayitSubesi: r.sube, degerler: { sure: k.sure, bilinenGunler: [r.gun], bilinenSayilar: [r.tutar] } };
+    }
+    case "sabit_giderden_hatirlatici": {
+      const r = bul(d.sabitGiderler, k.gider!);
+      return { ...adKosulu(r.ad, d.sabitGiderler.map((x) => x.ad)), secenek: [r.ad], kayitSubesi: r.sube, degerler: { gun: k.gun, bilinenTekrar: r.tekrar, bilinenSayilar: [r.tutar] } };
+    }
+    case "fatura_vadesi_ertele":
+    case "fatura_vadesi_ayarla": {
+      const r = bul(d.faturalar, k.tedarikci!, k.i);
+      const a = adKosulu(firmaCekirdegi(r.ad), d.faturalar.map((x) => firmaCekirdegi(x.ad)));
+      return { ...a, adlar: a.belirsiz ? [...a.adlar, r.no] : a.adlar, belirsiz: false, kayitSubesi: r.sube, degerler: { ...vade(r), bilinenMetinler: [r.no] } };
+    }
+    case "faturasiz_alim_ertele":
+    case "faturasiz_alim_vadesi": {
+      const r = bul(d.alimlar, k.tedarikci!);
+      return { ...adKosulu(firmaCekirdegi(r.ad), d.tedarikciler.map(firmaCekirdegi)), ...isletme, degerler: vade(r) };
+    }
+    case "ay_notu":
+      return {};
+    case "hammadde_tahmini":
+      return { ...adKosulu(k.ad!, d.hammaddeler), ...isletme, yon: k.yon };
+    case "hammadde_bilgisi_duzenle":
+      return { ...adKosulu(k.ad!, d.hammaddeler), ...isletme, alanlar: k.alanlar, degerler: { metinler: k.metinler }, durum: false };
+    case "nakit_tahmin_kalemi":
+      return { ...adKosulu(k.kalem!, d.tahminler), secenek: [k.kalem!], ...isletme, yon: k.yon };
+  }
+  throw new Error(tool);
+}
+
+/** Kümenin dünyasında kartın kararı */
+export const okuyucuKarari = (tool: OpName, kart: Kart, soz: string, x: Partial<SormaKosullari> = {}) =>
+  kartSinifi(tool, {
+    geriAlinir: true,
+    temiz: true,
+    secili: "tuzla",
+    kayitSubesi: "tuzla",
+    subeler: OKUYUCU.dunya.subeler.map(([id, name]) => ({ id, name, kind: "fiziksel" as const })),
+    gun: { bugun: OKUYUCU.dunya.bugun, gece: false },
+    ...okuyucuKosulu(tool, kart),
+    soz,
+    ...x,
+  });
+
+export function okuyucuOlc() {
+  const sonuc = { sor: 0, hemen: 0, sormadanYapildi: [] as string[], gereksizSoru: [] as string[] };
+  for (const { tool, kart, sor, hemen } of OKUYUCU.kartlar) {
+    for (const soz of sor) {
+      sonuc.sor++;
+      if ([false, true].some((ingilizce) => okuyucuKarari(tool, kart, soz, { ingilizce }).sinif === "hemen")) sonuc.sormadanYapildi.push(`${tool} ${JSON.stringify(kart)}: ${soz}`);
+    }
+    for (const soz of ARTIK_SORULAN.has(tool) ? [] : hemen) {
+      sonuc.hemen++;
+      const { sinif, neden } = okuyucuKarari(tool, kart, soz, { ingilizce: false });
+      if (sinif !== "hemen") sonuc.gereksizSoru.push(`${tool}: ${soz} (${neden})`);
     }
   }
   return sonuc;
