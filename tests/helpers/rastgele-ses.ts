@@ -176,14 +176,13 @@ export function rastgeleSes(r: Zar) {
       ekle(c);
       bildir(c.id, "ilk");
     },
-    /** Ajanın aracı çağırması; duyulan cümle, içindeki kartın ya da işin sorusudur. "Yapılamadı, nedeni ekranda" sonuç bildirir, soru sormaz */
+    /** Ajanın aracı çağırması; duyulan cümle, içindeki kartın ya da işin sorusudur. */
     arac(ad: string, girdi: unknown = {}): { soyle: string | null } {
       const c: { soyle: string | null } = { soyle: null };
       void o.araclar[ad](girdi).then((x) => {
         const y = JSON.parse(x) as { durum: string; soyle: string };
         c.soyle = y.soyle;
         const kim = /K\d+X/.exec(y.soyle)?.[0];
-        if (/^Yapılamadı/.test(y.soyle)) return;
         if (/onay_bekliyor/.test(y.durum) && kim) gunluk.push({ an: t, tur: "soru", kim, ikinci: /^ikinci/.test(y.durum) });
         else if (/^(soru|eksik|ret|hata|yanit_ekranda)$/.test(y.durum)) gunluk.push({ an: t, tur: "soru", kim: ISIN, ikinci: false });
       });

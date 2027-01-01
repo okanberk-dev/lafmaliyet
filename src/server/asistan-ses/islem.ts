@@ -4,6 +4,7 @@ import { z } from "zod";
 import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { OP_INPUTS, type OpName } from "@/lib/assistant/op-specs";
+import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
@@ -11,7 +12,7 @@ import { DOGRUDAN_ARACLAR } from "@/lib/asistan-ses/op-araclari";
 import { sesHata } from "@/lib/asistan-ses/ses-metin";
 import { soyleMetin } from "@/lib/asistan-ses/soyle-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope } from "@/lib/branches";
-import type { Dil } from "@/lib/dil";
+import { DILLER, type Dil } from "@/lib/dil";
 import { cozHata, hataIngilizcesi } from "@/lib/dil/hata";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import type { createLimiter } from "@/server/auth/rate-limit";
@@ -33,6 +34,8 @@ import { oturumIzni } from "./oturum";
  *
  * İstek kişinin son sözüyle gelir (`soz`; tarayıcının döküm olayından ya da dokunduğu seçenekten, o zaman `secim` de dolu). Önceki sözler yalnız bağlamdır: işi sorulmadan
  * yaptıramaz. Sözün insandan geldiği sunucuda kanıtlanamaz; bu yüzden kart yine sınıfına göre sorar.
+ * Kart, soru ve ret panelin dilindedir. Kişi başka dilde söylediyse (`dil`) eksik bilginin sorusu o dilde, soru ve ret ayrıca
+ * o dilde (`sozlu`) döner.
  *
  * Kapı (sırayla): bayrak (404), aynı köken, panel oturumu, hız, kişi veritabanından yeniden ve yalnız yönetici; sonra
  * görüşme: kişinin kendi açtığı, süresi geçmemiş ve ekranın şubesi hâlâ görüşmenin şubesi. Deneme modunda kapsam deneme
@@ -40,6 +43,8 @@ import { oturumIzni } from "./oturum";
  */
 
 export const ISLEM_SINIRI = { limit: 30, windowMs: 60_000 } as const;
+/** Öbür dildeki söz bu kadar beklenir; gelmezse kişi sabit cümleyi duyar ("seçenekler ekranda") */
+export const SOZLU_BEKLE_MS = 2_500;
 /** Gövdenin en uzun boyu (karakter) */
 const GOVDE_EN_UZUN = 16_000;
 /** Görüşme açıldıktan sonra iş istenebilen süre: en uzun görüşme ve son sözün işi */
@@ -71,6 +76,8 @@ export interface SesPlanBaglami {
   dil: Dil;
   kanal: "ses";
   yalnizSube?: string;
+  /** İptal edilmişse kart açılmaz, yalnız neden açılamayacağı öğrenilir (planOp) */
+  signal?: AbortSignal;
 }
 
 export interface IslemDeps {
@@ -106,6 +113,7 @@ const GOVDE = z.discriminatedUnion("is", [
       temiz: z.boolean(),
       secim: z.record(z.string().regex(/^[A-Za-z]{1,40}$/), z.string().trim().min(1).max(160)).optional(),
       sube: z.string().max(40).nullable().default(null),
+      dil: z.enum(DILLER).optional(),
     })
     .strict(),
   z.object({ is: z.literal("olcum"), oturum: OTURUM_KIMLIGI, ms: z.number().int().min(0).max(600_000), hata: z.boolean() }).strict(),
@@ -113,8 +121,9 @@ const GOVDE = z.discriminatedUnion("is", [
 
 export type IslemYanitGovdesi =
   | { tur: "kart"; kart: OpCard }
-  | { tur: "soru"; soru: Question }
-  | { tur: "ret"; metin: string }
+  /** `sozlu`: kişinin dilindeki hâli, panelin dilinden ayrıysa */
+  | { tur: "soru"; soru: Question; sozlu?: Question }
+  | { tur: "ret"; metin: string; sozlu?: string }
   /** Girdi eksik ya da biçimsiz: ajana alan adları, kişiye soru (eksik.ts) */
   | { tur: "eksik"; alanlar: string[]; soyle: string };
 
@@ -196,6 +205,12 @@ export function secimiYaz(arac: OpName, girdi: Record<string, unknown>, secim: R
 /** Önceki sözler yalnız bağlam: araya seçenekli soru işareti girmez, son sözden önceki hiçbir söz istek sayılmaz (kisininSozu) */
 const konusma = (onceki: readonly string[], soz: string): AssistantTurn[] => [...onceki.flatMap((text): AssistantTurn[] => [{ role: "user", text }, { role: "assistant", text: "…" }]), { role: "user", text: soz }];
 
+/** Söz gelirse o, `ms` içinde gelmezse null */
+function enCok(soz: Promise<unknown>, ms: number): Promise<unknown> {
+  let sayac: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([soz, new Promise<null>((r) => (sayac = setTimeout(() => r(null), ms)))]).finally(() => clearTimeout(sayac));
+}
+
 export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Response> {
   const ayar = deps.env.ELEVENLABS_PANEL_AGENT_ID?.trim() ? await asistanSesAyariOku(deps.env, deps.ayar) : null;
   if (!ayar) return Response.json({ error: "not_found" }, { status: 404, headers: BASLIK });
@@ -215,6 +230,12 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
 
   const govde = await govdeOku(req);
   if (!govde) return hata(400, ISLEM_METINLERI.koken);
+  const sozDili = (govde.is === "kart" && govde.dil) || dil;
+  /**
+   * Sorunun ve reddin kişinin dilindeki hâli: aynı istek o dilde, kart açmadan yinelenir. Diller aynıysa ya da istek gitmediyse yok.
+   * Arada veri değiştiyse (başka soru, artık reddedilmeyen iş) kullanılmaz: kişi ekrandakinden başka bir şey duymaz
+   */
+  let sozlu = async (): Promise<unknown> => null;
 
   try {
     const g = await deps.gorusme(govde.oturum);
@@ -229,23 +250,35 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
     const kapsam = islemKapsami(izin.kapsam, ekran, subeler);
     if ("hata" in kapsam) return hata(409, kapsam.hata);
     const secilen = secimiYaz(govde.arac, govde.girdi, govde.secim);
-    if (secilen.yazilmayan.length) return yanit({ tur: "eksik", alanlar: secilen.yazilmayan, soyle: soyleMetin(dil).secimYazilmadi });
+    if (secilen.yazilmayan.length) return yanit({ tur: "eksik", alanlar: secilen.yazilmayan, soyle: soyleMetin(sozDili).secimYazilmadi });
     // dil-sabit: girdinin şeması
     const girdi = OP_INPUTS[govde.arac].safeParse(secilen.girdi);
     if (!girdi.success) {
       const { issues } = girdi.error;
-      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { alanlar: [...new Set(issues.map((i) => String(i.path[0] ?? "")))], metin: issues[0].message }, dil) });
+      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { alanlar: [...new Set(issues.map((i) => String(i.path[0] ?? "")))], metin: issues[0].message }, sozDili) });
     }
-    const kart = await deps.planla({ id: ben.id, role: "admin" }, govde.arac, girdi.data, { ...kapsam, turns: konusma(govde.onceki, govde.soz), temiz: govde.temiz, dil, kanal: "ses" });
+    const planla = (ek: Pick<SesPlanBaglami, "dil" | "signal">) => deps.planla({ id: ben.id, role: "admin" }, govde.arac, girdi.data, { ...kapsam, turns: konusma(govde.onceki, govde.soz), temiz: govde.temiz, kanal: "ses", ...ek });
+    if (sozDili !== dil) sozlu = () => enCok(planla({ dil: sozDili, signal: AbortSignal.abort() }).catch((e: unknown) => e), SOZLU_BEKLE_MS);
+    const kart = await planla({ dil });
     return yanit({ tur: "kart", kart });
   } catch (e) {
-    if (e instanceof QuestionError) return yanit({ tur: "soru", soru: e.question });
-    if (e instanceof KartReddi) return yanit({ tur: "ret", metin: e.message });
+    if (e instanceof QuestionError) {
+      const s = await sozlu();
+      const ayni = s instanceof QuestionError && s.question.field === e.question.field && s.question.options.length === e.question.options.length;
+      return yanit({ tur: "soru", soru: e.question, ...(ayni ? { sozlu: s.question } : {}) });
+    }
+    if (e instanceof KartReddi) {
+      const s = await sozlu();
+      return yanit({ tur: "ret", metin: e.message, ...(s instanceof KartReddi && s.message !== onizlemeMetin(sozDili).red.zaman ? { sozlu: s.message } : {}) });
+    }
     // Yalın hatanın metnini model okur; kişiye yalnız kataloğa kayıtlıysa gider
     if (e instanceof ToolInputError && govde.is === "kart") {
       const kayitli = hataIngilizcesi(e.message);
-      if (kayitli !== null) return yanit({ tur: "ret", metin: dil === "en" ? kayitli : e.message });
-      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { metin: e.message }, dil) });
+      if (kayitli !== null) {
+        const metin = { tr: e.message, en: kayitli };
+        return yanit({ tur: "ret", metin: metin[dil], ...(sozDili !== dil ? { sozlu: metin[sozDili] } : {}) });
+      }
+      return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { metin: e.message }, sozDili) });
     }
     console.error("[asistan-ses islem]", errorTag(e));
     return hata(500, ISLEM_METINLERI.hata);

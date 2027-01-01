@@ -11,6 +11,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - İzinler Asistan anahtarı açık ve Deneme modu kapalıyken çalışır. Parolanız ya da iki adımlı doğrulamanız değişince ya da oturumlarınız kapatılınca izinler de kapanır; isterseniz yeniden verirsiniz.
 - Zildeki bir satır açık olduğunuz sayfanın bir bölümüne gidiyorsa telefonda kapalı kart da açılır, aynı satıra ikinci dokunuş da bölüme iner.
 
+## 0.217.1 (1 Ocak 2027)
+
+- Sesli asistan sorduğunuz dilde yanıt verir, Türkçede hep "siz" der; ekrandaki kart panelin dilinde kalır.
+
 ## 0.217.0 (1 Ocak 2027)
 
 - Yazılı asistana "Marina'yı göster" ya da "bütün şubelere geç" deyince panelde görünen şube değişir; "Geri al" önceki görünüme döner. Açık formda kaydedilmemiş değişiklik varsa önce onu sorar.

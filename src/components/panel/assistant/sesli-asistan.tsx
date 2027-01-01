@@ -27,6 +27,7 @@ import { sesHata, sesMetin } from "@/lib/asistan-ses/ses-metin";
 import { sesleKesinlesir, sesleOnaylanir } from "@/lib/asistan-ses/soylenen";
 import type { OpCard, OpCardState } from "@/lib/assistant/ops";
 import type { Question } from "@/lib/assistant/question";
+import type { Dil } from "@/lib/dil";
 import { businessDate } from "@/lib/cash-report";
 import { cn } from "@/lib/utils";
 
@@ -119,6 +120,8 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
   const bitisRef = useRef<number | null>(null);
   /** Ajana giden iletiler: ses hizmeti birini geri yankılarsa yeni söz sayılmaz */
   const yazilanlar = useRef<string[]>([]);
+  /** Ajana son bildirilen yanıt dili */
+  const ajanDili = useRef<Dil>("tr");
   /** Sekme çizili mi: görüşme bağlanırken pano kapanırsa açılan görüşme hemen kapatılır */
   const etkin = useRef(true);
   const [acilis] = useState(tekAcilis);
@@ -227,13 +230,26 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       const g = gorusmeRef.current;
       if (!g) return;
       try {
-        yazilanlar.current = [...yazilanlar.current.slice(-9), ajanaGonder(g, x, dil)];
+        yazilanlar.current = [...yazilanlar.current.slice(-9), ajanaGonder(g, x, simdiki()?.dil() ?? dil)];
       } catch {
         setHata(baglantiHatasi);
       }
     },
-    [dil, baglantiHatasi],
+    [dil, baglantiHatasi, simdiki],
   );
+
+  /** Kişi başka dile geçtiyse ajan öğrenir; söz aynı dildeyse hiçbir şey gitmez */
+  const dilBildir = useCallback(() => {
+    const g = gorusmeRef.current;
+    const yeni = simdiki()?.dil();
+    if (!g || !yeni || yeni === ajanDili.current) return;
+    try {
+      ajanaGonder(g, { tur: "yanitDili", dil: yeni }, yeni);
+      ajanDili.current = yeni;
+    } catch {
+      setHata(baglantiHatasi);
+    }
+  }, [simdiki, baglantiHatasi]);
 
   /** Görüşmeyi açar; açılamazsa null (hata ekranda) */
   const baslat = async (istenen: SesliKanal): Promise<Gorusme | null> => {
@@ -260,7 +276,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       dil,
     });
     // Sesle iş yalnız yöneticide ve sunucu görüşmenin kimliğini verdiyse (sunucu da denetler); müdürde araçlar yalnız bunu söyler
-    const isAraclari = sesli.rol !== "admin" ? yoneticisizAraclar(dil) : ozet.oturumKimligi ? isler.araclar : {};
+    const isAraclari = sesli.rol !== "admin" ? yoneticisizAraclar(isler.dil) : ozet.oturumKimligi ? isler.araclar : {};
     const araclar = { ...ekranAraclari, ...isAraclari };
     try {
       const { Conversation } = await import("@elevenlabs/client");
@@ -277,6 +293,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
               }
               // Kişinin sözü: iş isteği ve onay yalnız buradan (ajanın metninden değil)
               isler.dokum(metin);
+              dilBildir();
               ekle({ tur: "kisi", metin });
               return;
             }
@@ -306,7 +323,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
             ekle({ tur: "not", metin: not, hata: d.reason === "error" });
             setDuyuru(not);
           },
-        }, dil),
+        }, isler.dil),
       );
       if (!etkin.current) {
         void g.endSession().catch(() => {});
@@ -319,8 +336,9 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       setGorusmeSubesi(ozet.sube ? (ozet.sube.ad ?? m.butunSubeler) : "");
       setDurum("bagli");
       if (ozet.kanal === "sesli") g.setMicMuted(true);
-      // Türkçe görende hiçbir şey gitmez: ajan bugünkü gibi kendi dilinde
-      if (dil === "en") ajanaGonder(g, { tur: "yanitDili" }, dil);
+      // Ajan Türkçe başlar: Türkçe panelde Türkçe konuşana hiçbir şey gitmez
+      ajanDili.current = "tr";
+      dilBildir();
       if (istenen === "sesli" && ozet.kanal !== "sesli") ekle({ tur: "not", metin: ozet.tavan ? m.not.tavan : m.not.mikrofonKapali });
       return g;
     } catch (e) {
@@ -409,6 +427,7 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
     if (!gorusmeRef.current && !(await acilis.calistir(() => baslat("yazili")))) return;
     // Yazılan da kişinin sözüdür; ajana gitmeden deftere girer
     simdiki()?.yaz(metin);
+    dilBildir();
     ilet({ tur: "yazilan", metin });
   };
 

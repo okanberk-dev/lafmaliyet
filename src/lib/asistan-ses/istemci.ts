@@ -134,7 +134,7 @@ export const SES_ISLEME_YOLLARI = {
  * varsa: ajan onu tanımayıp görüşmeyi kapatabileceği için sunucu açmadıkça hiç gönderilmez. Araçların yanıtı ajana giden
  * metnin kapısından geçer (ajan-kapisi.ts)
  */
-export function baslatSecenekleri<A extends Record<string, (girdi: unknown) => Promise<unknown>>, G extends object>(y: OturumYaniti, araclar: A, geriCagirmalar: G, dil: Dil = "tr") {
+export function baslatSecenekleri<A extends Record<string, (girdi: unknown) => Promise<unknown>>, G extends object>(y: OturumYaniti, araclar: A, geriCagirmalar: G, dil: Dil | (() => Dil) = "tr") {
   return {
     ...geriCagirmalar,
     signedUrl: y.signedUrl,
