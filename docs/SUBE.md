@@ -386,7 +386,9 @@ yazılmış hücreler, Paraşüt hesabının ürün eşlemeleri ve personel iste
 liste `src/lib/sube-disa-aktarma.ts`'te, kapsamı `tests/sube-silinenler-db.test.ts` veritabanına karşı denetler. **Sırlar
 dosyaya girmez:** kasa anahtarı (şube ayarının şifreli alanları), platform anahtarları, kurulum kodunun özeti, parola özeti,
 iki adımlı doğrulamanın sırrı ve kurtarma kodları (bu sütunlar veritabanından hiç okunmaz); `durum`dan Paraşüt ayarı, oturumu ve
-ilk personelin PIN'leri (yedeğe girmeyen kayıtlar); fatura belgesinin dosyası yerine
+ilk personelin PIN'leri (yedeğe girmeyen kayıtlar). **Kişisel hatırlatıcı** şubenin değil kişinindir: müdürün asistanla kurduğu ya da
+değiştirdiği hatırlatıcının işlem kaydı (`assistant_ops`, `hatirlaticim_*`) ve onu taşıyan çok adımlı planın kendi satırı
+dosyaya girmez, planın öteki adımları girer. Fatura belgesinin dosyası yerine
 boyutu girer (`data_boyut`). Dosya akışla yazılır (tablo tablo, sayfalı okuma; bellekte toplanmaz) ve bütünü tek bir salt okur
 işlemin anlık görüntüsünden gelir (REPEATABLE READ): indirme sürerken gün gönderen kasa satır kaydırmaz. `tamam` en sondadır:
 yarıda kesilen dosya geçerli JSON değildir. Biten indirme işlem geçmişine yazılır ("Şube kayıtları indirildi"). Sunucu indirmeyi
@@ -1597,7 +1599,7 @@ hedefi). Parça 1–5'in `bekliyor` türü (sonraki parçanın kapatacağı okum
 |---|---|
 | `yalniz-firma` | `eposta.firma` (sabah ve haftalık e-postası, önizlemenin okuması, komisyon kutusu), `muhasebe.paket-eposta` (aylık paket e-postası), `nakit.bakiye` (açılış bakiyesi), `vergi.firma` (sade Vergi ekranının verisi: vergi şubeye bölünmez), `asistan.ayar-etkisi` (asistanın ay bazlı ayar kartının net kâr etkisi: ayar işletme geneli, Tümü'yle); eski Vergi bölümünün `vergi.beyan`'ı bölümle 27 Kasım 2026'da kalktı |
 | `alan` | `alan.odemeler`, `alan.nakit`, `alan.tutarlilik`, `alan.tedarikciler`, `alan.stok_degeri`, `alan.komisyon`, `alan.karsilastirma`: her `areaScope` çağrısı. İşletme geneli giderler okumayı değiştirmez (veri kümesinin bayrağı `sharedCostsHidden`), kaydı yok; `alan.mutabakat` Mutabakat bölümüyle 28 Kasım 2026'da kalktı |
-| `butunluk` | `costs.dataMonths` (silme engeli), `icgoru.kisi-adlari` (içgörülerde kişinin adını taşıyan harcama kategorisini eleme, asistanın kartında kişiye bağlı hatırlatıcıyı tanıma; adlar gösterilmez) |
+| `butunluk` | `costs.dataMonths` (silme engeli), `icgoru.kisi-adlari` (içgörülerde kişinin adını taşıyan harcama kategorisini eleme, asistanın kartında ve okumalarında kişiye bağlı hatırlatıcıyı tanıma; adlar gösterilmez), `hatirlatici.gideri` (hatırlatıcının sabit giderini aynı adlı bütün kayıtlardan bulma) |
 | `ortak-veri` | `dataset.companyMonths` (işletmenin günü), `komisyon.oran` (komisyon oranı ve hakediş) |
 | `yazim` | `asistan.isletme-geneli` (asistanın işletme geneli yazımı) |
 

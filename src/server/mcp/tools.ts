@@ -39,6 +39,7 @@ import { loadAreaCashPlan } from "@/server/data/cash-plan";
 import { cashReportsBetween, firstCashReportDate, previousCarryOver, previousCarryOverByBranch } from "@/server/data/cash-reports";
 import { raporBeklentisi } from "@/server/data/cash-late";
 import { loadModel } from "@/server/data/dataset";
+import { kisiyeBagliHatirlaticilar } from "@/server/data/kisiye-bagli-hatirlatici";
 import { loadPriceAlerts } from "@/server/data/price-alerts";
 import { loadSearchIndex } from "@/server/data/search";
 import { loadSupplierLedger } from "@/server/data/suppliers";
@@ -269,6 +270,7 @@ export const TOOLS = [
           // şube-ayrımı: alan.odemeler
           const payArea = await areaScope("odemeler");
           const up = await loadUpcoming(undefined, { branch: payArea });
+          const kisiyeBagli = new Set((await kisiyeBagliHatirlaticilar(up.reminders)).map((r) => r.id));
           const plan = args.nakitPlani
             ? await withAreaView("nakit", gorunum, async () => {
                 // şube-ayrımı: alan.nakit
@@ -289,7 +291,7 @@ export const TOOLS = [
                 : sharedPaymentsAnswer([], up.unassigned, null, { hidden: up.sharedHidden });
           return {
             kapsam: areaKapsam(label, scope, parts),
-            ...upcomingPayments({ today: up.today, items: up.items, invoiceTermDays: up.settings.invoiceTermDays }, args, plan, ctx),
+            ...upcomingPayments({ today: up.today, items: up.items, invoiceTermDays: up.settings.invoiceTermDays, kisiyeBagli }, args, plan, ctx),
             ...(shared ? { isletmeGeneli: shared } : {}),
           };
         }),

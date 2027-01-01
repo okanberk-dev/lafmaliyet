@@ -18,7 +18,9 @@ import { KartReddi, kisiyeRet, QuestionError } from "../src/lib/assistant/ask";
 import type { OpName } from "../src/lib/assistant/op-specs";
 import { confirmAmountsOf, kartDili, lineText, type OpCard } from "../src/lib/assistant/ops";
 import { elleGeriYolu } from "../src/lib/assistant/plan-card";
+import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { shiftMonth } from "../src/lib/calc/engine";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { businessDate } from "../src/lib/cash-report";
@@ -76,7 +78,7 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
 
     const [milk] = await db.insert(s.ingredients).values({ name: "Whole Milk", category: "Süt", packageDesc: "1 L", packagePrice: 1040.5, packageSize: 1000, unit: "ml", countUnit: "LT", countGroup: "SÜT", priceSource: "manual", sortOrder: 1 }).returning();
-    await db.insert(s.ingredients).values({ name: "Cocoa", category: "Kuru", packageDesc: "1 kg", packagePrice: 400, packageSize: 1000, unit: "gr", sortOrder: 2 });
+    const [kakao] = await db.insert(s.ingredients).values({ name: "Cocoa", category: "Kuru", packageDesc: "1 kg", packagePrice: 400, packageSize: 1000, unit: "gr", sortOrder: 2 }).returning();
     const [cat] = await db.insert(s.categories).values({ name: "Coffee" }).returning();
     const [mocha] = await db.insert(s.products).values({ categoryId: cat.id, name: "Mocha", size: "M", price: 1110 }).returning();
     await db.insert(s.products).values([
@@ -96,6 +98,17 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     await db.insert(s.reminders).values({ title: "Internet line", kind: "fatura", amount: 1500.6, dueDate: addDays(todayTR(), 3), anchorDate: addDays(todayTR(), 3), repeat: "monthly", note: FIXED_REMINDER_NOTE });
     await db.insert(s.cashReports).values({ date: addDays(businessDate(), -1), branchId: "tuzla", zNo: "1", receipts: 1, zTotal: 100, cash: 100, card: 0, openingCash: 0, countedCash: 100, submittedByName: "Sam Reed", emailStatus: "failed" });
     await (await import("../src/server/data/cash-reports")).saveCashSettings({ emailEnabled: true, recipients: ["till@ornek.com"] }, "tuzla");
+    // Marina'nın tahmini stoğu var; Cocoa iki geçmiş ayda sayılmış, alımı girilmemiş
+    await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: "2026-11-22" }, updatedBy: "test" });
+    const buAy = todayTR().slice(0, 7);
+    await db.insert(s.stockCounts).values([-2, -1].map((n) => ({ month: shiftMonth(buAy, n), ingredientId: kakao.id, qty: 900, branchId: "tuzla" })));
+    // Kontrol listesi: gün boyu açık, bir maddesi kaldırılmış (§ 2.8)
+    const [liste] = await db.insert(s.checklistTemplates).values({ name: "Morning", branchId: "tuzla", opensAt: "08:00", dueAt: "20:00", activeFrom: new Date("2026-12-01T06:00:00Z") }).returning();
+    await db.insert(s.checklistItems).values([
+      { templateId: liste.id, label: "Milk fridge", type: "number", unit: "°C", min: 1, max: 5, sortOrder: 1 },
+      { templateId: liste.id, label: "Floor swept", sortOrder: 2 },
+      { templateId: liste.id, label: "Old scale", sortOrder: 3, active: false },
+    ]);
     await db.insert(s.staff).values({ branchId: "tuzla", name: "Dana Kay", netSalary: 28_000, startMonth: "2026-01", sortOrder: 1 });
   });
 
@@ -156,6 +169,33 @@ describe("onay kartı iki dilde aynı işi hazırlar", { skip: !SERVER_URL && "D
     ["yatirim_kaydi", { ad: "Display fridge", tutar: 7200, tarih: BU_AY, sube: "Tuzla" }],
     ["yatirim_kaydi", { kayit: "Display fridge", tutar: 7300 }],
     ["kasa_epostasini_yeniden_gonder", { gun: addDays(businessDate(), -1) }],
+    // Kritik eşik, faturanın şubesi, alım yok ve bulgular (T25)
+    ["kritik_stok_esigi", { hammadde: "whole milk", esik: 2.5, sube: "Marina" }],
+    ["kritik_stok_esigi", { hammadde: "whole milk", esik: 4, sube: "Marina" }],
+    ["faturanin_geldigi_sube", { tedarikci: "Packaging Co", sube: "Marina" }],
+    ["faturanin_geldigi_sube", { tedarikci: "Packaging Co", sube: "işletme geneli" }],
+    ["alim_yok_isaretle", { hammadde: "Cocoa", ay: shiftMonth(BU_AY, -1) }],
+    ["bulgu_yaz", { baslik: "Till gap", ayrinti: "Second week" }],
+    ["bulgu_yaz", { bulgu: "Till gap", bolum: "Kasa", ayrinti: "Third week" }],
+    ["bulgu_cozuldu", { bulgu: "Till gap", cozuldu: true }],
+    // Kontrol listeleri, karaoke sayacı ve kişisel hatırlatıcı (T25, § 2.8)
+    ["kontrol_maddesi_yanitla", { madde: "Milk fridge", deger: 4 }],
+    ["kontrol_maddesi_yanitla", { madde: "Milk fridge", deger: 9, aciklama: "Door left open" }],
+    ["kontrol_maddesi_yanitla", { madde: "Floor swept", durum: "sorun", aciklama: "Spill by the door" }],
+    ["kontrol_listesi_ac", { ad: "Evening", acilis: "19:00", bitis: "23:00", gunler: [1, 5], sube: "bütün şubeler" }],
+    ["kontrol_listesi_duzenle", { liste: "Morning", bitis: "19:30", personel: false, gunler: [1, 2, 3, 4, 5, 6] }],
+    ["kontrol_maddesi_kaydet", { liste: "Morning", ad: "Ice maker", tur: "olcum", birim: "°C", enCok: -2, bolum: "Cold" }],
+    ["kontrol_maddesi_kaydet", { liste: "Morning", madde: "Floor swept", ipucu: "Under the bar too", zorunlu: false }],
+    ["kontrol_maddesi_tasi", { liste: "Morning", madde: "Milk fridge", yon: "asagi" }],
+    ["kontrol_maddesi_geri_ekle", { liste: "Morning", madde: "Old scale" }],
+    ["kontrol_listesi_etkinlik", { liste: "Morning", etkin: false }],
+    ["karaoke_sayaci_baslat", { sure: 60, kisi: 5 }],
+    ["karaoke_uzat", { sure: 15 }],
+    ["karaoke_bitir", {}],
+    ["hatirlaticim_kaydet", { baslik: "Call the plumber", tarih: addDays(todayTR(), 4), saat: "10:00", tekrar: "aylik", aciklama: "Sink leaks" }],
+    ["hatirlaticim_kaydet", { hatirlatici: "Call the plumber", tarih: addDays(todayTR(), 5), ses: "yok" }],
+    ["hatirlaticim_ertele", { hatirlatici: "Call the plumber", kadar: "gun" }],
+    ["hatirlaticim_tamamla", { hatirlatici: "Call the plumber" }],
   ];
 
   for (const [i, [ad, girdi]] of ISLER.entries())

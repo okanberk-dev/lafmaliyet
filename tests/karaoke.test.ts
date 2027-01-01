@@ -556,6 +556,6 @@ test("işlem geçmişi (P5 b): uzatma ve elle rezervasyonun kaldırılması ad y
   const lines = [...actions.matchAll(/deskLogLine\([^;]*\);/g)].map((m) => m[0]);
   assert.equal(lines.length, 2);
   for (const l of lines) assert.doesNotMatch(l, /customerName/, l);
-  // Personelin yazdığı sayaç etiketi (başlatma satırı) değişmez
-  assert.match(actions, /await logActivity\(\n\s+me,\n\s+"Karaoke sayacı başlatıldı",\n\s+`\$\{data\.label \?\? "Rezervasyonsuz"\}/);
+  // Personelin yazdığı sayaç etiketi de ad olabilir: başlatma satırı oturumun kimliğiyle
+  assert.match(actions, /await logActivity\(me, "Karaoke sayacı başlatıldı", startedLogDetail\(row, Boolean\(data\.force\)\)\);/);
 });

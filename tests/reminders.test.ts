@@ -37,6 +37,7 @@ import {
   vatAmountTravels,
   type ReminderRow,
 } from "../src/lib/reminders";
+import { ayniOdeme } from "../src/lib/cash-plan";
 import { odemeKartiMetin } from "../src/lib/odeme-karti-metin";
 
 import { turkceKaynak } from "./helpers/turkce-kaynak";
@@ -525,3 +526,14 @@ test("Sabit giderlerden ekle: stopajlı kalemde bankadan çıkan net (şahsa kir
   assert.equal(fixedReminderAt({ ...kira, withholdingRate: undefined }, [], "2026-11").amount, 160_000);
 });
 
+test("Sabit giderlerden ekle: \"Listede var\" aynı ödemenin hatırlatıcısına bakar; başka şubenin aynı adlısı sayılmaz", () => {
+  // Kural eylemle ortak (ayniOdeme): iki kiranın biri eklenince öbürü "Listede var" görünmez
+  const hatirlaticilar = [{ title: "KİRA", branchId: "tuzla" }];
+  const listede = (branchId: string | null) => hatirlaticilar.some((r) => ayniOdeme({ ad: r.title, branchId: r.branchId }, { ad: "Kira", branchId }));
+  assert.deepEqual([listede("tuzla"), listede("marina"), listede(null)], [true, false, true]);
+  const sayfa = turkceKaynak("src/app/panel/hatirlaticilar/page.tsx");
+  assert.match(sayfa, /listede: reminders\.some\(\(r\) => ayniOdeme\(\{ ad: r\.title, branchId: r\.branchId \}, \{ ad: f\.name, branchId: f\.branchId \}\)\)/);
+  const liste = turkceKaynak("src/app/panel/hatirlaticilar/reminder-sheet.tsx").split("function FixedSheet(")[1];
+  assert.match(liste, /f\.listede && !added\[f\.id\]/);
+  assert.doesNotMatch(liste, /existing/);
+});

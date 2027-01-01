@@ -109,7 +109,7 @@ kuralına uyar: ürün cirosu yalnız Türk lirasıyla çalışan kasalardan, el
 | `hammadde_stok` | Stok defteri (eldeki stok) | Şube başına malzeme, grup, miktar (sayım biriminde); defteri başlamamış şubede "başlatılmamış"; belirsiz adda adaylar |
 | `zayi` | Zayi / ikram kayıtları | En çok 31 gün; türüne göre kayıt sayısı ve en çok giden 10 kalem (ad, miktar, birim). Kaydı giren, gerekçe ve not yok |
 | `onaylar_bekleyen` | Bugün'ün Onaylar satırının sayımı, reçete ve fiyat önerileri | Türüne göre sayı ve en eskisinin günü (İstanbul günü); müdüre yalnız şubesinin kasa ve zayi istekleri. İsteyen ve gerekçe yok |
-| `hatirlaticilar` | Ödemeler'in listesi (yalnız hatırlatıcı satırları) | Yöneticiye kira ve fatura hatırlatıcıları ad, tutar, vadeyle; maaş, vergi, ödeme, diğer yalnız türüne göre sayı. Müdüre yalnız şubesinin hatırlatıcıları, yalnız sayı |
+| `hatirlaticilar` | Ödemeler'in listesi (yalnız hatırlatıcı satırları) | Yöneticiye kira ve fatura hatırlatıcıları ad, tutar, vadeyle; bunlardan bir kişiye ödenen "Bir personel ödemesi, tutarı panelde" olarak yalnız günüyle; maaş, vergi, ödeme, diğer yalnız türüne göre sayı. Müdüre yalnız şubesinin hatırlatıcıları, yalnız sayı |
 | `ozel_gunler` | Özel günlerin okuması (ekran 4 Aralık 2026'da kalktı, satırlar duruyor; panel adresi Kasa raporu › kapalı günler) | Tarih, tür, girilmiş etki yüzdesi, şube. Başlık ve not yok (kişinin yazdığı metin) |
 | `neden_dustu` | Kasa raporları ve AsilPOS'un gün gün ürün satışı | Aşağıda |
 
@@ -152,7 +152,9 @@ maaşları zaten biliyor; korunan şey bu verinin üçüncü tarafa çıkmasıd�
 yollarında her seferinde yeni bir sızıntı bulduğu için ilk sürüm **dar** tutulur: ödeme ve tedarikçi ayrıntısı bu kanalda
 hiç yoktur (yukarıda), kalan araçlar yalnız kişi başı ücret taşımayan rakamları verir. Kural yalnız bu kanalda geçerlidir
 (`src/lib/kisisel-ucret.ts`, `src/server/asistan-ses/bicim.ts`; araç bağlamında `sesKanali`); Claude bağlantısının (MCP)
-ve panel asistanının çıktısı aynen kalır.
+ve panel asistanının çıktısı aynen kalır; yalnız kişiye bağlı hatırlatıcının tutarı onların `odemeler`'inde ve panel asistanının
+`bugun_ozeti` ile `bekleyen_isler`'inde de yok
+([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.4).
 
 **Araç düzeyinde dar çıktı** (`SES_DAR_CIKTI`, `sesAyOzeti`, `sesYilOzeti`, `sesGunOlgulari`): aşağıdaki tabloda. Gün sonu
 ve bekleyen işler aracın çıktısından sonra uçta, ay ve yıl özeti aracın içinde (`sesKanali`), Bugün okurken daraltılır.
@@ -188,6 +190,10 @@ kilidi):
 **PEL-4'ün izin listesi** (KALANLAR §6.1, 2 Ara 14:09): bu kanala ad ve tutarla yalnız Paraşüt'ten gelen tedarikçi
 faturaları ve kira / fatura hatırlatıcıları gider (hatırlatıcılar yalnız yöneticiye); gerisi yalnız sayı. Abonelik ve
 sigorta ayrı bir hatırlatıcı türü değildir ("ödeme" ya da "diğer" olarak girilir) ve sayı kalır: başlıkta sözcük aranmaz.
+Kira ya da fatura türünde girilmiş ama bir kişiye ödenen hatırlatıcının (ör. türü fatura seçilmiş "Zeynep avansı"; panel
+asistanıyla aynı kural, `kisiyeBagliHatirlaticilar`, [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.4) bu kanalda tutarı da
+kişinin adı da gitmez, yalnız günü gider: okuyucu ikisini araca vermez, `bilgi` listedeki tutarların toplamının onu
+içermediğini söyler. `bekleyen_isler` ve `bugun_ozeti` hatırlatıcıyı, `onaylar_bekleyen` istekleri zaten yalnız sayar.
 Yeni araçların okuyucuları serbest metni (not, açıklama, başlık, gerekçe), kişi adını (kaydı giren, isteyen) ve kişisel
 ücreti araca hiç vermez; bu yüzden `SERBEST_METIN_ALANLARI`'na yeni ad eklenmedi (yalnız gerçekten dönen adlar; ölü ad
 testi sürer). Panelin kendi ürettiği açıklama yeni araçlarda `bilgi` alanındadır (sabit metin). Her yeni araç için "ses

@@ -185,8 +185,15 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
 | Gelir-gider'in elle yazılan satırına bir ayın tutarını, bir kanalın aylık hakedişini, şubenin ay notunu yazmak (not doluysa yenisi sonuna eklenir; kapanmış aya tutar ve not yazılmaz) | "Aralık'ın su gideri 640 ₺", "Multinet'in ekim hakedişi 5 Kasım'da 4.300 ₺ geldi" |
 | Nakit planının bakiyesini yazmak; bir tahmini plana katmak ya da çıkarmak | "Bugün banka ve kasa toplamı 18.500 ₺" |
 | Gönderilemeyen kasa raporu e-postasını yeniden göndermek | "16 Aralık kasa raporunun e-postasını yeniden gönder" |
+| Malzemenin bir şubedeki kritik stok eşiğini yazmak; o ay hiç alınmayan malzemeye "Alım yok (0)" yazmak | "Marina'da sütün kritik eşiği 10 litre olsun", "Kasım'da hiç karanfil almadık" |
+| Tutarlılık'a bulgu eklemek, düzeltmek, çözüldü işaretlemek ya da yeniden açmak | "Tutarlılık'a not düş: süt sapması iki aydır yüksek" |
+| Bugünün kontrol listesinde tek maddeyi yanıtlamak (Tamam, Sorun var, ölçüm, kısa not; fotoğraflı madde ekrandan). Müdür de yapar | "Süt dolabı 4 derece", "Zemin silindi, tamam" |
+| Kontrol listesi açmak, düzenlemek, açıp kapatmak; listeye madde eklemek, maddeyi düzeltmek, bir sıra taşımak, kaldırılmış maddeyi geri eklemek | "Kapanış listesinin bitişi 23.30 olsun", "Açılış'a dondurma dolabı ölçümü ekle" |
+| Rezervasyonsuz grup için karaoke sayacını başlatmak, süren oturumu uzatmak ya da bitirmek. Müdür de yapar | "Beş kişilik grup için bir saatlik karaoke başlat" |
+| Kendi kişisel hatırlatıcınızı kurmak, düzenlemek, tamamlamak, ertelemek (başkasına kurulmaz). Müdür de yapar | "Yarın 9.30'da bardak siparişini bana hatırlat" |
 | Faturayı ödendi (ya da ödemesi talep edildi) işaretlemek | "Sütaş'ın 12 Kasım faturası havaleyle ödendi" |
 | Ödenmemiş faturanın vadesini ertelemek ya da yazmak; faturanın kategorisini değiştirmek; kontrol bekleyen faturayı kontrol edildi saymak | "Ambalajcı'nın faturasının vadesi 20 Ocak olsun", "Bu fatura demirbaş olacak" |
+| Faturanın hangi şubeye (ya da işletme geneline) sayılacağını yazmak | "Bardakçı'nın 2 Aralık faturası Marina'nın" |
 | Faturası gelmeyecek kasadan alımı Aylık harcamalar'a yazmak ya da listeden çıkarmak | "3 Aralık'taki 480 ₺'lik kasadan alımın faturası gelmeyecek, Temizlik'e yaz" |
 | Tedarikçiye ödeme kaydı girmek (havale, elden, kart, çek; kasadan değil) | "Ambalajcı'ya bugün 3.000 ₺ havale yaptık" |
 | Hammaddenin paket fiyatını değiştirmek | "Süt paketi artık 48 ₺" |
@@ -213,10 +220,11 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
   değişti, yeniden bakın" der.
 - **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, fatura vadesi ve kategorisi, kontrol edildi işareti, Paraşüt bağlantısı
   değişikliği, vardiya, ücret değişikliği, son çalıştığı ay, reçete önerisi, sayım miktarı, ay bazlı ayar, sabit gider, yatırım,
-  ay kaydı ve nakit planı değişikliğinde sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi, ödeme
+  ay kaydı, nakit planı, kritik eşik, faturanın şubesi, alım yok, bulgu, kontrol listesi, maddesi ve yanıtı, karaoke oturumunu bitirme ve kişisel hatırlatıcı değişikliğinde sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi, ödeme
   kaydı, işe giriş, yeni sabit gider ve yatırım, boş yere ilk kez yazılan tutar silinerek geri alınır: asistan silmez, kart ekranı
   gösterir. Gönderilen e-posta geri alınmaz. Yazılı vadesi olmayan faturanın vadesi de ekrandan geri alınır. Ertelenen dönemin ayrı hatırlatıcısı Geri al'da
-  silinmez, kapatılır.
+  silinmez, kapatılır; yeni bulgu çözüldü, yeni kişisel hatırlatıcı tamamlandı işaretlenir, yeni kontrol listesi kapatılır, yeni karaoke
+  sayacı bitirilir. İlk yanıtı sorun olan kontrol maddesi, yeni madde ve karaoke uzatması kartla geri alınmaz.
 - **İşlem geçmişi:** yapılan iş sizin adınıza yazılır ve Ayarlar › İşlem geçmişi'nde "… (asistan aracılığıyla, iki onayla)" diye, kaç kez sorulduğuyla
   görünür.
 - **Şube:** kasa, zayi ve vardiya tek şubeye yazılır; açık ekranda "Tümü" seçiliyken asistan şubeyi size sorar. Gider
@@ -406,7 +414,7 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   yanıtlar kısa tutulur). Fiyat: milyon token başına girdi 2 $, çıktı 10 $, önbellekten okuma 0,10 $.
 - Sabit kısım (yönergeler, ekran listesi, kavramlar, araç tanımları) her istekte aynıdır ve önbellekten okunur; bir
   sorunun araç turları da önceki turu önbellekten okur.
-- Sabit önek (71 araç tanımı ve sistem istemi) yaklaşık 108 bin karakterdir (Türkçe ve JSON; sistem istemi ~26 bini).
+- Sabit önek (76 araç tanımı ve sistem istemi) yaklaşık 115 bin karakterdir (Türkçe ve JSON; sistem istemi ~26 bini).
   Token ve tutarlar bu karakter sayısından **tahmindir, ölçülmedi** (anahtarsız ortamda `count_tokens` çağrılamadı):
   yaklaşık 29–34 bin token. Var olan hatırlatıcı, fatura ve kasadan alım kartlarının beş aracı öneki ~86 bin karakterden %7
   büyüttü; ilk soruya tahminen ≈ 0,005 $ ekler (öncesi ≈ 0,08–0,10 $). Önbelleğin ömrü 5 dakikadır: aradan 5 dakikadan uzun süre

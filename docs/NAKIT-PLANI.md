@@ -52,10 +52,16 @@ başlar.
 
 Her etkin hatırlatıcı bir sınıfa girer, sırayla:
 
-1. **Adı bir sabit giderle aynıysa** (büyük/küçük harf ve Türkçe karakter farkı gözetilmez; Ödemeler'deki “Listede var”
-   eşleşmesi) o giderin yerine geçer: gider ay içine yayılmaz. Hatırlatıcı tutarlıysa kendi tutarı, tutarsızsa giderin
-   KDV dahil tutarı onun günlerine “tahmini” yazılır. “Sabit giderlerden ekle” hatırlatıcıya ilk ödeme ayındaki
-   sürümün tutarını faturadaki KDV'siyle yazar (160.000 ₺ kira → 192.000 ₺; o aydan geçerli zam dahil; listede seçilen
+1. **Adı bir sabit giderle, şubesi de onunla aynıysa** (ya da biri işletme geneliyse; büyük/küçük harf ve Türkçe karakter
+   farkı gözetilmez; `ayniOdeme`, Ödemeler'deki “Listede var” da buna bakar) o giderin yerine geçer: gider ay içine yayılmaz.
+   Birden çok gider uyarsa her ay için biri seçilir (`hatirlaticiGiderleri`, aynı adlı bütün etkin hatırlatıcılara birlikte
+   bakar; bir gider tek hatırlatıcınındır, ikincisi ancak tutarı da o giderden yazılmışsa aynı gideri izler). Sıradaki ödeme
+   ayında önce süren, sonra hatırlatıcının kendi şubesindeki (şubesizse işletme genelindeki), sonra tutarı aynı, sonra ilk
+   eklenen gider. Hatırlatıcının gideri bitince yalnız **o bitince ya da sonra başlayan** ve **başka hatırlatıcının olmayan**
+   gidere geçilir (devreden kira); yoksa biten gider kalır ve “sabit gider bitti” uyarısı çıkar, çünkü süren öbür kira ayrı
+   bir ödemedir (aşağıda *Eşleşmenin istisnaları ve bilinen sınırı*). Seçilmeyen gider yayılmayı sürdürür. Hatırlatıcı
+   tutarlıysa kendi tutarı, tutarsızsa giderin KDV dahil tutarı onun günlerine “tahmini” yazılır.
+   “Sabit giderlerden ekle” hatırlatıcıya ilk ödeme ayındaki sürümün tutarını faturadaki KDV'siyle yazar (160.000 ₺ kira → 192.000 ₺; o aydan geçerli zam dahil; listede seçilen
    günün ayındaki tutar ve dönem, “%20 KDV dahil”). Böyle açılmış ve tutarı sıradaki ödeme ayının sürümüne eşit
    hatırlatıcı **gideri izler** (`fixedReminderFollows`): Giderler'de sonraki bir aydan zam girilmişse (“Ocak 2027
    itibarıyla değişiyor: hatırlatıcı yeni tutarı izler”) plan zamdan sonraki dönemlerde sürümün tutarını öder (satırda
@@ -68,8 +74,8 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
    açılmış, tutarı elle değiştirilmemiş hatırlatıcı uyar (denetim E-46): sıradaki ödeme ayının yeni tutarı yazılır; zam
    daha sonraki bir aydan başlıyorsa bu ayın tutarı kalır, kaydın mesajı zammın ayını ve tutarını söyler (“Ocak 2027
    itibarıyla 240.000 ₺ sayılır”); dönemi değişirse tutar boşalır. Elle başka bir tutar yazılmışsa dokunulmaz, kaydın
-   mesajı uyarır. Bir şubenin gideri başka şubenin aynı adlı hatırlatıcısını değiştirmez: hatırlatıcı önce kendi
-   şubesinin (şubesizse işletme genelinin) giderini izler, plan, Ödemeler'in uyarısı ve **Ödendi** de öyle eşleştirir. Gideri izlemeyen (elle açılmış ya da elle tutar yazılmış) tutarlı hatırlatıcının tutarı o ayın sabit
+   mesajı uyarır. Bir giderin değişikliği yalnız sahibi olduğu hatırlatıcıyı değiştirir: plan, Ödemeler'in uyarısı,
+   **Ödendi** ve gider kaydı sahibi aynı işlevden sorar (`hatirlaticiGiderleri`). Gideri izlemeyen (elle açılmış ya da elle tutar yazılmış) tutarlı hatırlatıcının tutarı o ayın sabit
    gider tutarından (KDV dahil, aynı dönem) 1 ₺'den fazla farklıysa plan yine hatırlatıcının tutarını öder ama satırda
    söyler (“Sabit giderde Kasım 2026 tutarı 240.000 ₺ (KDV dahil); plan hatırlatıcıdaki 192.000 ₺ tutarını sayar,
    Ödemeler'de güncelleyin”), Nakit planında “Hatırlatıcı tutarı sabit giderden farklı” kartı ve Ödemeler'in üstünde
@@ -83,6 +89,39 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
    **Aylık harcamalar** (her ay girilen kategori; reklam, influencer) adı aynı hatırlatıcıyla aynı şekilde eşleşir:
    hatırlatıcı tutarsızsa harcamanın beklenen tutarını onun gününde taşır, harcama ayrıca yayılmaz. Sabit gideri aylık
    girişe çevrilmiş (dönemi bitmiş) kaleme bağlı tutarsız hatırlatıcı da Aylık harcamalar'daki tutarı taşır.
+
+### Eşleşmenin istisnaları ve bilinen sınırı
+
+İki istisna bilerek kalır:
+
+- Hatırlatıcının tutarı süren giderinkiyle aynıysa (±1 ₺) hatırlatıcı o giderindir, gider öncekinin devamı olmasa da. KDV
+  dahil tutan gider yoksa KDV'siz tutar da sayılır (23 Ekim 2026'dan önce açılanlar öyle yazıldı). Tutar hiçbir giderle
+  tutmuyorsa hatırlatıcı biten giderinde kalır: “bitti” uyarısı çıkar, süren gider ayrıca yayılır.
+- Aynı gidere, tutarı o giderden yazılmış iki hatırlatıcı varsa ikisi de gideri izler ve plan ikisinin tutarını da sayar
+  (biri fazlaysa Ödemeler'de kapatın).
+
+Sınır durumlarında kural:
+
+- Yeni başlayan gidere birden çok biten giderin hatırlatıcısı adaysa önce şubesi aynı olan, sonra gideri yenisinin
+  başlangıcına en yakın bitmiş olan geçer; öbürleri “bitti” der. Eklenme sırası yalnız eşitlikte bakılır.
+- Gider ara vermişse (biri Eylül'de bitti, öbürü Kasım'da başladı) Ekim'in gecikmiş dönemi Kasım'ın giderini ikinci kez
+  saymaz: tutarlı hatırlatıcıda yazılı tutarla sayılır ve “bitti” denir, tutarsızda tutarı girilmemiş ödemedir. Kasım'da
+  ikisi de yeni giderin tutarını taşır.
+- Hatırlatıcının günü elle değişince tekrar günü de (`anchorDate`) yeni güne taşınır. İlk ödediği ay bu yüzden kaydın
+  açıldığı günden ve son **Ödendi**'den okunur (`acilisAyi`). Günü değiştikten sonra yeniden ödenen ve yeni gününün ayında
+  gider başlayan hatırlatıcı, o gider için önceden açılmış sayılır: ikisi kayıttan ayırt edilemez.
+- Tutar farkı giderin bittiğini gizlemez; ikisi de varsa iki uyarı çıkar.
+- Giderin adı Giderler'de değişince eski adı taşıyan hatırlatıcıları da yeni adı alır (`followFixedReminders`), yoksa aynı
+  ödeme iki kez sayılırdı.
+
+**Bilinen sınır, aylık olmayan tekrar:** eşleşme giderin ve hatırlatıcının dönemine bakmaz. Aylık gidere bağlı haftalık,
+çeyreklik ya da yıllık hatırlatıcı gideri ufkun her ayında karşılanmış sayar ama yalnız kendi günlerinde öder: çeyreklik
+kiranın ödemesi altı haftanın dışındaysa planda kira görünmez. Dönemleri farklı olduğundan tutarları karşılaştırılmaz, uyarı
+da çıkmaz. Hatırlatıcının tekrarını giderin dönemiyle aynı seçin.
+
+**Bilinen sınır, kişiye bağlı tutar:** kişiye bağlı hatırlatıcının (maaş, avans) tutarı planın hafta toplamlarında ve “Maaşlar” gibi
+kalemlerinde kalır; planı okuyan araçlar (`odemeler` `nakitPlani: true`, içgörüler) bu toplamları modele verir. Satırın kendi
+tutarı gitmez, ama haftada tek ödeme o ise toplamdan okunabilir ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.4).
 
 ### Maaş, SGK, vergi ve diğer hatırlatıcılar
 

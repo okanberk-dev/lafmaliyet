@@ -1,5 +1,7 @@
 import "server-only";
 
+import { eq } from "drizzle-orm";
+
 import { ALL_BRANCHES, type BranchScope, tumuMu } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 import { ozetBolumuAcik } from "@/lib/ozet-para";
@@ -8,6 +10,7 @@ import { kimlikZorunlu } from "@/lib/sube-tipi";
 import { opsDigestLines, pastCountDigestLines } from "@/server/bell/ops";
 import { listBranches } from "@/server/branches";
 import { getDb } from "@/server/db";
+import * as s from "@/server/db/schema";
 import { regroupable, type DigestExtraLoad } from "@/server/notify/digest-template";
 
 import { isteklerinSubeleri, requestsInScope, silinenSubeIstekleriniDusur } from "./branch";
@@ -24,9 +27,22 @@ import { istekBasliklari, pendingRequests } from "./core";
  * `scope`: şubeye bağlı alıcının e-postası (şube kapsamı C P1-11): yalnız o şubenin istekleri (`requestBranches`) ve
  * sayımı. Tükendi satırı bütün kafelerindir (sitenin sözleşmesinde şube yok). Silinenler'deki şubenin istekleri yok
  * (`silinenSubeIstekleri`). Mağazanın ve yurt dışı şubesinin e-postasında (docs/ROLLER.md › Mağaza ile kafelerin ayrılığı)
- * yalnız kendi istekleri: kafelerin Tükendi satırı ve şubesi bilinmeyen istek girmez; Sayım satırı ekranı açıksa
+ * yalnız kendi istekleri: kafelerin Tükendi satırı ve şubesi bilinmeyen istek girmez; Sayım satırı ekranı açıksa.
+ * Günde bir kez (`onaylar:<gün>`; `logKey` ve `gitmis` loadKontrolDigest'teki gibi): sabah işi aynı gün yeniden çalışınca
+ * (kesinti telafisi, elle gönderim) yalnız bu kutu için ikinci e-posta gitmez, yeni kalemin e-postası da onu yinelemez
  */
-export async function loadApprovalsDigest(now = new Date(), scope: BranchScope = ALL_BRANCHES, dil: Dil = "tr"): Promise<DigestExtraLoad | null> {
+export async function loadApprovalsDigest(
+  today: string,
+  now = new Date(),
+  scope: BranchScope = ALL_BRANCHES,
+  logKey: (key: string) => string = (k) => k,
+  dil: Dil = "tr",
+  gitmis?: ReadonlySet<string>,
+): Promise<DigestExtraLoad | null> {
+  const key = logKey(`onaylar:${today}`);
+  if (gitmis?.has(key)) return null;
+  const [sent] = await getDb().select({ key: s.notificationLog.key }).from(s.notificationLog).where(eq(s.notificationLog.key, key)).limit(1);
+  if (sent) return null;
   const branches = await listBranches();
   const sube = tumuMu(scope) ? undefined : branches.find((b) => b.id === scope);
   const ayri = sube !== undefined && kimlikZorunlu(sube);
@@ -47,6 +63,6 @@ export async function loadApprovalsDigest(now = new Date(), scope: BranchScope =
   const facts = { rows: await istekBasliklari(getDb(), rows, dil), ops, count };
   const box = approvalsDigestBox(facts, now, dil);
   // Birden çok şubeli grupta kutu bütün şubelerin isteklerinden yeniden kurulur (sayılar toplamın, tekrarsız)
-  return box ? { box, logKeys: [], regroup: regroupable(facts, (all) => groupApprovalsDigestBox(all, now, dil), (f, ids) => ({ ...f, rows: f.rows.filter((r) => !ids.has(branchOf.get(r.id) ?? "")) })) } : null;
+  return box ? { box, logKeys: [key], regroup: regroupable(facts, (all) => groupApprovalsDigestBox(all, now, dil), (f, ids) => ({ ...f, rows: f.rows.filter((r) => !ids.has(branchOf.get(r.id) ?? "")) })) } : null;
 }
 

@@ -80,6 +80,9 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   nakit_tahmin_kalemi: "hemen", // yalnız tahmin; Geri al eski hâline döner
   ay_notu: "hemen", // yalnız not; dolu notu değiştirmek tek dokunuş ister (durum)
   aylik_ayar_degistir: "ikiKez", // bütün şubelerin hesabı
+  faturanin_geldigi_sube: "ikiKez", // faturanın gideri başka şubeye geçer
+  bulgu_yaz: "birKez", // yalnız not; ekranda herkes görür
+  bulgu_cozuldu: "birKez", // yalnız işaret; Geri al açar
 
   // Hammadde, stok, sayım
   hammadde_tahmini: "hemen", // yalnız işaret
@@ -95,6 +98,23 @@ export const SORMA_SINIFI: { readonly [N in OpName]: SormaSinifi } = {
   zayi_ikram_ekle: "birKez", // kasanın günlük işi; yalnız ekrandan geri alınır
   mal_girisi_ekle: "ikiKez", // stok, yalnız ekrandan geri alınır
   sayim_miktari: "ikiKez", // stok ve ayın maliyeti
+  kritik_stok_esigi: "birKez", // yalnız uyarı sınırı; stok ve sipariş değişmez
+  alim_yok_isaretle: "birKez", // yalnız ayın sayım sapması hesaplanır; para yazmaz
+
+  // Kontrol listesi, karaoke, kişisel hatırlatıcı
+  kontrol_maddesi_yanitla: "birKez",
+  kontrol_listesi_ac: "birKez", // yeni liste; personelin ekranına çıkar
+  kontrol_listesi_duzenle: "birKez",
+  kontrol_listesi_etkinlik: "birKez", // kapanınca personelden istenmez, Geri al açar
+  kontrol_maddesi_kaydet: "birKez",
+  kontrol_maddesi_tasi: "birKez", // yalnız sıra
+  kontrol_maddesi_geri_ekle: "birKez",
+  karaoke_sayaci_baslat: "birKez", // Geri al sayacı bitirir ama seans ayın karaokesinde sayılı kalır
+  karaoke_uzat: "ikiKez", // geri alınamaz; biten saati geri çeken iş yok
+  karaoke_bitir: "birKez",
+  hatirlaticim_kaydet: "birKez",
+  hatirlaticim_tamamla: "birKez", // tekrarlayanı sonraki gününe geçirir
+  hatirlaticim_ertele: "birKez",
 
   // Personel ve vardiya
   vardiya_hucre_yaz: "ikiKez", // personel, ücret

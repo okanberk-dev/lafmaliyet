@@ -228,7 +228,6 @@ const BEKLEYEN_B: Record<string, number> = {
   "src/server/data/checklists.ts": 1,
   "src/server/data/commission.ts": 2,
   "src/server/data/expense-extras.ts": 1,
-  "src/server/data/fixed-follow.ts": 1,
   "src/server/data/fixed-reminders.ts": 1,
   "src/server/data/invoice-branch.ts": 4,
   "src/server/data/karaoke-requests.ts": 3,

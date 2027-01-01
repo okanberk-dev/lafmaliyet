@@ -440,15 +440,14 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
     const kisisel = gizli ? { personal: true as const } : {};
     // Elle yazılmış Gelir-gider hücresi giderin önüne geçer: o ayın gideri tutarla değişmez
     const elle = secili && tutarDegisti ? await elleHucreler(secili.id, ay) : { buAy: false, sonraki: 0 };
-    const adDegisti = once !== null && foldName(once.name) !== foldName(sonra.name);
     const yeni = once && (await giderSonrasi(once, sonra, ay));
     // Ödemeler'deki hatırlatıcıları (Türk lirası, işletme geneli ekran): onayın yazacağıyla aynı işlevden
-    const etki = secili && yeni ? await hatirlaticiEtkileri(db(), secili.id, secili.kayit, secili.kayit.surumler, yeni, yeni.surumler) : null;
+    const etki = secili && yeni ? await hatirlaticiEtkileri(db(), secili.id, secili.kayit, secili.kayit.surumler, yeni, yeni.surumler, tumuDisindakiSubeIdleri(ctx.branches)) : null;
     const degisen = etki?.updated ?? [];
     const sonrakiler = (tutarDegisti && etki?.later) || [];
     const elleYazili = (tutarDegisti && etki?.manual) || [];
-    const adiKalan = (adDegisti && etki?.eslesen) || [];
-    const cokHatirlatici = new Set([...degisen, ...sonrakiler, ...elleYazili, ...adiKalan].map((x) => x.id)).size > 1;
+    const adlanan = etki?.adlanan ?? [];
+    const cokHatirlatici = new Set([...degisen, ...sonrakiler, ...elleYazili, ...adlanan].map((x) => x.id)).size > 1;
     const hatirlaticiAdi = (x: { title: string; branchId: string | null }) => `${cleanName(x.title, 60)}${cokHatirlatici ? ` · ${hatirlaticiSubesi(x, ctx, dil)}` : ""}`;
     const satir = (label: string, a: string | null, b: string, ek: Partial<OpCardLine> = {}): OpCardLine => ({ label, ...(once && a !== b ? { from: a ?? t.yok } : {}), to: b, ...ek });
     const lines: OpCardLine[] = [
@@ -459,6 +458,7 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
       { label: t.etiket.gecerli, to: t.gider.itibaren(monthLabel(ay)) },
       { label: e.sube, to: eb.label },
       ...(sonra.note ? [satir(t.etiket.not, once?.note ? cleanName(once.note, 1000) : null, cleanName(sonra.note, 1000), { yalnizKart: true })] : []),
+      ...adlanan.map((x): OpCardLine => ({ label: t.etiket.hatirlatici, from: hatirlaticiAdi(x), to: cleanName(x.yeniAd, 60) })),
       ...degisen.map((x): OpCardLine => ({ label: t.etiket.hatirlatici, from: t.gider.hatirlaticiSatiri(hatirlaticiAdi(x), tl(x.from, 2)), to: x.to === null ? t.gider.tutarsiz : tl(x.to, 2), ...kisisel })),
     ];
     const planli = once?.surumler.filter((v) => v.fromMonth > ay).map((v) => v.fromMonth)[0];
@@ -467,7 +467,6 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
       ...(planli && tutarDegisti ? [t.gider.planli(monthLabel(planli))] : []),
       // Tutarı ileriki aydan değişecek hatırlatıcı: ekranın kaydındaki cümle (uyarılar modele gitmez)
       ...sonrakiler.map((x) => ayDegeriMetin(dil).hatirlaticiSonra(hatirlaticiAdi(x), monthLabel(x.month), tl(x.amount, 2))),
-      ...adiKalan.map((x) => t.gider.hatirlaticiAdi(hatirlaticiAdi(x))),
       ...elleYazili.map((x) => t.gider.elleTutar(hatirlaticiAdi(x))),
       ...(elle.buAy ? [t.gider.elleHucre(monthLabel(ay))] : []),
       ...(elle.sonraki ? [t.bitir.elle(elle.sonraki)] : []),
@@ -491,8 +490,8 @@ const fixedExpense: OpPreview<"sabit_gider_kaydet", z.output<typeof giderArgs>, 
       args: { id: secili?.id ?? null, ...sonra, month: ay, branchId: eb.branchId },
       before: { kayit: once },
       branch: eb.scope,
-      // Tutarı gideriyle değişecek hatırlatıcı planın başka adımında değişmez
-      ...(degisen.length ? { keys: degisen.map((x) => `hatirlatici:${x.id}`) } : {}),
+      // Tutarı ya da adı gideriyle değişecek hatırlatıcı planın başka adımında değişmez
+      ...(degisen.length + adlanan.length ? { keys: [...new Set([...degisen, ...adlanan].map((x) => `hatirlatici:${x.id}`))] } : {}),
     };
   },
   async stale(args, before, dil = "tr") {

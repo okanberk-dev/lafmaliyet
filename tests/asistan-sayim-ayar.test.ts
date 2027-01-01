@@ -24,7 +24,24 @@ const read = turkceKaynak;
 const code = (p: string) => read(p).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 /** Müdüre açık işlemler: tek tek seçildi (rolünün ekranda yaptığı, şubeye özgü, tutar yazmayan işler) */
-const MANAGER_OPS: readonly OpName[] = ["zayi_ikram_ekle", "vardiya_hucre_yaz", "vardiya_hafta_yaz", "vardiya_hafta_kopyala", "vardiya_gun_bosalt", "sayim_miktari"];
+const MANAGER_OPS: readonly OpName[] = [
+  "zayi_ikram_ekle",
+  "vardiya_hucre_yaz",
+  "vardiya_hafta_yaz",
+  "vardiya_hafta_kopyala",
+  "vardiya_gun_bosalt",
+  "sayim_miktari",
+  // T25, § 2.8
+  "kontrol_maddesi_yanitla",
+  "karaoke_sayaci_baslat",
+  "karaoke_uzat",
+  "karaoke_bitir",
+  "hatirlaticim_kaydet",
+  "hatirlaticim_tamamla",
+  "hatirlaticim_ertele",
+];
+/** Modelin gördüğü adlar: karaoke ve kişisel hatırlatıcının kartları tek araçta (§ 1.22) */
+const MANAGER_ARACLARI = ["zayi_ikram_ekle", "vardiya_hucre_yaz", "vardiya_hafta_yaz", "vardiya_hafta_kopyala", "vardiya_gun_bosalt", "sayim_miktari", "kontrol_maddesi_yanitla", "karaoke_islemi", "hatirlaticim_islemi"];
 
 const never = async (): Promise<never> => {
   throw new Error("çağrılmaz");
@@ -46,7 +63,7 @@ const fakeCard = (tool: OpName): OpCard => ({
   expiresAt: new Date(Date.now() + 600_000).toISOString(),
 });
 
-test("sözleşme: müdür yalnız seçilmiş altı işlemde; personel hiçbirinde; yönetici hepsinde", () => {
+test("sözleşme: müdür yalnız seçilmiş on üç işlemde; personel hiçbirinde; yönetici hepsinde", () => {
   assert.deepEqual(
     OP_NAMES.filter((n) => opAllowed(n, "manager")),
     OP_SPECS.map((s) => s.name).filter((n) => MANAGER_OPS.includes(n)),
@@ -66,10 +83,8 @@ test("müdürün araç listesi: yalnız stok okumaları ve müdüre açık işle
   const names = managerAssistantTools({ plan: never, stockAccess: never, ledger: never, recentEntries: async () => [] }).map((t) => t.name);
   // Önce stok okumaları (stockTools'un sırasıyla), sonra işlem araçları katalog sırasıyla
   assert.deepEqual(names.slice(0, 2).sort(), [...MANAGER_READS].sort());
-  assert.deepEqual(
-    names.slice(2),
-    OP_SPECS.map((s) => s.name).filter((n) => MANAGER_OPS.includes(n)),
-  );
+  assert.deepEqual(names.slice(2), ARAC_ADLARI.filter((n) => MANAGER_ARACLARI.includes(n)));
+  assert.equal(names.length, 11);
   assert.deepEqual(MANAGER_READS, ["stok_durumu", "stok_hareketleri"]);
   for (const hidden of ["ay_ozeti", "urun_karliligi", "odemeler", "kasa_raporlari", "panel_rehberi", "islem_rehberi", "stok_donemi", "vardiya", "cok_adimli_plan"]) assert.ok(!names.includes(hidden), hidden);
   // Yöneticinin listesi: bütün işlem araçları katalog sırasıyla (gruptaki kartlar tek araç, T24)
@@ -77,8 +92,8 @@ test("müdürün araç listesi: yalnız stok okumaları ve müdüre açık işle
     opTools({ plan: never }).map((t) => t.name),
     ARAC_ADLARI,
   );
-  // Gruplu araç müdüre açılmaz: içindeki kartların hiçbiri müdürün değil
-  for (const g of Object.values(OP_GRUPLARI)) for (const n of Object.values(g.isler)) assert.equal(MANAGER_OPS.includes(n), false, n);
+  // Gruplu araç müdüre ancak içindeki her kart müdürünse açılır: karışık grup yok
+  for (const [ad, g] of Object.entries(OP_GRUPLARI)) for (const n of Object.values(g.isler)) assert.equal(MANAGER_OPS.includes(n), MANAGER_ARACLARI.includes(ad), n);
 });
 
 test("kart aracı: personel kart açamaz; müdür aracı planı müdürle (şubesiyle) çağırır", async () => {
@@ -97,7 +112,7 @@ test("kart aracı: personel kart açamaz; müdür aracı planı müdürle (şube
 });
 
 test("müdürün istemi: kendi şubesi, kendi araçları, kendi ekranları; tutar ve öteki şube yok; yöneticinin istemi ayrı", () => {
-  for (const n of [...MANAGER_OPS, ...MANAGER_READS]) assert.ok(MANAGER_PROMPT.includes(n), n);
+  for (const n of [...MANAGER_ARACLARI, ...MANAGER_READS]) assert.ok(MANAGER_PROMPT.includes(n), n);
   // Yöneticinin işlem ve okuma araçları müdürün isteminde geçmez
   for (const n of OP_NAMES.filter((x) => !MANAGER_OPS.includes(x))) assert.ok(!MANAGER_PROMPT.includes(n), n);
   for (const n of ["ay_ozeti", "urun_karliligi", "zam_etkisi", "tedarikci_ozeti", "odemeler", "islem_rehberi", "panel_rehberi", "cok_adimli_plan", "fis_fotografi"]) assert.ok(!MANAGER_PROMPT.includes(n), n);

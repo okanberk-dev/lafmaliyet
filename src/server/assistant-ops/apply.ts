@@ -7,6 +7,9 @@ import { EXPENSE_SHARED } from "@/lib/branches";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
+import { gunlukKartMetin } from "@/lib/assistant/gunluk-kart-metin";
+import { stokKartMetin } from "@/lib/assistant/stok-kart-metin";
+import { NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
 import { odemeKartMetin } from "@/lib/assistant/odeme-kart-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
@@ -17,23 +20,28 @@ import type { Dil } from "@/lib/dil";
 import { bicim } from "@/lib/dil/bicim";
 import { miktarBirimi } from "@/lib/dil/birim";
 import { cozHata } from "@/lib/dil/hata";
+import { durationLabel, sessionEnd, timeRange } from "@/lib/karaoke/session";
 import { type GiderKaydi, zGiderKaydi } from "@/lib/sabit-gider-kaydi";
 import { geriHatirlaticilar } from "@/server/data/fixed-follow";
 import { valueAt, VERSION_KEY_INFO, versionValueText, type VersionKey } from "@/lib/month-settings";
 import type { OpName } from "@/lib/assistant/op-specs";
 import { todayTR } from "@/lib/reminders";
+import { esikMetni } from "@/lib/stock-estimate";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
 import { dismissCashOut, dismissLinkCandidate, payDebt, postponeSupplierDebt, saveSupplierDebt, saveSupplierPayment, setSupplierDebtDueDate, snoozeDebt } from "@/server/actions/cari";
 import { dismissCashOutInvoices, writeCashOutInvoiceExpense } from "@/server/actions/cash-out-invoices";
 import { saveCashOut } from "@/server/actions/cash-outs";
 import { saveCashBalance, saveCashPlanExcluded } from "@/server/actions/cash-plan";
 import { resendCashReportEmail } from "@/server/actions/cash-report";
+import { answerChecklistItem, createChecklistTemplate, moveChecklistItem, saveChecklistItem, setChecklistItemActive, setChecklistTemplateActive, updateChecklistTemplate } from "@/server/actions/checklists";
 import { saveChannelMonth } from "@/server/actions/commission";
+import { saveFinding, setFindingResolved, setNoPurchase } from "@/server/actions/consistency";
 import { endFixedExpense, endStaff, hireStaff, restoreFixedExpense, restoreStaffPay, saveFixedExpense, saveInvestment, setStaffPay } from "@/server/actions/costs";
 import { saveExpenseEntry } from "@/server/actions/expenses";
 import { saveIngredient, setIngredientActive, setIngredientEstimate, updateIngredientPrice } from "@/server/actions/ingredients";
 import { readHoldInvoice } from "@/server/actions/invoice-readings";
-import { confirmInvoices, restoreInvoicePayment, setInvoiceCategory, setInvoicePayment } from "@/server/actions/invoices";
+import { confirmInvoices, restoreInvoicePayment, setInvoiceBranch, setInvoiceCategory, setInvoicePayment } from "@/server/actions/invoices";
+import { endKaraokeSession, extendKaraokeSession, reopenKaraokeSession, startKaraokeTimer } from "@/server/actions/karaoke";
 import { logActivity } from "@/server/actions/log";
 import { holdSoldOut, setSoldOut } from "@/server/actions/menu-status";
 import { ignoreProduct, saveProductLink, unignoreProduct } from "@/server/actions/parasut";
@@ -53,8 +61,10 @@ import {
 } from "@/server/actions/reminders";
 import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
 import { saveStockCounts } from "@/server/actions/stock";
+import { saveStockThreshold } from "@/server/actions/stock-estimate";
 import type { ActionResult } from "@/server/actions/util";
 import { addStockEntries } from "@/server/actions/stok-girisi";
+import { completeUserReminder, postponeUserReminder, restoreUserReminder, saveUserReminder } from "@/server/actions/user-reminders";
 import { saveShiftWeekAction } from "@/server/actions/vardiya";
 import { addWasteEntry } from "@/server/actions/waste";
 import { loadCariIndex } from "@/server/data/cari";
@@ -64,10 +74,31 @@ import { getDb, schema as s } from "@/server/db";
 import type { BeklenenDagitim } from "@/server/cari/entries";
 import { ayniKasaSatiri, bekleyenKasaSatirlari, type CariAlimHali, cariAlimOku, kasaSatiriAyri, kasaSatiriBagli, type KasaSatiriHali, kasaSatiriOku } from "./cari-okuma";
 import { type BakiyeHali, type Hakedis, type Hucre, type Yatirim, zHakedis, zYatirim } from "./gider-okuma";
+import {
+  type GunMaddesi,
+  type Hatirlaticim,
+  hatirlaticimOku,
+  type Liste,
+  type ListeKaydi,
+  listeOku,
+  type Madde,
+  type Seans,
+  seansOku,
+  tasinmisSira,
+  type YanitIsi,
+  yanitinIsi,
+  yeniYanit,
+  zGunMaddesi,
+  zHatirlaticim,
+  zListeKaydi,
+  zMadde,
+  zSeans,
+} from "./gunluk-okuma";
 import { alimGideri, alimIsareti, ayniHatirlatici, bekleyenAlim, type FaturaHali, faturaHali, faturaOku, type HatirlaticiHali, hatirlaticiHali, hatirlaticiOku, kasaSatiri, kategoriReddi } from "./odemeler";
 import { countedQty, createdRecipeRequestId, createdReminderId, type HammaddeHali, hammaddeKaydi, ingredientPrice, invoicePaymentState, kalemDurumu, kapaliAyaGider, kapaliAyaHarcama, kapanisDegisti, leaveRefusal, personCells, productPrice, recipeRequestState } from "./preview";
 import { weekTexts } from "./shift-week";
 import { staffPayOf } from "./staff";
+import { type Bulgu, type Esik, zBulgu, zEsik } from "./stok-okuma";
 import type { ApplyCtx, ApplyResult, OpApplier, UndoResult } from "./types";
 import { degilIsareti, oneriKaydi, zamKaydi } from "./urun-okuma";
 
@@ -1474,7 +1505,7 @@ const fixedExpense: OpApplier<GiderArgs, { kayit: GiderKaydi | null }> = {
       return notOk(r) ? r : { ok: true, message: m.giderAcildi(args.name), undo: null, made: { id: r.data.id } };
     }
     const r = await saveFixedExpense({ ...alanlar, effectiveFrom: month }, { gorulen: before.kayit });
-    return notOk(r) ? r : { ok: true, message: m.gider(r.data.reminders > 0), undo: r.data.kayit ? { yazilan: r.data.kayit, hatirlaticilar: r.data.hatirlaticilar, sonrakiler: r.data.sonrakiler } : null };
+    return notOk(r) ? r : { ok: true, message: m.gider(r.data.reminders > 0), undo: r.data.kayit ? { yazilan: r.data.kayit, hatirlaticilar: r.data.hatirlaticilar, adlar: r.data.adlar } : null };
   },
   async undo(args, before, data) {
     const { yazilan: beklenen, ...hatirlaticilar } = giderGeri.parse(data);
@@ -1518,6 +1549,299 @@ const cashReportEmail: OpApplier<{ id: number }, unknown> = {
     // Sağlayıcının hata metninde adres olabilir: karta yazılmaz
     if (r.data.status !== "sent") return fail(r.data.status === "off" ? eposta.kapali : sonuc.epostaGitmedi);
     return { ok: true, message: sonuc.eposta(r.data.to), undo: null };
+  },
+};
+
+// ---------------------------------------------------------------- Kritik eşik, faturanın şubesi, alım yok, bulgular (T25)
+
+const stockThreshold: OpApplier<{ branchId: string; ingredientId: number; name: string; deger: string; qty: number; kat: number }, Esik> = {
+  async apply(args, before, ctx) {
+    const { dil } = yazi(ctx.dil);
+    const r = await saveStockThreshold({ ingredientId: args.ingredientId, value: args.deger, yazim: "tr", branchId: args.branchId }, before);
+    if (notOk(r)) return r;
+    return { ok: true, message: stokKartMetin(dil).sonuc.esik(args.name, esikMetni(args.qty, { unit: before.birim, factor: args.kat }, dil)), undo: before.qty === null ? null : { yazilan: { qty: args.qty, birim: before.birim } } };
+  },
+  async undo(args, before, data, ctx) {
+    // Eylem eşiği sayım biriminde alır (Tahmini stok'un kutusu)
+    const value = String(before.qty! / args.kat).replace(".", ",");
+    const r = await saveStockThreshold({ ingredientId: args.ingredientId, value, yazim: "tr", branchId: args.branchId }, yazilan(zEsik).parse(data).yazilan);
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const invoiceBranch: OpApplier<{ invoiceId: number; value: string; sube: string | null }, { value: string | null }> = {
+  async apply(args, before, ctx) {
+    const r = await setInvoiceBranch({ ids: [args.invoiceId], value: args.value, gorulen: before.value });
+    if (notOk(r)) return r;
+    const ad = args.sube ?? onizlemeMetin(ctx.dil ?? "tr").isletmeGeneli;
+    return { ok: true, message: stokKartMetin(ctx.dil ?? "tr").sonuc.fatura(ad), undo: { yazilan: args.value } };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await setInvoiceBranch({ ids: [args.invoiceId], value: before.value, gorulen: yazilan(z.string().nullable()).parse(data).yazilan });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const noPurchase: OpApplier<{ month: string; ingredientId: number }, unknown> = {
+  async apply(args, _before, ctx) {
+    const { sonuc } = stokKartMetin(ctx.dil ?? "tr");
+    const r = await setNoPurchase(args.month, [args.ingredientId]);
+    if (notOk(r)) return r;
+    if (!r.data.changed.length) return fail(sonuc.alimOlmadi);
+    // dil-sabit: kayıttaki işaret notu, kişi görmez
+    return { ok: true, message: sonuc.alim, undo: { yazilan: { qty: 0, note: NO_PURCHASE_NOTE } } };
+  },
+  // Eylem yalnız verilen satırı siler: miktar ya da not sonradan değiştiyse dokunmaz ve boş liste döner
+  async undo(args, _before, data, ctx) {
+    const { sonuc } = stokKartMetin(ctx.dil ?? "tr");
+    const r = await setNoPurchase(args.month, [args.ingredientId], true, yazilan(z.object({ qty: z.number(), note: z.string().nullable() })).parse(data).yazilan);
+    if (notOk(r)) return r;
+    return r.data.changed.length ? { ok: true, message: sonuc.alimGeri } : fail(sonuc.alimGeriOlmadi);
+  },
+};
+
+const findingSave: OpApplier<Omit<Bulgu, "resolved"> & { id: number | null }, { kayit: Bulgu | null }> = {
+  async apply(args, before, ctx) {
+    const r = await saveFinding({ ...args, clientKey: ctx.opId }, before.kayit ? { gorulen: before.kayit } : { tek: true });
+    if (notOk(r)) return r;
+    const yazili: Bulgu = { section: args.section, title: args.title, detail: args.detail, resolved: before.kayit?.resolved ?? false };
+    return { ok: true, message: stokKartMetin(ctx.dil ?? "tr").sonuc.bulgu, undo: { yazilan: yazili, id: r.data.id }, ...(before.kayit || r.data.id === null ? {} : { made: { id: r.data.id } }) };
+  },
+  // Yeni bulgu silinmez (silmek ekranın işi), çözüldü işaretlenir
+  async undo(args, before, data, ctx) {
+    const { sonuc } = stokKartMetin(ctx.dil ?? "tr");
+    const { yazilan: gorulen, id } = yazilan(zBulgu).extend({ id: z.number().int().nullable() }).parse(data);
+    if (before.kayit) {
+      const { section, title, detail } = before.kayit;
+      const r = await saveFinding({ id: args.id, section, title, detail }, { gorulen });
+      return notOk(r) ? r : geriAlindi(ctx.dil);
+    }
+    const r = id === null ? fail(stokKartMetin(ctx.dil ?? "tr").bulgu.degisti) : await setFindingResolved(id, true, gorulen);
+    return notOk(r) ? r : { ok: true, message: sonuc.bulguGeri };
+  },
+};
+
+const findingResolve: OpApplier<{ id: number; cozuldu: boolean }, Bulgu> = {
+  async apply(args, before, ctx) {
+    const r = await setFindingResolved(args.id, args.cozuldu, before);
+    return notOk(r) ? r : { ok: true, message: stokKartMetin(ctx.dil ?? "tr").sonuc.durum(args.cozuldu), undo: { yazilan: { ...before, resolved: args.cozuldu } } };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await setFindingResolved(args.id, before.resolved, yazilan(zBulgu).parse(data).yazilan);
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+// ---------------------------------------------------------------- Kontrol listeleri, karaoke, kişisel hatırlatıcı (T25, § 2.8)
+
+type YanitArgs = YanitIsi & { templateId: number; day: string; branchId: string; itemId: number; label: string };
+/** Eylemin girdisi: yanıt ya da (boşsa) yanıtı kaldırma */
+function yanitGirdisi(a: YanitArgs, is: YanitIsi | null): Parameters<typeof answerChecklistItem>[0] {
+  const ortak = { templateId: a.templateId, date: a.day, itemId: a.itemId, branch: a.branchId };
+  if (!is) return { ...ortak, op: "clear" };
+  if (is.op === "value") return { ...ortak, op: "value", value: is.value!, note: is.text };
+  if (is.op === "text") return { ...ortak, op: "text", text: is.text ?? "" };
+  return is.op === "issue" ? { ...ortak, op: "issue", note: is.text ?? "" } : { ...ortak, op: "ok" };
+}
+
+const checklistAnswer: OpApplier<YanitArgs, GunMaddesi> = {
+  async apply(args, before, ctx) {
+    const r = await answerChecklistItem(yanitGirdisi(args, args), { gorulen: { madde: before.madde, yanit: before.yanit } });
+    if (notOk(r)) return r;
+    const yanit = yeniYanit(args, before.madde);
+    // Sorun kaydı silinmez: ilk yanıtı sorun olan maddenin döneceği bir önceki yanıtı yok
+    const geri = before.yanit === null && yanit.status === "issue" ? null : { yazilan: { ...before, yanit } };
+    return { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.yanit(args.label, r.data.completedNow), undo: geri };
+  },
+  async undo(args, before, data, ctx) {
+    const { yazilan: simdi } = yazilan(zGunMaddesi).parse(data);
+    const r = await answerChecklistItem(yanitGirdisi(args, before.yanit && yanitinIsi(before.yanit)), { gorulen: { madde: simdi.madde, yanit: simdi.yanit }, geri: true });
+    if (notOk(r)) return r;
+    return before.yanit ? geriAlindi(ctx.dil) : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.yanitKalkti };
+  },
+};
+
+/** Listenin yazılan hâli: alanları karttan, anları kayıttan; Geri al'da kayıt hâlâ buysa yazılır */
+async function listeGeri(id: number, yeni: Partial<Liste>): Promise<{ yazilan: ListeKaydi; id: number } | null> {
+  const t = await listeOku(id);
+  return t && { yazilan: { ...t, ...yeni }, id };
+}
+const anlari = ({ activeFrom, inactiveFrom, staffSince }: ListeKaydi) => ({ activeFrom, inactiveFrom, staffSince });
+
+const checklistCreate: OpApplier<Liste, unknown> = {
+  async apply(args, _before, ctx) {
+    const r = await createChecklistTemplate(args);
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.liste, undo: await listeGeri(r.data.id, args), made: { id: r.data.id } };
+  },
+  // Yeni liste silinmez (silmek ekranın işi), kapatılır
+  async undo(_args, _before, data, ctx) {
+    const { yazilan: gorulen, id } = yazilan(zListeKaydi).extend({ id: z.number().int() }).parse(data);
+    const r = await setChecklistTemplateActive(id, false, { gorulen });
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.listeGeri };
+  },
+};
+
+const checklistUpdate: OpApplier<Liste & { id: number }, ListeKaydi> = {
+  async apply(args, before, ctx) {
+    const { id, ...yeni } = args;
+    const r = await updateChecklistTemplate(id, yeni, { gorulen: before });
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.liste, undo: await listeGeri(id, yeni) };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await updateChecklistTemplate(args.id, before, { gorulen: yazilan(zListeKaydi).parse(data).yazilan, geri: anlari(before) });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const checklistActivity: OpApplier<{ id: number; etkin: boolean }, ListeKaydi> = {
+  async apply(args, before, ctx) {
+    const r = await setChecklistTemplateActive(args.id, args.etkin, { gorulen: before });
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.listeDurum(args.etkin), undo: await listeGeri(args.id, { active: args.etkin }) };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await setChecklistTemplateActive(args.id, before.active, { gorulen: yazilan(zListeKaydi).parse(data).yazilan, geri: anlari(before) });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const checklistItem: OpApplier<Omit<Madde, "active"> & { templateId: number; id: number | null }, { kayit: Madde | null }> = {
+  async apply(args, before, ctx) {
+    const { templateId, id, ...yeni } = args;
+    const r = await saveChecklistItem(templateId, yeni, id, before.kayit ? { gorulen: before.kayit } : { tek: true });
+    if (notOk(r)) return r;
+    const message = gunlukKartMetin(ctx.dil ?? "tr").sonuc.madde;
+    // Yeni maddeyi kaldırmak ekranın işi
+    return before.kayit ? { ok: true, message, undo: { yazilan: { ...yeni, active: true } } } : { ok: true, message, undo: null, made: { id: r.data.id } };
+  },
+  async undo(args, before, data, ctx) {
+    const r = await saveChecklistItem(args.templateId, before.kayit!, args.id, { gorulen: yazilan(zMadde).parse(data).yazilan });
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const checklistMove: OpApplier<{ id: number; yukari: boolean }, { sira: number[] }> = {
+  async apply(args, before, ctx) {
+    const r = await moveChecklistItem(args.id, args.yukari ? "up" : "down", before.sira);
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.tasindi, undo: { yazilan: tasinmisSira(before.sira, args.id, args.yukari) } };
+  },
+  async undo(args, _before, data, ctx) {
+    const r = await moveChecklistItem(args.id, args.yukari ? "down" : "up", yazilan(z.array(z.number().int())).parse(data).yazilan);
+    return notOk(r) ? r : geriAlindi(ctx.dil);
+  },
+};
+
+const checklistItemBack: OpApplier<{ id: number }, Madde> = {
+  async apply(args, before, ctx) {
+    const r = await setChecklistItemActive(args.id, true, before);
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.eklendi, undo: null };
+  },
+};
+
+/** Eylemin döndürdüğü çakışma, misafirin adı olmadan (ileti modele de gider); asistan zorlamaz */
+const cakisti = (c: { bookings: { startsAt: string; endsAt: string }[] }, dil: Dil) =>
+  fail(gunlukKartMetin(dil).karaoke.cakisma(c.bookings.map((b) => timeRange(Date.parse(b.startsAt), Date.parse(b.endsAt))).join(", ")));
+
+const karaokeStart: OpApplier<{ dakika: number; kisi: number | null; etiket: string | null }, unknown> = {
+  async apply(args, _before, ctx) {
+    const dil = ctx.dil ?? "tr";
+    const r = await startKaraokeTimer({ minutes: args.dakika, guests: args.kisi, label: args.etiket, tek: true });
+    if (notOk(r)) return r;
+    if (r.data.conflict) return cakisti(r.data.conflict, dil);
+    const { id } = r.data;
+    return { ok: true, message: gunlukKartMetin(dil).sonuc.baslatildi(durationLabel(args.dakika, dil)), undo: { yazilan: await seansOku(id), id }, made: { id } };
+  },
+  // Sayaç silinmez (silmek ekranın işi), bitirilir
+  async undo(_args, _before, data, ctx) {
+    const { yazilan: gorulen, id } = yazilan(zSeans).extend({ id: z.number().int() }).parse(data);
+    const r = await endKaraokeSession(id, gorulen);
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.sayacGeri };
+  },
+};
+
+const karaokeExtend: OpApplier<{ id: number; dakika: number }, Seans> = {
+  async apply(args, before, ctx) {
+    const dil = ctx.dil ?? "tr";
+    const r = await extendKaraokeSession(args.id, args.dakika, { gorulen: before });
+    if (notOk(r)) return r;
+    if (r.data.conflict) return cakisti(r.data.conflict, dil);
+    return { ok: true, message: gunlukKartMetin(dil).sonuc.uzatildi(durationLabel(args.dakika, dil)), undo: null };
+  },
+};
+
+const karaokeEnd: OpApplier<{ id: number }, Seans> = {
+  async apply(args, before, ctx) {
+    const r = await endKaraokeSession(args.id, before);
+    if (notOk(r)) return r;
+    // Süresi dolmuş oturumu ekran da yeniden açmaz (reopenRefusal)
+    const suruyordu = sessionEnd(before) > Date.now();
+    return { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.bitirildi, undo: suruyordu ? { yazilan: await seansOku(args.id) } : null };
+  },
+  async undo(args, _before, data, ctx) {
+    const r = await reopenKaraokeSession(args.id, yazilan(zSeans).parse(data).yazilan);
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.yenidenAcildi };
+  },
+};
+
+type HatirlaticimArgs = Pick<Hatirlaticim, "title" | "note" | "dueDate" | "dueTime" | "repeat" | "sound"> & { id: number | null; userId: number };
+type HedefArgs = { id: number; userId: number; hedef: Pick<Hatirlaticim, "dueDate" | "dueTime"> | null };
+const eskiZamani = ({ dueDate, dueTime, active, doneAt }: Hatirlaticim) => ({ dueDate, dueTime, active, doneAt });
+
+/** Hatırlatıcının yazılan hâli: alanları karttan, çapası ve tamamlanma anı kayıttan */
+async function hatirlaticimGeri(id: number, userId: number, yeni: Partial<Hatirlaticim>): Promise<{ yazilan: Hatirlaticim; id: number } | null> {
+  const r = await hatirlaticimOku(id, userId);
+  return r && { yazilan: { ...r, ...yeni }, id };
+}
+/** "Tamamlandı" ve "Ertele"nin Geri al'ı: kayıt kartın yazdığı hâldeyken eski zamanına döner */
+async function eskiZamanaDon(args: HedefArgs, before: Hatirlaticim, data: unknown, dil: Dil | undefined): Promise<UndoResult> {
+  const r = await restoreUserReminder(args.id, eskiZamani(before), { gorulen: yazilan(zHatirlaticim).parse(data).yazilan });
+  return notOk(r) ? r : geriAlindi(dil);
+}
+const zamani = (h: NonNullable<HedefArgs["hedef"]>, dil: Dil | undefined) => `${yazi(dil).tarih(h.dueDate)}${h.dueTime ? `, ${h.dueTime}` : ""}`;
+
+const kisiselSave: OpApplier<HatirlaticimArgs, { kayit: Hatirlaticim | null }> = {
+  async apply(args, before, ctx) {
+    const { userId, ...girdi } = args;
+    const r = await saveUserReminder(girdi, before.kayit ? { gorulen: before.kayit } : { tek: true });
+    if (notOk(r)) return r;
+    const { id: _id, ...yeni } = girdi;
+    const id = r.data.id!;
+    return { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.hatirlatici, undo: await hatirlaticimGeri(id, userId, { ...yeni, active: true }), ...(before.kayit ? {} : { made: { id } }) };
+  },
+  // Yeni hatırlatıcı silinmez, tamamlandı işaretlenir
+  async undo(_args, before, data, ctx) {
+    const { yazilan: gorulen, id } = yazilan(zHatirlaticim).extend({ id: z.number().int() }).parse(data);
+    if (before.kayit) {
+      const r = await restoreUserReminder(id, eskiZamani(before.kayit), { gorulen, kayit: before.kayit });
+      return notOk(r) ? r : geriAlindi(ctx.dil);
+    }
+    const r = await restoreUserReminder(id, { ...eskiZamani(gorulen), active: false, doneAt: new Date().toISOString() }, { gorulen });
+    return notOk(r) ? r : { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.hatirlaticiGeri };
+  },
+};
+
+const kisiselDone: OpApplier<HedefArgs, Hatirlaticim> = {
+  async apply(args, before, ctx) {
+    const { id, userId, hedef } = args;
+    const r = await completeUserReminder(id, { gorulen: before, hedef });
+    if (notOk(r)) return r;
+    return { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.tamamlandi(hedef && zamani(hedef, ctx.dil)), undo: await hatirlaticimGeri(id, userId, hedef ?? { active: false }) };
+  },
+  async undo(args, before, data, ctx) {
+    return eskiZamanaDon(args, before, data, ctx.dil);
+  },
+};
+
+const kisiselPostpone: OpApplier<HedefArgs, Hatirlaticim> = {
+  async apply(args, before, ctx) {
+    const { id, userId } = args;
+    const hedef = args.hedef!;
+    // Kartta yazan zaman yazılır; "gün" yalnız eylemin zorunlu alanı
+    const r = await postponeUserReminder(id, "day", { gorulen: before, hedef });
+    if (notOk(r)) return r;
+    return { ok: true, message: gunlukKartMetin(ctx.dil ?? "tr").sonuc.ertelendi(zamani(hedef, ctx.dil)), undo: await hatirlaticimGeri(id, userId, hedef) };
+  },
+  async undo(args, before, data, ctx) {
+    return eskiZamanaDon(args, before, data, ctx.dil);
   },
 };
 
@@ -1583,6 +1907,24 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   sabit_gider_bitir: fixedExpenseEnd as OpApplier<never, never>,
   yatirim_kaydi: investment as OpApplier<never, never>,
   kasa_epostasini_yeniden_gonder: cashReportEmail as OpApplier<never, never>,
+  kritik_stok_esigi: stockThreshold as OpApplier<never, never>,
+  faturanin_geldigi_sube: invoiceBranch as OpApplier<never, never>,
+  alim_yok_isaretle: noPurchase as OpApplier<never, never>,
+  bulgu_yaz: findingSave as OpApplier<never, never>,
+  bulgu_cozuldu: findingResolve as OpApplier<never, never>,
+  kontrol_maddesi_yanitla: checklistAnswer as OpApplier<never, never>,
+  kontrol_listesi_ac: checklistCreate as OpApplier<never, never>,
+  kontrol_listesi_duzenle: checklistUpdate as OpApplier<never, never>,
+  kontrol_listesi_etkinlik: checklistActivity as OpApplier<never, never>,
+  kontrol_maddesi_kaydet: checklistItem as OpApplier<never, never>,
+  kontrol_maddesi_tasi: checklistMove as OpApplier<never, never>,
+  kontrol_maddesi_geri_ekle: checklistItemBack as OpApplier<never, never>,
+  karaoke_sayaci_baslat: karaokeStart as OpApplier<never, never>,
+  karaoke_uzat: karaokeExtend as OpApplier<never, never>,
+  karaoke_bitir: karaokeEnd as OpApplier<never, never>,
+  hatirlaticim_kaydet: kisiselSave as OpApplier<never, never>,
+  hatirlaticim_tamamla: kisiselDone as OpApplier<never, never>,
+  hatirlaticim_ertele: kisiselPostpone as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { z } from "zod";
 
 import { WITHHOLDING_OPTIONS, WITHHOLDINGS } from "@/lib/bordro/stopaj";
-import { BRANCH_REQUIRED, costBranchDefault, EXPENSE_SHARED, yabanciParaKapsami } from "@/lib/branches";
+import { BRANCH_REQUIRED, costBranchDefault, EXPENSE_SHARED, tumuDisindakiSubeIdleri, yabanciParaKapsami } from "@/lib/branches";
 import { activeFromRange, currentMonthTR, inRange, mealCardCarry, planVersionChange, shiftMonth } from "@/lib/calc/engine";
 import { personelKalemi } from "@/lib/calc/gider-artisi";
 import { foldName } from "@/lib/cash-plan";
@@ -20,7 +20,7 @@ import { changedPayMonths, payAt, payOf, payTimelineChange, samePay, sameTimelin
 import { requireAdmin, type CurrentUser } from "@/server/auth/dal";
 import { assertPeriodOpen, closedMonthsLocked } from "@/server/closed-period";
 import { dataMonths, fixedAmountPlan } from "@/server/data/data-months";
-import { fixedReminderMessage, followFixedReminders, geriAlinacaklar, geriHatirlaticilar, restoredReminderMessage, restoreFixedReminders, type FollowResult, type GeriHatirlaticilar } from "@/server/data/fixed-follow";
+import { BOS_ETKI, fixedReminderMessage, followFixedReminders, geriAlinacaklar, geriHatirlaticilar, restoredReminderMessage, restoreFixedReminders, type FollowResult, type GeriHatirlaticilar } from "@/server/data/fixed-follow";
 import { lockStaffLinks } from "@/server/data/staff-links";
 import { ALL_BRANCHES } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
@@ -930,10 +930,10 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>, kart?
       reminders: FollowResult;
       /** İşlem geçmişinin kart seçimleri notu (grup, kira stopajı kalemi; değiştiyse) */
       choices: string;
-      /** Kartın yazdığı kayıt ve tutarı değişen ya da ileriki aydan değişecek hatırlatıcılar (Geri al bunlara bakar); ekranda yok */
+      /** Kartın yazdığı kayıt ve gideri izleyen hatırlatıcılar (Geri al bunlara bakar); ekranda yok */
       yazilan?: { kayit: GiderKaydi } & GeriHatirlaticilar;
     };
-    const noReminders: Result["reminders"] = { updated: [], manual: [], later: [] };
+    const kutuk = await listBranches();
     const result = await db.transaction(async (tx): Promise<Result> => {
       // Kalemin şubesi (yeni kalemde ya da taşınınca) satırı kilitli, para birimi kapının gördüğü (K-05)
       await paraKaydiKilidi(tx, para.birim, branchId);
@@ -967,7 +967,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>, kart?
             sortOrder: Math.max(0, ...all.map((r) => r.o)) + 1,
           })
           .returning({ id: s.fixedExpenses.id });
-        return { id: row.id, mode: "base", fromMonth: startMonth, previous: null, reminders: noReminders, choices: fixedChoicesLog(null, data) };
+        return { id: row.id, mode: "base", fromMonth: startMonth, previous: null, reminders: BOS_ETKI, choices: fixedChoicesLog(null, data) };
       }
       if (gorulen) {
         const simdi = await kilitliGider(tx, id);
@@ -1047,9 +1047,9 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>, kart?
       // Ödemeler'in hatırlatıcıları işletme geneli Türk lirasıdır: yabancı para birimli şubenin kalemi hatırlatıcıya bağlanmaz,
       // şilin tutarı lira hatırlatıcısına yazılmaz
       const reminders = yabanci
-        ? noReminders
+        ? BOS_ETKI
         : // para-ağacı: hatırlatıcılar (Ödemeler) işletme geneli Türk lirası; yabancı şubenin kalemi buraya girmez (üstteki koşul)
-          await followFixedReminders(tx, id, before, versions, { ...before, ...set });
+          await followFixedReminders(tx, id, before, versions, { ...before, ...set }, tumuDisindakiSubeIdleri(kutuk));
       return { id, mode, fromMonth, previous, reminders, choices: fixedChoicesLog(before, { ...before, ...set }), ...(gorulen ? { yazilan: { kayit: (await kilitliGider(tx, id)).kayit, ...geriAlinacaklar(reminders) } } : {}) };
     });
     const { mode, fromMonth } = result;
@@ -1063,11 +1063,12 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>, kart?
             ? soz.itibariylaHesabaGirerOnceki(ortakBicim(dil).monthLabel(fromMonth))
             : null;
     // para-ağacı: hatırlatıcı cümlesi Ödemeler'in Türk lirası tutarıyla; yabancı şubenin kaleminde hatırlatıcı yok (boş döner)
-    const reminderText = fixedReminderMessage(result.reminders, dil, await subeAdlari());
+    const reminderText = fixedReminderMessage(result.reminders, dil, subeAdlari(kutuk));
     const message = [base, reminderText].filter(Boolean).join(" ") || null;
     for (const u of result.reminders.updated) {
       await logActivity(me, "Hatırlatıcı tutarı sabit gidere uydu", `${u.title}: ${para.tl(u.from)} → ${u.to === null ? "tutar yazılmaz (Giderler'i izler)" : para.tl(u.to)}`);
     }
+    for (const a of result.reminders.adlanan) await logActivity(me, "Hatırlatıcı adı sabit gidere uydu", `${a.title} → ${a.yeniAd}`);
     await logActivity(
       me,
       id ? "Sabit gider düzenlendi" : "Sabit gider eklendi",
@@ -1075,19 +1076,19 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>, kart?
     );
     refresh();
     // Kimlik döner: istemci yeni ya da düzenlenen satırı listede vurgulayabilsin
-    return { id: result.id, mode, fromMonth, message, reminders: result.reminders.updated.length, ...result.yazilan };
+    return { id: result.id, mode, fromMonth, message, reminders: new Set([...result.reminders.updated, ...result.reminders.adlanan].map((x) => x.id)).size, ...result.yazilan };
   });
 }
 
 /** Hatırlatıcı cümlelerinde şubelerin adı */
-const subeAdlari = async () => new Map((await listBranches()).map((b) => [b.id, b.name]));
+const subeAdlari = (kutuk: readonly { id: string; name: string }[]) => new Map(kutuk.map((b) => [b.id, b.name]));
 
 const giderGeriSchema = z.object({ id: z.number().int().positive(), beklenen: zGiderKaydi, eski: zGiderKaydi, ...geriHatirlaticilar });
 
 /**
  * Asistanın sabit gider kartının Geri al'ı (ekran çağırmaz): kalem kartın yazdığı gibiyse (`beklenen`) adı, bölümü, notu,
- * tutarı ve değişiklik geçmişi önceki hâline (`eski`) döner. Bu arada değiştiyse dokunulmaz. Hatırlatıcılardan yalnız kartın
- * değiştirdikleri ve ileriki aydan değişecek olanlar eski tutarına döner (restoreFixedReminders); elle yazılmış tutar ezilmez.
+ * tutarı ve değişiklik geçmişi önceki hâline (`eski`) döner. Bu arada değiştiyse dokunulmaz. Onaydan önce gideri izleyen
+ * hatırlatıcılar da (sonradan ertelenen ödemeleriyle) eski tutarına ve adına döner (restoreFixedReminders); elle yazılan ezilmez.
  * Başlangıç ve bitiş ayı, şube ve kiraya özgü alanlar yazılmaz: kart onları değiştirmez
  */
 export async function restoreFixedExpense(input: z.input<typeof giderGeriSchema>) {
@@ -1098,6 +1099,7 @@ export async function restoreFixedExpense(input: z.input<typeof giderGeriSchema>
     await kapsamKayitlariKapisi(getDb(), s.fixedExpenses, [id], me);
     const para = await ayniParaKaydi(beklenen.branchId);
     if ([eski, ...eski.surumler].some((x) => x.amount < 0 || kesirAsar(x.amount, para))) throw new UserError(KESIRSIZ_TUTAR);
+    const kutuk = await listBranches();
     const reminders = await getDb().transaction(async (tx) => {
       const { row, kayit } = await kilitliGider(tx, id);
       if (!ayniGiderKaydi(kayit, beklenen)) throw new UserError(dilli(giderHata, (m) => m.sabitGiderDegisti));
@@ -1105,13 +1107,14 @@ export async function restoreFixedExpense(input: z.input<typeof giderGeriSchema>
       await tx.update(s.fixedExpenses).set({ name: eski.name, section: eski.section, note: eski.note, period: eski.period, amount: eski.amount }).where(eq(s.fixedExpenses.id, id));
       await tx.delete(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.fixedExpenseId, id));
       if (eski.surumler.length) await tx.insert(s.fixedExpenseVersions).values(eski.surumler.map((v) => ({ fixedExpenseId: id, ...v })));
-      return restoreFixedReminders(tx, hatirlaticilar, beklenen, eski);
+      return restoreFixedReminders(tx, id, hatirlaticilar, beklenen, eski, tumuDisindakiSubeIdleri(kutuk));
     });
     for (const h of reminders.donen) await logActivity(me, "Hatırlatıcı tutarı geri alındı", `${h.title}: ${h.yazilan === null ? "tutar yazılmaz" : para.tl(h.yazilan)} → ${para.tl(h.eski)}`);
+    for (const h of reminders.adiDonen) await logActivity(me, "Hatırlatıcı adı geri alındı", `${h.title} → ${h.eskiAd}`);
     await logActivity(me, "Sabit gider değişikliği geri alındı", eski.name);
     refresh();
     // para-ağacı: hatırlatıcı cümlesi Ödemeler'in Türk lirası tutarıyla; yabancı şubenin kaleminde hatırlatıcı yok (boş döner)
-    return { message: [giderHata(dil).sabitGiderGeriAlindi, ...restoredReminderMessage(reminders, dil, await subeAdlari(), [beklenen, eski].some(personelKalemi))].join(" ") };
+    return { message: [giderHata(dil).sabitGiderGeriAlindi, ...restoredReminderMessage(reminders, dil, subeAdlari(kutuk), [beklenen, eski].some(personelKalemi))].join(" ") };
   });
 }
 

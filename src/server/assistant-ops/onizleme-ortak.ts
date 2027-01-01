@@ -2,6 +2,7 @@ import "server-only";
 
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
+import { asc } from "drizzle-orm";
 import { z } from "zod";
 
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
@@ -12,11 +13,14 @@ import { miktarBirimi } from "@/lib/dil/birim";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { longDateTR, todayTR } from "@/lib/reminders";
 import { loadClosedPeriods } from "@/server/closed-period";
+import { getDb, schema as s } from "@/server/db";
 
+import { pickByName } from "./resolve";
 import type { PreviewCtx } from "./types";
 
 /*
- * Önizleme dosyalarının (preview.ts, gider-onizleme.ts) ortak yardımcıları: kartın dili, günü, metin temizliği, kapalı ay.
+ * Önizleme dosyalarının (preview.ts, *-onizleme.ts) ortak yardımcıları: kartın dili, günü, metin temizliği, kapalı ay,
+ * hammaddeyi adıyla bulmak.
  * SALT OKUR.
  */
 
@@ -67,4 +71,10 @@ export const hatirlaticiSubesi = (x: { branchId: string | null }, ctx: PreviewCt
 export async function kapaliAy(day: string, dil: Dil): Promise<string | null> {
   const ay = monthOf(day);
   return Object.hasOwn((await loadClosedPeriods()).months, ay) ? bicim(dil).monthLabel(ay) : null;
+}
+
+/** Var olan tek hammadde, adıyla (pasifler dahil); birden çok aday varsa sorulur */
+export async function hammaddeBul(ad: string, dil: Dil) {
+  const rows = await getDb().select().from(s.ingredients).orderBy(asc(s.ingredients.name));
+  return pickByName(rows, ad, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: onizlemeMetin(dil).soru.hammadde }, dil);
 }

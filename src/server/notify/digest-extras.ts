@@ -44,8 +44,8 @@ export const DIGEST_EXTRA_SOURCES: DigestExtraSource[] = [
     load: async (today, ctx) => ((await featureHere("yemek_karti", ctx.scope ?? ALL_BRANCHES)) ? loadCommissionDigest(today, ctx) : null),
   },
   // Onay bekleyenler: personel istekleri (başlık ve isteyenin adı, tutarsız) ve operasyonun bilgi satırları (Tükendi);
-  // karar verilene kadar her sabah (docs/ONAYLAR.md)
-  { key: "approvals", news: true, load: (_today, ctx) => loadApprovalsDigest(undefined, ctx.scope, ctx.dil) },
+  // karar verilene kadar her sabah, günde bir kez (onaylar:<gün>; docs/ONAYLAR.md)
+  { key: "approvals", news: true, load: (today, ctx) => loadApprovalsDigest(today, undefined, ctx.scope, ctx.logKey, ctx.dil, ctx.gitmis) },
   // Personel belgeleri (hijyen, sağlık raporu, SGK…): bitişe 30 gün kala bir kez, bitince bir kez
   // (belge:<id>:<bitiş>:30|bitti; docs/PERSONEL-BELGE.md). Şubeye bağlı alıcıya yalnız o şubenin kişileri
   { key: "staffDocs", news: true, load: (today, ctx) => loadDocDigest(getDb(), today, ctx.scope ?? ALL_BRANCHES, ctx.logKey, ctx.dil, ctx.gitmis) },
