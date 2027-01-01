@@ -5,6 +5,21 @@ import { asc, eq } from "drizzle-orm";
 import { type EslesenHatirlatici, giderTutarlari, paidFixedRatesOf } from "@/lib/cash-plan";
 import { schema as s, type DB } from "@/server/db";
 
+const h = s.reminders;
+/** Eşleşmenin hatırlatıcıdan okuduğu alanlar */
+export const ESLESME_ALANLARI = {
+  id: h.id,
+  title: h.title,
+  branchId: h.branchId,
+  amount: h.amount,
+  repeat: h.repeat,
+  dueDate: h.dueDate,
+  anchorDate: h.anchorDate,
+  note: h.note,
+  createdAt: h.createdAt,
+  lastDoneAt: h.lastDoneAt,
+};
+
 /**
  * Hatırlatıcıların sabit giderlerini bulmanın (src/lib/cash-plan.ts hatirlaticiGiderleri) kayıtları: etkin hatırlatıcıların
  * hepsi, çünkü bir gider tek hatırlatıcınındır, ve sürümleriyle sabit giderler. `yabanci`: "Tümü" dışındaki şubeler; hatırlatıcı
@@ -14,7 +29,7 @@ import { schema as s, type DB } from "@/server/db";
 export async function eslesmeKayitlari(tx: Pick<DB, "select">, yabanci: Iterable<string>, yil: number) {
   const r = s.reminders;
   const hatirlaticilar: EslesenHatirlatici[] = await tx
-    .select({ id: r.id, title: r.title, branchId: r.branchId, amount: r.amount, repeat: r.repeat, dueDate: r.dueDate, anchorDate: r.anchorDate, note: r.note })
+    .select(ESLESME_ALANLARI)
     .from(r)
     .where(eq(r.active, true))
     .orderBy(asc(r.id));

@@ -1395,8 +1395,8 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     // Türü fatura: adı açıkça kişi ödemesiyse gizlenir; personelin adaşı, tedarikçi ve hizmet faturası değil
     const { kisiyeBagliHatirlaticilar } = await import("../src/server/data/kisiye-bagli-hatirlatici");
     const fatura = async (title: string) => (await kisiyeBagliHatirlaticilar([{ title, kind: "fatura" as const, branchId: null }])).length > 0;
-    for (const title of ["Zeynep maaşı", "Ekim ücretleri", "Ali telefon avansı", "Ekim bordrosu", "Derya haftalığı", "October wages"]) assert.equal(await fatura(title), true, title);
-    for (const title of ["Selin Tekstil", "Avansas", "Elektrik ücreti", "Personel yemeği", "Yazılım ücreti", "Aylık bakım"]) assert.equal(await fatura(title), false, title);
+    for (const title of ["Zeynep maaşı", "Ekim ücretleri", "Ali telefon avansı", "Ekim bordrosu", "Derya haftalığı", "October wages", "Ekim huzur hakkı", "Yönetim huzur hakları", "Ali tazminatı"]) assert.equal(await fatura(title), true, title);
+    for (const title of ["Selin Tekstil", "Avansas", "Elektrik ücreti", "Personel yemeği", "Yazılım ücreti", "Aylık bakım", "Huzur Apartmanı aidatı", "Huzur Hakan Ticaret", "İşyeri sigorta primi"]) assert.equal(await fatura(title), false, title);
   });
 
   test("kişiye bağlı olmayan hatırlatıcının (muhtasar, kira, başka şubenin personel kaleminin adaşı) tutarı modele yine gider", async () => {

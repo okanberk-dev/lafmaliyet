@@ -14,8 +14,11 @@ import { kisiAdlariOku } from "./icgoruler";
 const UCRET_DISI_TURLER: readonly ReminderKind[] = ["kira", "vergi"];
 /** Hizmetin sözcükleri (katlanmış): "Muhasebe ücreti" bir hizmetin bedelidir; "Muhasebeci ücreti" kişinindir */
 const HIZMET = /^(muhasebe|musavirlik|yazilim|lisans|abonelik|danismanlik|internet|telefon|elektrik|dogalgaz|sigorta|reklam|ilaclama|kargo|banka)(?!c[iu])/;
-/** Türü yanlışlıkla fatura seçilmiş kişi ödemesi: adında açıkça yazar (katlanmış; "Avansas" bir tedarikçidir) */
-const KISI_ODEMESI = /^(maas|ucret|avans(?!as)|bordro|yevmiye|yovmiye|gundeli[kg]|haftaligi|ayligi|harcli[kg]|ikramiye|mesai|kidem|salar|wage|payroll)/;
+/**
+ * Türü yanlışlıkla fatura seçilmiş kişi ödemesi: adında açıkça yazar (katlanmış; "Avansas" bir tedarikçi, "Huzur Apartmanı" bir
+ * bina). "Prim" yoktur: sigorta priminin faturası da öyle yazılır
+ */
+const KISI_ODEMESI = /(^| )(maas|ucret|avans(?!as)|bordro|yevmiye|yovmiye|gundeli[kg]|haftaligi|ayligi|harcli[kg]|ikramiye|mesai|kidem|tazminat|huzur hak(ki|lari)|salar|wage|payroll)/;
 const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
@@ -39,7 +42,7 @@ export async function kisiyeBagliHatirlaticilar<T extends { title: string; kind:
     if (UCRET_DISI_TURLER.includes(h.kind) || reminderCategory(h.kind, h.title) === "vergi") return false;
     const hepsi = sozcukleri(h.title);
     const ad = hepsi.some((x) => HIZMET.test(x)) ? hepsi.filter((x) => !x.startsWith("ucret")) : hepsi;
-    if (h.kind === "fatura") return ad.some((x) => KISI_ODEMESI.test(x));
+    if (h.kind === "fatura") return KISI_ODEMESI.test(ad.join(" "));
     return kisiKategorisi({ name: ad.join(" "), section: "genel", panelGroup: "diger" }, kisiler);
   });
 }

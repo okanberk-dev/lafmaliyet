@@ -13,15 +13,18 @@ import type { GiderKaydi } from "@/lib/sabit-gider-kaydi";
 import { schema as s, type DB } from "@/server/db";
 import { satirGorunur } from "@/server/kapsam-kosulu";
 
-import { eslesmeKayitlari } from "./hatirlatici-giderleri";
+import { ESLESME_ALANLARI, eslesmeKayitlari } from "./hatirlatici-giderleri";
 
 type Tx = Pick<DB, "select" | "update">;
 
 // Sabit gideri izleyen hatırlatıcılar (denetim E-46): Giderler'de tutar, dönem, KDV ya da ev sahibi türü değişince (costs.ts
-// saveFixedExpense) aynı kuralla güncellenir. Asistanın kartı öngörüsünü aynı işlevden alır (hatirlaticiEtkileri).
+// saveFixedExpense) aynı kuralla, adı değişince adları da güncellenir. Asistanın kartı öngörüsünü aynı işlevden alır (hatirlaticiEtkileri).
 
 type Gider = Omit<GiderKaydi, "surumler">;
 type Surumler = GiderKaydi["surumler"];
+
+/** Tutarı gideri izleyebilen: "Sabit giderlerden ekle" ile açılmış */
+const tutariIzler = (r: Pick<EslesenHatirlatici, "note">) => Boolean(r.note?.startsWith(FIXED_REMINDER_NOTE));
 
 interface Hatirlatici {
   id: number;
@@ -36,10 +39,12 @@ export interface FollowResult {
   manual: (Hatirlatici & { amount: number; expected: number })[];
   /** Gideri izleyen hatırlatıcı: sonraki bir aydan değişen tutar (hatırlatıcı o aydan yeni tutarla sayılır); `from` bugünkü tutarı */
   later: (Hatirlatici & { from: number; month: string; amount: number })[];
+  /** Giderin eski adını taşıyanlar: adı da yeni ada (`yeniAd`) geçer, yoksa plan aynı ödemeyi iki kez sayar */
+  adlanan: (Hatirlatici & { yeniAd: string; vade: string })[];
   /** Kayıttan önce gideri izleyenlerin hepsi, tutarı ve günüyle: Geri al bunlara bakar */
   izleyen: { id: number; from: number; vade: string }[];
 }
-export const BOS_ETKI: FollowResult = { updated: [], manual: [], later: [], izleyen: [] };
+export const BOS_ETKI: FollowResult = { updated: [], manual: [], later: [], adlanan: [], izleyen: [] };
 
 /** Ödemeden bankadan çıkan net: stopajlı kalemde stopajı muhasebeci muhtasarla öder, yurt dışı hizmette KDV yok */
 const oranli = (g: Gider, gun: string) => paidFixedRatesOf(g, Number(gun.slice(0, 4)));
@@ -63,36 +68,35 @@ async function giderinMi(tx: Tx, giderId: number, adlar: readonly string[], kayi
 }
 
 /**
- * Giderin hatırlatıcıları: "Sabit giderlerden ekle" ile açılmış (notu FIXED_REMINDER_NOTE), etkin, adı eski ya da yeni adla
- * aynı ve sıradaki ödeme ayında sahibi bu gider (giderinMi). `sahibi`: hatırlatıcı o ay da bu giderin mi. `yabanci`: "Tümü"
+ * Giderin etkin hatırlatıcıları: sıradaki ödeme ayında sahibi bu gider (giderinMi) ve "Sabit giderlerden ekle" ile açılmış
+ * (notu FIXED_REMINDER_NOTE; tutarı izler) ya da giderin değişen adının eskisini taşıyan (`adiTasinir`). `sahibi`: hatırlatıcı o ay da bu giderin mi. `yabanci`: "Tümü"
  * dışındaki şubeler (kalemleri lira hatırlatıcısıyla eşleşmez). `kilitle`: kimlik sırasıyla kilitli okur (restoreFixedReminders
  * ile aynı sıra; ters sıra ölü kilit olurdu)
  */
 async function giderinHatirlaticilari(tx: Tx, giderId: number, once: Gider, onceSurumler: Surumler, sonra: Gider, yabanci: readonly string[], kilitle: boolean) {
   const { hatirlaticilar, sahibi } = await giderinMi(tx, giderId, [once.name, sonra.name], sonra, once, onceSurumler, yabanci, Number(todayTR().slice(0, 4)));
+  const eskiAd = foldName(once.name);
+  const adiTasinir = (r: Pick<EslesenHatirlatici, "title">) => eskiAd !== foldName(sonra.name) && foldName(r.title) === eskiAd;
   const suz = (hepsi: readonly EslesenHatirlatici[]) => {
     const bunun = sahibi(hepsi);
     // Şubelerle sınırlı yöneticinin kaydı öbür şubenin aynı adlı hatırlatıcısını değiştirmez
-    return { sahibi: bunun, rows: hepsi.filter((r) => r.note?.startsWith(FIXED_REMINDER_NOTE) && satirGorunur(r.branchId) && bunun(r, r.dueDate.slice(0, 7))) };
+    return { sahibi: bunun, rows: hepsi.filter((r) => (tutariIzler(r) || adiTasinir(r)) && satirGorunur(r.branchId) && bunun(r, r.dueDate.slice(0, 7))) };
   };
   const ilk = suz(hatirlaticilar);
-  if (!kilitle || !ilk.rows.length) return ilk;
+  if (!kilitle || !ilk.rows.length) return { ...ilk, adiTasinir };
   const r = s.reminders;
   const kilitli = await tx
-    .select({ id: r.id, title: r.title, branchId: r.branchId, amount: r.amount, repeat: r.repeat, dueDate: r.dueDate, anchorDate: r.anchorDate, note: r.note })
+    .select(ESLESME_ALANLARI)
     .from(r)
     .where(and(eq(r.active, true), inArray(r.id, ilk.rows.map((x) => x.id))))
     .orderBy(r.id)
     .for("update");
   const okunan = new Set(ilk.rows.map((x) => x.id));
   const son = suz([...hatirlaticilar.filter((x) => !okunan.has(x.id)), ...kilitli]);
-  return { sahibi: son.sahibi, rows: son.rows.filter((x) => okunan.has(x.id)) };
+  return { sahibi: son.sahibi, rows: son.rows.filter((x) => okunan.has(x.id)), adiTasinir };
 }
 
-/**
- * Giderin değişikliğinin hatırlatıcılara etkisi, yazmadan: kayıt da kart da bunu sorar, kartın gösterdiği yazılandır.
- * `eslesen`: değişmeyenler dahil giderin bütün hatırlatıcıları
- */
+/** Giderin değişikliğinin hatırlatıcılara etkisi, yazmadan: kayıt da kart da bunu sorar, kartın gösterdiği yazılandır */
 export async function hatirlaticiEtkileri(
   tx: Tx,
   giderId: number,
@@ -102,12 +106,13 @@ export async function hatirlaticiEtkileri(
   sonraSurumler: Surumler,
   yabanci: readonly string[],
   kilitle = false,
-): Promise<FollowResult & { eslesen: Hatirlatici[] }> {
-  const out: FollowResult & { eslesen: Hatirlatici[] } = { updated: [], manual: [], later: [], izleyen: [], eslesen: [] };
-  const { rows, sahibi } = await giderinHatirlaticilari(tx, giderId, once, onceSurumler, sonra, yabanci, kilitle);
+): Promise<FollowResult> {
+  const out: FollowResult = { updated: [], manual: [], later: [], adlanan: [], izleyen: [] };
+  const { rows, sahibi, adiTasinir } = await giderinHatirlaticilari(tx, giderId, once, onceSurumler, sonra, yabanci, kilitle);
   for (const r of rows) {
     const h: Hatirlatici = { id: r.id, title: r.title, branchId: r.branchId ?? null };
-    out.eslesen.push(h);
+    if (adiTasinir(r)) out.adlanan.push({ ...h, yeniAd: sonra.name, vade: r.dueDate });
+    if (!tutariIzler(r)) continue;
     if (fixedReminderFollows(r, oranli(once, r.dueDate), onceSurumler)) out.izleyen.push({ id: r.id, from: r.amount!, vade: r.dueDate });
     const f = fixedReminderFollow(r, oranli(once, r.dueDate), onceSurumler, oranli(sonra, r.dueDate), sonraSurumler);
     if (f.kind === "manual") {
@@ -124,24 +129,25 @@ export async function hatirlaticiEtkileri(
  * Sabit gider değişince giderin hatırlatıcıları (giderinHatirlaticilari; denetim E-46): otomatik tutarı sıradaki ödeme
  * ayının yeni sürümüne uyar (sonraki bir aydan değişiyorsa bu ayınki kalır; hatırlatıcı gideri izler, nakit planı zamdan
  * sonra yeni tutarı öder, mesaj söyler; dönemi değişirse boşalır); elle başka tutar yazılmışsa dokunulmaz, sonuç
- * mesajında uyarılır. Kaydın işleminde
+ * mesajında uyarılır. Giderin eski adını taşıyanlar yeni adı alır. Kaydın işleminde
  */
 export async function followFixedReminders(tx: Tx, giderId: number, before: Gider, beforeVersions: Surumler, after: Gider, yabanci: readonly string[]): Promise<FollowResult> {
   const afterVersions = await tx.select().from(s.fixedExpenseVersions).where(eq(s.fixedExpenseVersions.fixedExpenseId, giderId));
   const out = await hatirlaticiEtkileri(tx, giderId, before, beforeVersions, after, afterVersions, yabanci, true);
   for (const u of out.updated) await tx.update(s.reminders).set({ amount: u.to }).where(eq(s.reminders.id, u.id));
+  for (const a of out.adlanan) await tx.update(s.reminders).set({ title: a.yeniAd }).where(eq(s.reminders.id, a.id));
   return out;
 }
 
 /**
  * Geri al'ın hatırlatıcıları: kayıttan önce gideri izleyenler, o günkü tutarı (`eski`) ve günüyle (`vade`); `yazilan` kaydın
- * bıraktığı tutar (null: boşaldı; değişmediyse `eski`). Alanı olmayan eski kayıtta hiçbirine dokunulmaz
+ * bıraktığı tutar (null: boşaldı; değişmediyse `eski`). `adlar`: adı giderle değişenler. Alanı olmayan eski kayıtta
+ * hiçbirine dokunulmaz
  */
+const geriSatiri = { id: z.number().int().positive(), vade: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) };
 export const geriHatirlaticilar = {
-  hatirlaticilar: z
-    .array(z.object({ id: z.number().int().positive(), eski: z.number().min(0), yazilan: z.number().nullable(), vade: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }))
-    .max(500)
-    .default([]),
+  hatirlaticilar: z.array(z.object({ ...geriSatiri, eski: z.number().min(0), yazilan: z.number().nullable() })).max(500).default([]),
+  adlar: z.array(z.object({ ...geriSatiri, eski: z.string().min(1).max(120), yazilan: z.string().min(1).max(120) })).max(500).default([]),
 };
 export type GeriHatirlaticilar = z.output<z.ZodObject<typeof geriHatirlaticilar>>;
 type GeriKaydi = GeriHatirlaticilar["hatirlaticilar"][number];
@@ -151,26 +157,28 @@ export const geriAlinacaklar = (r: FollowResult): GeriHatirlaticilar => ({
     const u = r.updated.find((x) => x.id === id);
     return { id, eski: from, yazilan: u ? u.to : from, vade };
   }),
+  adlar: r.adlanan.map(({ id, title, yeniAd, vade }) => ({ id, eski: title, yazilan: yeniAd, vade })),
 });
 
 export interface RestoreResult {
   donen: (Hatirlatici & { eski: number; yazilan: number | null })[];
   /** Tutarı bu arada elle değişmiş: dokunulmadı */
   kalan: Hatirlatici[];
+  /** Adı eski ada (`eskiAd`) dönenler; bu arada elle değişmiş adlara dokunulmaz */
+  adiDonen: (Hatirlatici & { eskiAd: string })[];
+  adiKalan: Hatirlatici[];
 }
-
-/** Ertelenmiş "Sabit giderlerden" ödemesinin notu, herhangi bir asıl tarihle (postponeReminder; LIKE kalıbı) */
-const ERTELENEN_NOTU = `${postponeNote(FIXED_REMINDER_NOTE, "____-__-__")}%`;
 
 /**
  * Sabit gider değişikliği geri alınınca (costs.ts restoreFixedExpense): yalnız verilen hatırlatıcılar ve onların kayıttan sonra
  * ertelenmiş tek seferlik ödemeleri. Tutarı kaydın bıraktığıysa, dönem ilerlediyse "Ödendi"nin geri alınan giderden
  * (`beklenen`) o döneme taşıdığıysa eski giderin (`eski`) o dönemin ayındaki tutarı yazılır; başka her tutar elle yazılmıştır,
- * kalır. Silinmiş olan ve o dönemde başka gidere geçen (bitenin yerine başlayan) geçilir. Geri alma işleminin içinde
+ * kalır. Silinmiş olan ve o dönemde başka gidere geçen (bitenin yerine başlayan) geçilir. Giderle değişen ad (`adlar`) hâlâ
+ * kaydın yazdığıysa, sonradan ertelenen kopyalarda da, eskisine döner. Geri alma işleminin içinde
  */
-export async function restoreFixedReminders(tx: Tx, giderId: number, { hatirlaticilar }: GeriHatirlaticilar, beklenen: GiderKaydi, eski: GiderKaydi, yabanci: readonly string[]): Promise<RestoreResult> {
-  const out: RestoreResult = { donen: [], kalan: [] };
-  if (!hatirlaticilar.length) return out;
+export async function restoreFixedReminders(tx: Tx, giderId: number, { hatirlaticilar, adlar }: GeriHatirlaticilar, beklenen: GiderKaydi, eski: GiderKaydi, yabanci: readonly string[]): Promise<RestoreResult> {
+  const out: RestoreResult = { donen: [], kalan: [], adiDonen: [], adiKalan: [] };
+  if (!hatirlaticilar.length && !adlar.length) return out;
   const r = s.reminders;
   const oku = (kosul: SQL | undefined) =>
     tx
@@ -185,11 +193,17 @@ export async function restoreFixedReminders(tx: Tx, giderId: number, { hatirlati
     const kendi = kayitlar.get(x.id);
     if (kendi) return { kayit: kendi, gun: x.dueDate, seri: x };
     const asil = x.repeat === "none" ? postponedFrom(x.note) : null;
-    const seri = asil && hepsi.find((y) => kayitlar.has(y.id) && foldName(y.title) === foldName(x.title) && y.branchId === x.branchId && kayitlar.get(y.id)!.vade <= asil && asil < y.dueDate);
+    const seri = asil && x.note!.startsWith(postponeNote(FIXED_REMINDER_NOTE, asil)) && hepsi.find((y) => kayitlar.has(y.id) && foldName(y.title) === foldName(x.title) && y.branchId === x.branchId && kayitlar.get(y.id)!.vade <= asil && asil < y.dueDate);
     return seri ? { kayit: kayitlar.get(seri.id)!, gun: asil, seri, ertelenen: x.dueDate } : null;
   };
-  const adaylar = await oku(or(inArray(r.id, [...kayitlar.keys()]), and(eq(r.active, true), eq(r.repeat, "none"), like(r.note, ERTELENEN_NOTU))));
-  const kimlikler = adaylar.filter((x) => donemi(x, adaylar)).map((x) => x.id);
+  const adi = new Map(adlar.map((x) => [x.id, x]));
+  /** Satırın ad kaydı: kendisinin ya da kayıttan sonra ertelendiği serinin */
+  const adKaydi = (x: Satir, hepsi: readonly Satir[]) => {
+    const asil = x.repeat === "none" ? postponedFrom(x.note) : null;
+    return adi.get(x.id) ?? (asil ? adlar.find((a) => a.yazilan === x.title && a.vade <= asil && hepsi.some((y) => y.id === a.id && y.repeat !== "none" && y.branchId === x.branchId)) : undefined);
+  };
+  const adaylar = await oku(or(inArray(r.id, [...kayitlar.keys(), ...adi.keys()]), and(eq(r.active, true), eq(r.repeat, "none"), like(r.note, `${postponeNote(null, "____-__-__")}%`))));
+  const kimlikler = adaylar.filter((x) => donemi(x, adaylar) || adKaydi(x, adaylar)).map((x) => x.id);
   const satirlar = kimlikler.length ? await oku(inArray(r.id, kimlikler)).for("update") : [];
   const gecti = await giderinMi(tx, giderId, [beklenen.name, eski.name], beklenen, beklenen, beklenen.surumler, yabanci, Number(todayTR().slice(0, 4)));
   const bunun = gecti.sahibi(gecti.hatirlaticilar);
@@ -226,6 +240,18 @@ export async function restoreFixedReminders(tx: Tx, giderId: number, { hatirlati
     await tx.update(r).set({ amount: tutar }).where(eq(r.id, x.id));
     out.donen.push({ ...h, eski: tutar, yazilan: x.amount });
   }
+  for (const x of satirlar.filter((x) => satirGorunur(x.branchId))) {
+    const ad = adKaydi(x, satirlar);
+    // Adı zaten eski ya da gideri bu arada değişmiş (bitenin yerine başlayan): geçilir
+    if (!ad || x.title === ad.eski || (x.dueDate.slice(0, 7) > ad.vade.slice(0, 7) && etkin.has(x.id) && !bunun(x, x.dueDate.slice(0, 7)))) continue;
+    const h: Hatirlatici = { id: x.id, title: x.title, branchId: x.branchId, ...(x.id === ad.id ? {} : { ertelenen: x.dueDate }) };
+    if (x.title !== ad.yazilan) {
+      out.adiKalan.push(h);
+      continue;
+    }
+    await tx.update(r).set({ title: ad.eski }).where(eq(r.id, x.id));
+    out.adiDonen.push({ ...h, eskiAd: ad.eski });
+  }
   return out;
 }
 
@@ -239,11 +265,16 @@ function adlandir(hepsi: readonly Hatirlatici[], subeler: SubeAdlari, dil: Dil):
 }
 
 /** Sonuç mesajının hatırlatıcı cümlesi: "Ödemeler'deki “Kira” hatırlatıcısı 192.000 ₺ → 240.000 ₺." */
-export function fixedReminderMessage(r: Omit<FollowResult, "izleyen">, dil: Dil = "tr", subeler: SubeAdlari = new Map()): string | null {
+export function fixedReminderMessage(r: Pick<FollowResult, "updated" | "later" | "manual"> & Partial<FollowResult>, dil: Dil = "tr", subeler: SubeAdlari = new Map()): string | null {
   const soz = ayDegeriMetin(dil);
   const { monthLabel, tl } = bicim(dil);
-  const ad = adlandir([...r.updated, ...r.later, ...r.manual], subeler, dil);
+  const adlanan = r.adlanan ?? [];
+  const eskiAdi = adlandir([...adlanan, ...r.updated, ...r.later, ...r.manual], subeler, dil);
+  // Adı da değişenin öbür cümleleri yeni adıyla
+  const yeniAdlar = new Map(adlanan.map((a) => [a.id, a.yeniAd]));
+  const ad = (h: Hatirlatici) => eskiAdi({ ...h, title: yeniAdlar.get(h.id) ?? h.title });
   const parts = [
+    ...adlanan.map((a) => soz.hatirlaticiAdlandi(eskiAdi(a), a.yeniAd)),
     ...r.updated.map((u) =>
       u.to === null
         ? soz.hatirlaticiTutariKalkti(ad(u), tl(u.from))
@@ -256,9 +287,18 @@ export function fixedReminderMessage(r: Omit<FollowResult, "izleyen">, dil: Dil 
 }
 
 /** Geri alma iletisinin hatırlatıcı cümleleri. `gizli`: personelin kalemi (personelKalemi), tutar yazılmaz */
-export function restoredReminderMessage(r: RestoreResult, dil: Dil = "tr", subeler: SubeAdlari = new Map(), gizli = false): string[] {
+export function restoredReminderMessage(r: Pick<RestoreResult, "donen" | "kalan"> & Partial<RestoreResult>, dil: Dil = "tr", subeler: SubeAdlari = new Map(), gizli = false): string[] {
   const soz = ayDegeriMetin(dil);
   const { tl } = bicim(dil);
-  const ad = adlandir([...r.donen, ...r.kalan], subeler, dil);
-  return [...r.donen.map((h) => soz.hatirlaticiGeriDondu(ad(h), gizli ? null : tl(h.eski))), ...r.kalan.map((h) => soz.hatirlaticiDokunulmadi(ad(h)))];
+  const [adiDonen, adiKalan] = [r.adiDonen ?? [], r.adiKalan ?? []];
+  const ad = adlandir([...r.donen, ...r.kalan, ...adiDonen, ...adiKalan], subeler, dil);
+  // Adı da dönenin öbür cümleleri eski adıyla
+  const eskiAdlar = new Map(adiDonen.map((h) => [h.id, h.eskiAd]));
+  const simdi = (h: Hatirlatici) => ad({ ...h, title: eskiAdlar.get(h.id) ?? h.title });
+  return [
+    ...adiDonen.map((h) => soz.hatirlaticiAdiDondu(ad(h), h.eskiAd)),
+    ...r.donen.map((h) => soz.hatirlaticiGeriDondu(simdi(h), gizli ? null : tl(h.eski))),
+    ...r.kalan.map((h) => soz.hatirlaticiDokunulmadi(simdi(h))),
+    ...adiKalan.map((h) => soz.hatirlaticiAdinaDokunulmadi(ad(h))),
+  ];
 }

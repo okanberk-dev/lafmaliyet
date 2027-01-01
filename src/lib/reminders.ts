@@ -67,6 +67,9 @@ export interface ReminderRow {
   active: boolean;
   /** Muhtasar rolü (MuhtasarRolu; göç 0145): seçilmemişse null, başlıktan bulunur */
   muhtasarRolu: MuhtasarRolu | null;
+  /** Kaydın açıldığı ve son "Ödendi" denen an: `anchorDate` günü elle değişince taşınır, bunlar taşınmaz */
+  createdAt?: Date | string | null;
+  lastDoneAt?: Date | string | null;
 }
 
 export interface UnpaidInvoiceRow {

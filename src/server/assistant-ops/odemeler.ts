@@ -166,7 +166,8 @@ export async function izlenenSabitGider(id: number, r: HatirlaticiHali, branches
   if (!r.note?.startsWith(FIXED_REMINDER_NOTE) || r.amount === null) return null;
   const { hatirlaticilar, giderler } = await eslesmeKayitlari(db(), tumuDisindakiSubeIdleri(branches), Number(r.dueDate.slice(0, 4)));
   const digerleri = hatirlaticilar.filter((x) => x.id !== id);
-  const gideri = (h: HatirlaticiHali) => hatirlaticiGiderleri([...digerleri, { ...h, id }], giderler)({ id }, h.dueDate.slice(0, 7));
+  const createdAt = hatirlaticilar.find((x) => x.id === id)?.createdAt;
+  const gideri = (h: HatirlaticiHali) => hatirlaticiGiderleri([...digerleri, { ...h, id, createdAt }], giderler)({ id }, h.dueDate.slice(0, 7));
   const izlerMi = (h: HatirlaticiHali) => {
     const f = gideri(h);
     return f !== undefined && fixedReminderFollows(h, paidFixedRatesOf(f, Number(h.dueDate.slice(0, 4))), f.surumler);

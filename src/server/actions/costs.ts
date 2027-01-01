@@ -1068,6 +1068,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>, kart?
     for (const u of result.reminders.updated) {
       await logActivity(me, "Hatırlatıcı tutarı sabit gidere uydu", `${u.title}: ${para.tl(u.from)} → ${u.to === null ? "tutar yazılmaz (Giderler'i izler)" : para.tl(u.to)}`);
     }
+    for (const a of result.reminders.adlanan) await logActivity(me, "Hatırlatıcı adı sabit gidere uydu", `${a.title} → ${a.yeniAd}`);
     await logActivity(
       me,
       id ? "Sabit gider düzenlendi" : "Sabit gider eklendi",
@@ -1075,7 +1076,7 @@ export async function saveFixedExpense(input: z.input<typeof fixedSchema>, kart?
     );
     refresh();
     // Kimlik döner: istemci yeni ya da düzenlenen satırı listede vurgulayabilsin
-    return { id: result.id, mode, fromMonth, message, reminders: result.reminders.updated.length, ...result.yazilan };
+    return { id: result.id, mode, fromMonth, message, reminders: new Set([...result.reminders.updated, ...result.reminders.adlanan].map((x) => x.id)).size, ...result.yazilan };
   });
 }
 
@@ -1087,7 +1088,7 @@ const giderGeriSchema = z.object({ id: z.number().int().positive(), beklenen: zG
 /**
  * Asistanın sabit gider kartının Geri al'ı (ekran çağırmaz): kalem kartın yazdığı gibiyse (`beklenen`) adı, bölümü, notu,
  * tutarı ve değişiklik geçmişi önceki hâline (`eski`) döner. Bu arada değiştiyse dokunulmaz. Onaydan önce gideri izleyen
- * hatırlatıcılar da (sonradan ertelenen ödemeleriyle) eski tutarına döner (restoreFixedReminders); elle yazılmış tutar ezilmez.
+ * hatırlatıcılar da (sonradan ertelenen ödemeleriyle) eski tutarına ve adına döner (restoreFixedReminders); elle yazılan ezilmez.
  * Başlangıç ve bitiş ayı, şube ve kiraya özgü alanlar yazılmaz: kart onları değiştirmez
  */
 export async function restoreFixedExpense(input: z.input<typeof giderGeriSchema>) {
@@ -1109,6 +1110,7 @@ export async function restoreFixedExpense(input: z.input<typeof giderGeriSchema>
       return restoreFixedReminders(tx, id, hatirlaticilar, beklenen, eski, tumuDisindakiSubeIdleri(kutuk));
     });
     for (const h of reminders.donen) await logActivity(me, "Hatırlatıcı tutarı geri alındı", `${h.title}: ${h.yazilan === null ? "tutar yazılmaz" : para.tl(h.yazilan)} → ${para.tl(h.eski)}`);
+    for (const h of reminders.adiDonen) await logActivity(me, "Hatırlatıcı adı geri alındı", `${h.title} → ${h.eskiAd}`);
     await logActivity(me, "Sabit gider değişikliği geri alındı", eski.name);
     refresh();
     // para-ağacı: hatırlatıcı cümlesi Ödemeler'in Türk lirası tutarıyla; yabancı şubenin kaleminde hatırlatıcı yok (boş döner)

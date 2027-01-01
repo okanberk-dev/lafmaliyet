@@ -94,11 +94,32 @@ Her etkin hatırlatıcı bir sınıfa girer, sırayla:
 
 İki istisna bilerek kalır:
 
-- Hatırlatıcının tutarı süren giderinkiyle aynıysa (±1 ₺) hatırlatıcı o giderindir, gider öncekinin devamı olmasa da.
+- Hatırlatıcının tutarı süren giderinkiyle aynıysa (±1 ₺) hatırlatıcı o giderindir, gider öncekinin devamı olmasa da. KDV
+  dahil tutan gider yoksa KDV'siz tutar da sayılır (23 Ekim 2026'dan önce açılanlar öyle yazıldı). Tutar hiçbir giderle
+  tutmuyorsa hatırlatıcı biten giderinde kalır: “bitti” uyarısı çıkar, süren gider ayrıca yayılır.
 - Aynı gidere, tutarı o giderden yazılmış iki hatırlatıcı varsa ikisi de gideri izler ve plan ikisinin tutarını da sayar
   (biri fazlaysa Ödemeler'de kapatın).
 
-**Bilinen sınır:** kişiye bağlı hatırlatıcının (maaş, avans) tutarı planın hafta toplamlarında ve “Maaşlar” gibi
+Sınır durumlarında kural:
+
+- Yeni başlayan gidere birden çok biten giderin hatırlatıcısı adaysa önce şubesi aynı olan, sonra gideri yenisinin
+  başlangıcına en yakın bitmiş olan geçer; öbürleri “bitti” der. Eklenme sırası yalnız eşitlikte bakılır.
+- Gider ara vermişse (biri Eylül'de bitti, öbürü Kasım'da başladı) Ekim'in gecikmiş dönemi Kasım'ın giderini ikinci kez
+  saymaz: tutarlı hatırlatıcıda yazılı tutarla sayılır ve “bitti” denir, tutarsızda tutarı girilmemiş ödemedir. Kasım'da
+  ikisi de yeni giderin tutarını taşır.
+- Hatırlatıcının günü elle değişince tekrar günü de (`anchorDate`) yeni güne taşınır. İlk ödediği ay bu yüzden kaydın
+  açıldığı günden ve son **Ödendi**'den okunur (`acilisAyi`). Günü değiştikten sonra yeniden ödenen ve yeni gününün ayında
+  gider başlayan hatırlatıcı, o gider için önceden açılmış sayılır: ikisi kayıttan ayırt edilemez.
+- Tutar farkı giderin bittiğini gizlemez; ikisi de varsa iki uyarı çıkar.
+- Giderin adı Giderler'de değişince eski adı taşıyan hatırlatıcıları da yeni adı alır (`followFixedReminders`), yoksa aynı
+  ödeme iki kez sayılırdı.
+
+**Bilinen sınır, aylık olmayan tekrar:** eşleşme giderin ve hatırlatıcının dönemine bakmaz. Aylık gidere bağlı haftalık,
+çeyreklik ya da yıllık hatırlatıcı gideri ufkun her ayında karşılanmış sayar ama yalnız kendi günlerinde öder: çeyreklik
+kiranın ödemesi altı haftanın dışındaysa planda kira görünmez. Dönemleri farklı olduğundan tutarları karşılaştırılmaz, uyarı
+da çıkmaz. Hatırlatıcının tekrarını giderin dönemiyle aynı seçin.
+
+**Bilinen sınır, kişiye bağlı tutar:** kişiye bağlı hatırlatıcının (maaş, avans) tutarı planın hafta toplamlarında ve “Maaşlar” gibi
 kalemlerinde kalır; planı okuyan araçlar (`odemeler` `nakitPlani: true`, içgörüler) bu toplamları modele verir. Satırın kendi
 tutarı gitmez, ama haftada tek ödeme o ise toplamdan okunabilir ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 2.4).
 

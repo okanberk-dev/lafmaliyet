@@ -445,7 +445,7 @@ function RemindersView({
           live="polite"
           defaultOpen
           className="mb-4"
-          title={soz.hatirlaticininTutariSabitGiderden(drifts.length)}
+          title={soz.hatirlaticininTutariSabitGiderden(new Set(drifts.map((d) => d.reminderId)).size)}
           text={soz.nakitPlaniHatirlaticidakiTutari}
         >
           <p>{soz.tutariGuncelleyinYaDa}</p>
@@ -453,7 +453,7 @@ function RemindersView({
             {drifts.map((d) => {
               const r = byId.get(d.reminderId);
               return (
-                <li key={d.reminderId} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                <li key={`${d.reminderId}@${d.month}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <span className="min-w-0 text-[13px] break-words text-ink">{d.text}</span>
                   {r ? (
                     <Button variant="secondary" size="sm" className="pointer-coarse:h-11" onClick={() => setEditing({ reminder: r })}>
