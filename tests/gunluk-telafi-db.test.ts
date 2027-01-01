@@ -969,6 +969,13 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
         k.load = async (gun, ctx) => (sart(ctx) ? Promise.reject(hata()) : asil(gun, ctx));
         return geri;
       },
+      /** Kutu hep bu içerikle gelir */
+      koy: (key: string, icerik: unknown) => {
+        const k = DIGEST_EXTRA_SOURCES.find((x) => x.key === key)!;
+        const asil = k.load;
+        geriAl.push(() => void (k.load = asil));
+        k.load = (async () => icerik) as typeof k.load;
+      },
       kac: (kime: string, ne: string) => giden.filter((m) => m.to.includes(`${kime}@example.test`) && m.text.includes(ne)).length,
     };
   };
@@ -1079,5 +1086,89 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       const r = await o.calistir();
       assert.deepEqual([r.status, "gecici" in r], ["error", true]);
       assert.match(o.digestStep(r).note ?? "", /Kontrol geçmişi/);
+    }));
+
+  test("firmanın e-postası geri çevrilirken şubeninki gittiyse haftalık özet o haberi düşürmez", () =>
+    kutuSabahi(async (o) => {
+      const { buildWeekly } = await import("../src/server/weekly/collect");
+      await o.alici("muhasebe@example.test");
+      await o.alici("marina@example.test", ["marina"]);
+      await o.hakedis(["Pluxee"]);
+      redAlici = "muhasebe@example.test";
+      await o.calistir();
+      assert.deepEqual([o.kac("muhasebe", "Pluxee"), o.kac("marina", "Pluxee")], [0, 1]);
+      const { items } = (await buildWeekly(new Date(), { budgetMs: 60_000 })).summary;
+      assert.equal(items.filter((i) => i.newsKeys?.some((k) => k.startsWith("komisyon:"))).length, 1);
+    }));
+
+  test("yalnız onay bekleyenleri taşıyan e-posta da Son gönderimler'de görünür", () =>
+    kutuSabahi(async (o) => {
+      const { recentNotifications } = await import("../src/server/notify/digest");
+      await o.alici("muhasebe@example.test");
+      o.koy("approvals", { box: { title: "Onay bekleyenler", lines: [{ text: "1 istek onay bekliyor" }], href: "/panel/onaylar", link: "Aç", subjectPart: null }, logKeys: [] });
+      assert.equal((await o.calistir()).status, "sent");
+      assert.deepEqual((await recentNotifications(10)).filter((x) => x.key !== "invoices:dun").map((x) => [x.ok, x.recipients]), [[true, "muhasebe@example.test"]]);
+    }));
+
+  test("bir dili geri çevrilen e-posta: Son gönderimler gideni gitti, gitmeyeni gitmedi diye ayrı gösterir", () =>
+    kutuSabahi(async (o) => {
+      const { recentNotifications } = await import("../src/server/notify/digest");
+      for (const dil of ["tr", "en"]) {
+        await o.kisi(`${dil}@example.test`, { locale: dil });
+        await o.alici(`${dil}@example.test`);
+      }
+      await o.belge("Belge Bir");
+      redAlici = "en@example.test";
+      await o.calistir();
+      const satirlar = (await recentNotifications(10)).filter((x) => x.key !== "invoices:dun").map((x) => [x.ok, x.recipients]);
+      assert.deepEqual(satirlar.sort(), [[false, "en@example.test"], [true, "tr@example.test"]]);
+    }));
+
+  test("e-posta geri çevrildi ve bir kutu okunamadı: not okunamayan bölümü yine söyler", () =>
+    kutuSabahi(async (o) => {
+      await o.alici("muhasebe@example.test");
+      await odeme("Kira");
+      o.boz("staffDocs", () => true);
+      redAlici = "muhasebe@example.test";
+      const r = await o.calistir();
+      assert.equal(r.status, "error");
+      assert.match(o.digestStep(r).note ?? "", /sonrakinde söylenir: personel belgeleri/);
+    }));
+
+  test("bir grubun gidip gitmediği bilinmeyen faturası, faturayı kesin alan öbür gruba ertesi sabah yinelenmez", () =>
+    kutuSabahi(async (o) => {
+      await o.alici("muhasebe@example.test");
+      await o.alici("marina@example.test", ["marina"]);
+      const subeninFaturasi = async (ad: string) => (await fatura(ad), await db.update(s.invoices).set({ branchId: "marina" }).where(sql`supplier = ${ad}`));
+      await subeninFaturasi("BİRİNCİ");
+      kayipAlici = "muhasebe@example.test";
+      await o.calistir();
+      kayipAlici = "";
+      await subeninFaturasi("İKİNCİ");
+      await o.calistir();
+      await birGunGecer();
+      await o.calistir();
+      assert.deepEqual([o.kac("marina", "BİRİNCİ"), o.kac("marina", "İKİNCİ")], [1, 1]);
+      assert.ok(o.kac("muhasebe", "BİRİNCİ") >= 1 && o.kac("muhasebe", "İKİNCİ") >= 1, "belirsiz kalan kaybolmaz");
+      const once = giden.length;
+      await birGunGecer();
+      await o.calistir();
+      assert.equal(giden.length, once, "ertesi gün kimseye yinelenmez");
+    }));
+
+  test("ilk okumada düşen kutu kalanı okunurken geldiyse bölüm eksik sayılmaz", () =>
+    kutuSabahi(async (o) => {
+      await o.alici("muhasebe@example.test");
+      await o.alici("marina@example.test", ["marina"]);
+      await o.belge("Belge Bir");
+      await o.hakedis(["Pluxee"]);
+      const duzelt = ["staffDocs", "commission"].map((k) => o.boz(k, (c) => c.scope === "marina"));
+      await o.calistir();
+      duzelt.forEach((f) => f());
+      await birGunGecer();
+      await odeme("Kira");
+      o.boz("staffDocs", (c) => c.scope === undefined && !c.gitmis?.size);
+      const r = await o.calistir();
+      assert.deepEqual([r.status, "eksik" in r, o.kac("muhasebe", "Belge Bir"), o.kac("marina", "Belge Bir")], ["sent", false, 1, 1]);
     }));
 });
