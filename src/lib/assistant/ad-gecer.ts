@@ -104,7 +104,7 @@ export function aynenYerleri(metin: string, soz: readonly Pick<Sozcuk, "yalin" |
 }
 
 /** Adın sözdeki ekleri: kesmeden sonraki ya da adın (tamlamada iyeliği düşmüş, sert ünsüzü yumuşamış hâlinin) ardındaki */
-function adinEkleri(ad: string, soz: string): { ek: string; sonraki: string }[] {
+export function adinEkleri(ad: string, soz: string): { ek: string; sonraki: string }[] {
   const w = sozcuklere(soz);
   const a = sozcukler(ad);
   const son = a.at(-1) ?? "";

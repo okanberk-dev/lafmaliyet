@@ -3,10 +3,11 @@ import "server-only";
 import { eq, inArray } from "drizzle-orm";
 import { z } from "zod";
 
-import { EXPENSE_SHARED } from "@/lib/branches";
+import { type BranchScope, EXPENSE_SHARED } from "@/lib/branches";
 import { cariKartMetin } from "@/lib/assistant/cari-kart-metin";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
+import { gorunumKartMetin } from "@/lib/assistant/gorunum-kart-metin";
 import { gunlukKartMetin } from "@/lib/assistant/gunluk-kart-metin";
 import { stokKartMetin } from "@/lib/assistant/stok-kart-metin";
 import { NO_PURCHASE_NOTE } from "@/lib/purchase-notes";
@@ -28,6 +29,7 @@ import type { OpName } from "@/lib/assistant/op-specs";
 import { todayTR } from "@/lib/reminders";
 import { esikMetni } from "@/lib/stock-estimate";
 import { formatShiftCell, nameRef, parseShiftCell, refUserId, weekDays } from "@/lib/vardiya";
+import { chooseBranchScope } from "@/server/actions/branches";
 import { dismissCashOut, dismissLinkCandidate, payDebt, postponeSupplierDebt, saveSupplierDebt, saveSupplierPayment, setSupplierDebtDueDate, snoozeDebt } from "@/server/actions/cari";
 import { dismissCashOutInvoices, writeCashOutInvoiceExpense } from "@/server/actions/cash-out-invoices";
 import { saveCashOut } from "@/server/actions/cash-outs";
@@ -60,6 +62,7 @@ import {
   setReminderActive,
 } from "@/server/actions/reminders";
 import { restoreSettingChanges, saveSettings } from "@/server/actions/settings";
+import { refreshSiteSales } from "@/server/actions/site-sales";
 import { saveStockCounts } from "@/server/actions/stock";
 import { saveStockThreshold } from "@/server/actions/stock-estimate";
 import type { ActionResult } from "@/server/actions/util";
@@ -67,12 +70,15 @@ import { addStockEntries } from "@/server/actions/stok-girisi";
 import { completeUserReminder, postponeUserReminder, restoreUserReminder, saveUserReminder } from "@/server/actions/user-reminders";
 import { saveShiftWeekAction } from "@/server/actions/vardiya";
 import { addWasteEntry } from "@/server/actions/waste";
+import { branchScope } from "@/server/branch-scope";
+import { listBranches } from "@/server/branches";
 import { loadCariIndex } from "@/server/data/cari";
 import { acceptedStockOnly } from "@/server/data/stock-only-invoices";
 import { getDb, schema as s } from "@/server/db";
 
 import type { BeklenenDagitim } from "@/server/cari/entries";
 import { ayniKasaSatiri, bekleyenKasaSatirlari, type CariAlimHali, cariAlimOku, kasaSatiriAyri, kasaSatiriBagli, type KasaSatiriHali, kasaSatiriOku } from "./cari-okuma";
+import { gorunumAdi, gorunumKapali } from "./gorunum-onizleme";
 import { type BakiyeHali, type Hakedis, type Hucre, type Yatirim, zHakedis, zYatirim } from "./gider-okuma";
 import {
   type GunMaddesi,
@@ -1847,6 +1853,43 @@ const kisiselPostpone: OpApplier<HedefArgs, Hatirlaticim> = {
   },
 };
 
+// ---------------------------------------------------------------- Panelin şube görünümü, site satışları
+
+/** Şube seçicisinin eylemi: çerezi yazar, ekran kendiliğinden yenilenir. Geri al yalnız görünüm hâlâ kartınkiyse önceki görünüme döner */
+const branchView: OpApplier<{ scope: BranchScope }, { scope: BranchScope }> = {
+  async apply(args, before, ctx) {
+    const dil = ctx.dil ?? "tr";
+    const r = await chooseBranchScope({ scope: args.scope });
+    if (notOk(r)) return r;
+    const ad = gorunumAdi(args.scope, await listBranches(), dil);
+    const t = gorunumKartMetin(dil).gorunum;
+    return r.data.scope === args.scope ? { ok: true, message: t.yapildi(ad), undo: { scope: before.scope } } : fail(t.subeKapali(ad));
+  },
+  async undo(args, before, _data, ctx) {
+    const dil = ctx.dil ?? "tr";
+    const t = gorunumKartMetin(dil).gorunum;
+    if ((await branchScope()).scope !== args.scope) return fail(t.geriDegisti);
+    const kapali = await gorunumKapali(before.scope, dil);
+    if (kapali) return fail(kapali);
+    const r = await chooseBranchScope({ scope: before.scope });
+    return notOk(r) ? r : { ok: true, message: t.geriAlindi(gorunumAdi(before.scope, await listBranches(), dil)) };
+  },
+};
+
+/** "Siteden yenile": okunamayan ayın önceki kaydı durur, ileti hangisi olduğunu söyler. `undo` yalnız doğrulamaya: geri alınmaz */
+const siteSales: OpApplier<{ aylar: string[] }, unknown> = {
+  async apply(args, _before, ctx) {
+    const { dil, monthLabel } = yazi(ctx.dil);
+    const t = gorunumKartMetin(dil).site;
+    const r = await refreshSiteSales(args.aylar);
+    if (notOk(r)) return r;
+    const { failed } = r.data;
+    const okunan = args.aylar.filter((ay) => !failed.some((f) => f.month === ay));
+    const kalan = failed.length ? ` ${t.kalan(failed.map((f) => `${monthLabel(f.month)}: ${f.error}`).join(" · "))}` : "";
+    return { ok: true, message: `${t.yapildi(okunan.map((ay) => monthLabel(ay)).join(", "))}${kalan}`, undo: { okunan } };
+  },
+};
+
 export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   urun_tukendi_yap: soldOut as OpApplier<never, never>,
   urun_satisa_ac: soldOut as OpApplier<never, never>,
@@ -1927,6 +1970,8 @@ export const APPLIERS: { [N in OpName]: OpApplier<never, never> } = {
   hatirlaticim_kaydet: kisiselSave as OpApplier<never, never>,
   hatirlaticim_tamamla: kisiselDone as OpApplier<never, never>,
   hatirlaticim_ertele: kisiselPostpone as OpApplier<never, never>,
+  sube_gorunumu: branchView as OpApplier<never, never>,
+  site_satislarini_yenile: siteSales as OpApplier<never, never>,
 };
 
 export type { ApplyResult, UndoResult };

@@ -112,9 +112,9 @@ describe("panelin şube görünümü kartı: veritabanında", { skip: !URL_ && "
     await x.t.db.insert(s.branches).values({ id: "marinayat", name: "Marina Yat", kind: "fiziksel", posSource: "asilpos", active: true, sortOrder: 11 });
     try {
       assert.deepEqual((await acilmaz(arac, { sube: "mari" })).secenek, ["Marina", "Marina Yat"]);
-      const bos = await acilmaz(arac, {});
-      assert.ok(bos.secenek?.includes("Nairobi") && bos.secenek.at(-1) === "Bütün şubeler", String(bos.secenek));
-      assert.ok(!bos.secenek.includes("Eski Şube") && !bos.secenek.includes("Tuzla"), "pasif şube ve şimdiki görünüm aday değil");
+      const bos = (await acilmaz(arac, {})).secenek ?? [];
+      assert.ok(bos.includes("Nairobi") && bos.at(-1) === "Bütün şubeler", String(bos));
+      assert.ok(!bos.includes("Eski Şube") && !bos.includes("Tuzla"), "pasif şube ve şimdiki görünüm aday değil");
       const yat = await ac(arac, { sube: "Marina" }, { soz: "Marina Yat'ı göster" });
       assert.deepEqual([yat.sinif, yat.neden], ["birKez", "ad"], "modelin yanlış seçtiği kısa ad sorulur");
       assert.equal((await ac(arac, { sube: "Marina Yat" }, { soz: "Marina Yat'ı göster" })).sinif, "hemen");

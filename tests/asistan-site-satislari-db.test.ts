@@ -66,7 +66,7 @@ describe("site satışlarını yenileme kartı: veritabanında", { skip: !URL_ &
     assert.equal(k.title, "Site satışları yeniden okunacak: Aralık 2026, Kasım 2026");
     assert.deepEqual(satirlari(k), ["Aralık 2026: son okuma 18.12.2026 12:00 → siteden yeniden okunacak", "Kasım 2026: hiç okunmadı → siteden yeniden okunacak"]);
     assert.deepEqual([k.sinif, k.undoable, k.branch, k.effects], ["birKez", false, "İşletme geneli", ["gelirGider", "stok"]], "açık söz de en az bir kez sorulur");
-    assert.match(k.warnings.join(" "), /yerine yazılır.*gelir.*kâr.*tahmini stok.*kasa cirosu.*değişmez/is);
+    assert.match(k.warnings.join(" "), /yerine yazılır[^]*gelir[^]*kâr[^]*tahmini stok[^]*Kasa cirosu[^]*değişmez/);
     assert.deepEqual([site.sorulan, await ozet()], [[], once], "kart siteye sormaz ve yazmaz");
 
     const out = await onayla(k);

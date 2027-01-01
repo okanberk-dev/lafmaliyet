@@ -3,7 +3,7 @@ import { KartReddi } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { OP_META } from "@/lib/assistant/op-contract";
 import type { OpCard } from "@/lib/assistant/ops";
-import type { OpName } from "@/lib/assistant/op-specs";
+import { type OpName, TEK_BASINA } from "@/lib/assistant/op-specs";
 import { ALL_BRANCHES } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
 
@@ -12,6 +12,7 @@ import type { Dil } from "@/lib/dil";
  *
  * - Maaş, ücret ve vardiya işinin kartı sesle açılmaz; kişiye bağlı tutar taşıyan başka kart da (maaşın nakit tahmini gibi).
  *   Tek kartta ve çok adımlı planın her adımında aynı denetim.
+ * - Panelin şube görünümü sesle değişmez: görüşme tek şubeye bağlıdır, şube değişince açık kart ve birinci onay düşer.
  * - Deneme modunda kayıt yalnız deneme şubesine ya da işletme geneline yazılır; işletme geneli en az bir kez sorulur.
  *
  * Kanalı istemci söyler, kanıt değildir: bu denetim yetki değil, tutarın konuşmaya çıkmasını önleyen kilittir.
@@ -23,8 +24,9 @@ export interface SesKanali {
   yalnizSube?: string;
 }
 
-/** Önizlemeden önce: ücret işi */
+/** Önizlemeden önce: ücret işi ve görüşmenin bağlı olduğu şube görünümü */
 export function sesIsDenetimi(name: OpName, ctx: SesKanali, dil: Dil): void {
+  if (ctx.kanal === "ses" && TEK_BASINA.has(name)) throw new KartReddi(onizlemeMetin(dil).red.sesGorunum);
   if (ctx.kanal === "ses" && OP_META[name].moneyPersonal) throw new KartReddi(onizlemeMetin(dil).red.sesUcret);
 }
 

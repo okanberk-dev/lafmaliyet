@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { OP_INPUTS, OP_NAMES, OP_SPECS, type OpName } from "@/lib/assistant/op-specs";
+import { OP_INPUTS, OP_NAMES, OP_SPECS, type OpName, TEK_BASINA } from "@/lib/assistant/op-specs";
 import { SORMA_SINIFI } from "@/lib/assistant/sorma-sinifi";
 
 /*
@@ -26,8 +26,8 @@ export const SIK_ISLER = [
   "sayim_miktari",
 ] as const satisfies readonly OpName[];
 
-/** Doğrudan kart aracı olan işler, kataloğun sırasıyla */
-export const DOGRUDAN_ARACLAR: readonly OpName[] = OP_NAMES.filter((n) => SORMA_SINIFI[n] === "hemen" || (SIK_ISLER as readonly OpName[]).includes(n));
+/** Doğrudan kart aracı olan işler, kataloğun sırasıyla. Panelin şube görünümü sesle değişmez: görüşme başladığı şubeye bağlıdır */
+export const DOGRUDAN_ARACLAR: readonly OpName[] = OP_NAMES.filter((n) => !TEK_BASINA.has(n) && (SORMA_SINIFI[n] === "hemen" || (SIK_ISLER as readonly OpName[]).includes(n)));
 
 export const dogrudanAracMi = (ad: string): ad is OpName => (DOGRUDAN_ARACLAR as readonly string[]).includes(ad);
 

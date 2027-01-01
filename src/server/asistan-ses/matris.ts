@@ -177,6 +177,8 @@ export const ASLA_VERILMEYEN = [
   "hatirlaticim_kaydet",
   "hatirlaticim_tamamla",
   "hatirlaticim_ertele",
+  "sube_gorunumu",
+  "site_satislarini_yenile",
   // Panel asistanının hafızası (docs/ASISTAN-ISLEMLER.md § 1.21): bu kanal hafızaya yazmaz ve hafızayı okumaz
   "hafiza_ekle",
   "islem_rehberi",

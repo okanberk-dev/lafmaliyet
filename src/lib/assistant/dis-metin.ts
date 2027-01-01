@@ -137,6 +137,8 @@ export const DIS_METIN: { readonly [N in AracAnahtari]: boolean } = {
   hatirlaticim_kaydet: false,
   hatirlaticim_tamamla: false,
   hatirlaticim_ertele: false,
+  sube_gorunumu: false,
+  site_satislarini_yenile: false,
   fatura_okut: true,
   parasut_hammadde_degil: true,
   cok_adimli_plan: true,

@@ -21,6 +21,7 @@ import { kartMetin } from "./kart-metin";
 import type { OpMoney } from "./op-contract";
 import { cariKartMetin } from "./cari-kart-metin";
 import { giderKartMetin } from "./gider-kart-metin";
+import { gorunumKartMetin } from "./gorunum-kart-metin";
 import { gunlukKartMetin } from "./gunluk-kart-metin";
 import { stokKartMetin } from "./stok-kart-metin";
 import { odemeKartMetin } from "./odeme-kart-metin";
@@ -230,6 +231,8 @@ export function stepKeys(name: OpName, args: unknown): string[] {
     case "hatirlaticim_tamamla":
     case "hatirlaticim_ertele":
       return [typeof a.id === "number" ? `hatirlaticim:${a.id}` : `yeni-hatirlaticim:${plainName(a.title)}:${String(a.dueDate)}`];
+    case "site_satislarini_yenile":
+      return arr(a.aylar).map((ay) => `site-satis:${String(ay)}`);
     default:
       return [];
   }
@@ -303,7 +306,7 @@ export function planRunMessage(run: Exclude<PlanRun, { status: "done" }>, applie
 }
 
 /** Kartla geri alınmayan işlemlerin ekrandaki yolu (önizlemenin `undoable: false` kartında yazdığı; preview.ts) */
-const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr, c: typeof cariKartMetin.tr, u: typeof urunKartMetin.tr, g: typeof giderKartMetin.tr, st: typeof stokKartMetin.tr, gn: typeof gunlukKartMetin.tr) => string>> = {
+const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof odemeKartMetin.tr, c: typeof cariKartMetin.tr, u: typeof urunKartMetin.tr, g: typeof giderKartMetin.tr, st: typeof stokKartMetin.tr, gn: typeof gunlukKartMetin.tr, go: typeof gorunumKartMetin.tr) => string>> = {
   parasut_urun_bagla: (m) => m.bagla.geriElle,
   tedarikci_odemesi_ekle: (m) => m.tedarikci.geri,
   kasadan_cikan_ekle: (m) => m.kasa.geri,
@@ -340,10 +343,11 @@ const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof o
   kontrol_maddesi_geri_ekle: (_m, _o, _c, _u, _g, _st, gn) => gn.madde.geriElle,
   karaoke_uzat: (_m, _o, _c, _u, _g, _st, gn) => gn.karaoke.geriElleUzat,
   karaoke_bitir: (_m, _o, _c, _u, _g, _st, gn) => gn.karaoke.geriElleBitir,
+  site_satislarini_yenile: (_m, _o, _c, _u, _g, _st, _gn, go) => go.site.geri,
 };
 
 /** İşlemin elle geri alma yolu istenen dilde; bilinmiyorsa boş */
-export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil), cariKartMetin(dil), urunKartMetin(dil), giderKartMetin(dil), stokKartMetin(dil), gunlukKartMetin(dil)) ?? "") : "");
+export const elleGeriYolu = (tool: string, dil: Dil): string => (isOpName(tool) ? (ELLE_GERI[tool]?.(onizlemeMetin(dil), odemeKartMetin(dil), cariKartMetin(dil), urunKartMetin(dil), giderKartMetin(dil), stokKartMetin(dil), gunlukKartMetin(dil), gorunumKartMetin(dil)) ?? "") : "");
 
 /**
  * Planın Geri al'ının sonucu: geri alınanlar, kartla geri alınmayan son adım, durduğu yer. `dil`: basanın dili, `kartin`:

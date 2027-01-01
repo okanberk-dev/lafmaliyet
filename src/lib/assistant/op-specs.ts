@@ -568,6 +568,10 @@ export const OP_INPUTS = {
     .object({ kayit: zKayit.optional(), ad: zName("Yatırım adı").optional(), tutar: zArti.optional(), tarih: zAyYaDaGun.optional(), aciklama: zAciklama.optional(), sube: zGiderSubesi.optional(), not: zNote })
     .strict(),
   kasa_epostasini_yeniden_gonder: z.object({ gun: zDay, sube: zSube, not: zNote }).strict(),
+  sube_gorunumu: z
+    .object({ sube: z.string().trim().min(2).max(40).optional().describe("Gösterilecek şubenin adı; bütün şubeler için 'Tümü'. Kullanıcı hangisi olduğunu söylemediyse verme: sorulur"), not: zNote })
+    .strict(),
+  site_satislarini_yenile: z.object({ aylar: z.array(zMonth).min(1, "En az bir ay gerekli").max(3, "Bir kartta en çok 3 ay yenilenir").describe("Yeniden okunacak aylar, YYYY-AA"), not: zNote }).strict(),
 } as const;
 
 export type OpName = keyof typeof OP_INPUTS;
@@ -842,7 +846,22 @@ export const OP_SPECS: readonly OpSpec[] = [
   { name: "hatirlaticim_kaydet", label: "Kişisel hatırlatıcı kartı", title: "Kişisel hatırlatıcı kur ya da düzenle", description: "Kullanıcının kendi hatırlatıcısını kurar ya da değiştirir." },
   { name: "hatirlaticim_tamamla", label: "Kişisel hatırlatıcı kartı", title: "Kişisel hatırlatıcıyı tamamla", description: "Tekrarlıysa sıradaki güne geçer, değilse kapanır." },
   { name: "hatirlaticim_ertele", label: "Kişisel hatırlatıcı kartı", title: "Kişisel hatırlatıcıyı ertele", description: "Bir saat ya da ertesi güne erteler." },
+  {
+    name: "sube_gorunumu",
+    label: "Şube görünümü kartı",
+    title: "Panelde gösterilen şubeyi değiştir",
+    description: "Panelin şube seçicisini değiştirir; veri yazmaz. Yalnız kullanıcı görünümü istediğinde ('Marina'yı göster', 'bütün şubelere geç'). Bir şubenin rakamını öğrenmek için kullanma: okuma araçları şubeyi kendisi alır.",
+  },
+  {
+    name: "site_satislarini_yenile",
+    label: "Site satışları kartı",
+    title: "Site satışlarını siteden yeniden oku",
+    description: "Gelir-gider'deki 'Siteden yenile': laffogato.net'in online satışlarını seçilen aylar için yeniden okur (en çok 3 ay). Bu ay ve önceki iki ay her gün kendiliğinden okunur.",
+  },
 ];
+
+/** Yalnız kendi kartıyla ve ekrandan yapılan iş: çok adımlı plana girmez, sesle yapılmaz (görüşme de plan da tek görünüme bağlıdır) */
+export const TEK_BASINA: ReadonlySet<OpName> = new Set<OpName>(["sube_gorunumu"]);
 
 export const OP_NAMES = OP_SPECS.map((s) => s.name);
 export const isOpName = (v: string): v is OpName => (OP_NAMES as readonly string[]).includes(v);
@@ -1204,11 +1223,14 @@ const planGirdisi = <A extends string>(adlar: readonly [A, ...A[]]) =>
     })
     .strict();
 
+/** Plan adımı olabilen araçlar */
+const planda = (adlar: readonly OpAracAdi[]) => adlar.filter((a) => !(TEK_BASINA as ReadonlySet<string>).has(a)) as [OpAracAdi, ...OpAracAdi[]];
+
 /** Modelin gördüğü plan: adımın adı araç listesindeki ad (gruptaki kartlar grubun adıyla) */
-export const PLAN_INPUT = planGirdisi(ARAC_ADLARI as [OpAracAdi, ...OpAracAdi[]]);
+export const PLAN_INPUT = planGirdisi(planda(ARAC_ADLARI));
 
 /** Sunucunun ayrıştırdığı plan: kartın kendi adı da geçer. Saklanan adım hep kartın adını taşır, onayda bu şemayla yeniden okunur */
-export const PLAN_KAYDI = planGirdisi([...new Set<OpAracAdi>([...OP_NAMES, ...ARAC_ADLARI])] as [OpAracAdi, ...OpAracAdi[]]);
+export const PLAN_KAYDI = planGirdisi(planda([...new Set<OpAracAdi>([...OP_NAMES, ...ARAC_ADLARI])]));
 
 export type PlanInput = z.output<typeof PLAN_KAYDI>;
 
@@ -1217,5 +1239,5 @@ export const PLAN_SPEC = {
   label: "Çok adımlı plan kartı",
   title: "Birden çok işlemi tek kartta sırayla yap",
   description:
-    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; onaylanınca adımlar sırayla uygulanır, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
+    "Kullanıcı AYNI istekte birden çok işi açıkça istediğinde (ör. 'Latte'yi 90 yap, Ice Latte'yi tükendi yap, kira için hatırlatıcı ekle') hepsini TEK onay kartında sırayla hazırlar; en çok 8 adım ve 50 kayıt. Her adım bu listedeki işlem araçlarından biridir (islem) ve girdisi o aracın kendi şemasıyla JSON metnidir (girdi). Kart her adımı kendi eskisi → yenisi ve para etkisiyle gösterir; onaylanınca adımlar sırayla uygulanır, bir adım yapılamazsa yapılmış adımlar ters sırayla geri alınır; tek Geri al hepsini ters sırayla geri alır. Tek iş için bunu değil o işin aracını kullan. Aynı kaydı iki adımda değiştirme (aynı şubenin aynı haftasının vardiyası tek adımdır: vardiya_hafta_yaz). Geri alması yalnız ekrandan olan iş (kasadan_cikan_ekle, harcama_ekle, zayi_ikram_ekle, mal_girisi_ekle, tedarikci_odemesi_ekle, tedarikci_borcu_ekle, faturasiz_alim_odendi, faturasiz_alim_islemi › bekle, personel_ise_giris, kasa_satiri_islemi › gidere_yaz, kasa_epostasini_yeniden_gonder, giderler_islemi ile YENİ kayıt, site_satislarini_yenile) yalnız SON adım olabilir ve planda en çok bir tane. Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) kart açılmaz: soruyu kullanıcıya sor, yanıtla bütün planı yeniden çağır.",
 } as const;

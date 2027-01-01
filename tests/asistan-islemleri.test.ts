@@ -585,9 +585,9 @@ test("rehber: dönem mührü yalnız dar anahtarla bulunur; durdurma ve kasa sor
 test("katalog belgesi: her kart belgede; her satırın durumu var ya da yapılmayacak, bekleyen kart kalmadı", () => {
   const doc = read("docs/ASISTAN-ISLEMLER.md");
   for (const n of OP_NAMES) assert.ok(doc.includes(n), n);
-  const satirlar = [...doc.matchAll(/^\| `([a-z_]+)` \(([^)|]*)\) \|/gm)];
+  const satirlar = [...doc.matchAll(/^\| `([a-z_]+)` \((\*\*var\*\*|henüz yok|yapılmayacak: )/gm)];
   assert.ok(satirlar.length > OP_NAMES.length, String(satirlar.length));
-  for (const [, ad, durum] of satirlar) assert.match(durum, OP_NAMES.includes(ad as never) ? /^\*\*var\*\*/ : /^yapılmayacak: /, ad);
+  for (const [, ad, durum] of satirlar) assert.equal(durum, OP_NAMES.includes(ad as never) ? "**var**" : "yapılmayacak: ", ad);
   assert.match(doc, /assistant_ops/);
 });
 

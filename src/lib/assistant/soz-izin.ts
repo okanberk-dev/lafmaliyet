@@ -8,6 +8,7 @@
 import { ALL_BRANCHES, type BranchScope } from "@/lib/branches";
 
 import { kucuk } from "./ad-gecer";
+import type { GorunumHali } from "./gorunum";
 import type { OpName } from "./op-specs";
 
 /** Kartın listeyi belirleyen hâli; önizleme verir */
@@ -18,6 +19,8 @@ export interface IzinKosulu {
   alanlar?: readonly string[];
   /** Hammaddenin birimi: sözdeki miktar yalnız bununla söylenebilir */
   birim?: string;
+  /** Şube görünümünde şubenin adının sözdeki hâli: "Marina'ya geç" görünümdür, "Marina'yı geç" atlamaktır (gorunum.ts) */
+  hal?: GorunumHali | null;
   kayitSubesi?: BranchScope | null;
 }
 
@@ -125,6 +128,19 @@ const ALANLAR: Readonly<Record<string, string>> = { name: "(?:adi|adini|ismi|ism
 // dil-sabit: söz tanıma
 const BIRIMLER: Readonly<Record<string, string>> = { ml: "ml", gr: "(?:gr|gram)", adet: "adet", dilim: "dilim" };
 
+/** Panelin şube görünümü: eylem adın hâline göredir. Rakam, liste ya da kayıt adı ("marina'nın cirosunu göster") listede yoktur */
+// dil-sabit: söz tanıma
+const GORUNUM: Readonly<Record<GorunumHali, readonly string[]>> = {
+  belirtme: [fiil("goster", "sec")],
+  // dil-sabit: söz tanıma
+  yonelme: [fiil("gec", "don"), `(?:paneli|ekrani|gorunumu) @ ${fiil("gecir", "al", "cevir")}`],
+  yalin: [
+    // dil-sabit: söz tanıma
+    `@ (?:subesini )?${fiil("goster", "sec")}`, `@ subesine ${fiil("gec", "don")}`, `@ gorunumune ${fiil("gec", "don")}`, `@ gorunumunu ${fiil("goster", "sec")}`,
+    "show (?:me )?(?:the )?@(?: branch| view)?", "(?:switch|go) to (?:the )?@(?: branch| view)?", "(?:switch|change|set) the (?:view|panel) to (?:the )?@(?: branch)?",
+  ],
+};
+
 const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
   // dil-sabit: söz tanıma
   urun_tukendi_yap: () => ({ eylem: KAPAT, ad: ["@ urunu(?:nu)?"] }),
@@ -156,6 +172,8 @@ const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
     // dil-sabit: söz tanıma
     return { eylem: [`(?:olarak )?${fiil("yap", "yaz", "degistir", "guncelle")}`, "olsun", "(?:set|change)"], ad: [...(sart as string[]), "to", "the", "of"], sart: sart as string[] };
   },
+  // dil-sabit: söz tanıma
+  sube_gorunumu: ({ hal }) => (hal ? { eylem: GORUNUM[hal], ad: ["bana", "panelde", "ekranda", "geri", "tekrar", "yeniden"] } : null),
   nakit_tahmin_kalemi: ({ yon }) =>
     yon === undefined
       ? null
