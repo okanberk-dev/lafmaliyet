@@ -1,0 +1,459 @@
+import { disMetinOkur } from "@/lib/assistant/dis-metin";
+import type { OpName } from "@/lib/assistant/op-specs";
+import { OP_KESIN_BEKLE_MS, type OpCard, type OpCardState } from "@/lib/assistant/ops";
+import type { Question } from "@/lib/assistant/question";
+import type { Dil } from "@/lib/dil";
+
+import { ISTEMCI_ARAC_ADLARI } from "./istemci-araclari";
+import { onaySozu, type OnaySozu } from "./onay-sozu";
+import { DOGRUDAN_ARACLAR, dogrudanAracMi, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI } from "./op-araclari";
+import { soyleMetin } from "./soyle-metin";
+import { kartSozu, retSozu, sesleGeriAlinir, sesleKesinlesir, sesleOnaylanir, soruSozu } from "./soylenen";
+import { GEC_DOKUM_MS, sozDefteri, type Soz } from "./soz-defteri";
+
+/*
+ * Sesli görüşmede iş yapmanın olay sırası (docs/ASISTAN-SES.md › Sesle iş yapma). Tarayıcıda çalışır ama saat, panelin ucu ve
+ * kartın düğmeleri dışarıdan verilir; testler sahte ses bağlantısıyla koşar.
+ *
+ * - Ajan (dil modeli) yalnız kart İSTER. Kişinin sözü buradaki defterden, yani döküm olayından gider; araç, son basışın dökümü
+ *   gelmeden sunucuya istek atmaz.
+ * - Onayı ajan vermez, aracın çağrılması da vermez: yalnız kart göründükten SONRA başlayan bir basışta söylenen tam onay sözü
+ *   ya da ekrandaki dokunuş verir. Her söz bir kez kullanılır, yalnız son açılan karta bağlanır.
+ * - Son onayı tutar yazan işte yalnız ekrandan alınır.
+ * - Ajana dönen cümle kartın durumundan kurulur (soylenen.ts); ajanın "yaptım" demesi hiçbir şeyi değiştirmez.
+ * - Görüşme tek şubeye bağlıdır: ekranın şubesi değişince açık kart ve ilk onay düşer.
+ */
+
+/** Kart göründükten sonra ilk onay sayılacak basışın en erken başlayacağı süre */
+const ILK_ONAY_OKUMA_MS = 800;
+/** Ajan bundan uzun konuşuyorsa soruyu çoktan okumuştur: basış engellenmez */
+const KONUSMA_KILIDI_MS = 12_000;
+/** Aracın ajana yanıt vermek için beklediği en uzun süre; iş sürerse sonucu ekranda çıkar (araç tanımındaki süreden kısa) */
+const ARAC_EN_COK_MS = 25_000;
+const KOPRU_EN_COK_MS = 110_000;
+/** Bu kadar süre hiçbir hareket yoksa görüşme kapanır: açık bağlantının dakikası ücretlidir */
+export const SESSIZLIK_MS = 60_000;
+/** Onaydan sonra kartın yeni hâlinin çizilmesi için beklenen en uzun süre */
+const CIZIM_EN_COK_MS = 1_000;
+
+export interface KartIstegi {
+  arac: OpName;
+  girdi: unknown;
+  /** Son basışın dökümü: tek istek budur */
+  soz: string;
+  /** Önceki sözler, yalnız bağlam */
+  onceki: string[];
+  /** Görüşmede dış metin (fatura, belge, site) okunmadı */
+  temiz: boolean;
+}
+
+export type IslemYaniti = { tur: "kart"; kart: OpCard } | { tur: "soru"; soru: Question } | { tur: "ret"; metin: string };
+
+export interface KopruYaniti {
+  kart: OpCard | null;
+  soru: Question | null;
+  /** Yazılı asistanın serbest metni: ekrana yazılır, sesle okunmaz */
+  metin: string;
+  hata: string | null;
+  /** Yazılı asistan bu yanıtta dış metin okumadı */
+  temiz: boolean;
+}
+
+/** Ekrandaki kartın düğmeleri (kart-onay.ts › KartOnay) */
+export interface Kumanda {
+  state: OpCardState;
+  busy: boolean;
+  /** Kart ikinci kez soruyor */
+  ikinci: boolean;
+  kesinHazir: boolean;
+  canUndo: boolean;
+  onayla: () => Promise<void>;
+  kesinYap: () => Promise<void>;
+  geri: () => void;
+  vazgec: () => Promise<void>;
+  geriAl: () => Promise<void>;
+}
+
+export interface IsOrtami {
+  dil: Dil;
+  simdi: () => number;
+  bekle: (ms: number) => Promise<void>;
+  /** Ekranın şubesi görüşmenin başladığı şube mi */
+  subeAyni: () => boolean;
+  /** Görüşmenin şubesi, söylenecek hâliyle */
+  subeAdi: () => string;
+  kartIste: (g: KartIstegi) => Promise<IslemYaniti>;
+  kopru: (g: Omit<KartIstegi, "arac" | "girdi">) => Promise<KopruYaniti>;
+  kartGoster: (kart: OpCard) => void;
+  /** `hemen` kartı bir kez, onay beklemeden uygular; sunucu yine kendi karar verir. Uygulamadıysa null */
+  uygula: (kart: OpCard) => Promise<OpCardState | null>;
+  kumanda: (id: string) => Kumanda | null;
+  soruGoster: (q: Question) => void;
+  metinGoster: (metin: string) => void;
+  /** Konuşmanın bitişinden sonuca geçen süre (kişisel veri yok) */
+  olcum: (x: { ms: number; hata: boolean }) => void;
+}
+
+interface Yanit {
+  durum: string;
+  soyle: string;
+}
+
+export interface IsOturumu {
+  /** Ajanın çağıracağı araçlar; dönen metin JSON `{durum, soyle}` */
+  araclar: Readonly<Record<string, (girdi: unknown) => Promise<string>>>;
+  bas: () => void;
+  birak: () => void;
+  dokum: (metin: string) => void;
+  yaz: (metin: string) => void;
+  /** Ajanın söylediği yalnız hareket sayılır */
+  ajanSoyledi: (metin: string) => void;
+  konusuyor: (evet: boolean) => void;
+  /** Ajanın sunucu aracı yanıt aldı */
+  aracOkudu: (ad: string) => void;
+  /** Konuşmaya dış metin girdi (belge) */
+  kirlet: () => void;
+  /** Ekrandaki kartın durumu değişti (söz ya da dokunuş) */
+  kartGuncellendi: (id: string) => void;
+  subeDegisti: () => void;
+  /** Görüşme bitti: kartlar ekranda kalır, sözle onay ve kendiliğinden uygulama biter */
+  kapat: () => void;
+  /** Kart açık: görüşme sunucuda da etkin tutulur */
+  kartAcik: () => boolean;
+  sessizMi: () => boolean;
+}
+
+/** Sözün sonucu: istek olabilir mi, onay olarak işlendi mi, söylenecek sabit cümle var mı */
+type Karar = { tur: "yok" } | { tur: "soz"; islendi: boolean; soyle?: string };
+
+interface KartIzi {
+  gosterildi: number;
+  /** İkinci soru ekrana çıktı */
+  ikinciAni: number | null;
+  /** Kartı açan söz */
+  soz: number;
+}
+
+const DURUM_ADI: Readonly<Record<OpCardState["status"], string>> = {
+  pending: "onay_bekliyor",
+  running: "suruyor",
+  done: "yapildi",
+  failed: "olmadi",
+  cancelled: "vazgecildi",
+  expired: "suresi_doldu",
+  undoing: "suruyor",
+  undone: "geri_alindi",
+  unknown: "belirsiz",
+};
+
+/** Yalnız ekranla ilgili ya da yanıtı kendi kodumuzdan gelen araçlar konuşmayı kirletmez */
+const EKRAN_ARACLARI: ReadonlySet<string> = new Set([...ISTEMCI_ARAC_ADLARI, ...DOGRUDAN_ARACLAR, PANEL_ASISTANI_ARACI, KART_DURUMU_ARACI]);
+
+export function isOturumu(o: IsOrtami): IsOturumu {
+  const m = soyleMetin(o.dil);
+  const defter = sozDefteri();
+  const kararlar = new Map<number, Promise<Karar>>();
+  const yanitlar = new Map<string, Promise<Yanit>>();
+  const izler = new Map<string, KartIzi>();
+  /** Ajan konuşurken başlayan basışlar */
+  const konusurken = new Set<number>();
+  /** Sözle onaylanabilecek tek kart: son açılan */
+  let acik: string | null = null;
+  let kirli = false;
+  let kapali = false;
+  let konusmaBasi: number | null = null;
+  let hareket = o.simdi();
+  let suren = 0;
+  let kuyruk: Promise<unknown> = Promise.resolve();
+
+  const kipirda = () => void (hareket = o.simdi());
+  const halOf = (id: string): OpCardState | null => o.kumanda(id)?.state ?? null;
+  const acikKumanda = (): Kumanda | null => {
+    const k = acik ? o.kumanda(acik) : null;
+    return k?.state.status === "pending" ? k : null;
+  };
+
+  const kartYaniti = (state: OpCardState, soyle?: string): Yanit => {
+    const k = o.kumanda(state.card.id);
+    const ikinci = state.status === "pending" && k?.ikinci === true;
+    const diger = [...izler.keys()].some((id) => id !== state.card.id && halOf(id)?.status === "pending");
+    return {
+      durum: ikinci ? "ikinci_onay_bekliyor" : DURUM_ADI[state.status],
+      soyle: soyle ?? kartSozu(state, { dil: o.dil, ikinci, geriAlinir: k?.canUndo ?? false }) + (diger && state.status !== "pending" ? m.digerKart : ""),
+    };
+  };
+  const subeYaniti = (): Yanit => ({ durum: "sube", soyle: m.subeDegisti(o.subeAdi()) });
+  const KAPANDI: Yanit = { durum: "kapandi", soyle: m.agHatasi };
+
+  /** Eylemden sonra kartın yeni hâli çizilene dek bekler */
+  async function cizilsin(id: string, oldu: (k: Kumanda) => boolean) {
+    const son = o.simdi() + CIZIM_EN_COK_MS;
+    while (o.simdi() < son) {
+      const k = o.kumanda(id);
+      if (!k || (!k.busy && oldu(k))) return;
+      await o.bekle(50);
+    }
+  }
+
+  async function onayIsle(soz: Soz, anlam: OnaySozu): Promise<Karar> {
+    const k = acikKumanda();
+    const id = acik;
+    if (anlam === "geriAl") {
+      if (k) return { tur: "soz", islendi: true, soyle: m.bekliyor };
+      // Son açılan kart; sözden önce bitmiş olmalı
+      const son = [...izler.keys()].at(-1);
+      const g = son ? o.kumanda(son) : null;
+      if (!son || !g || izler.get(son)!.gosterildi > soz.basladi) return { tur: "soz", islendi: true, soyle: m.kartYok };
+      if (g.state.status !== "done" || !g.canUndo || !sesleGeriAlinir(g.state.card)) return { tur: "soz", islendi: true, soyle: m.geriEkrandan };
+      if (!o.subeAyni()) return { tur: "soz", islendi: true, soyle: m.subeDegisti(o.subeAdi()) };
+      if (!defter.kullan(soz.no)) return { tur: "soz", islendi: true };
+      await g.geriAl();
+      await cizilsin(son, (x) => x.state.status !== "done" && x.state.status !== "undoing");
+      return { tur: "soz", islendi: true };
+    }
+    // Açık kart yoksa bu bir onay değil, ajanın kendi sorusuna yanıttır: istek olarak gidebilir (sunucu yine sorar)
+    if (!k || !id) return { tur: "soz", islendi: false };
+    if (!o.subeAyni()) return { tur: "soz", islendi: true, soyle: m.subeDegisti(o.subeAdi()) };
+    if (k.busy) return { tur: "soz", islendi: true, soyle: m.bekliyor };
+    if (anlam === "hayir") {
+      defter.kullan(soz.no);
+      await k.vazgec();
+      await cizilsin(id, (x) => x.state.status !== "pending");
+      return { tur: "soz", islendi: true };
+    }
+    const iz = izler.get(id)!;
+    const { card } = k.state;
+    if (!k.ikinci) {
+      if (!sesleOnaylanir(card)) return { tur: "soz", islendi: true, soyle: m.ekrandan };
+      if (soz.basladi < iz.gosterildi + ILK_ONAY_OKUMA_MS) return { tur: "soz", islendi: true, soyle: m.erken };
+      if (!defter.kullan(soz.no)) return { tur: "soz", islendi: true, soyle: m.bekliyor };
+      await k.onayla();
+      await cizilsin(id, (x) => x.ikinci || x.state.status !== "pending");
+      if (halOf(id)?.status === "done") olc(soz, false);
+      return { tur: "soz", islendi: true };
+    }
+    if (!sesleKesinlesir(card)) return { tur: "soz", islendi: true, soyle: m.ekrandan };
+    if (iz.ikinciAni === null || soz.basladi < iz.ikinciAni + OP_KESIN_BEKLE_MS || konusurken.has(soz.no) || !k.kesinHazir) return { tur: "soz", islendi: true, soyle: m.erken };
+    if (!defter.kullan(soz.no)) return { tur: "soz", islendi: true, soyle: m.bekliyor };
+    await k.kesinYap();
+    await cizilsin(id, (x) => x.state.status !== "pending" && x.state.status !== "running");
+    olc(soz, halOf(id)?.status !== "done");
+    return { tur: "soz", islendi: true };
+  }
+
+  async function kararVer(no: number): Promise<Karar> {
+    while (!defter.hazir(no, o.simdi())) {
+      const s = defter.soz(no);
+      if (kapali || !s || (s.bitti !== null && !s.metin && o.simdi() - s.bitti >= GEC_DOKUM_MS)) return { tur: "yok" };
+      await o.bekle(100);
+    }
+    if (kapali) return { tur: "yok" };
+    const soz = defter.soz(no)!;
+    const anlam = onaySozu(soz.metin);
+    return anlam ? onayIsle(soz, anlam) : { tur: "soz", islendi: false };
+  }
+
+  /** Sözün kararı bir kez verilir; dökümü gelmediği için düşen karar, döküm gelince yeniden */
+  const karar = (no: number): Promise<Karar> => {
+    const verilen = kararlar.get(no);
+    if (verilen) return verilen;
+    const k = kararVer(no).then((x) => {
+      if (x.tur === "yok") kararlar.delete(no);
+      return x;
+    });
+    kararlar.set(no, k);
+    return k;
+  };
+
+  const olc = (soz: Soz, hata: boolean) => o.olcum({ ms: Math.max(0, o.simdi() - (soz.bitti ?? soz.basladi)), hata });
+
+  /** Süreyi aşan işi beklemeyi bırakır; iş kendisi sürer */
+  const enCok = (is: Promise<Yanit>, ms: number, asti: () => void): Promise<Yanit> =>
+    Promise.race([
+      is,
+      o.bekle(ms).then(() => {
+        asti();
+        return { durum: "suruyor", soyle: m.suruyor(m.istek) };
+      }),
+    ]);
+
+  async function kartAc(kart: OpCard, soz: Soz, gecti: () => boolean): Promise<Yanit> {
+    // Yeni kart eskinin ilk onayını düşürür; aynı işin önceki sözle açılmış kartı kapanır (yerine bu geldi)
+    const eski = acikKumanda();
+    if (eski && acik) {
+      if (eski.state.card.tool === kart.tool && izler.get(acik)!.soz !== soz.no) await eski.vazgec();
+      else if (eski.ikinci) eski.geri();
+    }
+    o.kartGoster(kart);
+    izler.set(kart.id, { gosterildi: o.simdi(), ikinciAni: null, soz: soz.no });
+    acik = kart.id;
+    const kendiliginden = kart.sinif === "hemen" && !kapali && !gecti() && o.subeAyni() && defter.son()?.no === soz.no && defter.kullan(soz.no);
+    const son = kendiliginden ? await o.uygula(kart) : null;
+    return kartYaniti(son ?? halOf(kart.id) ?? { card: kart, status: "pending" });
+  }
+
+  /** İş isteyen iki aracın ortak yolu: söz → kuyruk → istek → kart */
+  async function iste(anahtar: string, calis: (soz: Soz, temiz: boolean) => Promise<Yanit>): Promise<Yanit> {
+    if (kapali) return KAPANDI;
+    if (!o.subeAyni()) return subeYaniti();
+    const no = defter.son()?.no;
+    if (no === undefined) return { durum: "soz_yok", soyle: m.duyamadim };
+    const k = await karar(no);
+    if (kapali) return KAPANDI;
+    if (k.tur === "yok") return { durum: "soz_yok", soyle: m.duyamadim };
+    // Onay olarak işlenen söz yeni bir istek değildir: ajana kartın durumu döner
+    if (k.islendi) return durumYaniti(k);
+    const tekil = `${no}|${anahtar}`;
+    const onceki = yanitlar.get(tekil);
+    if (onceki) return onceki;
+    const sira = kuyruk.then(async () => {
+      if (kapali) return KAPANDI;
+      if (!o.subeAyni()) return subeYaniti();
+      return calis(defter.soz(no)!, !kirli);
+    });
+    kuyruk = sira.catch(() => null);
+    yanitlar.set(tekil, sira);
+    return sira;
+  }
+
+  const agHatasi = (soz: Soz): Yanit => {
+    olc(soz, true);
+    return { durum: "hata", soyle: m.agHatasi };
+  };
+
+  const kartIste = (arac: OpName, girdi: unknown, gecti: () => boolean) =>
+    iste(`${arac}|${JSON.stringify(girdi)}`, async (soz, temiz) => {
+      let y: IslemYaniti;
+      try {
+        y = await o.kartIste({ arac, girdi, soz: soz.metin, onceki: defter.onceki(soz.no), temiz });
+      } catch {
+        return agHatasi(soz);
+      }
+      if (!o.subeAyni()) return subeYaniti();
+      let yanit: Yanit;
+      if (y.tur === "kart") yanit = await kartAc(y.kart, soz, gecti);
+      else if (y.tur === "soru") {
+        o.soruGoster(y.soru);
+        yanit = { durum: "soru", soyle: soruSozu(y.soru, arac, o.dil) };
+      } else {
+        o.metinGoster(y.metin);
+        yanit = { durum: "ret", soyle: retSozu(y.metin, arac, o.dil) };
+      }
+      olc(soz, yanit.durum === "olmadi" || yanit.durum === "belirsiz");
+      return yanit;
+    });
+
+  const kopru = (gecti: () => boolean) =>
+    iste(PANEL_ASISTANI_ARACI, async (soz, temiz) => {
+      let y: KopruYaniti;
+      try {
+        y = await o.kopru({ soz: soz.metin, onceki: defter.onceki(soz.no), temiz });
+      } catch {
+        return agHatasi(soz);
+      }
+      if (!y.temiz) kirli = true;
+      if (!o.subeAyni()) return subeYaniti();
+      if (y.metin) o.metinGoster(y.metin);
+      let yanit: Yanit;
+      if (y.hata !== null) {
+        o.metinGoster(y.hata);
+        yanit = { durum: "hata", soyle: m.kopruOlmadi };
+      } else if (y.kart) yanit = await kartAc(y.kart, soz, gecti);
+      else if (y.soru) {
+        o.soruGoster(y.soru);
+        // Sorunun hangi işe ait olduğu belli değil: seçenekler yalnız ekranda
+        yanit = { durum: "soru", soyle: m.secenekEkranda };
+      } else yanit = { durum: "yanit_ekranda", soyle: m.yanitEkranda };
+      olc(soz, y.hata !== null || yanit.durum === "olmadi" || yanit.durum === "belirsiz");
+      return yanit;
+    });
+
+  /** Son kartın durumu; `k`: son sözün kararı */
+  function durumYaniti(k: Karar): Yanit {
+    const id = acik ?? [...izler.keys()].at(-1);
+    const state = id ? halOf(id) : null;
+    const soyle = k.tur === "soz" ? k.soyle : undefined;
+    if (!state) return { durum: "kart_yok", soyle: soyle ?? m.kartYok };
+    if (soyle) return kartYaniti(state, soyle);
+    if (state.status === "pending" && !(k.tur === "soz" && k.islendi)) return kartYaniti(state, k.tur === "yok" ? m.duyamadim : m.bekliyor);
+    return kartYaniti(state);
+  }
+
+  async function kartDurumu(): Promise<Yanit> {
+    if (kapali) return KAPANDI;
+    const son = defter.son();
+    const k: Karar = son ? await karar(son.no) : { tur: "soz", islendi: false };
+    return !o.subeAyni() && !acik ? subeYaniti() : durumYaniti(k);
+  }
+
+  const arac = (enCokMs: number, calis: (girdi: unknown, gecti: () => boolean) => Promise<Yanit>) => async (girdi: unknown) => {
+    let gecti = false;
+    suren++;
+    try {
+      return JSON.stringify(await enCok(calis(girdi, () => gecti), enCokMs, () => void (gecti = true)));
+    } finally {
+      suren--;
+      kipirda();
+    }
+  };
+
+  const araclar: Record<string, (girdi: unknown) => Promise<string>> = {
+    ...Object.fromEntries(DOGRUDAN_ARACLAR.map((ad) => [ad, arac(ARAC_EN_COK_MS, (girdi, gecti) => kartIste(ad, girdi, gecti))])),
+    [PANEL_ASISTANI_ARACI]: arac(KOPRU_EN_COK_MS, (_, gecti) => kopru(gecti)),
+    [KART_DURUMU_ARACI]: arac(ARAC_EN_COK_MS, kartDurumu),
+  };
+
+  return {
+    araclar,
+    bas() {
+      kipirda();
+      const no = defter.bas(o.simdi());
+      if (konusmaBasi !== null && o.simdi() - konusmaBasi < KONUSMA_KILIDI_MS) konusurken.add(no);
+    },
+    birak() {
+      kipirda();
+      const no = defter.birak(o.simdi());
+      if (no !== null) void karar(no);
+    },
+    dokum(metin) {
+      kipirda();
+      const s = defter.dokum(metin, o.simdi());
+      if (s && s.bitti !== null) void karar(s.no);
+    },
+    yaz(metin) {
+      kipirda();
+      void karar(defter.yaz(metin, o.simdi()));
+    },
+    ajanSoyledi: kipirda,
+    konusuyor(evet) {
+      kipirda();
+      konusmaBasi = evet ? (konusmaBasi ?? o.simdi()) : null;
+    },
+    aracOkudu(ad) {
+      kipirda();
+      if (!EKRAN_ARACLARI.has(ad) && !dogrudanAracMi(ad) && disMetinOkur(ad)) kirli = true;
+    },
+    kirlet: () => void (kirli = true),
+    kartGuncellendi(id) {
+      kipirda();
+      const iz = izler.get(id);
+      const k = o.kumanda(id);
+      if (!iz || !k) return;
+      if (!k.ikinci) iz.ikinciAni = null;
+      else iz.ikinciAni ??= o.simdi();
+    },
+    subeDegisti() {
+      if (o.subeAyni()) return;
+      for (const id of izler.keys()) {
+        const k = o.kumanda(id);
+        if (k?.state.status === "pending") void k.vazgec();
+      }
+      acik = null;
+    },
+    kapat() {
+      kapali = true;
+    },
+    kartAcik: () => !kapali && acikKumanda() !== null,
+    sessizMi: () => suren === 0 && konusmaBasi === null && defter.son()?.bitti !== null && o.simdi() - hareket >= SESSIZLIK_MS,
+  };
+}
