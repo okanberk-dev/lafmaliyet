@@ -151,15 +151,23 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
 - **Söyleyince yapar:** Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, sabit giderden hatırlatıcı, reçete önerisi, fatura ve
   faturasız alım vadesi, hammaddenin bilgisi ve tahmini işareti, nakit tahminini plana katıp çıkarma, ay notu. Kart "Yapıldı" der ve
   **Geri al** 1 saat durur.
-- **Bir kez sorar (Onayla):** faturayı kontrol edildi sayma, kasadan alımı faturadan ayrı tutma, zam uyarısını kapatma, Paraşüt satırını
-  "hammadde değil" sayma, fatura fotoğrafını okutma. Yukarıdaki işler de şu hâllerde bir kez sorulur ve kart nedenini yazar: işin adı
-  son iletinizde açıkça geçmiyorsa (ya da aynı adla birden çok kayıt varsa), bu sohbette fatura, kasa ya da fiş gibi dışarıdan gelen
-  metin okunduysa, işi siz değil asistan önerdiyse, kart geri alınamıyorsa ya da ürünü siz kapatmadıysanız.
-- **İki kez sorar (Onayla, sonra Kesin yap):** para, fiyat, borç, kasa, stok, personel, vardiya, ayar, toplu iş ve geri alınamayan her şey.
+- **Bir kez sorar (Onayla):** hatırlatıcıyı düzenleme ve kapatma, hammaddeyi pasif yapma, fiyat önerisini reddetme, zayi ve ikram, faturasız
+  alımın faturasını bekleme, kasa raporunun e-postasını yeniden gönderme, yeni ürün ve hammadde açma, faturayı kontrol edildi sayma, kasadan
+  alımı faturadan ayrı tutma, zam uyarısını kapatma, Paraşüt satırını "hammadde değil" sayma, fatura fotoğrafını okutma.
+- **Küçük işi de bir kez sorduğu hâller** (kart nedenini yazar):
+  - adı son iletinizde açıkça geçmiyorsa, birden çok kayda uyuyorsa ya da yanında başka bir ürün, hammadde, boy ya da "hepsi" geçiyorsa;
+  - kartın günü, tutarı ya da metni iletinizde yoksa (asistanın varsaydığı gün sorulmadan yazılmaz);
+  - iletiniz soru, olumsuz, koşullu ya da başka bir zamana aitse ("latteyi kapatma", "yarın kapat");
+  - bir şube söylediniz ama iş bütün şubelerde geçerliyse, ya da kaydın şubesi panelde seçili olan ya da söylediğiniz şube değilse;
+  - bu sohbette fatura, kasa ya da fiş gibi dışarıdan gelen metin okunduysa (yeni sohbette söylerseniz beklemeden yapılır);
+  - işi asistan önerdiyse ya da onun önerdiği cümleye bastıysanız;
+  - kart geri alınamıyorsa, ürünü siz kapatmadıysanız ya da dolu bir not değişecekse.
+- **İki kez sorar (Onayla, sonra Kesin yap):** para, fiyat, borç, kasa, stok miktarı, personel, vardiya, ayar ve toplu iş.
   İkinci soru işin adını ve tutarını söyler; Kesin yap başka yerdedir ve ilk iki saniye kapalıdır. İki dakika içinde basılmazsa baştan
   sorulur. Birden çok adımlı planda adımlardan biri iki kez soruluyorsa plan da iki kez sorulur.
 - Kendiliğinden yapılan iş yalnız siz o an yazınca yapılır: eski sohbeti açmak, sayfayı yenilemek ya da İçgörüler'deki öneriyi açmak
   hiçbir işi başlatmaz. Sohbette "evet, onaylıyorum" yazmak düğmenin yerine geçmez.
+- **Geri al** başkasının sonradan yaptığını ezmez: kayıt arada değiştiyse yazmaz, nedenini söyler.
 - Bağlantı kesilip sonuç gelmezse kart "Sonucu belirsiz" der ve işi yinelemez; **Sonucu denetle** ne olduğunu okur.
 
 Asistanın yapabildiği işler:
@@ -172,7 +180,7 @@ Asistanın yapabildiği işler:
 | Var olan hatırlatıcıyı düzenlemek (başlık, tür, tutar, gün, tekrar, açıklama), bu dönemini bir hafta ya da bir ay ertelemek, kapatmak | "Aidat hatırlatıcısı 2.400 ₺ oldu", "Kirayı bir hafta ertele" |
 | Sabit gider için ödeme hatırlatıcısı açmak (tutarı ve tekrarı giderden) | "İnternet gideri için ayın 12'sine hatırlatıcı aç" |
 | Sabit gider açmak, bu aydan ya da ileri bir aydan itibaren değiştirmek, bitirmek; tek seferlik yatırım yazmak ya da düzeltmek | "İnternet Ocak'tan itibaren 1.450 ₺", "Depo kirası bu ay son" |
-| Gelir-gider'in elle yazılan satırına bir ayın tutarını, bir kanalın aylık hakedişini, şubenin ay notunu yazmak (kapanmış aya tutar ve not yazılmaz) | "Aralık'ın su gideri 640 ₺", "Multinet'in ekim hakedişi 5 Kasım'da 4.300 ₺ geldi" |
+| Gelir-gider'in elle yazılan satırına bir ayın tutarını, bir kanalın aylık hakedişini, şubenin ay notunu yazmak (not doluysa yenisi sonuna eklenir; kapanmış aya tutar ve not yazılmaz) | "Aralık'ın su gideri 640 ₺", "Multinet'in ekim hakedişi 5 Kasım'da 4.300 ₺ geldi" |
 | Nakit planının bakiyesini yazmak; bir tahmini plana katmak ya da çıkarmak | "Bugün banka ve kasa toplamı 18.500 ₺" |
 | Gönderilemeyen kasa raporu e-postasını yeniden göndermek | "16 Aralık kasa raporunun e-postasını yeniden gönder" |
 | Faturayı ödendi (ya da ödemesi talep edildi) işaretlemek | "Sütaş'ın 12 Kasım faturası havaleyle ödendi" |
@@ -204,10 +212,10 @@ Asistanın yapabildiği işler:
 - **Geri al:** fiyat, Tükendi, ödendi işareti, hatırlatıcı, fatura vadesi ve kategorisi, kontrol edildi işareti, Paraşüt bağlantısı
   değişikliği, vardiya, ücret değişikliği, son çalıştığı ay, reçete önerisi, sayım miktarı, ay bazlı ayar, sabit gider, yatırım,
   ay kaydı ve nakit planı değişikliğinde sonuç kartında **Geri al** düğmesi 1 saat durur (bir kez). Yeni kasa satırı, gider, zayi, ödeme
-  kaydı, işe giriş, yeni sabit gider ve yatırım, boş yere ilk kez yazılan tutar ve not silinerek geri alınır: asistan silmez, kart ekranı
+  kaydı, işe giriş, yeni sabit gider ve yatırım, boş yere ilk kez yazılan tutar silinerek geri alınır: asistan silmez, kart ekranı
   gösterir. Gönderilen e-posta geri alınmaz. Yazılı vadesi olmayan faturanın vadesi de ekrandan geri alınır. Ertelenen dönemin ayrı hatırlatıcısı Geri al'da
   silinmez, kapatılır.
-- **İşlem geçmişi:** onaylanan iş sizin adınıza yazılır ve Ayarlar › İşlem geçmişi'nde "… (asistan aracılığıyla)" diye
+- **İşlem geçmişi:** yapılan iş sizin adınıza yazılır ve Ayarlar › İşlem geçmişi'nde "… (asistan aracılığıyla, iki onayla)" diye, kaç kez sorulduğuyla
   görünür.
 - **Şube:** kasa, zayi ve vardiya tek şubeye yazılır; açık ekranda "Tümü" seçiliyken asistan şubeyi size sorar. Gider
   ve hatırlatıcıda "işletme geneli" de seçilebilir.
@@ -227,7 +235,7 @@ Asistanın yapabildiği işler:
   değişmez. Bir adımın sonucu belirsiz kalırsa (ör. bağlantı koptu) kart hangi adımların uygulandığını söyler ve
   yeniden onaylanamaz. Sonuç kartında her adımın durumu (yapıldı, geri alındı, yapılamadı) ayrı yazar. **Geri al**
   geri alınabilen adımları sondan başa geri alır; elle silinmesi gereken (yeni kasa satırı, gider gibi) adımları ayrıca
-  söyler. İşlem geçmişinde her adım "… (asistan aracılığıyla · plan #… · adım 2/3)" diye görünür.
+  söyler. İşlem geçmişinde her adım "… (asistan aracılığıyla, iki onayla) · plan #… · adım 2/3" diye görünür.
 - **Yapmadıkları:** silme, toplu işlem (toplu fiyat, toplu bağlama, çok dönemi birden ödendi), faturayı ödenmedi yapma,
   fatura ekleme ve tutarını düzenleme, hatırlatıcı silme ya da kapalı hatırlatıcıyı yeniden açma, reçeteyi doğrudan kaydetme, kasa raporu, ay bazlı tek ayarın dışındaki ayarlar, kullanıcılar, yedek, parola ve iki adımlı doğrulama. Bunlarda
   ekranın bağlantısını ve adımları verir; şifre isteyen işlerde parolayı sohbette istemez (aşağıda Yapmadığı işler).

@@ -7,8 +7,12 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.214.0 (1 Ocak 2027)
 
 - Asistan söylediğiniz küçük işi artık beklemeden yapar: Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, fatura vadesi, hammadde bilgisi, ay notu gibi geri alınabilen işlerde kart "Yapıldı" der ve Geri al düğmesi bir saat durur.
+- Hatırlatıcıyı düzenleme ve kapatma, zayi ve ikram, yeni ürün ve hammadde açma, fiyat önerisini reddetme gibi para yazmayan işlerde asistan bir kez sorar.
 - Fiyat, ödeme, borç, kasa, stok, personel, vardiya ve toplu işlerde asistan iki kez sorar: önce Onayla, sonra işin adını ve tutarını söyleyen ikinci soruda Kesin yap. İkisine de basmadan hiçbir şey değişmez; tutarı yeniden yazmanız istenen kartlarda yazma ikinci soruya geçti.
-- Söylediğiniz ad birden çok kayda uyuyorsa, adı son iletinizde geçmiyorsa ya da sohbette fatura ve fiş gibi dışarıdan gelen bir metin okunduysa küçük işi de önce sorar ve nedenini kartta yazar.
+- Söylediğiniz ad birden çok kayda uyuyorsa, gün ya da tutar iletinizde geçmiyorsa, cümleniz bir soru ya da "yarın kapat" gibi başka bir zamana aitse, söylediğiniz şubeden fazlası etkilenecekse ya da sohbette fatura ve fiş gibi dışarıdan gelen bir metin okunduysa küçük işi de önce sorar ve nedenini kartta yazar.
+- Asistanın Geri al düğmesi arada başkasının değiştirdiği kaydı ezmez; ürünü yönetici "Kapalı tut" dediyse ya da hatırlatıcı düzenlendiyse geri almaz, nedenini söyler.
+- Ay notu doluysa asistan yenisini sonuna ekler; eskisinin yerine yazmasını ayrıca istersiniz.
+- İşlem geçmişi, asistanla yapılan her işte kaç kez sorulduğunu da yazar: sorulmadan, bir onayla ya da iki onayla.
 - Onay sırasında bağlantı kesilirse kart işi kendiliğinden yinelemez; "Sonucu denetle" düğmesi işin yapılıp yapılmadığını söyler.
 
 ## 0.212.0 (1 Ocak 2027)
