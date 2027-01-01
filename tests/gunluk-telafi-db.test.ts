@@ -309,6 +309,8 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
   test("sabah işinin kendisi aynı gün iki kez çalışınca (gerçek adımlar) ikinci e-posta ve bildirim gitmez", async () => {
     await db.execute(sql`DELETE FROM push_subscriptions`);
     await db.execute(sql`DELETE FROM user_reminders`);
+    // Sayılacak malzeme varken ayın ilk on gününde e-postaya geçen ayın yarım sayımı da girer: buradan sonrası günden bağımsız
+    await db.delete(s.ingredients);
     const { todayTR } = await import("../src/lib/reminders");
     await kisi("nil", todayTR());
     await db.insert(s.notificationRecipients).values({ email: "muhasebe@example.test", name: "Muhasebe" });
