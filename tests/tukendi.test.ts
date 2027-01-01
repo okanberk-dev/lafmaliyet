@@ -319,8 +319,9 @@ test("eylem dosyası: yalnız setSoldOut (requireUser) ve holdSoldOut (requireAd
   assert.match(hold, /await requireAdmin\((?:"\w+")?\)/);
   assert.match(src, /SITE_MENU_ID/);
   assert.match(src, /refresh\(\)/);
-  // Dönüşte yalnız değişti mi, metin ve ad
-  assert.match(src, /return \{ changed: r\.changed, message: r\.message, name: r\.name \};/);
+  // Dönüşte yalnız değişti mi, metin, ad ve Geri al'ın bulduğu kalem artık başka hâlde mi
+  const donus = "return { changed: r.changed, message: r.message, name: r.name, ...(r.degismis ? { degismis: true as const } : {}) };";
+  assert.deepEqual(src.match(/^ {4}return \{.*$/gm), [`    ${donus}`, `    ${donus}`]);
 });
 
 test("çekirdek: fiyat ve active yazılmaz; kayıt damga koşuluna bağlı; açma canlı listeye bakar; tavan kilit altında", () => {

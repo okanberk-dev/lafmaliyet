@@ -19,7 +19,7 @@ import { activeProductsUsing } from "@/server/data/ingredient-usage";
 import { getDb } from "@/server/db";
 import { switchDayOf } from "@/server/pos/tills";
 
-import { hammaddeBul, latestDay, NO_CHANGE, plainText, yazi, zYm } from "./onizleme-ortak";
+import { ayHali, ayKapandi, hammaddeBul, kapaliAy, latestDay, NO_CHANGE, plainText, yazi, zYm } from "./onizleme-ortak";
 import { physicalBranch, pickByName } from "./resolve";
 import { alimSatiri, bulgular, bulguOku, esikOku, tutarlilikSatiri, zBulgu, zEsik, type Bulgu } from "./stok-okuma";
 import type { OpPreview, PreviewCtx } from "./types";
@@ -84,7 +84,7 @@ const stockThreshold: OpPreview<"kritik_stok_esigi", z.output<typeof esikArgs>, 
 // ---------------------------------------------------------------- Alım yok (0)
 
 const alimArgs = z.object({ month: zYm, ingredientId: z.number().int().positive() });
-const alimBefore = z.object({ artti: z.boolean() });
+const alimBefore = ayHali.extend({ artti: z.boolean() });
 
 const noPurchase: OpPreview<"alim_yok_isaretle", z.output<typeof alimArgs>, z.output<typeof alimBefore>> = {
   args: alimArgs,
@@ -102,6 +102,7 @@ const noPurchase: OpPreview<"alim_yok_isaretle", z.output<typeof alimArgs>, z.ou
     if (satir?.stock === "held" || satir?.stock === "rejected") throw new KartReddi(alim.bekleyen(ad, ay));
     if (satir?.stock !== "needsPurchase") throw new KartReddi(alim.sayilmamis(ad, ay));
     const artti = (satir.stockDrop ?? 0) < 0;
+    const kapali = (await kapaliAy(input.ay, dil)) !== null;
     return {
       card: {
         title: alim.baslik(ad, ay),
@@ -116,16 +117,17 @@ const noPurchase: OpPreview<"alim_yok_isaretle", z.output<typeof alimArgs>, z.ou
         effects: ["stok"],
         undo: alim.geri,
         undoable: true,
-        warnings: [...(artti ? [alim.artti] : []), alim.uyari],
+        warnings: [...(kapali ? [m.ay.kapali(ay)] : []), ...(artti ? [alim.artti] : []), alim.uyari],
       },
       args: { month: input.ay, ingredientId: ing.id },
-      before: { artti },
+      before: { artti, kapali },
       branch: ALL_BRANCHES,
+      kapaliAy: kapali,
     };
   },
   async stale(args, before, dil = "tr") {
     const now = (await alimSatiri(args.month, args.ingredientId)) ? null : await tutarlilikSatiri(args.month, args.ingredientId);
-    return now?.stock === "needsPurchase" && (now.stockDrop ?? 0) < 0 === before.artti ? null : stokKartMetin(dil).alim.degisti;
+    return now?.stock === "needsPurchase" && (now.stockDrop ?? 0) < 0 === before.artti ? ayKapandi(args.month, before, dil) : stokKartMetin(dil).alim.degisti;
   },
 };
 

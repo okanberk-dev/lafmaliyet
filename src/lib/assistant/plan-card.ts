@@ -331,7 +331,6 @@ const ELLE_GERI: Partial<Record<OpName, (m: typeof onizlemeMetin.tr, o: typeof o
   nakit_bakiye: (_m, _o, _c, _u, g) => g.nakit.bakiyeElle,
   hakedis_ay_kaydi: (_m, _o, _c, _u, g) => g.hakedis.geriElle,
   gelir_gider_hucresi: (_m, _o, _c, _u, g) => g.hucre.geriElle,
-  ay_notu: (_m, _o, _c, _u, g) => g.ayNotu.geriElle,
   sabit_gider_kaydet: (_m, _o, _c, _u, g) => g.gider.geriElle,
   yatirim_kaydi: (_m, _o, _c, _u, g) => g.yatirim.geriElle,
   kasa_epostasini_yeniden_gonder: (_m, _o, _c, _u, g) => g.eposta.geri,

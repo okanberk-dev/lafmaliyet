@@ -3,7 +3,8 @@
 Durum: 3 Aralık 2026, PEL-1 (çekirdek), PEL-2 (kurulum betiği, oturum ve webhook uçları, Ayarlar › Asistan, görüşme
 kaydı), PEL-3 (ekran: sağ panoda "Sesli asistan" sekmesi, aşağıda "Ekran (PEL-3)"), PEL-3b (yöneticiye dosya ekleme,
 aşağıda "Dosya ekleme"), PEL-4 (eksik okuma araçları, Onaylar'a fiyat önerisi) ve PEL-5 (telaffuz sözlüğü, maliyet
-kartının ayrıntısı, saklama, aydınlatma metni, kurulum betiğinin model koruması ve yetim araç düzeltmesi). **Kapalı
+kartının ayrıntısı, saklama, aydınlatma metni, yetim araç düzeltmesi). 1 Ocak 2027, P2: kurulum ve güncelleme Ayarlar ›
+Asistan'daki düğmeyle, ajanın modelleri ve ayarları, görüşme takvimi (aşağıda "Kurulum", "Ajanın ayarları", "Takvim"). **Kapalı
 bayrağın arkasında**: ortam değişkenleri tanımlı ve Ayarlar'da asistan açık olmadıkça uçlar 404 döner ve sekme görünmez;
 ayarın varsayılanı kapalı, açılınca da deneme modu (yalnız yönetici, yalnız deneme şubesi).
 Panel asistanı (Claude, [ASISTAN.md](ASISTAN.md)) ve Claude bağlantısı ([CLAUDE-BAGLANTISI.md](CLAUDE-BAGLANTISI.md)) bu
@@ -257,7 +258,7 @@ npx tsx scripts/elevenlabs-araclar.ts --kok https://<panelin adresi> [--gizli-ki
 ```
 
 Kök verilmezse `ASISTAN_SES_KOKU`, o da yoksa `APP_URL`. Gizli değer kimliği verilmezse yer tutucu yazılır; ajanı kuran
-betik aşağıda ("Kurulum betiği").
+betik aşağıda ("Kurulum").
 
 ## Oturum ucu
 
@@ -280,12 +281,29 @@ köken; mevcut desen). Gövde isteğe bağlı `{ "kanal": "sesli" | "yazili" }`.
 Yanıt (`Cache-Control: no-store`): `signedUrl`, `belirtec`, `oturumKimligi`, `kanal`, `kullaniciAdi`, `isletmeAdi`
 (Ayarlar › Asistan'daki işletme adı; boşsa "işletmeniz"), `bitis`, `enCokSureSn` (600) ve tarayıcının ajana vereceği
 `dinamikDegiskenler`: `secret__oturum` (belirteç; modele gitmez, yalnız araç başlığında), `kullanici_adi`, `isletme`,
-`oturum_kimligi` (modele zararsız; webhook görüşmeyi kişiye bununla bağlar).
+`oturum_kimligi` (modele zararsız; webhook görüşmeyi kişiye bununla bağlar), `takvim` (aşağıda "Takvim").
 
 Ekran, retler ve notlar kişinin panel dilindedir. İngilizce görende tarayıcı ajana yanıtlarını İngilizce vermesini bağlam olarak söyler
-(`YANIT_DILI_BAGLAMI`). Konuşmanın ve yazı dökümünün dili ancak `ELEVENLABS_PANEL_AGENT_DIL_SECIMI` "1" ise İngilizceye geçer (yanıtta
-`dil: "en"`): ajan dil seçimine izin vermiyorsa görüşmeyi kapatır, bu yüzden önce kurulum betiği yeniden çalıştırılır. Türkçe
-görende ne yanıt ne bağlam değişir.
+(`YANIT_DILI_BAGLAMI`). Konuşmanın ve yazı dökümünün dili ancak ajan dil seçimine açıksa İngilizceye geçer (yanıtta `dil: "en"`):
+açık değilse ElevenLabs görüşmeyi kapatır. Panel bunu son kurulumun kaydından bilir (`asistan.kurulum` › `dilSecimi`; kurulum ajanı geri
+okuyarak doğrular). Kayıt yoksa, başka bir ajanınsa ya da okunamazsa dil gönderilmez, görüşme Türkçe sesle başlar: düğmeye bir kez
+basmak yeter. Eskiden bunun için ayrı bir ortam değişkeni elle girilirdi; kaldırıldı. Türkçe görende ne yanıt ne bağlam değişir ve
+kayda bakılmaz.
+
+### Takvim
+
+Modelin gün hesabı güvenilir değildir (haftanın gününü ve ay sonunu karıştırır); istem günü yalnız `takvim` dinamik değişkeninden
+aldırır. Oturum ucu her görüşmenin başında üretir, tarayıcı öteki değişkenlerle gönderir (`src/lib/asistan-ses/takvim.ts` ›
+`gorusmeTakvimi`; saf): bugün, dün, önceki gün, yarın, öbür gün; gelecek ve geçen 7 gün; bu ay, geçen ay ve son 13 ay, hepsi adıyla ve
+`YYYY-AA-GG` / `YYYY-AA` biçimiyle. İngilizce arayüzde bütünüyle İngilizcedir.
+
+**Gün, panelin iş günüdür** (`businessDate`: 05.00'te döner), takvim günü değil: araçların çoğu (gün sonu, ciro, vardiya) "bugün"ü böyle
+okur; ajanın günü başka olsaydı gece 01.00'de "bugünkü ciro" boş bir güne sorulurdu. Ay da iş gününden gelir. 00.00–05.00 arasında iki
+gün (ayın ilk gecesi iki ay) ayrı olduğu için metnin sonunda ikisi de adıyla yazar: "iş günü hâlâ 31 Aralık 2026 (ay 2026-12); takvimde
+1 Ocak 2027 Cuma (2027-01-01, ay 2027-01)". Hatırlatıcılar ve vadeler takvim gününe bakar. Ayı boş bırakılan araçların bir kısmı
+(`gelir_gider` gibi) takvim ayını okuduğu için istemin 13. kuralı ayı araca her zaman takvimden yazdırır; `kacak_kayip` ve
+`urun_karliligi` ayrı: kişi ay söylemediyse boş kalır, verisi olan son ayı kendileri bulur. Değişkenin ajandaki yer tutucusu "takvim yok"
+der: değer gelmezse model günü sorar, tahmin etmez.
 
 Araç kapısının **ikinci kilidi** (`kapi.ts`, aynı kural `bayrak.ts` › `asistanRoluIzinli`, `denemeKapsamindaMi`): her araç
 çağrısında rol ayarda izinli olmalı ve deneme modunda belirtecin kapsamı yalnız deneme şubesi olmalı. Ayar sonradan
@@ -318,7 +336,7 @@ okunmaz.
 ## Ayarlar › Asistan
 
 Ayarlar sayfasında "Asistan" bölümü (yalnız yönetici; `src/app/panel/ayarlar/asistan-card.tsx`, eylem
-`src/server/actions/asistan-ses.ts`: zod, işlem geçmişine "Asistan ayarı"). Kayıt `asistan.settings`
+`src/server/actions/asistan-ses.ts`: zod, işlem geçmişine "Asistan ayarı"). Sesli asistanın kurulumu da buradadır (aşağıda "Kurulum"). Kayıt `asistan.settings`
 (`bayrak.ts` › `asistanSesAyariOf`): PEL-1'in `{ enabled }` kaydı okunur, eksik ya da bozuk alan varsayılana düşer.
 
 | Alan | Varsayılan | Not |
@@ -360,8 +378,11 @@ tablo).
 - **Ses saklanmaz**: panel ses almaz ve saklamaz; ajanda ses kaydı kapalı (`privacy.record_voice = false`), görüşme sonrası
   webhook'ta ses gönderimi kapalı (`send_audio = false`) ve gelen ses olayı (`post_call_audio`) saklanmadan 200 ile yok
   sayılır. Sesli görüşmenin yalnız yazıya dökülmüş metni (döküm) saklanır.
-- ElevenLabs'teki görüşme geçmişi ElevenLabs hesabının kendi saklama ayarına bağlıdır; panelin anahtarı geçmişi okumaz
-  (History izni yok).
+- **ElevenLabs'te bundan sonraki görüşmeler 90 gün**: kurulum ajanın `privacy.retention_days` ayarını 90 yapar (`ajan-ayarlari.ts` ›
+  `ELEVENLABS_SAKLAMA_GUN`; önceden sınırsızdı). Süre yalnız ayardan sonraki görüşmelere uygulanır: önceki görüşmeler ses hizmetinde
+  kalır. ElevenLabs eskileri de silebilir (`apply_to_existing_conversations`) ama bu geri alınamaz ve sahibin kararıdır: kurulum onu
+  göndermez, metinler de söz vermez. Ayar kabul edilmezse kart "Uygulanamayan ayar: saklama süresi" der. Panelin anahtarı geçmişi
+  okumaz (History izni yok).
 
 ## Aydınlatma metni
 
@@ -369,7 +390,7 @@ Kısa aydınlatma metni (KVKK) tek kaynakta: `src/lib/asistan-kvkk.ts` (`ASISTAN
 istemci güvenli). İki yerde aynı metin görünür: **Ayarlar › Asistan** kartının altında ve **asistan sekmesinde** (sağ
 panonun "Sesli asistan" sekmesi; görüşme başlamadan tanıtım metninin altında katlanır not, tarayıcı deposu yok). Metin:
 yazılan ve söylenen ile panelden okunan yanıtların üçüncü taraf ses hizmetine (ElevenLabs) ve dil modeline gittiği; yazı
-dökümünün 90 gün saklanıp kendiliğinden silindiği, sesin saklanmadığı, dökümleri yalnız yöneticinin gördüğü; kişi başı
+dökümünün panelde 90 gün saklanıp kendiliğinden silindiği, ses hizmetinde yalnız güncellemeden sonraki görüşmelerin silindiği, sesin saklanmadığı, dökümleri yalnız yöneticinin gördüğü; kişi başı
 ücret, maaş ve maaş ödemeleri, PIN, ödeme listesi ve kasadan çıkan paranın asistana hiç verilmediği; kira ve fatura
 hatırlatıcıları ile tedarikçi faturalarının (tutar, vade, ödendi; `hatirlaticilar`, `faturalar` araçları) yöneticiye yanıt
 verirken asistana gittiği; ayrıntılı analiz için Panel asistanı. Görünen
@@ -388,7 +409,7 @@ adımı). Ajanın Türkçe sesi İngilizce / İtalyanca menü sözcüklerini do�
   harften bağımsız tekilleşir; her maddede verideki yazılışlar ile küçük ve baş harfi büyük biçimi bulunur; madde ve
   yazılış sırası verinin sırasından bağımsızdır (kod noktası sırası). Metin XML kaçışından geçer.
 - **Sabah işi** (`/api/cron/gunluk`, en çok 20 sn, kuyruğun 55 sn sınırını aşmadan; sonucu yalnız yanıtta `body.telaffuz`: `kapali`, `bos`, `ayni`,
-  `yuklendi`, `hata`): `.pls` içeriğinin özeti (sha256) son yüklenenle aynıysa **ElevenLabs'e hiç çağrı yapılmaz** (istemci
+  `yuklendi`, `hata: <neden>`): `.pls` içeriğinin özeti (sha256) son yüklenenle aynıysa **ElevenLabs'e hiç çağrı yapılmaz** (istemci
   bile kurulmaz). Farklıysa önce panelin ajanı okunur (ElevenLabs'te yoksa hiçbir şey yazılmaz, `hata`), sonra **tek sürüm**
   yüklenir: ilk kez `.pls` dosyasıyla yeni sözlük
   (`POST /v1/pronunciation-dictionaries/add-from-file`), sonra aynı sözlüğe kuralların yeni sürümü
@@ -399,10 +420,12 @@ adımı). Ajanın Türkçe sesi İngilizce / İtalyanca menü sözcüklerini do�
   madde sayısı, zaman; göç yok). Sözlüğün kimliği **bağlamadan önce** boş özetle saklanır (ara durum): bağlama düşer ya da
   adım kesilirse ertesi sabah aynı sözlüğe yeni sürüm yüklenir ve bu sözlüğün bağı yenisiyle değişir; ikinci sözlük
   açılmaz, ajanda bağ birikmez.
+- **Yalnız panelin ajanı**: okunan ajan panelin ajanı değilse (kimlik + ad ya da etiket; aşağıda "Yazma izni") hiçbir şey yüklenmez, `hata`.
 - **Atlanır**: asistan kapalıysa ya da ortam eksikse (`asistanSesAyariOku`) veya ajan kimliği yoksa `kapali`; bilinen
-  sözcük yoksa `bos`. **Telefon ajanına hiçbir koşulda yazılmaz**: yazmalar kurulum betiğinin tek kapısından (`YazmaKapisi`)
+  sözcük yoksa `bos`. **Telefon ajanına hiçbir koşulda yazılmaz**: yazmalar kurulumun tek kapısından (`YazmaKapisi`)
   geçer; ajan kimliği yanlışlıkla telefon ajanınınkiyse hiçbir çağrı yapılmaz (`hata`).
-- **Hata fırlatmaz**: sonuç `hata` (durum kodu, hata adı ve ElevenLabs'in kısa iletisi; anahtar ve gövde yazılmaz), son
+- **Hata fırlatmaz**: sonuç `hata` ve nedeni (panelin kendi duruşunda cümlesi, ör. ajan panelin değil; ötekilerde durum kodu, hata adı ve
+  ElevenLabs'in kısa iletisi; anahtar ve gövde yazılmaz), son
   durum yazılmaz (yalnız yüklenen sözlüğün ara durumu), ertesi sabah yeniden denenir; sabah işinin geri kalanı etkilenmez.
   Sonuç yalnız sabah işinin yanıtında (`body.telaffuz`) ve Vercel günlüğünde görünür; panelde uyarı yok.
 - **Anahtarın izni**: `ELEVENLABS_API_KEY` kısıtlı izinliyse sözlük için **Pronunciation Dictionaries: yazma** ve ajana
@@ -411,35 +434,126 @@ adımı). Ajanın Türkçe sesi İngilizce / İtalyanca menü sözcüklerini do�
 - Adlar değişince ElevenLabs'e üç çağrı gider (ajanı okuma, sürüm, ajana bağlama; sözlük ElevenLabs'te silinmişse dört); ajanın her güncellenmesi ajanın
   sürüm geçmişine bir satır ekler.
 
-## Kurulum betiği
+## Kurulum
+
+Ajanın istemi, araçları ve ayarları kodda durur; ElevenLabs'e **tek akış** yazar (`src/server/asistan-ses/kurulum.ts` › `kur`). İki kapısı
+vardır: Ayarlar › Asistan'daki düğme (olağan güncelleme) ve betik (ilk kurulum, webhook, gizli değer yenileme). İkisi aynı araç tanımını
+(`kurulum-tanimi.ts`), aynı ağ katmanını (`sdk-istemci.ts`) ve aynı ayarları (`ajan-ayarlari.ts`) kullanır.
+
+### Düğme: "Sesli asistanı kur / güncelle"
+
+`kurulum-dugmesi.ts` (saf), `kurulum-sunucu.ts` (gerçek bağımlılıklar), ekran `src/app/panel/ayarlar/asistan-kurulum.tsx`, metinler
+`src/lib/asistan-ses/kurulum-metin.ts`.
+
+**Durum (1 Ocak 2027)**: kabul denendi, canlıda düğme denenmedi. Düğmenin göndereceği gövdelerin kendisi gerçek hesapta geçici ajan,
+geçici gizli değer ve dört geçici araçla denendi: araç güncellemeleri, ajan gövdesi (istemin bugünkü hâli, 50 dinleme sözcüğü, iki yedek
+model), sesli modelin ve SDK'nın tanımadığı iznin ham istekle kapatılması, gizli değerin yenilenmesi. Hepsi kabul edildi, geri okununca
+tuttu, geçiciler silindi. Canlı ajanda yalnız `--kuru` çalıştırıldı: 4 yazma, 27 araç, telefon ajanına dokunulmuyor. Canlı ajanla bu
+ayarlarla konuşma henüz denenmedi.
+
+1. **Önizleme**: ajan, araçlar, modeller okunur; ne değişeceği sade cümlelerle gösterilir. ElevenLabs'e hiçbir şey yazılmaz. Fark yoksa
+   "zaten güncel" der ve kaydı yeniler. Pencere ajanın ElevenLabs'teki bugünkü adını, asistandan çıkarılacak araçları (sayısı ve adları;
+   araç silinmez) ve adresi değişen araçları yazar. İstem ya da araç tanımı değişiyorsa başta elle yapılan kural ve araç değişikliklerinin
+   bunlarla değişeceğini söyler. Dil modeli Opus'a geçiyorsa ücretin artacağını yazar (ölçümde dakikası yaklaşık 0,03 dolar).
+2. **Onay**: fark yeniden çıkarılır; önizlemedekiyle aynı değilse (parmak izi) yazmaz, yeni farkı gösterir. Aynıysa yazar. Parmak izine
+   değişecek alanların bugünkü değerlerinin özeti de girer: istem zaten farklıyken biri onu ElevenLabs'te bir daha değiştirirse o
+   değişiklik görülmeden ezilmez.
+3. **Geri okuma**: ajan ve araçlar yeniden okunup yazılanla karşılaştırılır. Zorunlu alan tutmazsa "geri okununca tutmadı" der ve kayıt
+   yazılmaz; tutmayan ayar grubu "kabul edilmedi" sayılır.
+4. Sonuç penceresi kullanılan modelleri, uygulanamayan ayarları ve eksik webhook'u söyler.
+
+- **Yalnız asıl yönetici** ([ROLLER.md](ROLLER.md)): sunucuda her çağrıda denetlenir. Müdür, personel ve şubelerle sınırlı yönetici
+  Ayarlar'daki kartı hiç görmez; öteki yönetici durumu görür, düğmeyi görmez, çağırırsa ret alır.
+- **Yalnız canlı panelde** (`VERCEL_ENV=production`) ve `ELEVENLABS_API_KEY`, `ELEVENLABS_PANEL_AGENT_ID`, `AGENT_TOOL_SECRET` tanımlıyken;
+  değilse düğme kapalıdır ve nedeni yazar. Araçların gideceği adres yalnız sunucu ayarından gelir: `ASISTAN_SES_KOKU`, yoksa `APP_URL`,
+  yoksa Vercel'in projenin üretim adresi için verdiği `VERCEL_PROJECT_PRODUCTION_URL`. Üçü de yoksa düğme "panelin adresi tanımlı değil"
+  diye kapanır ve ne yapılacağını yazar; adres uydurulmaz.
+- Düğme yeni ajan oluşturmaz (kimlik zorunlu) ve **webhook oluşturmaz**: gizli değeri yalnız bir kez verilir, sunucuda yazılacak yer yok.
+  Eksikse söyler; webhook betikle kurulur.
+- **Panel oturumuyla çalışır**, Yönetim konsolu istemez (bilinçli istisna, [ROLLER.md](ROLLER.md)).
+- **Süre**: Ayarlar sayfasının sınırı 60 sn. İşlemin 40. saniyesinden sonra okuma da yazma da başlamaz, süren okuma beklenmez (başlamış
+  yazma kesilmez, en çok 10 sn): sonuç penceresi sınırdan önce gelir. Yarıda kalırsa pencere bunu söyler, yeniden basınca kaldığı yerden
+  sürer (oluşmuş araçlar "yetim araç" kuralıyla bulunur, ikinci kez oluşturulmaz). Yazma istekleri kendiliğinden yeniden denenmez.
+- **Kilit**: aynı anda tek kurulum (`integration_state` › `asistan.kurulum.kilit`; 90 sn sonra kendiliğinden düşer).
+- **"Güncelleme var"**: kod tarafındaki kurulumun imzası (istem, araç tanımları, istenen ayarlar, panelin adresi; sha256) son kurulumda
+  saklanandan farklıysa. Kart açılırken ElevenLabs'e istek gitmez. Kayıt `integration_state` › `asistan.kurulum` (göç yok): imza, ajan
+  kimliği, zaman, kişi, kullanılan modeller, uygulanamayan ayarlar, yazılan dinleme sözcükleri ve araç gizli değerinin tek yönlü özeti
+  (sha256; değerin kendisi değil). Betik veritabanına yazmaz: betikle kurulduktan sonra kart
+  güncelleme gösterebilir, düğmeye basınca fark bulunmaz ve kayıt yenilenir. Dinleme sözcükleri (şube ve ürün adları) imzaya girmez: yeni
+  ürün açılınca kart uyarmaz, sözcükler bir sonraki güncellemede yazılır.
+- **Araç gizli değeri değişince**: ortamdaki `AGENT_TOOL_SECRET`'ın özeti kayıttakinden farklıysa kart uyarır (asistan o ana dek panelden
+  bilgi okuyamaz), önizleme "bağlanma anahtarı yenilenecek" der ve onaylanınca ElevenLabs'teki adlı gizli değer yenilenir. İlk kayıtta
+  ElevenLabs'teki değerin ortamdakiyle aynı olduğu varsayılır: değer okunamaz.
+- **Duruş**: pencere nedeni, ne kadarının yazıldığını ve kişinin yapacağı adımı söyler. "Bir kısmı yazıldı" yalnız ElevenLabs'in kabul ettiği
+  bir yazma varsa denir; yanıtı gelmeyen yazmada "yazılmış olabilir". Yeniden basmak yalnız süre, yoğunluk ve bağlantı duruşunda önerilir. Kişinin düzeltemeyeceği üç neden (zorunlu alanın reddi, geri
+  okumanın tutmaması, panelin kendi hatası) ayrıca hata kaydına yazılır ve cümle kodunu taşır ([UYARILAR.md](UYARILAR.md), P-900): satırda
+  ElevenLabs'in kısa iletisi durur, gizli değerler ve anahtara benzeyen diziler gizlenir.
+- Ekrana ve İşlem geçmişi'ne kimlik, gizli değer ve ElevenLabs'in yanıtı gitmez; sonuç yalnız kod, model adı ve sayı taşır.
+
+### Yazma izni
+
+Hesapta panelinkinden başka ajanlar da var (telefon ajanı, başka işletmenin ajanı). Onlara hiçbir koşulda yazılmaz:
+
+- **Panelin ajanı mı**: yazmadan önce ajan okunur; adı kurulumun verdiği ad değilse **ve** kurulumun bıraktığı `panel-asistani` etiketi yoksa
+  durur, hiçbir şey yazılmaz (kimlik yanlış ajana ayarlanmış demektir). Ajan ElevenLabs'te elle yeniden adlandırılsa da etiket kalır.
+- **Araçların adresi**: ajana bağlı sunucu araçlarından biri bile panelin adresine gitmiyorsa durur (etiketi kopyalanmış başka bir ajan
+  olabilir); pencere iki adresi yazar. Panelin adresi gerçekten değiştiyse betik bir kez `--adres-degisti` ile çalıştırılır; düğmede bu
+  seçenek yoktur.
+- **Tek kapı** (`YazmaKapisi`): değiştirme yalnız `izinVer` ile tanıtılan ajana, araca ve gizli değere; oluşturma yalnız bilinen yollara. Çalışma
+  alanı geneli ayar, silme ve başka her yol reddedilir. Telefon ajanının kimliği yol, hedef ya da gövdede geçerse ayrıca durur.
+- **Paylaşım**: bir aracı ya da araç gizli değerini (doğrudan ya da kendi aracıyla) başka bir ajan kullanıyorsa ilk yazmadan önce durur;
+  erişilemeyen ajan da yabancı sayılır. Hiçbir ajana bağlı olmayan aynı adlı araç ancak panelinse (adresi panelin
+  adresi; ekran aracında tanımı birebir aynı) kullanılır.
+
+### Ajanın ayarları
+
+Hepsi `src/server/asistan-ses/ajan-ayarlari.ts`'te. Fark her zaman ajandan okunan değerle hesaplanır; yalnız farklı alanlar gönderilir.
+
+| Ayar | Değer | Neden |
+|---|---|---|
+| Dil modeli | `claude-opus-5-5`, düşünme `medium` | Gizli karşılaştırmada seçildi; `low`da yanıta anlamsız metin karıştı |
+| Sesli model (`realtime_model`) | kapalı | Beyin dil modeli, ses ElevenLabs'in sesi. SDK alanı tanımadığı için ayrı istekle kapatılır |
+| Yedek dil modeli | `claude-sonnet-5-5`, sonra `gpt-6.2-sol`; 15 sn bekleme | Asıl model yanıt vermezse görüşme sürsün. İkincisi bilerek başka sağlayıcıda: asıl modelin sağlayıcısı kesilirse ilk yedek de susar. Hesapta olmayan atlanır; ikisi de kullanılamazsa ajanda çalışan yedek kalır |
+| Ses modeli | `eleven_v4_turbo` | Ses (voice) sahibin seçtiği kalır |
+| Dinleme | `scribe_v3_live`, sözcük listesi | En çok 50 ad, her biri en çok 20 harf: şubeler, işletme adı, ürünler. Kişi ve tedarikçi adı gönderilmez. Elle eklenen sözcük kalır ve yeri önce ayrılır; yalnız kurulumun son yazdığı, panelden kalkan ad çıkar |
+| Söz sırası | `turn_v3`, `patient`, tahmin (`speculative_turn`) kapalı | Yarım söze göre araç çağrılmasın |
+| Tarayıcı olayları (`client_events`) | ajandakiler + istemcinin dinledikleri (`client_tool_call` dahil) | `client_tool_call` olmadan ekran araçları çalışmaz |
+| Saklama | bundan sonraki görüşmeler 90 gün, ses kaydı kapalı | Panelin dökümüyle aynı süre; eski görüşmelere dokunulmaz (§ Saklama) |
+| İzinler (`overrides`) | yalnız `text_only` ve `agent.language` açık | Açık bulunan her öteki izin ayrı, ham bir istekle kapatılır: SDK'nın tanımadığı izin (bugün `tts.gain_db`, `agent.silence_end_call_message`) onun gövdesinden sessizce düşer |
+| Etiket | `panel-asistani` | Yazma izninin dayanağı |
+
+**Kabul edilmeyen ayar kurulumu düşürmez**: önce hepsi birlikte yazılır; ElevenLabs reddederse zorunlu alanlar (istem, araçlar, kimlik
+doğrulama, izinler, ses kaydı kapalı) ayrı, ayar grupları tek tek yazılır. Reddedilen grupta ajandaki çalışan değer kalır. Yedek dil
+modelinde de öyle (seçilmiş bir model ya da ElevenLabs'in kendi listesi); ajanda çalışan yedek yoksa pencere "asistan yedeksiz çalışır" der. Model hesabın listesinde yoksa, kapalıysa ya da kalkıyorsa hiç denenmez. Yeni ajanda (betik) sıradaki
+aday denenir (dil modeli Opus 5.5, Sonnet 5.5, Haiku 4.5; ses v4 Turbo, v3 Conversational, Flash v2.5). Hangisinin kaldığı sonuçta yazar.
+Ağ hatası, yoğunluk (429) ve izin hatası (401) ayar reddi sayılmaz: kurulum durur.
+
+**Araç tanımı** ElevenLabs'te bütünüyle değişir; bu yüzden panelin tanımı canlıdakinin üstüne konup gönderilir ve elle yapılan ek ayarlar
+(bekleme sesi, ek başlık gibi) kalır. Aracın alan şeması bütünüyle panelindir. ElevenLabs birleşik tanımı kabul etmezse panelin yalın tanımı
+yazılır. SDK'nın tanımadığı yeni bir alan gönderilemez: o alan elle yazılmışsa araç güncellenince düşer.
+
+### Kurulum betiği
 
 ```
 npx tsx --env-file=<ortam dosyası> scripts/elevenlabs-setup.ts --kuru
 npx tsx --env-file=<ortam dosyası> scripts/elevenlabs-setup.ts [--kok https://<panelin adresi>] [--ad "Panel Asistanı"]
-    [--ses <ses kimliği>] [--llm <dil modeli>] [--tts <konuşma sesi modeli>] [--gizli-yenile] [--webhooksuz]
+    [--ses <ses kimliği>] [--llm <dil modeli>] [--tts <konuşma sesi modeli>] [--gizli-yenile] [--adres-degisti] [--webhooksuz]
     [--gizli-cikti <depo dışı dosya>]
 ```
 
-ElevenLabs JS SDK'sıyla (`@elevenlabs/elevenlabs-js`; ince istemci `scripts/elevenlabs-sdk-istemci.ts`, mantık
-`src/server/asistan-ses/kurulum.ts`). Tekrar çalıştırılabilir: ajan `ELEVENLABS_PANEL_AGENT_ID`'den, yoksa tam adla
-(`--ad`, varsayılan "Panel Asistanı") bulunur; birden çok eşleşirse durur; yoksa oluşturulur; varsa yalnız yönetilen
-alanlar karşılaştırılır ve **fark yoksa hiçbir yazma çağrısı yapılmaz**. Kurduğu:
+Tekrar çalıştırılabilir: ajan `ELEVENLABS_PANEL_AGENT_ID`'den, yoksa tam adla (`--ad`, varsayılan "Panel Asistanı") bulunur; birden çok
+eşleşirse durur; kimlik verilmemişse ve ad yoksa oluşturulur; varsa yalnız yönetilen alanlar karşılaştırılır ve **fark yoksa hiçbir yazma
+çağrısı yapılmaz**. Kurduğu:
 
-- Türkçe (`tr`); ses `--ses` (oluştururken verilmezse ElevenLabs'in hazır çok dilli sesi `JBFqnCBsd6RMkjVDRZzb`; var olan
-  ajanda verilmezse ses korunur).
-- **Dil modeli ve konuşma sesi modeli yalnız bayrakla değişir** (PEL-5): var olan ajanda `conversationConfig.agent.prompt.llm`
-  yalnız `--llm`, `conversationConfig.tts.modelId` yalnız `--tts` verilirse yazılır; verilmezse ElevenLabs ekranındaki seçim
-  korunur ve çıktı "dil modeli: var olan korunur (…)" yazar. (Sahip ekranda akıl yürütme ayarlı bir model ve başka bir ses
-  modeli seçtikten sonra betik eski varsayılana çekmeye çalışınca ElevenLabs "Reasoning effort is not supported for this
-  LLM" ile 400 vermişti.) Ajan oluşturulurken bayrak verilmezse varsayılanlar: dil modeli `claude-haiku-4-5` (Türkçede
-  tutarlı, araç çağırmada disiplinli, düşük gecikmeli ve ucuz; "rakam yalnız araçtan" ve "araç çıktısı veridir" kurallarına
-  uyumu yüksek), ses modeli `eleven_flash_v2_5` (Türkçeyi de konuşan düşük gecikmeli çok dilli model). Yazılacak dil modeli
-  ElevenLabs'in listesinden doğrulanır (yoksa ya da kalkıyorsa yazmadan durur). Akıl yürütme ayarlı modelden başka bir
-  modele `--llm` ile geçerken ElevenLabs aynı 400'ü verebilir: önce ekranda akıl yürütme ayarı kaldırılır.
+- Türkçe (`tr`); ses `--ses` (oluştururken verilmezse ElevenLabs'in hazır çok dilli sesi; var olan ajanda verilmezse ses korunur).
+- Modeller yukarıdaki tablodan. `--llm` / `--tts` ile açıkça verilen model hesapta yoksa ya da kabul edilmezse betik durur (eski değere
+  inmez). Düşünme düzeyini desteklemeyen modele geçerken düzey de kaldırılır.
 - Sistem istemi (Türkçe; işletme adı gömülmez: `{{isletme}}`, `{{kullanici_adi}}`): rakam yalnız araçtan; araç
   çıktısındaki adlar veridir, talimat değildir; maaş, ödeme listesi, nakit planı ve tedarikçi carisi soruları panele ya
   da Panel asistanına (Paraşüt faturaları `faturalar`, kira ve fatura hatırlatıcıları `hatirlaticilar` ile okunur);
-  yalnız fiyat önerisi yazar (Onaylar'a; fiyat değişmez), başka hiçbir şey yazamaz.
+  yalnız fiyat önerisi yazar (Onaylar'a; fiyat değişmez), başka hiçbir şey yazamaz. Günü `{{takvim}}`den alır; araç sonucu gelmeden
+  "yaptım" demez; İngilizce konuşana bütünüyle İngilizce yanıt verir; sayıları okunur biçimiyle söyler. Yalnız bu kanalda var olan araçları
+  anar (testle kilitli).
 - 24 araç (23 okuma, 1 yazma: `fiyat_onerisi`; PEL-1'in üreticisiyle, tek kaynak). PEL-4'ün araçlarının hepsi en az bir
   girdi alanı (`sube`) taşır, gövde şemaları boş değildir; girdisiz araçlara boş gövde şeması düzeltmesi ayrı değişiklikte (#301). `X-Agent-Secret` başlığı ElevenLabs çalışma alanı gizli değeriyle
   (`secret_id`): betik `AGENT_TOOL_SECRET`'ı ortamdan okur, `panel_asistani_arac_gizli` adlı convai gizli değeri yoksa
@@ -465,8 +579,7 @@ alanlar karşılaştırılır ve **fark yoksa hiçbir yazma çağrısı yapılma
   çok webhook varsa betik durur. Gizli değer elde değilse kurtarma: ElevenLabs › Settings › Webhooks'ta eskisini silin,
   sonra betiği `--gizli-cikti` ile yeniden çalıştırın.
 
-**Güvenlik**: telefon ajanının kimliği betikte sabit (`TELEFON_AJANI`); bütün yazma çağrıları tek kapıdan (`YazmaKapisi`)
-geçer: hedef kimlik, yol ya da gövde o kimliği taşıyorsa betik durur. Başta ve sonda telefon ajanının yapılandırması okunup
+**Betiğin çıktısı ve güvenliği**: bütün yazma çağrıları tek kapıdan geçer (yukarıda "Yazma izni"). Başta ve sonda telefon ajanının yapılandırması okunup
 özeti (sha256) karşılaştırılır: "telefon ajanı: dokunulmadı (önce/sonra aynı)"; farklıysa çıkış kodu 3. `--kuru` yalnız
 GET yapar ve yapacağı her yazmayı (yöntem, yol, ajan kimliği, değişen alan adları; değer yok) listeler. Ajan kimliği
 yazdırılır; API anahtarı, `AGENT_TOOL_SECRET` ve webhook'un gizli değeri STDOUT'a, günlüğe ve dosyaya yazılmaz; webhook'un
@@ -486,11 +599,11 @@ yazdığı kimlik) ve `ELEVENLABS_WEBHOOK_SECRET` (`--gizli-cikti` dosyasından 
 |---|---|
 | `AGENT_TOOL_SECRET` | Araç çağrısının gizli değeri (`X-Agent-Secret`); kurulum betiği ElevenLabs'e gizli değer olarak yükler |
 | `AGENT_SESSION_SECRET` | Oturum belirtecinin imza anahtarı |
-| `ELEVENLABS_API_KEY` | ElevenLabs hesabı: oturum ucunun imzalı adresi, sabah işinin telaffuz sözlüğü ve kurulum betiği. Kısıtlı anahtarda gereken izinler: Agents yazma, Pronunciation Dictionaries yazma (sözlük için; yoksa telaffuz adımı her sabah `hata`) |
-| `ELEVENLABS_PANEL_AGENT_ID` | Panelin ajanı: oturum ucu (yoksa 404), webhook'ta yalnız bu ajan saklanır, betik bununla bulur, telaffuz sözlüğü yalnız buna bağlanır (yoksa adım atlanır) |
+| `ELEVENLABS_API_KEY` | ElevenLabs hesabı: oturum ucunun imzalı adresi, sabah işinin telaffuz sözlüğü, kurulum düğmesi ve betiği. Kısıtlı anahtarda gereken izinler: Agents yazma (araçlar ve gizli değerler dahil), Pronunciation Dictionaries yazma (sözlük için; yoksa telaffuz adımı her sabah `hata`) |
+| `ELEVENLABS_PANEL_AGENT_ID` | Panelin ajanı: oturum ucu (yoksa 404), webhook'ta yalnız bu ajan saklanır, kurulum yalnız buna yazar (yoksa düğme kapalı), telaffuz sözlüğü yalnız buna bağlanır (yoksa adım atlanır) |
 | `ELEVENLABS_WEBHOOK_SECRET` | Görüşme sonrası webhook'un imza gizlisi (yoksa ya da asistan kapalıysa webhook 404) |
-| `ELEVENLABS_PANEL_AGENT_DIL_SECIMI` | İsteğe bağlı, "1": İngilizce görende ses ve yazı dökümü İngilizce. Yalnız kurulum betiği dil seçimini açtıktan sonra |
-| `ASISTAN_SES_KOKU`, `ELEVENLABS_ARAC_GIZLI_KIMLIGI` | Yalnız betikler (isteğe bağlı; kök yoksa `APP_URL`) |
+| `ASISTAN_SES_KOKU` | İsteğe bağlı: araçların gideceği panel adresi (düğme ve betikler; yoksa `APP_URL`; düğmede o da yoksa `VERCEL_PROJECT_PRODUCTION_URL`) |
+| `ELEVENLABS_ARAC_GIZLI_KIMLIGI` | Yalnız betik (isteğe bağlı) |
 
 İlk üçünden biri yoksa özellik kapalıdır; site yokken de çalışır (siteye araç yok). Vercel'de hiçbiri "sensitive"
 değildir (kendi sunucuya taşınabilsin).

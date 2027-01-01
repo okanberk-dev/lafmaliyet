@@ -25,6 +25,7 @@ import { eq, like } from "drizzle-orm";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import * as s from "../src/server/db/schema";
 
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { BUGUN, girisYap, kur, SIMDI, type Ortam } from "./helpers/para-altin-db";
 import { kararli } from "./helpers/para-altin";
 
@@ -349,7 +350,7 @@ describe("sohbetteki fiş okuması şubenin parasında; yabancı kartta fiş fot
 
   test("(c) Nairobi: fişli kartın onayı Nairobi'ye fotoğrafıyla yazar; işlem geçmişinde ₺ ve TL yok", async () => {
     const plan = await import("../src/server/assistant-ops/plan");
-    const confirm = await import("../src/server/assistant-ops/confirm");
+    const confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     await girisYap(o, o.users.admin, "nairobi");
     const card = await plan.planOp(
       { id: yonetici.id, role: "admin" },

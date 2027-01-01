@@ -12,6 +12,7 @@ import { and, eq } from "drizzle-orm";
 
 import { ALL_BRANCHES } from "../src/lib/branches";
 import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
+import { CLOSED_PERIODS_KEY } from "../src/lib/closed-period";
 import { NO_PURCHASE_NOTE } from "../src/lib/purchase-notes";
 import * as s from "../src/server/db/schema";
 import { GOODS_CATEGORIES } from "./helpers/fatura-kategorileri";
@@ -230,7 +231,6 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
     await assert.rejects(x.ac("fatura_islemi", g, { kapsam: "marina" }));
     for (const sube of ["Nairobi", "Eski Şube", "Olmayan"]) await x.acilmaz("fatura_islemi", { ...g, sube });
     assert.match((await x.acilmaz("fatura_islemi", { ...g, sube: "tuzla" })).message, /zaten/);
-    const { CLOSED_PERIODS_KEY } = await import("../src/lib/closed-period");
     await db().insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { "2026-12": { at: "2026-12-18T09:00:00Z", by: "Ali" } } } });
     const { kart } = await x.yap("fatura_islemi", { ...g, sube: "laffogato.net" });
     assert.match(kart.warnings.join(" "), /Aralık 2026 kapalı/);
@@ -274,6 +274,24 @@ describe("asistanın stok ve tutarlılık kartları: veritabanında", { skip: !U
     await sayilmisSut();
     await x.yap("hammadde_islemi", { is: "alim_yok", hammadde: "süt", ay: "2026-11" });
     assert.deepEqual((await tablolar()).alim, [["2026-11", 1, 0, NO_PURCHASE_NOTE]]);
+  });
+
+  test("alım yok: bir kez sorulur; kapanmış aya yazılıyorsa iki kez", async () => {
+    await sayilmisSut();
+    const g = { is: "alim_yok", hammadde: "süt", ay: "2026-11" };
+    assert.equal((await x.ac("hammadde_islemi", g)).sinif, "birKez");
+    await db().insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { "2026-11": { at: "2026-12-05T09:00:00.000Z", by: "Ali" } } } });
+    assert.equal((await x.ac("hammadde_islemi", g)).sinif, "ikiKez");
+  });
+
+  test("alım yok: kart açıkken ay kapanırsa yazılmaz, kart yeniden istenir", async () => {
+    await sayilmisSut();
+    const kart = await x.ac("hammadde_islemi", { is: "alim_yok", hammadde: "süt", ay: "2026-11" });
+    await db().insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { "2026-11": { at: "2026-12-05T09:00:00.000Z", by: "Ali" } } } });
+    const r = await x.onayla(kart);
+    assert.equal(r.status, "failed");
+    assert.match(r.message, /kapandı.*kartı yeniden isteyin/i);
+    assert.deepEqual((await tablolar()).alim, []);
   });
 
   // ------------------------------------------------ bulgular

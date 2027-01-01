@@ -19,12 +19,15 @@ import postgres from "postgres";
 
 import { QuestionError } from "../src/lib/assistant/ask";
 import { islemeCevir, OP_GRUPLARI, type OpAracAdi, type OpName } from "../src/lib/assistant/op-specs";
-import { lineText, OP_UNDO_MS, type OpCard, type OpOutcome, type OpVerify } from "../src/lib/assistant/ops";
+import { lineText, OP_IKINCI_EN_AZ_MS, OP_UNDO_MS, type OpCard, type OpOutcome, type OpVerify } from "../src/lib/assistant/ops";
+import { tabloSinifi } from "../src/lib/assistant/sorma-sinifi";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import type { Dil } from "../src/lib/dil";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
+import { isPanelAssistantVia } from "../src/lib/activity-via";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
 
@@ -93,7 +96,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await db.insert(s.expenseCategories).values([{ name: "Market", section: "genel" }, { name: "Onarım", section: "genel" }]).onConflictDoNothing();
     market = (await db.select().from(s.expenseCategories).where(eq(s.expenseCategories.name, "Market")))[0].id;
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     reminders = await import("../src/server/actions/reminders");
     invoices = await import("../src/server/actions/invoices");
     alimlar = await import("../src/server/actions/cash-out-invoices");
@@ -583,7 +586,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       const degisen = (Object.keys(o) as (keyof Tablolar)[]).filter((k) => JSON.stringify(o[k]) !== JSON.stringify(y[k]));
       assert.equal(degisen.length, 1, degisen.join());
       const satirlar = await gecmis();
-      assert.deepEqual(satirlar.map((l) => [l.action, l.via, l.userName]), v.gecmis.map((a) => [a, "asistan", ali.name]));
+      assert.deepEqual(satirlar.map((l) => [l.action, l.via, l.userName]), v.gecmis.map((a) => [a, tabloSinifi(kart.tool) === "ikiKez" ? "asistan:iki-onay" : "asistan:bir-onay", ali.name]));
 
       // İkinci onay hiçbir şey yazmaz
       assert.equal((await onayla(kart)).status, "refused");
@@ -596,7 +599,8 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
         assert.deepEqual(await tablolar(), sonra);
         return;
       }
-      assert.equal(Date.parse(out.undoUntil!), Date.parse(NOW) + OP_UNDO_MS);
+      // Geri al süresi işin yapıldığı andan: iki kez sorulan kartta ikinci onaydan
+      assert.equal(Date.parse(out.undoUntil!), Date.parse(NOW) + (tabloSinifi(kart.tool) === "ikiKez" ? OP_IKINCI_EN_AZ_MS : 0) + OP_UNDO_MS);
       const geri = await geriAl(kart);
       assert.equal(geri.status, "undone", geri.message);
       assert.equal(geri.message, v.ileti.tr[1]);
@@ -648,7 +652,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
         await v.kur();
         const { kart } = await yap(ad, v.girdi);
         const once = await tablolar();
-        const gec = await geriAl(kart, { now: new Date(Date.parse(NOW) + OP_UNDO_MS + 1_000) });
+        const gec = await geriAl(kart, { now: new Date(Date.parse(NOW) + OP_IKINCI_EN_AZ_MS + OP_UNDO_MS + 1_000) });
         assert.equal(gec.status, "refused", gec.message);
         assert.deepEqual(await tablolar(), once);
       });
@@ -687,7 +691,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
       for (const kim of [mert, ayse]) assert.equal((await confirm.confirmOp(kim as never, kart.id)).status, "refused");
       // Kart açıkken rolü müdüre inen kişi
       me = { ...ali, role: "manager", branchId: "tuzla" };
-      assert.equal((await onayla(kart)).status, "failed");
+      assert.equal((await onayla(kart)).status, "refused");
       assert.deepEqual(await tablolar(), once);
       // Şubelerle sınırlı yönetici (asistan ona zaten kapalı): eylemin kendi kapısı da reddeder
       me = { ...ali, subeKapsami: ["marina"], anaIsletme: false };
@@ -1751,7 +1755,7 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     await faturaYaz({ needsReview: true })();
     const kontrol = await aradaBuOlurken("fatura_kontrol_edildi", faturaYaz({ needsReview: false }), await ac("fatura_kontrol_edildi", { tedarikci: "Kuzey Süt" }));
     assert.deepEqual([kontrol.status, kontrol.message, kontrol.undoUntil], ["failed", "Fatura zaten kontrol edilmiş; değişiklik olmadı.", null]);
-    assert.equal((await gecmis()).filter((l) => l.via === "asistan").length, 0);
+    assert.equal((await gecmis()).filter((l) => isPanelAssistantVia(l.via)).length, 0);
   });
 
   test("yarım kalan Geri al: ilk yazım olup ikincisi olmazsa ileti neyin kaldığını söyler", async () => {

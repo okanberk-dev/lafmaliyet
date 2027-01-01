@@ -7,7 +7,7 @@ import { cogul } from "@/lib/dil/cogul";
 export const pencereMetin = katalog("asistan penceresi", {
   tr: {
     ad: "Panel asistanı",
-    altAd: "Panelin verisine bakar; onayınızla küçük işleri yapar",
+    altAd: "Küçük işi yapar, risklide sorar",
     sesli: "Sesli asistan",
     sekmeler: "Asistan",
     kapat: "Kapat",
@@ -15,10 +15,10 @@ export const pencereMetin = katalog("asistan penceresi", {
     yeniSohbet: "Yeni sohbet",
     karsilama: {
       yonetici:
-        "Merhaba! AsilPOS gün sonları ve günlük satışlar, kasa, vardiya, Tükendi, bekleyen işler, ciro, kâr, tedarikçi borçları, ödemeler ve panelin nasıl kullanıldığı hakkında sorabilirsiniz. Tükendi, fiyat, ödendi işareti, hatırlatıcı, vardiya gibi küçük işleri onay kartıyla hazırlarım: siz Onayla'ya basmadan hiçbir şey değişmez. Silme, toplu ve riskli işleri yapmam; onlarda ekranın bağlantısını ve adımları veririm.",
+        "Merhaba! AsilPOS gün sonları ve günlük satışlar, kasa, vardiya, Tükendi, bekleyen işler, ciro, kâr, tedarikçi borçları, ödemeler ve panelin nasıl kullanıldığı hakkında sorabilirsiniz. Tükendi, hatırlatıcı, vade gibi geri alınabilen küçük işleri söyleyince hemen yaparım; kartında Geri al durur. Fiyat, ödeme, vardiya gibi işleri iki kez sorarım: siz Onayla'ya, sonra Kesin yap'a basmadan değişmez. Silme, toplu fiyat değişikliği ve şifre isteyen işleri yapmam; onlarda ekranın bağlantısını ve adımları veririm.",
       mudur:
-        "Merhaba! Şubenizde biten ve azalan malzemelere, son mal girişlerine bakarım. Vardiya, zayi / ikram ve stok sayımı işlerini onay kartıyla hazırlarım: siz Onayla'ya basmadan hiçbir şey değişmez. Maaş, maliyet, kâr ve öteki şubeler bu asistanda yok.",
-      kisa: "Panelin verisine bakarım. Küçük işleri onay kartıyla hazırlarım; siz Onayla'ya basmadan hiçbir şey değişmez.",
+        "Merhaba! Şubenizde biten ve azalan malzemelere, son mal girişlerine bakarım. Vardiya, zayi / ikram ve stok sayımı işlerini kartta hazırlar, iki kez sorarım: siz Onayla'ya, sonra Kesin yap'a basmadan hiçbir şey değişmez. Maaş, maliyet, kâr ve öteki şubeler bu asistanda yok.",
+      kisa: "Panelin verisine bakarım. Geri alınabilen küçük işi söyleyince yaparım, riskli işte iki kez sorarım.",
     },
     kapi: {
       acilamadi: "Asistan şu an açılamadı.",
@@ -35,6 +35,8 @@ export const pencereMetin = katalog("asistan penceresi", {
     duyuru: {
       yanitliyor: "Asistan yanıtlıyor",
       kartHazir: "Onay kartı hazır: kontrol edip Onayla'ya basın",
+      kartUygulaniyor: "Söylediğiniz iş yapılıyor",
+      kartSonucu: (is: string, durum: string) => `${is}: ${durum}`,
       oneriHazir: "Asistanın önerisi: onay kartı hazır. Kontrol edip Onayla'ya basın",
       durduruldu: "Durduruldu",
       kopyalandi: "Yanıt kopyalandı",
@@ -107,7 +109,7 @@ export const pencereMetin = katalog("asistan penceresi", {
   },
   en: {
     ad: "Panel assistant",
-    altAd: "Looks at the panel’s data; does small jobs with your approval",
+    altAd: "Does small jobs, asks on risky ones",
     sesli: "Voice assistant",
     sekmeler: "Assistant",
     kapat: "Close",
@@ -115,10 +117,10 @@ export const pencereMetin = katalog("asistan penceresi", {
     yeniSohbet: "New chat",
     karsilama: {
       yonetici:
-        "Hello! You can ask about AsilPOS end of day reports and daily sales, the till, shifts, Sold out, pending jobs, revenue, profit, supplier debts, payments and how to use the panel. I prepare small jobs such as Sold out, prices, marking as paid, reminders and shifts on an approval card: nothing changes until you press Approve. I don’t delete anything or do bulk or risky jobs; for those I give you the link to the screen and the steps.",
+        "Hello! You can ask about AsilPOS end of day reports and daily sales, the till, shifts, Sold out, pending jobs, revenue, profit, supplier debts, payments and how to use the panel. I do small jobs that can be undone, such as Sold out, reminders and due dates, as soon as you ask; the card keeps an Undo button. For jobs such as prices, payments and shifts I ask twice: nothing changes until you press Approve, then Do it for sure. I don’t delete anything, change prices in bulk or do jobs that need a password; for those I give you the link to the screen and the steps.",
       mudur:
-        "Hello! I look at the stock that has run out or is running low in your branch, and at recent goods in. I prepare shifts, waste / comps and stock counts on an approval card: nothing changes until you press Approve. Pay, costs, profit and other branches aren’t available in this assistant.",
-      kisa: "I look at the panel’s data. I prepare small jobs on an approval card; nothing changes until you press Approve.",
+        "Hello! I look at the stock that has run out or is running low in your branch, and at recent goods in. I prepare shifts, waste / comps and stock counts on a card and ask twice: nothing changes until you press Approve, then Do it for sure. Pay, costs, profit and other branches aren’t available in this assistant.",
+      kisa: "I look at the panel’s data. I do small jobs that can be undone as soon as you ask, and ask twice on risky ones.",
     },
     kapi: {
       acilamadi: "The assistant couldn’t be opened right now.",
@@ -135,6 +137,8 @@ export const pencereMetin = katalog("asistan penceresi", {
     duyuru: {
       yanitliyor: "The assistant is answering",
       kartHazir: "The approval card is ready: check it and press Approve",
+      kartUygulaniyor: "Doing the job you asked for",
+      kartSonucu: (is, durum) => `${is}: ${durum}`,
       oneriHazir: "Suggestion from the assistant: the approval card is ready. Check it and press Approve",
       durduruldu: "Stopped",
       kopyalandi: "Answer copied",

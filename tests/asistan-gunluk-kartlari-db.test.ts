@@ -11,6 +11,7 @@ import { describe, test } from "node:test";
 
 import { eq } from "drizzle-orm";
 
+import type { OpCard } from "../src/lib/assistant/ops";
 import { stepKeys } from "../src/lib/assistant/plan-card";
 import { ALL_BRANCHES } from "../src/lib/branches";
 import type { ChecklistItemSnap } from "../src/lib/checklists";
@@ -283,7 +284,7 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     await acilis();
     const { kart } = await x.yap(Y, { madde: "zemin", durum: "tamam" });
     assert.equal(x.satirlari(kart).at(-1), "Yanıt: Yanıtlanmamış → Tamam");
-    assert.match(kart.warnings.join(" "), /gerçekten baktıysanız/);
+    assert.match(kart.warnings.join(" "), /gerçekten baktığınız/);
     assert.deepEqual((await tablolar()).yanit, [[3, "ok", null, null, null]]);
     assert.match((await x.acilmaz(Y, { madde: "zemin", durum: "tamam" })).message, /zaten/);
     assert.equal((await x.geriAl(kart)).status, "undone");
@@ -400,6 +401,80 @@ describe("asistanın günlük iş kartları: veritabanında", { skip: !URL_ && "
     const a = { templateId: 1, day: GUN, branchId: "tuzla", label: "x", op: "ok", value: null, text: null };
     assert.deepEqual(stepKeys(Y, { ...a, itemId: 1 }), stepKeys(Y, { ...a, itemId: 2 }));
     assert.notDeepEqual(stepKeys(Y, { ...a, itemId: 1 }), stepKeys(Y, { ...a, templateId: 2, itemId: 1 }));
+  });
+
+  // ------------------------------------------------ söyleyince yapılanlar
+
+  const sinifi = (k: OpCard) => k.neden ?? k.sinif;
+  const kendiliginden = (k: OpCard) => x.onayla(k, { istek: { niyet: "kendiliginden" } });
+
+  test("söyleyince yapılır: bugünün maddesine ilk Tamam; sorun, ölçüm, not ve değişen yanıt sorulur; Geri al yanıtı kaldırır", async () => {
+    await liste({}, [...MADDELER, { label: "Kasa açıldı" }]);
+    for (const kim of [x.ali, x.mert]) {
+      x.t.me = kim;
+      const k = await x.ac(Y, { madde: "zemin silindi", durum: "tamam" }, { soz: "zemin silindi tamam" });
+      assert.equal(sinifi(k), "hemen", kim.role);
+      assert.equal((await kendiliginden(k)).status, "done");
+      assert.deepEqual((await tablolar()).yanit, [[3, "ok", null, null, null]]);
+      assert.equal((await x.geriAl(k)).status, "undone");
+      assert.deepEqual((await tablolar()).yanit, []);
+    }
+    x.t.me = x.ali;
+    const f = async (girdi: Record<string, unknown>, soz: string, kapsam = "tuzla") => sinifi(await x.ac(Y, girdi, { soz, kapsam }));
+    assert.equal(await f({ madde: "zemin silindi", durum: "sorun", aciklama: "ıslak" }, "zemin silindi maddesinde sorun var ıslak"), "geriAlinamaz");
+    assert.equal(await f({ madde: "süt dolabı", deger: 4 }, "süt dolabı 4 derece tamam"), "durum");
+    assert.equal(await f({ madde: "devir notu", aciklama: "bitti" }, "devir notu tamam"), "durum");
+    assert.equal(await f({ madde: "zemin silindi", durum: "tamam" }, "zemin silindi tamam", "marina").catch(() => "kart yok"), "kart yok");
+    assert.equal(await f({ madde: "zemin silindi", durum: "tamam", sube: "Tuzla" }, "zemin silindi tamam", ALL_BRANCHES), "sube");
+    // Ekranda sorun yazılmış madde: Tamam yapmak sorulur
+    await x.yap(Y, { madde: "zemin silindi", durum: "sorun", aciklama: "ıslak" });
+    assert.equal(await f({ madde: "zemin silindi", durum: "tamam" }, "zemin silindi tamam"), "durum");
+    // 60 saniyeden eski kart ve dış metinli ya da sözsüz istek kendiliğinden yapılmaz
+    const eski = await x.ac(Y, { madde: "kasa açıldı", durum: "tamam" }, { soz: "kasa açıldı tamam" });
+    assert.equal(sinifi(eski), "hemen");
+    x.saat(61_000);
+    assert.equal((await kendiliginden(eski)).sorulmali, true);
+    assert.notEqual((await x.ac(Y, { madde: "kasa açıldı", durum: "tamam" })).sinif, "hemen");
+  });
+
+  test("söyleyince yapılır: aynı madde iki açık listedeyse listenin adı da söylenmeli; modelin seçtiği liste yetmez", async () => {
+    await liste({}, [{ label: "Çöp kovaları" }]);
+    await liste({ name: "Kapanış" }, [{ label: "Çöp kovaları" }]);
+    const g = { madde: "çöp kovaları", liste: "kapanış", durum: "tamam" };
+    const f = async (soz: string, turns?: string[]) => sinifi(await x.ac(Y, g, { soz, oncesi: turns }));
+    assert.equal(await f("çöp kovaları tamam"), "ad");
+    assert.equal(await f("açılış listesindeki çöp kovaları tamam"), "ad");
+    assert.equal(await f("kapanış listesindeki çöp kovaları tamam"), "hemen");
+    // Sorunun düğmesi: seçenek listenin adını taşır
+    const { secenek } = await x.acilmaz(Y, { madde: "çöp kovaları", durum: "tamam" });
+    const dugme = secenek!.find((o) => /Kapanış/.test(o))!;
+    assert.equal(await f(dugme, ["çöp kovaları tamam"]), "hemen");
+  });
+
+  test("söyleyince yapılır: kişinin kendine kurduğu yeni hatırlatıcı; var olanı, geçmiş saat ve söylenmeyen saat sorulur; Geri al kapatır", async () => {
+    const H = "hatirlaticim_islemi";
+    const g = { is: "kaydet", baslik: "Toplantı", tarih: "2026-12-19", saat: "10:00" };
+    for (const [kim, kapsam] of [[x.ali, ALL_BRANCHES], [x.ali, "marina"], [x.mert, "tuzla"]] as const) {
+      x.t.me = kim;
+      const k = await x.ac(H, g, { soz: "yarın saat 10'da bana toplantıyı hatırlat", kapsam });
+      assert.equal(sinifi(k), "hemen", kim.role);
+      assert.equal((await kendiliginden(k)).status, "done");
+      assert.deepEqual((await tablolar()).hatirlatici.map((r) => [r[0], r[1], r[3], r[4], r[9]]), [[kim.id, "Toplantı", "2026-12-19", "10:00", true]]);
+      // Aynı söz yinelenince ikinci kayıt açılmaz
+      assert.match((await x.acilmaz(H, g, { kapsam })).message, /zaten/);
+      assert.equal((await x.geriAl(k)).status, "undone");
+      assert.deepEqual((await tablolar()).hatirlatici.map((r) => r[9]), [false]);
+      await hatirlaticiSil();
+    }
+    x.t.me = x.ali;
+    const f = async (girdi: Record<string, unknown>, soz: string) => sinifi(await x.ac(H, girdi, { soz }));
+    assert.equal(await f(g, "yarın toplantıyı hatırlat"), "deger", "saati model yazdı");
+    assert.equal(await f({ ...g, aciklama: "projeksiyon lazım" }, "yarın saat 10'da toplantıyı hatırlat"), "deger", "notu model yazdı");
+    assert.equal(await f({ ...g, tarih: GUN, saat: "11:00" }, "bugün saat 11:00'de toplantıyı hatırlat"), "durum", "saati geçmiş");
+    assert.equal(await f({ ...g, tarih: GUN, saat: "15:00" }, "bugün saat 15:00'te toplantıyı hatırlat"), "hemen");
+    assert.equal(await f({ ...g, ses: "surekli" }, "yarın saat 10'da toplantıyı hatırlat"), "durum");
+    await hatirlatici()();
+    assert.equal(await f({ is: "kaydet", hatirlatici: "fırın bakımı", tarih: "2026-12-19", saat: "10:00" }, "yarın saat 10'da fırın bakımını hatırlat"), "durum", "var olan kayıt değişir");
   });
 
   // ------------------------------------------------ müdür

@@ -30,6 +30,7 @@ import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
 import * as s from "../src/server/db/schema";
+import { ikiOnayli } from "./helpers/asistan-onay";
 import { retype } from "./helpers/cift-onay";
 import { dalCapabilities } from "./helpers/dal-stub";
 import { GOODS_CATEGORIES, SEED_CATEGORIES } from "./helpers/fatura-kategorileri";
@@ -113,7 +114,7 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
     await db.execute(sql`DELETE FROM products`);
     await db.execute(sql`DELETE FROM ingredients`);
     plan = await import("../src/server/assistant-ops/plan");
-    confirm = await import("../src/server/assistant-ops/confirm");
+    confirm = ikiOnayli(await import("../src/server/assistant-ops/confirm"));
     // Uygulamanın hemen ardından, doğrulamadan önce araya girilir
     const { CONTRACTS } = await import("../src/server/assistant-ops/contract");
     for (const run of new Set(OP_NAMES.map((n) => CONTRACTS[n].run as unknown as { apply: (...a: unknown[]) => Promise<unknown> }))) {
@@ -439,10 +440,10 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
   const refs = ["n:vera", "n:yiğit", "n:zuhal"];
   const name3 = (base: string) => [0, 1, 2].map((i) => `${base} ${["bir", "iki", "üç"][i]}`);
   const tamperShift = (ref: string, date: string) => db.update(s.shifts).set({ startMin: 660 }).where(and(eq(s.shifts.personRef, ref), eq(s.shifts.date, date)));
+  /** Sitede elle çevrilmiş ve panele eşitlenmiş kalem */
   const flipSite = async (id: string, isActive: boolean) => {
-    const [row] = await db.select().from(s.integrationState).where(eq(s.integrationState.key, "menu_site_items"));
-    const value = row.value as { items: SiteMenuItem[] };
-    await snapshot(value.items.map((x) => (x.id === id ? { ...x, isActive } : x)));
+    site.set(id, { ...site.get(id)!, isActive, updatedAt: new Date(Date.now() + ++posts).toISOString() });
+    await snapshot([...site.values()]);
     await db.update(s.products).set({ showOnMenu: isActive }).where(eq(s.products.siteMenuId, id));
   };
   const siteSetup = (prefix: string, names: string[], isActive: boolean) => async () => {
@@ -961,7 +962,7 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       setup: () => db.insert(s.months).values(AYLAR.map((month) => ({ month, branchId: "tuzla", note: "eski" }))),
       input: (i) => ({ ay: AYLAR[i], aciklama: "kapalıydık" }),
       tamper: () => db.update(s.months).set({ note: "başka" }).where(eq(s.months.month, AYLAR[1])),
-      diff: /^Not: okunan “başka”, beklenen “kapalıydık”$/,
+      diff: /^Not: okunan “başka”, beklenen “eski · kapalıydık”$/,
       undo: true,
     },
     sabit_gider_kaydet: {

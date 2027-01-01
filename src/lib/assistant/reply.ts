@@ -44,6 +44,7 @@ export function onReplyEvent(m: ChatMessage, e: AssistantEvent, dil: Dil = "tr")
     text: split.body.trim() ? split.body : (m.question?.text ?? split.body),
     ...(split.followups.length && !m.question?.options.length ? { followups: split.followups } : {}),
     ...(note ? { note } : {}),
+    ...(e.temiz === true ? { temiz: true as const } : {}),
     ...(split.body.trim() || m.cards?.length || m.question ? {} : { failed: true, note: note ?? sohbetMetin(dil).bitis.bos }),
   };
 }
@@ -77,8 +78,10 @@ export function restoreMessages(v: unknown, dil: Dil = "tr"): ChatMessage[] {
         role: m.role,
         text,
         ...(m.role === "user" && m.deep === true ? { deep: true } : {}),
+        ...(m.role === "user" && m.takip === true ? { takip: true as const } : {}),
         ...(m.role === "user" && typeof m.photoId === "number" && Number.isInteger(m.photoId) && m.photoId > 0 ? { photoId: m.photoId } : {}),
         ...(m.failed ? { failed: true } : {}),
+        ...(m.role === "assistant" && m.temiz === true ? { temiz: true as const } : {}),
         ...(typeof m.note === "string" ? { note: m.note } : {}),
         ...(cards ? { cards } : {}),
         ...(followups ? { followups } : {}),

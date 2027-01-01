@@ -10,6 +10,7 @@ import { siteHatasi } from "@/lib/site-menu/site-hata-metin";
 import { linkStatus } from "@/lib/site-menu/slot";
 import {
   capRefusal,
+  markerValid,
   pickRow,
   reopenRefusal,
   siteFailureText,
@@ -52,10 +53,21 @@ type Actor = { id: number; name: string; role: "admin" | "staff" };
 type Row = SaleRow & SoldOutRow;
 type Tx = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
 
+/**
+ * Yazım yalnız kalem hâlâ bu hâldeyse yapılır (asistan kartının Geri al'ı): `updatedAt` sitenin canlı damgası, `isaret`
+ * personelin açabildiğini söyleyen geçerli kaydın anı. Kalemin kilidi altında, sitenin canlı listesiyle karşılaştırılır
+ */
+export interface BeklenenHal {
+  updatedAt: string;
+  isaret: string | null;
+}
+
 export interface SoldOutResult {
   changed: boolean;
   message: string;
   name: string;
+  /** Kalem beklenen hâlde değil: hiçbir şey yazılmadı */
+  degismis?: true;
 }
 
 const slotFirst = (r: Pick<Row, "siteMenuSlot">) => (r.siteMenuSlot === "M" ? 0 : 1);
@@ -192,7 +204,7 @@ async function closeOnSite(
   me: Actor,
   c: Context,
   now: Date,
-  opts: { marker: false } | { marker: true; liveBefore: SiteMenuItem | undefined },
+  opts: { marker: false; liveBefore?: SiteMenuItem } | { marker: true; liveBefore: SiteMenuItem | undefined },
 ): Promise<{ written: boolean; already: boolean; capHit: boolean }> {
   const row = pickRow(c.rows, c.snap);
   if (!row) throw new UserError(SOLD_OUT_TEXT.noRow);
@@ -204,7 +216,7 @@ async function closeOnSite(
   // Kopya "Satışta" diyor: panel satırı geride kalmış olsa da yazım gitsin (önceki durum sitedeki gibi)
   const before: SaleRow = { ...row, showOnMenu: true };
   const desired = { price: row.price, active: row.active, showOnMenu: false };
-  const push = await sitePush(tx, me, before, desired, YAPILMADI, opts.marker ? opts.liveBefore : undefined);
+  const push = await sitePush(tx, me, before, desired, YAPILMADI, opts.liveBefore);
   // Site bu yazımla kapattı: az önce canlı listede satıştaydı, yanıtın damgası o andakinden farklı ve isteğin
   // başından yeni ("değişmedi" yanıtı eski damgayla, başkasının az önceki kapatmasınınkiyle döner)
   const ours = opts.marker && !!opts.liveBefore?.isActive && push.kind === "pushed" && push.item?.updatedAt !== opts.liveBefore.updatedAt;
@@ -241,11 +253,25 @@ async function closeOnSite(
 /** İşlem geçmişine yazılacak satır: kalemin kilidi bırakıldıktan sonra yazılır */
 type Logged = { action: string; detail: string } | null;
 
-/** Siparişler ekranının "Tükendi" / "Satışa aç" dokunuşu */
-export async function setSoldOutCore(me: Actor, input: { siteMenuId: string; soldOut: boolean }, now: Date = new Date(), dil: Dil = "tr"): Promise<SoldOutResult> {
+/** Kilit altında: kalemin canlı hâli beklenenle aynı değilse yazılmadan dönülecek sonuç, aynıysa okunan canlı hâl */
+async function beklenenCanli(tx: Tx, me: Actor, id: string, secret: string, beklenen: BeklenenHal, consequence: string): Promise<{ live: SiteMenuItem } | { degismis: SoldOutResult }> {
+  const c = await context(tx, id);
+  const live = await liveItem(me, secret, id, consequence);
+  const kayit = c.record.items[id];
+  // Boş damga (site göndermedi) hiçbir hâle eşit değildir
+  if (live?.updatedAt && live.updatedAt === beklenen.updatedAt && (markerValid(kayit, live) ? kayit!.at : null) === beklenen.isaret) return { live };
+  return { degismis: { changed: false, degismis: true, name: c.name, message: "" } };
+}
+
+/** Siparişler ekranının "Tükendi" / "Satışa aç" dokunuşu; `beklenen` yalnız Geri al'dan gelir */
+export async function setSoldOutCore(me: Actor, input: { siteMenuId: string; soldOut: boolean; beklenen?: BeklenenHal }, now: Date = new Date(), dil: Dil = "tr"): Promise<SoldOutResult> {
   const secret = siteLinkSecret();
   if (!secret) throw new UserError(SOLD_OUT_TEXT.off);
-  const { result, log } = await withItemLock(input.siteMenuId, (tx) => (input.soldOut ? closeLocked(tx, me, input.siteMenuId, secret, now, dil) : openLocked(tx, me, input.siteMenuId, secret, now, dil)));
+  const { result, log } = await withItemLock(input.siteMenuId, async (tx): Promise<{ result: SoldOutResult; log: Logged }> => {
+    const b = input.beklenen && (await beklenenCanli(tx, me, input.siteMenuId, secret, input.beklenen, input.soldOut ? YAPILMADI : ACILMADI));
+    if (b && "degismis" in b) return { result: b.degismis, log: null };
+    return (input.soldOut ? closeLocked : openLocked)(tx, me, input.siteMenuId, secret, now, dil, b?.live);
+  });
   if (log) await logActivity(me, log.action, log.detail);
   return result;
 }
@@ -253,7 +279,7 @@ export async function setSoldOutCore(me: Actor, input: { siteMenuId: string; sol
 const WHERE = "laffogato.net, uygulama ve QR menü";
 
 /** "Tükendi" (kalemin kilidi altında) */
-async function closeLocked(tx: Tx, me: Actor, id: string, secret: string, now: Date, dil: Dil): Promise<{ result: SoldOutResult; log: Logged }> {
+async function closeLocked(tx: Tx, me: Actor, id: string, secret: string, now: Date, dil: Dil, canli?: SiteMenuItem): Promise<{ result: SoldOutResult; log: Logged }> {
   const m = siparisMetin(dil);
   const c = await context(tx, id);
   // Kopyada zaten kapalı: siteye gidilmez (kartla kapatıldıysa "zaten tükendi", değilse yönetici açar)
@@ -263,7 +289,7 @@ async function closeLocked(tx: Tx, me: Actor, id: string, secret: string, now: D
   }
   await assertPace(tx, me, c, now);
   // Kopya eski olabilir (sahip sitede, yönetici ürün kartından az önce kapatmış): kaydın koşulu canlı hâle bakar
-  const liveBefore = await liveItem(me, secret, c.id, YAPILMADI);
+  const liveBefore = canli ?? (await liveItem(me, secret, c.id, YAPILMADI));
   const r = await closeOnSite(tx, me, c, now, { marker: true, liveBefore });
   const log = r.written || r.capHit ? { action: SOLD_OUT_ACTIONS.close, detail: `${c.name}${sizesText(c.rows)} · ${WHERE}${r.capHit ? " (Tükenenler listesi dolu)" : ""}` } : null;
   if (r.written) return { log, result: { changed: true, name: c.name, message: m.tukendiYapildi(c.name) } };
@@ -273,12 +299,12 @@ async function closeLocked(tx: Tx, me: Actor, id: string, secret: string, now: D
 }
 
 /** "Satışa aç" (kalemin kilidi altında: yöneticinin aynı anda verdiği "Kapalı tut" ya önce biter ve kaydı düşürür, ya sonra gelir ve yeniden kapatır) */
-async function openLocked(tx: Tx, me: Actor, id: string, secret: string, now: Date, dil: Dil): Promise<{ result: SoldOutResult; log: Logged }> {
+async function openLocked(tx: Tx, me: Actor, id: string, secret: string, now: Date, dil: Dil, canli?: SiteMenuItem): Promise<{ result: SoldOutResult; log: Logged }> {
   const m = siparisMetin(dil);
   const c = await context(tx, id);
   // Satışa aç: sitenin canlı listesi (kopya eski olabilir; sahibin sitede yaptığı değişiklik damgayı değiştirir)
   await assertPace(tx, me, c, now);
-  const live = await liveItem(me, secret, c.id, ACILMADI);
+  const live = canli ?? (await liveItem(me, secret, c.id, ACILMADI));
   if (live?.isActive) {
     const record = await lockSoldOut(tx);
     delete record.items[c.id];
@@ -310,11 +336,14 @@ async function openLocked(tx: Tx, me: Actor, id: string, secret: string, now: Da
  * Yönetici: "Kapalı tut". Kalem satıştaysa önce kapatır (kayıtsız), ardından kartın kaydını düşürür: artık yalnız
  * yönetici açar. Kalemin kilidi altında: personelin aynı anda açtığı kalem önce açılır, sonra burada yeniden kapanır.
  */
-export async function holdSoldOutCore(me: Actor, input: { siteMenuId: string }, now: Date = new Date(), dil: Dil = "tr"): Promise<SoldOutResult> {
-  if (!siteLinkSecret()) throw new UserError(SOLD_OUT_TEXT.off);
+export async function holdSoldOutCore(me: Actor, input: { siteMenuId: string; beklenen?: BeklenenHal }, now: Date = new Date(), dil: Dil = "tr"): Promise<SoldOutResult> {
+  const secret = siteLinkSecret();
+  if (!secret) throw new UserError(SOLD_OUT_TEXT.off);
   const c = await withItemLock(input.siteMenuId, async (tx) => {
+    const b = input.beklenen && (await beklenenCanli(tx, me, input.siteMenuId, secret, input.beklenen, YAPILMADI));
+    if (b && "degismis" in b) return b;
     const c = await context(tx, input.siteMenuId);
-    if (c.snap.isActive) await closeOnSite(tx, me, c, now, { marker: false });
+    if (c.snap.isActive) await closeOnSite(tx, me, c, now, { marker: false, liveBefore: b?.live });
     else {
       const record = await lockSoldOut(tx);
       delete record.items[c.id];
@@ -322,6 +351,7 @@ export async function holdSoldOutCore(me: Actor, input: { siteMenuId: string }, 
     }
     return c;
   });
+  if ("degismis" in c) return c.degismis;
   await logActivity(me, SOLD_OUT_ACTIONS.hold, `${c.name}${sizesText(c.rows)} · satışa yalnız yönetici açar`);
   return { changed: true, name: c.name, message: siparisMetin(dil).kapaliTutuluyor(c.name) };
 }

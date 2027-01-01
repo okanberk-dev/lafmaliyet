@@ -14,7 +14,7 @@ import { allAssistantTools, managerAssistantTools } from "./tool-defs";
 /** Kart planı: seçili şubeyle (müdürde kilitli şubesi; plan.ts kütüğü de ona daraltır) */
 const plan: OpToolDeps["plan"] = async (name, input, ctx) => {
   if (!ctx.user) throw new ToolInputError("Oturum bulunamadı.");
-  return planOp(ctx.user, name, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns, dil: ctx.dil });
+  return planOp(ctx.user, name, input, { scope: await currentBranchScope(), now: ctx.now, signal: ctx.signal, turns: ctx.turns, temiz: ctx.disMetin?.okundu === false, takip: ctx.takip, dil: ctx.dil });
 };
 
 /*

@@ -7,9 +7,11 @@ import { asistanKvkk } from "@/lib/asistan-kvkk";
 import { HAFIZA_MAX } from "@/lib/assistant/hafiza";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
+import { todayTR } from "@/lib/reminders";
 import { loadAsistanSesAyari } from "@/server/asistan-ses/ayar";
 import { asistanSesOrtamDurumu, AYLIK_UYARI_USD } from "@/server/asistan-ses/bayrak";
 import { ayKirilimSatirlari, ayMaliyeti } from "@/server/asistan-ses/kayit";
+import { kurulumKarti } from "@/server/asistan-ses/kurulum-sunucu";
 import { maliyetKarti, maliyetKirilimi, type KirilimKalemi } from "@/server/asistan-ses/maliyet";
 import { listMemory } from "@/server/asistan-hafiza";
 import { requireAdmin } from "@/server/auth/dal";
@@ -18,6 +20,7 @@ import { getDb } from "@/server/db";
 
 import { AsistanHafizasi } from "./asistan-hafiza";
 import { asistanKartMetin } from "./asistan-metin";
+import { AsistanKurulum } from "./asistan-kurulum";
 import { AsistanSettingsForm } from "./asistan-settings";
 import { SectionCard } from "./section-card";
 import { usdText } from "./summaries";
@@ -55,7 +58,8 @@ function KirilimTablosu({ baslik, kalemler, ad, dil }: { baslik: string; kalemle
  * Ayarlar › Asistan (docs/ASISTAN-SES.md › Ayarlar): sesli ve yazılı asistanın aç / kapat, deneme modu ve şubesi, roller,
  * günlük sınır, mikrofon; bu ayın maliyeti (görüşme kaydından; günlük, kişi ve kanal kırılımı, 100 USD uyarı eşiğine
  * yakınlık; yeni dış çağrı yok), ortam hazır mı (yalnız var / yok) ve kısa aydınlatma metni (KVKK). Yalnız yönetici
- * (Ayarlar sayfası yöneticinin). Görüşmeler ayrı ekranda (/panel/ayarlar/asistan-gorusmeleri).
+ * (Ayarlar sayfası yöneticinin). Sesli asistanın kurulumu (asistan-kurulum.tsx): durumu her yönetici görür, düğme yalnız
+ * asıl yöneticide; sayfa açılırken ses hizmetine sorulmaz. Görüşmeler ayrı ekranda (/panel/ayarlar/asistan-gorusmeleri).
  *
  * Panel asistanının hafızası da burada (docs/ASISTAN-ISLEMLER.md § 1.21): kişi oturumdan, yalnız kendi kayıtları.
  */
@@ -65,7 +69,7 @@ export async function AsistanCard({ dil = "tr" }: { dil?: Dil }) {
   const m = asistanKartMetin(dil);
   const { num, pct, tarih } = ortakBicim(dil);
   const kvkk = asistanKvkk(dil);
-  const [ayar, ay, satirlar, subeler, hafiza] = await Promise.all([
+  const [ayar, ay, satirlar, subeler, hafiza, kurulum] = await Promise.all([
     loadAsistanSesAyari(),
     ayMaliyeti(getDb(), now).catch((e) => {
       console.error("Asistan maliyeti okunamadı", e instanceof Error ? e.name : "hata");
@@ -78,6 +82,10 @@ export async function AsistanCard({ dil = "tr" }: { dil?: Dil }) {
     listBranches(),
     listMemory(me.id).catch((e) => {
       console.error("Asistanın hafızası okunamadı", e instanceof Error ? e.name : "hata");
+      return null;
+    }),
+    kurulumKarti(me).catch((e) => {
+      console.error("Asistanın kurulumu okunamadı", e instanceof Error ? e.name : "hata");
       return null;
     }),
   ]);
@@ -102,6 +110,7 @@ export async function AsistanCard({ dil = "tr" }: { dil?: Dil }) {
           initial={{ ...ayar }}
           subeler={subeler.filter((b) => b.active).map((b) => ({ id: b.id, name: b.name }))}
         />
+        {kurulum ? <AsistanKurulum {...kurulum} tarih={kurulum.zaman ? tarih(todayTR(new Date(kurulum.zaman))) : null} /> : null}
         <AsistanHafizasi satirlar={hafiza} enCok={HAFIZA_MAX} />
         <div className="space-y-1 rounded-card bg-surface px-4 py-3 text-sm ring-1 ring-line">
           <p className="text-ink">

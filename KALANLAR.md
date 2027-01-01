@@ -426,8 +426,8 @@ görende metinler, kartlar ve ses aynı. Kalanlar:
 
 1. **W13b:** dışarıdan Claude bağlantısının (MCP) talimatı ve araç açıklamaları bağlantının sahibinin dilinde; yalnız modelin okuduğu
    metinler (sistem istemi, bilgi tabanı, araç adları, `ToolInputError` iletileri) bugün Türkçe.
-2. **Sahip adımı (isteğe bağlı):** sesli konuşmanın sesi ve dökümü İngilizce olsun istenirse ElevenLabs kurulum betiği yeniden çalıştırılır,
-   ardından `ELEVENLABS_PANEL_AGENT_DIL_SECIMI=1` girilir. O zamana kadar ajandan yalnız yanıtını İngilizce vermesi istenir.
+2. **Sahip adımı:** sesli konuşmanın sesi ve dökümü de İngilizce olsun diye Ayarlar › Asistan'daki "Sesli asistanı kur / güncelle"
+   düğmesine bir kez basılır (0.215.0; ayrı ortam değişkeni yok). O zamana kadar ajandan yalnız yanıtını İngilizce vermesi istenir.
 
 **Birleşti (25 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
 yalnız ekleme).** Kasa uyguladığı belgeleri `uygulananlar`'dan okur, ne değiştiğini `gecis` ile bildirir; panel belgeleri gerçek

@@ -24,6 +24,7 @@ import { imzaliAdres, webhookDogrula } from "./elevenlabs-istemci";
 import { sesSinirlari, subeGorunumu, type AracDeps, type SesAracBaglami, type SesAraci, type SesKullanici } from "./kapi";
 import { kullanici } from "./kisi";
 import { bugunkuOturumSayisi, gorusmeKaydet, oturumBul, oturumKaydet } from "./kayit";
+import { kurulumKaydiOku } from "./kurulum-sunucu";
 import { OTURUM_SINIRI, type OturumDeps } from "./oturum";
 import type { WebhookDeps } from "./webhook";
 
@@ -96,6 +97,10 @@ export const sesOturumDeps: OturumDeps = {
   bugunkuSayi: (userId, now) => bugunkuOturumSayisi(getDb(), userId, now),
   kaydet: (g, sinir, now) => oturumKaydet(getDb(), g, sinir, now),
   signedUrl: imzaliAdres,
+  dilSecimi: async (agentId) => {
+    const k = await kurulumKaydiOku();
+    return k?.ajanKimligi === agentId && k.dilSecimi;
+  },
   now: () => Date.now(),
   sinir: createLimiter(OTURUM_SINIRI),
 };

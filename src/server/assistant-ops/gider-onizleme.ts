@@ -5,6 +5,7 @@ import "server-only";
 import { and, asc, eq } from "drizzle-orm";
 import { z } from "zod";
 
+import { adKosulu } from "@/lib/assistant/ad-gecer";
 import { KartReddi } from "@/lib/assistant/ask";
 import { giderKartMetin } from "@/lib/assistant/gider-kart-metin";
 import type { OpCardLine } from "@/lib/assistant/ops";
@@ -44,7 +45,7 @@ import {
 } from "./gider-okuma";
 import { giderinHatirlaticilari } from "./odemeler";
 import { hatirlaticiSubesi, kapaliAy, latestDay, NO_CHANGE, plainText, today, yazi, zYm } from "./onizleme-ortak";
-import { expenseBranch, paraKartiKapisi, physicalBranch, pickByName } from "./resolve";
+import { expenseBranch, paraKartiKapisi, physicalBranch, pickByName, secenekMetinleri } from "./resolve";
 import type { OpPreview, PreviewCtx } from "./types";
 
 /*
@@ -125,7 +126,9 @@ const cashEstimate: OpPreview<"nakit_tahmin_kalemi", z.output<typeof tahminArgs>
     };
     // dil-sabit: model okur
     const ipucu = `Plandaki tahminler: ${satirlar.map((x) => cleanName(x.title, 40)).slice(0, 20).join(", ")}.`;
-    const x = pickByName(satirlar, input.kalem, (r) => r.title, "Tahmin kalemi", ipucu, { field: "kalem", text: nakit.hangisi, detail: (r, d) => subesi(r.key, d), gosterilen: (r, d) => (d === "tr" ? r.title : (adi.get(r.key) ?? r.title)) }, dil);
+    const detail = (r: { key: string }, d: Dil) => subesi(r.key, d);
+    const gosterilen = (r: { key: string; title: string }, d: Dil) => (d === "tr" ? r.title : (adi.get(r.key) ?? r.title));
+    const x = pickByName(satirlar, input.kalem, (r) => r.title, "Tahmin kalemi", ipucu, { field: "kalem", text: nakit.hangisi, detail, gosterilen }, dil);
     const ad = cleanName(adi.get(x.key) ?? x.title, 60);
     if (x.status === "covered") throw new KartReddi(nakit.karsiligiVar(ad));
     if (x.status === "yearly") throw new KartReddi(nakit.yillik(ad));
@@ -155,6 +158,10 @@ const cashEstimate: OpPreview<"nakit_tahmin_kalemi", z.output<typeof tahminArgs>
       args: { key: x.key, excluded: input.katilsin ? excluded.filter((k) => k !== x.key) : [...excluded, x.key], katilsin: input.katilsin },
       before: { excluded },
       branch: ALL_BRANCHES,
+      kayitSubesi: kayitlar.get(x.key)?.branchId ?? null,
+      ...adKosulu(ad, plan.view.plan.estimates.map((r) => r.title)),
+      secenek: secenekMetinleri(satirlar, x, (r) => gosterilen(r, dil), detail),
+      yon: input.katilsin,
     };
   },
   stale: async (_args, before, dil = "tr") => (ayniKalemler(await tahminDisi(), before.excluded) ? null : giderKartMetin(dil).nakit.degisti),
@@ -272,9 +279,12 @@ const pnlCell: OpPreview<"gelir_gider_hucresi", z.output<typeof hucreArgs>, z.ou
   },
 };
 
-const ayNotuArgs = z.object({ month: zYm, branchId: z.string().min(1).max(24), note: z.string().min(1).max(1000) });
+/** Ay notunun en çok uzunluğu (eylemin sınırı) */
+const AY_NOTU_EN_COK = 1000;
+const ayNotuArgs = z.object({ month: zYm, branchId: z.string().min(1).max(24), note: z.string().min(1).max(AY_NOTU_EN_COK) });
 const ayNotuBefore = z.object({ note: z.string().nullable() });
 
+/** Ayın notu. Dolu notun yerine yazılmaz, yenisi sonuna eklenir; kişi "yerine yaz" dediyse (`yerine`) değişir */
 const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<typeof ayNotuBefore>> = {
   args: ayNotuArgs,
   before: ayNotuBefore,
@@ -285,9 +295,12 @@ const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<type
     const kapali = await kapaliAy(input.ay, dil);
     if (kapali) throw new KartReddi(t.kapali(kapali));
     const sube = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:ay_notu", dil);
-    const note = plainText(input.aciklama);
-    if (!note) throw new ToolInputError("Not boş.");
+    const yeni = plainText(input.aciklama);
+    if (!yeni) throw new ToolInputError("Not boş.");
     const once = await ayNotuOku(input.ay, sube.id);
+    // Model eski notu da yazdıysa iki kez yazılmaz
+    const note = !once || input.yerine || foldName(yeni).includes(foldName(once)) ? yeni : foldName(once).includes(foldName(yeni)) ? once : `${once} · ${yeni}`;
+    if (note.length > AY_NOTU_EN_COK) throw new ToolInputError(`Not eskisiyle birlikte ${AY_NOTU_EN_COK} karakteri geçiyor; kısaltın ya da kullanıcı isterse yerine yazın (yerine: true). Kart açılmadı.`);
     const ay = monthLabel(input.ay);
     if (once === note) throw NO_CHANGE(`${sube.name} ${ay} notu zaten bu`);
     return {
@@ -299,12 +312,12 @@ const monthNote: OpPreview<"ay_notu", z.output<typeof ayNotuArgs>, z.output<type
         lines: [
           { label: e.sube, to: sube.name },
           { label: t.etiket.ay, to: ay },
-          { label: t.etiket.not, from: once ? cleanName(once, 1000) : t.yok, to: note, yalnizKart: true },
+          { label: t.etiket.not, from: once ? cleanName(once, AY_NOTU_EN_COK) : t.yok, to: note, yalnizKart: true },
         ],
         effects: [],
-        undo: once ? t.ayNotu.geri : t.ayNotu.geriElle,
-        undoable: once !== null,
-        warnings: [...(once ? [t.ayNotu.yerine] : []), t.ayNotu.uyari],
+        undo: once ? t.ayNotu.geri : t.ayNotu.geriBosalt,
+        undoable: true,
+        warnings: [...(!once ? [] : input.yerine ? [t.ayNotu.yerine] : [t.ayNotu.eklenir]), t.ayNotu.uyari],
       },
       args: { month: input.ay, branchId: sube.id, note },
       before: { note: once },
