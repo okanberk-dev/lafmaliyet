@@ -53,6 +53,29 @@ test("para yazmayan dokuz iş bir kez sorulur; sayım miktarı iki kez", () => {
   for (const n of ["sayim_miktari", "mal_girisi_ekle", "hammadde_fiyati_degistir", "urun_kapali_tut"] as const) assert.equal(SORMA_SINIFI[n], "ikiKez", n);
 });
 
+test("işletme kartları: para ve geçmiş kayıt iki kez, yazı ve işaret bir kez; yalnız iki iş söyleyince yapılır", () => {
+  const sinif = (s: string, isler: readonly OpName[]) => {
+    for (const n of isler) assert.equal(SORMA_SINIFI[n], s, n);
+  };
+  sinif("ikiKez", ["nakit_bakiye", "gelir_gider_hucresi", "hakedis_ay_kaydi", "sabit_gider_kaydet", "sabit_gider_bitir", "yatirim_kaydi", "faturanin_geldigi_sube", "karaoke_uzat"]);
+  sinif("birKez", ["ay_notu", "kritik_stok_esigi", "alim_yok_isaretle", "bulgu_yaz", "bulgu_cozuldu", "kasa_epostasini_yeniden_gonder", "karaoke_sayaci_baslat", "karaoke_bitir", "hatirlaticim_tamamla", "hatirlaticim_ertele"]);
+  sinif("birKez", ["kontrol_listesi_ac", "kontrol_listesi_duzenle", "kontrol_listesi_etkinlik", "kontrol_maddesi_kaydet", "kontrol_maddesi_tasi", "kontrol_maddesi_geri_ekle"]);
+  sinif("hemen", ["kontrol_maddesi_yanitla", "hatirlaticim_kaydet"]);
+});
+
+test("kapanmış aya yazan iş iki kez sorulur, açık ayda tablodaki sınıfı kalır", () => {
+  assert.deepEqual(kartSinifi("alim_yok_isaretle", { geriAlinir: true, kapaliAy: true }), { sinif: "ikiKez" });
+  assert.deepEqual(kartSinifi("alim_yok_isaretle", { geriAlinir: true }), { sinif: "birKez" });
+  // `hemen` iş de kapanmış ayda iki kez sorulur
+  assert.deepEqual(kartSinifi("urun_tukendi_yap", { ...TEMIZ, kapaliAy: true }), { sinif: "ikiKez" });
+});
+
+test("kişisel hatırlatıcıda şube aranmaz; sözde şube geçerse yalnız hatırlatıcının adında olabilir", () => {
+  const k: SormaKosullari = { geriAlinir: true, temiz: true, secili: ALL_BRANCHES, subeler: SUBELER, gun: GUN, adlar: ["Marina sayımı"], degerler: { gun: "2027-01-02", saat: null, tekrar: "none" } };
+  assert.equal(neden("hatirlaticim_kaydet", { ...k, soz: "yarın marina sayımını hatırlat" }), "hemen");
+  assert.equal(neden("hatirlaticim_kaydet", { ...k, soz: "marinada yarın marina sayımını hatırlat" }), "istek");
+});
+
 test("tabloda olmayan ad iki kez sorulur", () => {
   assert.equal(tabloSinifi("faturayi_sil"), "ikiKez");
   assert.equal(tabloSinifi("toString"), "ikiKez");

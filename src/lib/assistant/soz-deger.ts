@@ -16,7 +16,9 @@ export interface KartDegerleri {
   gun?: string;
   /** Erteleme süresi */
   sure?: "hafta" | "ay";
-  tekrar?: "none" | "weekly" | "monthly" | "quarterly" | "yearly";
+  tekrar?: "none" | "daily" | "weekly" | "monthly" | "quarterly" | "yearly";
+  /** Yazılacak saat ("10:00"); null: saatsiz. Verilmezse iş saat taşımaz */
+  saat?: string | null;
   /** Tekrarı kayıttan gelen iş: söylenmesi gerekmez, söylendiyse bu olmalı */
   bilinenTekrar?: string;
   /** Kaç gün önce hatırlatılacağı; söylenmediyse yalnız `varsayilan` */
