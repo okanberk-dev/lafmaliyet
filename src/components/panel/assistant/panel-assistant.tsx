@@ -887,7 +887,7 @@ export function PanelAssistant({
                           className={cn("max-lg:text-[16px] max-lg:leading-7 dark:text-ink-soft", x.failed && "text-ink-mute")}
                         />
                       ) : null}
-                      {x.cards?.map((c) => <OpCardView key={c.card.id} state={c} onChange={patchCard} />)}
+                      {x.cards?.map((c) => <OpCardView key={c.card.id} state={c} onChange={patchCard} sube={branch} />)}
                       {/* Kopyala (her bitmiş yanıtta) ve Yeniden sor (yalnız son yanıtta, hata ya da kesintide de; kartlı
                           yanıtta yok); sade, ikincil renk */}
                   {!(busy && i === messages.length - 1) && ((x.text && !x.failed) || canRetry(i)) ? (

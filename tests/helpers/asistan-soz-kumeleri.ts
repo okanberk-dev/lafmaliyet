@@ -115,6 +115,8 @@ export const SENARYOLAR: Readonly<Record<string, Senaryo>> = {
   beyanname20: kisisel("Vergi beyannamesi", OCAK20, null, "monthly"),
   marinaGor: gorunum("Marina", ["Tuzla"]),
   tuzlaGor: gorunum("Tuzla", ["Marina"]),
+  // Adında nokta olan şube: "laffogato neti" ciro rakamı da olabilir
+  netGor: gorunum("laffogato.net", ["Tuzla", "Marina"]),
   tumuGor: gorunum("Tümü", ["Tuzla", "Marina"]),
 };
 /** Hedef bütün şubelerse önizleme, adı kişinin söylediği gibi arar ("bütün şubeler", "all branches") */

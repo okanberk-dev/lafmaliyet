@@ -41,7 +41,12 @@
         "şubeyi marina yap",
         "bir şube göster",
         "öbür şubeye geç",
-        "marina'yı yarın göster"
+        "marina'yı yarın göster",
+        "onu marina'ya geç",
+        "şunu marina'ya geç",
+        "marina'ya geç onu",
+        "onu marina şubesine geç",
+        "şunu marina görünümüne geç"
       ],
       "hemen": [
         "marina'yı göster",
@@ -74,6 +79,23 @@
         "hadi tuzla'ya geç",
         "tuzla şubesini seç",
         "tuzla görünümüne geç"
+      ]
+    },
+    "netGor": {
+      "sor": [
+        "laffogato neti göster",
+        "laffogato net'i göster",
+        "laffogato nete geç",
+        "laffogato net göster",
+        "laffogato, neti göster",
+        "onu laffogato.net'e geç",
+        "laffogato.net'in cirosunu göster"
+      ],
+      "hemen": [
+        "laffogato.net'i göster",
+        "laffogato.neti göster",
+        "Laffogato.net'e geç",
+        "laffogato.net şubesini göster"
       ]
     },
     "tumuGor": {

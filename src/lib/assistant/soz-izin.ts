@@ -31,6 +31,8 @@ interface Liste {
   ad?: readonly string[];
   /** Hepsi sözde geçmeli */
   sart?: readonly string[];
+  /** "onu" ve "şunu" dolgu değil, işin nesnesidir ("onu Marina'ya geç" bir kaydı taşımaktır) */
+  nesneli?: boolean;
 }
 
 // ---------------------------------------------------------------- Türkçe çekim (hepsi şapkasız, küçük harf)
@@ -56,7 +58,9 @@ const iyelik = (ad: string) => `${ad}(?:(?:s?[iu])?(?:n?[iu]n|[yn]?[iu]|[yn]?[ae
 // ---------------------------------------------------------------- Her işte geçebilen sözler. `@`: kartın adı ya da metni, `#`: kaydın şubesi, `|`: okunan gün ya da süre
 
 // dil-sabit: söz tanıma
-const DOLGU = ["@", "\\|", "lutfen", "hemen(?! hemen)", "simdi", "artik", "bir?(?! @)", "onu", "sunu", "hadi", "haydi", "merhaba", "selam", "gunaydin", "tesekkurler", "sagol"];
+const DOLGU = ["@", "\\|", "lutfen", "hemen(?! hemen)", "simdi", "artik", "bir?(?! @)", "hadi", "haydi", "merhaba", "selam", "gunaydin", "tesekkurler", "sagol"];
+// dil-sabit: söz tanıma
+const NESNE = ["onu", "sunu"];
 /** Yalnız sözün başındayken: "ya şu latteyi kapat". Sonda ya da ortada başka anlama gelir ("ya kapat ya kapatma"); "su" içecek de olabilir, şapkası aranır */
 // dil-sabit: söz tanıma
 const BASTAKI = /^\s*(?:(?:ya|evet|e{2,}|şey|bak|şu)[\s,.…]+)+(?=\S)/u;
@@ -173,7 +177,7 @@ const LISTELER: { readonly [N in OpName]?: (k: IzinKosulu) => Liste | null } = {
     return { eylem: [`(?:olarak )?${fiil("yap", "yaz", "degistir", "guncelle")}`, "olsun", "(?:set|change)"], ad: [...(sart as string[]), "to", "the", "of"], sart: sart as string[] };
   },
   // dil-sabit: söz tanıma
-  sube_gorunumu: ({ hal }) => (hal ? { eylem: GORUNUM[hal], ad: ["bana", "panelde", "ekranda", "geri", "tekrar", "yeniden"] } : null),
+  sube_gorunumu: ({ hal }) => (hal ? { eylem: GORUNUM[hal], ad: ["bana", "panelde", "ekranda", "geri", "tekrar", "yeniden"], nesneli: hal !== "belirtme" } : null),
   nakit_tahmin_kalemi: ({ yon }) =>
     yon === undefined
       ? null
@@ -220,7 +224,7 @@ export function acikKomut(tool: string, soz: string, kalan: string, k: IzinKosul
   const genel = k.kayitSubesi === null || k.kayitSubesi === ALL_BRANCHES ? BUTUN_SUBELER : [];
   const kalip = (x: readonly string[]) => new RegExp(`(?:${x.join("|")})(?= |$)`, "y");
   const eylemler = liste.eylem.map((x) => kalip([x]));
-  const dolgular = [...DOLGU, ...DOLGU_EN, ...SUBE, ...genel, ...(liste.ad ?? [])].map((x) => kalip([x]));
+  const dolgular = [...DOLGU, ...(liste.nesneli ? [] : NESNE), ...DOLGU_EN, ...SUBE, ...genel, ...(liste.ad ?? [])].map((x) => kalip([x]));
   // Söz baştan sona listedeki parçalarla örtülmeli; iki işaret: o yere eylemsiz ve eylemli varılabiliyor mu
   const varilan = new Map<number, Set<boolean>>([[0, new Set([false])]]);
   for (let i = 0; i < metin.length; i++) {

@@ -26,7 +26,7 @@ import type { Dil } from "@/lib/dil";
 import { photoUrl } from "@/lib/photo-rules";
 import { cn } from "@/lib/utils";
 
-import { useKartOnay } from "./kart-onay";
+import { kartIletisi, useKartOnay } from "./kart-onay";
 
 /**
  * Panel asistanının onay kartı (docs/ASISTAN-ISLEMLER.md › Onay kartı). İçeriği sunucu yazar: ne yapılacak, eski → yeni,
@@ -62,9 +62,11 @@ interface OpCardProps {
   kumanda?: (id: string, k: Kumanda | null) => void;
   /** Kart beklerken düğmelerin üstündeki cümle (sesle nasıl onaylanacağı) */
   ipucu?: (ikinci: boolean) => string;
+  /** Panelin o anki şube görünümü (yalnız görünüm kartına) */
+  sube?: string;
 }
 
-export function OpCardView({ state, onChange, kumanda, ipucu }: OpCardProps) {
+export function OpCardView({ state, onChange, kumanda, ipucu, sube }: OpCardProps) {
   const { card, status } = state;
   const dil = useDil();
   const m = useMetin(kartMetin);
@@ -72,9 +74,10 @@ export function OpCardView({ state, onChange, kumanda, ipucu }: OpCardProps) {
   const money = moneyLines(card.money);
   const steps = planStepsOf(card);
   const amounts = confirmAmountsOf(card);
-  const k = useKartOnay(state, onChange);
+  const k = useKartOnay(state, onChange, "ekran", sube);
   const { busy, ikinci, expired, canUndo } = k;
   const soruId = useId();
+  const ileti = kartIletisi(state, sube, dil);
 
   useEffect(() => {
     kumanda?.(card.id, {
@@ -265,7 +268,7 @@ export function OpCardView({ state, onChange, kumanda, ipucu }: OpCardProps) {
             live="polite"
             tone={doubt === "checking" ? "neutral" : doubt ? "warn" : (TONE[shownStatus] ?? "neutral")}
             title={sonuc ?? m.durumBasi[shownStatus]}
-            text={shownMessage(state, canUndo) ?? (expired ? m.kart.suresiDoldu : undefined)}
+            text={shownMessage({ ...state, message: ileti }, canUndo) ?? (expired ? m.kart.suresiDoldu : undefined)}
           />
           {canUndo || status === "undoing" ? (
             <button
@@ -290,9 +293,9 @@ export function OpCardView({ state, onChange, kumanda, ipucu }: OpCardProps) {
         </div>
       ) : null}
 
-      {pending && state.message ? (
+      {pending && ileti ? (
         <p className="mt-2 text-[12.5px] leading-[18px] text-warn-ink" role="status">
-          {state.message}
+          {ileti}
         </p>
       ) : null}
     </section>

@@ -4,7 +4,7 @@
  * değiştirir, "Marina'yı geç" atla demektir; "Marina'yı göster" görünümdür, "Marina'nın satışlarını göster" değildir.
  */
 
-import { adGeciyor, adinEkleri } from "./ad-gecer";
+import { adGeciyor, adinEkleri, kucuk, sade } from "./ad-gecer";
 
 // dil-sabit: söz tanıma
 const TUMU = "Tümü";
@@ -18,8 +18,12 @@ export const tumuSozu = (soz: string): string => TUM_ADLARI.find((x) => adGeciyo
 /** Adın sözdeki hâli: "Marina'yı", "Marina'ya", "Marina (şubesi)" */
 export type GorunumHali = "belirtme" | "yonelme" | "yalin";
 
+/** Adında nokta olan şube noktasıyla söylenmeli: "laffogato neti" net ciro da olabilir */
+const noktasiz = (ad: string, soz: string): boolean => /\S\.\S/.test(ad) && !sade(kucuk(soz)).includes(sade(kucuk(ad)));
+
 /** Ad sözde tam bir kez geçmeli; başka ek ("Marina'nın", "Marina'da") görünümü söylemez */
 export function gorunumHali(ad: string, soz: string): GorunumHali | null {
+  if (noktasiz(ad, soz)) return null;
   const ekler = adinEkleri(ad, soz);
   if (ekler.length !== 1) return null;
   const { ek } = ekler[0];

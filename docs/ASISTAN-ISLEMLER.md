@@ -241,7 +241,8 @@ sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şub
   ertelemede "yalnız bu ay" serbesttir.
 - **Şube görünümü:** eylem şube adının hâline göredir (`gorunum.ts › gorunumHali`): "Marina'yı göster" ya da "seç", "Marina'ya geç" ya
   da "dön", "Marina şubesine geç", "paneli Marina'ya al". "Marina'yı geç" atlamaktır, "Marina'nın cirosunu göster" ve "Marina'da göster"
-  rakamdır: sorulur. Bütün şubelerde kişinin söylediği ad aranır ("bütün şubelere geç", "tüm şubeleri göster"); "hepsini göster" neyin
+  rakamdır: sorulur. "Onu" ve "şunu" yalnız "göster" ve "seç" yanında dolgudur: "onu Marina'ya geç" bir kaydı taşımak olabilir. Adında
+  nokta olan şube noktasıyla söylenmelidir: "laffogato neti göster" net ciroyu da sorar. Bütün şubelerde kişinin söylediği ad aranır ("bütün şubelere geç", "tüm şubeleri göster"); "hepsini göster" neyin
   hepsi olduğunu söylemez.
 - **Birim:** reçete önerisinde sözdeki birim hammaddeninki olmalı (`birim`); "2 adet şeker" gramla yazılan karta uymaz.
 - **Saat** (kişisel hatırlatıcı): "10:00", "saat 10'da", "akşam 8'de". Bölümü söylenmeyen 1–9 iki türlü okunur, bugün için 10–12 de:
@@ -1101,6 +1102,8 @@ yanıtla gelir, `refresh()` sayfayı ve seçiciyi yeni görünümle çizdirir, �
 
 **Açık form.** Kart uygulanmadan ve geri alınmadan önce tarayıcı, şube seçicisi gibi, açık formu sorar (`BRANCH_LEAVE`; `kart-onay.ts ›
 formDurdurdu`). Kaydedilmemiş değişiklik varsa hiçbir çağrı yapılmaz: formun kendi penceresi açılır, kart bekler ve nedenini yazar.
+"Kaydetmeden geç" görünümü kartın dışından değiştirir: panelin şubesi kartın hedefi olunca kart görünümün değiştiğini yazar. Panel zaten
+hedefteyse ya da görünüm arada değiştiği için geri alma reddedilecekse form sorulmaz.
 
 ---
 

@@ -94,10 +94,11 @@ describe("onay kartının ekranı", () => {
   };
 
   /** Kart kendi durumunu tutan bir kapta: sohbetin patchCard'ı gibi */
-  const ac = (state: OpCardState) => {
+  const ac = (state: OpCardState, sube?: string) => {
     const gecmis: OpCardState[] = [];
     const s = sahne(OpCardView, {
       state,
+      sube,
       onChange: (x) => {
         gecmis.push(x);
         s.ciz({ state: x });
@@ -171,6 +172,54 @@ describe("onay kartının ekranı", () => {
     assert.deepEqual(await formla(true, () => v.bas("Vazgeç")), []);
     assert.equal(v.hal()?.status, "cancelled");
     v.s.kaldir();
+  });
+
+  test("şube görünümü kartı: form bırakılıp görünüm değişince kart formu söylemez, görünümün değiştiğini söyler", async () => {
+    const gorunum = { once: "tuzla", sonra: "marina" };
+    const card = kart({ sinif: "hemen", tool: "sube_gorunumu", gorunum });
+    // "Kaydetmeden geç" görünümü kartın dışından değiştirir; sohbet yeniden çizilirken ileti hangi dilde kaldıysa öyledir
+    for (const message of [m.kaydedilmemis, kartMetin.en.kart.kaydedilmemis]) {
+      const g = ac({ card, status: "pending", message }, "tuzla");
+      assert.ok(yazi(g.s.agac).includes(message));
+      g.s.ciz({ sube: "marina" });
+      assert.ok(yazi(g.s.agac).includes(m.gorunumDegisti) && !yazi(g.s.agac).includes(message), yazi(g.s.agac));
+      g.s.kaldir();
+    }
+    // Geri al'ı form durdurdu, sonra form bırakıldı: panel önceki görünümde
+    const u = ac({ card, status: "done", message: m.kaydedilmemis, undoUntil: son() }, "marina");
+    const sonuc = () => u.s.bul((e) => turAdi(e) === "Notice").map((e) => e.props.text);
+    assert.deepEqual(sonuc(), [m.kaydedilmemis]);
+    u.s.ciz({ sube: "tuzla" });
+    assert.deepEqual(sonuc(), [m.gorunumDegisti]);
+    u.s.kaldir();
+    // Başka iletiye dokunulmaz
+    const b = ac({ card, status: "pending", message: m.yanitYok }, "marina");
+    assert.ok(yazi(b.s.agac).includes(m.yanitYok));
+    b.s.kaldir();
+  });
+
+  test("şube görünümü kartı: görünüm değişmeyecekse form sorulmaz", async () => {
+    const gorunum = { once: "tuzla", sonra: "marina" };
+    const card = kart({ sinif: "birKez", tool: "sube_gorunumu", gorunum });
+    const sorulan = async (state: OpCardState, sube: string, ad: string) => {
+      cagrilar.length = 0;
+      const g = ac(state, sube);
+      const adres = await formla(true, () => g.bas(ad));
+      g.s.kaldir();
+      return [adres.length, cagrilar.length];
+    };
+    const bekleyen: OpCardState = { card, status: "pending" };
+    const yapilan: OpCardState = { card, status: "done", message: "Görünüm: Marina.", undoUntil: son() };
+    assert.deepEqual(await sorulan(bekleyen, "marina", "Onayla"), [0, 1], "panel zaten hedefte");
+    assert.deepEqual(await sorulan(bekleyen, "tuzla", "Onayla"), [1, 0]);
+    // Başka görünümdeki form korunur: kartın hazırlandığı görünüm başka sekmede seçilmiş olabilir
+    assert.deepEqual(await sorulan(bekleyen, "kadikoy", "Onayla"), [1, 0]);
+
+    assert.deepEqual(await sorulan(yapilan, "tuzla", "Geri al"), [0, 1], "panel zaten önceki görünümde");
+    assert.deepEqual(await sorulan(yapilan, "kadikoy", "Geri al"), [0, 1], "görünüm arada değişti: sunucu reddeder");
+    assert.deepEqual(await sorulan(yapilan, "marina", "Geri al"), [1, 0]);
+    // Doğrulama tutmadıysa sunucu, okuduğu görünümden geri alır: form sorulur
+    assert.deepEqual(await sorulan({ ...yapilan, verify: "mismatch" }, "kadikoy", "Geri al"), [1, 0]);
   });
 
   test("hemen kart: sunucu sorulmalı derse kart Onayla'yla kalır; yanıt gelmezse belirsizdir ve yinelenmez", async () => {
