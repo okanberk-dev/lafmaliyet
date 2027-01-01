@@ -36,6 +36,7 @@ export async function kisiyeBagliHatirlaticilar<T extends { title: string; kind:
     kisiAdlariOku(getDb()),
     // Maaşlar'da ve hesaplarda olmayan, yalnız vardiyaya elle yazılmış çalışan (ayrılan da: alacağı sonra ödenir)
     // yönetici-kapsamı: muaf bütün şubelerin adları; yalnız ad eşleştirmek için, kişiye gösterilmez
+    // şube-ayrımı: icgoru.kisi-adlari
     getDb().selectDistinct({ ad: s.shifts.personName }).from(s.shifts),
   ]);
   const personelinki = giderler.filter(personelKalemi);

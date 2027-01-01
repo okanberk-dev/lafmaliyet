@@ -460,9 +460,9 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
   },
   {
     id: "icgoru.kisi-adlari",
-    where: "src/server/data/icgoruler.ts#kisiAdlariOku",
+    where: "src/server/data/icgoruler.ts#kisiAdlariOku; src/server/data/kisiye-bagli-hatirlatici.ts#kisiyeBagliHatirlaticilar",
     kind: "butunluk", kapsamli: "sube",
-    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir, asistanın kartında ve okumalarında kişiye bağlı hatırlatıcının tutarı modele gitmez: bütün şubelerin personel ve hesap adları okunur, hiçbir metne girmez",
+    reason: "İçgörülerin harcama artışında kişinin adını taşıyan kategori elenir, asistanın kartında ve okumalarında kişiye bağlı hatırlatıcının tutarı modele gitmez: bütün şubelerin personel ve hesap adları (hatırlatıcıda vardiyaya elle yazılanlar da) okunur, hiçbir metne girmez",
   },
   {
     id: "hatirlatici.gideri",
