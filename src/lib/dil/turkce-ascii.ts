@@ -100,7 +100,7 @@ giderden gidere gideri giderildi giderin giderinde giderine giderini giderle gid
 giderlerden giderlere giderleri giderlerin giderlerinden giderlerini giderlerle giderse gidince gidip gidiyor
 gir girdi girdiklerini girdikten girdirin girdiyse girdiyseniz girebilir girebilirsiniz girecek giremez giren
 girene girenler girer girerse girerseniz girersiniz girildi girildiyse girilebilen girilebilenler girilebilir
-girilecek girilecekler girilemez girilemiyor girilen girilene girilenler girilenlerin girilince girilir
+girilecek girilecekler girilemez girilemiyor girilen girilene girilenler girilenlerin girilince girilip girilir
 girilirse giriliyor giriliyorsa girilmeden girilmedi girilmediyse girilmeli girilmesine girilmeyen
 girilmeyenler girilmez girilmezse girilsin girin girince girintili girip giriyor girme girmeden girmedi girmek
 girmesi girmeye girmeyecek girmeyecekse girmeyen girmeyenler girmeyi girmeyin girmez girmiyor girsin git
@@ -240,17 +240,17 @@ sonrakilere sonrakilerin sonraya sonu sonucu sonucun sonuna sonunda sonundaki so
 sor sorabilirsiniz soran sorar sormak soru sorulan sorular sorulmaz sorulur soruluyor sorun sorunca sorunlar
 sorunlu sorunlular sorunsuz sorunu sorunuz sorunuzu sorusu sorusunu sorusunun soruyla soruyu sos soyad sss
 standart stok stokla stoklu stokta stoktaki stoktan stokun stopaja su sube sunu sunucu sunucuda sunucudaki
-sunucudakini sunucudakinin sunucudan sunucunun sunucunuzda sunucusuna sunucusunda sunucuya sunun susar susarsa
-susturuldu sut sutun sutunlar ta taban tabela tabletler tablette tablo tabloda tablodaki tablodan tablolar
-tablosu tablosuna tablosunda tablosundaki tablosundan tablosunun tablosuyla tabloyu tadilat tahakkuk tahmin
-tahminden tahmindir tahmine tahmini tahminidir tahminin tahmininden tahminine tahmininin tahminle tahminler
-tahsil tahsilat tahsilata tahsilatlar tahsilattan taki takim takini takip takiyle taksit takvim takvimde
-takvimdir takvimi talebi talep tam tamam tamamen tamamla tamamlamadan tamamlamak tamamlanabilir tamamlanamaz
-tamamlanan tamamlananlar tamamlanmaz tamamlanmazsa tamamlar tamamlayabilirsiniz tamamlayan tamir tane tanesi
-tanesinin tansa tara taraf tarafta taramadan taranmaz tarar tarif tarifesi tarifesiyle tarih tarihe tarihi
-tarihinde tarihinden tarihine tarihini tarihiyle tarihler tarihleri tarihleriyle tarihli tarihsiz tarihte
-tarihten taslak taslakta taslaktan tatil tazelenir te tedarik tek teki teknik tekrar tekrarlar tekstili telefon
-telefona telefonda telefondaki telefondan telefonla telefonlar telefonu telefonum telefonun telefonuna
+sunucudakini sunucudakinin sunucudan sunucunun sunucunuzda sunucusu sunucusuna sunucusunda sunucuya sunun susar
+susarsa susturuldu sut sutun sutunlar ta taban tabela tabletler tablette tablo tabloda tablodaki tablodan
+tablolar tablosu tablosuna tablosunda tablosundaki tablosundan tablosunun tablosuyla tabloyu tadilat tahakkuk
+tahmin tahminden tahmindir tahmine tahmini tahminidir tahminin tahmininden tahminine tahmininin tahminle
+tahminler tahsil tahsilat tahsilata tahsilatlar tahsilattan taki takim takini takip takiyle taksit takvim
+takvimde takvimdir takvimi talebi talep tam tamam tamamen tamamla tamamlamadan tamamlamak tamamlanabilir
+tamamlanamaz tamamlanan tamamlananlar tamamlanmaz tamamlanmazsa tamamlar tamamlayabilirsiniz tamamlayan tamir
+tane tanesi tanesinin tansa tara taraf tarafta taramadan taranmaz tarar tarif tarifesi tarifesiyle tarih tarihe
+tarihi tarihinde tarihinden tarihine tarihini tarihiyle tarihler tarihleri tarihleriyle tarihli tarihsiz
+tarihte tarihten taslak taslakta taslaktan tatil tazelenir te tedarik tek teki teknik tekrar tekrarlar tekstili
+telefon telefona telefonda telefondaki telefondan telefonla telefonlar telefonu telefonum telefonun telefonuna
 telefonunda telefonunu telefonunuz telefonunuza telefonunuzda telefonunuzdaki telefonunuzu telefonuyla tem tema
 temaya temiz temizle temizlendi temizlenince temizlenmesini temizlensin temizler temizleyin temizleyince
 temizlik temkinli temposu tempoyla tercih tercihinizin terminaliyle termometreyi termostat ters teslim teslimat
