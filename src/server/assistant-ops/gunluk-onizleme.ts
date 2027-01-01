@@ -371,6 +371,7 @@ const checklistActive: OpPreview<"kontrol_listesi_etkinlik", z.output<typeof etk
         warnings: [input.etkin ? liste.acUyari : liste.kapatUyari],
       },
       args: { id: t.id, etkin: input.etkin },
+      soz: { tur: input.etkin ? "evet" : "hayir" },
       before: zListeKaydi.parse(t),
       branch: listeSubesi(t.branchId),
     };

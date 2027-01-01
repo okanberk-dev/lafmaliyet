@@ -162,6 +162,7 @@ const cashEstimate: OpPreview<"nakit_tahmin_kalemi", z.output<typeof tahminArgs>
       kayitSubesi: kayitlar.get(x.key)?.branchId ?? null,
       ...adKosulu(ad, plan.view.plan.estimates.map((r) => r.title)),
       secenek: secenekMetinleri(satirlar, x, (r) => gosterilen(r, dil), detail),
+      soz: { tur: input.katilsin ? "evet" : "hayir" },
       yon: input.katilsin,
     };
   },

@@ -1,4 +1,3 @@
-import { aracMetin } from "@/components/panel/assistant/arac-metin";
 import { moneyLines, OP_META } from "@/lib/assistant/op-contract";
 import { isOpName, PLAN_TOOL, type OpName } from "@/lib/assistant/op-specs";
 import { confirmAmountsOf, planStepsOf, type OpCard, type OpCardState } from "@/lib/assistant/ops";
@@ -6,11 +5,13 @@ import type { Question } from "@/lib/assistant/question";
 import { tabloSinifi } from "@/lib/assistant/sorma-sinifi";
 import type { Dil } from "@/lib/dil";
 
+import { isAdlari } from "./is-adlari-metin";
+import { birimSozu } from "./miktar-metin";
 import { soyleMetin } from "./soyle-metin";
 
 /*
  * Sesle söylenen cümle (saf; docs/ASISTAN-SES.md › Sesle iş yapma). Modelin metninden değil kartın YAPISINDAN kurulur: işin adı,
- * konusu, şubesi ve durumu. Tutar hiçbir cümlede yoktur; ödeme, cari, kasadan çıkan ve nakit planı işlerinde konunun adı
+ * konusu, şubesi ve durumu. Tutar hiçbir cümlede yoktur; mal girişi, sayım, zayi ve ikramda miktar söylenir; ödeme, cari, kasadan çıkan ve nakit planı işlerinde konunun adı
  * (tedarikçi, kişi) da söylenmez. Kartın başlığı, satırları, uyarıları, iletisi ve notu buraya hiç girmez.
  */
 
@@ -49,7 +50,7 @@ const TUTAR_BICIMI = /\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{2}(?!\d)/;
 /** Ayraçsız büyük sayı ("45000"); yıl ve "KS-2027001" gibi numara değil */
 const BUYUK_SAYI = /(?<![\p{L}\d.,:/-])(?!(?:19|20)\d\d(?!\d))\d{4,}(?![\p{L}\d:/-])/u;
 /** Birimiyle yazılan miktar ("12,25 kg", "1.500 ml") tutar değildir */
-const MIKTAR = /(?<![\p{L}\d.,₺$€£])\d[\d.,]*\s*(?:mg|g|gr|gram|grams?|kg|kilo|kilogram|ml|cl|dl|l|lt|litre|litres?|adet|tane|paket|koli|kutu|şişe|porsiyon|pieces?|pcs|packs?|boxe?s?|bottles?|portions?)(?!\p{L})/giu;
+const MIKTAR = /(?<![\p{L}\d.,₺$€£])\d[\d.,]*\s*(?:mg|g|gr|gram|grams?|kg|kilos?|kilogram|ml|cl|dl|l|lt|(?:mili|santi)?litre|(?:milli|centi)?litres?|adet|tane|dilim|paket|koli|kutu|şişe|tepsi|poşet|rulo|demet|porsiyon|pieces?|pcs|slices?|packs?|boxe?s?|cases?|bottles?|trays?|bags?|rolls?|bunch(?:es)?|portions?)(?!\p{L})/giu;
 /** Metinde tutar olabilir mi: kararsız kalınca evet (söylenmez) */
 export function tutarli(metin: string): boolean {
   const t = metin.replace(MIKTAR, " ");
@@ -62,11 +63,22 @@ function soylenir(metin: string, enUzun = 80): string {
   return !t || tutarli(t) || t.length > enUzun ? "" : t;
 }
 
-/** Kartın adı ("Tükendi kartı" → "Tükendi") */
-function isAdi(tool: string, dil: Dil): string {
-  const adlar = aracMetin(dil) as Readonly<Record<string, string>>;
-  if (tool === PLAN_TOOL || !Object.hasOwn(adlar, tool)) return soyleMetin(dil).plan;
-  return adlar[tool].replace(/\s+(?:kartı|card)$/, "");
+/** İşin söylenen adı; kart işin yönünü söylüyorsa (`soz.tur`) o yönün adı */
+function isAdi({ tool, soz }: Pick<OpCard, "tool" | "soz">, dil: Dil): string {
+  const adlar = isAdlari(dil) as Readonly<Record<string, string>>;
+  const yonlu = `${tool}_${soz?.tur}`;
+  return Object.hasOwn(adlar, yonlu) ? adlar[yonlu] : Object.hasOwn(adlar, tool) ? adlar[tool] : soyleMetin(dil).plan;
+}
+
+/** Miktarı da duyulan işler: kişi miktarı duymadan son sözünü söylemesin. Tutar değil; birimi tanınmayan miktar söylenmez */
+const MIKTARLI: ReadonlySet<string> = new Set<OpName>(["mal_girisi_ekle", "sayim_miktari", "zayi_ikram_ekle"]);
+function miktarSozu({ tool, soz }: Pick<OpCard, "tool" | "soz">, dil: Dil): string {
+  const m = MIKTARLI.has(tool) ? soz?.miktar : undefined;
+  // dil-sabit: kayıttaki birimin anahtarı
+  const birim = m?.birim.toLocaleLowerCase("tr-TR") ?? "";
+  const adlar = birimSozu(dil);
+  if (!m || !/^\d[\d.,]*$/.test(m.sayi) || !Object.hasOwn(adlar, birim)) return "";
+  return soylenir(`${m.sayi} ${adlar[birim][m.sayi === "1" ? 0 : 1]}`);
 }
 
 /**
@@ -105,7 +117,7 @@ export function kartSozu({ card, status, verify }: Pick<OpCardState, "card" | "s
   const m = soyleMetin(dil);
   const sube = soylenir(card.branch);
   const konu = konusuGizli(card.tool) ? "" : soylenir(card.subject);
-  const is = m.is(isAdi(card.tool, dil), [konu, sube].filter(Boolean).join(", "));
+  const is = m.is(isAdi(card, dil), [konu, miktarSozu(card, dil), sube].filter(Boolean).join(", "));
   switch (status) {
     case "pending":
       if (ikinci) return (sesleKesinlesir(card) ? m.kesin : m.kesinEkran)(is);

@@ -1390,7 +1390,7 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
   args: wasteArgs,
   before: ayHali,
   async preview(input, ctx) {
-    const { m, e, dil, dayText, miktar } = yazi(ctx.dil);
+    const { m, e, dil, dayText, miktar, num } = yazi(ctx.dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:zayi_ikram_ekle", dil);
     const date = input.tarih ?? businessDate(ctx.now);
     if (date > businessDate(ctx.now)) throw new KartReddi(redMetin(dil).zayiIleri);
@@ -1435,6 +1435,7 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
       before: { kapali: kapali !== null },
       branch: b.id,
       kapaliAy: kapali !== null,
+      soz: { tur: input.tur, miktar: { sayi: num(input.miktar, 3), birim: target.unit } },
     };
   },
   stale: (args, before, dil = "tr") => ayKapandi(args.date, before, dil),
@@ -1467,7 +1468,7 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
   args: stockEntryArgs,
   before: emptyBefore,
   async preview(input, ctx) {
-    const { m, e, dil, dayText, miktar } = yazi(ctx.dil);
+    const { m, e, dil, dayText, miktar, num } = yazi(ctx.dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:mal_girisi_ekle", dil);
     const date = input.tarih ?? businessDate(ctx.now);
     // Gün kuralı eylemle aynı işlevden (ileri gün, 62 günden eski); kart yalnız yöneticiye açıldığı için yöneticinin kuralı
@@ -1521,6 +1522,7 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
       args: { branchId: b.id, date, ingredientId: ing.id, qty: input.miktar, unit: unit.unit, factor: unit.factor, supplier },
       before: {},
       branch: b.id,
+      soz: { miktar: { sayi: num(input.miktar, 3), birim: unit.unit } },
     };
   },
   stale: async () => null,
@@ -2348,7 +2350,7 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
   args: countArgs,
   before: countBefore,
   async preview(input, ctx) {
-    const { m, e, dil, monthLabel, miktar } = yazi(ctx.dil);
+    const { m, e, dil, monthLabel, miktar, num } = yazi(ctx.dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:sayim_miktari", dil);
     const cur = thisMonth(ctx);
     const prevMonth = shiftMonth(cur, -1);
@@ -2420,6 +2422,7 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
       args: { branchId: b.id, month, ingredientId: ing.id, name, unit, qty: input.miktar },
       before: { qty: prev?.qty ?? null, factor: prev?.factor ?? null },
       branch: b.id,
+      soz: { miktar: { sayi: num(input.miktar, 3), birim: unit } },
     };
   },
   async stale(args, before, dil = "tr") {
@@ -4115,6 +4118,7 @@ const ingredientEstimate: OpPreview<"hammadde_tahmini", z.output<typeof tahminAr
         warnings: [input.tahmini ? h.tahminiUyari : h.tahminiKalkar],
       },
       args: { ingredientId: r.id, isEstimate: input.tahmini },
+      soz: { tur: input.tahmini ? "evet" : "hayir" },
       before: hammaddeHaliOf(r),
       branch: null,
       ...(await hammaddeKosulu(r.name)),
@@ -4153,6 +4157,7 @@ const ingredientActive: OpPreview<"hammadde_aktiflik", z.output<typeof aktifArgs
         warnings: [input.aktif ? h.aktifUyari : h.pasifUyari, ...listeye],
       },
       args: { ingredientId: r.id, active: input.aktif },
+      soz: { tur: input.aktif ? "evet" : "hayir" },
       before: hammaddeHaliOf(r),
       branch: null,
     };

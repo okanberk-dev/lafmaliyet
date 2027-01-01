@@ -159,7 +159,7 @@ export async function planOp(
   });
   // Ses kanalı sınıfı yalnız yükseltir: deneme modunda bütün işletmeyi etkileyen kayıt sorulmadan yazılmaz
   const sorma = karar.sinif === "hemen" && denemedeOrtak(previewed.branch, ctx) ? { sinif: yuksekSinif(karar.sinif, "birKez"), neden: "butunSubeler" as const } : karar;
-  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil), ...sorma } };
+  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil), ...sorma, ...(ctx.kanal === "ses" && previewed.soz ? { soz: previewed.soz } : {}) } };
   doubleConfirm(name, plan.card, dil);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new KartReddi(red.zaman);

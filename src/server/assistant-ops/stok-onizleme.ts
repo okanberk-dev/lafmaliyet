@@ -238,6 +238,7 @@ const findingResolve: OpPreview<"bulgu_cozuldu", z.output<typeof durumArgs>, Bul
         warnings: [bulgu.uyari],
       },
       args: { id: r.id, cozuldu: input.cozuldu },
+      soz: { tur: input.cozuldu ? "evet" : "hayir" },
       before: zBulgu.parse(r),
       branch: ALL_BRANCHES,
     };

@@ -117,6 +117,14 @@ export interface OpCard {
   sinif?: SormaSinifi;
   /** `hemen` türden işin neden tek dokunuş istediği (kart söyler); öteki kartlarda yok */
   neden?: SormaNedeni;
+  /** Sesli asistanın kartında (kanal "ses"): kişi kartı görmeden onay verirken cümlede duyacakları. Yazılı kartta yok */
+  soz?: KartSozEki;
+}
+
+/** `tur`: işin söylenen adının eki (src/lib/asistan-ses/is-adlari-metin.ts: "zayi", "evet"); `miktar`: kartın yazacağı miktar, kayıtlı birimiyle */
+export interface KartSozEki {
+  tur?: string;
+  miktar?: { sayi: string; birim: string };
 }
 
 /** Kartın hazırlandığı dil */

@@ -1,7 +1,7 @@
 import type { z } from "zod";
 
 import type { BranchRow, BranchScope } from "@/lib/branches";
-import type { OpCard } from "@/lib/assistant/ops";
+import type { KartSozEki, OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { OpInput, OpName } from "@/lib/assistant/op-specs";
 import type { KartDegerleri } from "@/lib/assistant/soz-deger";
@@ -85,6 +85,8 @@ export interface Plan<A, B> {
   birim?: string;
   durum?: boolean;
   kapaliAy?: boolean;
+  /** Sesli asistanın cümlesine girecekler (OpCard.soz); karta yalnız ses kanalında yazılır */
+  soz?: KartSozEki;
 }
 
 export interface OpPreview<N extends OpName, A, B> {
