@@ -97,7 +97,7 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
     const Z = { zNo: 41, receipts: 321, zTotal: 98_765, cash: 60_000, card: 38_765, mealCard: 0, online: 0, other: 0, offRevenue: 0, discounts: 0, openingCash: 500, cashOut: 17_002, countedCash: 43_000, handedOver: 498, cashDiff: 0 };
     for (const b of ["tuzla", "marina"]) await k.db.update(s.posDayReports).set({ z: sql`${s.posDayReports.z} || ${JSON.stringify(Z)}::jsonb` }).where(eq(s.posDayReports.branchId, b));
     // Panel hesaplarının adları da elenir: tohumun adları kayıt izlerini ("IZ-tuzla ödeme") düşürmesin
-    await k.db.update(s.users).set({ name: sql`'Hesapsahibi' || ${s.users.id}` }).where(sql`${s.users.branchId} is not null`);
+    await k.db.update(s.users).set({ name: sql`'Hesapsahibi' || ${s.users.id}` });
     // Yabancı para birimli şubeye fatura ve hatırlatıcı yazılamaz (P3)
     await k.db.delete(s.invoices).where(inArray(s.invoices.branchId, ["nairobi", "mombasa"]));
     await k.db.delete(s.reminders).where(inArray(s.reminders.branchId, ["nairobi", "mombasa"]));
@@ -241,7 +241,8 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
     assert.match(tek.not, /yoktur/);
     const genel = JSON.parse((await cagir(null, "odemeler", { sube: "Tuzla" })).metin);
     assert.ok(genel.isletmeGeneli && genel.not === undefined);
-    assert.ok(genel.kalemler.filter((x: { tutar: number }) => x.tutar === 17_002).length >= 4, "olumlu denetim");
+    // Kişiye bağlı hatırlatıcının satırı kalır, tutarı yalnız panelde
+    assert.ok(genel.kalemler.filter((x: { tutar: number | null; tutarPanelde?: boolean }) => x.tutar === 17_002 || x.tutarPanelde).length >= 4, "olumlu denetim");
   });
 
   test("kasadan çıkanlar: faturası gelmeyen alımlar ve toplamlar kişinin şubelerinin, kişisel satır toplamda da yok", async () => {
@@ -278,6 +279,35 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
       await assert.rejects(kisiyle(TEK, () => oku("marina")), (e: Error) => e.message === KAPSAM_METINLERI.tr.KAYIT, ad);
       await kisiyle(TEK, () => oku("tuzla"));
       await k.kisiyle("genel", {}, () => oku("marina"));
+    }
+  });
+
+  test("şubesiz hesabın adını taşıyan ve işletme geneli ücretle aynı adlı kalem de düşer: kural bütün şubeleri gören yöneticininkinden gevşek değil", async () => {
+    const vade = addDays(k.bugun, 3);
+    const TUTAR = 17_002;
+    const [hesap] = await k.db.insert(s.users).values({ name: "Ferhat Aksoy", email: "ferhat@ornek.com", role: "admin", passwordHash: "x" }).returning({ id: s.users.id });
+    const [gider] = await k.db.insert(s.fixedExpenses).values({ name: "Depo ekibi", section: "personel", amount: TUTAR, sortOrder: 91 }).returning({ id: s.fixedExpenses.id });
+    const eklenen = await k.db
+      .insert(s.reminders)
+      .values((["Ferhat", "Depo ekibi", "Zemin cilası"] as const).map((title, i) => ({ title, kind: "odeme" as const, amount: i < 2 ? TUTAR : 313, dueDate: vade, anchorDate: vade, repeat: "none" as const, branchId: "tuzla" })))
+      .returning({ id: s.reminders.id });
+    const [cikan] = await k.db.insert(s.cashOuts).values({ branchId: "tuzla", date: k.dun, kind: "harcama", amount: TUTAR, description: "Ferhat", createdByName: "x" }).returning({ id: s.cashOuts.id });
+    try {
+      for (const kisi of [BUTUN, IKI, TEK]) {
+        const ne = kisi.subeKapsami!.join("+");
+        const odeme = (await cagir(kisi, "odemeler")).metin;
+        assert.match(odeme, /Zemin cilası/, `${ne}: olumlu denetim`);
+        assert.doesNotMatch(odeme, /Ferhat|Depo ekibi|17[.]?002|Kişiye ödenen/, ne);
+        assert.doesNotMatch((await cagir(kisi, "kasadan_cikanlar", { baslangic: k.dun })).metin, /Ferhat|17[.]?002/, ne);
+      }
+      // Bütün şubeleri görende satır kalır, tutarı yalnız panelde
+      const genel = JSON.parse((await cagir(null, "odemeler", { sube: "Tuzla" })).metin) as { kalemler: { baslik: string; tutar: number | null; tutarPanelde?: boolean }[] };
+      for (const ad of ["Ferhat", "Depo ekibi"]) assert.deepEqual(genel.kalemler.filter((x) => x.baslik === ad).map((x) => [x.tutar, x.tutarPanelde]), [[null, true]], ad);
+    } finally {
+      await k.db.delete(s.cashOuts).where(eq(s.cashOuts.id, cikan.id));
+      await k.db.delete(s.reminders).where(inArray(s.reminders.id, eklenen.map((r) => r.id)));
+      await k.db.delete(s.fixedExpenses).where(eq(s.fixedExpenses.id, gider.id));
+      await k.db.delete(s.users).where(eq(s.users.id, hesap.id));
     }
   });
 
