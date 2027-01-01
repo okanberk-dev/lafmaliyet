@@ -21,8 +21,8 @@ const HIZMET = /^(muhasebe|musavirlik|yazilim|lisans|abonelik|danismanlik|intern
  */
 const KISI_ODEMESI = /(^| )(maas|ucret|avans(?!as)|bordro|yevmiye|yovmiye|gundeli[kg]|haftaligi|ayligi|harcli[kg]|ikramiye|mesai|kidem|tazminat|huzur hak(ki|lari)|salar|wage|payroll)/;
 const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-/** Vardiyanın serbest ad alanına kişi yerine yazılan iş ve düzen sözcükleri (katlanmış): "Temizlik", "Yedek", "Yeni eleman" */
-const VARDIYA_SOZU = /^(temizlik|kasa|yedek|yeni|eleman|personel|calisan|ekip|depo|mutfak|servis|bar|part|time|full|ek|gece|gunduz|sabah|ogle|aksam|hafta|sonu|ici|gunluk|haftalik|aylik)$/;
+/** Vardiyanın serbest ad alanına kişi yerine yazılan iş ve düzen sözcükleri (katlanmış): "Temizlik", "Yedek", "Yeni eleman". "Gündüz" ve "Sabah" ad da olur, listede yok */
+const VARDIYA_SOZU = /^(temizlik|kasa|yedek|yeni|eleman|personel|calisan|ekip|depo|mutfak|servis|bar|part|time|full|ek|gece|ogle|aksam|hafta|sonu|ici|gunluk|haftalik|aylik)$/;
 /** Vardiyaya elle yazılmış adların kişi olabilecek sözcükleri: şubenin adı ("Ayşe (Marina)"), sayı ve iki harfli söz ("Su") kişi sayılmaz */
 const vardiyaSozcukleri = (adlar: readonly string[], subeler: readonly string[]): string[] => {
   const sube = new Set(subeler.flatMap(sozcukleri));

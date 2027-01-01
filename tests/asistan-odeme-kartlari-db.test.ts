@@ -1405,8 +1405,8 @@ describe("asistanın hatırlatıcı, fatura ve kasadan alım kartları: veritaba
     const vardiyaci = await oku();
     assert.deepEqual([vardiyaci.kalemler[0].tutar, vardiyaci.kalemler[0].tutarPanelde, vardiyaci.ozet["45gun"].toplam], [null, true, 0]);
     // Vardiyadaki ad serbest metindir: şubenin adı, sayı ve görev ya da düzen sözcüğü kişi değildir; kişinin adı yine sayılır
-    await db.insert(s.shifts).values(["Ayşegül (Marina)", "Temizlik", "Kasa", "Yedek", "Yeni eleman", "Kerem 10", "Su"].map((personName, i) => ({ branchId: "marina", date: "2026-03-03", personRef: `n:deneme-${i}`, userId: null, personName, kind: "work" as const, startMin: 600, endMin: 1080, updatedByName: "Ali" })));
-    for (const [title, gorunur] of [["Marina elektrik", true], ["Temizlik malzemesi", true], ["Yazar kasa bakımı", true], ["Yedek parça", true], ["Yeni mağaza taksiti", true], ["Makine 10. taksit", true], ["Su ödemesi", true], ["Ayşegül'e ödenecek", false], ["Kerem'e kalan", false]] as const) {
+    await db.insert(s.shifts).values(["Ayşegül (Marina)", "Temizlik", "Kasa", "Yedek", "Yeni eleman", "Kerem 10", "Su", "Ali Gündüz"].map((personName, i) => ({ branchId: "marina", date: "2026-03-03", personRef: `n:deneme-${i}`, userId: null, personName, kind: "work" as const, startMin: 600, endMin: 1080, updatedByName: "Ali" })));
+    for (const [title, gorunur] of [["Marina elektrik", true], ["Temizlik malzemesi", true], ["Yazar kasa bakımı", true], ["Yedek parça", true], ["Yeni mağaza taksiti", true], ["Makine 10. taksit", true], ["Su ödemesi", true], ["Ayşegül'e ödenecek", false], ["Kerem'e kalan", false], ["Gündüz Bey'e kalan", false]] as const) {
       await temizle();
       await kisiyeBagliKur();
       await hatirlatici({ amount: 28_437, title, kind: "odeme" });

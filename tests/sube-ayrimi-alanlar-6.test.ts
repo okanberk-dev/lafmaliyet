@@ -342,7 +342,7 @@ test("kaynak: dışa aktarımın sekmeleri alanlarının kipiyle; Ayarlar'ın d�
   assert.match(read("src/app/panel/ayarlar/page.tsx"), /\{m\.sube\(exportBranch\.name\)\}/);
   assert.equal(ayarlarMetin.tr.disaAktar.sube("Tuzla"), "Dışa aktar · Tuzla (.xlsx)");
   const page = read("src/app/panel/siparisler/page.tsx");
-  assert.match(page, /const siteWide = siteWideBadge\(view\.scope, view\.branches\.filter\(\(b\) => b\.active\)\.length \+ gizliSube, baskaSube\);/);
+  assert.match(page, /const siteWide = siteWideBadge\(view\.scope, view\.branches\.filter\(\(b\) => b\.active\)\.length \+ gizliSube, dil, baskaSube\);/);
   assert.match(page, /siteWide=\{siteWide\} \/>/);
   assert.match(read("src/app/panel/siparisler/orders-board.tsx"), /<TableCalls calls=\{calls\} now=\{now\} siteWide=\{siteWide\} \/>/);
 });
