@@ -5,6 +5,7 @@ import { refresh } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 
+import { foldName } from "@/lib/cash-plan";
 import { activityChange, listTitle, MAX_ITEMS, MAX_PHOTO_ITEMS, NOTE_MAX, rangeText, staffSinceChange, weekdaysText, windowError } from "@/lib/checklists";
 import { zFormBranch } from "@/lib/branches";
 import { listeMetin } from "@/lib/checklists-metin";
@@ -47,12 +48,25 @@ const answerSchema = z.discriminatedUnion("op", [
   z.object({ ...base, op: z.literal("clear") }),
 ]);
 
+// Asistanın kartının gördüğü kayıt (docs/ASISTAN-ISLEMLER.md § 2.8): satır kilitliyken ondan farklıysa yazılmaz. Ekran göndermez
+const zTur = z.enum(["check", "photo", "number", "text"]);
+const zYanitKarti = z
+  .object({
+    gorulen: z.object({
+      madde: z.object({ label: z.string(), type: zTur, unit: z.string().nullable(), min: z.number().nullable(), max: z.number().nullable() }),
+      yanit: z.object({ status: z.enum(["ok", "issue"]), value: z.number().nullable(), textValue: z.string().nullable(), note: z.string().nullable() }).nullable(),
+    }),
+    /** Kartın Geri al'ı (src/server/checklists/store.ts › WriteDeps) */
+    geri: z.literal(true).optional(),
+  })
+  .optional();
+
 /**
  * Maddeyi işaretler: Tamam, Sorun var (not zorunlu), ölçüm (aralık dışıysa not zorunlu), kısa not, fotoğrafın notu ya da
  * geri al. Liste ilk yanıtla açılır, bütün zorunlu maddeler yanıtlanınca kendiliğinden tamamlanır. Değişen fotoğraf
- * yanıttan sonra silinir.
+ * yanıttan sonra silinir. `kart`: asistanın kartı.
  */
-export async function answerChecklistItem(input: z.input<typeof answerSchema>) {
+export async function answerChecklistItem(input: z.input<typeof answerSchema>, kart?: z.input<typeof zYanitKarti>) {
   return attempt(async () => {
     const me = adminActor(await requireCan("kayit.yaz", "sube"));
     const data = answerSchema.parse(input);
@@ -60,7 +74,7 @@ export async function answerChecklistItem(input: z.input<typeof answerSchema>) {
     const op = data.op === "text" && !data.text ? { ...data, op: "clear" as const } : data;
     let r;
     try {
-      r = await writeChecklistAnswer(me, op, now);
+      r = await writeChecklistAnswer(me, op, now, zYanitKarti.parse(kart));
     } catch (e) {
       if (e instanceof ChecklistError) throw new UserError(e.dilli ?? e.message);
       throw e;
@@ -103,6 +117,25 @@ const templateSchema = z
   });
 
 type TemplateInput = z.output<typeof templateSchema>;
+
+const zListeHali = z.object({ name: z.string(), description: z.string().nullable(), opensAt: z.string(), dueAt: z.string(), weekdays: z.array(z.number()), staffAllowed: z.boolean(), active: z.boolean(), branchId: z.string().nullable(), activeFrom: z.iso.datetime(), inactiveFrom: z.iso.datetime().nullable(), staffSince: z.iso.datetime().nullable() });
+/** `geri`: kartın Geri al'ı listenin eski başlangıç, kapanış ve personele açılış anlarını da döndürür (yoksa geçmiş günler kaybolur) */
+const zListeKarti = z.object({ gorulen: zListeHali, geri: zListeHali.pick({ activeFrom: true, inactiveFrom: true, staffSince: true }).optional() }).optional();
+const an = (v: string | null) => v && new Date(v);
+
+/** Listeyi günceller; asistanın kartında satır kilitlenir ve kartın gördüğüyle karşılaştırılır */
+async function listeyiYaz(id: number, alanlar: Partial<typeof s.checklistTemplates.$inferInsert>, kart: z.output<typeof zListeKarti>): Promise<void> {
+  const t = s.checklistTemplates;
+  if (!kart) return void (await getDb().update(t).set(alanlar).where(eq(t.id, id)));
+  const { gorulen, geri } = kart;
+  const set = geri ? { ...alanlar, activeFrom: new Date(geri.activeFrom), inactiveFrom: an(geri.inactiveFrom) as Date | null, staffSince: an(geri.staffSince) as Date | null } : alanlar;
+  await getDb().transaction(async (tx) => {
+    const [r] = await tx.select().from(t).where(eq(t.id, id)).for("update");
+    const now = r && zListeHali.parse({ ...r, opensAt: r.opensAt ?? "08:00", dueAt: r.dueAt ?? "11:00", activeFrom: r.activeFrom.toISOString(), inactiveFrom: r.inactiveFrom?.toISOString() ?? null, staffSince: r.staffSince?.toISOString() ?? null });
+    if (JSON.stringify(now) !== JSON.stringify(gorulen)) throw new UserError(dilli(listeMetin, (m) => m.listeDegisti));
+    await tx.update(t).set(set).where(eq(t.id, id));
+  });
+}
 
 const idSchema = z.number().int().positive();
 
@@ -154,7 +187,7 @@ export async function createChecklistTemplate(input: z.input<typeof templateSche
 }
 
 /** Listeyi düzenler; etkinlik değişince anlar activityChange'ten (kapatılıp aralık açılmadan geri açılan liste hiç kapanmamış sayılır) */
-export async function updateChecklistTemplate(id: number, input: z.input<typeof templateSchema>) {
+export async function updateChecklistTemplate(id: number, input: z.input<typeof templateSchema>, kart?: z.input<typeof zListeKarti>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const tid = idSchema.parse(id);
@@ -169,11 +202,8 @@ export async function updateChecklistTemplate(id: number, input: z.input<typeof 
     if (await nameTaken(data.name, tid)) throw new UserError(dilli(listeMetin, (m) => m.buAddaBirListe));
     const branchName = await checkBranch(data.branchId, prev.branchId);
     const now = new Date();
-    await db
-      .update(t)
-      // Personele açılınca an yazılır: personel geçmişte bundan önceki kayıtları görmez (dalga 10 §2.5)
-      .set({ ...data, ...activityChange(prev, data, now), ...staffSinceChange(prev.staffAllowed, data.staffAllowed, now), updatedAt: now })
-      .where(eq(t.id, tid));
+    // Personele açılınca an yazılır: personel geçmişte bundan önceki kayıtları görmez (dalga 10 §2.5)
+    await listeyiYaz(tid, { ...data, ...activityChange(prev, data, now), ...staffSinceChange(prev.staffAllowed, data.staffAllowed, now), updatedAt: now }, zListeKarti.parse(kart));
     const changes = [
       prev.name !== data.name ? `ad ${prev.name} → ${data.name}` : null,
       (prev.branchId ?? null) !== data.branchId ? `şube ${branchName ?? "bütün şubeler"}` : null, // dil-sabit: işlem geçmişi Türkçe
@@ -190,7 +220,7 @@ export async function updateChecklistTemplate(id: number, input: z.input<typeof 
 }
 
 /** Listeler'deki Etkin anahtarı (anlar activityChange'ten: yanlışlıkla kapatılıp hemen açılan liste bugünü ve geçmişi kaybetmez) */
-export async function setChecklistTemplateActive(id: number, active: boolean) {
+export async function setChecklistTemplateActive(id: number, active: boolean, kart?: z.input<typeof zListeKarti>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const tid = idSchema.parse(id);
@@ -201,10 +231,7 @@ export async function setChecklistTemplateActive(id: number, active: boolean) {
     if (!prev) throw new UserError(dilli(listeMetin, (m) => m.listeBulunamadiSayfayiYenileyin));
     genelKayitKapisi(prev.branchId, me);
     const now = new Date();
-    await db
-      .update(t)
-      .set({ ...activityChange(prev, { active: on, weekdays: prev.weekdays, opensAt: prev.opensAt ?? "08:00" }, now), updatedAt: now })
-      .where(eq(t.id, tid));
+    await listeyiYaz(tid, { ...activityChange(prev, { active: on, weekdays: prev.weekdays, opensAt: prev.opensAt ?? "08:00" }, now), updatedAt: now }, zListeKarti.parse(kart));
     if (prev.active !== on) await logActivity(me, on ? "Kontrol listesi etkinleştirildi" : "Kontrol listesi pasife alındı", prev.name);
     refresh();
     return null;
@@ -240,7 +267,7 @@ const bound = z.number({ message: zMetin(listeMetin, (m) => m.sayiYazin) }).fini
 const itemSchema = z
   .object({
     label: zText(dilli(listeMetin, (m) => m.maddeAdi), 120),
-    type: z.enum(["check", "photo", "number", "text"]),
+    type: zTur,
     section: zOptText(40),
     hint: zOptText(200),
     required: z.boolean(),
@@ -251,24 +278,37 @@ const itemSchema = z
   .refine((d) => d.type !== "number" || d.min === null || d.max === null || d.min <= d.max, { message: zMetin(listeMetin, (m) => m.enAzEnCoktan), path: ["max"] })
   .transform((d) => (d.type === "number" ? d : { ...d, unit: null, min: null, max: null }));
 
+const zMaddeHali = z.object({ label: z.string(), type: zTur, section: z.string().nullable(), hint: z.string().nullable(), required: z.boolean(), unit: z.string().nullable(), min: z.number().nullable(), max: z.number().nullable(), active: z.boolean() });
+type MaddeHali = z.output<typeof zMaddeHali>;
+/** Kartın gördüğü madde (düzenlemede) ya da `tek`: aynı bölümde aynı adlı etkin madde bu arada eklendiyse ikincisi açılmaz */
+const zMaddeKarti = z.object({ gorulen: zMaddeHali.optional(), tek: z.literal(true).optional() }).optional();
+
+/** Liste kilitliyken madde kartın gördüğünden farklıysa (ya da silindiyse) durur */
+function maddeyiKarsilastir(row: typeof s.checklistItems.$inferSelect | undefined, gorulen: MaddeHali | undefined): void {
+  if (gorulen && JSON.stringify(row && zMaddeHali.parse(row)) !== JSON.stringify(gorulen)) throw new UserError(dilli(listeMetin, (m) => m.maddeDegisti));
+}
+
 /** Madde ekler ya da düzenler (sınırlar: MAX_ITEMS madde, MAX_PHOTO_ITEMS fotoğraflı); değişiklik o gün başlamış listeye değil sonrakilere */
-export async function saveChecklistItem(templateId: number, input: z.input<typeof itemSchema>, id?: number | null) {
+export async function saveChecklistItem(templateId: number, input: z.input<typeof itemSchema>, id?: number | null, kart?: z.input<typeof zMaddeKarti>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const tid = idSchema.parse(templateId);
     const iid = id == null ? null : idSchema.parse(id);
     const data = itemSchema.parse(input);
+    const { gorulen, tek } = zMaddeKarti.parse(kart) ?? {};
     const db = getDb();
     const result = await db.transaction(async (tx) => {
       const [tpl] = await tx.select().from(s.checklistTemplates).where(eq(s.checklistTemplates.id, tid)).for("update").limit(1);
       if (!tpl) throw new UserError(dilli(listeMetin, (m) => m.listeBulunamadiSayfayiYenileyin));
       genelKayitKapisi(tpl.branchId, me);
       const i = s.checklistItems;
+      if (iid && gorulen) maddeyiKarsilastir((await tx.select().from(i).where(eq(i.id, iid)))[0], gorulen);
       const rows = await tx
-        .select({ id: i.id, type: i.type, sortOrder: i.sortOrder })
+        .select({ id: i.id, type: i.type, sortOrder: i.sortOrder, label: i.label, section: i.section })
         .from(i)
         .where(and(eq(i.templateId, tid), eq(i.active, true)))
         .orderBy(asc(i.sortOrder));
+      if (tek && rows.some((r) => foldName(r.label) === foldName(data.label) && foldName(r.section ?? "") === foldName(data.section ?? ""))) throw new UserError(dilli(listeMetin, (m) => m.maddeVar));
       const others = rows.filter((r) => r.id !== iid);
       if (others.length + 1 > MAX_ITEMS) throw new UserError(dilli(listeMetin, (m) => m.birListedeEnCok(MAX_ITEMS)));
       if (data.type === "photo" && others.filter((r) => r.type === "photo").length + 1 > MAX_PHOTO_ITEMS) throw new UserError(dilli(listeMetin, (m) => m.birListedeEnCokFotografli(MAX_PHOTO_ITEMS)));
@@ -297,12 +337,16 @@ export async function saveChecklistItem(templateId: number, input: z.input<typeo
   });
 }
 
-/** Maddeyi kendi bölümünde bir yukarı / aşağı taşır (bölümdeki komşusuyla yer değiştirir; ekran maddeleri bölüm bölüm gösterir) */
-export async function moveChecklistItem(id: number, dir: "up" | "down") {
+/**
+ * Maddeyi kendi bölümünde bir yukarı / aşağı taşır (bölümdeki komşusuyla yer değiştirir; ekran maddeleri bölüm bölüm gösterir).
+ * `gorulen`: asistanın kartının gördüğü bölüm sırası (maddelerin kimlikleri); değiştiyse taşınmaz
+ */
+export async function moveChecklistItem(id: number, dir: "up" | "down", gorulen?: number[]) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const iid = idSchema.parse(id);
     const d = z.enum(["up", "down"]).parse(dir);
+    const sira = z.array(idSchema).optional().parse(gorulen);
     const db = getDb();
     await db.transaction(async (tx) => {
       const i = s.checklistItems;
@@ -319,6 +363,7 @@ export async function moveChecklistItem(id: number, dir: "up" | "down") {
       const at = rows.findIndex((r) => r.id === iid);
       const sectionOf = (s: string | null) => s?.trim() || null;
       const same = rows.map((r, k) => ({ k, same: sectionOf(r.section) === sectionOf(item.section) })).filter((x) => x.same).map((x) => x.k);
+      if (sira && JSON.stringify(same.map((k) => rows[k].id)) !== JSON.stringify(sira)) throw new UserError(dilli(listeMetin, (m) => m.maddeDegisti));
       const pos = same.indexOf(at);
       const to = d === "up" ? same[pos - 1] : same[pos + 1];
       if (at < 0 || pos < 0 || to === undefined) return;
@@ -333,7 +378,7 @@ export async function moveChecklistItem(id: number, dir: "up" | "down") {
 }
 
 /** Madde kaldırılır (arşiv; geçmiş kayıtlarda görünmeye devam eder) ya da geri eklenir (listenin sonuna) */
-export async function setChecklistItemActive(id: number, active: boolean) {
+export async function setChecklistItemActive(id: number, active: boolean, gorulen?: MaddeHali) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
     const iid = idSchema.parse(id);
@@ -345,6 +390,7 @@ export async function setChecklistItemActive(id: number, active: boolean) {
       if (!item) throw new UserError(dilli(listeMetin, (m) => m.maddeBulunamadiSayfayiYenileyin));
       const [tpl] = await tx.select({ name: s.checklistTemplates.name, branchId: s.checklistTemplates.branchId }).from(s.checklistTemplates).where(eq(s.checklistTemplates.id, item.templateId)).for("update").limit(1);
       genelKayitKapisi(tpl?.branchId, me);
+      if (gorulen) maddeyiKarsilastir((await tx.select().from(i).where(eq(i.id, iid)))[0], zMaddeHali.parse(gorulen));
       if (item.active === on) return { label: item.label, name: tpl?.name ?? "", changed: false };
       if (on) {
         const rows = await tx

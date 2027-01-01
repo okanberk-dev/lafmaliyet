@@ -83,7 +83,7 @@ function cardBits(card: Pick<OpCard, "tool" | "lines" | "money">, dil: Dil): Rec
     // Kişiye bağlı satır (maaş, günlük ücret; AS1-5) değersiz: yalnız kartta
     satirlar: card.lines.map((l) => `${l.label}: ${l.personal ? PERSONAL_LINE_TEXT : l.yalnizKart ? CARD_ONLY_LINE_TEXT : lineText(l)}`),
     // Para etkisi kartta sunucunun hesabıdır; asistan bunu kendi hesabıyla değiştirmez
-    ...(money.length ? { paraEtkisi: personal && isOpName(card.tool) ? [personalMoneyNote(card.tool)] : money.map((m) => `${m.label}: ${signedPara(m.delta, m.birim, dil)}`) } : {}),
+    ...(money.length ? { paraEtkisi: personal && isOpName(card.tool) ? [personalMoneyNote(card.tool)] : money.map((m) => `${m.label}: ${m.personal ? PERSONAL_LINE_TEXT : signedPara(m.delta, m.birim, dil)}`) } : {}),
   };
 }
 

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gte, inArray } from "drizzle-orm";
 
-import { ALL_BRANCHES, toplamaSubeleri, type BranchRow } from "@/lib/branches";
+import { ALL_BRANCHES, toplamaSubeleri, yabanciKasalar, type BranchRow } from "@/lib/branches";
 import { aySonuOf } from "@/lib/calc/ay-sonu";
 import { aySonuWeekly } from "@/lib/calc/ay-sonu-text";
 import type { Model } from "@/lib/calc/engine";
@@ -23,6 +23,7 @@ import { OZET_TABANI_GROUP } from "@/lib/branch-settings/groups";
 import { ozetTabaniOf, parseWeeklyHistory, selectItems, VARSAYILAN_OZET_TABANI, weekInfo, WEEKLY_HISTORY_KEY, type OzetTabani, type WeekInfo, type WeeklyItem, type WeeklySource, type WeeklySummary } from "@/lib/weekly/core";
 import { cashItem, checklistDayOf, checklistItem, commissionItems, karaokeItem, kasaItemPara, posPriceItem, salesLinePara, stockItem, wasteCost, wasteItem, zamItem, type KomisyonCand } from "@/lib/weekly/items";
 import { haftalikEpostaMetin } from "@/lib/weekly/haftalik-eposta-metin";
+import { emailKey } from "@/lib/notify-recipients";
 import { haftalikGecmisAnahtari, haftalikHaberAnahtari, haftalikKaynakAcik, yabanciOzetGruplari, type OzetSubesi } from "@/lib/ozet-para";
 import type { Dil } from "@/lib/dil";
 import { paraDilde } from "@/lib/dil/ortak-bicim";
@@ -44,8 +45,9 @@ import { getDb, schema as s } from "@/server/db";
 import { capped } from "@/server/jobs/capped";
 import { loadOccupancySessions, readKaraokeHours } from "@/server/karaoke/occupancy";
 import { loadSwitchDays } from "@/server/pos/tills";
+import { alinanKalemler } from "@/server/notify/dile-gore";
 import { loadUpcoming } from "@/server/notify/digest";
-import { activeDigestRecipients, sendableRecipients } from "@/server/notify/recipients";
+import { activeDigestRecipients, sabahGruplari, sendableRecipients } from "@/server/notify/recipients";
 
 /*
  * Haftalık özetin kaynakları (docs/HAFTALIK-OZET.md). Her kaynak başka bir ekranın dışa açık yükleyicisini okur ve
@@ -493,11 +495,11 @@ export type KurulanOzet = { summary: WeeklySummary; allFailed: boolean; ozetDild
 /**
  * Haftanın özeti: kaynaklar, sonra seçim (selectItems). Geçmiş (haftalik.gecmis): bir kez gösterilenler bu hafta
  * dışındaki bütün haftalardan, değersiz maddeler geçen haftadan. Sabah e-postasının bugün (İstanbul gece yarısından
- * beri) başarıyla gönderdiği anahtarlar notification_log'dan. `allFailed`: hiçbir madde kaynağı okunamadı (özet
+ * beri) başarıyla gönderdiği anahtarlar notification_log'dan (bir alıcı grubu daha almamış olsa da). `allFailed`: hiçbir madde kaynağı okunamadı (özet
  * "her şey yolunda" demesin; gönderilmez).
  */
 export async function buildWeekly(now: Date, o: { budgetMs: number }): Promise<KurulanOzet> {
-  return selectWeekly(now, await collectWeekly(now, o), WEEKLY_HISTORY_KEY);
+  return selectWeekly(now, await collectWeekly(now, o), WEEKLY_HISTORY_KEY, async () => (await isletmeGeneliGruplar(await activeDigestRecipients())).flatMap((g) => g.emails));
 }
 
 /**
@@ -515,14 +517,26 @@ export async function buildForeignWeekly(now: Date, sube: OzetSubesi & Pick<Bran
   const grup = yabanciOzetGruplari(recipients, [sube])[0];
   const kendiOzetiVar = !!grup && (await sendableRecipients(getDb(), grup.emails, { subeler: [sube.id] })).to.length > 0;
   const items = c.items.map((i) => (i.newsKeys ? { ...i, newsKeys: i.newsKeys.map((k) => haftalikHaberAnahtari(k, sube.id, kendiOzetiVar)) } : i));
-  return selectWeekly(now, { ...c, items }, haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id), taban);
+  // Şubenin kendi özeti yoksa haberini firmaya giden e-posta taşır; `ana` grubununki yabancı kasayı anlatmaz
+  const duyan = async () => (kendiOzetiVar ? grup.emails : (await isletmeGeneliGruplar(recipients)).filter((g) => !g.ana).flatMap((g) => g.emails));
+  return selectWeekly(now, { ...c, items }, haftalikGecmisAnahtari(WEEKLY_HISTORY_KEY, sube.id), duyan, taban);
 }
 
-/** Seçim (selectItems) ve özet; `taban` verilmezse bugünkü sayılar (işletme geneli özet) */
-async function selectWeekly(now: Date, c: WeeklyToplanan, historyKey: string, taban: OzetTabani = VARSAYILAN_OZET_TABANI): Promise<KurulanOzet> {
+/** Sabah e-postasının bütün şubeleri anlatan alıcı grupları */
+async function isletmeGeneliGruplar(recipients: Awaited<ReturnType<typeof activeDigestRecipients>>) {
+  const kutuk = await listBranches();
+  return (await sabahGruplari(getDb(), recipients, toplamaSubeleri(kutuk), yabanciKasalar(kutuk).length > 0)).filter((g) => !g.branchIds.length);
+}
+
+/**
+ * Seçim (selectItems) ve özet; `taban` verilmezse bugünkü sayılar (işletme geneli özet). `duyan`: bu özetin anlattığı şubelerin
+ * hepsini anlatan sabah e-postasının adresleri. "kontrol:<gün>" gibi bir anahtar birden çok şubenin olabilir: yalnız bir şubenin
+ * alıcısı aldıysa öbürününki söylenmemiştir
+ */
+async function selectWeekly(now: Date, c: WeeklyToplanan, historyKey: string, duyan: () => Promise<string[]>, taban: OzetTabani = VARSAYILAN_OZET_TABANI): Promise<KurulanOzet> {
   const newsKeys = [...new Set(c.items.flatMap((i) => i.newsKeys ?? []))];
   const db = getDb();
-  const [[historyRow], sent] = await Promise.all([
+  const [[historyRow], sent, alinan] = await Promise.all([
     db.select({ value: s.integrationState.value }).from(s.integrationState).where(eq(s.integrationState.key, historyKey)).limit(1),
     newsKeys.length
       ? db
@@ -530,11 +544,15 @@ async function selectWeekly(now: Date, c: WeeklyToplanan, historyKey: string, ta
           .from(s.notificationLog)
           .where(and(inArray(s.notificationLog.key, newsKeys), eq(s.notificationLog.ok, true), gte(s.notificationLog.sentAt, new Date(`${todayTR(now)}T00:00:00+03:00`))))
       : Promise.resolve([]),
+    // Bir alıcı grubu daha almadığı için bitmemiş kalem de, bu özetin şubelerini anlatan e-postayla gittiyse bu sabah söylendi (dile-gore.ts)
+    newsKeys.length ? Promise.all([alinanKalemler(db), duyan()]) : null,
   ]);
+  const bugun = todayTR(now);
+  const sentToday = new Set([...sent.map((r) => r.key), ...(alinan ? alinan[1].flatMap((e) => [...(alinan[0].get(emailKey(e)) ?? [])].filter(([, a]) => a.gun === bugun).map(([kalem]) => kalem)) : [])]);
   const history = parseWeeklyHistory(historyRow?.value);
   const seenBefore = new Set(Object.entries(history.weeks).flatMap(([id, w]) => (id === c.week.id ? [] : w.keys)));
   const lastWeek = new Set(history.weeks[c.week.prevId]?.keys ?? []);
-  const items = selectItems(c.items, { sentToday: new Set(sent.map((r) => r.key)), seenBefore, lastWeek, taban });
+  const items = selectItems(c.items, { sentToday, seenBefore, lastWeek, taban });
   const summary: WeeklySummary = { week: c.week, items, lines: c.lines, failed: c.failed };
   const ozetDilde = async (dil: Dil, budgetMs?: number): Promise<WeeklySummary> => {
     if (dil === "tr" || (budgetMs !== undefined && budgetMs <= 0)) return summary;

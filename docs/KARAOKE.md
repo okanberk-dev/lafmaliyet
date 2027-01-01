@@ -163,13 +163,16 @@ Denetim E-15 ve E-65 (28 Ekim 2026). Oturumun bittiği an doluluğu kısaltır, 
 doluluktan ve aylık özetten çıkar: ikisi de iz bırakır.
 
 - **Bitirmek:** **Erken bitir**, **Haber verdim** (süre dolunca) ve zildeki susturma oturumu bitti işaretler (kim ve
-  ne zaman) ve İşlem geçmişine "Karaoke oturumu bitirildi" yazar: "Selin · 24 Eki 21:00–23:00 · bitirildi 21:30 (1 saat
-  30 dk erken)" ya da "… · süre dolunca haber verildi 23:07". İkinci cihazın basışı bir şey yapmaz.
+  ne zaman) ve İşlem geçmişine "Karaoke oturumu bitirildi" yazar: "Oturum #42 · 24 Eki 21:00–23:00 · bitirildi 21:30
+  (1 saat 30 dk erken)" ya da "… · süre dolunca haber verildi 23:07". İkinci cihazın basışı bir şey yapmaz.
 - **Geri açmak** (bugünün listesindeki **Geri aç**, yanlışlıkla bitirilen oturum): kimin bitirdiği silinmeden önce
   okunur ve İşlem geçmişine "Karaoke oturumu yeniden açıldı · … · Ayşe bitirmişti (21:30)" diye yazılır. İptal edilmiş
   (iade edilen, ödemesi düşen) ve süresi dolmuş oturum açılmaz ("İptal edilmiş oturum yeniden açılamaz", "Süresi dolmuş
-  oturum yeniden açılamaz"; açılsa süre doldu alarmı çalardı). Bitmiş oturumu **uzatmak** da onu açar: uzatmanın izine
-  "Ayşe bitirmişti (21:30), yeniden açıldı" eklenir.
+  oturum yeniden açılamaz"; açılsa süre doldu alarmı çalardı). Oturum bittikten **sonra** odada başka bir
+  oturum (yeni sayaç ya da saati gelen rezervasyon) başlamış ve sürüyorsa da açılmaz ("Bu oturum bittikten sonra odada
+  başka bir oturum başladı; …"): ikisi birden sayardı. Bitmeden önce zaten yan yana süren oturum engellemez: iki
+  oturumdan yanlışı bitirildiyse hemen geri açılır. Asistanın "Geri al"ı da aynı kuraldan geçer. Bitmiş oturumu
+  **uzatmak** da onu açar: uzatmanın izine "Ayşe bitirmişti (21:30), yeniden açıldı" eklenir.
 - **Sayacı silmek** (yalnız panelden açılan sayaç; sitenin rezervasyonu sitede yönetilir): yönetici her zaman siler.
   Personel açılışından sonraki **ilk 10 dakikada** çöp kutusuyla siler (yanlış açılan sayaç); sonrasında satırda
   **Silinmesini iste** durur: neden zorunlu (3-300 karakter), sayaç onaya kadar listede kalır ve sayar. İstek
@@ -186,9 +189,10 @@ doluluktan ve aylık özetten çıkar: ikisi de iz bırakır.
   yazılmaz; [ONAYLAR.md](ONAYLAR.md) › Bildirimler › İsteğin sonucu). Bugün'ün Onaylar satırı ve sabah e-postasının Onay bekleyenler
   kutusu da sayar. İstek başlığı ("Karaoke sayacı silme · 24 Eki 21:00–23:00") ve yükü adsızdır: etiket (misafirin adı
   olabilir) oturumdan okunur, 3 × 366 günlük temizlik onu boşaltır, istek tutmaz. Tutar hiçbir yerde yok.
-- **İşlem geçmişi:** "Karaoke sayacı silindi", "Karaoke sayacının silinmesi istendi" (neden), "… onaylandı", "…
-  reddedildi", "Karaoke sayacı silme isteği kapandı", "Karaoke sayacı silme isteği geri çekildi". Her biri yazımla
-  aynı işlemde (iz ve yazım birlikte kalır ya da ikisi birden düşer).
+- **İşlem geçmişi:** "Karaoke sayacı silindi" ("Oturum #42 · 24 Eki 21:00–23:00 · Ayşe açmıştı", etiketsiz),
+  "Karaoke sayacının silinmesi istendi" (neden), "… onaylandı", "… reddedildi", "Karaoke sayacı silme
+  isteği kapandı", "Karaoke sayacı silme isteği geri çekildi". Her biri yazımla aynı işlemde (iz ve yazım birlikte kalır
+  ya da ikisi birden düşer).
 - **Kilit sırası** onay kuyruğununki: önce oturum satırı (FOR UPDATE), sonra istek; personelin isteği, yöneticinin
   doğrudan silmesi ve onay aynı sırayla kilitler. Bar ekranı istekleri canlı uçtan alır (`deleteAsks`); istek açılınca,
   geri çekilince ve karara bağlanınca karaoke sayacı artar (ETag).
@@ -501,17 +505,18 @@ kendiliğinden başlar).
   sabah işinin karaoke adımı, günü (Türkiye) bundan eski oturumların `customer_name` ve `note`'unu boşaltır (iki
   kaynak da: rezervasyonsuz sayacın etiketi de bir ad olabilir). Satır istatistik için kalır
   (`src/server/karaoke/history.ts` `clearOldKaraokePersonalData`).
-- İşlem geçmişi (`activity_log`) bu temizliğe girmez: "Karaoke sayacı başlatıldı", "Karaoke sayacı silindi",
-  "Karaoke oturumu bitirildi" ve "Karaoke oturumu yeniden açıldı" satırları misafirin adını ya da sayacın etiketini
-  taşır ve 3 × 366 günden sonra da kalır (işlem geçmişinin saklama süresi yok); "Karaoke elle rezervasyon eklendi"
-  formdaki ilk adı taşır (panelde oturum henüz yoktur). Sayaç silme isteğinin başlığı ve yükü adı taşımaz.
+- İşlem geçmişi (`activity_log`) bu temizliğe girmez (saklama süresi yok). 1 Ocak 2027'den önceki "Karaoke sayacı
+  başlatıldı", "… silindi", "… silinmesi istendi", "… onaylandı", "Karaoke oturumu bitirildi" ve "… yeniden açıldı"
+  satırları sayacın etiketini ya da misafirin adını taşır ve 3 × 366 günden sonra da kalır. "Karaoke elle rezervasyon
+  eklendi" formdaki ilk adı taşır (panelde oturum henüz yoktur). Sayaç silme isteğinin başlığı ve yükü adı taşımaz.
 - **Ad yerine oturum kimliği** (senkron planı P5 b, 21 Aralık 2026): "Karaoke süresi uzatıldı" ve "Karaoke elle
-  rezervasyonu kaldırıldı" satırları adı yazmaz, oturumun kimliğini yazar: "Oturum #42 · 24 Ara 21:00–22:00 · +15 dk"
+  rezervasyonu kaldırıldı", 1 Ocak 2027'den beri de sayacın başlatılması, silinmesi ve silme isteği ile oturumun
+  bitirilmesi ve yeniden açılması adı ve etiketi yazmaz, oturumun kimliğini yazar: "Oturum #42 · 24 Ara 21:00–22:00 · +15 dk"
   (bitmiş oturum uzatıldıysa "… · Selin bitirmişti (21:30), yeniden açıldı"), "Oturum #42 · 4 kişi · 24 Ara
-  20:00–22:00". Kimlik ekranda görünmediği için iki satır da gün ve saat aralığını taşır (uzatmada uzatmadan önceki
+  20:00–22:00". Kimlik ekranda görünmediği için satırların hepsi gün ve saat aralığını taşır (uzatmada uzatmadan önceki
   aralık, önceki uzatmalar dahil): satırın hangi oturuma ait olduğu veritabanına bakmadan okunur. Eylem
   başlıkları ve İşlem geçmişi'nin tür süzgeci aynı. Yalnız yeni satırlar: eski satırlara dokunulmaz, toplu ad
-  boşaltma yapılmaz (`extendLogDetail`, `sessionLogRef`: `src/lib/karaoke/timer-requests.ts`; `tests/karaoke.test.ts`).
+  boşaltma yapılmaz (`extendLogDetail`, `startedLogDetail`, `deletedLogDetail`, `endedLogDetail`, `reopenLogDetail`, `sessionLogRef`: `src/lib/karaoke/timer-requests.ts`; `tests/karaoke.test.ts`).
 - Geçmişten alınan rezervasyonlar (Doluluk › Geçmişi siteden al) ad ve not olmadan saklanır.
 - **Misafirin e-posta adresi** panelde yalnız "bir gün kaldı" hatırlatması için, şifreli ve en çok rezervasyon gününe
   kadar durur (`karaoke_reminders`; yukarıda › Karaoke e-postaları): e-posta gidince, rezervasyon kaldırılınca ya da iptal

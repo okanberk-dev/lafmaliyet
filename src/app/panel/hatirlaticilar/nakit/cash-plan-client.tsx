@@ -245,7 +245,7 @@ export function CashPlanClient({
                   <CardContent className="space-y-3">
                     <ul className="divide-y divide-line rounded-card bg-surface px-3 text-sm">
                       {plan.reminderDrift.map((d) => (
-                        <li key={d.reminderId} className="py-2.5">
+                        <li key={`${d.reminderId}@${d.month}`} className="py-2.5">
                           <span className="block min-w-0 break-words text-ink">{d.title}</span>
                           <span className="block text-xs text-ink-mute tabular">
                             {d.ended

@@ -112,6 +112,7 @@ export function pickByName<T>(rows: readonly T[], query: string, nameOf: (r: T) 
 /** "işletme geneli", "genel", "hepsi"; İngilizce seçeneğin sözü ve yakın yazımları */
 // dil-sabit: söz tanıma
 const COMPANY_WIDE = new Set(["isletme geneli", "isletme", "genel", "hepsi", "tumu", "tum subeler", "whole business", "business-wide", "company-wide"]);
+export const isletmeGeneliMi = (raw: string) => COMPANY_WIDE.has(foldName(raw));
 
 /**
  * Kartın şubesi para birimi Türk lirası olmayan şubeyse ve kart tutar taşıyorsa (P6; src/lib/cikti-para.ts) kart açılmaz:

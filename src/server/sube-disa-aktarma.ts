@@ -7,6 +7,7 @@ import {
   DISA_AKTARMA_SURUMU,
   DISA_AKTARMA_TABLOLARI,
   disaAktarmaSatiri,
+  KISISEL_KART_ONEKI,
   sutunDosyayaGirer,
   type DisaAktarmaTablosu,
 } from "@/lib/sube-disa-aktarma";
@@ -30,6 +31,11 @@ type Reader = DB | Parameters<Parameters<DB["transaction"]>[0]>[0];
 export function disaAktarmaKosulu(t: DisaAktarmaTablosu, id: string): SQL {
   const k = t.kosul;
   if (k.tur === "sutun") return sql`(${sql.join(k.sutunlar.map((c) => sql`${sql.identifier(c)} = ${id}`), sql` or `)})`;
+  if (k.tur === "asistan-isi") {
+    // Planın kendi satırı bütün adımlarının metnini taşır: kişisel adımı olan plan da çıkar, öteki adımları kalır
+    const kisisel = sql`starts_with(tool, ${KISISEL_KART_ONEKI})`;
+    return sql`(${sql.identifier(k.sutun)} = ${id} and not ${kisisel} and id not in (select plan_id from assistant_ops where plan_id is not null and ${kisisel}))`;
+  }
   if (k.tur === "dizi") return sql`${id} = any(${sql.identifier(k.sutun)})`;
   if (k.tur === "elle-hucre") return subeninElleHucreleri(id);
   if (k.tur === "urun-esleme") return sql`starts_with(${sql.identifier(k.sutun)}, ${`p:${accountNs(id)}`})`;

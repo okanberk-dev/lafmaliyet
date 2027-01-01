@@ -91,7 +91,7 @@ export async function belkiGidenler(db: DB, gun: string): Promise<{ anahtar: str
 
 /** Gönderimden hemen önce. Yazılamazsa (veritabanı kapandı ya da taşınırken salt okunur) hata fırlar, ileti gönderilmez */
 export async function belkiYaz(db: DB, gun: string, anahtar: string, kalemler: readonly string[], ileti: { subject: string; to: readonly string[] }): Promise<void> {
-  // Yalnız anahtarsız kutu taşıyan ileti (onay bekleyenler): yinelenmesi durdurulacak kalem yok
+  // Anahtarlı kalemi olmayan ileti: yinelenmesi durdurulacak kalem yok
   if (!kalemler.length) return;
   const recipients = ileti.to.join(", ");
   const sentAt = new Date();

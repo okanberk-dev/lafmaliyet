@@ -24,6 +24,7 @@ import { OP_NAMES, type OpName } from "../src/lib/assistant/op-specs";
 import { verifiedMessage, type OpCard, type OpVerify } from "../src/lib/assistant/ops";
 import type { AssistantTurn } from "../src/lib/assistant/protocol";
 import { isQuestion, QUESTION_OPTIONS_MAX, questionLine, type Question } from "../src/lib/assistant/question";
+import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { addDays } from "../src/lib/reminders";
@@ -422,6 +423,8 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
 
   interface Case {
     setup?: () => Promise<unknown>;
+    /** Her karttan önce: üç kart aynı yeri paylaşıyorsa (karaoke odası) öncekini kaldırır */
+    before?: () => Promise<unknown>;
     /** 0: tutan, 1: tutmayan, 2: okunamayan (her biri ayrı kayıt) */
     input: (i: number) => Record<string, unknown>;
     /** Yazımla okuma arasında kaydı değiştirir (başka biri, tetikleyici, eşitleme) */
@@ -481,6 +484,28 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
   const RAPORLAR = ["2026-03-10", "2026-03-11", "2026-03-12"];
   const nakitYaz = (value: unknown) => db.insert(s.integrationState).values({ key: "cashflow.plan", value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
   const sabitGider = (ad: string) => db.insert(s.fixedExpenses).values(name3(ad).map((name) => ({ name, section: "genel" as const, period: "aylik" as const, amount: 500, startMonth: "2026-01", branchId: "tuzla" })));
+
+  const kimlik = async (ad: string, i: number) => (await db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, name3(ad)[i])))[0].id;
+
+  /** Kontrol listeleri (§ 2.8): adı verilen üç liste, her birinde aynı üç madde ve kaldırılmış bir dördüncüsü */
+  const kontrolListesi = async (ad: string) => {
+    for (const name of name3(ad)) {
+      const [t] = await db.insert(s.checklistTemplates).values({ name, branchId: "tuzla", opensAt: "08:00", dueAt: "20:00", activeFrom: new Date("2026-12-01T06:00:00Z") }).returning();
+      await db.insert(s.checklistItems).values(["Vitrin", "Zemin", "Kapı", "Terazi"].map((label, i) => ({ templateId: t.id, label, sortOrder: i + 1, active: label !== "Terazi" })));
+    }
+  };
+  const listeNo = async (ad: string) => (await db.select().from(s.checklistTemplates).where(eq(s.checklistTemplates.name, name3(ad)[1])))[0].id;
+  const maddeYaz = async (ad: string, label: string, set: Partial<typeof s.checklistItems.$inferInsert>) =>
+    db.update(s.checklistItems).set(set).where(and(eq(s.checklistItems.templateId, await listeNo(ad)), eq(s.checklistItems.label, label)));
+  const SEANSLAR = ["11:00", "11:10", "11:20"];
+  const seanslar = async () => {
+    await db.delete(s.karaokeSessions);
+    await db.insert(s.karaokeSessions).values(SEANSLAR.map((saat) => ({ source: "panel" as const, date: FRIDAY, startsAt: new Date(`${FRIDAY}T${saat}:00+03:00`), endsAt: new Date(`${FRIDAY}T14:00:00+03:00`), customerName: "Misafir" })));
+  };
+  const ikinciSeans = eq(s.karaokeSessions.startsAt, new Date(`${FRIDAY}T${SEANSLAR[1]}:00+03:00`));
+  const kisisel = (ad: string) => () =>
+    db.insert(s.userReminders).values(name3(ad).map((title) => ({ userId: me.id, title, dueDate: "2026-12-22", dueTime: "10:00", anchorDate: "2026-12-22", anchorTime: "10:00", repeat: "monthly" as const })));
+  const kisiselYaz = (ad: string, set: Partial<typeof s.userReminders.$inferInsert>) => () => db.update(s.userReminders).set(set).where(eq(s.userReminders.title, name3(ad)[1]));
 
   const CASES: Record<OpName, Case> = {
     urun_tukendi_yap: {
@@ -970,6 +995,139 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       diff: /^E-posta/,
       undo: false,
     },
+    kritik_stok_esigi: {
+      setup: async () => {
+        await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: "2026-11-22" }, updatedBy: "test" }).onConflictDoNothing();
+        for (const ad of name3("Vanilya")) await db.insert(s.stockThresholds).values({ branchId: "marina", ingredientId: (await ingredient(ad)).id, qty: 100 });
+      },
+      input: (i) => ({ hammadde: name3("Vanilya")[i], esik: 200, sube: "Marina" }),
+      tamper: async () => db.update(s.stockThresholds).set({ qty: 7 }).where(eq(s.stockThresholds.ingredientId, await kimlik("Vanilya", 1))),
+      diff: /^Kritik eşik/,
+      undo: true,
+    },
+    faturanin_geldigi_sube: {
+      setup: () => vadeliFatura("Bardakçı", { branchId: "tuzla" }),
+      input: (i) => ({ tedarikci: name3("Bardakçı")[i], sube: "Marina" }),
+      tamper: () => db.update(s.invoices).set({ branchId: null }).where(eq(s.invoices.supplier, name3("Bardakçı")[1])),
+      diff: /^Faturanın şubesi/,
+      undo: true,
+    },
+    alim_yok_isaretle: {
+      setup: async () => {
+        for (const ad of name3("Karanfil")) {
+          const { id: ingredientId } = await ingredient(ad);
+          await db.insert(s.stockCounts).values(["2026-04", "2026-05"].map((month) => ({ month, ingredientId, qty: 3, branchId: "tuzla" })));
+        }
+      },
+      input: (i) => ({ hammadde: name3("Karanfil")[i], ay: "2026-05" }),
+      tamper: async () => db.update(s.purchaseQuantities).set({ qty: 9, note: null }).where(eq(s.purchaseQuantities.ingredientId, await kimlik("Karanfil", 1))),
+      diff: /^Alım yok \(0\)/,
+      undo: true,
+    },
+    bulgu_yaz: {
+      setup: () => db.insert(s.findings).values(name3("Kasa farkı").map((title) => ({ section: "Kasa", title, detail: "eski" }))),
+      input: (i) => ({ bulgu: name3("Kasa farkı")[i], ayrinti: "yeni" }),
+      tamper: () => db.update(s.findings).set({ detail: "başka" }).where(eq(s.findings.title, name3("Kasa farkı")[1])),
+      diff: /^Ayrıntı: okunan “başka”, beklenen “yeni”$/,
+      undo: true,
+    },
+    bulgu_cozuldu: {
+      setup: () => db.insert(s.findings).values(name3("Stok farkı").map((title) => ({ section: "Stok", title }))),
+      input: (i) => ({ bulgu: name3("Stok farkı")[i], cozuldu: true }),
+      tamper: () => db.update(s.findings).set({ resolved: false }).where(eq(s.findings.title, name3("Stok farkı")[1])),
+      diff: /^Durum/,
+      undo: true,
+    },
+    kontrol_maddesi_yanitla: {
+      setup: () => kontrolListesi("Açılış"),
+      input: (i) => ({ madde: "Zemin", liste: name3("Açılış")[i], durum: "tamam" }),
+      tamper: () => db.update(s.checklistAnswers).set({ note: "başka" }).where(sql`run_id = (select max(id) from checklist_runs)`),
+      diff: /^Yanıt/,
+      undo: true,
+    },
+    kontrol_listesi_ac: {
+      input: (i) => ({ ad: name3("Kapanış")[i], acilis: "20:00", bitis: "23:00" }),
+      tamper: () => db.update(s.checklistTemplates).set({ dueAt: "22:00" }).where(eq(s.checklistTemplates.name, name3("Kapanış")[1])),
+      diff: /^Saat aralığı/,
+      undo: true,
+    },
+    kontrol_listesi_duzenle: {
+      setup: () => kontrolListesi("Bar"),
+      input: (i) => ({ liste: name3("Bar")[i], bitis: "19:00" }),
+      tamper: () => db.update(s.checklistTemplates).set({ dueAt: "18:00" }).where(eq(s.checklistTemplates.name, name3("Bar")[1])),
+      diff: /^Saat aralığı/,
+      undo: true,
+    },
+    kontrol_listesi_etkinlik: {
+      setup: () => kontrolListesi("Depo"),
+      input: (i) => ({ liste: name3("Depo")[i], etkin: false }),
+      tamper: () => db.update(s.checklistTemplates).set({ active: true }).where(eq(s.checklistTemplates.name, name3("Depo")[1])),
+      diff: /^Durum/,
+      undo: true,
+    },
+    kontrol_maddesi_kaydet: {
+      setup: () => kontrolListesi("Mutfak"),
+      input: (i) => ({ liste: name3("Mutfak")[i], madde: "Zemin", ipucu: "Köşeler dahil" }),
+      tamper: () => maddeYaz("Mutfak", "Zemin", { hint: "başka" }),
+      diff: /^İpucu/,
+      undo: true,
+    },
+    kontrol_maddesi_tasi: {
+      setup: () => kontrolListesi("Teras"),
+      input: (i) => ({ liste: name3("Teras")[i], madde: "Vitrin", yon: "asagi" }),
+      tamper: () => maddeYaz("Teras", "Vitrin", { sortOrder: 0 }),
+      diff: /^Sıra/,
+      undo: true,
+    },
+    kontrol_maddesi_geri_ekle: {
+      setup: () => kontrolListesi("Kasa önü"),
+      input: (i) => ({ liste: name3("Kasa önü")[i], madde: "Terazi" }),
+      tamper: () => maddeYaz("Kasa önü", "Terazi", { active: false }),
+      diff: /^Madde bulunamadı$/,
+      undo: false,
+    },
+    karaoke_sayaci_baslat: {
+      before: () => db.delete(s.karaokeSessions),
+      input: () => ({ sure: 60, kisi: 4 }),
+      tamper: () => db.update(s.karaokeSessions).set({ extraMinutes: 15 }),
+      diff: /^Süre/,
+      undo: true,
+    },
+    karaoke_uzat: {
+      setup: seanslar,
+      input: (i) => ({ sure: 30, saat: SEANSLAR[i] }),
+      tamper: () => db.update(s.karaokeSessions).set({ extraMinutes: 5 }).where(ikinciSeans),
+      diff: /^Bitiş/,
+      undo: false,
+    },
+    karaoke_bitir: {
+      setup: seanslar,
+      input: (i) => ({ saat: SEANSLAR[i] }),
+      tamper: () => db.update(s.karaokeSessions).set({ endedAt: null }).where(ikinciSeans),
+      diff: /^Durum/,
+      undo: true,
+    },
+    hatirlaticim_kaydet: {
+      setup: kisisel("Fırın bakımı"),
+      input: (i) => ({ hatirlatici: name3("Fırın bakımı")[i], saat: "11:30" }),
+      tamper: kisiselYaz("Fırın bakımı", { dueTime: "12:00" }),
+      diff: /^Zaman/,
+      undo: true,
+    },
+    hatirlaticim_tamamla: {
+      setup: kisisel("Filtre değişimi"),
+      input: (i) => ({ hatirlatici: name3("Filtre değişimi")[i] }),
+      tamper: kisiselYaz("Filtre değişimi", { dueDate: "2027-02-22" }),
+      diff: /^Zaman/,
+      undo: true,
+    },
+    hatirlaticim_ertele: {
+      setup: kisisel("Kireç temizliği"),
+      input: (i) => ({ hatirlatici: name3("Kireç temizliği")[i], kadar: "gun" }),
+      tamper: kisiselYaz("Kireç temizliği", { dueDate: "2026-12-25" }),
+      diff: /^Zaman/,
+      undo: true,
+    },
   };
 
   for (const name of OP_NAMES) {
@@ -977,6 +1135,7 @@ describe("asistanın netleştirmesi ve doğrulaması: veritabanında", { skip: !
       const c = CASES[name];
       await c.setup?.();
       const run = async (i: number, hook: typeof afterApply) => {
+        await c.before?.();
         const card = await open(name, c.input(i));
         afterApply = hook;
         try {
