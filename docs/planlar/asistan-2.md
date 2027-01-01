@@ -147,6 +147,10 @@ Kart "Asistanın önerisi" diye açılır; kullanıcı düzenler ya da onaylar. 
 … (Geri al)" yazar, sınır dışındaysa yalnız kart bırakır. İzinler Ayarlar'da görünür, tek dokunuşla kapanır. Yüksek riskli
 sözleşmeye kalıcı izin verilmez.
 
+**Yapıldı** ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.24). Tasarımdan dar: yalnız üç iş (`vardiya_hafta_kopyala`, `urun_tukendi_yap`, `urun_satisa_ac`), yalnız
+asıl yönetici verir ve kapatır, vardiya yalnız boş hücrelere yazılır, Geri al 24 saat. "Asistan onaysız yazmaz" (§ 4.8) öneriler için
+değişmeden geçerlidir: öneri izne bağlanamaz.
+
 ### 4.10 Hafıza (G10)
 
 `assistant_prefs` kişi başına küçük anahtar-değer (varsayılan şube, "Mehmet = Mehmet Y."), sohbette "Hatırla: …" satırıyla eklenir,
@@ -260,7 +264,7 @@ eylemler hiçbir sözleşmede yok.
    kapatılan, kartında vazgeçilen, kartı onaylanan ya da gösterildikten sonra ürünün fiyatı başka yoldan değişen öneri 7 gün
    gelmez; "Kartı aç" taslağın motorun bugünkü önerisi olduğunu denetler; kayıt `assistant_suggestions` (göç
    `0147_asistan_oneri_kaydi`, genel adlı küçük tablo: AS1-8 kendi kaynağıyla yazabilir). Ses kanalına araç eklenmedi ([ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.20).
-8. **AS1-8 kalıcı izinler** (zamanlanmış), **hafıza**.
+8. **AS1-8 kalıcı izinler** (zamanlanmış), **hafıza**. **İkisi de yapıldı** (§ 4.9, § 4.10; [ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.21 ve § 1.24).
 9. **AS1-9 değerlendirme seti CI'da**; EL1 ses kanalına taslak.
    **Değerlendirme seti yapıldı** (§ 6; [ASISTAN-ISLEMLER.md](../ASISTAN-ISLEMLER.md) § 1.23): kayıtlı yanıtlarla CI'da, gerçek modelle yalnız elle.
 

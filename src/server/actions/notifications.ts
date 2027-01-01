@@ -37,6 +37,7 @@ import { getCurrentUser, type CurrentUser } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { kasaBell } from "@/server/bell/kasa";
 import { defterAzKalanBell, magazaAzKalanBell } from "@/server/bell/az-kalan";
+import { standingBell } from "@/server/bell/asistan-izni";
 import { magazaBell } from "@/server/bell/magaza";
 import { kasaSurumBell } from "@/server/asilpos/kasa-surum";
 import { asilposAnahtarBell, asilposRejectionBell, mudurRetBell } from "@/server/bell/asilpos";
@@ -616,7 +617,8 @@ async function staffDocNotifications(dil: Dil): Promise<PanelNotification[]> {
  * görür; maliyet, ödeme, fatura ve sistem bilgisi ona gitmez. Okunamayan bölüm kendi grubunda "… yüklenemedi" satırı
  * bırakır (failedBellRows; bulgu 88). Yeni cihazdan giriş satırları iki adımlısı zorunlu iki rolün (yönetici, müdür)
  * zilinde, her birinde yalnız kendi hesabınınki (docs/ROLLER.md). Mağazanın onay bekleyen sayımı ve stok çıkışı
- * (src/server/bell/magaza.ts) yöneticinin ve mağazanın müdürünün Onaylar başlığında; personele gitmez.
+ * (src/server/bell/magaza.ts) yöneticinin ve mağazanın müdürünün Onaylar başlığında; personele gitmez. Asistanın kalıcı
+ * izinlerinin sonucu (src/server/bell/asistan-izni.ts) yalnız izni verenin Onaylar başlığında.
  * Yabancı para birimli şube seçiliyken (P8; docs/PARA-BICIMI.md) tutarlar satırın şubesinin para biriminde, maliyet
  * modelinin satırları hiç kurulmaz (modelNotifications) ve hedef ekranı o şubede kapalı satır düşer (Bugün'ün kuralı:
  * acikIsler).
@@ -682,7 +684,7 @@ async function bellRows(suzgec: Promise<(rows: { href?: string }[]) => unknown[]
   // Maliyet modeli zilin en ağır okuması: düşerse (E-49) öbür maddeler yine gelir, modelNotifications kendi satırını
   // koyar. Ödemeler de öyle: okunamazsa "Ödemeler yüklenemedi" satırı (upcomingFailed). AsilPOS'un gün sonu reddedildiyse
   // ve Uzaktan ya da site kasanın anahtarını reddediyorsa Sistem başlığında (src/server/bell/asilpos.ts)
-  const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, kasaSurum, vardiya, staffDocs, defter] = await Promise.all([
+  const [costs, upcoming, invoices, system, unpriced, holds, commission, recipients, asilpos, anahtar, kasaSurum, vardiya, staffDocs, defter, asistan] = await Promise.all([
     // para-ağacı: maliyet modelinin satırları yalnız ana para biriminde kurulur; yabancı şubede model hiç okunmaz
     modelNotifications(dil).catch((e: unknown) => modelFailed(e, dil)),
     // Şube seçiliyken o şubenin ve işletme genelinin ödemeleri (docs/SUBE.md › Ödemeler)
@@ -706,6 +708,8 @@ async function bellRows(suzgec: Promise<(rows: { href?: string }[]) => unknown[]
     safe("belge", staffDocNotifications(dil)),
     // Sürekli stoğu açık kafenin azalan malzemeleri, şube başına bir satır
     safe("defter", defterAzKalanBell(dil)),
+    // Asistanın kalıcı izinlerinin sonuçları: yalnız izni verenin (asıl yönetici) zilinde
+    safe("asistan", sinirli ? yok : standingBell(user, dil)),
   ]);
   const lost = await dusenler();
 
@@ -753,7 +757,7 @@ async function bellRows(suzgec: Promise<(rows: { href?: string }[]) => unknown[]
 
   // Sistem başlığında AsilPOS'un reddi ve anahtar uyarısı, yeni cihazdan girişler ondan sonra; vardiya hatırlatması Uyarılar başlığının
   // ilk satırı, personel belgeleri (süresi dolan / yaklaşan) hemen ardından, sonra azalan ürünler
-  const satirlar = [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...kasaSurum, ...vardiya, ...staffDocs, ...azKalan, ...defter, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
+  const satirlar = [...lost, ...system, ...recipients, ...asilpos, ...anahtar, ...devices, ...mine, ...recipes, ...magaza, ...holds, ...asistan, ...kasaSurum, ...vardiya, ...staffDocs, ...azKalan, ...defter, ...cash, ...kontrol, ...payments, ...commission, ...invoices, ...ops, ...costs.priceNote, ...unpriced, ...costs.warnings];
   // Ekranı ona kapalı satır gelmez (dönem kapanışı, işletme geneli ekranlar): dokununca kapalı sayfaya götürürdü
   return sinirli ? satirlar.filter((r) => acikAdres(user, r.href) !== null) : satirlar;
 }

@@ -106,6 +106,12 @@ export interface OpCard {
    */
   oneri?: true;
   /**
+   * Kartı kalıcı izin açtı (docs/ASISTAN-ISLEMLER.md § 1.24): sabah işi izni kuru çalıştırdı. Sınır içindeyse kart izni verenin
+   * adına uygulanmıştır (Geri al 24 saat), sınırı aştıysa onay bekler (süresi 24 saat). Değer iznin kimliği; kartın üstünde
+   * "Kalıcı izin #…" yazar. Öteki kartlarda yok
+   */
+  izin?: number;
+  /**
    * Kartın hazırlandığı dil: yalnız İngilizce kartta yazılır (alan yoksa Türkçe; eski kartlar ve Türkçe kartlar aynı).
    * Kartın sayıları ve çift onayda yazılan tutar bu dilde okunur, okuyanın diline bakılmaz (docs/ASISTAN-ISLEMLER.md)
    */
@@ -353,6 +359,9 @@ export const cardExpired = (card: Pick<OpCard, "expiresAt">, now: number = Date.
 /** Asistanın önerisinin kartının (AS1-7) geçmiş satırının sonu */
 // dil-sabit: model okur
 export const ONERI_HISTORY_TAIL = "; asistanın önerisi";
+/** Kalıcı iznin kartının geçmiş satırının sonu */
+// dil-sabit: model okur
+export const IZIN_HISTORY_TAIL = "; kalıcı izin";
 
 /**
  * Sonraki sorunun geçmişine giden kısa satır: asistan bir sonraki turda kartın ne olduğunu bilsin ("Onay kartı:
@@ -365,8 +374,11 @@ export function cardHistoryLine(s: Pick<OpCardState, "card" | "status" | "messag
   // Asistanın önerisinin kartı (AS1-7) sonunda öyle anılır; satır yine "[Onay kartı:" ile başlar: netleştirme kuralları
   // (ambiguity.ts) kartı bu sözle tanır ("son onay kartından sonraki sözler"). Öteki kartların satırı aynı
   // dil-sabit: model okur
-  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s, "tr")}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}]`;
+  return `[Onay kartı: ${s.card.title} — ${opStateLabel(s, "tr")}${tail}${s.card.oneri === true ? ONERI_HISTORY_TAIL : ""}${cardStanding(s.card) !== null ? IZIN_HISTORY_TAIL : ""}]`;
 }
+
+/** Kartı kalıcı izin açtıysa iznin kimliği (tarayıcıdan geri yüklenen bozuk kartta yok) */
+export const cardStanding = (card: Pick<OpCard, "izin">): number | null => (Number.isInteger(card.izin) && (card.izin as number) > 0 ? (card.izin as number) : null);
 
 /** Kişiye bağlı satırın modele giden metni (değer yok) */
 // dil-sabit: model okur

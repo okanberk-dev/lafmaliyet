@@ -48,6 +48,7 @@ export const isSagligiMetin = katalog("günlük işler", {
       checklist: "Kontrol listesi e-postası",
       karaokeMail: "Karaoke e-postası",
       stokDefteri: "Stok defteri",
+      asistanIzni: "Asistanın kalıcı izinleri",
     },
     /** Adım kodlarının ekrandaki karşılığı; sıra da buradan */
     adim: {
@@ -99,6 +100,7 @@ export const isSagligiMetin = katalog("günlük işler", {
         late: "Stok defteri: süre yetmedi, sonraki koşuda",
         error: "Stok defteri hata",
       },
+      asistanIzni: { ok: "Asistanın kalıcı izinleri çalıştı", late: "Asistanın kalıcı izinleri: hepsine süre yetmedi", error: "Asistanın kalıcı izinleri hata" },
     },
   },
   en: {
@@ -139,6 +141,7 @@ export const isSagligiMetin = katalog("günlük işler", {
       checklist: "Checklist email",
       karaokeMail: "Karaoke email",
       stokDefteri: "Stock ledger",
+      asistanIzni: "The assistant’s standing permissions",
     },
     adim: {
       digest: {
@@ -189,6 +192,7 @@ export const isSagligiMetin = katalog("günlük işler", {
         late: "Stock ledger: there wasn’t enough time, it goes on in the next run",
         error: "The stock ledger failed",
       },
+      asistanIzni: { ok: "The assistant’s standing permissions ran", late: "The assistant’s standing permissions: there wasn’t enough time for all of them", error: "The assistant’s standing permissions failed" },
     },
   },
 });

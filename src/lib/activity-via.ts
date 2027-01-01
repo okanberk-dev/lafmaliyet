@@ -8,6 +8,8 @@
  *   aracılığıyla, iki onayla)".
  * - "asistan-sesli" / "asistan-yazili": ElevenLabs asistanının araç çağrısı kişi adına yapıldı; "Asistan (adına:
  *   <kişi>) (sesli)" ya da "(yazılı)".
+ * - "asistan:izin:<izin>": asistan kalıcı izinle sabah işinde yaptı (docs/ASISTAN-ISLEMLER.md § 1.24); "Ayşe (asistan
+ *   aracılığıyla) · kalıcı izin #4". Kayıt izni verenin adına düşer.
  *
  * Tanınmayan değer gösterilmez (kayıt kişinin kendi işi gibi görünür).
  */
@@ -22,10 +24,16 @@ export type OnayBicimi = keyof typeof ONAY_BICIMI;
  * plan #3f2a9c1b · adım 2/3"
  */
 export type AssistantPlanVia = `asistan:plan:${string}`;
-export type ActivityVia = (typeof ACTIVITY_VIA_VALUES)[number] | AssistantPlanVia;
+/** Kalıcı iznin işi: "asistan:izin:<iznin kimliği>" */
+export type AssistantStandingVia = `asistan:izin:${number}`;
+export type ActivityVia = (typeof ACTIVITY_VIA_VALUES)[number] | AssistantPlanVia | AssistantStandingVia;
 
 const PLAN_VIA = /^asistan:plan:([0-9a-f]{8}):([1-9])\/([1-9])(?::(sormadan|bir-onay|iki-onay))?$/;
 const KART_VIA = /^asistan(?::(sormadan|bir-onay|iki-onay))?$/;
+const STANDING_VIA = /^asistan:izin:([1-9][0-9]{0,9})$/;
+
+/** Kalıcı iznin aracısı (izin satırının kimliğiyle) */
+export const assistantStandingVia = (standingId: number): AssistantStandingVia => `asistan:izin:${standingId}`;
 
 /** Planın k. adımının aracısı (k 1'den; kısa kimlik planın kimliğinin ilk 8 onaltılık hanesi) */
 export function assistantPlanVia(planShortId: string, step: number, total: number, onay?: OnayBicimi): AssistantPlanVia {
@@ -33,11 +41,11 @@ export function assistantPlanVia(planShortId: string, step: number, total: numbe
 }
 
 export function isActivityVia(v: unknown): v is ActivityVia {
-  return typeof v === "string" && ((ACTIVITY_VIA_VALUES as readonly string[]).includes(v) || PLAN_VIA.test(v));
+  return typeof v === "string" && ((ACTIVITY_VIA_VALUES as readonly string[]).includes(v) || PLAN_VIA.test(v) || STANDING_VIA.test(v));
 }
 
-/** Panel asistanının onay kartından mı (tek kart ya da planın adımı; sesli asistan değil) */
-export const isPanelAssistantVia = (v: unknown): boolean => typeof v === "string" && (KART_VIA.test(v) || PLAN_VIA.test(v));
+/** Panel asistanının onay kartından mı (tek kart, planın adımı ya da kalıcı izin; sesli asistan değil) */
+export const isPanelAssistantVia = (v: unknown): boolean => typeof v === "string" && (KART_VIA.test(v) || PLAN_VIA.test(v) || STANDING_VIA.test(v));
 
 export interface ActivityViaView {
   /** Asistanla mı yapıldı (eski "asistan" dahil) */
@@ -46,7 +54,7 @@ export interface ActivityViaView {
   onBehalf: boolean;
   /** Parantez içindeki metin: "asistan aracılığıyla", "asistan aracılığıyla, iki onayla", "sesli", "yazılı" */
   text: string;
-  /** Çok adımlı planın adımıysa parantezin ardından: "plan #3f2a9c1b · adım 2/3" */
+  /** Çok adımlı planın adımıysa parantezin ardından: "plan #3f2a9c1b · adım 2/3"; kalıcı izinde "kalıcı izin #4" */
   step?: string;
 }
 
@@ -57,6 +65,8 @@ export function activityViaView(via: string | null | undefined): ActivityViaView
   if (plan) return { assistant: true, onBehalf: false, text: text(plan[4]), step: `plan #${plan[1]} · adım ${plan[2]}/${plan[3]}` };
   const kart = typeof via === "string" ? KART_VIA.exec(via) : null;
   if (kart) return { assistant: true, onBehalf: false, text: text(kart[1]) };
+  const izin = typeof via === "string" ? STANDING_VIA.exec(via) : null;
+  if (izin) return { assistant: true, onBehalf: false, text: text(undefined), step: `kalıcı izin #${izin[1]}` };
   switch (via) {
     case "asistan-sesli":
       return { assistant: true, onBehalf: true, text: "sesli" };

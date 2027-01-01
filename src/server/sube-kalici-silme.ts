@@ -403,6 +403,7 @@ export const KALICI_SILME_KURALLARI: readonly KaliciSilmeKurali[] = [
     say: (id) => sql`select count(*)::int as n from assistant_ops where branch = ${id} and status <> 'pending'`,
     uygula: (id) => sql`update assistant_ops set branch = null, undo = null where branch = ${id}`,
   },
+  subeSil("assistant_standing", "asistana bu şube için verilmiş kalıcı izinler (yaptığı işlerin kaydı geçmişte kalır)", "branch"),
   {
     tablo: "asistan_oturumlari",
     sutun: "sube",

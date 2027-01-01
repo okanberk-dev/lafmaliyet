@@ -203,9 +203,9 @@ export type CoreStep = "sync" | "digest" | "reminders" | "karaoke" | "menu" | "s
  * otomatik günlük yedek (alındığı ya da alınamadığı gün), veritabanı kotası (eşik geçildiği gün), muhasebe paketi
  * e-postası (4 Aralık 2026'da kaldırıldı, muhasebeciye gönderim yok; adı ve metinleri eski çalışmalar okunsun diye kalır),
  * sürekli stok defteri (açılış kesinleşti, dönem mühürlendi, mühür geçici olarak bekliyor, süre yetmedi ya da hata / engel;
- * `stokDefteriStep`)
+ * `stokDefteriStep`), asistanın kalıcı izinleri (bir izin çalıştı, kapandı ya da çalışamadı; `asistanIzniStep`)
  */
-export type OptionalStep = "forecast" | "modpos" | "photos" | "count" | "weekly" | "requests" | "gunSonu" | "vardiya" | "backup" | "quota" | "muhasebe" | "stokDefteri";
+export type OptionalStep = "forecast" | "modpos" | "photos" | "count" | "weekly" | "requests" | "gunSonu" | "vardiya" | "backup" | "quota" | "muhasebe" | "stokDefteri" | "asistanIzni";
 export type DailyStep = CoreStep | OptionalStep;
 /**
  * Adımın sonucu: kod (STEP_LABELS), hatası ve hata olmayan bilgi notu (`note`: ör. stok defterinde şube başına ne yapıldı,
@@ -297,7 +297,7 @@ const stepFailed = (k: DailyStep, s: StepResult) => s.code === "error" || (k ===
  * dil-sabit-blok: kayda yazılır
  */
 export function dailyOutcome(steps: Record<CoreStep, StepResult> & Partial<Record<OptionalStep, StepResult>>): JobOutcome {
-  const order: DailyStep[] = ["digest", "sync", "reminders", "karaoke", "menu", "sales", "forecast", "modpos", "photos", "count", "weekly", "requests", "gunSonu", "vardiya", "backup", "quota", "muhasebe", "stokDefteri"];
+  const order: DailyStep[] = ["digest", "sync", "reminders", "karaoke", "menu", "sales", "forecast", "modpos", "photos", "count", "weekly", "requests", "gunSonu", "vardiya", "backup", "quota", "muhasebe", "stokDefteri", "asistanIzni"];
   const present = order.filter((k) => steps[k] !== undefined);
   const failed = present.filter((k) => stepFailed(k, steps[k]!));
   const status = steps.digest.code === "error" ? "error" : failed.length ? "partial" : "ok";
@@ -444,6 +444,32 @@ export function backupStep(r: { status: "ok" | "skip" | "off" | "error"; error?:
   if (r.status === "skip") return undefined;
   if (r.status === "error") return { code: "error", error: r.error || null };
   return { code: r.status };
+}
+
+/**
+ * Asistanın kalıcı izinlerinin adımı (src/server/kalici-izin.ts runStandingPermissions; docs/ASISTAN-ISLEMLER.md § 1.24):
+ * yalnız bugün bir izin çalıştıysa, kapandıysa ya da çalışamadıysa yazılır. Tek tek izinlerin sonucu (onay bekliyor,
+ * yapılamadı) işin hatası değildir: izni verenin zilinde ve Ayarlar'da görünür, burada sayısı not olur. Beklenmeyen hata
+ * (`errors`, ör. veritabanı) adımı düşürür: sabah işinin telafisi gün içinde yeniden dener, çalışmış izin ikinci kez çalışmaz.
+ * dil-sabit-blok: kayda yazılır
+ */
+export function asistanIzniStep(
+  r: { ran: number; applied: number; cards: number; idle: number; failed: number; closed: number; skipped: number; errors: number } | { error: string },
+): StepResult | undefined {
+  if ("error" in r) return { code: "error", error: r.error };
+  const note =
+    [
+      r.applied ? `${r.applied} yapıldı` : "",
+      r.cards ? `${r.cards} kart onay bekliyor` : "",
+      r.idle ? `${r.idle} yapılacak iş yoktu` : "",
+      r.failed ? `${r.failed} yapılamadı` : "",
+      r.closed ? `${r.closed} izin kapandı` : "",
+      r.skipped ? `${r.skipped} izin süre yetmediği için çalışmadı` : "",
+    ]
+      .filter(Boolean)
+      .join(", ") || null;
+  if (r.errors) return { code: "error", error: `${r.errors} izin denetlenemedi`, note };
+  return note ? { code: r.skipped ? "late" : "ok", note } : undefined;
 }
 
 /**

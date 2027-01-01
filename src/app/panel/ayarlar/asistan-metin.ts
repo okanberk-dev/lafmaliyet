@@ -52,8 +52,8 @@ export const asistanKartMetin = katalog("asistan kartı", {
     ortamEksikTeknik: (adlar: string, belge: string) => `Eksik ortam değişkenleri: ${adlar}. Canlıda Vercel'e girilir (${belge} › Kurulum).`,
     gorusmeler: "Asistan görüşmeleri",
     form: {
-      asistan: { baslik: "Asistan", aciklama: "Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez." },
-      deneme: { baslik: "Deneme modu", aciklama: "Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz." },
+      asistan: { baslik: "Asistan", aciklama: "Panelde sesli ve yazılı asistan. Kapalıyken uçlar yoktur, hiçbir istek ses hizmetine gitmez; kalıcı izinler de çalışmaz." },
+      deneme: { baslik: "Deneme modu", aciklama: "Açıkken asistanı yalnız yönetici kullanır ve yalnız seçilen deneme şubesinin rakamlarını okur. Başka şubenin kaydını değiştirmez, bütün şubelerde geçerli işi sormadan yapmaz; kalıcı izinler çalışmaz." },
       denemeSubesi: { etiket: "Deneme şubesi", ipucu: "Deneme modunda asistan bu seçilmeden açılmaz.", secilmedi: "Seçilmedi" },
       sinir: { etiket: "Kişi başı günlük görüşme", ipucu: "Sınır dolunca o gün yeni görüşme başlamaz.", hata: "Günlük görüşme sınırı: 1 ile 100 arası bir tam sayı yazın" },
       roller: {
@@ -136,8 +136,8 @@ export const asistanKartMetin = katalog("asistan kartı", {
     ortamEksikTeknik: (adlar, belge) => `Missing environment variables: ${adlar}. For the live panel they are entered in Vercel (${belge}, set-up section).`,
     gorusmeler: "Assistant conversations",
     form: {
-      asistan: { baslik: "Assistant", aciklama: "The voice and text assistant in the panel. While it is off, it can’t be reached at all and nothing is sent to the voice service." },
-      deneme: { baslik: "Trial mode", aciklama: "While it is on, only an admin can use the assistant, and it reads only the figures of the trial branch you choose. It doesn’t change another branch’s records, and always asks before a job that applies to all branches." },
+      asistan: { baslik: "Assistant", aciklama: "The voice and text assistant in the panel. While it is off, it can’t be reached at all, nothing is sent to the voice service and standing permissions don’t run." },
+      deneme: { baslik: "Trial mode", aciklama: "While it is on, only an admin can use the assistant, and it reads only the figures of the trial branch you choose. It doesn’t change another branch’s records, and always asks before a job that applies to all branches. Standing permissions don’t run." },
       denemeSubesi: { etiket: "Trial branch", ipucu: "In trial mode the assistant can’t be used until you choose this.", secilmedi: "Not chosen" },
       sinir: { etiket: "Conversations per person per day", ipucu: "Once the limit is reached, no new conversation starts that day.", hata: "Daily conversation limit: enter a whole number between 1 and 100" },
       roller: {

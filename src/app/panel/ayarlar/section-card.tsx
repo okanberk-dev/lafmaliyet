@@ -19,6 +19,9 @@ import { SECTION_SCROLL_MARGIN, type SettingsSectionId } from "./sections";
 /** Bölümlerin eski çapaları (yer imleri, eski bağlantılar): ad değişikliğinde AsilPOS'un bölümü eski adıyla da açılır */
 const HASH_ALIASES: Partial<Record<SettingsSectionId, readonly string[]>> = { asilpos: [ESKI_BOLUM_CAPASI] };
 
+/** Bölümün içindeki kendi kimliği olan parçalar: bağlantı bölümü açar, sayfa parçanın başına iner (zil › Kalıcı izinler) */
+const IC_CAPALAR: Partial<Record<SettingsSectionId, readonly string[]>> = { asistan: ["asistan-izinleri"] };
+
 const OPEN_EVENT = "ayarlar:bolum-ac";
 
 /**
@@ -83,13 +86,17 @@ export function SectionCard({
   const [open, setOpen] = useState(false);
   // #bölüm ile her gelişte artar; kaydırma, bölümün açılışı işlendikten (sayfa uzadıktan) sonra yapılır
   const [hashHits, setHashHits] = useState(0);
+  /** Bağlantının indiği iç parça (IC_CAPALAR); yoksa bölümün başı */
+  const icCapa = useRef<string | null>(null);
   const ref = useRef<HTMLElement>(null);
   const toggleId = `${id}-ac`;
   const bodyId = `${id}-icerik`;
 
   useEffect(() => {
     const fromHash = () => {
-      if (![id, ...(HASH_ALIASES[id] ?? [])].some((h) => window.location.hash === `#${h}`)) return;
+      const ic = IC_CAPALAR[id]?.find((h) => window.location.hash === `#${h}`) ?? null;
+      if (!ic && ![id, ...(HASH_ALIASES[id] ?? [])].some((h) => window.location.hash === `#${h}`)) return;
+      icCapa.current = ic;
       setOpen(true);
       setHashHits((n) => n + 1);
     };
@@ -106,6 +113,9 @@ export function SectionCard({
   }, [id]);
 
   useEffect(() => {
+    // İç parça çizilmemişse (asıl yönetici olmayan) bölümün başına inilir
+    const ic = hashHits && icCapa.current ? document.getElementById(icCapa.current) : null;
+    if (ic) return pinSection(ic);
     if (!hashHits || !ref.current) return;
     return pinSection(ref.current);
   }, [hashHits]);

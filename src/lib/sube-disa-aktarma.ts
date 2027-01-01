@@ -56,6 +56,7 @@ export const DISA_AKTARMA_TABLOLARI: readonly DisaAktarmaTablosu[] = [
   sutun("asilpos_day_ends", "branch_id"),
   sutun("asilpos_installs", "branch_id"),
   { tablo: "assistant_ops", kosul: { tur: "asistan-isi", sutun: "branch" } },
+  sutun("assistant_standing", "branch"),
   sutun("branch_settings", "branch_id"),
   sutun("cash_counts", "branch_id"),
   sutun("cash_outs", "branch_id"),

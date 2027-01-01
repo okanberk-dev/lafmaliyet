@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
+import { CalendarClock, Check, LoaderCircle, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
 import { useEffect, useId, useRef, type Ref } from "react";
 
 import { useDil, useMetin } from "@/components/dil/dil-saglayici";
@@ -10,6 +10,7 @@ import type { Kumanda } from "@/lib/asistan-ses/is-oturumu";
 import { kartMetin } from "@/lib/assistant/kart-metin";
 import { moneyLines, signedPara, typedAmountMatches } from "@/lib/assistant/op-contract";
 import {
+  cardStanding,
   confirmAmountsOf,
   etkiAdi,
   isSettled,
@@ -32,7 +33,7 @@ import { kartIletisi, useKartOnay } from "./kart-onay";
  * Panel asistanının onay kartı (docs/ASISTAN-ISLEMLER.md › Onay kartı). İçeriği sunucu yazar: ne yapılacak, eski → yeni,
  * şube, gün, kişi / ürün, dış etki rozetleri, geri alma yolu, son geçerlilik (10 dk). Onayın akışı kart-onay.ts'te (üç
  * sınıf: kendiliğinden uygulanan, bir kez sorulan, iki kez sorulan; § 1.3a), burada yalnız çizimi. Sonuçtan sonra
- * yalnız katalogda geri alması tanımlı işlemde "Geri al" (1 saat). Tek sütun; düğmeler en az 44 px (dokunmatikte 48),
+ * yalnız katalogda geri alması tanımlı işlemde "Geri al" (1 saat; kalıcı iznin kartında 24 saat). Tek sütun; düğmeler en az 44 px (dokunmatikte 48),
  * yerleri sabit. Telefonda (sm altı) yazılar bir boy büyük, satırların etiketi üstte değeri altta: 360 px'te de okunur.
  * Doğrulama (AS1-3): yazılan kodla yeniden okununca tutmadıysa ya da okunamadıysa sonuç uyarı tonunda; tutmadıysa Geri al
  * ana düğme olur. Tuttuğunda kart değişmez. Doğrulama ya da geri alma sürerken okunan kart bunu söyler ve sonucu kendisi okur.
@@ -96,6 +97,7 @@ export function OpCardView({ state, onChange, kumanda, ipucu, sube }: OpCardProp
   useEffect(() => () => kumanda?.(card.id, null), [kumanda, card.id]);
 
   const pending = status === "pending" && !expired;
+  const izin = cardStanding(card);
   const shownStatus = expired ? "expired" : status;
   // Yapıldı ama doğrulama tutmadı, okunamadı ya da sürüyor
   const doubt = status === "done" ? state.verify : undefined;
@@ -129,7 +131,7 @@ export function OpCardView({ state, onChange, kumanda, ipucu, sube }: OpCardProp
 
   // Başlık işi gelecek zamanda söyler ("Hatırlatıcı eklenecek"): sonuçlanan kartta ekran okuyucu önce durumu okur
   const sonuc = pending || status === "running" ? null : doubt ? m.dogrulamaBasligi[doubt] : m.durumBasi[shownStatus];
-  const ad = card.oneri === true ? m.kart.oneriAdi(card.title) : m.kart.ad(card.title);
+  const ad = card.oneri === true ? m.kart.oneriAdi(card.title) : izin !== null ? m.kart.izinAdi(izin, card.title) : m.kart.ad(card.title);
 
   return (
     <section aria-label={sonuc ? `${sonuc}. ${ad}` : ad} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
@@ -141,6 +143,12 @@ export function OpCardView({ state, onChange, kumanda, ipucu, sube }: OpCardProp
             <p className="mb-0.5 flex items-center gap-1 text-[12px] leading-4 font-medium text-accent-ink max-sm:text-[13px] max-sm:leading-[18px]">
               <Sparkles className="size-3.5 shrink-0" aria-hidden="true" />
               {m.oneri}
+            </p>
+          ) : izin !== null ? (
+            // Kartı kalıcı izin açtı: sabah işi; sınır içindeyse uygulandı, aştıysa onay bekliyor
+            <p className="mb-0.5 flex items-center gap-1 text-[12px] leading-4 font-medium text-accent-ink max-sm:text-[13px] max-sm:leading-[18px]">
+              <CalendarClock className="size-3.5 shrink-0" aria-hidden="true" />
+              {m.izin(izin)}
             </p>
           ) : null}
           <h3 className="text-[14px] leading-5 font-semibold break-words text-ink max-sm:text-[15px] max-sm:leading-[22px]">
@@ -247,7 +255,7 @@ export function OpCardView({ state, onChange, kumanda, ipucu, sube }: OpCardProp
         <>
           <p className="mt-2 text-[12px] leading-4 text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">
             {card.sinif === "ikiKez" ? `${m.kart.ikiKezNot} ` : card.neden ? `${m.kart.neden[card.neden]} ` : ""}
-            {m.kart.onaysiz(saat(card.expiresAt))}
+            {(izin !== null ? m.kart.onaysizIzin : m.kart.onaysiz)(saat(card.expiresAt))}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={dokun(k.vazgec)} disabled={busy !== null || status === "running"} className={IKINCIL_DUGME}>
@@ -280,7 +288,7 @@ export function OpCardView({ state, onChange, kumanda, ipucu, sube }: OpCardProp
               className={cn("w-full", state.verify === "mismatch" ? ANA_DUGME : IKINCIL_DUGME)}
             >
               {status === "undoing" ? <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}
-              {status === "undoing" ? m.kart.geriAliniyor : m.kart.geriAl(saat(state.undoUntil!))}
+              {status === "undoing" ? m.kart.geriAliniyor : (izin !== null ? m.kart.geriAlIzin : m.kart.geriAl)(saat(state.undoUntil!))}
             </button>
           ) : null}
           {status === "unknown" && state.recheck ? (

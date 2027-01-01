@@ -5,7 +5,7 @@ import "server-only";
 import { asc } from "drizzle-orm";
 import { z } from "zod";
 
-import { KartReddi } from "@/lib/assistant/ask";
+import { DegisiklikYokReddi } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { businessDate } from "@/lib/cash-report";
 import type { Dil } from "@/lib/dil";
@@ -27,7 +27,7 @@ import type { PreviewCtx } from "./types";
 
 export const NO_CHANGE = (what: string) => new ToolInputError(`${what}; değişiklik yok, kart açılmadı.`);
 /** Aynı neden, kişinin dilinde ve kişiye gösterilebilir (`ne`: redMetin) */
-export const degisiklikYok = (ne: string, dil: Dil = "tr") => new KartReddi(onizlemeMetin(dil).degisiklikYok(ne));
+export const degisiklikYok = (ne: string, dil: Dil = "tr") => new DegisiklikYokReddi(onizlemeMetin(dil).degisiklikYok(ne));
 
 /**
  * Kartın yazısı ve biçimleri, kartın dilinde (docs/DIL.md › Onay kartları). Hangi kaydın seçildiği, `args` ve `before` bunu

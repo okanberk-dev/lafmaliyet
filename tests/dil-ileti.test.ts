@@ -121,6 +121,10 @@ const DEGISKENLE: Record<string, string> = {
   "src/server/actions/kasa-guncelleme.ts kasaUcuIletisi(h.error)": "islemHedefi: asilposAyarHata; kasaUcuIletisi iki dilli döner",
   "src/server/actions/yonetici-kapsami.ts r.error": "createUser: iletiyi kendisi çevirir",
   'src/server/actions/yonetim-hesap.ts yalnizAsilYonetici("hesapDuzenleme")': "yalnizAsilYonetici: yoneticiHataMetin",
+  'src/server/actions/asistan-izinleri.ts yalnizAsilYonetici("asistanIzni")': "yalnizAsilYonetici: yoneticiHataMetin",
+  'src/server/kalici-izin-kayit.ts yalnizAsilYonetici("asistanIzni")': "yalnizAsilYonetici: yoneticiHataMetin",
+  "src/server/actions/asistan-izinleri.ts checked.error": "checkStandingDraft: izinMetin.ret, hataTablosu ile kayıtlı",
+  "src/server/actions/asistan-izinleri.ts r.error": "standingCardFor: izinMetin.ret, hataTablosu ile kayıtlı",
   "src/server/vardiya/draft.ts res.message": "aiErrorText(…, vardiya): taslakServisi, fotoHata",
 };
 

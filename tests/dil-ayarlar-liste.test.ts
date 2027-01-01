@@ -9,7 +9,9 @@ import { before, describe, mock, test } from "node:test";
 
 import type { ComponentProps } from "react";
 
+import { izinKartMetin } from "../src/app/panel/ayarlar/asistan-izinleri-metin";
 import { sesMetin } from "../src/lib/asistan-ses/ses-metin";
+import { izinMetin } from "../src/lib/assistant/kalici-izin-metin";
 import type { Dil } from "../src/lib/dil";
 import { cozHata } from "../src/lib/dil/hata";
 import { turkceKalanlar } from "../src/lib/dil/terimler";
@@ -135,6 +137,18 @@ describe("Ayarlar'ın listeleri ve asistan, fotoğraf, paket kartları: Türkçe
     assert.match(k("deneme"), /Voice.*Text.*Unknown/);
     assert.match(k("deneme"), /1 cr\..*3,449 cr\./);
     assert.match(k("deneme"), /Assistant conversations/);
+  });
+
+  test("kalıcı izin satırı: kapanış nedeni bir kez; oturumu değişmiş açık izinde şimdiden, günsüz ve \"ilk kez çalışır\" demeden", () => {
+    for (const dil of DILLER) {
+      const m = izinMetin(dil).kapanis;
+      const html = soz(kart[dil]["asistan, izinli"]);
+      const say = (parca: string) => html.split(parca).length - 1;
+      assert.equal(say(m.sure), 1, `${dil}: süresi dolan`);
+      assert.equal(say(m.oturum), 1, `${dil}: oturumu değişen`);
+      assert.doesNotMatch(html.slice(html.indexOf(m.oturum) + m.oturum.length, html.indexOf(m.oturum) + m.oturum.length + 4), /·/);
+      assert.equal(say(izinKartMetin(dil).satir.calismadi), 1, `${dil}: yalnız çalışmamış açık izin`);
+    }
   });
 
   test("aydınlatma metni iki dilde: İngilizcesi okuma yardımı, Türkçesi kayıttaki metin", () => {

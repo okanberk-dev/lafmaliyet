@@ -2,6 +2,7 @@ import type { Dil } from "@/lib/dil";
 import { hataIngilizcesi } from "@/lib/dil/hata";
 import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 
+import type { HaftaNedeni } from "./kalici-izin";
 import { QUESTION_OPTIONS_MAX, type Question, type QuestionOption } from "./question";
 
 /*
@@ -24,6 +25,24 @@ export class QuestionError extends ToolInputError {
  * ve `QuestionError`ın metnini model okur, her dilde Türkçedir (docs/DIL.md › Onay kartları)
  */
 export class KartReddi extends ToolInputError {}
+
+/**
+ * Kart açılmadı, çünkü kayıt zaten istenen hâlinde. Kalıcı iznin sabah işi bunu dilden bağımsız tanır: izni verenin dili
+ * İngilizceyken de sonuç "yapılamadı" değil "yapılacak bir şey yoktu"dur (src/server/kalici-izin.ts)
+ */
+export class DegisiklikYokReddi extends KartReddi {}
+
+/**
+ * Haftanın vardiyası kartla kopyalanamadı: kaynak hafta boş ya da değişecek hücre bir karta sığmıyor. Sohbette metni öteki
+ * `ToolInputError`lar gibi model okur; kalıcı iznin sabah işi kodunu saklar, kişi nedeni kendi dilinde okur
+ */
+export class HaftaKopyaReddi extends ToolInputError {
+  readonly neden: HaftaNedeni;
+  constructor(message: string, neden: HaftaNedeni) {
+    super(message);
+    this.neden = neden;
+  }
+}
 
 /**
  * Kartı modelsiz açan yolun (öneri şeridi, sesli belge kartı) kişiye göstereceği neden; girdi sorunu değilse null (çağıran

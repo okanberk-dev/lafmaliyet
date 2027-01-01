@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, eq, inArray, or } from "drizzle-orm";
 
+import { HaftaKopyaReddi } from "@/lib/assistant/ask";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import type { OpMoney } from "@/lib/assistant/op-contract";
 import { SHIFT_BATCH_MAX } from "@/lib/assistant/op-specs";
@@ -40,6 +41,40 @@ const empty7 = (): (ShiftCell | null)[] => Array<ShiftCell | null>(7).fill(null)
 
 /** Hücre değişti mi (metin ve tür; ekranın ve tek kişi kartının kuralı) */
 export const cellChanged = (a: ShiftCell | null, b: ShiftCell | null) => formatShiftCell(a, "tr") !== formatShiftCell(b, "tr") || (a?.kind ?? null) !== (b?.kind ?? null);
+
+/**
+ * Kalıcı iznin hafta kopyası (docs/ASISTAN-ISLEMLER.md § 1.24): yalnız boş hücre dolar. Dolu hücre (elle yazılmış vardiya, izin,
+ * tatil) ve bugünden önceki gün hedefte olduğu gibi kalır; hiçbir hücre boşalmaz. Notlu izin ("izin rapor", "izin yıllık") o
+ * haftanındır, kopyalanmaz; notsuz haftalık izin günü kopyalanır
+ */
+export function izinHucreleri(kaynak: readonly (ShiftCell | null)[], hedef: readonly (ShiftCell | null)[], monday: string, now: Date): (ShiftCell | null)[] {
+  const bugun = todayTR(now);
+  return weekDays(monday).map((gun, i) => hedef[i] ?? (gun < bugun || tekSeferlikIzin(kaynak[i]) ? null : (kaynak[i] ?? null)));
+}
+
+const tekSeferlikIzin = (c: ShiftCell | null | undefined): boolean => c?.kind === "off" && !!c.note;
+
+/**
+ * Kalıcı izin bu kişiyi bu güne yazabilir mi: Maaşlar'da bağlı kaydı olan kişi yalnız işe giriş ve ayrılış ayları arasında
+ * yazılır (ayrılan kişi geçen haftanın planında duruyor olabilir). Hesabı olan kişinin kaydı hangi şubedeyse orada, hesabı
+ * olmayanınki bu şubede aranır; bağlı kaydı olmayan kişi yazılır
+ */
+export async function calismaAyi(branchId: string, refs: readonly string[]): Promise<(ref: string, gun: string) => boolean> {
+  const t = s.staff;
+  const ids = refs.flatMap((r) => refUserId(r) ?? []);
+  const adlar = refs.filter((r) => refUserId(r) === null);
+  const kosul = or(ids.length ? inArray(t.userId, ids) : undefined, adlar.length ? and(eq(t.branchId, branchId), inArray(t.personRef, adlar)) : undefined);
+  const rows = kosul ? await getDb().select({ userId: t.userId, personRef: t.personRef, startMonth: t.startMonth, endMonth: t.endMonth }).from(t).where(kosul) : [];
+  const araliklar = new Map<string, { startMonth: string | null; endMonth: string | null }[]>();
+  for (const r of rows) {
+    const ref = staffShiftRef(r);
+    if (ref) araliklar.set(ref, [...(araliklar.get(ref) ?? []), r]);
+  }
+  return (ref, gun) => {
+    const aralik = araliklar.get(ref);
+    return !aralik || aralik.some((a) => inRange({ startMonth: a.startMonth, endMonth: a.endMonth }, gun.slice(0, 7)));
+  };
+}
 
 /** Şubenin haftası kişi kişi, kayıttan (taze): anahtar → kayıttaki ad ve yedi hücre */
 export async function weekCellsByRef(branchId: string, monday: string): Promise<Map<string, { name: string; cells: (ShiftCell | null)[] }>> {
@@ -213,7 +248,7 @@ export async function batchPlan(
   const m = onizlemeMetin(dil).vardiya;
   const diff = batchDiff(monday, targets, dil);
   if (!diff.cells) throw new ToolInputError(`${noChange}; değişiklik yok, kart açılmadı.`);
-  if (diff.cells > SHIFT_BATCH_MAX) throw new ToolInputError(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. ${limitHint}`);
+  if (diff.cells > SHIFT_BATCH_MAX) throw new HaftaKopyaReddi(`Bu istek ${diff.cells} hücreyi değiştirir; bir kartta en çok ${SHIFT_BATCH_MAX}. ${limitHint}`, { kod: "cokHucre", deger: diff.cells, sinir: SHIFT_BATCH_MAX });
   const closed = await closedMonthRefusal(diff.dates, "tr");
   if (closed) throw new ToolInputError(`${closed} Kart açılmadı.`);
   const { money, note } = wages ? await partTimeMoney(branch, monday, diff.changed, dil) : NO_WAGES;

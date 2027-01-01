@@ -109,7 +109,8 @@ function viaOf(via: string | null, dil: Dil): LogEntry["via"] {
   const m = islemGecmisiMetin(dil);
   const k = (Object.keys(tr.araci) as (keyof typeof tr.araci)[]).find((x) => tr.araci[x] === v.text);
   const plan = v.step ? geriOku(tr.planAdimi, v.step) : null;
-  return { ...v, text: k ? m.araci[k] : v.text, ...(plan ? { step: m.planAdimi(...plan) } : {}) };
+  const izin = v.step && !plan ? geriOku(tr.kaliciIzin, v.step) : null;
+  return { ...v, text: k ? m.araci[k] : v.text, ...(plan ? { step: m.planAdimi(...plan) } : izin ? { step: m.kaliciIzin(...izin) } : {}) };
 }
 
 /** Kaydın kişisi; hesabı olmayan sistem kaydının adı okuyanın dilinde (kişilerin adı yazıldığı gibi) */
