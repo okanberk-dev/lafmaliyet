@@ -282,11 +282,12 @@ kendiliğinden yaptırır.
 kartı Türkçe görür. Onay sözleri iki dilde de panelin dilinden bağımsız eşleşir.
 
 - **Dili tarayıcı tanır** (`soz-dili.ts`): sözcükler iki dilin günlük sözcükleriyle sayılır. Ürün ve kişi adı, sayı ve iki dilde de olan
-  sözcük sayılmaz. Belli değilse ("latte", "ok") önceki sözün dili, o da yoksa panelin dili geçer. Dokunulan seçenek dili değiştirmez.
+  sözcük sayılmaz. Son sözcük Türkçeyse söz Türkçedir ("Seven Up bitti"): öndeki İngilizce sözcükler ürünün adı olabilir. Belli değilse ("latte", "ok") önceki sözün dili, o da yoksa panelin dili geçer. Dokunulan seçenek dili değiştirmez.
 - **Söylenen cümle o dilde kurulur:** soru, ikinci soru, sonuç, eksik bilgi. Kartın sabit şube sözü de çevrilir ("All branches"); düğmenin
   adı ise ekranda yazdığı gibi söylenir ("tap Kesin yap"), çünkü kart panelin dilindedir.
 - **Seçenekli soru ve ret** sunucudan gelir. Kişinin dili panelinkinden ayrıysa tarayıcı onu da gönderir (`dil`) ve sunucu aynı isteği o dilde
-  bir kez daha, **iptal edilmiş** hazırlar: kart açılmaz, yalnız sorunun ya da reddin o dildeki hâli alınır (`sozlu`). Alınamazsa kişiye kendi
+  bir kez daha, **iptal edilmiş** hazırlar: kart açılmaz, yalnız sorunun ya da reddin o dildeki hâli alınır (`sozlu`). En çok 2,5 saniye
+  beklenir; arada veri değişip başka soru çıktıysa kullanılmaz. Alınamazsa kişiye kendi
   dilinde "seçenekler ekranda" ya da "nedeni ekranda" denir; öbür dildeki metin hiç okunmaz.
 - **Ajana dil değişince bir kez söylenir** (`YANIT_DILI_BAGLAMI`): yazılan iletiden önce, seste dökümden hemen sonra. Seste bildirim ilk
   yanıta yetişmeyebilir; o yanıtı istem ve araçtan gelen cümle doğru dilde tutar.

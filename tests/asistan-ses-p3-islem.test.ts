@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
 import { KartReddi, QuestionError } from "../src/lib/assistant/ask";
+import { onizlemeMetin } from "../src/lib/assistant/onizleme-metin";
 import type { OpCard } from "../src/lib/assistant/ops";
 import { ToolInputError } from "../src/lib/mcp/answers/common";
 import { kisininSozu } from "../src/lib/assistant/sorma-sinifi";
@@ -14,7 +15,7 @@ import { createLimiter } from "../src/server/auth/rate-limit";
 import type { AssistantDeps, AssistantSetup } from "../src/server/ai/assistant/handler";
 import { handleAssistantPost } from "../src/server/ai/assistant/handler";
 import { AYLIK_TAVAN_EN_COK_USD, asistanSesAyariOf, VARSAYILAN_ASISTAN_SES_AYARI, type AsistanSesAyari } from "../src/server/asistan-ses/bayrak";
-import { gorusmeIzni, kopruIzni, ISLEM_METINLERI, ISLEM_SINIRI, islemIstegi, type IslemDeps, type SesGorusmesi } from "../src/server/asistan-ses/islem";
+import { gorusmeIzni, kopruIzni, ISLEM_METINLERI, ISLEM_SINIRI, islemIstegi, SOZLU_BEKLE_MS, type IslemDeps, type SesGorusmesi } from "../src/server/asistan-ses/islem";
 import type { SesKullanici } from "../src/server/asistan-ses/kapi";
 import { oturumIstegi, type OturumDeps } from "../src/server/asistan-ses/oturum";
 import { KAYITSIZ_GORUSME_USD, SES_DAKIKA_USD, sesHarcamasi, tavanDoldu } from "../src/server/asistan-ses/tavan";
@@ -172,10 +173,25 @@ describe("iş ucu: kart", () => {
     assert.deepEqual(cagrilar, [{ dil: "tr", iptal: false }, { dil: "en", iptal: true }, { dil: "tr", iptal: false }, { dil: "en", iptal: true }]);
     // Sonuç ikinci denemede başka çıktıysa o dildeki cümle verilmez
     assert.deepEqual((await cagir(iki((d) => (d === "en" ? new QuestionError("x", soru("en")) : new KartReddi("Ürün yok."))), g)).body, { tur: "ret", metin: "Ürün yok." });
+    // Arada veri değiştiyse: kişi ekrandakinden başka soruyu ya da "zamanında hazırlanamadı"yı duymaz
+    for (const baska of [{ ...(soru("en") as object), field: "boy" }, { ...(soru("en") as object), options: [] }]) {
+      assert.deepEqual((await cagir(iki((d) => new QuestionError("x", d === "en" ? (baska as never) : soru("tr"))), g)).body, { tur: "soru", soru: soru("tr") });
+    }
+    assert.deepEqual((await cagir(iki((d) => new KartReddi(d === "en" ? onizlemeMetin("en").red.zaman : "Ürün yok.")), g)).body, { tur: "ret", metin: "Ürün yok." });
     cagrilar.length = 0;
     assert.deepEqual((await cagir(iki(() => new KartReddi("Ürün yok.")), { ...g, dil: "tr" })).body, { tur: "ret", metin: "Ürün yok." });
     assert.equal(cagrilar.length, 1, "aynı dilde ikinci deneme yok");
     assert.equal((await cagir(deps().d, { ...g, dil: "de" })).status, 400);
+  });
+
+  test("öbür dildeki söz gecikirse yanıt onu beklemez: kişi sabit cümleyi duyar", async (t) => {
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const { d } = deps({ planla: (...[, , , ctx]) => (ctx.dil === "en" ? new Promise(() => undefined) : Promise.reject(new KartReddi("Ürün yok."))) });
+    const y = cagir(d, { ...KART_ISTEGI, soz: "latte sold out", dil: "en" });
+    for (let i = 0; i < 50; i++) await Promise.resolve();
+    await new Promise((r) => setImmediate(r));
+    t.mock.timers.tick(SOZLU_BEKLE_MS);
+    assert.deepEqual((await y).body, { tur: "ret", metin: "Ürün yok." });
   });
 
   test("ekrandan seçilen: girdiye panel ekler, ajanın verdiğinin yerine geçer; faturanın düğmesi fatura numarası alanına", async () => {

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { KartReddi, QuestionError } from "@/lib/assistant/ask";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { OP_INPUTS, type OpName } from "@/lib/assistant/op-specs";
+import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import type { OpCard } from "@/lib/assistant/ops";
 import type { AssistantTurn } from "@/lib/assistant/protocol";
 import type { Question } from "@/lib/assistant/question";
@@ -42,6 +43,8 @@ import { oturumIzni } from "./oturum";
  */
 
 export const ISLEM_SINIRI = { limit: 30, windowMs: 60_000 } as const;
+/** Öbür dildeki söz bu kadar beklenir; gelmezse kişi sabit cümleyi duyar ("seçenekler ekranda") */
+export const SOZLU_BEKLE_MS = 2_500;
 /** Gövdenin en uzun boyu (karakter) */
 const GOVDE_EN_UZUN = 16_000;
 /** Görüşme açıldıktan sonra iş istenebilen süre: en uzun görüşme ve son sözün işi */
@@ -202,6 +205,12 @@ export function secimiYaz(arac: OpName, girdi: Record<string, unknown>, secim: R
 /** Önceki sözler yalnız bağlam: araya seçenekli soru işareti girmez, son sözden önceki hiçbir söz istek sayılmaz (kisininSozu) */
 const konusma = (onceki: readonly string[], soz: string): AssistantTurn[] => [...onceki.flatMap((text): AssistantTurn[] => [{ role: "user", text }, { role: "assistant", text: "…" }]), { role: "user", text: soz }];
 
+/** Söz gelirse o, `ms` içinde gelmezse null */
+function enCok(soz: Promise<unknown>, ms: number): Promise<unknown> {
+  let sayac: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([soz, new Promise<null>((r) => (sayac = setTimeout(() => r(null), ms)))]).finally(() => clearTimeout(sayac));
+}
+
 export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Response> {
   const ayar = deps.env.ELEVENLABS_PANEL_AGENT_ID?.trim() ? await asistanSesAyariOku(deps.env, deps.ayar) : null;
   if (!ayar) return Response.json({ error: "not_found" }, { status: 404, headers: BASLIK });
@@ -222,7 +231,10 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
   const govde = await govdeOku(req);
   if (!govde) return hata(400, ISLEM_METINLERI.koken);
   const sozDili = (govde.is === "kart" && govde.dil) || dil;
-  /** Sorunun ve reddin kişinin dilindeki hâli: aynı istek o dilde, kart açmadan yinelenir. Diller aynıysa ya da istek gitmediyse yok */
+  /**
+   * Sorunun ve reddin kişinin dilindeki hâli: aynı istek o dilde, kart açmadan yinelenir. Diller aynıysa ya da istek gitmediyse yok.
+   * Arada veri değiştiyse (başka soru, artık reddedilmeyen iş) kullanılmaz: kişi ekrandakinden başka bir şey duymaz
+   */
   let sozlu = async (): Promise<unknown> => null;
 
   try {
@@ -246,17 +258,18 @@ export async function islemIstegi(req: Request, deps: IslemDeps): Promise<Respon
       return yanit({ tur: "eksik", ...eksikBilgi(govde.arac, govde.girdi, { alanlar: [...new Set(issues.map((i) => String(i.path[0] ?? "")))], metin: issues[0].message }, sozDili) });
     }
     const planla = (ek: Pick<SesPlanBaglami, "dil" | "signal">) => deps.planla({ id: ben.id, role: "admin" }, govde.arac, girdi.data, { ...kapsam, turns: konusma(govde.onceki, govde.soz), temiz: govde.temiz, kanal: "ses", ...ek });
-    if (sozDili !== dil) sozlu = () => planla({ dil: sozDili, signal: AbortSignal.abort() }).catch((e: unknown) => e);
+    if (sozDili !== dil) sozlu = () => enCok(planla({ dil: sozDili, signal: AbortSignal.abort() }).catch((e: unknown) => e), SOZLU_BEKLE_MS);
     const kart = await planla({ dil });
     return yanit({ tur: "kart", kart });
   } catch (e) {
     if (e instanceof QuestionError) {
       const s = await sozlu();
-      return yanit({ tur: "soru", soru: e.question, ...(s instanceof QuestionError ? { sozlu: s.question } : {}) });
+      const ayni = s instanceof QuestionError && s.question.field === e.question.field && s.question.options.length === e.question.options.length;
+      return yanit({ tur: "soru", soru: e.question, ...(ayni ? { sozlu: s.question } : {}) });
     }
     if (e instanceof KartReddi) {
       const s = await sozlu();
-      return yanit({ tur: "ret", metin: e.message, ...(s instanceof KartReddi ? { sozlu: s.message } : {}) });
+      return yanit({ tur: "ret", metin: e.message, ...(s instanceof KartReddi && s.message !== onizlemeMetin(sozDili).red.zaman ? { sozlu: s.message } : {}) });
     }
     // Yalın hatanın metnini model okur; kişiye yalnız kataloğa kayıtlıysa gider
     if (e instanceof ToolInputError && govde.is === "kart") {

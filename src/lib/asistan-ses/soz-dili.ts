@@ -61,9 +61,13 @@ function sozcukDili(sozcuk: string): Dil | null {
 export function sozDili(soz: string): Dil | null {
   const sozcukler = soz
     .replace(/[’‘`]/g, "'")
+    // "İptal": toLowerCase "İ"yi iki işarete ayırır
+    .replace(/İ/g, "i")
     .toLowerCase()
     .split(/[^\p{L}\p{M}\p{N}']+/u)
     .filter(Boolean);
+  // Türkçe cümlenin yüklemi sondadır; öndeki İngilizce sözcükler ürünün adı olabilir ("Seven Up bitti")
+  if (sozcukDili(sozcukler.at(-1) ?? "") === "tr") return "tr";
   let fark = 0;
   sozcukler.forEach((w, i) => {
     // "No" yalnız sözün başında hayırdır: "fatura no 5"

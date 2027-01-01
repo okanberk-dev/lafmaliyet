@@ -56,6 +56,13 @@ describe("sözün dili", () => {
     "two and a cake bitti, tükendi yap",
     "dün kırtasiyeye yüz elli lira nakit verdim",
     "bin lira verdim",
+    "İptal",
+    "İki kek zayi",
+    "İyi",
+    // Adı İngilizce sözcüklerden oluşan ürün
+    "Seven Up bitti",
+    "All Day Breakfast bitti",
+    "Cash and Carry faturası ödendi",
   ];
   /** Ürün adı, sayı, iki dilde de olan sözcük: önceki sözün dili sürer */
   const BELIRSIZ = ["", "latte", "iced latte", "San Sebastian", "türk kahvesi", "dükkân kirası", "90", "ok", "kruvasan iki", "flat white L", "on", "fatura no 5"];
