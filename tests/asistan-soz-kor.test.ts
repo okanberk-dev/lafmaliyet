@@ -17,7 +17,7 @@ for (const secili of SECILI) {
     kumeTutar(korOlc("kor", secili), 436, 123);
   });
   test(`yönlü küme (${SECILI_AD[secili]} seçili): okuyucunun sonradan bulduğu kaçırmalar sorulur, düzeltilen açık komutlar yapılır`, () => {
-    kumeTutar(korOlc("yonlu", secili), 50, 29);
+    kumeTutar(korOlc("yonlu", secili), 138, 73);
   });
 }
 
@@ -113,9 +113,9 @@ test("reçete: kısa hammadde adı iki ek alabilir; modelin yazdığı açıklam
 test("hatırlatıcının türü başlığıyla çelişirse sorulur", () => {
   sorulur({ is: "hatirlatici_ekle", girdi: { baslik: "KDV", tur: "maas", ilkTarih: "2026-10-20", tekrar: "none" } }, "20 ekimde kdv'yi hatırlat");
   sorulur(kira("2026-10-20", "none", "fatura"), "20 ekimde kirayı hatırlat");
-  const tutar: [string, string][] = [["kira", "Mağaza kirası"], ["vergi", "KDV ödemesi"], ["vergi", "SGK primi"], ["odeme", "SGK primi"], ["fatura", "Elektrik faturası"], ["fatura", "Doğalgaz"], ["odeme", "Aidat"], ["diger", "Baca temizliği"], ["maas", "Maaşlar"], ["kira", "Rent"]];
+  const tutar: [string, string][] = [["maas", "Muhasebeci ücreti"], ["odeme", "Kargo ücreti"], ["kira", "Mağaza kirası"], ["vergi", "KDV ödemesi"], ["vergi", "SGK primi"], ["odeme", "SGK primi"], ["fatura", "Elektrik faturası"], ["fatura", "Doğalgaz"], ["odeme", "Aidat"], ["diger", "Baca temizliği"], ["maas", "Maaşlar"], ["kira", "Rent"]];
   assert.deepEqual(tutar.filter(([tur, baslik]) => !turuTutuyor(tur, baslik)), []);
-  const celisir: [string, string][] = [["maas", "KDV"], ["kira", "Baca temizliği"], ["diger", "Kira"], ["vergi", "Elektrik faturası"], ["vergi", "Aidat"], ["maas", "Elektrik"]];
+  const celisir: [string, string][] = [["maas", "KDV"], ["kira", "Baca temizliği"], ["diger", "Kira"], ["vergi", "Elektrik faturası"], ["vergi", "Aidat"], ["maas", "Elektrik"], ["odeme", "Maaşlar"], ["fatura", "Kargo ücreti"]];
   assert.deepEqual(celisir.filter(([tur, baslik]) => turuTutuyor(tur, baslik)), []);
 });
 

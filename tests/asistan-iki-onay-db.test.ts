@@ -1053,6 +1053,49 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     }
   });
 
+  test("aynı tedarikçinin açık faturası da faturasız alımı da varsa: türü söylenmeyen vade sözü sorulur, kart nedenini yazar", async () => {
+    const vade = addDays(todayTR(), 20);
+    const [kart] = await db.insert(s.suppliers).values({ key: "yayla-sut", name: "Yayla Süt", paymentTermDays: 30, paymentMethod: "havale" }).returning();
+    // Faturanın üstündeki unvan uzun, karttaki ad kısa; fatura başka şubenin
+    const f = await fatura({ supplier: "Yayla Süt San. ve Tic. Ltd. Şti.", branchId: "marina", dueDate: addDays(todayTR(), 3) });
+    const alimYaz = () => db.insert(s.supplierEntries).values({ supplierId: kart.id, kind: "borc", date: addDays(todayTR(), -30), amount: 250, description: "lor", costMode: "fatura", dueDate: addDays(todayTR(), 3), createdByName: "Ali" });
+    const ertele = { tedarikci: "Yayla Süt", sure: "hafta" };
+    const ayarla = { tedarikci: "Yayla Süt", vade };
+    const faturada = [["fatura_vadesi_ertele", ertele, "bir hafta ertele"], ["fatura_vadesi_ayarla", ayarla, `vadesini ${gunSozu(vade)} yap`]] as const;
+    const alimda = [["faturasiz_alim_ertele", ertele, "bir hafta ertele"], ["faturasiz_alim_vadesi", ayarla, `vadesini ${gunSozu(vade)} yap`]] as const;
+    const kartlar = async (isler: typeof faturada | typeof alimda, kim: string) => {
+      const sonuc: OpCard[] = [];
+      for (const kapsam of [ALL_BRANCHES, "tuzla", "marina"]) for (const [ad, girdi, is] of isler) sonuc.push(await ac(ad, girdi, { soz: `${kim} ${is}`, kapsam }));
+      return sonuc;
+    };
+    const nedenler = (k: OpCard[]) => [...new Set(k.map(sinifi))];
+
+    // Yalnız fatura açıkken tür sorulmaz (Marina'nın faturası: Marina seçiliyken sormadan)
+    assert.equal(sinifi(await ac("fatura_vadesi_ertele", ertele, { soz: "yayla sütü bir hafta ertele", kapsam: "marina" })), "hemen");
+    await alimYaz();
+    for (const k of [...(await kartlar(faturada, "yayla sütün")), ...(await kartlar(alimda, "yayla sütün")), ...(await kartlar(alimda, "yayla sütün borcunun"))]) {
+      assert.equal(sinifi(k), "durum");
+      assert.match(k.warnings.join(" "), /hem ödenmemiş faturası hem faturasız alımı var/);
+      assert.doesNotMatch(JSON.stringify(k), /Marina/, "öbür kaydın şubesi karta yazılmaz");
+    }
+    assert.equal((await onay(await ac("fatura_vadesi_ertele", ertele, { soz: "yayla sütü bir hafta ertele", kapsam: "marina" }), 0, { niyet: "kendiliginden" })).sorulmali, true);
+    // Türü söylenince sorulmaz, uyarı da yazılmaz; seçilen düğme de kaydı söyler
+    const faturali = await ac("fatura_vadesi_ertele", ertele, { soz: "yayla süt faturasını bir hafta ertele", kapsam: "marina" });
+    const alimli = [await ac("faturasiz_alim_ertele", ertele, { soz: "yayla sütün faturasız alımını bir hafta ertele" }), await ac("faturasiz_alim_vadesi", ayarla, { soz: `yayla süt alımının vadesini ${gunSozu(vade)} yap` })];
+    assert.deepEqual(nedenler([faturali, ...alimli]), ["hemen"]);
+    for (const k of [faturali, ...alimli]) assert.doesNotMatch(k.warnings.join(" "), /hem ödenmemiş/);
+    // İngilizce kart
+    const en = await plan.planOp(ali, "fatura_vadesi_ertele", ertele, { scope: "marina", now: T0, temiz: true, dil: "en", turns: [{ role: "user", text: "postpone yayla süt by a week" }] });
+    assert.deepEqual([sinifi(en), /both an unpaid invoice and a purchase without an invoice/.test(en.warnings.join(" "))], ["durum", true]);
+
+    // Öbür tür ödenince sorulmaz
+    await db.update(s.invoices).set({ unpaid: false }).where(eq(s.invoices.id, f.id));
+    assert.deepEqual(nedenler(await kartlar(alimda, "yayla sütün")), ["hemen"]);
+    await db.update(s.invoices).set({ unpaid: true }).where(eq(s.invoices.id, f.id));
+    await db.delete(s.supplierEntries).where(eq(s.supplierEntries.supplierId, kart.id));
+    assert.equal(sinifi(await ac("fatura_vadesi_ertele", ertele, { soz: "yayla sütü bir hafta ertele", kapsam: "marina" })), "hemen");
+  });
+
   test("söylenmeyen reçete açıklaması ve başlıkla çelişen hatırlatıcı türü sorulur; alımın açıklaması sözde geçebilir", async () => {
     const [cat] = await db.insert(s.categories).values({ name: `Kategori ${++sira}` }).returning();
     const [p] = await db.insert(s.products).values({ categoryId: cat.id, name: "Zencefilli Kakao", size: "Tek", price: 190 }).returning();
