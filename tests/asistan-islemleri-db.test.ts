@@ -1013,6 +1013,20 @@ describe("asistanın işlemleri: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal(w.createdBy, users.ali.id);
   });
 
+  test("zayi / ikram: kart açıkken şube kapatılırsa kayıt yazılmaz (Zayi sayfasının formu gibi)", async () => {
+    await product("Havuçlu Kek", "Tek", 150);
+    const { id } = await open("zayi_ikram_ekle", { sube: "Marina", tur: "zayi", urun: "havuçlu kek", miktar: 7 }, { scope: ALL_BRANCHES });
+    await db.update(s.branches).set({ active: false }).where(eq(s.branches.id, "marina"));
+    try {
+      const r = await confirm.confirmOp(users.ali, id);
+      assert.equal(r.status, "failed", r.message);
+      assert.match(r.message, /bulunamadı ya da kapalı/);
+      assert.equal((await db.select().from(s.wasteEntries).where(eq(s.wasteEntries.clientKey, id))).length, 0);
+    } finally {
+      await db.update(s.branches).set({ active: true }).where(eq(s.branches.id, "marina"));
+    }
+  });
+
   test("vardiya: tek kişinin istenen günleri yazılır, başka hücreye dokunulmaz; boşaltma kırmızı; geri al", async () => {
     const monday = weekStart(addDays(todayTR(), 7));
     const day = (i: number) => addDays(monday, i);

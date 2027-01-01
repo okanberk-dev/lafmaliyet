@@ -156,6 +156,11 @@ export function siteBagli(b: FeatureBranch): boolean {
   return hasFeature(b, "site");
 }
 
+/** Sitenin menüsünün geçtiği şubeler (Tükendi'nin kapattığı): etkin, fiziksel ve siteye bağlı */
+export function siteSubeleri<T extends FeatureBranch & { active: boolean }>(branches: readonly T[]): T[] {
+  return branches.filter((b) => b.active && b.kind === "fiziksel" && siteBagli(b));
+}
+
 /**
  * Ş-E9 panel payı (DS-1; docs/planlar/disariya-satis.md §0, §5): seçili kapsamda site (laffogato.net, uygulama, web)
  * öğeleri görünür mü. Tek fiziksel şube seçiliyse yalnız o şube siteye bağlıysa (siteBagli); "Tümü"de, online kanalda ve

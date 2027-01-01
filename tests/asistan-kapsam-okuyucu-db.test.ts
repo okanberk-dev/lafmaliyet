@@ -766,6 +766,28 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
     }
   });
 
+  test("fark: öbür şubenin vardiyasına kalemin sözcüğünü taşıyan ad yazılınca yanıt bayt bayt aynı; kendi şubesininki ve bütün şubeleri görenin yanıtı değişir", async () => {
+    const sil = await hatirlat(["Yazar kasa bakımı", 5_161], ["Parça siparişi", 5_162]);
+    const once = await hepsi();
+    const genel = await genelOku("odemeler", { sube: "Tuzla" });
+    const vardiya = (branchId: Sube, personName: string) => k.db.insert(s.shifts).values({ branchId, date: k.dun, personRef: `n:${personName}`, personName, kind: "work", startMin: 600, endMin: 660, updatedByName: "x" });
+    const eslesen = inArray(s.shifts.personName, ["Elektra Yazar", "Aslı Parça"]);
+    try {
+      for (const [branchId, ad] of [["marina", "Elektra Yazar"], ["nairobi", "Aslı Parça"]] as const) await vardiya(branchId, ad);
+      // Vardiya kartı öbür şubenin kendi çalışanını onu görene gösterir: yalnız öbür şubeyi görmeyen kıyaslanır
+      const sonra = await hepsi((x) => x === TEK);
+      ayni(sonra, once, "öbür şubenin vardiyası");
+      assert.notEqual(await genelOku("odemeler", { sube: "Tuzla" }), genel, "olumlu denetim: bütün şubeleri görende tutar gizlenir");
+      await k.db.delete(s.shifts).where(eslesen);
+      await vardiya("tuzla", "Elektra Yazar");
+      const adlar = (await odemeler(TEK)).adlar;
+      assert.deepEqual([adlar.includes("Yazar kasa bakımı"), adlar.includes("Parça siparişi")], [false, true], "kendi şubesinin vardiyası sayılır");
+    } finally {
+      await k.db.delete(s.shifts).where(eslesen);
+      await sil();
+    }
+  });
+
   test("fark: öbür şubelerin kendi satırları ve adları değişince, hepsi silinince yanıt bayt bayt aynı", async () => {
     const MAGAZALAR = `branch_id in ('nairobi', 'mombasa')`;
     const adDegis = (id: Sube) => k.db.update(s.branches).set({ name: `Yeni ${AD[id]}` }).where(eq(s.branches.id, id));

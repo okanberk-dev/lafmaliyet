@@ -495,7 +495,7 @@ const expenseAdd: OpApplier<ExpenseArgs, Record<string, never>> = {
 
 // ---------------------------------------------------------------- Zayi / ikram
 
-type WasteArgs = { date: string; kind: "zayi" | "ikram"; productId: number | null; ingredientId: number | null; qty: number; reason: string | null };
+type WasteArgs = { date: string; kind: "zayi" | "ikram"; productId: number | null; ingredientId: number | null; qty: number; reason: string | null; branchId?: string };
 
 const wasteAdd: OpApplier<WasteArgs, Record<string, never>> = {
   async apply(args, _before, ctx) {

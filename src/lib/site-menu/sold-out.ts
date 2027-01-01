@@ -40,10 +40,12 @@ const SOLD_OUT_BURST = 3;
 /**
  * Birden çok şube açıkken Tükendi'nin kapsamı (şube kapsamı C P1-7; docs/SITE-MENU.md): sitede şube başına "Satışta /
  * Tükendi" yok, ürün bütün şubelerin menüsünde kapanır. Pencere bunu söyler; şubesine kilitli personelin dokunuşu önce
- * onay ister (öbür şubeyi de etkiler). Şube başına durum site sözleşmesi gelince (laffogato) eklenir. Tek şubede null
+ * onay ister (öbür şubeyi de etkiler). Şube başına durum site sözleşmesi gelince (laffogato) eklenir. Tek şubede null.
+ * `baskaSube`: kişinin görmediği açık şube de var (şubelerle sınırlı yönetici); adı yazılmaz, kapsam yine söylenir
  */
-export function soldOutAllBranchesText(branchNames: readonly string[], dil: Dil = "tr"): string | null {
+export function soldOutAllBranchesText(branchNames: readonly string[], dil: Dil = "tr", baskaSube = false): string | null {
   const m = siparisMetin(dil);
+  if (baskaSube) return m.butunSubelerdeKapanirAdsiz;
   if (branchNames.length < 2) return null;
   const list = branchNames.length === 2 ? branchNames.join(` ${m.ve} `) : `${branchNames.slice(0, -1).join(", ")} ${m.ve} ${branchNames.at(-1)}`;
   return m.butunSubelerdeKapanirSitede(list);

@@ -11,7 +11,7 @@ import { EkranKapisi } from "@/components/panel/tip-kapisi";
 import { buttonClass } from "@/components/ui/button";
 import { PageSkeleton } from "@/components/ui/misc";
 import { Notice, NoticeLink } from "@/components/ui/notice";
-import { featureBranches, featureInScope, siparisSubeleri, siteScopeVisible } from "@/lib/branch-features";
+import { featureBranches, featureInScope, siparisSubeleri, siteScopeVisible, siteSubeleri } from "@/lib/branch-features";
 import { siteWideBadge } from "@/lib/branch-view";
 import { tillBranches } from "@/lib/branches";
 import type { Dil } from "@/lib/dil";
@@ -20,6 +20,7 @@ import { siparisMetin } from "@/lib/site-orders/siparis-metin";
 import { acikAdres, isletmeDuzeyi, kapsamliMi } from "@/lib/yonetici-kapsami";
 import { requireCan } from "@/server/auth/dal";
 import { branchScope } from "@/server/branch-scope";
+import { listBranchesTam } from "@/server/branches";
 import { loadSoldOut } from "@/server/data/menu-status";
 import { getDb, schema as s } from "@/server/db";
 import { istekDili, sayfaBasligi } from "@/server/dil";
@@ -129,8 +130,12 @@ async function SiparislerContent() {
   // Tükendi bütün şubelerde kapanır (sitede şube başına durum yok): birden çok şube açıkken pencere söyler, şubesine
   // kilitli personel onaylar (şube kapsamı C P1-7)
   const view = scoped;
-  const branchNames = tillBranches(view.branches).map((b) => b.name);
-  const locked = view.locked && branchNames.length > 1;
+  const branchNames = tillBranches(siteSubeleri(view.branches)).map((b) => b.name);
+  // Şubelerle sınırlı yönetici: görmediği, siteye bağlı açık şubelerin yalnız sayısı sorulur; adları sayfaya gitmez
+  // yönetici-kapsamı: tam-kutuk site şubeyi göndermez, Tükendi görmediği şubede de kapatır; yalnız sayı
+  const gizliSube = kapsamliMi(user) ? siteSubeleri(await listBranchesTam()).filter((b) => !view.branches.some((x) => x.id === b.id)).length : 0;
+  const baskaSube = gizliSube > 0;
+  const locked = baskaSube || (view.locked && branchNames.length > 1);
   // Şube özellikleri (docs/SUBE.md › Şube özellikleri; şube kapsamı C P1-8): uygulama siparişi ve garson çağır seçili
   // şubede kullanılmıyorsa liste gelmez (canlı uç süzer); ikisi de kapalıysa bar ekranı yerine "Bu şubede kullanılmıyor".
   // Tükenenler kartı kalır: Tükendi sitenin menüsünde, bütün şubelerde
@@ -139,7 +144,7 @@ async function SiparislerContent() {
   const on = [...featureBranches(view.branches, "siparis"), ...featureBranches(view.branches, "garson")].filter((b, i, all) => all.findIndex((x) => x.id === b.id) === i);
   // Site siparişin, çağrının ve Tükendi'nin şubesini göndermiyor (şube ayrımı parça 6; sözleşme): tek şube seçiliyken
   // kartlar "Bütün şubeler" rozetiyle (site değişene kadar)
-  const siteWide = siteWideBadge(view.scope, view.branches.filter((b) => b.active).length, dil);
+  const siteWide = siteWideBadge(view.scope, view.branches.filter((b) => b.active).length + gizliSube, dil, baskaSube);
   // Reçete defteri şubelerle sınırlı yöneticiye kapalıysa satırlarda reçete bağlantısı da yok (öbür hesaplarda bugünkü gibi)
   const receteAcik = !kapsamliMi(user) || acikAdres(user, "/panel/receteler") !== null;
   const recipes = Object.fromEntries((receteAcik ? linked : []).filter((p) => p.siteMenuId && p.siteMenuSlot).map((p) => [`${p.siteMenuId}|${p.siteMenuSlot}`, p.name]));
@@ -167,7 +172,7 @@ async function SiparislerContent() {
           // yönetici-kapsamı: sube görünüm düzeyi
           <FeatureOff dil={dil} title={m.siparislerBuSubedeKullanilmiyor} path="/panel/siparisler" on={on} locked={view.locked} admin={user.role === "admin"} />
         )}
-        {soldOut?.configured ? <SoldOutCard role={isletmeDuzeyi(user)} entries={soldOut.entries} serverNow={now} branches={branchNames} lockedStaff={locked} siteWide={siteWide} /> : null}
+        {soldOut?.configured ? <SoldOutCard role={isletmeDuzeyi(user)} entries={soldOut.entries} serverNow={now} branches={branchNames} baskaSube={baskaSube} lockedStaff={locked} siteWide={siteWide} /> : null}
         <div className="max-w-xl">
           {/* Karaoke alarmlarının satırları yalnız karaoke bu kapsamda açıkken (şube özelliği). Rol gerçeği: müdür "Onay
               bildirimleri"ni görsün (sayfanın düzeyinde "staff" sayılır) */}
