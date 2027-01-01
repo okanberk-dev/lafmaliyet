@@ -276,7 +276,7 @@ test("mal maliyetinin açıklaması: motorun kurduğu her cümle İngilizce okun
   // Tanınmayan cümle İngilizce okuyana Türkçe gösterilmez
   assert.equal(malMaliyetiAciklamasi("Başka bir cümle", "en"), null);
   // Motor cümleyi yalnız katalogdan kurar: kalıp değişirse okunması da değişir
-  assert.doesNotMatch(kaynak("src/lib/calc/engine/model.ts"), /şubenin satışından reçeteye göre: \$|Sayım: açılış|Reçeteye göre tahmini: \$/);
+  assert.doesNotMatch(kaynak("src/lib/calc/engine/model-mal-maliyeti.ts"), /şubenin satışından reçeteye göre: \$|Sayım: açılış|Reçeteye göre tahmini: \$/);
 });
 
 // ---------------------------------------------------------------- İçgörüler

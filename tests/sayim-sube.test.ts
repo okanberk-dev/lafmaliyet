@@ -233,6 +233,6 @@ test("#20 sayfa devirleri işletme genelinden okur (yalnız yönetici), şubenin
   assert.match(form, /closingOverrideText\(month, closingOverride, live\.total, branchLabel\)/);
   assert.match(form, /title=\{override\.title\}\s+text=\{override\.text\}/);
   // Gelir-gider'in sözü yine doğru
-  assert.match(read("src/lib/calc/engine/model.ts"), /key: "stock:opening", label: soz\.oncekiAydanDevir,[^\n]* hint: soz\.oncekiAydanDevirIpucu/);
+  assert.match(read("src/lib/calc/engine/model-gelir-gider-satirlari.ts"), /key: "stock:opening", label: soz\.oncekiAydanDevir,[^\n]* hint: soz\.oncekiAydanDevirIpucu/);
   assert.match(pnlMotorMetin.tr.oncekiAydanDevirIpucu, /Elle yazılırsa Stok sayımı kartındaki açılış da bu tutarı gösterir\./);
 });
