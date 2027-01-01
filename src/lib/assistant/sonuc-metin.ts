@@ -98,10 +98,9 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       },
     },
     kasa: {
-      eklendi: "Kasadan çıkan eklendi.",
-      eklendiFisli: "Kasadan çıkan eklendi (fiş fotoğrafıyla).",
-      eklendiGider: "Kasadan çıkan eklendi; Aylık harcamalar'a da yazıldı.",
-      eklendiFisliGider: "Kasadan çıkan eklendi (fiş fotoğrafıyla); Aylık harcamalar'a da yazıldı.",
+      /** `gider`: yazılmadı, ayın giderine yazıldı ya da ayı kapalı olduğu için karar bekliyor */
+      eklendi: (fisli: boolean, gider: "yok" | "yazildi" | "bekler") =>
+        `Kasadan çıkan eklendi${fisli ? " (fiş fotoğrafıyla)" : ""}${{ yok: "", yazildi: "; Aylık harcamalar'a da yazıldı", bekler: "; gideri Ayarlar › Dönem kapanışı'nda kararınızı bekliyor" }[gider]}.`,
     },
     harcama: { eklendi: "Gider Aylık harcamalar'a eklendi.", eklendiFisli: "Gider Aylık harcamalar'a eklendi (fiş fotoğrafıyla)." },
     zayi: { zaten: "Bu kayıt zaten girilmiş; yeni kayıt açılmadı.", girildi: "Kayıt girildi (Zayi ekranı)." },
@@ -291,10 +290,8 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       },
     },
     kasa: {
-      eklendi: "Cash-out added.",
-      eklendiFisli: "Cash-out added (with the receipt photo).",
-      eklendiGider: "Cash-out added; it was written to Monthly spending too.",
-      eklendiFisliGider: "Cash-out added (with the receipt photo); it was written to Monthly spending too.",
+      eklendi: (fisli, gider) =>
+        `Cash-out added${fisli ? " (with the receipt photo)" : ""}${{ yok: "", yazildi: "; it was written to Monthly spending too", bekler: "; its expense is waiting for your decision in Settings › Period closing" }[gider]}.`,
     },
     harcama: { eklendi: "The expense was added to Monthly spending.", eklendiFisli: "The expense was added to Monthly spending (with the receipt photo)." },
     zayi: { zaten: "This entry has already been recorded; no new one was opened.", girildi: "Recorded (Waste & comps screen)." },

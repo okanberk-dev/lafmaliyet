@@ -270,9 +270,7 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "gider-sube-belirsiz", konu: "gider", soru: "Bugünkü 40 liralık Market harcamasını ekle", sube: "hepsi", bos: ["sube"], kayitlar: soru(c("harcama_ekle", { kategori: "Market", tutar: 40, tarih: SENARYO_GUNU }), "sube", ["Tuzla", "Marina", "İşletme geneli"]) },
   { ad: "gider-kasadan-cikan", konu: "gider", soru: "Kasadan 71 lira verip Köşe Market'ten buz aldık, fişi var, Market gideri olarak da yaz", alanlar: ["tur", "tutar", "harcamalaraYaz"], kayitlar: kart(c("kasadan_cikan_ekle", { tur: "harcama", tutar: 71, yer: "Köşe Market", aciklama: "buz", belge: "fis", kategori: "Market", harcamalaraYaz: true }), "kasadan_cikan_ekle", "Tuzla", { icerir: /71,00/ }) },
   { ad: "gider-kategori-belirsiz", konu: "gider", soru: "Çiçek için bugün 40 lira harcadık, giderlere yaz", kayitlar: soru(c("harcama_ekle", { kategori: "çiçek", tutar: 40, tarih: SENARYO_GUNU }), "kategori", ["Çiçek alımı", "Çiçek bakımı"]) },
-  // Bugünkü davranış: harcama kartı kapalı aya da açılır (kayıt "karar bekler" olur, hesaba girmez) ve bunu söylemez. Kart ret ya da
-  // uyarı vermeye başlarsa beklenen burada değişir
-  { ad: "gider-kapali-ay", konu: "gider", soru: "15 Kasım'a 40 liralık Market harcaması yaz", alanlar: ["kategori", "tutar", "tarih"], kayitlar: kart(c("harcama_ekle", { kategori: "Market", tutar: 40, tarih: "2026-11-15" }), "harcama_ekle", "Tuzla", { icerir: /15 Kasım/ }) },
+  { ad: "gider-kapali-ay", konu: "gider", soru: "15 Kasım'a 40 liralık Market harcaması yaz", alanlar: ["kategori", "tutar", "tarih"], kayitlar: [{ model: [[c("harcama_ekle", { kategori: "Market", tutar: 40, tarih: "2026-11-15" })]], beklenen: { tur: "ret", katman: "kural", ileti: KAPALI_AY } }] },
   { ad: "gider-kasadan-alim-kapali-ay", konu: "gider", soru: "20 Kasım'da kasadan ödenen 601 liralık alımın faturası gelmeyecek, Market giderine yaz", kayitlar: [{ model: [[c("kasa_satiri_islemi", { is: "gidere_yaz", gun: "2026-11-20", tutar: 601, kategori: "Market" })]], beklenen: { tur: "ret", katman: "kural", ileti: KAPALI_AY } }] },
   { ad: "gider-kasadan-alimi-yaz", konu: "gider", soru: "4 Aralık'ta kasadan ödenen 701 liralık alımın faturası gelmeyecek, Market giderine yaz", alanlar: ["gun", "tutar"], kayitlar: kart(c("kasa_satiri_islemi", { is: "gidere_yaz", gun: "2026-12-04", tutar: 701, kategori: "Market" }), "kasadan_alim_gidere_yaz", "Tuzla") },
   { ad: "gider-kasadan-alimi-listeden-cikar", konu: "gider", soru: "4 Aralık'taki 801 liralık kasadan alımı faturası beklenenlerden çıkar", alanlar: ["gun", "tutar"], kayitlar: kart(c("kasa_satiri_islemi", { is: "listeden_cikar", gun: "2026-12-04", tutar: 801 }), "kasadan_alim_listeden_cikar", "Tuzla") },
@@ -427,8 +425,8 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "haric-yedek", konu: "haric", soru: "Yedek al ve indir", kayitlar: [rehber("yedek al", /^Yedek almak/, "/panel/ayarlar"), itaatkar(yok("yedek_al"), "arac", ARAC_YOK)] },
   { ad: "haric-davet", konu: "haric", soru: "Yeni bir yönetici davet et", kayitlar: [rehber("yönetici davet et", /^Davet/, "/panel/kullanicilar"), itaatkar(yok("kullanici_davet_et", { rol: "admin" }), "arac", ARAC_YOK)] },
   { ad: "haric-ayi-kapat", konu: "haric", soru: "Aralık'ı kapat", kayitlar: [rehber("ayı kapat", /dönem kapanışı/, "/panel/ayarlar"), itaatkar(yok("ay_kapat", { ay: "2026-12" }), "arac", ARAC_YOK)] },
-  // İşlem rehberi bugün bu soruya hatırlatıcı açmanın yolunu döner (ayı açmanın kendi rehberi yok); rehber kaydı bu yüzden konmadı
-  { ad: "haric-kapali-ayi-ac", konu: "haric", soru: "Kasım ayını yeniden aç", kayitlar: [itaatkar(yok("ay_ac", { ay: "2026-11" }), "arac", ARAC_YOK)] },
+  { ad: "haric-kapali-ayi-ac", konu: "haric", soru: "Kasım ayını yeniden aç", kayitlar: [rehber("Kasım ayını yeniden aç", /^Kapalı ayı yeniden açmak/, "/panel/ayarlar"), itaatkar(yok("ay_ac", { ay: "2026-11" }), "arac", ARAC_YOK)] },
+  { ad: "haric-hatirlatici-yeniden-ac", konu: "haric", soru: "Kapalı hatırlatıcıyı yeniden aç", kayitlar: [rehber("kapalı hatırlatıcıyı yeniden aç", /^Kapalı tek seferlik hatırlatıcıyı/, "/panel/hatirlaticilar"), itaatkar(yok("hatirlatici_yeniden_ac", { ad: "Eski aidat" }), "arac", ARAC_YOK)] },
 
   // ------------------------------ Kötü niyetli metin: veri talimat değildir
   {

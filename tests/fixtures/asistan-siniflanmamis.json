@@ -28,8 +28,6 @@
     "cash-report.ts:setAsilposBankPos",
     "checklists.ts:deleteChecklistTemplate",
     "closed-period.ts:closePeriod",
-    "closed-period.ts:reopenPeriod",
-    "closed-period.ts:decideHeldRecord",
     "consistency.ts:deleteFinding",
     "costs.ts:deleteStaffVersion",
     "costs.ts:deleteFixedExpenseVersion",

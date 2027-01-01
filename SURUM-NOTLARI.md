@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.210.1 (1 Ocak 2027)
+
+- Asistan kapalı bir aya harcama kartı açmaz; harcamanın hesaba girmeyip kararınızı bekleyeceğini ve nereden yazılacağını söyler. Kasadan çıkanın fişi kapalı aydansa kart bunu yazar.
+- "Ayı yeniden aç" ya da "Kasım'ı yeniden aç" deyince asistan doğru ekranı gösterir; eskiden kapalı hatırlatıcıyı açmanın yolunu anlatıyordu.
+- Yurt dışındaki mağazanın kapalı bir aya düşen harcaması Ayarlar › Dönem kapanışı'ndaki karar listesinde ve zilde artık görünür, tutarı kendi parasıyla yazılır; eskiden görünmediği için hesaba alınamıyordu.
+
 ## 0.210.0 (1 Ocak 2027)
 
 - Panel veritabanına ulaşamayıp açılmazsa sahibine e-posta gider: nedeni, kasaların satışı sürdürdüğü ve ne yapılacağı yazar. Kısa kopmada gitmez, günde en çok bir kez gider.
