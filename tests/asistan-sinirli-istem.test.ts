@@ -46,7 +46,9 @@ test("istem ve tanımlar kapalı aracı anmaz; açık her araç istemde anlatıl
   for (const a of kapali) for (const metin of [SINIRLI_ISTEM, tanimlar]) assert.doesNotMatch(metin, sozcuk(a), a);
   for (const a of acik) assert.match(SINIRLI_ISTEM, sozcuk(a.name), a.name);
   // Verilmeyen bilgi vaat edilmez
-  assert.doesNotMatch(tanimlar, /nakitPlani|gorunum|part-time|işletme geneli|başabaş/i);
+  assert.doesNotMatch(tanimlar, /nakitPlani|gorunum|part-time|işletme geneli|başabaş|malzeme maliyeti|FIFO|toplam değer|en pahalı/i);
+  assert.match(JSON.stringify(toolParams(acik)), /FIFO/, "olumlu denetim");
+  assert.doesNotMatch(SINIRLI_ISTEM, /eldeki miktar, değer/);
 });
 
 test("istemin ekranları yalnız sınırlı yöneticiye açık olanlar (işletme geneli de onun olmayanın gördüğü)", () => {

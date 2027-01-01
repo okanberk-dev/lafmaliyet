@@ -62,6 +62,7 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
     for (const [i, b] of SUBELER.entries()) {
       await k.db.update(s.staff).set({ name: `Nermin Kaya${i}` }).where(eq(s.staff.branchId, b));
       await k.db.update(s.users).set({ name: `Selin Korkmaz${i}` }).where(eq(s.users.branchId, b));
+      await k.db.update(s.shifts).set({ personName: `Nermin Kaya${i}` }).where(eq(s.shifts.branchId, b));
     }
     await k.db.update(s.users).set({ name: "Ferhat Aksoy" }).where(isNull(s.users.branchId));
     // İşletme geneli kayıtlar: yalnız bütün Türk lirası şubeleri onun olan görür
@@ -256,11 +257,20 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
 
   // ---------------------------------------------------------------- Kart önizlemesi kümede
 
+  /**
+   * Kartın önizlemesi, kapı geçilmiş gibi: bu kartlar sınırlı yöneticiye kapalıdır ve planOp onları önizlemeden önce geri çevirir
+   * (tests/asistan-kapsam-onay-db.test.ts). Burada ikinci kat sınanır: kapı bir gün açılsa da aday listesi kişinin şubeleriyle kalır
+   */
+  const onizle = async (ad: "kasa_satiri_ayri_tut" | "sabit_gider_bitir" | "yatirim_kaydi", girdi: Record<string, unknown>) => {
+    const { PREVIEWS } = await import("../src/server/assistant-ops/preview");
+    const { listBranches } = await import("../src/server/branches");
+    const on = PREVIEWS[ad] as unknown as { preview(i: unknown, c: unknown): Promise<{ card: { lines: unknown } }> };
+    return on.preview(girdi, { userId: k.ids.genel, scope: await kapsam.currentBranchScope(), branches: await listBranches(), now: simdi, role: "admin", dil: "tr" });
+  };
+
   test("kasa satırı kartı: kümede kendi şubelerinin satırları aday olur, öbür şubeninki olmaz", async () => {
-    const { planOp } = await import("../src/server/assistant-ops/plan");
-    const ben = { id: k.ids.genel, name: "Deneme", role: "admin" as const };
     const ac = (kisi: KapsamKisisi) =>
-      k.cerezsiz(kisi, async () => planOp(ben, "kasa_satiri_islemi", { is: "ayri_tut", gun: k.dun }, { scope: await kapsam.currentBranchScope(), now: simdi }).then(() => assert.fail("kart açıldı"), (e: Error) => e));
+      k.cerezsiz(kisi, async () => onizle("kasa_satiri_ayri_tut", { gun: k.dun }).then(() => assert.fail("kart açıldı"), (e: Error) => e));
     for (const kisi of [BUTUN, IKI]) {
       const e = await ac(kisi);
       assert.match(e.message, /işlenmeyi bekleyen 2 kasa satırı var: [^;]*(?:480|90)[^;]*; [^;]*(?:480|90)/);
@@ -271,10 +281,8 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
   });
 
   test("sabit gider ve yatırım kartı: aday listesi kişinin şubeleri; öbür şubenin ve (onun değilse) işletme genelinin kaydı bulunamaz", async () => {
-    const { planOp } = await import("../src/server/assistant-ops/plan");
-    const ben = { id: k.ids.genel, name: "Deneme", role: "admin" as const };
     const ac = (kisi: KapsamKisisi | null, arac: "sabit_gider_bitir" | "yatirim_kaydi", girdi: Record<string, unknown>) =>
-      k.cerezsiz(kisi, async () => planOp(ben, arac, girdi, { scope: await kapsam.currentBranchScope(), now: simdi }).then((c) => ({ ok: true as const, metin: JSON.stringify(c.lines) }), (e: Error) => ({ ok: false as const, metin: e.message })));
+      k.cerezsiz(kisi, async () => onizle(arac, girdi).then((b) => ({ ok: true as const, metin: JSON.stringify(b.card.lines) }), (e: Error) => ({ ok: false as const, metin: e.message })));
     const gider = (kayit: string) => ["sabit_gider_bitir", { kayit, ay: k.bugun.slice(0, 7) }] as const;
     const yatirim = (kayit: string) => ["yatirim_kaydi", { kayit, tutar: 99 }] as const;
     for (const kart of [(b: string) => gider(`${b} sabit`), (b: string) => yatirim(`${b} yatırım`)]) {

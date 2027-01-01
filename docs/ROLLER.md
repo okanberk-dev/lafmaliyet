@@ -424,12 +424,20 @@ sorusundan önce uygulanır.
   okunamazsa kapsam "Tümü"ye düşmez, istek hata verir. Çerezsiz istekte kişi yalnız tutucudadır; kapsam önce oradan okunur.
 - Asistan sınırlı yöneticiye kapalıdır. Her aracı yine de `kapsam` taşır (kartınki eyleminin kaydından gelir, kayıtsızı
   kapalı); tek kapı `aracAcik` (`src/lib/assistant/arac-kapsami.ts`), yazılı asistanda liste kurulurken ve araç çalışırken
-  sorulur (`src/server/ai/arac-kapisi.ts`). Kapının çıktısı ona bir çalışanın ücretini ve onu veren toplamı (gider, kâr)
-  taşımaz (`src/lib/assistant/sinirli-cikti.ts`); tabloda kararı olmayan araç kapalıdır. İstemi ve araç tanımları ayrıdır ve
+  sorulur (`src/server/ai/arac-kapisi.ts`); açılmış kartın işi ve şubesi açılırken, okunurken, onayda, vazgeçmede ve geri almada
+  yeniden sorulur (planın her adımı da), kapsamı daralan kişi eski kartını işletemez. Kapının çıktısı ücret alanlarını ve onları
+  veren toplamı (gider, kâr) taşımaz (`src/lib/assistant/sinirli-cikti.ts`); tabloda kararı olmayan araç kapalıdır. Serbest
+  yazılmış kalemde (hatırlatıcı, kasadan çıkan, kategori adı) karar adla ve yazıyla verilir (`src/lib/assistant/kisisel-kalem.ts`),
+  güvence değildir: kendi şubelerinin personelinde, hesaplarında ve vardiyasında hiç geçmeyen bir kişinin adını kalıpsız taşıyan kalem
+  ("Berk 5000") kalabilir; adı kayıtta bitişik, kalemde ayrı yazılan kişi de ("Alican Demir", "Ali Can 5000") tanınmaz. İkisini
+  panelin Hatırlatıcılar ve Kasa ekranları da ona gösterir. Zayi ve eldeki stokta malzeme maliyeti ve stok değeri bilerek verilmez:
+  rakam bütün işletmenin katalog fiyatından gelir; Zayi & ikram ve Eldeki stok ekranları ona aynı rakamı gösterir, sahip isterse
+  asistanda da açılır. Ay özetinin toplam mal maliyeti bilerek kalır. İstemi ve araç tanımları ayrıdır ve
   hiçbir şubenin adını taşımaz (`src/server/ai/assistant/sinirli-istem.ts`); kendi şubeleri yalnız değişken bağlamdadır.
   Cihazdaki sohbetin anahtarı kapsamının imzasını taşır (`kapsamImzasi`) ve imza her soruyla gider: kapsamı değişince eski
   sohbet gelmez, başka kapsamda yazılmış ya da imzasız geçmiş modele verilmez (`gecmisKapsamda`). Sesli asistan ve kalıcı
-  izinler ona ayrıca kapalıdır.
+  izinler ona ayrıca kapalıdır. Bilinen sınır: bütün şubeleri gören yönetici müdüre düşürülürse (ya da müdürün şubesi
+  değişirse) kendi cihazında duran eski sohbeti açılır ve sürdürülürse modele gider; Çıkış düğmesi o kaydı siler.
 - Merkezi şube koşulları verilen kapsamı kişinin şubeleriyle kesiştirir. "Tümü" bir **küme belirteci**dir, `hepsi` değil:
   karşılaştırma `tumuMu`, `kapsamIcerir` ve `kumeIdleri` ile yapılır, `=== ALL_BRANCHES` ile değil.
 - Sorguda şubesiyle süzülmeyen satır (Onaylar'ın bekleyen kasa istekleri, AsilPOS'un gün sonları) okunur okunmaz `satirGorunur` ile

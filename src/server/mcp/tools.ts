@@ -285,7 +285,10 @@ export const TOOLS = [
           const payArea = await areaScope("odemeler");
           const up = await loadUpcoming(undefined, { branch: payArea });
           const kisiyeBagli = new Set((await kisiyeBagliHatirlaticilar(up.reminders)).map((r) => r.id));
-          const items = elek ? up.items.filter((i) => !kisiselOdeme(i, elek.adlar) && !(i.source === "reminder" && kisiyeBagli.has(i.sourceId))) : up.items;
+          // Karar ham başlıkla: "Tümü"de başlığa eklenen şube adı ("Kira · Tuzla") bir çalışanın adı sanılmasın
+          const ham = new Map(up.reminders.map((r) => [r.id, r.title]));
+          const baslik = (i: (typeof up.items)[number]) => (i.source === "reminder" ? ham.get(i.sourceId) : undefined) ?? i.title;
+          const items = elek ? up.items.filter((i) => !kisiselOdeme({ ...i, title: baslik(i) }, elek.adlar) && !(i.source === "reminder" && kisiyeBagli.has(i.sourceId))) : up.items;
           const plan = args.nakitPlani
             ? await withAreaView("nakit", gorunum, async () => {
                 // şube-ayrımı: alan.nakit

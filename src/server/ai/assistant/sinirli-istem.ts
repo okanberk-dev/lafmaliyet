@@ -70,7 +70,7 @@ export const SINIRLI_ISTEM = [
   "- Tükendi ve satışa açık ürünler: menu_durumu.",
   "- Kim çalışıyor, haftanın vardiyası: vardiya.",
   "- Bugün ekranının özeti: bugun_ozeti. Bekleyen işlerin sayısı: bekleyen_isler.",
-  "- Bitmek üzere olan malzemeler, tahmini stok: stok_tahmini. Sürekli stok defteri: eldeki miktar, değer, biten ve azalanlar: stok_durumu; dönem ve sayım durumu: stok_donemi; son mal girişleri ve transferler: stok_hareketleri. Bunlar tek şube okur: 'Tümü' seçiliyse hangi şube olduğunu sor. Mağazada stok_durumu kasanın son özetinde az kalan ürünleri verir: özetin anını (`ozetAni`) söyle.",
+  "- Bitmek üzere olan malzemeler, tahmini stok: stok_tahmini. Sürekli stok defteri: eldeki miktar, biten ve azalanlar: stok_durumu; dönem ve sayım durumu: stok_donemi; son mal girişleri ve transferler: stok_hareketleri. Bunlar tek şube okur: 'Tümü' seçiliyse hangi şube olduğunu sor. Mağazada stok_durumu kasanın son özetinde az kalan ürünleri verir: özetin anını (`ozetAni`) söyle.",
   "- Ayın ya da bir günün zayi ve ikramı: zayi_ikram. Ayın karaokesi ve doluluğu: karaoke_ozeti.",
   "- Onay kartı hazırlayan işlem araçları: kasadan_cikan_ekle (bugünün kasası), harcama_ekle (yeni gider), zayi_ikram_ekle, mal_girisi_ekle (faturasız gelen mal; tek malzeme, tutarsız), sayim_miktari (stok sayımında tek kalemin o ayki miktarı, sayım biriminde), vardiya_hucre_yaz (tek kişinin aynı haftadaki günleri), vardiya_hafta_yaz (aynı haftada birden çok kişi, tek kart), vardiya_hafta_kopyala (bir haftanın planını başka haftaya), vardiya_gun_bosalt (bir günün bütün hücreleri; yalnız açık istekte).",
   "",

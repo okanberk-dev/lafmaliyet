@@ -1,7 +1,9 @@
 /*
  * Şubelerle sınırlı yöneticinin asistanında araç çıktısının daraltılması (T37; docs/ROLLER.md), saf. Kapı (src/server/ai/arac-kapisi.ts)
  * aracı çalıştırdıktan sonra uygular. Kural tek: asistan ona bir kişinin ücretini hiçbir yoldan söylemez; ücretin geri hesaplanabildiği
- * toplam da (toplam gider, kâr, kasadan çıkan) verilmez. Ses kanalının dar biçimleri (src/lib/kisisel-ucret.ts) uyduğu yerde aynen
+ * toplam da (toplam gider, kâr, kasadan çıkan) verilmez. Ortak kataloğun maliyeti de gitmez: miktarla yan yana tutar hammaddenin fiyatını
+ * söyler (zayi, eldeki stok); ayın toplam mal maliyeti bilerek kalır. Şubeye bağlanamayan kayıt da (imzasız istek sayacı, bütün
+ * şubelerin geçiş günü) verilmez. Ses kanalının dar biçimleri (src/lib/kisisel-ucret.ts) uyduğu yerde aynen
  * kullanılır.
  *
  * TABLODA OLMAYAN ARAÇ KAPALIDIR: listeye (arac-kapsami.ts › SINIRLI_ARACLAR) giren her okuyucu burada da karar ister. Yalnız sesli
@@ -75,8 +77,38 @@ const bekleyenIsler: Daralt = (o) => {
   };
 };
 
-/** Reddedilen günün onarımı şubelerle sınırlı yöneticiye kapalı bir işi (günün kaydını silmek) anlatır */
-const kartinRetleri = (k: Cikti): Cikti => (Array.isArray(k.retler) ? { ...k, retler: (k.retler as Cikti[]).map((r) => haric(r, "onarim")) } : k);
+/**
+ * Kasanın AsilPOS kartı. Reddedilen günün onarımı ona kapalı bir işi (günün kaydını silmek) anlatır; imzası doğrulanamayan isteğin
+ * hangi kasadan geldiği bilinmez, sayaç her kartta aynıdır
+ */
+const asilposKarti = (kart: Cikti): Cikti => {
+  const k = haric(kart, "imzasizIstek");
+  return Array.isArray(k.retler) ? { ...k, retler: (k.retler as Cikti[]).map((r) => haric(r, "onarim")) } : k;
+};
+
+/** Metindeki söz çıkarılır; söz aracın metninde değişirse tests/asistan-arac-kapisi.test.ts düşer */
+const sozsuz = (metin: unknown, ...sozler: (readonly [string, string])[]) => (typeof metin === "string" ? sozler.reduce((t, [a, b]) => t.replace(a, () => b), metin) : metin);
+
+/** Ayın zayi ve ikramı malzeme maliyetsiz. Satırlar maliyete göre sıralı gelir: sıra da söylemesin, kayıt sayısı ve adla. Günün satırlarında maliyet yok */
+const zayiIkram: Daralt = (o) => {
+  const [zayi, ikram] = [nesne(o.zayi), nesne(o.ikram)];
+  if (!zayi || !ikram || !Array.isArray(o.kalemler)) return o;
+  const kalemler = (o.kalemler as Cikti[]).map((k) => haric(k, "malzemeMaliyeti"));
+  return {
+    ...o,
+    zayi: haric(zayi, "malzemeMaliyeti"),
+    ikram: haric(ikram, "malzemeMaliyeti"),
+    kalemler: kalemler.sort((a, b) => (sayi(b.kayit) ?? 0) - (sayi(a.kayit) ?? 0) || String(a.ad).localeCompare(String(b.ad), "tr")),
+    kaynak: sozsuz(o.kaynak, ["Malzeme maliyeti KDV hariç ve bugünkü fiyatlarla, menü değeri", "Menü değeri"]),
+    ...(Array.isArray(o.uyarilar) ? { uyarilar: o.uyarilar.map((u) => sozsuz(u, ["(en pahalı ", "("])) } : {}),
+  };
+};
+
+const stokDurumu: Daralt = (o) => ({
+  ...haric(o, "toplamDegerKdvHaric"),
+  ...(Array.isArray(o.malzemeler) ? { malzemeler: (o.malzemeler as Cikti[]).map((m) => haric(m, "degerKdvHaric")) } : {}),
+  ...("kaynak" in o ? { kaynak: sozsuz(o.kaynak, ["; değer KDV hariç, FIFO ile", ""]) } : {}),
+});
 
 export const DARALTMALAR: Readonly<Record<string, Daralt>> = {
   // Onay kartları: kartı ve modele giden özeti kartın kendi kuralı daraltır (src/server/assistant-ops/plan.ts › forRole)
@@ -94,25 +126,28 @@ export const DARALTMALAR: Readonly<Record<string, Daralt>> = {
   // Kişisel kalemler okurken, toplamlardan önce düşer (kisisel-kalem.ts); düşen kalem olsun olmasın aynı not
   odemeler: (o) => ({ ...o, not: KISISEL_ODEME_NOTU }),
   kasadan_cikanlar: (o) => ({ ...o, not: [o.not, KISISEL_CIKIS_NOTU].filter(Boolean).join(" ") }),
-  // Kasadan çıkanın toplamı, gösterilen satırlarla farkından kişisel satırı söylerdi
+  // Kasadan çıkanın toplamı, gösterilen satırlarla farkından kişisel satırı söylerdi. Kaynağın online satırı kafenin markasını ve
+  // platformlarını sayar: yalnız mağazası olana yanlış
   kasa_raporlari: (o) => {
     const t = nesne(o.toplam);
-    return t ? { ...o, toplam: haric(t, "gunIcindeCikan", "teslimEdilen"), not: KASA_NOTU } : null;
+    const kaynak = Array.isArray(o.kaynak) ? { kaynak: o.kaynak.filter((x) => typeof x !== "string" || !x.startsWith("Z'deki online")) } : {};
+    return t ? { ...o, toplam: haric(t, "gunIcindeCikan", "teslimEdilen"), ...kaynak, not: KASA_NOTU } : null;
   },
-  gun_sonu: (o) => sesGunSonu(o),
+  // Aracın tek uyarısı ("bütün şubeler eski kasada") görmediği şubelerin geçiş gününe bakar
+  gun_sonu: (o) => haric(sesGunSonu(o), "uyarilar"),
   // Ödemeler satırı yalnız sayı (src/server/assistant-reads › todayFor)
   bugun_ozeti: aynen,
   bekleyen_isler: bekleyenIsler,
-  asilpos_durumu: (o) => (Array.isArray(o.kasalar) ? { ...kartinRetleri(o), kasalar: (o.kasalar as Cikti[]).map(kartinRetleri) } : kartinRetleri(o)),
+  asilpos_durumu: (o) => (Array.isArray(o.kasalar) ? { ...asilposKarti(o), kasalar: (o.kasalar as Cikti[]).map(asilposKarti) } : asilposKarti(o)),
   // Ortak menüyü başka şubenin çalışanı da kapatmış olabilir: adı yazılmaz
   menu_durumu: (o) => (Array.isArray(o.tukendi) ? { ...o, tukendi: (o.tukendi as Cikti[]).map((x) => haric(x, "kapatan")) } : null),
-  zayi_ikram: aynen,
+  zayi_ikram: zayiIkram,
   karaoke_ozeti: aynen,
   // Eski kasadaki şubenin notu ona kapalı bir araca (urun_karliligi) gönderir
   gunluk_satislar: (o) => (o.satislar === null ? { ...o, not: ESKI_KASA_NOTU } : o),
   vardiya: aynen,
   stok_tahmini: aynen,
-  stok_durumu: aynen,
+  stok_durumu: stokDurumu,
   stok_donemi: aynen,
   stok_hareketleri: aynen,
   gunluk_ciro_kiyas: aynen,

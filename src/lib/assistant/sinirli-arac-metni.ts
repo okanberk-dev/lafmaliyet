@@ -1,7 +1,7 @@
 /*
  * Şubelerle sınırlı yöneticinin asistanında modelin gördüğü araç tanımları (T37; docs/ROLLER.md), saf. Araçlar asıl yöneticininkiyle
  * aynıdır; açıklama ve şema onun için yeniden yazılır: hiçbir şubenin adı, ona kapalı araç ve verilmeyen bilgi (gider, kâr, nakit planı,
- * part-time ücreti) anılmaz. Asıl yöneticinin ve müdürün tanımlarının baytları değişmez (sözler buradadır, araçların dosyalarında
+ * part-time ücreti, malzeme maliyeti) anılmaz. Asıl yöneticinin ve müdürün tanımlarının baytları değişmez (sözler buradadır, araçların dosyalarında
  * değil). Yetki burada DEĞİL: gizlenen alan modele yalnız gösterilmez, kapı ve okuyucu ayrıca reddeder.
  *
  * Sözler araçların bugünkü metnine bağlıdır: metin değişip sözü tutmazsa ya da yeni metne şube adı girerse
@@ -29,6 +29,11 @@ export const SINIRLI_ACIKLAMALAR: Readonly<Record<string, string | readonly Soz[
   vardiya: [["'Yarın Marina'da kim var?'", "'Yarın kim var?'"]],
   gunluk_satislar: [
     ["Yalnız AsilPOS'ta olan şubenin (Marina) geçiş gününden sonraki günleri. Ayın ürün kârlılığı ve maliyet için urun_karliligi.", "Yalnız AsilPOS'ta olan şubenin geçiş gününden sonraki günleri."],
+  ],
+  zayi_ikram: [["ayın kayıt sayısı, malzeme maliyeti, ikramın menü değeri", "ayın kayıt sayısı, ikramın menü değeri"]],
+  stok_durumu: [
+    ["tek malzemenin eldeki miktarı (`malzeme`), toplam değer (KDV hariç, FIFO), bekleyen girişlerin", "tek malzemenin eldeki miktarı (`malzeme`), bekleyen girişlerin"],
+    ["Yönetici miktarı ve değeri görür; müdür ve personel", "Yönetici miktarı görür; müdür ve personel"],
   ],
   stok_tahmini: [
     ["Bir şubenin (AsilPOS kasası olan Tuzla ya da Marina; `sube`, verilmezse seçili şube)", "Bir şubenin (`sube`, verilmezse seçili şube)"],

@@ -2,7 +2,7 @@ import "server-only";
 
 import { inArray } from "drizzle-orm";
 
-import { kisiKategorisi, personelKalemi } from "@/lib/calc/gider-artisi";
+import { KISI_ODEMESI, kisiKategorisi, personelKalemi } from "@/lib/calc/gider-artisi";
 import { ayniOdeme } from "@/lib/cash-plan";
 import { aramaKatla } from "@/lib/islem-gecmisi";
 import { reminderCategory, type ReminderKind } from "@/lib/reminders";
@@ -16,11 +16,6 @@ import { kisiAdlariOku } from "./icgoruler";
 const UCRET_DISI_TURLER: readonly ReminderKind[] = ["kira", "vergi"];
 /** Hizmetin sözcükleri (katlanmış): "Muhasebe ücreti" bir hizmetin bedelidir; "Muhasebeci ücreti" kişinindir */
 const HIZMET = /^(muhasebe|musavirlik|yazilim|lisans|abonelik|danismanlik|internet|telefon|elektrik|dogalgaz|sigorta|reklam|ilaclama|kargo|banka)(?!c[iu])/;
-/**
- * Türü yanlışlıkla fatura seçilmiş kişi ödemesi: adında açıkça yazar (katlanmış; "Avansas" bir tedarikçi, "Huzur Apartmanı" bir
- * bina). "Prim" yoktur: sigorta priminin faturası da öyle yazılır
- */
-const KISI_ODEMESI = /(^| )(maas|ucret|avans(?!as)|bordro|yevmiye|yovmiye|gundeli[kg]|haftaligi|ayligi|harcli[kg]|ikramiye|mesai|kidem|tazminat|huzur hak(ki|lari)|salar|wage|payroll)/;
 const sozcukleri = (metin: string): string[] => aramaKatla(metin).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**

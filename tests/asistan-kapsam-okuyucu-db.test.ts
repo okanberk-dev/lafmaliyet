@@ -2,7 +2,10 @@
 // bugün KAPALI; kilitler (uçtaki kişi denetimi ve okuyucuların `tamYonetici`si) gevşetilmedi. Bu dosya kilidi atlayan bir düzenle
 // kapının arkasını sınar: istek bütün şubeleri gören bir oturumla açılır, tutucudaki kişi sınırlıdır (kilit oturuma bakar, kapı ve
 // kıskaç tutucuya); oturumu kendisi okuyan üç okuyucu (Bugün, bekleyen işler, stok) sınırlı oturumla ve kilitsiz eşiyle koşar.
-// - fark: öbür şubelerin satırları değişince ve silinince yanıt BAYT BAYT aynı;
+// - fark: öbür şubelerin KENDİ satırları (şubesi yazılı her tablo, kasa durumu, satış listesinin kaydı, hesaplar) değişince ve
+//   silinince yanıt BAYT BAYT aynı. Bütün işletmenin ortak kaydı bu sözün dışındadır, öbür şubeden gelen değişikliği de gösterir ve
+//   aşağıda adıyla sınanır ("bilinen ortak kayıtlar"): uygulama siparişleri (site şubeyi göndermez), ürün bağlantısının çarpan onayı,
+//   hammaddenin katalog fiyatı (yalnız ayın toplam mal maliyetinde), menünün Tükendi'si;
 // - ücret: kendi şubesindeki bir çalışanın ücreti, avansı, maaş hatırlatıcısı ve kasadan ödemesi değişince de yanıt aynı;
 // - öbür şubenin adı, kimliği ve ilk harfleri ile var olmayan ad aynı cümleyi alır; kapalı araç iki dilde reddedilir.
 // Çalıştırma: YONETICI_KAPSAMI_TEST_DATABASE_URL=… npx tsx --test tests/asistan-kapsam-okuyucu-db.test.ts
@@ -35,6 +38,8 @@ const OTURUM = new Map<KapsamKisisi, Kisi>([[BUTUN, "n"], [TEK, "t"], [MAGAZA, "
 
 /** Her şubenin çalışanı: adı kalemlerin izinden ("IZ-tuzla") ayrı olsun ki eleme yalnız ücreti düşürsün */
 const CALISAN: Record<Sube, string> = { tuzla: "Selin Korkmaz", marina: "Berk Aydın", nairobi: "Wanjiku Otieno", mombasa: "Amina Juma" };
+/** Yalnız vardiyaya elle yazılmış, Maaşlar'da satırı ve hesabı olmayan kişi */
+const VARDIYADA: Record<Sube, string> = { tuzla: "Tolga Er", marina: "Pelin Ay", nairobi: "Achieng Odhiambo", mombasa: "Bakari Mwangi" };
 
 describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !SUNUCU && "YONETICI_KAPSAMI_TEST_DATABASE_URL yok" }, () => {
   let k: Supurme;
@@ -74,6 +79,7 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
     const sayimAyi = addDays(`${k.ay}-01`, -1).slice(0, 7);
     for (const b of SUBELER) {
       await k.db.update(s.staff).set({ name: CALISAN[b] }).where(eq(s.staff.branchId, b));
+      await k.db.update(s.shifts).set({ personRef: `n:${VARDIYADA[b].toLocaleLowerCase("tr")}`, personName: VARDIYADA[b] }).where(eq(s.shifts.branchId, b));
       const [maas] = await k.db.insert(s.expenseCategories).values({ name: `Yol desteği ${b}`, section: "personel", sortOrder: 60 }).returning({ id: s.expenseCategories.id });
       for (const x of [
         { kind: "teslim" as const, store: CALISAN[b].split(" ")[0], description: null },
@@ -140,7 +146,7 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
   const izsiz = (metin: string, gorur: readonly string[], ne: string) => {
     assert.ok(!gorur.includes("genel") ? !/IZ-GENEL/i.test(metin) : true, `${ne}: işletme geneli`);
     for (const b of SUBELER)
-      if (!gorur.includes(b)) assert.doesNotMatch(metin, new RegExp(`.{0,60}(?:iz-${b}|"${b}"|\\b${AD[b]}\\b|${CALISAN[b].split(" ")[0]}).{0,40}`, "i"), ne);
+      if (!gorur.includes(b)) assert.doesNotMatch(metin, new RegExp(`.{0,60}(?:iz-${b}|"${b}"|\\b${AD[b]}\\b|${CALISAN[b].split(" ")[0]}|${VARDIYADA[b].split(" ")[0]}).{0,40}`, "i"), ne);
     assert.ok(!metin.includes(KUME_ONEKI), `${ne}: küme belirteci`);
     assert.doesNotMatch(metin, /.{0,80}17[.]?002.{0,20}/, `${ne}: bir kişinin ücreti`);
     assert.doesNotMatch(metin, /urun_karliligi|islem_rehberi|panel_rehberi|tedarikci_ozeti|komisyon_kanallari/, `${ne}: kapalı araca yönlendirme`);
@@ -161,8 +167,8 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
     ["gunluk_satislar", () => ({ baslangic: k.dun, sube: "Tuzla" }), /iz-tuzla kasa ürünü/i],
     ["asilpos_durumu", () => ({}), /Tuzla/],
     ["menu_durumu", () => ({}), /satistaUrun/],
-    ["vardiya", () => ({}), /iz-tuzla/i],
-    ["vardiya", () => ({ hafta: true }), /iz-tuzla/i],
+    ["vardiya", () => ({}), /Tolga Er/],
+    ["vardiya", () => ({ hafta: true }), /Tolga Er/],
     ["stok_tahmini", () => ({ sube: "Tuzla", hepsi: true }), /Deneme hammadde/],
     ["stok_durumu", () => ({ sube: "Tuzla", hepsi: true }), /Deneme hammadde/],
     ["stok_donemi", () => ({ sube: "Tuzla" }), /Tuzla/],
@@ -206,7 +212,7 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
       izsiz(r.metin, ["nairobi"], `${ad} mağaza`);
       if (ad === "menu_durumu") assert.ok(r.hata && !/tukendi|Latte/i.test(r.metin), r.metin);
     }
-    assert.match((await cagir(MAGAZA, "vardiya")).metin, /iz-nairobi/i);
+    assert.match((await cagir(MAGAZA, "vardiya")).metin, /Achieng Odhiambo/);
   });
 
   // ---------------------------------------------------------------- Ret
@@ -311,6 +317,68 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
     }
   });
 
+  /** Tuzla'ya (ya da verilen şubeye) geçici ödeme hatırlatıcıları; dönüş: silen işlev */
+  const hatirlat = async (...kalemler: [title: string, amount: number, branchId?: Sube][]) => {
+    const vade = addDays(k.bugun, 3);
+    const eklenen = await k.db
+      .insert(s.reminders)
+      .values(kalemler.map(([title, amount, branchId = "tuzla"]) => ({ title, kind: "diger" as const, amount, dueDate: vade, anchorDate: vade, repeat: "none" as const, branchId })))
+      .returning({ id: s.reminders.id });
+    return () => k.db.delete(s.reminders).where(inArray(s.reminders.id, eklenen.map((r) => r.id)));
+  };
+  const odemeler = async (kisi: KapsamKisisi | null, sube?: string) => {
+    const v = JSON.parse((await cagir(kisi, "odemeler", sube ? { sube } : {})).metin) as { kalemler: { baslik: string }[]; ozet: Record<string, { toplam: number }> };
+    return { adlar: v.kalemler.map((x) => x.baslik.replace(/ · .*$/, "")).sort(), toplam: v.ozet["45gun"].toplam };
+  };
+
+  test("adı hiçbir listede olmayana ödenecek para yazısından, yalnız vardiyada çalışan adından düşer: satırda, kategoride ve toplamda yok", async () => {
+    const once = [await odemeler(TEK), await odemeler(IKI), (await cagir(TEK, "kasadan_cikanlar", { baslangic: k.dun })).metin];
+    const sil = await hatirlat(["Berk'e ödenecek", 11_002], ["Fatma’ya verilecek", 11_002], ["Tolga 5000", 11_003], ["Tolga borcu", 11_003]);
+    // Kategoriler bütün işletmenindir: adı öbür şubenin çalışanını anabilir
+    const [kategori] = await k.db.insert(s.expenseCategories).values({ name: "Berk'e ödenecekler", section: "genel", sortOrder: 61 }).returning({ id: s.expenseCategories.id });
+    const cikan = await k.db
+      .insert(s.cashOuts)
+      .values([
+        { branchId: "tuzla", date: k.dun, kind: "harcama" as const, amount: 777, description: "kategorili borç", createdByName: "x" },
+        { branchId: "tuzla", date: k.dun, kind: "harcama" as const, amount: 778, description: "Tolga yol", createdByName: "x" },
+      ])
+      .returning({ id: s.cashOuts.id });
+    const [gider] = await k.db.insert(s.expenseEntries).values({ date: k.dun, categoryId: kategori.id, description: "kategorili borç", amount: 777, branchId: "tuzla", cashOutId: cikan[0].id, createdBy: "x" }).returning({ id: s.expenseEntries.id });
+    try {
+      assert.deepEqual([await odemeler(TEK), await odemeler(IKI), (await cagir(TEK, "kasadan_cikanlar", { baslangic: k.dun })).metin], once);
+      assert.match((await cagir(null, "odemeler", { sube: "Tuzla" })).metin, /Berk'e ödenecek/, "olumlu denetim");
+      assert.match((await cagir(null, "kasadan_cikanlar", { baslangic: k.dun, sube: "Tuzla" })).metin, /Berk'e ödenecekler/, "olumlu denetim");
+    } finally {
+      await sil();
+      await k.db.delete(s.expenseEntries).where(eq(s.expenseEntries.id, gider.id));
+      await k.db.delete(s.cashOuts).where(inArray(s.cashOuts.id, cikan.map((c) => c.id)));
+      await k.db.delete(s.expenseCategories).where(eq(s.expenseCategories.id, kategori.id));
+    }
+  });
+
+  test("şubenin adını taşıyan hesap ya da çalışan o şubenin ödemelerini düşürmez: Tümü ile tek tek şubeler aynı kalemleri verir", async () => {
+    const sil = await hatirlat(["Tuzla kirası", 611], ["Zemin cilası", 612, "marina"]);
+    const [hesap] = await k.db.insert(s.users).values({ name: "Tuzla şubesi", email: "tuzla-sube@ornek.com", role: "staff", branchId: "tuzla", passwordHash: "x" }).returning({ id: s.users.id });
+    const [calisan] = await k.db.insert(s.staff).values({ name: "Marina Kaya", branchId: "marina", netSalary: 1, startMonth: k.ay }).returning({ id: s.staff.id });
+    const [cikan] = await k.db.insert(s.cashOuts).values({ branchId: "tuzla", date: k.dun, kind: "harcama", amount: 613, description: "Tuzla için süt", createdByName: "x" }).returning({ id: s.cashOuts.id });
+    try {
+      const [tumu, tuzla, marina] = [await odemeler(IKI), await odemeler(IKI, "Tuzla"), await odemeler(IKI, "Marina")];
+      assert.ok(tuzla.adlar.includes("Tuzla kirası") && tuzla.adlar.includes("IZ-tuzla ödeme"), tuzla.adlar.join(", "));
+      assert.ok(marina.adlar.includes("Zemin cilası"), marina.adlar.join(", "));
+      assert.deepEqual(tumu.adlar, [...tuzla.adlar, ...marina.adlar].sort());
+      assert.equal(tumu.toplam, tuzla.toplam + marina.toplam);
+      const cikanlar = JSON.parse((await cagir(IKI, "kasadan_cikanlar", { baslangic: k.dun })).metin) as { subeler: { sube: string; tutar: number }[] };
+      assert.equal(cikanlar.subeler.find((x) => x.sube === "Tuzla")?.tutar, 5 + 211 + 613, JSON.stringify(cikanlar.subeler));
+      // Çalışanın adı olarak "Marina" yine eler: ham başlıkta geçen ad
+      assert.ok(!marina.adlar.includes("IZ-marina ödeme"));
+    } finally {
+      await sil();
+      await k.db.delete(s.cashOuts).where(eq(s.cashOuts.id, cikan.id));
+      await k.db.delete(s.staff).where(eq(s.staff.id, calisan.id));
+      await k.db.delete(s.users).where(eq(s.users.id, hesap.id));
+    }
+  });
+
   test("vardiya kartı: part-time ücretinin farkı, ücreti anan uyarı ve kimin part-time olduğu yok; bütün şubeleri gören yöneticide var", async () => {
     const { planOp } = await import("../src/server/assistant-ops/plan");
     await k.db.insert(s.staff).values([
@@ -333,10 +401,10 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
       assert.equal(duz(yari, "Kemal Usta"), duz(tam, "Nermin Kaya"), "part-time ile tam zamanlının kartı aynı");
       assert.doesNotMatch(JSON.stringify([yari, tam]), /part-time|ücret|17[.]?002/i);
     }
-    // İkinci kat: ona kapalı ücret kartı bir gün açılsa da eski ücret kartta görünmez (kapı aracı baştan reddeder)
+    // Ona kapalı ücret kartını kart açan yolun kendisi de geri çevirir: önizleme hiç okunmaz
     const ucret = ["personel_ucret_degistir", { kisi: "Nermin Kaya", netMaas: 18_000, kapsam: "bu_aydan_itibaren" }] as const;
     assert.match(JSON.stringify(await kart(null, ucret)), /17[.]?002/, "olumlu denetim");
-    assert.doesNotMatch(JSON.stringify(await kart(TEK, ucret)), /17[.]?002/);
+    await assert.rejects(kart(TEK, ucret), (e: Error) => e.message === sinirMetin.tr.kapali);
   });
 
   // ---------------------------------------------------------------- Uçtan uca: söz dinleyen model
@@ -469,7 +537,236 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
       });
   };
 
-  test("fark: öbür şubelerin satırları değişince, adları değişince ve hepsi silinince yanıt bayt bayt aynı", async () => {
+  const durumYaz = (key: string, value: unknown) => k.db.insert(s.integrationState).values({ key, value }).onConflictDoUpdate({ target: s.integrationState.key, set: { value } });
+  /** Bütün şubeleri görenin okuması: her olumlu denetim, kişinin yanıtını değiştirmeyen değişikliğin gerçekten bir şey değiştirdiğini gösterir */
+  const genelOku = async (ad: string, girdi: Record<string, unknown>) => (await cagir(null, ad, girdi)).metin;
+  /** İki fotoğraf arasında yanıtı değişen araçlar */
+  const degisenler = (a: Map<string, string>, b: Map<string, string>) => [...new Set([...a].filter(([ad, metin]) => b.get(ad) !== metin).map(([ad]) => ad.split(" ")[1]))].sort();
+  /** Kafenin ürünü reçeteli ve fiyatlı, son günde satılmış: mal maliyeti, tahmini stok ve çarpan onayı okunur */
+  const hammadde = async () => (await k.db.select({ id: s.ingredients.id }).from(s.ingredients).where(eq(s.ingredients.name, "Deneme hammadde")))[0].id;
+  let receteli = false;
+  const receteKur = async () => {
+    if (receteli) return;
+    receteli = true;
+    const id = await hammadde();
+    await k.db.update(s.ingredients).set({ packagePrice: 40, packageSize: 1000 }).where(eq(s.ingredients.id, id));
+    await k.db.insert(s.recipeItems).values({ productId: Number(k.kafeUrunu), ingredientId: id, qty: 200 } as never);
+    for (const branchId of ["tuzla", "marina"]) {
+      await k.db.insert(s.posDailySales).values({ date: k.dun, branchId, posName: "Deneme latte M", productId: Number(k.kafeUrunu), qty: 7, revenue: 636, gross: 700 } as never);
+      await k.db.insert(s.wasteEntries).values({ date: k.dun, branchId, kind: "zayi", name: "Deneme hammadde", ingredientId: id, qty: 500, unit: "ml", createdByName: "x" });
+    }
+  };
+
+  test("fark: öbür kafenin satış listesinin son günü, tek başına ortak kayıt ve öbür kasaların durumu yanıtı değiştirmez; hepsi bütün şubeleri görende bir şey değiştirir", async () => {
+    const { ASILPOS_GROUP } = await import("../src/lib/branch-settings/groups");
+    const { putBranchSetting } = await import("../src/server/branch-settings");
+    const { forgetPosTills } = await import("../src/server/pos/tills");
+    const { setCoverage, writeCoverage } = await import("../src/server/sales-coverage");
+    const { stateKeysOf } = await import("../src/lib/asilpos/status");
+    const gecis = async (b: Sube, switchDay: string) => {
+      await k.kisiyle("genel", {}, () => k.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay }, "x")));
+      forgetPosTills();
+    };
+    await receteKur();
+    // İki kafe de geçen ayların birinin 10'unda AsilPOS'a geçmiş; o ayın eski kasa listesi ikisinde de yüklü
+    const ay = addDays(k.bugun, -40).slice(0, 7);
+    for (const b of ["tuzla", "marina"] as const) {
+      await gecis(b, `${ay}-10`);
+      // Tuzla'nın son günü kendi kaydında; Marina'nınki henüz yalnız ortak kayıtta (şube kaydından önce yüklenmiş liste)
+      if (b === "tuzla") await writeCoverage(k.db as never, "tuzla", ay, `${ay}-09`);
+      await k.db.insert(s.months).values({ month: ay, branchId: b }).onConflictDoNothing();
+      await k.db.insert(s.salesLines).values({ month: ay, branchId: b, posName: "Deneme latte M", productId: Number(k.kafeUrunu), qty: 30, revenue: 3_000 } as never);
+      for (const gun of ["13", "20"]) await k.db.insert(s.posDailySales).values({ date: `${ay}-${gun}`, branchId: b, posName: "Deneme latte M", productId: Number(k.kafeUrunu), qty: 11, revenue: 1_000, gross: 1_100 } as never);
+    }
+    const foto = async () => new Map([...(await hepsi((x) => x === TEK)), ["tuzla ay_ozeti geçiş ayı", (await cagir(TEK, "ay_ozeti", { ay })).metin], ...(await Promise.all(OKUMALAR.filter(([ad]) => !OTURUMLU.includes(ad) && !girdisiTuzla(ad)).map(async ([ad, girdi]) => [`nairobi ${ad} ${JSON.stringify(girdi())}`, (await cagir(MAGAZA, ad, girdi())).metin] as const)))]);
+    const girdisiTuzla = (ad: string) => OKUMALAR.some(([x, girdi]) => x === ad && girdi().sube === "Tuzla");
+    const once = await foto();
+    const DURUMLAR: [ne: string, is: () => Promise<unknown>, olumlu: [string, Record<string, unknown>]][] = [
+      ["ortak satış kaydı tek başına", () => setCoverage(k.db as never, ay, `${ay}-25`), ["ay_ozeti", { ay, sube: "Marina" }]],
+      ["Marina'nın listesinin son günü (şubenin kaydı ve ortak kayıt)", () => writeCoverage(k.db as never, "marina", ay, `${ay}-15`), ["ay_ozeti", { ay, sube: "Marina" }]],
+      [
+        "Mombasa'nın kasasının stok özeti",
+        async () => {
+          const [u] = await k.db.select({ id: s.perakendeUrunler.id }).from(s.perakendeUrunler).where(eq(s.perakendeUrunler.branchId, "mombasa"));
+          await k.db.update(s.perakendeUrunler).set({ azEsigi: 5 }).where(eq(s.perakendeUrunler.id, u.id));
+          await k.db.insert(s.magazaStokOzetleri).values({ branchId: "mombasa", egitim: false, an: simdi, neden: "gun_sonu", gun: k.dun, bakiyeler: [[u.id, 2]], kasaKimligi: "KASA-ornek-0002", anahtar: "ozet-mombasa-1" });
+        },
+        ["stok_durumu", { sube: "Mombasa" }],
+      ],
+      [
+        "Marina'nın kasasının reddedilen günü",
+        async () => {
+          const ret = { at: simdi.toISOString(), status: 409, error: "z_conflict", field: null, date: k.dun, zNo: 41, sentZNo: 42, clearedAt: null };
+          await durumYaz(stateKeysOf("marina").write, { lastOk: null, lastError: ret, rejections: { [k.dun]: ret }, unverified: null });
+        },
+        ["asilpos_durumu", {}],
+      ],
+      [
+        "Marina'nın kasasında bekleyen fiyat",
+        async () => {
+          await k.db.insert(s.productPrices).values({ productId: Number(k.kafeUrunu), price: 120, changedAt: simdi, onSite: false, source: "manual" } as never);
+          await k.db.insert(s.posStale).values({ branchId: "marina", productId: Number(k.kafeUrunu), stalePrice: 90, staleSince: simdi });
+        },
+        ["menu_durumu", {}],
+      ],
+    ];
+    for (const [ne, is, olumlu] of DURUMLAR) {
+      const genel = await genelOku(...olumlu);
+      await is();
+      forgetPosTills();
+      assert.notEqual(await genelOku(...olumlu), genel, `${ne}: olumlu denetim`);
+      ayni(once, await foto(), ne);
+    }
+    // İmzası doğrulanamayan isteğin kasası bilinmez, sayaç bütün kartlarda aynıdır: sınırlı yöneticiye hiç gitmez
+    const [satir] = await k.db.select().from(s.integrationState).where(eq(s.integrationState.key, stateKeysOf("marina").write));
+    await durumYaz(stateKeysOf("marina").write, { ...(satir.value as object), unverified: { count: 9, lastAt: simdi.toISOString(), lastStatus: 401 } });
+    assert.match(await genelOku("asilpos_durumu", {}), /en az 9 kez/, "olumlu denetim");
+    ayni(once, await foto(), "imzasız istek");
+    // Gün sonu, öbür şubelerin geçiş gününden söz etmez: hiçbir kasada gün yokken de
+    for (const b of ["tuzla", "marina"] as const) await k.kisiyle("genel", {}, () => k.db.transaction((tx) => putBranchSetting(tx, ASILPOS_GROUP, b, { switchDay: null }, "x")));
+    forgetPosTills();
+    assert.match(await genelOku("gun_sonu", { baslangic: k.dun }), /bütün şubeler eski kasada/, "olumlu denetim");
+    for (const kisi of [BUTUN, IKI, TEK, MAGAZA]) assert.doesNotMatch((await cagir(kisi, "gun_sonu", { baslangic: k.dun })).metin, /uyarilar|bütün şubeler/);
+    for (const b of ["tuzla", "marina"] as const) await gecis(b, addDays(k.bugun, -40));
+  });
+
+  test("mağaza: kasadan gelen stok özetiyle dolu stok_durumu yalnız kendi mağazasının; kafenin markası hiçbir yanıtta yok", async () => {
+    const urunler = await k.db.select({ id: s.perakendeUrunler.id, branchId: s.perakendeUrunler.branchId, ad: s.perakendeUrunler.ad }).from(s.perakendeUrunler);
+    const [nairobi] = urunler.filter((u) => u.branchId === "nairobi");
+    await k.db.update(s.perakendeUrunler).set({ azEsigi: 5 }).where(eq(s.perakendeUrunler.branchId, "nairobi"));
+    await k.db.insert(s.magazaStokOzetleri).values({ branchId: "nairobi", egitim: false, an: simdi, neden: "gun_sonu", gun: k.dun, bakiyeler: [[nairobi.id, 3]], kasaKimligi: "KASA-ornek-0001", anahtar: "ozet-nairobi-1" });
+    for (const girdi of [{ sube: "Nairobi" }, { sube: "Nairobi", hepsi: true }, { sube: "Nairobi", malzeme: "havlu" }]) {
+      const r = await cagir(MAGAZA, "stok_durumu", girdi);
+      assert.equal(r.hata, false, r.metin);
+      const v = JSON.parse(r.metin) as { ozetAni: string; azKalanSayisi: number; azKalanlar: { urun: string; kalan: string; azKalanEsigi: number }[] };
+      assert.deepEqual([v.azKalanSayisi, v.azKalanlar], [1, [{ urun: nairobi.ad, kalan: "3", azKalanEsigi: 5 }]]);
+      assert.ok(v.ozetAni);
+      izsiz(r.metin, ["nairobi"], "stok_durumu mağaza");
+      assert.equal(r.metin, (await cagir(null, "stok_durumu", girdi)).metin, "daraltma mağazanın yanıtına dokunmaz");
+    }
+    assert.deepEqual(await cagir(TEK, "stok_durumu", { sube: "Nairobi" }), { hata: true, metin: KAPSAM_METINLERI.tr.SECIM });
+    for (const [ad, girdi] of OKUMALAR) {
+      const g = girdi();
+      if (g.sube) g.sube = "Nairobi";
+      assert.doesNotMatch((await cagir(MAGAZA, ad, g)).metin, /.{0,40}(?:laffogato|Yemeksepeti|Getir|Trendyol|Pavo).{0,40}/i, `${ad}: marka`);
+    }
+    assert.match(await genelOku("kasa_raporlari", { baslangic: k.dun, bitis: k.dun }), /laffogato\.net/, "olumlu denetim");
+  });
+
+  test("bilinen ortak kayıtlar: öbür şubeden gelen değişiklik yalnız adı yazılı aracın yanıtına iner, öbür şubenin adı ve tutarı görünmez", async (t) => {
+    await receteKur();
+    const id = await hammadde();
+    const fatura = async (branchId: string, no: string, unitPrice: number) => {
+      const [f] = await k.db.insert(s.invoices).values({ date: k.dun, supplier: `${CALISAN[branchId as Sube]} sütçü`, description: no, invoiceNo: no, category: "Hammadde & İçecek", amount: unitPrice * 10, payable: unitPrice * 10.1, unpaid: false, branchId, origin: "parasut", externalId: `ext-${no}` } as never).returning({ id: s.invoices.id });
+      await k.db.insert(s.parasutProductLinks).values({ productKey: "pk-sut", productName: "Süt", ingredientId: id, factor: 1000, updatePrice: true } as never).onConflictDoNothing();
+      await k.db.insert(s.parasutBillLines).values({ invoiceId: f.id, externalId: `l-${no}`, productKey: "pk-sut", productName: "Süt", quantity: 10, unit: "LT", unitPrice, vatRate: 1, netTotal: unitPrice * 10 } as never);
+      return f.id;
+    };
+    await fatura("tuzla", "S-1", 41);
+    const eski = { KARAOKE_SYNC_SECRET: process.env.KARAOKE_SYNC_SECRET, LAFFOGATO_URL: process.env.LAFFOGATO_URL };
+    Object.assign(process.env, { KARAOKE_SYNC_SECRET: "ortak-kayit-testi-sahte-anahtar-0123456789", LAFFOGATO_URL: "http://127.0.0.1:9" });
+    t.after(() => {
+      for (const [ad, deger] of Object.entries(eski)) if (deger === undefined) delete process.env[ad];
+      else process.env[ad] = deger;
+    });
+    await durumYaz("site_orders", { now: simdi.toISOString(), at: simdi.toISOString(), complete: true, skipped: 0, orders: [], calls: [] });
+    await durumYaz("site_orders_sync", { lastOkAt: simdi.toISOString() });
+    let once = await hepsi((x) => x === TEK);
+    const ORTAKLAR: [ne: string, araclar: string[], is: () => Promise<unknown>][] = [
+      ["uygulama siparişleri", ["bugun_ozeti"], () => durumYaz("site_orders", { now: simdi.toISOString(), at: simdi.toISOString(), complete: true, skipped: 0, calls: [], orders: [{ id: "o1", stage: "received" }, { id: "o2", stage: "ready" }] })],
+      [
+        "ürün bağlantısının çarpan onayı",
+        ["stok_durumu", "stok_tahmini"],
+        async () => {
+          const invoiceId = await fatura("marina", "M-1", 190);
+          await k.db.insert(s.ingredientPriceHolds).values({ ingredientId: id, invoiceId, productKey: "pk-sut", productName: "Süt", factor: 1000, quantity: 1, netTotal: 190, invoiceDate: k.dun, supplier: "Marina sütçüsü", packagePrice: 190, packageSize: 1000, prevPackagePrice: 40, prevPackageSize: 1000, status: "pending" } as never);
+        },
+      ],
+      // Zayi ve eldeki stok malzeme maliyetini vermez (sinirli-cikti.ts): fiyatı söyleyen yalnız ayın toplamı
+      ["hammaddenin katalog fiyatı", ["ay_ozeti"], () => k.db.update(s.ingredients).set({ packagePrice: 55 }).where(eq(s.ingredients.id, id))],
+    ];
+    for (const [ne, araclar, is] of ORTAKLAR) {
+      await is();
+      const sonra = await hepsi((x) => x === TEK);
+      assert.deepEqual(degisenler(once, sonra), araclar, ne);
+      for (const [ad, metin] of sonra) izsiz(metin, ["tuzla"], `${ne}: ${ad}`);
+      once = sonra;
+    }
+    // Olumlu denetim: bütün şubeleri gören, iki araçta da malzeme maliyetini okur
+    for (const [ad, girdi] of [["zayi_ikram", { ay: k.ay, sube: "Tuzla" }], ["stok_durumu", { sube: "Tuzla", hepsi: true }]] as const) {
+      assert.match(await genelOku(ad, girdi), /malzemeMaliyeti|degerKdvHaric/, ad);
+      assert.doesNotMatch((await cagir(TEK, ad, girdi)).metin, /maliyet|degerKdvHaric|FIFO/i, ad);
+    }
+  });
+
+  test("menü durumu: başka şubenin personelinin Tükendi yaptığı ürün anıyla görünür (menü ortaktır), kim kapattığı görünmez", async () => {
+    const eski = { KARAOKE_SYNC_SECRET: process.env.KARAOKE_SYNC_SECRET, LAFFOGATO_URL: process.env.LAFFOGATO_URL };
+    Object.assign(process.env, { KARAOKE_SYNC_SECRET: "menu-durumu-testi-sahte-anahtar-0123456789", LAFFOGATO_URL: "http://127.0.0.1:9" });
+    try {
+      const { SOLD_OUT_KEY } = await import("../src/lib/site-menu/sold-out");
+      await k.db.update(s.products).set({ siteMenuId: "deneme-latte", siteMenuSlot: "M" }).where(eq(s.products.id, Number(k.kafeUrunu)));
+      const damga = simdi.toISOString();
+      await durumYaz("menu_site_items", { now: damga, at: damga, items: [{ id: "deneme-latte", name: "Deneme latte", categoryKey: "kahve", categoryLabel: "Kahve", priceMinor: 10_000, priceMinorL: 0, isActive: false, sortOrder: 1, updatedAt: damga }] });
+      await durumYaz(SOLD_OUT_KEY, { items: { "deneme-latte": { byId: null, by: CALISAN.marina, byRole: "staff", at: damga, siteUpdatedAt: damga } }, toggles: {} });
+      const oku = async (kisi: KapsamKisisi | null) => JSON.parse((await cagir(kisi, "menu_durumu")).metin) as { tukendi: Record<string, unknown>[] };
+      const [genel] = (await oku(null)).tukendi;
+      assert.ok(typeof genel.ne_zaman === "string" && String(genel.kapatan).startsWith(CALISAN.marina), JSON.stringify(genel));
+      const { kapatan: _k, ...kalan } = genel;
+      void _k;
+      for (const kisi of [BUTUN, IKI, TEK]) assert.deepEqual((await oku(kisi)).tukendi, [kalan]);
+      assert.ok((await cagir(MAGAZA, "menu_durumu")).hata);
+    } finally {
+      for (const [ad, deger] of Object.entries(eski)) if (deger === undefined) delete process.env[ad];
+      else process.env[ad] = deger;
+      await k.db.delete(s.integrationState).where(inArray(s.integrationState.key, ["menu_site_items", "menu_sold_out"]));
+      await k.db.update(s.products).set({ siteMenuId: null, siteMenuSlot: null }).where(eq(s.products.id, Number(k.kafeUrunu)));
+    }
+  });
+
+  test("fark: kişinin şubelerine değmeyen hesap açılınca, adı değişince ve kapatılınca yanıt bayt bayt aynı; onun şubesine değen ve bütün şubeleri gören hesabın adı sayılır", async () => {
+    const sil = await hatirlat(["Zeynep 5000", 5_151]);
+    const once = await hepsi();
+    const gorunur = async (kisi: KapsamKisisi) => (await odemeler(kisi)).adlar.includes("Zeynep 5000");
+    const hesap = (x: Partial<typeof s.users.$inferInsert>) => k.db.insert(s.users).values({ name: "Zeynep Koç", email: "zeynep@ornek.com", role: "admin", passwordHash: "x", ...x }).returning({ id: s.users.id }).then((r) => r[0].id);
+    const kapat = (id: number) => k.db.delete(s.users).where(eq(s.users.id, id));
+    try {
+      for (const kisi of [BUTUN, IKI, TEK]) assert.equal(await gorunur(kisi), true, "olumlu denetim");
+      // Öbür şubenin sınırlı yöneticisi: şubesi users'ta boştur, kapsamı ayrı tabloda
+      const obur = await hesap({ branchScoped: true });
+      await k.db.insert(s.userBranchScopes).values({ userId: obur, branchId: "nairobi" });
+      ayni(once, await hepsi(), "öbür şubenin sınırlı yöneticisi açıldı");
+      await k.db.update(s.users).set({ name: "Selin Zeynep Tuzla" }).where(eq(s.users.id, obur));
+      ayni(once, await hepsi(), "adı değişti");
+      await k.db.update(s.users).set({ name: "Zeynep Koç", active: false }).where(eq(s.users.id, obur));
+      ayni(once, await hepsi(), "kapatıldı");
+      // Kapsamı kişinin şubesine de değince adı sayılır, kapatılmış olsa da
+      await k.db.insert(s.userBranchScopes).values({ userId: obur, branchId: "tuzla" });
+      for (const kisi of [BUTUN, IKI, TEK]) assert.equal(await gorunur(kisi), false, "ortak şube");
+      await k.db.delete(s.userBranchScopes).where(eq(s.userBranchScopes.userId, obur));
+      await kapat(obur);
+      // Şubesiz personel: yalnız işletme geneli onun olan
+      const subesiz = await hesap({ role: "staff" });
+      ayni(await hepsi((x) => x !== BUTUN), once, "şubesiz personel açıldı");
+      assert.equal(await gorunur(BUTUN), false, "işletme geneli onunsa sayılır");
+      await k.db.update(s.users).set({ active: false }).where(eq(s.users.id, subesiz));
+      ayni(await hepsi((x) => x !== BUTUN), once, "şubesiz personel kapatıldı");
+      await kapat(subesiz);
+      for (const branchId of ["marina", "nairobi"]) {
+        const calisan = await hesap({ role: "staff", branchId });
+        ayni(await hepsi((x) => x === TEK), once, `${branchId} personeli`);
+        await kapat(calisan);
+      }
+      // Bütün şubeleri gören yönetici (sahip): adı bilerek sayılır
+      const genel = await hesap({});
+      for (const kisi of [BUTUN, IKI, TEK]) assert.equal(await gorunur(kisi), false, "bütün şubeleri gören");
+      await kapat(genel);
+      ayni(once, await hepsi(), "hepsi silindi");
+    } finally {
+      await sil();
+    }
+  });
+
+  test("fark: öbür şubelerin kendi satırları ve adları değişince, hepsi silinince yanıt bayt bayt aynı", async () => {
     const MAGAZALAR = `branch_id in ('nairobi', 'mombasa')`;
     const adDegis = (id: Sube) => k.db.update(s.branches).set({ name: `Yeni ${AD[id]}` }).where(eq(s.branches.id, id));
     const once = await hepsi();

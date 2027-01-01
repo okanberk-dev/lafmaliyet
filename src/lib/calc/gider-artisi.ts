@@ -22,6 +22,13 @@ import type { ExpenseCategory } from "./types";
 const UCRET_SOZCUGU =
   /^(maas|ucret|bordro|avans|yevmiye|yovmiye|gundeli[kg]|haftali[kg]|aylikl|ayligi|ikramiye|hakedis|huzur|bahsis|prim|mesai|tazminat|kidem|ihbar|harcli[kg]|odenen|elden|sgk|personel|calisan|isci|eleman|garson|barista|asci|temizlikci|bulasikci|stajyer|ekstra|parttime|part$|salar|wage|payroll|staff|employee|labou?r|casual|crew|waiter|waitress|chef|cleaner|tips|bonus|overtime|severance|allowance|nssf)/;
 
+/**
+ * Adı başka bir şey olan kayıtta açıkça yazan kişi ödemesi (katlanmış, sözcükleri boşlukla ayrılmış yazıda): türü yanlışlıkla fatura
+ * seçilmiş hatırlatıcı, tedarikçinin ya da yerin adı. "Avansas" bir tedarikçi, "Huzur Apartmanı" bir binadır. "Prim" yoktur: sigorta
+ * priminin faturası da öyle yazılır
+ */
+export const KISI_ODEMESI = /(^| )(maas|ucret|avans(?!as)|bordro|yevmiye|yovmiye|gundeli[kg]|haftaligi|ayligi|harcli[kg]|ikramiye|mesai|kidem|tazminat|huzur hak(ki|lari)|salar|wage|payroll)/;
+
 /** "Aylık" yalnız sonda ya da ödemenin önünde ücrettir ("Derya aylık", "Aylık ödemesi"); "Aylık bakım" değildir */
 const AYLIK_UCRET = /(^| )aylik( odeme\p{L}*)?$/u;
 /** Görev adları (katlanmış): kendisi ya da ek almış hâli ("Şefin payı"); "Komisyon" komi, "Şeffaf" şef değildir */
