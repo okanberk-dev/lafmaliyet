@@ -304,6 +304,22 @@ export function digestGroups(
 export const PARA_ATLANDI_ONEKI = "para-atlandi:";
 
 /**
+ * Son gönderimler: günlükte kalem başına bir satır vardır, ekranda aynı dakikada aynı konuyla giden satırlar tek satırdır. Kalemlerin
+ * satırları firmaya ve şubeye giden ayrı e-postaların olabilir: tek satır alıcıların hepsini söyler
+ */
+export function gonderimleriBirlestir<T extends { key: string; subject: string | null; sentAt: string; ok: boolean; recipients: string | null }>(log: readonly T[]): T[] {
+  const satirlar = new Map<string, T>();
+  for (const l of log) {
+    // Atlanan yabancı para birimli şube alıcısı (P6) alıcı başına bir satırdır, birleşmez
+    const k = l.key.startsWith(PARA_ATLANDI_ONEKI) ? l.key : `${l.subject}|${l.sentAt.slice(0, 16)}|${l.ok}`;
+    const once = satirlar.get(k);
+    const alicilar = [...new Set([once?.recipients, l.recipients].flatMap((r) => (r ? r.split(", ") : [])))];
+    satirlar.set(k, once ? { ...once, recipients: alicilar.join(", ") || null } : l);
+  }
+  return [...satirlar.values()];
+}
+
+/**
  * Hatırlatıcılar › E-posta bildirimleri'ndeki satırın notu (PN09): adresin şubelerinden para birimi Türk lirası olmayan açık
  * kasalar varsa o şubelerin ayrı özetinin gittiği; yoksa null (bugün hep null). `only` değilse Türk lirası şubelerinin
  * e-postasının da gittiği söylenir. Tutar yazmaz

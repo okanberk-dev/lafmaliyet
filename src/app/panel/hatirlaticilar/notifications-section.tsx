@@ -15,7 +15,7 @@ import { Notice } from "@/components/ui/notice";
 import { Switch } from "@/components/ui/switch";
 import { sayiYa } from "@/lib/dil/bicim";
 import { aliciEkranMetin } from "@/lib/alici-ekran-metin";
-import { blockRowText, type BlockReason, PARA_ATLANDI_ONEKI, previewGroupText } from "@/lib/notify-recipients";
+import { blockRowText, type BlockReason, gonderimleriBirlestir, PARA_ATLANDI_ONEKI, previewGroupText } from "@/lib/notify-recipients";
 import { digestSummary } from "@/lib/reminders";
 import { cn } from "@/lib/utils";
 import "@/lib/odemeler-hata-metin"; // günlükteki gönderim nedenlerinin İngilizcesi (epostaNedeni)
@@ -85,18 +85,6 @@ export interface LogRow {
 export type EmailStatus = { configured: boolean; cron: boolean; from: string; defaultFrom: string };
 
 const BIG = "max-sm:h-12";
-
-/** Aynı iletinin satır başına kaydı tek satırda gösterilir */
-function dedupeLog(log: LogRow[]): LogRow[] {
-  const seen = new Set<string>();
-  return log.filter((l) => {
-    // Atlanan yabancı para birimli şube alıcısı (P6) alıcı başına bir satırdır, birleşmez
-    const k = l.key.startsWith(PARA_ATLANDI_ONEKI) ? l.key : `${l.subject}|${l.sentAt.slice(0, 16)}|${l.ok}`;
-    if (seen.has(k)) return false;
-    seen.add(k);
-    return true;
-  });
-}
 
 /**
  * E-posta bildirimleri: kapalıyken tek satırlık özet (açık/kapalı, Resend yoksa uyarı, adres sayısı); açınca adresler,
@@ -475,7 +463,7 @@ export function NotificationsSection({
                       const r = await runDigestNow();
                       if (!r.ok) return void toast.error(r.error);
                       // Yalnız fatura, zam ya da eşitleme hatası için giden e-posta "0 hatırlatma" yazmasın
-                      if (r.data.status === "sent") toast.success(m.sabahEPostasiAdrese(r.data.recipients), { description: digestSummary(r.data, dil) || undefined });
+                      if (r.data.status === "sent") toast.success(m.sabahEPostasiAdrese(r.data.recipients), { description: [digestSummary(r.data, dil), r.data.eksik?.length ? m.bolumGirmedi : ""].filter(Boolean).join(" · ") || undefined });
                       else if (r.data.status === "skipped") toast.message(r.data.reason);
                     })
                   }
@@ -498,7 +486,7 @@ export function NotificationsSection({
             <p className="mb-1.5 px-1 text-[13px] font-medium text-ink-soft">{m.sonGonderimler}</p>
             {log.length ? (
               <ul className="space-y-2 rounded-card bg-surface p-3 ring-1 ring-line">
-                {dedupeLog(log).map((l) => {
+                {gonderimleriBirlestir(log).map((l) => {
                   // Haftalık özetin gidemeyen kaydı adıyla, iç işaretleri ("Yeniden denenecek:") olmadan
                   const weekly = weeklyLogText(l, dil);
                   const error = weekly ? weekly.error : l.error;
