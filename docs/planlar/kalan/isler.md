@@ -48,7 +48,8 @@ undo and read. The answers of every other person stay byte-identical. The assist
 2. Voice: the voice readers do not narrow their output yet; the session endpoint, the bridge and the knowledge base each need the gate.
 3. Receipt photo: a photo carries a supplier and an amount; the reader and the card need the scope first.
 4. Administrators with only a store or only online sales: the tools that read a store are few; decide which ones open.
-5. Undo and week copy of shifts written by a general administrator; texts of a closed month that name a Settings section closed to this person.
+5. Undo and week copy of shifts written by a general administrator; texts of a closed month that name a Settings section closed to this person
+   (`onizleme-metin.ts` and `sonuc-metin.ts`: end the sentence with the primary administrator). The shift card refused because the person moved to another branch shows the account's current name: `apply.ts` `writeWeek`, `writeRows` should send the name kept on the card.
 6. An administrator demoted to manager keeps the old chat on the device: give managers a scope signature too (empties every manager's chat once). Memory for this person. A permanent browser test.
 **Known limits.** A person named nowhere in the branch ("Berk 5000"); shared records (app orders, unit approvals, catalogue price, Sold out). Not tried with a real model.
 **Tests first.** Every tool × person × way of asking, with the seed of `tests/helpers/panel-supurmesi.ts`; a difference test (change the other branch's rows, the answer stays byte-identical); scope narrowed while a card is open or an answer
