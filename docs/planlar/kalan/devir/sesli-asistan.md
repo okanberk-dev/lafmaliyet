@@ -35,12 +35,12 @@ oturumunun ağı ses bağlantısını iletmiyor): panelde ve mağazada denenecek
 
 | No | Depo | Dilim | Dal, durum |
 | --- | --- | --- | --- |
-| P1 | panel | Sınıflar ve iki aşamalı onay, yazılı asistanda (0.214.0) | `asistan-iki-kez-sorma`, #717. 79 iş: 15 hemen, 30 bir kez, 34 iki kez. Kör küme ilk koşumda 436 cümlenin 1'ini kaçırdı; düzeltmeden sonra kalıcı testlerde kaçan yok |
-| P2 | panel | Canlı panel asistanının ayarları (model, ses, istem) ve "Sesli asistanı kur / güncelle" düğmesi (0.215.0); düğmeye sahip basar | `sesli-asistan-kurulum`. Gövdesi gerçek hesapta geçici asistan ve araçla kabul edildi (1 Ocak); asistan #717'nin üstünde |
-| P3, P4 | panel | Yazılı asistanın bütün işleri sesle, iki aşamalı onayla (0.216.0) | `sesli-asistan-her-is`, yazılıyor |
+| P1 | panel | Sınıflar ve iki aşamalı onay, yazılı asistanda | **yayında, panel 0.214.0** (#717). 79 iş: 15 hemen, 30 bir kez, 34 iki kez. Kör küme ilk koşumda 436 cümlenin 1'ini kaçırdı; düzeltmeden sonra kalıcı testlerde kaçan yok |
+| P2 | panel | Canlı panel asistanının ayarları (model, ses, istem) ve "Sesli asistanı kur / güncelle" düğmesi | **yayında, panel 0.215.0** (#718). Gövdesi gerçek hesapta geçici asistan ve araçla kabul edildi. Düğmeye sahip, P3 çıkınca bir kez basar |
+| P3, P4 | panel | Yazılı asistanın bütün işleri sesle, iki aşamalı onayla (0.216.0) | `sesli-asistan-her-is`, yazıldı, ikinci bağımsız okumada. 33 araç gövdesi gerçek hesapta kabul edildi; geçici asistanla 164 yazılı görüşmenin 159'u temiz, onaysız iş yok. Mikrofonla konuşma denenmedi |
 | P5 | panel | Ekranla birlikte çalışma, kısa yanıt, İngilizce | açılmadı |
 | K1 | kasa | Kasa asistanını AsilPOS Uzaktan'dan kurma düğmesi; düğmeye sahip basar | **yayında, kasa 0.144.0** |
-| K3 | kasa | Bas konuş ve iki aşamalı onay (0.145.0); kiosk penceresinde mikrofon izni **mağazada denenecek** | `kasa-sesli-konusma`, yazılıyor |
+| K3 | kasa | Bas konuş ve iki aşamalı onay (0.145.0); kiosk penceresinde mikrofon izni ilk basışta bir kez sorulur, **mağazada denenecek** | `kasa-sesli-konusma`, yazıldı, ilk okumanın 25 bulgusu düzeltildi |
 | K4, K5 | kasa | Daha çok iş, gün sonu yardımı | sonra |
 
 Yedek modeller: panelde sırayla Sonnet 5.5 ve gpt-6.2-sol (ikincisi başka sağlayıcıda, Anthropic kesintisinde asistan susmasın), kasada gpt-6.2-sol. Kasanın sesi "Nergis"; altı Türkçe ses ölçüldü, hepsi iki dilde

@@ -55,4 +55,8 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
    kart açılmalı, Onayla'ya basınca yapılmalı, İşlem geçmişi'nde görünmeli. Nakit planında aynı adlı gider (kira gibi) bir kez yazmalı.
 27. **Kasa asistanını kurma (kasa 0.144.0):** Vercel'de kasa projesindeki ses anahtarının asistanlara yazma izni olmalı. AsilPOS Uzaktan › Uzaktan yönetim › Erişim ›
    Asistan'da "Kasa asistanını kur"a basın: yeşil sonuç gelmeli. Sonra kasada Yönetim › Ayarlar ve yedek › Kasa ve gün'den açılır.
-28. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+28. **Söyleyince yapan asistan (panel 0.214.0):** asistana "latte bitti" yazın: ürün hemen Tükendi olmalı, "geri al" eski hâline döndürmeli. Bir fiyat
+    değişikliği isteyin: iki kez sormadan yazılmamalı.
+29. **Sesli asistanı güncelleme (panel 0.215.0 ve 0.216.0):** 0.216.0 çıkınca Ayarlar › Asistan'da "Sesli asistanı güncelle"ye bir kez basın; önce ne
+    değişeceğini göstermeli, onaydan sonra "güncel" yazmalı. Sonra sesle bir soru sorun.
+30. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
