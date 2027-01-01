@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -313,6 +313,8 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
   test("sabah işinin kendisi aynı gün iki kez çalışınca (gerçek adımlar) ikinci e-posta ve bildirim gitmez", async () => {
     await db.execute(sql`DELETE FROM push_subscriptions`);
     await db.execute(sql`DELETE FROM user_reminders`);
+    // Sayılacak malzeme varken ayın ilk on gününde e-postaya geçen ayın yarım sayımı da girer: buradan sonrası günden bağımsız
+    await db.delete(s.ingredients);
     const { todayTR } = await import("../src/lib/reminders");
     await kisi("nil", todayTR());
     await db.insert(s.notificationRecipients).values({ email: "muhasebe@example.test", name: "Muhasebe" });
@@ -368,6 +370,27 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     assert.equal((await calistir()).status, "sent");
     assert.equal(metinler.length, 2);
     assert.equal((await calistir()).status, "skipped");
+  });
+
+  test("onay bekleyen istek: sabah işi aynı gün yeniden çalışınca e-posta ikinci kez gitmez; karar verilmediyse ertesi sabah yeniden söylenir", async () => {
+    const calistir = await sabah();
+    const [istek] = await db
+      .insert(s.staffRequests)
+      .values({ kind: "zayi-gec", subject: "zayi-yeni:deneme", title: "Latte ×2", payload: {}, requestedByName: "Ayşe" })
+      .returning({ id: s.staffRequests.id });
+    try {
+      assert.equal((await calistir()).status, "sent");
+      assert.deepEqual([iceren("Kira"), iceren("Latte ×2"), metinler.length], [1, 1, 1]);
+      assert.equal((await calistir()).status, "skipped", "aynı gün bir daha gitmez");
+      await odeme("Elektrik");
+      assert.equal((await calistir()).status, "sent");
+      assert.deepEqual([iceren("Elektrik"), iceren("Latte ×2"), metinler.length], [1, 1, 2], "yeni kalemin e-postası isteği yinelemez");
+      await birGunGecer();
+      assert.equal((await calistir()).status, "sent");
+      assert.deepEqual([iceren("Latte ×2"), metinler.length], [2, 3], "karar verilene kadar her sabah");
+    } finally {
+      await db.delete(s.staffRequests).where(eq(s.staffRequests.id, istek.id));
+    }
   });
 
   test("aynısı içerik değişmeden: ikinci çalışma aynı iletiyi aynı anahtarla sorar ve günlüğü tamamlar", async () => {
@@ -477,7 +500,9 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       const r = await gonder();
       // Süre, kilit bırakılmadan: takılan sorgular ortak havuzun bağlantılarını tutmaz
       assert.ok(Date.now() - basi < BOLUM_SINIRI_MS * 1.75, `bölümler yan yana beklenir: ${Date.now() - basi} ms`);
-      assert.deepEqual([r.status, "eksik" in r ? r.eksik?.toSorted() : null], ["sent", ["faturalar", "günlük işler", "zamlar"]]);
+      // Ayın ilk on gününde "onay bekleyenler" de geçen ayın sayımı için malzemeleri okur ve takılır: gün teste karışmasın
+      const eksik = "eksik" in r ? r.eksik?.filter((b) => b !== "onay bekleyenler").toSorted() : null;
+      assert.deepEqual([r.status, eksik], ["sent", ["faturalar", "günlük işler", "zamlar"]]);
     } finally {
       birak();
       await kilit.end();
@@ -1170,5 +1195,71 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
       o.boz("staffDocs", (c) => c.scope === undefined && !c.gitmis?.size);
       const r = await o.calistir();
       assert.deepEqual([r.status, "eksik" in r, o.kac("muhasebe", "Belge Bir"), o.kac("marina", "Belge Bir")], ["sent", false, 1, 1]);
+    }));
+
+  /** Aynı alıcı grubunda biri Türkçe, biri İngilizce iki adres: dil başına ayrı ileti gider */
+  const ikiDil = async (o: { kisi: (e: string, v: { locale: string }) => Promise<unknown>; alici: (e: string) => Promise<unknown> }, sira: readonly string[]) => {
+    for (const dil of sira) {
+      await o.kisi(`${dil}@example.test`, { locale: dil });
+      await o.alici(`${dil}@example.test`);
+      await new Promise((r) => setTimeout(r, 5)); // ekleme sırası, iletinin dil sırasıdır
+    }
+  };
+
+  for (const sira of [["tr", "en"], ["en", "tr"]]) {
+    test(`bir dili belirsiz kalan sabahta gelen yeni fatura, aynı gün yeniden çalışınca yinelenmez (${sira.join(", ")})`, () =>
+      kutuSabahi(async (o) => {
+        await ikiDil(o, sira);
+        await fatura("BİRİNCİ");
+        kayipAlici = "tr@example.test";
+        await o.calistir();
+        kayipAlici = "";
+        await fatura("İKİNCİ");
+        await odeme("Elektrik");
+        await o.calistir();
+        assert.equal((await o.calistir()).status, "skipped", "yeni bir şey yok");
+        await odeme("Su");
+        await o.calistir();
+        assert.deepEqual([o.kac("tr", "İKİNCİ"), o.kac("en", "İKİNCİ"), o.kac("tr", "Su"), o.kac("en", "Su")], [1, 1, 1, 1]);
+      }));
+
+    test(`ulaşmış ama yanıtı gelmemiş fatura o gün ikinci kez gitmez (${sira.join(", ")})`, () =>
+      kutuSabahi(async (o) => {
+        await ikiDil(o, sira);
+        const asil = globalThis.fetch;
+        o.geriAl.push(() => void (globalThis.fetch = asil));
+        let yanitsiz = true;
+        globalThis.fetch = (async (i: RequestInfo | URL, n?: RequestInit) => {
+          const r = await asil(i, n);
+          if (yanitsiz && String(i).includes("resend") && String(n?.body).includes("tr@example.test")) throw new TypeError("fetch failed");
+          return r;
+        }) as typeof fetch;
+        await fatura("BİRİNCİ");
+        await o.calistir();
+        await fatura("İKİNCİ");
+        await o.calistir();
+        yanitsiz = false;
+        await odeme("Elektrik");
+        await o.calistir();
+        assert.deepEqual([o.kac("tr", "İKİNCİ"), o.kac("en", "İKİNCİ"), o.kac("tr", "Elektrik"), o.kac("en", "Elektrik")], [1, 1, 1, 1]);
+      }));
+  }
+
+  test("ikinci çalışmada giden dil de Son gönderimler'de görünür (öbür grubun e-postası hâlâ geri çevrilirken)", () =>
+    kutuSabahi(async (o) => {
+      const { recentNotifications } = await import("../src/server/notify/digest");
+      await ikiDil(o, ["tr", "en"]);
+      await o.alici("marina@example.test", ["marina"]);
+      await odeme("Kira", { branchId: "marina" });
+      const asil = globalThis.fetch;
+      o.geriAl.push(() => void (globalThis.fetch = asil));
+      let red = ["en@example.test", "marina@example.test"];
+      globalThis.fetch = (async (i: RequestInfo | URL, n?: RequestInit) =>
+        String(i).includes("resend") && red.some((x) => String(n?.body).includes(x)) ? Response.json({ message: "Invalid `to` field." }, { status: 422 }) : asil(i, n)) as typeof fetch;
+      await o.calistir();
+      red = ["marina@example.test"];
+      await o.calistir();
+      const giden = (await recentNotifications(20)).filter((x) => x.key !== "invoices:dun" && x.ok).map((x) => x.recipients);
+      assert.deepEqual(giden.sort(), ["en@example.test", "tr@example.test"]);
     }));
 });

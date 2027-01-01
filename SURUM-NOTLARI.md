@@ -16,6 +16,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Maaş ya da avans gibi bir kişiye ödenen hatırlatıcının tutarını asistan yapay zekâya göndermez: kartta, ödeme listesinde (Claude bağlantısındaki dahil), günün özetinde ve bekleyen işlerde. Tutar ekranda ve zilde görünür.
 - Sesli asistan kişiye ödenen hatırlatıcının kişi adını da söylemez: “bir personel ödemesi, tutarı panelde” der ve yalnız gününü verir.
 
+## 0.211.1 (1 Ocak 2027)
+
+- Sabah işi bir kesinti yüzünden aynı gün yeniden çalışırsa, yalnız onay bekleyenleri ya da yarım sayımı söyleyen ikinci bir e-posta gelmez.
+
 ## 0.211.0 (1 Ocak 2027)
 
 - Sitede satılan bir ürünün malzemeleri değişince panel, laffogato.net'teki alerjen bilgisine de bakmanızı hatırlatır (reçete kaydında ve personelin önerisini onaylarken).
