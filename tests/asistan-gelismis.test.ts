@@ -161,7 +161,8 @@ test("sayfa: açık ekranın şubesi gider; sunucu yalnız bilinen etkin şubeyi
   assert.match(service, /const gun = \{ today: businessDate\(now\), calendarDay: todayTR\(now\), branchLabel: branch\.branches\.find\(\(b\) => b\.id === ses\?\.yalnizSube\)\?\.name \?\? branch\.label \};/);
   assert.match(service, /: contextBlock\(gun\), ses \? SES_BAGLAMI : ""\]/);
   // Kabuk ekranın şubesini asistana verir (kenar çubuğunun seçicisiyle aynı çizim)
-  assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant key=\{kapsam\} userId=\{user\.id\} kapsam=\{kapsam\} branch=\{scope\} para=\{birim\} sesli=\{sesli\} dugmeAdi=\{dugmeAdi\} \/>/);
+  assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /<PanelAssistant key=\{kapsam\} userId=\{user\.id\} kapsam=\{kapsam\} branch=\{sube\} para=\{birim\} sesli=\{sesli\} dugmeAdi=\{dugmeAdi\} \/>/);
+  assert.match(code("src/components/panel/assistant/assistant-gate.tsx"), /const sube = istemciSecimi\(scope\);/);
 });
 
 test("sayfa: bağlam satırı ekranın menüdeki adıyla; bozuk sayfa satır yazmaz, istek reddedilmez", () => {
@@ -194,7 +195,7 @@ test("sayfa: bağlam önbellek işaretinden SONRA; sabit istem ve araçlar bayt 
   const w = code("src/components/panel/assistant/panel-assistant.tsx");
   assert.match(w, /page: pageFromLocation\(window\.location\.pathname, window\.location\.search, branch\) \?\? undefined/);
   // Müdürde öneriler kendi işleri (AS1-6; MANAGER_SUGGESTIONS)
-  assert.match(w, /suggestionsFor\(pathname, rol\)\.map/);
+  assert.match(w, /suggestionsFor\(pathname, rol, dil, para\)\.map/);
 });
 
 // ---------------------------------------------------------------- 2. Takip önerileri
@@ -543,8 +544,9 @@ test("telefon: boş sohbet baştan, kısa karşılama; çipten sonra odak listed
   const w = code("src/components/panel/assistant/panel-assistant.tsx");
   // Karşılama ve öneriler sona kaydırılmaz (Merhaba görünür); telefonda iki cümle
   assert.match(w, /if \(!messages\.length\) el\.scrollTop = 0;\s*else if/);
-  const short = /<p className="([^"]*)" data-welcome-short>\s*([^<]*)</.exec(w);
-  assert.ok(short && /lg:hidden/.test(short[1]) && short[2].trim().length < 140, short?.[2]);
+  const short = /<p className="([^"]*)" data-welcome-short>\s*\{rol === "sinirli" \? "([^"]*)" : "([^"]*)"\}\s*</.exec(w);
+  assert.ok(short && /lg:hidden/.test(short[1]));
+  for (const x of [short[2], short[3]]) assert.ok(x.length > 20 && x.length < 140, x);
   // Çipten soru: odak boşa düşmez (telefonda konuşma listesi, masaüstünde yazı alanı)
   assert.match(w, /\(sheet \? listRef\.current : inputRef\.current\)\?\.focus\(\{ preventScroll: true \}\)/);
   assert.match(w, /onClick=\{\(\) => sendChip\(s, true\)\}/);

@@ -34,7 +34,7 @@ import { kendiligindenUygula } from "./kart-onay";
 import { MarkdownView } from "./markdown-view";
 import { aracAdi } from "./arac-metin";
 import { OpCardView } from "./op-card";
-import { pencereMetin, ucHatasi } from "./pencere-metin";
+import { halMetni, pencereMetin, ucHatasi } from "./pencere-metin";
 import { VoiceButton } from "./voice-button";
 
 /**
@@ -144,7 +144,8 @@ function localStore(): KeyValueStore | null {
 
 /**
  * `rol`: müdürün asistanı (AS1-6; assistant-gate.tsx) kendi şubesinde, kendi araçlarıyla: karşılama ve öneriler onun
- * işleri, fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da reddeder), sesli sekme yok
+ * işleri, fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da reddeder), sesli sekme yok. Şubelerle sınırlı
+ * yöneticide (`sinirli`; docs/ROLLER.md) o ikisi yine yok, metinler kendi şubeleri ve ona açık konular için
  */
 export function PanelAssistant({
   userId: kisiId,
@@ -161,7 +162,7 @@ export function PanelAssistant({
   branch?: string;
   para?: string | null;
   sesli?: SesliSekme | null;
-  rol?: "admin" | "manager";
+  rol?: "admin" | "manager" | "sinirli";
   /** Masaüstündeki düğmenin adı, kabuğun dilinde (assistant-gate.tsx) */
   dugmeAdi: string;
 }) {
@@ -252,12 +253,12 @@ export function PanelAssistant({
     try {
       const res = await fetch("/api/asistan", { cache: "no-store" });
       const body = (await res.json().catch(() => null)) as (Partial<Gate> & { error?: string }) | null;
-      if (res.ok && body?.state) setGate({ state: body.state, left: body.left ?? 0, cap: body.cap ?? 0, message: body.message ?? null });
+      if (res.ok && body?.state) setGate({ state: body.state, left: body.left ?? 0, cap: body.cap ?? 0, message: halMetni(rol, body.state, body.message ?? null, dil) });
       else setGate({ state: "off", left: 0, cap: 0, message: ucHatasi(res.status, body?.error, m.kapi.acilamadi, dil) });
     } catch {
       setGate(null);
     }
-  }, [m, dil]);
+  }, [m, dil, rol]);
 
   const close = useCallback(() => setAssistantOpen(false), []);
 
@@ -480,7 +481,8 @@ export function PanelAssistant({
     let hafiza = false;
     /** Kendiliğinden uygulanan kartın sonucu (duyuru için); yanıt daha önce ya da daha sonra bitebilir */
     let sonuc = "";
-    const handle = (e: AssistantEvent) => {
+    const handle = (gelen: AssistantEvent) => {
+      const e = gelen.type === "error" ? { ...gelen, message: halMetni(rol, gelen.code, gelen.message, dil) } : gelen;
       // Yanıtın kendisi: src/lib/assistant/reply.ts (araç adı yalnız durum satırı)
       if (e.type !== "tool") patchLast((x) => onReplyEvent(x, e, dil));
       if (e.type === "text") lastText.current += e.text;
@@ -541,13 +543,14 @@ export function PanelAssistant({
       });
       if (!res.ok || !res.body) {
         const body = (await res.json().catch(() => null)) as { error?: string; code?: string; left?: number } | null;
+        const hata = halMetni(rol, body?.code, body?.error, dil);
         // Fiş artık eklenemiyor (süresi doldu, başka kayda bağlandı): çipi kaldır, soru sayılmadı
         if (body?.code === "photo") setReceipt(null);
         // deep_cap: derin analize hak yetmedi, kapı açık kalır (olağan soru sorulabilir)
-        if (body?.code && ["nokey", "off", "cap"].includes(body.code)) setGate({ state: body.code as Gate["state"], left: body.left ?? 0, cap: gate?.cap ?? 0, message: body.error ?? null });
+        if (body?.code && ["nokey", "off", "cap"].includes(body.code)) setGate({ state: body.code as Gate["state"], left: body.left ?? 0, cap: gate?.cap ?? 0, message: hata ?? null });
         // Kalan hak güncellenir: anahtar kapanır, Yeniden sor olağan soru olarak gider
         else if (body?.code === "deep_cap" && typeof body.left === "number") setGate((g) => (g ? { ...g, left: body.left! } : g));
-        fail(ucHatasi(res.status, body?.error, m.hata.ulasilamadi, dil), false);
+        fail(ucHatasi(res.status, hata, m.hata.ulasilamadi, dil), false);
         return;
       }
       const reader = res.body.getReader();
@@ -740,7 +743,7 @@ export function PanelAssistant({
               <h2 id={titleId} ref={headingRef} tabIndex={-1} className="text-[15px] leading-5 font-semibold focus:outline-none max-lg:text-[17px] max-lg:leading-6">
                 {m.ad}
               </h2>
-              <p className="text-[12px] leading-4 text-ink-mute max-lg:hidden">{m.altAd}</p>
+              <p className="text-[12px] leading-4 text-ink-mute max-lg:hidden">{rol === "sinirli" ? m.altAdSinirli : m.altAd}</p>
             </div>
             {sekme === "claude" ? (
             <button
@@ -826,22 +829,22 @@ export function PanelAssistant({
               <>
                 {!messages.length ? (
                   <div className="space-y-4 max-lg:space-y-5">
-                    {/* Telefonda kısa (göz yormasın): iki cümle; ayrıntı masaüstünde ve bilgi tabanında. Müdürün metni kendi işleri */}
+                    {/* Telefonda kısa (göz yormasın): iki cümle; ayrıntı masaüstünde ve bilgi tabanında. Müdürün ve şubelerle sınırlı yöneticinin metni kendi işleri */}
                     {rol === "manager" ? (
                       <p className="text-[14px] leading-6 text-ink-soft max-lg:hidden">
                         {m.karsilama.mudur}
                       </p>
                     ) : (
                       <p className="text-[14px] leading-6 text-ink-soft max-lg:hidden">
-                        {m.karsilama.yonetici}
+                        {rol === "sinirli" ? m.karsilama.sinirli : m.karsilama.yonetici}
                       </p>
                     )}
                     <p className="text-[16px] leading-7 text-ink-soft lg:hidden" data-welcome-short>
-                      {m.karsilama.kisa}
+                      {rol === "sinirli" ? m.karsilama.sinirliKisa : m.karsilama.kisa}
                     </p>
                     {!blocked ? (
                       <div className="flex flex-wrap gap-2">
-                        {suggestionsFor(pathname, rol, dil).map((s) => (
+                        {suggestionsFor(pathname, rol, dil, para).map((s) => (
                           <button
                             key={s}
                             type="button"
@@ -1011,8 +1014,8 @@ export function PanelAssistant({
                 void send(input);
               }}
             >
-              {/* Fiş ya da fatura fotoğrafı: telefonda kamera ya da galeri (tarayıcının seçicisi); okunup kart hazırlanır. Müdürde yok */}
-              {rol === "manager" ? null : (
+              {/* Fiş ya da fatura fotoğrafı: telefonda kamera ya da galeri (tarayıcının seçicisi); okunup kart hazırlanır. Müdürde ve şubelerle sınırlı yöneticide yok */}
+              {rol !== "admin" ? null : (
                 <>
                   <button
                     type="button"
