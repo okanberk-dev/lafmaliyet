@@ -9,7 +9,7 @@ import { useDil, useMetin } from "@/components/dil/dil-saglayici";
 import { ajanaGonder, type AjanaGiden, type AjanBaglantisi } from "@/lib/asistan-ses/ajan-kapisi";
 import { belgeIste, type BelgeKarti, type BelgeOlayi, type BelgeOnizleme } from "@/lib/asistan-ses/belge";
 import { istemciAraclari } from "@/lib/asistan-ses/istemci-araclari";
-import { dogrudanAracMi, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI } from "@/lib/asistan-ses/op-araclari";
+import { dogrudanAracMi, KART_DURUMU_ARACI, PANEL_ASISTANI_ARACI, yoneticisizAraclar } from "@/lib/asistan-ses/op-araclari";
 import {
   baslatSecenekleri,
   kalanSure,
@@ -248,8 +248,9 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
       bildir: (metin) => ekle({ tur: "not", metin }),
       dil,
     });
-    // Sesle iş yalnız yöneticide ve sunucu görüşmenin kimliğini verdiyse (sunucu da denetler)
-    const araclar = sesli.rol === "admin" && ozet.oturumKimligi ? { ...ekranAraclari, ...isler.araclar } : ekranAraclari;
+    // Sesle iş yalnız yöneticide ve sunucu görüşmenin kimliğini verdiyse (sunucu da denetler); müdürde araçlar yalnız bunu söyler
+    const isAraclari = sesli.rol !== "admin" ? yoneticisizAraclar(dil) : ozet.oturumKimligi ? isler.araclar : {};
+    const araclar = { ...ekranAraclari, ...isAraclari };
     try {
       const { Conversation } = await import("@elevenlabs/client");
       const g: Gorusme = await Conversation.startSession(

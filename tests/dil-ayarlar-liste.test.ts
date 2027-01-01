@@ -242,6 +242,14 @@ test("kredi oranı kutusu: kayıtlı oran okuyanın yazımıyla, yazılan oran o
   assert.deepEqual(iki("asistan formu, açık", "value"), ["1.250,5", "1250.5"]);
   assert.deepEqual(iki("asistan formu, küçük oran", "value"), ["0,2215", "0.2215"]);
   assert.deepEqual(iki("asistan formu", "placeholder"), ["ör. 0,22", "e.g. 0.22"]);
+  // Fiyat sesin aylık sınırını dolaylı belirler: kutusu asıl yönetici olmayana kilitli, nedeni altında
+  for (const dil of DILLER)
+    for (const degisir of [true, false]) {
+      const props = p["asistan formu, küçük oran"].props(dil) as unknown as P;
+      const s = sahne(AsistanSettingsForm, { ...props, tavan: { ...props.tavan, degisir } } as P, { baglam: dilBaglami(dil) });
+      for (const id of ["asistan-kur", "asistan-tavan"]) assert.equal(s.tek((e) => e.props.id === id && typeof e.props.onChange === "function").props.disabled, !degisir, `${id} ${degisir}`);
+      s.kaldir();
+    }
   const olay = olaylariKur(p, {
     nokta: ["asistan formu, küçük oran", (d) => (d.yaz("asistan-kur", "0.25"), d.bas(0))],
     virgul: ["asistan formu, küçük oran", (d) => (d.yaz("asistan-kur", "1,5"), d.bas(0))],

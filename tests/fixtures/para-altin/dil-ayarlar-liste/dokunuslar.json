@@ -14,8 +14,8 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
-      "isletmeAdi": "",
-      "aylikTavanUsd": 100
+      "aylikTavanUsd": 100,
+      "isletmeAdi": ""
      }
     ]
    }
@@ -49,8 +49,8 @@
       "gunlukSinir": 25,
       "mikrofon": true,
       "binKrediUsd": 1250.5,
-      "isletmeAdi": "Example Ltd",
-      "aylikTavanUsd": 100
+      "aylikTavanUsd": 100,
+      "isletmeAdi": "Example Ltd"
      }
     ]
    }
@@ -83,8 +83,8 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
-      "isletmeAdi": "",
-      "aylikTavanUsd": 100
+      "aylikTavanUsd": 100,
+      "isletmeAdi": ""
      }
     ]
    }
@@ -134,8 +134,8 @@
       "gunlukSinir": 40,
       "mikrofon": false,
       "binKrediUsd": 1250.5,
-      "isletmeAdi": "Example",
-      "aylikTavanUsd": 100
+      "aylikTavanUsd": 100,
+      "isletmeAdi": "Example"
      }
     ]
    }
@@ -169,8 +169,8 @@
       "gunlukSinir": 25,
       "mikrofon": true,
       "binKrediUsd": 1250.5,
-      "isletmeAdi": "Example Ltd",
-      "aylikTavanUsd": 100
+      "aylikTavanUsd": 100,
+      "isletmeAdi": "Example Ltd"
      }
     ]
    }
@@ -203,8 +203,8 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": 0.2215,
-      "isletmeAdi": "",
-      "aylikTavanUsd": 100
+      "aylikTavanUsd": 100,
+      "isletmeAdi": ""
      }
     ]
    }
@@ -237,8 +237,8 @@
       "gunlukSinir": 10,
       "mikrofon": false,
       "binKrediUsd": null,
-      "isletmeAdi": "",
-      "aylikTavanUsd": 100
+      "aylikTavanUsd": 100,
+      "isletmeAdi": ""
      }
     ]
    }

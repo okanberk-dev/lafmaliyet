@@ -69,6 +69,7 @@ export const asistanKartMetin = katalog("asistan kartı", {
       kur: {
         etiket: "1.000 kredinin USD karşılığı",
         ipucu: "Aylık maliyetin dolar tahmini için (ElevenLabs planınızdan).",
+        yetki: "Bu fiyatı yalnız asıl yönetici değiştirir.",
         ornek: "ör. 0,22",
         hata: "Kredi oranı: sıfırdan büyük bir sayı yazın ya da boş bırakın",
         belirsiz: (neden: string) => `Kredi oranı: ${neden}`,
@@ -152,6 +153,7 @@ export const asistanKartMetin = katalog("asistan kartı", {
       kur: {
         etiket: "What 1,000 credits cost in USD",
         ipucu: "For the monthly cost estimate in dollars (from your ElevenLabs plan).",
+        yetki: "Only the primary admin can change this rate.",
         ornek: "e.g. 0.22",
         hata: "Credit rate: enter a number above zero or leave it empty",
         belirsiz: (neden) => `Credit rate: ${neden}`,

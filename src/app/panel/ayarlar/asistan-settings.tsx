@@ -44,7 +44,7 @@ export function AsistanSettingsForm({
 }: {
   initial: AsistanAyarFormu;
   subeler: { id: string; name: string }[];
-  /** Sesin aylık harcama sınırının aralığı; yalnız asıl yönetici değiştirir */
+  /** Sesin aylık harcama sınırının aralığı; sınırı ve kredinin fiyatını yalnız asıl yönetici değiştirir (`degisir`) */
   tavan: { enAz: number; enCok: number; degisir: boolean };
 }) {
   const m = useMetin(asistanKartMetin).form;
@@ -67,8 +67,7 @@ export function AsistanSettingsForm({
 
   function gonder(next: AsistanAyarFormu, geriAl?: () => void) {
     start(async () => {
-      const { aylikTavanUsd, ...oteki } = next;
-      const res = await updateAsistanSes(tavan.degisir ? { ...oteki, aylikTavanUsd } : oteki);
+      const res = await updateAsistanSes(tavan.degisir ? next : { ...next, aylikTavanUsd: undefined, binKrediUsd: undefined });
       if (!res.ok) {
         geriAl?.();
         return void toast.error(res.error);
@@ -87,13 +86,13 @@ export function AsistanSettingsForm({
       toast.error(m.sinir.hata); // uyari-kodsuz: form
       return null;
     }
-    const okunan = kur.trim() ? b.tutarOku(kur) : null;
+    const okunan = tavan.degisir && kur.trim() ? b.tutarOku(kur) : null;
     if (belirsizMi(okunan)) {
       toast.error(m.kur.belirsiz(belirsizSozu(kur, dil))); // uyari-kodsuz: form
       return null;
     }
-    const binKrediUsd = sayiYa(okunan);
-    if (kur.trim() && (binKrediUsd === null || binKrediUsd <= 0)) {
+    const binKrediUsd = tavan.degisir ? sayiYa(okunan) : saved.binKrediUsd;
+    if (tavan.degisir && kur.trim() && (binKrediUsd === null || binKrediUsd <= 0)) {
       toast.error(m.kur.hata); // uyari-kodsuz: form
       return null;
     }
@@ -178,8 +177,8 @@ export function AsistanSettingsForm({
         <Field label={m.isletme.etiket} htmlFor="asistan-isletme" hint={m.isletme.ipucu}>
           <Input id="asistan-isletme" value={ad} maxLength={80} onChange={(e) => setAd(e.target.value)} />
         </Field>
-        <Field label={m.kur.etiket} htmlFor="asistan-kur" hint={m.kur.ipucu}>
-          <NumberInput id="asistan-kur" inputMode="decimal" value={kur} placeholder={m.kur.ornek} onChange={(e) => setKur(e.target.value)} />
+        <Field label={m.kur.etiket} htmlFor="asistan-kur" hint={tavan.degisir ? m.kur.ipucu : `${m.kur.ipucu} ${m.kur.yetki}`}>
+          <NumberInput id="asistan-kur" inputMode="decimal" value={kur} disabled={!tavan.degisir} placeholder={m.kur.ornek} onChange={(e) => setKur(e.target.value)} />
         </Field>
         <Field label={m.tavan.etiket} htmlFor="asistan-tavan" hint={tavan.degisir ? m.tavan.ipucu : `${m.tavan.ipucu} ${m.tavan.yetki}`}>
           <NumberInput id="asistan-tavan" inputMode="numeric" value={aylik} disabled={!tavan.degisir} onChange={(e) => setAylik(e.target.value)} />

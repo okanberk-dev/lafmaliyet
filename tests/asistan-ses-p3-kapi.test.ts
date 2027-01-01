@@ -8,7 +8,7 @@ import { describe, test } from "node:test";
 
 import { ajanaGonder, ajanaYanit, kapidanGecir, type AjanBaglantisi } from "../src/lib/asistan-ses/ajan-kapisi";
 import { baslatSecenekleri, type OturumYaniti } from "../src/lib/asistan-ses/istemci";
-import { PANEL_ASISTANI_ARACI } from "../src/lib/asistan-ses/op-araclari";
+import { PANEL_ASISTANI_ARACI, yoneticisizAraclar } from "../src/lib/asistan-ses/op-araclari";
 import { soyleMetin } from "../src/lib/asistan-ses/soyle-metin";
 import type { Question } from "../src/lib/assistant/question";
 import { sahteSes } from "./helpers/sahte-ses";
@@ -163,5 +163,21 @@ describe("kaynak: kapıdan geçmeyen gönderim yok", () => {
       blok.split(/, (?![^(]*\))/).map((x) => x.split(":")[0]),
       ["[OTURUM_DEGISKENI]", "kullanici_adi", "isletme", "[OTURUM_KIMLIGI_DEGISKENI]", "[TAKVIM_DEGISKENI]"],
     );
+  });
+});
+
+describe("müdürün görüşmesi", () => {
+  test("ajanın bütün iş araçlarının karşılığı var; hiçbiri istek göndermez, hepsi yazılı asistana yollar", async () => {
+    const yonetici = Object.keys(sahteSes().o.araclar).sort();
+    for (const dil of ["tr", "en"] as const) {
+      const araclar = kapidanGecir(yoneticisizAraclar(dil), dil);
+      assert.deepEqual(Object.keys(araclar).sort(), yonetici);
+      for (const calis of Object.values(araclar)) assert.deepEqual(JSON.parse(await calis({ urun: "Latte" })), { durum: "yetki_yok", soyle: soyleMetin(dil).yalnizYonetici });
+    }
+    assert.match(soyleMetin("tr").yalnizYonetici, /yalnız yönetici yapabilir; yazılı asistandan deneyin/);
+    const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");
+    assert.match(sekme, /sesli\.rol !== "admin" \? yoneticisizAraclar\(dil\) :/);
+    // Yazılı asistan müdüre açık: cümle boş yere yollamaz
+    assert.match(kod("src/components/panel/assistant/assistant-gate.tsx"), /rol="manager"|rol=\{[^}]*\}/);
   });
 });

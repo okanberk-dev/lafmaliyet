@@ -2,6 +2,9 @@ import { z } from "zod";
 
 import { OP_INPUTS, OP_NAMES, OP_SPECS, type OpName } from "@/lib/assistant/op-specs";
 import { SORMA_SINIFI } from "@/lib/assistant/sorma-sinifi";
+import type { Dil } from "@/lib/dil";
+
+import { soyleMetin } from "./soyle-metin";
 
 /*
  * Sesli asistanın iş yapan araçları (docs/ASISTAN-SES.md › Sesle iş yapma). Saf. Ajan bunları kişinin TARAYICISINDA çağırır;
@@ -93,3 +96,12 @@ export const KOPRU_TANIMLARI: readonly { name: typeof PANEL_ASISTANI_ARACI | typ
     inputSchema: z.object({}),
   },
 ];
+
+/**
+ * Müdürün görüşmesinde iş araçlarının karşılığı: ajan aynıdır ve bu araçları çağırabilir, karşılığı kurulmazsa bağlantı hata
+ * verir. Hiçbir istek gitmez, hepsi aynı cümleyi döndürür (yazılı asistan müdüre açıktır: assistant-gate.tsx)
+ */
+export function yoneticisizAraclar(dil: Dil): Readonly<Record<string, (girdi: unknown) => Promise<string>>> {
+  const yanit = JSON.stringify({ durum: "yetki_yok", soyle: soyleMetin(dil).yalnizYonetici });
+  return Object.fromEntries([...DOGRUDAN_ARACLAR, PANEL_ASISTANI_ARACI, KART_DURUMU_ARACI].map((ad) => [ad, async () => yanit]));
+}
