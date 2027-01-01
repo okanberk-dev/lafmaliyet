@@ -769,6 +769,7 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/server/ai/asistan-kanali": ["kanalAcik"],
     // Ona bir kişinin ücretini gösterebilecek satır toplamdan önce düşer; menü ekranı kapalıysa aynı ret (saf)
     "@/lib/assistant/kisisel-kalem": ["kisiselCikis"],
+    "@/lib/assistant/sinirli-cikti": ["sinirliGunOlgulari"],
     "@/lib/mcp/answers/common": ["ToolInputError"],
     "@/server/personel-adlari": ["kisiselElek"],
     // İşletme okumaları (0.169.0): sayfaların okuyucuları, yalnız okur

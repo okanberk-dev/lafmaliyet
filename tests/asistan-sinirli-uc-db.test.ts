@@ -309,6 +309,35 @@ describe("yazılı asistan şubelerle sınırlı yöneticide: uç", { skip: !SUN
     });
   });
 
+  // ---------------------------------------------------------------- Bütün Türk lirası şubeleri kişinin
+
+  test("bugun_ozeti: bütün Türk lirası şubeleri onun olsa da ürün maliyeti, hammadde fiyatı ve reçete satırı yok; bütün şubeleri gören yöneticide var", async () => {
+    const [h] = await k.db.select().from(s.ingredients).where(eq(s.ingredients.name, KAFE_MALZEMESI));
+    const [fatura] = await k.db.select({ id: s.invoices.id }).from(s.invoices).where(eq(s.invoices.branchId, "tuzla")).limit(1);
+    const [fiyatsiz] = await k.db.insert(s.ingredients).values({ name: "Fiyatsızşurup", category: h.category, unit: h.unit, packagePrice: 0, packageSize: 1000 }).returning();
+    await k.db.insert(s.recipeItems).values({ productId: Number(k.kafeUrunu), ingredientId: fiyatsiz.id, qty: 5 });
+    const [oneri] = await k.db.insert(s.recipeChangeRequests).values({ productId: Number(k.kafeUrunu), requestedBy: k.ids.genel, requestedByName: "Pelinsu", before: { note: null, items: [] }, after: { note: null, items: [] }, kind: "change" }).returning();
+    const [bekleyen] = await k.db
+      .insert(s.ingredientPriceHolds)
+      .values({ ingredientId: h.id, invoiceId: fatura.id, productKey: "k", productName: "Süt 1L", factor: 1, quantity: 1, netTotal: 177, invoiceDate: k.dun, supplier: "Kaldi", packagePrice: 177, packageSize: 1000, prevPackagePrice: 97, prevPackageSize: 1000 })
+      .returning();
+    const IZ = /Fiyatsızşurup|reçete değişikliği|Hammadde zammı|Fiyat onayı|Fiyatı girilmemiş|önerilen fiyat|kâr götürüyor/;
+    const oku = async (kisi: Kisi) => (await u.kisi(kisi, [[{ name: "bugun_ozeti", input: {} }]])).sonuclar[0];
+    try {
+      const tam = await oku("genel");
+      for (const iz of [/Fiyatsızşurup/, /reçete değişikliği/, /Fiyat onayı/]) assert.match(tam.metin, iz, "olumlu denetim");
+      const n = await oku("n");
+      assert.equal(n.hata, false, n.metin);
+      assert.doesNotMatch(n.metin, IZ);
+      assert.match(n.metin, /"baslik":"\d+ iş bekliyor/);
+    } finally {
+      await k.db.delete(s.ingredientPriceHolds).where(eq(s.ingredientPriceHolds.id, bekleyen.id));
+      await k.db.delete(s.recipeChangeRequests).where(eq(s.recipeChangeRequests.id, oneri.id));
+      await k.db.delete(s.recipeItems).where(eq(s.recipeItems.ingredientId, fiyatsiz.id));
+      await k.db.delete(s.ingredients).where(eq(s.ingredients.id, fiyatsiz.id));
+    }
+  });
+
   // ---------------------------------------------------------------- Mağazanın geçiş günü
 
   test("geçiş günü olan mağaza: kafelerin hammaddesi hiçbir aracın yanıtında yok; kafesi de olan kişide kendi kafesinde var", async () => {

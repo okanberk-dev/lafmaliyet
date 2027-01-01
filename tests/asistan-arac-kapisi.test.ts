@@ -282,6 +282,14 @@ test("kişisel kalem, yazıdan: birine ödenecek ya da verilecek para, adı hiç
   }
 });
 
+test("kişisel kalem: asistanın ek ücret sözleri hatırlatıcıda, kasadan çıkanda ve yerde tanınır; benzeyen işletme kalemi kalır", () => {
+  const h = (title: string) => kisiselOdeme({ source: "reminder", kind: "diger", title }, []);
+  const c = (x: { store?: string; description?: string }) => kisiselCikis({ kind: "harcama", store: null, description: null, ...x }, [], new Set());
+  const ucret = ["Ekip ödemesi", "Kadro ödemesi", "Ekip ödemeleri ocak", "İzin parası", "İzin ücreti", "BES kesintisi", "BES ödemesi", "Advance", "Salary advance", "Personnel", "SSK", "Bağkur", "Bağ-Kur", "BAĞ KUR ocak"];
+  for (const t of ucret) assert.deepEqual([h(t), c({ description: t }), c({ store: t })], [true, true, true], t);
+  for (const t of ["Beş kilo süt", "Ekipman ödemesi", "Kadrolu ajanda", "İzin belgesi harcı", "Advanced Coffee", "Besler un"]) assert.deepEqual([h(t), c({ description: t }), c({ store: t })], [false, false, false], t);
+});
+
 test("kişisel kalem, adın yazımı: iki adın bitişik hâli ve üç parçalı adın ilk adı ile soyadı da tutar", () => {
   const h = (title: string, ad: string) => kisiselOdeme({ source: "reminder", kind: "diger", title }, [ad]);
   const f = (title: string, ad: string) => kisiselOdeme({ source: "invoice", kind: "fatura", title }, [ad]);

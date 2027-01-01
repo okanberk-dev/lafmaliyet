@@ -556,7 +556,8 @@ test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asist
   // Testteki Bugün okuması todayFor'un aynısı
   // Dar biçim bu kanalda ve şubelerle sınırlı yöneticide (T37); asıl yönetici ile müdürün Bugün'ü dar değil
   assert.match(reads, /const dar = opts\.ses \|\| kapsamliMi\(user\);/);
-  assert.match(reads, /const facts = dar \? sesGunOlgulari\(data\.facts\) : kisiTutarsizOlgular\(data\.facts, kisiye\);/);
+  assert.match(reads, /const olgular = kapsamliMi\(user\) \? sinirliGunOlgulari\(data\.facts\) : data\.facts;/, "ses kanalının olguları değişmez");
+  assert.match(reads, /const facts = dar \? sesGunOlgulari\(olgular\) : kisiTutarsizOlgular\(olgular, kisiye\);/);
   assert.match(reads, /dayTasks\(facts, para\)\.map\(\(t\) => \(dar \? sesOdemeSatiri\(t, facts\.payments\) : kisiTutarsizSatir\(t, data\.facts\.payments, kisiye\)\)\),/);
   const ses = read("src/server/asistan-ses/varsayilan.ts");
   assert.match(ses, /sesKanali: true/);

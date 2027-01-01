@@ -434,6 +434,10 @@ sorusundan önce uygulanır.
   (`src/lib/assistant/sinirli-cikti.ts`); tabloda kararı olmayan araç kapalıdır. Zayi ve eldeki stokta malzeme maliyeti ve
   stok değeri bilerek verilmez: rakam bütün işletmenin katalog fiyatından gelir; iki ekran ona aynı rakamı gösterir, sahip
   isterse asistanda da açılır. Ay özetinin toplam mal maliyeti bilerek kalır.
+- Asistanın Bugün özetinde hammadde zammı ve fiyatı, reçete önerisi, eşlenmemiş ürün ve geciken hakediş satırları sınırlı
+  yöneticide hiç yoktur (`sinirliGunOlgulari`), bütün Türk lirası şubeleri onun olsa da; Bugün ekranı o kişiye gösterir.
+- Bilinen sınır: bütün şubeleri gören yönetici, sorusu yanıtlanırken sınırlanırsa (ya da hesabı kapatılırsa) yalnız o yanıtın
+  sonuna dek, en çok bir dakika eski yetkisiyle okur; kart onayı ve sonraki sorusu yeni kapsamla çalışır.
 - Serbest yazılmış kalemde (hatırlatıcı, kasadan çıkan, tedarikçi ve kategori adı) ücret kararı asistanda adla ve yazıyla
   verilir (`src/lib/assistant/kisisel-kalem.ts`, `src/lib/calc/kisi-kalemi.ts`). Türü kira ve vergi olan hatırlatıcıda ada
   bakılmaz, yalnız muhtasar düşer; türü fatura olanda yalnız açıkça kişi ödemesi yazan düşer.

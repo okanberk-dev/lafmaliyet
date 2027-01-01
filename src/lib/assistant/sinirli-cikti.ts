@@ -10,6 +10,7 @@
  * kanalın okuyucuları henüz yok (o kanal sınırlı yöneticiye açılırken yazılır).
  */
 
+import type { DayFacts } from "@/app/panel/bugun/logic";
 import { sesGunSonu } from "@/lib/kisisel-ucret";
 import { pctNum } from "@/lib/mcp/answers/common";
 import { acikAdres, type KapsamKisisi } from "@/lib/yonetici-kapsami";
@@ -29,6 +30,24 @@ export const MALIYET_YOK_NOTU = "Mal maliyeti hesaplanamadı: ayın ürün satı
 export const KASA_NOTU = "Gün içinde kasadan çıkan ve teslim edilen tutarların toplamı burada yoktur; kasadan çıkanlar için kasadan_cikanlar.";
 export const ESKI_KASA_NOTU = "Bu şube eski kasada: gün gün ürün satışı yalnız AsilPOS'tan gelir.";
 export const ISLER_NOTU = "Bekleyen işler bu hesaba yalnız başlık başlık sayıdır; satırları panelin zilinde, hatırlatıcılar Bugün ekranında.";
+
+/**
+ * Bugün'ün olguları: işletmenin ortak kataloğunu ve hesabını anlatan satırlar (hammadde zammı ve fiyatı, reçete önerisi, eşlenmemiş ürün,
+ * geciken hakediş) düşer. Ekran bunları bütün Türk lirası şubeleri kişininse gösterir; asistanda ürün maliyeti ve kârı ona yine kapalıdır
+ */
+export function sinirliGunOlgulari(f: DayFacts): DayFacts {
+  const a = f.approvals;
+  return {
+    ...f,
+    prices: null,
+    holds: null,
+    unpriced: null,
+    unlinked: null,
+    commission: null,
+    // En eski isteğin günü reçetenin olabilir
+    ...(a ? { approvals: { ...a, changes: 0, newProducts: 0, names: [], ...(a.changes || a.newProducts ? { oldestAt: null } : {}) } } : {}),
+  };
+}
 
 /** Ayın ya da yılın özeti: yalnız ciro ve mal maliyeti (izinli alanlar; tanınmayan biçim kapalı) */
 const ayOzeti: Daralt = (o) => {

@@ -26,6 +26,7 @@ import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
 import { can } from "@/lib/roles";
 import { kisiselCikis } from "@/lib/assistant/kisisel-kalem";
+import { sinirliGunOlgulari } from "@/lib/assistant/sinirli-cikti";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { areaScope, currentBranches, currentBranchScope, sharedShownFor, staffBranchLock, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -99,7 +100,8 @@ export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): Re
   const dar = opts.ses || kapsamliMi(user);
   // Kişiye bağlı hatırlatıcının tutarı modele gitmez (dar biçimde satırın hiç tutarı yok)
   const kisiye = new Set(dar ? [] : (await kisiyeBagliKayitlar((data.facts.payments ?? []).filter((i) => i.source === "reminder").map((i) => i.sourceId))).map((r) => r.id));
-  const facts = dar ? sesGunOlgulari(data.facts) : kisiTutarsizOlgular(data.facts, kisiye);
+  const olgular = kapsamliMi(user) ? sinirliGunOlgulari(data.facts) : data.facts;
+  const facts = dar ? sesGunOlgulari(olgular) : kisiTutarsizOlgular(olgular, kisiye);
   const tasks = acikIsler(
     dayTasks(facts, para).map((t) => (dar ? sesOdemeSatiri(t, facts.payments) : kisiTutarsizSatir(t, data.facts.payments, kisiye))),
     tip,

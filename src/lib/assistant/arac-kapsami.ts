@@ -4,9 +4,9 @@
  * tests/asistan-arac-kapsami.test.ts). İşlem kartınınki elle yazılmaz: kartın çağırdığı eylemin KAPSAMLI_EYLEMLER'deki
  * sınıfından gelir, kaydı olmayan eylem `kapali`. `kapsam` hiçbir modele gitmez.
  *
- * Asistan şubelerle sınırlı yöneticiye bugün KAPALIDIR (uçlar onu baştan reddeder). `aracAcik` tek kuraldır: yazılı asistanda hem
- * araç listesi kurulurken hem araç çalıştırılırken sorulur (src/server/ai/arac-kapisi.ts); Claude bağlantısı ve sesli kanal ona
- * açılırken aynı kapıdan geçecek.
+ * Kafesi olan sınırlı yöneticiye yalnız yazılı asistan açıktır (SINIRLI_KANALLAR); Claude bağlantısı ve ses onu baştan reddeder.
+ * `aracAcik` tek kuraldır: yazılı asistanda hem araç listesi kurulurken hem araç çalıştırılırken sorulur (src/server/ai/arac-kapisi.ts);
+ * öbür iki kanal ona açılırken aynı kapıdan geçecek.
  */
 
 import type { BranchRow } from "@/lib/branches";

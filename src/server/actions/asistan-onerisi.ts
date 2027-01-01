@@ -13,7 +13,7 @@ import { istekDili } from "@/server/dil";
  * değildir: model çağıramaz, yalnız kullanıcının dokunuşu. Yazım yapmaz: "Kartı aç" yalnız bekleyen onay kartını açar
  * (planOp), "Kapat" yalnız kişinin öneri kaydına yazar. Genel bakış sayfası şeride prop olarak verir (OneriEylemleri). Kartın Onayla'sı ayrı eylemdir (assistant-ops.ts) ve asıl eylemin
  * kendi yetki, kapalı ay ve mühür denetimlerini çalıştırır. Oturum burada okunur: yalnız yönetici (personel ve müdür kendi
- * ana ekranına döner). Asistan şubelerle sınırlı yöneticide kapalıdır: kapı sınıfsız, eylemler ona da kapanır.
+ * ana ekranına döner). Öneri kartı şubelerle sınırlı yöneticide kapalıdır: kapı sınıfsız, eylemler ona da kapanır.
  */
 
 /** "Kartı aç": öneriyi yeniden denetler ve onay kartını açar (hiçbir şey yazılmaz); kart asistanın sohbetine düşer */
