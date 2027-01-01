@@ -843,8 +843,9 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
 
   // ------------------------------------------------ Kapanmış ay
 
-  /** Geçen ayın son günü; `kapaliyken` ayı kapatır, iş bitince yeniden açar */
-  const gecenAy = addDays(`${todayTR().slice(0, 7)}-01`, -1);
+  /** Geçen ayın son günü; `kapaliyken` ayı kapatır, iş bitince yeniden açar. Bugün, kartın baktığı iş günüdür (05:00'te döner):
+   * takvim günü 00:00–05:00 arasında kart için ileri gündür, kart açılmaz */
+  const gecenAy = addDays(`${businessDate().slice(0, 7)}-01`, -1);
   const kapaliyken = async (is: () => Promise<void>) => {
     await db.insert(s.integrationState).values({ key: CLOSED_PERIODS_KEY, value: { months: { [gecenAy.slice(0, 7)]: { at: new Date().toISOString(), by: "Ali" } } } });
     try {
@@ -874,7 +875,7 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
           assert.equal((await onay(kart, 3_000, { anahtar: ilk.ikinci.anahtar }, [], who)).status, "done");
           assert.equal((await zayiler(ing.name)).length, once + 1);
         }
-        const acik = await zayi("zayi", todayTR(), who);
+        const acik = await zayi("zayi", businessDate(), who);
         assert.equal(acik.sinif, "birKez", "açık ayda bir kez");
         assert.doesNotMatch(acik.warnings.join(" "), /kapalı/);
       }
@@ -932,7 +933,7 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
       const son = await onay(kart, 3_000, { anahtar: ilk.ikinci.anahtar });
       assert.equal(son.status, "done", son.message);
       assert.equal(await girisler(), 1);
-      assert.doesNotMatch((await giris(todayTR())).warnings.join(" "), /kapalı/);
+      assert.doesNotMatch((await giris(businessDate())).warnings.join(" "), /kapalı/);
     });
   });
 
