@@ -19,6 +19,8 @@ import { OP_IKINCI_EN_AZ_MS, OP_IKINCI_EN_COK_MS, OP_KENDILIGINDEN_EN_COK_MS, ty
 import type { OpName } from "../src/lib/assistant/op-specs";
 import { SORMA_SINIFI, type SormaSinifi } from "../src/lib/assistant/sorma-sinifi";
 import { ALL_BRANCHES, DEFAULT_BRANCHES } from "../src/lib/branches";
+import { ASILPOS_GROUP } from "../src/lib/branch-settings/groups";
+import { businessDate } from "../src/lib/cash-report";
 import { CLOSED_PERIODS_KEY } from "../src/lib/closed-period";
 import { addDays, todayTR } from "../src/lib/reminders";
 import type { SiteMenuItem } from "../src/lib/site-menu/schema";
@@ -908,6 +910,49 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
       assert.notEqual((await onay(plani, 0)).status, "done");
       assert.equal((await zayiler(y.name)).length, 0);
     });
+  });
+
+  test("mal girişi: kapanmış aya yazılıyorsa kart bunu söyler; kart açıkken ay kapanırsa yazılmaz", async () => {
+    const ing = await hammadde();
+    const giris = (tarih: string) => ac("mal_girisi_ekle", { sube: "Tuzla", hammadde: ing.name, miktar: 3, tarih });
+    const girisler = async () => (await db.select().from(s.stockEntries).where(eq(s.stockEntries.date, gecenAy))).length;
+    const acikken = await giris(gecenAy);
+    assert.doesNotMatch(acikken.warnings.join(" "), /kapalı/);
+    await kapaliyken(async () => {
+      const soru = await onay(acikken, 0);
+      assert.ok(soru.ikinci, soru.message);
+      const bayat = await onay(acikken, 3_000, { anahtar: soru.ikinci.anahtar });
+      assert.equal(bayat.status, "failed", bayat.message);
+      assert.match(bayat.message, /kapandı.*kartı yeniden isteyin/i);
+      assert.equal(await girisler(), 0);
+      const kart = await giris(gecenAy);
+      assert.match(kart.warnings.join(" "), /kapalı: kayıt kapanmış aya yazılır/);
+      const ilk = await onay(kart, 0);
+      assert.ok(ilk.ikinci, ilk.message);
+      const son = await onay(kart, 3_000, { anahtar: ilk.ikinci.anahtar });
+      assert.equal(son.status, "done", son.message);
+      assert.equal(await girisler(), 1);
+      assert.doesNotMatch((await giris(todayTR())).warnings.join(" "), /kapalı/);
+    });
+  });
+
+  test("ürün ikramı: gün AsilPOS'a geçtiyse kart hiç açılmaz ve nedenini söyler; zayi, hammadde ikramı ve geçişten önceki gün açılır", async () => {
+    const ing = await hammadde();
+    const [cat] = await db.insert(s.categories).values({ name: `İkramlık ${++sira}` }).returning();
+    const [p] = await db.insert(s.products).values({ categoryId: cat.id, name: "İkramlık Kek", size: "Tek", price: 100 }).returning();
+    const bugun = businessDate(T0);
+    await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: addDays(bugun, -5) }, updatedBy: "test" });
+    try {
+      const iste = (girdi: Record<string, unknown>) => ac("zayi_ikram_ekle", { miktar: 1, sube: "Marina", tarih: bugun, ...girdi });
+      await assert.rejects(iste({ tur: "ikram", urun: p.name }), /AsilPOS'ta işaretlenir, panele girilmez.*Kart açılmadı/);
+      // Gün sonu gelmeyen geçmiş gün ve geçişten önceki gün panelindir (ekranın kuralı)
+      for (const girdi of [{ tur: "zayi", urun: p.name }, { tur: "ikram", hammadde: ing.name }, { tur: "ikram", urun: p.name, tarih: addDays(bugun, -6) }, { tur: "ikram", urun: p.name, tarih: addDays(bugun, -1) }]) assert.ok((await iste(girdi)).id, JSON.stringify(girdi));
+      await db.insert(s.posDayReports).values({ date: addDays(bugun, -1), branchId: "marina", z: { zNo: 41, zTotal: 100 }, payments: [], ikram: [], source: "asilpos" } as never);
+      await assert.rejects(iste({ tur: "ikram", urun: p.name, tarih: addDays(bugun, -1) }), /AsilPOS'ta işaretlenir/);
+    } finally {
+      await db.delete(s.posDayReports).where(eq(s.posDayReports.branchId, "marina"));
+      await db.delete(s.branchSettings).where(eq(s.branchSettings.grp, ASILPOS_GROUP.id));
+    }
   });
 
   // ------------------------------------------------ Vade: denetimle yazım arası, yinelenen erteleme
