@@ -40,7 +40,7 @@ import { izinDuragi } from "@/server/asistan-acik";
 import { confirmOp, readOp } from "@/server/assistant-ops/confirm";
 import { kaliciIzinleYapilirMi } from "@/server/assistant-ops/izin-kapisi";
 import { planOp } from "@/server/assistant-ops/plan";
-import { cancelPlan, getPlan } from "@/server/assistant-ops/store";
+import { cancelPlan, failPending, getPlan } from "@/server/assistant-ops/store";
 import { kisiDeposu } from "@/server/auth/istek-tutucusu";
 import { withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -49,7 +49,7 @@ import { getDb, schema as s } from "@/server/db";
 import { iletiDiliOf } from "@/server/dil";
 import { kaliciIzinAdina, siteYazimiBelirsizMi } from "@/server/kalici-izin-baglami";
 
-import { claimStanding, closeStanding, haftayaYazdi, kaleminUrunu, markStandingLate, openStanding, saveStandingRun, standingActive, type StandingRow } from "./kalici-izin-kayit";
+import { bekleyenKartlar, buHaftaEksik, claimStanding, closeStanding, haftayaYazdi, kaleminUrunu, markStandingLate, openStanding, saveStandingRun, standingActive, type StandingRow } from "./kalici-izin-kayit";
 
 /*
  * Kalıcı iznin sabah işi (docs/ASISTAN-ISLEMLER.md § 1.24; tasarım docs/planlar/asistan-2.md § 4.9). cron/gunluk her sabah
@@ -59,7 +59,7 @@ import { claimStanding, closeStanding, haftayaYazdi, kaleminUrunu, markStandingL
  * 1. Kapanış: süresi (en çok 90 gün) dolan, veren hesabı kapanan ya da artık asıl yönetici olmayan, parolası değişen ya da
  *    oturumları kapatılan, şubesi kapanan, kalıbı bozuk izin kapanır (günü gelmese de). Kapanış zile düşer.
  * 2. Gün: haftanın günü seçili değilse, bugün çalıştıysa ya da vardiya izni bu hedef haftaya zaten yazdıysa geçilir (iz
- *    bırakmaz). O sabahki menü eşitlemesi hata verdiyse "satışa aç" üstlenilmez, nedeni yazılır. Çalıştırma tek koşullu UPDATE ile üstlenilir: aynı izin
+ *    bırakmaz); "gelecek hafta" izni, aynı şubenin "bu hafta" izni bu sabah haftayı tamamlayamadıysa da. O sabahki menü eşitlemesi hata verdiyse "satışa aç" üstlenilmez, nedeni yazılır. Çalıştırma tek koşullu UPDATE ile üstlenilir: aynı izin
  *    aynı gün iki kez çalışmaz (iki örnek, gün içindeki telafi). Üstlenirken "yarıda kesildi" yazılır; sonuç üzerine yazılır.
  * 3. Kuru çalıştırma: kalıbın bugünkü girdisiyle sohbetin kart yolu (planOp: rol, şema, önizleme; yalnız bekleyen plan satırı).
  * 4. Sınır: değişecek kayıt ya da para etkisi iznin sınırını aşarsa, etki bilinmiyorsa ya da ürünü bir yönetici kapalı tutuyorsa
@@ -189,17 +189,22 @@ async function runOne(row: StandingRow, owner: Owner, branch: BranchRow | null, 
         opId = card.id;
         // Yarıda kesilirse "Kartı aç" bu kartı bulsun (yazılamazsa üstlenirken yazılan sonuç kalır; iş sürer)
         await saveStandingRun(row.id, son("belirsiz", neden("yarida"), opId)).catch((e: unknown) => console.error("[kalıcı izin] ara sonuç", row.id, errorTag(e)));
+        try {
+          for (const eski of await bekleyenKartlar(row, day, opId, now)) await cancelPlan(eski, owner.id);
+        } catch (e) {
+          console.error("[kalıcı izin] eski kart", row.id, errorTag(e));
+        }
         const plan = await getPlan(opId, owner.id);
         const stored = (plan?.preview ?? {}) as { args?: { siteMenuId?: unknown }; before?: unknown };
         if (kalem && stored.args?.siteMenuId !== kalem) {
-          await cancelPlan(opId, owner.id);
+          await failPending(opId, owner.id, izinMetin(dil).neden.soru);
           return son("yapilamadi", neden("soru"));
         }
         const engel = (kalem ? await acmaEngeli(tool, kalem, now) : null) ?? standingBreach(row, plan ? stepRecords(tool, stored.args, stored.before) : null, card.money ?? [], !branch || !yabanciParada(subeParasi(branch).birim));
         if (engel) return son("kart", { neden: engel }, opId);
         // Yazımın hemen öncesi: izin ya da asistan bu sırada kapatıldıysa kart da kapanır
         if (!(await standingActive(row.id)) || (await izinDuragi())) {
-          await cancelPlan(opId, owner.id);
+          await failPending(opId, owner.id, izinMetin(dil).neden.durduruldu);
           return son("yapilamadi", neden("durduruldu"), opId);
         }
         yaziliyor = true;
@@ -223,7 +228,7 @@ async function sirasi(row: StandingRow, branches: readonly BranchRow[], day: str
     if (await closeStanding(row.id, reason, null, now, run(day, now, "kapandi", { neden: { kod: "kapandi", kapanis: reason } }, standingRunOf(row.lastRun)?.opId))) summary.closed++;
     return;
   }
-  if (!owner || !standingDue(row, day) || (await haftayaYazdi(row, day, now))) return;
+  if (!owner || !standingDue(row, day) || (await haftayaYazdi(row, day, now)) || (await buHaftaEksik(row, day, now))) return;
   // Panelin kopyası eski: yöneticinin sitede kapattığı ürün hâlâ "personelin Tükendi'si" görünebilir
   if (menuHatasi && row.tool === "urun_satisa_ac") {
     summary.failed += await markStandingLate([row.id], day, run(day, now, "yapilamadi", neden("menuOkunamadi")));
@@ -232,7 +237,8 @@ async function sirasi(row: StandingRow, branches: readonly BranchRow[], day: str
   const claimed = await claimStanding(row.id, day, run(day, now, "belirsiz", neden("yarida")));
   if (!claimed) return;
   summary.ran++;
-  // İki adımlıyı kurmamış yönetici (zorunluluk açıkken) paneli kullanamaz; izni de çalışmaz (kapanmaz: kurunca sürer)
+  // İki adımlıyı kurmamış yönetici (zorunluluk açıkken) paneli kullanamaz; izni de çalışmaz (burada kapanmaz; kurmak oturum sürümünü
+  // artırır, izin sonraki sabah "oturum" nedeniyle kapanır: kişi yeniden verir)
   const r = needsTwoFactorSetup(owner) ? run(day, now, "yapilamadi", neden("ikiAdim")) : await runOne(claimed, owner, branches.find((b) => b.id === claimed.branch) ?? null, day, now);
   await saveStandingRun(row.id, r);
   if (r.status === "yapildi") summary.applied++;
@@ -255,13 +261,16 @@ export async function runStandingPermissions(now: Date = new Date(), opts: { dea
   const branches = await listBranches();
   for (const [i, row] of rows.entries()) {
     if (opts.deadline !== undefined && Date.now() > opts.deadline) {
-      const late = rows.slice(i).filter((r) => standingDue(r, day));
-      summary.skipped += late.length;
-      await markStandingLate(
-        late.map((r) => r.id),
-        day,
-        run(day, now, "yapilamadi", neden("sure")),
-      ).catch((e: unknown) => console.error("[kalıcı izin] süre", errorTag(e)));
+      try {
+        const late: number[] = [];
+        // Haftasını yazmış ya da kartı hâlâ açılabilen izin süre yetse de çalışmazdı: sonucu ve "Kartı aç"ı ezilmez
+        for (const r of rows.slice(i)) if (standingDue(r, day) && !(await haftayaYazdi(r, day, now, 0))) late.push(r.id);
+        summary.skipped += late.length;
+        await markStandingLate(late, day, run(day, now, "yapilamadi", neden("sure")));
+      } catch (e) {
+        console.error("[kalıcı izin] süre", errorTag(e));
+        summary.errors++;
+      }
       break;
     }
     try {

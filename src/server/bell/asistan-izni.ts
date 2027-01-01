@@ -2,7 +2,7 @@ import "server-only";
 
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
-import { standingBugun, standingBugunText, standingLabel, standingRunOf, standingWeek } from "@/lib/assistant/kalici-izin";
+import { isProductTool, standingBugun, standingBugunText, standingLabel, standingRunOf, standingWeek } from "@/lib/assistant/kalici-izin";
 import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
 import { assistantEnabled } from "@/lib/assistant/protocol";
 import type { Dil } from "@/lib/dil";
@@ -25,8 +25,8 @@ const cumle = (v: string) => (/[.!?…]$/.test(v) ? v : `${v}.`);
  * - yapıldı: geri alındıysa ya da Geri al süresi bittiyse satır düşer;
  * - onay bekliyor: kart onaylanınca, vazgeçilince ya da süresi dolunca düşer;
  * - yapılamadı, sonucu belirsiz, izin kendiliğinden kapandı: nedeniyle. Kartı sonradan yapılmış görünen belirsiz iş "yapıldı"dır.
- * Vardiya satırı şubeyi ve hedef haftayı, menü işinin satırı ürünü söyler. Acil kapatmada kart açılamaz: satır ilgili ekranı söyler. Yapılacak iş yoksa
- * satır yok. İzin yokken tek sorgu boş döner
+ * Vardiya satırı şubeyi ve hedef haftayı (boş kaynak haftanın nedeni kendi haftasını söyler, hedef ayrıca yazılmaz), menü işinin
+ * satırı ürünü söyler. Acil kapatmada kart açılamaz: satır kendi işinin ekranını söyler. Yapılacak iş yoksa satır yok. İzin yokken tek sorgu boş döner
  */
 export async function standingBell(user: Pick<CurrentUser, "id">, dil: Dil, now: Date = new Date()): Promise<PanelNotification[]> {
   const today = todayTR(now);
@@ -46,9 +46,10 @@ export async function standingBell(user: Pick<CurrentUser, "id">, dil: Dil, now:
     if (durum === "yapildi" && (op?.status !== "done" || op.expiresAt <= now)) return [];
     // Karta kişi dokundu (yapılamadı, sürüyor): sonucunu kartta gördü
     if (run.status === "kart" && op?.status !== "pending") return [];
-    const ek = durum === "yapildi" ? (kartla ? m.geriAl : m.kapaliyken) : durum === "kart" ? (kartla ? m.kartiAc : m.kapaliyken) : null;
+    const ekran = isProductTool(row.tool) ? m.kapaliyken.urun : m.kapaliyken.vardiya;
+    const ek = durum === "yapildi" ? (kartla ? m.geriAl : ekran) : durum === "kart" ? (kartla ? m.kartiAc : ekran) : null;
     const sube = row.branch ? (branches.find((b) => b.id === row.branch)?.name ?? row.branch) : null;
-    const hafta = durum === "kapandi" ? null : standingWeek(row.tool, row.template, run.day);
+    const hafta = durum === "kapandi" || run.neden?.kod === "kaynakBos" ? null : standingWeek(row.tool, row.template, run.day);
     const metin = standingBugunText(run, bugun, { tool: row.tool, acik: row.active }, dil);
     return [
       {

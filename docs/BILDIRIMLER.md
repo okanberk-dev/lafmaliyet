@@ -897,13 +897,19 @@ mağaza kartı sayıyordu ([MAGAZA-STOK.md](MAGAZA-STOK.md) § 14).
 
 Yalnız izni veren asıl yöneticinin zilinde, Onaylar başlığında, izin başına bir satır; Ayarlar › Asistan › Kalıcı izinler'e iner
 (`src/server/bell/asistan-izni.ts`; kuralları [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24). Son çalışması bugün ya da dün olan izinler.
-Başlıkta vardiyanın şubesi ya da ürünün adı, gövdede vardiyanın hedef haftası da yazar:
+Başlıkta vardiyanın şubesi ya da ürünün adı, gövdede vardiyanın hedef haftası da yazar (kopyalanacak hafta boşsa neden o haftayı
+söyler, hedef hafta ayrıca yazılmaz). Asistan sunucuda kapatılmışken kart açılamaz; satır kendi işinin ekranını söyler (ürün: Siparişler ›
+Tükenenler, vardiya: Vardiya ekranı):
 
 - **"Asistan yaptı: …"** (bilgi): geri alınınca ya da 24 saatlik Geri al süresi bitince düşer.
 - **"Asistan onayınızı bekliyor: …"** (uyarı): sınırı aşan ya da kapatma kararına dokunan iş. Kart onaylanınca, vazgeçilince ya da süresi dolunca düşer.
 - **"Asistan yapamadı: …"**, **"Asistanın işinin sonucu belirsiz: …"** (uyarı) ve **"Kalıcı izin kapandı: …"** (bilgi): nedeniyle.
 
 Yapılacak bir şey yoksa satır çıkmaz. E-posta ve telefon bildirimi gitmez.
+
+Zilin bulunulan sayfanın bir bölümüne giden bütün satırları (buradaki, Onaylar'ın önerisi, Kasa'nın kapalı günleri) ⌘K gibi tarayıcının
+çapa gezinmesini kullanır (`ayniSayfadaIn`, `samePageHash`): telefonda kapalı Ayarlar kartı açılır, aynı satıra ikinci dokunuş da bölüme
+iner. Hedef sayfada yoksa (kayıt sayfa açıldıktan sonra geldi, süzgeç gizliyor) ve yeni sekmede bağlantı eskisi gibi çalışır.
 
 Ayarlar › Günlük işler'de sabah işinin adımı (`asistanIzni`) yalnız bir izin çalıştığı, kapandığı ya da
 çalışamadığı sabah yazılır: "Asistanın kalıcı izinleri çalıştı", "Asistanın kalıcı izinleri: hepsine süre yetmedi" (hata değil; gün içinde iş yeniden

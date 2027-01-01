@@ -459,6 +459,8 @@ yazımı toplu değişikliğin `writeSalePrice`'ından geçer) ve `saveRecipe` (
    - **Zaman aşımı:** istek siteye varmış, site yazmış olabilir: "Siteye ulaşılamadı; değişiklik sitede yapılmış
      olabilir, panelde … Site menüsünde kontrol et; panel siteyi hemen yeniden okuyor." Panel yanıttan sonra
      (`after()`) siteyi okur; site yazdıysa fiyat panele de gelir. Ağ hatası (istek gitmedi) eskisi gibi "Tekrar dene".
+   - **500, 502, 504:** site yazdıktan sonra hata vermiş ya da yanıtı yolda kaybolmuş olabilir. Metin eskisi gibi "Tekrar dene", ama panel
+     yanıttan sonra siteyi okur; kalıcı iznin işinde sonuç "belirsiz" yazılır. 503'te site yazmadı, yeniden okunmaz.
    - **404:** sitenin JSON `not_found`'u kalem yok demek; gövdesi JSON olmayan 404 uç yok demek ("Sitede panel menü
      ucu yok (laffogato.net güncel değil)").
    - **400 ve `message`** (site kendi kuralıyla reddetti ve nedenini yazdı; ilk örnek LM-S4 alkol kuralı, laffogato
@@ -596,7 +598,7 @@ ve kasaya işlenecekler listesine eklenir; yalnız menü durumu değişen satır
 
 | Mesaj | Ne yapılır |
 |-------|------------|
-| Siteye ulaşılamadı; fiyat değişmedi. Tekrar dene. | İstek siteye gitmedi (ağ) ya da site 5xx verdi; panelde hiçbir şey yazılmadı. Bağlantı istek gittikten sonra koptuysa site yazmış olabilir: panel siteyi yeniden okur. Biraz sonra tekrar deneyin |
+| Siteye ulaşılamadı; fiyat değişmedi. Tekrar dene. | İstek siteye gitmedi (ağ) ya da site 5xx verdi; panelde hiçbir şey yazılmadı. Bağlantı istek gittikten sonra koptuysa ya da site 500, 502, 504 verdiyse site yazmış olabilir: panel siteyi yeniden okur. Biraz sonra tekrar deneyin |
 | Siteye ulaşılamadı; değişiklik sitede yapılmış olabilir, panelde … | Site 8 saniyede yanıt vermedi: yazmış olabilir. Panel siteyi hemen yeniden okur; birkaç saniye sonra ürün kartına ya da Site menüsü ekranına bakın, değişiklik görünmüyorsa yeniden yapın |
 | Bu ürün sitede bu arada değişti (sitede şimdi …) | Site `expect`'i tutmadı (409 `stale`): biri sitede az önce değiştirdi, ping henüz gelmemişti. Panel sitenin değerini aldı; kartta güncel değere bakıp gerekiyorsa yeniden yazın |
 | Fiyat bu arada başka bir yerde değişti: şimdi … (kart açıldığında …) | Kart açıkken fiyat sitede, toplu Fiyatlar'da ya da başka bir sekmede değişti ve kartta da değiştirildi: hiçbir şey yazılmadı. Fiyat alanının altındaki "… kalsın" / "… yazılsın" ile seçip yeniden kaydedin |
@@ -646,4 +648,4 @@ de sayfa açılışı ve günlük iş eşitler).
 | `src/app/panel/urunler/[id]/site-menu-card.tsx`, `open-on-site-dialog.tsx` | Ürün kartının Site menüsü kartı; "Sitede aç ve bağla" penceresi |
 | `src/app/panel/urunler/site-link-dialog.tsx`, `[id]/site-menu-card.tsx` | Bağlama penceresi, ürün kartındaki Site menüsü |
 | `tests/site-menusu.test.ts` | Şemalar, yuvalar, plan, öneriler (sitenin tohumu × panelin tohumu), yazma gövdesi ve `expect`, `writes` bayrağı, hata metinleri, imza vektörleri, ping |
-| `tests/fiyat-cakisma.test.ts`, `tests/tukendi-db.test.ts` | Görülen fiyat kuralı; sahte siteyle ve gerçek Postgres'le kart, hücre, `expect`, 409 `stale`, 400 `body` (katı şemalı eski site), zaman aşımı, 404 |
+| `tests/fiyat-cakisma.test.ts`, `tests/tukendi-db.test.ts` | Görülen fiyat kuralı; sahte siteyle ve gerçek Postgres'le kart, hücre, `expect`, 409 `stale`, 400 `body` (katı şemalı eski site), zaman aşımı, 5xx, 404 |

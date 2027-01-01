@@ -292,7 +292,7 @@ test("satır kartın bugünkü hâlini okur: geri alınan, onaylanan, vazgeçile
   for (const k of ["undone", "done", "cancelled"]) assert.equal(durum("kapandi", op(k)), "kapandi", k);
   const metin = (d: "geriAlindi" | "vazgecildi" | "doldu", tool: string, acik: boolean) => standingBugunText(run("yapildi"), { durum: d, mesaj: null }, { tool, acik }, "tr");
   assert.equal(metin("geriAlindi", "urun_tukendi_yap", true), "Yapılan iş karttan geri alındı. İzin açık: seçili günlerde yine çalışır.");
-  assert.equal(metin("geriAlindi", "vardiya_hafta_kopyala", true), "Yapılan iş karttan geri alındı. İzin açık: seçili günlerde yine çalışır, ama aynı haftaya yeniden yazmaz.");
+  assert.equal(metin("geriAlindi", "vardiya_hafta_kopyala", true), "Yapılan iş karttan geri alındı. İzin açık: seçili günlerde yine çalışır, ama bu izin aynı haftaya yeniden yazmaz. Aynı şubede ikinci bir hafta izni varsa boş hücreyi o doldurur.");
   assert.match(metin("doldu", "vardiya_hafta_kopyala", true), /yine çalışır\.$/, "süresi dolan kartın haftası yeniden denenir");
   assert.equal(metin("geriAlindi", "urun_tukendi_yap", false), "Yapılan iş karttan geri alındı.");
 });
@@ -311,7 +311,12 @@ test("ekranın sözleri: durak nedenini, 50 hücreyi, notlu izni ve aynı haftay
     const m = izinKartMetin(dil);
     for (const d of ["sunucu", "genel", "anahtar", "deneme"] as const) assert.match(m.durak[d], dil === "tr" ? /izinler çalışmaz, yeni izin verilemez/ : /permissions don’t run/, d);
     assert.match(m.form.kayitNotu(50), /50[\s\S]*50/);
-    assert.match(m.form.haftaNotu, dil === "tr" ? /Notlu izin.*Aynı haftaya bir kez/ : /with a note.*only once/);
+    // Notsuz tatil kopyalanır; "bir kez" bu iznin kendi yazdığı hafta içindir, silinen hücre iki durumda yeniden dolar
+    assert.match(m.form.haftaNotu, dil === "tr" ? /Notlu izin.*Notsuz yazılan izin ve tatil günü kopyalanır/ : /with a note.*without a note are copied/);
+    assert.match(m.form.haftaNotu, dil === "tr" ? /Aynı izin bir haftaya bir kez yazar.*henüz yazmadıysa ya da aynı şubede ikinci bir hafta izni varsa boş hücre dolar/ : /same permission writes to a week only once.*hasn’t written to that week yet, or if the branch has a second week permission/);
+    assert.match(izinMetin(dil).sonra.hafta, dil === "tr" ? /ikinci bir hafta izni/ : /second week permission/);
+    assert.match(m.durak.sunucu, dil === "tr" ? /Siparişler › Tükenenler'den.*Vardiya ekranından/ : /Orders › Sold-out items.*Shifts screen/);
+    assert.match(m.durak.deneme, dil === "tr" ? /kapatıp Kaydet'e basın/ : /off at the top of this card and press Save/);
     assert.match(m.aciklama(90, 50), /50[\s\S]*90/);
     const hepsi = JSON.stringify(m, (_, v) => (typeof v === "function" ? v("5", "6") : v));
     assert.doesNotMatch(hepsi, /Claude|Anthropic|model|cron|assistant_|lafmaliyet/i, dil);

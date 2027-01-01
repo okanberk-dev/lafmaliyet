@@ -167,7 +167,8 @@ function IzinSatiri({ r, pending, onKart, onKapat }: { r: StandingView; pending:
       </p>
       <p className="text-[13px] leading-5 wrap-anywhere text-ink-mute">{r.text}</p>
       <p className="text-[13px] leading-5 text-ink-mute">{ayrinti}</p>
-      {r.closed ? <p className="text-[13px] text-ink-mute">{m.kapandi(r.closed.neden, r.closed.gun)}</p> : null}
+      {/* Kendiliğinden kapanan iznin nedeni son çalışmasında da yazar: bir kez */}
+      {r.closed && r.lastRun?.status !== "kapandi" ? <p className={cn("text-[13px] leading-5", r.active ? "text-ink" : "text-ink-mute")}>{m.kapandi(r.closed.neden, r.closed.gun)}</p> : null}
       {r.lastRun ? (
         <div className="space-y-1 text-[13px]">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -178,7 +179,7 @@ function IzinSatiri({ r, pending, onKart, onKapat }: { r: StandingView; pending:
           </p>
           <p className="leading-5 wrap-anywhere text-ink">{r.lastRun.text}</p>
         </div>
-      ) : r.active ? (
+      ) : r.active && !r.closed ? (
         <p className="text-[13px] text-ink-mute">{m.calismadi}</p>
       ) : null}
       {kart || onKapat ? (

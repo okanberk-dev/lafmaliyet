@@ -69,9 +69,10 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
   let calls: ("GET" | "POST")[] = [];
   /**
    * Sitenin sürümü: `expect` duyurur ve uygular (S1), duyurmadan uygular (önizleme), ya da bilmez ve 400 verir (eski
-   * site, katı şema). `post`: sıradaki POST'un sonu: yazıp yanıtı kaybeder (zaman aşımı) ya da uç yokmuş gibi HTML 404.
+   * site, katı şema). `post`: sıradaki POST'un sonu: yazıp yanıtı kaybeder (zaman aşımı), yazıp
+   * 5xx döner (503'te yazmaz) ya da uç yokmuş gibi HTML 404.
    */
-  const mode = { announce: false, honor: false, rejectExpect: false, post: "ok" as "ok" | "timeout" | "html404" };
+  const mode = { announce: false, honor: false, rejectExpect: false, post: "ok" as "ok" | "timeout" | "html404" | 500 | 502 | 503 | 504 };
   /** Site sıradaki POST'u yazdıktan sonra, yanıtından önce olan (yarış testleri) */
   let yazinca: (() => Promise<unknown>) | null = null;
   /** Sitenin bugünkü yazma şeması (`panelMenuChangeSchema`, `.strict()`): `expect`'i tanımaz */
@@ -123,6 +124,9 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
         return json(400, { error: "invalid", field: typeof path === "string" ? path : "body" });
       }
     }
+    const hata = typeof mode.post === "number" ? mode.post : null;
+    if (hata) mode.post = "ok";
+    if (hata === 503) return json(503, { error: "not_configured" });
     const cur = site.get(req.id);
     if (!cur) return json(404, { error: "not_found" });
     const next = { ...cur, ...(req.isActive !== undefined ? { isActive: req.isActive } : {}), ...(req.priceMinor !== undefined ? { priceMinor: req.priceMinor } : {}), ...(req.priceMinorL !== undefined ? { priceMinorL: req.priceMinorL } : {}) };
@@ -141,6 +145,7 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
       mode.post = "ok";
       throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
     }
+    if (hata) return json(hata, { error: "gateway" });
     return json(200, { item });
   }
   /**
@@ -880,6 +885,22 @@ describe("Tükendi / Satışa aç: sitenin sahte ucuyla", { skip: !URL_ && "TUKE
     // İstek dışında (test) çekme hemen ve beklenerek: panel sitenin yazdığını aldı
     assert.equal((await productRow(prod.tira)).price, 200);
     assert.deepEqual(await priceRows(prod.tira), [["site", 180, 200]]);
+  });
+
+  test("500, 502 ve 504: site yazmış olabilir; ileti eskisi gibi, panel siteyi hemen okur; 503'te yazmamıştır, okunmaz", async () => {
+    let price = 180;
+    for (const status of [500, 502, 504] as const) {
+      mode.post = status;
+      const r = await actions.updateProductPrice(prod.tira, price + 10, false, "manual", price);
+      assert.equal(!r.ok && r.error, `Siteye ulaşılamadı (HTTP ${status}); fiyat değişmedi. Tekrar dene.`);
+      price += 10;
+      assert.equal((await productRow(prod.tira)).price, price, `${status}: panel sitenin yazdığını aldı`);
+    }
+    mode.post = 503;
+    calls = [];
+    assert.equal((await actions.updateProductPrice(prod.tira, price + 10, false, "manual", price)).ok, false);
+    assert.deepEqual(calls, ["POST"]);
+    assert.equal((await productRow(prod.tira)).price, price);
   });
 
   test("zaman aşımı işlemin içinde (Tükendi): kalemin kilidi tutulurken havuzdan ikinci bağlantıyla çekilmez", { timeout: 15_000 }, async () => {

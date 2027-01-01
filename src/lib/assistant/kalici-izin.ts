@@ -38,6 +38,8 @@ export const STANDING_DAY_CHOICES = [7, 30, 60, 90] as const;
 export const STANDING_MAX_ACTIVE = 10;
 /** Kalıcı iznin kartının süresi ve Geri al'ı: sabah açılan kart gün içinde görülür (24 saat) */
 export const STANDING_CARD_MS = 24 * 60 * 60_000;
+/** Bekleyen kart, bitmesine en az bu kadar varken aynı haftaya yeni kart açtırmaz */
+export const STANDING_CARD_BLOCK_MS = STANDING_CARD_MS / 2;
 /** Kayıt sınırının üstü (çok adımlı planınkiyle aynı) */
 export const STANDING_MAX_RECORDS = PLAN_MAX_RECORDS;
 /** Para sınırının üstü (akıl sınırı) */

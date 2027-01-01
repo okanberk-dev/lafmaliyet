@@ -220,6 +220,17 @@ export async function cancelPlan(id: string, userId: number): Promise<boolean> {
   return rows.length > 0;
 }
 
+/**
+ * Sabah işinin kendi kapattığı bekleyen kart (kalıcı izin, § 1.24): "failed", nedeniyle. Kişinin vazgeçmesi ("cancelled")
+ * değildir: izin aynı haftayı sıradaki gününde yeniden dener
+ */
+export async function failPending(id: string, userId: number, message: string): Promise<void> {
+  await getDb()
+    .update(s.assistantOps)
+    .set({ status: "failed", result: sonucaEkle({ message }), doneAt: new Date() })
+    .where(and(eq(s.assistantOps.id, id), eq(s.assistantOps.userId, userId), eq(s.assistantOps.status, "pending"), isNull(s.assistantOps.planId)));
+}
+
 /** Planın Geri al penceresi: kalıcı iznin kartında 24 saat, öteki kartlarda 1 saat */
 export const undoMsOf = (row: Pick<OpRow, "standingId">): number => (row.standingId ? STANDING_CARD_MS : OP_UNDO_MS);
 

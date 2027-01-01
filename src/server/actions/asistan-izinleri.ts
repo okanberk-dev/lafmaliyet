@@ -29,11 +29,11 @@ import { attempt, UserError, type ActionResult } from "./util";
 const zId = z.number().int().positive();
 
 /** Kapı: yönetici (şubelerle sınırlı yöneticiye sınıfsız kapı kapalı), hesabı bugünkü satırdan etkin ve asıl yönetici */
-async function asilKapisi(): Promise<CurrentUser> {
+async function asilKapisi(): Promise<CurrentUser & { sessionVersion: number }> {
   const me = await requireAdmin();
-  const [u] = await getDb().select({ role: s.users.role, email: s.users.email, active: s.users.active }).from(s.users).where(eq(s.users.id, me.id)).limit(1);
+  const [u] = await getDb().select({ role: s.users.role, email: s.users.email, active: s.users.active, sessionVersion: s.users.sessionVersion }).from(s.users).where(eq(s.users.id, me.id)).limit(1);
   if (!u?.active || !isAnaAdmin(u)) throw new UserError(yalnizAsilYonetici("asistanIzni"));
-  return me;
+  return { ...me, sessionVersion: u.sessionVersion };
 }
 
 /** Kalıcı izin verir: iş, izni verenin adına ve onun yetkisiyle çalışır */
@@ -45,7 +45,7 @@ export async function kaliciIzinVer(raw: StandingDraft): Promise<ActionResult<{ 
     const checked = checkStandingDraft(raw ?? ({} as StandingDraft));
     if (!checked.ok) throw new UserError(checked.error);
     const g = checked.grant;
-    const row = await createStanding(me.id, g);
+    const row = await createStanding(me, g);
     // Kayıt Türkçe yazılır (işlem geçmişinin kuralı)
     await logActivity(me, "Asistana kalıcı izin verildi", `#${row.id} · ${describeStanding(row.tool, row.template)} · ${weekdaysText(g.weekdays)} · ${g.days} gün · en çok ${g.maxRecords} kayıt`, { branchId: g.branch });
     refresh();

@@ -7,8 +7,9 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.218.0 (1 Ocak 2027)
 
 - Asıl yönetici isterse asistana önceden izin verir: Ayarlar › Asistan › Kalıcı izinler'de seçtiği günlerin sabahında asistan, sormadan vardiya haftasının boş yerlerini önceki haftadan doldurur ya da seçilen ürünü Tükendi yapar veya yeniden satışa açar. İzin verilmedikçe hiçbir şey değişmez.
-- Asistan izinle yaptığı işi zilde söyler ve iş 24 saat içinde geri alınır. Elle yazdığınız vardiyaya dokunmaz, aynı haftaya bir kez yazar. Sınırı aşan iş yazılmaz, onayınızı bekler; 50'den çok boş vardiya hücresi bir karta sığmaz, o haftayı elle kopyalarsınız.
-- İzinler Asistan anahtarı açık ve Deneme modu kapalıyken çalışır. Parolanızı değiştirince ya da oturumlarınızı kapatınca izinler de kapanır; isterseniz yeniden verirsiniz.
+- Asistan izinle yaptığı işi zilde söyler ve iş 24 saat içinde geri alınır. Elle yazdığınız vardiyaya dokunmaz. Aynı izin bir haftaya bir kez yazar: onun yazdığı haftada sildiğiniz hücre yeniden dolmaz; izin o haftaya henüz yazmadıysa ya da aynı şubede ikinci bir hafta izni varsa boş hücre dolar. Sınırı aşan iş yazılmaz, onayınızı bekler; 50'den çok boş vardiya hücresi bir karta sığmaz, o haftayı elle kopyalarsınız.
+- İzinler Asistan anahtarı açık ve Deneme modu kapalıyken çalışır. Parolanız ya da iki adımlı doğrulamanız değişince ya da oturumlarınız kapatılınca izinler de kapanır; isterseniz yeniden verirsiniz.
+- Zildeki bir satır açık olduğunuz sayfanın bir bölümüne gidiyorsa telefonda kapalı kart da açılır, aynı satıra ikinci dokunuş da bölüme iner.
 
 ## 0.217.0 (1 Ocak 2027)
 

@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { beforeEach, test } from "node:test";
+import { beforeEach, mock, test } from "node:test";
 
 import type { NextRequest } from "next/server";
 
@@ -18,6 +18,8 @@ let olaylar: string[] = [];
 let menu: { status: string; error?: string } = { status: "ok" };
 let haftaIzni: boolean | Error = false;
 let izin: typeof SIFIR | Error = SIFIR;
+/** İzin adımı hiç bitmez */
+let izinTakili = false;
 let izinSecenekleri: { deadline?: number; menuHatasi?: boolean }[] = [];
 let kayit: { status: string; steps: Record<string, unknown> } | null = null;
 
@@ -59,6 +61,7 @@ function route() {
     runStandingPermissions: async (_an: Date, o: { deadline?: number; menuHatasi?: boolean }) => {
       izinSecenekleri.push(o);
       olaylar.push("izin");
+      if (izinTakili) await new Promise(() => {});
       await bekle(40);
       olaylar.push("izin.");
       if (izin instanceof Error) throw izin;
@@ -106,6 +109,7 @@ beforeEach(() => {
   menu = { status: "ok" };
   haftaIzni = false;
   izin = SIFIR;
+  izinTakili = false;
   izinSecenekleri = [];
   kayit = null;
 });
@@ -159,4 +163,30 @@ test("izin adımı düşerse ya da izinler okunamazsa öteki adımlar ve hatırl
   izin = SIFIR;
   await calistir();
   sira("plan", "plan.", "izin.");
+});
+
+test("izin adımı takılırsa hatırlatma yine gider: kendi 5 saniyesi kalınca (50. sn) beklemez, iş 55. saniyede biter", async () => {
+  haftaIzni = true;
+  izinTakili = true;
+  const adimlar = setImmediate;
+  mock.timers.enable({ apis: ["Date", "setTimeout"], now: new Date("2026-12-25T05:00:00Z") });
+  try {
+    const bas = Date.now();
+    let bitti: number | null = null;
+    let plan: number | null = null;
+    const is = calistir().finally(() => (bitti = Date.now() - bas));
+    for (let i = 0; i < 240 && bitti === null; i++) {
+      await new Promise((r) => adimlar(r));
+      if (plan === null && olaylar.includes("plan.")) plan = Date.now() - bas;
+      mock.timers.tick(250);
+    }
+    const { kod, govde } = await is;
+    assert.equal(kod, 200);
+    assert.ok(plan !== null && plan >= 49_000 && plan <= 51_000, `hatırlatma ${plan} ms`);
+    assert.equal(kayit?.steps.vardiya, "sent", JSON.stringify(kayit));
+    assert.deepEqual(govde.asistanIzni, { error: "süre doldu" });
+    assert.ok(bitti !== null && bitti <= 56_000, `iş ${bitti} ms`);
+  } finally {
+    mock.timers.reset();
+  }
 });

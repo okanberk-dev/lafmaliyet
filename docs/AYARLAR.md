@@ -399,5 +399,7 @@ yazmaz. Kuralları: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24.
 - **Listede** her iznin işi, şubesi, günleri, sınırları, son günü ve son çalışmasının sonucu yazar (Yapıldı, Onayınızı bekliyor, Yapılacak bir
   şey yok, Yapılamadı, Sonucu belirsiz; kartın sonraki hâli: Onayladınız, yapıldı; Vazgeçtiniz; Kartın süresi doldu; Geri alındı).
   **Kartı aç** o çalışmanın kartını asistana getirir: Onayla, Vazgeç ve 24 saat içinde Geri al oradadır.
+- Parolanız ya da iki adımlı doğrulamanız değiştiyse ya da oturumlarınız kapatıldıysa satır bunu hemen yazar: izin artık çalışmaz, sabah işi
+  kapatır. İsterseniz yeniden verirsiniz.
 - **Kapat** hangi izni kapattığınızı yazıp onay sorar; kapanan izin bir daha açılmaz, yenisi verilir. Son kapananlar nedeniyle listenin altındadır.
 - İzin vermek ve kapatmak işlem geçmişine yazılır.

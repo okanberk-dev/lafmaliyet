@@ -99,6 +99,19 @@ test("⌘K aynı sayfanın çapasında tarayıcının çapa gezinmesini kullanı
   assert.match(palette, /else window\.location\.hash = hash;/);
 });
 
+test("zilin satırı bulunulan sayfanın bölümüne aynı yoldan iner: kapalı Ayarlar kartı açılır, ikinci dokunuş da çalışır", () => {
+  const zil = src("notifications.tsx");
+  // Satırın bağlantısı: okundu sayılır, zil kapanır, sonra aynı sayfadaysa çapa
+  assert.match(zil, /onClick=\{\(e\) => \{\s*markRead\(\[n\.id\]\);\s*setOpen\(false\);\s*ayniSayfadaIn\(e, n\.href\);\s*\}\}/);
+  const islev = zil.slice(zil.indexOf("function ayniSayfadaIn("), zil.indexOf("\n}\n", zil.indexOf("function ayniSayfadaIn(")));
+  assert.match(islev, /samePageHash\(href, window\.location\)/);
+  // Yeni sekme ve sayfada olmayan hedef (süzgeç gizliyor, kayıt sonradan geldi) Next'in bağlantısında kalır
+  assert.match(islev, /e\.metaKey \|\| e\.ctrlKey \|\| e\.shiftKey \|\| e\.altKey/);
+  assert.ok(islev.indexOf("if (!hedefler.length) return;") < islev.indexOf("e.preventDefault()"));
+  assert.match(islev, /if \(window\.location\.hash !== hash\) \{\s*window\.location\.hash = hash;/);
+  assert.match(islev, /new HashChangeEvent\("hashchange"/);
+});
+
 test("etkin satır kenar çubuğunun kaydırma kutusunda görünür (listenin sonundaki grup)", () => {
   // 1440×900: kutu 176-794; listenin sonundaki satır 802-838 (görünmüyordu), bir üstündeki 764-800 (kırpıktı)
   const box = { top: 176, bottom: 794 };

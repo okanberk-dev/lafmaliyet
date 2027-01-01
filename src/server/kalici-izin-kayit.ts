@@ -2,11 +2,12 @@ import "server-only";
 
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
-import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import {
   describeStanding,
   isProductTool,
+  STANDING_CARD_BLOCK_MS,
   STANDING_CARD_MS,
   STANDING_MAX_ACTIVE,
   standingBugun,
@@ -36,7 +37,7 @@ import { dilli } from "@/lib/dil/hata";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { cleanName } from "@/lib/mcp/answers/common";
 import { anaParaBicimi, subeParasi } from "@/lib/para";
-import { todayTR } from "@/lib/reminders";
+import { addDays, todayTR } from "@/lib/reminders";
 import { notListedAtHome } from "@/lib/site-menu/schema";
 import { weekStart } from "@/lib/vardiya";
 import { yabanciParada } from "@/lib/yabanci-rapor";
@@ -72,8 +73,8 @@ export interface StandingView {
   money: string | null;
   expires: string;
   active: boolean;
-  /** Kapanış: nedeni ve günü */
-  closed: { neden: string; gun: string } | null;
+  /** Kapanış: nedeni ve günü. Gün null: hesabın oturum sürümü değişmiş, izin artık çalışmaz; satırı sabah işi kapatır */
+  closed: { neden: string; gun: string | null } | null;
   /** Son çalıştırma, kartının bugünkü durumuyla (geri alındı, onaylandı, vazgeçildi, süresi doldu) */
   lastRun: { status: StandingDurum; when: string; text: string; card: boolean } | null;
 }
@@ -119,21 +120,23 @@ export async function standingViews(rows: readonly StandingRow[], meId: number, 
   if (!rows.length) return [];
   const ids = [...new Set(rows.map((r) => r.userId))];
   const [people, branches, opOf, kalipOf] = await Promise.all([
-    getDb().select({ id: s.users.id, name: s.users.name }).from(s.users).where(inArray(s.users.id, ids)),
+    getDb().select({ id: s.users.id, name: s.users.name, sessionVersion: s.users.sessionVersion }).from(s.users).where(inArray(s.users.id, ids)),
     listBranches(),
     standingOps(rows),
     bugunkuKaliplar(rows),
   ]);
-  const names = new Map(people.map((p) => [p.id, p.name]));
+  const kisiler = new Map(people.map((p) => [p.id, p]));
   const { tarih, tarihSaat } = ortakBicim(dil);
   return rows.map((r) => {
     const run = standingRunOf(r.lastRun);
     const bugun = run && standingBugun(run, opOf(r), now);
     const urun = kalipOf(r);
     const branch = r.branch ? (branches.find((b) => b.id === r.branch)?.name ?? r.branch) : null;
+    const veren = kisiler.get(r.userId);
+    const oturumBitti = r.active && veren !== undefined && veren.sessionVersion !== r.sessionVersion;
     return {
       id: r.id,
-      owner: names.get(r.userId) ?? "–",
+      owner: veren?.name ?? "–",
       mine: r.userId === meId,
       label: standingLabel(r.tool, dil),
       text: describeStanding(r.tool, urun ?? r.template, dil),
@@ -144,8 +147,8 @@ export async function standingViews(rows: readonly StandingRow[], meId: number, 
       money: r.branch ? anaParaBicimi(dil).money(r.maxMoney) : null,
       expires: tarih(todayTR(r.expiresAt)),
       active: r.active,
-      closed: r.active ? null : { neden: standingCloseText(r.closeReason, dil), gun: r.closedAt ? tarih(todayTR(r.closedAt)) : "" },
-      lastRun: run && bugun ? { status: bugun.durum, when: tarihSaat(run.at), text: standingBugunText(run, bugun, { tool: r.tool, acik: r.active }, dil), card: !!run.opId } : null,
+      closed: oturumBitti ? { neden: standingCloseText("oturum", dil), gun: null } : r.active ? null : { neden: standingCloseText(r.closeReason, dil), gun: r.closedAt ? tarih(todayTR(r.closedAt)) : null },
+      lastRun: run && bugun ? { status: bugun.durum, when: tarihSaat(run.at), text: standingBugunText(run, bugun, { tool: r.tool, acik: r.active && !oturumBitti }, dil), card: !!run.opId } : null,
     };
   });
 }
@@ -189,10 +192,11 @@ export const kaleminUrunu = async (kalem: string): Promise<string | null> => (aw
 
 /**
  * İzin verir (Ayarlar'ın eylemi; taslağı checkStandingDraft denetlemiştir). Şube ve ürün kütükten yeniden doğrulanır, ürünün
- * adını istemci değil kütük verir. Hesabın oturum sürümü satıra yazılır: sürüm değişince izin kapanır. Kişi başına en çok
- * STANDING_MAX_ACTIVE açık izin
+ * adını istemci değil kütük verir. Satıra eylemin kapısının gördüğü oturum sürümü yazılır: sürüm değişince izin kapanır,
+ * istek beklerken değiştiyse (parola değişimi, oturumları kapatma) izin verilmez. Kişi başına en çok STANDING_MAX_ACTIVE açık izin
  */
-export async function createStanding(userId: number, grant: StandingGrant, now: Date = new Date()): Promise<StandingRow> {
+export async function createStanding(veren: { id: number; sessionVersion: number }, grant: StandingGrant, now: Date = new Date()): Promise<StandingRow> {
+  const userId = veren.id;
   let template = grant.template;
   if (standingNeedsBranch(grant.tool)) {
     const branch = tillBranches(await listBranches()).find((b) => b.id === grant.branch);
@@ -213,12 +217,12 @@ export async function createStanding(userId: number, grant: StandingGrant, now: 
       .where(and(eq(s.assistantStanding.userId, userId), eq(s.assistantStanding.active, true)));
     if (n >= STANDING_MAX_ACTIVE) throw new UserError(dilli(izinMetin, (m) => m.ret.cok(String(STANDING_MAX_ACTIVE))));
     const [hesap] = await tx.select({ sessionVersion: s.users.sessionVersion }).from(s.users).where(eq(s.users.id, userId)).limit(1);
-    if (!hesap) throw new UserError(yalnizAsilYonetici("asistanIzni"));
+    if (hesap?.sessionVersion !== veren.sessionVersion) throw new UserError(yalnizAsilYonetici("asistanIzni"));
     const [row] = await tx
       .insert(s.assistantStanding)
       .values({
         userId,
-        sessionVersion: hesap.sessionVersion,
+        sessionVersion: veren.sessionVersion,
         tool: grant.tool,
         template,
         branch: grant.branch,
@@ -263,31 +267,60 @@ export async function standingWeekDue(now: Date = new Date()): Promise<boolean> 
 }
 
 /**
- * Bu izin bugünün hedef haftasına kart açmış mı: yapılmış, geri alınmış, vazgeçilmiş, bekleyen ya da sonucu belirsiz kart
- * varsa izin o haftaya bir daha yazmaz (elle silinen hücre ve geri alınan hafta yeniden dolmasın). Yapılamayan ve süresi
- * dolan kart sayılmaz. Yedekten sonra izin numaraları baştan başlayabilir: kartın açılışı (süresi 24 saat) iznin verilişinden
- * eskiyse o kart bu iznin değildir
+ * Bu iznin bugünün hedef haftasına açtığı kartlar, yenisi önce (ürün işinde boş). Yedekten sonra izin numaraları baştan
+ * başlayabilir: kartın açılışı (süresi 24 saat) iznin verilişinden eskiyse o kart bu iznin değildir
  */
-export async function haftayaYazdi(row: Pick<StandingRow, "id" | "userId" | "tool" | "template" | "createdAt">, day: string, now: Date): Promise<boolean> {
+async function haftaninKartlari(row: Pick<StandingRow, "id" | "userId" | "tool" | "template" | "createdAt">, day: string) {
   const hafta = standingWeek(row.tool, row.template, day);
-  if (!hafta) return false;
+  if (!hafta) return [];
   const t = s.assistantOps;
   const rows = await getDb()
-    .select({ input: t.input })
+    .select({ id: t.id, status: t.status, input: t.input, expiresAt: t.expiresAt })
     .from(t)
-    .where(
-      and(
-        eq(t.userId, row.userId),
-        eq(t.standingId, row.id),
-        eq(t.tool, row.tool),
-        gte(t.expiresAt, new Date(row.createdAt.getTime() + STANDING_CARD_MS)),
-        notInArray(t.status, ["failed", "expired"]),
-        or(ne(t.status, "pending"), gt(t.expiresAt, now)),
-      ),
-    );
-  return rows.some((r) => {
+    .where(and(eq(t.userId, row.userId), eq(t.standingId, row.id), eq(t.tool, row.tool), gte(t.expiresAt, new Date(row.createdAt.getTime() + STANDING_CARD_MS))))
+    .orderBy(desc(t.expiresAt));
+  return rows.filter((r) => {
     const hedef = (r.input as { hedefHafta?: unknown } | null)?.hedefHafta;
     return typeof hedef === "string" && weekStart(hedef) === hafta;
+  });
+}
+
+/**
+ * Bu izin bugünün hedef haftasına kart açmış mı: yapılmış, geri alınmış, vazgeçilmiş, sonucu belirsiz ya da daha en az
+ * `kalan` bekleyecek kart varsa izin o haftaya bir daha yazmaz (elle silinen hücre ve geri alınan hafta yeniden dolmasın).
+ * Yapılamayan ve süresi dolan kart sayılmaz; birazdan düşecek kart da (sabah işi bir gün birkaç dakika erken başlayabilir,
+ * o gün kartsız kalmasın). Yerine yenisi açılan kart vazgeçilmiş yazılır (bekleyenKartlar): yalnız en yeni kartın
+ * vazgeçilmesi kişinin kararıdır, çünkü ondan sonra kart açılmaz
+ */
+export async function haftayaYazdi(row: Parameters<typeof haftaninKartlari>[0], day: string, now: Date, kalan: number = STANDING_CARD_BLOCK_MS): Promise<boolean> {
+  return (await haftaninKartlari(row, day)).some((k, i) => {
+    if (k.status === "pending") return k.expiresAt.getTime() > now.getTime() + kalan;
+    if (k.status === "cancelled") return i === 0;
+    return k.status !== "failed" && k.status !== "expired";
+  });
+}
+
+/** Yeni kart açılınca aynı haftanın hâlâ bekleyen eski kartları: koşucu vazgeçer, iki kart birden onay beklemez */
+export async function bekleyenKartlar(row: Parameters<typeof haftaninKartlari>[0], day: string, yeni: string, now: Date): Promise<string[]> {
+  return (await haftaninKartlari(row, day)).filter((k) => k.status === "pending" && k.expiresAt > now && k.id !== yeni).map((k) => k.id);
+}
+
+/**
+ * "Gelecek hafta" izni bu sabah beklesin mi: aynı şubenin bugün günü gelen "bu hafta" izni haftayı tamamlayamadı (kartı onay
+ * bekliyor, yapılamadı ya da sonucu belirsiz). Gelecek hafta bu haftadan kopyalanır ve bir kez yazılır: eksik haftadan
+ * yazılırsa sonradan tamamlanmaz. Geçen hafta boşsa beklenmez: o izin bu haftayı zaten doldurmayacak
+ */
+export async function buHaftaEksik(row: Pick<StandingRow, "tool" | "template" | "branch">, day: string, now: Date): Promise<boolean> {
+  const haftasi = (r: Pick<StandingRow, "tool" | "template">) => standingWeek(r.tool, r.template, day);
+  if (!row.branch || haftasi(row) !== addDays(weekStart(day), 7)) return false;
+  const t = s.assistantStanding;
+  const rows = (await getDb().select().from(t).where(and(eq(t.active, true), eq(t.tool, row.tool), eq(t.branch, row.branch)))).filter((r) => haftasi(r) === weekStart(day) && standingDue({ ...r, lastRunDay: null }, day));
+  const opOf = await standingOps(rows);
+  return rows.some((r) => {
+    const run = standingRunOf(r.lastRun);
+    if (!run || run.neden?.kod === "kaynakBos") return false;
+    const { durum } = standingBugun(run, opOf(r), now);
+    return durum === "kart" || (r.lastRunDay === day && (durum === "yapilamadi" || durum === "belirsiz"));
   });
 }
 

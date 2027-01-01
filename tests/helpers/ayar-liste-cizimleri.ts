@@ -272,7 +272,10 @@ const IZINLER = (dil: Dil): StandingView[] => {
     izinSatiri({ id: 4, ...vardiya, konu: "North", branch: "North", lastRun: kosu("kart", { kod: "para", deger: 1250.5, sinir: 500 }, true) }),
     izinSatiri({ id: 3, ...urun("urun_satisa_ac"), mine: false, owner: YAZILAN.kisi, lastRun: kosu("degisiklik-yok", { kod: "degisiklikYok" }) }),
     izinSatiri({ id: 2, ...urun("urun_tukendi_yap") }),
+    // Oturumu değişmiş, sabah işinin henüz kapatmadığı izin: kapanış nedeni şimdiden, günü yok
+    izinSatiri({ id: 9, ...vardiya, closed: { neden: standingCloseText("oturum", dil), gun: null } }),
     izinSatiri({ id: 1, ...urun("urun_tukendi_yap"), active: false, closed: { neden: standingCloseText("sure", dil), gun: gun("2026-12-01") }, lastRun: kosu("kapandi", { kod: "kapandi", kapanis: "sure" }) }),
+    izinSatiri({ id: 0, ...urun("urun_tukendi_yap"), active: false, closed: { neden: standingCloseText("kullanici", dil), gun: gun("2026-11-30") }, lastRun: kosu("yapildi") }),
   ];
 };
 

@@ -343,14 +343,16 @@ Asistan › Kalıcı izinler (/panel/ayarlar#asistan). Sohbetten izin verilemez;
 - **Sınırı aşan iş yazılmaz:** kart 24 saat onayınızı bekler (ürün işinde bir, vardiyada iki kez sorar). Zildeki satır sizi Ayarlar'a götürür, "Kartı aç" kartı asistana getirir.
   50'den çok boş vardiya hücresi dolacaksa kart da açılmaz; o haftayı Vardiya ekranındaki "Geçen haftayı kopyala" ile doldurun.
 - **Yazdıklarınıza dokunmaz:** vardiyada elle yazılmış hücre, izin ve geçmiş gün olduğu gibi kalır. Notlu izin (rapor, yıllık izin)
-  kopyalanmaz, işe giriş ve ayrılış ayları dışındaki kişi yazılmaz. Aynı haftaya bir kez yazar: sildiğiniz hücre ya da geri
-  aldığınız hafta yeniden dolmaz. "Kapalı tut" dediğiniz ya da o
+  kopyalanmaz, işe giriş ve ayrılış ayları dışındaki kişi yazılmaz. Notsuz yazılan izin ve tatil günü kopyalanır: bir günlük tatile not
+  yazın (ör. "tatil yılbaşı"). Aynı izin bir haftaya bir kez yazar: onun yazdığı haftada sildiğiniz hücre ya da geri aldığınız hafta
+  yeniden dolmaz. İzin o haftaya henüz yazmadıysa ya da aynı şubede ikinci bir hafta izni varsa boş hücre dolar. Bu haftayı dolduran izin
+  o sabah işini bitiremediyse gelecek haftayı dolduran izin bekler. "Kapalı tut" dediğiniz ya da o
   gün Tükendi yapılan ürün kendiliğinden satışa açılmaz. O sabah sitenin menüsü okunamadıysa satışa açma hiç denenmez.
 - **Sonucu görmek ve geri almak:** her çalışmanın sonucu Ayarlar'daki izin satırında ve zilinizde yazar; yapılan iş işlem geçmişinde "asistan
   aracılığıyla · kalıcı izin #…" diye durur. Kartın Geri al düğmesi 24 saat açıktır. Arada elle
   değiştirdiğiniz vardiya ya da ürün ezilmez, geri alma yapılmaz. Geri almak izni kapatmaz: bir daha yapılmasın isterseniz izni de kapatın.
-- **Kendiliğinden kapanır:** süresi dolunca, şube kapanınca, izni veren artık asıl yönetici değilse, parolanız değişince ya da
-  oturumlarınız kapatılınca. İsterseniz izni yeniden verirsiniz.
+- **Kendiliğinden kapanır:** süresi dolunca, şube kapanınca, izni veren artık asıl yönetici değilse, parolanız ya da iki adımlı
+  doğrulamanız değişince ya da oturumlarınız kapatılınca. İsterseniz izni yeniden verirsiniz.
 - **Çalışmadığı zaman:** Ayarlar › Asistan'daki Asistan anahtarı kapalıyken, Deneme modu açıkken ya da Fotoğraftan okuma kapalıyken hiçbir izin
   çalışmaz ve yeni izin verilemez; bölüm nedenini yazar. İzinler silinmez, engel kalkınca sürer.
 

@@ -197,6 +197,11 @@ export async function pushSaleChange(
       const reloaded = await reloadAfterStale(db !== undefined);
       throw new UserError(siteStateMessage(failure.error, consequence, reloaded), { cause: failure });
     }
+    if (res.status === 500 || res.status === 502 || res.status === 504) {
+      // Site yazmış, yanıtı ağ geçidinde ya da yazımdan sonra bozulmuş olabilir: kopan bağlantı gibi (503'te site yazmadığını söyler)
+      siteYazimiBelirsiz();
+      await pullSoon(db !== undefined);
+    }
     throw new UserError(pushFailureMessage(failure, consequence), { cause: failure });
   }
   const item = parseSiteMenuAnswer(res.json);

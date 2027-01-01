@@ -41,7 +41,7 @@ export const izinMetin = katalog("asistanın kalıcı izni", {
     },
     sonra: {
       yine: "İzin açık: seçili günlerde yine çalışır.",
-      hafta: "İzin açık: seçili günlerde yine çalışır, ama aynı haftaya yeniden yazmaz.",
+      hafta: "İzin açık: seçili günlerde yine çalışır, ama bu izin aynı haftaya yeniden yazmaz. Aynı şubede ikinci bir hafta izni varsa boş hücreyi o doldurur.",
     },
     neden: {
       kayit: (deger: string, sinir: string) => `${deger} kayıt değişecekti, izninizin sınırı ${sinir}. Yazılmadı; kart onayınızı bekliyor.`,
@@ -55,7 +55,7 @@ export const izinMetin = katalog("asistanın kalıcı izni", {
       acilamadi: "Yapılamadı; hiçbir şey yazılmadı. İlgili ekrana bakın.",
       yarida: "Çalıştırma yarıda kesildi ve sonucu yazılamadı; iş yapılmış olabilir. İlgili ekranda denetleyin.",
       sure: "Sabah işinin süresi yetmediği için çalışmadı; hiçbir şey yazılmadı.",
-      ikiAdim: "İki adımlı doğrulamayı kurmadan kalıcı izin çalışmaz; hiçbir şey yazılmadı.",
+      ikiAdim: "İki adımlı doğrulamayı kurmadan kalıcı izin çalışmaz; hiçbir şey yazılmadı. Kurduktan sonra izni yeniden verin.",
       yetki: "İzni verenin hesabı ya da yetkisi değiştiği için yapılamadı; hiçbir şey yazılmadı.",
       hata: "İş sürerken hata oldu; yapılmış olabilir. İlgili ekranda denetleyin.",
       durduruldu: "İzin ya da asistan bu sırada kapatıldı; hiçbir şey yazılmadı.",
@@ -73,7 +73,7 @@ export const izinMetin = katalog("asistanın kalıcı izni", {
       hesap: "İzni veren hesap kapalı",
       rol: "İzni veren artık yönetici değil",
       asil: "İzni veren artık asıl yönetici değil",
-      oturum: "Parolanız değişti ya da oturumlarınız kapatıldı; isterseniz izni yeniden verin",
+      oturum: "Parolanız ya da iki adımlı doğrulamanız değişti ya da oturumlarınız kapatıldı; isterseniz izni yeniden verin",
       kalip: "İzin artık geçerli değil",
       sube: "Şubesi kapalı",
     },
@@ -85,8 +85,11 @@ export const izinMetin = katalog("asistanın kalıcı izni", {
       kapandi: (is: string) => `Kalıcı izin kapandı: ${is}`,
       geriAl: "Geri almak için Ayarlar › Asistan › Kartı aç (24 saat).",
       kartiAc: "Ayarlar › Asistan › Kartı aç.",
-      /** Acil kapatmada (ASISTAN_KAPALI=1) kart açılamaz */
-      kapaliyken: "Asistan kapalı; düzeltmek için ürünü Ürünler'den, vardiyayı Vardiya ekranından değiştirin.",
+      /** Acil kapatmada (ASISTAN_KAPALI=1) kart açılamaz. Yol başta: zilin gövdesi iki satırda kesilir */
+      kapaliyken: {
+        urun: "Siparişler › Tükenenler'den değiştirin (asistan kapalı).",
+        vardiya: "Vardiya ekranından değiştirin (asistan kapalı).",
+      },
       hafta: (hafta: string, metin: string) => `${hafta}: ${metin}`,
     },
     kart: {
@@ -148,7 +151,7 @@ export const izinMetin = katalog("asistanın kalıcı izni", {
     },
     sonra: {
       yine: "The permission is still open: it runs again on the chosen days.",
-      hafta: "The permission is still open: it runs again on the chosen days, but it doesn’t write to the same week again.",
+      hafta: "The permission is still open: it runs again on the chosen days, but it doesn’t write to the same week again. If the branch has a second week permission, that one fills in an empty cell.",
     },
     neden: {
       kayit: (deger, sinir) => `${cogul(deger, "record", "records")} would have changed; the limit of your permission is ${sinir}. Nothing was written; the card is waiting for your approval.`,
@@ -162,7 +165,7 @@ export const izinMetin = katalog("asistanın kalıcı izni", {
       acilamadi: "It couldn’t be done; nothing was written. Check the screen concerned.",
       yarida: "The run was cut short and its result couldn’t be saved; the job may have been done. Check it on the screen concerned.",
       sure: "It didn’t run because the morning job ran out of time; nothing was written.",
-      ikiAdim: "A standing permission doesn’t run until you set up 2-step verification; nothing was written.",
+      ikiAdim: "A standing permission doesn’t run until you set up 2-step verification; nothing was written. After you set it up, give the permission again.",
       yetki: "It couldn’t be done because the account or role of the person who gave the permission has changed; nothing was written.",
       hata: "An error came up while the job was running; it may have been done. Check it on the screen concerned.",
       durduruldu: "The permission or the assistant was turned off in the meantime; nothing was written.",
@@ -179,7 +182,7 @@ export const izinMetin = katalog("asistanın kalıcı izni", {
       hesap: "The account that gave the permission is off",
       rol: "The person who gave the permission is no longer an admin",
       asil: "The person who gave the permission is no longer the primary admin",
-      oturum: "Your password changed or your sessions were signed out; give the permission again if you still want it",
+      oturum: "Your password or 2-step verification changed, or your sessions were signed out; give the permission again if you still want it",
       kalip: "The permission is no longer valid",
       sube: "The branch is closed",
     },
@@ -191,7 +194,10 @@ export const izinMetin = katalog("asistanın kalıcı izni", {
       kapandi: (is) => `Standing permission ended: ${is}`,
       geriAl: "To undo it: Settings › Assistant › Open card (24 hours).",
       kartiAc: "Settings › Assistant › Open card.",
-      kapaliyken: "The assistant is off; to change this, edit the product under Products and the shifts on the Shifts screen.",
+      kapaliyken: {
+        urun: "Change it under Orders › Sold-out items (the assistant is off).",
+        vardiya: "Change it on the Shifts screen (the assistant is off).",
+      },
       hafta: (hafta, metin) => `${hafta}: ${metin}`,
     },
     kart: {
