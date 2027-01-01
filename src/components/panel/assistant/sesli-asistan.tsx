@@ -202,11 +202,15 @@ export function SesliAsistan({ sesli, sheet, branch, onGezinme }: { sesli: Sesli
     return () => window.clearInterval(t);
   }, [durum, kanal, bitir, nabiz, m]);
 
-  // Yeni satırda sona kaydır
+  // Yeni satırda sona kaydır; onay bekleyen kartın sorusu ve düğmeleri görünür kalır (tutarlı işin son onayı onlara dokunarak verilir)
+  const { evre } = is;
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [satirlar, durum]);
+    if (!el) return;
+    const onay = [...el.querySelectorAll<HTMLElement>("[data-kart-onay]")].at(-1);
+    const ust = onay ? el.scrollTop + onay.getBoundingClientRect().top - el.getBoundingClientRect().top - 8 : Infinity;
+    el.scrollTop = Math.min(ust, el.scrollHeight);
+  }, [satirlar, durum, evre]);
 
   /** Görüşmeyi açar; açılamazsa null (hata ekranda) */
   const baslat = async (istenen: SesliKanal): Promise<Gorusme | null> => {

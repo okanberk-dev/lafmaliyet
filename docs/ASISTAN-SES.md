@@ -299,6 +299,10 @@ yapabilir.
 **Eski ve yeni birlikte.** Yeni araçlar ajana ancak "Sesli asistanı güncelle" ile yazılır. Güncellenmemiş ajan yeni panelde eskisi gibi yalnız okur;
 güncellenmiş ajan eski sayfada tanımadığı aracı çağırırsa hata alır ve hiçbir iş yapılmaz.
 
+**Testler.** Olay sırası sahte ses bağlantısıyla (`tests/asistan-ses-p3-*.test.ts`), sunucu gerçek Postgres'te
+(`asistan-ses-p3-db.test.ts`). Gerçek tarayıcıda ve gerçek ses kitaplığıyla, ses hizmeti taklit edilerek: `scripts/asistan-ses-e2e.ts`
+(bilgisayar açık tema, telefon koyu tema). Canlı ajanla konuşma bunların hiçbirinde yoktur.
+
 ### Yazılı asistana köprü
 
 `panelAsistani` kişinin son sözünü yazılı asistanın ucuna gönderir (`/api/asistan`, `kanal: "ses"`; izin `kopru.ts` › `kopruIzni`: yukarıdaki

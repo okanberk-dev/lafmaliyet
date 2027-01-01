@@ -25,6 +25,15 @@ describe("söz araçtan önce gelir", () => {
     assert.ok(s.olcumler[0].ms > 0 && !s.olcumler[0].hata);
   });
 
+  test("geri al daveti kartın çizilmesini beklemez", async () => {
+    const s = sahteSes({ uygula: async (card) => ({ card, status: "done", undoUntil: "2027-01-01T13:00:00.000Z" }) });
+    await s.soyle("latte bitti");
+    const c = s.arac("urun_tukendi_yap", { urun: "Latte" });
+    await s.ilerlet(3_000);
+    assert.equal(s.kart()?.status, "pending", "ekran daha eski hâlinde");
+    assert.ok(c.yanit!.soyle.endsWith(m.geriAlSozu), c.yanit!.soyle);
+  });
+
   test("araç dökümden önce çağrılırsa istek gitmez, döküm gelince gider", async () => {
     const s = sahteSes();
     s.o.bas();
@@ -263,6 +272,11 @@ describe("iki kez sorulan iş", () => {
     void s.kumanda().kesinYap();
     await s.ilerlet(1_000);
     assert.deepEqual(s.yazilan, ["kesin:harcama_ekle"]);
+    // Karar eski hâle göreydi: ekrandan kesinleşen iş için ajan "henüz yapılmadı" demez
+    const e = s.arac(KART_DURUMU_ARACI);
+    await s.ilerlet(1_000);
+    assert.equal(e.yanit?.durum, "yapildi");
+    assert.match(e.yanit?.soyle ?? "", /^Yapıldı\. /);
   });
 
   test("hayır kartı kapatır", async () => {

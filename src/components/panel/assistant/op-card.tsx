@@ -215,7 +215,7 @@ export function OpCardView({ state, onChange, kumanda, ipucu }: OpCardProps) {
         </p>
       ) : null}
 
-      {pending && ipucu ? <p className="mt-3 text-[13px] leading-5 font-medium text-pretty text-ink max-sm:text-[14px]">{ipucu(ikinci !== null)}</p> : null}
+      {pending && ipucu ? <p data-kart-onay className="mt-3 text-[13px] leading-5 font-medium text-pretty text-ink max-sm:text-[14px]">{ipucu(ikinci !== null)}</p> : null}
 
       {ikinci ? (
         // İkinci soru (docs/ASISTAN-ISLEMLER.md § 1.3a): Kesin yap, Onayla'nın yerinde değil soldadır; ilk 2 sn kapalıdır

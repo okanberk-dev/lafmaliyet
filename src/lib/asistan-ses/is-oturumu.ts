@@ -139,7 +139,9 @@ export interface IsOturumu {
 }
 
 /** Sözün sonucu: istek olabilir mi, onay olarak işlendi mi, söylenecek sabit cümle var mı */
-type Karar = { tur: "yok" } | { tur: "soz"; islendi: boolean; soyle?: string };
+/** `hal`: karar verilirken kartın hâli. Kart sonra ekrandan ilerlediyse kararın cümlesi eskimiştir, söylenmez */
+type SozKarari = { tur: "soz"; islendi: boolean; soyle?: string; hal?: string };
+type Karar = { tur: "yok" } | SozKarari;
 
 interface KartIzi {
   gosterildi: number;
@@ -195,13 +197,23 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     return k?.state.status === "pending" ? k : null;
   };
 
+  /** Ajana durumu söylenecek kart: açık olan, yoksa son açılan */
+  const sonKart = (): string | undefined => acik ?? [...izler.keys()].at(-1);
+  const sonHal = (): string => {
+    const id = sonKart();
+    const k = id ? o.kumanda(id) : null;
+    return k ? `${id}|${k.state.status}|${k.ikinci}` : "";
+  };
+
   const kartYaniti = (state: OpCardState, soyle?: string): Yanit => {
     const k = o.kumanda(state.card.id);
     const ikinci = state.status === "pending" && k?.ikinci === true;
+    // Kart yeni hâliyle daha çizilmediyse geri alınabilirlik sunucunun yanıtından
+    const geriAlinir = k?.state.status === state.status ? k.canUndo : state.status === "done" && state.card.undoable && !!state.undoUntil;
     const diger = [...izler.keys()].some((id) => id !== state.card.id && halOf(id)?.status === "pending");
     return {
       durum: ikinci ? "ikinci_onay_bekliyor" : DURUM_ADI[state.status],
-      soyle: soyle ?? kartSozu(state, { dil: o.dil, ikinci, geriAlinir: k?.canUndo ?? false }) + (diger && state.status !== "pending" ? m.digerKart : ""),
+      soyle: soyle ?? kartSozu(state, { dil: o.dil, ikinci, geriAlinir }) + (diger && state.status !== "pending" ? m.digerKart : ""),
     };
   };
   const subeYaniti = (): Yanit => ({ durum: "sube", soyle: m.subeDegisti(o.subeAdi()) });
@@ -217,7 +229,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     }
   }
 
-  async function onayIsle(soz: Soz, anlam: OnaySozu): Promise<Karar> {
+  async function onayIsle(soz: Soz, anlam: OnaySozu): Promise<SozKarari> {
     const k = acikKumanda();
     const id = acik;
     if (anlam === "geriAl") {
@@ -272,7 +284,7 @@ export function isOturumu(o: IsOrtami): IsOturumu {
     if (kapali) return { tur: "yok" };
     const soz = defter.soz(no)!;
     const anlam = onaySozu(soz.metin);
-    return anlam ? onayIsle(soz, anlam) : { tur: "soz", islendi: false };
+    return anlam ? { ...(await onayIsle(soz, anlam)), hal: sonHal() } : { tur: "soz", islendi: false };
   }
 
   /** Sözün kararı bir kez verilir; dökümü gelmediği için düşen karar, döküm gelince yeniden */
@@ -394,9 +406,9 @@ export function isOturumu(o: IsOrtami): IsOturumu {
 
   /** Son kartın durumu; `k`: son sözün kararı */
   function durumYaniti(k: Karar): Yanit {
-    const id = acik ?? [...izler.keys()].at(-1);
+    const id = sonKart();
     const state = id ? halOf(id) : null;
-    const soyle = k.tur === "soz" ? k.soyle : undefined;
+    const soyle = k.tur === "soz" && k.hal === sonHal() ? k.soyle : undefined;
     if (!state) return { durum: "kart_yok", soyle: soyle ?? m.kartYok };
     if (soyle) return kartYaniti(state, soyle);
     if (state.status === "pending" && !(k.tur === "soz" && k.islendi)) return kartYaniti(state, k.tur === "yok" ? m.duyamadim : m.bekliyor);
