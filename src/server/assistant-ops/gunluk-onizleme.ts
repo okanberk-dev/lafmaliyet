@@ -155,7 +155,7 @@ function yanitIsi(type: ChecklistItemType, input: OpInput<"kontrol_maddesi_yanit
   }
   if (!input.durum) throw new ToolInputError(`${ad} için durum (tamam ya da sorun) gerekli. Kullanıcı söylemediyse sor, varsayma.`);
   if (input.durum === "sorun" && !text) throw new KartReddi(yanit.sorunNotu(ad));
-  if (input.durum === "tamam" && text) throw new ToolInputError(`Tamam yanıtında not tutulmaz: aciklama verme; sorun varsa durum sorun olur.`);
+  if (input.durum === "tamam" && text) throw new KartReddi(yanit.tamamNotu(ad));
   return { op: input.durum === "tamam" ? "ok" : "issue", value: null, text };
 }
 

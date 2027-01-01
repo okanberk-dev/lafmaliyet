@@ -11,8 +11,9 @@ import { baslatSecenekleri, type OturumYaniti } from "../src/lib/asistan-ses/ist
 import { PANEL_ASISTANI_ARACI, yoneticisizAraclar } from "../src/lib/asistan-ses/op-araclari";
 import { soyleMetin } from "../src/lib/asistan-ses/soyle-metin";
 import type { Question } from "../src/lib/assistant/question";
-import { sahteSes } from "./helpers/sahte-ses";
+import { sahteSes, sesKarti } from "./helpers/sahte-ses";
 
+const m = soyleMetin("tr");
 const kod = (f: string) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 const soru = (field: string, ...secenekler: string[]): Question => ({ field, text: "Hangisi?", options: secenekler.map((x) => ({ label: x, value: x })) });
 const TUTAR = /\d[.,]\d{2}\b|₺|\d{4,}/;
@@ -90,6 +91,73 @@ describe("seçenek düğmesi", () => {
     await s.ilerlet(2_000);
     assert.equal(s.istekler.at(-1)!.secim, undefined);
   });
+
+  test("gün sorusu konusu gizli işte de gizli değildir: yalnız gün yazar, ajan onu görüp doğru günü gönderir; tutarlıysa gizlidir", async () => {
+    const gun = soru("gun", "Bugün Çarşamba (6 Ocak 2027)", "Gelecek hafta Çarşamba (13 Ocak 2027)");
+    const { s, giden } = await dokun("faturasiz_alim_vadesi", { tedarikci: "Süt", vade: "2027-01-06" }, gun, gun.options[1].value);
+    assert.deepEqual([...new Set(giden)], [gun.options[1].value]);
+    assert.equal(s.istekler.at(-1)!.secim, undefined);
+    const tutarli = soru("gun", "13 Ocak · 480,00 ₺", "6 Ocak");
+    assert.deepEqual([...new Set((await dokun("faturasiz_alim_vadesi", {}, tutarli, "6 Ocak")).giden)], [m.ekrandanSectim]);
+  });
+
+  test("açık seçenekten önce seçilen gizli seçenek yitmez", async () => {
+    const s = sahteSes();
+    s.yanitla(() => ({ tur: "soru", soru: soru("tedarikci", "Süt A.Ş.", "Sütçü Ali") }));
+    await s.soyle("sütün vadesi çarşamba olsun");
+    s.arac("faturasiz_alim_vadesi", { tedarikci: "Süt" });
+    await s.ilerlet(2_000);
+    s.yanitla(() => ({ tur: "soru", soru: soru("gun", "Bugün", "Gelecek hafta") }));
+    s.o.sec(s.sorular.at(-1)!, "Süt A.Ş.");
+    s.arac("faturasiz_alim_vadesi", { tedarikci: "Süt" });
+    await s.ilerlet(2_000);
+    s.o.sec(s.sorular.at(-1)!, "Gelecek hafta");
+    s.arac("faturasiz_alim_vadesi", { tedarikci: "Süt", vade: "2027-01-13" });
+    await s.ilerlet(2_000);
+    assert.deepEqual(s.istekler.at(-1)!.secim, { tedarikci: "Süt A.Ş." });
+  });
+
+  for (const dil of ["tr", "en"] as const)
+    test(`seçenekli sorudan sonra kayıt bulunamazsa seçenekler yeniden ekrana gelir ve söz oraya yollar (${dil})`, async () => {
+      const m = soyleMetin(dil);
+      const hangisi = soru("tedarikci", "Akın Gıda", "Akın Süt");
+      const s = sahteSes({ dil });
+      const cagir = async (arac = "fatura_odendi", tedarikci = "Akı") => {
+        const d = s.arac(arac, { tedarikci, durum: "odendi" });
+        await s.ilerlet(2_000);
+        return [d.yanit?.durum, d.yanit?.soyle];
+      };
+      const bulunamadi = () => s.yanitla(() => ({ tur: "eksik", alanlar: ["tedarikci"], soyle: m.kayitYok }));
+      const sorulsun = () => s.yanitla(() => ({ tur: "soru", soru: hangisi }));
+      // Soru yokken kişiye söyletilir
+      bulunamadi();
+      s.o.yaz("akının faturası ödendi");
+      assert.equal((await cagir())[1], m.kayitYok);
+      sorulsun();
+      s.o.yaz("akının faturası ödendi");
+      await cagir("fatura_odendi", "Akın");
+      // Ajan aynı sözde ikinci kez denedi: soru zaten ekranda
+      bulunamadi();
+      assert.deepEqual(await cagir("fatura_odendi", "Akı Gıda"), ["soru", m.secenektenSec]);
+      assert.equal(s.sorular.length, 1);
+      // Araya giren söz sorunun düğmelerini kapatır (sesli-asistan.tsx › sonSoru): soru yeniden gelir, seçilen karta yazılır
+      s.o.yaz("akının");
+      assert.deepEqual(await cagir(), ["soru", m.secenektenSec]);
+      assert.equal(s.sorular.length, 2);
+      s.o.sec(s.sorular[1], "Akın Gıda");
+      s.yanitla(() => ({ tur: "kart", kart: sesKarti("fatura_odendi", { sinif: "ikiKez" }) }));
+      await cagir();
+      assert.deepEqual(s.istekler.at(-1)?.secim, { tedarikci: "Akın Gıda" });
+      // Başka işte ya da sorudan sonra başka söz geçtiyse seçenekler o işin değildir
+      sorulsun();
+      s.o.yaz("akının faturası ödendi");
+      await cagir("fatura_odendi", "Akın");
+      bulunamadi();
+      s.o.yaz("akının alımını ertele");
+      assert.equal((await cagir("faturasiz_alim_ertele"))[1], m.kayitYok);
+      s.o.yaz("kahvecininki ödendi");
+      assert.equal((await cagir("fatura_odendi", "Kahveci"))[1], m.kayitYok);
+    });
 
   test("eski ya da başka görüşmeden kalan soru: metni yine gizli, seçim eklenmez", () => {
     const s = sahteSes();

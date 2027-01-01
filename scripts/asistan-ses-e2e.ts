@@ -285,7 +285,8 @@ globalThis.fetch = async (g, o) => {
       denetle(e.durum === "onay_bekliyor" && /Çay al/.test(e.soyle) && (await sayi("hatirlatici")) === 0, `araya giren sözden sonraki evet yazmaz, soru yinelenir: ${e.durum} · ${e.soyle}`);
 
       await liste("(l.scrollTop = 40)");
-      await uyu(300);
+      // Yinelenen sorunun da okuma payı var: hemen basılan düğmedeki "evet" sayılmaz
+      await uyu(1_000);
       const once = await liste("l.scrollTop");
       const [o] = await s.$$('button[aria-keyshortcuts="Space Enter"]');
       const kutu = (await o.boundingBox())!;

@@ -12,7 +12,8 @@ export type OnaySozu = "evet" | "kesin" | "hayir" | "geriAl";
 const SOZLER: Readonly<Record<OnaySozu, readonly string[]>> = {
   evet: [
     "evet", "evet yap", "evet yaz", "evet lutfen", "evet onayla", "evet onayliyorum", "onayla", "onayliyorum", "yap", "yapabilirsin",
-    "yes", "yes please", "yes do it", "yes go ahead", "yes approve", "yes i approve", "approve", "i approve", "go ahead", "do it",
+    "olur", "evet ekle", "evet ac", "evet isaretle", "evet kaydet",
+    "yes", "yes please", "yes do it", "yes go ahead", "yes add it", "yes set it", "yes approve", "yes i approve", "approve", "i approve", "go ahead", "do it",
   ],
   kesin: [
     "kesin", "kesin yap", "evet kesin", "evet kesin yap", "kesinlikle", "evet kesinlikle", "eminim", "evet eminim",

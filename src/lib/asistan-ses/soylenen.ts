@@ -34,6 +34,8 @@ const KONUSU_GIZLI: ReadonlySet<string> = new Set<OpName>([
   "nakit_tahmin_kalemi",
 ]);
 const ODEME: ReadonlySet<string> = new Set<OpName>(["fatura_odendi", "tedarikci_odemesi_ekle", "faturasiz_alim_odendi", "hatirlatici_odendi"]);
+/** Ödeme mi yazıyor; faturada yalnız ödemesi istendiyse ("istendi") hayır */
+const odemeYazar = ({ tool, soz }: Pick<OpCard, "tool" | "soz">): boolean => ODEME.has(tool) && soz?.tur !== "istendi";
 
 /** İki kez sorulup SON onayı da sesle verilebilen işler: miktar ya da durum yazar, tutar yazmaz. Burada olmayanın son onayı ekrandan */
 const SESLE_KESIN: ReadonlySet<string> = new Set<OpName>(["mal_girisi_ekle", "sayim_miktari", "urun_kapali_tut", "karaoke_uzat"]);
@@ -44,7 +46,8 @@ const FIYAT_YAZAN: ReadonlySet<string> = new Set<OpName>(["urun_ac", "hammadde_a
 export const konusuGizli = (tool: string): boolean => !isOpName(tool) || KONUSU_GIZLI.has(tool) || OP_META[tool].moneyPersonal === true;
 
 // dil-sabit: söz ve ad tanıma
-const PARA_SOZU = /₺|\$|€|£|\b\d[\d.,]*\s*(?:tl|lira|kuruş|kes|try|usd|eur|gbp|şilin|shillings?)\b/i;
+const PARA_SOZU =
+  /₺|\$|€|£|(?<![\p{L}\d])\d[\d.,]*\s*(?:tl|kes|try|usd|eur|gbp|(?:l[iıİ]ra|kuruş|ş[iİ]l[iİ]n|euro|avro|dolar|m[iİ]lyon|m[iİ]lyar)\p{L}*|b[iİ]n(?:[ei]|[dt]en|[dt]e|l[iİ]k)?|shillings?|dollars?|thousand|million)(?!\p{L})|(?<!\p{L})(?:tl|kes|try|usd|eur|gbp)\s*\d/iu;
 /** Kuruşlu ya da binlik ayraçlı sayı */
 const TUTAR_BICIMI = /\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{2}(?!\d)/;
 /** Ayraçsız büyük sayı ("45000"); yıl ve "KS-2027001" gibi numara değil */
@@ -128,6 +131,9 @@ export function bekliyorSozu(card: OpCard, { dil, ikinci, yazili }: Omit<Soyleme
   return (ikinci ? m.bekliyorKesin : m.bekliyorEkran)(is);
 }
 
+/** Onay ya da geri alma sunucuda reddedildi, kart eski hâlinde: yapılmadığı ve nedenin ekranda olduğu */
+export const reddedildiSozu = (card: OpCard, is: "onay" | "geri", dil: Dil): string => soyleMetin(dil)[is === "geri" ? "geriAlinamadi" : "olmadi"](isSozu(card, dil));
+
 /** Kartın o anki durumunun cümlesi: bekliyorsa soru, bittiyse sonuç. Her zaman kartın DURUMUNDAN; ajanın söylediğinden değil */
 export function kartSozu({ card, status, verify }: Pick<OpCardState, "card" | "status" | "verify">, { dil, ikinci, geriAlinir, yazili }: SoylemeBaglami): string {
   const m = soyleMetin(dil);
@@ -138,7 +144,7 @@ export function kartSozu({ card, status, verify }: Pick<OpCardState, "card" | "s
       if (ikinci) return (sesleKesinlesir(card) ? k.kesin : m.kesinEkran)(is);
       // Bir kez sorulan işte bu soru son onaydır: tutar yazıyorsa ekrandan
       if (!ikiKezMi(card) && !sesleKesinlesir(card)) return m.soruEkran(is);
-      return ODEME.has(card.tool) ? m.soruOdeme(soylenir(card.branch)) : m.soru(is);
+      return odemeYazar(card) ? m.soruOdeme(soylenir(card.branch)) : m.soru(is);
     case "done":
       if (verify === "mismatch" || verify === "unread") return m.yapildi(is) + m.dogrulanamadi;
       return m.yapildi(is) + (geriAlinir && sesleGeriAlinir(card) ? k.geriAlSozu : "");
@@ -169,8 +175,11 @@ export function soruSozu(q: Pick<Question, "text" | "options">, tool: string, di
   return m.secenekler(soru, adlar.join(", "));
 }
 
-/** Sorunun düğmesindeki metin ajana gitmez mi: konusu sese kapalı iş ya da tutarlı bir seçenek */
-export const secenekGizli = (q: Pick<Question, "options">, tool: string): boolean => konusuGizli(tool) || q.options.some((o) => tutarli(o.label) || tutarli(o.value));
+/** Seçenekleri yalnız gün olan soru: girdide karşılığı olmadığı için (`vade`, `ilkTarih`) ajan seçileni görüp kendi yazar */
+const GUN_SORUSU = "gun";
+
+/** Sorunun düğmesindeki metin ajana gitmez mi: tutarlı bir seçenek, ya da konusu sese kapalı işin gün olmayan sorusu */
+export const secenekGizli = (q: Pick<Question, "field" | "options">, tool: string): boolean => (q.field !== GUN_SORUSU && konusuGizli(tool)) || q.options.some((o) => tutarli(o.label) || tutarli(o.value));
 
 /** Kartın açılmama nedeni: sunucunun metni tutarsız, kısa ve konusu sese açık işinse; değilse sabit cümle */
 export function retSozu(metin: string, tool: string, dil: Dil): string {

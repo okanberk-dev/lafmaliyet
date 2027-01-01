@@ -63,6 +63,13 @@ describe("onay sözü: yalnız tam eşleşen söz", () => {
     ["evet, yap", "evet"],
     ["Evet… evet", "evet"],
     ["Onaylıyorum", "evet"],
+    ["Olur.", "evet"],
+    ["Evet, ekle", "evet"],
+    ["evet aç", "evet"],
+    ["EVET İŞARETLE", "evet"],
+    ["evet kaydet", "evet"],
+    ["Yes, add it.", "evet"],
+    ["yes set it", "evet"],
     ["Yes, please.", "evet"],
     ["KESİN YAP", "kesin"],
     ["Evet, kesin", "kesin"],
@@ -74,7 +81,7 @@ describe("onay sözü: yalnız tam eşleşen söz", () => {
     ["Undo that.", "geriAl"],
   ];
   for (const [soz, karar] of tutar) test(`"${soz}" → ${karar}`, () => assert.equal(onaySozu(soz), karar));
-  for (const soz of ["evet ama dört yüz olsun", "evet mi", "evet değil", "latte bitti", "", "tamam", "ok", "evet hayır", "geri al sonra latteyi kapat", "onaylandı", "yapıldı", "evet latte", "yes but make it four hundred"])
+  for (const soz of ["evet ama dört yüz olsun", "evet mi", "evet değil", "latte bitti", "", "tamam", "ok", "evet hayır", "geri al sonra latteyi kapat", "onaylandı", "yapıldı", "evet latte", "olur mu", "olur mu?", "olur ama yarın", "tamam olur", "evet tamam", "ekle", "aç", "kaydet", "add it", "evet ekle bir de süt", "yes but make it four hundred"])
     test(`"${soz}" onay değil`, () => assert.equal(onaySozu(soz), null));
 });
 
@@ -296,7 +303,8 @@ describe("seste söylenen cümle", () => {
 
   test("tutar tanıma", () => {
     for (const x of ["4.500 ₺", "₺120", "150 lira", "12.500,50", "1,250.00", "2500 KES", "450 TL", "85,50"]) assert.ok(tutarli(x), x);
-    for (const x of ["Latte", "Latte 300 ml", "V60", "2 litre süt", "1 Ocak"]) assert.ok(!tutarli(x), x);
+    for (const x of ["Usta avansı 480 liralık", "480 liraya", "480 LİRA", "50 kuruş", "50 kuruş kaldı", "50 KURUŞ", "480 euro", "480 dolar", "480 dolarlık", "480 dollars", "Usta avansı 50 bin", "50 bine", "50 BİN", "1,2 milyon", "2 million", "KES 480", "TRY 480", "TL 480", "480 TL'ye", "480 şilinlik"]) assert.ok(tutarli(x), x);
+    for (const x of ["Latte", "Latte 300 ml", "V60", "2 litre süt", "1 Ocak", "3 bina", "Kesme şeker 2", "5 kesme", "Trypan 3", "2 kurulum"]) assert.ok(!tutarli(x), x);
   });
 
   test("seçenekli soru: tutarlı seçenek okunmaz, ekrana yollar", () => {

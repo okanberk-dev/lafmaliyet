@@ -129,7 +129,7 @@ indirimli indirimsiz indirin indirip indirme indirmek indirmesi ine inen inene i
 inizi inizle inmeyen inse internete internetine internetini internetinizi internetteki iptal iptalde iptali
 iptalin iptaline iptaller iptalleri iptallerin ipucu ipucuna iscilik ise isim iskonto istasyon istasyonlar iste
 istedi istediniz istek istekle istekler istekleri isteklerini isteklerinin isteklerinizin istekleriyle istekte
-istekten istemedi istemediniz istemeyi istemez istemezseniz istemine istendi istendikten istenen istenir
+istekten isteme istemedi istemediniz istemeyi istemez istemezseniz istemine istendi istendikten istenen istenir
 istenirse istenmeyen istenmez istenmiyor istensin ister isterse istersen isterseniz isteyen isteyenin
 isteyenler isteyin istiyor istiyorum ithalat itibaren itmedi iyi iyle iz izi izin izinli izlemek izlenen
 izlenir izlenmeyen izlenmeyenler izlenmiyor izler izleyen izliyordu izni izniniz izniyle kaba kabini kablolu
