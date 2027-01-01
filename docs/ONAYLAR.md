@@ -135,7 +135,7 @@ sabah e-postası ve Son kararlar bunu yazar.
   reçete değişikliği · 1 geç zayi / ikram · en eskisi 2 gündür"; karaoke sayacı silme isteği zayinin ardından
   ([BUGUN.md](BUGUN.md)).
 - **Sabah e-postası:** "Onay bekleyenler" kutusu: "2 istek onay bekliyor", en eskisinin beklediği ve istek başına
-  başlık ile isteyenin adı; karar verilene kadar her sabah.
+  başlık ile isteyenin adı; karar verilene kadar her sabah, günde bir kez.
 - **Telefon bildirimi, yöneticiye ve müdüre yeni istek (push; Dalga 2, 25 Kasım 2026; müdür 27 Aralık 2026):** sahibin isteği "Onay istekleri
   yöneticinin telefonuna bildirim olarak gitsin". Personel yeni bir istek açınca bildirimi açık her yönetici cihazına
   ve isteğe karar verebilen müdürün cihazına kısa bildirim gider:

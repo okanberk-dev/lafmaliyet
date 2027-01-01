@@ -542,7 +542,7 @@ describe("Silinenler: veritabanında", { skip: !SERVER_URL && "SUBE_SILINENLER_T
       const cikanZil = await co.cashOutBellRow(now);
       const zayiZil = await wr.pendingWasteSummary();
       const tur = Object.fromEntries((await br.pendingByKindInScope(db, ALL_BRANCHES, now)).map((x) => [x.kind, x.count]));
-      const ozet = JSON.stringify(await dg.loadApprovalsDigest(now));
+      const ozet = JSON.stringify(await dg.loadApprovalsDigest(now.toISOString().slice(0, 10), now));
       // Kasa zilinin satırları (düzeltme, silme, geç rapor) ve Zayi ve ikram kuyruğunun kartları
       const kasaZil = await cr.pendingCashBellRows();
       const zayiKartlar = await wr.loadWasteRequestQueue(async (b) => createModel(await dataset.loadDataset({ scope: b })), now);

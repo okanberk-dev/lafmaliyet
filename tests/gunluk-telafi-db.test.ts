@@ -13,7 +13,7 @@ import { createRequire } from "node:module";
 import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -370,6 +370,27 @@ describe("Sabah işinin telafisi", { skip: !SERVER_URL && "TELAFI_TEST_DATABASE_
     assert.equal((await calistir()).status, "sent");
     assert.equal(metinler.length, 2);
     assert.equal((await calistir()).status, "skipped");
+  });
+
+  test("onay bekleyen istek: sabah işi aynı gün yeniden çalışınca e-posta ikinci kez gitmez; karar verilmediyse ertesi sabah yeniden söylenir", async () => {
+    const calistir = await sabah();
+    const [istek] = await db
+      .insert(s.staffRequests)
+      .values({ kind: "zayi-gec", subject: "zayi-yeni:deneme", title: "Latte ×2", payload: {}, requestedByName: "Ayşe" })
+      .returning({ id: s.staffRequests.id });
+    try {
+      assert.equal((await calistir()).status, "sent");
+      assert.deepEqual([iceren("Kira"), iceren("Latte ×2"), metinler.length], [1, 1, 1]);
+      assert.equal((await calistir()).status, "skipped", "aynı gün bir daha gitmez");
+      await odeme("Elektrik");
+      assert.equal((await calistir()).status, "sent");
+      assert.deepEqual([iceren("Elektrik"), iceren("Latte ×2"), metinler.length], [1, 1, 2], "yeni kalemin e-postası isteği yinelemez");
+      await birGunGecer();
+      assert.equal((await calistir()).status, "sent");
+      assert.deepEqual([iceren("Latte ×2"), metinler.length], [2, 3], "karar verilene kadar her sabah");
+    } finally {
+      await db.delete(s.staffRequests).where(eq(s.staffRequests.id, istek.id));
+    }
   });
 
   test("aynısı içerik değişmeden: ikinci çalışma aynı iletiyi aynı anahtarla sorar ve günlüğü tamamlar", async () => {
