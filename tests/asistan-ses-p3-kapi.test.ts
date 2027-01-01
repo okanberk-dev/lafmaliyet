@@ -120,6 +120,7 @@ describe("seçenek düğmesi", () => {
   for (const dil of ["tr", "en"] as const)
     test(`seçenekli sorudan sonra kayıt bulunamazsa seçenekler yeniden ekrana gelir ve söz oraya yollar (${dil})`, async () => {
       const m = soyleMetin(dil);
+      const odendi = dil === "en" ? "akın's invoice has been paid" : "akının faturası ödendi";
       const hangisi = soru("tedarikci", "Akın Gıda", "Akın Süt");
       const s = sahteSes({ dil });
       const cagir = async (arac = "fatura_odendi", tedarikci = "Akı") => {
@@ -131,10 +132,10 @@ describe("seçenek düğmesi", () => {
       const sorulsun = () => s.yanitla(() => ({ tur: "soru", soru: hangisi }));
       // Soru yokken kişiye söyletilir
       bulunamadi();
-      s.o.yaz("akının faturası ödendi");
+      s.o.yaz(odendi);
       assert.equal((await cagir())[1], m.kayitYok);
       sorulsun();
-      s.o.yaz("akının faturası ödendi");
+      s.o.yaz(odendi);
       await cagir("fatura_odendi", "Akın");
       // Ajan aynı sözde ikinci kez denedi: soru zaten ekranda
       bulunamadi();
@@ -150,7 +151,7 @@ describe("seçenek düğmesi", () => {
       assert.deepEqual(s.istekler.at(-1)?.secim, { tedarikci: "Akın Gıda" });
       // Başka işte ya da sorudan sonra başka söz geçtiyse seçenekler o işin değildir
       sorulsun();
-      s.o.yaz("akının faturası ödendi");
+      s.o.yaz(odendi);
       await cagir("fatura_odendi", "Akın");
       bulunamadi();
       s.o.yaz("akının alımını ertele");
@@ -182,7 +183,7 @@ describe("kapı", () => {
   test("bağlam: belgenin özeti ve yanıt dili sabit kalıptır; kişinin yazdığı aynen gider", () => {
     const { g, giden } = dinleyen();
     ajanaGonder(g, { tur: "belge", olay: { tur: "okundu", kalem: 3 } }, "tr");
-    ajanaGonder(g, { tur: "yanitDili" }, "en");
+    ajanaGonder(g, { tur: "yanitDili", dil: "en" }, "en");
     assert.equal(ajanaGonder(g, { tur: "yazilan", metin: "iki bin lira yaz" }, "tr"), "iki bin lira yaz");
     assert.equal(giden.length, 3);
     for (const x of giden.slice(0, 2)) assert.doesNotMatch(x, TUTAR);
@@ -238,13 +239,13 @@ describe("müdürün görüşmesi", () => {
   test("ajanın bütün iş araçlarının karşılığı var; hiçbiri istek göndermez, hepsi yazılı asistana yollar", async () => {
     const yonetici = Object.keys(sahteSes().o.araclar).sort();
     for (const dil of ["tr", "en"] as const) {
-      const araclar = kapidanGecir(yoneticisizAraclar(dil), dil);
+      const araclar = kapidanGecir(yoneticisizAraclar(() => dil), dil);
       assert.deepEqual(Object.keys(araclar).sort(), yonetici);
       for (const calis of Object.values(araclar)) assert.deepEqual(JSON.parse(await calis({ urun: "Latte" })), { durum: "yetki_yok", soyle: soyleMetin(dil).yalnizYonetici });
     }
     assert.match(soyleMetin("tr").yalnizYonetici, /yalnız yönetici yapabilir; yazılı asistandan deneyin/);
     const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");
-    assert.match(sekme, /sesli\.rol !== "admin" \? yoneticisizAraclar\(dil\) :/);
+    assert.match(sekme, /sesli\.rol !== "admin" \? yoneticisizAraclar\(isler\.dil\) :/);
     // Yazılı asistan müdüre açık: cümle boş yere yollamaz
     assert.match(kod("src/components/panel/assistant/assistant-gate.tsx"), /rol="manager"|rol=\{[^}]*\}/);
   });
