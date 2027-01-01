@@ -19,6 +19,7 @@ import { KAPSAM_METINLERI, kapsamliHesapMi, kapsamliYoneticiSubesiz, oturumKapsa
 import { getDb, schema as s } from "@/server/db";
 import { oturumDiliniSil, oturumDiliniYaz } from "@/server/dil-cerez";
 import { istekAni } from "@/server/istek-ani";
+import { kaliciIzinBaglami, type StandingActor } from "@/server/kalici-izin-baglami";
 import { UserError } from "@/server/user-error";
 
 import { istekTutucusu, KapsamTutucusuYok } from "./istek-tutucusu";
@@ -154,6 +155,31 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
 });
 
 /**
+ * Kalıcı iznin sahibi (src/server/kalici-izin-baglami.ts): sabah işinin isteğinde çerez yoktur, iş izni verenin adına çalışır.
+ * Çerezin yerini iznin kimliği tutar; hesap bugünkü satırdan okunur ve yalnız etkin ASIL yöneticiyse geçer (kapsamlı yönetici,
+ * müdür, rolü ya da adresi değişen hesap hiç) ve oturum sürümü izin verilirkenki gibiyse: parola değişince ya da oturumlar
+ * kapatılınca çerez gibi izin de geçmez. Bellek yok: her çağrı yeniden okur
+ */
+async function standingUser({ userId, sessionVersion }: Pick<StandingActor, "userId" | "sessionVersion">): Promise<SessionUser | null> {
+  const [u] = await getDb()
+    .select({ id: s.users.id, name: s.users.name, email: s.users.email, role: s.users.role, active: s.users.active, sessionVersion: s.users.sessionVersion, totpEnabled: s.users.totpEnabled, locale: s.users.locale })
+    .from(s.users)
+    .where(eq(s.users.id, userId))
+    .limit(1);
+  // yönetici-kapsamı: muaf izni yalnız asıl yönetici verir ve onun adına çalışır
+  if (!u?.active || u.role !== "admin" || !isAnaAdmin(u) || u.sessionVersion !== sessionVersion) return null;
+  const tutucu = istekTutucusu();
+  if (tutucu && !tutucu.kisi) tutucu.okundu = true;
+  return { id: u.id, name: u.name, email: u.email, role: u.role, branchId: null, needsTwoFactor: needsTwoFactorSetup(u), totpEnabled: u.totpEnabled, subeKapsami: null, anaIsletme: false, ...(u.locale ? { locale: u.locale } : {}) };
+}
+
+/** Oturumun kullanıcısı: kalıcı iznin bağlamında iznin sahibi, değilse çerezin oturumu */
+async function sessionUser(): Promise<SessionUser | null> {
+  const izin = kaliciIzinBaglami();
+  return izin ? standingUser(izin) : readSessionUser();
+}
+
+/**
  * Kapsamlı yöneticinin oturum ve giriş sorgusu: kütüğün her şubesi ve bu hesabın kapsamında mı (src/lib/yonetici-kapsami.ts ›
  * oturumKapsami, kapsamliYoneticiSubesiz)
  */
@@ -194,7 +220,7 @@ const toCurrent = ({ id, name, email, role, branchId, subeKapsami, anaIsletme, l
  * ile kurulum ekranına gönderir.
  */
 export async function getCurrentUser(): Promise<CurrentUser | null> {
-  const u = await readSessionUser();
+  const u = await sessionUser();
   return u && !u.needsTwoFactor ? toCurrent(u) : null;
 }
 
@@ -204,12 +230,12 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
  * (proxy geçerli oturumunu silerdi), kurulum ekranına gider.
  */
 export async function awaitingTwoFactorSetup(): Promise<boolean> {
-  return (await readSessionUser())?.needsTwoFactor === true;
+  return (await sessionUser())?.needsTwoFactor === true;
 }
 
 /** Oturumdaki kişinin dili için gerekenler (src/server/dil.ts); iki adımlıyı kurmamış kişi de. Oturum yoksa null */
 export async function oturumDilKisisi(): Promise<KisiDiliGirdisi | null> {
-  const u = await readSessionUser();
+  const u = await sessionUser();
   return u && { locale: u.locale, evDili: u.evDili, evKaynagi: u.evKaynagi };
 }
 
@@ -237,6 +263,8 @@ export async function girisDilKisisi(
 
 /** Oturum yoksa ya da geçersizse giriş sayfası (requireUser ve requireSignedIn ortak) */
 async function toLogin(): Promise<never> {
+  // Kalıcı izin: çerez yok; iznin sahibi artık geçmiyor. Eylemin kapısı yazmadan durur
+  if (kaliciIzinBaglami()) redirect("/giris");
   const token = readCookie(await cookies(), SESSION_COOKIE, LEGACY_COOKIES.session.name);
   redirect(token ? `/giris?${await expiredLoginQuery(token)}` : "/giris");
 }
@@ -248,7 +276,7 @@ async function toLogin(): Promise<never> {
  * yönetici ya da müdür (zorunluluk açıkken) panel yerine kurulum ekranına gider: kurmadan hiçbir ekranı ve eylemi kullanamaz.
  */
 export async function requireUser(sinif?: YuzeySinifi): Promise<CurrentUser> {
-  const user = await readSessionUser();
+  const user = await sessionUser();
   if (!user) return toLogin();
   if (user.needsTwoFactor) redirect(TWO_FACTOR_SETUP_PATH);
   return kapsamaUy(toCurrent(user), sinif);
@@ -286,7 +314,7 @@ export function kapsamKapisi(me: CurrentUser | null, sinif?: YuzeySinifi): Respo
  * adımlıyı henüz kurmamış yönetici ya da müdür de. Başka hiçbir yerde kullanılmaz (tests/yonetici-guvenlik.test.ts tutar).
  */
 export async function requireSignedIn(): Promise<SessionUser> {
-  const user = await readSessionUser();
+  const user = await sessionUser();
   if (!user) return toLogin();
   return user;
 }

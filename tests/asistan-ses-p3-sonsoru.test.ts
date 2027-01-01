@@ -641,3 +641,27 @@ test("yeniden bağlanınca geri al: önceki işin kartına yollar", () => {
   assert.equal(m.geriYok, "Bu görüşmede geri alınacak iş yok. Önceki işi ekrandaki kartından geri alabilirsiniz.");
   assert.equal(soyleMetin("en").geriYok, "There’s nothing to undo in this conversation. You can undo an earlier job from its card on screen.");
 });
+
+test("reddedilen işin 'yapılamadı'sı yeni kartın sorusundan sonra duyulduysa sonraki evet yeni kartı onaylamaz, sorusu adıyla yinelenir", async () => {
+  const s = sahteSes();
+  s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "birKez", subject: (g.girdi as { urun: string }).urun }) }));
+  await iste(s, "iki latte zayi", "zayi_ikram_ekle", { urun: "Latte" });
+  // Sunucu onayı geç reddeder; kişi beklemeden başka iş ister, onun kartı önce açılır
+  s.reddet.add("onay");
+  s.yavasla(6_000);
+  await s.soyle("evet");
+  const gec = s.arac("kartDurumu");
+  await s.ilerlet(1_000);
+  await s.soyle("iki de mocha zayi");
+  const yeni = s.arac("zayi_ikram_ekle", { urun: "Mocha" });
+  await s.ilerlet(9_000);
+  s.reddet.clear();
+  s.yavasla(AG_MS);
+  assert.match(yeni.yanit!.soyle, /Mocha, Marina\. Ekranda hazır, yapayım mı\?$/);
+  assert.equal(gec.yanit!.soyle, "Yapılamadı. Zayi ya da ikram: Latte, Marina. Nedeni ekranda.");
+  const d = await de(s, "evet");
+  assert.match(d.soyle, /Mocha, Marina\. (Ekranda hazır, yapayım mı\?|Henüz yapılmadı)/);
+  assert.deepEqual(s.yazilan, []);
+  assert.equal((await de(s, "evet")).durum, "yapildi");
+  assert.equal(s.kart(1)?.status, "done");
+});

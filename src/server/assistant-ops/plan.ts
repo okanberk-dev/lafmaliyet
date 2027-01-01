@@ -3,6 +3,8 @@ import "server-only";
 // yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
 
 import { KartReddi, QuestionError } from "@/lib/assistant/ask";
+import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
+import { izinMetin } from "@/lib/assistant/kalici-izin-metin";
 import { onizlemeMetin } from "@/lib/assistant/onizleme-metin";
 import { confirmAmountsOf, OP_TTL_MS, type OpCard, type OpPlanStepCard } from "@/lib/assistant/ops";
 import { OP_META, opAllowed, type OpRole } from "@/lib/assistant/op-contract";
@@ -18,6 +20,7 @@ import { cleanName, ToolInputError } from "@/lib/mcp/answers/common";
 import { todayTR } from "@/lib/reminders";
 import { listBranches } from "@/server/branches";
 
+import { izinKartiAcilir } from "./izin-kapisi";
 import { PREVIEWS } from "./preview";
 import { denemeNedeni, sesIsDenetimi, sesKartDenetimi, type SesKanali } from "./ses-kanali";
 import { createPlan, createStepPlan } from "./store";
@@ -105,12 +108,15 @@ function cevir(arac: OpAracAdi, raw: unknown): { name: OpName; input: unknown } 
  * `temiz`: bu yanıtta ve geçmişinde dış metin okunmadı (dis-metin.ts); verilmezse okunmuş sayılır, kart kendiliğinden uygulanmaz.
  * `takip`: son ileti asistanın önerdiği cümleydi (takip önerisi düğmesi): kişinin sözü sayılmaz. `kanal`, `yalnizSube`: istek
  * sesli asistandan (ses-kanali.ts: ücret işi yok, deneme şubesi dışı yok)
+ * `standing`: kartı kalıcı izin açıyor (§ 1.24; src/server/kalici-izin.ts): kart aynı yoldan, üstünde iznin kimliği; süresi 24
+ * saat (sabah açılan kart gün içinde görülür), plan satırı izne bağlı (`standing_id`). Yalnız koşucunun bağlamında ve izne açık
+ * üç işte (izin-kapisi.ts); sınıfı en az `birKez` yazılır, beklerse kişiye her zaman sorulur
  */
 export async function planOp(
   me: PlanUser,
   arac: OpAracAdi,
   raw: unknown,
-  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; temiz?: boolean; oneri?: true; takip?: true; dil?: Dil } & SesKanali,
+  ctx: { scope: BranchScope; now?: Date; signal?: AbortSignal; turns?: readonly AssistantTurn[]; temiz?: boolean; oneri?: true; takip?: true; standing?: { id: number }; dil?: Dil } & SesKanali,
 ): Promise<OpCard> {
   const dil = ctx.dil ?? "tr";
   const { red } = onizlemeMetin(dil);
@@ -120,6 +126,7 @@ export async function planOp(
   const { name, input: girdi } = cevir(arac, raw);
   if (!opAllowed(name, me.role)) throw new KartReddi(red.rolBu);
   hicDenetimi(name, dil);
+  if (!izinKartiAcilir(name, ctx.standing)) throw new KartReddi(izinMetin(dil).ret.kapali);
   sesIsDenetimi(name, ctx, dil);
   // dil-sabit: girdinin şeması
   const parsed = OP_INPUTS[name].safeParse(girdi);
@@ -128,7 +135,7 @@ export async function planOp(
   const input = parsed.data;
   const now = ctx.now ?? new Date();
   const rc = await roleContext(me, ctx.scope);
-  const previewed = await previewOf(name).preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil });
+  const previewed = await previewOf(name).preview(input, { userId: me.id, scope: rc.scope, branches: rc.branches, now, turns: ctx.turns, role: rc.role, dil, ...(ctx.standing ? { standing: true as const } : {}) });
   ownBranch(me, previewed.branch);
   sesKartDenetimi(name, previewed, ctx, dil);
   const shown = forRole(rc.role, previewed.card);
@@ -159,13 +166,14 @@ export async function planOp(
   });
   // Ses kanalı sınıfı yalnız yükseltir: deneme modunda bütün işletmeyi etkileyen kayıt sorulmadan yazılmaz
   const neden = karar.sinif === "hemen" ? denemeNedeni(name, previewed, ctx) : null;
-  const sorma = neden ? { sinif: yuksekSinif(karar.sinif, "birKez"), neden } : karar;
-  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...cardDil(dil), ...sorma, ...(ctx.kanal === "ses" && previewed.soz ? { soz: previewed.soz } : {}) } };
+  // Kalıcı iznin kartı onay beklerse kişiye sorulur; nedeni kişinin sözü değil, kartın üstündeki izin satırı söyler
+  const sorma = ctx.standing ? { sinif: yuksekSinif(karar.sinif, "birKez") } : neden ? { sinif: yuksekSinif(karar.sinif, "birKez"), neden } : karar;
+  const plan = { ...previewed, card: { ...shown, ...(ctx.oneri ? { oneri: true as const } : {}), ...(ctx.standing ? { izin: ctx.standing.id } : {}), ...cardDil(dil), ...sorma, ...(ctx.kanal === "ses" && previewed.soz ? { soz: previewed.soz } : {}) } };
   doubleConfirm(name, plan.card, dil);
   // Aracın süresi doldu ya da yanıt durduruldu: plan satırı açılmaz (model başarısız saydı, kart gösterilmeyecek)
   if (ctx.signal?.aborted) throw new KartReddi(red.zaman);
-  const expiresAt = new Date(now.getTime() + OP_TTL_MS);
-  const { id } = await createPlan({ userId: me.id, tool: name, input, preview: { card: plan.card, args: plan.args, before: plan.before }, branch: plan.branch, expiresAt });
+  const expiresAt = new Date(now.getTime() + (ctx.standing ? STANDING_CARD_MS : OP_TTL_MS));
+  const { id } = await createPlan({ userId: me.id, tool: name, input, preview: { card: plan.card, args: plan.args, before: plan.before }, branch: plan.branch, expiresAt, standingId: ctx.standing?.id });
   const note = (input as { not?: string }).not;
   return { ...plan.card, id, tool: name, note: note ? cleanName(note, 200) : null, expiresAt: expiresAt.toISOString() };
 }

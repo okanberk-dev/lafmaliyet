@@ -2,7 +2,9 @@ import "server-only";
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-import { assistantPlanVia, type ActivityVia, type OnayBicimi } from "@/lib/activity-via";
+import { assistantPlanVia, assistantStandingVia, type ActivityVia, type OnayBicimi } from "@/lib/activity-via";
+
+import { kaliciIzinBaglami } from "./kalici-izin-baglami";
 
 /**
  * İşlem geçmişinin "aracı" (docs/ASISTAN-ISLEMLER.md › İşlem geçmişi; görünüşü src/lib/activity-via.ts). Panel
@@ -17,8 +19,13 @@ export type { ActivityVia } from "@/lib/activity-via";
 
 const viaStore = new AsyncLocalStorage<ActivityVia>();
 
-/** `fn` içindeki bütün işlem geçmişi kayıtları "asistan aracılığıyla" yazılır. `onay`: kişiye kaç kez soruldu (Geri al'da yok) */
+/**
+ * `fn` içindeki bütün işlem geçmişi kayıtları "asistan aracılığıyla" yazılır. `onay`: kişiye kaç kez soruldu (Geri al'da yok).
+ * Kalıcı iznin sabah işinde soru yoktur: "· kalıcı izin #…" yazılır
+ */
 export function runViaAssistant<T>(fn: () => Promise<T>, onay?: OnayBicimi): Promise<T> {
+  const izin = kaliciIzinBaglami();
+  if (izin) return viaStore.run(assistantStandingVia(izin.standingId), fn);
   return viaStore.run(onay ? `asistan:${onay}` : "asistan", fn);
 }
 

@@ -447,8 +447,8 @@ test("ElevenLabs: yalnız özet metin; dosya, görsel, tutar, tarih, yer adı ve
 
   // Ajana giden bağlam tek kapıdan: belgenin özeti ve yanıt dili (sabit metin); olaylar yalnız tur ve kalem
   const sekme = kod("src/components/panel/assistant/sesli-asistan.tsx");
-  assert.match(kod("src/lib/asistan-ses/ajan-kapisi.ts"), /const baglam = x\.tur === "belge" \? belgeOzeti\(x\.olay\) : YANIT_DILI_BAGLAMI;/);
-  assert.deepEqual([...sekme.matchAll(/\bajanaGonder\(([^)]*)\)/g)].map((m) => m[1]), ["g, x", 'g, { tur: "yanitDili" }', 'g, { tur: "belge", olay }'], "ajana giden üç yol");
+  assert.match(kod("src/lib/asistan-ses/ajan-kapisi.ts"), /const baglam = x\.tur === "belge" \? belgeOzeti\(x\.olay\) : YANIT_DILI_BAGLAMI\[x\.dil\];/);
+  assert.deepEqual([...sekme.matchAll(/\bajanaGonder\(([^)]*)\)/g)].map((m) => m[1]), ["g, x, simdiki(", 'g, { tur: "yanitDili", dil: yeni }, yeni', 'g, { tur: "belge", olay }'], "ajana giden üç yol");
   for (const m of sekme.matchAll(/ajanaBildir\(([^;]*)\);/g)) assert.doesNotMatch(m[1], /tutar|yer|neAlindi|fotoId|photo|tarih|fisNo|kategori/, m[1]);
   assert.match(sekme, /if \(!g\) return;\s*try \{\s*ajanaGonder\(g, \{ tur: "belge"/, "görüşme kapalıyken hiçbir şey gönderilmez");
   // Önizleme bileşeni ve istemci yardımcıları ElevenLabs'e dokunmaz

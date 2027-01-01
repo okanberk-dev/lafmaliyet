@@ -435,7 +435,9 @@ Sesle iş yapma. Kalanlar:
 1. **Sahip adımı:** yayından sonra Ayarlar › Asistan'da "Sesli asistanı güncelle". Basılana kadar sesli asistan eskisi gibi yalnız okur.
 2. **Canlı ajanla deneme:** gerçek telefonda ve bilgisayarda Türkçe ve İngilizce konuşma. Ölçülecekler: dökümün gecikmesi, kart açıkken ajanın
    susması, sözün bitişinden karta geçen süre (Ayarlar › Asistan görüşmeleri › İş süresi).
-3. **Kapsam dışı bırakılan:** sürekli dinleme, telefon arka plandayken görüşme, müdüre sesli sekme, ince ayar (P5).
+3. **Kapsam dışı bırakılan:** sürekli dinleme, telefon arka plandayken görüşme, müdüre sesli sekme, ince ayarın kalanı (P5).
+4. **P5'in ilk dilimi (`sesli-asistan-dil`, 0.217.1, göç yok):** yanıt kişinin konuştuğu dilde, hitap hep "siz" (docs/ASISTAN-SES.md ›
+   Yanıtın dili ve hitabı). İstem değişti: düğmeye bu sürümden önce basıldıysa bir kez daha basılır. Ses kanalında denenmedi.
 
 **Birleşti (25 Aralık): denemede uygulanan stok belgeleri deneme bitince gerçek sayılır, panel ucu (`deneme-devir-ucu`, #625, 0.154.0, göç 0157
 yalnız ekleme).** Kasa uyguladığı belgeleri `uygulananlar`'dan okur, ne değiştiğini `gecis` ile bildirir; panel belgeleri gerçek

@@ -21,16 +21,19 @@ export type AjanaGiden =
   /** Sorunun düğmesi: metni PANEL yazdı. `gizli`: konusu sese kapalı iş ya da tutarlı seçenek (is-oturumu.ts › sec) */
   | { tur: "secenek"; metin: string; gizli: boolean }
   | { tur: "belge"; olay: BelgeOlayi }
-  | { tur: "yanitDili" };
+  /** Kişi bu dilde konuşmaya başladı (is-oturumu.ts › dil) */
+  | { tur: "yanitDili"; dil: Dil };
 
-/** İngilizce görende ajana giden bağlam (yalnız model okur; kişiye ait bilgi yok) */
-// dil-sabit: ajan okur
-export const YANIT_DILI_BAGLAMI = "Kullanıcının paneli İngilizce: bu görüşmedeki bütün yanıtlarını İngilizce ver (British English). Ürün ve kişi adlarını çevirme.";
+/** Kişinin dili değişince ajana giden bağlam: kişiye ait bilgi yok. dil-sabit-blok: ajan okur */
+export const YANIT_DILI_BAGLAMI: Readonly<Record<Dil, string>> = {
+  tr: "Kişi Türkçe konuşuyor: başka dile geçene dek Türkçe yanıtla.",
+  en: "Kişi İngilizce konuşuyor: başka dile geçene dek İngilizce yanıtla (British English), araç yanıtları Türkçe gelse de. Ürün ve kişi adlarını çevirme.",
+};
 
 /** Gönderir ve gidenin aynısını döndürür: ses hizmeti iletiyi geri yankılarsa ekran onu yeni söz sanmasın */
 export function ajanaGonder(g: AjanBaglantisi, x: AjanaGiden, dil: Dil): string {
   if (x.tur === "belge" || x.tur === "yanitDili") {
-    const baglam = x.tur === "belge" ? belgeOzeti(x.olay) : YANIT_DILI_BAGLAMI;
+    const baglam = x.tur === "belge" ? belgeOzeti(x.olay) : YANIT_DILI_BAGLAMI[x.dil];
     g.sendContextualUpdate(baglam);
     return baglam;
   }
@@ -61,8 +64,8 @@ export function ajanaYanit(ham: unknown, dil: Dil): string {
 
 type Arac = (girdi: unknown) => Promise<unknown>;
 
-/** Tarayıcı araçları, yanıtları kapıdan geçirilmiş */
-export function kapidanGecir<A extends Readonly<Record<string, Arac>>>(araclar: A, dil: Dil): { [K in keyof A]: (girdi: unknown) => Promise<string> } {
-  const gecen = Object.entries(araclar).map(([ad, calis]) => [ad, async (girdi: unknown) => ajanaYanit(await calis(girdi), dil)] as const);
+/** Tarayıcı araçları, yanıtları kapıdan geçirilmiş. `dil`: görüşme sürerken değişebilir */
+export function kapidanGecir<A extends Readonly<Record<string, Arac>>>(araclar: A, dil: Dil | (() => Dil)): { [K in keyof A]: (girdi: unknown) => Promise<string> } {
+  const gecen = Object.entries(araclar).map(([ad, calis]) => [ad, async (girdi: unknown) => ajanaYanit(await calis(girdi), typeof dil === "function" ? dil() : dil)] as const);
   return Object.fromEntries(gecen) as { [K in keyof A]: (girdi: unknown) => Promise<string> };
 }

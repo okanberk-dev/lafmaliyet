@@ -123,8 +123,8 @@ describe("aynı türden ikinci iş", () => {
     for (const dil of ["tr", "en"] as const) {
       const s = sahteSes({ dil });
       s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "ikiKez", subject: "Bakım & onarım" }) }));
-      await iste(s, "bakım için 451 lira harcama ekle", "harcama_ekle", { tutar: 451 });
-      const d = await iste(s, "bir de bakım için 452 lira harcama ekle", "harcama_ekle", { tutar: 452 });
+      await iste(s, dil === "tr" ? "bakım için 451 lira harcama ekle" : "add 451 lira for bakım", "harcama_ekle", { tutar: 451 });
+      const d = await iste(s, dil === "tr" ? "bir de bakım için 452 lira harcama ekle" : "and add 452 lira for bakım", "harcama_ekle", { tutar: 452 });
       assert.equal(s.kart(0)?.status, "cancelled");
       assert.ok(d.soyle.startsWith(dil === "tr" ? "Önceki kart kapandı. Aylık harcama:" : "The previous card was closed. Monthly spending:"), d.soyle);
     }
@@ -210,8 +210,9 @@ describe("yazılı görüşme", () => {
         return c.yanit!.soyle;
       };
       s.yanitla((g) => ({ tur: "kart", kart: sesKarti(g.arac, { sinif: "ikiKez" }) }));
-      const sozler = [await yaz("süt sayımı on iki", "sayim_miktari"), await yaz("tamam mı", "kartDurumu"), await yaz("evet", "kartDurumu")];
-      s.o.yaz("evet");
+      const [say, oldu, evet] = dil === "tr" ? ["süt sayımı on iki", "tamam mı", "evet"] : ["count twelve for the milk", "is that done", "yes"];
+      const sozler = [await yaz(say, "sayim_miktari"), await yaz(oldu, "kartDurumu"), await yaz(evet, "kartDurumu")];
+      s.o.yaz(evet);
       sozler.push(await s.ilerlet(3_500).then(() => s.kart()!.status));
       const e = soyleMetin(dil);
       for (const x of [...sozler, ...Object.values(e.yazili).map((v) => (typeof v === "string" ? v : v("X")))]) assert.doesNotMatch(x, dil === "tr" ? /düğme|basıp|basılı|deyin/i : /button|press|\bsay\b/i, x);

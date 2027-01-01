@@ -4,6 +4,17 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.218.0 (1 Ocak 2027)
+
+- Asıl yönetici isterse asistana önceden izin verir: Ayarlar › Asistan › Kalıcı izinler'de seçtiği günlerin sabahında asistan, sormadan vardiya haftasının boş yerlerini önceki haftadan doldurur ya da seçilen ürünü Tükendi yapar veya yeniden satışa açar. İzin verilmedikçe hiçbir şey değişmez.
+- Asistan izinle yaptığı işi zilde söyler ve iş 24 saat içinde geri alınır. Elle yazdığınız vardiyaya dokunmaz. Aynı izin bir haftaya bir kez yazar: onun yazdığı haftada sildiğiniz hücre yeniden dolmaz; izin o haftaya henüz yazmadıysa ya da aynı şubede ikinci bir hafta izni varsa boş hücre dolar. Sınırı aşan iş yazılmaz, onayınızı bekler; 50'den çok boş vardiya hücresi bir karta sığmaz, o haftayı elle kopyalarsınız.
+- İzinler Asistan anahtarı açık ve Deneme modu kapalıyken çalışır. Parolanız ya da iki adımlı doğrulamanız değişince ya da oturumlarınız kapatılınca izinler de kapanır; isterseniz yeniden verirsiniz.
+- Zildeki bir satır açık olduğunuz sayfanın bir bölümüne gidiyorsa telefonda kapalı kart da açılır, aynı satıra ikinci dokunuş da bölüme iner.
+
+## 0.217.1 (1 Ocak 2027)
+
+- Sesli asistan sorduğunuz dilde yanıt verir, Türkçede hep "siz" der; ekrandaki kart panelin dilinde kalır.
+
 ## 0.217.0 (1 Ocak 2027)
 
 - Yazılı asistana "Marina'yı göster" ya da "bütün şubelere geç" deyince panelde görünen şube değişir; "Geri al" önceki görünüme döner. Açık formda kaydedilmemiş değişiklik varsa önce onu sorar.

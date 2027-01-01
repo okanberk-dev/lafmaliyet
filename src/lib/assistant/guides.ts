@@ -811,6 +811,17 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["yoneticiKapsaminiKaydet", "subeyiYoneticiyeEkle", "yoneticiyiSubedenCikar", "yoneticiyiSubeyleSinirla", "subeyeYoneticiDavetEt"],
   },
   {
+    id: "asistan-kalici-izin",
+    kind: "haric",
+    topic: "Asistana kalıcı izin: bir işi her seferinde sormadan yapması",
+    keywords: ["kalıcı izin", "sormadan yap", "her hafta kendin yap", "her sabah kendin yap", "otomatik yap", "onaysız yap"],
+    why: "Asistan izni kendine veremez, süresini uzatamaz ve sınırını genişletemez; izni yalnız asıl yönetici Ayarlar'da verir ve kapatır. Yalnız üç iş için verilebilir: vardiya haftasını boş hücrelere kopyalamak, bir ürünü Tükendi yapmak, Tükendi ürünü yeniden satışa açmak.",
+    path: "/panel/ayarlar#asistan",
+    steps: ["Ayarlar › Asistan › Kalıcı izinler › Yeni izin.", "İşi, günleri ve sınırları seçin › İzni ver.", "Kapatmak için aynı yerde Kapat; son çalışmanın kartı Kartı aç ile gelir."],
+    actions: ["kaliciIzinVer", "kaliciIzniKapat", "kaliciIzinKartiniAc"],
+    instead: "Asistan bu işlerin her birini şimdi, bir kereliğine yapabilir; vardiyada iki kez sorar.",
+  },
+  {
     id: "davet-baglantisi",
     kind: "haric",
     topic: "Davet ya da parola sıfırlama bağlantısı göndermek",

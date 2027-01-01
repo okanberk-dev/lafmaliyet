@@ -75,6 +75,7 @@ import { listBranches } from "@/server/branches";
 import { loadCariIndex } from "@/server/data/cari";
 import { acceptedStockOnly } from "@/server/data/stock-only-invoices";
 import { getDb, schema as s } from "@/server/db";
+import { kaliciIzinBaglami } from "@/server/kalici-izin-baglami";
 
 import type { BeklenenDagitim } from "@/server/cari/entries";
 import { ayniKasaSatiri, bekleyenKasaSatirlari, type CariAlimHali, cariAlimOku, kasaSatiriAyri, kasaSatiriBagli, type KasaSatiriHali, kasaSatiriOku } from "./cari-okuma";
@@ -149,8 +150,13 @@ const soldOut: OpApplier<SoldOutArgs, { isActive: boolean }> = {
   async apply(args, _before, ctx) {
     const m = sonucMetin(ctx.dil ?? "tr").tukendi;
     const once = args.soldOut ? null : await kalemDurumu(args.siteMenuId);
-    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: args.soldOut });
+    // Kalıcı izin yalnız hâlâ geçerli "Tükendi"yi açar: panelin kopyası eski olabilir, kalem sitenin canlı hâliyle
+    // karşılaştırılır (yönetici gece sitede kapattıysa damgası değişmiştir). Ekranda ve kartta kişi karar verir
+    const beklenen = once && kaliciIzinBaglami() ? { isaret: once.isaret, updatedAt: once.updatedAt } : undefined;
+    if (beklenen && (beklenen.isaret === null || !beklenen.updatedAt)) return fail(m.acilmadi);
+    const r = await setSoldOut({ siteMenuId: args.siteMenuId, soldOut: args.soldOut, beklenen });
     if (notOk(r)) return r;
+    if (r.data.degismis) return fail(m.acilmadi);
     // changed:false başarı değil (zaten tükendi / satışta). setSoldOutCore'un "Tükenenler listesi dolu" dalı (capHit)
     // yalnız personelde olur (capRefusal yöneticiye sınır koymaz); kartı yalnız yönetici onaylar
     if (!r.data.changed) return fail(r.data.message || m.degisiklikOlmadi);

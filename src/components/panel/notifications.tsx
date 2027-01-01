@@ -3,7 +3,7 @@
 import { Activity, AlarmClock, Banknote, CalendarClock, CheckCheck, ClipboardCheck, FileText, ListChecks } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type MouseEvent } from "react";
 
 import { SPRING_PANEL } from "@/components/akmanos/lib/motion-ease";
 import { NotificationBell } from "@/components/ui/notification-bell";
@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import type { PanelNotification } from "@/server/actions/notifications";
 
 import { useLocalList } from "./local-list";
+import { samePageHash } from "./nav";
 
 /**
  * AkmanOS "Notification Dropdown" görünümünde zil: yöneticide en üstte günlük işlerin sorunları ("Sistem": sabah işi ya
@@ -56,6 +57,26 @@ export const FOOTER_LINKS: Record<Role, { href: string; ad: keyof typeof canliMe
   // Muhasebeci 4 Aralık 2026'da kaldırıldı: oturumu tanınmaz
   accountant: [],
 };
+
+/**
+ * Satır bulunulan sayfanın bir bölümüne gidiyorsa ⌘K gibi tarayıcının çapa gezinmesi (nav.ts samePageHash): Next hashchange
+ * göndermez, telefonda Ayarlar'ın kapalı kartı açılmazdı. Zaten o çapadaysa kaydırılır, olay elle gönderilir. Hedef sayfada
+ * yoksa (süzgeç gizliyor, kayıt sonradan geldi) ya da yeni sekmede açılıyorsa bağlantı olduğu gibi çalışır
+ */
+function ayniSayfadaIn(e: MouseEvent<HTMLAnchorElement>, href: string) {
+  const hash = samePageHash(href, window.location);
+  if (hash === null || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  // Next önceki sayfaların gizli kopyalarını tutar: aynı kimlik birden çok olabilir
+  const hedefler = [...document.querySelectorAll<HTMLElement>(`#${CSS.escape(hash.slice(1))}`)];
+  if (!hedefler.length) return;
+  e.preventDefault();
+  if (window.location.hash !== hash) {
+    window.location.hash = hash;
+    return;
+  }
+  hedefler.find((el) => el.getClientRects().length > 0)?.scrollIntoView({ block: "start" });
+  window.dispatchEvent(new HashChangeEvent("hashchange", { oldURL: window.location.href, newURL: window.location.href }));
+}
 
 export function NotificationMenu({
   items,
@@ -302,9 +323,10 @@ export function NotificationMenu({
                           <li key={n.id}>
                             <Link
                               href={n.href}
-                              onClick={() => {
+                              onClick={(e) => {
                                 markRead([n.id]);
                                 setOpen(false);
+                                ayniSayfadaIn(e, n.href);
                               }}
                               className="relative flex w-full items-start gap-3 rounded-xl px-2.5 py-2.5 text-left outline-none transition-colors hover:bg-chart-bg focus-visible:bg-chart-bg focus-visible:ring-2 focus-visible:ring-accent/50"
                             >

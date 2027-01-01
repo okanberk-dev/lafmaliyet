@@ -321,17 +321,32 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
     await tedarikciAc("Mor Bahçe", "mor bahce");
     for (const dil of ["tr", "en"] as const) {
       const red_ = redMetin(dil);
-      const ertele = (arac: OpName, tedarikci = "mor bahçe") => konus(dil, "mor bahçeyi bir hafta ertele", arac, { tedarikci, sure: "hafta" });
+      const ertele = (arac: OpName, tedarikci = "mor bahçe") => konus(dil, dil === "tr" ? "mor bahçeyi bir hafta ertele" : "push mor bahçe back a week", arac, { tedarikci, sure: "hafta" });
       const fatura = await ertele("fatura_vadesi_ertele");
       assert.deepEqual(fatura.son, { tur: "ret", metin: red_.acikFaturaYok("Mor Bahçe") });
       assert.equal(fatura.soyle[0], red_.acikFaturaYok("Mor Bahçe"));
       const alim = await ertele("faturasiz_alim_ertele");
       assert.deepEqual([alim.son, alim.soyle[0], alim.ekranda], [{ tur: "ret", metin: red_.acikAlimYok("Mor Bahçe") }, soyleMetin(dil).ret, [red_.acikAlimYok("Mor Bahçe")]]);
-      const odeme = await konus(dil, "mor bahçe faturası ödendi", "fatura_odendi", { tedarikci: "mor bahçe", durum: "odendi" });
+      const odeme = await konus(dil, dil === "tr" ? "mor bahçe faturası ödendi" : "mor bahçe invoice paid", "fatura_odendi", { tedarikci: "mor bahçe", durum: "odendi" });
       assert.deepEqual([odeme.son, odeme.soyle[0]], [{ tur: "ret", metin: red_.acikFaturaYok("Mor Bahçe") }, soyleMetin(dil).ret]);
       // Kayıtlı olmayan ad yanlış duyulmuş olabilir
       assert.equal((await ertele("fatura_vadesi_ertele", "Yeşil Vadi")).soyle[0], soyleMetin(dil).adYok("Yeşil Vadi"));
     }
+  });
+
+  test("kişi panelin dilinden başka dilde söylediyse soru ve ret o dilde söylenir, ekranda panelin dilinde kalır; kart satırı açılmaz", async () => {
+    await tedarikciAc("Lila Bahçe", "lila bahce");
+    const once = await planlar();
+    for (const [panel, kisi, ret, soz] of [
+      ["tr", "en", "push lila bahçe back a week", "the price is an estimate"],
+      ["en", "tr", "lila bahçeyi bir hafta ertele", "fiyatı tahmini yap"],
+    ] as const) {
+      const r = await konus(panel, ret, "fatura_vadesi_ertele", { tedarikci: "lila bahçe", sure: "hafta" });
+      assert.deepEqual([r.soyle, r.ekranda], [[redMetin(kisi).acikFaturaYok("Lila Bahçe")], [redMetin(panel).acikFaturaYok("Lila Bahçe")]]);
+      const e = await konus(panel, soz, "hammadde_tahmini", { hammadde: "Olmayan Malzeme", tahmini: true });
+      assert.deepEqual(e.soyle, [soyleMetin(kisi).adYok("Olmayan Malzeme")]);
+    }
+    assert.equal(await planlar(), once);
   });
 
   test("ödenmemiş faturası tedarikçinin diğer adıyla kayıtlıysa 'fatura yok' denmez, o fatura bulunur", async () => {

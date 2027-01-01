@@ -67,7 +67,7 @@ const BICIMLEYICI: Record<string, ReadonlySet<string>> = {
 };
 
 /** Asistanın önizlemesinde modele dönen metni alan işlevler ve o metnin sırası (0'dan) */
-const MODEL_METNI: Record<string, readonly number[]> = { ToolInputError: [0], QuestionError: [0], NO_CHANGE: [0], pickByName: [3, 4], pickProduct: [3], pickStaff: [4], batchPlan: [3, 5] };
+const MODEL_METNI: Record<string, readonly number[]> = { ToolInputError: [0], HaftaKopyaReddi: [0], QuestionError: [0], NO_CHANGE: [0], pickByName: [3, 4], pickProduct: [3], pickStaff: [4], batchPlan: [3, 5] };
 /** Çağrının modele dönen metni dışında kalan değerleri; böyle bir çağrı değilse null */
 const modelMetni = (n: ts.Node, sf: ts.SourceFile): ts.Expression[] | null => {
   if (!ts.isNewExpression(n) && !ts.isCallExpression(n)) return null;

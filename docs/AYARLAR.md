@@ -385,3 +385,21 @@ asistanın koyduğu kısa ad, sizin cümleniz (yazdığınız gibi) ve kaç kayd
   ([ASISTAN.md](ASISTAN.md) › Hafıza).
 - **Yalnız kendi kayıtlarınız:** başka bir yöneticinin listesi görünmez ve silinemez. Şubelerle sınırlı yöneticide kart yoktur (§ 13).
 - Silme işlem geçmişine yazılmaz (kişisel tercih, işletme kaydı değil).
+
+## 15. Asistanın kalıcı izinleri (kod `src/app/panel/ayarlar/asistan-izinleri.tsx`, `src/server/actions/asistan-izinleri.ts`; testler `tests/asistan-kalici-izin.test.ts`, `tests/asistan-kalici-izin-db.test.ts`)
+
+Ayarlar › Asistan kartında, Hafıza'nın altında (`#asistan-izinleri`; bağlantı kapalı kartı açar ve bölüme iner), **yalnız asıl yöneticide**. Başta liste boştur ve asistan kendiliğinden hiçbir şey
+yazmaz. Kuralları: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24.
+
+- **Yeni izin:** iş (haftanın vardiyasını önceki haftadan kopyalamak, ürünü Tükendi yapmak, ürünü satışa açmak), vardiyada hangi hafta ve şube,
+  üründe listeden ürün, haftanın günleri, vardiyada en çok kayıt (1–50) ve en çok para etkisi (₺), geçerlilik (7, 30, 60 ya da 90 gün).
+  Aynı anda en çok 10 açık izin. 50'den çok boş hücre dolacaksa iş yazılmaz ve kart da açılmaz.
+- **Çalışmadığı zaman:** Asistan anahtarı kapalıyken, Deneme modu açıkken, Fotoğraftan okuma kapalıyken ya da asistan sunucuda
+  kapatılmışken izinler çalışmaz, yeni izin verilemez; bölümün başında nedeni yazar. Sunucuda kapatılmışken "Kartı aç" da çizilmez.
+- **Listede** her iznin işi, şubesi, günleri, sınırları, son günü ve son çalışmasının sonucu yazar (Yapıldı, Onayınızı bekliyor, Yapılacak bir
+  şey yok, Yapılamadı, Sonucu belirsiz; kartın sonraki hâli: Onayladınız, yapıldı; Vazgeçtiniz; Kartın süresi doldu; Geri alındı).
+  **Kartı aç** o çalışmanın kartını asistana getirir: Onayla, Vazgeç ve 24 saat içinde Geri al oradadır.
+- Parolanız ya da iki adımlı doğrulamanız değiştiyse ya da oturumlarınız kapatıldıysa satır bunu hemen yazar: izin artık çalışmaz, sabah işi
+  kapatır. İsterseniz yeniden verirsiniz.
+- **Kapat** hangi izni kapattığınızı yazıp onay sorar; kapanan izin bir daha açılmaz, yenisi verilir. Son kapananlar nedeniyle listenin altındadır.
+- İzin vermek ve kapatmak işlem geçmişine yazılır.

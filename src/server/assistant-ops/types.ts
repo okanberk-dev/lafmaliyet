@@ -37,6 +37,8 @@ export interface PreviewCtx {
    * yazımını ve netleştirme sorusunu değiştirir; `args`, `before` ve hangi kaydın seçildiği dile bakmaz. Verilmezse Türkçe
    */
   dil?: Dil;
+  /** Kartı kalıcı izin açıyor (docs/ASISTAN-ISLEMLER.md § 1.24): vardiya kopyası dolu hücreye ve geçmiş güne dokunmaz */
+  standing?: true;
 }
 
 /** Kartın sunucunun yazdığı kısmı (kimlik, süre, araç ve asistanın notu sonra eklenir) */

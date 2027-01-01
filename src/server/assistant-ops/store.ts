@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { z } from "zod";
 
+import { STANDING_CARD_MS } from "@/lib/assistant/kalici-izin";
 import { OP_IKINCI_EN_AZ_MS, OP_IKINCI_EN_COK_MS, OP_TTL_MS, OP_UNDO_MS, type OnayIstegi, type OpStatus, type OpVerify } from "@/lib/assistant/ops";
 import { getDb, schema as s } from "@/server/db";
 
@@ -79,10 +80,11 @@ export async function closeSteps(planId: string, status: Extract<OpStatus, "canc
     .where(and(eq(s.assistantOps.planId, planId), inArray(s.assistantOps.status, [...from])));
 }
 
-export async function createPlan(p: { userId: number; tool: string; input: unknown; preview: unknown; branch: string | null; expiresAt: Date }): Promise<{ id: string }> {
+/** `standingId`: kartı kalıcı izin açtı (docs/ASISTAN-ISLEMLER.md § 1.24) */
+export async function createPlan(p: { userId: number; tool: string; input: unknown; preview: unknown; branch: string | null; expiresAt: Date; standingId?: number }): Promise<{ id: string }> {
   const [row] = await getDb()
     .insert(s.assistantOps)
-    .values({ userId: p.userId, tool: p.tool, input: p.input, preview: p.preview, branch: p.branch, expiresAt: p.expiresAt })
+    .values({ userId: p.userId, tool: p.tool, input: p.input, preview: p.preview, branch: p.branch, expiresAt: p.expiresAt, ...(p.standingId ? { standingId: p.standingId } : {}) })
     .returning({ id: s.assistantOps.id });
   return row;
 }
@@ -93,7 +95,8 @@ const bekleyen = (id: string, userId: number, now: Date) =>
 
 /**
  * Onayın izi (`result`; sunucunun saati ms, kanal yalnız iz): `onay` kişinin dokunuşu, iki kez sorulan işte birincisi (`ozet`:
- * ikinci çağrının anahtarının özeti) ve içinde ikincisi (`kesin`); `kendiliginden` hiçbir dokunuş olmadan uygulanan `hemen` kart
+ * ikinci çağrının anahtarının özeti) ve içinde ikincisi (`kesin`); `kendiliginden` hiçbir dokunuş olmadan uygulanan `hemen` kart;
+ * `kaliciIzin` sabah işinin uyguladığı kart (§ 1.24) ve izninin numarası
  */
 export type OnayIzi = { saat: number; kanal: NonNullable<OnayIstegi["kanal"]> };
 
@@ -101,7 +104,7 @@ export type OnayIzi = { saat: number; kanal: NonNullable<OnayIstegi["kanal"]> };
  * Tek aşamalı onay: bekleyen, süresi geçmemiş ve bu kullanıcının planı "running" olur ve döner; yoksa null (hiçbir şey
  * yapılmaz). İki kez sorulan plan buradan geçmez (confirm.ts): consumeIkinci
  */
-export async function consumePlan(id: string, userId: number, now: Date = new Date(), iz?: { onay: OnayIzi } | { kendiliginden: OnayIzi }): Promise<OpRow | null> {
+export async function consumePlan(id: string, userId: number, now: Date = new Date(), iz?: { onay: OnayIzi } | { kendiliginden: OnayIzi } | { kaliciIzin: { saat: number; izin: number } }): Promise<OpRow | null> {
   const [row] = await getDb()
     .update(s.assistantOps)
     .set({ status: "running", ...(iz ? { result: sonucaEkle(iz) } : {}) })
@@ -218,10 +221,24 @@ export async function cancelPlan(id: string, userId: number): Promise<boolean> {
 }
 
 /**
- * Geri al: yapılmış, geri alma görüntüsü olan, süresi geçmemiş planı "undoing" yapar (tek kullanımlık). Doğrulaması tutmayan
- * plan yalnız farkı gören karttan alınır (`diffSeen`)
+ * Sabah işinin kendi kapattığı bekleyen kart (kalıcı izin, § 1.24): "failed", nedeniyle. Kişinin vazgeçmesi ("cancelled")
+ * değildir: izin aynı haftayı sıradaki gününde yeniden dener
  */
-export async function claimUndo(id: string, userId: number, since: Date, diffSeen: boolean): Promise<OpRow | null> {
+export async function failPending(id: string, userId: number, message: string): Promise<void> {
+  await getDb()
+    .update(s.assistantOps)
+    .set({ status: "failed", result: sonucaEkle({ message }), doneAt: new Date() })
+    .where(and(eq(s.assistantOps.id, id), eq(s.assistantOps.userId, userId), eq(s.assistantOps.status, "pending"), isNull(s.assistantOps.planId)));
+}
+
+/** Planın Geri al penceresi: kalıcı iznin kartında 24 saat, öteki kartlarda 1 saat */
+export const undoMsOf = (row: Pick<OpRow, "standingId">): number => (row.standingId ? STANDING_CARD_MS : OP_UNDO_MS);
+
+/**
+ * Geri al: yapılmış, geri alma görüntüsü olan, süresi geçmemiş planı "undoing" yapar (tek kullanımlık). Doğrulaması tutmayan
+ * plan yalnız farkı gören karttan alınır (`diffSeen`). `standingSince`: kalıcı iznin kartında pencerenin başı (24 saat)
+ */
+export async function claimUndo(id: string, userId: number, since: Date, diffSeen: boolean, standingSince: Date = since): Promise<OpRow | null> {
   const [row] = await getDb()
     .update(s.assistantOps)
     .set({ status: "undoing" })
@@ -233,7 +250,7 @@ export async function claimUndo(id: string, userId: number, since: Date, diffSee
         eq(s.assistantOps.status, "done"),
         isNotNull(s.assistantOps.undo),
         sql`${s.assistantOps.undo} <> 'null'::jsonb`,
-        gt(s.assistantOps.doneAt, since),
+        or(gt(s.assistantOps.doneAt, since), and(isNotNull(s.assistantOps.standingId), gt(s.assistantOps.doneAt, standingSince))),
         diffSeen ? undefined : sql`${s.assistantOps.result} #>> '{verify,state}' is distinct from 'mismatch'`,
       ),
     )
@@ -246,12 +263,17 @@ export const STUCK_AFTER_MS = 15 * 60_000;
 
 /**
  * Yarıda kalan planlar (sunucu eylemi kesildi, süreç yeniden başladı): süresi (onay) ya da geri al penceresi bittikten
- * STUCK_AFTER_MS sonra hâlâ "running" / "undoing" olan plan "unknown" olur (yazım olmuş olabilir). Yalnız bu
- * kullanıcının bu planı; kartın durumu okunurken çağrılır.
+ * STUCK_AFTER_MS sonra hâlâ "running" / "undoing" olan plan "unknown" olur (yazım olmuş olabilir). Kalıcı iznin kartı 24
+ * saat geçerlidir: onda süre değil onayın anı (`result`: kişinin kesin ya da tek onayı, yoksa iznin sabahki onayı) sayılır.
+ * Yalnız bu kullanıcının bu planı; kartın durumu okunurken çağrılır.
  */
 export async function settleStuck(id: string, userId: number, now: Date = new Date()): Promise<void> {
   const runningSince = new Date(now.getTime() - STUCK_AFTER_MS);
   const undoingSince = new Date(now.getTime() - OP_UNDO_MS - STUCK_AFTER_MS);
+  // Kalıcı iznin kartında pencere 24 saat: pencere içinde süren geri alma yarıda kalmış sayılmaz
+  const standingUndoingSince = new Date(now.getTime() - STANDING_CARD_MS - STUCK_AFTER_MS);
+  const sonuc = s.assistantOps.result;
+  const onayAni = sql`coalesce(${sonuc} #>> '{onay,kesin,saat}', ${sonuc} #>> '{onay,saat}', ${sonuc} #>> '{kaliciIzin,saat}')::numeric`;
   await getDb()
     .update(s.assistantOps)
     .set({ status: "unknown" })
@@ -262,7 +284,8 @@ export async function settleStuck(id: string, userId: number, now: Date = new Da
         isNull(s.assistantOps.planId),
         or(
           and(eq(s.assistantOps.status, "running"), lt(s.assistantOps.expiresAt, runningSince)),
-          and(eq(s.assistantOps.status, "undoing"), lt(s.assistantOps.doneAt, undoingSince)),
+          and(eq(s.assistantOps.status, "running"), isNotNull(s.assistantOps.standingId), sql`${onayAni} < ${runningSince.getTime()}::numeric`),
+          and(eq(s.assistantOps.status, "undoing"), lt(s.assistantOps.doneAt, undoingSince), or(isNull(s.assistantOps.standingId), lt(s.assistantOps.doneAt, standingUndoingSince))),
         ),
       ),
     );

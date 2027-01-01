@@ -28,6 +28,8 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       sorulmali: "Bu iş sorulmadan yapılmaz; hiçbir şey değişmedi. Onayınızı bekliyor.",
       hicYapilmaz: "Asistan bu işi yapmaz; hiçbir şey değişmedi. İlgili ekrandan yapın.",
       suresiDoldu: "Kartın süresi doldu (10 dakika); hiçbir şey değişmedi. Asistandan yeniden isteyin.",
+      /** Kalıcı iznin kartı 24 saat bekler */
+      suresiDolduIzin: "Kartın süresi doldu (24 saat); hiçbir şey değişmedi. Kalıcı izin sıradaki gününde yeniden dener; isterseniz asistandan isteyin.",
       gecersiz: "Kartın verisi geçersiz",
       gecersizUzun: "Kartın verisi geçersiz; hiçbir şey değişmedi. Asistandan yeniden isteyin.",
       gecersizGeri: "Kartın verisi geçersiz; geri alınamadı. İlgili ekranlarda düzeltin.",
@@ -50,6 +52,7 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       acildi: "Ürün satışa açıldı.",
       zatenEski: (satista: boolean) => `Ürün zaten eski durumunda (${satista ? "satışta" : "Tükendi"}).`,
       degismis: "Ürün bu arada sitede ya da panelde değişmiş; geri alınmadı. Siparişler › Tükenenler'e bakın.",
+      acilmadi: "Ürün bu arada değişmiş; satışa açılmadı. Siparişler › Tükenenler'e bakın.",
       geriAlindi: "Geri alındı.",
     },
     bagla: {
@@ -225,6 +228,7 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       sorulmali: "This job isn’t done without asking; nothing has changed. It’s waiting for your approval.",
       hicYapilmaz: "The assistant doesn’t do this job; nothing has changed. Do it on the screen concerned.",
       suresiDoldu: "The card has expired (10 minutes); nothing has changed. Ask the assistant again.",
+      suresiDolduIzin: "The card has expired (24 hours); nothing has changed. The standing permission will try again on its next day, or you can ask the assistant.",
       gecersiz: "The card’s data isn’t valid",
       gecersizUzun: "The card’s data isn’t valid; nothing has changed. Ask the assistant again.",
       gecersizGeri: "The card’s data isn’t valid; it couldn’t be undone. Fix it on the screens concerned.",
@@ -247,6 +251,7 @@ export const sonucMetin = katalog("asistan kart sonucu", {
       acildi: "The product is back on sale.",
       zatenEski: (satista) => `The product is already as it was (${satista ? "on sale" : "Sold out"}).`,
       degismis: "The product changed on the website or in the panel in the meantime; nothing was undone. Check Orders › Sold-out items.",
+      acilmadi: "The product changed in the meantime, so it wasn’t put back on sale. Check Orders › Sold-out items.",
       geriAlindi: "Undone.",
     },
     bagla: {

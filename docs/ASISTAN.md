@@ -330,6 +330,34 @@ olsun". İki noktadan sonra yazılan her şey yazıldığı gibi saklanır ve o 
 
 Kayıtlar tercihtir, kural değildir: yetkiyi, şubeyi ve onay kartını değiştirmez ([ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.21).
 
+## Kalıcı izinler
+
+Asistan bir işi ancak siz isteyince yapar. İsterseniz üç tekrarlayan iş için önceden izin verebilirsiniz; izin verdiğiniz iş seçtiğiniz
+günlerin sabahında siz istemeden ve size sorulmadan, sizin adınıza yapılır. Başta hiçbir izin yoktur. İzni yalnız asıl yönetici verir ve kapatır: Ayarlar ›
+Asistan › Kalıcı izinler (/panel/ayarlar#asistan). Sohbetten izin verilemez; asistan yalnız bu yeri söyler.
+
+- **İzin verilebilen işler:** haftanın vardiyasını önceki haftadan kopyalamak (bir şubede, yalnız boş hücrelere), bir ürünü
+  Tükendi yapmak, bir ürünü yeniden satışa açmak. Ödeme, fiyat, ücret, stok, sayım ve silme izne açılamaz.
+- **İzin verirken** işi, günleri, en çok kaç kaydın değişebileceğini, vardiyada para etkisinin üst sınırını ve geçerliliği (7, 30, 60
+  ya da 90 gün) seçersiniz. Aynı anda en çok 10 açık izniniz olur.
+- **Sınırı aşan iş yazılmaz:** kart 24 saat onayınızı bekler (ürün işinde bir, vardiyada iki kez sorar). Zildeki satır sizi Ayarlar'a götürür, "Kartı aç" kartı asistana getirir.
+  50'den çok boş vardiya hücresi dolacaksa kart da açılmaz; o haftayı Vardiya ekranındaki "Geçen haftayı kopyala" ile doldurun.
+- **Yazdıklarınıza dokunmaz:** vardiyada elle yazılmış hücre, izin ve geçmiş gün olduğu gibi kalır. Notlu izin (rapor, yıllık izin)
+  kopyalanmaz, işe giriş ve ayrılış ayları dışındaki kişi yazılmaz. Notsuz yazılan izin ve tatil günü kopyalanır: bir günlük tatile not
+  yazın (ör. "tatil yılbaşı"). Aynı izin bir haftaya bir kez yazar: onun yazdığı haftada sildiğiniz hücre ya da geri aldığınız hafta
+  yeniden dolmaz. İzin o haftaya henüz yazmadıysa ya da aynı şubede ikinci bir hafta izni varsa boş hücre dolar. Bu haftayı dolduran izin
+  o sabah işini bitiremediyse gelecek haftayı dolduran izin bekler. "Kapalı tut" dediğiniz ya da o
+  gün Tükendi yapılan ürün kendiliğinden satışa açılmaz. O sabah sitenin menüsü okunamadıysa satışa açma hiç denenmez.
+- **Sonucu görmek ve geri almak:** her çalışmanın sonucu Ayarlar'daki izin satırında ve zilinizde yazar; yapılan iş işlem geçmişinde "asistan
+  aracılığıyla · kalıcı izin #…" diye durur. Kartın Geri al düğmesi 24 saat açıktır. Arada elle
+  değiştirdiğiniz vardiya ya da ürün ezilmez, geri alma yapılmaz. Geri almak izni kapatmaz: bir daha yapılmasın isterseniz izni de kapatın.
+- **Kendiliğinden kapanır:** süresi dolunca, şube kapanınca, izni veren artık asıl yönetici değilse, parolanız ya da iki adımlı
+  doğrulamanız değişince ya da oturumlarınız kapatılınca. İsterseniz izni yeniden verirsiniz.
+- **Çalışmadığı zaman:** Ayarlar › Asistan'daki Asistan anahtarı kapalıyken, Deneme modu açıkken ya da Fotoğraftan okuma kapalıyken hiçbir izin
+  çalışmaz ve yeni izin verilemez; bölüm nedenini yazar. İzinler silinmez, engel kalkınca sürer.
+
+Kuralları ve sınırları: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md) § 1.24.
+
 ## Yapmadığı işler (rehber)
 
 Riskli ya da yapamadığı bir iş istenince asistan işi kendisi yapmaya çalışmaz: **İşlem rehberi**'ne bakar, ekranın
@@ -522,6 +550,8 @@ Okuma araçlarının ilk onu Claude bağlantısınınkilerle aynıdır
   pencere "kapalı" der). Okuma da kapanır.
 - **Yalnız asistanı kapatmak:** Vercel'de ortam değişkeni `ASISTAN_KAPALI=1` (yeniden yayın gerekir). Düğme kimseye
   çizilmez, uç 404 döner; fotoğraftan okuma açık kalır.
+- İki yol da asistanın kalıcı izinlerini durdurur: sabah işi hiçbir izni çalıştırmaz. Ayarlar › Asistan'daki Asistan anahtarını kapatmak ve
+  Deneme modunu açmak da izinleri durdurur. İzinler silinmez, asistan açılınca sürer.
 - `ANTHROPIC_API_KEY` yoksa (yerel, önizleme) pencere "Asistan bu ortamda kurulu değil" der.
 
 ## Bilgi tabanı
@@ -585,6 +615,9 @@ girer: asistan "geçiş dönemi, çarpan, FIFO, kör sayım nedir?" sorularına 
 - Hafıza: kurallar ve isteğe giren blok `src/lib/assistant/hafiza.ts` (saf), araç `src/server/ai/assistant/hafiza-tool.ts`
   (`hafiza_ekle`), kayıt `src/server/asistan-hafiza.ts`, silme eylemleri `src/server/actions/asistan-hafiza.ts`, Ayarlar'daki liste
   `src/app/panel/ayarlar/asistan-hafiza.tsx`. Testleri `tests/asistan-hafiza.test.ts`, `tests/asistan-hafiza-db.test.ts`.
+- Kalıcı izinler: kurallar `src/lib/assistant/kalici-izin.ts` (saf), sabah işi `src/server/kalici-izin.ts`, eylemleri
+  `src/server/actions/asistan-izinleri.ts`, Ayarlar'daki liste `src/app/panel/ayarlar/asistan-izinleri.tsx`. Testleri
+  `tests/asistan-kalici-izin.test.ts`, `tests/asistan-kalici-izin-db.test.ts`.
 - Kapı ve kayıt: `src/server/ai/claude.ts` (`assistantStatus`, `startAssistantCall`, `finishAssistantCall`).
 - Ekran: `src/components/panel/assistant/` (düğme ve pencere, güvenli markdown; panel düzenine bir kez eklenir,
   `src/app/panel/layout.tsx`). Açık / kapalı durumu `assistant-open.ts` (alt menünün sekmesi ile asistan ayrı ağaçlarda;
