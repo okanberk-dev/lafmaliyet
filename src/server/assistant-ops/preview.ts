@@ -116,6 +116,7 @@ import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek, vardiyaSubesi } from "@/server/vardiya/store";
 // Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
+import { asilposIkramRefusal } from "@/server/waste/core";
 import { entryInvoiceLineDays, entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { settingVersionState } from "@/server/setting-versions";
@@ -1430,6 +1431,9 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
       const i = pickByName(rows, input.hammadde!, (r) => r.name, "Hammadde", "Adını ara ile bulun.", { field: "hammadde", text: m.soru.hammadde }, dil);
       target = { productId: null, ingredientId: i.id, name: i.name, unit: i.countUnit ?? i.unit };
     }
+    // AsilPOS gününün ürün ikramı kasada işaretlenir: eylemin reddedeceği kart açılmaz (eylemle aynı işlev, salt okur)
+    const ikramReddi = await asilposIkramRefusal(db(), { date, kind: input.tur, productId: target.productId }, b.id, ctx.now, "onay");
+    if (ikramReddi) throw new KartReddi(redMetin(dil).kartYok(ikramReddi[dil]));
     const kindLabel = input.tur === "zayi" ? m.zayi.zayi : m.zayi.ikram;
     const lines: OpCardLine[] = [
       { label: e.sube, to: b.name },
@@ -1484,11 +1488,12 @@ const sentence = (t: string) => (/[.!?]$/.test(t) ? t : `${t}.`);
  * (`entryDayIssue`: ileri gün, 62 günden eski) ve dönem (`periodsIssue`: mühürlü dönem, açık dönemin başından önce) eylemin ve
  * yazım çekirdeğinin sorduğu işlevlerden (salt okur); onayda eylem (`addStockEntries`) yetkiyi, günü, dönemi ve mührü kilidin içinde yeniden denetler.
  * Formun "faturası gelen malı yazmayın" uyarısı kartta da (`entryInvoiceWarning`, okuma); o gün o malzemenin fatura kalemi
- * deftere girdiyse formun satır uyarısı da (`entryInvoiceLineDays`, ST1-4c (6); engel değil)
+ * deftere girdiyse formun satır uyarısı da (`entryInvoiceLineDays`, ST1-4c (6); engel değil). Kapalı ay zayideki gibi: kart söyler,
+ * kart açıkken kapanırsa kart yeniden istenir
  */
-const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs>, z.output<typeof emptyBefore>> = {
+const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs>, z.output<typeof ayHali>> = {
   args: stockEntryArgs,
-  before: emptyBefore,
+  before: ayHali,
   async preview(input, ctx) {
     const { m, e, dil, dayText, miktar, num } = yazi(ctx.dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:mal_girisi_ekle", dil);
@@ -1515,6 +1520,7 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
     const invoiced = await entryInvoiceWarning(db(), b.id, ctx.now);
     // Panelin formu ve kasanın formuyla aynı okuma
     const sameDay = (await entryInvoiceLineDays(db(), b.id, ctx.now)).includes(invoiceLineKey(date, ing.id));
+    const kapali = await kapaliAy(date, dil);
     const supplier = plainText(input.tedarikci);
     const qtyText = miktar(input.miktar, unit.unit);
     const lines: OpCardLine[] = [
@@ -1536,18 +1542,20 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
         undo: m.giris.geri,
         undoable: false,
         warnings: [
+          ...(kapali ? [m.ay.kapali(kapali)] : []),
           ...(invoiced ? [m.giris.faturali(b.name)] : []),
           ...(sameDay ? [sameDayInvoiceWarning(dil)] : []),
           m.giris.birim(birimAdi(unit.unit, dil)),
         ],
       },
       args: { branchId: b.id, date, ingredientId: ing.id, qty: input.miktar, unit: unit.unit, factor: unit.factor, supplier },
-      before: {},
+      before: { kapali: kapali !== null },
       branch: b.id,
+      kapaliAy: kapali !== null,
       soz: { miktar: { sayi: num(input.miktar, 3), birim: unit.unit } },
     };
   },
-  stale: async () => null,
+  stale: (args, before, dil = "tr") => ayKapandi(args.date, before, dil),
 };
 
 // ---------------------------------------------------------------- Vardiya

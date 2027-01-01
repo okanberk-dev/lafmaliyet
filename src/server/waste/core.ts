@@ -84,9 +84,9 @@ export async function wasteLock(db: Tx, date: string, branchId: string): Promise
  * Ürün ikramının AsilPOS reddi (src/lib/asilpos/ikram.ts productIkramClosed): AsilPOS gününde o günün sonu geldiyse ya da
  * gün bugünse metin; gün sonu gelmeyen geçmiş günde, geçiş günü boşken ve ürün ikramı değilse null. Kaydın şubesine
  * bakılır: geçiş günü yalnız AsilPOS'un şubesinin kasasınındır, ModPOS'ta kalan şubenin ürün ikramı panele girilir; gün
- * sonu da kaydın şubesininki (branchSwitchDay; denetim 21 Kasım #5)
+ * sonu da kaydın şubesininki (branchSwitchDay; denetim 21 Kasım #5). Asistanın kartı da açılmadan önce bunu sorar (preview.ts wasteAdd)
  */
-async function asilposIkramRefusal(tx: Tx, data: Pick<WasteInput, "date" | "kind" | "productId">, branchId: string, now: Date, where: "zayi" | "onay"): Promise<DilliMetin | null> {
+export async function asilposIkramRefusal(tx: Tx, data: Pick<WasteInput, "date" | "kind" | "productId">, branchId: string, now: Date, where: "zayi" | "onay"): Promise<DilliMetin | null> {
   if (data.kind !== "ikram" || data.productId === null) return null;
   const switchDay = await loadBranchSwitchDay(branchId, tx);
   if (!switchDay || data.date < switchDay) return null;

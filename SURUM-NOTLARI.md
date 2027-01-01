@@ -9,6 +9,11 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 - Yalnız kendi şubelerini gören yönetici de panel asistanını kullanır: şubelerinin gün sonunu, satışını, ödemelerini, vardiyasını, zayi ve stokunu sorar; zayi, sayım miktarı, mal girişi, vardiya, kasadan çıkan ve harcamayı onay kartıyla yazdırır. Şubelerinden en az biri kafe olmalıdır.
 - Asistan bu yöneticiye öbür şubelerin bilgisini ve hiç kimsenin ücretini söylemez. Adı bir çalışanı ya da ücreti çağrıştıran ödemeler yanıtta ve toplamda yer almaz, yanıt bunu yazar. Sesli asistan, fiş fotoğrafı ve hafıza bu hesapta henüz yoktur.
 
+## 0.218.2 (1 Ocak 2027)
+
+- Şube AsilPOS'a geçtiyse ürün ikramı için asistan artık onayda düşecek kartı açmaz; ikramın kasada işaretlendiğini hemen söyler. Zayi ve hammadde ikramı eskisi gibi girilir.
+- Asistanın mal girişi kartı, gün kapanmış bir aydaysa bunu uyarı olarak yazar. Kart açıkken ay kapanırsa kayıt yazılmaz, kart yeniden istenir.
+
 ## 0.218.1 (1 Ocak 2027)
 
 - Asistanın zayi ya da ikram kartı açıkken şube kapatılırsa onay kaydı yazmaz; Zayi sayfasının formu gibi şubenin kapalı olduğunu söyler.

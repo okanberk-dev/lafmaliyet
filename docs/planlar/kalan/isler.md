@@ -32,34 +32,27 @@ them before writing, and drop the point if it is already done.
   golden tests.
 - Default migration line for a task without one: none; roll back by reverting the PR.
 
-Tasks that share files go one after the other: T25 (done) → T37.
 Only one task at a time takes the next migration number in a repository.
 
 ## 1. Tasks
 
-### T25 second part `asistan-kalan-kartlar` (PANEL, large, risk medium)
-Supplier (0.204.0) and product, ingredient, price-suggestion (0.206.0) cards are live. The nine § 2.6 cards (cash plan, month records, fixed cost, investment, till-report email) the five § 2.7 cards (critical stock level, invoice branch, no purchase, findings) and the thirteen § 2.8 cards (checklists, karaoke timer, own reminders) are written on this branch. `ozel_gun_kaydet` will not be written (MANTIKSIZLAR.md). The two § 2.9 cards (branch view, website sales refresh) closed the list: no row in docs/ASISTAN-ISLEMLER.md § 2 waits for a card.
-**Shape to copy.** `urun-okuma.ts` / `cari-okuma.ts` read, `urun-kart-metin.ts` holds the texts, tests `asistan-urun-kartlari-db`, `asistan-odeme-kartlari*`, `asistan-netlestirme-db` CASES. What the card saw is compared again before the write, undo compares the record, cards of one family share one `is` field because the tool list has a size limit (§ 1.22; ceiling 96 000 bytes, not raised again: shorten descriptions before adding a tool).
-**Tests first.** Per card: plan, stale confirmation, undo, undo after a later change, other branch refused, two people at once. No migration.
-
-### T37 `asistan-sube-kapsami` (PANEL, large, risk high; after T25)
+### T37 `asistan-sube-kapsami` (PANEL, large, risk high)
 **Goal.** Administrators limited to branches (`users.branch_scoped`) can use the assistant, voice and MCP for their own branches.
-**Behaviour.** Every reader and card gets the person's branch list from the server; "Tümü" means their branches (`kume:` token, never `hepsi`); business-wide figures (tax, salaries of others, cash plan, catalogue cost, suppliers) are refused with a sentence. Another branch and an unknown name get the same answer. Until all readers are covered the feature stays closed as today.
-**State (1 January 2027).** Slices 1–4 are on main (#725), feature closed, no version bump: 27 of the 78 written tools can open for a limited administrator (9 cards, 18 readers), 51 stay closed; the card's branch is asked again at open, confirm,
-undo and read; the chat history is keyed by the scope. The findings of two independent security readings are closed, and today's users get byte-identical answers.
-**Before opening.** (1) Open the closed cards one by one: preview, confirm, undo and a difference test for each, and a gate for `src/server/actions/assistant-ops.ts`. (2) Separate gates for voice, MCP, suggestions and standing
-permissions; the voice readers do not narrow their output yet. (3) An administrator demoted to manager keeps the old chat on the device: give managers a scope signature too (empties every manager's chat once).
-(4) Owner: catalogue cost in the waste and stock answers, staff cards (both closed by default). (5) Settings › AsilPOS shows the business-wide count of unsigned requests to a limited administrator; draw Waste and Stock on
-hand as one. (6) A real model, a real browser, a Vercel preview. Known limits: a person named nowhere in the branch ("Berk 5000"), shared records (app orders, unit approvals, catalogue price, Sold out).
-**Slices (planned 31 December), closed until slice 6.**
-1. A mandatory `kapsam` field on every tool, for cards derived from `KAPSAMLI_EYLEMLER`; a table test. No behaviour change.
-2. Core: the scope also comes from the request holder, not only from the cookie; `=== ALL_BRANCHES` lines in the readers learn the cluster token (a cluster must add its branches up, not read the first one).
-3. Readers. 4. A separate fixed prompt and tool schema without branch names (as `MANAGER_PROMPT`); the primary admin's prompt stays byte-identical.
-5. Nine cards: waste, count, goods in, the four shift cards, cash out, expense. The scope is read again at confirm, undo and reading back.
-6. Independent security review, then the written channel opens. 7. MCP. 8. Voice.
-Closed in the first version: all business-wide tools, reminders, invoices, staff cards, multi-step plan, memory, suggestions, the two guides.
-**Tests first.** Every tool × person × way of asking, with the seed of `tests/helpers/panel-supurmesi.ts`: no trace of another branch, and a difference test (change the other branch's rows, the answer stays byte-identical); totals of two branches; a tool without a scope fails the test; scope narrowed while a card is open. No migration.
-**Default until the owner says otherwise:** the assistant never tells a person's wage to a limited administrator.
+**State (0.219.0).** The written assistant is open to a limited administrator who has at least one active cafe in Turkish lira: 18 readers, 9 cards (waste, count, goods in, four shift cards, cash out, expense). Voice, MCP, memory,
+suggestions, standing permissions, guides, plan and the receipt photo are closed. One switch: `SINIRLI_KANALLAR` and `asistanKanaliAcik` in `src/lib/assistant/arac-kapsami.ts`, asked through `src/server/ai/asistan-kanali.ts` by the endpoint,
+the window, the tab and the card buttons; set `yazili: false` to close it. Rules: [docs/ASISTAN.md](../../ASISTAN.md) › "Şubelerle sınırlı yöneticinin asistanı".
+**Invariants.** Every reader and card gets the branch list from the server; "Tümü" means their branches (`kume:` token, never `hepsi`). Another branch and an unknown name get the same answer. The card's branch is asked again at open, confirm,
+undo and read. The answers of every other person stay byte-identical. The assistant never tells a limited administrator a wage, a total that one person can be read from, expenses, profit, product cost or supplier debts.
+**Left, in order.**
+1. MCP (the Claude connection): the 18 readers only, its own gate, its own security reading. Cards stay off it.
+2. Voice: the voice readers do not narrow their output yet; the session endpoint, the bridge and the knowledge base each need the gate.
+3. Receipt photo: a photo carries a supplier and an amount; the reader and the card need the scope first.
+4. Administrators with only a store or only online sales: the tools that read a store are few; decide which ones open.
+5. Undo and week copy of shifts written by a general administrator; texts of a closed month that name a Settings section closed to this person.
+6. An administrator demoted to manager keeps the old chat on the device: give managers a scope signature too (empties every manager's chat once). Memory for this person. A permanent browser test.
+**Known limits.** A person named nowhere in the branch ("Berk 5000"); shared records (app orders, unit approvals, catalogue price, Sold out). Not tried with a real model.
+**Tests first.** Every tool × person × way of asking, with the seed of `tests/helpers/panel-supurmesi.ts`; a difference test (change the other branch's rows, the answer stays byte-identical); scope narrowed while a card is open or an answer
+is streaming. No migration.
 
 ## 2. With the owner (sahibin kararları)
 
