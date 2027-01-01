@@ -332,7 +332,7 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
 
 /** Hatanın yöneticiye gösterilen metni */
 export function assistantErrorText(code: AssistantErrorCode, cap?: number, dil: Dil = "tr"): string {
-  if (code === "session") return asistanHata(dil).oturum;
+  if (code === "session") return asistanHata(dil).hesapDegisti;
   if (dil === "tr") return aiErrorText(code, cap, "asistan");
   const m = asistanHata(dil);
   if (code === "cap") return m.sinir(cap ?? "?");

@@ -170,6 +170,10 @@ test("sayfa: bağlam satırı ekranın menüdeki adıyla; bozuk sayfa satır yaz
   assert.match(line, /^Yöneticinin açık ekranı: Kasa raporu \(\/panel\/kasa\); ekranda seçili ay: Kasım 2026, seçili gün: 24 Kasım 2026\./);
   assert.match(pageContextLine({ path: "/panel/parasut" }), /Paraşüt \(\/panel\/parasut\)\. "Bu"/);
   assert.equal(pageContextLine(null), "");
+  // Menüde olmayan adres: işletmenin adı; şubelerle sınırlı yöneticinin isteminde o ad hiç geçmez
+  assert.match(pageContextLine({ path: "/panel/kapsam-disi" }), /^Yöneticinin açık ekranı: L'Affogato \(/);
+  assert.match(pageContextLine({ path: "/panel/kapsam-disi" }, true), /^Yöneticinin açık ekranı: Panel \(\/panel\/kapsam-disi\)\./);
+  assert.equal(pageContextLine({ path: "/panel/kasa", month: "2026-11" }, true), pageContextLine({ path: "/panel/kasa", month: "2026-11" }));
   assert.equal(pageContextLine({ path: "/panel/<script>" } as never), "");
   // Şema: geçerli sayfa geçer; bozuk sayfa soruyu düşürmez, yalnız alan düşer
   const ok = assistantRequest.safeParse({ message: "x", page: { path: "/panel/kasa", month: "2026-11" } });

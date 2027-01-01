@@ -189,6 +189,16 @@ describe("yazılı asistan şubelerle sınırlı yöneticide: uç", { skip: !SUN
     await k.kisiyle("t", {}, async () => assert.equal((await u.dugmeler.onayla(kart.id)).status, "done", "olumlu denetim"));
   });
 
+  test("açık ekran kapalı sayfaysa bağlam işletmenin adını yazmaz; bütün şubeleri gören yöneticinin satırı aynı", async () => {
+    const baglam = async (kisi: Kisi) => JSON.stringify((await u.kisi(kisi, [], { ek: { page: { path: "/panel/kapsam-disi" } } })).istekler);
+    for (const kisi of ["n", "t"] as const) {
+      const y = await baglam(kisi);
+      assert.match(y, /açık ekranı: Panel \(\/panel\/kapsam-disi\)/, kisi);
+      assert.doesNotMatch(y, /L'Affogato/, kisi);
+    }
+    assert.match(await baglam("genel"), /açık ekranı: L'Affogato \(\/panel\/kapsam-disi\)/);
+  });
+
   test("hafıza: sınırlanmadan önce yazılan not ne okunur ne modele gider", async () => {
     await k.db.insert(s.assistantPrefs).values({ userId: k.ids.t, key: "kira", value: "GIZLI-NOT" });
     await u.kapsam("t", null);
@@ -267,7 +277,7 @@ describe("yazılı asistan şubelerle sınırlı yöneticide: uç", { skip: !SUN
         try {
           const y = await sor(async (n) => (n === 1 ? degis() : undefined));
           const son = sonOlay(y);
-          assert.deepEqual([son?.type, son?.type === "error" && son.code, son?.type === "error" && son.message], ["error", "session", asistanHata(dil).oturum], `${ad} ${dil}`);
+          assert.deepEqual([son?.type, son?.type === "error" && son.code, son?.type === "error" && son.message], ["error", "session", asistanHata(dil).hesapDegisti], `${ad} ${dil}`);
           assert.equal(y.istekler.length, 2, `${ad}: model yeni tur almadı`);
           assert.equal(kartOf(y), undefined, ad);
           assert.equal(await planSayisi(), sayi, ad);

@@ -267,7 +267,7 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
             // dil-sabit: model okur
             system: setup.system ?? SYSTEM_PROMPT,
             // Değişken blok (önbellek işaretinden sonra): tarih, şube ve açık ekranın tek satırı
-            context: [setup.context, pageContextLine(parsed.data.page)].filter(Boolean).join("\n"),
+            context: [setup.context, pageContextLine(parsed.data.page, kapsamliKisiOf() !== null)].filter(Boolean).join("\n"),
             memory: setup.memory,
             tools: setup.tools,
             toolCtx,

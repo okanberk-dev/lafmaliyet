@@ -77,13 +77,14 @@ const dayText = (d: string) => `${Number(d.slice(8, 10))} ${MONTHS[Number(d.slic
 /**
  * Değişken bağlamın sayfa satırı: ekranın menüdeki adı ve yolu, varsa ekranda seçili ay ya da gün. Sayfa yoksa boş.
  * "Bu", "buradaki" gibi sorular bu ekranı kastedebilir; soruda başka bir dönem ya da şube geçiyorsa o geçerlidir.
+ * `sinirli`: şubelerle sınırlı yöneticide menüde olmayan adresin (kapsam dışı sayfası) adı işletmeninki değil
  */
-export function pageContextLine(page: AssistantPage | null | undefined): string {
+export function pageContextLine(page: AssistantPage | null | undefined, sinirli = false): string {
   if (!page) return "";
   const parsed = assistantPage.safeParse(page);
   if (!parsed.success) return "";
   const p = parsed.data;
-  const screen = mobileTitleFor(p.path);
+  const screen = mobileTitleFor(p.path, sinirli ? "Panel" : undefined);
   // dil-sabit: model okur
   const period = [p.month ? `ekranda seçili ay: ${monthText(p.month)}` : null, p.day ? `seçili gün: ${dayText(p.day)}` : null].filter(Boolean).join(", ");
   // dil-sabit: model okur
