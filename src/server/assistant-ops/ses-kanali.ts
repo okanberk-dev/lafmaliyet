@@ -133,5 +133,11 @@ export function sesKartDenetimi(name: OpName, plan: SesPlani, ctx: SesKanali, di
   if (baska || (DENEME_SUBESI[name] === "kayitSubesi" && kayitSubesi === undefined)) throw new KartReddi(red.denemeSubesi);
 }
 
-/** Deneme modunda işletme geneline yazan iş kendiliğinden yapılmaz */
-export const denemedeOrtak = (branch: string | null, ctx: SesKanali): boolean => ctx.yalnizSube !== undefined && branch !== ctx.yalnizSube;
+/**
+ * Deneme modunda yalnız deneme şubesine yazdığı belli olmayan iş kendiliğinden yapılmaz; dönen, kartta yazan neden. Kişinin kendi
+ * hatırlatıcısı hiçbir şubenin kaydı değildir: sorulmaz. Kaydın şubesi belliyse (Tuzla'nın faturası) kart "bütün şubeler" demez
+ */
+export function denemeNedeni(name: OpName, { branch, kayitSubesi }: Pick<SesPlani, "branch" | "kayitSubesi">, ctx: SesKanali): "butunSubeler" | "deneme" | null {
+  if (ctx.yalnizSube === undefined || branch === ctx.yalnizSube || name === "hatirlaticim_kaydet") return null;
+  return DENEME_SUBESI[name] === "kayitSubesi" && kayitSubesi === ctx.yalnizSube ? "deneme" : "butunSubeler";
+}

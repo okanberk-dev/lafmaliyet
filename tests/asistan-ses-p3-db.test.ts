@@ -94,6 +94,22 @@ describe("sesten gelen iş: veritabanında", { skip: !URL_ && "ASISTAN_SES_TEST_
   });
 
   /** Deneme şubesinin (Tuzla) dışındaki Marina'nın kayıtları; `KAYITLAR`: her işin onlara dokunan girdileri */
+  test("deneme modunda: kişinin kendi hatırlatıcısı hemen; şubenin kendi faturası bir kez sorulur, kart nedenini doğru söyler", async () => {
+    const { planOp } = await plan();
+    const d = { scope: "tuzla", kanal: "ses" as const, temiz: true, yalnizSube: "tuzla" };
+    const soz = (text: string): AssistantTurn[] => [{ role: "user", text }];
+    const kisisel = await planOp(x.t.me, "hatirlaticim_kaydet" as OpName, { baslik: "Sütçüyü ara", tarih: "2027-01-08", saat: "10:00", tekrar: "yok" }, { ...d, turns: soz("8 ocakta saat 10'da sütçüyü aramayı hatırlat") });
+    assert.deepEqual([kisisel.sinif, kisisel.neden], ["hemen", undefined]);
+    await db().insert(s.invoices).values({ date: "2027-01-02", supplier: "Kuzey Ambalaj", invoiceNo: "KA-77", category: "Hammadde", amount: 300, payable: 300, unpaid: true, dueDate: "2027-01-10", branchId: "tuzla" });
+    const fatura = { tedarikci: "Kuzey Ambalaj", sure: "hafta" };
+    const turns = soz("Kuzey Ambalaj faturasının vadesini bir hafta ertele");
+    assert.equal((await planOp(x.t.me, "fatura_vadesi_ertele" as OpName, fatura, { ...d, yalnizSube: undefined, turns })).sinif, "hemen");
+    const deneme = await planOp(x.t.me, "fatura_vadesi_ertele" as OpName, fatura, { ...d, turns });
+    assert.deepEqual([deneme.sinif, deneme.neden], ["birKez", "deneme"]);
+    const ortak = await planOp(x.t.me, "hammadde_tahmini" as OpName, { hammadde: "Deneme Şurubu", tahmini: true }, { ...d, turns: soz("Deneme Şurubu'nu tahmini yap") });
+    assert.deepEqual([ortak.sinif, ortak.neden], ["birKez", "butunSubeler"]);
+  });
+
   const marina = async () => {
     const d = db();
     const kimden = (ad: string, x: Partial<typeof s.invoices.$inferInsert> = {}) => ({ date: "2027-01-02", dueDate: "2027-01-12", supplier: ad, invoiceNo: "MR-1", category: "sut", amount: 100, payable: 100, unpaid: true, branchId: "marina", ...x });
