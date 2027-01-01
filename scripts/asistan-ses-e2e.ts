@@ -6,6 +6,8 @@
  * 1. Bilgisayar, açık tema: küçük iş söylenir söylenmez yapılır, "geri al" geri alır. Harcama iki kez sorulur: sesle "evet" yazmaz, sesle
  *    "kesin yap" da yazmaz, ekrandaki Kesin yap yazar.
  * 2. Telefon, koyu tema: aynı kart; yatay taşma yok, kartın ve konuş düğmesinin dokunma yeri en az 44 px; "vazgeç" kartı kapatır.
+ * 3. Olay sırası: çift dokunuş tek görüşme açar ve bitince mikrofon kapanır; araya giren sözden sonraki "evet" kartı onaylamaz; yeni
+ *    yanıtlar görünür, elle kaydırılan yer bozulmaz; kopup yeniden bağlanınca eski kart "evet" istemez.
  *
  *   createdb lm_ses_e2e
  *   DATABASE_URL=postgres://localhost/lm_ses_e2e npx tsx scripts/predeploy.ts
@@ -43,10 +45,24 @@ const uyu = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 interface Soket {
   send(m: string): void;
+  close(o?: { code?: number; reason?: string }): Promise<void>;
+  onClose(f: () => void): void;
   onMessage(f: (m: string | Buffer) => void): void;
 }
-type SesBaglami = Baglam & { routeWebSocket(url: RegExp, f: (ws: Soket) => void): Promise<void> };
+type SesBaglami = Baglam & { addInitScript(betik: string): Promise<unknown>; routeWebSocket(url: RegExp, f: (ws: Soket) => void): Promise<void> };
 type SesSayfasi = Sayfa & { mouse: { move(x: number, y: number): Promise<void>; down(): Promise<void>; up(): Promise<void> } };
+
+/** Sayfanın açtığı mikrofon izleri `window.__izler`de: görüşme bitince hepsi kapanmış olmalı */
+const MIKROFON_IZLERI = `window.__izler = [];
+const aygit = navigator.mediaDevices;
+if (aygit && aygit.getUserMedia) {
+  const asil = aygit.getUserMedia.bind(aygit);
+  aygit.getUserMedia = async (x) => {
+    const akis = await asil(x);
+    window.__izler.push(...akis.getTracks());
+    return akis;
+  };
+}`;
 
 /** Ses hizmetinin tarayıcıya konuşan yüzü: görüşmeyi açar, araç çağırır, sonucu bekler */
 function sahteAjan() {
@@ -55,9 +71,19 @@ function sahteAjan() {
   let cagri = 0;
   const sonuclar = new Map<string, (r: { durum: string; soyle: string }) => void>();
   const gonder = (o: object) => soket!.send(JSON.stringify(o));
+  const baglanti = { baglanan: 0, kapanan: 0 };
   return {
+    /** Kaç bağlantı açıldı, kaçı kapandı */
+    baglanti,
+    /** Ses hizmeti bağlantıyı keser */
+    kopar() {
+      baglanti.kapanan++;
+      return soket!.close({ code: 1011, reason: "deneme" });
+    },
     bagla(ws: Soket) {
       soket = ws;
+      baglanti.baglanan++;
+      ws.onClose(() => void baglanti.kapanan++);
       ws.onMessage((ham) => {
         const m = JSON.parse(String(ham)) as { type?: string; tool_call_id?: string; result?: string };
         if (m.type === "conversation_initiation_client_data")
@@ -119,6 +145,7 @@ globalThis.fetch = async (g, o) => {
     const b = (await tarayici.newContext({ baseURL: BASE, locale: "tr-TR", permissions: ["microphone"], ...secenek })) as SesBaglami;
     const ajan = sahteAjan();
     await b.routeWebSocket(/api\.elevenlabs\.io/, (ws) => ajan.bagla(ws));
+    await b.addInitScript(MIKROFON_IZLERI);
     await b.addCookies([{ name: "laf_sube", value: "tuzla", url: BASE }]);
     const s = (await b.newPage()) as SesSayfasi;
     s.on("pageerror", (e) => sayfaHatalari.push(`${ad}: ${e.message}`));
@@ -130,7 +157,8 @@ globalThis.fetch = async (g, o) => {
     await s.waitForSelector('[role="tab"]');
     await s.evaluate(`[...document.querySelectorAll('[role="tab"]')].find((t) => /sesli/i.test(t.textContent)).click()`);
     await s.waitForSelector('button[aria-label="Sesli görüşmeyi başlat"]');
-    await s.click('button[aria-label="Sesli görüşmeyi başlat"]');
+    // İki dokunuş tek görüşme açar
+    await s.evaluate(`[1, 2].forEach(() => document.querySelector('button[aria-label="Sesli görüşmeyi başlat"]').click())`);
     await s.waitForSelector('button[aria-keyshortcuts="Space Enter"]');
     await uyu(500);
     await is(s, {
@@ -233,6 +261,65 @@ globalThis.fetch = async (g, o) => {
       denetle(/^Yapmadım/.test(v.soyle), `"vazgeç" kartı kapatır: ${v.durum} · ${v.soyle}`);
       denetle((await sayi("harcama")) === 1, "yeni harcama yazılmadı");
       await k.goruntu("6-telefon-vazgec");
+    });
+    await gorusme("Olay sırası", { viewport: { width: 1280, height: 860 }, colorScheme: "light" }, async (s, k) => {
+      const liste = (ifade: string) => s.evaluate<number>(`(() => { const l = document.querySelector('[data-component="sesli-asistan"] .overflow-y-auto'); return Math.round(${ifade}); })()`);
+      const altta = () => liste("l.scrollHeight - l.scrollTop - l.clientHeight");
+      const { baglanti } = k.ajan;
+      denetle(baglanti.baglanan === 1, `iki dokunuş tek görüşme açtı: ${baglanti.baglanan}`);
+
+      await k.soyle(`${gunAdi} için çay al hatırlatıcısı eklesek mi acaba`);
+      const r = await k.ajan.arac("hatirlatici_ekle", HATIRLATICI);
+      denetle(r.durum === "onay_bekliyor", `belirsiz istek sorulur: ${r.durum} · ${r.soyle}`);
+      k.ajan.yanit(r.soyle);
+      await uyu(1_200);
+      for (const soru of ["bugünkü ciro kaç", "ayran için altmış lira öner"]) {
+        await k.soyle(soru);
+        k.ajan.yanit("Bu uzun bir deneme yanıtıdır. ".repeat(16));
+        await uyu(700);
+        const px = await altta();
+        denetle(px <= 2, `"${soru}": yeni yanıt görünür (altta ${px} px kaldı)`);
+      }
+      await k.soyle("evet");
+      const e = await k.ajan.arac("kartDurumu");
+      denetle(e.durum === "onay_bekliyor" && /Çay al/.test(e.soyle) && (await sayi("hatirlatici")) === 0, `araya giren sözden sonraki evet yazmaz, soru yinelenir: ${e.durum} · ${e.soyle}`);
+
+      await liste("(l.scrollTop = 40)");
+      await uyu(300);
+      const once = await liste("l.scrollTop");
+      const [o] = await s.$$('button[aria-keyshortcuts="Space Enter"]');
+      const kutu = (await o.boundingBox())!;
+      await s.mouse.move(kutu.x + kutu.width / 2, kutu.y + kutu.height / 2);
+      await s.mouse.down();
+      await uyu(900);
+      const basili = await liste("l.scrollTop");
+      await s.mouse.up();
+      denetle(once === basili, `düğmeye basmak listeyi kaydırmaz: ${once} → ${basili}`);
+      k.ajan.dokum("evet");
+      await uyu(150);
+      const f = await k.ajan.arac("kartDurumu");
+      denetle(f.durum === "yapildi" && (await sayi("hatirlatici")) === 1, `yinelenen sorudan sonraki evet yazar: ${f.durum} · ${f.soyle}`);
+
+      const EVET_DER = /"evet" deyin/;
+      await k.soyle("bakım için 451 lira harcama ekle");
+      await k.ajan.arac("harcama_ekle", HARCAMA);
+      denetle(EVET_DER.test(await k.metin()), "açık kart evet ister");
+      await k.ajan.kopar();
+      await s.waitForSelector('button[aria-label="Sesli görüşmeyi başlat"]');
+      await s.click('button[aria-label="Sesli görüşmeyi başlat"]');
+      await s.waitForSelector('button[aria-keyshortcuts="Space Enter"]');
+      await uyu(1_500);
+      const metin = await k.metin();
+      denetle(!EVET_DER.test(metin) && /Onayla/.test(metin), "yeniden bağlanınca eski kart evet istemez, ekrandan onaylanır");
+      await k.goruntu("7-yeniden-baglandi");
+      await tikla(s, /^Görüşmeyi bitir/);
+      await s.waitForSelector('button[aria-label="Sesli görüşmeyi başlat"]');
+      await uyu(500);
+      const izler = await s.evaluate<string[]>("window.__izler.map((t) => t.readyState)");
+      denetle(
+        baglanti.baglanan === 2 && baglanti.kapanan >= 2 && izler.length > 0 && izler.every((x) => x === "ended"),
+        `bitince bağlantılar ve mikrofon kapalı: ${baglanti.kapanan}/${baglanti.baglanan}, izler ${izler.join(", ")}`,
+      );
     });
     denetle(sayfaHatalari.length === 0, `sayfada hata yok${sayfaHatalari.length ? `: ${sayfaHatalari.join(" | ")}` : ""}`);
   } finally {
