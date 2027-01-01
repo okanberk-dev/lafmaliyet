@@ -13,6 +13,7 @@ import { test } from "node:test";
 import { z } from "zod";
 
 import { activityViaLine, activityViaView, isActivityVia, isPanelAssistantVia } from "../src/lib/activity-via";
+import { DOGRUDAN_ARACLAR } from "../src/lib/asistan-ses/op-araclari";
 import { OP_NAMES } from "../src/lib/assistant/op-specs";
 import { VIEW_AREA_KEYS } from "../src/lib/branch-view";
 import type { BranchRow } from "../src/lib/branches";
@@ -629,8 +630,9 @@ test("ElevenLabs JSON: her araç için alanlar, zorunlular ve seçenekler zod ş
   // Açıklamalar bu kanalın dar çıktısıyla uyumlu (bu kanala özel kaynak); panel asistanının açıklaması değişmez
   const aciklama = (ad: string) => tanimlar.find((t) => t.name === ad)!.description;
   assert.deepEqual(Object.keys(SES_ACIKLAMALARI).sort(), ["ay_ozeti", "bekleyen_isler", "gun_sonu", "menu_durumu", "vardiya"]);
-  // Bu kanalda olmayan yazma araçları ElevenLabs açıklamasında anılmaz (ajan ölü aracı istemesin); bütün açıklamalarda
-  for (const t of tanimlar) assert.doesNotMatch(t.description, new RegExp(`\\b(${ASLA_VERILMEYEN.join("|")})\\b`), t.name);
+  // Ajanda hiç olmayan yazma araçları ElevenLabs açıklamasında anılmaz (ajan ölü aracı istemesin); kart açan istemci araçları var
+  const ajandaYok = ASLA_VERILMEYEN.filter((ad) => !(DOGRUDAN_ARACLAR as readonly string[]).includes(ad));
+  for (const t of tanimlar) assert.doesNotMatch(t.description, new RegExp(`\\b(${ajandaYok.join("|")})\\b`), t.name);
   assert.match(aciklama("menu_durumu"), /[Yy]alnız okur/);
   assert.match(aciklama("vardiya"), /yalnız okur/);
   assert.match(aciklama("vardiya"), /Ücret ve notlar bu kanalda yok/);

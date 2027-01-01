@@ -7,8 +7,10 @@ her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçünc
 ## 0.216.0 (1 Ocak 2027)
 
 - Sesli asistana artık iş de yaptırırsınız: "latte bitti", "kirayı bir hafta ertele", "ayranı altmış yap" deyin, kart ekrana gelir. Küçük işi hemen yapar, para yazmayan işi bir kez, fiyat, ödeme, kasa ve stok işini iki kez sorar.
-- Onayı düğmeye yeniden basıp "evet" diyerek ya da karta dokunarak verirsiniz. Tutar ya da fiyat yazan işin son onayı her zaman ekrandadır; bitene kadar kart "Henüz yapılmadı" yazar.
+- Onayı düğmeye yeniden basıp "evet" diyerek ya da karta dokunarak verirsiniz. Tutar ya da fiyat yazan işin son onayı her zaman ekrandadır (hatırlatıcıya yazdığınız tutar hariç); bitene kadar kart "Henüz yapılmadı" yazar.
+- "Evet" yalnız asistanın son sorduğu işe sayılır: araya başka bir şey söylediyseniz asistan soruyu yineler.
 - "Geri al" demek son yapılan küçük işi geri alır.
+- Deneme modu açıkken bütün şubeleri etkileyen işi (Tükendi, işletmenin fatura vadesi gibi) asistan bir kez sorar.
 - Sesli asistan ödeme ve kasadan çıkan paranın tutarını ve kime gittiğini söylemez, ekranda gösterir. Maaş, ücret ve vardiya işini sesle yapmaz.
 - Sesli asistanın kendi yapamadığı ya da birkaç adımlı işi yazılı asistan hazırlar; yanıtı ve kartı aynı ekranda görürsünüz.
 - Sesli görüşme başladığı şubeye bağlıdır; ekranda şubeyi değiştirirseniz açık kart düşer ve asistan yeniden başlatmanızı ister.

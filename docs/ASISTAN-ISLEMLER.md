@@ -220,6 +220,8 @@ sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şub
 - **Çekim:** yalnız emir ve rica ("kapat", "kapatın", "kapatalım", "kapatır mısın", "kapatabilirsin", "kapatmak istiyorum")
   ve "kapansın", "açılsın", "ertelensin".
   Olumsuz, soru, koşul, geçmiş ve ileri zaman ekleri listede yoktur; "bitti", "kalmadı" gibi durum sözleri sabit biçimlerdir.
+- **Hitap:** yalnız Tükendi ve satışa açmada sözün başındaki "abi", "hocam", "ya" ve sonundaki "abi", "hocam" atılır. Sondaki "ya" ve "yani"
+  kararsızlık da olabilir, sorulur.
 - **Zararsız sözler:** lütfen, hemen, şimdi, artık, onu, merhaba; yalnız sözün başında "ya, evet, eee, şey, bak, şu"; "bir" ve "bi" yalnız adın önünde değilken ("bi latte bitti" bir bardaktır); ortak işte "bütün şubelerde", kaydın kendi şubesinin adı.
 - **Adın eki:** yönelme ve birliktelik ("latteye", "latteyle") ve ürün işinde kişinin malı ("lattem", "latteniz", "lattesi") adı
   söylemiş saymaz; "lattemiz" sayar. Çoğul ("latteleri", "lattes"), o adı taşıyan başka kayıt varken belirsizdir. Maddenin ve kişisel
@@ -792,7 +794,7 @@ Asistanın önerisi). Yeni araç yok; var olan kartların davranışı, asistan�
   Kişinin kaydı kilitle yazılır (iki sekme sınırı aşmasın). Kayıt okunamazsa öneriler düşer, içgörüler kalır.
 - **Düğmelerin eylemleri** `asistanOnerisiniAc`, `asistanOnerisiniKapat` (`src/server/actions/asistan-onerisi.ts`,
   `requireAdmin`) asistanın araçları değildir, model onları çağıramaz (§ 4, tablonun dışında).
-- **Ses kanalı değişmedi:** sesli asistanın sunucu aracı yoktur (`ASLA_VERILMEYEN`); öneri yalnız ekranda.
+- **Ses kanalı değişmedi:** sesli asistanda bu öneri için sunucu aracı yoktur (`ASLA_VERILMEYEN`); öneri yalnız ekranda.
 
 ### 1.21 Kişinin hafızası (Asistan 2)
 

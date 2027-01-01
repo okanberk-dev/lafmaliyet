@@ -142,26 +142,26 @@ kampanya kanal kanala kanalda kanaldaki kanallar kanalsa kapak kapama kapanacak 
 kapananlardan kapanmadan kapanmaz kapat kapatabilirsiniz kapatacak kapatan kapatana kapatma kapatmadan kapatmak
 kapatmaya kapatmaz kapsam kapsamaz kapsamda kapsar kar karakter karakterden karakterle karakterlik karamel
 karaokede karaokesi karaokeyi karar karara karardan kararlar kararmaz karekod karekodda karekodu kargo
-karsilastirma kart kartla kartta karttaki karttakinden karttan kas kasa kasada kasadaki kasadakinden kasadakini
-kasadan kasalar kasalara kasaya kasiyer kat katalog katalogda katalogdaki kategori kategoride kategorideki
-kategoriden kategoriler kategorilerde kategorilerden kategorilere kategorileri kategorilerin kategorilerinden
-kategorinin kategorisi kategorisinde kategorisindeki kategorisinden kategorisini kategorisinin kategorisiz
-kategoriye kategoriyi katma katman kayar kaybeden kaybeder kaybederseniz kaybetti kaybolan kayboldu kaybolduysa
-kaybolmaz kaybolur kaybolursa kayboluyor kayda kaydedebilirsiniz kaydeden kaydedeni kaydeder kaydederken
-kaydederseniz kaydedildi kaydedilebilir kaydedilecek kaydedilemedi kaydedilemez kaydedilen kaydedilene
-kaydedilince kaydedilir kaydedilirse kaydediliyor kaydedilmeden kaydedilmedi kaydedilmeye kaydedilmez
-kaydedilsin kaydedin kaydedince kaydedip kaydet kaydetme kaydetmeden kaydetmek kaydetmem kaydetmez kaydetti
-kaydettim kayip kaynak kaynaklar kaynakta kelime kenara kenardan kenarlar kenarlardan kendi kendime kendini
-kendiniz kendinize kendisi kendisinden kendisine kendisini kendisinin kendisiyle kesemiyorsa keser kesik
-kesildi kesilen kesilir kesilirse kesiliyorsa kesilmez kesilse kesimindedir kesin kesindir kesinti kesintiler
-kesintileri kesintisi kesintisiz kesintiyi kesirli kesirsiz kesiyorsa kesmez kez kezlik ki kilidi kilidini
-kilit kilitle kilitlendi kilitlendikten kilitlenince kilitleniyor kilitlenmez kilitler kilitleyin kilitleyince
-kilitli kilitten kiloyla kim kimde kimden kime kimin kimle kimlik kimlikle kimlikte kimse kimsede kimsenin
-kimseye kimseyle kipi kipinde kipindeki kipindeydi kipine kipini kipinin kipte kira kirada kiradan klasik
-klavye klavyede klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlarla kodlu kodsa kodsuz kodu kodum
-kodun koduna kodunda kodundaki kodundan kodunu kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli koliler
-kolileri kombi komisyon komisyonlar komisyonu komisyonunu komut komutla konan kondu konduysa konsol konsolu
-konsolun konsoluna konsolunda konsolundaki konsolundan konsolunu konsolunun kontrol kontrolde kontrole
+karsilastirma kart karta kartla kartta karttaki karttakinden karttan kas kasa kasada kasadaki kasadakinden
+kasadakini kasadan kasalar kasalara kasaya kasiyer kat katalog katalogda katalogdaki kategori kategoride
+kategorideki kategoriden kategoriler kategorilerde kategorilerden kategorilere kategorileri kategorilerin
+kategorilerinden kategorinin kategorisi kategorisinde kategorisindeki kategorisinden kategorisini kategorisinin
+kategorisiz kategoriye kategoriyi katma katman kayar kaybeden kaybeder kaybederseniz kaybetti kaybolan kayboldu
+kaybolduysa kaybolmaz kaybolur kaybolursa kayboluyor kayda kaydedebilirsiniz kaydeden kaydedeni kaydeder
+kaydederken kaydederseniz kaydedildi kaydedilebilir kaydedilecek kaydedilemedi kaydedilemez kaydedilen
+kaydedilene kaydedilince kaydedilir kaydedilirse kaydediliyor kaydedilmeden kaydedilmedi kaydedilmeye
+kaydedilmez kaydedilsin kaydedin kaydedince kaydedip kaydet kaydetme kaydetmeden kaydetmek kaydetmem kaydetmez
+kaydetti kaydettim kayip kaynak kaynaklar kaynakta kelime kenara kenardan kenarlar kenarlardan kendi kendime
+kendini kendiniz kendinize kendisi kendisinden kendisine kendisini kendisinin kendisiyle kesemiyorsa keser
+kesik kesildi kesilen kesilir kesilirse kesiliyorsa kesilmez kesilse kesimindedir kesin kesindir kesinti
+kesintiler kesintileri kesintisi kesintisiz kesintiyi kesirli kesirsiz kesiyorsa kesmez kez kezlik ki kilidi
+kilidini kilit kilitle kilitlendi kilitlendikten kilitlenince kilitleniyor kilitlenmez kilitler kilitleyin
+kilitleyince kilitli kilitten kiloyla kim kimde kimden kime kimin kimle kimlik kimlikle kimlikte kimse kimsede
+kimsenin kimseye kimseyle kipi kipinde kipindeki kipindeydi kipine kipini kipinin kipte kira kirada kiradan
+klasik klavye klavyede klavyesi klavyeyle kod kodda kodla kodlar kodlardan kodlarla kodlu kodsa kodsuz kodu
+kodum kodun koduna kodunda kodundaki kodundan kodunu kodunun kodunuz kodunuzla kodunuzu koduyla kolay koli
+koliler kolileri kombi komisyon komisyonlar komisyonu komisyonunu komut komutla konan kondu konduysa konsol
+konsolu konsolun konsoluna konsolunda konsolundaki konsolundan konsolunu konsolunun kontrol kontrolde kontrole
 kontroller kontrollerde kontrolleri konu konuda konunca konur kopar koparmaz koptu kopuk kopya kopyadan kopyala
 kopyalama kopyalanacak kopyalanan kopyalanmayan koridor korundu korunur korunuyor korur koruyan koruyucu
 koruyun kota kotaya koy koyar koyu koyun kozmetik kredi kredili kredinin kredisi kritik kruvasan kullan
@@ -243,24 +243,24 @@ slibi slibindeki slipinde slipindeki slipleri sn sohbet sohbete sohbeti sohbetle
 soldan solu soluk son sona sonda sondaki sonra sonradan sonraki sonrakiler sonrakilere sonrakilerin sonraya
 sonu sonucu sonucun sonuna sonunda sonundaki sonundan sonunu sonunun sonuyla sor sorabilirsiniz soran sorar
 sormadan sormak soru sorulan sorular sorulmadan sorulmaz sorulur soruluyor sorun sorunca sorunlar sorunlu
-sorunlular sorunsuz sorunu sorunun sorunuz sorunuzu sorusu sorusunu sorusunun soruya soruyla soruyoruz soruyu
-sos soyad sss standart stok stokla stoklu stokta stoktaki stoktan stokun stopaja su sube sunu sunucu sunucuda
-sunucudaki sunucudakini sunucudakinin sunucudan sunucunun sunucunuzda sunucusu sunucusuna sunucusunda sunucuya
-sunun susar susarsa susturuldu sut sutun sutunlar ta taban tabela tabletler tablette tablo tabloda tablodaki
-tablodan tablolar tablosu tablosuna tablosunda tablosundaki tablosundan tablosunun tablosuyla tabloyu tadilat
-tahakkuk tahmin tahminden tahmindir tahmine tahmini tahminidir tahminin tahmininden tahminine tahmininin
-tahminle tahminler tahsil tahsilat tahsilata tahsilatlar tahsilattan taki takim takini takip takiyle taksit
-takvim takvimde takvimdir takvimi talebi talep tam tamam tamamen tamamla tamamlama tamamlamadan tamamlamak
-tamamlanabilir tamamlanamaz tamamlanan tamamlananlar tamamlanmaz tamamlanmazsa tamamlar tamamlayabilirsiniz
-tamamlayan tamir tane tanesi tanesinin tansa tara taraf tarafta taramadan taranmaz tarar tarif tarifesi
-tarifesiyle tarih tarihe tarihi tarihinde tarihinden tarihine tarihini tarihiyle tarihle tarihler tarihleri
-tarihleriyle tarihli tarihsiz tarihte tarihten taslak taslakta taslaktan tatil tazelenir te tedarik tek teki
-teknik tekrar tekrarlar tekstili telefon telefona telefonda telefondaki telefondan telefonla telefonlar
-telefonu telefonum telefonun telefonuna telefonunda telefonunu telefonunuz telefonunuza telefonunuzda
-telefonunuzdaki telefonunuzu telefonuyla tem tema temaya temel temiz temizle temizlendi temizlenince
-temizlenmesini temizlensin temizler temizleyin temizleyince temizlik temkinli temposu tempoyla tepsi tercih
-tercihinizin terminaliyle termometreyi termostat ters teslim teslimat teslimde teslimden teslime teslimi
-teslimleri tipi tipinde tipini tiple tire tireden topla toplam toplama toplamada toplamadaki toplamadan
+sorunlular sorunsuz sorunu sorunun sorunuz sorunuzu sorusu sorusunu sorusunun soruya soruyla soruyor soruyoruz
+soruyu sos soyad sss standart stok stokla stoklu stokta stoktaki stoktan stokun stopaja su sube sunu sunucu
+sunucuda sunucudaki sunucudakini sunucudakinin sunucudan sunucunun sunucunuzda sunucusu sunucusuna sunucusunda
+sunucuya sunun susar susarsa susturuldu sut sutun sutunlar ta taban tabela tabletler tablette tablo tabloda
+tablodaki tablodan tablolar tablosu tablosuna tablosunda tablosundaki tablosundan tablosunun tablosuyla tabloyu
+tadilat tahakkuk tahmin tahminden tahmindir tahmine tahmini tahminidir tahminin tahmininden tahminine
+tahmininin tahminle tahminler tahsil tahsilat tahsilata tahsilatlar tahsilattan taki takim takini takip takiyle
+taksit takvim takvimde takvimdir takvimi talebi talep tam tamam tamamen tamamla tamamlama tamamlamadan
+tamamlamak tamamlanabilir tamamlanamaz tamamlanan tamamlananlar tamamlanmaz tamamlanmazsa tamamlar
+tamamlayabilirsiniz tamamlayan tamir tane tanesi tanesinin tansa tara taraf tarafta taramadan taranmaz tarar
+tarif tarifesi tarifesiyle tarih tarihe tarihi tarihinde tarihinden tarihine tarihini tarihiyle tarihle
+tarihler tarihleri tarihleriyle tarihli tarihsiz tarihte tarihten taslak taslakta taslaktan tatil tazelenir te
+tedarik tek teki teknik tekrar tekrarlar tekstili telefon telefona telefonda telefondaki telefondan telefonla
+telefonlar telefonu telefonum telefonun telefonuna telefonunda telefonunu telefonunuz telefonunuza
+telefonunuzda telefonunuzdaki telefonunuzu telefonuyla tem tema temaya temel temiz temizle temizlendi
+temizlenince temizlenmesini temizlensin temizler temizleyin temizleyince temizlik temkinli temposu tempoyla
+tepsi tercih tercihinizin terminaliyle termometreyi termostat ters teslim teslimat teslimde teslimden teslime
+teslimi teslimleri tipi tipinde tipini tiple tire tireden topla toplam toplama toplamada toplamadaki toplamadan
 toplamaya toplamda toplamdaki toplamdan toplamla toplamlar toplamlara toplamlarda toplanabilecek toplanacak
 toplanamaz toplanan toplanmayanlar toplanmaz toplayabilirsiniz toplayan toplu topu transferde transferden
 transfere transferi transferin transferine transferini transferiyle transferle transferler transferleri tur

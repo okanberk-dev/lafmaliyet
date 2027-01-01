@@ -260,36 +260,61 @@ bir dil modeli yoktur.
 
 Araç `{durum, soyle}` döner (`eksik` girdide alan adları da). `soyle` cümlesi modelin metni değildir: kartın durumundan kurulur
 (`soylenen.ts`); ajan onu aynen söyler. Ajanın "yaptım" demesi hiçbir şeyi değiştirmez, kart bitene kadar "Henüz yapılmadı" yazar.
+Cümle işi kendi adıyla anar (`is-adlari-metin.ts`, iki dilde); mal girişi, sayım, zayi ve ikramda miktarı da söyler (`miktar-metin.ts`).
+Eksik bilgi doğal bir soruyla sorulur, alan adı okunmaz (`eksik.ts`); kartın açılmama nedeni kişinin dilindedir (`red-metin.ts`).
+Yazılı görüşmede düğmeye basmak anlatılmaz: cümlelerin sesli ve yazılı hâli ayrıdır (`soyle-metin.ts`).
+
+**Ajana giden her metin tek kapıdan geçer** (`ajan-kapisi.ts`): kişinin yazdığı aynen gider, panelin yazdığı hiçbir metin tutar taşıyarak
+çıkmaz. Kişi bir sorunun seçeneğine dokununca (fatura, tutar, tedarikçi) ajan yalnız "Ekrandan seçtim" duyar; seçileni panel aynı işin sonraki
+çağrısına kendisi ekler (`secim`).
+
+Müdürün görüşmesinde iş araçları da karşılanır, ama hiçbir istek gitmez; hepsi işin yalnız yöneticide olduğunu söyler.
 
 **İstek kişinin kendi sözüdür.** Sunucuya giden söz ajandan değil, tarayıcının döküm olayından (ya da yazılan iletiden) gelir ve yalnız **son
 basışın** sözüdür (`soz-defteri.ts`); önceki sözler bağlamdır, işi sorulmadan yaptıramaz. Araç, son dökümün gelmesini bekler; gelmezse kart
 açmaz. Görüşmede belge okunduysa ya da yazılı asistan dışarıdan metin okuduysa hiçbir iş sorulmadan yapılmaz. Bir söz en çok bir işi
 kendiliğinden yaptırır.
 
-**Onay** (`onay-sozu.ts`, `is-oturumu.ts`; kural ajanda değil tarayıcının kodundadır):
+### Sesle onay
+
+Kural ajanda değil tarayıcının kodundadır (`onay-sozu.ts`, `is-oturumu.ts`):
 
 - Söz tam eşleşir: "evet", "onayla", "yap"; ikinci soruda "kesin yap" ve "evet" de. "Evet ama dört yüz olsun" onay değildir. "Tamam" ve "ok"
-  onay sayılmaz: duyduğunu söylemek için de kullanılır. "Hayır" ve "vazgeç" her zaman durdurur.
-- Yalnız soru ekranda göründükten ve ajan soruyu okuduktan **sonra başlayan** basış sayılır; söz son açılan karta bağlanır, bir kez kullanılır.
-- İkinci soru ayrı bir basış ister. **Tutar ya da fiyat yazan her işin son onayı yalnız ekrandandır** (bir kez sorulanlar, yeni ürün ve
+  onay sayılmaz: duyduğunu söylemek için de kullanılır. "Hayır" ve "vazgeç" her zaman durdurur. Tam eşleşmenin iki istisnası vardır, ikisi de
+  yazmayan yöndedir: yan yana iki durdurma sözü ("vazgeç boşver") ve "geri al"ın önündeki dolgu ("ay yanlış oldu, geri al").
+- Yalnız soru ekranda göründükten ve ajan soruyu okuduktan **sonra başlayan** basış sayılır; söz bir kez kullanılır.
+- "Evet" yalnız **son sorulan** karta sayılır. Araya başka söz girdiyse ya da başka kart sorulduysa iş yapılmaz, soru yinelenir ve sonraki
+  "evet" beklenir. Aynı işin aynı kayda yeni kartı eskisini kapatır ve bunu söyler; başka işin kartı ekranda kalır, dokunarak onaylanır.
+- 0,3 saniyeden kısa dokunuş konuşma sayılmaz. Kart açıkken ajan susmuşsa görüşmeye etkinlik bildirilir, ajan araya girmez; bildirim panel
+  ya da ajan çalışırken gönderilmez ve sessizlik süresini uzatmaz.
+- Yeniden bağlanınca eski görüşmenin kartı ekranda durur ama "evet" istemez: yalnız dokunarak onaylanır.
+- İkinci soru ayrı bir basış ister. **Tutar ya da fiyat yazan her işin son onayı yalnız ekrandandır**, hatırlatıcıya yazdığınız tutar hariç: o
+  para hareketi değildir, hatırlatıcı küçük iş sayılır (bir kez sorulanlar, yeni ürün ve
   hammadde dahil): tutar okunur, gerekiyorsa yazılır, Kesin yap'a dokunulur. Sesle kesinleşen iki kez sorulu işler sayılıdır: mal girişi,
   sayım miktarı, Kapalı tut, karaoke uzatma.
-- "Geri al" yalnız son `hemen` işi geri alır ve adını söyler; ötekiler karttaki düğmeyle.
+- "Geri al" geri alınabilen son `hemen` işi geri alır ve adını söyler; ötekiler karttaki düğmeyle. Geri alınacak iş yoksa bunu söyler.
 - Dokunarak onay her zaman çalışır. İşlem geçmişinin izi sesle verilen onayı "ses", dokunuşu "ekran" yazar.
 
 **Söylenmeyenler.** Tutar hiçbir cümlede yoktur. Ödeme, cari, kasadan çıkan para ve nakit planı işlerinde tedarikçinin ya da kişinin adı da
 söylenmez ("Ekrandaki ödemeyi yazayım mı?"). Yazılı asistanın serbest yanıtı okunmaz: "Yanıtı ekrana yazdım."
 
-**Sunucu** (`POST /api/asistan-ses/islem`, `islem.ts`): bayrak (404), aynı köken, panel oturumu, dakikada 30 istek, kişi veritabanından yeniden ve
+### Sesle işin sunucusu ve sınırları
+
+**Uç** (`POST /api/asistan-ses/islem`, `islem.ts`): bayrak (404), aynı köken, panel oturumu, dakikada 30 istek, kişi veritabanından yeniden ve
 **yalnız yönetici**. Sonra görüşme: kişinin kendi açtığı, süresi geçmemiş ve ekranın şubesi hâlâ görüşmenin şubesi. Kart yazılı asistanın
 yolundan hazırlanır (`planOp`); burada kayıt değişmez. Ses kanalının ek denetimleri (`ses-kanali.ts`):
 
 - Maaş, ücret ve vardiya işi tek kartta da planın adımında da açılmaz; kişiye bağlı satır taşıyan kart da (maaşın nakit tahmini gibi).
-- Deneme modunda başka şubenin kaydına kart açılmaz; işletme geneline yazan iş en az bir kez sorulur. Ekranda başka şube seçiliyse iş yapılmaz.
+- Deneme modunda başka şubenin kaydına hiçbir işle kart açılmaz. Bütün şubeleri etkileyen iş (Tükendi, işletmenin fatura vadesi) en az bir kez
+  sorulur ve kart nedenini yazar (`denemeNedeni`); kişinin kendi hatırlatıcısı sorulmaz. Ekranda başka şube seçiliyse iş yapılmaz.
 - Silme işi hiçbir asistanda yoktur.
 
 **Şube.** Görüşme başladığı ekranın şubesine bağlıdır ve durum satırında yazar. Ekranın şubesi değişince açık kart ve ilk onay düşer; kişi
-görüşmeyi yeniden başlatır.
+görüşmeyi yeniden başlatır. Şube kalıcı silinirse görüşmenin satırı, dökümü ve harcaması kalır, ekran şubesi boşalır; şubesi boş görüşmeyle
+iş yapılmaz.
+
+**Açılış tektir.** Mikrofon izni beklenirken ve bağlanırken ikinci dokunuş ikinci görüşme açmaz (`ekran.ts` › `tekAcilis`); yoksa sahipsiz
+görüşmenin mikrofonu açık kalırdı.
 
 **Güvencenin sınırı.** Sunucu iki çağrının iki ayrı insan eylemi olduğunu kanıtlayamaz. Güvence şudur: iki onay aynı oturumdan, soru
 gösterildikten sonra ve iki ayrı eylemle gelir; para yazan işte ikincisi ekrandadır. `kanal` tarayıcının sözüdür ve yalnız izdir: yetki ona
@@ -299,9 +324,20 @@ yapabilir.
 **Eski ve yeni birlikte.** Yeni araçlar ajana ancak "Sesli asistanı güncelle" ile yazılır. Güncellenmemiş ajan yeni panelde eskisi gibi yalnız okur;
 güncellenmiş ajan eski sayfada tanımadığı aracı çağırırsa hata alır ve hiçbir iş yapılmaz.
 
-**Testler.** Olay sırası sahte ses bağlantısıyla (`tests/asistan-ses-p3-*.test.ts`), sunucu gerçek Postgres'te
+**0.215.0'a dönülürse** yeni sütunlar sorun çıkarmaz (boş bırakılabilir ya da varsayılanlı), iki etki kalır: o günün sesli soruları kişinin
+günlük fotoğraf okuma sınırından düşer (ertesi gün kendiliğinden düzelir); asistan ayarı eski sürümde kaydedilirse sesin aylık sınırı silinir,
+yeniden bu sürüme çıkınca 100 $'a döner, asıl yönetici sınırı yeniden yazar.
+
+### Sesle işin testleri
+
+Olay sırası sahte ses bağlantısıyla (`tests/asistan-ses-p3-*.test.ts`), sunucu gerçek Postgres'te
 (`asistan-ses-p3-db.test.ts`). Gerçek tarayıcıda ve gerçek ses kitaplığıyla, ses hizmeti taklit edilerek: `scripts/asistan-ses-e2e.ts`
-(bilgisayar açık tema, telefon koyu tema). Canlı ajanla konuşma bunların hiçbirinde yoktur.
+(bilgisayar açık tema, telefon koyu tema, olay sırası). Canlı ajanla konuşma bunların hiçbirinde yoktur.
+
+**Gerçek hesapta deneme (1 Ocak 2027).** Geçici ajanla 164 **yazılı** görüşme yapıldı, 159'u beklendiği gibi bitti. Bulguların
+ikisi dışında hepsi bu sürümde işlendi; düzeltmelerden sonra hesapta yeniden denenmedi. Bilinen iki kusur duruyor: "neler yapabiliyorsun"
+yanıtı sesli okumaya göre uzun, Türkçede bazen "sen" bazen "siz" der (ikisinin de denenen düzeltmesi daha kötü sonuç verdi). Sesli konuşma ve
+gerçek paneldeki gecikme **ölçülmedi**.
 
 ### Yazılı asistana köprü
 
@@ -314,6 +350,11 @@ ekrana gelir, sesle yalnız kartın cümlesi söylenir. Günlük hakkı yazılı
 - **Aylık sınır** (`tavan.ts`): bu ayın sesli görüşmeleri ve köprünün yapay zekâ tutarı Ayarlar'daki sınıra (varsayılan 100 $) ulaşınca sesli
   görüşme açılmaz, **yazılı açık kalır**. Tutarı bildirilmeyen görüşme sıfır sayılmaz: kredisi orandan, o da yoksa süresi dakikası 0,10 $'dan,
   kaydı hiç gelmeyen görüşme 0,30 $ sayılır. Harcama okunamazsa sesli açılmaz.
+- **Görüşmenin fiyatı** istemin önbelleğine bağlıdır. Gerçek hesapta yazılı görüşmelerle ölçüldü (1 Ocak 2027; araç tanımları kısalmadan önce):
+  ajan güncellendikten hemen sonra ya da uzun aradan sonra (önbellek soğuk) tek turluk görüşme yaklaşık **0,22 $**, art arda görüşmelerde
+  ortalama **0,02 $**. Kafede görüşmeler seyrektir, tahmin soğuk fiyatla yapılır: günde 10 görüşme ayda yaklaşık 66 $. Sesin dakika ücreti
+  ayrıdır. Soğuk fiyatı araç tanımlarının uzunluğu belirler: açıklama bir kez yazılır, girdinin açıklaması tek kısa sözdür
+  (52 araç 51.519'dan 42.404 karaktere indi; `asistan-ses-p3-kurulum.test.ts` üst sınırı tutar).
 - **Sessizlik**: sesli görüşmede 60 saniye hareket olmazsa görüşme kapanır ve ekran nedenini yazar. En uzun görüşme 10 dakika.
 - **Ölçüm**: her işin süresi (sözün bitişinden panelin yanıtına) ve hatası görüşmenin satırına eklenir; söz, işin adı ve sonucu yazılmaz.
 
@@ -527,7 +568,8 @@ vardır: Ayarlar › Asistan'daki düğme (olağan güncelleme) ve betik (ilk ku
 **Durum (1 Ocak 2027)**: kabul denendi, canlıda düğme denenmedi. Düğmenin göndereceği gövdelerin kendisi gerçek hesapta geçici ajan,
 geçici gizli değer ve dört geçici araçla denendi: araç güncellemeleri, ajan gövdesi (istemin bugünkü hâli, 50 dinleme sözcüğü, iki yedek
 model), sesli modelin ve SDK'nın tanımadığı iznin ham istekle kapatılması, gizli değerin yenilenmesi. Hepsi kabul edildi, geri okununca
-tuttu, geçiciler silindi. P3'ün iş araçlarını taşıyan gövde bu denemeden sonra yazıldı, gerçek hesapta henüz denenmedi. Canlı ajanda yalnız `--kuru` çalıştırıldı: 4 yazma, 27 araç, telefon ajanına dokunulmuyor. Canlı ajanla bu
+tuttu, geçiciler silindi. İş araçlarını taşıyan gövde de (29 araç ve ajan) aynı gün geçici ajanla denendi: oluşturma, güncelleme ve geri okuma tuttu, uyuşmayan alan
+çıkmadı. Canlı ajanda yalnız `--kuru` çalıştırıldı: 4 yazma, 27 araç, telefon ajanına dokunulmuyor. Canlı ajanla bu
 ayarlarla konuşma henüz denenmedi.
 
 1. **Önizleme**: ajan, araçlar, modeller okunur; ne değişeceği sade cümlelerle gösterilir. ElevenLabs'e hiçbir şey yazılmaz. Fark yoksa
