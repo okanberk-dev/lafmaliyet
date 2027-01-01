@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.215.0 (1 Ocak 2027)
+
+- Sesli asistan artık panelden güncellenir: Ayarlar › Asistan'daki "Sesli asistanı güncelle" önce ne değişeceğini gösterir, siz onaylayınca yazar, yazdığını geri okuyup doğrular ve sonucu söyler. Yalnız asıl yönetici kullanır; yeni bir sürüm geldiğinde kartta "Güncelleme var" yazar.
+- Güncelleyince sesli asistan en gelişmiş model ve sese geçer; hesabınızda olmayan ya da kabul edilmeyen bir ayar güncellemeyi durdurmaz, eskisi kalır ve kart bunu söyler. Konuşma başına ücret bir miktar artar; pencere bunu onaydan önce söyler.
+- Sesli asistan "dün", "geçen salı", "gelecek ay" gibi günleri artık hesaplamaz, panelin takviminden okur; panelin öteki ekranlarındaki gibi yeni gün 05.00'te başlar.
+- Sesli asistana İngilizce soran bütünüyle İngilizce yanıt alır; bunun için ayrıca bir ayar gerekmez, güncellemek yeter.
+- Güncelledikten sonraki sesli asistan görüşmeleri ses hizmetinden 90 gün sonra silinir; önceki görüşmeler orada kalır.
+
 ## 0.214.0 (1 Ocak 2027)
 
 - Asistan söylediğiniz küçük işi artık beklemeden yapar: Tükendi ve satışa açma, hatırlatıcı ekleme ve erteleme, fatura vadesi, hammadde bilgisi, bugünün kontrol maddesini "tamam" işaretleme ve kendi hatırlatıcınızı kurma gibi geri alınabilen işlerde kart "Yapıldı" der ve Geri al düğmesi bir saat durur.
