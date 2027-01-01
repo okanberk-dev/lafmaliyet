@@ -19,7 +19,7 @@ import { IsletmeGeneliRet, SubeYokHatasi, ToolInputError } from "../src/lib/mcp/
 import { zayiAyi } from "../src/lib/mcp/answers/zayi";
 import { KAPSAM_METINLERI, type KapsamKisisi } from "../src/lib/yonetici-kapsami";
 import { kisiDeposu } from "../src/server/auth/istek-tutucusu";
-import { acikAraclar, aracCalistir } from "../src/server/ai/arac-kapisi";
+import { acikAraclar, aracCalistir, kartReddi } from "../src/server/ai/arac-kapisi";
 import { runToolUse, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 
 const BUTUN: KapsamKisisi = { role: "admin", subeKapsami: ["tuzla", "marina", "online"], anaIsletme: true };
@@ -93,6 +93,7 @@ test("tutucu kurulmuş ama oturum okunmamışsa araç kapalı: liste boş, çal�
   calisti = 0;
   await kisiDeposu.run({}, async () => {
     assert.deepEqual(acikAraclar(yonetici), []);
+    for (const dil of ["tr", "en"] as const) assert.equal(kartReddi({ tool: "zayi_ikram_ekle", branch: "tuzla" }, dil), sinirMetin(dil).kapali);
     assert.deepEqual(await cagir([sahte("vardiya", async () => ({ x: 1 }))], "vardiya", {}), { hata: true, metin: sinirMetin.tr.kapali });
   });
   assert.equal(calisti, 0);

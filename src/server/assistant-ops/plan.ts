@@ -95,7 +95,7 @@ function forRole<C extends Pick<OpCard, "money" | "lines">>(role: OpRole, card: 
 /** Kart şubelerle sınırlı yöneticiye kapalıysa (arac-kapisi.ts › kartReddi) ret; öbür hesaplarda hiçbir şey yapmaz */
 function kapidanGecir(kart: Parameters<typeof kartReddi>[0], dil: Dil): void {
   const ret = kartReddi(kart, dil);
-  if (ret) throw new ToolInputError(ret);
+  if (ret) throw new KartReddi(ret);
 }
 
 /** Kartın şubesi: müdürde yalnız kendi şubesi, şubelerle sınırlı yöneticide kendi şubeleri (işletme geneli yalnız onunsa); başkaysa ret */

@@ -38,10 +38,9 @@ import { ikinciSoru, kisiselTutarVar } from "@/lib/assistant/sorma-sinifi";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { runViaAssistant, runViaAssistantPlan } from "@/server/activity-via";
-import { kartReddi } from "@/server/ai/arac-kapisi";
+import { kartKapisiVar, kartReddi } from "@/server/ai/arac-kapisi";
 import { withBranchScope } from "@/server/branch-scope";
 import { kaliciIzinBaglami, siteYazimiBelirsizMi } from "@/server/kalici-izin-baglami";
-import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 
 import { canUse, CONTRACTS } from "./contract";
 import { izinKartiOnaylanir, onaySinifi } from "./izin-kapisi";
@@ -107,17 +106,18 @@ function opRefusal(me: OpUser, name: OpName, branch: string | null, dil: Dil): s
 
 /**
  * Kart şubelerle sınırlı yöneticiye bugün kapalı mı (arac-kapisi.ts › kartReddi): nedeni ya da null. Çok adımlı planda planın kendisi
- * ve her adımı (planın şubesi sorulmaz: adımları ayrı şubelerdeyse boştur). Öbür hesaplarda sorgu açmaz, hep null
+ * ve her adımı (planın şubesi sorulmaz: adımları ayrı şubelerdeyse boştur). İsteğin kişisi bilinmiyorken de ret; öbür hesaplarda sorgu
+ * açmaz, hep null
  */
 async function kapsamRet(row: OpRow, dil: Dil): Promise<string | null> {
-  if (!kapsamliKisiOf()) return null;
+  if (!kartKapisiVar()) return null;
   const isler = row.tool === PLAN_TOOL ? [{ tool: row.tool }, ...(await getSteps(row.id))] : [row];
   return isler.map((r) => kartReddi(r, dil)).find((neden) => neden !== null) ?? null;
 }
 
 /** Düğmeye basılan kart, şubelerle sınırlı yöneticide kapısıyla; öbür hesaplarda okunmaz (sorgu açmaz) */
 async function sinirliKart(id: string, userId: number, dil: Dil): Promise<string | null> {
-  const row = kapsamliKisiOf() ? await getPlan(id, userId) : null;
+  const row = kartKapisiVar() ? await getPlan(id, userId) : null;
   return row ? kapsamRet(row, dil) : null;
 }
 

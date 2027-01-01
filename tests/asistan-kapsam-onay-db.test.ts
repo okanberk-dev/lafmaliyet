@@ -12,6 +12,7 @@ import { desc, eq } from "drizzle-orm";
 import type { OpCard, OpOutcome } from "../src/lib/assistant/ops";
 import { isOpName } from "../src/lib/assistant/op-specs";
 import { SINIRLI_ARACLAR } from "../src/lib/assistant/arac-kapsami";
+import { KartReddi, kisiyeRet } from "../src/lib/assistant/ask";
 import { sinirMetin } from "../src/lib/assistant/sinir-metin";
 import { sonucMetin } from "../src/lib/assistant/sonuc-metin";
 import { addDays } from "../src/lib/reminders";
@@ -149,6 +150,34 @@ describe("onay kartının kapsam kapısı", { skip: !SUNUCU && "YONETICI_KAPSAMI
     assert.equal((await geriAl(vardiya.id)).status, "undone");
   });
 
+  test("tutucu kurulmuş ama oturum okunmamışsa onay, Geri al, okuma ve Vazgeç kapalı: kart ve hak yerinde, hiçbir şey yazılmaz; okununca bugünkü gibi", async () => {
+    await kapsam(null);
+    const zayi = await ac("zayi_ikram_ekle", { sube: "Marina", tur: "zayi", hammadde: "Deneme hammadde", miktar: 2 });
+    const fiyat = await ac("urun_fiyati_degistir", { urun: "Deneme latte", yeniFiyat: 310 });
+    assert.equal((await onayla(fiyat.id)).status, "done");
+    for (const subeler of [["tuzla"], null]) {
+      await kapsam(subeler);
+      const once = [await yazilan(), await satir(zayi.id), await satir(fiyat.id)];
+      const okunmadan = (is: () => Promise<OpOutcome>) => k.kisiyle("n", {}, is);
+      for (const dil of ["tr", "en"] as const) {
+        const ret = sinirMetin(dil).kapali;
+        const yok = sonucMetin(dil).onay.bulunamadi;
+        const yanitlar = [
+          await okunmadan(() => onay.confirmOp(me(), zayi.id, new Date(), [], dil)),
+          await okunmadan(() => onay.undoOp(me(), fiyat.id, new Date(), true, dil)),
+          await okunmadan(() => onay.readOp(me(), zayi.id, new Date(), dil)),
+          await okunmadan(() => onay.cancelOp(me(), zayi.id, new Date(), dil)),
+        ];
+        assert.deepEqual(yanitlar.map((r) => [r.status, r.message]), [["refused", ret], ["refused", ret], ["refused", yok], ["refused", yok]], `${subeler} ${dil}`);
+      }
+      assert.deepEqual([await yazilan(), await satir(zayi.id), await satir(fiyat.id)], once);
+    }
+    // Tutucusuz iş (kalıcı iznin sabah işi) ve oturumu okunmuş sınırsız yönetici: kapı yok
+    assert.notEqual((await onay.readOp(me(), zayi.id, new Date())).message, YOK);
+    assert.equal((await geriAl(fiyat.id)).status, "undone");
+    assert.equal((await vazgec(zayi.id)).status, "cancelled");
+  });
+
   test("işletme geneli harcama kartı: yalnız işletme geneli kişininken onaylanır", async () => {
     const acKart = () => ac("harcama_ekle", { sube: "işletme geneli", kategori: "Deneme gideri", tutar: 55, tarih: k.bugun, aciklama: "genel harcama" });
     await kapsam(["tuzla", "marina", "online"]);
@@ -211,7 +240,8 @@ describe("onay kartının kapsam kapısı", { skip: !SUNUCU && "YONETICI_KAPSAMI
       }
     }
     await kapsam(["online"]);
-    assert.equal((await hata(harcama())).constructor.name, "IsletmeGeneliRet");
+    const tekRet = await hata(harcama());
+    assert.deepEqual([tekRet instanceof KartReddi, tekRet.message], [true, ISLETME]);
     await kapsam(["tuzla", "marina"]);
     const soru = (await hata(harcama())) as Soru;
     assert.deepEqual(soru.question?.options.map((o) => o.label), ["Tuzla", "Marina"]);
@@ -225,5 +255,39 @@ describe("onay kartının kapsam kapısı", { skip: !SUNUCU && "YONETICI_KAPSAMI
       assert.equal((await harcama("işletme geneli")).branch, "İşletme geneli");
     }
     assert.equal((await k.db.select().from(s.expenseEntries).where(eq(s.expenseEntries.description, "B3")).orderBy(desc(s.expenseEntries.id))).length, 0);
+  });
+
+  test("kartın reddi kişinin dilinde ve kişiye gidecek türden: İngilizcede de nedeni söyler, sesli asistan bilgiyi yeniden istemez", async () => {
+    await kapsam(["tuzla"]);
+    const isler = [
+      ["harcama_ekle", { sube: "işletme geneli", kategori: "Deneme gideri", tutar: 44, tarih: k.bugun, aciklama: "B4" }, "isletme"],
+      ["hatirlatici_ekle", { baslik: "kapı denemesi", ilkTarih: addDays(k.bugun, 3), tekrar: "none", tur: "diger", sube: "Tuzla", tutar: 12 }, "kapali"],
+      ["hammadde_fiyati_degistir", { hammadde: "Deneme hammadde", paketFiyati: 1 }, "isletme"],
+    ] as const;
+    const { islemIstegi } = await import("../src/server/asistan-ses/islem");
+    const { islemDeps } = await import("../src/server/asistan-ses/islem-varsayilan");
+    const sayi = await planSayisi();
+    for (const dil of ["tr", "en"] as const)
+      for (const [ad, girdi, neden] of isler) {
+        const beklenen = sinirMetin(dil)[neden];
+        const e = await hata(istek(() => plan.planOp(me(), ad, girdi, { scope: "hepsi", dil })));
+        assert.deepEqual([e instanceof KartReddi, e.message, kisiyeRet(e, dil, "genel")], [true, beklenen, beklenen], `${ad} ${dil}`);
+        // Ses kanalı sınırlı yöneticiye kapalı: burada yalnız o kapı açık sayılır
+        const deps: typeof islemDeps = {
+          ...islemDeps,
+          env: { ...process.env, ELEVENLABS_PANEL_AGENT_ID: "x", ELEVENLABS_API_KEY: "x", ELEVENLABS_WEBHOOK_SECRET: "x".repeat(40), AGENT_TOOL_SECRET: "a".repeat(48), AGENT_SESSION_SECRET: "b".repeat(48) },
+          ayar: async () => ({ enabled: true, deneme: false, denemeSubesi: null, roller: ["admin"], gunlukSinir: 9, mikrofon: true, binKrediUsd: null, aylikTavanUsd: 99, isletmeAdi: "" }) as never,
+          dil: async () => dil,
+          sameOrigin: () => true,
+          oturum: async () => ({ id: k.ids.n }),
+          kullanici: async (id) => ({ ...(await islemDeps.kullanici(id))!, sinirli: false }),
+          gorusme: async () => ({ id: 1, userId: k.ids.n, createdAt: new Date(), sube: "tuzla" }) as never,
+          sinir: { hit: () => true } as never,
+        };
+        const soz = JSON.stringify({ is: "kart", oturum: "abcdefghijklmnopqrst", arac: ad, girdi, soz: "ekle", temiz: true, sube: null });
+        const r = await istek(() => islemIstegi(new Request("http://panel.test/api/asistan-ses/islem", { method: "POST", body: soz }), deps));
+        assert.deepEqual(await r.json(), { tur: "ret", metin: beklenen }, `ses ${ad} ${dil}`);
+      }
+    assert.equal(await planSayisi(), sayi);
   });
 });

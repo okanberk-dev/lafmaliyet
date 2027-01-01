@@ -6,7 +6,7 @@ import { sinirMetin } from "@/lib/assistant/sinir-metin";
 import { ALL_BRANCHES, type BranchRow, type BranchScope, costBranchDefault, tillBranches, toplamaSubeleri, yabanciParaKapsami } from "@/lib/branches";
 import { CIKTI_PARA_SINIFI, yabanciKapsamKapali, type CiktiAdi, type CiktiParaKaydi } from "@/lib/cikti-para";
 import { DILLER, type Dil } from "@/lib/dil";
-import { cleanName, foldName, IsletmeGeneliRet, ToolInputError } from "@/lib/mcp/answers/common";
+import { cleanName, foldName, ToolInputError } from "@/lib/mcp/answers/common";
 import { kapsamParasi, subeParasi } from "@/lib/para";
 import { BASKA_PARA_KAYDI, YABANCI_ISLETME_GENELI } from "@/lib/yabanci-rapor";
 import { ortakGorunur } from "@/server/kapsam-kosulu";
@@ -182,9 +182,8 @@ export function physicalBranch(raw: string | undefined, scope: BranchScope, bran
 }
 
 /** İşletme geneli kayıt, şubelerle sınırlı yöneticide yalnız işletme geneli onunsa (formlar da seçeneği ona çizmez) */
-function isletmeGeneliKapisi(): void {
-  // Kişinin dilindeki sözü kapı yazar (arac-kapisi.ts › aracCalistir)
-  if (!ortakGorunur()) throw new IsletmeGeneliRet(sinirMetin("tr").isletme);
+function isletmeGeneliKapisi(dil: Dil): void {
+  if (!ortakGorunur()) throw new KartReddi(sinirMetin(dil).isletme);
 }
 
 /**
@@ -199,7 +198,7 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
     // İşletme geneli kayıt Türk lirasıyla: yabancı para birimli şubenin görünümünden yazılmaz (PN10; para kartında
     // önizlemenin kapısı zaten kapatmıştır)
     if (yabanciParaKapsami(scope, branches)) throw new ToolInputError(YABANCI_ISLETME_GENELI);
-    isletmeGeneliKapisi();
+    isletmeGeneliKapisi(dil);
     // şube-ayrımı: asistan.isletme-geneli
     return { branchId: null, scope: ALL_BRANCHES, label: isletmeGeneli };
   }
@@ -228,7 +227,7 @@ export function expenseBranch(raw: string | undefined, scope: BranchScope, branc
     );
   }
   const chosen = physical.find((b) => b.id === d.id);
-  if (!chosen) isletmeGeneliKapisi();
+  if (!chosen) isletmeGeneliKapisi(dil);
   // şube-ayrımı: asistan.isletme-geneli
   return chosen ? { branchId: chosen.id, scope: chosen.id, label: chosen.name } : { branchId: null, scope: ALL_BRANCHES, label: isletmeGeneli };
 }

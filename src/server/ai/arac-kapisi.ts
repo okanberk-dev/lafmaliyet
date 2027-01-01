@@ -32,11 +32,14 @@ interface KapiBaglami {
   dil?: Dil;
 }
 
-/** Tutucusu kurulmuş istekte oturum okunmadan araç sorulmaz: kimin sorduğu bilinmiyor. Tutucusuz iş (betik, saf test) kapısız */
+/** Tutucusu kurulmuş istekte oturum okunmadan araç ve kart sorulmaz: kimin sorduğu bilinmiyor. Tutucusuz iş (betik, saf test) kapısız */
 function kisiBilinmiyor(): boolean {
   const t = istekTutucusu();
   return t !== null && !t.kisi && !t.okundu;
 }
+
+/** Kartın kapısı sorulur mu: kişi sınırlıysa ya da henüz bilinmiyorsa. Öbür hesaplarda kart kapı için okunmaz */
+export const kartKapisiVar = (): boolean => kisiBilinmiyor() || kapsamliKisiOf() !== null;
 
 const dilOf = (ctx: KapiBaglami): Dil => ctx.dil ?? istekTutucusu()?.kisi?.locale ?? "tr";
 
@@ -58,10 +61,11 @@ export function aracReddi(arac: KapsamliArac | null, ctx: KapiBaglami): string |
 
 /**
  * Onay kartının kapısı: kartın işi kişiye kapalıysa ya da şubesi onun değilse ret cümlesi, yoksa null. `branch` kartın şubesi
- * (`hepsi` ve boş: işletme geneli, yalnız o da onunsa geçer); verilmezse yalnız iş sorulur. Kart olmayan ad (çok adımlı plan) kapalıdır. Öbür
- * hesaplarda hep null
+ * (`hepsi` ve boş: işletme geneli, yalnız o da onunsa geçer); verilmezse yalnız iş sorulur. Kart olmayan ad (çok adımlı plan) kapalıdır. Kişi
+ * bilinmiyorken her kart kapalı; öbür hesaplarda hep null
  */
 export function kartReddi(kart: { tool: string; branch?: string | null }, dil: Dil): string | null {
+  if (kisiBilinmiyor()) return sinirMetin(dil).kapali;
   const kisi = kapsamliKisiOf();
   if (!kisi) return null;
   const ret = aracReddi({ name: kart.tool, kapsam: kartlarinKapsami([kart.tool as OpName]) }, { dil });
