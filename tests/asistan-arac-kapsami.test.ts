@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { before, test } from "node:test";
 
-import { ARAC_KAPSAMLARI, aracAcik, eylemKapsami, kartlarinKapsami, SINIRLI_ARACLAR, type AracKapsami, type KapsamliArac } from "../src/lib/assistant/arac-kapsami";
+import { ARAC_KAPSAMLARI, aracAcik, asistanKanaliAcik, eylemKapsami, kartlarinKapsami, SINIRLI_ARACLAR, SINIRLI_KANALLAR, type AracKapsami, type KapsamliArac } from "../src/lib/assistant/arac-kapsami";
 import { OP_META } from "../src/lib/assistant/op-contract";
 import { isOpGrup, isOpName, OP_GRUPLARI, OP_NAMES, OP_SPECS, type OpName, PLAN_TOOL } from "../src/lib/assistant/op-specs";
 import { STANDING_TOOLS } from "../src/lib/assistant/kalici-izin";
@@ -214,4 +214,17 @@ test("kapsam modele gitmez: yazılı asistanın araç tanımında ve ElevenLabs 
   const tanim = elevenLabsAraclari(ses, { kok: "https://panel.ornek.com", gizliKimlik: "x" });
   for (const t of tanim) assert.equal("kapsam" in t, false, t.name);
   assert.match(turkceKaynak("src/server/mcp/server.ts"), /registerTool\(t\.name, \{ title: t\.title, description: t\.description, inputSchema: t\.inputSchema, annotations: \{ title: t\.title, \.\.\.READ_ONLY \} \}/);
+});
+
+test("asistanKanaliAcik: bütün şubeleri gören yöneticiye ve müdüre her kanal; sınırlı yöneticiye yalnız yazılı kanal, açık bir kafesi varsa", () => {
+  const sube = (id: string, ek: object = {}) => ({ id, active: true, kind: "fiziksel" as const, businessType: "kafe" as const, currency: "TRY", ...ek });
+  const kisi = (...subeKapsami: string[]): KapsamKisisi => ({ role: "admin", subeKapsami, anaIsletme: false });
+  const hepsi = [sube("tuzla"), sube("marina"), sube("online", { kind: "online" }), sube("nairobi", { businessType: "perakende", currency: "KES" }), sube("magaza", { businessType: "perakende" }), sube("kapali", { active: false })];
+  for (const k of [ASIL, MUDUR]) for (const kanal of ["yazili", "ses", "mcp"] as const) assert.equal(asistanKanaliAcik(kanal, k, []), true);
+  assert.deepEqual(SINIRLI_KANALLAR, { yazili: true, ses: false, mcp: false });
+  for (const [s, acik] of [[["tuzla"], true], [["tuzla", "nairobi"], true], [["online", "marina"], true], [["nairobi"], false], [["magaza"], false], [["online"], false], [["kapali"], false], [[], false]] as const)
+    assert.equal(asistanKanaliAcik("yazili", kisi(...s), hepsi), acik, s.join("+"));
+  for (const kanal of ["ses", "mcp"] as const) assert.equal(asistanKanaliAcik(kanal, kisi("tuzla", "marina"), hepsi), false);
+  // Kişinin olmayan kafe kütükte görünse de sayılmaz
+  assert.equal(asistanKanaliAcik("yazili", kisi("nairobi"), [sube("tuzla")]), false);
 });
