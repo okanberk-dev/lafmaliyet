@@ -7,7 +7,7 @@ import { cogul } from "@/lib/dil/cogul";
 export const pencereMetin = katalog("asistan penceresi", {
   tr: {
     ad: "Panel asistanı",
-    altAd: "Panelin verisine bakar; söylediğiniz işi yapar, riskli işte iki kez sorar",
+    altAd: "Küçük işi yapar, risklide sorar",
     sesli: "Sesli asistan",
     sekmeler: "Asistan",
     kapat: "Kapat",
@@ -109,7 +109,7 @@ export const pencereMetin = katalog("asistan penceresi", {
   },
   en: {
     ad: "Panel assistant",
-    altAd: "Looks at the panel’s data; does what you ask, checks twice on risky jobs",
+    altAd: "Does small jobs, asks on risky ones",
     sesli: "Voice assistant",
     sekmeler: "Assistant",
     kapat: "Close",

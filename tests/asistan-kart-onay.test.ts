@@ -196,6 +196,62 @@ describe("onay kartının ekranı", () => {
     g.s.kaldir();
   });
 
+  test("kartın süresi ikinci soru açıkken dolarsa soru kapanır: Kesin yap kalmaz, hiçbir şey çağrılmaz", async (t) => {
+    const card = kart({ sinif: "ikiKez", expiresAt: new Date(Date.now() + 60_000).toISOString() });
+    const g = ac({ card, status: "pending" });
+    yanit = async () => ret({ ikinci: { anahtar: "k1", soru: "Emin misiniz?" } });
+    await g.bas("Onayla");
+    isle(OP_KESIN_BEKLE_MS);
+    assert.equal(g.dugmeler()[0].kapali, false);
+    const kac = cagrilar.length;
+    const an = Date.now() + 61_000;
+    t.mock.method(Date, "now", () => an);
+    // Süre dolduğu an yeniden bakılır: 15 saniyelik sayaç beklenmez
+    zaman.acik().filter((z) => !z.tekrar && z.ms > 50_000 && z.ms <= 60_050).forEach((z) => zaman.isle(z));
+    assert.deepEqual(g.adlar(), []);
+    const sonuc = g.s.bul((e) => turAdi(e) === "Notice")[0];
+    assert.deepEqual([sonuc.props.title, sonuc.props.text], [kartMetin.tr.durumBasi.expired, m.suresiDoldu]);
+    assert.equal(cagrilar.length, kac);
+    g.s.kaldir();
+  });
+
+  test("tutar alanında Enter, Kesin yap hazırsa ona basmaktır; 2 sn dolmadan ya da tutar tutmadan hiçbir şey çağrılmaz", async () => {
+    const card = kart({ tool: "fatura_odendi", sinif: "ikiKez", confirmAmounts: [{ label: "Faturanın tutarı", amount: 1250 }] });
+    const g = ac({ card, status: "pending" });
+    yanit = async () => ret({ ikinci: { anahtar: "k1", soru: "Emin misiniz?" } });
+    await g.bas("Onayla");
+    const alan = () => g.s.bul((e) => typeof e.type === "function" && Array.isArray(e.props.values))[0];
+    const enter = () => alan().props.onEnter as (() => void) | undefined;
+    (alan().props.onChange as (x: string[]) => void)(["1.250"]);
+    assert.equal(enter(), undefined, "2 sn dolmadı");
+    isle(OP_KESIN_BEKLE_MS);
+    (alan().props.onChange as (x: string[]) => void)(["1.300"]);
+    assert.equal(enter(), undefined, "tutar farklı");
+    (alan().props.onChange as (x: string[]) => void)(["1.250"]);
+    assert.equal(cagrilar.length, 1);
+    yanit = async () => yapildi();
+    enter()!();
+    for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r));
+    assert.deepEqual(cagrilar.at(-1), ["onay", card.id, ["1.250"], { niyet: "onay", kanal: "ekran", anahtar: "k1" }]);
+    assert.equal(g.hal()?.status, "done");
+    g.s.kaldir();
+  });
+
+  test("sonuçlanan kartta ekran okuyucu önce durumu okur: başlık işi gelecek zamanda söyler", () => {
+    const ad = (state: OpCardState) => {
+      const g = ac(state);
+      const [bolum] = g.s.bul((e) => turAdi(e) === "section");
+      const [h3] = g.s.bul((e) => turAdi(e) === "h3");
+      const r = [bolum.props["aria-label"], yazi(h3)];
+      g.s.kaldir();
+      return r;
+    };
+    const card = kart({ sinif: "hemen" });
+    assert.deepEqual(ad({ card, status: "pending" }), [m.ad(card.title), card.title]);
+    const yapilan = ad({ card, status: "done", undoUntil: son() });
+    assert.deepEqual(yapilan, [`${kartMetin.tr.durumBasi.done}. ${m.ad(card.title)}`, `${kartMetin.tr.durumBasi.done}. ${card.title}`]);
+  });
+
   test("yanıtı gelmeyen çağrı: birinci onayda kart beklemede kalır, Kesin yap'ta belirsiz olur", async () => {
     const g = ac({ card: kart({ sinif: "ikiKez" }), status: "pending" });
     const kes = async () => {

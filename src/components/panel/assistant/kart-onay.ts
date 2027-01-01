@@ -22,7 +22,7 @@ import {
 import { sonucMetin } from "@/lib/assistant/sonuc-metin";
 import type { Dil } from "@/lib/dil";
 import { tasiniyorKoduMu, tasiniyorMetin } from "@/lib/tasiniyor-metin";
-import { istekCumlesi } from "@/lib/uyari/cumle";
+import { istekCumlesi, kodlu } from "@/lib/uyari/cumle";
 import { istekHatasi } from "@/lib/uyari/siniflandir";
 import { cancelAssistantOp, confirmAssistantOp, readAssistantOp, undoAssistantOp } from "@/server/actions/assistant-ops";
 
@@ -72,7 +72,13 @@ export function yanitsizHal(state: OpCardState, e: unknown, is: Is, yazar: boole
 }
 
 /** "Sonucu denetle" de düştü: kart belirsiz kalır, nedeni yazar; yeniden denetlenebilir */
-const okunamadi = (state: OpCardState, e: unknown, dil: Dil): OpCardState => ({ ...state, message: `${kartMetin(dil).kart.denetlenemedi} ${istekCumlesi(istekHatasi(e, { gitmedi: false }), "oku", dil)}` });
+function okunamadi(state: OpCardState, e: unknown, dil: Dil): OpCardState {
+  const m = kartMetin(dil).kart;
+  const h = istekHatasi(e, { gitmedi: false });
+  // "Yeniden deneyin" işin kendisi sanılabilir: yeniden yapılacak olan yalnız denetlemektir
+  const neden = h.kapali || h.kod === "P-112" ? istekCumlesi(h, "oku", dil) : kodlu(m.yenidenDenetle, h.kod, h.kayit, dil);
+  return { ...state, message: `${m.denetlenemedi} ${neden}` };
+}
 
 /** Bu sayfada kendiliğinden uygulanmış kartlar: aynı kart ikinci kez gelse de yeniden çağrılmaz */
 const uygulananlar = new Set<string>();
@@ -137,12 +143,18 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
   const [typed, setTyped] = useState<string[]>(() => amounts.map(() => ""));
   const tutarlarTuttu = amounts.every((a, i) => typedAmountMatches(typed[i] ?? "", a.amount, kartDili(card)));
 
-  // Süre ve geri al penceresi: kart açıkken dakikada birkaç kez bakılır (düğmeler zamanında kapansın)
+  // Süre ve geri al penceresi: kart açıkken dakikada birkaç kez, kartın süresi dolduğu anda ayrıca bakılır (düğmeler
+  // zamanında kapansın)
   useEffect(() => {
     if (isSettled(status) && !(status === "done" && state.undoUntil)) return;
-    const t = setInterval(() => setNow(Date.now()), 15_000);
-    return () => clearInterval(t);
-  }, [status, state.undoUntil]);
+    const bak = () => setNow(Date.now());
+    const t = setInterval(bak, 15_000);
+    const son = status === "pending" ? setTimeout(bak, Math.max(0, Date.parse(card.expiresAt) - Date.now()) + 50) : undefined;
+    return () => {
+      clearInterval(t);
+      clearTimeout(son);
+    };
+  }, [status, state.undoUntil, card.expiresAt]);
 
   // Sekmeden geri yüklenen, işlem sürerken kalmış kart: planın gerçek durumu bir kez sunucudan okunur
   useEffect(() => {
@@ -238,17 +250,20 @@ export function useKartOnay(state: OpCardState, onChange: (next: OpCardState) =>
     onChange(next);
   };
 
+  const expired = status === "pending" && cardExpired(card, now);
+  // Süresi dolan kartın ikinci sorusu da kapanır: Kesin yap zaten reddedilirdi
+  const sorulan = status === "pending" && !expired ? ikinci : null;
   return {
     busy,
-    ikinci: ikinci && status === "pending" ? { soru: ikinci.soru, kisisel: ikinci.kisisel } : null,
-    kesinHazir: ikinci !== null && beklendi && tutarlarTuttu && busy === null,
+    ikinci: sorulan && { soru: sorulan.soru, kisisel: sorulan.kisisel },
+    kesinHazir: sorulan !== null && beklendi && tutarlarTuttu && busy === null,
     typed,
     setTyped,
-    expired: status === "pending" && cardExpired(card, now),
+    expired,
     canUndo: status === "done" && card.undoable && !!state.undoUntil && Date.parse(state.undoUntil) > now,
     onayla: () => cagir("confirm"),
     kesinYap: async () => {
-      if (ikinci) await cagir("confirm", ikinci.anahtar);
+      if (sorulan) await cagir("confirm", sorulan.anahtar);
     },
     geri: () => setIkinci(null),
     vazgec: () => cagir("cancel"),

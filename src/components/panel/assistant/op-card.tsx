@@ -82,7 +82,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
   const ikinciRef = useRef<HTMLDivElement>(null);
   const sonucRef = useRef<HTMLDivElement>(null);
   const dokunuldu = useRef(false);
-  const asama = ikinci ? "ikinci" : pending ? "ilk" : isSettled(status) ? "sonuc" : "suruyor";
+  const asama = ikinci ? "ikinci" : pending ? "ilk" : expired || isSettled(status) ? "sonuc" : "suruyor";
   useEffect(() => {
     if (!dokunuldu.current) return;
     const gor = (odak: HTMLElement | null, kutu: HTMLElement | null) => {
@@ -98,8 +98,12 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
     void is();
   };
 
+  // Başlık işi gelecek zamanda söyler ("Hatırlatıcı eklenecek"): sonuçlanan kartta ekran okuyucu önce durumu okur
+  const sonuc = pending || status === "running" ? null : doubt ? m.dogrulamaBasligi[doubt] : m.durumBasi[shownStatus];
+  const ad = card.oneri === true ? m.kart.oneriAdi(card.title) : m.kart.ad(card.title);
+
   return (
-    <section aria-label={card.oneri === true ? m.kart.oneriAdi(card.title) : m.kart.ad(card.title)} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
+    <section aria-label={sonuc ? `${sonuc}. ${ad}` : ad} className="rounded-card bg-surface p-3.5 text-[13.5px] leading-5 ring-1 ring-line-strong max-lg:ring-line max-sm:p-3.5 max-sm:text-[14px] data-[vurgu]:ring-2 data-[vurgu]:ring-brand-500" data-component="op-card" data-kart-id={card.id}>
       <div className="flex items-start gap-2">
         <ShieldCheck className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
         <div className="min-w-0 flex-1">
@@ -110,7 +114,10 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
               {m.oneri}
             </p>
           ) : null}
-          <h3 className="text-[14px] leading-5 font-semibold break-words text-ink max-sm:text-[15px] max-sm:leading-[22px]">{card.title}</h3>
+          <h3 className="text-[14px] leading-5 font-semibold break-words text-ink max-sm:text-[15px] max-sm:leading-[22px]">
+            {sonuc ? <span className="sr-only">{sonuc}. </span> : null}
+            {card.title}
+          </h3>
           <p className="mt-0.5 text-[12px] leading-4 break-words text-ink-mute max-sm:text-[13px] max-sm:leading-[18px]">
             {[card.subject, card.branch, card.day].filter(Boolean).join(" · ")}
           </p>
@@ -157,7 +164,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       ) : null}
 
       {card.warnings.length ? (
-        <ul className="mt-3 space-y-1 text-[12.5px] leading-[18px] text-warn-ink max-sm:text-[13.5px] max-sm:leading-5 dark:text-brass-300">
+        <ul className="mt-3 space-y-1 text-[12.5px] leading-[18px] text-warn-ink max-sm:text-[13.5px] max-sm:leading-5">
           {card.warnings.map((w, i) => (
             <li key={i}>{w}</li>
           ))}
@@ -195,7 +202,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
             }
             text={m.kart.kesinDegismedi}
           />
-          {amounts.length ? <Retype amounts={amounts} cardDil={cardDil} values={k.typed} onChange={k.setTyped} disabled={busy !== null} ilkRef={tutarRef} soruId={soruId} /> : null}
+          {amounts.length ? <Retype amounts={amounts} cardDil={cardDil} values={k.typed} onChange={k.setTyped} onEnter={k.kesinHazir ? dokun(k.kesinYap) : undefined} disabled={busy !== null} ilkRef={tutarRef} soruId={soruId} /> : null}
           <div className="mt-3 grid grid-cols-2 gap-2">
             <button type="button" onClick={dokun(k.kesinYap)} disabled={!k.kesinHazir} className={ANA_DUGME}>
               <Check className="size-4" aria-hidden="true" /> {m.kart.kesinYap}
@@ -229,7 +236,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
             size="sm"
             live="polite"
             tone={doubt === "checking" ? "neutral" : doubt ? "warn" : (TONE[shownStatus] ?? "neutral")}
-            title={doubt ? m.dogrulamaBasligi[doubt] : m.durumBasi[shownStatus]}
+            title={sonuc ?? m.durumBasi[shownStatus]}
             text={shownMessage(state, canUndo) ?? (expired ? m.kart.suresiDoldu : undefined)}
           />
           {canUndo || status === "undoing" ? (
@@ -256,7 +263,7 @@ export function OpCardView({ state, onChange }: { state: OpCardState; onChange: 
       ) : null}
 
       {pending && state.message ? (
-        <p className="mt-2 text-[12.5px] leading-[18px] text-warn-ink dark:text-brass-300" role="status">
+        <p className="mt-2 text-[12.5px] leading-[18px] text-warn-ink" role="status">
           {state.message}
         </p>
       ) : null}
@@ -274,6 +281,7 @@ function Retype({
   cardDil,
   values,
   onChange,
+  onEnter,
   disabled,
   ilkRef,
   soruId,
@@ -282,6 +290,8 @@ function Retype({
   cardDil: Dil;
   values: string[];
   onChange: (next: string[]) => void;
+  /** Enter, Kesin yap'a basmaktır; düğme daha hazır değilse hiçbir şey yapmaz */
+  onEnter?: () => void;
   disabled: boolean;
   /** İkinci soru açılınca odağın gideceği ilk alan */
   ilkRef: Ref<HTMLInputElement>;
@@ -307,7 +317,12 @@ function Retype({
               value={v}
               aria-invalid={wrong || undefined}
               onChange={(e) => onChange(values.map((x, j) => (j === i ? e.target.value : x)))}
-              className="mt-1 block min-h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink tabular-nums ring-1 ring-line-strong pointer-coarse:min-h-12 focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none aria-[invalid]:ring-bad"
+              onKeyDown={(e) => {
+                if (e.key !== "Enter" || e.repeat || e.nativeEvent.isComposing) return;
+                e.preventDefault();
+                onEnter?.();
+              }}
+              className="mt-1 block min-h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink tabular-nums ring-1 ring-line-strong pointer-coarse:min-h-12 pointer-coarse:text-[16px] focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:outline-none aria-[invalid]:ring-bad"
             />
             {wrong ? <span className="mt-1 block text-[12px] leading-4 text-bad-ink max-sm:text-[13px]">{m.kart.tutarFarkli}</span> : null}
           </label>
@@ -362,7 +377,7 @@ function MoneyBox({ money, cardDil }: { money: ReturnType<typeof moneyLines>; ca
 const STEP_TONE: Partial<Record<OpStatus, string>> = {
   done: "text-good-ink",
   failed: "text-bad-ink",
-  unknown: "text-warn-ink dark:text-brass-300",
+  unknown: "text-warn-ink",
 };
 const stepLabel = (s: OpStepState, m: typeof kartMetin.tr) =>
   s.status === "done" && s.verify ? m.dogrulamaBasi[s.verify] : s.status === "cancelled" || s.status === "expired" ? m.adimYapilmadi : m.durumBasi[s.status];
@@ -371,7 +386,7 @@ const stepLabel = (s: OpStepState, m: typeof kartMetin.tr) =>
 function PlanStep({ index, step, state, cardDil }: { index: number; step: OpPlanStepCard; state?: OpStepState; cardDil: Dil }) {
   const m = useMetin(kartMetin);
   const money = moneyLines(step.money);
-  const doubt = state?.status === "done" && state.verify ? "text-warn-ink dark:text-brass-300" : undefined;
+  const doubt = state?.status === "done" && state.verify ? "text-warn-ink" : undefined;
   return (
     <li className="rounded-lg px-2.5 py-2 ring-1 ring-line" data-plan-adim={index + 1}>
       <div className="flex items-start justify-between gap-2">
@@ -387,7 +402,7 @@ function PlanStep({ index, step, state, cardDil }: { index: number; step: OpPlan
       <AllLines lines={step.lines} />
       <MoneyBox money={money} cardDil={cardDil} />
       {step.warnings.length ? (
-        <ul className="mt-2 space-y-1 text-[12.5px] leading-[18px] text-warn-ink max-sm:text-[13.5px] max-sm:leading-5 dark:text-brass-300">
+        <ul className="mt-2 space-y-1 text-[12.5px] leading-[18px] text-warn-ink max-sm:text-[13.5px] max-sm:leading-5">
           {step.warnings.map((w, i) => (
             <li key={i}>{w}</li>
           ))}

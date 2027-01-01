@@ -146,7 +146,7 @@ Müşterinin gördüğü ekranda (QR menü) kod ve neden yazmaz.
 - Düzey: hata (iş yapılmadı ya da ekran açılamadı)
 - Hata kaydına yazılır mı: hayır
 - Teknik nedeni: Postgres 25006 (salt okunur veritabanı): panel yeni sunucusuna taşınıyor, yazma geri çevrildi
-- Koddaki yeri: `src/components/panel/error-view.tsx`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
+- Koddaki yeri: `src/components/panel/assistant/kart-onay.ts`, `src/components/panel/error-view.tsx`, `src/lib/uyari/cumle.ts`, `src/lib/uyari/siniflandir.ts`
 
 ## Bağlantı ve sürüm (P-2xx)
 

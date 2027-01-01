@@ -546,7 +546,7 @@ test("telefon: boş sohbet baştan, kısa karşılama; çipten sonra odak listed
   assert.ok(short && /lg:hidden/.test(short[1]) && short[2].trim().length < 140, short?.[2]);
   // Çipten soru: odak boşa düşmez (telefonda konuşma listesi, masaüstünde yazı alanı)
   assert.match(w, /\(sheet \? listRef\.current : inputRef\.current\)\?\.focus\(\{ preventScroll: true \}\)/);
-  assert.match(w, /onClick=\{\(\) => sendChip\(s\)\}/);
+  assert.match(w, /onClick=\{\(\) => sendChip\(s, true\)\}/);
   assert.match(w, /onPick=\{sendChip\}/);
   assert.match(w, /<div ref=\{listRef\} tabIndex=\{-1\}/);
   // Derin analiz satırı klavye açıkken gizli; anahtar açıksa görünür kalır (unutulmasın)
@@ -661,7 +661,7 @@ test("Kopyala: düz metin (bağlantının etiketi, işaretsiz, madde ve tablo); 
   assert.match(w, /navigator\.clipboard\.writeText\(markdownToPlain\(text\)\)/);
   // Yeniden sor: son soru ve yanıtı çıkar, geçmiş ondan kurulur (aynı soru iki kez gitmez)
   // Derin analizle sorulduysa yine derin (hak yetmiyorsa olağan: send'de `&& deepAllowed`)
-  assert.match(w, /void send\(messages\[at\]\.text, messages\.slice\(0, at\), \{ deep: messages\[at\]\.deep === true \}\);/);
+  assert.match(w, /void send\(messages\[at\]\.text, messages\.slice\(0, at\), \{ deep: messages\[at\]\.deep === true, takip: messages\[at\]\.takip === true \}\);/);
   assert.match(w, /const asDeep = \(opts\.deep \?\? deep\) && deepAllowed;/);
   assert.match(w, /const history = historyForRequest\(base\);/);
   // Yeniden sor yalnız son yanıtta; hata ve kesintide de (Kopyala'dan bağımsız), onay kartlı yanıtta yok
