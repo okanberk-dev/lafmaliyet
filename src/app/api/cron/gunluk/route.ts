@@ -354,6 +354,8 @@ export async function GET(request: NextRequest) {
   try {
     // Sistem bölümü (bu sabahki Paraşüt işi) eşitlemenin bugün yapılıp yapılmadığını söyler
     const result = await birDaha(() => runReminderDigest("cron", { syncedToday: alreadySynced || Boolean(sync?.ok), sendDeadlineAt: jobStart + JOB_SEND_DEADLINE_MS }), { sonAn: jobStart + JOB_SEND_DEADLINE_MS - 10_000 });
+    // Süresi dolan ya da kesintide okunamayan bölüm yüzünden hiçbir e-posta gitmedi: gün içinde yeniden denensin
+    if (result.status === "error" && result.gecici) suresiDoldu = true;
     const ex = await extras();
     outcome = dailyOutcome({ sync: syncStep, digest: digestStep(result), ...ex.steps });
     return NextResponse.json({ ...result, sync, ...ex.body, weekly: ex.weekly }, { status: result.status === "error" ? 500 : 200 });

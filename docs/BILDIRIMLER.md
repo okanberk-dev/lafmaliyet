@@ -323,6 +323,35 @@ işler'de "Resend yanıt vermedi; e-posta yine de gitmiş olabilir." diye görü
 yalnız Vercel günlüğündedir. Aynı gün **Bugünküleri şimdi gönder** aynı tekil anahtarla gider: ilk ileti ulaştıysa
 Resend ikinci kez göndermez.
 
+**Bölüm sınırı** (`src/server/notify/digest.ts` › `BOLUM_SINIRI_MS`, 8 sn): sabah işinde faturalar, zamlar ve günlük
+işlerin sorunları yan yana okunur ve her biri en çok 8 saniye beklenir; her bölüm kendi kısa ömürlü bağlantısıyla
+okur ve süresi dolunca o bağlantı kapanır, panelin ortak bağlantılarını tutmaz (`src/server/db/index.ts` ›
+`ayriBaglantiyla`). Ek kutuların her biri de kendi bağlantısıyla, en çok 4 saniye; okunamayan kutu aynı biçimde
+yazılır ("personel belgeleri"). Ortak havuzun sorgusu iptal edilmez: iptal bağlantıya gider, başka isteğin
+sorgusunu keser. Yanıt vermeyen ya da hata veren bölüm o e-postaya girmez, öbür bölümler zamanında gider; giremeyen
+bölümün kalemleri gitmiş sayılmaz (tekil anahtarı yazılmaz), sonraki gönderimde söylenir. Ayarlar › Günlük işler
+hangi bölümün girmediğini yazar. Okunabilen bölümlerde (yeni) haber yoksa "haber yok" ya da "zaten gönderildi"
+denmez: adım hatalı sayılır; neden süre ya da kesintiyse gün içinde yeniden denenir (Sabah işi yarım kaldıysa),
+sıradan bir hatada denenmez. Bölüm ve kutu alıcı grubu başına sayılır: şubeye bağlı adresin okunamayan kutusundaki
+kalem, öbür gruba gitti diye bitmiş sayılmaz (alanlar kaleme işaretlenir, ertesi sabah yalnız öğrenmeyene gider).
+Komisyon kutusuna sığmayan uyarı (en çok beş) da o grup için söylenmemiştir. Hiçbir e-postaya girmeyecek yükleme
+(alıcısı ya da gidilebilen adresi olmayan grubunki) düşerse adım hatalı sayılmaz, not yazılmaz. Kontrol listeleri kutusu
+yalnız dünü anlatır, ertesi sabah söylenmez: not Kontrol geçmişi'ni gösterir. Veritabanına hiç ulaşılamadıysa adım
+baştan denenir. Elle gönderimde bölüm sınırı yoktur: okunamayan fatura bölümü hata olarak görünür; bir kutu
+okunamadıysa giden e-postanın iletisi eksiği söyler, gidecek başka haber yoksa "haber yok" yerine yeniden denenmesi
+istenir.
+
+"Son gönderimler"in satırı kalemin anahtarıdır; kalem bütün gruplara gidince yazılır. Kalemlerinin hiçbiri bitmemiş
+e-posta (yalnız onay bekleyenleri taşıyan ve bir dili geri çevrilen de) iletinin kendi satırıyla (`ozet:<gün>:…`) görünür:
+hiçbir kalemi bitirmez. Geri çevrilen iletinin satırında yalnız almayanlar yazar. Ekranda aynı dakikanın aynı konulu satırları
+tektir ve alıcıların hepsini söyler. Haftalık özet, bitmemiş kalemi yalnız özetin anlattığı şubelerin hepsini anlatan
+e-postayla (işletme geneli; yabancı şubede şubenin kendi e-postası) gittiyse "bugün bildirildi" sayar: `kontrol:<gün>` gibi bir
+anahtar birden çok şubenindir, yalnız bir şubenin alıcısının aldığı öbürününkini söylemez.
+
+Bilinen dar sınırlar (saniyelik, sonraki sabahlarda da kendiliğinden kapanmaz): gönderim sürerken panele düşen Paraşüt faturası
+sonraki e-postada sayılmaz (bölümün sınırı günlük satırının yazıldığı andır); firmanın kutusu okunduktan sonra, şubeninki
+okunmadan eklenen belge yalnız şubeye gider.
+
 ### Personel belgeleri ve ek kutular
 
 **Personel belgeleri** (yalnız yönetici; [PERSONEL-BELGE.md](PERSONEL-BELGE.md)): zilin **Uyarılar** başlığında süresi
@@ -448,8 +477,8 @@ aynıdır. Seçili şubesi kapanan adres hiçbir e-postayı almaz (bütün şube
 "Seçili şubesi kapalı" der). Bütün grupların içeriği gönderimden önce kurulur (bir grubun günlüğe yazdığı
 "kontrol:<gün>" öbür grubun kutusunu düşürmez). Bir grubun gönderimi düşerse öbürleri gider, ama birden çok grubun
 e-postasındaki anahtar (işletme geneli ödeme, faturalar, zam, eşitleme hatası, sistem, "kontrol:<gün>") yalnız onu
-içeren bütün grupların e-postası gidince yazılır: sonraki gönderim düşen gruba yeniden dener, gitmiş gruba aynı içerik
-aynı tekil anahtarla gider (Resend ikinci kez göndermez). Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
+içeren bütün grupların e-postası gidince yazılır; o zamana kadar alanlar kaleme işaretlenir (`dil:kalem:…`): sonraki
+gönderim, ertesi sabah da, yalnız almayan gruba gider. Sonuç "gitti" olsa da düşen grup Günlük işler'de hata, "Şimdi
 gönder"de uyarı olarak görünür (`partialError`); hiçbiri gitmediyse sonuç hata.
 
 ### Başka para birimli şubenin alıcısı
@@ -671,7 +700,8 @@ düştü, o günün e-postası, yedeği ve öteki adımları ertesi sabaha kald�
   olabilir (yanıt gelmedi ya da günlük yazılırken veritabanı kapandı). O gün yeniden çalışan iş, içerik aynıysa aynı iletiyi aynı
   anahtarla sorar: gittiyse Resend ikinci kez göndermez, günlük tamamlanır. Araya yeni haber girdiyse yalnız o gider. Ertesi sabah
   bu satıra bakılmaz: gidip gitmediği bilinmeyen kalem kaybolmasın diye yeniden söylenir. Fatura ve zam bölümü bir andan sonrasını
-  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah onunla birlikte yeniden yazılır. Günlük kontrol listesi kutusu
+  sayar: bir kısmı belirsizse o gün sonradan gidenler de ertesi sabah o adrese onunla birlikte yeniden yazılır (kesin alan öbür
+  adreslere yazılmaz). Günlük kontrol listesi kutusu
   yalnız bir önceki günü anlatır, ertesi sabah o gün yinelenmez. Kalem bütün alıcı gruplarında günlüğe geçmediyse (birinin iletisi
   geri çevrildi) satır gün boyu durur, almış olana o gün ikinci kez gitmez. Resend iletiyi geri çevirdiyse o iletinin satırı
   hemen silinir. Satır yazılamıyorsa (veritabanı kapalı ya da taşınırken salt okunur) e-posta gönderilmez.

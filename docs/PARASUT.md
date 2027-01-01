@@ -233,6 +233,10 @@ Her şube kendi Paraşüt hesabına (firmasına) bağlanabilir; şubeler aynı f
   sayfa başına 25 kayıt (Paraşüt'ün üst sınırı). Paraşüt "değişme tarihine göre" süzmeye izin vermediği için her
   eşitleme son faturanın tarihinden **75 gün geriye** bakar; bu pencerede ödenen, düzeltilen ya da iptal edilen
   faturalar güncellenir.
+- **Yeniden denetim:** pencereden eski ama ödenmemiş görünen kayıtlı faturalar tek tek okunur
+  (`GET purchase_bills/{id}?include=supplier,category,details,details.product`): geçici adla kalmış eski kayıt
+  tedarikçisinin adını da alır. Paraşüt tedarikçiyi bu okumada reddederse (400, 422) aynı fatura tedarikçisiz okunur ve o
+  eşitlemede öyle sürer.
 - **Kapalı ay:** beyan edilmiş (kapatılmış) ayda sayılan faturanın Paraşüt'te sonradan değişen tarihi, tutarları ve
   kalemleri panele yazılmaz; kapalı aya taşınan ya da kapalı aydan çıkan tarih de öyle. Kayıt "… dönemi kapalı olduğu için
   Paraşüt'teki değişiklik bekliyor" notuyla kontrole düşer (not neyin neye değiştiğini söyler; Paraşüt'te yeniden

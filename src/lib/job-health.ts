@@ -212,6 +212,9 @@ export type DailyStep = CoreStep | OptionalStep;
  * mührün neden beklediği). Hata veren adımın da notu olabilir (stok defterinde bir şube hata verirken öbürü mühürlendi). Notlar
  * iş satırının iletisine hatalardan SONRA ve ayrı yazılır (Ayarlar › Günlük işler gösterir)
  */
+/** Sabah e-postasının kontrol listeleri kutusunun kayıttaki adı (src/server/notify/digest.ts KUTU_ADI) */
+export const KONTROL_KUTUSU = "kontrol listeleri"; // dil-sabit: kayda yazılır
+
 export type StepResult = { code: string; error?: string | null; note?: string | null };
 
 /**
@@ -221,7 +224,9 @@ export type StepResult = { code: string; error?: string | null; note?: string | 
  * etkin bir adres görünürken "adres yok" denmesin. `paraAtlandi` (P6, PN09): adreslerin hepsi para birimi Türk lirası
  * olmayan şubeye bağlıyken nedeni o yazılır, aynı gerekçeyle; o şubenin kendi özeti gittiyse de (`sent`) Türk lirası
  * şubelerinin haberi kimseye gitmemiştir, adım sorunlu sayılır. `epostasiz` (PN09-eksik): hiçbir e-postaya girmeyen ödeme
- * kalemlerinin notu (şubesi Ödemeler'i kapalı yabancı para birimli kasa); adımın bilgi notudur, sonucu değiştirmez.
+ * kalemlerinin notu (şubesi Ödemeler'i kapalı yabancı para birimli kasa); adımın bilgi notudur, sonucu değiştirmez. `eksik`:
+ * okunamadığı için bir e-postaya girmeyen bölümler; hata değilse o da nottur. Kontrol listeleri kutusu yalnız dünü anlatır,
+ * ertesi sabah söylenmez: not ekranı gösterir. dil-sabit-blok: kayda yazılır
  */
 export function digestStep(r: {
   status: "sent" | "skipped" | "error";
@@ -231,9 +236,20 @@ export function digestStep(r: {
   partialError?: string;
   paraAtlandi?: number;
   epostasiz?: string;
+  eksik?: string[];
 }): StepResult {
   const step = digestStepCode(r);
-  return r.epostasiz ? { ...step, note: r.epostasiz } : step;
+  const eksik = r.eksik ?? [];
+  // Bölümleri kendi sayan hata iletisi (`okunamayan bölüm var: …`) yinelenmez; gönderim hatası onları söylemez
+  const sonra = eksik.filter((ad) => ad !== KONTROL_KUTUSU && !r.error?.includes(ad));
+  const note = [
+    r.epostasiz,
+    sonra.length ? `okunamayan bölüm e-postaya girmedi, sonrakinde söylenir: ${sonra.join(", ")}` : null,
+    eksik.includes(KONTROL_KUTUSU) ? "dünün kontrol listeleri bir alıcı grubunun e-postasına giremedi, yarın söylenmez: Kontrol geçmişi'ne bakın" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return note ? { ...step, note } : step;
 }
 
 /** dil-sabit-blok: kayda yazılan ileti (bütün adımların iletileri de); ekranda olduğu gibi gösterilir */

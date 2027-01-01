@@ -1,6 +1,6 @@
 {
   "name": "laffogato",
-  "version": "0.210.1",
+  "version": "0.211.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -24,7 +24,7 @@
     "barkod:kamera": "tsx scripts/barkod-kamera-e2e.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "0.132.1",
+    "@anthropic-ai/sdk": "1.22.0",
     "@elevenlabs/client": "1.37.1",
     "@elevenlabs/elevenlabs-js": "2.80.0",
     "@modelcontextprotocol/server": "2.3.1",

@@ -605,7 +605,7 @@ test("ek kutuların toplanması: aynı anda, her biri en çok 4 sn; hata ve sür
       30,
     );
     assert.ok(Date.now() - t0 < 1000);
-    assert.deepEqual(slow, { extras: {}, news: false, logKeys: [], parts: [] });
+    assert.deepEqual(slow, { extras: {}, news: false, logKeys: [], parts: [], okunamayan: ["kontrol", "commission"], gecici: true });
     assert.ok(errors.mock.calls.some((c) => /\(kontrol\): 0\.03 sn içinde yüklenemedi/.test(String(c.arguments[0]))));
 
     // Aynı anda: ikinci kaynak birincisi bitmeden başlar
@@ -671,7 +671,7 @@ test("sabah e-postası: ek kutular ötekilerle aynı anda yüklenir; haber, teki
   const run = digest.slice(digest.indexOf("export async function runReminderDigest"), digest.indexOf("/** Son gönderimler"));
   // Kapalı ya da Resend'siz e-posta kutu yüklemez; yükleme ötekilerle aynı anda başlar
   assert.ok(run.indexOf("const extrasP = loadDigestExtras(today);") > run.indexOf('off: "nokey"'));
-  assert.ok(run.indexOf("const extrasP = loadDigestExtras(today);") < run.indexOf("await loadDigestInvoices()"));
+  assert.ok(run.indexOf("const extrasP = loadDigestExtras(today);") < run.indexOf('bolum("faturalar", () => loadDigestInvoices()'));
   // Alıcı grupları (şube kapsamı C P1-11): grubun haberi bütün şubelerinkiyle aynı kural; grubun kutuları
   assert.match(run, /const news = groupFresh\.length > 0 \|\| groupInvoiceNews \|\| !!groupPrices \|\| groupSystem\.length > 0 \|\| groupExtras\.news;/);
   // Grubun fatura haberi kendi bölümünden (şube ayrımı doğrulaması): öbür şubenin yeni faturası bu grubu göndermez
@@ -683,7 +683,7 @@ test("sabah e-postası: ek kutular ötekilerle aynı anda yüklenir; haber, teki
   // Günlüğe yalnız başarılı gönderimden sonra; birden çok grubun anahtarı yalnız onu içeren bütün gruplar gidince
   assert.match(run, /\.\.\.g\.extras\.logKeys\.map\(\(key\): \[string, string\] => \[key, key\]\),/);
   assert.ok(run.indexOf(".ok += 1;") > run.indexOf("if (!res.ok) {"));
-  assert.match(run, /const logRows = \[\.\.\.planned\.values\(\)\]\.filter\(\(p\) => p\.ok === p\.groups\)/);
+  assert.match(run, /const logRows = \[\s*\.\.\.\[\.\.\.planned\.values\(\)\]\.filter\(\(p\) => p\.ok === p\.groups\)/);
   assert.match(run, /\.\.\.\(boxes\.size \? \{ boxes: \[\.\.\.boxes\] \} : \{\}\),/);
   // Gönderim sınırı yalnız sabah işinden; elle gönderim seçeneksiz (bugünkü gibi)
   assert.match(run, /ctx\.sendDeadlineAt === undefined \? undefined : \{ deadlineAt: ctx\.sendDeadlineAt \},/);

@@ -134,6 +134,8 @@ export interface RetryOptions {
    * ömrüne eklendi. Fırlattığı hata yok sayılır
    */
   izle?: (p: Promise<unknown>) => boolean | void;
+  /** true: istemci bilerek kapatıldı (index.ts › ayriBaglantiyla), düşen sorgu yeniden gönderilmez */
+  kapatildi?: () => boolean;
 }
 
 /**
@@ -288,7 +290,7 @@ export function withConnectionRetry<C extends RetryClient>(client: C, opts: Retr
         try {
           return await once();
         } catch (e) {
-          if (!shouldRetry(query, e)) throw e;
+          if (opts.kapatildi?.() || !shouldRetry(query, e)) throw e;
           opts.onRetry?.(connectionErrorCode(e)!, query, sure(t, omur));
           await new Promise((resolve) => setTimeout(resolve, delayMs));
           return await once();

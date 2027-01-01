@@ -117,6 +117,15 @@ export function sameRecipe(a: RecipeSnapshot, b: RecipeSnapshot): boolean {
   return diffRecipe(a, b).empty;
 }
 
+/**
+ * Reçetenin malzemeleri değişti mi (yeni malzeme girdi ya da biri çıktı; miktar ve sıra sayılmaz). Siteye bağlı üründe
+ * laffogato.net'teki alerjen bilgisi elle tutulur: kaydeden ve öneriyi onaylayan kişiye bakması söylenir
+ */
+export function malzemelerDegisti(once: Pick<RecipeSnapshot, "items"> | null, sonra: readonly Pick<SnapshotLine, "ingredientId">[]): boolean {
+  const [a, b] = [new Set(once?.items.map((i) => i.ingredientId)), new Set(sonra.map((i) => i.ingredientId))];
+  return a.size !== b.size || [...a].some((id) => !b.has(id));
+}
+
 /** "18 gr", formülde "2*ShotCift (36 gr)" */
 export function qtyLabel(line: Pick<SnapshotLine, "qty" | "qtyExpr" | "unit">, dil: Dil = "tr"): string {
   const value = miktarBirimi(ortakBicim(dil).num(line.qty, 3), line.unit, dil).trim();

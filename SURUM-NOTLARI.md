@@ -4,6 +4,14 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.211.0 (1 Ocak 2027)
+
+- Sitede satılan bir ürünün malzemeleri değişince panel, laffogato.net'teki alerjen bilgisine de bakmanızı hatırlatır (reçete kaydında ve personelin önerisini onaylarken).
+- Sabah e-postası, bir bölümü okunamıyor diye gecikmez ya da kaybolmaz: o bölüm bir sonraki e-postada yazılır, gerisi zamanında gelir.
+- Paraşüt'te tedarikçisi "Paraşüt tedarikçisi" diye kalmış eski faturalar, yeniden okununca tedarikçinin adını alır.
+- İngilizcede "Tükendi" bildirimi ve mağazanın birkaç uyarısı düzgün yazılır.
+- Asistanın ve fiş okumanın altyapısı güncellendi.
+
 ## 0.210.1 (1 Ocak 2027)
 
 - Asistan kapalı bir aya harcama kartı açmaz; harcamanın hesaba girmeyip kararınızı bekleyeceğini ve nereden yazılacağını söyler. Kasadan çıkanın fişi kapalı aydansa kart bunu yazar.

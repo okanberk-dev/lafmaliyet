@@ -23,6 +23,7 @@ import { ortakBicim } from "@/lib/dil/ortak-bicim";
 import { odemelerHata } from "@/lib/odemeler-hata-metin";
 import { ozetEpostaMetin } from "@/lib/ozet-eposta-metin";
 import { categoryName } from "@/lib/invoice-categories";
+import { KONTROL_KUTUSU } from "@/lib/job-health";
 import { dueNotifications, todayTR, type NotifyStage, type UpcomingItem } from "@/lib/reminders";
 import { anaParaBicimi, subeParasi } from "@/lib/para";
 import { logActivity } from "@/server/actions/log";
@@ -34,7 +35,8 @@ import { loadCashOutInvoiceState, scopeCashOutInvoiceState } from "@/server/data
 import { loadCariIndex, type CariIndex } from "@/server/data/cari";
 import { branchWhere, sharedShownFor, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
-import { getDb, schema as s } from "@/server/db";
+import { ayriBaglantiyla, getDb, schema as s } from "@/server/db";
+import { baglantiSinifi } from "@/server/db/kapali";
 import { loadInvoiceCategories } from "@/server/invoice-categories";
 import { kiskac, ortakGorunur, satirGorunur } from "@/server/kapsam-kosulu";
 import { latestParasutRun } from "@/server/jobs/runs";
@@ -42,16 +44,19 @@ import { isProductionRuntime, loadEmailProblems } from "@/server/jobs/alerts";
 
 import { extrasNewsWithout, kutularDilde, loadDigestExtras, loadForeignDigestExtras, loadYalnizSubeExtras } from "./digest-extras";
 import {
+  DIGEST_EXTRA_ANAHTARI,
   digestHoldsPart,
   groupInvoiceSection,
   invoiceNewsOf,
   mergeGroupExtras,
   renderDigest,
   renderDigestPara,
+  type DigestExtras,
   type DigestExtrasResult,
   type DigestInvoiceRefs,
   type DigestInvoices,
   type DigestPrices,
+  yenidenDenenir,
 } from "./digest-template";
 import { activeDigestEmails, activeDigestRecipients, adresHedefi, sabahGruplari, sendableRecipients } from "./recipients";
 import { isEmailConfigured, resolveFrom, sendFailureText } from "./resend";
@@ -108,6 +113,9 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
       .from(s.invoices)
       .where(eq(s.invoices.unpaid, true)),
   );
+  const acikFaturalarP = rowsP.then((r) => r.map((i) => ({ date: i.date, supplier: i.supplier, tax: i.supplierTaxNumber })));
+  // Cari okuması bunu beklemeden düşerse sahipsiz ret sayılmasın; hata `rowsP`'den yine çağırana gider
+  acikFaturalarP.catch(() => []);
   const [settings, okunan, rows, index] = await Promise.all([
     loadNotifySettings(),
     // Şube kipinde şubenin ve işletme geneli (şubesiz) hatırlatıcılar okunur; işletme geneli olanlar "Yalnız not" kipinde
@@ -118,7 +126,7 @@ export async function loadUpcoming(today = todayTR(), scope: { branch?: BranchSc
       .where(single ? or(eq(s.reminders.branchId, single), isNull(s.reminders.branchId)) : undefined)
       .orderBy(asc(s.reminders.dueDate)),
     rowsP,
-    loadCariIndex(today, { unpaid: rowsP.then((r) => r.map((i) => ({ date: i.date, supplier: i.supplier, tax: i.supplierTaxNumber }))) }),
+    loadCariIndex(today, { unpaid: acikFaturalarP }),
   ]);
   const invoices = rows.map(({ supplierTaxNumber, branchId: _b, companyWide: _c, ...i }) => ({
     ...i,
@@ -209,14 +217,19 @@ export type DigestResult =
    * `epostasiz`: hiçbir e-postaya girmeyen ödeme kalemlerinin notu (şubesi Ödemeler'i kapalı yabancı para birimli kasa;
    * PN09-eksik, yalnız varsa; src/lib/ozet-para.ts epostasizNotu). Günlük işler bilgi notu olarak yazar
    */
-  | { status: "sent"; count: number; recipients: number; invoices?: number; prices?: number; syncError?: boolean; system?: number; holds?: number; boxes?: string[]; partialError?: string; paraAtlandi?: number; epostasiz?: string }
+  /**
+   * `eksik`: sabah işinde okunamadığı için bu gönderime girmeyen bölümlerin adları (yalnız varsa). Öbür haberler gittiyse not,
+   * hiçbir şey gitmediyse adımın hatasıdır: okunamayan bölüm "haber yok" demek değildir (src/lib/job-health.ts). `gecici`:
+   * biri süre ya da veritabanı kesintisi yüzünden okunamadı, gün içinde yeniden denemek işe yarar
+   */
+  | { status: "sent"; count: number; recipients: number; invoices?: number; prices?: number; syncError?: boolean; system?: number; holds?: number; boxes?: string[]; partialError?: string; paraAtlandi?: number; epostasiz?: string; eksik?: string[] }
   /**
    * `off`: neden gitmedi. "disabled" e-posta kapalı, "nokey" Resend kurulmamış (gönderilecek bir şey olsa da gitmezdi);
    * "norecipient" gönderilecek bir şey vardı ama etkin bildirim adresi yok. Yoksa gönderilecek yeni bir şey yoktu.
    * `blocked`: etkin adresler vardı ama hepsi personel ya da pasif hesabın (droppedListText; Günlük işler nedeni yazar)
    */
-  | { status: "skipped"; reason: string; off?: "disabled" | "nokey" | "norecipient"; blocked?: string; paraAtlandi?: number; epostasiz?: string }
-  | { status: "error"; error: string; epostasiz?: string };
+  | { status: "skipped"; reason: string; off?: "disabled" | "nokey" | "norecipient"; blocked?: string; paraAtlandi?: number; epostasiz?: string; eksik?: string[] }
+  | { status: "error"; error: string; epostasiz?: string; eksik?: string[]; gecici?: true };
 
 /** Paraşüt bölümünün anahtarı: her gönderimde yeni satır; "son gönderimden bu yana" buna göre bulunur */
 const INVOICE_LOG_PREFIX = "invoices:";
@@ -437,11 +450,37 @@ function belkilerle(alinan: Alinanlar, belki: Awaited<ReturnType<typeof belkiGid
   for (const b of belki) {
     for (const e of b.to) {
       if (!hepsi.has(e)) hepsi.set(e, new Map());
-      hepsi.get(e)!.set(b.kalem, { gun, an: b.an });
+      // Eski bir iletinin belirsizliği, adresin sonradan kesin aldığını geri almaz
+      const once = hepsi.get(e)!.get(b.kalem);
+      if (!once || once.an < b.an) hepsi.get(e)!.set(b.kalem, { gun, an: b.an });
     }
   }
   return hepsi;
 }
+
+/** Sabah işinde fatura, zam ve günlük iş bölümlerinin her biri en çok bu kadar beklenir (ms); ek kutular kendi 4 saniyesinde */
+export const BOLUM_SINIRI_MS = 8_000;
+
+/** Okunamadığında notta geçen bölümler, nottaki sırayla */
+const BOLUM_ADLARI = ["faturalar", "zamlar", "günlük işler"] as const;
+type BolumAdi = (typeof BOLUM_ADLARI)[number];
+/** Ek kutuların Günlük işler'in notundaki adları */ // dil-sabit-blok: kayda yazılır
+const KUTU_ADI: Record<keyof DigestExtras, string> = {
+  commission: "komisyon ve hakediş",
+  kontrol: KONTROL_KUTUSU,
+  approvals: "onay bekleyenler",
+  staffDocs: "personel belgeleri",
+  azKalan: "azalan ürünler",
+};
+
+/** Fatura bölümü okunamadığında: bölüm yazılmaz, günlüğe de işlenmez; o andan bu yana gelenler sonraki sabah söylenir */
+const FATURASIZ: DigestInvoiceLoad = {
+  invoices: { items: [], reviewCount: 0 },
+  failedRunKey: null,
+  sinceKey: "",
+  cashOutState: { pending: [], duplicates: [] },
+  refs: { items: [], review: [], holds: [] },
+};
 
 /** İkinci dilin okuması, gönderim sınırına bu kadar kala beklenmez: bütün grupların gönderimine kalan pay (ms) */
 const DIL_GONDERIM_PAYI_MS = 8_000;
@@ -476,20 +515,37 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const sent = due.length ? await db.select({ key: s.notificationLog.key }).from(s.notificationLog).where(inArray(s.notificationLog.key, due.map((d) => d.key))) : [];
   const sentKeys = new Set(sent.map((r) => r.key));
   const fresh = due.filter((d) => !sentKeys.has(d.key));
-  const invoiceLoadAll = await loadDigestInvoices();
+  // Okunamayan tek bölüm e-postayı düşürmez (docs/BILDIRIMLER.md › Bölüm sınırı): sabah işinde her bölüm en çok 8 saniye
+  // beklenir ve kendi bağlantısıyla okur (takılan bölüm ortak havuzu tutmasın), hata veren de atlanır. Veritabanına ulaşılamadıysa
+  // fatura bölümünün hatası fırlar: sabah işi adımı bir kez daha dener (birDaha). Elle gönderimde sınır yok
+  const eksik = new Set<string>();
+  let gecici = false;
+  /** Okunamayan bölümler; değeri yeniden denemenin işe yarayıp yaramadığı (süre ya da kesinti) */
+  const dusenBolumler = new Map<BolumAdi, boolean>();
+  const sinirli = ctx.sendDeadlineAt !== undefined;
+  /** `yineler`: yedek boş değil, alıcının daha önce aldığı bölümdür; eksik sayılmaz */
+  const bolum = async <T>(ad: BolumAdi, oku: () => Promise<T>, yedek: T, yineler = false): Promise<T> => {
+    try {
+      return sinirli ? await ayriBaglantiyla(BOLUM_SINIRI_MS, oku) : await oku();
+    } catch (e) {
+      if (ad === "faturalar" && (!sinirli || baglantiSinifi(e) !== null)) throw e;
+      console.error(`Sabah e-postası ${ad} bölümü okunamadı; e-posta onsuz gidiyor`, e);
+      if (!yineler) dusenBolumler.set(ad, yenidenDenenir(e));
+    }
+    return yedek;
+  };
+  const [invoiceLoadAll, prices, system] = await Promise.all([
+    bolum("faturalar", () => loadDigestInvoices(), FATURASIZ),
+    bolum("zamlar", () => loadDigestPrices(), null),
+    // Günlük işlerin henüz e-postayla bildirilmemiş sorunları (yalnız canlıda; işler yalnız orada çalışır)
+    isProductionRuntime() ? bolum("günlük işler", () => loadEmailProblems("digest", { syncedToday: ctx.syncedToday }), []) : [],
+  ]);
   const { failedRunKey: hataAnahtari, sinceKey } = invoiceLoadAll;
-  const prices = await loadDigestPrices().catch((e) => {
-    console.error("Sabah e-postası zam bölümü", e);
-    return null;
-  });
-  // Günlük işlerin henüz e-postayla bildirilmemiş sorunları (yalnız canlıda; işler yalnız orada çalışır)
-  const system = isProductionRuntime()
-    ? await loadEmailProblems("digest", { syncedToday: ctx.syncedToday }).catch((e) => {
-        console.error("Sabah e-postası sistem bölümü", e);
-        return [];
-      })
-    : [];
   const extras = await extrasP;
+  const kutuEksigi = (r: DigestExtrasResult) => {
+    for (const k of r.okunamayan ?? []) eksik.add(KUTU_ADI[k]);
+    gecici ||= !!r.gecici;
+  };
 
   // Alıcı grupları (şube kapsamı C P1-11): şubesi seçilmemiş adresler bugünkü tek e-postayı alır; şubeye bağlı adresler o
   // şubenin başlığıyla ayrı e-posta (şubenin ve işletme genelinin ödemeleri, şubenin kontrol listeleri, onay bekleyen
@@ -546,17 +602,44 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const foreignGroups = await Promise.all(
     yabanciOzetGruplari(recipientRows, foreignTills).map(async (g) => ({ ...(await foreignDigestContent(today, g.sube, fresh, itemBranch)), emails: g.emails })),
   );
+  // Personel hesabının ya da pasif hesabın adresi düşer (E-53): özette ödemeler, fatura tutarları, zam ve kâr rakamları var.
+  // Şubelerle sınırlı yöneticinin adresi, adresin şubeleri onun şubelerinden değilse de düşer (K19; docs/BILDIRIMLER.md)
+  const gidebilen = new Map<readonly string[], ReturnType<typeof sendableRecipients>>();
+  const alicilari = (g: { emails: string[] }) => {
+    if (!gidebilen.has(g.emails)) gidebilen.set(g.emails, sendableRecipients(db, g.emails, (e) => adresHedefi(subeleri.get(emailKey(e)) ?? [], branchRows)));
+    return gidebilen.get(g.emails)!;
+  };
+  // Okunamayan bölüm yalnız birinin e-postasına girecekse eksiktir: alıcısı olmayan ya da hiçbir adresine gidilemeyen grubun
+  // yüklemesinin düşmesi kimseyi eksik bırakmaz. Zam ve günlük işler sınırlı yöneticinin e-postasında zaten yok
+  for (const g of groups) {
+    if ((!dusenBolumler.size && !g.extras.okunamayan) || !(await alicilari(g)).to.length) continue;
+    for (const ad of BOLUM_ADLARI) {
+      if (!dusenBolumler.has(ad) || (g.yalnizSube && ad !== "faturalar")) continue;
+      eksik.add(ad);
+      gecici ||= dusenBolumler.get(ad)!;
+    }
+    // Gidecek grubun kutusuna gönderirken bakılır: alıcıya kalan içerik yeniden okunurken kutu gelmiş olabilir
+    if (!g.news) kutuEksigi(g.extras);
+  }
+  for (const g of foreignGroups) if (!g.news && g.extras.okunamayan && (await alicilari(g)).to.length) kutuEksigi(g.extras);
   // Hiçbir e-postaya girmeyen ödeme kalemleri (PN09-eksik): şubesi Ödemeler'i kapalı yabancı kasa. Türk lirası e-postasına
   // girmez (P6), şubenin özetinde Ödemeler yok; sonuç notla söyler (Günlük işler ve önizleme). Yabancı kasa yokken null
   const epostasiz = foreignIds.size ? epostasizNotu(epostasizKalemler(fresh, foreignTills, (f) => itemBranch(f.item))) : null;
-  const notlu = <R extends DigestResult>(r: R): R => (epostasiz ? { ...r, epostasiz } : r);
+  const notlu = <R extends DigestResult>(r: R): R => ({ ...r, ...(epostasiz ? { epostasiz } : {}), ...(eksik.size ? { eksik: [...eksik] } : {}) });
+  // Okunamayan bölümde haber olabilir: "haber yok" ya da "zaten gönderildi" denmez. Sabah işinin adımı hatalı sayılır, geçici
+  // nedense gün içinde yeniden denenir; elle gönderene yeniden denemesi söylenir
+  const eksikVar = () => {
+    if (!eksik.size) return null;
+    const error = sinirli ? `okunamayan bölüm var: ${[...eksik].join(", ")}` : odemelerHata.tr.bolumOkunamadi; // dil-sabit: kayda yazılır
+    return notlu({ status: "error" as const, error, ...(gecici ? { gecici: true as const } : {}) });
+  };
   // Adres yokken de "gönderilecek bir şey var mı" bütün şubelerin içeriğiyle (bugünkü sıra: önce içerik, sonra adres). Ek
   // kutulardan, kendi e-postası olan yabancı kasaların kendi kayıtları (belge, kontrol listesi) çıkarılır (PN09-eksik): o
   // e-postayla giderler, Türk lirası haberi sayılmaz. Yabancı grup yokken `extras.news`in kendisi (bugünkü gibi)
   const foreignOwn = new Set(foreignGroups.map((g) => g.sube.id));
   const anyTrNews = groups.length ? groups.some((g) => g.news) : trFresh.length > 0 || invoiceNews || !!prices || system.length > 0 || extrasNewsWithout(extras, foreignOwn);
   if (!anyTrNews && !foreignGroups.some((g) => g.news)) {
-    return notlu({
+    return eksikVar() ?? notlu({
       status: "skipped",
       reason: due.length ? odemelerHata.tr.zatenGonderildi : odemelerHata.tr.haberYok,
     });
@@ -677,7 +760,11 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       return { ...g, fresh: c.fresh, extras: c.extras, news: ayniGun ? c.fresh.length > 0 || c.extras.logKeys.length > 0 : c.news, kalan: { gitmis, imza } };
     }
     const [inv, zam] = [alinan.get("inv"), alinan.get("zam")];
-    const yukleme = inv ? digestInvoicesInMainCurrency(await loadDigestInvoices(inv.an), branchRows) : invoiceLoad;
+    // Okunamazsa aldığı bölüm yinelenir: kaybolmasından iyidir
+    const [yukleme, kalanZam] = await Promise.all([
+      inv ? bolum("faturalar", () => loadDigestInvoices(inv.an), invoiceLoadAll, true).then((r) => digestInvoicesInMainCurrency(r, branchRows)) : invoiceLoad,
+      zam ? bolum("zamlar", () => loadDigestPrices(zam.an), prices, true) : prices,
+    ]);
     const hataGitti = !!hataAnahtari && gitmis.has(hataAnahtari);
     const kalan = {
       gitmis,
@@ -685,20 +772,14 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       ayniGun,
       load: hataGitti ? { ...yukleme, invoices: { ...yukleme.invoices, syncError: null } } : yukleme,
       hataAnahtari: hataGitti ? null : hataAnahtari,
-      prices: zam
-        ? await loadDigestPrices(zam.an).catch((e) => {
-            console.error("Sabah e-postası zam bölümü", e);
-            return null;
-          })
-        : prices,
+      prices: kalanZam,
     };
     return { ...(await grupIcerigi(g, kalan)), sube: null };
   };
   // Tek e-postanın içeriği, tohumu ve günlüğe yazılacak anahtarları: yabancı para birimli kasanınki şubenin parasıyla (PN09)
   const mailOf = (g: SendGroup) => (g.sube ? foreignDigestMail(g.sube, today, g.fresh, g.extras, (dil) => yabanciDilde(g, dil), g.kalan?.imza) : trGroupMail(g));
 
-  // Personel hesabının ya da pasif hesabın adresi düşer (E-53): özette ödemeler, fatura tutarları, zam ve kâr rakamları
-  // var. Düşen adres yöneticinin zilinde ve Bildirim adresleri listesinde görünür
+  // Düşen adres yöneticinin zilinde ve Bildirim adresleri listesinde görünür
   const allDropped: DroppedRecipient[] = [];
   let recipients = 0;
   let error: string | null = null;
@@ -706,12 +787,13 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const boxes = new Set<string>();
   // Günlüğe yazılacak anahtarlar, gönderilen her grubun içeriğinden. Bir anahtar (ortak ödeme, faturalar, zam, eşitleme
   // hatası, sistem, "kontrol:<gün>") birden çok grubun e-postasındadır: yalnız onu içeren BÜTÜN grupların e-postası
-  // gittiyse yazılır. Bir grup düşerse anahtar yazılmaz; sonraki gönderim o gruba yeniden dener, gitmiş gruba aynı içerik
-  // aynı tekil anahtarla gider (Resend ikinci kez göndermez). Fatura ve zam anahtarı gönderim anını taşır: mantıksal adı
+  // gittiyse yazılır (`ok` = `groups`). Biri almadıysa (e-postası düştü, bir dili düştü, kutusu okunamadı, e-postasına
+  // sığmadı) alanlar kaleme işaretlenir, sonraki gönderim yalnız almayana gider. Fatura ve zam anahtarı gönderim anını taşır: mantıksal adı
   // ("inv", "zam") üzerinden eşlenir. Yabancı para birimli kasanın e-postasının ek kutu anahtarları şube eklidir
   // ("kontrol:<gün>:<şube>"; PN09-eksik): firmaya giden e-postanınkiyle ortak sayılmaz, biri düşerse öbürü kalemi yinelemez
-  // `yarim`: anahtarı taşıyan e-postanın bir dili düştü ya da alıcıları aldıklarına göre bölündü; alanlar kaleme işaretlenir
-  const planned = new Map<string, { key: string; subject: string; to: string[]; groups: number; ok: number; yarim: boolean }>();
+  const planned = new Map<string, { key: string; subject: string; to: string[]; groups: number; ok: number }>();
+  /** Giden e-postalar: kalemlerinden biri bile kendi satırını almazsa "Son gönderimler"de iletinin satırı olur */
+  const gidenler: { anahtar: string; ids: string[]; subject: string; to: readonly string[]; branchId: string | null }[] = [];
   const kesin = await alinanKalemler(db);
   const alinan = await sabahAlinanlari(kesin);
   // Aynı gün ikinci çalışma (docs/BILDIRIMLER.md › Sabah işi yarım kaldıysa): bugün gönderilip sonucu günlüğe geçmemiş ileti aynı
@@ -721,18 +803,37 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
   const iletiAnahtari = (g: SendGroup) => createHash("sha256").update(mailOf(g).keySeed).digest("hex").slice(0, 40);
   // Yalnız bu iletinin kalemleri: adresin yabancı kasa için aldığı ayrı e-posta başka bir ileti sayılmaz
   const baskaIletiyle = (e: string, g: SendGroup, kalemler: readonly string[]) => belki.some((b) => b.to.includes(emailKey(e)) && kalemler.includes(b.kalem) && b.anahtar !== iletiAnahtari(g));
-  const bitenler: { anahtar: string; kalemler: string[] }[] = [];
-  /** Fatura ve zam bir andan sonrası demektir: bir kısmının gittiği bilinmiyorken "aldı" yazılırsa o kısım hiç söylenmez */
-  const aniBilinmeyen = new Set<string>();
+  const bitenler: { anahtar: string; kalemler: string[]; to: readonly string[] }[] = [];
+  /**
+   * Fatura ve zam bir andan sonrası demektir: bir kısmının gittiği bilinmiyorken "aldı" yazılırsa o kısım hiç söylenmez.
+   * Kalem → o kısmı belirsiz kalan adresler (emailKey); kesin alan öbürleri işaretlenir
+   */
+  const aniBilinmeyen = new Map<string, Set<string>>();
   let kalansiz = false;
+  /** Kalem bu kutunun mu: yabancı para birimli kasanın özetinde anahtar şube eklidir, öbür e-postalarınkiyle karışmaz */
+  const kutunun = (kalem: string, kutu: keyof DigestExtras, sube: string | null) => {
+    const on = DIGEST_EXTRA_ANAHTARI[kutu];
+    return !!on && kalem.startsWith(on) && (foreignTills.find((b) => kalem.endsWith(`:${b.id}`))?.id ?? null) === sube;
+  };
+  /** Bir grubun e-postasının söyleyemediği kalemler: kutusu okunamadı ya da kutusuna sığmadı */
+  const ogrenilmeyen: ((kalem: string) => boolean)[] = [];
+  const ogrenilmedi = (g: SendGroup) => {
+    const { okunamayan, sigmayan } = g.extras;
+    if (okunamayan) ogrenilmeyen.push((k) => okunamayan.some((kutu) => kutunun(k, kutu, g.sube?.id ?? null)));
+    if (sigmayan) ogrenilmeyen.push((k) => sigmayan.includes(k));
+  };
   for (const tam of sendGroups) {
-    if (!tam.news) continue;
-    // Şubelerle sınırlı yöneticinin adresi, adresin şubeleri onun şubelerinden değilse düşer (K19; docs/BILDIRIMLER.md)
-    const { to: adresler, dropped } = await sendableRecipients(db, tam.emails, (e) => adresHedefi(subeleri.get(emailKey(e)) ?? [], branchRows));
+    if (!tam.news) {
+      if (tam.extras.okunamayan && (await alicilari(tam)).to.length) ogrenilmedi(tam);
+      continue;
+    }
+    const { to: adresler, dropped } = await alicilari(tam);
     allDropped.push(...dropped);
     if (!adresler.length) continue;
-    const tamKeys = mailOf(tam).keys;
-    const tamKalemler = tamKeys.map(([id]) => id);
+    const tamKeys = new Map(mailOf(tam).keys);
+    // Okunamayan ya da sığmayan kalemi alıcı daha önce almış olabilir: yeniden okuma onu bulursa ikinci kez söylenmesin
+    const disarida = (k: string) => (tam.extras.okunamayan ?? []).some((kutu) => kutunun(k, kutu, tam.sube?.id ?? null)) || !!tam.extras.sigmayan?.includes(k);
+    const tamKalemler = [...new Set([...tamKeys.keys(), ...adresler.flatMap((e) => [...(belkili.get(emailKey(e))?.keys() ?? [])].filter(disarida))])];
     const bolumler = kalemeGore(adresler, tamKalemler, alinan);
     const gidecek: { to: string[]; g: SendGroup }[] = [];
     for (const { to, gitmis, imza } of bolumler) {
@@ -744,19 +845,29 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
       for (const b of kalemeGore(to, tamKalemler, belkili)) {
         gidecek.push({ to: b.to, g: b.gitmis.size ? await kalanIcerik(tam, b.gitmis, b.imza) : tam });
         // Gidip gitmediği bilinmeyen kalem, öteki alıcılara gitti diye günlüğe yazılmaz: ertesi sabah yeniden söylenir
-        for (const [id, key] of tamKeys) {
+        for (const id of tamKalemler) {
           const belkiAn = b.gitmis.get(id)?.an;
           const kesinAn = gitmis.get(id)?.an;
           const anli = id === "inv" || id === "zam";
           // Fatura ve zamda daha önce kesin alınmış olması, sonradan belirsiz kalan kısmı kapsamaz
           if (!belkiAn || (kesinAn && !(anli && belkiAn > kesinAn))) continue;
-          if (anli) aniBilinmeyen.add(id);
-          const p = planned.get(id) ?? { key, subject: "", to: [], groups: 0, ok: 0, yarim: true };
-          planned.set(id, { ...p, groups: p.groups + 1, yarim: true });
+          if (anli) aniBilinmeyen.set(id, new Set([...(aniBilinmeyen.get(id) ?? []), ...b.to.map(emailKey)]));
+          const p = planned.get(id) ?? { key: tamKeys.get(id) ?? id, subject: "", to: [], groups: 0, ok: 0 };
+          planned.set(id, { ...p, groups: p.groups + 1 });
         }
       }
     }
-    for (const { to, g } of gidecek) {
+    // Ayrı bölümlerden gelip içeriği aynı çıkan iletiler tek gönderimdir: ayrı gitseler ikincisinin "belki" kaydı ilkininkini ezerdi
+    const tekil = new Map<string, { to: string[]; g: SendGroup }>();
+    for (const x of gidecek) {
+      const k = iletiAnahtari(x.g);
+      const once = tekil.get(k);
+      if (once) once.to.push(...x.to);
+      else tekil.set(k, { to: [...x.to], g: x.g });
+    }
+    for (const { to, g } of tekil.values()) {
+      kutuEksigi(g.extras);
+      ogrenilmedi(g);
       if (!g.news) {
         kalansiz = true;
         continue;
@@ -781,14 +892,13 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
         ctx.sendDeadlineAt === undefined ? undefined : { deadlineAt: ctx.sendDeadlineAt },
       );
       for (const [id, key] of keys) {
-        const p = planned.get(id) ?? { key, subject, to: [], groups: 0, ok: 0, yarim: false };
+        const p = planned.get(id) ?? { key, subject, to: [], groups: 0, ok: 0 };
         p.groups += 1;
         p.subject ||= subject;
         p.to.push(...alanlar);
-        p.yarim ||= gidecek.length > 1 || (!res.ok && alanlar.length > 0);
         planned.set(id, p);
       }
-      if (!belirsizler.length) bitenler.push({ anahtar, kalemler: keys.map(([id]) => id) });
+      if (!belirsizler.length) bitenler.push({ anahtar, kalemler: keys.map(([id]) => id), to });
       if (!res.ok) {
         await belkiKalsin(db, today, anahtar, [...alanlar, ...belirsizler]);
         // Belirsiz gönderimde (zaman aşımı, ör. sabah işinin 48. saniyesi; ağ hatası; 409) ileti gitmiş olabilir: Son
@@ -800,33 +910,45 @@ async function sendReminderDigest(trigger: "cron" | "manual", ctx: { syncedToday
         await db
           .insert(s.notificationLog)
           // Tek şubeye bağlı grubun düşen e-postası o şubenin kaydı (Son gönderimler şube seçiliyken; şube ayrımı)
-          .values({ key: `error:${today}:${Date.now()}${g.branchIds.length ? `:${g.branchIds.join(",")}` : ""}`, subject, recipients: to.join(", "), ok: false, error: failed, branchId: g.branchIds.length === 1 ? g.branchIds[0] : null })
+          .values({ key: `error:${today}:${Date.now()}${g.branchIds.length ? `:${g.branchIds.join(",")}` : ""}`, subject, recipients: to.filter((e) => !alanlar.includes(e)).join(", "), ok: false, error: failed, branchId: g.branchIds.length === 1 ? g.branchIds[0] : null })
           .onConflictDoNothing();
+        // Bir dili giden ileti: gidenler kendi satırıyla görünür (kalemi bitirmez)
+        if (alanlar.length) gidenler.push({ anahtar, ids: [], subject, to: alanlar, branchId: g.branchIds.length === 1 ? g.branchIds[0] : null });
         continue;
       }
       for (const [id] of keys) planned.get(id)!.ok += 1;
+      gidenler.push({ anahtar, ids: keys.map(([id]) => id), subject, to, branchId: g.branchIds.length === 1 ? g.branchIds[0] : null });
       await logActivity(null, trigger === "cron" ? "Sabah e-postası (otomatik)" : "Sabah e-postası", `${subject} → ${to.length} adres${droppedLogSuffix(dropped)}`);
       recipients += to.length;
       for (const f of g.fresh) sentFresh.add(f.key);
       for (const b of g.extras.parts) boxes.add(b);
     }
   }
-  const logRows = [...planned.values()].filter((p) => p.ok === p.groups).map((p) => ({ key: p.key, subject: p.subject, recipients: [...new Set(p.to)].join(", "), ok: true }));
+  // Bir grup kalemi öğrenmediyse anahtar bütün gruplar için bitmiş sayılmaz
+  for (const [id, p] of planned) p.groups += ogrenilmeyen.filter((o) => o(id)).length;
+  const bitti = (id: string) => planned.get(id)!.ok === planned.get(id)!.groups;
+  const logRows = [
+    ...[...planned.values()].filter((p) => p.ok === p.groups).map((p) => ({ key: p.key, subject: p.subject, recipients: [...new Set(p.to)].join(", "), ok: true, branchId: null as string | null })),
+    // Kalemlerinin hiçbiri bitmemiş e-posta da gitti: "Son gönderimler" onu iletinin kendi satırıyla gösterir (kalemi bitirmez)
+    // Anahtarda an var: aynı ileti sonraki çalışmada kalan adrese gidince o da kendi satırıyla görünür
+    ...gidenler.filter((g) => !g.ids.some(bitti)).map((g) => ({ key: `ozet:${today}:${g.anahtar}:${Date.now()}`, subject: g.subject, recipients: g.to.join(", "), ok: true, branchId: g.branchId })),
+  ];
   // İletiler gitti; günlük birkaç saniyelik kapanmada bir kez daha denenir
   const gunlugeYaz = <T,>(is: () => Promise<T>) => birDaha(is, { sonAn: ctx.sendDeadlineAt ?? Date.now() + 10_000 });
   /** Kalemin gittiği ya herkes için (kendi satırı) ya alanların işaretiyle yazılacak; yoksa "belki"si gün boyu durur */
-  const yarimGitti = (id: string, p: { groups: number; ok: number; yarim: boolean }) => p.ok < p.groups && p.yarim && !aniBilinmeyen.has(id);
-  const gunlugeGecer = (id: string) => {
+  const kesinAlanlar = (id: string, to: readonly string[]) => to.filter((e) => !aniBilinmeyen.get(id)?.has(emailKey(e)));
+  const yarimGitti = (id: string, p: { groups: number; ok: number; to: string[] }) => p.ok < p.groups && kesinAlanlar(id, p.to).length > 0;
+  const gunlugeGecer = (id: string, to: readonly string[]) => {
     const p = planned.get(id);
-    return !!p && (p.ok === p.groups || yarimGitti(id, p));
+    return !!p && (p.ok === p.groups || (yarimGitti(id, p) && kesinAlanlar(id, to).length === to.length));
   };
   if (logRows.length) await gunlugeYaz(async () => void (await db.insert(s.notificationLog).values(logRows).onConflictDoNothing()));
-  await gunlugeYaz(() => kalemleriIsaretle(db, today, [...planned].filter(([id, p]) => yarimGitti(id, p)).map(([kalem, p]) => ({ kalem, subject: p.subject, to: p.to }))));
+  await gunlugeYaz(() => kalemleriIsaretle(db, today, [...planned].filter(([id, p]) => yarimGitti(id, p)).map(([kalem, p]) => ({ kalem, subject: p.subject, to: kesinAlanlar(kalem, p.to) }))));
   // Sonucu günlüğe geçen iletilerin ve eski günlerin "belki"leri kalkar; silinemezse zararsız (yalnız bugün bakılır)
-  await Promise.all([...bitenler.filter((b) => b.kalemler.every(gunlugeGecer)).map((b) => belkiKalsin(db, today, b.anahtar, [])), eskiBelkileriSil(db, today)]).catch((e) => console.error("Sabah e-postasının işaretleri silinemedi", e));
+  await Promise.all([...bitenler.filter((b) => b.kalemler.every((id) => gunlugeGecer(id, b.to))).map((b) => belkiKalsin(db, today, b.anahtar, [])), eskiBelkileriSil(db, today)]).catch((e) => console.error("Sabah e-postasının işaretleri silinemedi", e));
   if (!recipients) {
-    if (error) return notlu({ status: "error", error });
-    if (kalansiz) return notlu({ status: "skipped", reason: odemelerHata.tr.zatenGonderildi });
+    if (error) return notlu({ status: "error", error, ...(gecici ? { gecici: true as const } : {}) });
+    if (kalansiz) return eksikVar() ?? notlu({ status: "skipped", reason: odemelerHata.tr.zatenGonderildi });
     // Adreslerin hepsi yabancı para birimli şubeye bağlı: "adres yok" denmez, neden söylenir
     if (!allDropped.length && foreignOnly) return notlu({ status: "skipped", reason: FOREIGN_ONLY_REASON, off: "norecipient", paraAtlandi: foreignOnly });
     if (!allDropped.length) return notlu({ status: "skipped", reason: odemelerHata.tr.etkinAdresYok, off: "norecipient" });

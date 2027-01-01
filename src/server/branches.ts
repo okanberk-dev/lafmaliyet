@@ -114,18 +114,21 @@ async function suzulecekKisi(): Promise<KapsamKisisi | null> {
 }
 
 /** `tekKutukle`'nin paylaşılan okuması (yalnız uygulamanın veritabanı; işlem ya da başka veritabanı her zamanki gibi okur) */
-const paylasilanKutuk = new AsyncLocalStorage<{ okuma?: Promise<BranchRow[]> }>();
+type PaylasilanKutuk = Map<DB, Promise<BranchRow[]>>;
+const paylasilanKutuk = new AsyncLocalStorage<PaylasilanKutuk>();
 
-function paylasilanOkuma(pay: { okuma?: Promise<BranchRow[]> }, db: DB): Promise<BranchRow[]> {
-  if (!pay.okuma) {
-    const okuma = branchesOnce(db);
-    pay.okuma = okuma;
+function paylasilanOkuma(pay: PaylasilanKutuk, db: DB): Promise<BranchRow[]> {
+  let okuma = pay.get(db);
+  if (!okuma) {
+    const yeni = branchesOnce(db);
+    okuma = yeni;
+    pay.set(db, yeni);
     // Okunamadıysa paylaşılmaz: sonraki çağıran yeniden dener (currentBranches'in belleği gibi)
-    okuma.catch(() => {
-      if (pay.okuma === okuma) pay.okuma = undefined;
+    yeni.catch(() => {
+      if (pay.get(db) === yeni) pay.delete(db);
     });
   }
-  return pay.okuma;
+  return okuma;
 }
 
 /**
@@ -135,7 +138,7 @@ function paylasilanOkuma(pay: { okuma?: Promise<BranchRow[]> }, db: DB): Promise
  * Kütüğü yazan iş bunun içinde çalıştırılmaz (yazdığını görmezdi)
  */
 export function tekKutukle<T>(fn: () => Promise<T>): Promise<T> {
-  return paylasilanKutuk.getStore() ? fn() : paylasilanKutuk.run({}, fn);
+  return paylasilanKutuk.getStore() ? fn() : paylasilanKutuk.run(new Map(), fn);
 }
 
 /** `tekKutukle` içinde mi (kütüğü kendi sorgusuyla okuyan yardımcılar, ör. şube ayarlarının çözümü, paylaşılan okumayı alır) */
