@@ -47,6 +47,9 @@ export const hatirlaticiHata = katalog("hatırlatıcı iletileri", {
     saatBicimi: "Saat SS:DD biçiminde olmalı (ör. 15:30)",
     baslikGerekli: "Başlık gerekli",
     baslikUzun: "Başlık çok uzun",
+    /** Asistanın kartı: yazarken bakılır */
+    kartDegisti: "Hatırlatıcınız bu arada değişti ya da silindi; kartı yeniden isteyin.",
+    ayniVar: "Aynı başlık ve günle bir hatırlatıcınız bu arada eklendi; kartı yeniden isteyin.",
   },
   en: {
     bulunamadi: "Reminder not found",
@@ -57,7 +60,9 @@ export const hatirlaticiHata = katalog("hatırlatıcı iletileri", {
     ertelenemez: "A reminder that is done can’t be postponed",
     saatBicimi: "The time must be in HH:MM format (e.g. 15:30)",
     baslikGerekli: "Title is required",
-    baslikUzun: "The title is too long",
+    baslikUzun: "Title is too long",
+    kartDegisti: "Your reminder changed or was deleted in the meantime; ask for the card again.",
+    ayniVar: "A reminder of yours with the same title and day was added in the meantime; ask for the card again.",
   },
 });
 hatalariKaydet(hatirlaticiHata);

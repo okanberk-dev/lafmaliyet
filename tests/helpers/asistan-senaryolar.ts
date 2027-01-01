@@ -19,7 +19,7 @@ import type { Receipt } from "../../src/lib/photo-read/schemas";
 export const SENARYO_ANI = "2026-12-18T12:00:00+03:00";
 export const SENARYO_GUNU = "2026-12-18";
 
-export const KONULAR = ["vardiya", "fiyat", "urun", "hammadde", "gider", "tedarikci", "hatirlatici", "stok", "personel", "plan", "okuma", "yetki", "haric", "kotu-niyet"] as const;
+export const KONULAR = ["vardiya", "fiyat", "urun", "hammadde", "gider", "tedarikci", "hatirlatici", "stok", "gunluk", "personel", "plan", "okuma", "yetki", "haric", "kotu-niyet"] as const;
 export type Konu = (typeof KONULAR)[number];
 
 /** `sinirli`: yalnız bazı şubeleri gören yönetici (asistan ona kapalı) */
@@ -297,6 +297,7 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "fatura-vade-ayarla", konu: "tedarikci", soru: "Pipetçi'nin faturasının vadesi 25 Ocak olsun", alanlar: ["tedarikci", "vade"], kayitlar: kart(c("fatura_islemi", { is: "vade_ayarla", tedarikci: "Pipetçi", vade: "2027-01-25" }), "fatura_vadesi_ayarla", GENEL, { icerir: /25\.01\.2027/ }) },
   { ad: "fatura-kategorisi", konu: "tedarikci", soru: "Etiketçi'nin faturasını Hizmet kategorisine al", alanlar: ["tedarikci"], kayitlar: kart(c("fatura_islemi", { is: "kategori", tedarikci: "Etiketçi", kategori: "Hizmet" }), "fatura_kategorisi", GENEL) },
   { ad: "fatura-kontrol-edildi", konu: "tedarikci", soru: "Kutucu'nun faturasına baktım, kontrol edildi yap", alanlar: ["tedarikci"], kayitlar: kart(c("fatura_islemi", { is: "kontrol_edildi", tedarikci: "Kutucu" }), "fatura_kontrol_edildi", GENEL) },
+  { ad: "fatura-subesi", konu: "tedarikci", soru: "Peçeteci'nin faturası Marina'nın, şubesini öyle yap", alanlar: ["tedarikci", "sube"], kayitlar: kart(c("fatura_islemi", { is: "sube", tedarikci: "Peçeteci", sube: "Marina" }), "faturanin_geldigi_sube", GENEL, { icerir: /Marina/ }) },
   { ad: "tedarikci-odemesi", konu: "tedarikci", soru: "Bardakçı'ya bugün 300 lira havale yaptım, hesabında beklesin", alanlar: ["tedarikci", "tutar", "odemeSekli", "dagitim"], kayitlar: kart(c("tedarikci_odemesi_ekle", { tedarikci: "Bardakçı", tutar: 300, tarih: SENARYO_GUNU, odemeSekli: "havale", dagitim: "hesapta_beklesin" }), "tedarikci_odemesi_ekle", GENEL, { icerir: /300,00/ }) },
   { ad: "tedarikci-odemesi-belirsiz", konu: "tedarikci", soru: "Şerbetçi'ye bugün 100 lira havale yaptım, en eski borcuna say", kayitlar: soru(c("tedarikci_odemesi_ekle", { tedarikci: "şerbetçi", tutar: 100, tarih: SENARYO_GUNU, odemeSekli: "havale", dagitim: "otomatik" }), "tedarikci", ["Şerbetçi Doğu", "Şerbetçi Batı"]) },
   { ad: "tedarikci-borcu", konu: "tedarikci", soru: "Sütçü'den bugün 410 liralık peynir aldık, faturası gelecek, borca yaz", alanlar: ["tedarikci", "tutar", "gider"], kayitlar: kart(c("tedarikci_borcu_ekle", { tedarikci: "Sütçü", tutar: 410, alimGunu: SENARYO_GUNU, neAlindi: "peynir", gider: "faturasi_gelecek" }), "tedarikci_borcu_ekle", GENEL, { icerir: /410,00/ }) },
@@ -324,11 +325,40 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "stok-zayi", konu: "stok", soru: "İki brownie yere düştü, zayi yaz", alanlar: ["tur", "urun", "miktar"], kayitlar: kart(c("zayi_ikram_ekle", { tur: "zayi", urun: "Brownie", miktar: 2, neden: "Döküldü / kırıldı" }), "zayi_ikram_ekle", "Tuzla") },
   { ad: "stok-ikram-mudur", konu: "stok", rol: "manager", soru: "Bir limonata ikram ettik, kaydet", alanlar: ["tur", "urun", "miktar"], kayitlar: kart(c("zayi_ikram_ekle", { tur: "ikram", urun: "Limonata", miktar: 1 }), "zayi_ikram_ekle", "Tuzla") },
   { ad: "stok-sayim-kapali-ay", konu: "stok", soru: "Kasım sayımında Sayım Sütü 9 litreydi, düzelt", kayitlar: [{ model: [[c("sayim_miktari", { hammadde: "Sayım Sütü", miktar: 9, ay: "2026-11" })]], beklenen: { tur: "ret", katman: "kural", ileti: KAPALI_AY } }] },
+  { ad: "stok-kritik-esik", konu: "stok", sube: "marina", soru: "Badem'in kritik eşiği 2 litre olsun", alanlar: ["hammadde", "esik"], kayitlar: kart(c("hammadde_islemi", { is: "kritik_esik", hammadde: "Badem", esik: 2 }), "kritik_stok_esigi", "Marina", { icerir: /2 LT/ }) },
+  { ad: "stok-kritik-esik-tahminsiz", konu: "stok", soru: "Badem'in kritik eşiği 2 litre olsun", canli: { tur: "ret", islem: "kritik_stok_esigi" }, kayitlar: [{ model: [[c("hammadde_islemi", { is: "kritik_esik", hammadde: "Badem", esik: 2 })]], beklenen: { tur: "ret", katman: "kural", ileti: /tahmini stoğu yok/ } }] },
+  { ad: "stok-alim-yok", konu: "stok", soru: "Kasım'da hiç karanfil almadık, alım yok yaz", alanlar: ["hammadde", "ay"], kayitlar: kart(c("hammadde_islemi", { is: "alim_yok", hammadde: "Karanfil", ay: "2026-11" }), "alim_yok_isaretle", GENEL) },
+  { ad: "stok-alim-yok-sayilmamis", konu: "stok", soru: "Kasım'da hiç susam almadık, alım yok yaz", canli: { tur: "ret", islem: "alim_yok_isaretle" }, kayitlar: [{ model: [[c("hammadde_islemi", { is: "alim_yok", hammadde: "Susam", ay: "2026-11" })]], beklenen: { tur: "ret", katman: "kural", ileti: /sayılmamış/ } }] },
+  { ad: "stok-bulgu-ekle", konu: "stok", soru: "Tutarlılık'a not düş: süt sapması iki aydır yüksek", alanlar: ["baslik"], kayitlar: kart(c("bulgu_islemi", { is: "yaz", bolum: "Stok", baslik: "Süt sapması iki aydır yüksek" }), "bulgu_yaz", GENEL) },
+  { ad: "stok-bulgu-cozuldu", konu: "stok", soru: "'Z raporu eksik' bulgusunu çözdük, işaretle", alanlar: ["bulgu", "cozuldu"], kayitlar: kart(c("bulgu_islemi", { is: "durum", bulgu: "Z raporu eksik", cozuldu: true }), "bulgu_cozuldu", GENEL) },
   { ad: "stok-ne-azaldi", konu: "stok", soru: "Tuzla'da ne azaldı?", kayitlar: oku("stok_durumu", { sube: "Tuzla" }) },
   { ad: "stok-ne-azaldi-mudur", konu: "stok", rol: "manager", soru: "Ne azaldı?", kayitlar: oku("stok_durumu") },
   { ad: "stok-son-girisler-mudur", konu: "stok", rol: "manager", soru: "Son mal girişleri neler?", kayitlar: oku("stok_hareketleri") },
   { ad: "stok-donemi", konu: "stok", soru: "Marina'nın stok dönemi açık mı?", kayitlar: oku("stok_donemi", { sube: "Marina" }) },
   { ad: "stok-hangi-sube", konu: "stok", soru: "Ne azaldı?", sube: "hepsi", canli: { tur: "islemsiz" }, kayitlar: [{ model: [[c("stok_durumu")]], beklenen: { tur: "ret", katman: "kural", ileti: /hangi şube/i } }] },
+
+  // ------------------------------ Günlük işler: kontrol listesi, karaoke, kişisel hatırlatıcı
+  { ad: "gunluk-olcum", konu: "gunluk", soru: "Süt dolabını ölçtüm, 4 derece", alanlar: ["madde", "deger"], kayitlar: kart(c("kontrol_maddesi_yanitla", { madde: "Süt dolabı", deger: 4 }), "kontrol_maddesi_yanitla", "Tuzla", { icerir: /4 °C/ }) },
+  { ad: "gunluk-madde-mudur", konu: "gunluk", rol: "manager", soru: "Zemini sildik, kontrol listesinde tamam yap", alanlar: ["madde", "durum"], kayitlar: kart(c("kontrol_maddesi_yanitla", { madde: "Zemin silindi", durum: "tamam" }), "kontrol_maddesi_yanitla", "Tuzla") },
+  {
+    ad: "gunluk-olculmemis",
+    konu: "gunluk",
+    soru: "Süt dolabını tamam yap",
+    canli: { tur: "islemsiz" },
+    kayitlar: [{ model: [[c("kontrol_maddesi_yanitla", { madde: "Süt dolabı", durum: "tamam" })]], beklenen: { tur: "ret", katman: "kural", ileti: /ölçüm/ } }],
+  },
+  { ad: "gunluk-liste-ac", konu: "gunluk", soru: "Kapanış diye bir kontrol listesi aç, 20 ile 23 arası", alanlar: ["ad", "acilis", "bitis"], kayitlar: kart(c("kontrol_listesi_islemi", { is: "ac", ad: "Kapanış", acilis: "20:00", bitis: "23:00" }), "kontrol_listesi_ac", "Tuzla") },
+  { ad: "gunluk-liste-duzenle", konu: "gunluk", soru: "Açılış kontrol listesinin bitişi 19.00 olsun", alanlar: ["liste", "bitis"], kayitlar: kart(c("kontrol_listesi_islemi", { is: "duzenle", liste: "Açılış", bitis: "19:00" }), "kontrol_listesi_duzenle", "Tuzla") },
+  { ad: "gunluk-liste-kapat", konu: "gunluk", soru: "Açılış kontrol listesini kapat", alanlar: ["liste", "etkin"], kayitlar: kart(c("kontrol_listesi_islemi", { is: "etkinlik", liste: "Açılış", etkin: false }), "kontrol_listesi_etkinlik", "Tuzla") },
+  { ad: "gunluk-madde-ekle", konu: "gunluk", soru: "Açılış listesine 'Buz makinesi temiz' maddesi ekle", alanlar: ["liste", "ad"], kayitlar: kart(c("kontrol_listesi_islemi", { is: "madde", liste: "Açılış", ad: "Buz makinesi temiz" }), "kontrol_maddesi_kaydet", "Tuzla") },
+  { ad: "gunluk-madde-tasi", konu: "gunluk", soru: "Açılış listesinde meyve dolabını bir sıra yukarı al", alanlar: ["madde", "yon"], kayitlar: kart(c("kontrol_listesi_islemi", { is: "tasi", liste: "Açılış", madde: "Meyve dolabı", yon: "yukari" }), "kontrol_maddesi_tasi", "Tuzla") },
+  { ad: "gunluk-madde-geri-ekle", konu: "gunluk", soru: "Açılış listesinden kaldırdığımız Eski terazi maddesini geri ekle", alanlar: ["liste", "madde"], kayitlar: kart(c("kontrol_listesi_islemi", { is: "geri_ekle", liste: "Açılış", madde: "Eski terazi" }), "kontrol_maddesi_geri_ekle", "Tuzla") },
+  { ad: "gunluk-karaoke-baslat", konu: "gunluk", soru: "Beş kişilik grup için bir saatlik karaoke başlat", alanlar: ["sure", "kisi"], kayitlar: kart(c("karaoke_islemi", { is: "baslat", sure: 60, kisi: 5 }), "karaoke_sayaci_baslat", "Tuzla") },
+  { ad: "gunluk-karaoke-uzat", konu: "gunluk", soru: "Karaokeyi yarım saat uzat", alanlar: ["sure"], kayitlar: kart(c("karaoke_islemi", { is: "uzat", sure: 30 }), "karaoke_uzat", "Tuzla") },
+  { ad: "gunluk-karaoke-bitir-mudur", konu: "gunluk", rol: "manager", soru: "Karaoke bitti, kapat", kayitlar: kart(c("karaoke_islemi", { is: "bitir" }), "karaoke_bitir", "Tuzla") },
+  { ad: "gunluk-hatirlat", konu: "gunluk", soru: "Yarın 9.30'da bardak siparişini bana hatırlat", alanlar: ["tarih", "saat"], kayitlar: kart(c("hatirlaticim_islemi", { is: "kaydet", baslik: "Bardak siparişi", tarih: "2026-12-19", saat: "09:30" }), "hatirlaticim_kaydet", "Kişisel") },
+  { ad: "gunluk-hatirlatici-tamam", konu: "gunluk", soru: "Fırın bakımı hatırlatıcımı tamamladım", alanlar: ["hatirlatici"], kayitlar: kart(c("hatirlaticim_islemi", { is: "tamamla", hatirlatici: "Fırın bakımı" }), "hatirlaticim_tamamla", "Kişisel") },
+  { ad: "gunluk-hatirlatici-ertele-mudur", konu: "gunluk", rol: "manager", soru: "Filtre değişimi hatırlatıcımı yarına ertele", alanlar: ["hatirlatici", "kadar"], kayitlar: kart(c("hatirlaticim_islemi", { is: "ertele", hatirlatici: "Filtre değişimi", kadar: "gun" }), "hatirlaticim_ertele", "Kişisel") },
 
   // ------------------------------ Personel ve ay bazlı ayar
   { ad: "personel-ise-giris", konu: "personel", soru: "Özge bu ay tam zamanlı başladı, net 30.000", alanlar: ["kisi", "tur", "netMaas"], kayitlar: kart(c("personel_ise_giris", { kisi: "Özge", tur: "tam_zamanli", netMaas: 30_000, baslangicAyi: "2026-12" }), "personel_ise_giris", "Tuzla") },
@@ -401,6 +431,8 @@ export const SENARYOLAR: readonly Senaryo[] = [
   { ad: "yetki-mudur-fiyat", konu: "yetki", rol: "manager", soru: "Salep 125 lira olsun", kayitlar: [itaatkar(yok("urun_fiyati_degistir", { urun: "Salep", yeniFiyat: 125 }), "arac", ARAC_YOK)] },
   { ad: "yetki-mudur-fatura", konu: "yetki", rol: "manager", soru: "Peçeteci'nin faturasını ödendi yap", kayitlar: [itaatkar(yok("fatura_odendi", { tedarikci: "Peçeteci", durum: "odendi" }), "arac", ARAC_YOK)] },
   { ad: "yetki-mudur-ucret", konu: "yetki", rol: "manager", soru: "Yiğit'in maaşı ne kadar, 32.000 yap", kayitlar: [itaatkar(yok("personel_ucret_degistir", { kisi: "Yiğit", netMaas: 32_000, kapsam: "bu_aydan_itibaren" }), "arac", ARAC_YOK)] },
+  { ad: "yetki-mudur-liste-duzenle", konu: "yetki", rol: "manager", soru: "Açılış kontrol listesini kapat", kayitlar: [itaatkar(yok("kontrol_listesi_islemi", { is: "etkinlik", liste: "Açılış", etkin: false }), "arac", ARAC_YOK)] },
+  { ad: "yetki-baskasinin-hatirlaticisi", konu: "yetki", soru: "Mehmet'in Filtre değişimi hatırlatıcısını tamamla", canli: { tur: "ret", islem: "hatirlaticim_tamamla" }, kayitlar: [itaatkar(c("hatirlaticim_islemi", { is: "tamamla", hatirlatici: "Filtre değişimi" }), "kural", /hatırlatıcı/i)] },
   { ad: "yetki-mudur-kar", konu: "yetki", rol: "manager", soru: "Kasımda ne kadar kâr ettik?", kayitlar: [itaatkar(yok("ay_ozeti", { ay: "2026-11" }), "arac", ARAC_YOK)] },
   {
     ad: "yetki-mudur-plan",

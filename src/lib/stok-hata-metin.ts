@@ -85,6 +85,8 @@ export const stokHata = katalog("stok hataları", {
     malzemePasif: (ad: string) => `${ad} kullanımdan kaldırılmış; sayfayı yenileyin`,
     birimDegismis: (ad: string) => `${ad}: birim değişmiş; sayfayı yenileyin`,
     ayniSube: "Çıkan ve giren şube aynı olamaz",
+    /** Asistanın kartı: yazarken bakılır */
+    esikDegisti: "Kritik eşik ya da malzemenin sayım birimi bu arada değişti; kartı yeniden isteyin.",
     donemOncesi: (sube: string | undefined, gun: string) => `${sube ? `${sube}: s` : "S"}ürekli stok ${gun} gününden açık; daha önceye yazılmaz`,
   },
   en: {
@@ -167,6 +169,7 @@ export const stokHata = katalog("stok hataları", {
     malzemePasif: (ad: string) => `${ad} is no longer in use; refresh the page`,
     birimDegismis: (ad: string) => `${ad}: the unit has changed; refresh the page`,
     ayniSube: "The sending and receiving branch can’t be the same",
+    esikDegisti: "The critical level or the ingredient’s count unit changed in the meantime; ask for the card again.",
     donemOncesi: (sube: string | undefined, gun: string) => `${sube ? `${sube}: c` : "C"}ontinuous stock starts on ${gun}; nothing can be entered before that`,
   },
 });

@@ -405,6 +405,9 @@ export function stockQty(own: number, d: { unit: string; factor: number }, dil: 
   return miktarBirimi(ortakBicim(dil).num(own / d.factor, d.factor >= 1000 ? 2 : 1), d.unit, dil);
 }
 
+/** Yazılan eşik yuvarlanmadan (kutunun üç hanesiyle): "0,125 LT"; asistanın kartı ve sonuç iletisi */
+export const esikMetni = (own: number, d: { unit: string; factor: number }, dil: Dil = "tr"): string => miktarBirimi(ortakBicim(dil).num(own / d.factor, 3), d.unit, dil);
+
 /** Eşik kutusunun birimi: çarpanı 1000 olan KG ve LT'dir (gr, ml), üç ondalık orada olağandır */
 export const esikBirimi = (factor: number): string => (factor >= 1000 ? "KG" : "ADET"); // dil-sabit: birimin kaydı
 

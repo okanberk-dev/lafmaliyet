@@ -386,7 +386,9 @@ yazılmış hücreler, Paraşüt hesabının ürün eşlemeleri ve personel iste
 liste `src/lib/sube-disa-aktarma.ts`'te, kapsamı `tests/sube-silinenler-db.test.ts` veritabanına karşı denetler. **Sırlar
 dosyaya girmez:** kasa anahtarı (şube ayarının şifreli alanları), platform anahtarları, kurulum kodunun özeti, parola özeti,
 iki adımlı doğrulamanın sırrı ve kurtarma kodları (bu sütunlar veritabanından hiç okunmaz); `durum`dan Paraşüt ayarı, oturumu ve
-ilk personelin PIN'leri (yedeğe girmeyen kayıtlar); fatura belgesinin dosyası yerine
+ilk personelin PIN'leri (yedeğe girmeyen kayıtlar). **Kişisel hatırlatıcı** şubenin değil kişinindir: müdürün asistanla kurduğu ya da
+değiştirdiği hatırlatıcının işlem kaydı (`assistant_ops`, `hatirlaticim_*`) ve onu taşıyan çok adımlı planın kendi satırı
+dosyaya girmez, planın öteki adımları girer. Fatura belgesinin dosyası yerine
 boyutu girer (`data_boyut`). Dosya akışla yazılır (tablo tablo, sayfalı okuma; bellekte toplanmaz) ve bütünü tek bir salt okur
 işlemin anlık görüntüsünden gelir (REPEATABLE READ): indirme sürerken gün gönderen kasa satır kaydırmaz. `tamam` en sondadır:
 yarıda kesilen dosya geçerli JSON değildir. Biten indirme işlem geçmişine yazılır ("Şube kayıtları indirildi"). Sunucu indirmeyi

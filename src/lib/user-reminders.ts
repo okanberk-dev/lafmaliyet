@@ -117,6 +117,9 @@ export function trParts(ms: number): { date: string; time: string } {
   return { date: iso.slice(0, 10), time: iso.slice(11, 16) };
 }
 
+/** Kişi başına açık hatırlatıcı sınırı (yanlışlıkla döngüyle eklenen yüzlercesi listeyi ve sabah bildirimini boğmasın) */
+export const MAX_ACTIVE = 200;
+
 export type PostponeBy = "hour" | "day";
 
 /**

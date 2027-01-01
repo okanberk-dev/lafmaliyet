@@ -478,6 +478,12 @@ export const COMPANY_WIDE_READS: readonly CompanyWideRead[] = [
     kind: "yalniz-firma", kapsamli: "kapali",
     reason: "Asistanın ay bazlı ayar kartı (yalnız yönetici): ayar işletme geneli olduğu için ayın net kârına etkisi seçili şubeden bağımsız Tümü'yle (ana para birimindeki şubeler) hesaplanır",
   },
+  {
+    id: "asistan.alim-yok",
+    where: "src/server/assistant-ops/stok-okuma.ts#tutarlilikSatiri",
+    kind: "yalniz-firma", kapsamli: "kapali",
+    reason: "Asistanın “alım yok” kartı (yalnız yönetici): elle yazılan alım miktarlarının şubesi yok, Tutarlılık'ın Tümü'deki satırı okunur",
+  },
   // Alanlar (kişinin tercihi; areaScope): parça 4 Ödemeler, Nakit planı, Tedarikçiler, Komisyon
   {
     id: "alan.odemeler",

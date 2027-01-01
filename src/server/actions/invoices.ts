@@ -585,6 +585,8 @@ const branchChangesSchema = z.object({
   supplierDefault: z.boolean().optional(),
   /** "Geri al": fatura başına önceki değer (verilirse `value` yok sayılır) */
   previous: z.array(z.object({ id: zId, value: z.string().max(BRANCH_ID_MAX).nullable() })).max(1000).optional(),
+  /** Asistanın kartının gördüğü şube: faturanınki kilit altında ondan farklıysa yazılmaz; ekran göndermez */
+  gorulen: z.string().max(BRANCH_ID_MAX).nullable().optional(),
 });
 
 /**
@@ -596,7 +598,7 @@ const branchChangesSchema = z.object({
 export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema>) {
   return attempt(async () => {
     const me = await requireAdmin("sube");
-    const { ids, value, supplierDefault, previous } = branchChangesSchema.parse(input);
+    const { ids, value, supplierDefault, previous, gorulen } = branchChangesSchema.parse(input);
     const wanted = new Map<number, string | null>(previous ? previous.map((p) => [p.id, p.value]) : ids.map((id) => [id, value]));
     // Şubelerle sınırlı yönetici: faturaların bugünkü ve yeni şubesi onun şubelerinden; tedarikçi kartı işletme genelinindir
     await kapsamKayitlariKapisi(getDb(), s.invoices, [...ids, ...wanted.keys()], me);
@@ -621,6 +623,7 @@ export async function setInvoiceBranch(input: z.input<typeof branchChangesSchema
         .orderBy(s.invoices.id)
         .for("update");
       if (!rows.length) throw new UserError(dilli(kararHata, (m) => m.faturalarGitmis));
+      if (gorulen !== undefined && rows.some((r) => invoiceBranchValue(r) !== gorulen)) throw new UserError(dilli(kararHata, (m) => m.faturaSubesiDegisti));
       const changed = rows.filter((r) => invoiceBranchValue(r) !== (wanted.get(r.id) ?? null));
       const byValue = new Map<string, number[]>();
       for (const r of changed) {

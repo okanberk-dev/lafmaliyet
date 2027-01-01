@@ -57,6 +57,8 @@ export interface ChecklistAnswerVersion {
   /** O hâlde fotoğraf var mıydı */
   photo: boolean;
   by: string;
+  /** Yazanın hesabı (asistanın Geri al'ı yanıtı sahibine döndürür); eski sürümlerde yok */
+  byId?: number | null;
   /** ISO */
   at: string;
 }
@@ -420,26 +422,26 @@ export function timeTR(iso: string): string {
 
 // ---------------------------------------------------------------- Madde ve yanıt
 
-/** Sayının yazımı: en çok iki ondalık, Türkçe virgül ("3,5", "-18") */
-const numText = (v: number, dil: Dil = "tr") => ortakBicim(dil).num(v, 2);
+/** Sayının yazımı: en çok iki ondalık (asistanın kartında `hane` kadar), Türkçe virgül ("3,5", "-18") */
+const numText = (v: number, dil: Dil, hane: number) => ortakBicim(dil).num(v, hane);
 
 /** İzin verilen aralık: "0–4 °C", "-30 – -18 °C", "en az 0 °C", "en çok 4 °C"; sınır yoksa boş */
-export function rangeText(i: Pick<ChecklistItemSnap, "min" | "max" | "unit">, dil: Dil = "tr"): string {
+export function rangeText(i: Pick<ChecklistItemSnap, "min" | "max" | "unit">, dil: Dil = "tr", hane = 2): string {
   const soz = listeMetin(dil);
   const unit = i.unit?.trim() ? ` ${i.unit.trim()}` : "";
   if (i.min !== null && i.max !== null) {
     // Eksi sayılar arasında boşluklu tire: "-30–-18" okunmaz
     const sep = i.min < 0 || i.max < 0 ? " – " : "–";
-    return `${numText(i.min, dil)}${sep}${numText(i.max, dil)}${unit}`;
+    return `${numText(i.min, dil, hane)}${sep}${numText(i.max, dil, hane)}${unit}`;
   }
-  if (i.min !== null) return soz.enAz(numText(i.min, dil), unit);
-  if (i.max !== null) return soz.enCok(numText(i.max, dil), unit);
+  if (i.min !== null) return soz.enAz(numText(i.min, dil, hane), unit);
+  if (i.max !== null) return soz.enCok(numText(i.max, dil, hane), unit);
   return "";
 }
 
 /** Değer ve birimi: "3,5 °C" */
-export function valueText(i: Pick<ChecklistItemSnap, "unit">, v: number, dil: Dil = "tr"): string {
-  return `${numText(v, dil)}${i.unit?.trim() ? ` ${i.unit.trim()}` : ""}`;
+export function valueText(i: Pick<ChecklistItemSnap, "unit">, v: number, dil: Dil = "tr", hane = 2): string {
+  return `${numText(v, dil, hane)}${i.unit?.trim() ? ` ${i.unit.trim()}` : ""}`;
 }
 
 /** Değer izin verilen aralıkta mı (sınırlar dahil; sınırı olmayan madde hep aralıkta) */
@@ -490,7 +492,7 @@ export function sameAnswer(a: AnswerContent, b: AnswerContent): boolean {
 }
 
 /** Yanıt değişince önceki hâli sürümlere eklenir (en çok MAX_HISTORY, en eskisi düşer); değişmediyse sürümler aynı */
-export function nextVersions(prev: (AnswerContent & Pick<AnswerLite, "photoAt" | "by" | "at" | "history">) | null, next: AnswerContent): ChecklistAnswerVersion[] {
+export function nextVersions(prev: (AnswerContent & Pick<AnswerLite, "photoAt" | "by" | "at" | "history"> & { byId?: number | null }) | null, next: AnswerContent): ChecklistAnswerVersion[] {
   if (!prev) return [];
   if (sameAnswer(prev, next)) return prev.history;
   const version: ChecklistAnswerVersion = {
@@ -500,6 +502,7 @@ export function nextVersions(prev: (AnswerContent & Pick<AnswerLite, "photoAt" |
     note: prev.note,
     photo: prev.photoAt !== null,
     by: prev.by,
+    ...(prev.byId ? { byId: prev.byId } : {}),
     at: prev.at,
   };
   return [...prev.history, version].slice(-MAX_HISTORY);

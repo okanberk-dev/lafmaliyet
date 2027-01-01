@@ -696,8 +696,10 @@ test("personelin her sunucu eylemi kendi kaydına dokunur: hatırlatıcı sorgul
   const src = read("src/server/actions/user-reminders.ts");
   // Her güncelleme / silme mine(id, me.id) ile; başka sorgu yolu yok
   const writes = src.match(/\.(update|delete)\(s\.userReminders\)/g) ?? [];
-  const scoped = src.match(/\.where\(mine\([^)]*me\.id\)\)/g) ?? [];
+  const scoped = src.match(/\.where\(mine\((?:[^()]|\([^()]*\))*me\.id\)\)/g) ?? [];
   assert.ok(writes.length > 0);
+  // Yazımdan önce kilitlenip okunan satır da kişinin kendisinindir
+  assert.doesNotMatch(src, /await kilitle\((?!tx, \w+, me\.id, )/);
   assert.ok(scoped.length >= writes.length, "her yazım mine(…, me.id) ile süzülmeli");
   assert.doesNotMatch(src, /requireAdmin/);
 });
