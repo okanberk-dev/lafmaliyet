@@ -197,6 +197,7 @@ iki kez sorulur (`kapaliAy`; bugün yalnız `alim_yok_isaretle`, öteki işler k
 - **Güvencenin sınırı:** sunucu iki çağrının iki ayrı insan dokunuşu olduğunu kanıtlayamaz. Güvence şudur: iki onay aynı oturumdan,
   soru gösterildikten sonra ve iki ayrı eylemle gelir. `niyet` ve `kanal` tarayıcının sözüdür: `niyet` yalnız yetkiyi daraltır,
   `kanal` karara girmez.
+- **Ses:** sesli asistan aynı kartı, sınıfı ve iki aşamayı kullanır; onay sözünün kuralı ve ek kısıtlar ASISTAN-SES.md › Sesle iş yapma.
 
 ### 1.3b Düz ve açık komut: izin listesi
 `hemen` kararının yedinci koşulu (§ 1.3a; `soz-izin.ts`). Son iletiden işin adı, okunan gün, tutar ve yazılacak metin çıkınca kalan
@@ -544,7 +545,7 @@ işte ya da tek işlemin toplu hâlinde (vardiya) bugünkü araç kullanılır; 
 - **Araç:** `cok_adimli_plan` (`src/lib/assistant/op-specs.ts` `PLAN_INPUT`): `adimlar` = 2–8 adım, her adım `islem` (araç
   listesindeki işlem araçlarından biri; gruplu araç sunucuda karta çevrilir, saklanan adım kartın adını taşır) ve `girdi` (o aracın kendi şemasıyla JSON metni; araç şeması her işlemin şemasını tekrar taşımasın diye).
   Araç da hiçbir şey yazmaz: plan kartı hazırlar. Listede en sondadır (önceki araçların baytları ve önbellek değişmez).
-  Sesli kanalda yoktur (sahibin kuralı: ses kanalına yazma aracı eklenmez).
+  Sesli asistan planı kendisi kuramaz, yazılı asistandan ister; kart ekrana gelir (ASISTAN-SES.md › Yazılı asistana köprü).
 - **Kart açılırken** (`planSteps`, sohbet ucu; hiçbir eylem içe aktarılmaz): her adımın rolü sözleşmeden, girdisi aracın zod
   şemasıyla, önizlemesi tek kartınkiyle (salt okur). Bir adımda soru çıkarsa (hangi şube, hangi kayıt, hangi hafta) ya da kart
   açılamıyorsa (bulunamadı, değişiklik yok, kapalı ay) **plan açılmaz**: metin "2. adım (zayi_ikram_ekle): …" diye asistana
@@ -653,7 +654,7 @@ baytları ve önbellek değişmez). Var olan kartların davranışı değişmedi
   kartları açılmaz (Maaşlar yalnız Türk lirası şubede; para kapısı).
 - **Bilerek yapılmayanlar:** personelin vardiya / hesap bağlantısı, adı, şubesi, başladığı ay ve silinmesi (Maaşlar ekranı);
   ücretin "bütün aylar"ı; reçetede satır silme ve toplu değişiklik; personel kartlarının Geri al süresi bugünkü gibi 1 saat
-  (ay kapanana dek uzatmak sonraki karar). Ses kanalına araç eklenmedi.
+  (ay kapanana dek uzatmak sonraki karar). Ücret işleri sesle hiç yapılmaz (ASISTAN-SES.md › Sesle iş yapma).
 
 ### 1.19 Sayım satırı, ay bazlı ayar ve müdür (Asistan 2, AS1-6)
 Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 9 (6). İki yeni işlem aracı, listenin sonunda (önceki araçların baytları
@@ -712,7 +713,7 @@ değişmez). Var olan kartların davranışı ve yöneticinin kartları değişm
     kurulur).
   - **Ekran:** müdürün asistanında fiş fotoğrafı düğmesi yok (fiş kartları yöneticinin; uç da 400 döner) ve sesli sekme yok
     (müdüre sesli sekme ayrı adım; ASISTAN-SES.md › Ekran). Karşılama ve öneri düğmeleri müdürün işleri.
-- Ses kanalına araç eklenmedi (`ASLA_VERILMEYEN`).
+- Sesle iş yalnız yöneticiye açıktır (ASISTAN-SES.md › Sesle iş yapma).
 
 ### 1.20 Asistanın önerisi (Asistan 2, AS1-7)
 Tasarım [planlar/asistan-2.md](planlar/asistan-2.md) § 4.8. Genel bakış'ın İçgörüler kartındaki bir içgörü, bir işlem
@@ -762,7 +763,7 @@ Asistanın önerisi). Yeni araç yok; var olan kartların davranışı, asistan�
   Kişinin kaydı kilitle yazılır (iki sekme sınırı aşmasın). Kayıt okunamazsa öneriler düşer, içgörüler kalır.
 - **Düğmelerin eylemleri** `asistanOnerisiniAc`, `asistanOnerisiniKapat` (`src/server/actions/asistan-onerisi.ts`,
   `requireAdmin`) asistanın araçları değildir, model onları çağıramaz (§ 4, tablonun dışında).
-- **Ses kanalı değişmedi:** sesli asistana yazma aracı eklenmedi (`ASLA_VERILMEYEN`); öneri yalnız ekranda.
+- **Ses kanalı değişmedi:** sesli asistanın sunucu aracı yoktur (`ASLA_VERILMEYEN`); öneri yalnız ekranda.
 
 ### 1.21 Kişinin hafızası (Asistan 2)
 
@@ -834,7 +835,7 @@ Anlatımı [ASISTAN.md](ASISTAN.md) › Hafıza; ekranı Ayarlar › Asistan ([A
   araçları değildir (§ 4, tablonun dışında). "Bunu unut" denince asistan silmiş gibi yapmaz, Ayarlar › Asistan'ı gösterir.
 - **Açık listenin yenilenmesi:** kayıt uçta (Route Handler) yazılır, orada `refresh()` çalışmaz; hafızaya yazan yanıt bitince pencere,
   açık ekran Ayarlar ise sayfayı kendisi yeniler (`router.refresh()`, `panel-assistant.tsx`).
-- **Öteki kanallar:** ses ve yazılı ElevenLabs asistanı (`ASLA_VERILMEYEN`) ve Claude bağlantısı bu aracı görmez, hafızayı okumaz.
+- **Öteki kanallar:** sesli asistan (`ASLA_VERILMEYEN`; sesten yazılı asistana giden istek de) ve Claude bağlantısı bu aracı görmez, hafızayı okumaz.
 
 ### 1.22 Gruplu araçlar
 Araç listesi her soruda modele gider. Aynı kaydı aynı alanlarla bulan kartlar yalnız bir alanda ayrılır; her biri ayrı araç olsaydı
