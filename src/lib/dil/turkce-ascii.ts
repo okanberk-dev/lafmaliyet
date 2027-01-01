@@ -267,8 +267,8 @@ una unda undan unki unun unutma unuttum unutulan unutulursa unvan urun uyan uyar
 uygulamadaki uygulamadan uygulamalar uygulamaya uygulamayla uygulamaz uygulanabilir uygulanacak uygulananlar
 uygulanmayacak uygulanmayan uygulanmaz uygular uygulayacak uygulayana uygun uyku uykuya uymuyor uyumaz uyumlu
 uyumsuz uyumu uyumunu uyuyor uzak uzakta uzaktaki uzaktan uzar uzat uzatma uzun uzunsa vade vadeden vadeli
-vadesi vadesinde vadesinden vadesiz vadeyi vakti var vardiya vardiyadaki vardiyalar vardiyalardan vardiyaya
-varken varsa ve ver verdi verdim verdiyseniz verebilir verecek veremeden veren veresiye vergi vergide
+vadesi vadesinde vadesinden vadesini vadesiz vadeyi vakti var vardiya vardiyadaki vardiyalar vardiyalardan
+vardiyaya varken varsa ve ver verdi verdim verdiyseniz verebilir verecek veremeden veren veresiye vergi vergide
 vergilenir vergiler vergileri vergisi vergisinden vergisiyle veri verildi verildiyse verilebilir verilecek
 verilecekse verilemez verilen veriler verileriniz verilerinizi verilir veriliyor verilmedi verilmeyi verilmez
 verilmiyor verilsin verin verince verinin verip verir veririm verirken verirse verisi verisine verisini veriyi

@@ -157,7 +157,10 @@ kapalı aya ya kart açmaz ya da zaten iki kez sorulur). Ay kart açıkken kapan
   4. **Kaydın durumu yükseltmiyor:** kendi kapatmadığı ürünü satışa açmak, hammaddenin sayım grubunu ya da dolu notunu değiştirmek,
      aynı gün aynı adla açık hatırlatıcı varken ya da geçmiş güne yenisini eklemek, türü adıyla çelişen hatırlatıcı ("KDV" adıyla maaş;
      türü model yazar, `turuTutuyor`) sorulur. Aynı kişi aynı kaydı son on dakikada aynı süreyle ertelediyse yeni erteleme sorulur:
-     yinelenen söz ile bilerek ikinci kez istemek ayrılamaz (`store.ts › azOnceYapildi`; geri alınan erteleme sayılmaz). Kontrol maddesinde yalnız bugünün
+     yinelenen söz ile bilerek ikinci kez istemek ayrılamaz (`store.ts › azOnceYapildi`; geri alınan erteleme sayılmaz). Tedarikçinin hem
+     ödenmemiş faturası hem ödenmemiş faturasız alımı varken vade erteleyen ya da yazan dört kart, sözde "fatura" ya da "alım" geçmiyorsa
+     ve kayıt düğmeyle seçilmediyse sorulur, nedenini yazar (`preview.ts › turuBelirsiz`): öbür kayıt hangi şubenin olursa olsun
+     sayılır, karta şubesi ve tutarı yazılmaz. Kontrol maddesinde yalnız bugünün
      listesine ilk "Tamam" beklemeden yazılır: ölçüm, not, sorun, değişen yanıt ve 05.00–05.30 arasında dünün listesi sorulur. Kişisel
      hatırlatıcıda yalnız yenisi: var olanı değiştirmek, olağan dışı ses ve geçmiş saat sorulur.
   5. **Dış metin okunmadı** (`dis-metin.ts`): bu yanıtta ve geçmişinde fatura, kasa, Paraşüt, tedarikçi gibi dışarıdan gelen metni
@@ -223,11 +226,14 @@ sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şub
 - **Vade:** vade yazan iki işte bugünden sayılan süre ("haftaya", "iki hafta sonra") gün sayılmaz: bugünden mi vadeden mi sayıldığı
   belli değildir. Sözde ertele, ötele ya da sonraya varken yeni gün şimdiki vadeden sonra değilse sorulur (`simdikiGun`; verilmezse de).
   Üç erteleme işinde "haftaya", "gelecek haftaya", "aya" takvimdeki haftayı ya da ayı da gösterir: kaydın şimdiki günü bu haftadan
-  (bu aydan) ileride ise bir hafta öteleyen kart o söz değildir, sorulur. "Bir hafta ertele" her zaman süredir.
+  (bu aydan) ileride ise bir hafta öteleyen kart o söz değildir, sorulur. "Bir hafta ertele" her zaman süredir. "Bir haftaya
+  ertele" ve yeni günü de söyleyen erteleme ("cumaya bir hafta ertele", "ayın 19'una bir ay ertele") çelişir, sorulur.
   Hiçbir işte geçmiş bir gün beklemeden yazılmaz.
 - **Gün:** yalnız tek bir güne çıkan söz. Tek başına "haftaya" (gün adı yok), "on, beş kasım" (on mu, on beş mi), "ayın 14'ü" bugünün
-  sayısıyken (bugün mü, gelecek ay mı) ve "20'lerinde" sorulur; "haftaya bugün" bir hafta sonrasıdır. Ayrılma ve yönelme ekli gün
-  ("cumadan", "20 ekime bir hafta ertele") kartın yazacağı gün olarak okunmaz.
+  sayısıyken (bugün mü, gelecek ay mı) ve "20'lerinde" sorulur; "haftaya bugün" bir hafta sonrasıdır. "Öbür, öteki, sonraki"
+  hafta, ay ya da gün adı iki haftadan (aydan) biri olabilir, her işte sorulur; "öbür gün" yarından sonradır. Ayrılma ekli gün
+  ("cumadan", "ayın 26'sından") eski gündür, yazılacak gün olamaz; yönelme ekli gün ("20 ekime", "ayın 19'una", "cumaya") yeni
+  gündür, kaydın şimdiki günü olamaz. İngilizce "on 5 march" okunur, "on 5 martta" sorulur.
 - **Tekrar:** "her ay", "aylık", "her gün" ve çoğul hafta günü ("cumaları", "on fridays") kartın tekrarı değilse her işte sordurur;
   ertelemede "yalnız bu ay" serbesttir.
 - **Birim:** reçete önerisinde sözdeki birim hammaddeninki olmalı (`birim`); "2 adet şeker" gramla yazılan karta uymaz.
@@ -235,8 +241,12 @@ sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şub
   sorulur. Saat söylenmediyse kart saatsiz olmalıdır.
 - **Modelin yazdığı metin** (hammadde bilgisi, kişisel not, hatırlatıcının adı) sözden yalnız geçtiği gibi çıkar: not ve bilgi ek
   almadan, aynen; içinde yaz, ekle, yapma, değil gibi bir komut sözü varsa sorulur. Reçete önerisinin açıklaması da modelin metnidir:
-  kişi söylemediyse sorulur. Hatırlatıcının adı çekimli de söylenebilir ("sütçüyü aramamı hatırlat" → "Sütçüyü ara").
-- **Başkasına hatırlatma:** kişisel hatırlatıcı yalnız söyleyene kurulur. Başlıkta birine yönelen ad varsa ("Ali'ye ilacını") sorulur.
+  kişi söylemediyse sorulur. Hatırlatıcının adı çekimli de söylenebilir ("sütçüyü aramamı hatırlat" → "Sütçüyü ara";
+  kesmeli ad da: "metro'yu aramamı").
+- **Başkasına hatırlatma** (yalnız `hatirlaticim_kaydet`): kişisel hatırlatıcı yalnız söyleyene kurulur. Başlıkta birine yönelen ad
+  varsa sorulur: kesmeli ad ("Ali'ye ilaç"), ilk iki sözcükte görev, yakın ya da hitap ("yeni garsona", "Ayşe hanıma") ve ardındaki ad
+  yalınken kesmesiz özel ad ("mehmete toplantıyı"; "kahve siparişini" ve "sigorta yenilemeyi" sorulmaz). "Mehmete kira ödemesini"
+  gibi iyelikli tamlama ayrılamaz, sorulmaz. İşletmenin hatırlatıcısında ödemenin alıcısı addır ("Metro'ya ödeme"), sorulmaz.
 - **İki alan birden** (hammadde bilgisi): hangi metnin hangi alana yazıldığı karışabilir, hep sorulur.
 - **Tırnak:** tırnak içindeki söz komut değil alıntıdır, sorulur.
 - `soz-istek.ts`'in kalıpları (soru, olumsuz, koşul, geçmiş ve ileri zaman) ikinci bekçidir; kararı liste verir.
@@ -249,7 +259,7 @@ sordurur; tanınmayan söz hiçbir zaman istek sayılmaz ("burada", "diğer şub
   | Sınama (kuraldan önce yazıldı, yalnız ölçer) | 250 | 0 | 77 | 0 |
   | Okuyucu (kuralı yazmayan birinin kümesi) | 333 | 0 (ilk koşumda 7/334) | 99 | 6 (ilk koşumda 9/104) |
   | Kör (kuralı hiç görmeyen birinin kümesi) | 436 | 0 (ilk koşumda 1) | 123 | 12 (ilk koşumda "Tümü" 26, tek şube 67) |
-  | Yönlü (aynı kişinin kuralı okuduktan sonra bulduğu kaçırmalar ve gereksiz sorular) | 52 | 0 (hepsi kaçırmaydı) | 29 | 0 |
+  | Yönlü (kuralı okuyanların sonradan bulduğu kaçırmalar ve gereksiz sorular; `son-` ile başlayanlar son okumanın, çeşitlemeleriyle) | 140 | 0 | 81 | 0 |
   | Günlük işler, geliştirme: kontrol maddesi / kişisel hatırlatıcı | 90 / 90 | 0 / 0 | 25 / 31 | 1 / 2 |
   | Günlük işler, sınama: kontrol maddesi / kişisel hatırlatıcı | 58 / 60 | 0 / 0 | 18 / 19 | 0 / 0 |
 

@@ -167,7 +167,8 @@ Ayrıntılı katalog ve kurallar: [ASISTAN-ISLEMLER.md](ASISTAN-ISLEMLER.md).
   - bu sohbette fatura, kasa ya da fiş gibi dışarıdan gelen metin okunduysa (yeni sohbette söylerseniz beklemeden yapılır);
   - işi asistan önerdiyse ya da onun önerdiği cümleye bastıysanız;
   - vadeyi "haftaya" ya da "bir ay sonraya" aldırıyorsanız (bugünden mi, vadeden mi belli değil; "22 Ocak yap" ya da "bir hafta ertele"
-    sorulmaz), aynı kaydı az önce aynı süreyle ertelediyseniz, "her ay" ya da "cumaları" gibi bir tekrar söylediyseniz ya da reçetede malzemenin biriminden başka bir birim söylediyseniz;
+    sorulmaz), "öbür hafta" ya da "sonraki ay" diyorsanız (hangisi olduğu belli değil), hem yeni gün hem süre söylüyorsanız ("cumaya bir
+    hafta ertele"), tedarikçinin hem ödenmemiş faturası hem faturasız alımı varken hangisi olduğunu söylemiyorsanız, aynı kaydı az önce aynı süreyle ertelediyseniz, "her ay" ya da "cumaları" gibi bir tekrar söylediyseniz ya da reçetede malzemenin biriminden başka bir birim söylediyseniz;
   - kart geri alınamıyorsa, ürünü siz kapatmadıysanız, dolu bir not değişecekse, aynı gün aynı adla hatırlatıcı varsa, hatırlatıcının
     türü adıyla uyuşmuyorsa ya da gün geçmişse;
   - kontrol maddesine ölçüm, not ya da sorun yazılıyorsa, yanıtı değişiyorsa; kendi hatırlatıcınızın saati iki türlü okunuyorsa ("8'de")
