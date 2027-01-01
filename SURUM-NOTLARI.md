@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.218.3 (2 Ocak 2027)
+
+- Yalnız kasada satılan 11 ürünün kasadaki görseli verildi: L'Affogato Lotus, Kış Çayı, Papatya Çayı, Yasemin Çayı, Yenilebilir Bardak, Cookie Pie, Waffle, L'af Casata, Beypazarı Soda, Damla Soda ve Su. Elle görsel verdiğiniz ürüne dokunulmaz; görseli ürün kartında "Kasadaki görsel"den değiştirir ya da kaldırırsınız.
+
 ## 0.218.2 (1 Ocak 2027)
 
 - Şube AsilPOS'a geçtiyse ürün ikramı için asistan artık onayda düşecek kartı açmaz; ikramın kasada işaretlendiğini hemen söyler. Zayi ve hammadde ikramı eskisi gibi girilir.
