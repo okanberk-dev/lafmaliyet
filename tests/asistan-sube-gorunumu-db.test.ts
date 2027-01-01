@@ -144,6 +144,8 @@ describe("panelin şube görünümü kartı: veritabanında", { skip: !URL_ && "
     assert.equal(k.sinif, "hemen");
     assert.equal((await onayla(k)).status, "done");
     assert.equal(secili(), "nairobi");
+    const geri = await ac(arac, { sube: "Tuzla" }, { kapsam: "nairobi", soz: "Tuzla'ya dön" });
+    assert.deepEqual([geri.sinif, (await onayla(geri)).status, secili()], ["hemen", "done", "tuzla"]);
   });
 
   test("yetki: müdür ve personel kart açamaz; şubelerle sınırlı yönetici başka şubeye geçemez", async () => {

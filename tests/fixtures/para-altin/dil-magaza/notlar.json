@@ -196,6 +196,8 @@
   "islem:hatirlaticim_kaydet": "Nairobi başka para birimiyle (KES) çalışıyor; kişisel hatırlatıcı kartı henüz bu para biriminde hazırlanamıyor.",
   "islem:hatirlaticim_tamamla": "Nairobi başka para birimiyle (KES) çalışıyor; kişisel hatırlatıcı kartı henüz bu para biriminde hazırlanamıyor.",
   "islem:hatirlaticim_ertele": "Nairobi başka para birimiyle (KES) çalışıyor; kişisel hatırlatıcı kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:sube_gorunumu": "Nairobi başka para birimiyle (KES) çalışıyor; şube görünümü kartı henüz bu para biriminde hazırlanamıyor.",
+  "islem:site_satislarini_yenile": "Nairobi başka para birimiyle (KES) çalışıyor; site satışları kartı henüz bu para biriminde hazırlanamıyor.",
   "islem:aylik_ayar_degistir": "Nairobi başka para birimiyle (KES) çalışıyor; ay bazlı ayar kartı henüz bu para biriminde hazırlanamıyor.",
   "dosya:/api/export": "Nairobi başka para birimiyle (KES) çalışıyor; dışa aktarım dosyası henüz bu para biriminde verilmiyor.",
   "dosya:/api/export/rapor": "Nairobi başka para birimiyle (KES) çalışıyor; rapor dosyası henüz bu para biriminde verilmiyor.",

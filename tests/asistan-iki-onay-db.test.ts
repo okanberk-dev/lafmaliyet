@@ -479,6 +479,7 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     const hemenler = new Set((Object.keys(SORMA_SINIFI) as OpName[]).filter((n) => SORMA_SINIFI[n] === "hemen"));
     for (const n of ["urun_tukendi_yap", "urun_satisa_ac", "recete_degisikligi_oner"] as const) hemenler.delete(n); // ortak menü
     for (const n of ["kontrol_maddesi_yanitla", "hatirlaticim_kaydet"] as const) hemenler.delete(n); // tests/asistan-gunluk-kartlari-db.test.ts
+    hemenler.delete("sube_gorunumu"); // kaydı yok, sözdeki şube işin kendisi: tests/asistan-sube-gorunumu-db.test.ts
     assert.deepEqual([...new Set(ISLER.map((x) => x[0]))].sort(), [...hemenler].sort(), "her hemen iş denenir");
     for (const [ad, girdi, soz, sube] of ISLER) {
       const s1 = async (x: string, kapsam: string) => sinifi(await ac(ad, girdi, { soz: x, kapsam }));
