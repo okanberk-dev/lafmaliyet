@@ -276,7 +276,11 @@ describe("asistanın hafızası: veritabanında", { skip: !SERVER_URL && "ASISTA
     assert.equal(mudur.setup!.memory ?? null, null, "müdürün satırı kalsa da okunmaz");
     assert.equal(mudur.setup!.tools.some((t) => t.name === "hafiza_ekle"), false);
     await signIn("sinirli");
-    assert.equal((await kurulum()).me, null);
+    // Şubelerle sınırlı yönetici: notu (hesabı sınırlanmadan önce yazılmış olabilir) okunmaz, kartı yok
+    const sinirli = await kurulum();
+    assert.equal(sinirli.me!.role, "admin");
+    assert.equal(sinirli.setup!.memory ?? null, null);
+    assert.equal(sinirli.setup!.tools.some((t) => t.name === "hafiza_ekle"), false);
     // Rolü yöneticilikten düşen kişi
     await db.update(s.users).set({ role: "manager", branchId: "tuzla" }).where(eq(s.users.id, ids.ali));
     try {

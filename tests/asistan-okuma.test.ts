@@ -349,15 +349,27 @@ test("readBranches: ad ya da kimlik, seçili fiziksel şube, 'Tümü'de bütün 
 test("sınırlı yöneticinin Tümü'sü (küme): şube seçen araçların yanıtı, yalnız o şubelerden oluşan işletmenin Tümü'süyle aynı", async () => {
   const S = ["tuzla", "marina"];
   const rows = BRANCHES.filter((b) => S.includes(b.id));
-  const oku = async (scope: string, ad: string) => {
+  const oku = async (scope: string, ad: string, ek: Parameters<typeof fakeDeps>[1] = {}, girdi: Record<string, unknown> = {}) => {
     const st: FakeState = { scope, calls: [] };
-    const r = await call(toolsOf(fakeDeps(st, { branches: async () => ({ scope, rows }) })), ad);
+    const r = await call(toolsOf(fakeDeps(st, { branches: async () => ({ scope, rows }), ...ek })), ad, girdi);
     return { json: r.json, calls: st.calls };
   };
-  for (const ad of ["gun_sonu", "gunluk_satislar", "asilpos_durumu", "menu_durumu", "vardiya", "stok_tahmini"]) {
+  for (const ad of ["gun_sonu", "asilpos_durumu", "menu_durumu", "vardiya", "stok_tahmini"]) {
     const hepsi = await oku(ALL_BRANCHES, ad);
     for (const ortak of [false, true]) assert.deepEqual(await oku(kumeKapsami(S, ortak), ad), hepsi, ad);
   }
+  // gunluk_satislar tek şube okur: kümede okunmayan şube yazılır; AsilPOS'ta birden çok şubesi varsa okumadan şube adı ister
+  const ad = "gunluk_satislar";
+  const hepsi = await oku(ALL_BRANCHES, ad);
+  const ikiKasa = { switchDays: async () => ({ marina: SWITCH, tuzla: SWITCH }) };
+  for (const ortak of [false, true]) {
+    const kume = kumeKapsami(S, ortak);
+    assert.deepEqual(await oku(kume, ad), { ...hepsi, json: { ...hepsi.json, uyarilar: [...((hepsi.json!.uyarilar as string[] | undefined) ?? []), "Yalnız Marina okundu. Eski kasada olduğu için burada olmayan: Tuzla."] } });
+    const iki = await oku(kume, ad, ikiKasa);
+    assert.deepEqual([iki.calls, iki.json!.satislar, iki.json!.subeler], [[], null, ["Tuzla", "Marina"]]);
+    assert.deepEqual(await oku(kume, ad, ikiKasa, { sube: "Marina" }), await oku(ALL_BRANCHES, ad, ikiKasa, { sube: "Marina" }));
+  }
+  assert.equal((await oku(ALL_BRANCHES, ad, ikiKasa)).calls.length, 1, "bütün şubeleri görende bugünkü gibi");
   assert.deepEqual(readBranches(undefined, kumeKapsami(S, false), rows, "toplama").map((b) => b.id), S);
 });
 
@@ -752,8 +764,9 @@ test("kaynak: okuyucu modülü yalnız izinli okuyucuları içe aktarır; AsilPO
     "@/lib/kisisel-ucret": ["sesGunOlgulari", "sesOdemeSatiri"],
     "@/lib/user-reminders": ["dueGroup"],
     "@/lib/waste": ["productLabel"],
-    // Şubelerle sınırlı yöneticiye okuyucular kapalı (docs/ROLLER.md › Şubelerle sınırlı yönetici)
+    // Şubelerle sınırlı yöneticide okuyucular yazılı asistanın anahtarına bakar (docs/ROLLER.md › Şubelerle sınırlı yönetici)
     "@/lib/yonetici-kapsami": ["kapsamliMi"],
+    "@/server/ai/asistan-kanali": ["kanalAcik"],
     // Ona bir kişinin ücretini gösterebilecek satır toplamdan önce düşer; menü ekranı kapalıysa aynı ret (saf)
     "@/lib/assistant/kisisel-kalem": ["kisiselCikis"],
     "@/lib/mcp/answers/common": ["ToolInputError"],

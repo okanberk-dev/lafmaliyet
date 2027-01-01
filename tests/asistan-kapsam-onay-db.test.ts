@@ -1,7 +1,7 @@
 // Onay kartının kapsam kapısı, gerçek Postgres'te (T37; docs/ROLLER.md › Şubelerle sınırlı yönetici): kart açıldıktan sonra sınırlanan ya da
 // şubesi alınan yönetici o kartı onaylayamaz, geri alamaz, okuyamaz. Kapı bayatlık denetiminden (iletisi güncel değeri taşır) ve planın
 // tüketilmesinden ÖNCE: kart beklemede, Geri al hakkı yerinde kalır. Kartı açan iki yol da (tek kart, çok adımlı plan) aynı kapıyı sorar.
-// Düğmelerin eylemi sınırlı yöneticiye bugün kapalı: burada onun arkasındaki çekirdek çağrılır. Koşum:
+// Burada düğmelerin eyleminin arkasındaki çekirdek çağrılır; eylemin kendisi tests/asistan-sinirli-kart-db.test.ts'te. Koşum:
 //   TEST_DATABASE_URL=postgres://localhost/deneme npm run test:db -- tests/asistan-kapsam-onay-db.test.ts
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";

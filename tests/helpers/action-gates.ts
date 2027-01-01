@@ -21,12 +21,13 @@ export interface ActionGates {
   gates: Gate[];
 }
 
-const GATE_NAMES = new Set(["requireAdmin", "requireAnaAdmin", "requireYonetim", "requireUser", "requireSignedIn", "requireCan", "requireRole"]);
+const GATE_NAMES = new Set(["requireAdmin", "requireAnaAdmin", "requireYonetim", "requireUser", "requireSignedIn", "requireCan", "requireRole", "requireRoleSinif"]);
 /**
  * requireAnaAdmin önce requireAdmin'den geçer (src/server/auth/dal.ts; ana yönetici şube ekler): kapı olarak yönetici.
- * requireYonetim (konsol oturumu: yönetici ve asıl yönetici) da yönetici sayılır; ondan dar
+ * requireYonetim (konsol oturumu: yönetici ve asıl yönetici) da yönetici sayılır; ondan dar. requireRoleSinif requireRole'dür,
+ * ilk değişkeni rol değil yüzey sınıfıdır: rollere katılmaz (sınıfı yonetici-kapsami-tarama.ts okur)
  */
-const GATE_ALIAS: Record<string, Gate["kind"]> = { requireAnaAdmin: "requireAdmin", requireYonetim: "requireAdmin" };
+const GATE_ALIAS: Record<string, Gate["kind"]> = { requireAnaAdmin: "requireAdmin", requireYonetim: "requireAdmin", requireRoleSinif: "requireRole" };
 
 function walk(root: string, dir: string): string[] {
   return readdirSync(join(root, dir)).flatMap((n) => {
@@ -44,7 +45,7 @@ function gatesIn(node: ts.Node, sf: ts.SourceFile): Gate[] {
   const out: Gate[] = [];
   const visit = (n: ts.Node) => {
     if (ts.isCallExpression(n) && ts.isIdentifier(n.expression) && GATE_NAMES.has(n.expression.text)) {
-      out.push({ kind: GATE_ALIAS[n.expression.text] ?? (n.expression.text as Gate["kind"]), args: n.arguments.map((a) => (ts.isStringLiteral(a) ? a.text : a.getText(sf))) });
+      out.push({ kind: GATE_ALIAS[n.expression.text] ?? (n.expression.text as Gate["kind"]), args: n.arguments.slice(n.expression.text === "requireRoleSinif" ? 1 : 0).map((a) => (ts.isStringLiteral(a) ? a.text : a.getText(sf))) });
     }
     ts.forEachChild(n, visit);
   };

@@ -1,7 +1,10 @@
 "use server";
 
 import { CONFIRM_AMOUNTS_MAX, onayIstegi, type OnayIstegi, type OpOutcome } from "@/lib/assistant/ops";
-import { requireRole, type CurrentUser } from "@/server/auth/dal";
+import { sinirMetin } from "@/lib/assistant/sinir-metin";
+import type { Dil } from "@/lib/dil";
+import { kanalAcik } from "@/server/ai/asistan-kanali";
+import { requireRoleSinif, type CurrentUser } from "@/server/auth/dal";
 import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { istekDili } from "@/server/dil";
 import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assistant-ops/confirm";
@@ -12,18 +15,23 @@ import { cancelOp, confirmOp, readOp, undoOp, type OpUser } from "@/server/assis
  * `ikiKez` işte Onayla'sı ve Kesin yap'ı; sınıfa sunucu karar verir (izin-kapisi.ts). Model hiçbirini veremez: bu bir Server
  * Action'dır (Next'in köken denetimi), sohbet ucu bunu çağırmaz. Oturum burada okunur; yönetici ya da şubesinde müdür değilse hiçbir şey yapılmaz (kurallar confirm.ts'te:
  * müdür yalnız kendi işlemlerinde ve şubesinde, AS1-6). Asıl eylemler kendi yetki denetimlerini (`requireAdmin`,
- * `requireCan`, şube kilidi) ve refresh()'lerini çalıştırır: ekran onaydan sonra yenilenir. Şubelerle sınırlı yöneticiye
- * kapalı (docs/ROLLER.md): kapı sınıf vermez, isteğin tutucusu kurulduğu için kapsam dışı sayfasına gider.
+ * `requireCan`, şube kilidi) ve refresh()'lerini çalıştırır: ekran onaydan sonra yenilenir. Şubelerle sınırlı yöneticide
+ * (docs/ROLLER.md) düğme kanalla birlikte açılır ve kapanır (asistan-kanali.ts); kartın işini ve şubesini confirm.ts'in kapısı sorar.
  */
 
 /**
- * Oturumun kart kullanıcısı: kapı yönetici ve müdür (`requireRole`; personel bugünkü gibi kendi ana ekranına döner), rol
+ * Oturumun kart kullanıcısı: kapı yönetici ve müdür (`requireRoleSinif`; personel bugünkü gibi kendi ana ekranına döner), rol
  * oturumdan, müdürde şubesiyle (confirm.ts onun işlemlerine ve şubesine bakar)
  */
 function opUser(me: CurrentUser): OpUser {
-  // yönetici-kapsamı: kapali sınırlı yönetici kapıdan geçmez
+  // yönetici-kapsamı: muaf kartın sahibinin rolü; sınırlı yöneticinin işini ve şubesini confirm.ts sorar (kartReddi)
   const role = me.role === "admin" ? "admin" : me.role === "manager" ? "manager" : "staff";
   return { id: me.id, name: me.name, role, branchId: role === "manager" ? (me.branchId ?? null) : null };
+}
+
+/** Kanalı kapalı sınırlı yöneticide düğme çalışmaz, kart olduğu gibi bekler; öbür hesaplarda hep null */
+async function kanalRet(me: CurrentUser, dil: Dil): Promise<OpOutcome | null> {
+  return (await kanalAcik("yazili", me)) ? null : { status: "refused", message: sinirMetin(dil).kapali, undoUntil: null };
 }
 
 /**
@@ -33,24 +41,27 @@ function opUser(me: CurrentUser): OpUser {
  */
 export async function confirmAssistantOp(opId: string, typed: readonly string[] = [], istek: OnayIstegi = {}): Promise<OpOutcome> {
   return tutucuyla(async () => {
-    const me = opUser(await requireRole("admin", "manager"));
-    return confirmOp(me, opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : [], await istekDili(), onayIstegi(istek));
+    const me = await requireRoleSinif("sube", "admin", "manager");
+    const dil = await istekDili();
+    return (await kanalRet(me, dil)) ?? confirmOp(opUser(me), opId, new Date(), Array.isArray(typed) ? typed.slice(0, CONFIRM_AMOUNTS_MAX) : [], dil, onayIstegi(istek));
   });
 }
 
 /** Kartın Vazgeç'i: bekleyen plan kapanır, hiçbir şey değişmez */
 export async function cancelAssistantOp(opId: string): Promise<OpOutcome> {
   return tutucuyla(async () => {
-    const me = opUser(await requireRole("admin", "manager"));
-    return cancelOp(me, opId, new Date(), await istekDili());
+    const me = await requireRoleSinif("sube", "admin", "manager");
+    const dil = await istekDili();
+    return (await kanalRet(me, dil)) ?? cancelOp(opUser(me), opId, new Date(), dil);
   });
 }
 
 /** Kartın durumu (salt okur): sayfa işlem sürerken yenilendiyse kart sonucu buradan okur */
 export async function readAssistantOp(opId: string): Promise<OpOutcome> {
   return tutucuyla(async () => {
-    const me = opUser(await requireRole("admin", "manager"));
-    return readOp(me, opId, new Date(), await istekDili());
+    const me = await requireRoleSinif("sube", "admin", "manager");
+    const dil = await istekDili();
+    return (await kanalRet(me, dil)) ?? readOp(opUser(me), opId, new Date(), dil);
   });
 }
 
@@ -60,7 +71,8 @@ export async function readAssistantOp(opId: string): Promise<OpOutcome> {
  */
 export async function undoAssistantOp(opId: string, diffSeen: boolean): Promise<OpOutcome> {
   return tutucuyla(async () => {
-    const me = opUser(await requireRole("admin", "manager"));
-    return undoOp(me, opId, new Date(), diffSeen === true, await istekDili());
+    const me = await requireRoleSinif("sube", "admin", "manager");
+    const dil = await istekDili();
+    return (await kanalRet(me, dil)) ?? undoOp(opUser(me), opId, new Date(), diffSeen === true, dil);
   });
 }

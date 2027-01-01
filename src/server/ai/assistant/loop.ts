@@ -36,6 +36,7 @@ import { cozHata } from "@/lib/dil/hata";
 import { ASSISTANT_DEEP_WEIGHT, type AssistantDone, type AssistantEvent, type AssistantTurn } from "@/lib/assistant/protocol";
 
 import { costUsd, type UsageLike } from "../pricing";
+import { OturumDegisti } from "../arac-kapisi";
 import { AI_FALLBACK_BETA, aiErrorText, mapAiError, type AiErrorCode } from "../run";
 import { isStrictGrammarRejection, runToolUse, toolParams, type AssistantTool, type ToolContext } from "./tool-adapter";
 
@@ -148,10 +149,13 @@ export function echoContent(content: readonly BetaContentBlock[]): BetaContentBl
 const ZERO_COST = { costUsd: 0, inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, fallback: false, priceKnown: true };
 export type AssistantCost = typeof ZERO_COST;
 
+/** `session`: kişi soru sürerken değişti (arac-kapisi.ts › OturumDegisti) */
+export type AssistantErrorCode = AiErrorCode | "session";
+
 export interface AssistantOutcome {
   /** Bitiş nedeni; hata ya da retle bittiyse null */
   done: AssistantDone | null;
-  error: { code: AiErrorCode; detail: string; status: number | null } | null;
+  error: { code: AssistantErrorCode; detail: string; status: number | null } | null;
   /** Bütün çağrıların toplamı (yedek modelin denemeleri kendi fiyatıyla) */
   cost: AssistantCost;
   servedModel: string | null;
@@ -319,6 +323,7 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
       rounds++;
     }
   } catch (e) {
+    if (e instanceof OturumDegisti) return finish(null, { code: "session", detail: e.message, status: null });
     const m = mapAiError(e);
     out.requestId = m.requestId ?? out.requestId;
     return finish(null, { code: m.code, detail: m.detail, status: m.status });
@@ -326,7 +331,8 @@ export async function runAssistant(client: AssistantClient, run: AssistantRun): 
 }
 
 /** Hatanın yöneticiye gösterilen metni */
-export function assistantErrorText(code: AiErrorCode, cap?: number, dil: Dil = "tr"): string {
+export function assistantErrorText(code: AssistantErrorCode, cap?: number, dil: Dil = "tr"): string {
+  if (code === "session") return asistanHata(dil).oturum;
   if (dil === "tr") return aiErrorText(code, cap, "asistan");
   const m = asistanHata(dil);
   if (code === "cap") return m.sinir(cap ?? "?");

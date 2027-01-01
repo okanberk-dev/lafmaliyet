@@ -248,7 +248,7 @@ test("kaynak: sohbet ucu hiçbir yazma eylemine uzanmaz; yazım yalnız kartın 
   // Onayla'nın ikinci değişkeni yeniden yazılan tutarlar (AS1-5), üçüncüsü çağrının niteliği (§ 1.3a); sunucu saklı kartla karşılaştırır
   const params: Record<string, string> = { confirmAssistantOp: ", typed: readonly string\\[\\] = \\[\\], istek: OnayIstegi = \\{\\}", undoAssistantOp: ", diffSeen: boolean" };
   // Oturum her düğmede okunur: kapı yönetici ve müdür (AS1-6; personel kendi ana ekranına döner), müdür şubesiyle
-  for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp", "readAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${params[fn] ?? ""}\\)[\\s\\S]*?const me = opUser\\(await requireRole\\("admin", "manager"\\)\\);`), fn);
+  for (const fn of ["confirmAssistantOp", "cancelAssistantOp", "undoAssistantOp", "readAssistantOp"]) assert.match(action, new RegExp(`export async function ${fn}\\(opId: string${params[fn] ?? ""}\\)[\\s\\S]*?const me = await requireRoleSinif\\("sube", "admin", "manager"\\);[\\s\\S]*?return \\(await kanalRet\\(me\\)\\) \\?\\? \\w+\\(opUser\\(me\\), opId, new Date\\(\\)`), fn);
   assert.match(action, /const role = me\.role === "admin" \? "admin" : me\.role === "manager" \? "manager" : "staff";/);
   // Tüketim tek koşullu UPDATE: sahibi, durumu ve süresi aynı sorguda
   const store = code("src/server/assistant-ops/store.ts");

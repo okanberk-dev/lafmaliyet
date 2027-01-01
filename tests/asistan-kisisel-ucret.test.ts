@@ -551,8 +551,8 @@ test("kaynak: dar biçim yalnız asistan kanalında; MCP sunucusu ve panel asist
   assert.doesNotMatch(read("src/lib/upcoming-scope.ts"), /unassignedItems: UpcomingItem/);
   assert.doesNotMatch(read("src/server/mcp/server.ts"), /sesKanali|kisisel-ucret/);
   const reads = read("src/server/assistant-reads/index.ts");
-  assert.match(reads, /return todayFor\(user\);/, "panel asistanının Bugün'ü dar değil (yalnız kişiye bağlı tutar düşer)");
-  assert.match(reads, /return pendingFor\(user, loadPanelNotifications\);/, "panel asistanının bekleyen işleri (yalnız kişiye bağlı tutar düşer)");
+  assert.match(reads, /today: async \(\) => todayFor\(await yonetici\("Bugün özeti"\)\),/, "panel asistanının Bugün'ü dar değil (yalnız kişiye bağlı tutar düşer)");
+  assert.match(reads, /pending: async \(\) => pendingFor\(await yonetici\("Bekleyen işler"\), loadPanelNotifications\),/, "panel asistanının bekleyen işleri (yalnız kişiye bağlı tutar düşer)");
   // Testteki Bugün okuması todayFor'un aynısı
   // Dar biçim bu kanalda ve şubelerle sınırlı yöneticide (T37); asıl yönetici ile müdürün Bugün'ü dar değil
   assert.match(reads, /const dar = opts\.ses \|\| kapsamliMi\(user\);/);

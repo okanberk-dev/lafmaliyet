@@ -19,10 +19,12 @@ import { kisaSoz } from "@/lib/assistant/ad-gecer";
 import { errorTag } from "@/lib/assistant/error-tag";
 import { asistanHata } from "@/lib/assistant/hata-metin";
 import { pageContextLine, type AssistantPage } from "@/lib/assistant/page-context";
+import { sinirMetin } from "@/lib/assistant/sinir-metin";
 import type { Dil } from "@/lib/dil";
 import { cozHata } from "@/lib/dil/hata";
 import { ASSISTANT_LIMITS, assistantRequest, encodeEvent, type AssistantEvent } from "@/lib/assistant/protocol";
 
+import { kapsamliKisiOf } from "../../kapsam-kosulu";
 import { gecmisKapsamda } from "../arac-kapisi";
 import type { AiErrorCode } from "../run";
 import { ASSISTANT_DEEP, assistantErrorText, runAssistant, type AssistantClient, type AssistantOutcome, type AssistantTiming } from "./loop";
@@ -137,7 +139,7 @@ function deepRefusal(s: AssistantStatus, dil: Dil): Response {
 async function admin(deps: AssistantDeps, dil: Dil): Promise<Response | AssistantUser> {
   const user = await deps.user();
   if (!user) return json(401, { error: asistanHata(dil).oturum });
-  // yönetici-kapsamı: kapali sınırlı yöneticide user null döner (service.ts), yukarıda 401 olur
+  // yönetici-kapsamı: muaf personelin ve müdürün reddi; kanalı kapalı sınırlı yöneticide user null döner (service.ts), yukarıda 401 olur
   if (user.role !== "admin" && !(user.role === "manager" && user.branchId)) return json(403, { error: asistanHata(dil).rol });
   return user;
 }
@@ -201,6 +203,8 @@ export async function handleAssistantPost(request: Request, deps: AssistantDeps)
   // Fiş kartları (kasadan çıkan, harcama) yöneticinin: müdürün asistanında fiş eklenmez (düğmesi de çizilmez)
   // yönetici-kapsamı: muaf müdürün reddi
   if (parsed.data.photo && me.role !== "admin") return json(400, { error: m.fisYonetici, code: "photo" });
+  // Şubelerle sınırlı yöneticide fiş kapalı: numaraya bakılmaz, olmayan fiş ile başkasınınki aynı yanıtı alır
+  if (parsed.data.photo && kapsamliKisiOf()) return json(400, { error: sinirMetin(dil).kapali, code: "photo" });
   if (parsed.data.photo) {
     const r = deps.receipt ? await deps.receipt(me.id, parsed.data.photo.id, parsed.data.page) : { ok: false as const, error: m.fisKapali };
     if (!r.ok) return json(400, { error: r.error, code: "photo" });

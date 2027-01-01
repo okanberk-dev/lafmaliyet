@@ -66,6 +66,7 @@ import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { staffCountIssue } from "@/app/panel/sayim/logic";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { redMetin } from "@/lib/assistant/red-metin";
+import { sinirMetin } from "@/lib/assistant/sinir-metin";
 import { isletmeGeneliDedi, kisininSozu, turuSoyledi } from "@/lib/assistant/sorma-sinifi";
 import { ayniMetin } from "@/lib/assistant/soz-istek";
 import type { KartDegerleri } from "@/lib/assistant/soz-deger";
@@ -1188,6 +1189,8 @@ type ReceiptArgs = NonNullable<z.output<typeof receiptArgs>>;
 async function receiptPart(photoId: number | undefined, ctx: PreviewCtx, sube: FisSubesi, card: { amount: number; day: string | null; toExpenses?: boolean }) {
   if (!photoId) return null;
   const { m, e, dil, dateTR } = yazi(ctx.dil);
+  // Şubelerle sınırlı yöneticide fiş kapalı (alan ona gösterilmez; model yine de verirse): numaraya bakılmadan ret
+  if (kapsamliKisiOf()) throw new KartReddi(sinirMetin(dil).kapali);
   const r = await chatReceipt(ctx.userId, photoId, sube, ctx.now, dil);
   const args: ReceiptArgs = { photoId, ownerId: ctx.userId, receiptDate: r.facts.receiptDate, receiptNo: r.facts.receiptNo, vat: r.facts.vat };
   const line: OpCardLine = { label: e.fis, to: r.facts.receiptDate ? m.fis.ekliTarih(dateTR(r.facts.receiptDate)) : m.fis.ekli };

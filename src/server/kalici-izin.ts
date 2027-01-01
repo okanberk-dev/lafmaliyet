@@ -1,6 +1,6 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+// yönetici-kapsamı: kapali dosya: kalıcı izin şubelerle sınırlı yöneticiye kapalı (K12); yazılı asistanın açılması onu açmaz
 
 import { eq } from "drizzle-orm";
 

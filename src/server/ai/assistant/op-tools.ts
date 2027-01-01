@@ -135,7 +135,7 @@ async function withCardSlot(c: OpToolContext, open: () => Promise<OpCard>): Prom
   c.signal?.addEventListener("abort", release, { once: true });
   try {
     // Personel hiçbir kart açamaz; müdürün hangi işlemi açabileceği sözleşmeden (plan.ts › opAllowed)
-    // yönetici-kapsamı: kapali personelin reddi; asistanın ucu sınırlı yöneticiye kapalı (service.ts › user)
+    // yönetici-kapsamı: muaf personelin reddi; sınırlı yöneticide aracı ve kartı arac-kapisi.ts sorar
     if (c.user?.role !== "admin" && c.user?.role !== "manager") throw new ToolInputError("İşlem kartını yalnız yönetici ve şubesinde müdür açabilir.");
     const card = await open();
     // Süre doldu ya da durduruldu: model başarısız saydı, kart ekrana konmaz (plan satırı açıldıysa süresi dolar)

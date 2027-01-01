@@ -13,13 +13,13 @@ import { z } from "zod";
 import { aracAcik, SINIRLI_ARACLAR } from "../src/lib/assistant/arac-kapsami";
 import { kisiselCikis, kisiselOdeme } from "../src/lib/assistant/kisisel-kalem";
 import { sinirMetin } from "../src/lib/assistant/sinir-metin";
-import { acikAdresler, DARALTMALAR, sinirliCikti } from "../src/lib/assistant/sinirli-cikti";
+import { acikAdresler, DARALTMALAR, MALIYET_YOK_NOTU, sinirliCikti } from "../src/lib/assistant/sinirli-cikti";
 import { vardiyaAdlari } from "../src/lib/calc/kisi-kalemi";
 import { IsletmeGeneliRet, SubeYokHatasi, ToolInputError } from "../src/lib/mcp/answers/common";
 import { zayiAyi } from "../src/lib/mcp/answers/zayi";
 import { KAPSAM_METINLERI, type KapsamKisisi } from "../src/lib/yonetici-kapsami";
-import { kisiDeposu } from "../src/server/auth/istek-tutucusu";
-import { acikAraclar, aracCalistir, kartReddi } from "../src/server/ai/arac-kapisi";
+import { type IstekTutucusu, kisiDeposu } from "../src/server/auth/istek-tutucusu";
+import { acikAraclar, aracCalistir, kartReddi, OturumDegisti } from "../src/server/ai/arac-kapisi";
 import { runToolUse, type AssistantTool } from "../src/server/ai/assistant/tool-adapter";
 
 const BUTUN: KapsamKisisi = { role: "admin", subeKapsami: ["tuzla", "marina", "online"], anaIsletme: true };
@@ -99,6 +99,32 @@ test("tutucu kurulmuş ama oturum okunmamışsa araç kapalı: liste boş, çal�
   assert.equal(calisti, 0);
 });
 
+test("akış sürerken değişen kişi: sınırlı yöneticide her araçtan önce sorulur, değiştiyse araç çalışmaz ve hata akışa fırlar; sınırsızda sorulmaz", async () => {
+  const liste = [sahte("bugun_ozeti", async () => ({ x: 1 })), sahte("gelir_gider", async () => ({ x: 1 }))];
+  const oku = (t: IstekTutucusu, ad = "bugun_ozeti") => kisiDeposu.run(t, () => cagir(liste, ad, {}));
+  calisti = 0;
+  let soruldu = 0;
+  const ayni = (v: boolean) => async () => (soruldu++, v);
+  assert.equal((await oku({ kisi: TEK, ayniKisi: ayni(true) })).hata, false, "olumlu denetim");
+  await assert.rejects(oku({ kisi: TEK, ayniKisi: ayni(false) }), OturumDegisti);
+  // Araç oturumu yeniden okuyup kişiyi tutucuda sınırsıza çevirdiyse de ilk kişi sorulur
+  await assert.rejects(oku({ okundu: true, ayniKisi: ayni(false) }), OturumDegisti);
+  assert.deepEqual([calisti, soruldu], [1, 3]);
+  // Kapalı araçta sorgu açılmaz
+  assert.deepEqual(await oku({ kisi: TEK, ayniKisi: ayni(false) }, "ara"), { hata: true, metin: sinirMetin.tr.kapali });
+  assert.equal(soruldu, 3);
+  // Bütün şubeleri gören kişiyle başlayan istekte oturum yeniden okununca sınırlı çıktı
+  await assert.rejects(oku({ okundu: true, kisi: TEK }), OturumDegisti);
+  assert.equal((await oku({ okundu: true })).hata, false);
+  // Aracın kendisi oturumu yeniden okuyup sınırlı çıktıysa onun sonucu da verilmez
+  const okuyan = sahte("bugun_ozeti", async () => (Object.assign(kisiDeposu.getStore()!, { kisi: TEK }), { x: 1 }));
+  await assert.rejects(kisiDeposu.run({ okundu: true }, () => cagir([okuyan], "bugun_ozeti", {})), OturumDegisti);
+  calisti = 2;
+  // Okuma patlarsa (veritabanı yok) araç yine çalışmaz; akış sürer
+  assert.equal((await oku({ kisi: TEK, ayniKisi: () => Promise.reject(new Error("bağlantı")) })).hata, true);
+  assert.equal(calisti, 2);
+});
+
 test("ret: başka şube ile var olmayan ad aynı cümle; bütün işletmenin rakamı kendi cümlesiyle; öbür girdi hatası aynen", async () => {
   const atan = (e: Error) => [sahte("vardiya", async () => { throw e; })];
   for (const dil of ["tr", "en"] as const) {
@@ -140,6 +166,9 @@ test("ay_ozeti: yalnız ciro ve mal maliyeti; gider, kâr, tahmin ve hesap satı
   ucretsiz(yabanci, "yabancı");
   assert.deepEqual([yabanci.paraBirimi, yabanci.ciroKdvHaric, yabanci.malMaliyeti, yabanci.malMaliyetiOraniYuzde], ["KES", 100, null, null]);
   assert.equal(sinirliCikti("ay_ozeti", { ciroKdvHaric: 1, toplamGider: UCRET }), null);
+  // Hesaplanamayan maliyet sıfır gelir: "mal maliyeti sıfır" diye okunmaz
+  const eksik = sinirliCikti("ay_ozeti", { ay: "2026-12", gerceklesen: { ...gerceklesen, malMaliyeti: 0 } })!;
+  assert.deepEqual([eksik.ciroKdvHaric, eksik.malMaliyeti, eksik.malMaliyetiOraniYuzde, eksik.malMaliyetiNotu], [100, null, null, MALIYET_YOK_NOTU]);
 });
 
 test("kasa, gün sonu, bekleyen işler, AsilPOS ve menü: kişisel tutarı geri veren alan, satır metni ve kişi adı yok", () => {
@@ -148,10 +177,10 @@ test("kasa, gün sonu, bekleyen işler, AsilPOS ve menü: kişisel tutarı geri 
   assert.equal(sinirliCikti("kasa_raporlari", {}), null);
   const gun = sinirliCikti("gun_sonu", { gunSonlari: [{ zToplam: 9, kasaSayimi: { acilis: 1, harcama: UCRET, teslim: UCRET, sayilanNakit: 5, kasaFarki: 0, durum: "tuttu" } }] })!;
   assert.deepEqual(gun.gunSonlari, [{ zToplam: 9, kasaSayimi: { kasaFarki: 0, durum: "tuttu" } }]);
-  const isler = sinirliCikti("bekleyen_isler", { toplam: 3, gosterilen: 2, basliklar: [{ baslik: "Ödemeler", satirlar: [{ baslik: "Derya maaşı 17.002 ₺" }, {}] }], hatirlaticilarim: [{ baslik: "Derya'ya 17.002", gun: "2026-12-01", saat: "10:00" }], panelAdresi: "/panel/bugun" })!;
+  const isler = sinirliCikti("bekleyen_isler", { toplam: 3, gosterilen: 2, basliklar: [{ baslik: "Ödemeler", satirlar: [{ baslik: "Derya maaşı 17.002 ₺" }, {}] }], hatirlaticilarim: [{ baslik: "Derya'ya 17.002", saat: "10:00", gecikti: false }, { baslik: "Derya", saat: "09:00", gecikti: true }], panelAdresi: "/panel/bugun" })!;
   ucretsiz(isler, "işler");
   assert.doesNotMatch(JSON.stringify(isler), /Derya/);
-  assert.deepEqual([isler.toplam, isler.sayilan, isler.basliklar, isler.hatirlaticilarim], [3, 2, [{ baslik: "Ödemeler", adet: 2 }], { adet: 1, saatler: ["10:00"] }]);
+  assert.deepEqual([isler.toplam, isler.sayilan, isler.basliklar, isler.hatirlaticilarim], [3, 2, [{ baslik: "Ödemeler", adet: 2 }], { adet: 2, gecikmis: 1, bugun: 1, saatler: ["10:00"] }]);
   const kart = { sube: "Tuzla", retler: [{ gun: "2026-12-01", metin: "z", onarim: "islem_rehberi" }], imzasizIstek: "en az 9 kez" };
   for (const o of [kart, { kasalar: [kart, kart] }]) assert.doesNotMatch(JSON.stringify(sinirliCikti("asilpos_durumu", o)), /onarim|islem_rehberi|imzasiz|9 kez/);
   // Reddi olmayan kasada da: sayaç şubeye bağlanamaz, öbür kasanın arızası olabilir
@@ -165,22 +194,36 @@ test("kasa, gün sonu, bekleyen işler, AsilPOS ve menü: kişisel tutarı geri 
 });
 
 test("zayi ve eldeki stok: katalog maliyetini geri veren tutar, onu anan söz ve sırası yok; miktar, kayıt ve menü değeri kalır", () => {
-  const ay = zayiAyi(
-    { wasteSummary: () => ({ zayi: { count: 3, asilpos: 1, cost: 62 }, ikram: { count: 1, asilpos: 0, cost: 11, menuValue: 90 }, notCounted: 0 }), countedWaste: [], monthInfo: new Map(), ds: { settings: {} } } as never,
-    [],
-    { ay: "2026-12", limit: 15 },
-    { base: "", now: new Date(), para: { kod: "TRY", birim: "TRY" } } as never,
-  );
+  const kayit = (name: string, cost: number) => ({ kind: "zayi", name, unit: "ml", qty: 500, date: "2026-12-01", cost });
+  const ayOf = (limit: number, kayitSirasi?: boolean) =>
+    zayiAyi(
+      {
+        wasteSummary: () => ({ zayi: { count: 3, asilpos: 1, cost: 62 }, ikram: { count: 1, asilpos: 0, cost: 11, menuValue: 90 }, notCounted: 0 }),
+        wasteCost: (e: { cost: number }) => e.cost,
+        countedWaste: [],
+        monthInfo: new Map(),
+        ds: { settings: {} },
+      } as never,
+      [kayit("Süt", 62), kayit("Çilek", 6), kayit("Çilek", 5), kayit("Ahududu", 4)] as never,
+      { ay: "2026-12", limit },
+      { base: "", now: new Date(), para: { kod: "TRY", birim: "TRY" }, ...(kayitSirasi ? { kayitSirasi } : {}) } as never,
+    );
+  const ay = ayOf(15);
+  const adlar = (x: Record<string, unknown>) => (x.kalemler as { ad: string }[]).map((k) => k.ad);
+  // Bütün şubeleri görende bugünkü gibi: en pahalısı önce, kesilen listede de
+  assert.deepEqual([adlar(ay), adlar(ayOf(1))], [["Süt", "Çilek", "Ahududu"], ["Süt"]]);
+  assert.match(ayOf(1).uyarilar![0], /\(en pahalı 1 kalem/);
   assert.ok("malzemeMaliyeti" in ay.zayi, "olumlu denetim");
   assert.match(ay.kaynak, /Malzeme maliyeti KDV hariç/, "olumlu denetim");
-  const kalem = (ad: string, kayit: number, maliyet: number) => ({ tur: "zayi", ad, miktar: 500, birim: "ml", kayit, malzemeMaliyeti: maliyet });
-  const uyari = (soz: string) => [`4 kalem daha var (${soz}2 kalem gösterildi); toplamlar hepsinin.`];
-  const o = { ...ay, kalemler: [kalem("Süt", 1, 62), kalem("Çilek", 2, 11), kalem("Ahududu", 1, 5)], uyarilar: uyari("en pahalı ") };
+  const o = ayOf(2, true);
   const s = sinirliCikti("zayi_ikram", o)!;
   assert.doesNotMatch(JSON.stringify(s), /maliyet|pahalı/i);
   assert.deepEqual([s.zayi, s.ikram], [{ kayit: 3, asilpostan: 1 }, { kayit: 1, asilpostan: 0, menuDegeri: 90 }]);
-  assert.deepEqual((s.kalemler as { ad: string }[]).map((k) => k.ad), ["Çilek", "Ahududu", "Süt"], "sıra maliyeti söylemez: kayıt sayısı, sonra ad");
-  assert.deepEqual(s.uyarilar, uyari(""));
+  // En pahalı kalem (Süt) kesilen listede yok: seçim de sıra da maliyeti söylemez, kayıt sayısı, sonra ad
+  assert.deepEqual(adlar(s), ["Çilek", "Ahududu"]);
+  assert.deepEqual(s.uyarilar, ["1 kalem daha var (en çok kaydı olan 2 kalem gösterildi); toplamlar hepsinin."]);
+  // Sırası maliyetten gelen çıktı da (okuyucu sırayı vermese) kayıt sayısına döner
+  assert.deepEqual(adlar(sinirliCikti("zayi_ikram", ay)!), ["Çilek", "Ahududu", "Süt"]);
   assert.equal(s.kaynak, ay.kaynak.replace("Malzeme maliyeti KDV hariç ve bugünkü fiyatlarla, menü değeri KDV dahil.", "Menü değeri KDV dahil."));
   // Günün zayisinde maliyet yoktur: aynen
   const gun = { gun: "2026-12-01", kayitlar: [{ ad: "Süt" }], asilpos: [{ satirlar: [{ ad: "Latte", menuDegeri: 9 }] }], kaynak: "Panelin kayıtları. Menü değeri KDV dahil.", uyarilar: ["x"] };

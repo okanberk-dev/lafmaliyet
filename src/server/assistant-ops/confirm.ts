@@ -90,7 +90,7 @@ const refused = (message: string): OpOutcome => ({ status: "refused", message, u
 const soz = (dil: Dil) => sonucMetin(dil).onay;
 
 /** Kart düğmelerine kimler basabilir: yönetici ve şubesi olan müdür (AS1-6); personel hiçbir karta */
-// yönetici-kapsamı: kapali kart düğmelerinin eylemi sınırlı yöneticiyi geri çevirir (src/server/actions/assistant-ops.ts, sınıfsız kapı)
+// yönetici-kapsamı: muaf düğmenin rolü; sınırlı yöneticide kanalı eylem (src/server/actions/assistant-ops.ts), kartı ve şubesini kapsamRet sorar
 const mayUse = (me: OpUser | null): me is OpUser => !!me && (me.role === "admin" || (me.role === "manager" && !!me.branchId));
 
 /**
@@ -105,7 +105,7 @@ function opRefusal(me: OpUser, name: OpName, branch: string | null, dil: Dil): s
 }
 
 /**
- * Kart şubelerle sınırlı yöneticiye bugün kapalı mı (arac-kapisi.ts › kartReddi): nedeni ya da null. Çok adımlı planda planın kendisi
+ * Kart şubelerle sınırlı yöneticiye kapalı mı (arac-kapisi.ts › kartReddi): nedeni ya da null. Çok adımlı planda planın kendisi
  * ve her adımı (planın şubesi sorulmaz: adımları ayrı şubelerdeyse boştur). İsteğin kişisi bilinmiyorken de ret; öbür hesaplarda sorgu
  * açmaz, hep null
  */

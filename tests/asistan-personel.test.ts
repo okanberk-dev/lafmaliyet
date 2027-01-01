@@ -102,7 +102,7 @@ test("çift onay: yüksek riskli altı işlem; önizlemeleri tutarı verir, kart
   const tutar = confirm.indexOf("retypeRefusal(row, istek.anahtar ? typed : null");
   assert.ok(tutar > 0 && tutar < confirm.indexOf("consumeIkinci(row.id"));
   assert.match(confirm, /\(row\.preview \?\? \{\}\) as \{ card\?:/);
-  assert.match(code("src/server/actions/assistant-ops.ts"), /confirmOp\(me, opId, new Date\(\), Array\.isArray\(typed\)/);
+  assert.match(code("src/server/actions/assistant-ops.ts"), /confirmOp\(opUser\(me\), opId, new Date\(\), Array\.isArray\(typed\)/);
   // Kart: tutar alanları ikinci soruda, Kesin yap yazılanlar tutunca; aynı işlevle denetlenir
   const ui = code("src/components/panel/assistant/op-card.tsx");
   assert.match(code("src/components/panel/assistant/kart-onay.ts"), /confirmAssistantOp\(card\.id, anahtar \? typed : \[\]/);

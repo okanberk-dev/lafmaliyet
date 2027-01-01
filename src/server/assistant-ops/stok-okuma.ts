@@ -1,6 +1,6 @@
 import "server-only";
 
-// yönetici-kapsamı: kapali dosya: panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+// yönetici-kapsamı: kapali dosya: okuduğu kartların hiçbiri şubelerle sınırlı yöneticiye açık değil (arac-kapsami.ts › SINIRLI_ARACLAR)
 
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
