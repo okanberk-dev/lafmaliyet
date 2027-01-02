@@ -4,6 +4,7 @@ import { kontrolOutcome } from "@/lib/job-health";
 import { getDb } from "@/server/db";
 import { rejectUnlessCron } from "@/server/jobs/cron-auth";
 import { finishJobRun, startJobRun } from "@/server/jobs/runs";
+import { claimAsistanGuncelleme, asistanGuncellemesiniTetikle } from "@/server/jobs/asistan-guncelleme";
 import { claimGunlukTelafi, gunlukTelafi } from "@/server/jobs/telafi";
 import { runKaraokeMails } from "@/server/karaoke/staff-mail";
 import { finishWaitingDayEnds } from "@/server/asilpos/gun-sonu";
@@ -52,6 +53,8 @@ export async function GET(request: NextRequest) {
   }
   // Bugünkü sabah işi veritabanı kapalıyken çalışamadıysa yeniden çağrılır (docs/BILDIRIMLER.md › Sabah işi yarım kaldıysa)
   if (claimGunlukTelafi()) after(() => gunlukTelafi());
+  // Panelin yeni sürümünden sonra sesli asistan kendiliğinden güncellenir (docs/ASISTAN-SES.md › Kendiliğinden güncelleme)
+  if (claimAsistanGuncelleme()) after(() => asistanGuncellemesiniTetikle());
   const outcome = kontrolOutcome({ checklist, karaoke: [karaoke.guest, karaoke.staff] });
   await finishJobRun(runId, outcome);
   console.info("[cron] kontrol", { status: outcome.status, ...outcome.steps, ms: Date.now() - start });

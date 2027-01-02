@@ -394,7 +394,7 @@ test("telaffuz SDK katmanı (gerçek SDK, sahte fetch): yollar ve alan adları; 
       return yanit({
         agent_id: AJAN,
         name: "Panel Asistanı",
-        conversation_config: { tts: { model_id: "eleven_v4_turbo", pronunciation_dictionary_locators: [{ pronunciation_dictionary_id: "pd_baska", version_id: "v_b" }, { pronunciation_dictionary_id: "pd_1" }] } },
+        conversation_config: { tts: { model_id: "eleven_v4", pronunciation_dictionary_locators: [{ pronunciation_dictionary_id: "pd_baska", version_id: "v_b" }, { pronunciation_dictionary_id: "pd_1" }] } },
         metadata: { created_at_unix_secs: 1, updated_at_unix_secs: 2 },
         platform_settings: {},
         tags: [],

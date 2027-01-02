@@ -57,9 +57,9 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
    Asistan'da "Kasa asistanını kur"a basın: yeşil sonuç gelmeli. Sonra kasada Yönetim › Ayarlar ve yedek › Kasa ve gün'den açılır.
 28. **Söyleyince yapan asistan (panel 0.214.0):** asistana "latte bitti" yazın: ürün hemen Tükendi olmalı, "geri al" eski hâline döndürmeli. Bir fiyat
     değişikliği isteyin: iki kez sormadan yazılmamalı.
-29. **Sesli asistan (panel 0.215.0–0.217.1, gerçek mikrofon):** 0.217.1 çıkınca Ayarlar › Asistan'da "Sesli asistanı güncelle"ye bir kez basın (daha önce
-    bastıysanız bir kez daha); önce ne değişeceğini göstermeli, onaydan sonra "güncel" yazmalı. Sonra sesle "latte bitti" deyin: hemen yapılmalı, "geri al" eski
-    hâline döndürmeli. Bir fiyat değişikliği isteyin: iki kez sormadan yazılmamalı. Aynı şeyi İngilizce söyleyin: yanıt İngilizce gelmeli.
+29. **Sesli asistan (panel 0.215.0–0.220.0, gerçek mikrofon):** düğmeye basmak gerekmez; 0.220.0 çıktıktan birkaç dakika sonra Ayarlar › Asistan'daki kurulum
+    satırı "Güncel" yazmalı. Sonra sesle "latte bitti" deyin: hemen yapılmalı, "geri al" eski hâline döndürmeli. Bir fiyat değişikliği isteyin: iki kez
+    sormadan yazılmamalı. Aynı şeyi İngilizce söyleyin: yanıt İngilizce gelmeli.
 30. **Kasada konuşma (kasa 0.145.0, gerçek mikrofon):** AsilPOS Uzaktan'da kasa asistanını bir kez güncelleyin, kasada otomatik kilidi 1 ile 10 dakika arasına ayarlayın.
     Asistan penceresinde mikrofonu ya da F8'i basılı tutup "masa üçe bir latte ekle" deyin: izin bir kez sorulmalı, bırakınca kısa geri sayımla eklenmeli, "geri al"
     kaldırmalı. Sonra satış isteyin: ekranda iki ayrı onay olmadan ödeme alınmamalı. Düğmeyi bırakınca mikrofon ışığı sönmeli.

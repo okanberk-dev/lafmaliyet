@@ -5,13 +5,16 @@ import { randomUUID } from "node:crypto";
 import { ElevenLabsClient } from "@elevenlabs/elevenlabs-js";
 import { and, asc, eq, sql } from "drizzle-orm";
 
+import { num } from "@/lib/format"; // dil-sabit: işlem geçmişi
+import { logActivity } from "@/server/actions/log";
 import { beklenmeyenHata } from "@/server/actions/util";
 import { getDb, schema as s } from "@/server/db";
 
 import { dinlemeSozcukleri, type AyarGrubu } from "./ajan-ayarlari";
 import { loadAsistanSesAyari } from "./ayar";
+import { asistanSesAyariOku } from "./bayrak";
 import type { KullanilanModeller } from "./kurulum";
-import { kokGecerli, kurulumEngeli, KURULUM_KILIDI_MS, kurulumKoku, kurulumYetkisi, type DugmeDeps, type KurulumEngeli, type KurulumKisisi } from "./kurulum-dugmesi";
+import { kokGecerli, kurulumEngeli, KURULUM_KILIDI_MS, kurulumKoku, kurulumuKendindenGuncelle, kurulumYetkisi, type DugmeDeps, type KendindenSonuc, type KurulumEngeli, type KurulumKisisi } from "./kurulum-dugmesi";
 import { gizliDegistiMi, gizliOzetiOf, KURULUM_KAYDI_ANAHTARI, KURULUM_KILIDI_ANAHTARI, kurulumDurumuOf, kurulumKaydiOf, type KurulumDurumu, type KurulumKaydi } from "./kurulum-kaydi";
 import { kurulumTanimi } from "./kurulum-tanimi";
 import { sdkIstemcisi } from "./sdk-istemci";
@@ -89,6 +92,19 @@ export function kurulumDugmesiDeps(): DugmeDeps {
     },
     now: () => Date.now(),
   };
+}
+
+/**
+ * Panelin yeni sürümünden sonra sesli asistanı kendiliğinden günceller (/api/cron/asistan; tetiği src/server/jobs/asistan-guncelleme.ts).
+ * Asistan kapalıysa hiçbir şey yapmaz. Yazan çalışma İşlem geçmişi'ne "Sistem" adıyla düşer
+ */
+export async function asistaniKendindenGuncelle(): Promise<KendindenSonuc> {
+  if (!(await asistanSesAyariOku(process.env, loadAsistanSesAyari))) return { durum: "kapali" };
+  const r = await kurulumuKendindenGuncelle(kurulumDugmesiDeps());
+  // dil-sabit-blok: işlem geçmişi
+  if (r.durum === "guncellendi") await logActivity(null, "Asistan ayarı", ["sesli asistanın kurulumu kendiliğinden güncellendi", r.uygulanamayanlar.length ? `${num(r.uygulanamayanlar.length)} ayar uygulanamadı` : null].filter(Boolean).join(" · "), { branchId: null });
+  else if (r.durum === "durdu" && r.yazim !== "yok") await logActivity(null, "Asistan ayarı", "sesli asistanın kendiliğinden güncellemesi yarıda kaldı", { branchId: null });
+  return r;
 }
 
 /** Ayarlar › Asistan'daki kurulum bölümünün verisi (kimlik ve gizli değer yok) */

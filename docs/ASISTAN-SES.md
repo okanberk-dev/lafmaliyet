@@ -615,7 +615,7 @@ adımı). Ajanın Türkçe sesi İngilizce / İtalyanca menü sözcüklerini do�
 ## Kurulum
 
 Ajanın istemi, araçları ve ayarları kodda durur; ElevenLabs'e **tek akış** yazar (`src/server/asistan-ses/kurulum.ts` › `kur`). İki kapısı
-vardır: Ayarlar › Asistan'daki düğme (olağan güncelleme) ve betik (ilk kurulum, webhook, gizli değer yenileme). İkisi aynı araç tanımını
+vardır: Ayarlar › Asistan'daki düğme (aynı akış yeni sürümden sonra kendiliğinden de çalışır) ve betik (ilk kurulum, webhook, gizli değer yenileme). İkisi aynı araç tanımını
 (`kurulum-tanimi.ts`), aynı ağ katmanını (`sdk-istemci.ts`) ve aynı ayarları (`ajan-ayarlari.ts`) kullanır.
 
 ### Düğme: "Sesli asistanı kur / güncelle"
@@ -623,12 +623,10 @@ vardır: Ayarlar › Asistan'daki düğme (olağan güncelleme) ve betik (ilk ku
 `kurulum-dugmesi.ts` (saf), `kurulum-sunucu.ts` (gerçek bağımlılıklar), ekran `src/app/panel/ayarlar/asistan-kurulum.tsx`, metinler
 `src/lib/asistan-ses/kurulum-metin.ts`.
 
-**Durum (1 Ocak 2027)**: kabul denendi, canlıda düğme denenmedi. Düğmenin göndereceği gövdelerin kendisi gerçek hesapta geçici ajan,
-geçici gizli değer ve dört geçici araçla denendi: araç güncellemeleri, ajan gövdesi (istemin bugünkü hâli, 50 dinleme sözcüğü, iki yedek
-model), sesli modelin ve SDK'nın tanımadığı iznin ham istekle kapatılması, gizli değerin yenilenmesi. Hepsi kabul edildi, geri okununca
-tuttu, geçiciler silindi. İş araçlarını taşıyan gövde de (29 araç ve ajan) aynı gün geçici ajanla denendi: oluşturma, güncelleme ve geri okuma tuttu, uyuşmayan alan
-çıkmadı. Canlı ajanda yalnız `--kuru` çalıştırıldı: 4 yazma, 27 araç, telefon ajanına dokunulmuyor. Canlı ajanla bu
-ayarlarla konuşma henüz denenmedi.
+**Durum (2 Ocak 2027)**: canlı ajan bu kurulumla güncel. Sahibin isteğiyle betikle güncellendi: 8 araç güncellendi, 25 ekran ve iş
+aracı eklendi, ajan yazıldı; geri okuma tuttu, ikinci kuru çalıştırma fark bulmadı, telefon ajanı değişmedi. Araçları taklit eden üç
+yazılı deneme geçti (ciro uydurmadı, zayi için onay istedi, maaşı sesli söylemedi). Gerçek mikrofonla konuşma denenmedi. Betik dinleme
+sözcüklerini yazmaz; onları kendiliğinden güncelleme (aşağıda) ya da düğme yazar.
 
 1. **Önizleme**: ajan, araçlar, modeller okunur; ne değişeceği sade cümlelerle gösterilir. ElevenLabs'e hiçbir şey yazılmaz. Fark yoksa
    "zaten güncel" der ve kaydı yeniler. Pencere ajanın ElevenLabs'teki bugünkü adını, asistandan çıkarılacak araçları (sayısı ve adları;
@@ -659,7 +657,7 @@ ayarlarla konuşma henüz denenmedi.
   kimliği, zaman, kişi, kullanılan modeller, uygulanamayan ayarlar, yazılan dinleme sözcükleri ve araç gizli değerinin tek yönlü özeti
   (sha256; değerin kendisi değil). Betik veritabanına yazmaz: betikle kurulduktan sonra kart
   güncelleme gösterebilir, düğmeye basınca fark bulunmaz ve kayıt yenilenir. Dinleme sözcükleri (şube ve ürün adları) imzaya girmez: yeni
-  ürün açılınca kart uyarmaz, sözcükler bir sonraki güncellemede yazılır.
+  ürün açılınca kart uyarmaz, sözcükler günlük kendiliğinden bakışta yazılır.
 - **Araç gizli değeri değişince**: ortamdaki `AGENT_TOOL_SECRET`'ın özeti kayıttakinden farklıysa kart uyarır (asistan o ana dek panelden
   bilgi okuyamaz), önizleme "bağlanma anahtarı yenilenecek" der ve onaylanınca ElevenLabs'teki adlı gizli değer yenilenir. İlk kayıtta
   ElevenLabs'teki değerin ortamdakiyle aynı olduğu varsayılır: değer okunamaz.
@@ -668,6 +666,24 @@ ayarlarla konuşma henüz denenmedi.
   okumanın tutmaması, panelin kendi hatası) ayrıca hata kaydına yazılır ve cümle kodunu taşır ([UYARILAR.md](UYARILAR.md), P-900): satırda
   ElevenLabs'in kısa iletisi durur, gizli değerler ve anahtara benzeyen diziler gizlenir.
 - Ekrana ve İşlem geçmişi'ne kimlik, gizli değer ve ElevenLabs'in yanıtı gitmez; sonuç yalnız kod, model adı ve sayı taşır.
+
+### Kendiliğinden güncelleme
+
+Panelin yeni sürümü çıkınca sesli asistan kendisi güncellenir; düğmeye basmak gerekmez (sahibin kararı, 2 Ocak 2027). Saf akış
+`kurulum-dugmesi.ts` › `kurulumuKendindenGuncelle`, uç `/api/cron/asistan`, tetik `src/server/jobs/asistan-guncelleme.ts`.
+
+- **Ne zaman**: zamanlayıcısı yoktur. Zaten gelen istekler (kasanın bağlantı sorusu, açık panel sekmesi, kontrol listesi işi) yanıttan
+  sonra bakar; süreç başına en çok 10 dakikada bir küçük sorgu. Sürüm (`VERCEL_GIT_COMMIT_SHA`) değişmişse ya da son bakıştan 24 saat
+  geçmişse biri ucu `CRON_SECRET` ile çağırır. Günlük bakış yeni şube ve ürün adlarını dinleme sözcüklerine katar.
+- **Ne yapar**: kodun imzası, araç gizli değerinin özeti ve dinleme sözcükleri kayıttakiyle aynıysa ElevenLabs'e hiç sorulmaz. Farklıysa
+  düğmenin akışı baştan sona çalışır: kuru çalıştırma, yazma, geri okuma, kayıt. Yazma izni, kilit, süre ve ortam kapıları düğmeninkiyle
+  aynıdır; canlı panel dışında ve asistan Ayarlar'da kapalıyken çalışmaz.
+- **Elle yapılan değişiklik**: önizleme ve onay yoktur. Ajanın istemi ya da araçları ElevenLabs'te elle değiştirilmişse bir sonraki
+  güncellemede kodun hâline döner; sahibin seçtiği ses, ek sözcükler ve tanımın dışındaki ayarlar düğmedeki gibi kalır.
+- **Durursa**: kayıt yazılmaz, yarım saat arayla sürüm başına günde en çok 4 kez yeniden denenir, kaldığı yerden sürer. Kart "Güncelleme
+  var" demeyi sürdürür; düğme her zaman çalışır. Başlamış yazma yarıda kaldıysa İşlem geçmişi'ne yazılır.
+- **İz**: yazan güncelleme İşlem geçmişi'ne "Sistem" adıyla "sesli asistanın kurulumu kendiliğinden güncellendi" diye düşer; kart kişi adı
+  olmadan tarihi yazar. Tetiğin kaydı `integration_state` › `asistan.kurulum.oto` (sürüm, zaman, deneme sayısı).
 
 ### Yazma izni
 
@@ -693,7 +709,7 @@ Hepsi `src/server/asistan-ses/ajan-ayarlari.ts`'te. Fark her zaman ajandan okuna
 | Dil modeli | `claude-opus-5-5`, düşünme `medium` | Gizli karşılaştırmada seçildi; `low`da yanıta anlamsız metin karıştı |
 | Sesli model (`realtime_model`) | kapalı | Beyin dil modeli, ses ElevenLabs'in sesi. SDK alanı tanımadığı için ayrı istekle kapatılır |
 | Yedek dil modeli | `claude-sonnet-5-5`, sonra `gpt-6.2-sol`; 15 sn bekleme | Asıl model yanıt vermezse görüşme sürsün. İkincisi bilerek başka sağlayıcıda: asıl modelin sağlayıcısı kesilirse ilk yedek de susar. Hesapta olmayan atlanır; ikisi de kullanılamazsa ajanda çalışan yedek kalır |
-| Ses modeli | `eleven_v4_turbo` | Ses (voice) sahibin seçtiği kalır |
+| Ses modeli | `eleven_v4` | En üst konuşma modeli (sahibin kararı, 2 Ocak 2027; o güne dek `eleven_v4_turbo`): ilk ses ölçümde 0,70 sn, Turbo'da 0,21 sn. Ses (voice) sahibin seçtiği kalır |
 | Dinleme | `scribe_v3_live`, sözcük listesi | En çok 50 ad, her biri en çok 20 harf: şubeler, işletme adı, ürünler. Kişi ve tedarikçi adı gönderilmez. Elle eklenen sözcük kalır ve yeri önce ayrılır; yalnız kurulumun son yazdığı, panelden kalkan ad çıkar |
 | Söz sırası | `turn_v3`, `patient`, tahmin (`speculative_turn`) kapalı | Yarım söze göre araç çağrılmasın |
 | Tarayıcı olayları (`client_events`) | ajandakiler + istemcinin dinledikleri (`client_tool_call` dahil) | `client_tool_call` olmadan ekran araçları çalışmaz |
@@ -704,7 +720,7 @@ Hepsi `src/server/asistan-ses/ajan-ayarlari.ts`'te. Fark her zaman ajandan okuna
 **Kabul edilmeyen ayar kurulumu düşürmez**: önce hepsi birlikte yazılır; ElevenLabs reddederse zorunlu alanlar (istem, araçlar, kimlik
 doğrulama, izinler, ses kaydı kapalı) ayrı, ayar grupları tek tek yazılır. Reddedilen grupta ajandaki çalışan değer kalır. Yedek dil
 modelinde de öyle (seçilmiş bir model ya da ElevenLabs'in kendi listesi); ajanda çalışan yedek yoksa pencere "asistan yedeksiz çalışır" der. Model hesabın listesinde yoksa, kapalıysa ya da kalkıyorsa hiç denenmez. Yeni ajanda (betik) sıradaki
-aday denenir (dil modeli Opus 5.5, Sonnet 5.5, Haiku 4.5; ses v4 Turbo, v3 Conversational, Flash v2.5). Hangisinin kaldığı sonuçta yazar.
+aday denenir (dil modeli Opus 5.5, Sonnet 5.5, Haiku 4.5; ses v4, v4 Turbo, v3 Conversational, Flash v2.5). Hangisinin kaldığı sonuçta yazar.
 Ağ hatası, yoğunluk (429) ve izin hatası (401) ayar reddi sayılmaz: kurulum durur.
 
 **Araç tanımı** ElevenLabs'te bütünüyle değişir; bu yüzden panelin tanımı canlıdakinin üstüne konup gönderilir ve elle yapılan ek ayarlar

@@ -720,7 +720,7 @@ test("kurulum: ilk çalıştırma kurar (gizli değer, araçlar, webhook, ajan);
   assert.match(prompt.prompt as string, /ödeme listesi, nakit planı, kasadan çıkan para ve tedarikçinin cari ayrıntısı/);
   assert.match(prompt.prompt as string, /tedarikçi faturalarını faturalar aracıyla, kira ve fatura hatırlatıcılarını hatirlaticilar aracıyla oku/);
   assert.doesNotMatch(prompt.prompt as string, /ödemeler, nakit planı|ve tedarikçi ayrıntısı bu kanalda yok/);
-  assert.deepEqual((cc.tts as Json).modelId, "eleven_v4_turbo");
+  assert.deepEqual((cc.tts as Json).modelId, "eleven_v4");
   assert.deepEqual((cc.conversation as Json).maxDurationSeconds, 600);
   const ps = ajan.platformSettings as Json;
   assert.deepEqual(ps.auth, { enableAuth: true });
@@ -1005,7 +1005,7 @@ test("kurulum gerçek SDK ile (sahte fetch): API'ye giden alan adları snake_cas
   assert.deepEqual(((cc.agent as Json).prompt as Json).tool_ids, ["tool_2", "tool_3"]);
   assert.equal(((cc.agent as Json).prompt as Json).llm, "claude-haiku-4-5");
   assert.deepEqual(((cc.agent as Json).dynamic_variables as Json).dynamic_variable_placeholders, { isletme: "işletmeniz", kullanici_adi: "", oturum_kimligi: "", takvim: TAKVIM_YOK });
-  assert.equal((cc.tts as Json).model_id, "eleven_v4_turbo");
+  assert.equal((cc.tts as Json).model_id, "eleven_v4");
   assert.equal((cc.conversation as Json).max_duration_seconds, 600);
   assert.deepEqual(ps.auth, { enable_auth: true });
   assert.deepEqual(ps.overrides, { conversation_config_override: { agent: { language: true }, conversation: { text_only: true } } });
@@ -1133,7 +1133,7 @@ test("kurulum: bayraksız çalıştırma panelin modellerini yazar, sesi korur; 
   assert.equal(r1.kod, 0, s1.satirlar.join("\n"));
   const id = r1.agentId!;
   assert.equal(ajanAyari(el, id).prompt.llm, "claude-opus-5-5");
-  assert.equal(ajanAyari(el, id).tts.modelId, "eleven_v4_turbo");
+  assert.equal(ajanAyari(el, id).tts.modelId, "eleven_v4");
   // Ajanda başka model ve başka ses: modeller panelinkine döner, ses kalır
   Object.assign(ajanAyari(el, id).prompt, { llm: "claude-haiku-4-5", reasoningEffort: null });
   Object.assign(ajanAyari(el, id).tts, { modelId: "eleven_flash_v2_5", voiceId: "sahibin-sesi" });

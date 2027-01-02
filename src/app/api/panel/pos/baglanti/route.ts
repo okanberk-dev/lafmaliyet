@@ -22,6 +22,7 @@ import { getBranch } from "@/server/branches";
 import { getDb } from "@/server/db";
 import { baglantiSinifi } from "@/server/db/kapali";
 import { tasiniyorYaniti } from "@/server/db/tasiniyor";
+import { claimAsistanGuncelleme, asistanGuncellemesiniTetikle } from "@/server/jobs/asistan-guncelleme";
 import { claimGunlukTelafi, gunlukTelafi } from "@/server/jobs/telafi";
 import { kesintiHaberi } from "@/server/notify/kesinti-haberi";
 import { baglantiStok, noteKasaStok, stokSubesi } from "@/server/perakende/stok-kasa";
@@ -143,6 +144,8 @@ export async function GET(request: NextRequest) {
   // Bugünkü sabah işi veritabanı kapalıyken çalışamadıysa yeniden çağrılır (docs/BILDIRIMLER.md › Sabah işi yarım kaldıysa):
   // panel açık olmasa da kasanın bu sorusu 10 dakikada bir gelir; yanıtı değiştirmez, bekletmez
   if (claimGunlukTelafi()) after(() => gunlukTelafi());
+  // Panelin yeni sürümünden sonra sesli asistan kendiliğinden güncellenir (docs/ASISTAN-SES.md › Kendiliğinden güncelleme)
+  if (claimAsistanGuncelleme()) after(() => asistanGuncellemesiniTetikle());
   // Menü işareti ve kip: yardımcı alan; okunamazsa null (alan gitmez, kasa kipini değiştirmez), bağlantı yanıtı yine döner
   const menu = await baglantiMenu(db, branchId);
   // ModPOS dönemi işareti: yardımcı alan; geçiş günü yoksa ya da okunamazsa null (alan gitmez)
