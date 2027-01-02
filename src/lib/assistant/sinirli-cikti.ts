@@ -10,6 +10,7 @@
  * kanalın okuyucuları henüz yok (o kanal sınırlı yöneticiye açılırken yazılır).
  */
 
+import type { DayFacts } from "@/app/panel/bugun/logic";
 import { sesGunSonu } from "@/lib/kisisel-ucret";
 import { pctNum } from "@/lib/mcp/answers/common";
 import { acikAdres, type KapsamKisisi } from "@/lib/yonetici-kapsami";
@@ -25,9 +26,28 @@ const sayi = (v: unknown): number | null => (typeof v === "number" ? v : null);
 const haric = (o: Cikti, ...alanlar: string[]): Cikti => Object.fromEntries(Object.entries(o).filter(([k]) => !alanlar.includes(k)));
 
 export const AY_NOTU = "Ay özetinde bu hesaba yalnız ciro ve mal maliyeti verilir; gider, kâr ve personel tutarları burada yoktur, ekranı Gelir-gider.";
+export const MALIYET_YOK_NOTU = "Mal maliyeti hesaplanamadı: ayın ürün satışı, reçetesi ya da hammadde fiyatı panelde eksik. Sıfır maliyet demek değildir.";
 export const KASA_NOTU = "Gün içinde kasadan çıkan ve teslim edilen tutarların toplamı burada yoktur; kasadan çıkanlar için kasadan_cikanlar.";
 export const ESKI_KASA_NOTU = "Bu şube eski kasada: gün gün ürün satışı yalnız AsilPOS'tan gelir.";
 export const ISLER_NOTU = "Bekleyen işler bu hesaba yalnız başlık başlık sayıdır; satırları panelin zilinde, hatırlatıcılar Bugün ekranında.";
+
+/**
+ * Bugün'ün olguları: işletmenin ortak kataloğunu ve hesabını anlatan satırlar (hammadde zammı ve fiyatı, reçete önerisi, eşlenmemiş ürün,
+ * geciken hakediş) düşer. Ekran bunları bütün Türk lirası şubeleri kişininse gösterir; asistanda ürün maliyeti ve kârı ona yine kapalıdır
+ */
+export function sinirliGunOlgulari(f: DayFacts): DayFacts {
+  const a = f.approvals;
+  return {
+    ...f,
+    prices: null,
+    holds: null,
+    unpriced: null,
+    unlinked: null,
+    commission: null,
+    // En eski isteğin günü reçetenin olabilir
+    ...(a ? { approvals: { ...a, changes: 0, newProducts: 0, names: [], ...(a.changes || a.newProducts ? { oldestAt: null } : {}) } } : {}),
+  };
+}
 
 /** Ayın ya da yılın özeti: yalnız ciro ve mal maliyeti (izinli alanlar; tanınmayan biçim kapalı) */
 const ayOzeti: Daralt = (o) => {
@@ -57,8 +77,10 @@ const ayOzeti: Daralt = (o) => {
     acikGun: o.acikGun,
     ciroKdvDahil: sayi(g?.ciroKdvDahil),
     ciroKdvHaric: ciro,
-    malMaliyeti: mal,
-    malMaliyetiOraniYuzde: mal !== null && ciro ? pctNum(mal / ciro) : null,
+    // Motor hesaplayamadığı maliyeti sıfır verir: sıfır maliyet diye okunmasın
+    malMaliyeti: mal || null,
+    malMaliyetiOraniYuzde: mal && ciro ? pctNum(mal / ciro) : null,
+    ...(mal ? {} : { malMaliyetiNotu: MALIYET_YOK_NOTU }),
     not: AY_NOTU,
     panelAdresi: o.gelirGiderAdresi,
   };
@@ -67,11 +89,12 @@ const ayOzeti: Daralt = (o) => {
 const bekleyenIsler: Daralt = (o) => {
   const basliklar = Array.isArray(o.basliklar) ? (o.basliklar as Cikti[]) : [];
   const hatirlaticilar = Array.isArray(o.hatirlaticilarim) ? (o.hatirlaticilarim as Cikti[]) : [];
+  const bugunku = hatirlaticilar.filter((h) => !h.gecikti);
   return {
     toplam: o.toplam,
     ...(o.toplam === o.gosterilen ? {} : { sayilan: o.gosterilen }),
     basliklar: basliklar.map((b) => ({ baslik: b.baslik, adet: Array.isArray(b.satirlar) ? b.satirlar.length : 0 })),
-    hatirlaticilarim: { adet: hatirlaticilar.length, saatler: hatirlaticilar.flatMap((h) => (typeof h.saat === "string" ? [h.saat] : [])).sort() },
+    hatirlaticilarim: { adet: hatirlaticilar.length, gecikmis: hatirlaticilar.length - bugunku.length, bugun: bugunku.length, saatler: bugunku.flatMap((h) => (typeof h.saat === "string" ? [h.saat] : [])).sort() },
     not: ISLER_NOTU,
     panelAdresi: o.panelAdresi,
   };
@@ -89,7 +112,7 @@ const asilposKarti = (kart: Cikti): Cikti => {
 /** Metindeki söz çıkarılır; söz aracın metninde değişirse tests/asistan-arac-kapisi.test.ts düşer */
 const sozsuz = (metin: unknown, ...sozler: (readonly [string, string])[]) => (typeof metin === "string" ? sozler.reduce((t, [a, b]) => t.replace(a, () => b), metin) : metin);
 
-/** Ayın zayi ve ikramı malzeme maliyetsiz. Satırlar maliyete göre sıralı gelir: sıra da söylemesin, kayıt sayısı ve adla. Günün satırlarında maliyet yok */
+/** Ayın zayi ve ikramı malzeme maliyetsiz. Araç satırları ona kayıt sayısıyla seçer (zayi.ts › kayitSirasi); eşitlikte ad: maliyet sırası da söylemesin. Günün satırlarında maliyet yok */
 const zayiIkram: Daralt = (o) => {
   const [zayi, ikram] = [nesne(o.zayi), nesne(o.ikram)];
   if (!zayi || !ikram || !Array.isArray(o.kalemler)) return o;
@@ -100,7 +123,6 @@ const zayiIkram: Daralt = (o) => {
     ikram: haric(ikram, "malzemeMaliyeti"),
     kalemler: kalemler.sort((a, b) => (sayi(b.kayit) ?? 0) - (sayi(a.kayit) ?? 0) || String(a.ad).localeCompare(String(b.ad), "tr")),
     kaynak: sozsuz(o.kaynak, ["Malzeme maliyeti KDV hariç ve bugünkü fiyatlarla, menü değeri", "Menü değeri"]),
-    ...(Array.isArray(o.uyarilar) ? { uyarilar: o.uyarilar.map((u) => sozsuz(u, ["(en pahalı ", "("])) } : {}),
   };
 };
 
@@ -144,7 +166,7 @@ export const DARALTMALAR: Readonly<Record<string, Daralt>> = {
   zayi_ikram: zayiIkram,
   karaoke_ozeti: aynen,
   // Eski kasadaki şubenin notu ona kapalı bir araca (urun_karliligi) gönderir
-  gunluk_satislar: (o) => (o.satislar === null ? { ...o, not: ESKI_KASA_NOTU } : o),
+  gunluk_satislar: (o) => (o.satislar === null && !o.subeler ? { ...o, not: ESKI_KASA_NOTU } : o),
   vardiya: aynen,
   stok_tahmini: aynen,
   stok_durumu: stokDurumu,

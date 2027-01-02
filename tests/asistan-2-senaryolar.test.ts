@@ -123,11 +123,11 @@ describe("asistanın değerlendirme kümesi", () => {
     await assert.rejects(async () => denetle(mudur.kayitlar[0], await oynat(mudur, { ...mudur.kayitlar[0], model: [] }, deps(mudur)), "model denemedi"), /gelen .*"yanit"/);
   });
 
-  test("canlı değerlendirmenin beklentisi her senaryoda türetilir; yalnız modele hiç gitmeyende yok", () => {
+  test("canlı değerlendirmenin beklentisi her senaryoda türetilir; yalnız modele hiç gitmeyende ve istemi ayrı olan sınırlı yöneticide yok", () => {
     for (const s of SENARYOLAR) {
       const b = canliBeklenen(s);
       const uc = s.kayitlar.every((k) => k.beklenen.tur === "ret" && k.beklenen.katman === "uc");
-      assert.equal(b === null, uc, s.ad);
+      assert.equal(b === null, uc || rolu(s) === "sinirli", s.ad);
       if (b && "islem" in b) assert.ok(findTool(araclar[listesi(s)!], b.islem) || isOpName(b.islem) || isOpGrup(b.islem), `${s.ad}: ${b.islem}`);
       if (b?.tur === "kart") for (const [alan, v] of Object.entries(b.alanlar)) assert.notEqual(v, undefined, `${s.ad}: ${alan}`);
     }

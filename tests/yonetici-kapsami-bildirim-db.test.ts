@@ -20,6 +20,7 @@ import { eq, inArray, like } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
+import { sinirMetin } from "../src/lib/assistant/sinir-metin";
 import { ALL_BRANCHES, BRANCH_COOKIE, DEFAULT_BRANCHES } from "../src/lib/branches";
 import { businessDate } from "../src/lib/cash-report";
 import { ANA_GRUP_ADI, ANA_GRUP_NOTU } from "../src/lib/notify-recipients";
@@ -277,23 +278,25 @@ describe("Yöneticinin şube kapsamı: bildirimler, sabah özeti, zil, Ayarlar",
     await kapaliEylem(() => oneri.asistanOnerisiniKapat({}), "kapat");
   });
 
-  test("asistan sınırlı yöneticiye kapalı: sohbet açılmaz; hesabı sınırlanmadan önce açılmış kart da onaylanamaz, kayıt değişmez", async () => {
+  test("yazılı asistan kafesi olan sınırlı yöneticiye açık; yalnız yurt dışı mağazası olana kapalı: hesabı sınırlanmadan önce açılmış kart da onaylanamaz, kayıt değişmez", async () => {
     const { liveAssistantDeps } = await import("../src/server/ai/assistant/service");
     const { planOp } = await import("../src/server/assistant-ops/plan");
     const kartlar = await import("../src/server/actions/assistant-ops");
     const [r] = await db.insert(s.reminders).values({ title: "Kart denemesi", amount: 60, dueDate: addDays(bugun, 20), anchorDate: addDays(bugun, 20), repeat: "none", branchId: "tuzla" }).returning();
-    const kart = await planOp({ id: ids.n, role: "admin", branchId: null }, "hatirlatici_kapat", { hatirlatici: "Kart denemesi" }, { scope: "tuzla" });
-    await signIn("n");
-    assert.equal(await liveAssistantDeps.user(), null);
-    await kapaliEylem(() => kartlar.confirmAssistantOp(kart.id), "onayla");
-    await kapaliEylem(() => kartlar.cancelAssistantOp(kart.id), "vazgeç");
-    await kapaliEylem(() => kartlar.readAssistantOp(kart.id), "oku");
-    await kapaliEylem(() => kartlar.undoAssistantOp(kart.id, true), "geri al");
+    const kart = await planOp({ id: ids.l, role: "admin", branchId: null }, "hatirlatici_kapat", { hatirlatici: "Kart denemesi" }, { scope: "tuzla" });
+    const user = () => tutucu.kisiDeposu.run({}, () => liveAssistantDeps.user());
+    await signIn("l");
+    assert.equal(await user(), null);
+    for (const [ne, fn] of [["onayla", () => kartlar.confirmAssistantOp(kart.id)], ["vazgeç", () => kartlar.cancelAssistantOp(kart.id)], ["oku", () => kartlar.readAssistantOp(kart.id)], ["geri al", () => kartlar.undoAssistantOp(kart.id, true)]] as const) {
+      const r = await fn();
+      assert.deepEqual([r.status, r.message], ["refused", sinirMetin.tr.kapali], ne);
+    }
     assert.deepEqual((await db.select().from(s.reminders).where(eq(s.reminders.id, r.id)))[0], r);
     assert.equal((await db.select().from(s.assistantOps).where(eq(s.assistantOps.id, kart.id)))[0].status, "pending");
-    // Kısıtsız yöneticiye açık
-    await signIn("genel");
-    assert.deepEqual(await liveAssistantDeps.user(), { id: ids.genel, role: "admin" });
+    for (const kisi of ["genel", "n", "t"] as const) {
+      await signIn(kisi);
+      assert.deepEqual(await user(), { id: ids[kisi], role: "admin" });
+    }
     await db.delete(s.assistantOps).where(eq(s.assistantOps.id, kart.id));
     await db.delete(s.reminders).where(eq(s.reminders.id, r.id));
   });

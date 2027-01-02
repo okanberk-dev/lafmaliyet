@@ -872,7 +872,7 @@ Anlatımı [ASISTAN.md](ASISTAN.md) › Hafıza; ekranı Ayarlar › Asistan ([A
   kayıt bloğu kapatamaz, yeni satır açamaz. Yetki, şube kilidi ve onay kartı zaten sunucuda denetlendiği için kayıt onları
   değiştiremez.
 - **Yalnız yönetici:** hafızayı görmenin ve silmenin yeri Ayarlar, o da yöneticinindir; müdürde olsaydı kaydını göremez ve silemezdi.
-  Şubelerle sınırlı yöneticinin asistanı yoktur. Rolü değişen kişinin eski kayıtları okunmaz.
+  Şubelerle sınırlı yöneticinin asistanında da hafıza yoktur. Rolü değişen kişinin eski kayıtları okunmaz.
 - **Kişiye özel:** her sorgu oturumdaki kişinin kimliğiyledir; silme eylemleri kimliği tarayıcıdan almaz. Kullanıcı silinince
   kayıtları da silinir. Yazma kişi başına kilitlidir, aynı anda iki istek sınırı aşmaz; değiştirilen kayıt o anda silindiyse
   yeniden eklenir.

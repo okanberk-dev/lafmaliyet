@@ -8,6 +8,7 @@ export const pencereMetin = katalog("asistan penceresi", {
   tr: {
     ad: "Panel asistanı",
     altAd: "Küçük işi yapar, risklide sorar",
+    altAdSinirli: "Şubelerinize bakar, onay ister",
     sesli: "Sesli asistan",
     sekmeler: "Asistan",
     kapat: "Kapat",
@@ -19,10 +20,14 @@ export const pencereMetin = katalog("asistan penceresi", {
       mudur:
         "Merhaba! Şubenizde biten ve azalan malzemelere, son mal girişlerine bakarım. Vardiya, zayi / ikram ve stok sayımı işlerini kartta hazırlar, iki kez sorarım: siz Onayla'ya, sonra Kesin yap'a basmadan hiçbir şey değişmez. Maaş, maliyet, kâr ve öteki şubeler bu asistanda yok.",
       kisa: "Panelin verisine bakarım. Geri alınabilen küçük işi söyleyince yaparım, riskli işte iki kez sorarım.",
+      sinirli:
+        "Merhaba! Şubelerinizin gün sonlarını, satışlarını, ay özetini, ödemelerini, vardiyasını, zayi ve ikramını, stoğunu ve bekleyen işlerini sorabilirsiniz. Zayi / ikram, stok sayımı, mal girişi, vardiya, kasadan çıkan ve harcama kaydını kartta hazırlarım; siz onaylamadan hiçbir şey değişmez. Maaş, toplam gider, kâr, ürün maliyeti ve tedarikçi borçları bu asistanda yok.",
+      sinirliKisa: "Şubelerinizin verisine bakarım. Kaydı kartta hazırlarım; siz onaylamadan hiçbir şey değişmez.",
     },
     kapi: {
       acilamadi: "Asistan şu an açılamadı.",
       kapali: "Asistan şu an kapalı.",
+      kapaliSinirli: "Asistan şu an kapalı; asıl yöneticiye haber verin.",
       sinir: (n: number) => `Bugünkü soru sınırı doldu (${n}); yarın yeniden açılır.`,
     },
     hata: {
@@ -110,6 +115,7 @@ export const pencereMetin = katalog("asistan penceresi", {
   en: {
     ad: "Panel assistant",
     altAd: "Does small jobs, asks on risky ones",
+    altAdSinirli: "Looks at your branches, asks first",
     sesli: "Voice assistant",
     sekmeler: "Assistant",
     kapat: "Close",
@@ -121,10 +127,14 @@ export const pencereMetin = katalog("asistan penceresi", {
       mudur:
         "Hello! I look at the stock that has run out or is running low in your branch, and at recent goods in. I prepare shifts, waste / comps and stock counts on a card and ask twice: nothing changes until you press Approve, then Do it for sure. Pay, costs, profit and other branches aren’t available in this assistant.",
       kisa: "I look at the panel’s data. I do small jobs that can be undone as soon as you ask, and ask twice on risky ones.",
+      sinirli:
+        "Hello! You can ask about your branches’ end of day reports, sales, month summary, payments, shifts, waste and comps, stock and pending jobs. I prepare waste / comps, stock counts, goods in, shifts, cash-outs and expenses on a card: nothing changes until you approve. Pay, total expenses, profit, product costs and supplier debts aren’t available in this assistant.",
+      sinirliKisa: "I look at your branches’ data. I prepare records on a card: nothing changes until you approve.",
     },
     kapi: {
       acilamadi: "The assistant couldn’t be opened right now.",
       kapali: "The assistant is off right now.",
+      kapaliSinirli: "The assistant is off right now; let the primary admin know.",
       sinir: (n) => `Today’s question limit has been reached (${n}); it opens again tomorrow.`,
     },
     hata: {
@@ -216,3 +226,13 @@ export const pencereMetin = katalog("asistan penceresi", {
  * bilmez (giriş sayfasının dilinde yazar): pencere kendi metnini gösterir
  */
 export const ucHatasi = (status: number, sunucu: string | undefined, genel: string, dil: Dil): string => (status === 401 ? pencereMetin(dil).hata.oturum : (sunucu ?? genel));
+
+/** Düzeltmesi Ayarlar'da, sunucunun anahtarında ya da hesabında olan haller (hata-metin.ts › servis) */
+const KURULUM_HALLERI: readonly string[] = ["nokey", "off", "auth", "billing"];
+
+/**
+ * Asistanın durumunun ya da hatasının ekrandaki metni: sunucununki. Şubelerle sınırlı yöneticide kurulumdan gelen hal asıl
+ * yöneticiye yönlendirir: metnin söylediği Ayarlar bölümü ve hesaplar ona kapalı
+ */
+export const halMetni = <T extends string | null | undefined>(rol: "admin" | "manager" | "sinirli", hal: string | undefined, sunucu: T, dil: Dil): T | string =>
+  rol === "sinirli" && hal !== undefined && KURULUM_HALLERI.includes(hal) ? pencereMetin(dil).kapi.kapaliSinirli : sunucu;

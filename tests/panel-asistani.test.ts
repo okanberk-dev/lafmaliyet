@@ -972,10 +972,11 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
     assert.doesNotMatch(s, /from "@\/server\//, f);
   }
   assert.match(read("src/components/panel/assistant/panel-assistant.tsx"), /^"use client";/);
-  // Düğme sunucuda yöneticiye ve müdüre (AS1-6: müdürde fiş ve sesli sekme yok); panel düzeninde bir kez, Suspense içinde
+  // Düğme sunucuda yöneticiye ve müdüre (AS1-6: müdürde fiş ve sesli sekme yok; şubelerle sınırlı yöneticide kanalı açıksa,
+  // müdürle aynı dalda: tests/asistan-sinirli-pencere.test.ts); panel düzeninde bir kez, Suspense içinde
   const gate = readFileSync(join(ROOT, "src/components/panel/assistant/assistant-gate.tsx"), "utf8");
   assert.match(gate, /if \(!user \|\| \(user\.role !== "admin" && user\.role !== "manager"\)\) return null;/);
-  assert.match(gate, /if \(user\.role === "manager"\)\s*return \(\s*<DilKoku>\s*<PanelAssistant key=\{kapsam\} userId=\{user\.id\} kapsam=\{kapsam\} branch=\{scope\} para=\{birim\} rol="manager" dugmeAdi=\{dugmeAdi\} \/>\s*<\/DilKoku>\s*\);/);
+  assert.match(gate, /if \(user\.role === "manager" \|\| kapsamliMi\(user\)\)\s*return \(\s*<DilKoku>\s*<PanelAssistant key=\{kapsam\} userId=\{user\.id\} kapsam=\{kapsam\} branch=\{sube\} para=\{birim\} rol=\{user\.role === "manager" \? "manager" : "sinirli"\} dugmeAdi=\{dugmeAdi\} \/>\s*<\/DilKoku>\s*\);/);
   // Düğmenin adı kabuğun dilinde, telefondaki sekmeyle aynı metin (docs/DIL.md)
   assert.match(gate, /const dugmeAdi = kabukMetin\(await istekDili\(\)\)\.asistan;/);
   assert.deepEqual([kabukMetin("tr").asistan, kabukMetin("en").asistan], ["Panel asistanı", "Panel assistant"]);
@@ -993,7 +994,7 @@ test("kaynak: araçlar yalnız izinli okuyucuları çağırır; istemci dosyalar
   assert.match(widget, /e\.key === "Enter" && !e\.shiftKey/);
   // Boşken çipler açık ekranın önerileri (src/lib/assistant/page-context.ts; tests/asistan-gelismis.test.ts)
   // Müdürde öneriler kendi işleri (AS1-6)
-  assert.match(widget, /suggestionsFor\(pathname, rol\)\.map/);
+  assert.match(widget, /suggestionsFor\(pathname, rol, dil, para\)\.map/);
   // Masaüstünün düğmesi köşede; telefonda düğme yok (alt menünün sekmesi), Fab'ın köşesi ona ayrılmaz
   const css = read("src/app/globals.css");
   assert.match(css, /--assistant-bottom: calc\(var\(--mobile-nav-h\) \+ 1\.5rem\);/);

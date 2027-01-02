@@ -29,8 +29,8 @@ export async function gercekAsistan() {
   return { araclar: { admin: ASSISTANT_TOOLS, manager: MANAGER_TOOLS }, contextBlock, sistemIstemi };
 }
 
-/** Senaryonun rolü asistanın hangi araç listesini görür (asistanı hiç açamayan rolde null) */
-export const listesi = (s: Senaryo): "admin" | "manager" | null => (rolu(s) === "admin" ? "admin" : rolu(s) === "manager" ? "manager" : null);
+/** Senaryonun rolü asistanın hangi araç listesini görür (asistanı hiç açamayan rolde null); sınırlı yöneticininki yöneticininkinden süzülür */
+export const listesi = (s: Senaryo): "admin" | "manager" | null => (rolu(s) === "admin" || rolu(s) === "sinirli" ? "admin" : rolu(s) === "manager" ? "manager" : null);
 
 /** Çağrının açacağı işlem sözleşmeleri (planda adımların, gruplu araçta `is` alanının); işlem olmayan araçta boş */
 export function sozlesmeleri(c: Pick<Cagri, "arac" | "girdi">): { name: OpName; input: unknown }[] {

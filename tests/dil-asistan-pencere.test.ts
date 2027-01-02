@@ -49,7 +49,7 @@ const TR_KART = { ...KART, title: "Packaging Co: 1.250,50 ₺ ödeme", lines: [{
 const durum = (card: OpCard, over: Partial<OpCardState> = {}): OpCardState => ({ card, status: "pending", message: "", undoUntil: null, ...over }) as OpCardState;
 
 test("öneriler: her ekranın önerisi iki dilde aynı sayıda ve İngilizcede Türkçe harf yok; dil verilmezse bugünküler", () => {
-  for (const rol of ["admin", "manager"] as const)
+  for (const rol of ["admin", "manager", "sinirli"] as const)
     for (const yol of ["/panel/bilinmeyen", ...PAGE_SUGGESTIONS.map((x) => x.path)]) {
       const [tr, en] = [suggestionsFor(yol, rol), suggestionsFor(yol, rol, "en")];
       assert.equal(en.length, tr.length, yol);
@@ -185,9 +185,10 @@ test("oturum kapandı: pencere, sesli görüşme, belge ve fiş yüklemesi kendi
     assert.equal(metni(429, "Too often.", "en"), "Too often.", ad);
   }
   assert.equal(ucHatasi(500, undefined, "genel", "en"), "genel");
-  // Kapının durumu ve soru aynı yoldan geçer
+  // Kapının durumu ve soru aynı yoldan geçer (sorununki önce halMetni'nden: tests/asistan-sinirli-pencere.test.ts)
   const pencere = turkceKaynak("src/components/panel/assistant/panel-assistant.tsx");
-  assert.equal(pencere.match(/ucHatasi\(res\.status, body\?\.error, /g)?.length, 2);
+  assert.match(pencere, /const hata = halMetni\(rol, body\?\.code, body\?\.error\);/);
+  assert.equal(pencere.match(/ucHatasi\(res\.status, (?:body\?\.error|hata), /g)?.length, 2);
 });
 
 test("planın adımı: İngilizce durum yazısı Türkçesinden uzun değil (telefonda başlığa yer kalır)", () => {

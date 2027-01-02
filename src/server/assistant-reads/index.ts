@@ -18,6 +18,7 @@ import { ekranParadaAcik } from "@/lib/ekran-para";
 import { ToolInputError } from "@/lib/mcp/answers/common";
 import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 import { yabanciParada } from "@/lib/yabanci-rapor";
+import { kanalAcik } from "@/server/ai/asistan-kanali";
 import { komisyonOkumasi, type IsletmeToolDeps } from "@/server/ai/assistant/isletme-tools";
 import type { DayIkramRead, ReadToolDeps, TaskRead } from "@/server/ai/assistant/read-tools";
 import type { StockToolDeps } from "@/server/ai/assistant/stok-tools";
@@ -25,6 +26,7 @@ import { loadPanelNotifications } from "@/server/actions/notifications";
 import { getCurrentUser } from "@/server/auth/dal";
 import { can } from "@/lib/roles";
 import { kisiselCikis } from "@/lib/assistant/kisisel-kalem";
+import { sinirliGunOlgulari } from "@/lib/assistant/sinirli-cikti";
 import { kapsamliMi } from "@/lib/yonetici-kapsami";
 import { areaScope, currentBranches, currentBranchScope, sharedShownFor, staffBranchLock, withBranchScope } from "@/server/branch-scope";
 import { listBranches } from "@/server/branches";
@@ -98,7 +100,8 @@ export async function todayFor(user: ReadUser, opts: { ses?: boolean } = {}): Re
   const dar = opts.ses || kapsamliMi(user);
   // Kişiye bağlı hatırlatıcının tutarı modele gitmez (dar biçimde satırın hiç tutarı yok)
   const kisiye = new Set(dar ? [] : (await kisiyeBagliKayitlar((data.facts.payments ?? []).filter((i) => i.source === "reminder").map((i) => i.sourceId))).map((r) => r.id));
-  const facts = dar ? sesGunOlgulari(data.facts) : kisiTutarsizOlgular(data.facts, kisiye);
+  const olgular = kapsamliMi(user) ? sinirliGunOlgulari(data.facts) : data.facts;
+  const facts = dar ? sesGunOlgulari(olgular) : kisiTutarsizOlgular(olgular, kisiye);
   const tasks = acikIsler(
     dayTasks(facts, para).map((t) => (dar ? sesOdemeSatiri(t, facts.payments) : kisiTutarsizSatir(t, data.facts.payments, kisiye))),
     tip,
@@ -141,17 +144,26 @@ export async function pendingFor(user: ReadUser, notificationsOf: () => Promise<
     notifications: zil.map((n) => ({ kind: n.kind, title: n.title, body: n.group === "hatirlatici" ? "" : n.body, timeLabel: n.timeLabel, href: n.href, ...(n.group ? { group: n.group } : {}) })),
     // Notu (serbest metin) okunmaz
     reminders: due.filter((r) => ["overdue", "today"].includes(dueGroup(r, now))).map((r) => ({ title: r.title, dueDate: r.dueDate, dueTime: r.dueTime })),
+    ...(kapsamliMi(user) ? { yalnizSayi: true as const } : {}),
   };
 }
 
 /**
- * İşletme okumaları yalnız bütün şubelerin yöneticisine: rol OTURUMDAN okunur (araç bağlamına güvenilmez). Uç zaten
- * reddeder; okuyucu başka bir yoldan çağrılırsa da veri dönmez
+ * Yöneticinin okumaları: kişi OTURUMDAN okunur (araç bağlamına güvenilmez). Uç ve araçların kapısı zaten reddeder; okuyucu başka bir
+ * yoldan çağrılırsa da veri dönmez. Şubelerle sınırlı yöneticide kanal açıksa geçer: okuma kıskaçla kendi şubelerine iner
  */
-async function tamYonetici(): Promise<ReadUser> {
+async function yonetici(ne = "İşletme okumaları"): Promise<ReadUser> {
   const user = await getCurrentUser();
-  // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
-  if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("İşletme okumaları yalnız yöneticiye");
+  // yönetici-kapsamı: muaf personelin ve müdürün reddi; sınırlı yöneticinin kanalı aynı koşulda sorulur
+  if (!user || user.role !== "admin" || !(await kanalAcik("yazili", user))) throw new Error(`${ne} yalnız yöneticiye`);
+  return user;
+}
+
+/** Yalnız bütün şubelerin yöneticisine: komisyon ve içgörüler bütün işletmenin rakamıdır */
+async function tamYonetici(): Promise<ReadUser> {
+  const user = await yonetici();
+  // yönetici-kapsamı: kapali araçları da ona kapalı (arac-kapsami.ts › SINIRLI_ARACLAR)
+  if (kapsamliMi(user)) throw new Error("İşletme okumaları yalnız yöneticiye");
   return user;
 }
 
@@ -244,28 +256,21 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
       updated: w.updated,
     };
   },
-  today: async () => {
-    const user = await getCurrentUser();
-    // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
-    if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("Bugün özeti yalnız yöneticiye");
-    return todayFor(user);
-  },
-  pending: async () => {
-    const user = await getCurrentUser();
-    // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
-    if (!user || user.role !== "admin" || kapsamliMi(user)) throw new Error("Bekleyen işler yalnız yöneticiye");
-    return pendingFor(user, loadPanelNotifications);
-  },
+  today: async () => todayFor(await yonetici("Bugün özeti")),
+  pending: async () => pendingFor(await yonetici("Bekleyen işler"), loadPanelNotifications),
   stock: async (branchId) => {
     kapsamKaydiKapisi(branchId);
+    // Şubelerle sınırlı yöneticide Tahmini stok ekranının kuralı, sorulan şubenin tipiyle: mağazanın tahmini kafelerin hammadde
+    // listesidir. Kafesi de olan kişi mağazasını sorunca da kapalı
+    const ekran = tipliEkran("/panel/sayim/tahmini");
+    if (ekran && kapsamliKisiOf() && !ekranTipteAcik(ekran.href, kapsamSubeTipi(branchId, await listBranches()))) throw new ToolInputError(tipKapaliMetni(ekran, await istekDili()).baslik);
     return loadStockEstimate(branchId);
   },
   // Sürekli stok (ST1-7; src/server/ai/assistant/stok-tools.ts): soranın düzeyi ve şube kilidi OTURUMDAN (gerçek rol,
   // stockLedgerAudience: Eldeki stok ve Mal girişi sayfalarının kuralı); veri sayfaların okuyucularından
   stockAccess: async () => {
     const [user, scope, branches, lock] = await Promise.all([getCurrentUser(), currentBranchScope(), listBranches(), staffBranchLock()]);
-    // yönetici-kapsamı: kapali asistan yolu şubelerle sınırlı yöneticiye kapalı (K12)
-    if (!user || kapsamliMi(user)) throw new Error("Stok okuması oturum ister");
+    if (!user || !(await kanalAcik("yazili", user))) throw new Error("Stok okuması oturum ister");
     return { audience: stockLedgerAudience(user.role), lock, scope, branches, magazaStogu: can(user.role, "stok.onay") };
   },
   // Stok özeti'nin az kalan süzgeciyle aynı liste (kapıyı araç koyar: stok.onay ve şubenin kilidi)
@@ -285,7 +290,7 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   },
   // İşletme okumaları (src/server/ai/assistant/isletme-tools.ts). Kasa ekranının satırları; yer, açıklama, fiş no ve kişi atılır
   cashOuts: async (from, to, branchId) => {
-    await tamYonetici();
+    await yonetici();
     if (branchId !== null) kapsamKaydiKapisi(branchId);
     // Şubelerle sınırlı yöneticide bir kişinin ücreti olabilecek satır toplamlardan önce düşer (kisisel-kalem.ts)
     const elek = kapsamliKisiOf() ? await kisiselElek() : null;
@@ -303,7 +308,7 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   },
   // Faturalar'ın "Kasadan faturalı alımlar" listesi (aynı süzgeç); yalnız gün, şube ve tutar
   cashOutInvoices: async (branchId) => {
-    await tamYonetici();
+    await yonetici();
     if (branchId !== null) kapsamKaydiKapisi(branchId);
     const [state, branches, elek] = await Promise.all([loadCashOutInvoiceState(), listBranches(), kapsamliKisiOf() ? kisiselElek() : null]);
     // Havuz bütün işletmenindir (kıskaçsız okunur): "Tümü" kişinin kendi şubelerine iner
@@ -332,12 +337,12 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
   },
   // Genel bakış'ın günlük cirosunun satırları (page.tsx › tillRows)
   dailyRevenue: async (branchId) => {
-    await tamYonetici();
+    await yonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, () => tillRows());
   },
   // Genel bakış'ın ay cirosu ve kaynağı (page.tsx › d.info): elle yazılan, yoksa kasa satırlarından; "Tümü" şubelerin toplamı
   monthRevenue: async (branchId, aylar) => {
-    await tamYonetici();
+    await yonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, async () => {
       // para-ağacı: modelden yalnız ay bilgisinin cirosu ve kaynağı okunur; tutar kapsamın para biriminde yazılır
       const { monthInfo } = await loadModel();
@@ -349,7 +354,7 @@ export const assistantReads: ReadToolDeps & StockToolDeps & IsletmeToolDeps = {
     });
   },
   comparison: async (branchId, now) => {
-    await tamYonetici();
+    await yonetici();
     return withBranchScope(branchId ?? ALL_BRANCHES, async () => (await loadKiyas(undefined, now))?.data ?? null);
   },
   // Genel bakış'ın İçgörüler kartı (page.tsx › IcgoruBolumu): ana para biriminde hesap motorunun olgularıyla ve Nakit planı

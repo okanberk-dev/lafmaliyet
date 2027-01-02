@@ -7,8 +7,6 @@ import { hesapMarkasiOf } from "@/lib/eposta-marka";
 import { todayTR } from "@/lib/reminders";
 import { adminLevel } from "@/lib/roles";
 import { getCurrentUser } from "@/server/auth/dal";
-import { kapsamliMi } from "@/lib/yonetici-kapsami";
-import { tutucuyla } from "@/server/auth/istek-tutucusu";
 import { chatReceiptBlock } from "@/server/assistant-ops/receipt";
 import { memoryBlockFor } from "@/server/asistan-hafiza";
 import { sesKoprusu } from "@/server/asistan-ses/kopru";
@@ -19,9 +17,10 @@ import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 import { sameOrigin } from "@/server/same-origin";
 
 import { assistantClient, assistantStatus, finishAssistantCall, startAssistantCall } from "../claude";
+import { acikAraclar } from "../arac-kapisi";
+import { kanalAcik } from "../asistan-kanali";
 import { HAFIZA_TOOL } from "./hafiza-tool";
 import type { AssistantDeps } from "./handler";
-import { acikAraclar } from "../arac-kapisi";
 import { contextBlock, sistemIstemi } from "./prompt";
 import { sinirliBaglam, sinirliIstem, sinirliTanimlar } from "./sinirli-istem";
 import { ASSISTANT_TOOLS, MANAGER_TOOLS } from "./tools";
@@ -46,13 +45,13 @@ export const liveAssistantDeps: AssistantDeps = {
   sameOrigin,
   dil: istekDili,
   user: async () => {
-    // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12); oturum kendi tutucusuyla okunur (uç
-    // kapsamlı yöneticiye kapalı, kıskaç okuması yok)
-    const u = await tutucuyla(getCurrentUser);
-    if (!u || kapsamliMi(u)) return null;
+    // Kişi isteğin tutucusuna yazılır (rota kurar): araçların kapısı ve kıskaç oradan okur. Tutucusu kurulmamış istekte sınırlı
+    // yöneticinin oturumu açılmaz (KapsamTutucusuYok). Kanalı kapalıysa oturumsuz sayılır
+    const u = await getCurrentUser();
+    if (!u || !(await kanalAcik("yazili", u))) return null;
     // Müdür kendi şubesiyle (AS1-6; handler şubesiz müdürü reddeder); öteki roller "staff" düzeyinde reddedilir
     if (u.role === "manager") return { id: u.id, role: "manager", branchId: u.branchId ?? null };
-    // yönetici-kapsamı: muaf sınırlı yönetici yukarıda düştü; öbür rollerin düzeyi
+    // yönetici-kapsamı: muaf rolün düzeyi; sınırlı yöneticinin neyi göreceğini araçların kapısı sorar
     return { id: u.id, role: adminLevel(u.role) };
   },
   status: (userId, opts) => assistantStatus(userId, undefined, opts),
@@ -65,28 +64,26 @@ export const liveAssistantDeps: AssistantDeps = {
   },
   setup: async (page, me, ses) => {
     // Hafıza yalnız yöneticinin (Ayarlar'ı o açar: orada görür ve siler); rolü değişenin eski kayıtları okunmaz. Sesten gelen
-    // istekte ne okunur ne yazılır
-    // yönetici-kapsamı: kendi hafıza kişinin kendi notları; sınırlı yönetici buraya gelmez (user)
-    const hafiza = me?.role === "admin" && !ses ? memoryBlockFor(me.id) : null;
+    // istekte ne okunur ne yazılır. Şubelerle sınırlı yöneticide de: notu, hesabı sınırlanmadan önce yazılmış olabilir
+    const sinirli = kapsamliKisiOf() !== null;
+    // yönetici-kapsamı: kapali hafıza kartı ve okuması ona kapalı
+    const hafiza = me?.role === "admin" && !ses && !sinirli ? memoryBlockFor(me.id) : null;
     // Müdürün kapsamı kilitli şubesi (branchScope ve withBranchScope müdürün kilidini uygular); araçları ve istemi kendi (AS1-6)
     const [branch, dil] = await Promise.all([ekranKapsami(page?.branch), istekDili()]);
     const manager = me?.role === "manager";
-    // Şubelerle sınırlı yönetici: ayrı, adsız istem ve araç tanımları (sinirli-istem.ts); hafıza da yok
-    const sinirli = kapsamliKisiOf() !== null;
     const now = new Date();
     const gun = { today: businessDate(now), calendarDay: todayTR(now), branchLabel: branch.branches.find((b) => b.id === ses?.yalnizSube)?.name ?? branch.label };
     const tools = acikAraclar(manager ? MANAGER_TOOLS : ses ? ASSISTANT_TOOLS.filter((t) => t.name !== HAFIZA_TOOL) : ASSISTANT_TOOLS);
     return {
       client: assistantClient(),
       // Yanıt soranın dilinde; bilgi tabanı ve araç sonuçları Türkçe (docs/ASISTAN.md › Yanıtın dili). Mağazanın müdüründe
-      // istem kafeyi anmaz (docs/DIL.md › Panelin adı)
+      // istem kafeyi anmaz (docs/DIL.md › Panelin adı). Şubelerle sınırlı yöneticide ayrı, adsız istem ve tanımlar (sinirli-istem.ts)
       system: sinirli ? sinirliIstem(dil) : sistemIstemi(manager ? "manager" : "admin", dil, hesapMarkasiOf(branch.branches, { branchId: me?.branchId })),
       // Şubelerle sınırlı yöneticide yalnız ona açık araçlar (öbür hesaplarda listenin kendisi)
       tools: sinirli ? sinirliTanimlar(tools) : tools,
       toolCtx: { base: "", now },
       context: [sinirli ? sinirliBaglam({ ...gun, subeler: branch.branches }) : contextBlock(gun), ses ? SES_BAGLAMI : ""].filter(Boolean).join("\n"),
-      // Hafıza kartı ve hafıza okuması şubelerle sınırlı yöneticiye kapalı: notu, hesabı sınırlanmadan önce yazılmış olabilir
-      memory: sinirli ? null : await hafiza,
+      memory: await hafiza,
       scoped: (fn) => withBranchScope(ses?.yalnizSube ?? branch.scope, fn),
     };
   },

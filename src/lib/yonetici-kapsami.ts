@@ -280,6 +280,11 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   // Dil: kişinin kendi seçimi (docs/DIL.md)
   "src/server/actions/dil.ts#kisiDiliniKaydet": "kendi",
   "src/server/actions/dil.ts#dilOnerisiniYanitla": "kendi",
+  // Asistan kartının düğmeleri: kanalı açık mı düğmede, kartın işi ve şubesi confirm.ts'te ayrıca sorulur (docs/ROLLER.md)
+  "src/server/actions/assistant-ops.ts#confirmAssistantOp": "sube",
+  "src/server/actions/assistant-ops.ts#cancelAssistantOp": "sube",
+  "src/server/actions/assistant-ops.ts#readAssistantOp": "sube",
+  "src/server/actions/assistant-ops.ts#undoAssistantOp": "sube",
   // Bildirim aboneliği kişinin kendi cihazıdır (kabuk her sayfada eşitler); hangi bildirimin gittiğini kitle kuralları belirler
   "src/server/actions/push.ts#savePushSubscription": "kendi",
   "src/server/actions/push.ts#deletePushSubscription": "kendi",

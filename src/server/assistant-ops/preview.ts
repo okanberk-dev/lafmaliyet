@@ -66,10 +66,12 @@ import { sealedCountNotice } from "@/lib/stok-defteri/muhur";
 import { staffCountIssue } from "@/app/panel/sayim/logic";
 import { receiptCardWarnings } from "@/lib/assistant/receipt";
 import { redMetin } from "@/lib/assistant/red-metin";
+import { sinirMetin } from "@/lib/assistant/sinir-metin";
 import { isletmeGeneliDedi, kisininSozu, turuSoyledi } from "@/lib/assistant/sorma-sinifi";
 import { ayniMetin } from "@/lib/assistant/soz-istek";
 import type { KartDegerleri } from "@/lib/assistant/soz-deger";
 import { expenseDateFor } from "@/lib/photo-read/receipt";
+import { ekranTipteAcik, tipKapaliMetni, tipliEkran } from "@/lib/sube-tipi";
 import { addDays, isLastDayOfMonth, nextOccurrence, type PostponeBy, postponeDate, postponePlan, taxAmountTravels, todayTR, type ReminderRepeat } from "@/lib/reminders";
 import { notListedAtHome, SITE_MENU_ID } from "@/lib/site-menu/schema";
 import { hatirlaticiTuru, SABLON, type TakvimTuru } from "@/lib/vergi/takvim";
@@ -115,8 +117,8 @@ import { readBranchPrices, readSiteSnapshot } from "@/server/site-menu/sync";
 import { kapsamKimlikleri } from "@/server/yonetici-kapsami";
 import { loadShiftPresets } from "@/server/vardiya/presets";
 import { loadShiftEntries, loadShiftWeek, shiftCandidate, type ShiftWeek, vardiyaSubesi } from "@/server/vardiya/store";
-// Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
 import { asilposIkramRefusal } from "@/server/waste/core";
+// Elle stok hareketinin salt okur denetimleri (yazım çekirdeğinin yazımdan önce sorduklarının aynısı); yazım çekirdeği içe aktarılmaz
 import { entryInvoiceLineDays, entryInvoiceWarning, periodsIssue } from "@/server/stok-girisi-denetim";
 import { loadClosedPeriods } from "@/server/closed-period";
 import { settingVersionState } from "@/server/setting-versions";
@@ -1189,6 +1191,8 @@ type ReceiptArgs = NonNullable<z.output<typeof receiptArgs>>;
 async function receiptPart(photoId: number | undefined, ctx: PreviewCtx, sube: FisSubesi, card: { amount: number; day: string | null; toExpenses?: boolean }) {
   if (!photoId) return null;
   const { m, e, dil, dateTR } = yazi(ctx.dil);
+  // Şubelerle sınırlı yöneticide fiş kapalı (alan ona gösterilmez; model yine de verirse): numaraya bakılmadan ret
+  if (kapsamliKisiOf()) throw new KartReddi(sinirMetin(dil).kapali);
   const r = await chatReceipt(ctx.userId, photoId, sube, ctx.now, dil);
   const args: ReceiptArgs = { photoId, ownerId: ctx.userId, receiptDate: r.facts.receiptDate, receiptNo: r.facts.receiptNo, vat: r.facts.vat };
   const line: OpCardLine = { label: e.fis, to: r.facts.receiptDate ? m.fis.ekliTarih(dateTR(r.facts.receiptDate)) : m.fis.ekli };
@@ -1398,6 +1402,11 @@ const expenseAdd: OpPreview<"harcama_ekle", z.output<typeof expenseArgs>, z.outp
 
 // ---------------------------------------------------------------- Zayi / ikram
 
+/** Kartın ekranı şubenin tipinde kapalıysa kart açılmaz; eylemin kapısıyla (ekranAcikOlmali) aynı kural ve aynı metin */
+function tipKapisi(href: string, b: BranchRow, dil: Dil): void {
+  if (!ekranTipteAcik(href, b)) throw new KartReddi(tipKapaliMetni(tipliEkran(href)!, dil).baslik);
+}
+
 const wasteArgs = z.object({
   date: z.string(),
   kind: z.enum(["zayi", "ikram"]),
@@ -1415,6 +1424,7 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
   async preview(input, ctx) {
     const { m, e, dil, dayText, miktar, num } = yazi(ctx.dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:zayi_ikram_ekle", dil);
+    tipKapisi("/panel/zayi", b, dil);
     const date = input.tarih ?? businessDate(ctx.now);
     if (date > businessDate(ctx.now)) throw new KartReddi(redMetin(dil).zayiIleri);
     let target: { productId: number | null; ingredientId: number | null; name: string; unit: string };
@@ -1432,7 +1442,7 @@ const wasteAdd: OpPreview<"zayi_ikram_ekle", z.output<typeof wasteArgs>, z.outpu
       target = { productId: null, ingredientId: i.id, name: i.name, unit: i.countUnit ?? i.unit };
     }
     // AsilPOS gününün ürün ikramı kasada işaretlenir: eylemin reddedeceği kart açılmaz (eylemle aynı işlev, salt okur)
-    const ikramReddi = await asilposIkramRefusal(db(), { date, kind: input.tur, productId: target.productId }, b.id, ctx.now, "onay");
+    const ikramReddi = await asilposIkramRefusal(db(), { date, kind: input.tur, productId: target.productId }, b.id, ctx.now, "kart");
     if (ikramReddi) throw new KartReddi(redMetin(dil).kartYok(ikramReddi[dil]));
     const kindLabel = input.tur === "zayi" ? m.zayi.zayi : m.zayi.ikram;
     const lines: OpCardLine[] = [
@@ -1497,6 +1507,7 @@ const stockEntryAdd: OpPreview<"mal_girisi_ekle", z.output<typeof stockEntryArgs
   async preview(input, ctx) {
     const { m, e, dil, dayText, miktar, num } = yazi(ctx.dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:mal_girisi_ekle", dil);
+    tipKapisi("/panel/sayim/mal-girisi", b, dil);
     const date = input.tarih ?? businessDate(ctx.now);
     // Gün kuralı eylemle aynı işlevden (ileri gün, 62 günden eski); kart yalnız yöneticiye açıldığı için yöneticinin kuralı
     const dayIssue = entryDayIssue(date, businessDate(ctx.now), "giris", dil);
@@ -2391,6 +2402,7 @@ const stockCount: OpPreview<"sayim_miktari", z.output<typeof countArgs>, z.outpu
   async preview(input, ctx) {
     const { m, e, dil, monthLabel, miktar, num } = yazi(ctx.dil);
     const b = physicalBranch(input.sube, ctx.scope, ctx.branches, "islem:sayim_miktari", dil);
+    tipKapisi("/panel/sayim", b, dil);
     const cur = thisMonth(ctx);
     const prevMonth = shiftMonth(cur, -1);
     const month = input.ay ?? cur;

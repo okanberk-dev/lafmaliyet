@@ -11,7 +11,7 @@ import { attempt } from "./util";
 /*
  * Ayarlar › Asistan'daki hafıza listesinin düğmeleri (docs/ASISTAN-ISLEMLER.md § 1.21). Asistanın araçları değildir: model
  * silemez, yalnız kişinin dokunuşu. Kişi oturumdan okunur, istemci kimlik göndermez; başkasının kaydında hiçbir satır
- * silinmez. Asistan şubelerle sınırlı yöneticide kapalıdır: kapı sınıfsız, eylemler ona da kapanır. İşlem geçmişine yazılmaz
+ * silinmez. Hafıza şubelerle sınırlı yöneticide kapalıdır: kapı sınıfsız, eylemler ona da kapanır. İşlem geçmişine yazılmaz
  * (kişisel tercih, işletme kaydı değil).
  */
 

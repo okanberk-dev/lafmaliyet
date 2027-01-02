@@ -15,14 +15,14 @@ import { subeEkranlariTamam } from "@/lib/dil/ev-ekranlari";
 import { personelSubesiKapali } from "@/lib/perakende/magaza-yetkileri";
 import { BRANCH_ROLES, can, homeFor, isAdmin, isRetiredRole, managerWithoutBranch, type Capability } from "@/lib/roles";
 import { YONETIM_GIRIS, YONETIM_OTURUM_BITTI } from "@/lib/yonetim-host";
-import { KAPSAM_METINLERI, kapsamliHesapMi, kapsamliYoneticiSubesiz, oturumKapsami, yuzeyAcik, type OturumKapsamSatiri, type YuzeySinifi } from "@/lib/yonetici-kapsami";
+import { KAPSAM_METINLERI, kapsamImzasi, kapsamliHesapMi, kapsamliYoneticiSubesiz, oturumKapsami, yuzeyAcik, type OturumKapsamSatiri, type YuzeySinifi } from "@/lib/yonetici-kapsami";
 import { getDb, schema as s } from "@/server/db";
 import { oturumDiliniSil, oturumDiliniYaz } from "@/server/dil-cerez";
 import { istekAni } from "@/server/istek-ani";
 import { kaliciIzinBaglami, type StandingActor } from "@/server/kalici-izin-baglami";
 import { UserError } from "@/server/user-error";
 
-import { istekTutucusu, KapsamTutucusuYok } from "./istek-tutucusu";
+import { istekTutucusu, KapsamTutucusuYok, kisiDeposu } from "./istek-tutucusu";
 
 import {
   addDeviceUser,
@@ -153,7 +153,13 @@ const readSessionUser = cache(async (): Promise<SessionUser | null> => {
   const satirlar = await kapsamSatirlari(u.id);
   if (kapsamliYoneticiSubesiz(hesap, satirlar)) return null;
   const kapsam = oturumKapsami(hesap, satirlar)!;
-  tutucu.kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme, ...(u.locale ? { locale: u.locale } : {}) };
+  const kisi = { role: u.role, subeKapsami: kapsam.subeKapsami, anaIsletme: kapsam.anaIsletme, ...(u.locale ? { locale: u.locale } : {}) };
+  tutucu.kisi = kisi;
+  // Ayrı ve geçici tutucuda: yeniden okuma isteğin kişisini değiştirmez, yanıt yalnız evet / hayır
+  tutucu.ayniKisi ??= async () => {
+    const simdi = await kisiDeposu.run({}, getCurrentUser);
+    return simdi?.id === u.id && kapsamImzasi(simdi) === kapsamImzasi(kisi);
+  };
   const kapsamDilleri = satirlar.filter((b) => kapsam.subeKapsami.includes(b.id)).map((b) => b.locale);
   return { ...temel, ...kapsam, ...evDiliCoz({ branchId, branchLocale: null, ekranlarTamam: false, kapsamDilleri }) };
 });

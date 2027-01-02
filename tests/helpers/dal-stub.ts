@@ -14,16 +14,19 @@ export function dalCapabilities<T extends { role: string }>(oturum: () => T | Pr
     if (tutucu && !tutucu.kisi) tutucu.okundu = true;
     return u;
   };
+  const requireRole = async (...roles: Role[]): Promise<T> => {
+    const u = await user();
+    if (!roles.includes(u.role as Role)) throw new Error("NEXT_REDIRECT yetkisiz");
+    return u;
+  };
   return {
     requireCan: async (cap: Capability): Promise<T> => {
       const u = await user();
       if (!can(u.role as Role, cap)) throw new Error(`NEXT_REDIRECT yetkisiz (${cap})`);
       return u;
     },
-    requireRole: async (...roles: Role[]): Promise<T> => {
-      const u = await user();
-      if (!roles.includes(u.role as Role)) throw new Error("NEXT_REDIRECT yetkisiz");
-      return u;
-    },
+    requireRole,
+    // Taklit oturum kapsamsızdır: yüzey sınıfı sorulmaz
+    requireRoleSinif: (_sinif: string, ...roles: Role[]): Promise<T> => requireRole(...roles),
   };
 }

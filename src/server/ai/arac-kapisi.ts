@@ -6,6 +6,9 @@
  * - Kapalı araç iki dilde kısa bir cümleyle reddedilir; girdisine hiç bakılmaz. Cümlede şube adı, tutar, kayıt sayısı yoktur.
  * - Onun olmayan şubenin adı ile var olmayan ad aynı cümleyi alır.
  * - Tutucu kurulmuş ama oturum henüz okunmamışsa kişi bilinmiyordur: araç kapalı (sıra hatası sınırlı yöneticiye kapı açmasın).
+ *   Aynı istekte açılan YENİ ve boş tutucuda requireRole / getCurrentUser çağrılmadan planOp koşarsa kapı herkese kapalıdır.
+ * - Akış sürerken hesap değişebilir: sınırlı yöneticide her araçtan önce oturum baştan okunur, kişi ya da kapsamı aynı değilse araç
+ *   çalışmaz ve akış biter (OturumDegisti). Bütün şubeleri gören yöneticide ve müdürde hiçbir sorgu eklenmez.
  * - Onay kartı aynı kuralla: kart açılırken (plan.ts), onaylanırken, geri alınırken ve okunurken (confirm.ts) aracı ve şubesi sorulur
  *   (kartReddi). Hangi kanal açarsa açsın ve hesap kart açıldıktan sonra sınırlansa da.
  * - Çıktı onun için daraltılır (src/lib/assistant/sinirli-cikti.ts): bir kişinin ücreti ve onu veren toplamlar gitmez.
@@ -86,12 +89,34 @@ export function gecmisKapsamda(imza: string | undefined): boolean {
   return !kisi || imza === kapsamImzasi(kisi);
 }
 
+/** Kişi soru sürerken değişti (hesap kapandı, rolü ya da şubeleri değişti): araç çalışmaz, akış oturum hatasıyla biter (loop.ts) */
+export class OturumDegisti extends Error {
+  constructor() {
+    // dil-sabit: yapay zekâ kaydı
+    super("Oturum soru sürerken değişti");
+    this.name = "OturumDegisti";
+  }
+}
+
+async function oturumDegisti(): Promise<boolean> {
+  const t = istekTutucusu();
+  // Bütün şubeleri gören kişiyle başlayan istekte bir okuyucu oturumu yeniden okuyunca sınırlı çıktıysa da (sorgusuz)
+  if (!t || (t.kisi && t.okundu)) return t !== null;
+  return t.ayniKisi !== undefined && !(await t.ayniKisi());
+}
+
 /** Aracı kapıdan geçirerek çalıştırır; ret ToolInputError'dır (metni soranın dilinde) */
 export async function aracCalistir<A, C extends KapiBaglami>(arac: KapsamliArac & { run: (args: A, ctx: C) => Promise<Record<string, unknown>> }, args: A, ctx: C): Promise<Record<string, unknown>> {
   const ret = aracReddi(arac, ctx);
   if (ret) throw new ToolInputError(ret);
+  if (await oturumDegisti()) throw new OturumDegisti();
   const kisi = kapsamliKisiOf();
-  if (!kisi) return arac.run(args, ctx);
+  if (!kisi) {
+    const out = await arac.run(args, ctx);
+    // Araç oturumu yeniden okuyup sınırlı çıktıysa çıktısı daraltılmamıştır: verilmez
+    if (kapsamliKisiOf()) throw new OturumDegisti();
+    return out;
+  }
   const dil = dilOf(ctx);
   let out: Record<string, unknown>;
   try {

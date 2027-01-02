@@ -51,10 +51,10 @@ import { kapsamliKisiOf } from "@/server/kapsam-kosulu";
 type Tx = Parameters<Parameters<DB["transaction"]>[0]>[0];
 
 /**
- * Öneri bu kişide ve kurulumda açık mı: yalnız yönetici, asistan açıkken. Asistan şubelerle sınırlı yöneticide kapalıdır
+ * Öneri bu kişide ve kurulumda açık mı: yalnız yönetici, asistan açıkken. Öneri şubelerle sınırlı yöneticide kapalıdır
  * (docs/ROLLER.md): içgörüler önerisiz çizilir, öneri kaydı yazılmaz
  */
-// yönetici-kapsamı: kapali asistan sınırlı yöneticiye kapalı, önerisi de
+// yönetici-kapsamı: kapali asistanın önerisi sınırlı yöneticiye kapalı; yazılı asistanın açılması onu açmaz
 const acik = (me: Parameters<typeof kapsamliKisiOf>[0] & object) => me.role === "admin" && !kapsamliKisiOf(me) && assistantEnabled();
 
 /**

@@ -60,6 +60,19 @@ describe("Yöneticinin şube kapsamı: sızıntı süpürmesi", { skip: !SERVER_
     assert.ok(kendi > 100, `kendi kayıtlarını gösteren çizim: ${kendi}`);
   });
 
+  test("kabukta yazılı asistan: kafesi olan sınırlı yöneticiye pencere ve alt menü sekmesi gelir, olmayana ikisi de gelmez; küme belirteci istemciye gitmez", async () => {
+    for (const k of ["n", "t", "l", "ikiMagaza", "magazaKanal", "kanal", "mudur", "genel", "personel"] as const)
+      for (const cerez of [null, ALL_BRANCHES, KISILER[k].gorur[0] ?? null]) {
+        const r = await ciz(k, "kabuk", { cerez });
+        assert.ok("agac" in r, k);
+        const pencere = ["n", "t", "mudur", "genel"].includes(k);
+        assert.equal(r.agac.includes('"dugmeAdi":"Panel asistanı"'), pencere, `${k} (${cerez}): pencere`);
+        assert.equal(r.agac.includes('"assistant":true'), pencere, `${k} (${cerez}): sekme`);
+        assert.equal(r.agac.includes('"rol":"sinirli"'), k === "n" || k === "t", `${k} (${cerez}): görünüm`);
+        assert.doesNotMatch(r.agac, /kume:/, `${k} (${cerez})`);
+      }
+  });
+
   test("kafesi olmayan sınırlı yönetici (iki mağaza, mağaza ile kanal, yalnız kanal): kafelerin kaydı, adı ve kataloğu hiçbir sayfada yok", async () => {
     const sorunlar: string[] = [];
     const tara = async (k: Kisi, not = "") => {

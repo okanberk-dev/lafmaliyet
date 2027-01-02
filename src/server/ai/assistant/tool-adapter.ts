@@ -23,7 +23,7 @@ import { fitOutput, ToolInputError } from "@/lib/mcp/answers/common";
 import { claudeToolSchema, schemaComplexity } from "@/lib/photo-read/claude-schema";
 import type { ToolContext as McpToolContext, ToolDef } from "@/server/mcp/tools";
 
-import { aracCalistir, aracReddi } from "../arac-kapisi";
+import { aracCalistir, aracReddi, OturumDegisti } from "../arac-kapisi";
 
 /** Aracın bağlamı: MCP'ninki + bu çağrının iptal sinyali (süre sınırı ya da Durdur) */
 export interface ToolContext extends McpToolContext {
@@ -158,7 +158,7 @@ export interface ToolRunOptions {
   onError?: (tool: string, e: unknown) => void;
 }
 
-/** Tek `tool_use` bloğunun sonucu: her durumda bir `tool_result` (hata da) */
+/** Tek `tool_use` bloğunun sonucu: her durumda bir `tool_result` (hata da); yalnız OturumDegisti fırlar, akışı bitirir */
 export async function runToolUse(tools: readonly AssistantTool[], use: ToolUseLike, opts: ToolRunOptions): Promise<Anthropic.Beta.BetaToolResultBlockParam> {
   const fail = (content: string): Anthropic.Beta.BetaToolResultBlockParam => ({ type: "tool_result", tool_use_id: use.id, is_error: true, content });
   const tool = findTool(tools, use.name);
@@ -172,6 +172,7 @@ export async function runToolUse(tools: readonly AssistantTool[], use: ToolUseLi
     const out = await withLimit((signal) => aracCalistir(tool, parsed.data, { ...opts.ctx, signal } as ToolContext), opts.timeoutMs ?? TOOL_TIMEOUT_MS, opts.signal);
     return { type: "tool_result", tool_use_id: use.id, content: fitOutput(out, opts.maxChars ?? TOOL_OUTPUT_MAX) };
   } catch (e) {
+    if (e instanceof OturumDegisti) throw e;
     if (e instanceof ToolInputError) return fail(e.message);
     if (e instanceof ToolTimeout) return fail(`${tool.label} zamanında yanıt vermedi; daha dar bir aralık deneyin ya da kullanıcıya söyleyin.`);
     (opts.onError ?? ((name, err) => console.error("[asistan] araç", name, errorTag(err))))(tool.name, e);

@@ -226,7 +226,7 @@ export function acikKomut(tool: string, soz: string, kalan: string, k: IzinKosul
   const ham = sozcukler.slice(0, dolgu).every((w) => /^(?:ya|evet|e{2,}|sey|bak|su)$/.test(w)) ? sozcukler.slice(dolgu).join(" ") : sozcukler.join(" ");
   const metin = liste.hitap ? ham.replace(HITAP, "") : ham;
   if (!(liste.sart ?? []).every((x) => new RegExp(`(?:^| )${x}(?= |$)`).test(metin))) return false;
-  // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+  // yönetici-kapsamı: kapali şubesiz ve bütün şubelere yazan kart ona kapalı (arac-kapsami.ts)
   const genel = k.kayitSubesi === null || k.kayitSubesi === ALL_BRANCHES ? BUTUN_SUBELER : [];
   const kalip = (x: readonly string[]) => new RegExp(`(?:${x.join("|")})(?= |$)`, "y");
   const eylemler = liste.eylem.map((x) => kalip([x]));

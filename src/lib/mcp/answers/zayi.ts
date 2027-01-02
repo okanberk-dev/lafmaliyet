@@ -17,6 +17,8 @@ import { cleanName, monthLabel, num, panelUrl, r2 } from "./common";
 interface ZayiContext {
   base: string;
   para: ParaBicimi;
+  /** Kalemler maliyete değil kayıt sayısına göre seçilir (şubelerle sınırlı yönetici: maliyeti ona verilmez) */
+  kayitSirasi?: boolean;
 }
 
 const ADSIZ = { zayi: "AsilPOS zayisi", ikram: "AsilPOS ikramı" };
@@ -31,10 +33,11 @@ const uyariAlani = (uyarilar: string[]) => (uyarilar.length ? { uyarilar } : {})
 export function zayiAyi(model: Model, entries: readonly ZayiKaydi[], args: { ay: string; limit: number }, ctx: ZayiContext) {
   const yabanci = yabanciParada(ctx.para.birim);
   const sum = model.wasteSummary(args.ay);
-  const kalemler = zayiKalemleri(model, entries, args.ay, { yabanci, adsiz: ADSIZ });
+  const maliyetli = zayiKalemleri(model, entries, args.ay, { yabanci, adsiz: ADSIZ });
+  const kalemler = ctx.kayitSirasi ? [...maliyetli].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "tr")) : maliyetli;
   const gosterilen = kalemler.slice(0, args.limit);
   const uyarilar: string[] = [];
-  if (kalemler.length > gosterilen.length) uyarilar.push(`${num(kalemler.length - gosterilen.length)} kalem daha var (${yabanci ? "en çok kaydı olan" : "en pahalı"} ${num(gosterilen.length)} kalem gösterildi); toplamlar hepsinin.`);
+  if (kalemler.length > gosterilen.length) uyarilar.push(`${num(kalemler.length - gosterilen.length)} kalem daha var (${yabanci || ctx.kayitSirasi ? "en çok kaydı olan" : "en pahalı"} ${num(gosterilen.length)} kalem gösterildi); toplamlar hepsinin.`);
   if (sum.notCounted) uyarilar.push(`AsilPOS'un gün sonu gelen günlerde panele girilmiş ${num(sum.notCounted)} ürün ikramı sayılmadı (AsilPOS'unki sayılır).`);
   if (yabanci) uyarilar.push("Malzeme maliyeti Türk lirası reçetelerle hesaplandığı için bu şubede verilmez; kalemler kayıt sayısıyla sıralı.");
   const off = model.monthInfo.get(args.ay)?.offRevenue ?? 0;

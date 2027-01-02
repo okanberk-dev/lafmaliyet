@@ -371,7 +371,7 @@ export const TOOLS = [
           return { ...zayiGunu(entries, kasalar, { gun, tumu: tumuMu(scope), limit: args.limit, subeAdi }, { base: ctx.base, para }) };
         }
         const [model, entries] = await Promise.all([loadModel(), wasteEntriesBetween(`${ay}-01`, addDays(`${shiftMonth(ay, 1)}-01`, -1))]);
-        return { ...zayiAyi(model, entries, { ay, limit: args.limit }, { base: ctx.base, para }) };
+        return { ...zayiAyi(model, entries, { ay, limit: args.limit }, { base: ctx.base, para, ...(kapsamliKisiOf() ? { kayitSirasi: true } : {}) }) };
       });
     },
   }),

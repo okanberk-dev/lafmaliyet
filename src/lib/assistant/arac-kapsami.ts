@@ -4,15 +4,34 @@
  * tests/asistan-arac-kapsami.test.ts). İşlem kartınınki elle yazılmaz: kartın çağırdığı eylemin KAPSAMLI_EYLEMLER'deki
  * sınıfından gelir, kaydı olmayan eylem `kapali`. `kapsam` hiçbir modele gitmez.
  *
- * Asistan şubelerle sınırlı yöneticiye bugün KAPALIDIR (uçlar onu baştan reddeder). `aracAcik` tek kuraldır: yazılı asistanda hem
- * araç listesi kurulurken hem araç çalıştırılırken sorulur (src/server/ai/arac-kapisi.ts); Claude bağlantısı ve sesli kanal ona
- * açılırken aynı kapıdan geçecek.
+ * Kafesi olan sınırlı yöneticiye yalnız yazılı asistan açıktır (SINIRLI_KANALLAR); Claude bağlantısı ve ses onu baştan reddeder.
+ * `aracAcik` tek kuraldır: yazılı asistanda hem araç listesi kurulurken hem araç çalıştırılırken sorulur (src/server/ai/arac-kapisi.ts);
+ * öbür iki kanal ona açılırken aynı kapıdan geçecek.
  */
 
+import type { BranchRow } from "@/lib/branches";
+import { isTuruOf, VARSAYILAN_PARA_BIRIMI } from "@/lib/sube-tipi";
 import { KAPSAMLI_EYLEMLER, kapsamliMi, yuzeyAcik, type KapsamKisisi, type YuzeySinifi } from "@/lib/yonetici-kapsami";
 
 import { OP_META } from "./op-contract";
 import type { OpName } from "./op-specs";
+
+/** Asistanın kanalı: panelin penceresi, sesli asistan, Claude bağlantısı */
+export type AsistanKanali = "yazili" | "ses" | "mcp";
+
+/** Kanal şubelerle sınırlı yöneticiye açık mı: tek aç / kapa yeri. Kapatmak için `false` yeter; uç, pencere, alt menü, okuyucular ve kart düğmeleri buna bakar */
+export const SINIRLI_KANALLAR: Readonly<Record<AsistanKanali, boolean>> = { yazili: true, ses: false, mcp: false };
+
+/**
+ * Kanal bu kişiye açık mı. Bütün şubeleri gören yönetici ve müdürde hep açık (onların kapısı rolleridir). Sınırlı yöneticide kanal
+ * açık VE kişinin şubelerinde ana para biriminde, açık en az bir kafe olmalı: istem, ekran adları ve tutarlar kafeye göre yazıldı,
+ * yalnız mağazası ya da yalnız online kanalı olan kişiye ayrı adımla açılacak. `subeler`: şube kütüğü (kişinin şubeleri yeter)
+ */
+export function asistanKanaliAcik(kanal: AsistanKanali, kisi: KapsamKisisi, subeler: readonly Pick<BranchRow, "id" | "active" | "kind" | "businessType" | "currency">[]): boolean {
+  if (!kapsamliMi(kisi)) return true;
+  const kafe = (b: (typeof subeler)[number]) => b.active && b.kind === "fiziksel" && isTuruOf(b.businessType) === "kafe" && (b.currency ?? VARSAYILAN_PARA_BIRIMI) === VARSAYILAN_PARA_BIRIMI;
+  return SINIRLI_KANALLAR[kanal] && subeler.some((b) => kisi.subeKapsami!.includes(b.id) && kafe(b));
+}
 
 /** Aracın sınıfı: yüzeylerinkiyle aynı (yonetici-kapsami.ts); `kapali` sınırlı yöneticiye hiç açılmaz */
 export type AracKapsami = YuzeySinifi | "kapali";

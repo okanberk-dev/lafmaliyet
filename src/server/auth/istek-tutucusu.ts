@@ -28,6 +28,11 @@ export interface IstekTutucusu {
    * listBranches) oturumu ikinci kez okumadan buna bakar
    */
   okundu?: true;
+  /**
+   * Yalnız sınırlı yöneticide, ilk okunan oturumla kurulur ve değişmez (src/server/auth/dal.ts): oturumu baştan okur, hesap hâlâ aynı
+   * kişi ve aynı kapsam mı. Dakikaya yakın süren asistan akışı her araçtan önce sorar (src/server/ai/arac-kapisi.ts)
+   */
+  ayniKisi?: () => Promise<boolean>;
 }
 
 /** Eylemin ve rota işleyicisinin tutucusu */

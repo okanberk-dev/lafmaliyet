@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { after, before, beforeEach, describe, test } from "node:test";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
 
@@ -945,7 +945,7 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     await db.insert(s.branchSettings).values({ branchId: "marina", grp: ASILPOS_GROUP.id, value: { switchDay: addDays(bugun, -5) }, updatedBy: "test" });
     try {
       const iste = (girdi: Record<string, unknown>) => ac("zayi_ikram_ekle", { miktar: 1, sube: "Marina", tarih: bugun, ...girdi });
-      await assert.rejects(iste({ tur: "ikram", urun: p.name }), /AsilPOS'ta işaretlenir, panele girilmez.*Kart açılmadı/);
+      await assert.rejects(iste({ tur: "ikram", urun: p.name }), (e: Error) => /AsilPOS'ta işaretlenir, panele girilmez.*kartla girilir.*Kart açılmadı/.test(e.message) && !/Zayi & ikram/.test(e.message));
       // Gün sonu gelmeyen geçmiş gün ve geçişten önceki gün panelindir (ekranın kuralı)
       for (const girdi of [{ tur: "zayi", urun: p.name }, { tur: "ikram", hammadde: ing.name }, { tur: "ikram", urun: p.name, tarih: addDays(bugun, -6) }, { tur: "ikram", urun: p.name, tarih: addDays(bugun, -1) }]) assert.ok((await iste(girdi)).id, JSON.stringify(girdi));
       await db.insert(s.posDayReports).values({ date: addDays(bugun, -1), branchId: "marina", z: { zNo: 41, zTotal: 100 }, payments: [], ikram: [], source: "asilpos" } as never);
@@ -953,6 +953,37 @@ describe("asistanın iki onayı: veritabanında", { skip: !SERVER_URL && "ASISTA
     } finally {
       await db.delete(s.posDayReports).where(eq(s.posDayReports.branchId, "marina"));
       await db.delete(s.branchSettings).where(eq(s.branchSettings.grp, ASILPOS_GROUP.id));
+    }
+  });
+
+  test("mağaza şubesi: kafenin zayi, mal girişi ve sayım kartı hiç açılmaz; Türk lirasında eylemin metninin aynısı", async () => {
+    const ing = await hammadde();
+    await db.update(s.ingredients).set({ countUnit: "LT", countFrom: businessDate(T0).slice(0, 7) }).where(eq(s.ingredients.id, ing.id));
+    const { withBranchScope } = await import("../src/server/branch-scope");
+    const { addWasteEntry } = await import("../src/server/actions/waste");
+    const { addStockEntries } = await import("../src/server/actions/stok-girisi");
+    const { saveStockCounts } = await import("../src/server/actions/stock");
+    const gun = businessDate(T0);
+    const isler = {
+      zayi_ikram_ekle: [{ tur: "zayi", hammadde: ing.name, miktar: 1 }, (b: string) => addWasteEntry({ date: gun, kind: "zayi", productId: null, ingredientId: ing.id, qty: 1, reason: null, note: null, branchId: b })],
+      mal_girisi_ekle: [{ hammadde: ing.name, miktar: 1 }, (b: string) => addStockEntries({ branchId: b, date: gun, kind: "giris", lines: [{ ingredientId: ing.id, qty: 1, unit: "ml", factor: 1, amount: null }], supplier: null, note: null })],
+      sayim_miktari: [{ hammadde: ing.name, miktar: 1 }, (b: string) => saveStockCounts(gun.slice(0, 7), [{ ingredientId: ing.id, qty: 1, base: null }], b)],
+    } as const;
+    const ortak = { kind: "fiziksel", posSource: "asilpos", businessType: "perakende" } as const;
+    await db.insert(s.branches).values([{ id: "vitrin", name: "Vitrin", ...ortak }, { id: "nairobi", name: "Nairobi", country: "KE", currency: "KES", ...ortak }]);
+    try {
+      for (const [id, sube] of [["vitrin", "Vitrin"], ["nairobi", "Nairobi"]])
+        for (const [ad, [girdi, eylemi]] of Object.entries(isler)) {
+          const r: { ok: boolean; error?: string } = await withBranchScope<{ ok: boolean; error?: string }>(id, () => eylemi(id));
+          assert.equal(r.ok, false, `${ad} ${sube}: eylem`);
+          // Başka para biriminde kartı şubesi seçilirken para kapısı durdurur; Türk lirasında eylemin metninin aynısı
+          const beklenen = id === "vitrin" ? (e: Error) => e.message === r.error && /bu şubede kullanılmıyor$/.test(e.message) : /başka para birimiyle/;
+          await assert.rejects(ac(ad as OpName, { sube, ...girdi }), beklenen, `${ad} ${sube}: ${r.error}`);
+        }
+      // Olumlu denetim: kafede üçü de açılır
+      for (const [ad, [girdi]] of Object.entries(isler)) assert.ok((await ac(ad as OpName, { sube: "Tuzla", ...girdi })).id, ad);
+    } finally {
+      await db.delete(s.branches).where(inArray(s.branches.id, ["vitrin", "nairobi"]));
     }
   });
 

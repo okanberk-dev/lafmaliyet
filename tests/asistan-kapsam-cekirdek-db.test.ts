@@ -1,10 +1,10 @@
-// Asistanın şube kapsamı, çekirdek (docs/ROLLER.md › Şubelerle sınırlı yönetici), gerçek Postgres'te. Asistan sınırlı
-// yöneticiye bugün KAPALI; bu dosya açılmadan önce çekirdeğin doğru olduğunu ve hiçbir yolun açılmadığını gösterir:
+// Asistanın şube kapsamı, çekirdek (docs/ROLLER.md › Şubelerle sınırlı yönetici), gerçek Postgres'te. Yazılı asistan sınırlı
+// yöneticide yalnız kafesi olana açık; ses, sesle iş ve kalıcı izin herkesinde KAPALI:
 // - çerezsiz istekte (Claude bağlantısı, ses) kapsam isteğin tutucusundaki kişiden okunur, "hepsi"ye düşmez;
 // - kişinin "Tümü"sü (küme) araçlarda "Tümü"dür: rakam, bütün şubeleri gören yöneticininkiyle aynı (kümesi bütün Türk lirası
 //   şubeleriyken) ya da şubelerinin toplamı; sessizce tek şubeye ya da boşa düşmez, küme belirteci kayda yazılmaz;
 // - akan yanıtın gövdesinde (rota dönmüşken) tutucu yaşar;
-// - asistan, okuyucuları, kart düğmeleri ve ses oturumu ona bugünkü retleri verir.
+// - uç, okuyucular ve kart düğmeleri kanalın anahtarına ve kişinin kafesine bakar; ses oturumu, sesle iş ve kalıcı izin ret verir.
 // Çalıştırma: YONETICI_KAPSAMI_TEST_DATABASE_URL=… npx tsx --test tests/asistan-kapsam-cekirdek-db.test.ts
 
 import assert from "node:assert/strict";
@@ -15,6 +15,7 @@ import { desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 
 import { ALL_BRANCHES, BRANCH_COOKIE, KUME_ONEKI, kumeKapsami } from "../src/lib/branches";
+import { sinirMetin } from "../src/lib/assistant/sinir-metin";
 import { addDays, FIXED_REMINDER_NOTE } from "../src/lib/reminders";
 import type { KapsamKisisi } from "../src/lib/yonetici-kapsami";
 import { scriptedMessage, scriptedStream } from "../src/server/ai/assistant/scripted";
@@ -374,29 +375,47 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
     assert.deepEqual(gorulen, [{ rotaDondu: true, kisi: BUTUN.subeKapsami, scope: kume, subeler: ["marina", "online", "tuzla"], obur: KUME_ONEKI }]);
   });
 
-  // ---------------------------------------------------------------- Hiçbir yeni yol açılmadı
+  // ---------------------------------------------------------------- Kanalın anahtarı
 
   const SINIRLI: Kisi[] = ["n", "t", "l", "ikiMagaza", "kanal"];
+  /** Açık, Türk lirasıyla çalışan kafesi olanlar: yazılı asistan yalnız onlara açık */
+  const KAFELI: Kisi[] = ["n", "t"];
+  /** Yazılı kanalın anahtarı kapalıyken */
+  const anahtarKapali = async <T>(is: () => Promise<T>): Promise<T> => {
+    const { SINIRLI_KANALLAR } = await import("../src/lib/assistant/arac-kapsami");
+    const kanallar = SINIRLI_KANALLAR as Record<string, boolean>;
+    assert.equal(kanallar.yazili, true);
+    kanallar.yazili = false;
+    try {
+      return await is();
+    } finally {
+      kanallar.yazili = true;
+    }
+  };
   const yonlenir = (e: Error & { to?: string }) => e.message === "NEXT_REDIRECT" && /^\/panel/.test(e.to ?? "");
 
-  test("yazılı uç: sınırlı yöneticiye GET ve POST 401, soru satırı açılmaz; asıl yönetici ve müdüre bugünkü gibi", async () => {
+  test("yazılı uç: kafesi olmayan sınırlı yöneticiye ve anahtar kapalıyken hepsine GET ve POST 401, soru satırı açılmaz; kafesi olana, bütün şubeleri görene ve müdüre açık", async () => {
     const uc = (await import("../src/app/api/asistan/route")) as { GET: (r: Request) => Promise<Response>; POST: (r: Request) => Promise<Response> };
     const adres = "https://panel.ornek.com/api/asistan";
     const post = () => uc.POST(new Request(adres, { method: "POST", headers: { origin: "https://panel.ornek.com", host: "panel.ornek.com", "content-type": "application/json" }, body: JSON.stringify({ message: "Dün ne sattık?", history: [] }) }));
-    for (const kisi of SINIRLI)
-      await k.kisiyle(kisi, { cerez: "tuzla" }, async () => {
+    const kapali = async (kisi: Kisi) =>
+      k.kisiyle(kisi, { cerez: "tuzla" }, async () => {
         for (const res of [await uc.GET(new Request(adres)), await post()]) {
           assert.equal(res.status, 401, kisi);
           assert.deepEqual(Object.keys((await res.json()) as object), ["error"], kisi);
         }
       });
+    for (const kisi of SINIRLI.filter((x) => !KAFELI.includes(x))) await kapali(kisi);
+    await anahtarKapali(async () => {
+      for (const kisi of SINIRLI) await kapali(kisi);
+    });
     assert.equal((await k.db.select().from(s.aiCalls)).length, 0);
-    for (const kisi of ["genel", "mudur"] as const) await k.kisiyle(kisi, {}, async () => assert.equal((await uc.GET(new Request(adres))).status, 200, kisi));
-    // Tutucusu kurulmamış istekte de (rota kendi tutucusunu kurar) hata değil, aynı ret
-    await k.kisiyle("n", {}, async () => k.tutucu.kisiDeposu.exit(async () => assert.equal((await uc.GET(new Request(adres))).status, 401)));
+    for (const kisi of ["genel", "mudur", ...KAFELI] as const) await k.kisiyle(kisi, {}, async () => assert.equal((await uc.GET(new Request(adres))).status, 200, kisi));
+    // Tutucusu kurulmamış istekte de (rota kendi tutucusunu kurar) hata değil, aynı yanıt
+    for (const [kisi, durum] of [["n", 200], ["l", 401]] as const) await k.kisiyle(kisi, {}, async () => k.tutucu.kisiDeposu.exit(async () => assert.equal((await uc.GET(new Request(adres))).status, durum, kisi)));
   });
 
-  test("okuyucular: sınırlı yöneticinin oturumu da, yalnız tutucudaki kişi de okuyamaz", async () => {
+  test("okuyucular: kafesi olan sınırlı yönetici kendi oturumuyla okur, komisyon ve içgörü ona da kapalı; kafesi olmayan, anahtarı kapalı ve yalnız tutucudaki kişi okuyamaz", async () => {
     const { assistantReads: r } = await import("../src/server/assistant-reads");
     const okumalar: Record<string, () => Promise<unknown>> = {
       today: () => r.today(),
@@ -410,13 +429,21 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
       comparison: () => r.comparison(null, simdi),
       insights: () => r.insights(null, simdi),
     };
+    const RET = /yalnız yöneticiye|oturum ister/;
+    const ISLETME = ["commission", "insights"];
     for (const [ad, oku] of Object.entries(okumalar)) {
-      for (const kisi of ["n", "t"] as const) await k.kisiyle(kisi, {}, () => assert.rejects(oku(), /yalnız yöneticiye|oturum ister/, `${ad} ${kisi}`));
-      for (const kisi of [BUTUN, TEK]) await k.cerezsiz(kisi, () => assert.rejects(oku(), /yalnız yöneticiye|oturum ister/, `${ad} çerezsiz`));
+      for (const kisi of KAFELI)
+        await k.kisiyle(kisi, {}, async () => {
+          if (ISLETME.includes(ad)) return assert.rejects(oku(), RET, `${ad} ${kisi}`);
+          await oku();
+        });
+      for (const kisi of SINIRLI.filter((x) => !KAFELI.includes(x))) await k.kisiyle(kisi, {}, () => assert.rejects(oku(), RET, `${ad} ${kisi}`));
+      for (const kisi of KAFELI) await anahtarKapali(() => k.kisiyle(kisi, {}, () => assert.rejects(oku(), RET, `${ad} ${kisi} anahtar`)));
+      for (const kisi of [BUTUN, TEK]) await k.cerezsiz(kisi, () => assert.rejects(oku(), RET, `${ad} çerezsiz`));
     }
   });
 
-  test("ses oturumu açılmaz; kart düğmeleri kapsam dışı ekranına gider, plan satırı değişmez", async () => {
+  test("ses oturumu hiçbirine açılmaz; kart düğmeleri kafesi olmayana ve anahtar kapalıyken hepsine ret verir, plan satırı değişmez", async () => {
     const { sesOturumDeps } = await import("../src/server/asistan-ses/varsayilan");
     const { belgeDeps } = await import("../src/server/asistan-ses/belge-varsayilan");
     const kart = await import("../src/server/actions/assistant-ops");
@@ -425,8 +452,16 @@ describe("asistanın şube kapsamı: çekirdek", { skip: !SUNUCU && "YONETICI_KA
       await k.kisiyle(kisi, {}, async () => {
         assert.equal(await sesOturumDeps.oturum(), null, kisi);
         assert.equal(await belgeDeps.oturum(), null, kisi);
-        for (const is of [() => kart.confirmAssistantOp(plan.id), () => kart.cancelAssistantOp(plan.id), () => kart.readAssistantOp(plan.id), () => kart.undoAssistantOp(plan.id, true)]) await assert.rejects(is, yonlenir, kisi);
       });
+    const dugmeler = [() => kart.confirmAssistantOp(plan.id), () => kart.cancelAssistantOp(plan.id), () => kart.readAssistantOp(plan.id), () => kart.undoAssistantOp(plan.id, true)];
+    const kapali = async (kisi: Kisi) =>
+      k.kisiyle(kisi, {}, async () => {
+        for (const is of dugmeler) assert.deepEqual(await is(), { status: "refused", message: sinirMetin("tr").kapali, undoUntil: null }, kisi);
+      });
+    for (const kisi of SINIRLI.filter((x) => !KAFELI.includes(x))) await kapali(kisi);
+    await anahtarKapali(async () => {
+      for (const kisi of SINIRLI) await kapali(kisi);
+    });
     assert.deepEqual((await k.db.select().from(s.assistantOps).where(eq(s.assistantOps.id, plan.id)))[0], plan);
   });
 

@@ -282,7 +282,9 @@ export async function finishAssistantCall(callId: number, outcome: AssistantOutc
       : "incomplete";
   if (!c.priceKnown) console.warn("[asistan] fiyatı bilinmeyen model", outcome.servedModel);
   if (outcome.error) {
-    const alert = aiAlertLog(ASSISTANT_FEATURE, { ...outcome.error, requestId: outcome.requestId });
+    const { code } = outcome.error;
+    // Oturumu değişen kişi servisin hatası değil: günlüğe düşmez
+    const alert = code === "session" ? null : aiAlertLog(ASSISTANT_FEATURE, { ...outcome.error, code, requestId: outcome.requestId });
     if (alert) console.error("[asistan]", alert);
   }
   await getDb()

@@ -1,7 +1,7 @@
-// Asistanın okuyucuları şubelerle sınırlı yöneticide (docs/ROLLER.md › Şubelerle sınırlı yönetici), gerçek Postgres'te. Asistan ona
-// bugün KAPALI; kilitler (uçtaki kişi denetimi ve okuyucuların `tamYonetici`si) gevşetilmedi. Bu dosya kilidi atlayan bir düzenle
-// kapının arkasını sınar: istek bütün şubeleri gören bir oturumla açılır, tutucudaki kişi sınırlıdır (kilit oturuma bakar, kapı ve
-// kıskaç tutucuya); oturumu kendisi okuyan üç okuyucu (Bugün, bekleyen işler, stok) sınırlı oturumla ve kilitsiz eşiyle koşar.
+// Asistanın okuyucuları şubelerle sınırlı yöneticide (docs/ROLLER.md › Şubelerle sınırlı yönetici), gerçek Postgres'te. Uçtan
+// gerçek oturumla koşan eşi tests/asistan-sinirli-uc-db.test.ts. Bu dosya kanalın kilidini atlayan bir düzenle kapının arkasını,
+// kafesi olmayan kişi (kanalı kapalı) dahil sınar: istek bütün şubeleri gören bir oturumla açılır, tutucudaki kişi sınırlıdır (kilit
+// oturuma bakar, kapı ve kıskaç tutucuya); oturumu kendisi okuyan üç okuyucu (Bugün, bekleyen işler, stok) sınırlı oturumla koşar.
 // - fark: öbür şubelerin KENDİ satırları (şubesi yazılı her tablo, kasa durumu, satış listesinin kaydı, hesaplar) değişince ve
 //   silinince yanıt BAYT BAYT aynı. Bütün işletmenin ortak kaydı bu sözün dışındadır, öbür şubeden gelen değişikliği de gösterir ve
 //   aşağıda adıyla sınanır ("bilinen ortak kayıtlar"): uygulama siparişleri (site şubeyi göndermez), ürün bağlantısının çarpan onayı,
@@ -119,13 +119,17 @@ describe("asistanın okuyucuları şubelerle sınırlı yöneticide", { skip: !S
 
   /**
    * Kişisi değişmeyen tutucu: sınırsız oturum okununca uygulama kişiyi tutucudan siler (doğrusu bu; src/server/auth/dal.ts), düzen
-   * silmeyi yutar ki okuma kilidi geçsin, kapı ve kıskaç sınırlı kişiyi görsün
+   * silmeyi ve okundu işaretini yutar ki okuma kilidi geçsin, kapı ve kıskaç sınırlı kişiyi görsün (kapı değişmiş oturum saymasın)
    */
   const sabit = (kisi: KapsamKisisi) => ({
     get kisi() {
       return kisi;
     },
     set kisi(_) {},
+    get okundu() {
+      return undefined;
+    },
+    set okundu(_) {},
   });
 
   /** Kilidi atlayan düzen: kapıdan (runToolUse) geçen tek çağrı. Oturumu kendisi okuyan araçlar sınırlı oturumla, öbürleri tutucudaki kişiyle */

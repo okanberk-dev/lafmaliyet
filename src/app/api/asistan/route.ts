@@ -12,7 +12,8 @@ import { kapsamliRota } from "@/server/auth/istek-tutucusu";
  * kayıt için pay kalır. Bu sayı düşürülürse ikisi de düşürülmeli.
  *
  * İki işleyici de isteğin tutucusunu kurar (`kapsamliRota`): araçlar yanıtın gövdesinde, işleyici döndükten sonra da aynı
- * tutucuyla çalışır (tests/asistan-kapsam-cekirdek-db.test.ts). Şubelerle sınırlı yöneticiye uç kapalıdır (401).
+ * tutucuyla çalışır (tests/asistan-kapsam-cekirdek-db.test.ts). Şubelerle sınırlı yöneticide uç
+ * yalnız yazılı kanalı açıksa yanıt verir (src/server/ai/asistan-kanali.ts), yoksa 401.
  */
 export const maxDuration = 60;
 

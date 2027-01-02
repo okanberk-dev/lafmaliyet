@@ -385,7 +385,8 @@ kanal dahil, onun şubeleri arasında).
 | Kullanıcılar, Maaşlar, Avanslar, Belgeler | Kendi şubelerinin müdür ve personeli. Yönetici hesabı görünmez; şubesiz personel yalnız işletme geneliyle |
 | İşletme geneli ekranlar: ürün kataloğu, hammaddeler, reçeteler, tedarikçiler ve cari, Paraşüt, vergi, nakit planı, komisyon; işletme geneli kayıtlar | Yalnız bütün Türk lirası şubeleri onunsa. Yeni bir Türk lirası şubesi açılınca o şube eklenene kadar kapanır |
 | Bütün şubelere uygulanan kayıtlar: şubesi seçilmemiş kapalı gün, ortak kontrol listesi, gider kategorileri, bildirim ve haftalık özet ayarları | Okur, değiştiremez ("Bu kayıt bütün şubelere uygulanıyor…"). Ortak listeyi kendi kafesinde doldurur (mağazada ortak liste yok) |
-| Yedek, veritabanı, dönem kapanışı, günlük işler, hata kaydı, fotoğraftan okuma ayarı, panel asistanı, sesli asistan, Claude bağlantısı, tutarlılık bulguları | Kapalı |
+| Yedek, veritabanı, dönem kapanışı, günlük işler, hata kaydı, fotoğraftan okuma ayarı, sesli asistan, Claude bağlantısı, tutarlılık bulguları | Kapalı |
+| Panel asistanı (yazılı) | En az bir açık kafesi varsa: kendi şubelerinin okumaları ve dokuz iş, hepsi onay kartıyla; kimsenin ücreti söylenmez ([ASISTAN.md](ASISTAN.md#şubelerle-sınırlı-yöneticinin-asistanı)) |
 | Bildirimler, e-postalar, zil | Kendi şubelerinin olayları; işletme geneli olan yalnız işletme geneli onunsa ([BILDIRIMLER.md](BILDIRIMLER.md#şubelerle-sınırlı-yöneticinin-adresi)) |
 | İşlem geçmişi | Kendi şubelerinin kayıtları ve kendi yaptığı şubesiz kayıtlar |
 | Hesabım | Kendi hesabı; "Gördüğünüz şubeler" satırı. Şubelerini kendisi değiştiremez |
@@ -422,15 +423,21 @@ sorusundan önce uygulanır.
 - Kapsam oturumdan kurulur ve isteğin tutucusunda durur (`src/server/auth/istek-tutucusu.ts`): eylemler `attempt` ya da
   `tutucuyla`, uçlar `kapsamliRota` ile sarılır. Tutucusuz bağlamda sınırlı yöneticinin oturumu yoktur; kütük ya da oturum
   okunamazsa kapsam "Tümü"ye düşmez, istek hata verir. Çerezsiz istekte kişi yalnız tutucudadır; kapsam önce oradan okunur.
-- Asistan sınırlı yöneticiye kapalıdır. Her aracı yine de `kapsam` taşır (kartınki eyleminin kaydından gelir, kayıtsızı
-  kapalı); tek kapı `aracAcik` (`src/lib/assistant/arac-kapsami.ts`), yazılı asistanda liste kurulurken ve araç çalışırken
-  sorulur (`src/server/ai/arac-kapisi.ts`). Sesli asistan ve kalıcı izinler ona ayrıca kapalıdır.
+- Asistanın hangi kanalının sınırlı yöneticiye açık olduğu tek yerdedir: `SINIRLI_KANALLAR` (`src/lib/assistant/arac-kapsami.ts`).
+  Yazılı açık, ses ve Claude bağlantısı kapalı; kanal yalnız açık bir kafesi olana açılır (`asistanKanaliAcik`). Uç, pencere, alt menü,
+  okuyucular ve kart düğmeleri aynı cevabı okur (`kanalAcik`). Öneriler ve kalıcı izinler kendi kapılarıyla kapalıdır.
+- Asistanın her aracı `kapsam` taşır (kartınki eyleminin kaydından gelir, kayıtsızı kapalı); tek kapı `aracAcik`, liste kurulurken ve
+  araç çalışırken sorulur (`src/server/ai/arac-kapisi.ts`). Yeni araç kendiliğinden açılmaz.
 - Asistanın açılmış kartında işi ve şubesi açılırken, okunurken, onayda, vazgeçmede ve geri almada yeniden sorulur (planın
   her adımı da): kapsamı daralan kişi eski kartını işletemez. İsteğin kişisi henüz okunmamışsa kart da araç da kapalıdır.
 - Asistanın çıktısı sınırlı yöneticide ücret alanlarını ve onları veren toplamı (gider, kâr) taşımaz
   (`src/lib/assistant/sinirli-cikti.ts`); tabloda kararı olmayan araç kapalıdır. Zayi ve eldeki stokta malzeme maliyeti ve
   stok değeri bilerek verilmez: rakam bütün işletmenin katalog fiyatından gelir; iki ekran ona aynı rakamı gösterir, sahip
   isterse asistanda da açılır. Ay özetinin toplam mal maliyeti bilerek kalır.
+- Asistanın Bugün özetinde hammadde zammı ve fiyatı, reçete önerisi, eşlenmemiş ürün ve geciken hakediş satırları sınırlı
+  yöneticide hiç yoktur (`sinirliGunOlgulari`), bütün Türk lirası şubeleri onun olsa da; Bugün ekranı o kişiye gösterir.
+- Bilinen sınır: bütün şubeleri gören yönetici, sorusu yanıtlanırken sınırlanırsa (ya da hesabı kapatılırsa) yalnız o yanıtın
+  sonuna dek, en çok bir dakika eski yetkisiyle okur; kart onayı ve sonraki sorusu yeni kapsamla çalışır.
 - Serbest yazılmış kalemde (hatırlatıcı, kasadan çıkan, tedarikçi ve kategori adı) ücret kararı asistanda adla ve yazıyla
   verilir (`src/lib/assistant/kisisel-kalem.ts`, `src/lib/calc/kisi-kalemi.ts`). Türü kira ve vergi olan hatırlatıcıda ada
   bakılmaz, yalnız muhtasar düşer; türü fatura olanda yalnız açıkça kişi ödemesi yazan düşer.

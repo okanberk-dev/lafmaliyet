@@ -230,9 +230,9 @@ function subeNedeni(tool: string, k: SormaKosullari): "butunSubeler" | "sube" | 
   if (kayitSubesi === undefined || secili === undefined) return "sube";
   if (subeler.filter((b) => b.kind === "fiziksel").length === 1) return null;
   const gecen = subeler.filter((b) => subeGeciyorMu(b.name, soz)).map((b) => b.id);
-  // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+  // yönetici-kapsamı: kapali bütün şubelere yazan kart ona kapalı (arac-kapsami.ts)
   if (kayitSubesi === ALL_BRANCHES) return gecen.length ? "butunSubeler" : null;
-  // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+  // yönetici-kapsamı: muaf onun "Tümü"sü (küme) tek şube sayılmaz: şubesi yazılmamış kart sorulur
   if (kayitSubesi === null) return gecen.length || (secili !== ALL_BRANCHES && !SUBESIZ.has(tool)) ? "sube" : null;
   if (gecen.some((id) => id !== kayitSubesi)) return "sube";
   const ad = subeler.find((b) => b.id === kayitSubesi)?.name;
@@ -306,7 +306,7 @@ function sozNedeni(tool: string, k: SormaKosullari): "ad" | "istek" | "deger" | 
   // "latteye", "latteyle": ürünün kendisi kapanmıyor
   if ((tool.startsWith("urun_") || tool === "kontrol_maddesi_yanitla") && adlar.some((a) => halEkli(a, soz))) return "istek";
   if (ADI_CUMLE.has(tool) && adlar.some((a) => olumsuzAd(a, soz))) return "istek";
-  // yönetici-kapsamı: kapali panel asistanı şubelerle sınırlı yöneticiye kapalı (K12)
+  // yönetici-kapsamı: kapali bütün şubelere yazan kart ona kapalı (arac-kapsami.ts)
   if (baskasiniGosterir(cozulmus, { sozluk: [...baska, ...(k.sozluk ?? [])], urun: urunlu, ortakMenu: k.kayitSubesi === ALL_BRANCHES })) return "ad";
   if (istekDegil(cozulmus, { gunlu: GUNLU.has(tool), ingilizce: k.ingilizce === true, kapatir: tool === "urun_tukendi_yap", bildirim: tool === "kontrol_maddesi_yanitla" })) return "istek";
   // Modelin yazdığı metin (hatırlatıcının adı da) yalnız AYNEN söylenmişse sözden çıkar; içinde komut varsa sorulur

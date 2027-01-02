@@ -8,7 +8,9 @@ import { createRequire } from "node:module";
 import { before, test } from "node:test";
 
 import { SINIRLI_ARACLAR } from "../src/lib/assistant/arac-kapsami";
+import { isOpName } from "../src/lib/assistant/op-specs";
 import { GIZLI_ALANLAR, SINIRLI_ACIKLAMALAR, sinirliAciklama } from "../src/lib/assistant/sinirli-arac-metni";
+import { tabloSinifi } from "../src/lib/assistant/sorma-sinifi";
 import { DEFAULT_BRANCHES } from "../src/lib/branches";
 import { acikAdres, type KapsamKisisi } from "../src/lib/yonetici-kapsami";
 import { NAV_FOOTER, NAV_GROUPS } from "../src/components/panel/nav";
@@ -49,6 +51,9 @@ test("istem ve tanımlar kapalı aracı anmaz; açık her araç istemde anlatıl
   assert.doesNotMatch(tanimlar, /nakitPlani|gorunum|part-time|işletme geneli|başabaş|malzeme maliyeti|FIFO|toplam değer|en pahalı/i);
   assert.match(JSON.stringify(toolParams(acik)), /FIFO/, "olumlu denetim");
   assert.doesNotMatch(SINIRLI_ISTEM, /eldeki miktar, değer/);
+  // Fiş fotoğrafı ve hafıza kapalı
+  for (const metin of [SINIRLI_ISTEM, tanimlar]) assert.doesNotMatch(metin, /fis_?fotografi|fiş fotoğrafı/i);
+  assert.match(JSON.stringify(toolParams(acik)), /fisFotografi/, "olumlu denetim");
 });
 
 test("istemin ekranları yalnız sınırlı yöneticiye açık olanlar (işletme geneli de onun olmayanın gördüğü)", () => {
@@ -87,6 +92,26 @@ test("sözler araçların bugünkü metnini tutuyor; şube alanı adsız; gizli 
   }
   const odemeler = sinirliTanimlar(acik).find((a) => a.name === "odemeler")!;
   assert.equal(odemeler.inputSchema.safeParse({ nakitPlani: true, gorunum: "firma" }).success, true);
+});
+
+test("istemin sözü tutar: kartlar iki onaylı ve kendiliğinden uygulanmaz, sohbetteki evet onay değildir; hafıza ve ezberden adım yok; ödeme sayılarının farkı aranmaz; gunluk_satislar şube şube", () => {
+  for (const a of acik) if (isOpName(a.name)) assert.notEqual(tabloSinifi(a.name), "hemen", a.name);
+  for (const soz of [
+    /"onay bekliyor": kullanıcı Onayla'ya basmadıkça/,
+    /"iki onay bekliyor".*önce Onayla, sonra Kesin yap.*onay yerine geçmez, aracı yeniden çağırma/,
+    /Hafızan yok/,
+    /“Nasıl yapılır” sorusunda adım ve düğme adını ezberden yazma/,
+    /bugun_ozeti ya da bekleyen_isler ile odemeler farklı sayı verirse nedenini arama/,
+    /Tutarı aracın verdiği para birimiyle yaz/,
+    /gunluk_satislar; tek şube okur, 'Tümü'de her şube için ayrı ayrı çağır/,
+    /yalnız bu hesaba açık konudan/,
+  ])
+    assert.match(SINIRLI_ISTEM, soz);
+  assert.doesNotMatch(SINIRLI_ISTEM, /kendiliğinden uygulanıyor/);
+  const sube = (ad: string) => (toolParams(sinirliTanimlar(acik)).find((t) => t.name === ad)!.input_schema.properties as Record<string, { description: string }>).sube.description;
+  assert.match(sube("gunluk_satislar"), /'Tümü'de her şube için ayrı ayrı çağır/);
+  assert.match(sube("stok_durumu"), /kullanıcıya sor/);
+  assert.match(sube("vardiya"), /bütün şubeleri/);
 });
 
 test("bağlam: kişinin kendi şubelerinin adları; \"Tümü\" işletme geneli değil; gün satırları asıl bağlamın aynısı", () => {

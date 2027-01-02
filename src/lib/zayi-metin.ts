@@ -88,6 +88,7 @@ export const zayiEkMetin = katalog("zayi ekleri", {
     urunIkramiKapali: (gunden: string, nerede: string) => `Ürün ikramı ${gunden} beri AsilPOS'ta işaretlenir, panele girilmez. ${nerede}`,
     buradaGirilir: "Burada hammadde ikramı ve zayi girilir.",
     zayideGirilir: "Hammadde ikramı ve zayi Zayi & ikram'da girilir.",
+    kartlaGirilir: "Hammadde ikramı ve zayi buradan kartla girilir.",
     kisi: { personel: "personel", musteri: "müşteri", patron: "patron" },
   },
   en: {
@@ -95,6 +96,7 @@ export const zayiEkMetin = katalog("zayi ekleri", {
     urunIkramiKapali: (gunden, nerede) => `Product comps have been marked in AsilPOS since ${gunden} and aren’t entered here. ${nerede}`,
     buradaGirilir: "Enter ingredient comps and waste here.",
     zayideGirilir: "Enter ingredient comps and waste in Waste & comps.",
+    kartlaGirilir: "Ingredient comps and waste can be entered from here with a card.",
     kisi: { personel: "staff", musteri: "customer", patron: "owner" },
   },
 });

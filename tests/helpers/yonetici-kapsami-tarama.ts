@@ -32,7 +32,7 @@ export function sinifliEylemler(root: string): Record<string, string> {
   for (const f of serverActionFiles(root))
     for (const a of actionGatesOf(root, f)) {
       const siniflar = a.gates.map((g) => sinifArg(g.kind, g.args)).filter(Boolean);
-      // requireRoleSinif yetki kapıları listesinde değil: gövdede ayrıca aranır
+      // requireRoleSinif yetki kapılarında requireRole sayılır, sınıfı kapıda kalmaz: gövdede ayrıca aranır
       const metin = readFileSync(join(root, f), "utf8");
       const rs = new RegExp(`function ${a.name}\\b[\\s\\S]*?requireRoleSinif\\("(\\w+)"`).exec(metin);
       if (rs) siniflar.push(rs[1]);

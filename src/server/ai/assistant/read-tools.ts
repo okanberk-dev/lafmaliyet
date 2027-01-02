@@ -13,7 +13,7 @@
 
 import { z } from "zod";
 
-import { selectedChannel, tillBranches, toplamaSubeleri, tumuMu, yabanciKasalar, type BranchRow } from "@/lib/branches";
+import { isKume, selectedChannel, tillBranches, toplamaSubeleri, tumuMu, yabanciKasalar, type BranchRow } from "@/lib/branches";
 import { kapaliYanit, yabanciKapsamKapali, type CiktiAdi } from "@/lib/cikti-para";
 import { businessDate } from "@/lib/cash-report";
 import { dateTimeTR, type ParaBicimi } from "@/lib/format";
@@ -32,6 +32,7 @@ import { daysLeftText, stockQty, STOCK_ESTIMATE_PATH, type StockEstimateLine, ty
 import { clockOf, DAY_NAMES, shiftMinutes, shiftTimes, weekStart, type ShiftCell } from "@/lib/vardiya";
 import { subeParasi } from "@/lib/para";
 import { ulkeOf } from "@/lib/sube-tipi";
+import { dueGroup } from "@/lib/user-reminders";
 import { yabanciParada } from "@/lib/yabanci-rapor";
 
 import type { AssistantTool, ToolContext } from "./tool-adapter";
@@ -135,6 +136,8 @@ export interface PendingRead {
   notifications: NotificationRead[];
   /** Kişinin geciken ve bugünkü hatırlatıcıları (not okunmaz) */
   reminders: { title: string; dueDate: string; dueTime: string | null }[];
+  /** Kişiye yalnız başlıkların sayısı gider (şubelerle sınırlı yönetici): liste `limit`le kesilmez, sayı doğru çıksın */
+  yalnizSayi?: true;
 }
 
 /** Şubenin tahmini stoğu (stock-estimate.ts loadStockEstimate) */
@@ -489,7 +492,15 @@ export function gunlukSatislar(deps: ReadToolDeps): AssistantTool<typeof gunlukS
           not: "Bu şube eski kasada: gün gün ürün satışı yalnız AsilPOS'tan gelir. Ayın ürün satışları ve kârı için urun_karliligi.",
         };
       }
+      // Şubelerle sınırlı yöneticinin "Tümü"sü (küme yalnız ondadır): ilk kasa bütün şubelerin satışı sanılmasın
+      const kumede = !args.sube && isKume(scope);
+      if (kumede && lafBranches.length > 1) {
+        const subeler = lafBranches.map((b) => cleanName(b.name, 40));
+        return { donem: `${from} – ${to}`, satislar: null, subeler, not: `Bu araç tek şube okur; şubelerin toplamını vermez. Her şube için \`sube\` ile ayrı ayrı çağır: ${subeler.join(", ")}.` };
+      }
       const branch = lafBranches[0];
+      const okunmayan = kumede ? readBranches(undefined, scope, rows, "toplama").filter((b) => b.id !== branch.id) : [];
+      if (okunmayan.length) uyarilar.push(`Yalnız ${cleanName(branch.name, 40)} okundu. Eski kasada olduğu için burada olmayan: ${okunmayan.map((b) => cleanName(b.name, 40)).join(", ")}.`);
       // Yabancı para birimli kasa (PN08): satırları ürüne bağlanmaz; satır satır "bağlı değil" ve ad listesi yerine kartın tek satırı
       const yabanci = yabanciKasaMi(branch);
       const sw = switchDayFor(switchDays, branch.id)!;
@@ -835,7 +846,7 @@ export function bekleyenIsler(deps: ReadToolDeps): AssistantTool<typeof bekleyen
       const kapali = await deps.kapali("arac:bekleyen_isler");
       if (kapali) return kapaliYanit(kapali.kapsam, kapali.metin);
       const p = await deps.pending();
-      const rows = p.notifications.slice(0, args.limit);
+      const rows = p.yalnizSayi ? p.notifications : p.notifications.slice(0, args.limit);
       const groups = new Map<string, Record<string, unknown>[]>();
       for (const n of rows) {
         const g = GROUP_LABEL[n.group ?? "uyari"] ?? "Diğer";
@@ -848,7 +859,9 @@ export function bekleyenIsler(deps: ReadToolDeps): AssistantTool<typeof bekleyen
         toplam: p.notifications.length,
         gosterilen: rows.length,
         basliklar: [...groups.entries()].map(([baslik, satirlar]) => ({ baslik, satirlar })),
-        hatirlaticilarim: p.reminders.slice(0, 15).map((r) => ({ baslik: clip(r.title, 120), gun: r.dueDate, saat: r.dueTime })),
+        hatirlaticilarim: p.yalnizSayi
+          ? p.reminders.map((r) => ({ saat: r.dueTime, gecikti: dueGroup(r, ctx.now) === "overdue" }))
+          : p.reminders.slice(0, 15).map((r) => ({ baslik: clip(r.title, 120), gun: r.dueDate, saat: r.dueTime })),
         kaynak: "Panelin zili ve Hatırlatıcılarım (seçili şubeyle).",
         panelAdresi: "/panel/bugun",
       };

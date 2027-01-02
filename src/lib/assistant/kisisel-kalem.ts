@@ -26,8 +26,15 @@ const kisiler = (adlar: readonly string[]) => kisiSozcukleri([...adlar, ...adlar
 /** Kenya'da ücretin ve ondan kesilenin yerel adları (katlanmış, yalnız tam sözcük); asıl yöneticinin gider sınıflaması bunlara bakmaz */
 const KENYA_UCRETI = /(^| )(mshahara|paye|shif|nhif|nssf|kibarua|posho)( |$)/;
 
+/**
+ * Ücretin, kesintisinin ve avansın asistanda ayrıca tanınan adları (katlanmış, tam sözcük): "Ekip ödemesi", "İzin parası", "BES
+ * kesintisi", "SSK", "Bağ-Kur", "Advance", "Personnel". Yalnız burada durur: gider sınıflaması (gider-artisi.ts) asıl yöneticinin çıktısını da değiştirir
+ */
+const EK_UCRET = /(^| )(ssk|bag ?kur|advance|personnel|(ekip|kadro|bes) (odeme|kesinti|primi|katki)\p{L}*|izin (para|ucret)\p{L}*)( |$)/u;
+const ekUcret = (soz: string) => EK_UCRET.test(parcalar(soz).join(" "));
+
 /** Kişinin yazdığı söz ücret, görev ya da çalışan adı taşıyor mu */
-const kisiSozu = (soz: string | null, adlar: readonly string[]) => !!soz && (KENYA_UCRETI.test(parcalar(soz).join(" ")) || sozKisinin(soz, kisiler(adlar)));
+const kisiSozu = (soz: string | null, adlar: readonly string[]) => !!soz && (KENYA_UCRETI.test(parcalar(soz).join(" ")) || ekUcret(soz) || sozKisinin(soz, kisiler(adlar)));
 
 /** Ödeyenin parayı verdiği kişi olmayan yer ya da zaman, yönelme ve tamlama ekiyle (kesmesi atılmış): "Bankaya", "Kredi kartına", "Haftaya" */
 const KISI_DEGIL =
@@ -71,7 +78,7 @@ function kisiYeri(yer: string | null, adlar: readonly string[]): boolean {
   if (!yer) return false;
   const sozcukler = parcalar(yer);
   const yazi = sozcukler.filter((x) => !/^(maasallah|kidemli)/.test(x)).join(" ");
-  if ([KISI_ODEMESI, AYLIK_UCRET, KENYA_UCRETI, YERDE_UCRET_SOZU].some((r) => r.test(yazi))) return true;
+  if ([KISI_ODEMESI, AYLIK_UCRET, KENYA_UCRETI, EK_UCRET, YERDE_UCRET_SOZU].some((r) => r.test(yazi))) return true;
   if (sozcukler.some((x) => x.startsWith("personel") || YERDE_UCRET.some((u) => adTasir(x, u)))) return true;
   return adlar.some((a) => {
     const p = parcalar(a);
@@ -95,7 +102,7 @@ function muhtasar({ title, muhtasarRolu }: Odeme): boolean {
  */
 export function kisiselOdeme(i: Odeme, adlar: readonly string[]): boolean {
   if (i.source !== "reminder") return kisiYeri(i.title, adlar);
-  return i.kind === "maas" || ["maas", "sgk"].includes(reminderCategory(i.kind, i.title)) || muhtasar(i) || birineOdenecek(i.title, i.kind) || hatirlaticiKisinin(i, kisiler(adlar));
+  return i.kind === "maas" || ["maas", "sgk"].includes(reminderCategory(i.kind, i.title)) || muhtasar(i) || (i.kind !== "kira" && ekUcret(i.title)) || birineOdenecek(i.title, i.kind) || hatirlaticiKisinin(i, kisiler(adlar));
 }
 
 export interface KasaCikisi {

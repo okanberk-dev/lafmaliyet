@@ -25,6 +25,8 @@ export const asistanHata = katalog("asistan hataları", {
     bulunamadi: "Bulunamadı",
     gecersizIstek: "Geçersiz istek",
     oturum: "Oturum kapanmış; sayfayı yenileyip yeniden giriş yapın.",
+    /** Soru sürerken hesap kapandı ya da rolü, şubeleri değişti (OturumDegisti): kişi hâlâ girişli olabilir */
+    hesapDegisti: "Yanıt sürerken hesabınızın yetkisi değişti; sayfayı yenileyip yeniden sorun.",
     rol: "Panel asistanı yalnız yönetici ve müdür içindir.",
     fisYonetici: "Fiş fotoğrafı yalnız yöneticinin asistanında okunur.",
     fisKapali: "Fiş fotoğrafı bu kurulumda eklenemiyor.",
@@ -51,6 +53,7 @@ export const asistanHata = katalog("asistan hataları", {
     bulunamadi: "Not found",
     gecersizIstek: "Invalid request",
     oturum: "You’ve been signed out; refresh the page and sign in again.",
+    hesapDegisti: "Your account’s access changed while the answer was coming in; refresh the page and ask again.",
     rol: "The panel assistant is only for admins and managers.",
     fisYonetici: "Receipt photos are only read in an admin’s assistant.",
     fisKapali: "Receipt photos can’t be added in this installation.",

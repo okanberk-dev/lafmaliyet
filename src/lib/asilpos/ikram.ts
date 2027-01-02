@@ -191,18 +191,19 @@ export function productIkramClosed(date: string, switchDay: string | null, day: 
 
 /**
  * Yeni kaydın reddi (zayi eylemleri, geç kayıt isteği ve onayı): ürün ikramı o güne panelden kapalıysa
- * (productIkramClosed) metin, değilse null. `where`: Zayi & ikram'da "Burada …", onayda kaydın nereye girildiği.
+ * (productIkramClosed) metin, değilse null. `where`: Zayi & ikram'da "Burada …", onayda kaydın nereye girildiği, asistanın
+ * kartında öbür ikisinin de kartla girildiği.
  */
 export function productIkramRefusal(
   w: { date: string; kind: "zayi" | "ikram"; productId: number | null },
   switchDay: string | null,
   day: { received: boolean; today: string },
-  where: "zayi" | "onay" = "zayi",
+  where: "zayi" | "onay" | "kart" = "zayi",
   dil: Dil = "tr",
 ): string | null {
   if (w.kind !== "ikram" || w.productId === null || !productIkramClosed(w.date, switchDay, day)) return null;
   const m = zayiEkMetin(dil);
-  return m.urunIkramiKapali(dayAblativeTR(switchDay!, dil), where === "zayi" ? m.buradaGirilir : m.zayideGirilir);
+  return m.urunIkramiKapali(dayAblativeTR(switchDay!, dil), { zayi: m.buradaGirilir, onay: m.zayideGirilir, kart: m.kartlaGirilir }[where]);
 }
 
 /**
