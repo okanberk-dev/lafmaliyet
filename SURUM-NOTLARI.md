@@ -4,6 +4,10 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.222.1 (2 Ocak 2027)
+
+- Sayımları topla: Mağaza'da sayılan mal sonradan doğrudan depoya mal kabulle girildiyse (ya da tersi) ekran artık bunu sorar. "Evet" derseniz aynı mal iki yerde birden görünmez. Daha önce sorulmadan toplandıysa aynı sayımları yeniden toplayıp "Evet" demek fazlayı geri alır.
+
 ## 0.222.0 (2 Ocak 2027)
 
 - Yeni sayfa: Menü › Şube menüleri. Tuzla'nın ve Marina'nın kasasında satılan ürünler kategori kategori, görseli ve fiyatıyla panelde görünür. Kasanın listeyi en son ne zaman aldığı üstte yazar.
