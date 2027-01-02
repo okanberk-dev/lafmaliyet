@@ -41,7 +41,8 @@ oturumunun ağı ses bağlantısını iletmiyor): panelde ve mağazada denenecek
 | P5 | panel | İlk dilim: yanıt kişinin konuştuğu dilde, hitap hep "siz", uzun listede sayı ve ilk üçü | **yayında, panel 0.217.1** (#722). 40 komutta yanlış dil 3'ten 0'a, "sen" 5'ten 0'a indi. Kalanı (ekranla birlikte çalışma, müdüre sesli sekme) mikrofon denemesinden sonra; bilinen küçük kusur: "iced latte's finished" önce "Ice Latte"yi arar, sonuç doğru çıkar |
 | K1 | kasa | Kasa asistanını AsilPOS Uzaktan'dan kurma düğmesi; düğmeye sahip basar | **yayında, kasa 0.144.0** |
 | K3 | kasa | Bas konuş ve iki aşamalı onay (0.145.0); kiosk penceresinde mikrofon izni ilk basışta bir kez sorulur, **mağazada denenecek** | **yayında, kasa 0.145.0** (#494) ve iki küçük eki 0.145.1 (#495). Üç bağımsız okuma; mikrofonun en çok 31 saniye açık kalması 160.000 rastgele sırayla denetlendi. Gerçek mikrofon denenmedi |
-| K4, K5 | kasa | Daha çok iş, gün sonu yardımı | sonra |
+| K5 | kasa | Kendiliğinden kurulum (0.146.0) ve mağaza işleri: stok adedi, etiket basma, raftaki etiketler (0.147.0) | **yayında, kasa 0.147.0** (#498, ikisi birlikte). Gerçek yazıcı ve mikrofon **mağazada denenecek** |
+| K4 | kasa | İptal, indirim, ikram; gün sonu yardımı | sonra, mikrofon denemesinden sonra |
 
 Yedek modeller: panelde sırayla Sonnet 5.5 ve gpt-6.2-sol (ikincisi başka sağlayıcıda, Anthropic kesintisinde asistan susmasın), kasada gpt-6.2-sol. Kasanın sesi "Nergis"; altı Türkçe ses ölçüldü, hepsi iki dilde
 doğru anlaşıldı, ilk ses 0,16–0,36 sn. Panelin sesi değişmedi.

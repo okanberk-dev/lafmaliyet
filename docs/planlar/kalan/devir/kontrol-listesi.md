@@ -53,18 +53,21 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
    Dönem kapanışı'nı göstermeli; kapalı aya harcama yazdırınca kart açmamalı, nedenini ve yolunu söylemeli.
 26. **Asistanın yeni kartları (panel 0.212.0 ve 0.213.0):** asistana "yarın saat 10'da bana sayımı hatırlat" ve "sütün kritik eşiğini 10 litre yap" yazın: her birinde
    kart açılmalı, Onayla'ya basınca yapılmalı, İşlem geçmişi'nde görünmeli. Nakit planında aynı adlı gider (kira gibi) bir kez yazmalı.
-27. **Kasa asistanını kurma (kasa 0.144.0):** Vercel'de kasa projesindeki ses anahtarının asistanlara yazma izni olmalı. AsilPOS Uzaktan › Uzaktan yönetim › Erişim ›
-   Asistan'da "Kasa asistanını kur"a basın: yeşil sonuç gelmeli. Sonra kasada Yönetim › Ayarlar ve yedek › Kasa ve gün'den açılır.
+27. **Kasa asistanı kendisi kurulur (kasa 0.146.0):** düğmeye basmak gerekmez. Kasada Yönetim › Ayarlar ve yedek › Kasa ve gün › Kasa asistanı'nı açın, asistan penceresini açın:
+    "hazırlanıyor" derse bir dakika sonra yeniden deneyin, açılmalı. Vercel'de kasa projesindeki ses anahtarının asistanlara yazma izni olmalı.
 28. **Söyleyince yapan asistan (panel 0.214.0):** asistana "latte bitti" yazın: ürün hemen Tükendi olmalı, "geri al" eski hâline döndürmeli. Bir fiyat
     değişikliği isteyin: iki kez sormadan yazılmamalı.
 29. **Sesli asistan (panel 0.215.0–0.220.0, gerçek mikrofon):** düğmeye basmak gerekmez; 0.220.0 çıktıktan birkaç dakika sonra Ayarlar › Asistan'daki kurulum
     satırı "Güncel" yazmalı. Sonra sesle "latte bitti" deyin: hemen yapılmalı, "geri al" eski hâline döndürmeli. Bir fiyat değişikliği isteyin: iki kez
     sormadan yazılmamalı. Aynı şeyi İngilizce söyleyin: yanıt İngilizce gelmeli.
-30. **Kasada konuşma (kasa 0.145.0, gerçek mikrofon):** AsilPOS Uzaktan'da kasa asistanını bir kez güncelleyin, kasada otomatik kilidi 1 ile 10 dakika arasına ayarlayın.
+30. **Kasada konuşma (kasa 0.145.0, gerçek mikrofon):** Kasada otomatik kilidi 1 ile 10 dakika arasına ayarlayın.
     Asistan penceresinde mikrofonu ya da F8'i basılı tutup "masa üçe bir latte ekle" deyin: izin bir kez sorulmalı, bırakınca kısa geri sayımla eklenmeli, "geri al"
     kaldırmalı. Sonra satış isteyin: ekranda iki ayrı onay olmadan ödeme alınmamalı. Düğmeyi bırakınca mikrofon ışığı sönmeli.
 31. **Kalıcı izinler (panel 0.218.0, isterseniz):** Ayarlar › Asistan › Kalıcı izinler'de akşam Tükendi yaptığınız bir ürün için ertesi sabaha "satışa aç" izni verin
     (Asistan anahtarı açık, Deneme modu kapalı olmalı). Ertesi sabah ürün satışta olmalı, sonuç zilde ve izin satırında yazmalı, kartındaki "Geri al" çalışmalı. Sonra izni kapatın.
 32. **Sınırlı yöneticinin asistanı (panel 0.219.0):** yalnız bir kafeyi gören yöneticinin hesabıyla girin: asistan düğmesi görünmeli, "dünkü gün sonu nasıldı?" kendi şubesini yanıtlamalı.
     Öbür kafeyi ve bir çalışanın maaşını sorun: rakam gelmemeli. Küçük bir zayi yazdırın: Onayla'ya basmadan kaydolmamalı. Yalnız mağazayı gören yöneticide düğme olmamalı.
-33. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+33. **Kasa asistanının mağaza işleri (kasa 0.147.0, gerçek etiket yazıcısı):** mağaza kasasında asistana bir ürünün adını yazıp "kaldı mı?" deyin: adet Ürün bul'dakiyle aynı olmalı.
+    "… ürününden 2 etiket bas" deyin: dört saniye saymalı, sonra iki etiket çıkmalı, fiyatı kasadaki olmalı. Bir kez de sayarken "Dur"a basın: etiket çıkmamalı. İndirimdeki bir üründe
+    hangi etiketi istediğinizi sormalı. Aynı adlı iki renkten birini satın: onay ekranında rengi yazmalı.
+34. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
