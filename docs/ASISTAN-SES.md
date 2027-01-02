@@ -708,7 +708,7 @@ Hepsi `src/server/asistan-ses/ajan-ayarlari.ts`'te. Fark her zaman ajandan okuna
 
 | Ayar | Değer | Neden |
 |---|---|---|
-| Dil modeli | `claude-opus-5-5`, düşünme `medium` | Gizli karşılaştırmada seçildi; `low`da yanıta anlamsız metin karıştı |
+| Dil modeli | `claude-opus-5-5`, düşünme `medium` | Gizli karşılaştırmada seçildi; `low`da yanıta anlamsız metin karıştı. 2 Ocak 2027 yinelemesi (135 yazılı görüşme): `medium` 131, `high` 130, `gpt-6.3-astra` `medium` 104 ve `high` 105 doğru |
 | Sesli model (`realtime_model`) | kapalı | Beyin dil modeli, ses ElevenLabs'in sesi. SDK alanı tanımadığı için ayrı istekle kapatılır |
 | Yedek dil modeli | `claude-sonnet-5-5`, sonra `gpt-6.2-sol`; 15 sn bekleme | Asıl model yanıt vermezse görüşme sürsün. İkincisi bilerek başka sağlayıcıda: asıl modelin sağlayıcısı kesilirse ilk yedek de susar. Hesapta olmayan atlanır; ikisi de kullanılamazsa ajanda çalışan yedek kalır |
 | Ses modeli | `eleven_v4` | En üst konuşma modeli (sahibin kararı, 2 Ocak 2027; o güne dek `eleven_v4_turbo`): ilk ses ölçümde 0,70 sn, Turbo'da 0,21 sn. Ses (voice) sahibin seçtiği kalır |
