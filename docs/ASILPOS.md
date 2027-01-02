@@ -2964,8 +2964,11 @@ işareti oynatan yazımdan sonra iki yere haber verir (tasarım §3.5 A ve B, §
 - Kasa kipi iki yerden öğrenir: bağlantı sorusunun yanıtındaki `menu.kaynak` (10 dakikada bir) ve bu ucun `kaynak` alanı.
   Alanın ya da ucun olmaması kipi değiştirmez. Kurulumda da öğrenir (kurulum yanıtının `kip` alanı, DS-1; kasa payı DS-2).
 - **Kasanın raporu:** sorgudaki `uygulanan` (son uyguladığı işaret) ve `kip` katı desenle okunur ve yanıttan sonra
-  `integration_state` › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, at }` olarak yazılır; bozuk değer yazılmaz, istek yine
-  yanıtlanır. Şube ayarları › "Menünün kaynağı"nda "Kasada şu an geçerli olan" satırı buradan (P6).
+  `integration_state` › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, verilen?, at }` olarak yazılır; bozuk değer yazılmaz,
+  istek yine yanıtlanır. Şube ayarları › "Menünün kaynağı"nda "Kasada şu an geçerli olan" satırı buradan (P6).
+  `verilen` bu yanıtla kasaya verilen listenin işaretidir (200'ün son sayfası ya da 304; 2 Ocak 2027): `uygulanan` bir adım
+  geriden gelir (kasa onu istekte söyler, aldığı listeyi yanıttan sonra uygular, işaret değişmedikçe yeniden sormaz), bu
+  yüzden listeyi almış kasa "henüz almadı" görünürdü. "Kasa güncel mi" ikisinden biriyle: `kasaListesiGuncel`.
 
 ### Sitenin kopyasının aynası (GEÇ-Marina-b ve c, 2 Aralık 2026)
 
@@ -3082,6 +3085,54 @@ Bağ kalkınca ya da site kalemi silinince plan panelde kalır: [SUBE.md](SUBE.m
 kendisiyle: imza, 304, 409, 400, 429, kip değişince işaret, içerik, fiyat anı, kendini onarma, yazım yolları, kalemi
 değiştirmeyen eşitlemenin 304'ü, var olan kaleme boy eklenince `rev`, kategori, sayfalama, bağlantı yanıtı, kasanın
 raporu, maliyet ucunda `id`); mağaza kalemi `tests/perakende-kasa-menu.test.ts` ve `tests/perakende-kasa-menu-db.test.ts`.
+
+## Menü sayfası
+
+2 Ocak 2027. `/panel/menu` (Menü › Şube menüleri): bir kafenin kasasına giden menü, kasadaki gibi. Yetki ve kapsam Ürünler
+sayfasıyla aynı (`isletme`); fiyat yazımı hedef şubelerin her biri için ayrıca `kapsamYazimKapisi`'ndan geçer. Mağazada ve
+yabancı para birimli şubede ekran kapalı (`TIPLI_EKRANLAR`, `EKRAN_PARA`).
+
+- **Şube:** sekmeler kasası olan açık kafeler. Üstte şube seçiliyse o, "Tümü"de ilk kafe. Sekme `?sube=` bağlantısıdır:
+  şube seçici onu her sayfadaki gibi seçime çevirir ([SUBE.md](SUBE.md) › Seçici).
+- **Liste** menü ucunun okuduğu yerden (`loadPosMenu`, `planliIcerik`): kasaya ne gidiyorsa o, kategori sırasıyla. Menüde
+  olmayanlar (`onMenu: false`) en altta, kapalı bölümde. Satırı silindiği için arşivlenen kalem artık "listeye giremeyen"
+  sayılmaz (günlüğe de düşmez); ürün satırı eksik kalem nedeniyle yazılır.
+- **Fiyat** Uzaktan'ın çekirdeğiyle (`subeFiyatiYaz`; kural kopyalanmadı, yalnız sözleri `FiyatKanali` ile değişir), "Hemen".
+  "Yalnız Tuzla": Tuzla'nın siteli ürününde fiyatı izleyen şube önce bugünkü fiyatında sabitlenir. "İki şubede de": önce
+  bütün şubelerin özeti ve engeli denetlenir, ana şube yazılır, sonra fiyatı hâlâ farklı olan şube; yarıda kalırsa hata
+  hangisinin yazıldığını söyler. Ekranda görülen fiyat bu arada değiştiyse hiçbir şey yazılmaz; site beklenirken başkasının
+  değiştirdiği öbür şube de yazılmaz. Planlı fiyat burada görünür, Fiyatlar › Şube fiyatı'nda değişir. Bugünkünün yarısından
+  çok değişen fiyat ikinci bir basış ister (`buyukDegisim`; Uzaktan'ın eşiği). Yalnız panelde olan ürünün fiyatı şubenin
+  satırına yazılır (Uzaktan gibi): ürün kartındaki satış fiyatı değişmez, sonradan değişirse bu şubeye geçmez.
+- **Menüden kaldır / Geri koy** ürün kartının eylemleriyle: her şubede `setProductMenuRemoved`, yalnız bu şubede
+  `setProductCustomerMenu` (siteli) ya da `setProductBranch` (yalnız panelde). Her şubeden kaldırılmış ürün geri konunca
+  basılan şubede ayrıca kapalıysa orada da açılır. Öbür şube ana şubenin fiyatını izliyorsa "Yalnız Tuzla" kaldırması kapalıdır,
+  nedeni yazar (`yalnizKaldirEngeli`).
+- **Durum satırı:** liste kasaya son hâliyle verildi mi (`kasaListesiGuncel`; "Kasa listeyi aldı", kasanın uyguladığını ya da
+  siteli ürünün siteden geldiğini söylemez) ve son alış anı; kipin cümlesi ve "Menünün
+  kaynağı" bağlantısı (rapordaki engel sayısıyla). Kasada açılmış ürünler (`kasadaVarSayisi`) ve sitede olup panelde kartı
+  olmayan ürünler sayısıyla yazılır: kasada satılırlar ama listede yoktur.
+
+**Hangi değişiklik kasaya hangi yoldan gider** (kip `karma`; iki kafenin bugünkü kipi):
+
+| Değişiklik | Yol |
+| --- | --- |
+| Siteli ürünün fiyatı (Tuzla: taban; Marina: şube fiyatı) | önce site; kasa sitenin sürüm sinyaliyle imzalı menüden |
+| Yalnız panelde olan ürünün fiyatı | panelin şube fiyatı satırı; kasa bu listeden |
+| Menüden kaldır / geri koy | siteli: önce site (`archived`, `listed`), kasa siteden · yalnız panelde: kasa bu listeden |
+| Yeni ürün | şubesi seçiliyse bu listeden; "Müşteri menüsünde de göster" ise siteden |
+| Siteli ürünün paneldeki adı, kategorisi ve elle verilen görseli | **gitmez**: kasa `karma`'da siteli ürünün adını, kategorisini ve görselini siteden alır. Sayfa bunları düzenletmez |
+
+**AsilPOS Uzaktan'da ne zaman görünür:** yeni, kaldırılan ve geri konan ürün kasa değişikliği alıp buluta ittikten sonra (gün
+açıkken birkaç dakika; kasa kapalıysa kasa alana kadar görünmez). Fiyat daha önce: Uzaktan › Menü paneli açılışta ve dakikada bir
+okur, yeni fiyatı "Kasaya geçiyor" diye gösterir.
+
+Kip `site` iken yalnız panelde olan ürün kasaya gitmez (satırda yazar, fiyatı çekirdek reddeder); `panel` iken hepsi bu
+listeden gider.
+
+Dosyalar: `src/app/panel/menu/`, `src/lib/menu/menu-sayfasi.ts` (biçim ve sözler), `src/server/menu/menu-sayfasi.ts` (okuma),
+`src/server/menu/menu-fiyati.ts` (şube sırası ve ön denetim), `src/server/actions/menu-sayfasi.ts` (eylem). Testler:
+`tests/menu-sayfasi.test.ts` (çizim ve sözler), `tests/menu-sayfasi-db.test.ts` (gerçek Postgres'te, sahte siteyle).
 
 ## Uzaktan'ın fiyat ucu (P7-a)
 

@@ -14,7 +14,7 @@ import { Notice } from "@/components/ui/notice";
 import { Terim } from "@/components/ui/terim";
 import type { Dil } from "@/lib/dil";
 import { ortakBicim } from "@/lib/dil/ortak-bicim";
-import { engelSayisi, GECIS_RAPORU_TAZE_MS, GECIS_SAYI_ALANLARI, gecisSatirAdi, gecisSayiAdi, raporYasi, sureMetni, type MenuGecisView } from "@/lib/menu/gecis-raporu";
+import { engelSayisi, GECIS_RAPORU_TAZE_MS, GECIS_SAYI_ALANLARI, gecisSatirAdi, gecisSayiAdi, kasaListesiGuncel, raporYasi, sureMetni, type MenuGecisView } from "@/lib/menu/gecis-raporu";
 import { menuKaynagiMetinleri } from "@/lib/menu/menu-kaynagi-metin";
 import { menuKaynagiMetni, menuKaynagiSecenekleri, type MenuKaynagi } from "@/lib/menu/pos-menu";
 import { setMenuKaynagi } from "@/server/actions/menu-kaynagi";
@@ -103,7 +103,7 @@ export function MenuKaynagiCard({ view, branchName, site }: { view: MenuGecisVie
     const bekleyen = kaynak === "panel" && kasa.kip === "karma" ? m.bekliyorPanel : kaynak === "site" ? m.bekliyorSite : m.bekliyorKarma;
     return { text: (<>{kaynakAdi(kasa.kip, site, dil, false)}{m.sonBildirim(tarihSaat(kasa.at))}</>), tone: tutar ? ("green" as const) : ("amber" as const), badge: tutar ? m.ayni : bekleyen };
   })();
-  const isaretGuncel = kasa?.uygulanan ? kasa.uygulanan === view.isaret : null;
+  const isaretGuncel = kasaListesiGuncel(kasa, view.isaret);
 
   return (
     <Card id="menu-kaynagi" className="scroll-mt-20">

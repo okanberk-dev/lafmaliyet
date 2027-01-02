@@ -4,6 +4,12 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.222.0 (2 Ocak 2027)
+
+- Yeni sayfa: Menü › Şube menüleri. Tuzla'nın ve Marina'nın kasasında satılan ürünler kategori kategori, görseli ve fiyatıyla panelde görünür. Kasanın listeyi en son ne zaman aldığı üstte yazar.
+- Fiyatı bu sayfadan değiştirirsiniz: yalnız o şubede ya da iki şubede birden. Ürünü menüden kaldırır, sonra geri koyarsınız. Değişiklik gün açıkken birkaç dakika içinde kasaya ve AsilPOS Uzaktan'a gider; gün kapalıysa kasa gün açılınca alır.
+- Yeni fiyat bugünkünün yarısından çok değişiyorsa sayfa kaydetmeden önce bir kez daha sorar.
+
 ## 0.221.0 (2 Ocak 2027)
 
 - Mağazada birden çok kişi aynı anda sayım yapar, sayımlar karışmaz. Aynı yeri sayanlar o yerin sayımına katılır, herkes kendi bölümünü okutur; Mağaza ile her depo aynı anda ayrı ayrı da sayılır. Açık sayımı olan yere yanlışlıkla ikincisi açılmaz, katılma düğmesi çıkar.

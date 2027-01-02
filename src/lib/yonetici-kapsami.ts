@@ -236,6 +236,7 @@ export const KAPSAMLI_YUZEYLER: Readonly<Record<string, YuzeySinifi>> = {
   "/panel/urunler/[id]": "isletme",
   "/panel/urunler/kasada": "isletme",
   "/panel/urunler": "isletme",
+  "/panel/menu": "isletme",
   "/panel/urunler/site": "isletme",
   "/panel/vergi": "isletme",
   "/panel/yardim": "isletme",
@@ -589,6 +590,8 @@ export const KAPSAMLI_EYLEMLER: Readonly<Record<string, YuzeySinifi>> = {
   "src/server/actions/sale-item-branches.ts#setProductCustomerMenu": "sube",
   "src/server/actions/sale-item-branches.ts#setPanelBranchPrice": "sube",
   "src/server/actions/sale-item-branches.ts#cancelPanelBranchPriceRow": "sube",
+  // Menü sayfası: sayfa Ürünler gibi bütün Türk lirası şubelerinin; yazılan şubeler ayrıca kapsamYazimKapisi'ndan geçer
+  "src/server/actions/menu-sayfasi.ts#setMenuItemPrice": "isletme",
   // İşletme geneli: cari, tedarikçi, Paraşüt, nakit, komisyon, vergi, ürün kataloğu, reçete, hammadde, site
   "src/server/actions/branch-backfill.ts#previewBranchBackfill": "isletme",
   "src/server/actions/branch-backfill.ts#applyBranchBackfill": "isletme",

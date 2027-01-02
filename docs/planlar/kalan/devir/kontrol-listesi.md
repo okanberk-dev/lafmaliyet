@@ -72,4 +72,6 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
 33. **Kasa asistanının mağaza işleri (kasa 0.147.0, gerçek etiket yazıcısı):** mağaza kasasında asistana bir ürünün adını yazıp "kaldı mı?" deyin: adet Ürün bul'dakiyle aynı olmalı.
     "… ürününden 2 etiket bas" deyin: dört saniye saymalı, sonra iki etiket çıkmalı, fiyatı kasadaki olmalı. Bir kez de sayarken "Dur"a basın: etiket çıkmamalı. İndirimdeki bir üründe
     hangi etiketi istediğinizi sormalı. Aynı adlı iki renkten birini satın: onay ekranında rengi yazmalı.
-34. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".
+34. **Şube menüleri (panel 0.222.0):** Menü › Şube menüleri'nde Tuzla'yı seçin, üstte "Kasa listeyi aldı" yazmalı. Gün açıkken az satan bir ürünün fiyatını 1 ₺ değiştirin: birkaç dakikada
+    kasada ve AsilPOS Uzaktan'da yeni fiyat görünmeli, Marina'nınki değişmemeli. Sonra eski fiyatına döndürün. Bir ürünü kaldırıp "Menüde olmayanlar"dan geri koyun: kasadan kalkıp dönmeli.
+35. Daha eski sürümlerin denenecekleri: KALANLAR.md › "Mağazada denenecekler (sahip)".

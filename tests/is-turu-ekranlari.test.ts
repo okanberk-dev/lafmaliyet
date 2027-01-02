@@ -255,7 +255,7 @@ test("birleşim: kafe TR dışı yalnız Türkiye ekranlarını, perakende TR ya
   const turkiye = ["/panel/parasut", "/panel/personel", "/panel/hatirlaticilar/nakit", "/panel/komisyonlar", "/panel/vergi"];
   // Zayi & ikram (KP-49) kafenin ekranı: mağazada fire stok çıkışıyla (hasar, kayıp) yazılır. Kaçak raporu tipe bağlı değil
   // (PN13): mağazada mağazanın sayımlarıyla
-  const kafe = ["/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/urunler/site", "/panel/siparisler", "/panel/karaoke", "/panel/komisyonlar", "/panel/zayi"];
+  const kafe = ["/panel/menu", "/panel/hammaddeler", "/panel/receteler", "/panel/sayim", "/panel/tutarlilik", "/panel/urunler/site", "/panel/siparisler", "/panel/karaoke", "/panel/komisyonlar", "/panel/zayi"];
   assert.equal(tipliEkran("/panel/raporlar/kacak"), undefined, "Kaçak raporu tipe bağlı değil");
   assert.equal(ekranTipteAcik("/panel/raporlar/kacak", kapsamSubeTipi("izmir", branches)), true, "perakende TR'de tipte açık");
   const kapali = (id: string) => TIPLI_EKRANLAR.filter((e) => !ekranTipteAcik(e.href, kapsamSubeTipi(id, branches))).map((e) => e.href).sort();
@@ -320,7 +320,10 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     assert.ok(tipliEkran(href), `${href} kayıtta`);
   }
   // Sarmalayıcı kapı (EkranKapisi): Zayi perakende şubede kapalı (KP-49); kapalıyken sayfanın içeriği hiç çizilmez
-  const sarili: [string, string][] = [["src/app/panel/zayi/page.tsx", "/panel/zayi"]];
+  const sarili: [string, string][] = [
+    ["src/app/panel/zayi/page.tsx", "/panel/zayi"],
+    ["src/app/panel/menu/page.tsx", "/panel/menu"],
+  ];
   for (const [file, href] of sarili) {
     assert.ok(read(file).includes(`<EkranKapisi path="${href}"`), `${file} kapıyla sarılı`);
     assert.ok(tipliEkran(href), `${href} kayıtta`);
@@ -348,6 +351,7 @@ test("kapı: gizli ekranın sayfası tipKapisi'yle, eylemleri ekranAcikOlmali il
     // Zayi (KP-49): perakende şubede tipte kapalı; ekranAcikOlmali para birimine de bakar (eski paraAcikOlmali'nin yerine)
     ["src/server/actions/waste.ts", "/panel/zayi", 1],
     ["src/server/actions/waste-requests.ts", "/panel/zayi", 1],
+    ["src/server/actions/menu-sayfasi.ts", "/panel/menu", 1],
   ];
   for (const [file, href, n] of eylemler) {
     const src = read(file);

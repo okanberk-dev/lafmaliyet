@@ -76,6 +76,11 @@
       "href": "/panel/urunler"
      },
      {
+      "id": "kasa-menusu",
+      "label": "Şube menüleri",
+      "href": "/panel/menu"
+     },
+     {
       "id": "fiyatlar",
       "label": "Fiyatlar",
       "href": "/panel/urunler/fiyatlar"
@@ -275,6 +280,7 @@
    "/panel/vardiya",
    "/panel/hatirlaticilarim",
    "/panel/urunler",
+   "/panel/menu",
    "/panel/urunler/site",
    "/panel/urunler/kasada",
    "/panel/urunler/fiyatlar",
@@ -668,6 +674,11 @@
       "href": "/panel/urunler"
      },
      {
+      "id": "kasa-menusu",
+      "label": "Şube menüleri",
+      "href": "/panel/menu"
+     },
+     {
       "id": "fiyatlar",
       "label": "Fiyatlar",
       "href": "/panel/urunler/fiyatlar"
@@ -865,6 +876,7 @@
    "/panel/vardiya",
    "/panel/hatirlaticilarim",
    "/panel/urunler",
+   "/panel/menu",
    "/panel/urunler/site",
    "/panel/urunler/kasada",
    "/panel/urunler/fiyatlar",
@@ -1248,6 +1260,11 @@
       "href": "/panel/urunler"
      },
      {
+      "id": "kasa-menusu",
+      "label": "Şube menüleri",
+      "href": "/panel/menu"
+     },
+     {
       "id": "fiyatlar",
       "label": "Fiyatlar",
       "href": "/panel/urunler/fiyatlar"
@@ -1447,6 +1464,7 @@
    "/panel/vardiya",
    "/panel/hatirlaticilarim",
    "/panel/urunler",
+   "/panel/menu",
    "/panel/urunler/site",
    "/panel/urunler/kasada",
    "/panel/urunler/fiyatlar",

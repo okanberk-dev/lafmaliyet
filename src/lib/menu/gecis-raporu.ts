@@ -225,6 +225,8 @@ export function panelKipiEngeli(input: { mevcut: MenuKaynagi; rapor: SaklananGec
 export interface KasaMenuBildirimi {
   uygulanan: string | null;
   kip: MenuKaynagi | null;
+  /** Kasaya son yanıtta verilen listenin işareti (src/server/asilpos/menu.ts › MenuRaporu); eski kayıtta yok */
+  verilen?: string;
   at: string | null;
 }
 
@@ -234,8 +236,19 @@ export function readKasaBildirimi(v: unknown): KasaMenuBildirimi | null {
   return {
     uygulanan: typeof v.uygulanan === "string" && MENU_ISARET_DESENI.test(v.uygulanan) ? v.uygulanan : null,
     kip: isKip(v.kip) ? v.kip : null,
+    ...(typeof v.verilen === "string" && MENU_ISARET_DESENI.test(v.verilen) ? { verilen: v.verilen } : {}),
     at: typeof v.at === "string" && Number.isFinite(Date.parse(v.at)) ? v.at : null,
   };
+}
+
+/**
+ * Kasa menünün bu hâlini (`isaret`) aldı mı. `uygulanan` kasanın istekten ÖNCE uyguladığı işarettir ve kasa işareti
+ * değişmeyen menüyü yeniden sormaz: yalnız ona bakınca yeni listeyi alan kasa bir sonraki değişikliğe kadar "almadı"
+ * görünürdü. Kasa hiç bildirmediyse null
+ */
+export function kasaListesiGuncel(kasa: KasaMenuBildirimi | null, isaret: string): boolean | null {
+  if (!kasa || (kasa.uygulanan === null && !kasa.verilen)) return null;
+  return kasa.verilen === isaret || kasa.uygulanan === isaret;
 }
 
 /** Şube ayarları › AsilPOS › "Menünün kaynağı" kartının verisi (sunucuda hesaplanır: raporun yaşı panelin saatiyle) */

@@ -252,6 +252,22 @@ export const OP_GUIDES: readonly OpGuide[] = [
     actions: ["linkProductToSite", "createProductsFromSite", "createProductOnSite", "syncSiteMenuNow", "linkSuggestedProducts", "unlinkProductFromSite", "testSiteLinks"],
   },
   {
+    id: "kasa-menusu",
+    kind: "rehber",
+    topic: "Bir şubenin kasadaki menüsünü görmek, fiyat değiştirmek, ürünü menüden kaldırmak ya da geri koymak",
+    keywords: ["kasadaki menü", "şubenin menüsü", "tuzla menüsü", "marina menüsü", "menüden kaldır", "menüye geri koy", "menüde fiyat değiştir", "menü gelmiyor"],
+    why: "Şube menüleri sayfası, şubenin kasasında satılan ürünleri gösterir; kasanın listeyi en son ne zaman aldığı da üstte yazar.",
+    path: "/panel/menu",
+    steps: [
+      "Menü › Şube menüleri › üstten şubeyi seçin. Liste kasadaki gibi kategori kategoridir; arama kutusuyla ya da kategori seçerek bulun.",
+      "Fiyat: ürünün fiyatına dokunun › M ve L fiyatını yazın › ürün iki şubede satılıyorsa \"Yalnız Tuzla\" ya da \"İki şubede de\" seçin › Kaydet.",
+      "Fiyat hemen geçerli olur, kasa gün açıkken birkaç dakika içinde alır. Fiyat yarıdan çok değişiyorsa ekran kaydetmeden önce bir kez daha sorar.",
+      "Kaldırma: çöp kutusu › Menüden kaldır. Geri almak için en alttaki \"Menüde olmayanlar\" › Geri koy.",
+      "Kasada olup listede olmayan ürün varsa üstteki nottan \"Panele al\" ile açın.",
+    ],
+    actions: ["setMenuItemPrice"],
+  },
+  {
     id: "urun-gorseli",
     kind: "rehber",
     topic: "Ürünün kasadaki görselini (fotoğrafını) vermek ya da kaldırmak",

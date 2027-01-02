@@ -135,7 +135,7 @@ const saleItem = (id: number, name: string, siteMenuId: string | null = null): S
 const product = (r: SaleRow, saleItemId: number, price: number): SaleProductRecord => ({ ...r, saleItemId, price, active: true });
 
 test("şubenin listesi: yalnız şubede satırı olan kalemler; fiyat yürürlükteki şube satırı, yoksa taban; kaldırılan kalem onMenu false", () => {
-  const items = [saleItem(1, "Caffè Latte", "mnu-1"), saleItem(2, "Çay"), saleItem(3, "Su"), saleItem(4, "Boş"), { ...saleItem(5, "Eski"), archivedAt: new Date() }];
+  const items = [saleItem(1, "Caffè Latte", "mnu-1"), saleItem(2, "Çay"), saleItem(3, "Su"), saleItem(4, "Boş"), { ...saleItem(5, "Eski"), archivedAt: new Date() }, { ...saleItem(6, "Silinmiş"), archivedAt: new Date() }];
   const products = [
     product(row(11, "Latte", "M", "mnu-1"), 1, 200),
     product(row(12, "Latte", "L", "mnu-1"), 1, 220.5),
@@ -153,6 +153,7 @@ test("şubenin listesi: yalnız şubede satırı olan kalemler; fiyat yürürlü
     { saleItemId: 1, onMenu: true, customerMenu: true, sortOrder: 1 },
     { saleItemId: 4, onMenu: true, customerMenu: false, sortOrder: null },
     { saleItemId: 5, onMenu: true, customerMenu: false, sortOrder: null },
+    { saleItemId: 6, onMenu: true, customerMenu: false, sortOrder: null },
     { saleItemId: 99, onMenu: true, customerMenu: false, sortOrder: null },
   ];
   const nov = branchMenu({ items, branchRows, prices, products, at: new Date("2026-11-25T09:00:00Z") });
@@ -165,7 +166,7 @@ test("şubenin listesi: yalnız şubede satırı olan kalemler; fiyat yürürlü
     ],
     "sıra şubedeki sıra; Su şubede yok; arşivli kalem onMenu false; null satır tabana döner",
   );
-  assert.deepEqual(nov.skipped, [{ id: 4, reason: "no_rows" }]);
+  assert.deepEqual(nov.skipped, [{ id: 4, reason: "no_rows" }], "satırı kalmadığı için arşivlenen kalem (6) eksik sayılmaz");
   // Taban kuruşa Math.round(TL * 100) ile; L satırı 0 olan şube satırı taban L'yi izler
   const dec = branchMenu({ items, branchRows, prices, products, at: new Date("2026-12-21T09:00:00Z") });
   assert.deepEqual([dec.items[0].priceMinor, dec.items[0].priceMinorL], [22000, 22050]);

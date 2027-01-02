@@ -28,6 +28,7 @@ import {
   yeniSubeMenuKaynagi,
 } from "@/lib/menu/pos-menu";
 import { posMenuImageBase, siteGorselAdresi } from "@/lib/menu/urun-gorseli";
+import type { BranchMenu } from "@/lib/menu/sale-items";
 import { HOME_BRANCH_ID } from "@/lib/prices/branch";
 import { isTuruOf } from "@/lib/sube-tipi";
 import { createLimiter } from "@/server/auth/rate-limit";
@@ -123,7 +124,7 @@ export async function readMenuDurumu(db: Exec, branchId: string, now: Date = new
 }
 
 /** Anı gelmiş ama tabana işlenmemiş planın fiyatı içeriğe (yalnız fiyat; `rev` ve `updatedAt` kalır: kalem değişmedi) */
-function planliIcerik(content: PosMenuContent, ev: MenuDurumu["ev"]): PosMenuContent {
+export function planliIcerik(content: PosMenuContent, ev: MenuDurumu["ev"]): PosMenuContent {
   if (!ev) return content;
   return { ...content, items: content.items.map((i) => (ev.has(i.id) ? { ...i, ...ev.get(i.id)! } : i)) };
 }
@@ -188,13 +189,24 @@ async function magazaSubesiMi(db: DB, branchId: string): Promise<boolean> {
  * okunmaz: iş türü şubenin satırından okunur, kafe dalı bugünkü okumanın aynısıdır
  */
 export async function loadPosMenuContent(db: DB, branchId: string, now: Date): Promise<PosMenuContent> {
+  return (await loadPosMenu(db, branchId, now)).content;
+}
+
+/** Kasaya giden içerik; içeriğin kurulduğu kalemler ve listeye giremeyenler (panelin Menü sayfası; docs/ASILPOS.md › Menü sayfası) */
+export interface PosMenuOkumasi {
+  content: PosMenuContent;
+  kalemler: BranchMenu["items"];
+  atlanan: BranchMenu["skipped"];
+}
+
+export async function loadPosMenu(db: DB, branchId: string, now: Date): Promise<PosMenuOkumasi> {
   const [sube] = await db.select({ businessType: s.branches.businessType, country: s.branches.country, locale: s.branches.locale }).from(s.branches).where(eq(s.branches.id, branchId));
-  if (sube && isTuruOf(sube.businessType) === "perakende") return perakendeKasaMenusu(db, { id: branchId, country: sube.country, locale: sube.locale });
+  if (sube && isTuruOf(sube.businessType) === "perakende") return { content: await perakendeKasaMenusu(db, { id: branchId, country: sube.country, locale: sube.locale }), kalemler: [], atlanan: [] };
   const menu = await loadBranchMenu(branchId, now, db);
   // Kendi fiyatı olmayan kalem (yabancı para birimli şube; P9) beklenen bir durumdur, günlüğe düşmez
   const bozuk = menu.skipped.filter((x) => x.reason !== "no_branch_price");
   if (bozuk.length) console.warn(`[asilpos menu] sube=${branchId} listeye giremeyen kalem: ${bozuk.map((x) => `${x.id}:${x.reason}`).slice(0, 20).join(",")}`);
-  if (!menu.items.length) return { categories: [], items: [] };
+  if (!menu.items.length) return { content: { categories: [], items: [] }, kalemler: [], atlanan: menu.skipped };
   const [categories, state] = await Promise.all([
     db.select({ id: s.categories.id, name: s.categories.name, sortOrder: s.categories.sortOrder }).from(s.categories),
     db
@@ -219,7 +231,7 @@ export async function loadPosMenuContent(db: DB, branchId: string, now: Date): P
   }
   const rawCats = value("menu_sync").siteCategories;
   const siteCategories = (Array.isArray(rawCats) ? (rawCats as Record<string, unknown>[]) : []).flatMap((c) => (c && typeof c.key === "string" ? [{ key: c.key, label: text(c.label) }] : []));
-  return posMenuContent({ items: menu.items, categories, siteItems, siteCategories });
+  return { content: posMenuContent({ items: menu.items, categories, siteItems, siteCategories }), kalemler: menu.items, atlanan: menu.skipped };
 }
 
 /** İçeriğin özeti: kip, kategoriler ve bütün kalemler (sayfa değil). `now`, işaret ve fiyat anı girmez */
@@ -269,6 +281,12 @@ export const posMenuLimiter = createLimiter(POS_MENU_RATE);
 export interface MenuRaporu {
   uygulanan: string | null;
   kip: MenuKaynagi | null;
+  /**
+   * Bu yanıtla kasaya verilen (ya da 304 ile onaylanan) listenin işareti; liste sayfalıysa son sayfada. `uygulanan` bir
+   * adım geriden gelir: kasa onu istekte söyler, aldığı listeyi yanıttan sonra uygular ve işareti değişmedikçe yeniden
+   * sormaz. "Kasa menünün son hâlini aldı mı" bununla bilinir (src/lib/menu/gecis-raporu.ts › kasaListesiGuncel)
+   */
+  verilen?: string;
 }
 
 export interface PosMenuResult {
@@ -315,19 +333,20 @@ export async function servePosMenu(
   const n = await reconcileMenuMark(db, branchId, durum, posMenuDigest(durum.kaynak, content), now);
   const isaret = menuIsaret(n, durum.p);
   const headers = { ETag: menuEtag(isaret) };
-  const rapor = q.uygulanan !== null || q.kip !== null ? { branchId, rapor: { uygulanan: q.uygulanan, kip: q.kip } } : null;
+  const rapor = (verilen: boolean) =>
+    q.uygulanan !== null || q.kip !== null ? { branchId, rapor: { uygulanan: q.uygulanan, kip: q.kip, ...(verilen && durum.kaynak !== "site" ? { verilen: isaret } : {}) } } : null;
   const log = (status: number, kalem: number) =>
     console.info(`[asilpos menu] anahtar=${branchId} kaynak=${durum.kaynak} isaret=${isaret} durum=${status} kalem=${kalem} uygulanan=${q.uygulanan ?? "-"} kip=${q.kip ?? "-"}`);
   if (etagTutuyor(input.ifNoneMatch, isaret)) {
     log(304, 0);
-    return { status: 304, body: null, headers, rapor };
+    return { status: 304, body: null, headers, rapor: rapor(true) };
   }
   const page = posMenuPage(content.items, q.after);
   log(200, page.items.length);
   return {
     status: 200,
     headers,
-    rapor,
+    rapor: rapor(page.complete),
     body: {
       version: ASILPOS_VERSION,
       now: now.toISOString(),
@@ -347,12 +366,12 @@ export async function servePosMenu(
 }
 
 /**
- * Kasanın raporunu şubenin satırına yazar (integration_state › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, at }`):
+ * Kasanın raporunu şubenin satırına yazar (integration_state › `pos_menu_kasa:<şube>` = `{ uygulanan, kip, verilen?, at }`):
  * panel "kasa güncel mi"yi buradan söyleyecek (tasarım §11.4; ekranı P6). Yanıttan sonra çağrılır; hata yanıtı bozmaz
  */
 export async function noteMenuRaporu(db: Exec, branchId: string, rapor: MenuRaporu, now: Date = new Date()): Promise<boolean> {
   try {
-    const value = JSON.stringify({ uygulanan: rapor.uygulanan, kip: rapor.kip, at: now.toISOString() });
+    const value = JSON.stringify({ uygulanan: rapor.uygulanan, kip: rapor.kip, ...(rapor.verilen ? { verilen: rapor.verilen } : {}), at: now.toISOString() });
     await db.execute(sql`
       insert into integration_state (key, value) values (${posMenuKasaKey(branchId)}, ${value}::jsonb)
       on conflict (key) do update set value = excluded.value, updated_at = now()`);

@@ -373,7 +373,7 @@ test("kaynak: katalog ve içe aktarmanın her yazım yolu menü işaretini aynı
   // Çekirdek: mağaza dalı yalnız iş türü perakende olan şubede; kafe dalı bugünkü okuma
   const core = read("src/server/asilpos/menu.ts");
   const load = core.slice(core.indexOf("export async function loadPosMenuContent"), core.indexOf("export function posMenuDigest"));
-  assert.match(load, /if \(sube && isTuruOf\(sube\.businessType\) === "perakende"\) return perakendeKasaMenusu\(db, /);
+  assert.match(load, /if \(sube && isTuruOf\(sube\.businessType\) === "perakende"\) return \{ content: await perakendeKasaMenusu\(db, /);
   assert.ok(load.indexOf("perakendeKasaMenusu(") < load.indexOf("loadBranchMenu("), "mağaza dalı kafe okumasından önce döner");
   // r biçimli after mağaza olmayan şubede 400; şube ve hız denetiminden önce (hız hakkı tüketilmez, içerik okunmaz)
   const serve = core.slice(core.indexOf("export async function servePosMenu"), core.indexOf("export async function noteMenuRaporu"));

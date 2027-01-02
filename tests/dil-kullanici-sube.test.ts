@@ -173,7 +173,7 @@ describe("Roller kartı", () => {
     "/panel/kullanicilar": [/kullanıcı yönetimi/i, /user management/i],
   };
   /** Menüde olup tablonun kafede de anmadığı ekranlar: adı geçen bir ekranın yanındaki sayfalar */
-  const TABLODA_YOK = ["/panel/tedarikciler", "/panel/hatirlaticilar/nakit", "/panel/tutarlilik", "/panel/urunler/site", "/panel/urunler/kasada", "/panel/urunler/fiyatlar", "/panel/subeler", "/panel/yardim", "/panel/yardim/personel"];
+  const TABLODA_YOK = ["/panel/tedarikciler", "/panel/hatirlaticilar/nakit", "/panel/tutarlilik", "/panel/menu", "/panel/urunler/site", "/panel/urunler/kasada", "/panel/urunler/fiyatlar", "/panel/subeler", "/panel/yardim", "/panel/yardim/personel"];
 
   test("tablo şubede açık her ekranı anar, kapalı olanı anmaz: Türkiye'deki mağaza, yurt dışındaki mağaza ve kafe", () => {
     // Menünün her ekranı ve şube tipine bağlı her ekran sorulur
