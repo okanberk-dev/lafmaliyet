@@ -179,7 +179,7 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/lib/theme.ts": 1,
     "src/lib/yonetim-host.ts": 1,
     "src/server/actions/expenses.ts": 1,
-    "src/server/actions/magaza-sayim.ts": 2,
+    "src/server/actions/magaza-sayim.ts": 1,
     "src/server/actions/notifications.ts": 2,
     "src/server/actions/period-precheck.ts": 1,
     "src/server/actions/reminders.ts": 1,
