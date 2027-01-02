@@ -234,6 +234,9 @@ export function branchMenu(input: {
     const item = items.get(b.saleItemId);
     if (!item) continue;
     const rows = rowsOf.get(item.id) ?? [];
+    // Son satırı silinen kalem arşivlenir, şube satırı kalır (src/server/menu/sale-items.ts › retireEmptySaleItems):
+    // satılacak bir şey yok, eksik sayılmaz
+    if (!rows.length && item.archivedAt !== null) continue;
     if (!rows.length) {
       out.skipped.push({ id: item.id, reason: "no_rows" });
       continue;

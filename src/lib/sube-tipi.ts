@@ -579,7 +579,7 @@ export interface TipliEkran {
  * yoktur; adresiyle açılırsa "Bu şubede kullanılmıyor" der ve ekranın veri yazan eylemleri o şube seçiliyken reddedilir.
  * "Tümü" görünümü, online kanal ve kafe Türkiye şubeleri (Tuzla, Marina) bugünkü gibi: her ekran açık.
  *
- * Kafeye özel (perakende şubede kapalı): uygulama siparişleri ve garson çağırma, karaoke, site menüsü, hammaddeler (fatura
+ * Kafeye özel (perakende şubede kapalı): uygulama siparişleri ve garson çağırma, karaoke, menü, site menüsü, hammaddeler (fatura
  * okuma ve fiyat onayı dahil), reçete defteri, stok sayımı (sayım, eldeki stok, mal girişi, tahmini stok; hepsi hammadde
  * üstünde), tutarlılık (reçete ve hammadde stoğu üstünde), komisyon ve yemek kartı. Kaçak raporu tipe bağlı değil (PN13):
  * kafede reçete ve hammadde stoğuyla, mağazada mağazanın sayımlarıyla (src/app/panel/raporlar/kacak/magaza.tsx).
@@ -591,6 +591,7 @@ export interface TipliEkran {
 export const TIPLI_EKRANLAR: readonly TipliEkran[] = [
   { href: "/panel/siparisler", ad: "Siparişler", en: "Orders", kosul: KAFEDE },
   { href: "/panel/karaoke", ad: "Karaoke", en: "Karaoke", kosul: KAFEDE },
+  { href: "/panel/menu", ad: "Şube menüleri", en: "Branch menus", kosul: KAFEDE },
   { href: "/panel/urunler/site", ad: "Site menüsü", en: "Website menu", kosul: KAFEDE },
   { href: "/panel/hammaddeler", ad: "Hammaddeler", en: "Ingredients", kosul: KAFEDE },
   { href: "/panel/receteler", ad: "Reçete defteri", en: "Recipe book", kosul: KAFEDE },

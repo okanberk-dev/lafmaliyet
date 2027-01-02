@@ -50,15 +50,16 @@ export function restoreConfirmText(name: string): string {
 
 /**
  * "Bu şubede satılmasın" onay metni (P10, tek şubeden kaldır). Bağlı üründe o şubenin müşteri yüzleri (ana şubede web ve
- * şube söylemeyen uygulama da) ve kasası; bağsız üründe yalnız o şubenin kasası. Öbür şubeler etkilenmez, geri alınabilir
+ * şube söylemeyen uygulama da) ve kasası; bağsız üründe yalnız o şubenin kasası. Öbür şubeler etkilenmez, geri alınabilir.
+ * `geri`: geri almanın yeri (ekranın düğmesi); verilmezse ürün kartınınki
  */
-export function branchOffConfirmText(name: string, branchName: string, opts: { bound: boolean; home: boolean }): string {
+export function branchOffConfirmText(name: string, branchName: string, opts: { bound: boolean; home: boolean; geri?: string }): string {
   const where = !opts.bound
     ? `${branchName} kasasında`
     : opts.home
       ? `${branchName} kasasında, webde, şube seçilmemiş uygulamada ve ${branchName} masa QR'ında`
       : `${branchName} kasasında, uygulamada (şube ${branchName}) ve ${branchName} masa QR'ında`;
-  return `${name} ${where} satılmaz; öbür şubelerde satılmaya devam eder. Fiyat, geçmiş satışlar ve raporlar değişmez. İstediğiniz an aynı yerden "Bu şubede satılsın" ile geri gelir.`;
+  return `${name} ${where} satılmaz; öbür şubelerde satılmaya devam eder. Fiyat, geçmiş satışlar ve raporlar değişmez. İstediğiniz an ${opts.geri ?? `aynı yerden "Bu şubede satılsın" ile`} geri gelir.`;
 }
 
 export interface ArchiveBody {

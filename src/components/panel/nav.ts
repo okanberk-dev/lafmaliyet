@@ -46,6 +46,7 @@ import {
   type LucideIcon,
   UserRound,
   Users,
+  UtensilsCrossed,
   Wallet,
   Warehouse,
   ScanBarcode,
@@ -184,6 +185,14 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
        
         roles: ["admin"],
         keywords: "reçete kartı fiyat marj kârlılık ürünler kâr düşük az kazandıran",
+      },
+      // Kasadaki menü şube şube: fiyat, menüden kaldır / geri koy (docs/ASILPOS.md › Menü sayfası)
+      {
+        href: "/panel/menu",
+        label: E.subeMenuleri,
+        icon: UtensilsCrossed,
+        roles: ["admin"],
+        keywords: "kasadaki menü şube menüsü fiyat değiştir menüden kaldır geri koy tuzla marina asilpos uzaktan liste",
       },
       // Ürünler'in alt ekranı (kenar çubuğunda ayrı öğesi yok, ⌘K'da bulunur)
       {
@@ -428,6 +437,7 @@ export const NAV_TREE: NavNode[] = [
     roles: ["admin", "manager", "staff"],
     children: [
       { id: "urunler", label: E.urunlerKarlilik, href: "/panel/urunler", roles: ["admin"] },
+      { id: "kasa-menusu", label: E.subeMenuleri, href: "/panel/menu", roles: ["admin"] },
       // Toplu fiyat ve kasaya işleme (docs/FIYATLAR.md); Ürünler'in alt adresi ama kendi satırı (activeChildOf)
       { id: "fiyatlar", label: E.fiyatlar, href: "/panel/urunler/fiyatlar", roles: ["admin"] },
       { id: "hammaddeler", label: E.hammaddeler, href: "/panel/hammaddeler", roles: ["admin"] },

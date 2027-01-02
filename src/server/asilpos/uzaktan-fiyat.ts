@@ -47,6 +47,7 @@ import { menuIsaret, posMenuKasaKey } from "@/lib/menu/pos-menu";
 import { UZAKTAN_PANEL_ANAHTARI_ENV, ISARET_ANAHTARI_MIN } from "@/lib/menu/isaret-tasiyici";
 import { branchPriceAt, HOME_BRANCH_ID, homeFollowers, homeOthers, OPTION_MENU_ITEM_IDS, rowsOf, siteSellsAt, type HomeFollower, type HomeOther } from "@/lib/prices/branch";
 import { pushFailureOf } from "@/lib/prices/bulk";
+import type { PriceSource } from "@/lib/prices/history";
 import { pinRow } from "@/lib/prices/pin";
 import type { SiteMenuItem } from "@/lib/site-menu/schema";
 import { fromMinor, toMinor, type SiteMenuSlot } from "@/lib/site-menu/slot";
@@ -174,7 +175,7 @@ export async function serveUzaktanMenu(req: UzaktanIstegi, db: DB = getDb(), env
   if (!limiter.hit(istek.actor.email, now.getTime())) return yanit(hata(429, "Çok sık fiyat değiştirildi; biraz sonra tekrar deneyin", "rate_limited", { retryAfter: 600 }));
   const kisi = { id: user.id, name: uzaktanKisi(user.name) };
   if (istek.op === "iptal") return kayitli(db, istek, now, () => iptal(db, istek, branch, kisi, now));
-  return kayitli(db, istek, now, () => yaz(db, istek, branch, kisi, now));
+  return kayitli(db, istek, now, () => subeFiyatiYaz(db, istek, branch, kisi, now));
 }
 
 // ---------------------------------------------------------------- Okuma
@@ -393,7 +394,30 @@ async function kayitli(db: DB, istek: UzaktanFiyat | UzaktanIptal, now: Date, is
   }
 }
 
-async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: string }, kisi: { id: number; name: string }, now: Date): Promise<UzaktanYaniti> {
+/** Fiyat yazımının çekirdeğe giren kısmı: Uzaktan'ın isteği ve panelin Menü sayfası (src/server/menu/menu-fiyati.ts) */
+export type FiyatYazimi = Pick<UzaktanFiyat, "item" | "set" | "effectiveFrom" | "surum" | "takipci" | "tabanOnay"> & { actor: { role: string } };
+
+/** Yazımın yeri, yalnız söz ve kaynak: İşlem geçmişindeki ad, sabitleme kaydının başı, fiyat geçmişindeki kaynak. Kural aynı */
+export interface FiyatKanali {
+  islem: string;
+  sabitlemeOnu: string;
+  kaynak: PriceSource;
+}
+
+const UZAKTAN_KANALI: FiyatKanali = { islem: "Uzaktan'dan fiyat", sabitlemeOnu: "Uzaktan'dan ", kaynak: "uzaktan" };
+
+/**
+ * Bir kalemin bir şubedeki fiyatı: Uzaktan'ın `fiyat` isteğinin ve panelin Menü sayfasının tek çekirdeği. Yetkiyi, şubeyi ve
+ * para birimini çağıran denetler (burada yalnız tabanı izleyen şubenin kapsamı: kapsamDisiIzleyen)
+ */
+export async function subeFiyatiYaz(
+  db: DB,
+  istek: FiyatYazimi,
+  branch: { id: string; name: string },
+  kisi: { id: number; name: string },
+  now: Date,
+  kanal: FiyatKanali = UZAKTAN_KANALI,
+): Promise<UzaktanYaniti> {
   const home = branch.id === HOME_BRANCH_ID;
   const k = (await subeKalemleri(db, branch.id, istek.item, now))[0];
   // Kasada açılmış (kaynağı boş) ürünün panelde karşılığı yok: fiyatı kasada değişir (kasanın `urun.duzenle`'si). Kasa bu ürünü
@@ -438,14 +462,14 @@ async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: stri
       }
     } else if (!gec.hemen) {
       // Ana şube, siteli kalem, ileri an: sitenin Tuzla satırı (zamanEngeli yukarıda site duyurmadıysa reddetti)
-      const r = await tabanZamanliYaz(db, istek, k, kisi, oncekiP, branch, gec.iso);
+      const r = await tabanZamanliYaz(db, istek, k, kisi, oncekiP, branch, gec.iso, kanal);
       if ("yanit" in r) return r.yanit;
       degisti = r.degisti;
       sonraki = r.sonraki;
       siteyeYazildi = r.site;
       sabitlenen = r.sabitlenen;
     } else {
-      const r = await tabanYaz(db, istek, k, kisi, oncekiP, branch);
+      const r = await tabanYaz(db, istek, k, kisi, oncekiP, branch, kanal);
       if ("yanit" in r) return r.yanit;
       degisti = r.degisti;
       sonraki = r.sonraki;
@@ -457,7 +481,7 @@ async function yaz(db: DB, istek: UzaktanFiyat, branch: { id: string; name: stri
   }
 
   const mesaj = fiyatOzeti({ sube: branch.name, ad: k.ad, hemen: gec.hemen, iso: gec.iso, onceki: oncekiP, sonraki }) + sabitlemeNotu(sabitlenen);
-  if (degisti) await logActivity(kisi, "Uzaktan'dan fiyat", mesaj, { branchId: branch.id });
+  if (degisti) await logActivity(kisi, kanal.islem, mesaj, { branchId: branch.id });
   const fresh = (await subeKalemleri(db, branch.id, istek.item, now))[0];
   return {
     status: 200,
@@ -527,6 +551,7 @@ async function takipcileriSabitle(
   izleyen: { others: HomeOther[]; followers: HomeFollower[] },
   slots: readonly SiteMenuSlot[],
   next: { priceMinor: number; priceMinorL: number },
+  kanal: FiyatKanali,
   /** Tuzla'nın yeni fiyatının anı (Hemen: şimdi; zamanlı yazımda ileri an): izleyenler o anda denetlenir */
   at: number = Date.now(),
 ): Promise<{ yanit: UzaktanYaniti } | { sabitlenen: { id: string; ad: string }[] }> {
@@ -560,7 +585,7 @@ async function takipcileriSabitle(
     const r = await pinBranchPrices({ name: kisi.name }, p.id, { site: [{ id: k.siteMenuId!, M: fromMinor(p.row.priceMinor), L: fromMinor(p.row.priceMinorL) }], panel: [] });
     if (r.applied.length) {
       sabitlenen.push({ id: p.id, ad: p.ad });
-      await logActivity(kisi, "Şube fiyatı sabitlendi", `${p.ad} · ${k.ad}: Uzaktan'dan ${ana.name} fiyatı değişmeden önce bugünkü fiyatı şubenin kendi fiyatı oldu (fiyat değişmedi)`, { branchId: p.id });
+      await logActivity(kisi, "Şube fiyatı sabitlendi", `${p.ad} · ${k.ad}: ${kanal.sabitlemeOnu}${ana.name} fiyatı değişmeden önce bugünkü fiyatı şubenin kendi fiyatı oldu (fiyat değişmedi)`, { branchId: p.id });
       continue;
     }
     if (r.failed.length) {
@@ -593,11 +618,12 @@ async function takipcileriSabitle(
  */
 async function tabanYaz(
   db: DB,
-  istek: UzaktanFiyat,
+  istek: FiyatYazimi,
   k: KalemGirdisi,
   kisi: { id: number; name: string },
   onceki: { priceMinor: number; priceMinorL: number },
   sube: { id: string; name: string },
+  kanal: FiyatKanali,
 ): Promise<{ yanit: UzaktanYaniti } | { degisti: boolean; sonraki: { priceMinor: number; priceMinorL: number }; site: boolean; sabitlenen: { id: string; ad: string }[] }> {
   const want = { M: istek.set.priceMinor ?? onceki.priceMinor, L: istek.set.priceMinorL ?? onceki.priceMinorL };
   const degisecek = (["M", "L"] as const).filter((slot) => (slot === "M" ? want.M !== onceki.priceMinor : onceki.priceMinorL > 0 && want.L !== onceki.priceMinorL));
@@ -633,7 +659,7 @@ async function tabanYaz(
 
   let sabitlenen: { id: string; ad: string }[] = [];
   if (kip === "sabitle" && izleyen.followers.length) {
-    const r = await takipcileriSabitle(db, k, kisi, sube, izleyen, degisecek, next);
+    const r = await takipcileriSabitle(db, k, kisi, sube, izleyen, degisecek, next, kanal);
     if ("yanit" in r) return r;
     sabitlenen = r.sabitlenen;
   }
@@ -647,7 +673,7 @@ async function tabanYaz(
       // değer panelin satırıdır (yazım onu koşullu günceller); istemcinin bayatlığını `surum` zaten yakaladı
       const [row] = await db.select().from(s.products).where(eq(s.products.id, slots[slot]!.id));
       if (!row) throw new UserError("Ürün bulunamadı");
-      const w = await writeSalePrice(kisi, row, fromMinor(want[slot]), { source: "uzaktan", consequence: "fiyat değişmedi", expectFrom: row.price });
+      const w = await writeSalePrice(kisi, row, fromMinor(want[slot]), { source: kanal.kaynak, consequence: "fiyat değişmedi", expectFrom: row.price });
       if (slot === "M") sonraki.priceMinor = toMinor(w.price);
       else sonraki.priceMinorL = toMinor(w.price);
       site = site || w.site;
@@ -663,7 +689,7 @@ async function tabanYaz(
       // M yazıldı, L yazılamadı: yazılanı söyle ve kaydet
       const r = e instanceof UserError ? await cekirdekHatasi(e, db, HOME_BRANCH_ID, istek.item, new Date()) : yanit(hata(500, "İşlem tamamlanamadı", "server_error"));
       if (!(e instanceof UserError)) console.error("[asilpos uzaktan-fiyat] L yazılamadı:", e instanceof Error ? e.message : e);
-      await logActivity(kisi, "Uzaktan'dan fiyat", `${fiyatOzeti({ sube: sube.name, ad: k.ad, hemen: true, iso: new Date().toISOString(), onceki, sonraki })} (yalnız M; L yazılamadı)${sabitlemeNotu(sabitlenen)}`, { branchId: sube.id });
+      await logActivity(kisi, kanal.islem, `${fiyatOzeti({ sube: sube.name, ad: k.ad, hemen: true, iso: new Date().toISOString(), onceki, sonraki })} (yalnız M; L yazılamadı)${sabitlemeNotu(sabitlenen)}`, { branchId: sube.id });
       const fresh = (await subeKalemleri(db, sube.id, istek.item, new Date()))[0];
       return {
         yanit: {
@@ -690,12 +716,13 @@ function degisenBoylar(onceki: { priceMinor: number; priceMinorL: number }, want
  */
 async function tabanZamanliYaz(
   db: DB,
-  istek: UzaktanFiyat,
+  istek: FiyatYazimi,
   k: KalemGirdisi,
   kisi: { id: number; name: string },
   onceki: { priceMinor: number; priceMinorL: number },
   sube: { id: string; name: string },
   iso: string,
+  kanal: FiyatKanali,
 ): Promise<{ yanit: UzaktanYaniti } | { degisti: boolean; sonraki: { priceMinor: number; priceMinorL: number }; site: boolean; sabitlenen: { id: string; ad: string }[] }> {
   const at = Date.parse(iso);
   const want = { M: istek.set.priceMinor ?? onceki.priceMinor, L: istek.set.priceMinorL ?? onceki.priceMinorL };
@@ -718,7 +745,7 @@ async function tabanZamanliYaz(
   }
   let sabitlenen: { id: string; ad: string }[] = [];
   if (kip === "sabitle" && izleyen.followers.length) {
-    const r = await takipcileriSabitle(db, k, kisi, sube, izleyen, degisecek, next, at);
+    const r = await takipcileriSabitle(db, k, kisi, sube, izleyen, degisecek, next, kanal, at);
     if ("yanit" in r) return r;
     sabitlenen = r.sabitlenen;
   }

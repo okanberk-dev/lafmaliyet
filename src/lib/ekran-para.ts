@@ -95,6 +95,7 @@ export const EKRAN_PARA_SINIFI: Readonly<Record<string, EkranParaKaydi>> = {
   "/panel/ozel-gunler": { ad: "Özel günler", sinif: "parasiz" },
   // Menü
   "/panel/urunler": { ad: "Ürünler & kârlılık", sinif: "para" },
+  "/panel/menu": { ad: "Şube menüleri", sinif: "para" },
   "/panel/urunler/[id]": { ad: "Ürün kartı", sinif: "para" },
   "/panel/urunler/fiyatlar": { ad: "Fiyatlar", sinif: "para" },
   "/panel/urunler/kasada": { ad: "Kasada var, panelde yok", sinif: "para" },

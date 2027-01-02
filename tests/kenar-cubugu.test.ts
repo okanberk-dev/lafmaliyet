@@ -201,7 +201,7 @@ test("yönetici: en sık dört ekran üst düzeyde, gerisi konu başlıkları al
     // Özel günler 4 Ara 2026'da kaldırıldı (L5; kafe kapalı günler Kasa raporu'nda)
     "Kafe › Siparişler, Karaoke, Kontrol listeleri, Hatırlatıcılarım",
     // 29 Eki 2026 (docs/planlar/ux-sade.md §3.1): Ürünler'in adı başlığıyla aynı; Fiyatlar kendi satırında
-    "Menü › Ürünler & kârlılık, Fiyatlar, Hammaddeler, Reçete defteri",
+    "Menü › Ürünler & kârlılık, Şube menüleri, Fiyatlar, Hammaddeler, Reçete defteri",
     // Hızlı sayım ve Mal siparişi 26 Eki 2026'da kaldırıldı (sahibin isteği: "normal sayım olsun")
     "Stok › Stok sayımı, Zayi & ikram, Tutarlılık",
     "Satış › Satışlar, Komisyon & hakediş, Analiz & senaryo",
@@ -283,6 +283,8 @@ test("hiçbir ekran menüden düşmedi: adresler aynı, ağaç, komut paleti ve 
     "/panel/raporlar", "/panel/raporlar/iscilik", "/panel/raporlar/kacak", "/panel/raporlar/kayip",
     // Sade Vergi 14 Ara 2026'da (docs/VERGI.md)
     "/panel/vergi",
+    // Menü 2 Oca 2027'de Ürünler'in yanına (docs/ASILPOS.md › Menü sayfası)
+    "/panel/menu",
   ];
   assert.deepEqual([...hrefsOf(navTreeFor("admin"))].sort(), [...ADMIN_PAGES].sort());
   // Ağaçtaki her ekran komut paletinde de (Tutarlılık Stok sayımı'nın sekmesi olarak bulunur)
