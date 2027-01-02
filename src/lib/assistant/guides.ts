@@ -260,7 +260,8 @@ export const OP_GUIDES: readonly OpGuide[] = [
     path: "/panel/menu",
     steps: [
       "Menü › Şube menüleri › üstten şubeyi seçin. Liste kasadaki gibi kategori kategoridir; arama kutusuyla ya da kategori seçerek bulun.",
-      "Fiyat: ürünün fiyatına dokunun › M ve L fiyatını yazın › ürün iki şubede satılıyorsa \"Yalnız Tuzla\" ya da \"İki şubede de\" seçin › Kaydet. Hemen geçerli olur, kasa gün açıkken birkaç dakika içinde alır. Fiyat yarıdan çok değişiyorsa ekran bir kez daha sorar.",
+      "Fiyat: ürünün fiyatına dokunun › M ve L fiyatını yazın › ürün iki şubede satılıyorsa \"Yalnız Tuzla\" ya da \"İki şubede de\" seçin › Kaydet.",
+      "Fiyat hemen geçerli olur, kasa gün açıkken birkaç dakika içinde alır. Fiyat yarıdan çok değişiyorsa ekran kaydetmeden önce bir kez daha sorar.",
       "Kaldırma: çöp kutusu › Menüden kaldır. Geri almak için en alttaki \"Menüde olmayanlar\" › Geri koy.",
       "Kasada olup listede olmayan ürün varsa üstteki nottan \"Panele al\" ile açın.",
     ],

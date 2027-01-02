@@ -151,7 +151,7 @@ export function FiyatPenceresi({ kalem, sube, onClose }: { kalem: MenuKalemi; su
           <div aria-live="polite">
             {sor ? (
               <Notice
-                tone="warning"
+                tone="warn"
                 size="sm"
                 title={`${money(fromMinor(buyuk.eski))} olan fiyat ${money(fromMinor(buyuk.yeni))} oluyor (%${Math.abs(buyuk.yuzde)} ${buyuk.yuzde > 0 ? "artış" : "düşüş"})`}
                 text="Doğruysa yeniden basın; yanlışsa fiyatı düzeltin."
