@@ -2,14 +2,16 @@ import "server-only";
 
 import { createHash, randomUUID } from "node:crypto";
 
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, not, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, not, notInArray, or, sql, type SQL } from "drizzle-orm";
 import type { ZodError } from "zod";
 
 import { hasFeature } from "@/lib/branch-features";
 import { tumuMu } from "@/lib/branches";
 import type { Role } from "@/lib/constants";
 import { barkodDenkleri, denkBul } from "@/lib/gs1";
+import { SAYAN_TAZE_MS, type BirlikteSayan, type YerinAcikSayimi } from "@/lib/perakende/birlikte-sayim";
 import { magazaHata } from "@/lib/perakende/hata-metin";
+import type { BelgeDurumYaniti } from "@/lib/perakende/kasa-bekleme";
 import { denetimKarakteriVar, kategoriOnekiTutar, KATEGORI_AYRACI, likeKacis, niteliklerOzeti, type UrunNiteligi } from "@/lib/perakende/katalog";
 import { magazaEsanlamlari } from "@/lib/perakende/magaza-arama";
 import {
@@ -26,6 +28,7 @@ import {
   belgeNoAnahtari,
   belgeSemaHatasi,
   ACIK_SAYIM_DURUMLARI,
+  type AcikSayimDurumu,
   DURUM_ADI,
   eylemYetkisi,
   gecis,
@@ -64,6 +67,7 @@ import { yazilmayanBul, yazilmayanCikar, yazilmayanEkle, yazilmayanVar, type Bel
 import type { YabanciStokCikisi } from "@/lib/muhasebe/yabanci-aylik";
 import type { MagazaGunu } from "@/lib/perakende/magaza-gunu";
 import {
+  dosyaCihaziMi,
   DOSYA_CIHAZ_ONEKI,
   DUZELTME_CIHAZ_ONEKI,
   ACILIS_DUZE_DONDU,
@@ -191,6 +195,8 @@ export const BELGE_YOK = magazaHata.tr.belge.yok;
 export const ACIK_SAYIM_VAR = magazaHata.tr.belge.acikSayimVar;
 export const ACILIS_YETKI_YOK = magazaHata.tr.belge.acilis.yetki;
 export const ACILIS_UYGULANMIS = magazaHata.tr.belge.acilis.uygulanmis;
+/** Başka yerin sayımı önce uygulanırsa açılış sayımı ilk sayım olmaktan çıkar: ikisi aynı anda açık durmaz */
+export const ACILIS_TEK = magazaHata.tr.belge.acilis.tek;
 const SUBE_YOK = magazaHata.tr.ortak.subeYok;
 /** Satış alanının işlem geçmişindeki adı (boş yer) */
 const MAGAZA_YERI = "Mağaza";
@@ -914,7 +920,7 @@ export async function acilmisBelge(tx: Tx, kisi: StokKisisi, subeId: string, tur
   return b;
 }
 
-/** Mal belgesi açıldığı gibi durmuyor. Açık sayım tektir, ona hep dönülür */
+/** Mal belgesi açıldığı gibi durmuyor. Yerin açık sayımı tektir, ona hep dönülür */
 async function belgeKullanildi(tx: Tx, b: Belge): Promise<boolean> {
   const tur = b.tur as BelgeTuru;
   if (tur === "sayim") return false;
@@ -923,7 +929,7 @@ async function belgeKullanildi(tx: Tx, b: Belge): Promise<boolean> {
 }
 
 /**
- * Yeni belge: sayım (tam ya da kategori; şubede aynı anda tek açık sayım), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da
+ * Yeni belge: sayım (tam ya da kategori; yerde aynı anda tek açık sayım), mal kabul (kaynağıyla), stok çıkışı (nedeniyle) ya da
  * depo transferi (Nereden, Nereye). Şube istemciden gelir ama kişinin şubesiyle denetlenir; "Tümü", kafe şubesi, stok kapalı
  * ve kapalı şube reddedilir. `numune` nedenli çıkış yalnız kasanın son bildirdiği seviye 2 ve üstüyken açılır
  * (`NUMUNE_KASA_ESKI`). Yer (iç depo) seçilen belge ve transfer yalnız İç depolar açıkken (`DEPO_KAPALI`) ve kasanın son
@@ -959,7 +965,7 @@ export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcma
         const [acik] = await tx
           .select({ id: s.magazaStokBelgeleri.id })
           .from(s.magazaStokBelgeleri)
-          .where(and(eq(s.magazaStokBelgeleri.branchId, sube.id), eq(s.magazaStokBelgeleri.tur, "sayim"), inArray(s.magazaStokBelgeleri.durum, [...ACIK_SAYIM_DURUMLARI])))
+          .where(acikSayimKosulu(sube.id, d.depo))
           .limit(1);
         if (acik) throw new UserError(ACIK_SAYIM_VAR);
         if (d.acilis && (await uygulanmisSayimVar(tx, sube.id))) throw new UserError(ACILIS_UYGULANMIS);
@@ -967,6 +973,12 @@ export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcma
       if (sayimBolumleri && d.depo === null) await magazaKilidi(tx, sube.id, "share");
       const bolumAdlari = sayimBolumleri ? await secilenBolumler(tx, sube.id, d.depo, sayimBolumleri) : null;
       const surum = await yeniSurum(tx, sube.id);
+      // Sürüm kilidinden sonra: aynı anda başka yerde açılan sayım da görülür
+      if (d.tur === "sayim") {
+        if (await acilisCakisir(tx, sube.id, d.acilis ?? false)) throw new UserError(ACILIS_TEK);
+        // Kilidi beklerken öbür yerin sayımı uygulanmış olabilir
+        if (d.acilis && (await uygulanmisSayimVar(tx, sube.id))) throw new UserError(ACILIS_UYGULANMIS);
+      }
       const [b] = await tx
         .insert(s.magazaStokBelgeleri)
         .values({
@@ -1001,6 +1013,13 @@ export async function belgeAc(kisi: StokKisisi, subeId: string, girdi: BelgeAcma
     if (tekilIhlali(e)?.includes("acik_sayim")) throw new UserError(ACIK_SAYIM_VAR);
     throw e;
   }
+}
+
+/** Açılış sayımıyla birlikte duramayacak açık sayım var mı: açılış sayımına her açık sayım, öbürüne açık açılış sayımı */
+async function acilisCakisir(tx: Exec, subeId: string, acilis: boolean, haric?: number): Promise<boolean> {
+  const t = s.magazaStokBelgeleri;
+  const [r] = await tx.select({ id: t.id }).from(t).where(and(acikSayimKosulu(subeId), acilis ? undefined : eq(t.acilis, true), haric === undefined ? undefined : ne(t.id, haric))).limit(1);
+  return !!r;
 }
 
 /** Yerin işlem geçmişindeki adı: Mağaza (boş yer) ya da deponun adı */
@@ -2403,7 +2422,7 @@ export async function acilisUyarisi(kisi: StokKisisi, belgeId: unknown, subeId: 
   const alan = { tur: b.tur as BelgeTuru, durum: b.durum as BelgeDurumu, kapsam: b.kapsam, acilis: b.acilis, depoId: b.depoId, egitim: b.egitim };
   const devirli = b.egitim === true && (await devirliKasa(db, b.branchId));
   if (!acilisUyarisiGerekir(alan, devirli) || (await uygulanmisSayimVar(db, b.branchId))) return null;
-  return { cevrilebilir: acilisaCevirmeHatasi(alan, devirli) === null };
+  return { cevrilebilir: acilisaCevirmeHatasi(alan, devirli) === null && !(await acilisCakisir(db, b.branchId, true, b.id)) };
 }
 
 /**
@@ -2423,6 +2442,8 @@ export async function acilisaCevir(kisi: StokKisisi, belgeId: number, db: DB = g
     if (hata) throw new UserError(hata);
     if (await uygulanmisSayimVar(tx, b.branchId)) throw new UserError(ACILIS_UYGULANMIS);
     const ys = await yeniSurumle(tx, b.branchId);
+    if (await acilisCakisir(tx, b.branchId, true, b.id)) throw new UserError(ACILIS_TEK);
+    if (await uygulanmisSayimVar(tx, b.branchId)) throw new UserError(ACILIS_UYGULANMIS);
     await tx
       .update(s.magazaStokBelgeleri)
       .set({ acilis: true, ...ys, updatedAt: new Date() })
@@ -2654,6 +2675,43 @@ async function sayimToplamlariOf(db: Exec, belgeId: number, sadece?: { urunIds: 
   const u = new Set(sadece.urunIds);
   const k = new Set(sadece.barkodlar);
   return { ozet, urunler: urunler.filter((x) => u.has(x.urunId)), bilinmeyenler: bilinmeyenler.filter((x) => k.has(x.barkod)) };
+}
+
+/**
+ * Belgenin durumu ve sürümü (`stok.say`); rakam yok. Kasayı bekleyen sayfa birkaç saniyede bir sorar. `cihaz` verilirse (okutma
+ * ekranı) belgede şu an okutan öbür cihazlar da: kim, hangi bölümde
+ */
+export async function belgeDurumu(kisi: StokKisisi, belgeId: unknown, subeId: string, cihaz: string | null = null, db: DB = getDb()): Promise<BelgeDurumYaniti> {
+  kisiKapisi(kisi, "stok.say");
+  const b = await sayimKapisi(db, kisi, belgeId, subeId, BELGE_TURLERI);
+  return {
+    durum: b.durum,
+    surum: b.surum,
+    kasaDurum: b.kasaDurumAt ? b.kasaDurumAt.toISOString() : null,
+    ...(cihaz !== null ? { sayanlar: okutmaKabulu(b.durum as BelgeDurumu).kabul === "red" ? [] : await sayanlariOku(db, b.id, cihaz) } : {}),
+  };
+}
+
+/** Son dakikalarda okutan öbür cihazlar, son okuttuklarının bölümüyle. Kör sayım: ürün ve adet yok */
+async function sayanlariOku(db: DB, belgeId: number, cihaz: string): Promise<BirlikteSayan[]> {
+  const c = s.magazaStokCihazlari;
+  const o = s.magazaStokOkutmalari;
+  const sinir = new Date(Date.now() - SAYAN_TAZE_MS);
+  // Dosyadan yükleyen okutmuyor: başında kimse yok
+  const canli = (await db.select().from(c).where(and(eq(c.belgeId, belgeId), ne(c.cihaz, cihaz), gte(c.sonTemas, sinir))).orderBy(asc(c.kisiAdi), asc(c.cihaz))).filter((x) => !dosyaCihaziMi(x.cihaz));
+  if (!canli.length) return [];
+  const kisi = sql<number>`coalesce(${o.kisiId}, 0)`;
+  const son = await db
+    .selectDistinctOn([o.cihaz, kisi], { cihaz: o.cihaz, kisi, bolum: o.bolumId })
+    .from(o)
+    .where(and(eq(o.belgeId, belgeId), inArray(o.cihaz, [...new Set(canli.map((x) => x.cihaz))]), gte(o.varisAt, sinir), isNull(o.geriAlinan)))
+    .orderBy(o.cihaz, kisi, desc(o.varisAt), desc(o.zaman));
+  return canli.flatMap((x) => {
+    const r = son.find((y) => y.cihaz === x.cihaz && Number(y.kisi) === x.kisiId);
+    if (!r) return [];
+    const kasa = x.cihaz.startsWith("kasa:");
+    return [{ cihaz: x.cihaz, kisi: x.kisiAdi && !(kasa && x.kisiAdi === KASA_KISI_ADI) ? x.kisiAdi : null, cihazAdi: kasa ? null : x.cihazAdi, bolum: r.bolum }];
+  });
 }
 
 /**
@@ -3552,18 +3610,28 @@ export async function sayimKategorileri(kisi: StokKisisi, subeId: string, db: DB
   return rows.map((r) => ({ yol: r.yol!, urun: Number(r.n) }));
 }
 
-/** Şubenin açık sayımı (sayılıyor, kasada, incelemede, onaylandı): Sayım aç ekranı açık sayıma yönlendirir */
-export async function acikSayim(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<number | null> {
+/** Açık sayımlar (sayılıyor, kasada, incelemede, onaylandı); `yer` verilirse o yerinki (null: Mağaza), yerde en çok bir tane */
+export function acikSayimKosulu(subeId: string, yer?: number | null): SQL | undefined {
+  const t = s.magazaStokBelgeleri;
+  return and(eq(t.branchId, subeId), eq(t.tur, "sayim"), inArray(t.durum, [...ACIK_SAYIM_DURUMLARI]), yer === undefined ? undefined : yer === null ? isNull(t.depoId) : eq(t.depoId, yer));
+}
+
+/** Sayılan yerin açık sayımı: Sayım aç ikinci sayımı açmaz, ona katılır */
+export async function acikSayim(kisi: StokKisisi, subeId: string, yer: number | null, db: DB = getDb()): Promise<number | null> {
+  kisiKapisi(kisi, "stok.say");
+  const sube = await subeKapisi(db, kisi, subeId, false);
+  const [r] = await db.select({ id: s.magazaStokBelgeleri.id }).from(s.magazaStokBelgeleri).where(acikSayimKosulu(sube.id, yer)).limit(1);
+  return r?.id ?? null;
+}
+
+/** Şubenin açık sayımları, yer başına en çok bir; Mağaza önde (Sayım aç ve Sayımlar: hangisine katılınacak) */
+export async function acikSayimlar(kisi: StokKisisi, subeId: string, db: DB = getDb()): Promise<YerinAcikSayimi[]> {
   kisiKapisi(kisi, "stok.say");
   const sube = await subeKapisi(db, kisi, subeId, false);
   const t = s.magazaStokBelgeleri;
-  const [r] = await db
-    .select({ id: t.id })
-    .from(t)
-    .where(and(eq(t.branchId, sube.id), eq(t.tur, "sayim"), inArray(t.durum, [...ACIK_SAYIM_DURUMLARI])))
-    .orderBy(desc(t.id))
-    .limit(1);
-  return r?.id ?? null;
+  const d = s.magazaDepolari;
+  const rows = await db.select({ id: t.id, yer: t.depoId, yerAdi: d.ad, durum: t.durum, acilis: t.acilis, kapsam: t.kapsam, bolumlu: sql<boolean>`${t.sayimBolumleri} is not null` }).from(t).leftJoin(d, eq(d.id, t.depoId)).where(acikSayimKosulu(sube.id)).orderBy(sql`${t.depoId} is not null`, asc(d.ad), asc(t.id));
+  return rows.map(({ kapsam, bolumlu, ...r }) => ({ ...r, durum: r.durum as AcikSayimDurumu, tur: bolumlu ? "bolum" : kapsam === "bolum" ? "kategori" : "tam" }));
 }
 
 /**
@@ -3589,13 +3657,12 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
   const sube = await subeKapisi(db, kisi, subeId, false);
   const yetkili = beklenenGorur(kisi.role);
   const t = s.magazaStokBelgeleri;
-  const [[sayim], fisler, azKalan] = await Promise.all([
+  const [sayimlar, fisler, azKalan] = await Promise.all([
     db
       .select({ id: t.id, durum: t.durum, kapsam: t.kapsam, bolumlu: sql<boolean>`${t.sayimBolumleri} is not null`, acilis: t.acilis })
       .from(t)
       .where(and(eq(t.branchId, sube.id), eq(t.tur, "sayim"), inArray(t.durum, yetkili ? ["sayiliyor", "incelemede"] : ["sayiliyor"])))
-      .orderBy(desc(t.id))
-      .limit(1),
+      .orderBy(desc(t.id)),
     db
       .select({ tur: t.tur, n: sql<number>`count(*)::int`, son: sql<number>`max(${t.id})::int` })
       .from(t)
@@ -3614,10 +3681,15 @@ export async function magazaGunu(kisi: StokKisisi, subeId: string, db: DB = getD
     const sayi = Number(r?.n ?? 0);
     return { sayi, id: sayi === 1 ? Number(r!.son) : null };
   };
+  // Yer başına bir açık sayım olur: birkaçı birlikte sürebilir, birinin onayı beklerken öbürü sayılabilir
+  const surenler = sayimlar.filter((x) => x.durum === "sayiliyor");
+  const onaylar = sayimlar.filter((x) => x.durum === "incelemede");
+  const [sayim] = surenler;
+  const [onay] = onaylar;
   return {
-    sayim: sayim?.durum === "sayiliyor" ? { id: sayim.id, bolum: sayim.kapsam === "bolum" && !sayim.bolumlu, ...(sayim.bolumlu ? { depoBolumu: true as const } : {}), acilis: sayim.acilis } : null,
+    sayim: sayim ? { id: sayim.id, bolum: sayim.kapsam === "bolum" && !sayim.bolumlu, ...(sayim.bolumlu ? { depoBolumu: true as const } : {}), acilis: sayim.acilis, ...(surenler.length > 1 ? { sayi: surenler.length } : {}) } : null,
     malKabul: fis("mal_kabul"),
-    onay: yetkili && sayim?.durum === "incelemede" ? { id: sayim.id } : null,
+    onay: yetkili && onay ? { id: onay.id, ...(onaylar.length > 1 ? { sayi: onaylar.length } : {}) } : null,
     cikis: yetkili ? fis("cikis") : null,
     ...(azKalan ? { azKalan } : {}),
   };

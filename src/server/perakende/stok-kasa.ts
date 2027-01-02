@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, or, sql, type SQL } from "drizzle-orm";
 
 import { hasFeature } from "@/lib/branch-features";
 import { depoBakiyeleriOku } from "@/lib/perakende/ic-depo";
@@ -9,6 +9,7 @@ import {
   baglantiStokAlani,
   depoSeviyede,
   gunlukHatasi,
+  isaretAraligi,
   imlecYaz,
   kasaStokKey,
   kasaStokKimlikKey,
@@ -72,6 +73,41 @@ export async function baglantiStok(db: DB, branch: StokSubeSatiri | null): Promi
     console.error("[asilpos baglanti] stok işareti okunamadı:", gunlukHatasi(e));
     return null;
   }
+}
+
+/**
+ * Kasanın kısa stok sorusu (sözleşme › Kısa stok sorusu): bağlantı yanıtının `stok` alanının aynısı ve sıradaki sorunun aralığı.
+ * Kasayı belge listesine "Bitir"den birkaç saniye sonra gönderir; kendisi belge vermez ve hiçbir şey yazmaz
+ */
+export async function stokIsareti(subeId: string, db: DB = getDb(), simdi: number = Date.now()): Promise<{ stok: BaglantiStok; sonra: number; suren: boolean }> {
+  const [sube] = await db
+    .select({ id: s.branches.id, kind: s.branches.kind, active: s.branches.active, businessType: s.branches.businessType, features: s.branches.features })
+    .from(s.branches)
+    .where(eq(s.branches.id, subeId));
+  if (!sube || !stokSubesi(sube)) throw new KasaBelgeHatasi("perakende_degil");
+  const t = s.magazaStokBelgeleri;
+  const c = s.magazaStokCihazlari;
+  const ms = (x: SQL) => sql<string | null>`extract(epoch from ${x}) * 1000`;
+  const acik = sql`${t.durum} in ('sayiliyor', 'taslak', 'kasada', 'incelemede', 'onaylandi')`;
+  const [[b], [k]] = await Promise.all([
+    db
+      .select({ surum: sql<number | null>`max(${t.surum})`, hareket: ms(sql`max(${t.updatedAt})`), acikHareket: ms(sql`max(${t.updatedAt}) filter (where ${acik})`) })
+      .from(t)
+      .where(eq(t.branchId, subeId)),
+    // Okutma belgenin satırına dokunmaz: çalışan telefon cihaz kaydından görünür
+    db
+      .select({ temas: ms(sql`max(${c.sonTemas})`) })
+      .from(c)
+      .innerJoin(t, eq(t.id, c.belgeId))
+      .where(and(eq(t.branchId, subeId), acik)),
+  ]);
+  const sayi = (x: string | null | undefined) => (x == null ? null : Number(x));
+  const enSon = (...x: (number | null)[]) => x.reduce((a, y) => (y === null ? a : a === null ? y : Math.max(a, y)), null);
+  const temas = sayi(k?.temas);
+  return {
+    stok: baglantiStokAlani(b?.surum == null ? 0 : Number(b.surum)),
+    ...isaretAraligi(enSon(sayi(b?.hareket), temas), enSon(sayi(b?.acikHareket), temas), simdi),
+  };
 }
 
 const YENIDEN_YAZ_MS = 6 * 3_600_000;

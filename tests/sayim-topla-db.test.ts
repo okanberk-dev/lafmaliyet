@@ -407,7 +407,7 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
       const uc = await say([[havlu, 3]], 200, { son });
       const once = await iz([ilk, iki, uc]);
       const e = await st.toplamaEkrani(kisi.mudur, SUBE, null, { ad: (n) => `${n}. bölüm`, dil: "tr" }, db);
-      assert.deepEqual(e.acik, { id: uc, durum: son, tur: "sayim", ayniYer: true });
+      assert.deepEqual(e.acik, { id: uc, durum: son, tur: "sayim" });
       assert.deepEqual(e.sayimlar.find((x) => x.id === uc)!.secim, { secilir: false, neden: son });
       const l = [[ilk, "1. bölüm"], [iki, "2. bölüm"]] as const;
       const o = await onizle(l);

@@ -20,6 +20,8 @@ import { BARKOD_EN_COK, BOLUM_EN_COK, OKUTMA_RED_NEDENLERI, OLAY_ADET_EN_COK, OL
 export const SAYIM_OLAY_UCU = "/api/magaza/sayim/olaylar";
 export const SAYIM_BELGE_UCU = "/api/magaza/sayim/belge";
 export const SAYIM_SOZLUK_UCU = "/api/magaza/sayim/sozluk";
+/** Belgenin yalnız durumu (sayım, mal kabul, çıkış, transfer): kasayı bekleyen sayfa kendini buradan yeniler */
+export const SAYIM_DURUM_UCU = "/api/magaza/sayim/durum";
 
 /** Sözleşmenin sürümü (zarfın `v`'si). Eksik `v` 1 sayılır; bilinmeyen büyük sürüm de 1 gibi okunur (alan eklemek uyumlu) */
 export const SAYIM_SOZLESME_SURUMU = 1;

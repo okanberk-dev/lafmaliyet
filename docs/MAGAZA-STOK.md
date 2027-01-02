@@ -23,9 +23,9 @@ tedarikçi adı; çıkışta neden (`hasar`, `kayip`, `tedarikciye_iade`, `ic_ku
 kimliği, eğitim kipi, listenin son verildiği an, son "bekliyor" bildirimi, dışarıda kalan, sonucun ve uygulamanın anı, tekrar
 anahtarları); açma isteğinin numarası (`acma_islemi`, göç 0166, yalnız ekleme; §12 › Açma isteğinin numarası); asıl yöneticinin sildiği sayımda silinme anı ve silen (`silindi_at`, `silen_id`,
 `silen_adi`, göç 0168, yalnız ekleme; §11 › Sayımı silme); kim ve ne zaman (açan,
-bitiren, onaylayan ve adı, iptal eden ve nedeni, geri çeken ve nedeni). Kısıtlar türe göre durumu ve alanları sınırlar. **Şubede tek açık sayım:** `(branch_id)` üzerinde kısmi tekil dizin (`tur = 'sayim' and durum in
-('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`). Onaylı ama kasada uygulanmamış sayım da şubeyi tutar; geri çekilince
-bırakır.
+bitiren, onaylayan ve adı, iptal eden ve nedeni, geri çeken ve nedeni). Kısıtlar türe göre durumu ve alanları sınırlar. **Yerde tek açık sayım:** `(branch_id, coalesce(depo_id, 0))` üzerinde kısmi tekil dizin (`tur = 'sayim' and durum in
+('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`, göç 0172): Mağaza ve her depo aynı anda ayrı sayılır (§10 › Birlikte sayım).
+Onaylı ama kasada uygulanmamış sayım da yeri tutar; geri çekilince bırakır.
 
 **`magaza_stok_okutmalari`** (okutma olayı): kimlik istemcinin ürettiği uuid ve birincil anahtar (iki kez gelen olay bir kez
 yazılır), belge, ürün (perakende ürününe `restrict` bağ; bilinmeyen barkodda boş), ham ve normalleştirilmiş barkod, adet (sıfır
@@ -354,7 +354,7 @@ Sunucu eylemleri `src/server/actions/stok-belgesi.ts`: ince sarmalayıcı, kapı
 ## 7. Testler
 
 `tests/stok-belgesi.test.ts` (veritabanısız: her geçiş, yetki, şemalar, tarama, göç), `tests/stok-belgesi-db.test.ts`
-(`STOK_BELGESI_TEST_DATABASE_URL`: kapı, tek açık sayım ve yarışı, tekrar olay, bilinmeyen barkod, arşivdeki ürün, kesirli
+(`STOK_BELGESI_TEST_DATABASE_URL`: kapı, yerde tek açık sayım ve yarışı, tekrar olay, bilinmeyen barkod, arşivdeki ürün, kesirli
 birim, elle düzeltme, kör sayım, geç okutma, onay, onaydan sonra okutma, iptal ve geri çekme, iki onay, onay ile okutma, sürüm
 yarışı, mal kabul ve çıkış, kasanın yeniden hesabı, şube kilidi, işlem geçmişi), `tests/stok-belgesi-inceleme-db.test.ts`
 (`STOK_BELGESI_INCELEME_TEST_DATABASE_URL`: kasanın "bekliyor" durumu ve sürümle silinmesi, t*'ın alt sınırı, sonradan metreye
@@ -406,6 +406,7 @@ Uçlar yalnız AsilPOS'un imzasıyla (şubenin kasa anahtarı, sorgu imzaya gire
 
 | Uç | Dosya | İş |
 | --- | --- | --- |
+| `GET /api/panel/pos/stok/isaret?sube=` | `src/app/api/panel/pos/stok/isaret/route.ts` | Kısa stok sorusu: belgelerin işareti ve kasanın kaç saniye sonra yeniden soracağı (iş sürerken 3, durunca 15, iş yokken 60); belge vermez, yazmaz. Biten sayım ve onay kasaya birkaç saniyede bununla iner |
 | `GET /api/panel/pos/stok/belgeler?sube=&kasa=&v=1&devam=` | `src/app/api/panel/pos/stok/belgeler/route.ts` | Kasaya düşen belgeler: `kasada` sayımlar ve `onaylandi` belgeler (önce mal kabul ve çıkış, onay anına göre; sonra sayım), açık sayım, mal kabul ve taslak stok çıkışlarının yalnız başlığı (depodaki belgede deponun adı `yer`; depo transferi girmez), şubenin işareti; 1 MB'ı aşacak sayfada `devam` imleci, her sayfada en az bir belge. Verilen belgeye ilk çeken kasanın kimliği ve çekildiği an yazılır; başka kasanın çektiği belge görünmez (adaylar kilitlenir: aynı anda çeken iki kasadan yalnız biri alır) |
 | `POST …/stok/belge/sonuc` | `…/stok/belge/sonuc/route.ts` | Sayımın kasada hesaplanan farkı (beklenen, fark, sayılmayan, kasada yok); belge incelemeye geçer |
 | `POST …/stok/belge/durum` | `…/stok/belge/durum/route.ts` | Kasa sayımı bekletiyor ya da yeniden hesaplatıyor (`yeniden_hesap`, `egitim_degisti`) |
@@ -519,13 +520,13 @@ neden açılmadığını okur; kafe menülerinin hiçbiri bu adrese götürmez).
 kişinin seçtiği dildedir, seçmemişse Türkçe ("Sayım", "Kontrol", "Vardiya" gibi). Komut paletine, Yardım'ın ekran listesine ve asistana girmez (palet
 `NAV_GROUPS`'tan kurulur; KP-48b ve KP-49'dan sonra, kafe paleti aynı kalacak biçimde `screenFeatureOn` kapısıyla).
 
-- **Sayımlar:** durum, tür (tam, kategori, açılış), açan, açılış anı, sayılan ürün; "Start a count" ya da açık sayım varsa
-  "Continue counting" (sayılmıyorsa "Go to open count"). Satırın Bitir, İncele, saymaya devam, iptal ve geri çekme düğmeleri
+- **Sayımlar:** durum, tür (tam, kategori, açılış), açan, açılış anı, sayılan ürün; "Start a count"; açık sayımı olan her yer
+  için "Join count: <yer>" (depo yoksa "Continue counting"; sayılmıyorsa "Go to open count"). Her yerin açık sayımı varsa yenisi yok. Satırın Bitir, İncele, saymaya devam, iptal ve geri çekme düğmeleri
   KP-48b'de (§11).
 - **Sayım aç:** tam ya da kategori (katalogdaki kategori yollarından ağaç; ara seviye seçilebilir, altındaki her yol kapsamdadır).
   **Açılış sayımı** yalnız `stok.onay` sahibine (yönetici, müdür) ve mağazada uygulanmış sayım yokken görünür; veri katmanı da
-  denetler (`belgeAc`: "Açılış sayımını yalnız yönetici ve müdür açar", "Bu mağazada uygulanmış bir sayım var…"). Açık sayım
-  varken sayfa ona gider.
+  denetler (`belgeAc`: "Açılış sayımını yalnız yönetici ve müdür açar", "Bu mağazada uygulanmış bir sayım var…"). Açık
+  sayımı olan yer seçilince form yerine o sayıma katılma düğmesi durur; tek yer varsa sayfa doğrudan ona gider.
 - **Sayım ekranı:** okutma kutusu ve klavye gibi okuyucu (KP-47a; aynı kodun tekrarı susturulmaz: aynı ürün art arda sayılır),
   son okutmalar (ürün adı sözlükten, bilinmeyen barkod ayrı işaretli, gönderilemeyen kendi nedeniyle), sayılan ürün ve adet,
   raf notu (telefonda hatırlanır, okutmaya `bolum` olarak gider), "Undo last scan", satırda elle adet (geri alma + yeni
@@ -551,6 +552,7 @@ panelin sayfasından (Origin = Host). Sözleşme sürümü `v: 1` (`SAYIM_SOZLES
 | --- | --- | --- |
 | `POST /api/magaza/sayim/olaylar` | `src/app/api/magaza/sayim/olaylar/route.ts` | Okutmalar (en çok 200) ya da tek elle düzeltme; olay başına sonuç ve gönderimin ürünlerinin güncel toplamı |
 | `GET /api/magaza/sayim/belge?sube=&belge=&cihaz=` | `src/app/api/magaza/sayim/belge/route.ts` | Ekranın verisi: başlık, sayılan toplamlar, kategori sayımında kapsamdaki ürün sayısı, bu cihazın ve kişinin son 30 okutması |
+| `GET /api/magaza/sayim/durum?sube=&belge=` | `src/app/api/magaza/sayim/durum/route.ts` | Belgenin yalnız durumu, sürümü ve kasanın son bekleme bildiriminin anı (mal kabul, çıkış ve transfer de); kasayı bekleyen sayfa kendini bununla yeniler. `&cihaz=` ile (okutma ekranı) belgede şu an okutan öbür cihazlar: kişi, cihaz, bölüm (Birlikte sayım) |
 | `GET /api/magaza/sayim/sozluk?sube=` | `src/app/api/magaza/sayim/sozluk/route.ts` | Sayım sözlüğü: `[kimlik, barkod, ad, satış birimi, nitelik özeti, arşivde mi]`; ETag ile 304, `private, no-cache` |
 
 **Gönderim (POST gövdesi):** `v`, `sube`, `belge`, `kisi` (telefonda kuyruğu yazan kişinin kimliği), `cihaz`
@@ -659,6 +661,28 @@ orada stok koduyla aranır. Barkodlu ve arşivdeki ürünlerin bu listedeki bir 
 (`kapaliKodlar`; yalnız kod, ürünü ve adı yok): telefon da onları başka ürüne eşlemez. Okutma kutusunun altında "Barkodu olmayan ürünün stok kodunu yazın" durur. Adı sözlükte olmayan
 barkodsuz ürünün (arşivdeki) adı belgenin yanıtında gelir (`adlar`), o da yoksa "Ürün #…".
 Telefon ve sunucu aynı ürünü söyler, sözlük boşuna yeniden istenmez. Katalogdaki barkod ve okunan kod değiştirilmez.
+
+### Birlikte sayım (2 Ocak 2027)
+
+Birden çok kişi aynı anda sayar, sayımlar karışmaz:
+
+- **Aynı yer, tek sayım.** Mağaza'yı (ya da bir depoyu) sayan herkes o yerin açık sayımına katılır: "Join count: <yer>". Her telefonun okutması
+  kendi kimliğiyle gider, iki kez gelen bir kez yazılır, toplam herkesinkidir. Kişi kendi bölümünü seçer; okutma seçilen bölüme yazılır.
+- **Başka yer, ayrı sayım.** Mağaza ve her depo aynı anda ayrı sayılır, ayrı biter, ayrı onaylanır. Aynı yere ikinci sayımı sunucu ve
+  veritabanı dizini durdurur. Açılış sayımı tek başınadır: başka yerin sayımı açıkken açılmaz ve çevrilmez, o açıkken başka yer açılmaz
+  (`ACILIS_TEK`; başka yerin sayımı önce uygulansaydı açılış sayımı ilk sayım olmaktan çıkardı).
+- **Kim nerede.** Okutma ekranı, son on dakikada okutan öbür kişileri bölümleriyle yazar ("Counting with you: Otieno (Section 2)"); bölüm
+  düğmesinin altında da durur. Seçili bölümü başkası da okutuyorsa uyarır: okutmalar toplandığı için aynı raf iki kez okutulursa iki kez
+  sayılır. Engellemez (uzun rafı iki kişi bölüşebilir). Ürün ve adet yazmaz (kör sayım).
+- **Soru.** `GET /api/magaza/sayim/durum?…&cihaz=`; ekran görünürken, son okutmadan sonra ilk beş dakika 10 saniyede bir, yarım saate kadar
+  dakikada bir, sonra hiç (`sayanlarArasi`). Başka telefon sayımı bitirdiyse ekran bunu aynı soruyla görür ve kapanır; o ana kadar
+  okutulanlar geç gelen okutma kuralıyla yazılır.
+- **Bitir** herkes için bitirir: pencere son dakikalarda okutan ya da kuyruğu boşalmamış telefonu yazar ve ayrıca onay ister. İki kişi aynı
+  anda bitirirse biri bitirir, öbürüne bittiği söylenir.
+
+Kod: `src/lib/perakende/birlikte-sayim.ts`, `src/components/magaza/birlikte-sayanlar.tsx`, `belgeDurumu`, `acikSayimlar` ve `acilisCakisir`
+(`src/server/perakende/stok-belgesi.ts`). Testler: `tests/birlikte-sayim.test.ts`, `tests/magaza-sayim-db.test.ts` (üç kişi aynı anda, üç yere
+altı istek aynı anda), `tests/sayim-ac-formu.test.ts`. İki gerçek telefonla **mağazada denenecek**.
 
 ### Bağlantı yokken açılış
 
@@ -989,7 +1013,7 @@ açılış sayımı ve dosyadan yükleme kapanır." (`sayimMetinleri › acilisD
 
 Yetkili sayfadaki **Açılış sayımına çevir** ile (onay penceresiyle) sayımı açılış sayımı yapar: `stokSayiminiAcilisaCevir` →
 `acilisaCevir`. Kural açılış sayımı açarkenkiyle aynı (`acilisaCevirmeHatasi`): onaylanmamış (sayılıyor, kasada, incelemede)
-tam sayım, yalnız Mağaza'da, mağazada uygulanmış sayım yokken; mağazanın tek açık sayımı zaten bu belgedir. Kategori ve depo
+tam sayım, yalnız Mağaza'da, mağazada uygulanmış sayım yokken ve başka yerin açık sayımı yokken (`ACILIS_TEK`). Kategori ve depo
 sayımında uyarı var, düğme yok. Okutmalar, durum ve kasanın hesapladığı fark kalır; belge yeni sürüm alır (eski sayfada "Belge
 değişti", kasadaysa kasa yeniden çeker), kasaya `acilis: true` diye gider. Sayım sürüyorsa dosyadan yükleme açılır; bitmişse
 önce Saymaya devam. Elle geri çevrilmez. İşlem geçmişi: "Stok sayımı açılış sayımına çevrildi". Göç yok (sütun zaten vardı).
@@ -1099,9 +1123,13 @@ scripts/magaza-sayim-onay-e2e.ts`.
 Ayarlar), reddedilen gün sonu (yöneticinin ve müdürün zili), stok koduyla sayım, mobil paralı kasa raporu. Koşma yolu dosyanın
 başındadır.
 
-**Kasayı bekleyen belge:** sayım ve mal kabulün "Kasa farkı hesaplıyor" ve "Kasaya gidiyor" durumlarının altında süre yazar
-("Kasa açıksa birkaç dakika sürer; en çok 10 dakika"); 30 dakikayı geçince kasa bilgisayarının kapalı ya da çevrimdışı
-olabileceğini söyler.
+**Kasayı bekleyen belge:** kasa iş sürerken panele 3 saniyede bir kısa bir soru sorar (sözleşme › Kısa stok sorusu), biten sayımı
+ve onaylanan belgeyi birkaç saniyede alır. Sayfa da kendini yeniler (`src/components/magaza/kasayi-bekle.tsx`): belgenin durumunu
+ilk dakika 1,5 saniyede bir, sonra seyrelterek sorar, değişince yeniden çizilir; ekran görünmezken ve 35 dakikadır dokunulmamışken sormaz (açık unutulan ekran veritabanını uyanık tutmaz),
+dönünce ya da dokununca sürer. "Kasa farkı hesaplıyor"
+ve "Kasaya gidiyor" durumlarının altında süre yazar: önce "Kasa açıksa birkaç saniye sürer, sayfa kendiliğinden yenilenir", iki
+dakikayı geçince kasadan henüz yanıt gelmediği (eski sürümlü kasa 10 dakikada bir sorar), 30 dakikayı geçince kasa bilgisayarının
+kapalı ya da çevrimdışı olabileceği.
 
 ## 12. Mal kabul ve stok çıkışı ekranları (KP-49)
 
@@ -1128,7 +1156,7 @@ Sayfalar `src/app/panel/magaza/{mal-kabul,stok-cikisi}/` altında ince birer dos
 ### Açma isteğinin numarası
 
 Belge açılıp yanıt yolda kaybolursa (bağlantı koptu, telefon uyudu) kişi "Başlat"a yeniden basar. Mal belgesi böyle iki kez açılıyordu; sayımda
-tek açık sayım kuralı ikinciyi zaten durduruyor ama kişiyi kendi açtığı sayıma götürmüyordu.
+yerde tek açık sayım kuralı ikinciyi zaten durduruyor ama kişiyi kendi açtığı sayıma götürmüyordu.
 
 - Form isteğe bir numara verir (`src/lib/perakende/acma-islemi.ts`; mal belgesi, transfer ve sayım formu). Yanıtı gelmemiş istek **aynı bilgilerle**
   yinelenirse aynı numarayla gider; bilgi değiştiyse ya da yanıt geldiyse yeni numara alır. Aynı faturanın ikinci kolisi için bilerek açılan
@@ -1139,7 +1167,7 @@ tek açık sayım kuralı ikinciyi zaten durduruyor ama kişiyi kendi açtığı
 - Mal belgesinde ve transferde yanıtı gelmeyen istek telefonda bir gün saklanır (şube, kişi ve tür başına en son bir tanesi): formdan çıkılıp
   dönülse, sayfa yenilense ya da uygulama kapansa da aynı bilgilerle yineleyen kişi ilk belgesini bulur. Belge gelince ya da kural reddedince
   silinir; sonucu belirsiz hatada (`kesinSonuc`) kalır. Telefon kayda izin vermiyorsa numara yalnız açık formda durur. Sayım formu
-  saklamaz: açık sayım tektir, ikinci istek açık sayımı söyler.
+  saklamaz: yerin açık sayımı tektir, ikinci istek onu söyler.
 - Formdan çıkıp dönenin mal belgesi bu arada okutulmuş, bitirilmiş ya da iptal edilmişse sunucu bunu söyler (`kullanildi`): kişi onu
   bulmuştur, form yeni numarayla baştan başlar ve yeni belge açılır. Açık formda yineleyen ise ilk belgeyi görmemiştir, hep ona gider.
 - "Bu numarayla belge var" uyarısı isteğin kendi açtığı belgeyi saymaz, başkasınınkini sayar. Açık formda yinelenen istekte bir daha sorulmaz.
@@ -1922,8 +1950,8 @@ ayarlarında **İç depolar** ile açılır (varsayılan kapalı) ve kasanın g�
   Personelin yanıtında bu liste hiç yoktur (kör sayım): aynı durumda yalnız `kaynagaBak: true` gider, pencere "Kaynağı kontrol edin"
   der; ürün adı, adet ve ürün sayısı yazmaz. Açık bir kör sayımın kapsamındaki ürün bu işareti doğurmaz. Kaynak depo ve dağılım
   bilinmiyorsa uyarı hesaplanmaz.
-- **Sayım:** yalnız seçilen yeri sayar (beklenen o yerin miktarı, fark o yere yazılır, "Sıfırla" yalnız o yerde). Mağazada
-  yine tek açık sayım olur. Açılış sayımı yalnız Mağaza'da.
+- **Sayım:** yalnız seçilen yeri sayar (beklenen o yerin miktarı, fark o yere yazılır, "Sıfırla" yalnız o yerde). Her yerin
+  açık sayımı ayrıdır. Açılış sayımı yalnız Mağaza'da ve tek başına.
 - **Arşiv:** içinde stok olan (kasanın son gerçek özetine göre) ya da açık belgesi olan (sayılıyor, kasada, incelemede, taslak,
   onaylandı) depo arşivlenmez. Arşivdeki depo yeni belgede seçilmez, geçmiş belgelerde adıyla görünür, "Arşivden çıkar" ile
   geri gelir. Arşivle belge açma ve tamamlama yarışında ya belge arşivi görür ya arşiv açık belgeyi. Özet bayat olabilir:
@@ -2199,8 +2227,8 @@ da eksik çıkan kadar değişir. Tam sayım, kategori sayımı ve kafeler oldu�
 
 **Belge.** `kapsam` `bolum`, `sayim_bolumleri` dolu (göç `drizzle/0160_bolum_sayimi.sql`, yalnız iki boş bırakılabilir sütun); kategori sayımı
 aynı kapsamın `sayim_bolumleri` boş olanıdır. Depo ya da Mağaza sayılır (Mağaza'nın hesabı ve sözleri aşağıda, Mağaza'nın bölümleri);
-açılış sayımı olamaz, kasa denemedeyken açılmaz. Mağazada tek açık sayım kuralı aynıdır: birkaç bölüm tek sayımda, birkaç telefonla sayılır.
-Açık ya da kasada bekleyen sayım varken Sayım listesi yenisinin neden açılamadığını, hangi sayımın beklediğini ve bölümün yeni sayımı açarken
+açılış sayımı olamaz, kasa denemedeyken açılmaz. Yerde tek açık sayım kuralı aynıdır: birkaç bölüm tek sayımda, birkaç telefonla sayılır (Birlikte sayım).
+Açık ya da kasada bekleyen sayım varken Sayım listesi aynı yere yenisinin neden açılamadığını, hangi sayımın beklediğini ve bölümün yeni sayımı açarken
 seçileceğini yazar.
 
 **Hesap** (`src/lib/perakende/bolum-sayimi.ts`, saf). Ürün başına `T` hesabın anı, `E` kasanın o andaki beklediği, `U` = `E` − adlı

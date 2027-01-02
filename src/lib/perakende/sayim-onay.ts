@@ -7,6 +7,7 @@
  * Saf: veritabanına, sunucuya ve Next'e bağlı değil; istemci de içe aktarır.
  */
 
+import { KASA_GECIKME_MS, KASA_UZADI_MS } from "./kasa-bekleme";
 import { magazaHata, turkceHata } from "./hata-metin";
 import { bosYon, maliyetGirilmis, maliyetTutari, yoneEkle, type DegerYonu } from "./maliyet-tutari";
 import type { KasaStokDurumu } from "./stok-kasa";
@@ -190,13 +191,14 @@ export function telefonMu(cihaz: string): boolean {
   return !cihaz.startsWith("kasa:") && !dosyaCihaziMi(cihaz);
 }
 
-/** Kasa açıkken belge en geç 10 dakikada çekilir; bu kadar beklemiş belgede kasa kapalı ya da çevrimdışı olabilir */
-export const KASA_GECIKME_MS = 30 * 60_000;
-/** Kasaya giden ya da kasada hesaplanan belge ne zamandır bekliyor: süre notu, gecikmişse nedeni de */
-export function kasaBeklemesi(an: string | null | undefined, simdi: number = Date.now()): "olagan" | "gecikti" | null {
+/**
+ * Kasaya giden ya da kasada hesaplanan belge ne zamandır bekliyor: süre notu, gecikmişse nedeni de. Açık kasa belgeyi birkaç
+ * saniyede alır, eski sürümlü kasa en geç 10 dakikada
+ */
+export function kasaBeklemesi(an: string | null | undefined, simdi: number = Date.now()): "olagan" | "uzadi" | "gecikti" | null {
   const t = an ? Date.parse(an) : Number.NaN;
   if (Number.isNaN(t)) return null;
-  return simdi - t > KASA_GECIKME_MS ? "gecikti" : "olagan";
+  return simdi - t > KASA_GECIKME_MS ? "gecikti" : simdi - t > KASA_UZADI_MS ? "uzadi" : "olagan";
 }
 
 /** Pencerelerde adıyla yazılan bilinmeyen kod en çok bu kadar; kalanı sayısıyla */

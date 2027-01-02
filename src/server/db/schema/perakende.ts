@@ -486,9 +486,9 @@ export const magazaStokBelgeleri = pgTable(
     uniqueIndex("magaza_stok_belgeleri_acma_islemi_uq").on(t.branchId, t.acmaIslemi).where(sql`acma_islemi is not null`),
     index("magaza_stok_belgeleri_sube_idx").on(t.branchId, t.durum),
     index("magaza_stok_belgeleri_surum_idx").on(t.branchId, t.surum),
-    // Şubede aynı anda tek açık sayım (onaylı ama kasada uygulanmamış sayım da açıktır: geri çekilince kapanır)
+    // Yerde (Mağaza, her depo) aynı anda tek açık sayım; onaylı ama kasada uygulanmamış sayım da açıktır: geri çekilince kapanır
     uniqueIndex("magaza_stok_belgeleri_acik_sayim_uq")
-      .on(t.branchId)
+      .on(t.branchId, sql`coalesce(depo_id, 0)`)
       .where(sql`tur = 'sayim' and durum in ('sayiliyor', 'kasada', 'incelemede', 'onaylandi')`),
     index("magaza_stok_belgeleri_depo_idx").on(t.depoId).where(sql`depo_id is not null`),
     index("magaza_stok_belgeleri_hedef_depo_idx").on(t.hedefDepoId).where(sql`hedef_depo_id is not null`),

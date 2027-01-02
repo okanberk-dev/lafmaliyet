@@ -252,6 +252,7 @@ export const KALAN: Record<Kural | "muaf", Kalan> = {
     "src/app/api/panel/pos/stok/belgeler/route.ts": 1,
     "src/app/api/panel/pos/stok/gecis/route.ts": 1,
     "src/app/api/panel/pos/stok/giris/route.ts": 1,
+    "src/app/api/panel/pos/stok/isaret/route.ts": 1,
     "src/app/api/panel/pos/stok/malzemeler/route.ts": 1,
     "src/app/api/panel/pos/stok/ozet/route.ts": 1,
     "src/app/api/panel/pos/stok/uygulananlar/route.ts": 1,

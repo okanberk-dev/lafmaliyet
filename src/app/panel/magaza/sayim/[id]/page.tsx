@@ -11,6 +11,7 @@ import { DenemeUyarisi, GercekOlduNotu } from "@/components/magaza/deneme-uyaris
 import { DuzeltilenBarkodlar } from "@/components/magaza/duzeltilen-barkodlar";
 import { FarkListesi } from "@/components/magaza/fark-listesi";
 import { KasaSuresi } from "@/components/magaza/kasa-suresi";
+import { KasayiBekle } from "@/components/magaza/kasayi-bekle";
 import { Uyari } from "@/components/magaza/sayim-bitir";
 import { SayimEkrani } from "@/components/magaza/sayim-ekrani";
 import { SayimEylemleri } from "@/components/magaza/sayim-eylemleri";
@@ -38,6 +39,7 @@ import { aramaOku, FARK_SAYFA_BOYU, farkSuzgeciOku, sayfaOku } from "@/lib/perak
 import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { sayimSilmeMetinleri } from "@/lib/perakende/sayim-silme-metin";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
+import { KASAYI_BEKLEYEN_DURUMLAR } from "@/lib/perakende/kasa-bekleme";
 import { ACIK_SAYIM_DURUMLARI } from "@/lib/perakende/stok-belgesi";
 import { can } from "@/lib/roles";
 import { ulkeOf, type SubeDili } from "@/lib/sube-tipi";
@@ -124,7 +126,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
   const acikDurum = ilk(q.yeni) === "1" ? ACIK_SAYIM_DURUMLARI.find((d) => d === belge.durum) : undefined;
   const acikVar = acikDurum ? (
     <div className="mb-4" data-acik-sayim={acikDurum}>
-      <Uyari ton="warn">{`${sm.acikVar[acikDurum](sm.buSayim)}. ${sm.bolumAcarken}`}</Uyari>
+      <Uyari ton="warn">{`${sm.acikVar[acikDurum](sm.buSayim)}. ${acikDurum === "sayiliyor" ? sm.birlikte : sm.bolumAcarken}`}</Uyari>
     </div>
   ) : null;
   const baslikOf = (egitim: boolean | null | undefined) => (
@@ -224,6 +226,7 @@ async function Icerik({ params, searchParams }: { params: Promise<{ id: string }
           ) : null}
         </div>
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
+        {KASAYI_BEKLEYEN_DURUMLAR.includes(sonra.durum) ? <KasayiBekle sube={k.sube.id} belge={belge.id} durum={sonra.durum} surum={sonra.surum} {...(y ? { kasaAn: y.kasaBekliyor?.an ?? null } : {})} /> : null}
         <SayimDurumKarti sonra={sonra} dil={k.dil} yerel={k.yerel} yol={yol} denemeNotu={denemeNotu === "bekle" ? null : denemeNotu} {...(y?.bolumAdetleri && !bolumOnayi ? { bolumAdetleri: y.bolumAdetleri } : {})} />
         {uyari}
         {y?.toplama ? <ToplamaBelgesi belgeId={belge.id} surum={sonra.surum} durum={sonra.durum} dil={k.dil} toplama={y.toplama} yer={yer?.id ?? null} /> : null}

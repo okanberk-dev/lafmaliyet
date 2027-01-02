@@ -11,6 +11,7 @@ import {
   KASA_KIMLIGI,
   kasaGonderimi,
   sorguSeviyesi,
+  STOK_ISARET_HIZI,
   STOK_OLAY_HIZI,
   STOK_RETRY_AFTER_S,
   STOK_UC_HIZI,
@@ -28,7 +29,7 @@ import { getDb, type DB } from "@/server/db";
 import { magazaBelgesiniBildir } from "@/server/notify/magaza-belge-push";
 import { KasaBelgeHatasi, kasaDurumuYaz, kasaOkutmalariYaz, kasaSonucuYaz, kasaUygulandiYaz } from "@/server/perakende/stok-belgesi";
 import { gecisiIsle, uygulananBelgeler } from "@/server/perakende/stok-devir";
-import { belgeListesi, kasaOzetiYaz } from "@/server/perakende/stok-kasa";
+import { belgeListesi, kasaOzetiYaz, stokIsareti } from "@/server/perakende/stok-kasa";
 
 import type { EndpointResult } from "./ingest";
 
@@ -48,6 +49,7 @@ import type { EndpointResult } from "./ingest";
 
 export const stokBelgeLimiter = createLimiter(STOK_UC_HIZI);
 export const stokOlayLimiter = createLimiter(STOK_OLAY_HIZI);
+export const stokIsaretLimiter = createLimiter(STOK_ISARET_HIZI);
 
 export interface StokUcGirdisi {
   secret: string | null;
@@ -101,6 +103,32 @@ function gunlukSatiri(uc: string, r: StokUcSonucu, ek: { belge?: number; surum?:
   const durum = r.status === 200 ? (b.tekrar === true ? "tekrar" : "ok") : String(b.error ?? r.status);
   const alan = r.status === 400 ? ` alan=${String(b.field).replace(/[^\w.-]/g, "?")}` : "";
   console.info(`[asilpos stok ${uc}] anahtar=${r.branchId ?? "-"} durum=${r.status} sonuc=${durum} belge=${ek.belge ?? "-"} surum=${ek.surum ?? "-"}${alan}${ek.not ? ` ${ek.not}` : ""}`);
+}
+
+// ---------------------------------------------------------------- Kısa stok sorusu
+
+/**
+ * GET /api/panel/pos/stok/isaret?sube= (sözleşme › Kısa stok sorusu): `{ ok: true, stok: { isaret, v }, sonra, suren, simdi }`. Kasa
+ * "yeni belge var mı" diye sorar; sıradaki soruya kadar bekleyeceği süreyi (`sonra`, saniye) panel söyler. En sık giden kasa isteği
+ * olduğundan kabul edilen soru günlüğe yazılmaz
+ */
+export async function servePosStokIsareti(input: Omit<StokUcGirdisi, "body">, deps: Deps = {}): Promise<StokUcSonucu> {
+  const r = await isaretiSun(input, deps);
+  if (r.status !== 200) gunlukSatiri("isaret", r);
+  return r;
+}
+
+async function isaretiSun(input: Omit<StokUcGirdisi, "body">, deps: Deps): Promise<StokUcSonucu> {
+  const on = imzaDenetimi({ ...input, body: "" }, "GET", 0);
+  if (typeof on !== "string") return on;
+  const now = (input.now ?? new Date()).getTime();
+  if (!(deps.limiter ?? stokIsaretLimiter).hit(on, now)) return hizSiniri(on);
+  try {
+    return sonuc(200, { ok: true, ...(await stokIsareti(on, deps.db ?? getDb(), now)), simdi: new Date().toISOString() }, on);
+  } catch (e) {
+    if (e instanceof KasaBelgeHatasi) return hataYaniti(e, on);
+    throw e;
+  }
 }
 
 // ---------------------------------------------------------------- Belge listesi

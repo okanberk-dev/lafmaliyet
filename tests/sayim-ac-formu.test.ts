@@ -342,3 +342,41 @@ test("yanıtı gelmeyen açmadan sonra açık sayıma götürülen, forma dönü
   await gonder(s);
   assert.deepEqual([gidilen.length, hataYazisi(s)], [1, ""]);
 });
+
+test("sayılan yere ikinci sayım açılmaz, katılınır; form boş yerle başlar, öbür yerin sayımı ayrı açılır", async () => {
+  const depolar = [
+    { id: 8, ad: "Back room" },
+    { id: 9, ad: "Cellar" },
+  ];
+  const acikler = [
+    { id: 6, yer: null, yerAdi: null, durum: "sayiliyor" as const, tur: "tam" as const, acilis: false },
+    { id: 7, yer: 8, yerAdi: "Back room", durum: "incelemede" as const, tur: "bolum" as const, acilis: false },
+  ];
+  const s = ac({ depolar, acikler, bolumler: { magaza: MAGAZA, "9": [bolum(21, "Rack 1")] } });
+  assert.equal(yer(s)!.value, "9", "açık sayımı olmayan ilk yer");
+  isaretle(s, 21);
+  await gonder(s);
+  assert.deepEqual(acilan, [{ kapsam: "bolum", bolumler: [21], depo: 9 }]);
+  const secenekler = s.bul((e) => e.type === "option").map((e) => yazi(e));
+  assert.deepEqual(secenekler, ["Shop floor (count in progress)", "Back room (count in progress)", "Cellar"]);
+  // Mağaza'nın sayımı sürüyor: form yok, sayıma götüren düğme var
+  yerSec(s, "");
+  assert.equal(s.bul((e) => e.type === "form").length, 0);
+  assert.match(yazi(isaretli(s, "data-yerin-acik-sayimi")[0]), /^Shop floor: full count #6 is in progress\. Join it and scan your own section/);
+  assert.equal(isaretli(s, "data-sayima-katil")[0].props.href, "/panel/magaza/sayim/6");
+  // Onayı bekleyen sayıma katılınmaz, ne beklendiği söylenir
+  yerSec(s, "8");
+  assert.match(yazi(isaretli(s, "data-yerin-acik-sayimi")[0]), /^Back room: count #7 isn't settled yet\./);
+  assert.equal(yazi(isaretli(s, "data-sayima-katil")[0]), "Open count");
+  // Bölümü olmayan yerin sayımına katılan bölüm aramaz; kategori sayımı adıyla yazar
+  const k = ac({ depolar, acikler: [{ ...acikler[0], tur: "kategori" as const }], bolumler: {} });
+  yerSec(k, "");
+  assert.match(yazi(isaretli(k, "data-yerin-acik-sayimi")[0]), /^Shop floor: category count #6 is in progress\. Join it and scan along/);
+  // Başka sayım açıkken açılış sayımı seçtirilmez (sunucu da açmaz): form seçimiyle kilitlenmez
+  const acilisli = ac({ depolar, acikler: [acikler[0]], bolumler: {}, acilisSecilebilir: true, acilisBekleniyor: true });
+  assert.equal(yer(acilisli)!.value, "8");
+  assert.equal(acilisli.bul((e) => e.type === "input" && e.props.type === "checkbox").length, 0);
+  assert.match(acilisli.bul((e) => e.type === "form").map((e) => yazi(e)).join(), /cancel the open count first/);
+  // Hiç açık sayım yokken bugünkü gibi Mağaza'yla başlar
+  assert.equal(yer(ac({ depolar, bolumler: { magaza: MAGAZA } }))!.value, "");
+});

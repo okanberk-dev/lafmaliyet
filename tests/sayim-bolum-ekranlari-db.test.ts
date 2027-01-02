@@ -124,8 +124,8 @@ describe("bölümler sayım ekranlarında, veritabanında", { skip: !SERVER_URL 
         const id = await sayim(durum);
         const liste = await ekran("sayimlar", dil, kisi.personel);
         const ad = dil === "tr" ? `Sayım #${id}` : `Count #${id}`;
-        assert.ok(liste.yazi.includes(`${m.acikVar[durum](ad)}. ${m.bolumAcarken}`), `${dil} ${durum}: ${liste.yazi}`);
-        assert.ok((await ekran("yeniIstendi", dil, kisi.personel, id)).yazi.includes(`${m.acikVar[durum](m.buSayim)}. ${m.bolumAcarken}`), `${dil} ${durum} ayrıntı`);
+        assert.ok(liste.yazi.includes(`${m.acikVar[durum](ad)}. ${durum === "sayiliyor" ? m.birlikte : m.bolumAcarken}`), `${dil} ${durum}: ${liste.yazi}`);
+        assert.ok((await ekran("yeniIstendi", dil, kisi.personel, id)).yazi.includes(`${m.acikVar[durum](m.buSayim)}. ${durum === "sayiliyor" ? m.birlikte : m.bolumAcarken}`), `${dil} ${durum} ayrıntı`);
         assert.doesNotMatch((await ekran("sayim", dil, kisi.personel, id)).html, /data-acik-sayim/);
       }
     }

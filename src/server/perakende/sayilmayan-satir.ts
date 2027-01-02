@@ -142,7 +142,7 @@ async function sonraIslenenler(db: DB, b: Belge, sonucAt: Date, egitim: boolean,
 }
 
 /**
- * Belgenin yerinde, ondan önceki uygulanmış bir sayımda sayılmış ürünler (şubede aynı anda tek açık sayım olur: önceki sayım
+ * Belgenin yerinde, ondan önceki uygulanmış bir sayımda sayılmış ürünler (yerde aynı anda tek açık sayım olur: önceki sayım
  * numarasıyla bilinir). Denemenin sayımı da girer: satırın altında "sayıldı" diye o da yazılır
  */
 async function onceSayilanlar(db: DB, b: Belge, urunler: readonly number[]): Promise<Set<number>> {

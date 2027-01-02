@@ -772,6 +772,9 @@ kaldığı süre ücretlenir. Açık panel sekmeleri de veritabanını uyandır�
 hatırlatıcı yoksa 10 dakikada bir). Arka plandaki sekme sormaz; yalnız bildirimin ulaşmadığı zil cihazı (bar ekranı:
 ses açılmış, sipariş zili ya da karaoke alarmları açık) 10 dakikada bir sorar, yeni sipariş ve rezervasyon zili en geç
 o kadar gecikir. Bu, arka planda geçen her saat için en çok ~0,125 CU-saattir (günde 14 saat arka planda ayda ~52).
+Mağaza kasasının kısa stok sorusu (MAGAZA-STOK-SOZLESME.md › Kısa stok sorusu) gün açıkken iş yokken de dakikada bir gider:
+mağaza açıkken veritabanı uyumaz (12 saatte en çok ~3 CU-saat; panelin açık sekmeleri ve öbür kasalar bu saatlerde onu zaten
+uyandırır). Gün kapalıyken yalnız süren iş varken sorar; açık unutulan belge son dokunuştan iki saat sonra sayılmaz.
 "Bildirim açık": izin verilmiş, abonelik kaydedilmiş ve çalan zillerin konuları (Sipariş / Karaoke bildirimleri) bu
 cihazın aboneliğinde açık. Yöneticinin cihazında çalan karaoke zili bu hesaba girmez: bildirim yokken arka plandaki
 yönetici sekmesi sormaz, yeni rezervasyonu öne gelince duyar. Karaoke bağlantısı hata verirken (bar ekranında sarı

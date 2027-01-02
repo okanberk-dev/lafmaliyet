@@ -24,7 +24,6 @@ export interface AcikSayimSozu {
   id: number;
   durum: "sayiliyor" | "kasada" | "incelemede" | "onaylandi";
   tur: "sayim" | "bolum" | "toplama";
-  ayniYer: boolean;
 }
 
 export interface SayimToplaMetinleri {
@@ -296,11 +295,11 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       deneme: "Kasa deneme kipinde: sayımlar kasa gerçek kullanıma geçince toplanır",
       bekleyen: (id, ad) => `${id} numaralı belge (${ad}) kasayı bekliyor: kasa uygulayınca toplayın`,
       kalan: (n) => `Bir seferde sığmayan ${tr(n)} ürün kalır: kasa uygulayınca bir kez daha toplayın`,
-      acik: ({ id, durum, tur, ayniYer }) => {
+      acik: ({ id, durum, tur }) => {
         if (tur === "toplama") {
           return { sayiliyor: `Önceki toplama (#${id}) sürüyor`, kasada: `Önceki toplama (#${id}) kasada: kasa uygulayınca biter`, incelemede: `Önceki toplama (#${id}) onay bekliyor: açıp onaylayın ya da iptal edin`, onaylandi: `Önceki toplama (#${id}) onaylandı: kasa birazdan uygulayacak` }[durum];
         }
-        const secilir = tur === "sayim" && ayniYer;
+        const secilir = tur === "sayim";
         const son = secilir ? "Kasa uygulayınca burada seçilir" : "Kasa uygulayınca toplayın";
         return {
           sayiliyor: `Sayım #${id} sürüyor. Onu bitirip ${secilir ? `“${onayMetinleri("tr").degistirme}” ile ` : ""}onaylayın. ${son}`,
@@ -469,11 +468,11 @@ export const sayimToplaMetinleri = katalog<SayimToplaMetinleri>("önceki sayıml
       deneme: "The till is in training mode: counts can be added up once the till is in real use",
       bekleyen: (id, ad) => `Document ${id} (${ad}) is waiting for the till: add up once the till has applied it`,
       kalan: (n) => `${urunler(n)} won't fit this time: add up once more after the till has applied it`,
-      acik: ({ id, durum, tur, ayniYer }) => {
+      acik: ({ id, durum, tur }) => {
         if (tur === "toplama") {
           return { sayiliyor: `The last total (#${id}) is still going`, kasada: `The last total (#${id}) is at the till: it finishes once the till applies it`, incelemede: `The last total (#${id}) is waiting for approval: open it and approve or cancel it`, onaylandi: `The last total (#${id}) is approved: the till will apply it shortly` }[durum];
         }
-        const secilir = tur === "sayim" && ayniYer;
+        const secilir = tur === "sayim";
         const son = secilir ? "You can choose it here once the till has applied it" : "Add up once the till has applied it";
         return {
           sayiliyor: `Count #${id} is still going. Finish it and approve it${secilir ? ` with “${onayMetinleri("en").degistirme}”` : ""}. ${son}`,

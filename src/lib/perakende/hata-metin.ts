@@ -273,7 +273,7 @@ export const magazaHata = katalog("mağaza hataları", {
       sec: "Belge seçin",
       degisti: "Belge değişti, yeniden yükleyin",
       duzeDondu: "Mağazada uygulanmış bir sayım var: bu sayım düz sayıma döndü, sayfayı yeniden yükleyip yeniden onaylayın",
-      acikSayimVar: "Bu mağazada açık bir sayım var: önce onu bitirip onaylayın, iptal edin ya da geri çekin",
+      acikSayimVar: "Burada açık bir sayım var: ona katılın ya da önce onu bitirip onaylayın, iptal edin ya da geri çekin",
       bilgiGecersiz: "Belge bilgisi geçersiz",
       turYok: "Bilinmeyen belge türü",
       turSec: "Belge türünü seçin: sayım, mal kabul, stok çıkışı ya da depo transferi",
@@ -334,6 +334,7 @@ export const magazaHata = katalog("mağaza hataları", {
       acilis: {
         yetki: "Açılış sayımını yalnız yönetici ve müdür açar",
         uygulanmis: "Bu mağazada uygulanmış bir sayım var: açılış sayımı yalnız mağazanın ilk sayımıdır",
+        tek: "Açılış sayımı tek başına yapılır: önce açık sayımı bitirip onaylayın ya da iptal edin",
         tam: "Açılış sayımı tam sayımdır",
         yalnizSayim: "Yalnız sayım açılış sayımına çevrilir",
         zaten: "Bu zaten açılış sayımı",
@@ -697,7 +698,7 @@ export const magazaHata = katalog("mağaza hataları", {
       sec: "Choose a document",
       degisti: "The document has changed: reload",
       duzeDondu: "Another count has already been applied in this store: this one is now a normal count, reload the page and approve it again",
-      acikSayimVar: "This store already has an open count: finish and approve it, cancel it or withdraw it first",
+      acikSayimVar: "This location already has an open count: join it, or finish and approve it, cancel it or withdraw it first",
       bilgiGecersiz: "The document details are not valid",
       turYok: "Unknown document type",
       turSec: "Choose the document type: stock count, goods receipt, stock removal or stock transfer",
@@ -758,6 +759,7 @@ export const magazaHata = katalog("mağaza hataları", {
       acilis: {
         yetki: "Only admins and managers can start an opening count",
         uygulanmis: "A count has already been applied in this store: the opening count is only the store's first count",
+        tek: "An opening count is done on its own: first finish and approve the open count, or cancel it",
         tam: "An opening count is a full count",
         yalnizSayim: "Only a stock count can be made the opening count",
         zaten: "This is already the opening count",

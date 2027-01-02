@@ -48,6 +48,8 @@ export interface BolumSayimiMetinleri {
   /** Açık sayım varken yenisi açılamaz: hangi adım bekleniyor. `sayim`: sayımın adı, kendi sayfasında `buSayim` */
   acikVar: Record<AcikSayimDurumu, (sayim: string) => string>;
   buSayim: string;
+  /** Ardından: süren sayımda birlikte sayma, öbürlerinde bölümün ne zaman seçileceği */
+  birlikte: string;
   bolumAcarken: string;
   okut: {
     soru: string;
@@ -209,12 +211,13 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
     bolumAdedi: (ad, adet) => (adet === null ? `${ad}: sayılmadı` : `${ad}: ${tr(adet)} adet`),
     adetToplami: (adet) => `Toplam: ${tr(adet)} adet`,
     acikVar: {
-      sayiliyor: (sayim) => `Yeni sayım açılamaz: ${sayim} hâlâ sürüyor, önce bitirin`,
-      kasada: (sayim) => `Yeni sayım açılamaz: ${sayim} kasada, farkı hesaplanıyor`,
-      incelemede: (sayim) => `Yeni sayım açılamaz: ${sayim} yetkilinin onayını bekliyor`,
-      onaylandi: (sayim) => `Yeni sayım açılamaz: ${sayim} onaylandı, kasanın uygulaması bekleniyor`,
+      sayiliyor: (sayim) => `Aynı yere ikinci sayım açılmaz: ${sayim} sürüyor, ona katılın`,
+      kasada: (sayim) => `Aynı yere yeni sayım açılamaz: ${sayim} kasada, farkı hesaplanıyor`,
+      incelemede: (sayim) => `Aynı yere yeni sayım açılamaz: ${sayim} yetkilinin onayını bekliyor`,
+      onaylandi: (sayim) => `Aynı yere yeni sayım açılamaz: ${sayim} onaylandı, kasanın uygulaması bekleniyor`,
     },
     buSayim: "bu sayım",
+    birlikte: "Herkes kendi telefonuyla kendi bölümünü okutur",
     bolumAcarken: "Bölüm, yeni sayımı açarken seçilir",
     okut: {
       soru: "Hangi bölümü sayıyorsunuz?",
@@ -369,12 +372,13 @@ export const bolumSayimiMetinleri = katalog<BolumSayimiMetinleri>("bölüm sayı
     bolumAdedi: (ad, adet) => (adet === null ? `${ad}: not counted` : `${ad}: ${adetler(adet)}`),
     adetToplami: (adet) => `Total: ${adetler(adet)}`,
     acikVar: {
-      sayiliyor: (sayim) => `You can't start a new count: ${sayim} is still going, finish it first`,
-      kasada: (sayim) => `You can't start a new count: the till is working out the difference for ${sayim}`,
-      incelemede: (sayim) => `You can't start a new count: ${sayim} is waiting for approval`,
-      onaylandi: (sayim) => `You can't start a new count: ${sayim} is approved and waiting for the till to apply it`,
+      sayiliyor: (sayim) => `You can't start a second count in the same location: ${sayim} is still going, join it`,
+      kasada: (sayim) => `You can't start a new count in the same location: the till is working out the difference for ${sayim}`,
+      incelemede: (sayim) => `You can't start a new count in the same location: ${sayim} is waiting for approval`,
+      onaylandi: (sayim) => `You can't start a new count in the same location: ${sayim} is approved and waiting for the till to apply it`,
     },
     buSayim: "this one",
+    birlikte: "Everyone scans their own section on their own phone",
     bolumAcarken: "You choose the section when you start the new count",
     okut: {
       soru: "Which section are you counting?",

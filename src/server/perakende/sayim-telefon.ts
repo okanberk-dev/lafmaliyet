@@ -39,6 +39,7 @@ import { magazaKisisiOf, magazayiGorur } from "./kisi";
 import {
   adetDuzelt,
   BELGE_YOK,
+  belgeDurumu,
   gonderiminToplamlari,
   okutmalariYaz,
   sayimBasligi,
@@ -271,6 +272,18 @@ export async function belgeyiVer(request: Request): Promise<Response> {
     const { kisi, subeId } = await kapi(q.get("sube"), false);
     const d = await sayimDurumu(kisi, Number(q.get("belge")), subeId, { cihaz: q.get("cihaz"), son: SAYIM_SON_OKUTMA, turler: BELGE_TURLERI });
     return Response.json({ v: SAYIM_SOZLESME_SURUMU, ...d, simdi: new Date().toISOString() }, { headers: NO_STORE });
+  });
+}
+
+// ---------------------------------------------------------------- GET durum
+
+/** Belgenin durumu (GET /api/magaza/sayim/durum?sube=&belge=): kasayı bekleyen sayfa değişikliği buradan görür; okutma ekranı (`cihaz`) belgede kimin okuttuğunu da. Rakam yok */
+export async function durumuVer(request: Request): Promise<Response> {
+  return kapiyla(async () => {
+    const q = new URL(request.url).searchParams;
+    const { kisi, subeId } = await kapi(q.get("sube"), false);
+    const cihaz = q.get("cihaz");
+    return Response.json(await belgeDurumu(kisi, Number(q.get("belge")), subeId, cihaz !== null && cihaz.length <= 70 ? cihaz : null), { headers: NO_STORE });
   });
 }
 

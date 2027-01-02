@@ -7,9 +7,10 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { KodluSatir } from "@/components/panel/kapali-metni";
 import { eylemSonucu, useActionTransition } from "@/components/ui/action-error";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { fieldControl } from "@/components/ui/form";
 import { acmaIslemi, type AcmaIslemi } from "@/lib/perakende/acma-islemi";
+import type { YerinAcikSayimi } from "@/lib/perakende/birlikte-sayim";
 import { bolumAdiMetinleri } from "@/lib/perakende/bolum-adi-metin";
 import { HAZIR_BOLUM, NUMARA_YOK, numaraliBolum, siradakiNumaralar, type BolumNumaralari } from "@/lib/perakende/bolum-numarasi";
 import { depoBolumuHatasi } from "@/lib/perakende/depo-bolumu-metin";
@@ -72,6 +73,7 @@ export function SayimAcFormu({
   sonTam = {},
   duzenler = false,
   secim,
+  acikler = [],
 }: {
   sube: string;
   dil: SubeDili;
@@ -89,6 +91,8 @@ export function SayimAcFormu({
   duzenler?: boolean;
   /** `yer` null: Mağaza */
   secim?: { yer: number | null; bolum: number } | null;
+  /** Açık sayımı olan yerler: yenisi açılmaz, katılınır */
+  acikler?: readonly YerinAcikSayimi[];
 }) {
   const m = sayimMetinleri(dil);
   const mb = magazaBolumleriMetinleri(dil);
@@ -101,10 +105,19 @@ export function SayimAcFormu({
   const [secili, setSecili] = useState<Set<string>>(new Set());
   const [acilis, setAcilis] = useState(false);
   /** Sayılan yer ("": Mağaza): yalnız kişi değiştirir */
-  const [sayilanYer, setSayilanYer] = useState(ilkSecim?.yer ? String(ilkSecim.yer) : "");
-  const acilisMi = kapsam === "tam" && acilisSecilebilir && acilis;
+  const [sayilanYer, setSayilanYer] = useState(() => {
+    if (ilkSecim) return ilkSecim.yer ? String(ilkSecim.yer) : "";
+    // Mağaza sayılıyorsa boş yerle başlar
+    const bos = acikler.some((a) => a.yer === null) ? depolar.find((d) => !acikler.some((a) => a.yer === d.id)) : undefined;
+    return bos ? String(bos.id) : "";
+  });
+  // Açılış sayımı tek başına yapılır
+  const acilisSecilir = acilisSecilebilir && !acikler.length;
+  const acilisMi = kapsam === "tam" && acilisSecilir && acilis;
   const yerId = sayilanYer === "" || acilisMi ? null : Number(sayilanYer);
   const anahtar = yerAnahtari(yerId);
+  const yerinAcigi = acikler.find((a) => a.yer === yerId);
+  const acikNotu = (yer: number | null) => (acikler.some((a) => a.yer === yer) ? ` (${m.birlikte.yerNotu})` : "");
   const bm = bolumSayimiMetni(dil, yerId === null);
   const [seciliBolumler, setSeciliBolumler] = useState<ReadonlySet<number>>(() => new Set(ilkSecim ? [ilkSecim.bolum] : []));
   /** Yer başına */
@@ -168,7 +181,7 @@ export function SayimAcFormu({
           ? { kapsam: "bolum", ...(sayilacaklar.length ? { bolumler: sayilacaklar } : {}), ...(yeni.secili.length ? { yeni: artan(yeni.secili) } : {}), ...depo }
           : kapsam === "kategori"
             ? { kapsam: "bolum", kategoriler: [...secili].sort(), ...depo }
-            : { kapsam, acilis: acilisSecilebilir && acilis, ...depo };
+            : { kapsam, acilis: acilisSecilir && acilis, ...depo };
       const istek = acmaIslemi(islem.current, girdi);
       islem.current = istek;
       const r = await eylemSonucu(() => magazaSayimiAc(sube, girdi, istek.no), "kayit");
@@ -232,10 +245,10 @@ export function SayimAcFormu({
           className={cn(fieldControl, "h-11")}
           data-yer-secimi="sayim-yer"
         >
-          <option value="">{m.magaza}</option>
+          <option value="">{`${m.magaza}${acikNotu(null)}`}</option>
           {depolar.map((d) => (
             <option key={d.id} value={String(d.id)}>
-              {d.ad}
+              {`${d.ad}${acikNotu(d.id)}`}
             </option>
           ))}
         </select>
@@ -252,6 +265,20 @@ export function SayimAcFormu({
       </span>
     </label>
   );
+
+  // Seçili yerin sayımı sürüyor: form yerine katılma
+  if (yerinAcigi)
+    return (
+      <div className="flex max-w-xl flex-col gap-5">
+        {yerSecimi}
+        <section className="flex flex-col items-start gap-3 rounded-card bg-accent-soft p-4 ring-1 ring-accent" role="status" data-yerin-acik-sayimi={yerinAcigi.id}>
+          <p className="text-sm text-ink [overflow-wrap:anywhere]">{yerinAcigi.durum === "sayiliyor" ? m.birlikte.yerdeSuruyor(yerAdi, yerinAcigi.id, yerinAcigi.tur, bolumluMu(yerId)) : m.birlikte.yerdeBekliyor(yerAdi, yerinAcigi.id)}</p>
+          <ButtonLink href={`${MAGAZA_SAYIM_YOLU}/${yerinAcigi.id}`} variant="primary" size="lg" data-sayima-katil={yerinAcigi.id}>
+            {yerinAcigi.durum === "sayiliyor" ? m.birlikte.katil(yerAdi) : m.birlikte.bekleyeneGit}
+          </ButtonLink>
+        </section>
+      </div>
+    );
 
   return (
     <form
@@ -380,7 +407,7 @@ export function SayimAcFormu({
             </ul>
           )}
         </fieldset>
-      ) : acilisSecilebilir ? (
+      ) : acilisSecilir ? (
         <label className="flex min-h-11 cursor-pointer items-start gap-3 rounded-card px-4 py-3 ring-1 ring-line">
           <input type="checkbox" checked={acilis} onChange={(e) => setAcilis(e.target.checked)} className="mt-1 size-5 shrink-0 accent-[var(--color-accent)]" />
           <span className="min-w-0">
@@ -391,7 +418,7 @@ export function SayimAcFormu({
       ) : null}
       {acilisBekleniyor && !acilisMi ? (
         <Uyari ton="warn">
-          {m.acilisDegil.uyari} {acilisSecilebilir ? m.acilisDegil.isaretle : m.acilisDegil.yetkiliAcar}
+          {m.acilisDegil.uyari} {acilisSecilir ? m.acilisDegil.isaretle : acilisSecilebilir ? m.acilisDegil.acikVar : m.acilisDegil.yetkiliAcar}
         </Uyari>
       ) : null}
       {hata ? (

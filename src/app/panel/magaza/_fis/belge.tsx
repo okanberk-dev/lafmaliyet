@@ -10,6 +10,7 @@ import { DuzeltilenBarkodlar } from "@/components/magaza/duzeltilen-barkodlar";
 import { EtiketDugmesi } from "@/components/magaza/etiket-penceresi";
 import { FisEylemleri } from "@/components/magaza/fis-eylemleri";
 import { KasaSuresi } from "@/components/magaza/kasa-suresi";
+import { KasayiBekle } from "@/components/magaza/kasayi-bekle";
 import { RafNotlariniTasi } from "@/components/magaza/raf-notu-listesi";
 import { KasadaYokKarti } from "@/components/magaza/kasada-yok";
 import { Uyari } from "@/components/magaza/sayim-bitir";
@@ -182,6 +183,7 @@ async function Icerik({ tur, params }: { tur: FisTuru; params: Promise<{ id: str
       <div lang={k.dil} className="flex flex-col gap-4" data-fis-belgesi={tur} data-durum={belge.durum}>
         <div>{baslik}</div>
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} bu={belge.id} />
+        {belge.durum === "onaylandi" ? <KasayiBekle sube={k.sube.id} belge={belge.id} durum={belge.durum} surum={belge.surum} kasaAn={belge.kasaDurumu?.an ?? null} /> : null}
         <DurumKarti
           b={belge}
           tur={tur}
