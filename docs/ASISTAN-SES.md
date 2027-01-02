@@ -673,15 +673,17 @@ Panelin yeni sürümü çıkınca sesli asistan kendisi güncellenir; düğmeye 
 `kurulum-dugmesi.ts` › `kurulumuKendindenGuncelle`, uç `/api/cron/asistan`, tetik `src/server/jobs/asistan-guncelleme.ts`.
 
 - **Ne zaman**: zamanlayıcısı yoktur. Zaten gelen istekler (kasanın bağlantı sorusu, açık panel sekmesi, kontrol listesi işi) yanıttan
-  sonra bakar; süreç başına en çok 10 dakikada bir küçük sorgu. Sürüm (`VERCEL_GIT_COMMIT_SHA`) değişmişse ya da son bakıştan 24 saat
+  sonra bakar; süreç başına en çok 10 dakikada bir küçük sorgu. Yayın (`VERCEL_DEPLOYMENT_ID`; aynı kodun yeniden yayını da sayılır) değişmişse ya da turun başından 24 saat
   geçmişse biri ucu `CRON_SECRET` ile çağırır. Günlük bakış yeni şube ve ürün adlarını dinleme sözcüklerine katar.
 - **Ne yapar**: kodun imzası, araç gizli değerinin özeti ve dinleme sözcükleri kayıttakiyle aynıysa ElevenLabs'e hiç sorulmaz. Farklıysa
   düğmenin akışı baştan sona çalışır: kuru çalıştırma, yazma, geri okuma, kayıt. Yazma izni, kilit, süre ve ortam kapıları düğmeninkiyle
   aynıdır; canlı panel dışında ve asistan Ayarlar'da kapalıyken çalışmaz.
 - **Elle yapılan değişiklik**: önizleme ve onay yoktur. Ajanın istemi ya da araçları ElevenLabs'te elle değiştirilmişse bir sonraki
   güncellemede kodun hâline döner; sahibin seçtiği ses, ek sözcükler ve tanımın dışındaki ayarlar düğmedeki gibi kalır.
-- **Durursa**: kayıt yazılmaz, yarım saat arayla sürüm başına günde en çok 4 kez yeniden denenir, kaldığı yerden sürer. Kart "Güncelleme
-  var" demeyi sürdürür; düğme her zaman çalışır. Başlamış yazma yarıda kaldıysa İşlem geçmişi'ne yazılır.
+- **Durursa**: "güncel" kaydı yazılmaz, yarım saat arayla yayın başına günde en çok 4 kez denenir, kaldığı yerden sürer. Kart "Güncelleme
+  var" demeyi sürdürür; düğme her zaman çalışır. Bir kısmı yazıldıysa son kaydın imzası bozulur (önceki sürüme dönülse de ajan yeniden
+  yazılsın) ve İşlem geçmişi'ne "yarıda kaldı" düşer. İki yayın aynı anda istek alırken (geçiş dakikaları) her değişim yeni tur sayılır.
+- **Asistan kapalıyken** çıkan yayın tamamlanmış sayılmaz; Ayarlar'dan açılınca tur baştan başlar (en geç 10 dakika sonraki bakışta).
 - **İz**: yazan güncelleme İşlem geçmişi'ne "Sistem" adıyla "sesli asistanın kurulumu kendiliğinden güncellendi" diye düşer; kart kişi adı
   olmadan tarihi yazar. Tetiğin kaydı `integration_state` › `asistan.kurulum.oto` (sürüm, zaman, deneme sayısı).
 

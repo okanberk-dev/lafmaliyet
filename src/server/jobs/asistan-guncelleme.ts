@@ -1,6 +1,6 @@
 import "server-only";
 
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { appUrl } from "@/server/auth/tokens";
 import { getDb, schema as s } from "@/server/db";
@@ -31,7 +31,8 @@ export function asistanBakisiniSifirla(): void {
   sonrakiBakis = -Infinity;
 }
 
-const surum = () => process.env.VERCEL_GIT_COMMIT_SHA?.trim() || "bilinmiyor";
+/** Yayının kimliği: aynı kodun yeniden yayını da (ortam değişkeni değişince) yeni turdur */
+const surum = () => process.env.VERCEL_DEPLOYMENT_ID?.trim() || process.env.VERCEL_GIT_COMMIT_SHA?.trim() || "bilinmiyor";
 
 /** Bu istek baksın mı (sorgusuz): canlı panel, anahtarlar var, son bakıştan yeterince geçti */
 export function claimAsistanGuncelleme(now = new Date()): boolean {
@@ -62,13 +63,29 @@ async function sahiplen(now: Date): Promise<boolean> {
   return rows.length > 0;
 }
 
-/** Uç işini bitirince: bu turda yeniden çağrılmasın */
-export async function asistanGuncellemesiTamam(): Promise<void> {
+export type GuncellemeTuru = { surum: string; at: string };
+
+/** Ucun başladığı tur (kaydı yoksa null): biten iş yalnız bunu kapatır */
+export async function asistanGuncellemeTuru(): Promise<GuncellemeTuru | null> {
+  const t = s.integrationState;
+  const [r] = await getDb().select({ value: t.value }).from(t).where(eq(t.key, ASISTAN_GUNCELLEME_ANAHTARI)).limit(1);
+  const v = r?.value as Partial<GuncellemeTuru> | null | undefined;
+  return typeof v?.surum === "string" && typeof v.at === "string" ? { surum: v.surum, at: v.at } : null;
+}
+
+/** Uç işini bitirince: bu turda yeniden çağrılmasın. Araya giren yeni sürümün turuna dokunmaz */
+export async function asistanGuncellemesiTamam(tur: GuncellemeTuru | null): Promise<void> {
+  if (!tur) return;
   const t = s.integrationState;
   await getDb()
     .update(t)
     .set({ value: sql`${t.value} || '{"tamam": true}'::jsonb` })
-    .where(eq(t.key, ASISTAN_GUNCELLEME_ANAHTARI));
+    .where(and(eq(t.key, ASISTAN_GUNCELLEME_ANAHTARI), sql`${t.value}->>'surum' = ${tur.surum}::text and ${t.value}->>'at' = ${tur.at}::text`));
+}
+
+/** Asistan Ayarlar'dan açılınca: kapalıyken çıkan sürümün güncellemesi beklemesin */
+export async function asistanGuncellemesiniSifirla(): Promise<void> {
+  await getDb().delete(s.integrationState).where(eq(s.integrationState.key, ASISTAN_GUNCELLEME_ANAHTARI));
 }
 
 /** Gerekiyorsa ucu çağırır. Hata fırlatmaz (yanıttan sonra çalışır) */

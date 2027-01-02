@@ -200,7 +200,7 @@ describe("Asistan kurulumu: düğmenin sunucu tarafı", { skip: !SERVER_URL && "
   test("yeni sürümden sonra kendiliğinden: aynı anda bakanlardan biri ucu çağırır, uç asistanı günceller; aynı sürümde bir daha istek gitmez", async () => {
     const { GET } = await import("../src/app/api/cron/asistan/route");
     const tetik = await import("../src/server/jobs/asistan-guncelleme");
-    const { saveAsistanSesAyari, loadAsistanSesAyari } = await import("../src/server/asistan-ses/ayar");
+    const { loadAsistanSesAyari } = await import("../src/server/asistan-ses/ayar");
     Object.assign(process.env, { CRON_SECRET: "deneme-anahtari", APP_URL: "https://panel.ornek.test", VERCEL_GIT_COMMIT_SHA: "aaa", AGENT_SESSION_SECRET: "oturum-gizli-degeri-en-az-otuz-iki-karakter-uzun" });
     const uc: string[] = [];
     globalThis.fetch = (async (u: RequestInfo | URL, i?: RequestInit) => {
@@ -214,9 +214,24 @@ describe("Asistan kurulumu: düğmenin sunucu tarafı", { skip: !SERVER_URL && "
     assert.equal((await GET({ headers: new Headers() } as never)).status, 401);
     // Asistan kapalıyken ses hizmetine sorulmaz
     assert.equal(await tetik.asistanGuncellemesiniTetikle(t(0)), "cagrildi");
-    assert.deepEqual([uc.length, el.istekler.length, (await durum()).tamam], [1, 0, true]);
+    assert.deepEqual([uc.length, el.istekler.length, (await durum()).tamam], [1, 0, false]);
+    // Kapalıyken çıkan sürüm: asistan Ayarlar'dan açılınca tur baştan başlar
+    const { gunlukSinir, mikrofon, isletmeAdi } = await loadAsistanSesAyari();
+    const ac = await eylem.updateAsistanSes({ enabled: true, deneme: false, denemeSubesi: null, roller: ["admin"], gunlukSinir, mikrofon, isletmeAdi });
+    assert.ok(ac.ok, JSON.stringify(ac));
+    assert.equal(await durum(), undefined);
+    // Süren eski çağrı, araya giren yeni sürümün turunu bitti saymaz
+    process.env.VERCEL_GIT_COMMIT_SHA = "eski";
+    const asil = globalThis.fetch;
+    globalThis.fetch = (async () => Response.json({})) as never;
+    await tetik.asistanGuncellemesiniTetikle(t(0));
+    const eskiTur = await tetik.asistanGuncellemeTuru();
+    process.env.VERCEL_GIT_COMMIT_SHA = "araya";
+    await tetik.asistanGuncellemesiniTetikle(t(0.5));
+    await tetik.asistanGuncellemesiTamam(eskiTur);
+    assert.equal((await durum()).tamam, false);
+    globalThis.fetch = asil;
     // Yeni sürüm, asistan açık: iki istek aynı anda bakar, biri çağırır
-    await saveAsistanSesAyari({ ...(await loadAsistanSesAyari()), enabled: true });
     process.env.VERCEL_GIT_COMMIT_SHA = "bbb";
     assert.deepEqual((await Promise.all([tetik.asistanGuncellemesiniTetikle(t(1)), tetik.asistanGuncellemesiniTetikle(t(1))])).sort(), ["bekle", "cagrildi"]);
     assert.equal(uc.length, 2);
@@ -238,6 +253,10 @@ describe("Asistan kurulumu: düğmenin sunucu tarafı", { skip: !SERVER_URL && "
     for (const dk of [0, 10, 31, 62, 93, 124, 155]) dene.push(await tetik.asistanGuncellemesiniTetikle(t(26 * 60 + dk)));
     assert.deepEqual(dene, ["cagrildi", "bekle", "cagrildi", "cagrildi", "cagrildi", "bekle", "bekle"]);
     assert.deepEqual(await durum().then((d) => [d.n, d.tamam]), [4, false]);
+    // Aynı kodun yeniden yayını (ortam değişkeni değişince) da yeni turdur
+    process.env.VERCEL_DEPLOYMENT_ID = "dpl_yeni";
+    assert.equal(await tetik.asistanGuncellemesiniTetikle(t(26 * 60 + 156)), "cagrildi");
+    delete process.env.VERCEL_DEPLOYMENT_ID;
   });
 
   test("kendiliğinden güncellemenin bakışı: yalnız canlı panelde ve anahtarlar varken, süreçte 10 dakikada bir", async () => {

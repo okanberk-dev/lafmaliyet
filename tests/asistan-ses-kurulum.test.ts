@@ -465,6 +465,26 @@ test("kendiliğinden güncelleme: fark varsa yazar ve geri okur; güncelse hizme
   assert.equal(el.gizliler.get("sec_var")!.deger, gizli);
 });
 
+test("kendiliğinden güncelleme: yazma yarıda kalırsa son kayıt güncel sayılmaz; önceki sürüme dönülse de ajan yeniden yazılır", async () => {
+  const el = canli();
+  const d = dugme(el);
+  await kurulumuKendindenGuncelle(d.deps);
+  const iyi = d.kayitlar.at(-1)!;
+  // Yeni sözcükle başlayan güncelleme ajan yazılırken düşer; önceki sürümün sözcükleri ve imzası aynı kalır
+  const gizli = "yeni-arac-gizli-degeri-0123456789-abcdefghijklmnop";
+  el.reddet = () => 500;
+  const r = await kurulumuKendindenGuncelle({ ...d.deps, sozcukler: async () => ["Merkez", "Marina"], env: { ...ORTAM, AGENT_TOOL_SECRET: gizli } });
+  assert.ok(r.durum === "durdu" && r.yazim !== "yok", JSON.stringify(r));
+  const son = d.kayitlar.at(-1)!;
+  assert.notEqual(son.imza, iyi.imza);
+  assert.deepEqual([son.ajanKimligi, son.sozcukler, son.zaman, son.kisi], [iyi.ajanKimligi, iyi.sozcukler, iyi.zaman, iyi.kisi]);
+  assert.ok(kurulumKaydiOf(son), "kayıt okunabilir kalır");
+  el.reddet = undefined as never;
+  const yazma = el.yazmaSayisi;
+  assert.equal((await kurulumuKendindenGuncelle(d.deps)).durum, "guncellendi");
+  assert.ok(el.yazmaSayisi > yazma);
+});
+
 test("kendiliğinden güncelleme: betikle güncellenmiş ajana yazmaz, yalnız kaydını tutar", async () => {
   const el = canli();
   const d = dugme(el);

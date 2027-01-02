@@ -251,11 +251,13 @@ export type KendindenSonuc = { durum: "kapali" } | { durum: "guncel" } | { durum
 
 /** Kendiliğinden güncellemenin kaydı kişi adı taşımaz: kart yalnız tarihi yazar */
 const PANEL = { name: "" };
+/** Yarıda kalan güncellemenin imzası (ve yenilenirken kalan anahtarın özeti): hiçbir gerçek değerle aynı değildir */
+const YARIDA = "yarida";
 
 /**
  * Panelin kendiliğinden güncellemesi: kodun imzası, araç gizli değeri ya da dinleme sözcükleri (şube ve ürün adları) son
- * kurulumdakinden farklıysa düğmenin akışını baştan sona çalıştırır. Güncelse hizmete istek gitmez. Duran güncelleme kayıt
- * yazmaz: sonraki deneme kaldığı yerden sürer
+ * kurulumdakinden farklıysa düğmenin akışını baştan sona çalıştırır. Güncelse hizmete istek gitmez. Duran güncelleme
+ * "güncel" kaydı yazmaz: sonraki deneme kaldığı yerden sürer
  */
 export async function kurulumuKendindenGuncelle(d: DugmeDeps): Promise<KendindenSonuc> {
   if (kurulumEngeli(d.env, d.kok)) return { durum: "kapali" };
@@ -270,7 +272,11 @@ export async function kurulumuKendindenGuncelle(d: DugmeDeps): Promise<Kendinden
     if (onizleme.durum === "durdu") return onizleme;
     if (onizleme.durum === "guncel") return { durum: "guncel" };
     const r = await calistir(d, g, false);
-    if (!oldu(r)) return durdu(d, r);
+    if (!oldu(r)) {
+      // Bir kısmı yazıldı: önceki sürüme dönülürse eski kayıt "güncel" görünmesin, ajan yeniden yazılsın
+      if (r.yazim !== "yok" && g.eski) await d.kayitYaz({ ...g.eski, imza: YARIDA, gizliOzeti: gizliDegistiMi(g.eski, gizliOzetiOf(d.env.AGENT_TOOL_SECRET)) ? YARIDA : g.eski.gizliOzeti });
+      return durdu(d, r);
+    }
     await d.kayitYaz(kayitOf(d, PANEL, g, r));
     return { durum: "guncellendi", kullanilan: r.kullanilan, uygulanamayanlar: r.uygulanamayanlar };
   } finally {

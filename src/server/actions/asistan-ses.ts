@@ -14,6 +14,7 @@ import { KurulumKapali, kurulumuOnizle, kurulumYetkisi, kurulumuUygula, type Oni
 import { kurulumDugmesiDeps } from "@/server/asistan-ses/kurulum-sunucu";
 import { requireAdmin } from "@/server/auth/dal";
 import { listBranches } from "@/server/branches";
+import { asistanGuncellemesiniSifirla } from "@/server/jobs/asistan-guncelleme";
 
 import { logActivity } from "./log";
 import { attempt, UserError } from "./util";
@@ -83,6 +84,8 @@ export async function updateAsistanSes(input: AsistanSesAyarGirdisi) {
     if (binKrediUsd !== eski.binKrediUsd && !asil) throw new UserError(dilli(asistanAyarMetin, (m) => m.ret.krediYetki));
     const saved = await saveAsistanSesAyari({ ...data, aylikTavanUsd, binKrediUsd, roller: [...data.roller] });
     await logActivity(me, "Asistan ayarı", ozet(saved, sube?.name ?? null, aylikTavanUsd !== eski.aylikTavanUsd));
+    // Asistan kapalıyken çıkan sürüm de kendiliğinden güncellensin (docs/ASISTAN-SES.md › Kendiliğinden güncelleme)
+    if (saved.enabled && !eski.enabled) await asistanGuncellemesiniSifirla();
     refresh();
     return saved;
   });
