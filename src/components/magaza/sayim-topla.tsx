@@ -288,7 +288,7 @@ function Sorular({ v, secim, m, dil, yerel, yanit }: { v: ToplamaOnizlemesi; sec
             kim={`fis-${x.belge}`}
             soru={
               <>
-                <Zaman iso={x.an} yerel={yerel} /> · {m.soru.fis(x.tur, x.belge, x.urun, x.adet)}
+                <Zaman iso={x.an} yerel={yerel} /> · {m.soru.fis(x.tur, x.belge, x.urun, x.adet, x.yer)}
                 {yeniler.length ? <span className="mt-1 block font-medium" data-yeni-urun={yeniler.length}>{m.soru.yeniUrun(yeniler.slice(0, 3).map(urunAdi), yeniler.length)}</span> : null}
               </>
             }

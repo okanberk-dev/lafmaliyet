@@ -45,13 +45,16 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
   O sunucuda başka müşterilerin projeleri de vardır: onlara, ağlarına ve yedeklerine dokunulmaz.
 - **Uyarılar (T38):** "Çıkan uyarıdan ne olduğunu anlayalım, sana da söylemesi kolay olsun."
 
-## T39: sahibin mağazada yapacakları
+## T39: sayımların toplanması (yapıldı), kalan stok düzeltmesi
 
-1. 6 numaralı sayım bitti (sahip, 2 Ocak): yapılacak bir şey yok.
-2. Panel › Mağaza › Sayım › "Sayımları topla" (yer: sayımların açıldığı yer, sahibin dediğine göre Depo): toplanacak sayımları işaretler; bölümleri ("1. bölüm", "2. bölüm") hazır gelir, gerekirse listeden değiştirir; iki kez sayılan yere aynı bölümü seçer.
-3. Soruları yanıtlar, önizlemedeki toplam ve farka bakar, "Stoğu topla"ya bir kez basar. Kasa açıksa en geç 20 dakikada uygulanır; hemen istenirse kasada
-   Yönetim › Stok › "Panelden belgeleri al" yarım dakika arayla iki kez.
-4. Birkaç ürünün rafını önizlemeyle karşılaştırır. Yanlış sayım varsa çıkarıp yeniden toplar; kasa uygulayana kadar iptal edebilir.
+#4, #5 ve #6 sayım #16 ile toplandı; kasa 30 Aralık 16:03'te uyguladı. Körlemesine yeniden basılmaz.
+
+**Açık: Mağaza'da 83 ürün, 1.389 adet fazla (2 Ocak incelemesi, yalnız okunarak).** Üç sayım da Mağaza yerinde açılmıştı. Kasa 83 ürünü sayımda bilmiyordu;
+transfer #8 onları depoya taşıyamadı, sonra aynı mal doğrudan Main stok'a mal kabulle girildi (30 Aralık'ta uygulanan #9 ya da #14; hangisi olduğunu toplama ekranının sorusu söyler).
+Kasanın ürün listesi 25 Aralık'ta 1.403, 30 Aralık'ta 5.597 üründü: ürünler sayımdan sonra eklendi.
+Toplama yalnız kendi yerinin belgelerine baktığı için sormadı ve aynı malı Mağaza'ya da yazdı. Kanıt: kasanın özetinde deposunda mal olan ürün sayısı
+#13 ve #14 ile 156'dan 413'e çıktı, #16'dan sonra 413 kaldı. Kod 0.222.1'de düzeldi. Canlı stok yalnız sahibin onayıyla ve sahibin eliyle düzelir:
+aynı üç sayım yeniden toplanır, mal kabul sorusuna "Evet" denir, önizlemede 83 ürün ve -1.389 görülürse basılır. Soru ya da rakam farklıysa basılmaz.
 
 ## T40: kasa 0.136.0 (bitti), mağazada denenecek (sırası: [kontrol-listesi.md](kontrol-listesi.md) B)
 

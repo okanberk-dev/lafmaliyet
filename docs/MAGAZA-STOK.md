@@ -2631,6 +2631,12 @@ dışındaki ve aynı yerin eski sayımında kalan kod bu sayılara girmez.
 transfer hesaba bir kez katılır, öbür yerin stoğuna dokunulmaz. Sayımdan sonra tamamlanan belgeye onayda verilen yanıt (§11) toplamada da geçer:
 "sayımdan önce" denen belge o sayımdan önce tamamlanmış gibi hesaplanır (gelen malda yalnız onayda sorulan ürün için, çıkan malda belgenin tamamı için). Belge geri çekildiyse ya da kasa ürünü yazmadıysa yanıtı sayılmaz.
 
+**Girişi başka yere yapılan sayılmış mal (0.222.1).** Mağaza'da sayılıp kasaya yazılmamış ürün sonradan doğrudan depoya mal kabulle girildiyse (ya da
+depoda sayılan Mağaza'ya), toplama aynı malı ikinci kez yazardı: yalnız kendi yerinin belgelerine bakıyordu. Artık o mal kabul de, yerinin adıyla
+sorulur. "Evet" malın buradan oraya taşınmış gibi sayılmasıdır: burada sayılandan o kadarı düşer (sayılandan çoğu düşmez), öbür yere dokunulmaz.
+"Hayır" denen belge hesaba hiç girmez. Ürün oradan buraya transfer edildiyse yalnız transfer sorulur. Sorulmadan toplanmış mağazada aynı sayımlar
+yeniden toplanıp "Evet" denince fazla yazılan geri alınır. Tamamlanmamış ve kasayı bekleyen mal kabulde de öbür yer hesaba katılır.
+
 **Tamamlanmamış mal kabul ya da transfer.** Bu yere mal getiren açık belgede, sayılıp kasaya hiç yazılmamış ürün de okutulduysa önizleme bunu yazar:
 önce o belgeyi tamamlayın. Tamamlanınca yukarıdaki soru çıkar; önce toplanırsa aynı mal ikinci kez girebilir. Uyarır, engellemez.
 

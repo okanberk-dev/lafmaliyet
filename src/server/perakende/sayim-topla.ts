@@ -255,6 +255,8 @@ export interface FisSorusu {
   adet: number;
   /** Düzeltme fişi sayımda eksik kalanın yerine girilmiş olabilir; öbürü, sayılıp stoğa hiç girmemiş malın kendisi */
   tur: "duzeltme" | "mal_kabul" | "transfer";
+  /** Mal başka yere girildiyse o yerin adı (Mağaza null): sayılan mal burada, girişi orada olabilir */
+  yer?: string | null;
   /** Sorulan ürünler; geleninden az sayılan önce: malının bir kısmı sayılmayan rafa konmuş olabilir */
   urunler: FisUrunu[];
 }
@@ -271,7 +273,7 @@ export interface FisUrunu {
 }
 
 /** `asil`: belgenin tamamlandığı an; `an`, sayımın onayında "önce" dendiyse o sayımınkidir. `okundu`: çıkan malın belgeye ilk okutulduğu an */
-type YerMali = ToplamaMali & { asil: number; tur: FisSorusu["tur"]; okundu?: number };
+type YerMali = ToplamaMali & { asil: number; tur: FisSorusu["tur"]; okundu?: number; /** Başka yere giren mal ve karşılığı: yalnız "sayılanın içinde" denince hesaba girer */ baska?: string | null };
 
 interface Plan {
   secilen: [belge: number, bolum: number][];
@@ -381,6 +383,15 @@ async function planKur(
           case when e.n < 0 then (select ${ms(sql`r.ilk_okutma`)} from magaza_stok_belge_satirlari r where r.belge_id = e.belge and r.urun_id = e.urun_id) end okundu
         from (${etkiler({ id: o.haric ?? 0, branchId: subeId, depoId: yer }, urunler)}) e join magaza_stok_belgeleri x on x.id = e.belge
         where e.tur <> 'sayim' and e.an <= ${new Date(o.an).toISOString()}::timestamptz order by e.an, e.belge`)) as unknown as { u: number; belge: number; n: number; an: number; uygulandi: number; asil: number; tur: string; duzeltme: boolean; okundu: number | null }[])
+    : [];
+  // Başka yere yapılan mal kabuller: burada sayılan mal doğrudan oraya girilmiş olabilir
+  const baskaRows = urunler.length
+    ? ((await db.execute(sql`
+        select r.urun_id u, x.id belge, r.sayilan::int n, ${ms(sql`coalesce(x.onaylandi_at, x.uygulandi_at)`)} an, ${ms(sql`x.uygulandi_at`)} uygulandi, x.kaynak_tur is not distinct from 'duzeltme' duzeltme, d.ad
+        from magaza_stok_belgeleri x join magaza_stok_belge_satirlari r on r.belge_id = x.id left join magaza_depolari d on d.id = x.depo_id
+        where x.branch_id = ${subeId} and x.tur = 'mal_kabul' and x.durum = 'uygulandi' and x.egitim is false and not ${yerde(sql`x.depo_id`, yer)}
+          and r.urun_id = any(${dizi(urunler)}::int[]) and r.uygulanmadi is null and r.sayilan > 0 and coalesce(x.onaylandi_at, x.uygulandi_at) <= ${new Date(o.an).toISOString()}::timestamptz
+        order by 4, 2`)) as unknown as { u: number; belge: number; n: number; an: number; uygulandi: number; duzeltme: boolean; ad: string | null }[])
     : [];
   const katalogRows = await db.select({ id: u.id, ad: u.ad, barkod: u.barkod, sku: u.sku, birim: u.satisBirimi, nitelikler: u.nitelikler, eklendi: u.createdAt }).from(u).where(eq(u.branchId, subeId));
   const an = new Date(o.an);
@@ -543,6 +554,20 @@ async function planKur(
     const r = son && bolumler.has(son.id) ? satirOf.get(id)!.get(son.id) : undefined;
     return !!r && r.kasadaYok && !r.sayilmadi;
   }));
+  // Başka yere giren mal, burada sayılanın kendisiyse buraya girmiş ve oraya taşınmış gibidir: sayılandan çoğu buradan çıkmış olamaz.
+  // Oradan buraya transfer edildiyse transfer sorulur
+  const kalanAdet = new Map([...bulunanlar].map((id) => [id, [...new Map([...bulunan].flatMap(([b, l]) => (l.has(id) ? [[secilen.get(b)!, l.get(id)!] as const] : []))).values()].reduce((x, y) => x + y, 0)]));
+  const girilen = new Map<string, number>();
+  for (const x of baskaRows) {
+    const an = Number(x.an);
+    const l = mallar.get(x.u) ?? [];
+    const n = Math.min(x.n, kalanAdet.get(x.u) ?? 0);
+    if (n <= 0 || an <= ilkAn || l.some((m) => m.tur === "transfer" && m.n > 0 && m.asil >= an)) continue;
+    const m: YerMali = { belge: x.belge, an, asil: an, uygulandi: Number(x.uygulandi), n, duzeltme: x.duzeltme, tur: x.duzeltme ? "duzeltme" : "mal_kabul", baska: x.ad };
+    kalanAdet.set(x.u, kalanAdet.get(x.u)! - n);
+    girilen.set(anahtar(x.belge, x.u), x.n);
+    mallar.set(x.u, [...l, m, { ...m, n: 0 - n }].sort((a, b) => a.an - b.an || a.belge - b.belge || b.n - a.n));
+  }
   type Gelen = Pick<YerMali, "belge" | "asil" | "n">;
   const soranlar = (urunId: number, m: Gelen) => (m.n > 0 ? [...(girmemis.get(urunId) ?? [])].flatMap(([b, okundu]) => (m.asil > okundu && onayYaniti(b, urunId, m) === undefined ? [b] : [])) : []);
   const sorulur = (urunId: number, m: YerMali) => m.an > ilkAn && (m.duzeltme || soranlar(urunId, m).length > 0);
@@ -566,14 +591,15 @@ async function planKur(
   for (const id of bulunanlar) {
     for (const m of mallar.get(id) ?? []) {
       if (!soruda(id, m)) continue;
-      const f = fisOf.get(m.belge) ?? { belge: m.belge, an: new Date(m.asil).toISOString(), urun: 0, adet: 0, tur: m.tur, urunler: [] };
+      const f = fisOf.get(m.belge) ?? { belge: m.belge, an: new Date(m.asil).toISOString(), urun: 0, adet: 0, tur: m.tur, ...(m.baska === undefined ? {} : { yer: m.baska }), urunler: [] };
       const sayimlari = m.duzeltme ? [...bulunan].filter(([, l]) => l.has(id)) : kapsami(sorulanBelgeler.get(m.belge)!, id, m);
       const yerler = new Map(sayimlari.map(([b, l]) => [secilen.get(b)!, l.get(id)!]));
       const sayimlariId = sayimlari.map(([b]) => b).sort((x, y) => x - y);
       const k = katalog.get(id);
       f.urun++;
-      f.adet += m.n;
-      f.urunler.push({ urunId: id, ad: k?.ad ?? "", nitelik: niteliklerOzeti(Array.isArray(k?.nitelikler) ? k.nitelikler : []), barkod: k?.barkod ?? null, adet: m.n, sayilan: [...yerler.values()].reduce((x, y) => x + y, 0), sayimlar: sayimlariId });
+      const adet = girilen.get(anahtar(m.belge, id)) ?? m.n;
+      f.adet += adet;
+      f.urunler.push({ urunId: id, ad: k?.ad ?? "", nitelik: niteliklerOzeti(Array.isArray(k?.nitelikler) ? k.nitelikler : []), barkod: k?.barkod ?? null, adet, sayilan: [...yerler.values()].reduce((x, y) => x + y, 0), sayimlar: sayimlariId });
       fisOf.set(m.belge, f);
     }
   }
@@ -704,6 +730,7 @@ async function planKur(
     const k = katalog.get(urunId);
     if (!k) continue;
     if (onayda && mallar.get(urunId)?.some((m) => soruda(urunId, m) && !sorulan.has(m.belge))) continue;
+    if (mallar.get(urunId)?.some((m) => m.baska !== undefined)) mallar.set(urunId, mallar.get(urunId)!.filter((m) => m.baska === undefined || yerineOf(urunId).has(m.belge)));
     const hesapla = (satirlar: ReadonlyMap<number, ToplamaSatiri>, l: readonly ToplamaMali[]) => urunuTopla(urunId, { sayimlar: hesapSayimlari, satirlar, mallar: l, yerine: yerineOf(urunId), yoksay: yoksaySet, ilk, arsivler: arsivlerOf(urunId) });
     let r = hesapla(satirOf.get(urunId)!, mallar.get(urunId) ?? []);
     /** Son sayımda bulunandan çok mal sonradan çıkmış olamaz: elde kalanı eksiye düşüren hesap olanaksızdır */
@@ -803,22 +830,23 @@ const ozetOf = (yer: Yer, p: Plan, yeni: readonly { id: number; ad: string }[]) 
 async function bekleyenMal(db: Exec, subeId: string, yer: Yer, p: Plan): Promise<{ id: number; urunId: number } | null> {
   const rows = (await db.execute(sql`
     select x.id, r.urun_id u, ${ms(sql`x.onaylandi_at`)} an, x.kaynak_tur is not distinct from 'duzeltme' duzeltme,
-      case when x.tur = 'mal_kabul' or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, yer)}) then r.sayilan else -r.sayilan end n
+      case when x.tur = 'mal_kabul' or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, yer)}) then r.sayilan else -r.sayilan end n,
+      x.tur = 'mal_kabul' and not ${yerde(sql`x.depo_id`, yer)} baska
     from magaza_stok_belgeleri x join magaza_stok_belge_satirlari r on r.belge_id = x.id and r.sayilan > 0
-    where x.branch_id = ${subeId} and x.durum = 'onaylandi' and x.tur <> 'sayim' and (${yerde(sql`x.depo_id`, yer)} or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, yer)}))
-    order by x.id, r.urun_id`)) as unknown as { id: number; u: number; an: number; duzeltme: boolean; n: number }[];
+    where x.branch_id = ${subeId} and x.durum = 'onaylandi' and x.tur <> 'sayim' and (x.tur = 'mal_kabul' or ${yerde(sql`x.depo_id`, yer)} or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, yer)}))
+    order by x.id, r.urun_id`)) as unknown as { id: number; u: number; an: number; duzeltme: boolean; n: number; baska: boolean }[];
   const son = new Map(p.urunler.map((x) => [x.urunId, x.son]));
-  const r = rows.find((x) => son.has(x.u) && (x.duzeltme || Number(x.an) <= son.get(x.u)! || p.uygulanmali(x.u, { belge: x.id, asil: Number(x.an), n: x.n }, rows.flatMap((y) => (y.id === x.id ? [y.u] : [])))));
+  const r = rows.find((x) => son.has(x.u) && (x.duzeltme || (!x.baska && Number(x.an) <= son.get(x.u)!) || p.uygulanmali(x.u, { belge: x.id, asil: Number(x.an), n: x.n }, rows.flatMap((y) => (y.id === x.id ? [y.u] : [])))));
   return r ? { id: r.id, urunId: r.u } : null;
 }
 
-/** Yere mal getiren, henüz tamamlanmamış belgeler: tamamlanınca sorulacak ürünlerinin okutulan adediyle */
+/** Yere mal getiren belgeler ve başka yere de olsa mal kabuller, henüz tamamlanmamış: tamamlanınca sorulacak ürünlerinin okutulan adediyle */
 async function acikMallar(db: Exec, subeId: string, yer: Yer, p: Plan): Promise<ToplamaOnizlemesi["acikMal"]> {
   if (!p.girmemis.size) return [];
   const urunler = new Set(p.urunler.map((x) => x.urunId));
   const rows = (await db.execute(sql`
     select x.id belge, x.tur = 'transfer' transfer, o.urun_id u, sum(o.adet)::int n from magaza_stok_belgeleri x join magaza_stok_okutmalari o on o.belge_id = x.id and ${canli}
-    where x.branch_id = ${subeId} and x.durum = 'taslak' and ((x.tur = 'mal_kabul' and ${yerde(sql`x.depo_id`, yer)}) or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, yer)}))
+    where x.branch_id = ${subeId} and x.durum = 'taslak' and (x.tur = 'mal_kabul' or (x.tur = 'transfer' and ${yerde(sql`x.hedef_depo_id`, yer)}))
       and o.urun_id = any(${dizi([...new Set([...urunler, ...p.girmemis.keys()])])}::int[])
     group by 1, 2, 3 having sum(o.adet) > 0 order by 1`)) as unknown as { belge: number; transfer: boolean; u: number; n: number }[];
   return [...new Set(rows.map((x) => x.belge))].flatMap((belge) => {

@@ -1463,6 +1463,76 @@ describe("önceki sayımların toplanması, veritabanında", { skip: !SERVER_URL
     assert.deepEqual([ozetle(gelen, vazo), ozetle(gelen, dolgu)], [[4, 4, 8, null], [0, 0, 3, null]]);
   });
 
+  test("Mağaza'da sayılan malın girişi sonradan depoya yapıldıysa da sorulur: aynı mal iki yerde görünmez", async () => {
+    const [K1, K2] = ["8690099001306", "8690099001313"];
+    const [dolgu, dolgu2] = await urunAc(2, { createdAt: dk(-100) });
+    const [ana] = await db.insert(s.magazaDepolari).values({ branchId: SUBE, ad: "Toplama deposu 1" }).returning({ id: s.magazaDepolari.id });
+    const ilk = await say([[dolgu, 5], [K1, 9]], 10);
+    const iki = await say([[dolgu2, 2], [K2, 10]], 20);
+    const [vazo] = await urunAc(1, { barkod: K1 });
+    const [tabak] = await urunAc(1, { barkod: K2 });
+    // Kasanın bildiği mal transferle depoya alındı; bilmediği iki ürün doğrudan depoya mal kabulle girildi
+    await mal([[dolgu, 5]], 40, { hedefDepo: ana.id });
+    const fis = await malBelgesi([[vazo, 9], [tabak, 12]], 50, { depo: ana.id });
+    assert.equal((await onizle([[ilk, "1. bölüm"], [iki, "2. bölüm"]])).bekleyen?.id, fis, "kasa uygulamadan toplanmaz");
+    assert.equal(await kasa.uygula(fis), "uygulandi");
+    await kasa.ozet();
+    const l = [[ilk, "1. bölüm"], [iki, "2. bölüm"]] as const;
+    const o = await onizle(l);
+    assert.deepEqual(o.sorular.fisler.map((x) => [x.belge, x.urun, x.adet, x.yer]), [[fis, 2, 21, "Toplama deposu 1"]]);
+    await red(yaz(l), T.yanitsiz);
+    const yerine = await onizle(l, { fisler: [[fis, "yerine"]] });
+    assert.deepEqual([ozetle(yerine, vazo)?.[0], ozetle(yerine, tabak)?.[0], ozetle(yerine, dolgu)?.[0]], [0, 0, 0], "sayılandan çok gelen Mağaza'yı eksiye düşürmez");
+    const gelen = await onizle(l, { fisler: [[fis, "gelen"]] });
+    assert.deepEqual([ozetle(gelen, vazo), ozetle(gelen, tabak)], [[9, 9, 9, null], [10, 10, 10, null]], "başka mal olduğu söylenen giriş Mağaza'nın hesabına girmez");
+    await topla(l, { fisler: [[fis, "yerine"]] });
+    assert.deepEqual([vazo, tabak, dolgu].map((u) => [kasa.stok(null, u), kasa.stok(ana.id, u)]), [[0, 9], [0, 12], [0, 5]]);
+    assert.equal((await onizle(l, { fisler: [[fis, "yerine"]] })).yazilacak, 0, "ikinci toplama bir şey değiştirmez");
+  });
+
+  test("sorulmadan toplanıp iki kez yazılan mal, soru yanıtlanıp yeniden toplanınca Mağaza'dan düşer; depo ve satış bozulmaz", async () => {
+    const [K1, K2] = ["8690099001337", "8690099001344"];
+    const [ana] = await db.insert(s.magazaDepolari).values({ branchId: SUBE, ad: "Toplama deposu 2" }).returning({ id: s.magazaDepolari.id });
+    const [dolgu, dolgu2] = await urunAc(2, { createdAt: dk(-100) });
+    const ilk = await say([[dolgu, 5], [K1, 9]], 10);
+    const iki = await say([[dolgu2, 2], [K2, 10]], 20);
+    const [vazo] = await urunAc(1, { barkod: K1 });
+    const [tabak] = await urunAc(1, { barkod: K2 });
+    const l = [[ilk, "1. bölüm"], [iki, "2. bölüm"]] as const;
+    await topla(l);
+    const fis = await mal([[vazo, 9], [tabak, 10]], 50, { depo: ana.id });
+    assert.deepEqual([vazo, tabak].map((u) => [kasa.stok(null, u), kasa.stok(ana.id, u)]), [[9, 9], [10, 10]], "aynı mal iki yerde");
+    await kasa.ozet();
+    assert.equal((await onizle(l)).yanitsiz, 1);
+    await topla(l, { fisler: [[fis, "yerine"]] });
+    assert.deepEqual([vazo, tabak, dolgu].map((u) => [kasa.stok(null, u), kasa.stok(ana.id, u)]), [[0, 9], [0, 10], [5, 0]]);
+  });
+
+  test("depoya giren mal sonra Mağaza'ya transfer edildiyse yalnız transfer sorulur; sayımdan önce depoya giren sorulmaz", async () => {
+    const K1 = "8690099001320";
+    const [dolgu] = await urunAc(1, { createdAt: dk(-100) });
+    const [ana] = await db.insert(s.magazaDepolari).values({ branchId: SUBE, ad: "Toplama deposu 3" }).returning({ id: s.magazaDepolari.id });
+    await mal([[dolgu, 3]], 5, { depo: ana.id });
+    const ilk = await say([[dolgu, 5], [K1, 9]], 10);
+    const [vazo] = await urunAc(1, { barkod: K1 });
+    const { id: taslak } = await b.belgeAc(kisi.mudur, SUBE, { tur: "mal_kabul", kaynakTur: "tedarikci", kaynakNo: "F-90", tedarikciAdi: "Örnek Tekstil", depo: ana.id }, db);
+    await erkenAc(taslak);
+    await okut(taslak, [[vazo, 9]], 30, kisi.mudur);
+    assert.deepEqual((await onizle([[ilk, "Ön"]])).acikMal, [{ belge: taslak, transfer: false, urun: 1, adet: 9 }], "depoya giden açık mal kabul de söylenir");
+    await b.belgeyiIptalEt(kisi.mudur, taslak, "Deneme", db);
+    await mal([[vazo, 9]], 40, { depo: ana.id });
+    assert.equal(await kasa.stok(ana.id, vazo), 9);
+    await kasa.ozet();
+    assert.equal((await onizle([[ilk, "Ön"]])).sorular.fisler.length, 1);
+    const { id: tr } = await b.belgeAc(kisi.mudur, SUBE, { tur: "transfer", depo: ana.id }, db);
+    await erkenAc(tr);
+    await okut(tr, [[vazo, 9]], 50, kisi.mudur);
+    await b.belgeyiTamamla(kisi.mudur, tr, db, null, null, [vazo]);
+    assert.equal(await kasa.uygula(tr), "uygulandi");
+    await kasa.ozet();
+    assert.deepEqual((await onizle([[ilk, "Ön"]])).sorular.fisler.map((x) => [x.belge, x.tur, x.yer]), [[tr, "transfer", undefined]]);
+  });
+
   test("bölümü arşivlendikten sonra eklenen barkod: malı başka bölümde sayıldıysa ikinci kez eklenmez, geri alınan bölümde kesin denmez", async () => {
     const K = "8690000001009";
     const [dolgu] = await urunAc(1, { createdAt: dk(-100) });

@@ -14,7 +14,7 @@ sahibin kendi hesabını ister. Biten satır silinir, bozuk çıkan şey düzelt
 
 Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fotoğraf gönderirse ondan okur.
 
-1. **Sayımları toplama (ilk bu):** adımlar [BENIOKU.md](BENIOKU.md) "T39"da. Sonra birkaç ürünün rafı ekranla karşılaştırılır. 6 numaralı sayım bitti (sahip, 2 Ocak). "Stoğu topla"ya yalnız
+1. **Sayımları toplama: yapıldı** (sayım #16, 30 Aralık 16:03'te uygulandı). Kalan yalnız fazla görünen 1.389 adedin düzeltilmesi: KALANLAR.md, sahibin onayıyla. Eski adımlar [BENIOKU.md](BENIOKU.md) "T39"da. Sonra birkaç ürünün rafı ekranla karşılaştırılır. 6 numaralı sayım bitti (sahip, 2 Ocak). "Stoğu topla"ya yalnız
    sahip basar; ajan canlı stoğa dokunmaz.
 2. **Kasa sürümü:** her kasada Yönetim › Ayarlar ve yedek › Sürüm ve güncelleme 0.143.1 ya da sonrasını yazıyor mu.
 3. **Bekleyen gün sonları (kasa 0.136.0):** panel kapalı kalıp açılırsa gün sonları kısa sürede ve en eskiden başlayarak gitti mi; "Gönder" seçilen günü hemen yolladı mı; patronun
