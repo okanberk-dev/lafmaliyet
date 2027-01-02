@@ -3,7 +3,8 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import type { SubeDili } from "@/lib/sube-tipi";
 
 /**
- * Kasaya giden ya da kasanın hesapladığı belgenin durum kartında: ne kadar süreceği, yarım saati geçtiyse kasanın kapalı ya da
+ * Kasaya giden ya da kasanın hesapladığı belgenin durum kartında: ne kadar süreceği, iki dakikayı geçtiyse kasanın belgeyi
+ * henüz almadığı, yarım saati geçtiyse kasanın kapalı ya da
  * çevrimdışı olabileceği. Kasa neden beklediğini bildirdiyse ya da belgeyi tanımıyorsa kart onu yazar, bu not çizilmez
  */
 export function KasaSuresi({ an, dil, simdi }: { an: string | null | undefined; dil: SubeDili; simdi?: number }) {
@@ -12,7 +13,7 @@ export function KasaSuresi({ an, dil, simdi }: { an: string | null | undefined; 
   const m = onayMetinleri(dil).kasaSuresi;
   return (
     <p className="text-sm text-ink-mute" data-kasa-suresi={b}>
-      {m.olagan}
+      {b === "olagan" ? m.olagan : m.uzadi}
       {b === "gecikti" ? (
         <>
           <br />

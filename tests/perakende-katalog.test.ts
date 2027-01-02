@@ -432,12 +432,13 @@ test("sızıntı kapısı: tabloyu ve veri katmanını yalnız izinli dosyalar i
     "src/server/asilpos/stok-belgesi.ts",
     "src/app/api/panel/pos/baglanti/route.ts",
     "src/server/asilpos/acilis.ts",
-    // Telefonun sayımı (KP-48a): sayım sözlüğü katalogdan (barkod, ad, birim); oturumlu üç uç, kapıları, sayım açma eylemi
+    // Telefonun sayımı (KP-48a): sayım sözlüğü katalogdan (barkod, ad, birim); oturumlu dört uç, kapıları, sayım açma eylemi
     // ve mağaza sayım sayfaları (tests/stok-belgesi.test.ts kendi kapısıyla, tests/magaza-sayim-db.test.ts kafe dalını)
     "src/server/perakende/sayim-telefon.ts",
     "src/server/actions/magaza-sayim.ts",
     "src/app/api/magaza/sayim/olaylar/route.ts",
     "src/app/api/magaza/sayim/belge/route.ts",
+    "src/app/api/magaza/sayim/durum/route.ts",
     "src/app/api/magaza/sayim/sozluk/route.ts",
     "src/app/panel/magaza/sayim/page.tsx",
     // Sayfa kapısı: veri katmanının kişisi (yalnız src/server/perakende/kisi.ts; tablo okumaz)

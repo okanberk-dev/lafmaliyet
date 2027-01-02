@@ -53,7 +53,7 @@ test("Türkçe mağaza: Bugün kartıyla aynı cümleler; birden çok çıkış 
       ["3 stok çıkışı tamamlanmayı bekliyor · Kadıköy", "Okutulan ürünleri denetleyip tamamlayın.", "/panel/magaza/stok-cikisi?sube=kadikoy"],
     ],
   );
-  assert.equal(rows[0].title.startsWith(MAGAZA_GUNU_METINLERI.tr.onay), true);
+  assert.equal(rows[0].title.startsWith(MAGAZA_GUNU_METINLERI.tr.onay(1)), true);
   assert.equal(rows[1].title.startsWith(MAGAZA_GUNU_METINLERI.tr.cikis(3)), true);
   assert.equal(magazaZilSatirlari([nairobi({ cikis: { sayi: 2, id: null, surum: 5 } })])[0].body, "Check the scanned items and complete them.");
 });

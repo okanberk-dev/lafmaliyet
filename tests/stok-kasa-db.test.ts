@@ -68,7 +68,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
   let uc: typeof import("../src/server/asilpos/stok-belgesi");
   const kisi = {} as Record<"ana" | "nairobiMuduru", Kisi>;
   const urun = { bej: 0, gri: 0, tava: 0, mombasa: 0, garissa: 0 };
-  const yol = {} as Record<"belgeler" | "sonuc" | "durum" | "uygulandi" | "olaylar" | "ozet" | "baglanti" | "malzemeler" | "giris", Yol>;
+  const yol = {} as Record<"belgeler" | "isaret" | "sonuc" | "durum" | "uygulandi" | "olaylar" | "ozet" | "baglanti" | "malzemeler" | "giris", Yol>;
   /** Yanıttan sonraya bırakılan işler (`after`): her istekten sonra koşulur */
   const afters: (() => unknown)[] = [];
   /** Nairobi'nin belgeleri: kasada sayım, onaylı mal kabul, onaylı çıkış, taslak mal kabul */
@@ -76,6 +76,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
 
   const ADRES: Record<keyof typeof yol, string> = {
     belgeler: "/api/panel/pos/stok/belgeler",
+    isaret: "/api/panel/pos/stok/isaret",
     sonuc: "/api/panel/pos/stok/belge/sonuc",
     durum: "/api/panel/pos/stok/belge/durum",
     uygulandi: "/api/panel/pos/stok/belge/uygulandi",
@@ -132,6 +133,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     db.select({ userName: s.activityLog.userName, action: s.activityLog.action, detail: s.activityLog.detail, branchId: s.activityLog.branchId }).from(s.activityLog).where(gt(s.activityLog.id, id)).orderBy(asc(s.activityLog.id));
   const sinirlariSifirla = () => {
     uc.stokBelgeLimiter.reset();
+    uc.stokIsaretLimiter.reset();
     uc.stokOlayLimiter.reset();
   };
   const simdi = () => new Date().toISOString();
@@ -186,6 +188,7 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
     urun.mombasa = await yeni("mombasa", { ad: "Duvet Cover Beige", barkod: "8680000000013", fiyat: 1_990_00 });
     urun.garissa = await yeni("garissa", { ad: "Cushion", barkod: "8680000000099", fiyat: 500_00 });
     yol.belgeler = await import("../src/app/api/panel/pos/stok/belgeler/route");
+    yol.isaret = await import("../src/app/api/panel/pos/stok/isaret/route");
     yol.sonuc = await import("../src/app/api/panel/pos/stok/belge/sonuc/route");
     yol.durum = await import("../src/app/api/panel/pos/stok/belge/durum/route");
     yol.uygulandi = await import("../src/app/api/panel/pos/stok/belge/uygulandi/route");
@@ -203,8 +206,8 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
   });
 
   test("anahtar yokken her uç 503 `not_configured`; önbelleğe alınmaz", async () => {
-    for (const ad of ["belgeler", "sonuc", "durum", "uygulandi", "olaylar", "ozet"] as const) {
-      const r = await iste(ad, "nairobi", ad === "belgeler" ? { sorgu: { sube: "nairobi", kasa: KASA_A, v: "1" } } : { govde: { v: 1, sube: "nairobi" } });
+    for (const ad of ["belgeler", "isaret", "sonuc", "durum", "uygulandi", "olaylar", "ozet"] as const) {
+      const r = await iste(ad, "nairobi", ad === "belgeler" || ad === "isaret" ? { sorgu: { sube: "nairobi", kasa: KASA_A, v: "1" } } : { govde: { v: 1, sube: "nairobi" } });
       assert.deepEqual([r.durum, r.govde, r.onbellek], [503, { error: "not_configured" }, "no-store"], ad);
     }
     // Anahtarlar şube ayarlarına
@@ -283,6 +286,52 @@ describe("stok belgesinin kasa uçları, veritabanında", { skip: !SERVER_URL &&
       const d = await iste("durum", sube, { govde: { v: 1, sube, kasa: KASA_A, anahtar: anahtar(), belge: 1, surum: 1, egitim: false, durum: "bekliyor", neden: "urun_yok" } });
       assert.deepEqual([d.durum, d.govde], [409, { error: "perakende_degil" }], sube);
     }
+  });
+
+  test("kısa stok sorusu: işaret bağlantınınkiyle aynı, aralığı panel söyler (iş sürerken 3, durunca 15, iş yokken 60 sn); kafe ve imza", async () => {
+    sinirlariSifirla();
+    const sor = (sube: string, o: IstekSecenegi = {}) => iste("isaret", sube, { sorgu: { sube }, ...o });
+    assert.deepEqual([(await sor("nairobi", { imza: false })).durum, (await sor("nairobi", { imza: YABANCI })).durum], [401, 401]);
+    assert.deepEqual((await sor("nairobi", { sorgu: { sube: "mombasa" } })).govde, { error: "wrong_branch", sube: "mombasa", expected: "nairobi" });
+    for (const sube of ["tuzla", "kisumu"]) {
+      const r = await sor(sube);
+      assert.deepEqual([r.durum, r.govde], [409, { error: "perakende_degil" }], sube);
+    }
+    // Hiç belgesi olmayan mağaza: iş yok
+    const bos = await sor("eldoret");
+    assert.deepEqual([bos.durum, bos.onbellek], [200, "no-store"]);
+    assert.deepEqual({ ...bos.govde, simdi: null }, { ok: true, stok: { isaret: "0", v: STOK_SOZLESME_SEVIYESI }, sonra: 60, suren: false, simdi: null });
+    // Sayım açıldı: hızlı; işaret bağlantı sorusununkiyle aynı
+    const sayim = await b.belgeAc(kisi.ana, "eldoret", { tur: "sayim", kapsam: "tam" }, db);
+    const acik = await sor("eldoret");
+    assert.deepEqual([acik.govde.sonra, acik.govde.suren], [3, true]);
+    assert.deepEqual(acik.govde.stok, (await baglanti("eldoret", "5")).govde.stok);
+    const geri = (dk: number) => sql`now() - make_interval(mins => ${dk})`;
+    const eskit = async (dk: number) => {
+      await db.update(s.magazaStokBelgeleri).set({ updatedAt: geri(dk), acildiAt: geri(dk) }).where(eq(s.magazaStokBelgeleri.id, sayim.id));
+      await db.update(s.magazaStokCihazlari).set({ sonTemas: geri(dk) }).where(eq(s.magazaStokCihazlari.belgeId, sayim.id));
+    };
+    // Kimse okutmuyor: seyrek; telefonun gönderimi yeniden hızlandırır, işareti değiştirmez
+    await eskit(40);
+    assert.deepEqual([(await sor("eldoret")).govde.sonra, (await sor("eldoret")).govde.suren], [15, true]);
+    await db.insert(s.magazaStokCihazlari).values({ belgeId: sayim.id, cihaz: "tel-1", kisiId: kisi.ana.id, sonTemas: new Date() });
+    const okutuyor = await sor("eldoret");
+    assert.deepEqual([okutuyor.govde.sonra, okutuyor.govde.stok], [3, acik.govde.stok]);
+    // Üç gündür unutulmuş açık belge kasayı sık sordurmaz
+    await eskit(3 * 24 * 60);
+    assert.deepEqual([(await sor("eldoret")).govde.sonra, (await sor("eldoret")).govde.suren], [60, false]);
+    // Kapanan belgenin ardından bir süre hızlı (art arda mal girişi), sonra iş yok
+    await b.belgeyiIptalEt(kisi.ana, sayim.id, "deneme", db);
+    assert.deepEqual([(await sor("eldoret")).govde.sonra, (await sor("eldoret")).govde.suren], [3, true]);
+    await eskit(40);
+    assert.deepEqual([(await sor("eldoret")).govde.sonra, (await sor("eldoret")).govde.suren], [60, false]);
+    // Kendi sınırı: belge listesinin payını yemez
+    sinirlariSifirla();
+    for (let i = 0; i < 60; i++) assert.equal((await sor("eldoret")).durum, 200);
+    const dolu = await sor("eldoret");
+    assert.deepEqual([dolu.durum, dolu.retryAfter], [429, "60"]);
+    assert.equal((await liste("eldoret", KASA_A)).durum, 200);
+    sinirlariSifirla();
   });
 
   test("liste: sıra, kör satırlar, açık belgeler, işaret; ilk çeken kasa alır, başka kasa görmez; sorgu denetimi", async () => {

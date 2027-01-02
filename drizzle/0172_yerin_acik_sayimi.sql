@@ -1,0 +1,2 @@
+DROP INDEX "magaza_stok_belgeleri_acik_sayim_uq";--> statement-breakpoint
+CREATE UNIQUE INDEX "magaza_stok_belgeleri_acik_sayim_uq" ON "magaza_stok_belgeleri" USING btree ("branch_id",coalesce(depo_id, 0)) WHERE tur = 'sayim' and durum in ('sayiliyor', 'kasada', 'incelemede', 'onaylandi');

@@ -12,7 +12,7 @@ import { MAGAZA_ANAHTARI } from "@/lib/perakende/sayim-acma";
 import { kategoriAgaci } from "@/lib/perakende/sayim-sozluk";
 import { saatDilimiOf } from "@/lib/perakende/urun-ekrani";
 import { depoSecenekleri } from "@/server/perakende/ic-depo";
-import { acikSayim, acilisBekleniyor, acilisSecilebilir, beklenenGorur, sayimKategorileri } from "@/server/perakende/stok-belgesi";
+import { acikSayimlar, acilisBekleniyor, acilisSecilebilir, beklenenGorur, sayimKategorileri } from "@/server/perakende/stok-belgesi";
 import { bolumNumaralari, sayilacakBolumler, sonTamSayimlar } from "@/server/perakende/yer-bolumleri";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { hazirBaslik } from "@/server/dil";
@@ -28,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Sayım aç (KP-48a): tam ya da kategori (KP-20 kataloğunun kategori yollarından ağaç). Açılış sayımı yalnız yetkiliye
  * (`stok.onay`) ve şubede uygulanmış sayım yokken görünür; veri katmanı ayrıca denetler. Uygulanmış sayım yokken başka sayım
- * açan herkes uyarılır (onaylanınca açılış sayımı kapanır). Açık sayım varsa ona gider. Sayılan
+ * açan herkes uyarılır (onaylanınca açılış sayımı kapanır). Açık sayımı olan yere katılınır, öbür yere ayrı sayım açılır. Sayılan
  * yer yalnız İç depolar açık, kasa depoları biliyor ve etkin depo varken (depoSecenekleri boşsa yer sorulmaz: Mağaza). Bölüm sayımı
  * her yerde açılır, bölümün adını sistem verir; `?depo=magaza|<kimlik>&bolum=`: bölümler sayfasındaki "Bu bölümü say"
  */
@@ -53,19 +53,22 @@ async function Icerik({ searchParams }: { searchParams: Promise<Record<string, s
       </>
     );
   const kisi = stokKisisiOf(k.me);
-  const acik = await acikSayim(kisi, k.sube.id);
-  if (acik) redirect(acikSayimYolu(acik));
-  const [yollar, acilis, bekleniyor, depolar] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id), acilisBekleniyor(kisi, k.sube.id), depoSecenekleri(kisi, k.sube.id)]);
+  const [acikler, depolar] = await Promise.all([acikSayimlar(kisi, k.sube.id), depoSecenekleri(kisi, k.sube.id)]);
+  const [depo, bolum] = [kimlikOku(q.depo), kimlikOku(q.bolum)];
+  const secim = bolum && (depo || q.depo === MAGAZA_ANAHTARI) ? { yer: depo, bolum } : null;
+  // Açılış sayımı sürüyorsa, seçilen yerde, seçilmemişse bütün yerlerde açık sayım varsa yenisi açılmaz: ona gidilir
+  const acikOf = (yer: number | null) => acikler.find((a) => a.yer === yer);
+  const gidilecek = acikler.find((a) => a.acilis) ?? (secim ? acikOf(secim.yer) : [null, ...depolar.map((d) => d.id)].every(acikOf) && acikler.length === 1 ? acikler[0] : undefined);
+  if (gidilecek) redirect(acikSayimYolu(gidilecek.id));
+  const [yollar, acilis, bekleniyor] = await Promise.all([sayimKategorileri(kisi, k.sube.id), acilisSecilebilir(kisi, k.sube.id), acilisBekleniyor(kisi, k.sube.id)]);
   const depoIds = depolar.map((d) => d.id);
   const takvim = { yerel: k.yerel, saatDilimi: saatDilimiOf(k.sube.country), dil: k.dil };
   const [bolumler, sonTam, numaralar] = await Promise.all([sayilacakBolumler(kisi, k.sube.id, depoIds, takvim), sonTamSayimlar(kisi, k.sube.id, depoIds, takvim), bolumNumaralari(kisi, k.sube.id, depoIds)]);
-  const [depo, bolum] = [kimlikOku(q.depo), kimlikOku(q.bolum)];
-  const secim = bolum && (depo || q.depo === MAGAZA_ANAHTARI) ? { yer: depo, bolum } : null;
   return (
     <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <PageHeader title={m.sayimAc} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={k.sube.name} />
-        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} bolumler={bolumler} sonTam={sonTam} numaralar={numaralar} duzenler={beklenenGorur(k.me.role)} secim={secim} />
+        <SayimAcFormu sube={k.sube.id} dil={k.dil} kategoriler={kategoriAgaci(yollar)} acilisSecilebilir={acilis} acilisBekleniyor={bekleniyor} depolar={depolar} bolumler={bolumler} sonTam={sonTam} numaralar={numaralar} duzenler={beklenenGorur(k.me.role)} secim={secim} acikler={acikler} />
       </div>
     </DilKoku>
   );

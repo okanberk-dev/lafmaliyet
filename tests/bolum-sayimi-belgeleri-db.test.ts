@@ -613,6 +613,29 @@ describe("bölüm sayımında okutulduktan sonra tamamlanan belge, veritabanınd
     assert.equal(kasa.stok(depo, urun), 0);
   });
 
+  test("geri çekilen belgenin ürünü başka yerin onay bekleyen sayımında da varsa asıl sayımın rakamları yine yenilenir", async () => {
+    const [obur, depo] = [await depoAc(), await depoAc()];
+    const [o1, k1, k2] = [await bolumAc(obur), await bolumAc(depo), await bolumAc(depo)];
+    const [urun, duran] = [await urunAc(), await urunAc()];
+    await uygulanan(malKabul(obur), [[urun, 1, o1]], 1);
+    await uygulanan(malKabul(depo), [[urun, 2, k1], [urun, 2, k2], [duran, 1, k1]], 1);
+    await uygulanan(transfer(depo, null), [[urun, 6]], 5);
+    const ilk = await sayimAc(obur, [o1]);
+    const id = await sayimAc(depo, [k1]);
+    await okut(ilk, [[urun, 1, 10, o1]]);
+    await okut(id, [[duran, 1, 10, k1]]);
+    for (const x of [ilk, id]) await bitir(x, 12);
+    assert.deepEqual([(await belgeOku(ilk)).durum, (await belgeOku(id)).durum], ["incelemede", "incelemede"], "iki yerin sayımı birlikte onay bekler");
+    const gelen = await belgesi(malKabul(depo), [[urun, 4]], 20);
+    await assert.rejects(onayla(id, { bulunamayan: "sifirla" }), /rakamlar yenilendi/);
+    const sonuc = async () => (await ekran(id, { bulunamayan: "sifirla" })).satirlar.find((x) => x.urunId === urun)?.sonuc?.durum;
+    assert.equal(await sonuc(), "yeniden");
+    await b.belgeyiGeriCek(kisi.mudur, gelen, "Yanlış fiş", db);
+    assert.equal(await sonuc(), "tamam");
+    for (const x of [id, ilk]) await uygulat(x, { bulunamayan: "sifirla" });
+    assert.deepEqual([kasa.stok(depo, urun), kasa.stok(obur, urun)], [0, 1]);
+  });
+
   test("yanıtlanan belge geri çekilince ürün \"baştan sayın\"da kalmaz: eksiye düşen, bölümü tutmayan ve kasanın yanıtı eskiyen", async () => {
     const durum = async (id: number, urun: number) => (await ekran(id, { bulunamayan: "sifirla" })).satirlar.find((x) => x.urunId === urun)?.sonuc?.durum;
     for (const ne of ["eksi", "bolum", "kasa"] as const) {

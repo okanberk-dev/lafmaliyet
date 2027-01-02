@@ -141,7 +141,7 @@ export interface OnayMetinleri {
   sifirlanacak: Sayi;
   sayilmayanDegismez: Sayi;
   /** Kasaya giden belgenin durum kartında ne kadar süreceği (sayım, mal kabul, çıkış, transfer) */
-  kasaSuresi: { olagan: string; gecikti: string };
+  kasaSuresi: { olagan: string; uzadi: string; gecikti: string };
   eksikFazla: (eksik: number, fazla: number) => string;
   /**
    * Farkın para değeri (KP-24b; yalnız yöneticide çizilir). Tutarlar biçimlenmiş gelir (şubenin para birimiyle: fiyatMetni ›
@@ -342,7 +342,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     onayGeriAlinmaz: "Onay geri alınmaz; kasa uygulamadan önce geri çekebilirsiniz.",
     degisecek: (n) => `${tr(n)} ürünün stoğu değişecek`,
     sifirlanacak: (n) => (n ? `${tr(n)} sayılmayan ürün sıfırlanacak` : "Sayılmayan ürünlerin stoğu değişmez"),
-    kasaSuresi: { olagan: "Kasa açıksa birkaç dakika sürer; en çok 10 dakika", gecikti: "Kasa bilgisayarı kapalı ya da çevrimdışı olabilir" },
+    kasaSuresi: { olagan: "Kasa açıksa birkaç saniye sürer, sayfa kendiliğinden yenilenir", uzadi: "Kasadan henüz yanıt gelmedi. Kasa açıksa en çok 10 dakika sürer, sayfa kendiliğinden yenilenir", gecikti: "Kasa bilgisayarı kapalı ya da çevrimdışı olabilir" },
     sayilmayanDegismez: (n) => `${tr(n)} sayılmayan ürün değişmeyecek`,
     eksikFazla: (e, f) => `${tr(e)} adet eksik, ${tr(f)} adet fazla`,
     deger: {
@@ -583,7 +583,7 @@ export const ONAY_METINLERI = katalog<OnayMetinleri>("sayım onayı", {
     onayGeriAlinmaz: "Approval can't be undone; you can withdraw it until the till applies it.",
     degisecek: (n) => `Stock will change for ${cogul(n, "product", "products")}`,
     sifirlanacak: (n) => (n ? `${cogul(n, "product", "products")} not counted will be set to zero` : "Stock won't change for the products not counted"),
-    kasaSuresi: { olagan: "Takes a few minutes while the till is on, 10 at most", gecikti: "The till may be off or offline" },
+    kasaSuresi: { olagan: "Takes a few seconds while the till is on. This page updates by itself", uzadi: "No answer from the till yet. 10 minutes at most while it is on. This page updates by itself", gecikti: "The till may be off or offline" },
     sayilmayanDegismez: (n) => `${cogul(n, "product", "products")} not counted will stay as ${n === 1 ? "it is" : "they are"}`,
     eksikFazla: (e, f) => `${cogul(e, "unit", "units")} short, ${cogul(f, "unit", "units")} over`,
     deger: {

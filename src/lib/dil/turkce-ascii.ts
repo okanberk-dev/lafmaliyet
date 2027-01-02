@@ -119,40 +119,40 @@ hedefteyken hediye hediyesi hem hemen hep hepsi hepsinde hepsine hepsini hepsini
 herkeste hesaba hesap hesapla hesaplanamaz hesaplanan hesaplanana hesaplanmaz hesaplar hesaplara hesaplarda
 hesaplatmaz hesapta hesaptaki hesaptan hf hijyen hizmet hizmeti hizmetinde hizmetindeki hizmetinden hizmetine
 hizmetinin hizmetler iade iadede iadeler iadeleri iadelerinin iadenin iadesi iadesinde iadesini iadesinin
-idaresine idi idir ihlal ihlalden ihlalinden iki ikinci ikincisi ikisi ikisinde ikisinden ikisini ikisinin
-ikiye ikiz ikram ikramdan ikramla ile ileri ileride ilerisi ileriye ilerledi ilerlemesi ilerlemez ilerlenir
-ilerler ilerletilmedi ilerletin ilerletme ileti iletiler iletilmedi iletin iletinizde iletir iletirsiniz
-iletisi iletisiz iletiyi iletmeniz ilgileniyor ilgili ilk ilkesiyle imalat imi imza incelemede inceleyip inde
-indeki inden indi indir indirebilir indirebilirsiniz indirildi indirilecek indirilemedi indirilir indiriliyor
-indirilmedi indirilmesi indirim indirimden indirime indirimi indirimin indirimini indirimler indirimleri
-indirimli indirimsiz indirin indirip indirme indirmek indirmesi ine inen inene iner ini inilmez iniyor iniz
-inizi inizle inmeyen inse internete internetine internetini internetinizi internetteki iptal iptalde iptali
-iptalin iptaline iptaller iptalleri iptallerin ipucu ipucuna iscilik ise isim iskonto istasyon istasyonlar iste
-istedi istediniz istek istekle istekler istekleri isteklerini isteklerinin isteklerinizin istekleriyle istekte
-istekten isteme istemedi istemediniz istemeyi istemez istemezseniz istemine istendi istendikten istenen istenir
-istenirse istenmeyen istenmez istenmiyor istensin ister isterse istersen isterseniz isteyen isteyenin
-isteyenler isteyin isteyince istiyor istiyorum ithalat itibaren itmedi iyi iyle iz izi izin izinler izinleri
-izinli izlemek izlenen izlenir izlenmeyen izlenmeyenler izlenmiyor izler izleyen izliyordu izne izni iznin
-izniniz izninizin izninizle izniyle kaba kabini kablolu kabloluda kablosunu kabul kabulde kabuldeki kabule
-kabulle kabuller kacak kadar kadarki kafe kafede kafedeki kafeden kafeler kafelerde kafelerdir kafelerin
-kafenin kafeniz kafeye kahve kahvesi kal kala kalabilir kalacak kalacaklar kalamaz kalan kalandan kalanlar
-kaldi kalem kalemde kalemden kaleme kalemi kalemin kalemine kalemini kaleminin kalemiyle kalemler kalemlerde
-kalemlerden kalemlere kalemleri kalemlerin kalemlerinde kalemlerini kalemleriyle kalemlik kalemse kalemsiz
-kalitesini kalkacak kalkar kalmak kalmayan kamera kameraya kamerayla kampanya kanal kanala kanalda kanaldaki
-kanallar kanalsa kapak kapama kapanacak kapanan kapananlar kapananlardan kapanmadan kapanmaz kapat
-kapatabilirsiniz kapatacak kapatan kapatana kapatma kapatmadan kapatmak kapatmaya kapatmaz kapsam kapsamaz
-kapsamda kapsar kar karakter karakterden karakterle karakterlik karamel karaokede karaokesi karaokeyi karar
-karara karardan kararlar kararmaz karekod karekodda karekodu kargo karsilastirma kart karta kartla kartlar
-kartta karttaki karttakinden karttan kas kasa kasada kasadaki kasadakinden kasadakini kasadan kasalar kasalara
-kasaya kasiyer kat katalog katalogda katalogdaki kategori kategoride kategorideki kategoriden kategoriler
-kategorilerde kategorilerden kategorilere kategorileri kategorilerin kategorilerinden kategorinin kategorisi
-kategorisinde kategorisindeki kategorisinden kategorisini kategorisinin kategorisiz kategoriye kategoriyi katma
-katman kayar kaybeden kaybeder kaybederseniz kaybetti kaybolan kayboldu kaybolduysa kaybolmaz kaybolur
-kaybolursa kayboluyor kayda kaydedebilirsiniz kaydeden kaydedeni kaydeder kaydederken kaydederseniz kaydedildi
-kaydedilebilir kaydedilecek kaydedilemedi kaydedilemez kaydedilen kaydedilene kaydedilince kaydedilir
-kaydedilirse kaydediliyor kaydedilmeden kaydedilmedi kaydedilmeye kaydedilmez kaydedilsin kaydedin kaydedince
-kaydedip kaydet kaydetme kaydetmeden kaydetmek kaydetmem kaydetmez kaydetti kaydettim kayip kaynak kaynaklar
-kaynakta kelime kenara kenardan kenarlar kenarlardan kendi kendime kendini kendiniz kendinize kendisi
+idaresine idi idir ihlal ihlalden ihlalinden iki ikinci ikincisi ikiniz ikisi ikisinde ikisinden ikisini
+ikisinin ikiye ikiz ikram ikramdan ikramla ile ileri ileride ilerisi ileriye ilerledi ilerlemesi ilerlemez
+ilerlenir ilerler ilerletilmedi ilerletin ilerletme ileti iletiler iletilmedi iletin iletinizde iletir
+iletirsiniz iletisi iletisiz iletiyi iletmeniz ilgileniyor ilgili ilk ilkesiyle imalat imi imza incelemede
+inceleyip inde indeki inden indi indir indirebilir indirebilirsiniz indirildi indirilecek indirilemedi
+indirilir indiriliyor indirilmedi indirilmesi indirim indirimden indirime indirimi indirimin indirimini
+indirimler indirimleri indirimli indirimsiz indirin indirip indirme indirmek indirmesi ine inen inene iner ini
+inilmez iniyor iniz inizi inizle inmeyen inse internete internetine internetini internetinizi internetteki
+iptal iptalde iptali iptalin iptaline iptaller iptalleri iptallerin ipucu ipucuna iscilik ise isim iskonto
+istasyon istasyonlar iste istedi istediniz istek istekle istekler istekleri isteklerini isteklerinin
+isteklerinizin istekleriyle istekte istekten isteme istemedi istemediniz istemeyi istemez istemezseniz istemine
+istendi istendikten istenen istenir istenirse istenmeyen istenmez istenmiyor istensin ister isterse istersen
+isterseniz isteyen isteyenin isteyenler isteyin isteyince istiyor istiyorum ithalat itibaren itmedi iyi iyle iz
+izi izin izinler izinleri izinli izlemek izlenen izlenir izlenmeyen izlenmeyenler izlenmiyor izler izleyen
+izliyordu izne izni iznin izniniz izninizin izninizle izniyle kaba kabini kablolu kabloluda kablosunu kabul
+kabulde kabuldeki kabule kabulle kabuller kacak kadar kadarki kafe kafede kafedeki kafeden kafeler kafelerde
+kafelerdir kafelerin kafenin kafeniz kafeye kahve kahvesi kal kala kalabilir kalacak kalacaklar kalamaz kalan
+kalandan kalanlar kaldi kalem kalemde kalemden kaleme kalemi kalemin kalemine kalemini kaleminin kalemiyle
+kalemler kalemlerde kalemlerden kalemlere kalemleri kalemlerin kalemlerinde kalemlerini kalemleriyle kalemlik
+kalemse kalemsiz kalitesini kalkacak kalkar kalmak kalmayan kamera kameraya kamerayla kampanya kanal kanala
+kanalda kanaldaki kanallar kanalsa kapak kapama kapanacak kapanan kapananlar kapananlardan kapanmadan kapanmaz
+kapat kapatabilirsiniz kapatacak kapatan kapatana kapatma kapatmadan kapatmak kapatmaya kapatmaz kapsam
+kapsamaz kapsamda kapsar kar karakter karakterden karakterle karakterlik karamel karaokede karaokesi karaokeyi
+karar karara karardan kararlar kararmaz karekod karekodda karekodu kargo karsilastirma kart karta kartla
+kartlar kartta karttaki karttakinden karttan kas kasa kasada kasadaki kasadakinden kasadakini kasadan kasalar
+kasalara kasaya kasiyer kat katalog katalogda katalogdaki kategori kategoride kategorideki kategoriden
+kategoriler kategorilerde kategorilerden kategorilere kategorileri kategorilerin kategorilerinden kategorinin
+kategorisi kategorisinde kategorisindeki kategorisinden kategorisini kategorisinin kategorisiz kategoriye
+kategoriyi katma katman kayar kaybeden kaybeder kaybederseniz kaybetti kaybolan kayboldu kaybolduysa kaybolmaz
+kaybolur kaybolursa kayboluyor kayda kaydedebilirsiniz kaydeden kaydedeni kaydeder kaydederken kaydederseniz
+kaydedildi kaydedilebilir kaydedilecek kaydedilemedi kaydedilemez kaydedilen kaydedilene kaydedilince
+kaydedilir kaydedilirse kaydediliyor kaydedilmeden kaydedilmedi kaydedilmeye kaydedilmez kaydedilsin kaydedin
+kaydedince kaydedip kaydet kaydetme kaydetmeden kaydetmek kaydetmem kaydetmez kaydetti kaydettim kayip kaynak
+kaynaklar kaynakta kelime kenara kenardan kenarlar kenarlardan kendi kendime kendini kendiniz kendinize kendisi
 kendisinden kendisine kendisini kendisinin kendisiyle kesemiyorsa keser kesik kesildi kesilen kesilir kesilirse
 kesiliyorsa kesilmez kesilse kesimindedir kesin kesindir kesinti kesintiler kesintileri kesintisi kesintisiz
 kesintiyi kesirli kesirsiz kesiyorsa kesmez kez kezlik ki kilidi kilidini kilit kilitle kilitlendi
@@ -194,7 +194,7 @@ notlardan notlu notsuz notu notunu notunuz numara numune numuneyi nun oca oda od
 okuma okumak okumayla okunacak okunamayan okunamazsa okunan okunana okunanlar okundu okunmaz okunmuyorsa
 okununca okunur okunurdur okunurken okunuyor okur okut okutabilir okutan okutanlara okutarak okutma okutmada
 okutmadaki okutmak okutmalar okutmaya okuttu okutulacak okutulamayan okutulan okutulanlar okutulanlarla
-okutuldu okutulduktan okutulduysa okutulmayan okutulmaz okutulunca okutulurken okutuluyor okutun okutup
+okutuldu okutulduktan okutulduysa okutulmayan okutulmaz okutulunca okutulurken okutuluyor okutun okutup okutur
 okuturken okutuyor okuyabilir okuyabiliyor okuyamaz okuyan okuyor okuyucu okuyucusu okuyucusuyla okuyucuyla
 okuyun okuyup olabilecek olabilir olabilirsiniz olacak olamaz olan olanlar olanlara olarak olay olaylar oldu
 olduysa olmadan olmaktan olmayabilir olmayacak olmayan olmayanlar olmaz olmazsa olsa olsun olun olunan olunca

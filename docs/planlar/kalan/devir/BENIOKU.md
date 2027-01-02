@@ -21,7 +21,7 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 | T42 | Kasa bilgisayarının ve ağdaki fiş yazıcısının adresi değişince kasa söyler | kasada 0.141.0 (PR 484) ve 0.143.0 (PR 490) ile | **Bitti.** Yazılı ama başlanmamış dilimler (yazıcıyı kendiliğinden bulma, açık sayfanın kendini düzeltmesi, değişmeyen ad, "Kasayı bul") yalnız sahip isterse | [kasa-adres.md](kasa-adres.md) |
 | SES | Sesli asistan: panelde en iyi düzeyde, kasa bilgisayarında da; söyleyince yapar, riskli işte iki kez sorar (sahip, 1 Ocak) | panel 0.214.0–0.220.0, kasa 0.144.0–0.147.0 ile | **Yazılan dilimler yayında.** Kalan: gerçek mikrofon denemesi, sonra [kontrol-listesi.md](kontrol-listesi.md) B'de çıkanlar | [sesli-asistan.md](sesli-asistan.md) |
 | T43 | Veritabanının Neon'dan sahibin Coolify sunucusuna taşınması | araçlar panelde 0.189.0 ile | Araçlar ana dalda; **taşıma yapılmadı**. Günün sırası: [../../coolify-tasima.md](../../coolify-tasima.md), ayrıntısı | [tasima-gunu.md](tasima-gunu.md) |
-| T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); ajan 6 numaralı sayıma ve canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
+| T39 | Mağaza sayımları (#1–#6) bölüm olur, stok toplanır | panelde 0.190.0 ile | **Kod bitti.** Kalan yalnız sahibin mağazada yapacakları (aşağıda); 6 numaralı sayım bitti; ajan canlı stoğa dokunmaz | [sayim-bulgular.md](sayim-bulgular.md) |
 
 ### 30 Aralık'ta durdurulanlar
 
@@ -38,7 +38,7 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
 
 - **Sayım (T39):** "Daha önce saydıklarım boşa gitmesin; bölüm bölüm göstersin ama toplam sayı versin. 1-2-3-4-5-6 olanların bölümlerini birinci bölüm, ikinci
   bölüm yaz, ben sonra değiştireyim, stokları da topla." Bölüm adı başlarken eklenir, sonra değişir, kaydedilir ve kolayca seçilir. Canlı stok yalnız sahibin
-  kendi bastığı düğmeyle değişir; 6 numaralı sayıma ajan dokunmaz.
+  kendi bastığı düğmeyle değişir; ajan hiçbir sayıma dokunmaz.
 - **Adresler (T42):** "Başka yerde de olmasın, yazılımla kalıcı yap": Pavo (kasa 0.134.0), tabletler ve karekod (0.141.0), ağ yazıcısının uyarısı (0.143.0) bitti.
 - **Taşıma (T43):** Coolify'da ayrı proje; hiçbir şey eksik kalmaz; sahip Vercel'de hiçbir şey yapmaz. Panelin tamamı sonra oraya geçer. Bu taşıma için "tam yetki"
   verdi. Kaydın durduğu birkaç dakika sahibe **önceden** söylenir, sakin bir an seçilir. Neon silinmez; en erken bir ay sonra sahibin kararıyla kapanır.
@@ -47,7 +47,7 @@ Dosyalardaki "session folder" ve göreli yollar önceki oturumun geçici klasör
 
 ## T39: sahibin mağazada yapacakları
 
-1. 6 numaralı sayım hâlâ açıksa bitirir ve onaylar; sayılmayanlar için "Değiştirme"yi seçer, kasanın uygulamasını bekler.
+1. 6 numaralı sayım bitti (sahip, 2 Ocak): yapılacak bir şey yok.
 2. Panel › Mağaza › Sayım › "Sayımları topla" (yer: sayımların açıldığı yer, sahibin dediğine göre Depo): toplanacak sayımları işaretler; bölümleri ("1. bölüm", "2. bölüm") hazır gelir, gerekirse listeden değiştirir; iki kez sayılan yere aynı bölümü seçer.
 3. Soruları yanıtlar, önizlemedeki toplam ve farka bakar, "Stoğu topla"ya bir kez basar. Kasa açıksa en geç 20 dakikada uygulanır; hemen istenirse kasada
    Yönetim › Stok › "Panelden belgeleri al" yarım dakika arayla iki kez.

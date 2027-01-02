@@ -97,6 +97,22 @@ test("satırlar: yetkilinin bekleyenleri (onay bekleyen sayım, tamamlanmayı be
       ["cikis", "3 stok çıkışı tamamlanmayı bekliyor", "/panel/magaza/stok-cikisi", "onay"],
     ],
   );
+  // Her yerin sayımı ayrı: birinin onayı beklerken öbürü sayılıyor olabilir, ikisi de görünür
+  assert.deepEqual(
+    magazaGunuSatirlari({ ...yetkili, sayim: { id: 14, bolum: false, acilis: false } }, "tr").map((s) => [s.key, s.href]).slice(0, 2),
+    [
+      ["onay", "/panel/magaza/sayim/12"],
+      ["sayim", "/panel/magaza/sayim/14"],
+    ],
+  );
+  // Birkaç yer birden sayılırken kimse yanlış yerin sayımına gitmez: sayıları yazar, listeye götürür
+  assert.deepEqual(
+    magazaGunuSatirlari({ ...yetkili, onay: { id: 12, sayi: 2 }, sayim: { id: 14, bolum: true, acilis: false, sayi: 3 } }, "tr").map((s) => [s.metin, s.href]).slice(0, 2),
+    [
+      ["2 sayım onayınızı bekliyor", "/panel/magaza/sayim"],
+      ["3 sayım sürüyor", "/panel/magaza/sayim"],
+    ],
+  );
   assert.equal(magazaGunuSatirlari({ ...yetkili, cikis: { sayi: 1, id: 7 } }, "en")[2].metin, "1 stock removal waiting to be completed");
   assert.equal(magazaGunuSatirlari({ ...yetkili, cikis: { sayi: 1, id: 7 } }, "en")[2].href, "/panel/magaza/stok-cikisi/7");
   // Sayanın yanıtında yetkilinin alanları null: satırı da yok
@@ -120,7 +136,9 @@ test("metinler: iki dilde aynı anahtarlar; İngilizcede Türkçe harf yok; hiç
     const hepsi = [
       m.baslik,
       m.sayimDugmesi,
-      m.onay,
+      m.onay(1),
+      m.onay(2),
+      m.sayim({ bolum: false, acilis: false, sayi: 2 }),
       m.bos,
       m.onemli,
       ...[true, false].flatMap((bolum) => [true, false].map((acilis) => m.sayim({ bolum, acilis }))),
@@ -232,7 +250,7 @@ test("kaynak: sayfa mağaza kartını çizer, para kartlarını ve kafe kartın�
   const veri = read("src/server/perakende/stok-belgesi.ts");
   const gun = veri.slice(veri.indexOf("export async function magazaGunu("), veri.indexOf("export async function korSayimKapsamlari("));
   assert.match(gun, /kisiKapisi\(kisi, "stok\.say"\);\n\s+const sube = await subeKapisi\(db, kisi, subeId, false\);/);
-  assert.match(gun, /onay: yetkili && sayim\?\.durum === "incelemede" \? \{ id: sayim\.id \} : null,/);
+  assert.match(gun, /onay: yetkili && onay \? \{ id: onay\.id, \.\.\.\(onaylar\.length > 1 \? \{ sayi: onaylar\.length \} : \{\}\) \} : null,/);
   assert.match(gun, /cikis: yetkili \? fis\("cikis"\) : null,/);
   assert.doesNotMatch(gun, /magazaStokOkutmalari|magazaStokBelgeSatirlari|fiyat|maliyet|beklenen:/, "okutma, satır, fiyat ve beklenen okunmaz");
 });

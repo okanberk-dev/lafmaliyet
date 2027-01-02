@@ -50,7 +50,7 @@ import {
   type ToplanmamaNedeni,
 } from "@/lib/perakende/sayim-topla";
 import { sayimdanOnce, type BelgeYaniti } from "@/lib/perakende/sayim-belgeleri";
-import { ACIK_SAYIM_DURUMLARI, adetleSayilir, KISI_ADI_EN_COK, okutmaBarkodu } from "@/lib/perakende/stok-belgesi";
+import { adetleSayilir, KISI_ADI_EN_COK, okutmaBarkodu, type AcikSayimDurumu } from "@/lib/perakende/stok-belgesi";
 import { DEPO_KASA_ESKI, depoSeviyede, gunlukHatasi } from "@/lib/perakende/stok-kasa";
 import { yerToplami, type ArsivOlayi } from "@/lib/perakende/yer-toplami";
 import { can, isRetiredRole, managerWithoutBranch } from "@/lib/roles";
@@ -64,6 +64,7 @@ import { denemeUyarisiOku } from "./deneme-uyarisi";
 import { bolumBakiyeleri, bolumBulYaDaEkle, depolarinBolumleri, depoMiktarlari, geriGelenleriArsivle, secilenleriAl } from "./depo-bolumu";
 import { magazayiGorur } from "./kisi";
 import {
+  acikSayimKosulu,
   barkodlariEsle,
   belgeEtiketi,
   bildirimSirasi,
@@ -857,9 +858,8 @@ export interface ToplamaSayimSatiri {
 
 export interface AcikSayim {
   id: number;
-  durum: (typeof ACIK_SAYIM_DURUMLARI)[number];
+  durum: AcikSayimDurumu;
   tur: "sayim" | "bolum" | "toplama";
-  ayniYer: boolean;
 }
 
 export interface ToplamaEkrani {
@@ -879,8 +879,8 @@ export interface ToplamaEkrani {
 }
 
 async function acikSayimOku(db: Exec, subeId: string, yer: Yer): Promise<AcikSayim | null> {
-  const [b] = await db.select().from(t).where(and(eq(t.branchId, subeId), eq(t.tur, "sayim"), inArray(t.durum, [...ACIK_SAYIM_DURUMLARI]))).limit(1);
-  return b ? { id: b.id, durum: b.durum as AcikSayim["durum"], tur: toplamaMi(b) ? "toplama" : bolumSayimiMi(b) ? "bolum" : "sayim", ayniYer: b.depoId === yer } : null;
+  const [b] = await db.select().from(t).where(acikSayimKosulu(subeId, yer)).limit(1);
+  return b ? { id: b.id, durum: b.durum as AcikSayim["durum"], tur: toplamaMi(b) ? "toplama" : bolumSayimiMi(b) ? "bolum" : "sayim" } : null;
 }
 
 /** Yerin sayımları ve başlangıç seçimi (`stok.onay`). `ad`: sıradaki bölümün adı, kişinin dilinde */
@@ -1169,7 +1169,7 @@ export async function toplamayiYaz(kisi: StokKisisi, subeId: string, yer: Yer, g
       return { id: b.id };
     });
   } catch (e) {
-    // Yarışta ikinci basış şubenin tek açık sayımına takılır
+    // Yarışta ikinci basış yerin tek açık sayımına takılır
     if (!tekilIhlali(e)?.includes("acik_sayim")) throw e;
     const acik = await acikSayimOku(db, sube.id, yer);
     throw new UserError(acik ? T.acik(acik.id) : T.degisti);

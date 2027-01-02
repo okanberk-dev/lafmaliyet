@@ -74,6 +74,7 @@ import type { DuzeltmeSatiri } from "@/server/perakende/barkod-duzeltme";
 
 import { AdetFormu } from "./adet-formu";
 import { BarkodDuzeltPenceresi } from "./barkod-duzelt-penceresi";
+import { BirlikteSayanlar, bolumuSayan, useSayanlar } from "./birlikte-sayanlar";
 import { BolumEklePenceresi, BolumSorusu, SayilanBolumlerKarti, YenidenSayilacaklar } from "./bolum-sayimi-okut";
 import { BolumListesi, BolumSecici, BolumTasi, kapatan, sonBolumleriOku, sonBolumuYaz, type YeniBolumler } from "./bolum-secici";
 import { DuzeltilenBarkodlar } from "./duzeltilen-barkodlar";
@@ -880,6 +881,11 @@ export function SayimEkrani({
     if (kabuk) location.reload();
     else router.refresh();
   }, [belge.durum, ilkBelge.durum, router, kabuk]);
+  const sayanlar = useSayanlar({ sube, belge: ilkBelge.id, durum: belge.durum, acik: acik && tur === "sayim", hareket: son[0]?.id, onKapandi: () => void yenile() });
+  const secilirBolumler = useMemo(
+    () => (sayanlar.length ? etkinBolumler.map((b) => ({ id: b.id, ad: b.ad, not: bolumuSayan(sayanlar, b.id, dil) })) : etkinBolumler),
+    [sayanlar, etkinBolumler, dil],
+  );
   useOkutmaKabugu(kabukKaydiOf({ kisi: kisiId, sube, dil, tur, okuyucu, belge, bolumler: kayitliBolumler, yer, dosyaVar }), { acik, kabuk });
 
   // Yanıt döner (src/lib/barkod/yanit.ts): kamera penceresi onu gösterir (ekranın uyarısı pencerenin arkasında kalır; KP-47b).
@@ -1012,6 +1018,8 @@ export function SayimEkrani({
     // Onay cümlesinin ürün sayısı güncel olsun: bekleyenler gider, belgedeki bölümler yeniden okunur
     if (!t.okutmaId) void hepsiniGonder().then(() => yenile(), () => undefined);
   };
+  /** Tek okutmanın bölümü satırın şimdiki hâlinden: az önce değişen bölüm, liste yenilenince pencerede de güncellenir */
+  const tasinanSatir = tasinan?.okutmaId ? son.find((x) => x.id === tasinan.okutmaId) : undefined;
   /** Taşınacak ürün: seyrek yenilenen listenin bugünkü sayısı */
   const tasinanUrun = tasinan ? ((tasinan.kaynak === null ? bolumluk?.bolumsuz : bolumluk?.bolumler.find((b) => b.id === tasinan.kaynak))?.urun ?? 0) : 0;
   /** Okutmaların bölümü sunucuda değişir (`magazaOkutmaBolumuDegistir`): önce bekleyenler gider */
@@ -1401,7 +1409,7 @@ export function SayimEkrani({
               liste: (kapat: () => void) => (
                 <BolumListesi
                   dil={dil}
-                  bolumler={etkinBolumler}
+                  bolumler={secilirBolumler}
                   sonlar={sonBolumler}
                   secili={bolumSorulur ? undefined : seciliBolum}
                   koyu
@@ -1419,7 +1427,7 @@ export function SayimEkrani({
           }
         : {}),
     }),
-    [kameraSatirlari, durumSatiri, uyariSatiri, adetAyarla, bolumVar, dbm, dil, bolumAdiOf, seciliBolum, etkinBolumler, sonBolumler, bolumSorulur, sayimMi, sm, oneriler, yeniBolumler, eklenebilir, uyari, listeAcildi],
+    [kameraSatirlari, durumSatiri, uyariSatiri, adetAyarla, bolumVar, dbm, dil, bolumAdiOf, seciliBolum, secilirBolumler, sonBolumler, bolumSorulur, sayimMi, sm, oneriler, yeniBolumler, eklenebilir, uyari, listeAcildi],
   );
 
   return (
@@ -1449,7 +1457,7 @@ export function SayimEkrani({
       {/* Şimdiki bölüm sayfa kaydırılınca da üstte: el terminali aşağıdayken de okutur */}
       {bolumluk && !bolumSorulur ? (
         <div className={cn("-mx-1 rounded-card bg-background/95 px-1 py-1", acik && "sticky top-(--mobile-top-h) z-20")} data-bolum-alani="">
-          <BolumSecici dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} bolumsuzYok={sayimMi} {...(oneriler ? { yeni: yeniBolumler, eklenebilir } : {})} uyari={uyari} onAcik={listeAcildi} onSec={listedenSec} />
+          <BolumSecici dil={dil} bolumler={secilirBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} bolumsuzYok={sayimMi} {...(oneriler ? { yeni: yeniBolumler, eklenebilir } : {})} uyari={uyari} onAcik={listeAcildi} onSec={listedenSec} />
         </div>
       ) : null}
       {bolumNotu ? (
@@ -1459,8 +1467,9 @@ export function SayimEkrani({
       ) : null}
       {sayim && acik ? <YenidenSayilacaklar dil={dil} liste={sayim.yeniden} acik={acik} bekliyor={sayimYaziliyor} onYok={(urunId, yok) => sayimEylemi(`yok-${urunId}`, () => bolumSayimiHicbirindeYok(ilkBelge.id, urunId, yok))} /> : null}
       {sayim && acik && bolumSorulur ? (
-        <BolumSorusu dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} aradan={aradan} {...(oneriler ? { yeni: yeniBolumler, eklenebilir } : {})} onSec={listedenSec} />
+        <BolumSorusu dil={dil} bolumler={secilirBolumler} sonlar={sonBolumler} aradan={aradan} {...(oneriler ? { yeni: yeniBolumler, eklenebilir } : {})} onSec={listedenSec} />
       ) : null}
+      <BirlikteSayanlar dil={dil} sayanlar={sayanlar} secili={bolumSorulur ? undefined : bolumluk ? seciliBolum : null} bolumlu={!!bolumluk} bolumAdi={bolumAdiOf} />
       {sayimHatasi && !bolumEkleAcik ? (
         <Uyari ton="bad" alert>
           {sayimHatasi.metin}
@@ -1545,7 +1554,7 @@ export function SayimEkrani({
             </p>
           )}
           {bolumluk || !oneriler ? null : (
-            <BolumSecici kucuk dil={dil} bolumler={etkinBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} yeni={yeniBolumler} uyari={uyari} onAcik={listeAcildi} onSec={listedenSec} />
+            <BolumSecici kucuk dil={dil} bolumler={secilirBolumler} sonlar={sonBolumler} secili={seciliBolum} ad={bolumAdiOf(seciliBolum)} disabled={!acik} yeni={yeniBolumler} uyari={uyari} onAcik={listeAcildi} onSec={listedenSec} />
           )}
           <Button variant="secondary" size="lg" disabled={!sonGeriAlinabilir || !acik} onClick={() => sonGeriAlinabilir && geriAl(sonGeriAlinabilir)}>
             <Undo2 size={18} aria-hidden="true" />
@@ -1808,7 +1817,7 @@ export function SayimEkrani({
           baslik={tasinan.okutmaId ? dbm.belge.birini : dbm.belge.hepsini}
           bolumler={etkinBolumler.filter((b) => b.id > 0)}
           sonlar={sonBolumler}
-          haric={tasinan.kaynak}
+          haric={tasinanSatir ? satirBolumu(tasinanSatir) : tasinan.kaynak}
           bolumsuzYok={sayimMi}
           bekliyor={tasiniyor}
           hata={tasimaHatasi}

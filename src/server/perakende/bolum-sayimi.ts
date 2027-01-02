@@ -775,7 +775,8 @@ async function rakamlariYenile(tx: Tx, kisi: StokKisisi, b: BolumluBelge, sakli:
 export async function geriCekileniSayimdanCikar(tx: Tx, kisi: StokKisisi, belge: Belge): Promise<void> {
   const t = s.magazaStokBelgeleri;
   const sr = s.magazaStokBelgeSatirlari;
-  const [aday] = await tx
+  // Her yerin ayrı açık sayımı olur ve transfer iki yere dokunur: ürünü paylaşan hepsine, numara sırasıyla (kilit sırası) bakılır
+  const adaylar = await tx
     .select({ id: t.id })
     .from(t)
     .where(
@@ -786,9 +787,13 @@ export async function geriCekileniSayimdanCikar(tx: Tx, kisi: StokKisisi, belge:
         sql`exists (select 1 from ${sr} x join ${sr} y on y.urun_id = x.urun_id and y.belge_id = ${belge.id} where x.belge_id = ${t.id})`,
       ),
     )
-    .limit(1);
-  if (!aday) return;
-  const b = await belgeKilitle(tx, aday.id, belge.branchId);
+    .orderBy(asc(t.id));
+  for (const aday of adaylar) await geriCekilendenSayim(tx, kisi, belge, aday.id);
+}
+
+async function geriCekilendenSayim(tx: Tx, kisi: StokKisisi, belge: Belge, sayimId: number): Promise<void> {
+  const sr = s.magazaStokBelgeSatirlari;
+  const b = await belgeKilitle(tx, sayimId, belge.branchId);
   if (b.durum !== "incelemede" || !bolumSayimiMi(b) || toplamaMi(b)) return;
   if (b.depoId === null) await magazaKilidi(tx, b.branchId, "share");
   const sakli = await sakliSatirlar(tx, b.id);

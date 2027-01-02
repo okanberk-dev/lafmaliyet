@@ -287,8 +287,10 @@ describe("bölümü sistem adlandırır, sayan seçer, veritabanında", { skip: 
     assert.deepEqual(r.bolumler, [eski, idOf("1. bölüm"), idOf("2. bölüm")]);
     const belge = await belgeOku(r.id);
     assert.deepEqual([belge.kapsam, belge.depoId, belge.sayimBolumleri!.bolumler.map((x) => x.id)], ["bolum", depo, r.bolumler]);
-    await assert.rejects(ac(null, [1]), { message: b.ACIK_SAYIM_VAR });
-    assert.deepEqual(await bolumler(null), []);
+    // Aynı yere ikinci sayım açılmaz, istenen yeni bölüm de kalmaz; başka yerin sayımı ayrı açılır (birlikte sayım)
+    const onceki = await bolumler(depo);
+    await assert.rejects(ac(depo, [3]), { message: b.ACIK_SAYIM_VAR });
+    assert.deepEqual(await bolumler(depo), onceki);
     await b.belgeyiIptalEt(kisi.mudur, r.id, "Yanlış açıldı", db);
     await assert.rejects(ac(999_999, [1]));
     for (const yeni of [[], [0], [1, 1], [1.5], ["1"]]) await assert.rejects(ac(null, yeni as number[]), String(yeni));

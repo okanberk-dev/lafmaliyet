@@ -380,6 +380,7 @@ test("günlüğe giden hata iletisi sorgu parametrelerini (kişi adı, barkod) t
 
 const UCLAR = {
   "src/app/api/panel/pos/stok/belgeler/route.ts": "GET",
+  "src/app/api/panel/pos/stok/isaret/route.ts": "GET",
   "src/app/api/panel/pos/stok/belge/sonuc/route.ts": "sonuc",
   "src/app/api/panel/pos/stok/belge/durum/route.ts": "durum",
   "src/app/api/panel/pos/stok/belge/uygulandi/route.ts": "uygulandi",
@@ -406,11 +407,12 @@ function ucCevresi() {
   stub(require.resolve("../src/server/asilpos/stok-belgesi"), {
     receivePosStokBildirimi: (tur: string, girdi: unknown) => (cagri.push(["bildirim", tur, girdi]), veri()),
     servePosStokBelgeleri: (girdi: unknown) => (cagri.push(["belgeler", girdi]), veri()),
+    servePosStokIsareti: (girdi: unknown) => (cagri.push(["isaret", girdi]), veri()),
     servePosUygulananlar: (girdi: unknown) => (cagri.push(["uygulananlar", girdi]), veri()),
   });
 }
 
-test("sekiz imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz), gövde sınırı okumadan önce 413, şube imzadan, yanıt önbelleksiz, hata günlüğü parametresiz", async () => {
+test("dokuz imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz), gövde sınırı okumadan önce 413, şube imzadan, yanıt önbelleksiz, hata günlüğü parametresiz", async () => {
   ucCevresi();
   const sozlesme = read("docs/MAGAZA-STOK-SOZLESME.md");
   for (const [f, tur] of Object.entries(UCLAR)) {
@@ -469,7 +471,7 @@ test("sekiz imzalı uç sözleşmedeki yollarda: önce bağlantı (önbelleksiz)
   assert.doesNotMatch(uc, /(kasaSonucuYaz|kasaDurumuYaz|kasaUygulandiYaz|kasaOzetiYaz|kasaOkutmalariYaz|belgeListesi|gecisiIsle|uygulananBelgeler)\((?!\s*branchId)/);
   assert.match(uc, /const wrong = wrongBranchBody\(input\.url, input\.branchId\);/);
   // Günlük satırında anahtar ve gövde yok
-  const log = uc.slice(uc.indexOf("function gunlukSatiri"), uc.indexOf("// ---------------------------------------------------------------- Belge listesi"));
+  const log = uc.slice(uc.indexOf("function gunlukSatiri"), uc.indexOf("// ---------------------------------------------------------------- Kısa stok sorusu"));
   assert.doesNotMatch(log, /secret|anahtar=\$\{(?!r\.branchId)|body\b(?!\s+as)/);
 });
 
