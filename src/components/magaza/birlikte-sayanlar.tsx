@@ -28,15 +28,15 @@ export function useSayanlar({ sube, belge, durum, acik, hareket, onKapandi }: { 
   const canlan = useRef<() => void>(() => {});
   useEffect(() => {
     if (!acik) return;
-    let zamanlayici: number | undefined;
+    let zamanlayici: ReturnType<typeof setTimeout> | undefined;
     let bitti = false;
     let soruyor = false;
     let sonHareket = Date.now();
     const kur = () => {
-      window.clearTimeout(zamanlayici);
+      clearTimeout(zamanlayici);
       zamanlayici = undefined;
       const ara = sayanlarArasi(Date.now() - sonHareket);
-      if (!bitti && ara !== null && document.visibilityState === "visible") zamanlayici = window.setTimeout(() => void sor(), ara);
+      if (!bitti && ara !== null && document.visibilityState === "visible") zamanlayici = setTimeout(() => void sor(), ara);
       else if (ara === null) setSayanlar(YOK);
     };
     const sor = async () => {
@@ -74,7 +74,7 @@ export function useSayanlar({ sube, belge, durum, acik, hareket, onKapandi }: { 
     return () => {
       bitti = true;
       canlan.current = () => {};
-      window.clearTimeout(zamanlayici);
+      clearTimeout(zamanlayici);
       document.removeEventListener("visibilitychange", gorunum);
     };
   }, [sube, belge, durum, acik]);

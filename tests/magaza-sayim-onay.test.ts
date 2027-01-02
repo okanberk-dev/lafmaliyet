@@ -778,9 +778,9 @@ test("kasa ne kadar sürer: iki dakikaya kadar olağan, yarım saate kadar uzad�
   assert.deepEqual([kasaBeklemesi(an, t + 60_000), kasaBeklemesi(an, t + 5 * 60_000), kasaBeklemesi(an, t + 30 * 60_000), kasaBeklemesi(an, t + 31 * 60_000), kasaBeklemesi(null, t), kasaBeklemesi("x", t)], ["olagan", "uzadi", "uzadi", "gecikti", null, null]);
   const ciz = (dil: "tr" | "en", dk: number) => renderToStaticMarkup(createElement(KasaSuresi, { an, dil, simdi: t + dk * 60_000 }));
   assert.match(ciz("tr", 1), /Kasa açıksa birkaç saniye sürer, sayfa kendiliğinden yenilenir/);
-  assert.match(ciz("tr", 5), /Kasa belgeyi henüz almadı\. Açıksa en çok 10 dakika sürer/);
+  assert.match(ciz("tr", 5), /Kasadan henüz yanıt gelmedi\. Kasa açıksa en çok 10 dakika sürer/);
   assert.doesNotMatch(ciz("tr", 5), /çevrimdışı/);
   assert.match(ciz("tr", 45), /Kasa bilgisayarı kapalı ya da çevrimdışı olabilir/);
-  assert.match(ciz("en", 45), /The till has not picked it up yet.*The till may be off or offline/);
+  assert.match(ciz("en", 45), /No answer from the till yet.*The till may be off or offline/);
   for (const dosya of ["src/app/panel/magaza/sayim/[id]/page.tsx", "src/app/panel/magaza/_fis/belge.tsx"]) assert.match(readFileSync(join(import.meta.dirname, "..", dosya), "utf8"), /<KasaSuresi an=\{an\} dil=\{dil\} \/>/);
 });
