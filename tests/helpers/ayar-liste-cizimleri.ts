@@ -215,7 +215,7 @@ const DOKUM = [
 const KURULUM = {
   durum: "guncellemeVar",
   kisi: YAZILAN.kisi,
-  kullanilan: { llm: "claude-opus-5-5", yedek: "claude-sonnet-5-5", tts: "eleven_v4_turbo", dinleme: "scribe_v3_live", saklamaGun: 90 },
+  kullanilan: { llm: "claude-opus-5-5", yedek: "claude-sonnet-5-5", tts: "eleven_v4", dinleme: "scribe_v3_live", saklamaGun: 90 },
   uygulanamayan: ["saklama"],
   gizliDegisti: false,
   engel: null,

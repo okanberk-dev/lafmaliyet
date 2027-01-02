@@ -6,7 +6,7 @@ import { kapsamliMi, type KapsamKisisi } from "@/lib/yonetici-kapsami";
 
 import { LLM_ADAYLARI, type AyarGrubu } from "./ajan-ayarlari";
 import { anahtarHazir } from "./belirtec";
-import { gizliDegistiMi, gizliOzetiOf, type KurulumKaydi } from "./kurulum-kaydi";
+import { gizliDegistiMi, gizliOzetiOf, kurulumDurumuOf, type KurulumKaydi } from "./kurulum-kaydi";
 import type { KurulumTanimi } from "./kurulum-tanimi";
 import { kur, sabitJson, VARSAYILAN_AJAN_ADI, type Degisiklik, type DurmaEki, type DurmaKodu, type KullanilanModeller, type KurulumIstemcisi, type KurulumNotu, type KurulumSonucu, type Uygulanamayan, type YazimDurumu } from "./kurulum";
 
@@ -18,6 +18,8 @@ import { kur, sabitJson, VARSAYILAN_AJAN_ADI, type Degisiklik, type DurmaEki, ty
  * - Yalnız canlı panelde (VERCEL_ENV "production") ve ortam tamsa. Panelin adresi yalnız sunucu ayarından.
  * - İki adım: `onizle` yazmadan farkı çıkarır ve parmak izini verir; `uygula` farkı yeniden çıkarır, parmak izi değişmişse
  *   yazmaz ve yeni önizlemeyi döndürür. Yazma bitince ajan geri okunur (kurulum.ts); tutarsa imza saklanır.
+ * - Kendiliğinden güncelleme (`kurulumuKendindenGuncelle`): panelin yeni sürümünden sonra aynı akış kişisiz ve önizlemesiz çalışır
+ *   (sahibin kararı, 2 Ocak 2027). Aynı kapılar geçerli; güncelse hizmete hiç istek gitmez.
  * - Ekrana giden sonuçta kimlik, gizli değer ve ElevenLabs'in yanıt gövdesi yoktur: yalnız kodlar, model adları ve sayılar.
  */
 
@@ -186,7 +188,7 @@ function durdu(d: DugmeDeps, r: KurulumSonucu): Durdu {
   };
 }
 
-const kayitOf = (d: DugmeDeps, me: KurulumKisisi, g: Girdi, r: KurulumSonucu): KurulumKaydi => ({
+const kayitOf = (d: DugmeDeps, me: Pick<KurulumKisisi, "name">, g: Girdi, r: KurulumSonucu): KurulumKaydi => ({
   imza: g.tanim.imza(),
   ajanKimligi: d.env.ELEVENLABS_PANEL_AGENT_ID!.trim(),
   zaman: new Date(d.now()).toISOString(),
@@ -200,7 +202,7 @@ const kayitOf = (d: DugmeDeps, me: KurulumKisisi, g: Girdi, r: KurulumSonucu): K
 });
 
 /** Kuru çalıştırmanın sonucu; fark yoksa ajan zaten güncel: imza saklanır (ElevenLabs'e yazılmaz) */
-async function onizlemeOf(me: KurulumKisisi, d: DugmeDeps, g: Girdi, r: KurulumSonucu): Promise<OnizlemeSonucu> {
+async function onizlemeOf(me: Pick<KurulumKisisi, "name">, d: DugmeDeps, g: Girdi, r: KurulumSonucu): Promise<OnizlemeSonucu> {
   if (!oldu(r)) return durdu(d, r);
   if (r.yazmalar.length) {
     return {
@@ -240,6 +242,43 @@ export async function kurulumuUygula(me: KurulumKisisi, parmakIzi: string, d: Du
     if (!oldu(r)) return durdu(d, r);
     await d.kayitYaz(kayitOf(d, me, g, r));
     return { durum: "tamam", kullanilan: r.kullanilan, uygulanamayanlar: r.uygulanamayanlar, notlar: r.notlar };
+  } finally {
+    await birak();
+  }
+}
+
+export type KendindenSonuc = { durum: "kapali" } | { durum: "guncel" } | { durum: "mesgul" } | { durum: "guncellendi"; kullanilan: KullanilanModeller | null; uygulanamayanlar: Uygulanamayan[] } | Durdu;
+
+/** Kendiliğinden güncellemenin kaydı kişi adı taşımaz: kart yalnız tarihi yazar */
+const PANEL = { name: "" };
+/** Yarıda kalan güncellemenin imzası (ve yenilenirken kalan anahtarın özeti): hiçbir gerçek değerle aynı değildir */
+const YARIDA = "yarida";
+
+/**
+ * Panelin kendiliğinden güncellemesi: kodun imzası, araç gizli değeri ya da dinleme sözcükleri (şube ve ürün adları) son
+ * kurulumdakinden farklıysa düğmenin akışını baştan sona çalıştırır. Güncelse hizmete istek gitmez. Duran güncelleme
+ * "güncel" kaydı yazmaz: sonraki deneme kaldığı yerden sürer
+ */
+export async function kurulumuKendindenGuncelle(d: DugmeDeps): Promise<KendindenSonuc> {
+  if (kurulumEngeli(d.env, d.kok)) return { durum: "kapali" };
+  const basladi = d.now();
+  const birak = await d.kilitle();
+  if (!birak) return { durum: "mesgul" };
+  try {
+    const g = await girdiOf(d, basladi);
+    const guncel = kurulumDurumuOf(g.eski, g.tanim.imza(), d.env.ELEVENLABS_PANEL_AGENT_ID, gizliOzetiOf(d.env.AGENT_TOOL_SECRET)) === "guncel";
+    if (guncel && sabitJson(g.eski!.sozcukler) === sabitJson(g.sozcukler)) return { durum: "guncel" };
+    const onizleme = await onizlemeOf(PANEL, d, g, await calistir(d, g, true));
+    if (onizleme.durum === "durdu") return onizleme;
+    if (onizleme.durum === "guncel") return { durum: "guncel" };
+    const r = await calistir(d, g, false);
+    if (!oldu(r)) {
+      // Bir kısmı yazıldı: önceki sürüme dönülürse eski kayıt "güncel" görünmesin, ajan yeniden yazılsın
+      if (r.yazim !== "yok" && g.eski) await d.kayitYaz({ ...g.eski, imza: YARIDA, gizliOzeti: gizliDegistiMi(g.eski, gizliOzetiOf(d.env.AGENT_TOOL_SECRET)) ? YARIDA : g.eski.gizliOzeti });
+      return durdu(d, r);
+    }
+    await d.kayitYaz(kayitOf(d, PANEL, g, r));
+    return { durum: "guncellendi", kullanilan: r.kullanilan, uygulanamayanlar: r.uygulanamayanlar };
   } finally {
     await birak();
   }

@@ -20,44 +20,44 @@
   "metin": "Asistanın hafızası Panel asistanına yazarken “Hatırla: raporlar kısa olsun” gibi açıkça hatırlamasını istediğiniz şeyler burada durur ve sonraki yanıtlarında kullanılır. Yalnız sizin hesabınız için geçerlidir. Parola, kart, kimlik numarası ve telefon gibi bilgiler kaydedilmez; sesli asistan hafızayı kullanmaz. Hafıza şu an okunamadı. Sayfayı biraz sonra yenileyin."
  },
  "kurulum, güncelleme var": {
-  "ozet": "5bd67c8274e213c9e7ef68c8c16a91cc825322133bcce818aabac559858039c8",
-  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle"
+  "ozet": "4a96d789b7789da5ce32a21e8e0fb519fb10ff8dac0204015141f186cfb56bda",
+  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle"
  },
  "kurulum, güncel": {
-  "ozet": "c1f5435cc2c80616f126c1d239555ab6876dbaf236fe4e7346faa57e0a40cf44",
-  "metin": "Sesli asistanın kurulumu Güncel Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Sesli asistanı güncelle"
+  "ozet": "75dd1ec6bbca784f6918f5b83748dd623a3bc81b47bad781046fa56d8fd99d32",
+  "metin": "Sesli asistanın kurulumu Güncel Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Sesli asistanı güncelle"
  },
  "kurulum, ilk": {
-  "ozet": "adfafa0e1d38d1649ee787ae082f183a81034f96678006ff894f62790170f5fa",
-  "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Bu panelden henüz kurulmadı Sesli asistanı kur"
+  "ozet": "6fe0085b5341c5589098a2689f06d60e56f2b71f100309d5300fea15fcd83e49",
+  "metin": "Sesli asistanın kurulumu Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Bu panelden henüz kurulmadı Sesli asistanı kur"
  },
  "kurulum, engel: onizleme": {
-  "ozet": "571fc046ac9aa229330026d206126e236a8f473601406c4a8dc0508b9b150bb7",
-  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Kurulum yalnız canlı panelden yapılır: bu bir deneme ortamı"
+  "ozet": "f325cd670054ca1b3106c14b80bfecebc4bc7dece78d494fef9edd48073e8c67",
+  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Kurulum yalnız canlı panelden yapılır: bu bir deneme ortamı"
  },
  "kurulum, engel: apiAnahtari": {
-  "ozet": "9e08c302cf160401e9f52ce93e7d3e0384df66d54d80f3a4659a1b4ef6cbf69c",
-  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Ses hizmetinin API anahtarı tanımlı değil"
+  "ozet": "8ae53e058838086eb88cc81ce1684e4ae5742711e16713657a68d478fc5bd86d",
+  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Ses hizmetinin API anahtarı tanımlı değil"
  },
  "kurulum, engel: ajanKimligi": {
-  "ozet": "cd8302aeb3666e9bf16cae40895f4a093db8622823bea95ae21763685ac5ae9a",
-  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Ajan kimliği tanımlı değil: ilk kurulum betikle yapılır"
+  "ozet": "4d76667bcc86b6d59cb968346e8e414a455bbdc4c4e5067b940266d717f8f125",
+  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Ajan kimliği tanımlı değil: ilk kurulum betikle yapılır"
  },
  "kurulum, engel: aracGizlisi": {
-  "ozet": "2ca713c45bf7294089d766e214a3d286712841b60d482c5562e24fc93b731419",
-  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Araçların gizli değeri tanımlı değil ya da kısa"
+  "ozet": "9e3f186eb6fc99a689be0d5d01141c59248d6d060e2a5ff705c4255a15d658ae",
+  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Araçların gizli değeri tanımlı değil ya da kısa"
  },
  "kurulum, engel: kok": {
-  "ozet": "ed6742714d1c762a8202b25dce0abf2cef0721596ef569789eb2fdd8a3a1d4b0",
-  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Panelin adresi tanımlı değil ya da https ile başlamıyor: Vercel&#x27;de APP_URL&#x27;ye adresi yazıp paneli yeniden yayınlayın"
+  "ozet": "d5884e05ee2e010dbde083fd2ed171dd0d51034ffa52bf8c50245ac2a5b811b6",
+  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Uygulanamayan ayar: saklama süresi Sesli asistanı güncelle Panelin adresi tanımlı değil ya da https ile başlamıyor: Vercel&#x27;de APP_URL&#x27;ye adresi yazıp paneli yeniden yayınlayın"
  },
  "kurulum, gizli değer değişti": {
-  "ozet": "8816b4cf7cae8a34684b593c9a576e6f5bfcb58162e1d4c1c28f3834d3ee5c96",
-  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Dikkat: Araçların gizli değeri son kurulumdan sonra değişmiş Asistan panelden bilgi okuyamaz. Güncelleyince düzelir. Sesli asistanı güncelle"
+  "ozet": "f7827ad56a88ecb64b7d4b3025d9ccdc659c3fd7c856f30268559a93094677e6",
+  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Uygulanamayan ayar: saklama süresi Dikkat: Araçların gizli değeri son kurulumdan sonra değişmiş Asistan panelden bilgi okuyamaz. Güncelleyince düzelir. Sesli asistanı güncelle"
  },
  "kurulum, asıl yönetici değil": {
-  "ozet": "fc254ee95ee093abad36c4bc6903d33424f39407e4f231863160b750280ff515",
-  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Turbo Uygulanamayan ayar: saklama süresi Kurulumu yalnız asıl yönetici yapar."
+  "ozet": "05a99b74d7463ef3ba036bd58855b612269852f2a0b436601294db08b54e45c0",
+  "metin": "Sesli asistanın kurulumu Güncelleme var Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır. Son kurulum: 5 October 2026, Ayşe Örnek Dil modeli Claude Opus 5.5, ses Eleven v4 Uygulanamayan ayar: saklama süresi Kurulumu yalnız asıl yönetici yapar."
  },
  "izinler": {
   "ozet": "03bae03faabac596ccd73b97c4d778c65dfcb68c8c72bb7483d517f2cbbac613",

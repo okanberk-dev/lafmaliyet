@@ -33,7 +33,7 @@ const araclar = (yerel: string, adlar: readonly string[], gerisi: (n: number) =>
 export const asistanKurulumMetin = katalog("asistan kurulumu", {
   tr: {
     baslik: "Sesli asistanın kurulumu",
-    aciklama: "Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır.",
+    aciklama: "Asistanın konuşma kuralları, araçları ve modelleri ses hizmetine buradan yazılır. Asistan açıkken panelin yeni sürümünden sonra bu kendiliğinden yapılır.",
     guncellemeVar: "Güncelleme var",
     guncel: "Güncel",
     kurulmadi: "Bu panelden henüz kurulmadı",
@@ -198,7 +198,7 @@ export const asistanKurulumMetin = katalog("asistan kurulumu", {
   },
   en: {
     baslik: "Voice assistant set-up",
-    aciklama: "This writes the assistant’s conversation rules, tools and models to the voice service.",
+    aciklama: "This writes the assistant’s conversation rules, tools and models to the voice service. While the assistant is on, it happens by itself after each new version of the panel.",
     guncellemeVar: "Update available",
     guncel: "Up to date",
     kurulmadi: "Not set up from this panel yet",

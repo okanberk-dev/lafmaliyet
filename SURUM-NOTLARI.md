@@ -4,6 +4,11 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.220.0 (2 Ocak 2027)
+
+- Sesli asistan artık panelin her yeni sürümünden sonra kendiliğinden güncellenir; "Sesli asistanı güncelle" düğmesine basmanız gerekmez. Yeni eklenen ürün ve şube adlarını da günde bir kez kendisi öğrenir. Ne zaman güncellendiği Ayarlar › Asistan'da ve İşlem geçmişi'nde yazar.
+- Sesli asistan en üst konuşma modeliyle konuşur. Yanıtın ilk sözü yarım saniye kadar geç gelebilir.
+
 ## 0.219.0 (2 Ocak 2027)
 
 - Yalnız kendi şubelerini gören yönetici de panel asistanını kullanır: şubelerinin gün sonunu, satışını, ödemelerini, vardiyasını, zayi ve stokunu sorar; zayi, sayım miktarı, mal girişi, vardiya, kasadan çıkan ve harcamayı onay kartıyla yazdırır. Şubelerinden en az biri kafe olmalıdır.

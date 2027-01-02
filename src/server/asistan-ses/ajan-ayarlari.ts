@@ -25,8 +25,11 @@ export const AKIL_YURUTME = "medium";
 export const YEDEK_LLMLER = ["claude-sonnet-5-5", "gpt-6.2-sol"] as const;
 /** Yedeğe geçmeden önce asıl modele tanınan süre (sn; ElevenLabs'in üst sınırı). Kısa kalırsa düşünen model yarıda kesilir */
 export const YEDEK_BEKLEME_SN = 15;
-/** Konuşma sesi modeli: ilki istenen; sonrakiler yalnız ajan yeni oluşturulurken */
-export const TTS_ADAYLARI = ["eleven_v4_turbo", "eleven_v3_conversational", "eleven_flash_v2_5"] as const;
+/**
+ * Konuşma sesi modeli: ilki istenen; sonrakiler yalnız ajan yeni oluşturulurken. En üst model (sahibin kararı, 2 Ocak 2027):
+ * ilk sesi v4 Turbo'dan yarım saniye kadar geç gelir
+ */
+export const TTS_ADAYLARI = ["eleven_v4", "eleven_v4_turbo", "eleven_v3_conversational", "eleven_flash_v2_5"] as const;
 /** Dinleme (konuşmayı yazıya çevirme) modeli */
 export const DINLEME_MODELI = "scribe_v3_live";
 /**
