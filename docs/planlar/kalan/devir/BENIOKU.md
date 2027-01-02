@@ -10,7 +10,7 @@ yere bakması gerekmez. Her işin kodu kendi dalında, dalın son "Ara kayıt" c
 2. Aşağıdaki sırayla git. Her işte: dalı al, ana dalı içine birleştir, farkı baştan sona oku, dosyadaki bulgulardan açık kalanları önce düşen testle düzelt,
    yazanı görmemiş ayrı bir ajana okut, PR aç, bütün denetimler yeşilken birleştir.
 3. Panelde sıradaki boş ikinci hane alınır (0.191.0, 0.192.0 …); kasada 0.137.0'dan başlar (uyarı dallarının içinde yazan 0.136.0 ve panel sürümü değiştirilir). Aynı sürümü iki iş alırsa sonra gelen artırır.
-4. Sahip %98 kullanımda durulmasını ve sınır yenilenince kendiliğinden sürülmesini istedi: yeni oturum bunun için kendi saatlik görevini kurar, işler bitince kapatır.
+4. Sahip %99 kullanımda (2 Ocak) durulmasını ve sınır yenilenince kendiliğinden sürülmesini istedi: yeni oturum bunun için kendi saatlik görevini kurar, işler bitince kapatır.
 
 ## Yarım işler, sırasıyla
 
