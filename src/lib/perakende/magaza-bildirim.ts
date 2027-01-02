@@ -123,7 +123,7 @@ export function magazaZilSatirlari(magazalar: readonly MagazaBekleyenleri[]): Ma
       out.push({
         id: `${MAGAZA_ZIL_ONEKI}sayim-${m.subeId}-${m.sayim.sayi}-${m.sayim.surum}`,
         kind: "warning",
-        title: `${g.onay} · ${m.subeAdi}`,
+        title: `${g.onay(m.sayim.sayi)} · ${m.subeAdi}`,
         body: b.sayimGovde,
         timeLabel: "",
         unread: true,
@@ -174,7 +174,7 @@ export function magazaPushMetni(o: { tur: "sayim" | "cikis"; belgeId: number; su
   const b = magazaBildirimMetinleri(o.dil);
   const sayim = o.tur === "sayim";
   return {
-    title: `${sayim ? g.onay : b.cikisBaslik} · ${o.subeAdi}`,
+    title: `${sayim ? g.onay(1) : b.cikisBaslik} · ${o.subeAdi}`,
     body: sayim ? b.sayimGovde : b.cikisGovde(1),
     url: subeliYol(`${sayim ? MAGAZA_SAYIM_YOLU : MAGAZA_STOK_CIKISI_YOLU}/${o.belgeId}`, o.subeId),
     tag: `magaza-belge-${o.belgeId}`,

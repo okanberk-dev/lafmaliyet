@@ -694,7 +694,7 @@ export async function tasimaDepolari(kisi: StokKisisi, subeId: string, db: DB = 
 }
 
 /**
- * Deponun açık (sayılan, kasada, incelemede ya da onaylanıp kasayı bekleyen) sayımı; şubede en çok bir tane olur. Sayan kişiye deponun
+ * Deponun açık (sayılan, kasada, incelemede ya da onaylanıp kasayı bekleyen) sayımı; yerde en çok bir tane olur. Sayan kişiye deponun
  * tamamı kapalıdır, onaylanan sayım uygulanana kadar da. Taşımada depo kilitlendikten sonra okunur: sayım açan ve sayıma bölüm
  * ekleyen de o satırı kilitler. Belgenin satırı kilitlenmez (kilit sırası belge → depo)
  */

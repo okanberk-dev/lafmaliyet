@@ -728,7 +728,9 @@ yalnız durum adlarını döner (`{ ok, db, yer, ms, isler: { cronSecret, gunluk
 sunucuya gelen yoklamalar 10 dakika aynı yanıtı alır (`cached: true`), veritabanı yeniden sorulmaz.
 `?isler=1` olmadan `/api/health` yalnız veritabanına bakar (yanıt veren veritabanı 5 dakika yeniden sorulmaz).
 
-**Veritabanına ulaşılamazsa** iki adres de **503** döner, yanıtın `neden` alanı aşağıdaki sınıflardan biridir
+### Veritabanına ulaşılamazsa adresin yazdığı neden
+
+Veritabanına ulaşılamazsa iki adres de **503** döner, yanıtın `neden` alanı aşağıdaki sınıflardan biridir
 (`{ "ok": false, "db": "down", "yer": "eski", "neden": "<sınıf>" }`). `yer` hangi veritabanı olduğunu söyler: `eski` Neon,
 `yeni` kendi sunucumuzdaki ([DEPLOY.md](DEPLOY.md) § 4). Sınıf yalnız nedeni söyler; sunucunun iletisi, adresi, kullanıcı ve
 veritabanı adı yanıta girmez (`src/server/db/kapali.ts`):
@@ -779,6 +781,12 @@ satır) öndeki her sekme, satır kalkana kadar dakikada bir sorar. Barın ekran
 Sipariş / Karaoke bildirimlerini açık tutun: bildirim yokken öndeki ekran siparişler için 20 saniyede bir sorar ve
 veritabanı gün boyu uyumaz (ayda ~105 CU-saat), arka plandaki sekmede zil 10 dakikaya kadar gecikir. Aylık kullanımı
 Vercel › Storage › lafmaliyet-db › Usage'da (ya da Neon'da) izleyin.
+
+### Mağaza kasasının kısa stok sorusu ve veritabanı
+
+Mağaza kasasının kısa stok sorusu (MAGAZA-STOK-SOZLESME.md › Kısa stok sorusu) gün açıkken iş yokken de dakikada bir gider:
+mağaza açıkken veritabanı uyumaz (12 saatte en çok ~3 CU-saat; panelin açık sekmeleri ve öbür kasalar bu saatlerde onu zaten
+uyandırır). Gün kapalıyken yalnız süren iş varken sorar; açık unutulan belge son dokunuştan iki saat sonra sayılmaz.
 
 ### Zil okunamayınca
 

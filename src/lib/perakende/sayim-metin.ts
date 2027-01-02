@@ -6,6 +6,7 @@
  * Saf: DOM'a ve Next'e bağlı değil.
  */
 
+import type { YerinAcikSayimi } from "./birlikte-sayim";
 import type { BelgeDurumu } from "./stok-belgesi";
 import { katalog } from "../dil/katalog";
 
@@ -15,6 +16,19 @@ export interface SayimMetinleri {
   belgeAdi: (id: number) => string;
   sayimAc: string;
   sayimaDevam: string;
+  /** Birden çok kişinin aynı anda sayması (docs/MAGAZA-STOK.md › Birlikte sayım); `ad`: kişi adları */
+  birlikte: {
+    katil: (yer: string) => string;
+    /** `bolumlu`: yerin bölümleri var, herkes bölümünü seçip okutur */
+    yerdeSuruyor: (yer: string, id: number, tur: YerinAcikSayimi["tur"], bolumlu: boolean) => string;
+    yerdeBekliyor: (yer: string, id: number) => string;
+    bekleyeneGit: string;
+    yerNotu: string;
+    sayiyor: (ad: string) => string;
+    ayniBolum: (ad: string) => string;
+    ayniYer: (ad: string) => string;
+    birlikte: (ad: string) => string;
+  };
   bos: string;
   bosAciklama: string;
   tam: string;
@@ -52,6 +66,8 @@ export interface SayimMetinleri {
     uyari: string;
     /** Sayım aç: yetkiliye ne yapacağı, sayana kimin açacağı */
     isaretle: string;
+    /** Başka sayım açıkken: açılış sayımı seçilemez */
+    acikVar: string;
     yetkiliAcar: string;
     cevir: string;
     cevriliyor: string;
@@ -136,6 +152,18 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     belgeAdi: (id) => `Sayım #${id}`,
     sayimAc: "Sayım aç",
     sayimaDevam: "Sayıma devam",
+    birlikte: {
+      katil: (yer) => `Sayıma katıl: ${yer}`,
+      yerdeSuruyor: (yer, id, tur, bolumlu) =>
+        `${yer}: ${{ tam: "tam sayım", kategori: "kategori sayımı", bolum: "bölüm sayımı" }[tur]} #${id} sürüyor. Aynı yere ikincisi açılmaz; katılıp ${bolumlu ? "kendi bölümünüzü" : "siz de"} okutun.`,
+      yerdeBekliyor: (yer, id) => `${yer}: sayım #${id} daha sonuçlanmadı. Yenisi, o onaylanıp kasada uygulanınca açılır.`,
+      bekleyeneGit: "Sayımı aç",
+      yerNotu: "sayımı sürüyor",
+      sayiyor: (ad) => `Şu an sayan: ${ad}`,
+      ayniBolum: (ad) => `Bu bölümü şu an başkası da sayıyor: ${ad}. Aynı rafı ikiniz de okutursanız iki kez sayılır; rafları paylaşın ya da başka bölüm seçin`,
+      ayniYer: (ad) => `Bu sayımda şu an başkası da okutuyor: ${ad}. Aynı rafı ikiniz de okutursanız iki kez sayılır; rafları paylaşın`,
+      birlikte: (ad) => `Birlikte sayıyorsunuz: ${ad}`,
+    },
     bos: "Henüz sayım yok",
     bosAciklama: "Tam sayım bütün mağazayı, kategori sayımı seçtiğiniz kategorileri sayar.",
     tam: "Tam sayım",
@@ -171,9 +199,10 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     aciliyor: "Açılıyor…",
     kategoriSecin: "En az bir kategori seçin",
     acmaHatasi: {
-      acik_sayim_var: "Bu mağazada açık bir sayım var: ona devam edin.",
+      acik_sayim_var: "Burada açık bir sayım var: ona katılın.",
       acilis_yetki: "Açılış sayımını yalnız yönetici ve müdür açar.",
       acilis_uygulanmis: "Bu mağazada uygulanmış bir sayım var: açılış sayımı yalnız ilk sayımdır.",
+      acilis_tek: "Açılış sayımı tek başına yapılır: önce açık sayımı bitirip onaylayın ya da iptal edin.",
       sube_kapali: "Kapalı şubede sayım açılmaz.",
       genel: "Sayım açılamadı. Yeniden deneyin.",
     },
@@ -183,6 +212,7 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     acilisDegil: {
       uyari: "Bu açılış sayımı değil. Onaylanınca açılış sayımı ve dosyadan yükleme kapanır.",
       isaretle: "Mağazanın ilk sayımıysa Tam sayım'ı seçip Açılış sayımı'nı işaretleyin.",
+      acikVar: "Mağazanın ilk sayımıysa önce açık sayımı iptal edin: açılış sayımı tek başına yapılır.",
       yetkiliAcar: "Mağazanın ilk sayımıysa açılış sayımını yönetici ya da müdür açar.",
       cevir: "Açılış sayımına çevir",
       cevriliyor: "Çevriliyor…",
@@ -300,6 +330,18 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     belgeAdi: (id) => `Count #${id}`,
     sayimAc: "Start a count",
     sayimaDevam: "Continue counting",
+    birlikte: {
+      katil: (yer) => `Join count: ${yer}`,
+      yerdeSuruyor: (yer, id, tur, bolumlu) =>
+        `${yer}: ${{ tam: "full count", kategori: "category count", bolum: "section count" }[tur]} #${id} is in progress. Join it and ${bolumlu ? "scan your own section" : "scan along"} instead of starting a new one.`,
+      yerdeBekliyor: (yer, id) => `${yer}: count #${id} isn't settled yet. You can start a new one once it's approved and applied at the till.`,
+      bekleyeneGit: "Open count",
+      yerNotu: "count in progress",
+      sayiyor: (ad) => `Counting now: ${ad}`,
+      ayniBolum: (ad) => `Someone else is counting this section now: ${ad}. A shelf scanned by both of you is counted twice; split the shelves or pick another section`,
+      ayniYer: (ad) => `Someone else is scanning in this count now: ${ad}. A shelf scanned by both of you is counted twice; split the shelves`,
+      birlikte: (ad) => `Counting with you: ${ad}`,
+    },
     bos: "No counts yet",
     bosAciklama: "A full count covers the whole store; a category count covers the categories you choose.",
     tam: "Full count",
@@ -335,9 +377,10 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     aciliyor: "Starting…",
     kategoriSecin: "Choose at least one category",
     acmaHatasi: {
-      acik_sayim_var: "This store already has an open count: continue that one.",
+      acik_sayim_var: "This location already has an open count: join that one.",
       acilis_yetki: "Only admins and managers can start an opening count.",
       acilis_uygulanmis: "This store already has an applied count: an opening count can only be the first one.",
+      acilis_tek: "An opening count is done on its own: first finish and approve the open count, or cancel it.",
       sube_kapali: "Counts can't be started in a closed branch.",
       genel: "Couldn't start the count. Try again.",
     },
@@ -347,6 +390,7 @@ export const SAYIM_METINLERI = katalog<SayimMetinleri>("mağaza sayımı", {
     acilisDegil: {
       uyari: "This is not the opening count. Once it is approved, the opening count and loading from a file are closed.",
       isaretle: "If this is the store's first count, choose Full count and tick Opening count.",
+      acikVar: "If this is the store's first count, cancel the open count first: an opening count is done on its own.",
       yetkiliAcar: "If this is the store's first count, an admin or a manager starts the opening count.",
       cevir: "Make it the opening count",
       cevriliyor: "Changing…",

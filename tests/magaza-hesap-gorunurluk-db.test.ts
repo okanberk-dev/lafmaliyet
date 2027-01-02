@@ -89,7 +89,7 @@ describe("Mağaza ile kafeler: hesap görünürlüğü süpürmesi", { skip: !SE
   test("uçlar: öbür şube adresle istenince de dosyası ve verisi gelmez; canlı uç ve zil iz taşımaz", async () => {
     const { NextRequest } = await import("next/server");
     const { loadPanelNotifications } = await import("../src/server/actions/notifications");
-    const uclar = ["canli", "export", "faturalar/[id]/belge", "faturalar/[id]/kalemler", "foto/[id]", "hammaddeler/[id]/fiyatlar", "kontrol/pdf", "magaza/sayim/belge", "magaza/sayim/sozluk", "muhasebe/paket", "muhasebe/yabanci-aylik", "personel/belge/[id]", "vardiya/pdf"];
+    const uclar = ["canli", "export", "faturalar/[id]/belge", "faturalar/[id]/kalemler", "foto/[id]", "hammaddeler/[id]/fiyatlar", "kontrol/pdf", "magaza/sayim/belge", "magaza/sayim/durum", "magaza/sayim/sozluk", "muhasebe/paket", "muhasebe/yabanci-aylik", "personel/belge/[id]", "vardiya/pdf"];
     const sorunlar: string[] = [];
     const acilan = new Set<string>();
     for (const k of HESAPLAR)

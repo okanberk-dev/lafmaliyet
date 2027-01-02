@@ -437,6 +437,7 @@ test("sızıntı kapısı: tabloları ve veri katmanını yalnız izinli dosyala
     "src/server/perakende/stok-kasa-cikti.ts",
     "src/server/asilpos/stok-belgesi.ts",
     "src/app/api/panel/pos/stok/belgeler/route.ts",
+    "src/app/api/panel/pos/stok/isaret/route.ts",
     "src/app/api/panel/pos/stok/belge/sonuc/route.ts",
     "src/app/api/panel/pos/stok/belge/durum/route.ts",
     "src/app/api/panel/pos/stok/belge/uygulandi/route.ts",
@@ -654,6 +655,11 @@ test("göç 0130 yalnız ekleme: üç yeni tablo, kısıtlar ve dizinler; kafe t
   assert.match(sql, /"magaza_stok_okutmalari_urun_id_perakende_urunler_id_fk" FOREIGN KEY \("urun_id"\) REFERENCES "public"\."perakende_urunler"\("id"\) ON DELETE restrict/);
   assert.match(sql, /"magaza_stok_belge_satirlari_urun_id_perakende_urunler_id_fk" FOREIGN KEY \("urun_id"\) REFERENCES "public"\."perakende_urunler"\("id"\) ON DELETE restrict/);
   assert.match(sql, /CREATE UNIQUE INDEX "magaza_stok_belgeleri_acik_sayim_uq" ON "magaza_stok_belgeleri" USING btree \("branch_id"\) WHERE tur = 'sayim' and durum in \('sayiliyor', 'kasada', 'incelemede', 'onaylandi'\);/);
+  // Sonradan yerin dizini oldu: Mağaza ve her depo aynı anda ayrı sayılır
+  assert.match(
+    read(join("drizzle", "0172_yerin_acik_sayimi.sql")),
+    /^DROP INDEX "magaza_stok_belgeleri_acik_sayim_uq";--> statement-breakpoint\nCREATE UNIQUE INDEX "magaza_stok_belgeleri_acik_sayim_uq" ON "magaza_stok_belgeleri" USING btree \("branch_id",coalesce\(depo_id, 0\)\) WHERE tur = 'sayim' and durum in \('sayiliyor', 'kasada', 'incelemede', 'onaylandi'\);$/,
+  );
   // Olayın kimliği birincil anahtar (iki kez gelen olay bir kez yazılır)
   assert.match(sql, /"id" uuid PRIMARY KEY NOT NULL/);
 });

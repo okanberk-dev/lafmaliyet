@@ -4,6 +4,13 @@ Asil yönetim panelinin kullanıcıya görünen değişiklikleri, en yenisi üst
 ("Asil yönetim paneli 0.2.0 (6540111)": sürüm ve yayına giren değişikliğin kısa kodu) görürsünüz. Kural: kullanıcıya dönük
 her değişiklik sürümü artırır (özellik ikinci haneyi, düzeltme üçüncüyü) ve buraya sade Türkçe bir satır ekler.
 
+## 0.221.0 (2 Ocak 2027)
+
+- Mağazada birden çok kişi aynı anda sayım yapar, sayımlar karışmaz. Aynı yeri sayanlar o yerin sayımına katılır, herkes kendi bölümünü okutur; Mağaza ile her depo aynı anda ayrı ayrı da sayılır. Açık sayımı olan yere yanlışlıkla ikincisi açılmaz, katılma düğmesi çıkar.
+- Okutma ekranı o sırada kimin hangi bölümü saydığını yazar. Sizin seçtiğiniz bölümü başkası da okutuyorsa uyarır. Bir telefon sayımı bitirince öbürleri bunu kendiliğinden görür.
+- "Sayımı bitir"den sonraki bekleme kısaldı: sayfa kasanın yanıtını kendiliğinden yakalar, yenilemeniz gerekmez. Kasa yeni sürümüne geçince bekleme birkaç saniyeye iner. Uzarsa sayfa nedenini yazar.
+- Bugün ekranı ve zil, birden çok sayım sürerken ya da onay beklerken sayısını yazar ve listeye götürür.
+
 ## 0.220.0 (2 Ocak 2027)
 
 - Sesli asistan artık panelin her yeni sürümünden sonra kendiliğinden güncellenir; "Sesli asistanı güncelle" düğmesine basmanız gerekmez. Yeni eklenen ürün ve şube adlarını da günde bir kez kendisi öğrenir. Ne zaman güncellendiği Ayarlar › Asistan'da ve İşlem geçmişi'nde yazar.

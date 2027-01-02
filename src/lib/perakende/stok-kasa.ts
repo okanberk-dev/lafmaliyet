@@ -91,6 +91,8 @@ export type BildirimTuru = keyof typeof GOVDE_EN_COK;
 export const STOK_UC_HIZI = { limit: 30, windowMs: 60_000 } as const;
 /** Okutma olayları: kasa kimliği başına dakikada 60 istek (belge listesinin ve bildirimlerin payını yemez) */
 export const STOK_OLAY_HIZI = { limit: 60, windowMs: 60_000 } as const;
+/** Kısa stok sorusu (`/stok/isaret`): şube başına dakikada 60 (kasa en sık 3 sn'de bir sorar) */
+export const STOK_ISARET_HIZI = { limit: 60, windowMs: 60_000 } as const;
 export const STOK_RETRY_AFTER_S = 60;
 /** Özetteki bakiye sayısı (10.000 ürünlük özet yaklaşık 150 KB; gövde sınırı ayrıca 1 MB) */
 export const OZET_BAKIYE_EN_COK = 100_000;
@@ -146,6 +148,25 @@ export interface BaglantiStok {
 export function baglantiStokAlani(enBuyukSurum: number | null | undefined): BaglantiStok {
   const n = Number(enBuyukSurum ?? 0);
   return { isaret: Number.isInteger(n) && n > 0 ? String(n) : "0", v: STOK_SOZLESME_SEVIYESI };
+}
+
+/** Kasanın kısa stok sorusunu kaç saniyede bir soracağı: iş sürerken, iş açık ama kimse çalışmıyorken, açık iş yokken */
+export const ISARET_SONRA = { surerken: 3, acikken: 15, yokken: 60 } as const;
+/** Son hareketten sonra bu kadar "iş sürüyor" sayılır */
+export const ISARET_SURER_MS = 15 * 60_000;
+/** Açık belgeye son dokunuştan sonra bu kadar "süren iş" denir: mola veren gece sayımı sürer, açık unutulan taslak gece veritabanını uyanık tutmaz */
+export const ISARET_MOLA_MS = 2 * 3_600_000;
+/** Bu kadar dokunulmayan açık belge unutulmuştur: kasa onun için sık sormaz */
+export const ISARET_UNUTULMUS_MS = 48 * 3_600_000;
+
+/**
+ * Kısa stok sorusunun yanıtındaki aralık (sözleşme › Kısa stok sorusu). `hareket`: şubenin herhangi bir belgesine (ya da okutan
+ * telefona) son dokunuş; `acikHareket`: yalnız açık belgelerinki. `suren` false iken kasa, günü kapalıysa sormayı bırakır
+ */
+export function isaretAraligi(hareket: number | null, acikHareket: number | null, simdi: number = Date.now()): { sonra: number; suren: boolean } {
+  if (hareket !== null && simdi - hareket <= ISARET_SURER_MS) return { sonra: ISARET_SONRA.surerken, suren: true };
+  if (acikHareket !== null && simdi - acikHareket <= ISARET_UNUTULMUS_MS) return { sonra: ISARET_SONRA.acikken, suren: simdi - acikHareket <= ISARET_MOLA_MS };
+  return { sonra: ISARET_SONRA.yokken, suren: false };
 }
 
 // ---------------------------------------------------------------- Kasanın stok desteği (sözleşme › Sürüm uyumu)

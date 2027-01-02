@@ -153,8 +153,8 @@ const ACILISA_CEVRILEN_DURUMLAR = ["sayiliyor", "kasada", "incelemede"] as const
 /**
  * Sayım açılış sayımına çevrilebilir mi (belge açarkenki kuralla aynı: tam sayım, yalnız Mağaza'da): çevrilemezse nedeni, çevrilirse
  * null. Kasanın deneme kipinde hesapladığı sayım, deneme bitince kalmıyorsa çevrilmez (`devirli`: kasa sözleşme seviye 4'te;
- * sözleşme › Eğitim). Mağazada uygulanmış sayım olmaması ve yetki (`stok.onay`) veri katmanında. Tek açık sayım kuralı ayrıca bakılmaz: çevrilen
- * belge şubenin açık sayımıdır, ikincisi veritabanında olamaz
+ * sözleşme › Eğitim). Mağazada uygulanmış sayım olmaması ve yetki (`stok.onay`) veri katmanında. Başka yerin açık sayımı varken çevrilmemesi de
+ * oradadır (`acilisCakisir`)
  */
 export function acilisaCevirmeHatasi(b: { tur: BelgeTuru; durum: BelgeDurumu; kapsam: string | null; acilis: boolean; depoId: number | null; egitim: boolean | null }, devirli = false): string | null {
   if (b.tur !== "sayim") return magazaHata.tr.belge.acilis.yalnizSayim;

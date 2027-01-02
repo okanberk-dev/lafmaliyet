@@ -244,8 +244,8 @@ describe("mağaza yetki tablosu, veritabanında", { skip: !SERVER_URL && "MAGAZA
 
   /** Nairobi'nin açık sayımı varsa yönetici iptal eder (mağazada aynı anda tek açık sayım) */
   const kapat = async () => {
-    const acik = await b.acikSayim(kisi.ana, "nairobi");
-    if (acik) await b.belgeyiIptalEt(kisi.ana, acik, IPTAL);
+    // Her yerin açık sayımı ayrıdır (birlikte sayım): Mağaza'nınki de deponunki de kapanır
+    for (const x of await b.acikSayimlar(kisi.ana, "nairobi")) await b.belgeyiIptalEt(kisi.ana, x.id, IPTAL);
   };
   /** Yöneticinin açtığı taze sayım (açıksa önceki iptal); `okut`la bir okutma, `bitir`le kasada */
   const tazeSayim = async (o: { acilis?: boolean; okut?: boolean; bitir?: boolean } = {}) => {

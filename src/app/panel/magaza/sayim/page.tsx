@@ -18,6 +18,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageSkeleton } from "@/components/ui/misc";
 import { isAnaAdmin } from "@/lib/asil-yonetici";
 import { hasFeature } from "@/lib/branch-features";
+import type { YerinAcikSayimi } from "@/lib/perakende/birlikte-sayim";
 import { magazaHata } from "@/lib/perakende/hata-metin";
 import { magazaBolumleriMetinleri } from "@/lib/perakende/magaza-bolumleri-metin";
 import { MAGAZA_BOLUMLER_YOLU, MAGAZA_SAYIM_YOLU, sayimToplaYolu } from "@/lib/perakende/magaza-ekranlari";
@@ -29,11 +30,12 @@ import { onayMetinleri } from "@/lib/perakende/sayim-onay-metin";
 import { SILINENLER_GUN, sayimSilinebilir } from "@/lib/perakende/sayim-silme";
 import { sayimSilmeMetinleri } from "@/lib/perakende/sayim-silme-metin";
 import { sayimToplaMetinleri } from "@/lib/perakende/sayim-topla-metin";
-import { ACIK_SAYIM_DURUMLARI, type AcikSayimDurumu, type BelgeDurumu } from "@/lib/perakende/stok-belgesi";
+import type { BelgeDurumu } from "@/lib/perakende/stok-belgesi";
 import type { SubeDili } from "@/lib/sube-tipi";
+import { depoSecenekleri } from "@/server/perakende/ic-depo";
 import { silinenSayimlar, silmeEngelleri, type SilinenSayim, type SilmeEngeli } from "@/server/perakende/sayim-silme";
 import { gecUygulananToplamalar, toplanabilirYerler } from "@/server/perakende/sayim-topla";
-import { beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
+import { acikSayimlar, beklenenGorur, belgeleriListele, type BelgeOzeti } from "@/server/perakende/stok-belgesi";
 import { magazaBolumuVar } from "@/server/perakende/yer-bolumleri";
 import { selectedBranchRow } from "@/server/branch-scope";
 import { getDb } from "@/server/db";
@@ -59,8 +61,8 @@ const DURUM_TONU: Record<BelgeDurumu, Tone> = {
 };
 
 /**
- * Mağazanın sayımları (KP-48a, KP-48b): durum, tür, açan, açılış anı ve sayılan ürün sayısı; "Sayım aç" (açık sayım varsa
- * "Sayıma devam"). Satırın eylemleri duruma ve yetkiye göre: sayılırken Bitir (`stok.say`), yetkiliye (`stok.onay`) İncele,
+ * Mağazanın sayımları (KP-48a, KP-48b): durum, tür, açan, açılış anı ve sayılan ürün sayısı; "Sayım aç" (açık
+ * sayımı olan yere "Sayıma katıl"). Satırın eylemleri duruma ve yetkiye göre: sayılırken Bitir (`stok.say`), yetkiliye (`stok.onay`) İncele,
  * Saymaya devam, İptal ve Geri çek. Biten sayımda asıl yöneticiye "Sil", listenin altında Silinenler ("Geri al", 30 gün). Sunucu
  * her eylemi yeniden denetler
  */
@@ -85,26 +87,33 @@ async function Icerik() {
   const kisi = stokKisisiOf(k.me);
   const yetkili = beklenenGorur(k.me.role);
   const asil = isAnaAdmin(k.me);
-  const [{ belgeler }, bolumlu, yerler, gecler, silinenler, engeller] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id), yetkili ? toplanabilirYerler(getDb(), k.sube.id) : [], yetkili ? gecUygulananToplamalar(getDb(), k.sube.id) : [], asil ? silinenSayimlar(kisi, k.sube.id) : [], asil ? silmeEngelleri(kisi, k.sube.id) : null]);
+  const [{ belgeler }, bolumlu, yerler, gecler, silinenler, engeller, acikler, depolar] = await Promise.all([belgeleriListele(kisi, k.sube.id, { tur: "sayim", sayfaBoyu: 50 }), yetkili && magazaBolumuVar(kisi, k.sube.id), yetkili ? toplanabilirYerler(getDb(), k.sube.id) : [], yetkili ? gecUygulananToplamalar(getDb(), k.sube.id) : [], asil ? silinenSayimlar(kisi, k.sube.id) : [], asil ? silmeEngelleri(kisi, k.sube.id) : null, acikSayimlar(kisi, k.sube.id), depoSecenekleri(kisi, k.sube.id)]);
   const toplanir = yerler.some((y) => y === null || hasFeature(k.sube, "icdepo"));
   const tm = sayimToplaMetinleri(k.dil);
-  const acik = belgeler.find((b) => (ACIK_SAYIM_DURUMLARI as readonly string[]).includes(b.durum));
   const om = onayMetinleri(k.dil);
   const sm = bolumSayimiMetinleri(k.dil);
   const durumRozeti = (b: BelgeOzeti) => {
     const d = sayimDurumSozu(k.dil, b.durum, { yetkili, egitim: b.egitim });
     return <Badge tone={d.egitimde ? "amber" : DURUM_TONU[b.durum]}>{d.metin}</Badge>;
   };
-  const acEylemi = acik ? (
-    <ButtonLink href={`${MAGAZA_SAYIM_YOLU}/${acik.id}`} variant="primary" size="lg">
-      <ScanBarcode size={18} aria-hidden="true" />
-      {acik.durum === "sayiliyor" ? m.sayimaDevam : om.acikSayimaGit}
-    </ButtonLink>
-  ) : (
-    <ButtonLink href={`${MAGAZA_SAYIM_YOLU}/yeni`} variant="primary" size="lg">
-      <ScanBarcode size={18} aria-hidden="true" />
-      {m.sayimAc}
-    </ButtonLink>
+  // Yer başına bir açık sayım: sayılana katılınır, açık sayımı olmayan yere yenisi açılır (açılış sayımı tek başına yapılır)
+  const yerOf = (a: YerinAcikSayimi) => a.yerAdi ?? m.magaza;
+  const bosYerVar = !acikler.some((a) => a.acilis) && [null, ...depolar.map((d) => d.id)].some((yer) => !acikler.some((a) => a.yer === yer));
+  const acEylemi = (
+    <>
+      {acikler.map((a, n) => (
+        <ButtonLink key={a.id} href={`${MAGAZA_SAYIM_YOLU}/${a.id}`} variant={n === 0 ? "primary" : "secondary"} size="lg" data-acik-sayima-git={a.id}>
+          <ScanBarcode size={18} aria-hidden="true" />
+          {a.durum !== "sayiliyor" ? (acikler.length > 1 ? `${om.acikSayimaGit}: ${yerOf(a)}` : om.acikSayimaGit) : acikler.length > 1 || depolar.length ? m.birlikte.katil(yerOf(a)) : m.sayimaDevam}
+        </ButtonLink>
+      ))}
+      {bosYerVar ? (
+        <ButtonLink href={`${MAGAZA_SAYIM_YOLU}/yeni`} variant={acikler.length ? "secondary" : "primary"} size="lg" data-sayim-ac="">
+          <ScanBarcode size={18} aria-hidden="true" />
+          {m.sayimAc}
+        </ButtonLink>
+      ) : null}
+    </>
   );
   const eylem =
     bolumlu || toplanir ? (
@@ -130,12 +139,12 @@ async function Icerik() {
     <DilKoku dil={k.dil} saatDilimi={k.saatDilimi}>
       <div lang={k.dil}>
         <PageHeader title={m.baslik} path={MAGAZA_SAYIM_YOLU} role={k.me.role} dil={k.dil} description={`${k.sube.name} · ${m.listeAciklama}`} actions={eylem} />
-        {acik ? (
-          <p className="mb-4 flex items-start gap-2 text-sm text-ink-soft" data-acik-sayim={acik.durum}>
+        {acikler.map((acik) => (
+          <p key={acik.id} className="mb-4 flex items-start gap-2 text-sm text-ink-soft" data-acik-sayim={acik.durum}>
             <Info size={16} className="mt-0.5 shrink-0 text-ink-mute" aria-hidden="true" />
-            <span className="min-w-0 [overflow-wrap:anywhere]">{`${sm.acikVar[acik.durum as AcikSayimDurumu](m.belgeAdi(acik.id))}. ${sm.bolumAcarken}`}</span>
+            <span className="min-w-0 [overflow-wrap:anywhere]">{`${sm.acikVar[acik.durum](acikler.length > 1 || acik.yerAdi ? `${m.belgeAdi(acik.id)} (${yerOf(acik)})` : m.belgeAdi(acik.id))}. ${acik.durum === "sayiliyor" ? sm.birlikte : sm.bolumAcarken}`}</span>
           </p>
-        ) : null}
+        ))}
         <TelefondakiKuyruklar kisiId={k.me.id} sube={k.sube.id} dil={k.dil} className="mb-4" />
         {gecler.length ? (
           <div className="mb-4 flex flex-col gap-2">

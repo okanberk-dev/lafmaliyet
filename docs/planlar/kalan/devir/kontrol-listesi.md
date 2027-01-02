@@ -14,8 +14,8 @@ sahibin kendi hesabını ister. Biten satır silinir, bozuk çıkan şey düzelt
 
 Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fotoğraf gönderirse ondan okur.
 
-1. **Sayımları toplama (ilk bu):** adımlar [BENIOKU.md](BENIOKU.md) "T39"da. Sonra birkaç ürünün rafı ekranla karşılaştırılır. "Stoğu topla"ya yalnız sahip basar; ajan 6 numaralı
-   sayıma ve canlı stoğa dokunmaz.
+1. **Sayımları toplama (ilk bu):** adımlar [BENIOKU.md](BENIOKU.md) "T39"da. Sonra birkaç ürünün rafı ekranla karşılaştırılır. 6 numaralı sayım bitti (sahip, 2 Ocak). "Stoğu topla"ya yalnız
+   sahip basar; ajan canlı stoğa dokunmaz.
 2. **Kasa sürümü:** her kasada Yönetim › Ayarlar ve yedek › Sürüm ve güncelleme 0.143.1 ya da sonrasını yazıyor mu.
 3. **Bekleyen gün sonları (kasa 0.136.0):** panel kapalı kalıp açılırsa gün sonları kısa sürede ve en eskiden başlayarak gitti mi; "Gönder" seçilen günü hemen yolladı mı; patronun
    telefonuna haber geldi mi. Paneli denemek için kapatmak gerekmez, bir kesinti olursa bakılır.
@@ -24,7 +24,9 @@ Ajan bunları yapılmış saymaz. Bir seferde en çok üç madde sorar; sahip fo
    çekilmedi mi, cihazın kendi raporundan bakılır.
 6. **İşletme logosu (kasa 0.133.0):** Yönetim › Müşteri ekranı'ndan yüklenince gerçek müşteri ekranında açık ve gece temasında düzgün mü.
 7. **Windows kısayolu (kasa 0.135.1):** güncellemeden sonra masaüstü ve başlangıç kısayolu yerinde mi, yersiz "Kurulumu yenileyin" çıkmıyor mu.
-8. **İki telefonla sayım:** iki bölüm aynı anda, gerçek okuyucuyla; sayarken listeden yeni bölüm ekleyip hemen okutma; sayım sürerken kasadan satış.
+8. **Birlikte sayım (panel 0.221.0):** iki kişi aynı sayıma kendi telefonuyla katılır ("Sayıma katıl"), ayrı bölüm okutur: her ekranda öbürünün adı ve bölümü yazmalı, aynı bölüm
+   seçilince uyarı çıkmalı. Biri depoyu, öbürü Mağaza'yı aynı anda ayrı sayımda sayabilmeli. Sayarken listeden yeni bölüm ekleyip hemen okutma; sayım sürerken kasadan satış.
+   **Bitir** dendikten sonra fark birkaç saniyede gelmeli (kasa 0.148.0 kuruluyken), sayfa kendiliğinden yenilenmeli.
 9. **Kasaya inmemiş ürün (panel 0.199.0, kasa 0.140.0):** panele yeni ürün eklenip mal kabul tamamlanınca pencere ürünün kasada olmadığını önceden söylüyor mu; belge ürünün adını yazıyor mu;
    gün kapalıyken de kendiliğinden "Uygulandı" oluyor mu. Kasada Yönetim › Stok › "Panelden belgeleri al" ürünleri de getirip belgeyi aynı basışta işliyor mu.
 10. **Sayımda yeni ürün (kasa 0.139.3):** sayım sürerken eklenen ürün okutulup sayım bitirilince "kasada yok" denmeden fark geliyor mu.

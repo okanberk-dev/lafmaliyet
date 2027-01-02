@@ -482,16 +482,14 @@ test("bitmemiş sayım varken önizleme durur, düğme kapanır, ne yapılacağ�
     assert.match(h, new RegExp(`href="/panel/magaza/sayim/${acikSayim.id}"`));
     return metin(h);
   };
-  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "sayim", ayniYer: true }), /Sayım #6 sürüyor\. Onu bitirip “Değiştirme” ile onaylayın\. Kasa uygulayınca burada seçilir/);
-  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "sayim", ayniYer: true }, "en"), /Count #6 is still going\. Finish it and approve it with “Keep”\. You can choose it here/);
-  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "bolum", ayniYer: true }), /Onu bitirip onaylayın\. Kasa uygulayınca toplayın/);
-  assert.match(yaz({ id: 6, durum: "kasada", tur: "sayim", ayniYer: true }), /Kasa sayım #6 için yanıtını hazırlıyor/);
-  assert.match(yaz({ id: 6, durum: "incelemede", tur: "sayim", ayniYer: true }), /“Değiştirme” ile onaylayın: stok kısa süre yalnız o sayımı gösterir, toplama bunu düzeltir/);
-  assert.match(yaz({ id: 6, durum: "incelemede", tur: "sayim", ayniYer: true }, "en"), /Approve it with “Keep”/);
-  assert.match(yaz({ id: 6, durum: "onaylandi", tur: "sayim", ayniYer: true }), /kasa birazdan uygulayacak/);
-  const baska = yaz({ id: 6, durum: "incelemede", tur: "sayim", ayniYer: false });
-  assert.doesNotMatch(baska, /Değiştirme|burada seçilir/, "başka yerin sayımı burada seçilmez");
-  assert.match(yaz({ id: 9, durum: "incelemede", tur: "toplama", ayniYer: true }), /Önceki toplama \(#9\) onay bekliyor: açıp onaylayın ya da iptal edin/);
+  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "sayim" }), /Sayım #6 sürüyor\. Onu bitirip “Değiştirme” ile onaylayın\. Kasa uygulayınca burada seçilir/);
+  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "sayim" }, "en"), /Count #6 is still going\. Finish it and approve it with “Keep”\. You can choose it here/);
+  assert.match(yaz({ id: 6, durum: "sayiliyor", tur: "bolum" }), /Onu bitirip onaylayın\. Kasa uygulayınca toplayın/);
+  assert.match(yaz({ id: 6, durum: "kasada", tur: "sayim" }), /Kasa sayım #6 için yanıtını hazırlıyor/);
+  assert.match(yaz({ id: 6, durum: "incelemede", tur: "sayim" }), /“Değiştirme” ile onaylayın: stok kısa süre yalnız o sayımı gösterir, toplama bunu düzeltir/);
+  assert.match(yaz({ id: 6, durum: "incelemede", tur: "sayim" }, "en"), /Approve it with “Keep”/);
+  assert.match(yaz({ id: 6, durum: "onaylandi", tur: "sayim" }), /kasa birazdan uygulayacak/);
+  assert.match(yaz({ id: 9, durum: "incelemede", tur: "toplama" }), /Önceki toplama \(#9\) onay bekliyor: açıp onaylayın ya da iptal edin/);
 });
 
 test("deneme, kasayı bekleyen belge, yazılacak bir şey olmaması düğmeyi kapatır; sığmayan söylenir ama kapatmaz", () => {
@@ -511,7 +509,7 @@ test("önceki toplamadan gelen seçim: yazılmışsa yalnız farkı yazılır, i
   assert.match(iptal, /Bölümler ve seçimler #9 numaralı toplamadan geldi\. O toplama stoğa yazılmadı/);
   assert.doesNotMatch(iptal, /yalnız farkı yazılır/);
   assert.match(metin(html({ dil: "en", ekran: { ...EKRAN, onceki: 9, oncekiYazilmadi: true } })), /come from total #9\. That total was never written to stock/);
-  const acikken = metin(html({ ekran: { ...EKRAN, onceki: 9, acik: { id: 9, durum: "kasada", tur: "toplama", ayniYer: true } } }));
+  const acikken = metin(html({ ekran: { ...EKRAN, onceki: 9, acik: { id: 9, durum: "kasada", tur: "toplama" } } }));
   assert.doesNotMatch(acikken, /yalnız farkı yazılır/, "henüz yazılmadı");
 });
 

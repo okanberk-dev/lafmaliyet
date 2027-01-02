@@ -85,6 +85,7 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
   let olaylarRoute: Yol;
   let belgeRoute: Yol;
   let sozlukRoute: Yol;
+  let durumRoute: Yol;
   let eylem: typeof import("../src/server/actions/magaza-sayim");
   const jar = new Jar();
   const kisi = {} as Record<"ana" | "muhasebeci" | "nairobiMuduru" | "nairobiPersoneli" | "mombasaMuduru" | "tuzlaMuduru", { id: number; name: string; role: Rol; branchId: string | null }>;
@@ -158,6 +159,7 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     olaylarRoute = await import("../src/app/api/magaza/sayim/olaylar/route");
     belgeRoute = await import("../src/app/api/magaza/sayim/belge/route");
     sozlukRoute = await import("../src/app/api/magaza/sayim/sozluk/route");
+    durumRoute = await import("../src/app/api/magaza/sayim/durum/route");
     eylem = await import("../src/server/actions/magaza-sayim");
   });
 
@@ -209,6 +211,7 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
   const gonder = (govde: unknown, basliklar?: Record<string, string>) => cagir(olaylarRoute, "POST", "/api/magaza/sayim/olaylar", { govde, basliklar });
   const belgeAl = (sube: string, belge: number, cihaz = "tel-0123456789abcdef0001") => cagir(belgeRoute, "GET", "/api/magaza/sayim/belge", { sorgu: { sube, belge: String(belge), cihaz } });
   const sozlukAl = (sube: string, basliklar?: Record<string, string>) => cagir(sozlukRoute, "GET", "/api/magaza/sayim/sozluk", { sorgu: { sube }, basliklar });
+  const durumAl = (sube: string, belge: number, cihaz?: string) => cagir(durumRoute, "GET", "/api/magaza/sayim/durum", { sorgu: { sube, belge: String(belge), ...(cihaz ? { cihaz } : {}) } });
   const sonucOf = (y: Yanit) => Object.fromEntries((y.govde as unknown as SayimOlayYaniti).sonuclar.map((x) => [x.id, [x.durum, x.kod ?? null]]));
   const korMu = (y: Yanit, ad: string) => {
     const k = anahtarlar(y.govde);
@@ -243,7 +246,7 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
 
   test("kapı: oturumsuz ve kaldırılmış rol 401, başka siteden 403, Tümü 400, stok kapalı 409, kapalı şube 409", async () => {
     await oturum(null);
-    for (const r of [await gonder(zarf({ id: 1 }, sayim, [olay("8680000000013")])), await belgeAl("nairobi", sayim), await sozlukAl("nairobi")]) assert.deepEqual([r.durum, r.govde?.hata], [401, "oturum_yok"]);
+    for (const r of [await gonder(zarf({ id: 1 }, sayim, [olay("8680000000013")])), await belgeAl("nairobi", sayim), await sozlukAl("nairobi"), await durumAl("nairobi", sayim)]) assert.deepEqual([r.durum, r.govde?.hata], [401, "oturum_yok"]);
     // Muhasebeci rolü kaldırıldı (oturumu açılmaz): sayım yetkisi olmayan hiçbir oturum uca giremez
     await oturum(kisi.muhasebeci);
     assert.deepEqual([(await belgeAl("nairobi", sayim)).durum, (await sozlukAl("nairobi")).govde?.hata], [401, "oturum_yok"]);
@@ -271,7 +274,7 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
         [kisi.tuzlaMuduru, "tuzla"],
       ] as const) {
         await oturum(k);
-        for (const r of [await gonder({ ...zarf(k, sayim, [olay("8680000000013")]), sube }), await belgeAl(sube, sayim), await sozlukAl(sube)]) assert.deepEqual([r.durum, r.govde?.hata], [409, "perakende_degil"], `${k.name} ${sube}`);
+        for (const r of [await gonder({ ...zarf(k, sayim, [olay("8680000000013")]), sube }), await belgeAl(sube, sayim), await sozlukAl(sube), await durumAl(sube, sayim, "tel-0123456789abcdef0001")]) assert.deepEqual([r.durum, r.govde?.hata], [409, "perakende_degil"], `${k.name} ${sube}`);
       }
     } finally {
       globalDb.__lafDb = asil;
@@ -285,6 +288,8 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     // Mombasa'nın sayımı Nairobi'den istenirse
     const r1 = await belgeAl("nairobi", mombasaSayimi);
     assert.deepEqual([r1.durum, r1.govde?.hata], [404, "belge_yok"]);
+    const d1 = await durumAl("nairobi", mombasaSayimi);
+    assert.deepEqual([d1.durum, d1.govde?.hata], [404, "belge_yok"]);
     const r2 = await gonder(zarf(kisi.nairobiPersoneli, mombasaSayimi, [olay("8680000000099")]));
     assert.deepEqual([r2.durum, r2.govde?.hata], [404, "belge_yok"]);
     // Personel başka şubeyi isteyemez
@@ -625,8 +630,8 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     const satir = (await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, ac.id)))[0];
     assert.deepEqual([satir.depoId, satir.hedefDepoId, satir.acilis], [arka, null, false]);
     assert.deepEqual(await d.sayimYeri(kisi.ana, "eldoret", ac.id, db), { id: arka, ad: "Back room" });
-    // Tek açık sayım kuralı depoyla da: Mağaza'nın sayımı açılmaz, açık olana gider
-    const r4 = await eylem.magazaSayimiAc("eldoret", { kapsam: "tam" });
+    // Yerde tek açık sayım: deponun ikincisi açılmaz, açık olana gider
+    const r4 = await eylem.magazaSayimiAc("eldoret", { kapsam: "tam", depo: arka });
     assert.deepEqual([r4.ok, !r4.ok && r4.kod, !r4.ok && r4.acikId], [false, "acik_sayim_var", ac.id]);
     // Başka şubenin kişisi ve başka şubenin adresi yeri okumaz
     await assert.rejects(d.sayimYeri(kisi.nairobiMuduru, "eldoret", ac.id, db), /kendi şubenizde/);
@@ -637,5 +642,101 @@ describe("telefonun mağaza sayımı, veritabanında", { skip: !SERVER_URL && "M
     assert.ok(magaza.ok);
     assert.equal(await d.sayimYeri(kisi.ana, "eldoret", magaza.id, db), null);
     assert.equal((await db.select().from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, magaza.id)))[0].depoId, null);
+  });
+
+  test("birlikte sayım: her yerin sayımı ayrı açılır, aynı yere ikincisi açılmaz; açılış sayımı tek başına durur; aynı anda açılınca da", async () => {
+    const b = await import("../src/server/perakende/stok-belgesi");
+    const d = await import("../src/server/perakende/ic-depo");
+    await db.insert(s.branches).values({ id: "thika", name: "Thika", sortOrder: 9, ...MAGAZA, features: [...STOKLU, "icdepo"] });
+    await db.execute(sql`insert into integration_state (key, value) values ('pos_kasa_stok:thika', ${JSON.stringify({ seviye: 3, at: simdi() })}::jsonb)`);
+    const arka = (await d.depoKaydet(kisi.ana, "thika", { ad: "Back room" }, db)).id;
+    const mahzen = (await d.depoKaydet(kisi.ana, "thika", { ad: "Cellar" }, db)).id;
+    await oturum(kisi.ana);
+    // Altı istek aynı anda, üç yere ikişer: her yerde biri açılır, öbürü o yerin açık sayımını gösterir
+    const r = await Promise.all([null, arka, mahzen, null, arka, mahzen].map((depo) => eylem.magazaSayimiAc("thika", { kapsam: "tam", ...(depo ? { depo } : {}) })));
+    const acilan = r.filter((x) => x.ok).map((x) => (x as { id: number }).id);
+    assert.equal(acilan.length, 3, JSON.stringify(r));
+    for (const x of r.filter((x) => !x.ok)) assert.equal((x as { kod: string }).kod, "acik_sayim_var");
+    const acikler = await b.acikSayimlar(kisi.ana, "thika", db);
+    assert.deepEqual(acikler.map((x) => [x.yer, x.yerAdi, x.durum, x.tur, x.acilis]), [
+      [null, null, "sayiliyor", "tam", false],
+      [arka, "Back room", "sayiliyor", "tam", false],
+      [mahzen, "Cellar", "sayiliyor", "tam", false],
+    ]);
+    for (const x of acikler) assert.equal(await b.acikSayim(kisi.ana, "thika", x.yer, db), x.id);
+    // Bugün kartı: biri onay beklerken öbürü sayılıyor
+    const [magaza, depo] = acikler;
+    await db.update(s.magazaStokBelgeleri).set({ durum: "incelemede" }).where(eq(s.magazaStokBelgeleri.id, magaza.id));
+    const gun = await b.magazaGunu(kisi.ana, "thika", db);
+    assert.deepEqual([gun.onay?.id, gun.sayim?.id], [magaza.id, Math.max(depo.id, acikler[2].id)], "en son açılan");
+    assert.deepEqual([gun.onay?.sayi, gun.sayim?.sayi], [undefined, 2], "iki yer birden sayılıyor: kart listeye götürür");
+    // Açılış sayımı: başka yerin sayımı açıkken açılmaz, çevrilmez; sürerken başka yer açılmaz
+    await db.update(s.magazaStokBelgeleri).set({ durum: "sayiliyor" }).where(eq(s.magazaStokBelgeleri.id, magaza.id));
+    const surumu = (await db.select({ n: s.magazaStokBelgeleri.surum }).from(s.magazaStokBelgeleri).where(eq(s.magazaStokBelgeleri.id, magaza.id)))[0].n;
+    await assert.rejects(b.acilisaCevir(kisi.ana, magaza.id, db, surumu), { message: b.ACILIS_TEK });
+    assert.deepEqual(await b.acilisUyarisi(kisi.ana, magaza.id, "thika", db), { cevrilebilir: false }, "çevirme düğmesi de çıkmaz");
+    await b.belgeyiIptalEt(kisi.ana, magaza.id, "Yeniden açılacak", db);
+    const r2 = await eylem.magazaSayimiAc("thika", { kapsam: "tam", acilis: true });
+    assert.deepEqual([r2.ok, !r2.ok && r2.kod], [false, "acilis_tek"]);
+    await b.belgeyiIptalEt(kisi.ana, depo.id, "Yeniden açılacak", db);
+    await b.belgeyiIptalEt(kisi.ana, acikler[2].id, "Yeniden açılacak", db);
+    // Açılış sayımı ile deponun sayımı aynı anda istendi: yalnız biri açılır
+    const r3 = await Promise.all([eylem.magazaSayimiAc("thika", { kapsam: "tam", acilis: true }), eylem.magazaSayimiAc("thika", { kapsam: "tam", depo: arka })]);
+    assert.deepEqual(r3.map((x) => (x.ok ? "acildi" : x.kod)).sort(), ["acildi", "acilis_tek"]);
+  });
+
+  test("birlikte sayım: üç kişi aynı sayımı aynı anda okutur, hiçbiri kaybolmaz ya da iki kez yazılmaz; kim hangi bölümde görünür, adet görünmez", async () => {
+    const belge = (await db.select({ id: s.magazaStokBelgeleri.id }).from(s.magazaStokBelgeleri).where(sql`branch_id = 'thika' and durum = 'sayiliyor'`))[0];
+    await db.execute(sql`update magaza_stok_belgeleri set durum = 'iptal' where id = ${belge.id}`);
+    const k = await import("../src/server/perakende/katalog");
+    for (const [ad, barkod] of [["Towel", "8680000000501"], ["Mug", "8680000000518"]] as const) await k.urunOlustur(kisi.ana, "thika", { ad, barkod, fiyat: 100_00 });
+    const bolumler = await db.insert(s.magazaDepoBolumleri).values([{ branchId: "thika", ad: "Section 1" }, { branchId: "thika", ad: "Section 2" }]).returning({ id: s.magazaDepoBolumleri.id });
+    const [b1, b2] = bolumler.map((x) => x.id);
+    const u = async (name: string, email: string) => ({ id: (await db.insert(s.users).values({ name, email, role: "staff", branchId: "thika", passwordHash: "x" }).returning({ id: s.users.id }))[0].id, name, role: "staff" as const, branchId: "thika" });
+    const kisiler = [await u("Kamau", "kamau@ornek.com"), await u("Njeri", "njeri@ornek.com"), await u("Mwangi", "mwangi@ornek.com")];
+    await oturum(kisi.ana);
+    const ac = await eylem.magazaSayimiAc("thika", { kapsam: "bolum", bolumler: [b1, b2] });
+    assert.ok(ac.ok, JSON.stringify(ac));
+    const tel = (i: number) => `tel-birlikte00000${i}`;
+    const yerleri = [b1, b2, b2];
+    // Her kişi beş gönderim, her gönderimde iki ürün; her gönderim iki kez (bağlantı kesilip yinelenmiş gibi). Oturumlar sırayla
+    // kurulur, gönderimler aynı anda gider: veri katmanı kişiyle çağrılır
+    const b = await import("../src/server/perakende/stok-belgesi");
+    const istekler = kisiler.flatMap((x, i) =>
+      Array.from({ length: 5 }, () => {
+        const olaylar = ["8680000000501", "8680000000518"].map((barkod) => ({ ...olay(barkod, 2), bolumId: yerleri[i] }));
+        return [1, 2].map(() => () => b.okutmalariYaz(x, ac.id, { cihaz: tel(i), cihazAdi: null, gonderim: simdi(), olaylar }, db));
+      }).flat(),
+    );
+    const sonuc = await Promise.all(istekler.map((f) => f()));
+    assert.equal(sonuc.reduce((n, r) => n + r.yazilan, 0), 30);
+    assert.equal(sonuc.reduce((n, r) => n + r.yinelenen, 0), 30);
+    const [toplam] = await db.select({ n: sql<number>`sum(adet)::int`, b1: sql<number>`(sum(adet) filter (where bolum_id = ${b1}))::int` }).from(s.magazaStokOkutmalari).where(eq(s.magazaStokOkutmalari.belgeId, ac.id));
+    assert.deepEqual([toplam.n, toplam.b1], [60, 20]);
+    // Kamau'nun ekranı: öbür ikisi ve bölümleri; kendisi yok
+    await oturum(kisiler[0]);
+    const y = await durumAl("thika", ac.id, tel(0));
+    assert.equal(y.durum, 200);
+    korMu(y, "durum");
+    assert.deepEqual(y.govde!.sayanlar, [
+      { cihaz: tel(2), kisi: "Mwangi", cihazAdi: null, bolum: b2 },
+      { cihaz: tel(1), kisi: "Njeri", cihazAdi: null, bolum: b2 },
+    ]);
+    assert.deepEqual(Object.keys(y.govde!).sort(), ["durum", "kasaDurum", "sayanlar", "surum"]);
+    // Cihazsız soru (kasayı bekleyen sayfa) kişi listesi taşımaz
+    assert.equal("sayanlar" in (await durumAl("thika", ac.id)).govde!, false);
+    // Dosyadan yükleyen "sayıyor" görünmez: başında kimse yok
+    await db.execute(sql`insert into magaza_stok_cihazlari (belge_id, cihaz, kisi_id, kisi_adi, cihaz_adi, son_temas) values (${ac.id}, 'dosya:0123456789abcdef', ${kisiler[2].id}, 'Mwangi', 'liste.xlsx', now())`);
+    await db.execute(sql`update magaza_stok_okutmalari set cihaz = 'dosya:0123456789abcdef' where id = (select id from magaza_stok_okutmalari where belge_id = ${ac.id} and cihaz = ${tel(2)} limit 1)`);
+    assert.deepEqual(((await durumAl("thika", ac.id, tel(0))).govde!.sayanlar as { cihaz: string }[]).map((x) => x.cihaz), [tel(2), tel(1)]);
+    // On dakikadır okutmayan görünmez
+    await db.execute(sql`update magaza_stok_cihazlari set son_temas = now() - interval '11 minutes' where belge_id = ${ac.id} and cihaz = ${tel(1)}`);
+    await db.execute(sql`update magaza_stok_okutmalari set varis_at = now() - interval '11 minutes' where belge_id = ${ac.id} and cihaz = ${tel(1)}`);
+    assert.deepEqual(((await durumAl("thika", ac.id, tel(0))).govde!.sayanlar as { kisi: string }[]).map((x) => x.kisi), ["Mwangi"]);
+    // İki kişi aynı anda bitirir: biri bitirir, öbürüne "zaten bitti" denir, sayım bir kez kasaya gider
+    const bitir = await Promise.allSettled([b.sayimiBitir(kisiler[0], ac.id, db), b.sayimiBitir(kisiler[1], ac.id, db)]);
+    assert.equal(bitir.filter((x) => x.status === "fulfilled").length, 1, JSON.stringify(bitir));
+    const son = await durumAl("thika", ac.id, tel(0));
+    assert.deepEqual([son.govde!.durum, (son.govde!.sayanlar as unknown[]).length], ["kasada", 1]);
   });
 });

@@ -395,7 +395,15 @@ async function main() {
     const id = belgeNo(m.s);
     await bekle(async () => /Section count: Shelf A, Shelf B/.test(await metinOf(m.s, "main")), 10_000, "başlıkta sayılan bölümler");
     await m.s.goto(`${BASE}${SAYIM}/yeni`, { waitUntil: "networkidle" });
-    denetle((await ozellikOf(m.s, "[data-acik-sayim]", "data-acik-sayim")) === "sayiliyor" && /finish it first/.test(await metinOf(m.s, "[data-acik-sayim]")), "yenisi istenince açık sayım hangi adımda beklediğini yazar");
+    denetle(await varMi(m.s, "main form"), "öbür yer boşken form boş yerle açılır");
+    await m.s.selectOption("#sayim-yer", String(v.depo.id));
+    await bekle(() => varMi(m.s, "[data-yerin-acik-sayimi]"), 5_000, "sayılan yer seçilince katılma kartı");
+    denetle(/section count #\d+ is in progress\. Join it and scan your own section/.test(await metinOf(m.s, "[data-yerin-acik-sayimi]")) && !(await varMi(m.s, "main form")), "aynı yere yenisi istenince süren sayıma katılınır");
+    await duzen(m.s, "Sayıma katıl 1280 px", "main");
+    await ekran(m.s, "1-katil-1280");
+    await m.s.goto(`${BASE}${SAYIM}`, { waitUntil: "networkidle" });
+    denetle((await ozellikOf(m.s, "[data-acik-sayim]", "data-acik-sayim")) === "sayiliyor" && (await varMi(m.s, `[data-acik-sayima-git='${id}']`)) && (await varMi(m.s, "[data-sayim-ac]")), "listede katılma düğmesi; boş yer için Sayım aç durur");
+    await ekran(m.s, "1-liste-1280");
 
     console.log("2. İki telefon, iki bölüm");
     const a = await oturumlu(v.p1, telefon(320));
@@ -463,6 +471,22 @@ async function main() {
     await bosKuyruk(c.s);
     const okutulan = Object.fromEntries((await sql<{ bolum_id: number; n: number }[]>`SELECT bolum_id, sum(adet)::int AS n FROM magaza_stok_okutmalari WHERE belge_id = ${id} GROUP BY 1`).map((x) => [x.bolum_id, x.n]));
     denetle(okutulan[rafA] === 17 && okutulan[rafB] === 5 && Object.keys(okutulan).length === 2, `herkes kendi bölümüne yazdı (${JSON.stringify(okutulan)})`);
+    // Birlikte sayım: iki ekran birbirini bölümüyle yazar, adet yazmaz; başkasının bölümü seçilince uyarır
+    await bekle(async () => new RegExp(`Counting with you: ${v.p2.name} \\(Shelf B\\)`).test(await metinOf(a.s, "[data-sayim-ekrani]")), 15_000, "öbür sayan ve bölümü");
+    await bekle(async () => new RegExp(`Counting with you: ${v.p1.name} \\(Shelf A\\)`).test(await metinOf(c.s, "[data-sayim-ekrani]")), 15_000, "öbür telefonda da");
+    await duzen(a.s, "Birlikte sayım 320 px", "[data-birlikte-sayanlar]");
+    await ekran(a.s, "2-birlikte-320");
+    await a.s.click("[data-bolum-secici]");
+    await a.s.waitForSelector(`dialog[open] [data-bolum-secenegi='${rafB}']`);
+    denetle((await metinOf(a.s, `dialog[open] [data-bolum-secenegi='${rafB}']`)).includes(`Counting now: ${v.p2.name}`), "bölüm listesinde sayanın adı");
+    await ekran(a.s, "2-birlikte-liste-320");
+    await a.s.click(`dialog[open] [data-bolum-secenegi='${rafB}']`);
+    await bekle(async () => (await varMi(a.s, "[data-ayni-bolum]")) && /counted twice/.test(await metinOf(a.s, "[data-birlikte-sayanlar]")), 5_000, "aynı bölümü seçince uyarı");
+    await ekran(a.s, "2-birlikte-ayni-320");
+    await a.s.click("[data-bolum-secici]");
+    await a.s.click(`dialog[open] [data-bolum-secenegi='${rafA}']`);
+    await a.s.waitForSelector("dialog[open]", { state: "detached", timeout: 5_000 });
+    denetle(!(await varMi(a.s, "[data-ayni-bolum]")), "kendi bölümüne dönünce uyarı kalkar");
     // Bölümü yazılmadan giren mal: A sayıldıktan sonra gelir, B'ye konur ve orada okutulur
     const mal = (await b.belgeAc(v.mudur, SUBE, { tur: "mal_kabul", kaynakTur: "duzeltme", not: "Late delivery", depo: v.depo.id }, db)).id;
     const simdi = new Date().toISOString();

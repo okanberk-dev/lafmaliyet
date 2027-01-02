@@ -1205,6 +1205,13 @@
       "when": 1798841627142,
       "tag": "0171_kasa_urun_fotograflari",
       "breakpoints": true
+    },
+    {
+      "idx": 172,
+      "version": "7",
+      "when": 1798879970911,
+      "tag": "0172_yerin_acik_sayimi",
+      "breakpoints": true
     }
   ]
 }
